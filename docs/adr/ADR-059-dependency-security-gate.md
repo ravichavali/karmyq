@@ -614,11 +614,28 @@ are Linux, so this reaches only local Windows development.
 
   A copy on a line the advisories do not cover fails until someone checks it.
 
-**Below the gate, still owed.** Three more advisories published on 2026-12-01 are inside their two-week SLA
-(due 2026-12-15):
+**Below the gate, fixed in a second commit.** Three more advisories published on 2026-12-01 sit below the gate,
+inside their two-week SLA (due 2026-12-15). The maintainer bundled them the same day ("Bundle the residuals as a
+second commit"):
 
-- `glob` GHSA-qxr8-q827-836c (moderate, `13.0.5–14.0.5`, fixed in 14.0.6; lock 14.0.3, via jest);
-- `terser` GHSA-6jpm-p5cq-9q44 (moderate, `< 5.51.3`; lock 5.48.0);
-- `node-forge` GHSA-w73w-hhm4-q25p (low, `<= 1.4.3`, fixed in 1.4.4; lock 1.4.3).
+| Package | Advisories | Range → first patched | Lock | Reach |
+|---|---|---|---|---|
+| `glob` | GHSA-qxr8-q827-836c (moderate); repository GHSA-c6wh-w8c3-cv3g (low, `<= 14.0.5`, not yet in the global database) | `13.0.5–14.0.5` → 14.0.6 | 14.0.3 → **14.0.7** | jest (`@jest/reporters`, `jest-config`, `jest-runtime`), `test-exclude`, `@expo/cli`, `@expo/config`, `@expo/config-plugins`, `@expo/metro-config` |
+| `terser` | GHSA-6jpm-p5cq-9q44 (moderate) | 5.x `< 5.51.3` → 5.51.3; `< 4.8.2` → 4.8.2 | 5.48.0 → **5.51.4** | `metro-minify-terser` (mobile bundles) |
+| `node-forge` | GHSA-w73w-hhm4-q25p (low) | `<= 1.4.3` → 1.4.4 | 1.4.3 → **1.4.4** | `@expo/cli`, `@expo/code-signing-certificates` |
 
-They are not part of Task 0's authorization.
+Overrides: `glob` `>=14.0.2` → `^14.0.6` and `node-forge` `>=1.4.3` → `>=1.4.4`. The `glob` floor is now **bounded to
+its major**. glob 15.0.0 shipped on 2026-11-30, so an unbounded floor would carry jest and Expo across a major on the
+next re-resolve (the `uuid` `^11.1.1` lesson in *Implementation Notes*). `terser` needs no override: its one dependent declares
+`^5.15.0`.
+
+Each target is npm 11.19.1's own `npm update glob terser node-forge --package-lock-only` choice, and each node
+equals the registry (the same `deepmerge` `dev` flag was again left out). glob 14.0.7 adds only a memory-retention
+fix over 14.0.6. terser 5.51.4 removes source maps that 5.51.3 shipped by accident. terser 5.51.3 also changes
+source-map output: with an input source map, `includeSources` must now be set explicitly to embed the original
+source. That reaches only Metro's minified mobile bundles. Nothing is added or removed, and the `libc` and
+`os`/`cpu` counts are unchanged.
+
+Proof: strict `npx -y npm@11.19.1 ci` exits 0, with the lock and manifest unchanged. Lock-only `npm ls --all`
+problem lists are identical, and npm audit is **clean, 0 findings at every severity**. The d9 test fails on three
+cases first: the `glob` and `node-forge` floors, and a new `terser` per-line check.

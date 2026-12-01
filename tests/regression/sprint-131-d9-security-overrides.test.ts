@@ -9,7 +9,8 @@
  * one exempt subtree, babel-plugin-module-resolver on glob 9 + minimatch 10. Sprint 136 removed that
  * plugin, so no copy of either is exempt any more (see below). Sprint 147 Task 0 (advisories published
  * 2026-11-28 to 2026-12-01) moved engine.io to 6.6.13, every ws copy to its line's patched release, minimatch
- * to 11.0.10 and cross-spawn to 7.1.2 (ADR-059, Sprint 147 amendment).
+ * to 11.0.10 and cross-spawn to 7.1.2 (ADR-059, Sprint 147 amendment). Its second commit raised glob to
+ * ^14.0.6 (bounded to the 14 line), node-forge to 1.4.4 and terser to 5.51.4.
  */
 import semver from 'semver';
 import { read } from './helpers/workspaces';
@@ -52,11 +53,13 @@ describe('D9 security override pins', () => {
   // GHSA-6cv4-p8m7-4r25, GHSA-w4xr-hqv8-ch44 (moderate) and GHSA-6889-vf6x-f3g5 (low), Dependabot #181-#184.
   // Sprint 147 raised minimatch to 11.0.10: GHSA-cf2h-pxjq-68xw (high, fixed in 11.0.7), GHSA-c859-jr93-m5j4 and
   // GHSA-hqmv-qgp3-jx75 (moderate, fixed in 11.0.8) and GHSA-3924-r96c-gp9w (low, fixed in 11.0.10).
+  // It also raised node-forge to 1.4.4 (GHSA-w73w-hhm4-q25p, low) and glob to 14.0.6 (GHSA-qxr8-q827-836c, moderate;
+  // repository GHSA-c6wh-w8c3-cv3g, low).
   it.each([
-    ['node-forge', '1.4.3'],
+    ['node-forge', '1.4.4'],
     ['ip-address', '10.7.4'],
     ['fast-uri', '4.2.3'],
-    ['glob', '14.0.2'],
+    ['glob', '14.0.6'],
     ['minimatch', '11.0.10'],
   ])('%s floor override and every locked copy stay on a patched version', (name, patched) => {
     // A renamed key (say, a "<name>@<x" selector) must fail here, not as a TypeError from semver.
@@ -98,6 +101,8 @@ describe('D9 security override pins', () => {
     ['cross-spawn', { 6: '6.0.8', 7: '7.1.1' }],
     // GHSA-37g9-w4hg-h9qr (high): < 5.2.8, 6.x < 6.2.7, 7.x < 7.5.14, 8.x < 8.23.0.
     ['ws', { 5: '5.2.8', 6: '6.2.7', 7: '7.5.14', 8: '8.23.0' }],
+    // GHSA-6jpm-p5cq-9q44 (moderate): < 4.8.2, 5.x < 5.51.3.
+    ['terser', { 4: '4.8.2', 5: '5.51.3' }],
   ] as [string, Record<number, string>][])('every locked %s copy is on a patched release of its line', (name, patchedByMajor) => {
     const copies = lockedCopies(name);
     expect(copies).not.toEqual([]);
