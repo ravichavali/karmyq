@@ -170,7 +170,7 @@ async function lockWaiters(expected: number, done: () => boolean, timeoutMs = 15
 
 /**
  * Force the race the post-check exists for: hold the community row lock, start the admissions, wait until
- * `waiters` of them are blocked on a communities.members statement, then release. A join or staff add blocks
+ * `waiters` of them are blocked on a communities.members statement, then release. A join blocks
  * at its member INSERT (the foreign-key check on the locked community row); in the approve race the first
  * PUT blocks in its UPDATE and the second waits on the admin rows in lockTargetAndAdmins. Every admission
  * has passed the pre-write "is it full?" read by then.
@@ -452,25 +452,20 @@ describe('Sprint 144 atomic capacity (decision 5, note 4)', () => {
     expect(await activeRows(c)).toBe(3);
   });
 
-  it('admits exactly one of two concurrent staff adds into the last free slot', async () => {
-    const { c, admin } = await staffedCommunity({ others: 1, max: 3 });
-    const [n1, n2] = await users(2);
-    const responses = await raceOnCommunityRow(c, 2, () => Promise.all([as(admin).add(c, n1), as(admin).add(c, n2)]));
-    expect(responses.map((r) => r.status).sort()).toEqual([201, 400]);
-    expect(responses.find((r) => r.status === 400)!.body.error).toBe('COMMUNITY_FULL');
-    expect(await count(c)).toBe(3);
-    const refused = responses[0].status === 400 ? n1 : n2;
-    expect(await memberRow(c, refused)).toBeUndefined();
-  });
-
-  it('refuses a staff add into a full community and leaves no member row', async () => {
-    const { c, admin } = await staffedCommunity({ others: 1, max: 2 });
+  // Sprint 147 (BUG-107): staff direct-add is retired, so it is no longer a capacity path. Its two cases (a
+  // last-slot race and a full-community refusal) are replaced by the tombstone's no-write proof.
+  it.each([
+    ['an open slot', 3],
+    ['a full community', 2],
+  ])('a staff add into %s is retired: 410, no member row, count unchanged', async (_label, max) => {
+    const { c, admin } = await staffedCommunity({ others: 1, max });
     const [n] = await users(1);
     const res = await as(admin).add(c, n);
-    expect(res.status).toBe(400);
-    expect(res.body.error).toBe('COMMUNITY_FULL');
+    expect(res.status).toBe(410);
+    expect(res.body.error).toBe('MEMBER_DIRECT_ADD_RETIRED');
     expect(await memberRow(c, n)).toBeUndefined();
     expect(await count(c)).toBe(2);
+    expect(await activeRows(c)).toBe(2);
   });
 
   it('counts an accepted invitation exactly once', async () => {
@@ -617,13 +612,14 @@ describe('Sprint 144 staff PUT transition table (BUG-104, BUG-105, decision 8)',
       expect(await memberRow(c, person)).toEqual({ role: 'member', status: 'left' });
     });
 
-  it('keeps staff direct-add as the documented exception: an active member, counted once (decision 10)', async () => {
+  it('retires decision 10 (Sprint 147, BUG-107): staff direct-add is 410 with no member row, count unchanged', async () => {
     const { c, admin } = await staffedCommunity({ others: 1 });
     const [added] = await users(1);
     const res = await as(admin).add(c, added.toUpperCase());
-    expect(res.status).toBe(201);
-    expect(await memberRow(c, added)).toEqual({ role: 'member', status: 'active' });
-    expect(await count(c)).toBe(3);
+    expect(res.status).toBe(410);
+    expect(res.body.error).toBe('MEMBER_DIRECT_ADD_RETIRED');
+    expect(await memberRow(c, added)).toBeUndefined();
+    expect(await count(c)).toBe(2);
   });
 
   it('lets a moderator approve (role reset to member, counted) and reject (not counted)', async () => {

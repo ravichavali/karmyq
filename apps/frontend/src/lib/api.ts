@@ -230,8 +230,8 @@ export const communityService = {
   getMembers: (communityId: string) =>
     communityApi.get(`/communities/${communityId}/members`),
 
-  addMember: (communityId: string, data: { user_id: string; invited_by?: string; role?: string }) =>
-    communityApi.post(`/communities/${communityId}/members`, data),
+  // Staff direct-add (POST /communities/:id/members) was retired in Sprint 147 (BUG-107; 410): people join
+  // themselves or accept an invitation.
 
   // Staff change to someone else's membership: exactly one of role or status (Sprint 144 D1). The
   // caller is the JWT (ADR-064); the server ignores a legacy admin_user_id.

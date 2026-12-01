@@ -137,8 +137,6 @@ const as = (userId: string, claims: unknown[] = []) => ({
   accept: (code: unknown) => request(app).post('/invitations/accept').auth(tokenFor(userId, claims), { type: 'bearer' })
     .send({ invitation_code: code }),
   join: (c: string) => request(app).post(`/communities/${c}/join`).auth(tokenFor(userId), { type: 'bearer' }).send({}),
-  add: (c: string, user_id: string) => request(app).post(`/communities/${c}/members`)
-    .auth(tokenFor(userId), { type: 'bearer' }).send({ user_id }),
   put: (c: string, target: string, body: object) => request(app).put(`/communities/${c}/members/${target}`)
     .auth(tokenFor(userId), { type: 'bearer' }).send(body),
   del: (c: string, target: string) => request(app).delete(`/communities/${c}/members/${target}`)
@@ -782,7 +780,7 @@ describe('Sprint 145 last-slot capacity races across admission paths', () => {
 
   /**
    * Exactly one of two contenders is admitted at the last slot; stored count == active rows == cap. `success`
-   * is each contender's admitted status: a staff add answers 201 Created, every other admission path 200.
+   * is each contender's admitted status (200 for every supported path since Sprint 147 retired staff add's 201).
    */
   async function lastSlot(fire: Contenders, waits: Array<[string, number]> = [[MEMBER_INSERT, 2]],
     setup?: (c: string, a: string, b: string) => Promise<void>, success: [number, number] = [200, 200]) {
@@ -815,18 +813,9 @@ describe('Sprint 145 last-slot capacity races across admission paths', () => {
     await expectInvitationSettled(c, a, inviter, id, invitationWon);
   });
 
-  it('invitation versus staff add', async () => {
-    let id = '';
-    const { c, a, b, inviter, responses } = await lastSlot(async (c0, a0, b0, inv0, admin0) => {
-      const inv = await invite(inv0, c0);
-      id = inv.id;
-      return Promise.all([as(a0).accept(inv.code), as(admin0).add(c0, b0)]);
-    }, undefined, undefined, [200, 201]);
-    const invitationWon = responses[0].status === 200;
-    expect(await memberRow(c, invitationWon ? a : b)).toMatchObject({ status: 'active', role: 'member' });
-    expect(await memberRow(c, invitationWon ? b : a)).toBeUndefined();
-    await expectInvitationSettled(c, a, inviter, id, invitationWon);
-  });
+  // Sprint 147 (BUG-107): "invitation versus staff add" is gone. Staff direct-add is retired (410, no write), so it
+  // is no longer an admission path; its no-write proof is in sprint-144-staff-write-integrity and
+  // sprint-147-admission-consent.
 
   it('invitation versus staff approval of a different pending applicant (ordinary-member inviter)', async () => {
     let id = '';

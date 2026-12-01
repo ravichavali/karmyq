@@ -6,7 +6,7 @@ import { canSeeNonActiveMembers, shapeMemberRows } from '../utils/memberVisibili
 import { getLiveRole, LiveRole } from '../utils/liveRole';
 import { canSelfDepart, classifyExistingMembership, departureStatus } from '../utils/memberLifecycle';
 import { canonicalUuid } from '../utils/uuid';
-import { planStaffChange, validateStaffBody, Refusal, ROLES } from '../utils/staffTransitions';
+import { planStaffChange, validateStaffBody, Refusal } from '../utils/staffTransitions';
 import { assertWithinCapacity, CommunityFullError, COMMUNITY_FULL_MESSAGE } from '../database/memberCapacity';
 import {
   sendSuccess,
@@ -198,108 +198,18 @@ router.post('/:communityId/join', async (req: any, res: Response) => {
   }
 });
 
-// POST /communities/:communityId/members - Add member to community (join or invite)
-router.post('/:communityId/members', async (req: Request, res: Response) => {
-  try {
-    const { communityId } = req.params;
-    const { role = 'member' } = req.body;
-    // SECURITY (BUG-061, ADR-064): only an active admin may add members directly; the inviter
-    // is the verified JWT caller. Self-service joining goes through POST /:communityId/join,
-    // which applies the community's access policy.
-    const invited_by = (req as any).user?.userId;
-    if (!invited_by) {
-      return sendUnauthorized(res, 'Authentication required');
-    }
-
-    // Sprint 144 (BUG-104): canonical at parse, so every later comparison sees the DB's spelling.
-    const rawUserId = req.body?.user_id;
-    if (rawUserId === undefined || rawUserId === null || rawUserId === '') {
-      return sendValidationError(res, 'user_id is required');
-    }
-    const user_id = canonicalUuid(rawUserId);
-    if (!user_id) {
-      return sendValidationError(res, 'user_id must be a valid UUID');
-    }
-
-    if (!ROLES.includes(role)) {
-      return sendValidationError(res, 'Invalid role');
-    }
-
-    if ((await getLiveRole(communityId, invited_by)) !== 'admin') {
-      return sendForbidden(res, 'Only community admins can add members');
-    }
-
-    // Check if community exists and is not full
-    const communityResult = await query(
-      `SELECT id, max_members, current_members, status
-       FROM communities.communities
-       WHERE id = $1`,
-      [communityId]
-    );
-
-    if (communityResult.rowCount === 0) {
-      return sendNotFound(res, 'Community');
-    }
-
-    const community = communityResult.rows[0];
-
-    if (community.status !== 'active') {
-      return sendError(res, 'COMMUNITY_INACTIVE', 'Community is not active', 400);
-    }
-
-    // Friendly early refusal only; the post-check inside the transaction is authoritative.
-    if (community.current_members >= community.max_members) {
-      return sendError(res, 'COMMUNITY_FULL', COMMUNITY_FULL_MESSAGE, 400);
-    }
-
-    // Check if user is already a member
-    const existingMember = await query(
-      `SELECT id, status FROM communities.members
-       WHERE community_id = $1 AND user_id = $2`,
-      [communityId, user_id]
-    );
-
-    if (existingMember.rowCount && existingMember.rowCount > 0) {
-      return sendError(res, 'ALREADY_MEMBER', 'User is already a member of this community', 400);
-    }
-
-    // Decision 10 (BUG-107): staff direct-add stays a documented consent exception; it activates the
-    // user directly. ADR-106: the sync trigger counts the row; capacity is re-checked after it.
-    const member = await withTransaction(async (q) => {
-      const inserted = await q(
-        `INSERT INTO communities.members
-          (community_id, user_id, role, invited_by, status)
-        VALUES ($1, $2, $3, $4, 'active')
-        RETURNING *`,
-        [communityId, user_id, role, invited_by]
-      );
-      await assertWithinCapacity(q, String(communityId));
-      return inserted.rows[0];
-    });
-
-    // Publish event
-    await publishEvent('user_joined_community', {
-      community_id: communityId,
-      user_id,
-      invited_by,
-      role,
-    });
-
-    res.status(201).json({
-      success: true,
-      data: member,
-      message: 'Member added successfully',
-    });
-  } catch (error: any) {
-    if (error instanceof CommunityFullError) {
-      return sendError(res, 'COMMUNITY_FULL', COMMUNITY_FULL_MESSAGE, 400);
-    }
-    if (error.code === '23505' && error.constraint === 'members_community_id_user_id_key') {
-      return sendError(res, 'ALREADY_MEMBER', 'User is already a member of this community', 400);
-    }
-    (req as any).logger?.error('Error adding member', error instanceof Error ? error : new Error(String(error)), { service: 'community-service', endpoint: 'POST /:communityId/members' });
-    return sendInternalError(res, 'Failed to add member', error);
+// POST /communities/:communityId/members - RETIRED (Sprint 147, BUG-107).
+// Staff direct-add activated a person without their own action (ADR-106 decision 10's consent exception).
+// People now enter only through their own join request (POST /:communityId/join, then staff approval for a
+// private community) or invitation acceptance (social-graph POST /invitations/accept). Every authenticated
+// UUID caller gets 410, whatever the role, body or community path, and this handler runs no SQL, opens no
+// transaction and publishes no event.
+router.post('/:communityId/members', (req: Request, res: Response) => {
+  if (!canonicalUuid((req as any).user?.userId)) {
+    return sendUnauthorized(res, 'Authentication required');
   }
+  return sendError(res, 'MEMBER_DIRECT_ADD_RETIRED',
+    'Direct member addition is retired. Ask the person to join or accept an invitation.', 410);
 });
 
 // PUT /communities/:communityId/members/:userId - Staff change to someone else's membership

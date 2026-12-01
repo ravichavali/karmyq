@@ -43,6 +43,11 @@ This package's build excludes three `api/` files (`tsconfig.json` `exclude`, ADR
 they are the only allowlist entries in `tests/regression/sprint-131-workspace-declarations.test.ts`. That gate fails if they
 stop being violations, so delete an entry when its file is fixed or removed.
 
+**Sprint 147 (BUG-107):** the dormant `api/client.ts` no longer has `addCommunityMember`. Its endpoint,
+`POST /communities/:id/members`, now answers 410 `MEMBER_DIRECT_ADD_RETIRED`, and nothing called the method. The
+file still imports `axios`, so its declarations allowlist entry stays. The package's exports, `index.ts`,
+dependencies and build exclusions are unchanged.
+
 **⚠️ `normalizeRequestBody` (`middleware/bodyDefaults`) — mount it after `express.json()`.**
 body-parser 1 initialised `req.body` to `{}` on every request; body-parser 2 leaves it
 **`undefined`** unless a body was actually parsed. **76 handlers across 7 services** do
