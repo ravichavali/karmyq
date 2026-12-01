@@ -5,6 +5,17 @@
 
 ## Recent Changes
 
+- **2026-12-01 (Sprint 147, BUG-107 fixed; pending deploy; ADR-106 decision 10 retired):** staff direct-add
+  (`POST /communities/:communityId/members`) is retired. It is an authenticated 410 `MEMBER_DIRECT_ADD_RETIRED`
+  tombstone with no SQL, transaction or event (contract under the endpoint). People join through their own join
+  request or invitation acceptance. The admitting paths that re-check capacity are now join to active (including a
+  `left` rejoin), PUT approve, the duplicate-create join and social-graph's invitation acceptance. `ROLES` in
+  `utils/staffTransitions.ts` serves staff PUT validation only. The unused web `communityService.addMember` and the
+  dormant shared `addCommunityMember` were removed. Test fixtures enroll by invitation acceptance
+  (`tests/fixtures/index.ts`). The Sprint 145 last-slot races drop the staff-add pair and now run both winner orders
+  per supported pair (`tests/helpers/admissionOrder.ts`). Mentions of "staff add" in the Sprint 144 entry below are
+  historical.
+
 - **2026-11-23 (Sprint 145, BUG-108 fixed; deployed in v11.118.0 on 2026-11-24; ADR-062 amended):** the duplicate-create
   join of an existing public community (`POST /communities`) answered `joined: true` even when its
   `ON CONFLICT DO NOTHING` had not admitted anyone: a pending applicant, a blocked member, a NULL/unknown row. It also
@@ -840,27 +851,24 @@ last free slot gets 400 `COMMUNITY_FULL` and rolls back. The pre-write full chec
 **Events Published:** `user_joined_community` (public) or `join_request_created` (private)
 
 ### POST /communities/:communityId/members
-Add a member directly (**active community admin only**, BUG-061). `invited_by` is always the JWT
-caller; `role` must be `member` (default), `moderator` or `admin`. Non-admin callers get `403`;
-self-service joining is `POST /communities/:communityId/join`, which applies the access policy.
+**Retired (Sprint 147, BUG-107): every authenticated caller gets 410 and nobody is added.**
+Staff direct-add used to activate a person with no action of their own (ADR-106 decision 10, now withdrawn). It is
+now an authenticated tombstone. Every caller with a UUID JWT `userId` gets **410**
+`MEMBER_DIRECT_ADD_RETIRED`: `"Direct member addition is retired. Ask the person to join or accept an
+invitation."`. That holds for admins and outsiders alike, and for any body (even an admin role, a JSON array or a
+malformed `user_id`) and any community path (malformed included). The handler runs **no SQL, no transaction and
+publishes no event**: no membership, count, attribution or `user_joined_community`. A missing or non-UUID caller is
+401 `UNAUTHORIZED`. People enter through `POST /communities/:communityId/join` (staff approve private requests),
+social-graph invitation acceptance, or a duplicate-create join.
 
-**Request:**
-```json
-{
-  "user_id": "uuid",
-  "role": "member"
-}
-```
+Before Sprint 147: admin-only (BUG-061), `invited_by` from the JWT, canonical `user_id`, one transaction with the
+capacity post-check, 201 and `user_joined_community` (historical).
 
-`user_id` is canonicalized (400 `VALIDATION_ERROR` when missing or malformed, before any SQL). The insert and the
-capacity post-check run in one transaction; the ADR-106 trigger counts the row. Errors use ADR-074 codes:
-404 `NOT_FOUND`, 400 `COMMUNITY_INACTIVE` / `COMMUNITY_FULL` / `ALREADY_MEMBER`, 500 `INTERNAL_ERROR` (no raw
-detail). **Documented consent exception (decision 10, BUG-107):** this route activates a user directly, without
-their action. It is admin-only and API-only (no web, mobile or simulation caller).
+**Implementation:** `src/routes/members.ts` — `POST /:communityId/members`. Tests:
+`tests/regression/sprint-147-direct-add-retired.test.ts`, the Sprint 132/144 regressions (through the production
+app), and root `tests/integration/sprint-147-admission-consent.integration.test.ts`.
 
-**Implementation:** `src/routes/members.ts` — `POST /:communityId/members`
-
-**Events Published:** `user_joined_community`
+**Events Published:** none (retired).
 
 ### PUT /communities/:communityId/members/:userId
 A staff change to someone else's membership, as the verified JWT caller (Sprint 144: BUG-104, BUG-105, decision 8).

@@ -171,7 +171,7 @@
         {
           "method": "POST",
           "path": "/communities/:communityId/members",
-          "description": "Active admin adds a user directly as an active member (BUG-061; documented consent exception, decision 10, BUG-107). Canonical body user_id; one transaction with the capacity post-check; ADR-074 errors (NOT_FOUND, COMMUNITY_INACTIVE, COMMUNITY_FULL, ALREADY_MEMBER, INTERNAL_ERROR)."
+          "description": "RETIRED (Sprint 147, BUG-107; ADR-106 decision 10 withdrawn). Authenticated tombstone: every UUID caller (admin or not, any body or community path) gets 410 MEMBER_DIRECT_ADD_RETIRED, 'Direct member addition is retired. Ask the person to join or accept an invitation.'; the handler runs no SQL, opens no transaction and publishes no event. Missing/non-UUID caller: 401 UNAUTHORIZED. People join through their own join request or invitation acceptance."
         },
         {
           "method": "GET",
@@ -1016,7 +1016,7 @@
         {
           "method": "POST",
           "path": "/invitations/generate",
-          "description": "Generate a new invitation code for current user."
+          "description": "Generate an invitation code (Sprint 147, BUG-109). Community: explicit non-empty X-Community-ID, else the JWT currentCommunityId hint (an absent or empty header uses the hint); a non-empty malformed header (including comma-joined duplicates) is 400 VALIDATION_ERROR even with a valid hint; no usable context is 400; no platform fallback. One transaction on one client: share-lock the caller's ACTIVE membership row in that community (absent lock = 403 FORBIDDEN), read the live role on that client (ADR-102; claims and other communities never authorize; any active role incl. NULL, public or private), read the name, auth.generate_invitation_code, INSERT ... ON CONFLICT (invitation_code) DO NOTHING (at most 3 attempts, then 503 ADMISSION_RETRY; a colliding code is never reused), one total_invitations_sent increment, COMMIT. 200 {code,url,created_at,expires_at:null} only after commit; a full community still generates (no slot reserved). 401 non-UUID caller; 403 outsider/stale/deleted caller (no missing-user 404); 503 ADMISSION_RETRY on 40P01/40001; opaque 500 INTERNAL_ERROR with the cause logged. Publishes no event."
         },
         {
           "method": "POST",
