@@ -7,7 +7,9 @@
  * pinned decode-uri-component 0.5.1 (GHSA-qr28-fpjm-wq7f, high). Sprint 135 raised the minimatch
  * floor to 11.0.1 (GHSA-g3hv-75wg-m249) and added a glob 14.0.2 floor (GHSA-3g3m-2fjr-6pw4), with
  * one exempt subtree, babel-plugin-module-resolver on glob 9 + minimatch 10. Sprint 136 removed that
- * plugin, so no copy of either is exempt any more (see below).
+ * plugin, so no copy of either is exempt any more (see below). Sprint 147 Task 0 (advisories published
+ * 2026-11-28 to 2026-12-01) moved engine.io to 6.6.13, every ws copy to its line's patched release, minimatch
+ * to 11.0.10 and cross-spawn to 7.1.2 (ADR-059, Sprint 147 amendment).
  */
 import semver from 'semver';
 import { read } from './helpers/workspaces';
@@ -28,7 +30,8 @@ const lockedCopies = (name: string): [string, string][] =>
 describe('D9 security override pins', () => {
   it.each([
     ['brace-expansion', '5.0.12'],
-    ['engine.io', '6.6.10'],
+    // GHSA-v775-f652-7rv6 (high): engine.io < 6.6.12; GHSA-c8pq-854x-25q2 (high, repository advisory): < 6.6.13.
+    ['engine.io', '6.6.13'],
     ['undici', '7.30.1'],
     // 0.5.1 is the only patched release and is ESM-only: query-string@7 (expo-router) require()s it and gets
     // { default } instead of a function. Accepted until the mobile sprint; see docs/IDEAS.md 2026-10-29.
@@ -47,12 +50,14 @@ describe('D9 security override pins', () => {
   // patched. The audit gate blocks only high and critical, so it would not catch a moderate (ip-address,
   // fast-uri) sliding back. Sprint 140 raised node-forge to 1.4.3, the first release patching GHSA-j8rw-jp99-435v,
   // GHSA-6cv4-p8m7-4r25, GHSA-w4xr-hqv8-ch44 (moderate) and GHSA-6889-vf6x-f3g5 (low), Dependabot #181-#184.
+  // Sprint 147 raised minimatch to 11.0.10: GHSA-cf2h-pxjq-68xw (high, fixed in 11.0.7), GHSA-c859-jr93-m5j4 and
+  // GHSA-hqmv-qgp3-jx75 (moderate, fixed in 11.0.8) and GHSA-3924-r96c-gp9w (low, fixed in 11.0.10).
   it.each([
     ['node-forge', '1.4.3'],
     ['ip-address', '10.7.4'],
     ['fast-uri', '4.2.3'],
     ['glob', '14.0.2'],
-    ['minimatch', '11.0.1'],
+    ['minimatch', '11.0.10'],
   ])('%s floor override and every locked copy stay on a patched version', (name, patched) => {
     // A renamed key (say, a "<name>@<x" selector) must fail here, not as a TypeError from semver.
     expect(pkg.overrides).toHaveProperty([name]);
@@ -71,7 +76,35 @@ describe('D9 security override pins', () => {
     expect(Object.keys(lock.packages).filter((path) => path.includes('babel-plugin-module-resolver'))).toEqual([]);
   });
 
-  it('keeps the engine.io ws override alongside its own version', () => {
-    expect(semver.gte(pkg.overrides['engine.io'].ws, '8.21.0')).toBe(true);
+  // engine.io-client and socket.io-adapter declare ws ~8.20.1, below the patched 8.23.0, so each carries an exact scoped
+  // ws pin (engine.io 6.6.13 declares ^8.23.0, and keeps its pin alongside its own version). The pins must be patched
+  // and must name the hoisted copy they resolve to.
+  it.each(['engine.io', 'engine.io-client', 'socket.io-adapter'])(
+    'pins %s to the patched hoisted ws copy (GHSA-37g9-w4hg-h9qr)',
+    (parent) => {
+      const pin = pkg.overrides[parent].ws;
+      expect(semver.gte(pin, '8.23.0')).toBe(true);
+      expect(lock.packages['node_modules/ws'].version).toBe(pin);
+    },
+  );
+
+  // Packages fixed by moving lock nodes alone: every dependent's declared range already admits the patched release,
+  // so there is no override to hold them. Each advisory patches several release lines, so every copy (nested,
+  // extraneous or hoisted) must be on a listed line and at or above that line's first patched version. A copy on an
+  // unlisted line fails until someone checks the advisories for it.
+  it.each([
+    // GHSA-ghv9-86vm-4v8m (critical): 7.x < 7.1.0, 6.x < 6.0.7; GHSA-w3gc-668g-rf8f (high, repository advisory):
+    // 7.x < 7.1.1, 6.x < 6.0.8, nothing below 6 patched. The lock carries 7.1.2, which also fixes a 7.1.0 regression.
+    ['cross-spawn', { 6: '6.0.8', 7: '7.1.1' }],
+    // GHSA-37g9-w4hg-h9qr (high): < 5.2.8, 6.x < 6.2.7, 7.x < 7.5.14, 8.x < 8.23.0.
+    ['ws', { 5: '5.2.8', 6: '6.2.7', 7: '7.5.14', 8: '8.23.0' }],
+  ] as [string, Record<number, string>][])('every locked %s copy is on a patched release of its line', (name, patchedByMajor) => {
+    const copies = lockedCopies(name);
+    expect(copies).not.toEqual([]);
+    const unpatched = copies.filter(([, version]) => {
+      const patched = patchedByMajor[semver.major(version)];
+      return patched === undefined || semver.lt(version, patched);
+    });
+    expect(unpatched).toEqual([]);
   });
 });
