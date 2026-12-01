@@ -2,8 +2,9 @@
 
 **Date**: 2026-12-01
 **Status**: Execution started 2026-12-01. The maintainer approved the design and gave the Task 0 dependency-lane
-yes; Claude holds the development lane. Task 0 (bundled security fix) is in progress; the audit is red until it
-lands. No push, PR, version bump, merge or demo operation is authorized.
+yes; Claude holds the development lane. **Task 0 (bundled security fix) is COMPLETE at `02fc15bc`** (local, not
+pushed): audit 0 critical / 0 high. Executor stopped for the maintainer's go before Task 1. No push, PR, version
+bump, merge or demo operation is authorized.
 Goal: close BUG-109 generation authorization and BUG-107 direct-add consent, and prove both winner
 orders of the supported Sprint 145 last-slot races.
 
@@ -41,19 +42,23 @@ rides with the next product PR (never a docs-only master push). No Sprint 147 pr
    decisions. It assigns no release resources (version, merge slot, new ADR number, demo operations).
 3. Recheck `gh run list --workflow expo-sdk-drift.yml --limit 3`. Run `46503746383` on `d9ae85ac` passed;
    the 2026-12-01 scheduled run was not listed at planning. If a later run is red, inspect its named rows first.
-4. After maintainer design approval and the separate dependency-lane yes, a fresh execution chat opens the plan
-   and invokes `superpowers:executing-plans` (or `superpowers:subagent-driven-development` under serial editor
-   ownership), starting with **Task 0** before product Task 1. There is no `/execute-plan` command. Confirm that
-   the bundled PR can merge by **2026-12-07 18:56:43 PT (PST; 2026-12-08T02:56:43Z)**; otherwise return sequencing to the maintainer.
+4. **Task 0 DONE at `02fc15bc` (2026-12-01).** With the maintainer's go, the executor continues with product
+   **Task 1** via `superpowers:executing-plans` (ledger above). Before more product work, re-run
+   `npm audit --package-lock-only --audit-level=high` and `node scripts/audit-exemptions.js` (advisories publish
+   mid-flight) and re-read the three upstream repository advisory lists named in ADR-059's Sprint 147 amendment.
+   The bundled PR must merge by **2026-12-07 18:56:43 PT (PST; 2026-12-08T02:56:43Z)**; otherwise return
+   sequencing to the maintainer.
 5. Execution checkpoints: at most three tasks, and before a long suite/review, commit and update task state,
    actual SHA/evidence and what is being awaited here. The next executor reads this handoff, not inferred git history.
    Separately, reassess/report SLA risk **after Task 4 or by 2026-12-04 12:00 PT, whichever comes first**, and
    sooner if the schedule slips. Catch up on a due checkpoint at session resume. If timely merge is at risk,
    pause product work and ask the maintainer whether to split the security fix out; record the forecast/decision.
 
-**Next unchecked task**: **Task 0** — bundled dependency security fix (cross-spawn critical + seven highs), the
-first implementation commit. Design approval and the Task 0 dependency-lane yes are recorded below. Push, PR,
-version bump, merge and demo operations remain unauthorized; the executor stops after Task 0 for the maintainer's go.
+**Next unchecked task**: **Task 1** (reconcile the branch and write generation tests first), **after the
+maintainer's go**. Task 0 is done at `02fc15bc`; see *Task 0 checkpoint* below. Also pending the maintainer: the
+residual moderate/low decision (due 2026-12-15) in Blockers and decisions. Push, PR, version bump, merge and demo
+operations remain unauthorized. Execution ledger (git-ignored, machine-local):
+`.superpowers/sdd/2026-12-01-sprint-147-admission-consent/progress.md`; this handoff is the portable record.
 
 ## Blockers and decisions
 
@@ -85,8 +90,13 @@ version bump, merge and demo operations remain unauthorized; the executor stops 
   status, remaining product/CI/review/approval work, forecast merge time and uncertainty to the maintainer and
   record them here. Check at every session resume for a due checkpoint, or earlier if the forecast worsens.
   If timely merge is at risk, pause product work for the maintainer's decision on splitting out the fix.
-- **Pending**: execution tasks **0–11** are all unchecked; Task 0 is next (design approval and the Task 0
-  dependency-lane yes were given 2026-12-01, above).
+- **Pending**: Task 0 complete at `02fc15bc`; tasks **1–11** unchecked; Task 1 waits for the maintainer's go.
+- **Decision needed (maintainer; SLA 2026-12-15)**: three more advisories published 2026-12-01 sit below the
+  ADR-059 gate and outside the Task 0 authorization, each with a fix available: `glob` GHSA-qxr8-q827-836c
+  (moderate, 13.0.5–14.0.5 → 14.0.6; lock 14.0.3 via jest), `terser` GHSA-6jpm-p5cq-9q44 (moderate, < 5.51.3; lock
+  5.48.0), `node-forge` GHSA-w73w-hhm4-q25p (low, <= 1.4.3 → 1.4.4; lock 1.4.3). Earliest due
+  2026-12-15T01:39:39Z (glob). Options: bundle into this PR as a second dependency commit (needs a dependency-lane
+  yes), or a separate change before 12-15. Not started.
 - **Decision (2026-12-01, maintainer)**: "Authorize a local planning-only commit with the failed audit recorded;
   dependency work remains unauthorized." This exception covers this local planning checkpoint only, with normal
   commit hooks; it authorizes no push, product implementation, dependency fix, weakened gate, merge or deploy.
@@ -123,6 +133,56 @@ version bump, merge and demo operations remain unauthorized; the executor stops 
   merge got its own "Yes, admin merge". Neither carries over to the next PR.
 - **Decision (Sprint 145, 2026-11-23)**: D1 an active invitee gets a no-write 200; D2 an invitation promotes a pending
   applicant; D3 any live active member may admit someone to a private community. Shipped; do not re-debate.
+
+## Task 0 checkpoint (2026-12-01, Claude, Windows box)
+
+**Commit `02fc15bc`** (`fix(security): Sprint 147 Task 0 …`), parent `dce336d0` (handoff decision record), on
+`agent/claude/sprint-147-planning`; normal hooks ran (feedback-loop advisory only). Not pushed. Files:
+`package.json` (4 override values), `package-lock.json` (9 nodes spliced, 1 extraneous node removed),
+`tests/regression/sprint-131-d9-security-overrides.test.ts`, `docs/adr/ADR-059-dependency-security-gate.md`
+(Sprint 147 amendment, the full record), `docs/adr/README.md`, and the regenerated landing
+`concepts/adr-059-dependency-security-gate.json`.
+
+| Package | Lock before → after | Why that version |
+|---|---|---|
+| `cross-spawn` | 7.0.6 → 7.1.2 | GHSA-ghv9 (critical) + repository GHSA-w3gc (high, < 7.1.1, not yet in the global DB); 7.1.2 fixes a 7.1.0 Windows regression |
+| `engine.io` | 6.6.11 → 6.6.13 | GHSA-v775 (high) + repository GHSA-c8pq (high, < 6.6.13, not yet in the global DB) |
+| `ws` | 8.21.0 → 8.23.0 hoisted; four 7.x copies → 7.5.14; extraneous mobile `@expo/cli` copy (8.21.1) removed | GHSA-37g9 (high) |
+| `minimatch` (+ `@isaacs/nonrecursive-glob-match` 1.0.3 → 1.1.0) | 11.0.3 → 11.0.10 | GHSA-cf2h (high), two moderates, repository GHSA-3924 (low) |
+
+Overrides: `engine.io` `.` → 6.6.13; scoped `ws` under `engine.io`/`engine.io-client`/`socket.io-adapter` →
+8.23.0; `minimatch` floor → `>=11.0.10`. Preserved: the `@expo/cli` zod guard, 26 `libc` nodes, 129 `os`/`cpu`
+nodes; no root dependency, exemption or registry change.
+
+| Check (all at the Task 0 working tree, committed unchanged as `02fc15bc`) | Result |
+|---|---|
+| CI npm version, from run 46490276078 "Environment details" (all 5 jobs) | **npm 11.19.1**, Node 24.22.3 (local Node 24.11.1; PATH npm 10.8.2 unused for proof) |
+| `npm audit --package-lock-only --json` before / after | exit 1 / exit 1: 1C 7H 10M 1L → **0C 0H** 10M 1L (residual moderates/low only) |
+| `node scripts/audit-exemptions.js` | **exit 0**, "ADR-059 gate clean: 0 high/critical" |
+| Reference: scratch copy of all workspace manifests + lock, `npx -y npm@11.19.1 update cross-spawn engine.io ws minimatch @isaacs/nonrecursive-glob-match --package-lock-only` | exit 0; vs base: 0 added/removed, 0 key-order changes, 10 nodes changed = the 9 targets + `deepmerge` `dev` flag (not taken) |
+| Registry parity (`npm view <pkg>@<ver> --json`, map fields sorted) on the 9 spliced nodes; negative control on a tampered copy | 9/9 OK, exit 0; tampered → MISMATCH, exit 1 |
+| `npx -y npm@11.19.1 ls --all --package-lock-only` HEAD vs working tree (scratch copies) | both exit 1 with identical problem lists (64 lines; pre-existing UNMET optional/peer + invalid `color-string`/`ms`/`picomatch`/`@emnapi/*`); targeted `npm ls` of the 9 packages: same tree shape (87 lines), only target versions move |
+| `npx -y npm@11.19.1 ci` from `C:\` cwd (a first run from a lowercase `c:\` cwd also exited 0 and was superseded) | **exit 0**, 1699 added, ~4 min; lock/manifest sha256 unchanged after |
+| Installed tree: `npm ls --all` (actual) | exit 1: only the known `color-string`, `ms`, `picomatch` invalid + `@react-native/metro-config` missing; target versions verified on disk |
+| d9 test RED: HEAD manifest+lock (backed up, restored, sha256 verified) | **7 failed** / 9 passed (the seven new/raised cases) |
+| GREEN: d9 + sprint-75 + sprint-123 + sprint-128 + workspace-declarations + dependabot-security-only, `--no-cache` | exit 0, 6 suites / 124 tests; re-run by `task-done` at `02fc15bc`: same |
+| `npm run type-check` for shared, auth, community, messaging, mobile (CI's Lint & Type Check set) | all exit 0 |
+| `node scripts/expo-divergences.js` | exit 0 (2 registered jest divergences) |
+| `npx turbo run test --force` (unit + regression, all workspaces), 22:32–22:41Z | **exit 0**, 27/27 tasks, **0 cached**, 9m0.7s; 397 suites / 5039 tests passed, 0 failed (8 skipped, 6 todo pre-existing) |
+| `npm run analyze:services` | exit 0; `dependency-graph.md`/`impact-analysis.md`/`version-drift.md` unchanged (service graph has no npm versions) |
+| `cd apps/landing && npm run generate-docs` | exit 0; kept `adr-059` JSON; reverted `architecture.json`/`build.json` metadata and `adr-010` (CR-only, 107 escapes) after the last test run |
+| `npm run feedback:check` (staged) | ADR README index (done); status unchanged (Implemented) |
+
+**Limitations.** Windows only; no CI run, because nothing is pushed. The integration tier was not run (no local
+DB), and `posttest`/TDD promotion did not run (`ignore-scripts`). Actual-tree `npm ls` has no before-image: only
+lock-only before/after was compared. Behavioural checks for the Windows `cmd.exe` changes in cross-spawn 7.1.x
+were limited to the suites above. The three repository advisories were absent from the global DB at check time
+(`gh api /advisories/<id>` 404; `?affects=` empty, with a positive control that returned hits for old versions).
+No `/simplify`, `/code-review` or `/security-review` has run yet (Task 9 covers the branch).
+
+**SLA risk checkpoint**: not yet due (after Task 4 or 2026-12-04 12:00 PT). Task 0 ran from the decision commit
+`dce336d0` (14:05:36 PT) to `02fc15bc` (14:42:01 PT) on 12-01. Tasks 1–11, CI-only integration proof, review and
+approval remain.
 
 ## Planning verification and task status
 
@@ -243,6 +303,10 @@ dependency edit, push or new resource authorization is claimed.
   zod case and adding an ADR-059 note, with a dependency-lane yes. Any bump that brings a runtime `zod ^3` back
   needs the Sprint 134 consumer check, and adding `expo-mcp` means checking its `zod`. A d9 tripwire (fail if the
   lock's `@expo/cli` gains a `zod` dependency) is an option.
+- **Lock observations (Sprint 147 Task 0, not acted on).** npm 11.19.1's `update` reference re-flags
+  `node_modules/deepmerge` as `dev: true` (master's lock has no flag), so master's lock is not byte-for-byte what npm
+  writes there. Two extraneous lock nodes remain: the nested `globals` 16.4.0 under each app's `eslint-config-next`.
+  Neither carries an advisory.
 - **Committed drift-splice tool (Sprint 146 /simplify).** Every Expo drift sprint (S131, S134, S146) re-types the
   closure, reverse-scan, splice and diff scripts from plan text. A committed, tested `scripts/` tool would end that.
 - **`edgesOut` cwd gotcha (Sprint 146 /simplify).** Plain `npm ls --all` crashes from a lowercase `c:\` cwd and
