@@ -1,8 +1,8 @@
 # Sprint 147 — Admission authority and consent — Planning handoff
 
 **Date**: 2026-12-01
-**Status**: Sprint 147 spec and plan drafted; final check red, local planning-only commit explicitly authorized
-with that failure recorded. Independent Codex review and maintainer design approval precede execution.
+**Status**: Claude's read-only review of `1a7ddfc1` has been addressed in the spec and plan; maintainer design
+approval is next. The audit remains red. This is a planning revision only; no execution, dependency edits or push.
 Goal: close BUG-109 generation authorization and BUG-107 direct-add consent, and prove both winner
 orders of the supported Sprint 145 last-slot races.
 
@@ -15,8 +15,8 @@ rides with the next product PR (never a docs-only master push). No Sprint 147 pr
 |---|---|
 | **Branch** | `agent/claude/sprint-147-planning`, cut from `origin/master` `d9ae85ac` (fetched 2026-11-30) |
 | **Base** | `origin/master` `d9ae85ac` = Sprint 146, [PR #343](https://github.com/ravichavali/karmyq/pull/343), v11.119.0 |
-| **Active editor** | Codex (Sprint 147 planning, 2026-12-01), taking over the clean shared Windows tree at `6c5b0a66`; one editor at a time |
-| **Reviewer role** | A separate fresh Codex reviewer session, as requested by the maintainer; the planning author's self-audit does not count as this review |
+| **Active editor** | Codex (Sprint 147 review response, 2026-12-01), taking over the clean shared Windows tree at `1a7ddfc1`; one editor at a time |
+| **Reviewer role** | Claude independently reviewed `1a7ddfc1` read-only; findings and resolutions are below. Maintainer design approval is next |
 | **Owned paths** | Planning: this handoff and the Sprint 147 spec/plan below. Retained Sprint 146 record: archive + BUG-110 status from `6c5b0a66`. Future implementation paths are enumerated in the plan; no other editor is assigned here |
 | **Shared resources needed** | None allocated. The next sprint's version, merge slot, any ADR number, dependency work and demo-data operations each need their own maintainer yes |
 
@@ -35,33 +35,47 @@ rides with the next product PR (never a docs-only master push). No Sprint 147 pr
    master was `d9ae85ac` at planning. Reuse `agent/claude/sprint-147-planning`; never rebase.
    **Planning checkpoint**: the maintainer authorized a local planning-only commit despite the recorded failed
    check; retain normal git hooks. Dependency work remains unauthorized. Confirm the committed planning head
-   with `git rev-parse HEAD` and the clean tree before reviewer takeover.
-2. **Codex reviewer (read-only)**: read the spec and plan linked above, review the full branch diff and retain the
-   Sprint 146 record. Return source-verified findings; do not edit or execute the plan. Report a moved master to
-   the author for a merge commit before execution; a read-only reviewer does not perform that merge.
+   with `git rev-parse HEAD` and the clean tree before role takeover.
+2. **Maintainer design approval (next)**: read the revised spec/plan and review-resolution table below. Claude
+   reviewed `1a7ddfc1`; this revision addresses findings 3–8 and records the decisions on 1–2. Approve the design
+   before execution, including the explicit empty-header rule and bounded collision retry. This is not an
+   execution prompt and assigns no dependency lane or release resources.
 3. Recheck `gh run list --workflow expo-sdk-drift.yml --limit 3`. Run `46503746383` on `d9ae85ac` passed;
    the 2026-12-01 scheduled run was not listed at planning. If a later run is red, inspect its named rows first.
-4. After independent review, author resolution and maintainer design approval, a fresh execution chat opens the
-   plan and invokes `superpowers:executing-plans` (or `superpowers:subagent-driven-development` under serial editor
-   ownership). There is no `/execute-plan` command. No product implementation in the planning/review chat.
+4. After maintainer design approval and the separate dependency-lane yes, a fresh execution chat opens the plan
+   and invokes `superpowers:executing-plans` (or `superpowers:subagent-driven-development` under serial editor
+   ownership), starting with **Task 0** before product Task 1. There is no `/execute-plan` command. Confirm that
+   the bundled PR can merge by 2026-12-08 within each advisory's SLA; otherwise return sequencing to the maintainer.
 5. Execution checkpoints: at most three tasks, and before a long suite/review, commit and update task state,
    actual SHA/evidence and what is being awaited here. The next executor reads this handoff, not inferred git history.
 
-**Next unchecked task**: independent read-only Codex spec/plan review, then maintainer design approval.
-Do not execute the product plan or dependency fixes yet; the red audit is an unresolved execution/release concern.
+**Next unchecked task**: maintainer design approval of the revised spec and plan. Execution, dependency edits
+and push remain unauthorized in this session; a future executor also needs the dependency-lane yes for Task 0.
 
 ## Blockers and decisions
 
-- **Pending**: independent spec/plan review and maintainer design approval; implementation tasks 1–11 are unchecked.
+- **Decision (2026-12-01, maintainer; Claude review finding 1)**: bundle the dependency security fix as
+  **Task 0 and the first implementation commit on this branch**, provided the product PR can merge by
+  **2026-12-08**. This selects the sequence only: no dependency edits or product execution in this review-response
+  session. Before execution, require maintainer design approval and an explicit dependency-lane assignment/yes;
+  if the December 8 merge condition cannot be met, stop and return sequencing to the maintainer rather than
+  silently choosing a separate PR. No version, merge slot, new ADR number or demo operation is allocated.
+  GitHub advisory API publication timestamps were verified for the four direct critical/high GHSAs named below:
+  all are 2026-12-01 UTC. The earliest, engine.io at 02:56:43Z, reaches seven days at 2026-12-08T02:56:43Z
+  (**December 7 at 6:56:43 p.m. America/Los_Angeles**). Honor that timestamp; the December 8 condition does not
+  extend the standing SLA. API reads did not research or select dependency versions.
+- **Pending**: maintainer design approval and dependency-lane yes; execution tasks **0–11** are all unchecked.
 - **Decision (2026-12-01, maintainer)**: "Authorize a local planning-only commit with the failed audit recorded;
   dependency work remains unauthorized." This exception covers this local planning checkpoint only, with normal
   commit hooks; it authorizes no push, product implementation, dependency fix, weakened gate, merge or deploy.
 - **Blocker (2026-12-01)**: final planning `/pre-commit-check` exited 1. Its `npm test` run reported 26 successful
   tasks (cached), 1 failed task (`@karmyq/tests#test`, uncached), elapsed 8m37.934s. The retained diagnostic root run
   reproduces dependency-audit failures in `sprint-75-security-gate.test.ts` and
-  `sprint-123-audit-exemption-gate.test.ts`. Diagnostic `npm test --workspace=tests` exited 1: unit 10 suites /
-  101 tests passed; regression 5 failed / 45 passed suites, 34 failed / 1064 passed tests (50 suites / 1098 tests).
-  It ran uncached at parent `6c5b0a66` with the planning WIP, not a clean final planning commit; no reuse as green evidence.
+  `sprint-123-audit-exemption-gate.test.ts`. **The project red baseline is the dependency audit only**
+  (Claude review finding 2, 2026-12-01). Claude reports the three unchanged fixture suites **not reproduced in
+  Git Bash** at `1a7ddfc1`: 3 suites / 45 tests, exit 0. The earlier PowerShell diagnostic's
+  shell/temp-path and hook-fixture errors are local verification limitations, not additional project-baseline
+  defects or proposed Sprint 147 work. No fixture test pass is inferred from this correction.
   A direct read-only `npm audit --package-lock-only --json` exited 1 and reported 1 critical, 7 high, 10 moderate,
   1 low (19 total). Critical: `cross-spawn`, [GHSA-ghv9-86vm-4v8m](https://github.com/advisories/GHSA-ghv9-86vm-4v8m).
   High direct findings include `engine.io` GHSA-v775-f652-7rv6, `minimatch` GHSA-cf2h-pxjq-68xw, and `ws`
@@ -69,17 +83,11 @@ Do not execute the product plan or dependency fixes yet; the red audit is an unr
   lockfile, not a researched remediation or an approved dependency task. No exemption or dependency was edited.
   Maintainer authorization is required for dependency work. The planning-only local commit exception above
   permits saving these artifacts; it does not clear the failed checks. Nothing is pushed.
-- **Diagnostic limitations (2026-12-01)**: the direct root diagnostic also reports
-  `sprint-122-adr-060-code-scanning-gate.test.ts` failures where bash cannot open a Windows temp path
-  (`C:Users...gate.sh`, backslashes lost), and `sprint-139-prepush-tdd-report.test.ts` failures running fixture
-  `sh.exe scripts/install-hooks.sh`. The fifth failed suite, `sprint-123-git-hooks-installed.test.ts`, reports
-  missing `basename`/`tr` in that fixture shell. These are additional observed failures, not dismissed checks or fixes.
-  They were not debugged or changed in this planning-only session; no full-suite green claim is made.
 - **Decision (2026-12-01, maintainer)**: plan all three goals proposed in the scope question: BUG-109,
   BUG-107 and deterministic last-slot winner orders. For BUG-107: retire direct-add with 410 and migrate fixtures
   and race coverage to supported admission paths. Pending-only direct-add and a replacement invitation endpoint
   were not selected. Generation's exact errors/transaction and test barrier design are planner proposals for review.
-- **Live checks (2026-12-01)**: clean branch `agent/claude/sprint-147-planning` at `6c5b0a66`; fetched
+- **Live checks (2026-12-01, review response)**: clean branch `agent/claude/sprint-147-planning` at `1a7ddfc1`; fetched
   `origin/master` remains `d9ae85ac` (no merge needed); `gh pr list` returned no open PRs.
 - **Drift re-check (2026-12-01)**: `gh run list --workflow expo-sdk-drift.yml --limit 3` returned
   [46503746383](https://github.com/ravichavali/karmyq/actions/runs/46503746383) as latest, success,
@@ -96,13 +104,13 @@ Do not execute the product plan or dependency fixes yet; the red audit is an unr
 
 ## Planning verification and task status
 
-- Spec + 11-task plan drafted; no implementation, dependency edit, version allocation, new ADR number,
-  demo operation, push, PR, merge or deploy performed by this planning session.
+- Spec + 12-task plan (0–11) revised; no implementation, dependency edit, version allocation, new ADR number,
+  demo operation, push, PR, merge or deploy performed by this planning/review-response session.
 - Fresh-context self-audit at base `6c5b0a66` plus the planning working diff: **2 findings fixed** — include the
   dormant shared direct-add wrapper in retirement scope, and reconcile the claim gate's derived helper-name
   expectation for generation. Verified at `packages/shared/api/client.ts:143` and
   `tests/regression/sprint-134-pr-k-claim-gate.test.ts:166`, `:272`. Read-only builder check found no further
-  maintainer decision needed. This audit is not the requested independent Codex review.
+  maintainer decision needed at that initial draft. This historical self-audit is distinct from Claude's later review.
 - Author self-check also corrected citation offsets and the CI-only DB ordering (`ci.yml:3`): unavailable local
   DB proof stays owed through PR creation, then required exact-head integration CI must close it before merge.
 - Planning verification: source citations re-opened; spec/plan/handoff critical notes checked for equality;
@@ -110,6 +118,46 @@ Do not execute the product plan or dependency fixes yet; the red audit is an unr
   staged tree `bfb2f4859c0267092c60d871443028ef1b89a159`; this blocker/evidence note was added afterward.
   Local diagnostic logs: `%TEMP%/karmyq-sprint-147-root-tests.log`, `%TEMP%/karmyq-sprint-147-audit.json` (machine-local;
   the findings above are the portable record). No Sprint 147 implementation or integration result is claimed.
+- Historical PowerShell diagnostic at parent `6c5b0a66` plus planning WIP: `npm test --workspace=tests` exited 1,
+  unit 10 suites / 101 tests passed; regression 5 failed / 45 passed suites, 34 failed / 1064 passed tests.
+  Three failed suites involved local shell/temp-path or missing shell-tool errors (CodeQL fixture, pre-push TDD
+  report fixture, hook-installation fixture). These results are retained for provenance only, excluded from the
+  project red baseline per finding 2, and are not reusable clean-final-HEAD green evidence.
+- Review-response verification at `1a7ddfc1` plus documentation WIP (not a clean final-HEAD full-suite result):
+  Git Bash `npm exec --workspace=tests -- jest --runTestsByPath regression/sprint-123-git-hooks-installed.test.ts
+  regression/sprint-139-prepush-tdd-report.test.ts regression/sprint-122-adr-060-code-scanning-gate.test.ts
+  --runInBand --no-cache` **exit 0, 3 suites / 45 tests**. The previous fixture errors were independently
+  **not reproduced in Git Bash**. Local log: `%TEMP%/karmyq-sprint-147-review-fixtures.log`.
+- Review-response fresh-context self-audit at base `1a7ddfc1` plus documentation diff: **2 findings fixed** — Task 0
+  now requires local workspace context/scoped gotchas before edits, and `npm run analyze:services` with inspected
+  generated dependency feedback after dependency changes. Both verified against CLAUDE.md's local-context and
+  docs-feedback rules. This is the planning skill's self-audit, not an additional independent review round.
+- Final review-response check: Git Bash `bash scripts/pre-commit-check.sh` at parent HEAD `1a7ddfc1` plus
+  staged tree `140cdb40b9e45aacfdb5eaaadec7144ab1c82650` **exited 1**: 26/27 tasks successful/cached, root
+  `@karmyq/tests#test` failed, elapsed 5m1.185s. No passing full-suite evidence is claimed. A separate
+  `node scripts/audit-exemptions.js` exited 1 with critical cross-spawn and the seven high packages listed above.
+  Local full-check summary: `%TEMP%/karmyq-sprint-147-review-precommit.log`. This evidence note was added after
+  that staged snapshot; all edits remain planning documentation. The existing local planning-only exception
+  is retained with normal git hooks; it does not authorize a push, dependency edits or product execution.
+
+## Claude review resolution (read-only review of `1a7ddfc1`, 2026-12-01)
+
+The maintainer relayed the review in this chat. Findings were checked against the named source before edits;
+changes here are to the spec, plan and handoff only. Planned behavior/tests remain unimplemented.
+
+| # | Finding (review excerpt) | Verdict / evidence | Resolution / proof |
+|---|---|---|---|
+| 1 | "The dependency audit is red, and the plan has no step that resolves it." | CONFIRMED; prior retained audit, root regression audit tests, and GitHub advisory API dates. | Maintainer selected bundled Task 0 / first implementation commit if the PR can merge by December 8 within SLA. Explicit design approval and dependency-lane yes still required; no dependencies edited. |
+| 2 | "The handoff overstates the red baseline." | CONFIRMED; Claude's 45-test Git Bash result reproduced here with no cache (command above). | Project baseline narrowed to audit alone; historical PowerShell fixture errors retained only as local verification limitations. |
+| 3 | "One checkpoint leaves a failing case." | CONFIRMED; `tests/integration/sprint-145-admission-integrity.integration.test.ts:818` still calls direct-add. | Task 4 now removes that case and its unused request helper before the retirement checkpoint, not in Task 6. Source/plan ordering checked; no integration run claimed for future code. |
+| 4 | "The generation inventory is incomplete." | CONFIRMED for three legacy suites; PARTIAL for event wording: `services/social-graph-service/CONTEXT.md:798` already says "None currently. Future consideration". | Whole-repo generation inventory and each legacy file's deferred/unchanged disposition added to both documents; none is credited as CI proof. Task 8 makes the current no-event contract explicit, without inventing an existing publisher. |
+| 5 | "The 404 'missing user' branch can't be reached." | CONFIRMED; `infrastructure/postgres/init.sql:5850` membership FK cascades on user deletion. | Removed generation's public 404 branch/test promise. Missing/deleted caller gets 403 before name lookup; impossible missing-name data after the lock is an opaque internal invariant error. |
+| 6 | "Empty-header behavior isn't decided." | CONFIRMED; `services/social-graph-service/src/services/communityContext.ts:54` treats empty as absent. | Planner selected matching fallback: absent/exactly empty header uses a valid JWT hint; non-empty malformed/whitespace/array remains 400, as does absent/empty without valid context. Exact tests added to Tasks 1/8; design approval pending. |
+| 7 | "Tasks 7 and 8 depend on each other." | CONFIRMED in the original plan's regeneration steps. | Task 7 completes guide/ADR sources; Task 8 completes CONTEXT/registry and regenerates/verifies landing docs last. Dependency is now one-way. |
+| 8 | "Minor fixes" — collisions, helper location, type-check, ADR, fixture role/data shape. | CONFIRMED/PARTIAL: `tests/helpers/junctionTableQueries.ts` exists; shared tsconfig excludes api/client at `:27`; staffTransitions `:101` rejects same-role; ADR-106 `:147` owns decision 10, while ADR-064 has no direct-add decision. | Planner selected 3 total collision attempts then 503 ADMISSION_RETRY; helper moved to tests/helpers in the plan; code search is deletion proof; amend ADR-102/106 and the staff-add comment, not ADR-064; skip member role PUT; record fixture admin-inviter provenance. All are spec/plan requirements, not implemented behavior. |
+
+Maintainer design approval is next. This resolution does not claim Claude reviewed the subsequent edits or grant
+any execution/resource authorization.
 
 ## Critical Implementation Notes
 
@@ -119,7 +167,7 @@ Do not execute the product plan or dependency fixes yet; the red audit is an unr
 4. The designated winner must be asserted in each order case. Test-only scoped database gates prove overlapping requests; retain separate community-row contention proof and clean up every gate on failure.
 5. New service tests start in that service's tests/tdd and are explicitly promoted to regression. Root CI integration files end in .integration.test.ts; ignore-scripts disables automatic posttest promotion.
 6. Author guides, CONTEXT, registry and existing ADR amendments, then regenerate landing docs explicitly; never hand-edit generated JSON or retain unrelated generator churn.
-7. Version, merge slot, any new ADR number, dependency work and demo data operations each require a separate maintainer yes. This plan allocates none of them; independent Codex review precedes execution.
+7. The maintainer selected a bundled Task 0 security fix before product implementation, conditional on merge by 2026-12-08 within advisory SLA. Design approval and a dependency-lane yes precede dependency edits; version, merge slot, any new ADR number and demo operations remain separately gated. No execution is authorized by this planning revision.
 
 ## Candidate inventory (carried forward; first three selected for Sprint 147)
 
@@ -127,10 +175,11 @@ Do not execute the product plan or dependency fixes yet; the red audit is an unr
   without a live-membership check and inflates `total_invitations_sent`
   (`services/social-graph-service/src/routes/invitations.ts:12-94`; the Sprint 145 acceptance side already refuses
   outsider-minted codes). The natural follow-up on the same surface.
-- **[BUG-107](../../docs/BUGS.md).** Staff direct-add consent gap; deferred.
+- **[BUG-107](../../docs/BUGS.md).** Staff direct-add consent gap; selected for Sprint 147 retirement with 410.
 - **Last-slot winner order (BUG-110 follow-up).** The Sprint 145 last-slot races leave the winner to whichever
   trigger update runs first, so a green run proves only the branch that ran. The staff-add case's staff-win branch
   is not yet known to have run. Making each case run both winner orders would prove both branches every run.
+  Sprint 147 retires that staff-add pair and plans both orders for the six supported pairs.
 - **Sprint 145 review candidates (not filed).** Guessable 4-hex invitation-code suffix; a refused acceptance lands
   on discovery without saying why; deferred minors (shared social-graph test builders, integration `as()` helper,
   `MEMBERSHIP_CHANGED` wording, untrimmed code lookup, `liveRole.ts` `db` doc placement).

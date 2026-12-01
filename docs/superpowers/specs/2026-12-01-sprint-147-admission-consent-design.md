@@ -1,10 +1,10 @@
 # Sprint 147: Admission authority and consent — Design Spec
 
 **Date**: 2026-12-01
-**Status**: Draft for independent Codex review before execution; maintainer approved scope and direct-add retirement
+**Status**: Claude review at `1a7ddfc1` addressed in this revision; maintainer design approval pending
 **Version**: base v11.119.0; release version NOT allocated
 **Sprint Branch**: `agent/claude/sprint-147-planning`
-**Planning author**: Codex. The requested Codex review must be a separate, fresh reviewer session; this author's self-audit is not that review.
+**Planning author**: Codex. Independent reviewer: Claude (read-only review of `1a7ddfc1`, relayed by the maintainer).
 
 ## Overview
 
@@ -15,7 +15,9 @@ without that person's consent through the direct-add endpoint (BUG-107).
 
 Sprint 147 closes generation authorization, retires direct-add with an explicit 410 response, and makes the
 Sprint 145 last-slot tests prove each supported contender as winner on every run. These changes ship together on
-one product PR, carrying the Sprint 146 shipped record at `6c5b0a66`. This planning chat implements no product code.
+one product PR, carrying the Sprint 146 shipped record at `6c5b0a66`. The maintainer selected a bundled dependency
+security fix as Task 0 and the first implementation commit, conditional on the PR merging by 2026-12-08 within
+the applicable advisory SLA. This planning chat implements no product code and edits no dependency.
 
 ### Core principle: Admission follows live authority and the entrant's action
 
@@ -50,9 +52,10 @@ notification, role policy, cryptographic code format, or data repair is included
 | `tests/jest.integration.config.js:17`, `:38`; `.github/workflows/ci.yml:326` | Root `*.integration.test.ts` suites run in CI; service integration tiers do not supply this CI proof. |
 | `.npmrc:4`; `package.json:17` | Lifecycle scripts are disabled; do not assume root posttest promotes TDD files. |
 
-Search inventory: `rg -n 'createAdmin\(|CommunityFactory.addMember\(' --glob '*.ts' --glob '*.tsx' .` found the
-two factory definitions and the three calls listed above. Route-request searches also identified Sprint 132,
-144 and 145 tests listed in the plan. Re-run these searches during implementation; this is a dated inventory.
+Fixture definitions and callers are at the source locations above; `rg -n 'createAdmin\(|CommunityFactory.addMember\('
+--glob '*.ts' --glob '*.tsx' .` locates their uses. The complete generation-request inventory and explicit legacy
+test dispositions are below. Route-request searches also identified Sprint 132, 144 and 145 tests in the plan.
+Re-run these searches during implementation; this is a dated inventory.
 
 ## Data model
 
@@ -76,17 +79,24 @@ Middleware can reject a request before the handler; the no-SQL retirement promis
 ### Generation transaction and errors
 
 1. Validate the verified caller UUID. Select explicit `X-Community-ID` when present, otherwise JWT
-   `currentCommunityId`. Require a UUID; missing, empty, malformed or array context is 400 `VALIDATION_ERROR`.
-   Do not fall back from an explicit invalid header or use a platform sentinel. Canonicalize valid UUIDs.
+   `currentCommunityId`. Treat a missing or exactly empty header as absent, matching
+   `services/social-graph-service/src/services/communityContext.ts:54`; use a valid JWT hint in that case.
+   A non-empty malformed/whitespace header or an array is 400 `VALIDATION_ERROR` even with a valid hint.
+   Missing/invalid context after fallback is also 400. Never use a platform sentinel. Canonicalize valid UUIDs.
 2. Check out one client and BEGIN. Share-lock the caller's active membership in that exact community.
    An absent lock result is 403 `FORBIDDEN`, even if a membership appears before a later live-role read.
    Call `getLiveRole(communityId,userId,client)` after the lock; no live role also means 403. Claims and membership
    in another community never authorize generation. Active ordinary members, moderators, admins and NULL-role
    members are admitted to generation in public and private communities.
 3. Read the caller's name and call the existing `auth.generate_invitation_code(name, year)` on this client.
-   A missing user is 404 `NOT_FOUND`. Insert with `ON CONFLICT (invitation_code) DO NOTHING RETURNING`;
-   no returned row is 409 `CONFLICT`, with no existing-code reuse, mutation or counter increment. Do not retry
-   automatically. The code format and database generator are unchanged.
+   Insert with `ON CONFLICT (invitation_code) DO NOTHING RETURNING`. If no row returns, generate another code
+   and retry the INSERT on the same client, for at most **3 total generation/INSERT attempts**. No existing-code
+   reuse, mutation or counter increment on a collision. Exhaustion is retryable 503 `ADMISSION_RETRY` and rolls
+   back. The code format and database generator are unchanged.
+   There is no public missing-user 404: `communities.members.user_id` has ON DELETE CASCADE
+   (`infrastructure/postgres/init.sql:5850`), so a deleted/nonexistent caller has no membership to lock and gets
+   403 first. Missing name data after a successful membership lock is an unexpected invariant failure (opaque
+   500), not a normally reachable 404 branch or a claimed real-DB test case.
 4. Increment `total_invitations_sent` exactly once for this newly inserted code, then COMMIT. Return the inserted
    row's code/timestamp only after commit. A full community may generate codes; generation reserves no place.
    Community-status admission policy remains enforced by acceptance; this sprint adds no generation status rule.
@@ -109,7 +119,12 @@ that dormant directory part of the package. Search the whole repository, includi
 
 Change `CommunityFactory.addMember` to accept the actual `TestUser` rather than just their ID. Generate a code as
 the existing admin, accept as the target using their token, and use the existing role PUT only after admission if
-a moderator/admin fixture is required. Validate each response; never report a fixture role after a failed request.
+a moderator/admin fixture is required. Skip role PUT entirely for `member`: a same-role write returns 409
+(`services/community-service/src/utils/staffTransitions.ts:101`). Validate each response; never report a fixture
+role after a failed request. This changes fixture provenance: every newly enrolled fixture target records the
+admin as inviter in `auth.user_invitations`, `auth.users.invited_by` and inviter accepted/sent statistics;
+it is no longer a direct-add membership without invitation acceptance. Tests must assert those effects rather
+than silently assuming the old fixture shape.
 `UserFactory.createAdmin`, `TestScenario` and both volumeSeeder call sites use this same helper. Never invoke these
 seeders against demo data. This changes fixture code only, not consent on behalf of real people.
 
@@ -128,6 +143,8 @@ branching on whichever response succeeded:
 | Left member invited / different left member duplicate-create rejoin | Each path wins once; loser preserves its former role and stored row. |
 
 These are 12 named order cases. Retired direct-add gets 410 no-write tests, not an admission winner case.
+Remove the old Sprint 145 invitation/staff-add race in the retirement task, before its checkpoint, rather than
+leaving a 410-producing case until the later race task. Put the order helper in existing `tests/helpers/admissionOrder.ts`.
 Use a test-only BEFORE INSERT/UPDATE member trigger scoped to the fixture community and two user IDs. The helper
 holds distinct advisory gates for both contenders, starts both real requests, and observes both blocked backends
 on their specific advisory locks. Release only the selected winner's gate, await its successful committed
@@ -154,26 +171,54 @@ winner. Preserve D1–D3, share-lock/removal tests, and existing full/overfull n
   enroll someone through direct-add.
 - Both changed services' `CONTEXT.md`, `services/registry.json`: exact generation/retirement contracts.
 - `packages/shared/CONTEXT.md`: dormant direct-add wrapper removed; package export surface unchanged.
-- Amend existing ADR-064 (retired body-identity surface), ADR-102 (locked generation authority) and ADR-106
-  (staff-add removed from current capacity paths); update `docs/adr/README.md` descriptions if affected. No new ADR
+- Amend existing ADR-102 (locked generation authority) and ADR-106 (retire its decision 10 consent exception,
+  `docs/adr/ADR-106-database-owned-member-count.md:147`, and remove staff-add from current capacity paths).
+  ADR-064 contains no direct-add decision and needs no amendment for this change. Update the stale staff-add
+  comment at `services/community-service/src/utils/staffTransitions.ts:44` and ADR index descriptions if affected. No new ADR
   number is allocated. Historical decision records remain historical, with dated amendments rather than rewrites.
 - `docs/BUGS.md`: BUG-107/109 fixed pending deploy only after implementation; BUG-110 stays shipped with a separate
   follow-up proof note. Carry the existing Sprint 146 archive unchanged.
 - Explicitly regenerate landing docs from these sources; retain affected guide/service/API/ADR JSON only and
-  discard unrelated generator metadata/line-ending churn after inspecting the diff.
+  discard unrelated generator metadata/line-ending churn after inspecting the diff. Regeneration is the last
+  step of Task 8, after Task 7 guide/ADR sources and Task 8 CONTEXT/registry sources exist.
+
+### Complete generation caller inventory and disposition
+
+Whole-repo search: `rg -n '/invitations/generate|generateInvitationCode|generate_invitation_code' apps services packages tests -g '*.ts' -g '*.tsx' -g '!**/node_modules/**'`.
+Re-run at execution. The route and database generator are the implementation; the live frontend wrapper/component
+use the unchanged success shape. In addition to fixture enrollment introduced here, three legacy test files call generation:
+
+| Legacy file | Sprint 147 disposition |
+|---|---|
+| `services/social-graph-service/tests/integration/invitations.test.ts:3`, `:7`, `:43` | Leave unchanged and explicitly deferred. Its `../src` imports/mocks do not target the route's current database module; its old query sequence and missing-user 404 are not evidence. New service regression and root real-DB tests replace its generation proof. Repairing unrelated acceptance/history/stats legacy tests is outside this sprint. |
+| `tests/integration/social-graph.test.ts:73`, `:139` | Leave unchanged as a deferred legacy suite; not credited as new-contract coverage. The new root `.integration.test.ts` proves generation under live membership. |
+| `tests/integration/multi-community-flows.test.ts:434` | Leave unchanged as deferred legacy coverage, including its loose allowed statuses/obsolete follow-on join. Do not promote or count it as Sprint 147 proof. |
+
+The root config only matches `*.integration.test.ts` (`tests/jest.integration.config.js:38`), and the service
+integration tier is not the CI integration entrypoint. None of these three supplies CI proof. The new file map
+names them as reviewed/deferred files rather than pretending the caller inventory is limited to fixtures.
+In social-graph CONTEXT's Events Published section (`services/social-graph-service/CONTEXT.md:796`), replace the
+future-consideration list with an explicit current contract: generation publishes no event; it writes the
+invitation and sent stat transactionally. The old text already says "None currently"; `invitation.sent` is a
+proposal there, not a live publication to remove.
 
 ## Acceptance and verification
 
 **Planning baseline, observed 2026-12-01:** the required final planning check failed in the root test workspace.
 Read-only npm audit on the unchanged lock reported critical cross-spawn and high engine.io/minimatch/ws findings
-and affected parents. The retained root diagnostic also reports Windows shell/temp-path fixture failures.
+and affected parents. Carry the audit alone as the project red baseline; the PowerShell diagnostic's shell/temp-path
+and hook-fixture errors are local verification limitations, not additional project-baseline defects.
 See the handoff for exact commands, audit metadata and limitations. The maintainer authorized a local planning-only
 commit with the failed audit recorded; dependency work remains unauthorized. This exception does not clear a
-product push/merge gate. Reconcile the baseline and obtain any required dependency-lane authorization separately.
+product push/merge gate. The maintainer chose to bundle remediation as Task 0 before the product implementation,
+provided the PR can merge by 2026-12-08. Require design approval, a dependency-lane yes, and a surgical reviewed
+remediation brief before edits. If that merge condition/SLA cannot be met, return sequencing to the maintainer.
 
 Real-DB route tests prove outsider/stale-claim/wrong-community refusals and exact no-write snapshots, active-role
 success, one code/one sent increment, concurrent increments, removal in both orders, collision refusal and rollback
-on a forced stats failure. Retirement tests prove 410 for an admin and an outsider with no side effects; supported
+on a forced stats failure. Collision tests prove one collision then success yields exactly one new invitation
+and sent increment, while three collisions yield 503 `ADMISSION_RETRY` with no writes. Retirement tests prove 410
+for an admin and an outsider with no side effects; supported
 join/accept/approval flows remain covered. Service tests start in their changed workspace's `tests/tdd/`, then move
 explicitly to regression when green. Root real-DB proof lives under `tests/integration/` and runs in CI.
 
@@ -190,4 +235,4 @@ deploy is authorized by this plan. A successful integration run does not authori
 4. The designated winner must be asserted in each order case. Test-only scoped database gates prove overlapping requests; retain separate community-row contention proof and clean up every gate on failure.
 5. New service tests start in that service's tests/tdd and are explicitly promoted to regression. Root CI integration files end in .integration.test.ts; ignore-scripts disables automatic posttest promotion.
 6. Author guides, CONTEXT, registry and existing ADR amendments, then regenerate landing docs explicitly; never hand-edit generated JSON or retain unrelated generator churn.
-7. Version, merge slot, any new ADR number, dependency work and demo data operations each require a separate maintainer yes. This plan allocates none of them; independent Codex review precedes execution.
+7. The maintainer selected a bundled Task 0 security fix before product implementation, conditional on merge by 2026-12-08 within advisory SLA. Design approval and a dependency-lane yes precede dependency edits; version, merge slot, any new ADR number and demo operations remain separately gated. No execution is authorized by this planning revision.
