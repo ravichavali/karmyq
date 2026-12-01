@@ -1,8 +1,9 @@
 # Sprint 147 — Admission authority and consent — Planning handoff
 
 **Date**: 2026-12-01
-**Status**: Claude verified the review resolution at `36f73258`; follow-ups N1–N5 are addressed in this planning
-revision. Maintainer design approval is next. The audit remains red; no execution, dependency edits or push.
+**Status**: Execution started 2026-12-01. The maintainer approved the design and gave the Task 0 dependency-lane
+yes; Claude holds the development lane. Task 0 (bundled security fix) is in progress; the audit is red until it
+lands. No push, PR, version bump, merge or demo operation is authorized.
 Goal: close BUG-109 generation authorization and BUG-107 direct-add consent, and prove both winner
 orders of the supported Sprint 145 last-slot races.
 
@@ -15,7 +16,7 @@ rides with the next product PR (never a docs-only master push). No Sprint 147 pr
 |---|---|
 | **Branch** | `agent/claude/sprint-147-planning`, cut from `origin/master` `d9ae85ac` (fetched 2026-11-30) |
 | **Base** | `origin/master` `d9ae85ac` = Sprint 146, [PR #343](https://github.com/ravichavali/karmyq/pull/343), v11.119.0 |
-| **Active editor** | Codex (Sprint 147 N1–N5 planning follow-up, 2026-12-01), taking over the clean shared Windows tree at `36f73258`; one editor at a time |
+| **Active editor** | Claude (Sprint 147 execution, from 2026-12-01; maintainer: "Claude holds the development lane."), taking over the clean shared Windows tree at `cd3cc038`; Codex planned the sprint and reviews it; one editor at a time |
 | **Reviewer role** | Claude independently reviewed `1a7ddfc1`, then verified the resolution at `36f73258` read-only; findings and resolutions are below. Maintainer design approval is next |
 | **Owned paths** | Planning: this handoff and the Sprint 147 spec/plan below. Retained Sprint 146 record: archive + BUG-110 status from `6c5b0a66`. Future implementation paths are enumerated in the plan; no other editor is assigned here |
 | **Shared resources needed** | None allocated. The next sprint's version, merge slot, any ADR number, dependency work and demo-data operations each need their own maintainer yes |
@@ -36,10 +37,8 @@ rides with the next product PR (never a docs-only master push). No Sprint 147 pr
    **Planning checkpoint**: the maintainer authorized a local planning-only commit despite the recorded failed
    check; retain normal git hooks. Dependency work remains unauthorized. Confirm the committed planning head
    with `git rev-parse HEAD` and the clean tree before role takeover.
-2. **Maintainer design approval (next)**: read the revised spec/plan and review-resolution tables below. Claude
-   verified the resolution at `36f73258`; this revision addresses N1–N5 and quotes the existing Task 0 decision.
-   Approve the design before execution, including the SLA checkpoint, explicit empty-header rule and bounded collision retry. This is not an
-   execution prompt and assigns no dependency lane or release resources.
+2. **Maintainer design approval: DONE (2026-12-01)**, with the Task 0 dependency-lane yes; quoted in Blockers and
+   decisions. It assigns no release resources (version, merge slot, new ADR number, demo operations).
 3. Recheck `gh run list --workflow expo-sdk-drift.yml --limit 3`. Run `46503746383` on `d9ae85ac` passed;
    the 2026-12-01 scheduled run was not listed at planning. If a later run is red, inspect its named rows first.
 4. After maintainer design approval and the separate dependency-lane yes, a fresh execution chat opens the plan
@@ -52,10 +51,22 @@ rides with the next product PR (never a docs-only master push). No Sprint 147 pr
    sooner if the schedule slips. Catch up on a due checkpoint at session resume. If timely merge is at risk,
    pause product work and ask the maintainer whether to split the security fix out; record the forecast/decision.
 
-**Next unchecked task**: maintainer design approval of the revised spec and plan. Execution, dependency edits
-and push remain unauthorized in this session; a future executor also needs the dependency-lane yes for Task 0.
+**Next unchecked task**: **Task 0** — bundled dependency security fix (cross-spawn critical + seven highs), the
+first implementation commit. Design approval and the Task 0 dependency-lane yes are recorded below. Push, PR,
+version bump, merge and demo operations remain unauthorized; the executor stops after Task 0 for the maintainer's go.
 
 ## Blockers and decisions
+
+- **Decision (2026-12-01, maintainer; execution start)**, verbatim:
+
+  > Design approved; dependency-lane yes for Task 0
+
+  > Claude holds the development lane.
+
+  Design approval covers the revised spec and plan at `cd3cc038`. The dependency-lane yes covers Task 0 only.
+  Claude is the only editor on this branch; Codex planned the sprint and reviews it. The executor stops after
+  Task 0 and waits for the maintainer's go before Task 1. No push, PR, version bump, merge or demo operation is
+  authorized by these decisions.
 
 - **Decision (2026-12-01, maintainer; Claude review finding 1 / N3)**: exact answer in this chat:
 
@@ -74,7 +85,8 @@ and push remain unauthorized in this session; a future executor also needs the d
   status, remaining product/CI/review/approval work, forecast merge time and uncertainty to the maintainer and
   record them here. Check at every session resume for a due checkpoint, or earlier if the forecast worsens.
   If timely merge is at risk, pause product work for the maintainer's decision on splitting out the fix.
-- **Pending**: maintainer design approval and dependency-lane yes; execution tasks **0–11** are all unchecked.
+- **Pending**: execution tasks **0–11** are all unchecked; Task 0 is next (design approval and the Task 0
+  dependency-lane yes were given 2026-12-01, above).
 - **Decision (2026-12-01, maintainer)**: "Authorize a local planning-only commit with the failed audit recorded;
   dependency work remains unauthorized." This exception covers this local planning checkpoint only, with normal
   commit hooks; it authorizes no push, product implementation, dependency fix, weakened gate, merge or deploy.
