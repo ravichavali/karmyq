@@ -14,8 +14,8 @@
  *
  * The inviter's authority is the live row read inside this transaction (ADR-102, D3: any active member may
  * admit to a private community). Neither the caller's JWT claims nor a membership in another community
- * confers it. Generation still mints codes without a membership check (BUG-109, out of scope); this read is
- * what stops such a code from admitting anyone.
+ * confers it. Since Sprint 147 (BUG-109) generation also requires a locked live membership
+ * (invitationGeneration.ts), but a code outlives its inviter's membership, so this read still decides.
  */
 import type { PoolClient } from 'pg';
 import { pool } from '../config/database';

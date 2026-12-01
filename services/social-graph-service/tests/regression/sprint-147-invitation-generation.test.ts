@@ -30,10 +30,10 @@ const mockLogger = { info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: 
 jest.mock('../../src/config/logger', () => ({ logger: mockLogger }));
 
 import invitationsRouter from '../../src/routes/invitations';
+import * as generationModule from '../../src/services/invitationGeneration';
 
-// Loaded lazily: before Sprint 147 the module does not exist, and the route cases must still run (and fail on
-// behaviour) against the old handler.
-const generation = (): any => require('../../src/services/invitationGeneration');
+// Written as a lazy require while the module did not exist (Sprint 147 RED); now a plain import.
+const generation = () => generationModule;
 
 const C = 'c1470000-0000-4000-8000-00000000000c';
 const OTHER_C = 'c1470000-0000-4000-8000-0000000000ff';
