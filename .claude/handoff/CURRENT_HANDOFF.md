@@ -2,9 +2,10 @@
 
 **Date**: 2026-12-01
 **Status**: Execution in progress (Claude, continuous to PR creation). Task 0 `02fc15bc` + residuals
-`1b3653b7` (npm audit: 0 findings), Task 1 `1d1a39f8` (generation tests RED), Task 2 `78cb2154` (BUG-109 fix,
-47 tests GREEN) are done locally, not pushed. Next: Task 3. The executor runs Tasks 3–10 without pausing and
-stops once the PR is open; merge, deploy (Task 11) and demo operations remain the maintainer's.
+`1b3653b7` (npm audit: 0 findings), Tasks 1–2 (BUG-109 generation, `78cb2154`) and Tasks 3–4 (BUG-107
+direct-add retired with 410, `54041514`) are done locally, not pushed. SLA checkpoint after Task 4: not at risk.
+Next: Task 5. The executor runs on without pausing and stops once the PR is open; merge, deploy (Task 11) and
+demo operations remain the maintainer's.
 Goal: close BUG-109 generation authorization and BUG-107 direct-add consent, and prove both winner
 orders of the supported Sprint 145 last-slot races.
 
@@ -54,8 +55,8 @@ rides with the next product PR (never a docs-only master push). No Sprint 147 pr
    sooner if the schedule slips. Catch up on a due checkpoint at session resume. If timely merge is at risk,
    pause product work and ask the maintainer whether to split the security fix out; record the forecast/decision.
 
-**Next unchecked task**: **Task 3** (pin direct-add retirement tests first). Tasks 0, 0b, 1 and 2 are done; see
-the *Task 0 checkpoint* and *Tasks 0b–2 checkpoint* below. Per the maintainer (2026-12-01, below), execution
+**Next unchecked task**: **Task 5** (migrate fixture enrollment to the user's acceptance). Tasks 0–4 are done;
+see the *Task 0 checkpoint*, *Tasks 0b–2 checkpoint* and *SLA risk checkpoint* below. Per the maintainer (2026-12-01, below), execution
 continues through push + PR creation and stops there; merge, deploy and demo operations remain unauthorized.
 Execution ledger (git-ignored, machine-local):
 `.superpowers/sdd/2026-12-01-sprint-147-admission-consent/progress.md`; this handoff is the portable record.
@@ -100,7 +101,7 @@ Execution ledger (git-ignored, machine-local):
   executor (Claude) read the second as: run Tasks 1–10 continuously, including the push, the version bump derived
   from `origin/master` at that time and PR creation, then stop once the PR is open. Merge, deploy (Task 11) and demo
   operations stay with the maintainer. The step-5 stop after Task 0 came from the kickoff prompt.
-- **Pending**: Tasks 0, 0b (residuals), 1 and 2 complete; tasks **3–11** unchecked.
+- **Pending**: Tasks 0, 0b (residuals) and 1–4 complete; tasks **5–11** unchecked.
 - **Decision (2026-12-01, maintainer)**: "Authorize a local planning-only commit with the failed audit recorded;
   dependency work remains unauthorized." This exception covers this local planning checkpoint only, with normal
   commit hooks; it authorizes no push, product implementation, dependency fix, weakened gate, merge or deploy.
@@ -187,6 +188,22 @@ No `/simplify`, `/code-review` or `/security-review` has run yet (Task 9 covers 
 **SLA risk checkpoint**: not yet due (after Task 4 or 2026-12-04 12:00 PT). Task 0 ran from the decision commit
 `dce336d0` (14:05:36 PT) to `02fc15bc` (14:42:01 PT) on 12-01. Tasks 1–11, CI-only integration proof, review and
 approval remain.
+
+## SLA risk checkpoint (after Task 4; 2026-12-01 15:25 PST) — NOT AT RISK
+
+- **Task 0 status**: done at `02fc15bc` (+ residuals `1b3653b7`); local audit 0 findings. Nothing is pushed yet.
+- **Done**: Tasks 0–4. Task 3 `51b36f41` (retirement tests RED), Task 4 `54041514` (410 tombstone; wrappers
+  removed; Sprint 132/144/145 tests reconciled; community-service 35 suites / 582 pass; integration files
+  compile-checked only).
+- **Remaining**: Task 5 (fixture enrollment via acceptance), Task 6 (deterministic last-slot order helper and 12
+  cases, the largest), Task 7 (guides/ADR amendments), Task 8 (CONTEXT/registry, new real-DB integration file,
+  landing regen), Task 9 (/simplify, /code-review, /security-review), Task 10 (pre-commit check, version bump,
+  push, PR). All integration proof (Tasks 4–6, 8) is CI-only: the first DB run is the PR's CI.
+- **Forecast**: PR open on 2026-12-02 (PT); CI ~15 min per round. The main uncertainty is integration fix
+  rounds with no local DB (the Task 6 barrier helper is new code proven only in CI), plus the Codex review and the
+  maintainer's merge. Expected merge 2026-12-03 to 12-05, leaving 2+ days before **2026-12-07 18:56:43 PT**.
+- **Trigger to re-raise**: if the PR is not open by 2026-12-04 12:00 PT, or CI integration still fails after
+  two fix rounds, report again and offer to split the security commits into their own PR.
 
 ## Tasks 0b–2 checkpoint (2026-12-01, Claude, Windows box)
 
