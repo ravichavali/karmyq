@@ -1,10 +1,10 @@
 # Sprint 147 — Admission authority and consent — Planning handoff
 
 **Date**: 2026-12-01
-**Status**: Execution started 2026-12-01. The maintainer approved the design and gave the Task 0 dependency-lane
-yes; Claude holds the development lane. **Task 0 (bundled security fix) is COMPLETE at `02fc15bc`** (local, not
-pushed): audit 0 critical / 0 high. Executor stopped for the maintainer's go before Task 1. No push, PR, version
-bump, merge or demo operation is authorized.
+**Status**: Execution in progress (Claude, continuous to PR creation). Task 0 `02fc15bc` + residuals
+`1b3653b7` (npm audit: 0 findings), Task 1 `1d1a39f8` (generation tests RED), Task 2 `78cb2154` (BUG-109 fix,
+47 tests GREEN) are done locally, not pushed. Next: Task 3. The executor runs Tasks 3–10 without pausing and
+stops once the PR is open; merge, deploy (Task 11) and demo operations remain the maintainer's.
 Goal: close BUG-109 generation authorization and BUG-107 direct-add consent, and prove both winner
 orders of the supported Sprint 145 last-slot races.
 
@@ -54,10 +54,10 @@ rides with the next product PR (never a docs-only master push). No Sprint 147 pr
    sooner if the schedule slips. Catch up on a due checkpoint at session resume. If timely merge is at risk,
    pause product work and ask the maintainer whether to split the security fix out; record the forecast/decision.
 
-**Next unchecked task**: **Task 1** (reconcile the branch and write generation tests first), **after the
-maintainer's go**. Task 0 is done at `02fc15bc`; see *Task 0 checkpoint* below. Also pending the maintainer: the
-residual moderate/low decision (due 2026-12-15) in Blockers and decisions. Push, PR, version bump, merge and demo
-operations remain unauthorized. Execution ledger (git-ignored, machine-local):
+**Next unchecked task**: **Task 3** (pin direct-add retirement tests first). Tasks 0, 0b, 1 and 2 are done; see
+the *Task 0 checkpoint* and *Tasks 0b–2 checkpoint* below. Per the maintainer (2026-12-01, below), execution
+continues through push + PR creation and stops there; merge, deploy and demo operations remain unauthorized.
+Execution ledger (git-ignored, machine-local):
 `.superpowers/sdd/2026-12-01-sprint-147-admission-consent/progress.md`; this handoff is the portable record.
 
 ## Blockers and decisions
@@ -90,13 +90,17 @@ operations remain unauthorized. Execution ledger (git-ignored, machine-local):
   status, remaining product/CI/review/approval work, forecast merge time and uncertainty to the maintainer and
   record them here. Check at every session resume for a due checkpoint, or earlier if the forecast worsens.
   If timely merge is at risk, pause product work for the maintainer's decision on splitting out the fix.
-- **Pending**: Task 0 complete at `02fc15bc`; tasks **1–11** unchecked; Task 1 waits for the maintainer's go.
-- **Decision needed (maintainer; SLA 2026-12-15)**: three more advisories published 2026-12-01 sit below the
-  ADR-059 gate and outside the Task 0 authorization, each with a fix available: `glob` GHSA-qxr8-q827-836c
-  (moderate, 13.0.5–14.0.5 → 14.0.6; lock 14.0.3 via jest), `terser` GHSA-6jpm-p5cq-9q44 (moderate, < 5.51.3; lock
-  5.48.0), `node-forge` GHSA-w73w-hhm4-q25p (low, <= 1.4.3 → 1.4.4; lock 1.4.3). Earliest due
-  2026-12-15T01:39:39Z (glob). Options: bundle into this PR as a second dependency commit (needs a dependency-lane
-  yes), or a separate change before 12-15. Not started.
+- **Decision (2026-12-01, maintainer; after the Task 0 report)**, verbatim:
+
+  > Bundle the residuals as a second commit, then go Task 1
+  >
+  > Why are we stopping after each task? Isn't the idea to stop after PR creation?
+
+  The first line is the dependency-lane yes for the glob/terser/node-forge residuals (done at `1b3653b7`). The
+  executor (Claude) read the second as: run Tasks 1–10 continuously, including the push, the version bump derived
+  from `origin/master` at that time and PR creation, then stop once the PR is open. Merge, deploy (Task 11) and demo
+  operations stay with the maintainer. The step-5 stop after Task 0 came from the kickoff prompt.
+- **Pending**: Tasks 0, 0b (residuals), 1 and 2 complete; tasks **3–11** unchecked.
 - **Decision (2026-12-01, maintainer)**: "Authorize a local planning-only commit with the failed audit recorded;
   dependency work remains unauthorized." This exception covers this local planning checkpoint only, with normal
   commit hooks; it authorizes no push, product implementation, dependency fix, weakened gate, merge or deploy.
@@ -183,6 +187,20 @@ No `/simplify`, `/code-review` or `/security-review` has run yet (Task 9 covers 
 **SLA risk checkpoint**: not yet due (after Task 4 or 2026-12-04 12:00 PT). Task 0 ran from the decision commit
 `dce336d0` (14:05:36 PT) to `02fc15bc` (14:42:01 PT) on 12-01. Tasks 1–11, CI-only integration proof, review and
 approval remain.
+
+## Tasks 0b–2 checkpoint (2026-12-01, Claude, Windows box)
+
+| Task | Commit | Evidence (command → result) |
+|---|---|---|
+| 0b residuals | `1b3653b7` | glob 14.0.3 → 14.0.7 (override `>=14.0.2` → `^14.0.6`, bounded: glob 15.0.0 shipped 11-30), terser 5.48.0 → 5.51.4, node-forge 1.4.3 → 1.4.4; ADR-059 amendment extended. `npx -y npm@11.19.1 ci` (`C:\`) exit 0, lock unchanged; lock-only `npm ls` problems identical; `npm audit` **0 findings** exit 0; `audit-exemptions.js` exit 0; d9 RED 3 → GREEN (6 suites / 125); `npx turbo run test --force` 27/27, **0 cached**, 10m18s, 5040 passed / 0 failed |
+| 1 | `1d1a39f8` | New `services/social-graph-service/tests/tdd/sprint-147-invitation-generation.test.ts` + generation statements in `tests/helpers/fakeInvitationDb.ts`. RED: 39 failed / 8 passed (the 8 are success pairs the old handler meets; 0 harness errors). Existing social-graph unit+regression 30 suites / 276 passed |
+| 2 | `78cb2154` | New `src/services/invitationGeneration.ts`; route delegates; acceptance comment updated. Generation test GREEN 47/47, then `git mv` to `tests/regression/` and rerun 47/47; social-graph unit+regression 31 suites / 323 passed; `tsc --noEmit` exit 0; root claim gate 17/17 **unchanged** (worker not exported, like acceptance) with the new file tracked, and a negative control (un-awaited `getLiveRole`) failing at `invitationGeneration.ts:72` |
+
+Transport fact (scratch probe, Node 24.11.1): node:http trims a header value's surrounding whitespace, so a
+whitespace-only `X-Community-ID` arrives as `''` (absent → JWT hint), and duplicates arrive comma-joined. The spec's
+whitespace/array 400 is therefore proven on the exported `resolveGenerationCommunity` with synthetic input.
+Limitations: no CI, no integration tier yet (Task 8 adds the real-DB file; proof comes from PR CI). Expo drift:
+latest run is still 46503746383 (success, 11-30); no December 1 run is listed (unobserved, not green).
 
 ## Planning verification and task status
 
