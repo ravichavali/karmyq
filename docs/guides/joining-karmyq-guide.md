@@ -4,6 +4,10 @@ There are two ways into Karmyq — an invitation from someone already here, or o
 Both end the same way: with you standing in your first community, looking at the beginnings of
 your own web.
 
+Either way, **you** are the one who joins. Nobody, not even a community's admins, can put you in a
+community without your own action: you accept an invitation, or you join or send a join request
+yourself.
+
 ## The invited path (the best way in)
 
 If someone sent you an invite link, open it. You'll land on their invitation itself: who invited
@@ -23,7 +27,8 @@ you actually join, and a refused invitation stays unused:
 
 - The community is full, or no longer active.
 - The member who invited you is no longer active in that community. An invitation only works
-  while its sender is still a member.
+  while its sender is still a member. (Only active members can create invitations in the first
+  place.)
 - Staff removed you from that community or rejected your request there. An admin has to lift the
   block first; then you can rejoin.
 - You joined this community through the same person before, left, and are now using a new

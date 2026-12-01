@@ -159,3 +159,29 @@ rolls back, instead of stalling it.
 **Never write `communities.communities.current_members`.** Insert, update or delete `communities.members` rows; the
 database counts them. Read the count for display and for the early refusal, and run `assertWithinCapacity` after any
 write that admits someone.
+
+## Amendment (Sprint 147, 2026-12-01): decision 10 retired — staff direct-add is gone (BUG-107)
+
+**Status**: Accepted · **Decision**: maintainer, 2026-12-01: "retire direct-add with 410; migrate fixtures and
+race coverage to supported admission paths"
+
+Decision 10 kept staff direct-add (`POST /communities/:communityId/members`) as a documented consent exception:
+an admin could activate any user with no action from that person. That exception is withdrawn. The route stays
+mounted behind authentication as a tombstone. Every authenticated UUID caller, admin or not, with any body or
+community path, gets 410 `MEMBER_DIRECT_ADD_RETIRED`. The handler runs no SQL, opens no transaction and
+publishes no event. A missing or non-UUID caller is 401. People now enter only through their own action:
+
+- a join (public), or a join request that staff approve (private);
+- accepting a member's invitation;
+- a duplicate-create join of an existing public community.
+
+**Capacity paths.** Decision 5's list of admitting paths loses "staff add". The paths that run
+`assertWithinCapacity` (or, for acceptance, the same post-write check on social-graph's client) after their member
+write are: join to `active` (including a `left` rejoin), staff PUT approve, the duplicate-create join and
+invitation acceptance. The trigger, the column guard, the recount function and the lock order are unchanged.
+
+The unused web-client wrapper and the dormant shared API-client method for the route are removed. The test
+fixtures now enroll people by real invitation acceptance (`tests/fixtures/index.ts` `CommunityFactory.addMember`).
+The Sprint 145 last-slot races drop the staff-add pair. Each remaining supported pair now runs both winner orders
+deterministically (`tests/helpers/admissionOrder.ts`). The original decision text above stays as the historical
+record.
