@@ -1,10 +1,10 @@
 # Sprint 147: Admission authority and consent — Design Spec
 
 **Date**: 2026-12-01
-**Status**: Claude review at `1a7ddfc1` addressed in this revision; maintainer design approval pending
+**Status**: Claude verified the review resolution at `36f73258`; N1–N5 addressed in this revision; maintainer design approval pending
 **Version**: base v11.119.0; release version NOT allocated
 **Sprint Branch**: `agent/claude/sprint-147-planning`
-**Planning author**: Codex. Independent reviewer: Claude (read-only review of `1a7ddfc1`, relayed by the maintainer).
+**Planning author**: Codex. Independent reviewer: Claude (read-only reviews of `1a7ddfc1` and `36f73258`, relayed by the maintainer).
 
 ## Overview
 
@@ -16,8 +16,9 @@ without that person's consent through the direct-add endpoint (BUG-107).
 Sprint 147 closes generation authorization, retires direct-add with an explicit 410 response, and makes the
 Sprint 145 last-slot tests prove each supported contender as winner on every run. These changes ship together on
 one product PR, carrying the Sprint 146 shipped record at `6c5b0a66`. The maintainer selected a bundled dependency
-security fix as Task 0 and the first implementation commit, conditional on the PR merging by 2026-12-08 within
-the applicable advisory SLA. This planning chat implements no product code and edits no dependency.
+security fix as Task 0 and the first implementation commit, conditional on the PR merging by
+**2026-12-07 18:56:43 PT (PST; 2026-12-08T02:56:43Z)**, the binding advisory SLA. This planning chat implements
+no product code and edits no dependency. The maintainer's exact sequencing decision is quoted in the handoff.
 
 ### Core principle: Admission follows live authority and the entrant's action
 
@@ -29,6 +30,12 @@ The maintainer selected all three goals on 2026-12-01 and then selected: **retir
 fixtures and race coverage to supported admission paths**. The alternatives were restricting direct-add to
 pending applicants (overlapping the existing approval route), or converting it into a new invitation flow
 (adding a second invitation contract). Retirement uses the existing join, approval and invitation flows.
+
+Reassess the bundled fix's SLA risk **after Task 4 or by 2026-12-04 12:00 PT, whichever comes first**, and sooner
+if the schedule slips. On session resume, catch up on a due checkpoint before further product work. Record Task 0
+status, outstanding product/CI/review/approval work and the forecast merge time in the handoff. If timely merge
+is at risk, pause product work and ask the maintainer whether to split the security fix out; do not create or
+merge a separate PR automatically. This checkpoint adds no scheduled automation or resource authorization.
 
 The following are planner proposals for review: transactional generation, its exact error contract, collision
 handling, and test-only database barriers. Approval of the scope does not approve unreviewed implementation.
@@ -81,7 +88,9 @@ Middleware can reject a request before the handler; the no-SQL retirement promis
 1. Validate the verified caller UUID. Select explicit `X-Community-ID` when present, otherwise JWT
    `currentCommunityId`. Treat a missing or exactly empty header as absent, matching
    `services/social-graph-service/src/services/communityContext.ts:54`; use a valid JWT hint in that case.
-   A non-empty malformed/whitespace header or an array is 400 `VALIDATION_ERROR` even with a valid hint.
+   A non-empty malformed/whitespace header is 400 `VALIDATION_ERROR` even with a valid hint. Duplicate custom
+   headers arrive as one comma-separated string and are rejected as malformed. A synthetic hand-built request
+   containing an array is defensively rejected too; that array shape is unit-only proof, not an HTTP input case.
    Missing/invalid context after fallback is also 400. Never use a platform sentinel. Canonicalize valid UUIDs.
 2. Check out one client and BEGIN. Share-lock the caller's active membership in that exact community.
    An absent lock result is 403 `FORBIDDEN`, even if a membership appears before a later live-role read.
@@ -144,7 +153,8 @@ branching on whichever response succeeded:
 
 These are 12 named order cases. Retired direct-add gets 410 no-write tests, not an admission winner case.
 Remove the old Sprint 145 invitation/staff-add race in the retirement task, before its checkpoint, rather than
-leaving a 410-producing case until the later race task. Put the order helper in existing `tests/helpers/admissionOrder.ts`.
+leaving a 410-producing case until the later race task. Create `admissionOrder.ts` in the existing `tests/helpers/`
+directory; the helper file is new.
 Use a test-only BEFORE INSERT/UPDATE member trigger scoped to the fixture community and two user IDs. The helper
 holds distinct advisory gates for both contenders, starts both real requests, and observes both blocked backends
 on their specific advisory locks. Release only the selected winner's gate, await its successful committed
@@ -170,6 +180,8 @@ winner. Preserve D1–D3, share-lock/removal tests, and existing full/overfull n
 - `docs/guides/joining-karmyq-guide.md`: explain personal acceptance or a personal join request; staff cannot
   enroll someone through direct-add.
 - Both changed services' `CONTEXT.md`, `services/registry.json`: exact generation/retirement contracts.
+- Task 0 records its dependency remediation as an amendment to existing
+  `docs/adr/ADR-059-dependency-security-gate.md`, following the Sprint 146 dependency notes; no new ADR number.
 - `packages/shared/CONTEXT.md`: dormant direct-add wrapper removed; package export surface unchanged.
 - Amend existing ADR-102 (locked generation authority) and ADR-106 (retire its decision 10 consent exception,
   `docs/adr/ADR-106-database-owned-member-count.md:147`, and remove staff-add from current capacity paths).
@@ -211,7 +223,7 @@ and hook-fixture errors are local verification limitations, not additional proje
 See the handoff for exact commands, audit metadata and limitations. The maintainer authorized a local planning-only
 commit with the failed audit recorded; dependency work remains unauthorized. This exception does not clear a
 product push/merge gate. The maintainer chose to bundle remediation as Task 0 before the product implementation,
-provided the PR can merge by 2026-12-08. Require design approval, a dependency-lane yes, and a surgical reviewed
+provided the PR can merge by **2026-12-07 18:56:43 PT (PST; 2026-12-08T02:56:43Z)**. Require design approval, a dependency-lane yes, and a surgical reviewed
 remediation brief before edits. If that merge condition/SLA cannot be met, return sequencing to the maintainer.
 
 Real-DB route tests prove outsider/stale-claim/wrong-community refusals and exact no-write snapshots, active-role
@@ -235,4 +247,4 @@ deploy is authorized by this plan. A successful integration run does not authori
 4. The designated winner must be asserted in each order case. Test-only scoped database gates prove overlapping requests; retain separate community-row contention proof and clean up every gate on failure.
 5. New service tests start in that service's tests/tdd and are explicitly promoted to regression. Root CI integration files end in .integration.test.ts; ignore-scripts disables automatic posttest promotion.
 6. Author guides, CONTEXT, registry and existing ADR amendments, then regenerate landing docs explicitly; never hand-edit generated JSON or retain unrelated generator churn.
-7. The maintainer selected a bundled Task 0 security fix before product implementation, conditional on merge by 2026-12-08 within advisory SLA. Design approval and a dependency-lane yes precede dependency edits; version, merge slot, any new ADR number and demo operations remain separately gated. No execution is authorized by this planning revision.
+7. The maintainer selected a bundled Task 0 security fix before product implementation, conditional on merge by 2026-12-07 18:56:43 PT (PST; 2026-12-08T02:56:43Z). Reassess SLA risk after Task 4 or by 2026-12-04 12:00 PT, whichever comes first. Design approval and a dependency-lane yes precede dependency edits; version, merge slot, any new ADR number and demo operations remain separately gated. No execution is authorized by this planning revision.

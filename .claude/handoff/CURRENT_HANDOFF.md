@@ -1,8 +1,8 @@
 # Sprint 147 — Admission authority and consent — Planning handoff
 
 **Date**: 2026-12-01
-**Status**: Claude's read-only review of `1a7ddfc1` has been addressed in the spec and plan; maintainer design
-approval is next. The audit remains red. This is a planning revision only; no execution, dependency edits or push.
+**Status**: Claude verified the review resolution at `36f73258`; follow-ups N1–N5 are addressed in this planning
+revision. Maintainer design approval is next. The audit remains red; no execution, dependency edits or push.
 Goal: close BUG-109 generation authorization and BUG-107 direct-add consent, and prove both winner
 orders of the supported Sprint 145 last-slot races.
 
@@ -15,8 +15,8 @@ rides with the next product PR (never a docs-only master push). No Sprint 147 pr
 |---|---|
 | **Branch** | `agent/claude/sprint-147-planning`, cut from `origin/master` `d9ae85ac` (fetched 2026-11-30) |
 | **Base** | `origin/master` `d9ae85ac` = Sprint 146, [PR #343](https://github.com/ravichavali/karmyq/pull/343), v11.119.0 |
-| **Active editor** | Codex (Sprint 147 review response, 2026-12-01), taking over the clean shared Windows tree at `1a7ddfc1`; one editor at a time |
-| **Reviewer role** | Claude independently reviewed `1a7ddfc1` read-only; findings and resolutions are below. Maintainer design approval is next |
+| **Active editor** | Codex (Sprint 147 N1–N5 planning follow-up, 2026-12-01), taking over the clean shared Windows tree at `36f73258`; one editor at a time |
+| **Reviewer role** | Claude independently reviewed `1a7ddfc1`, then verified the resolution at `36f73258` read-only; findings and resolutions are below. Maintainer design approval is next |
 | **Owned paths** | Planning: this handoff and the Sprint 147 spec/plan below. Retained Sprint 146 record: archive + BUG-110 status from `6c5b0a66`. Future implementation paths are enumerated in the plan; no other editor is assigned here |
 | **Shared resources needed** | None allocated. The next sprint's version, merge slot, any ADR number, dependency work and demo-data operations each need their own maintainer yes |
 
@@ -36,34 +36,44 @@ rides with the next product PR (never a docs-only master push). No Sprint 147 pr
    **Planning checkpoint**: the maintainer authorized a local planning-only commit despite the recorded failed
    check; retain normal git hooks. Dependency work remains unauthorized. Confirm the committed planning head
    with `git rev-parse HEAD` and the clean tree before role takeover.
-2. **Maintainer design approval (next)**: read the revised spec/plan and review-resolution table below. Claude
-   reviewed `1a7ddfc1`; this revision addresses findings 3–8 and records the decisions on 1–2. Approve the design
-   before execution, including the explicit empty-header rule and bounded collision retry. This is not an
+2. **Maintainer design approval (next)**: read the revised spec/plan and review-resolution tables below. Claude
+   verified the resolution at `36f73258`; this revision addresses N1–N5 and quotes the existing Task 0 decision.
+   Approve the design before execution, including the SLA checkpoint, explicit empty-header rule and bounded collision retry. This is not an
    execution prompt and assigns no dependency lane or release resources.
 3. Recheck `gh run list --workflow expo-sdk-drift.yml --limit 3`. Run `46503746383` on `d9ae85ac` passed;
    the 2026-12-01 scheduled run was not listed at planning. If a later run is red, inspect its named rows first.
 4. After maintainer design approval and the separate dependency-lane yes, a fresh execution chat opens the plan
    and invokes `superpowers:executing-plans` (or `superpowers:subagent-driven-development` under serial editor
    ownership), starting with **Task 0** before product Task 1. There is no `/execute-plan` command. Confirm that
-   the bundled PR can merge by 2026-12-08 within each advisory's SLA; otherwise return sequencing to the maintainer.
+   the bundled PR can merge by **2026-12-07 18:56:43 PT (PST; 2026-12-08T02:56:43Z)**; otherwise return sequencing to the maintainer.
 5. Execution checkpoints: at most three tasks, and before a long suite/review, commit and update task state,
    actual SHA/evidence and what is being awaited here. The next executor reads this handoff, not inferred git history.
+   Separately, reassess/report SLA risk **after Task 4 or by 2026-12-04 12:00 PT, whichever comes first**, and
+   sooner if the schedule slips. Catch up on a due checkpoint at session resume. If timely merge is at risk,
+   pause product work and ask the maintainer whether to split the security fix out; record the forecast/decision.
 
 **Next unchecked task**: maintainer design approval of the revised spec and plan. Execution, dependency edits
 and push remain unauthorized in this session; a future executor also needs the dependency-lane yes for Task 0.
 
 ## Blockers and decisions
 
-- **Decision (2026-12-01, maintainer; Claude review finding 1)**: bundle the dependency security fix as
-  **Task 0 and the first implementation commit on this branch**, provided the product PR can merge by
-  **2026-12-08**. This selects the sequence only: no dependency edits or product execution in this review-response
-  session. Before execution, require maintainer design approval and an explicit dependency-lane assignment/yes;
-  if the December 8 merge condition cannot be met, stop and return sequencing to the maintainer rather than
-  silently choosing a separate PR. No version, merge slot, new ADR number or demo operation is allocated.
+- **Decision (2026-12-01, maintainer; Claude review finding 1 / N3)**: exact answer in this chat:
+
+  > Bundle it as Task 0 and the first implementation commit on this branch, provided the PR can merge by December 8 (recommended)
+
+  That confirms the decision's provenance without a new permission request. The binding operational merge
+  condition is **2026-12-07 18:56:43 PT (PST; 2026-12-08T02:56:43Z)**, resolving the quote's calendar-only
+  wording against the advisory SLA (N1). This selects the sequence only; before execution require maintainer
+  design approval and an explicit dependency-lane assignment/yes. If the binding merge condition cannot be met,
+  stop and return sequencing to the maintainer. No version, merge slot, new ADR number or demo operation is allocated.
   GitHub advisory API publication timestamps were verified for the four direct critical/high GHSAs named below:
   all are 2026-12-01 UTC. The earliest, engine.io at 02:56:43Z, reaches seven days at 2026-12-08T02:56:43Z
-  (**December 7 at 6:56:43 p.m. America/Los_Angeles**). Honor that timestamp; the December 8 condition does not
-  extend the standing SLA. API reads did not research or select dependency versions.
+  (**2026-12-07 18:56:43 PT, PST**). This is the timestamp in every operative merge condition. API reads did not
+  research or select dependency versions.
+- **SLA risk checkpoint (N2)**: after Task 4 or by **2026-12-04 12:00 PT**, whichever comes first, report Task 0
+  status, remaining product/CI/review/approval work, forecast merge time and uncertainty to the maintainer and
+  record them here. Check at every session resume for a due checkpoint, or earlier if the forecast worsens.
+  If timely merge is at risk, pause product work for the maintainer's decision on splitting out the fix.
 - **Pending**: maintainer design approval and dependency-lane yes; execution tasks **0–11** are all unchecked.
 - **Decision (2026-12-01, maintainer)**: "Authorize a local planning-only commit with the failed audit recorded;
   dependency work remains unauthorized." This exception covers this local planning checkpoint only, with normal
@@ -87,7 +97,7 @@ and push remain unauthorized in this session; a future executor also needs the d
   BUG-107 and deterministic last-slot winner orders. For BUG-107: retire direct-add with 410 and migrate fixtures
   and race coverage to supported admission paths. Pending-only direct-add and a replacement invitation endpoint
   were not selected. Generation's exact errors/transaction and test barrier design are planner proposals for review.
-- **Live checks (2026-12-01, review response)**: clean branch `agent/claude/sprint-147-planning` at `1a7ddfc1`; fetched
+- **Live checks (2026-12-01, N1–N5 follow-up)**: clean branch `agent/claude/sprint-147-planning` at `36f73258`; fetched
   `origin/master` remains `d9ae85ac` (no merge needed); `gh pr list` returned no open PRs.
 - **Drift re-check (2026-12-01)**: `gh run list --workflow expo-sdk-drift.yml --limit 3` returned
   [46503746383](https://github.com/ravichavali/karmyq/actions/runs/46503746383) as latest, success,
@@ -147,17 +157,50 @@ changes here are to the spec, plan and handoff only. Planned behavior/tests rema
 
 | # | Finding (review excerpt) | Verdict / evidence | Resolution / proof |
 |---|---|---|---|
-| 1 | "The dependency audit is red, and the plan has no step that resolves it." | CONFIRMED; prior retained audit, root regression audit tests, and GitHub advisory API dates. | Maintainer selected bundled Task 0 / first implementation commit if the PR can merge by December 8 within SLA. Explicit design approval and dependency-lane yes still required; no dependencies edited. |
+| 1 | "The dependency audit is red, and the plan has no step that resolves it." | CONFIRMED; prior retained audit, root regression audit tests, and GitHub advisory API dates. | Maintainer selected bundled Task 0 / first implementation commit if the PR can merge by 2026-12-07 18:56:43 PT (PST; 2026-12-08T02:56:43Z). Explicit design approval and dependency-lane yes still required; no dependencies edited. |
 | 2 | "The handoff overstates the red baseline." | CONFIRMED; Claude's 45-test Git Bash result reproduced here with no cache (command above). | Project baseline narrowed to audit alone; historical PowerShell fixture errors retained only as local verification limitations. |
 | 3 | "One checkpoint leaves a failing case." | CONFIRMED; `tests/integration/sprint-145-admission-integrity.integration.test.ts:818` still calls direct-add. | Task 4 now removes that case and its unused request helper before the retirement checkpoint, not in Task 6. Source/plan ordering checked; no integration run claimed for future code. |
 | 4 | "The generation inventory is incomplete." | CONFIRMED for three legacy suites; PARTIAL for event wording: `services/social-graph-service/CONTEXT.md:798` already says "None currently. Future consideration". | Whole-repo generation inventory and each legacy file's deferred/unchanged disposition added to both documents; none is credited as CI proof. Task 8 makes the current no-event contract explicit, without inventing an existing publisher. |
 | 5 | "The 404 'missing user' branch can't be reached." | CONFIRMED; `infrastructure/postgres/init.sql:5850` membership FK cascades on user deletion. | Removed generation's public 404 branch/test promise. Missing/deleted caller gets 403 before name lookup; impossible missing-name data after the lock is an opaque internal invariant error. |
-| 6 | "Empty-header behavior isn't decided." | CONFIRMED; `services/social-graph-service/src/services/communityContext.ts:54` treats empty as absent. | Planner selected matching fallback: absent/exactly empty header uses a valid JWT hint; non-empty malformed/whitespace/array remains 400, as does absent/empty without valid context. Exact tests added to Tasks 1/8; design approval pending. |
+| 6 | "Empty-header behavior isn't decided." | CONFIRMED; `services/social-graph-service/src/services/communityContext.ts:54` treats empty as absent. | Absent/exactly empty header uses a valid JWT hint; malformed/whitespace context remains 400, as does absent/empty without valid context. Defensive array proof is unit-only; duplicate HTTP headers normalize to a malformed comma-separated string in Task 8. Design approval pending. |
 | 7 | "Tasks 7 and 8 depend on each other." | CONFIRMED in the original plan's regeneration steps. | Task 7 completes guide/ADR sources; Task 8 completes CONTEXT/registry and regenerates/verifies landing docs last. Dependency is now one-way. |
 | 8 | "Minor fixes" — collisions, helper location, type-check, ADR, fixture role/data shape. | CONFIRMED/PARTIAL: `tests/helpers/junctionTableQueries.ts` exists; shared tsconfig excludes api/client at `:27`; staffTransitions `:101` rejects same-role; ADR-106 `:147` owns decision 10, while ADR-064 has no direct-add decision. | Planner selected 3 total collision attempts then 503 ADMISSION_RETRY; helper moved to tests/helpers in the plan; code search is deletion proof; amend ADR-102/106 and the staff-add comment, not ADR-064; skip member role PUT; record fixture admin-inviter provenance. All are spec/plan requirements, not implemented behavior. |
 
 Maintainer design approval is next. This resolution does not claim Claude reviewed the subsequent edits or grant
 any execution/resource authorization.
+
+## Claude verification at `36f73258` and N1–N5 follow-up (2026-12-01)
+
+The maintainer relayed Claude's read-only verification: the original review resolutions hold, and the
+`invitation.sent` criticism was Claude's false positive (CONTEXT already marks it as future consideration).
+Claude reports a root regression run at `36f73258`: **48/50 suites and 1095/1098 tests pass**; the only failures
+are the two audit suites (3 tests). This verifies the audit-only red baseline in that tier. It is attributed
+to Claude's reported run, not a fresh run by this follow-up session. Claude did not rerun root unit/service
+workspaces, which were cached in the earlier Codex full run; integration proof remains owed to future CI.
+
+This session independently confirmed the clean starting head `36f73258`, fetched master `d9ae85ac`, and no open
+PRs. The Task 0 decision is confirmed from the maintainer's exact earlier chat answer, quoted above; no new
+confirmation is needed and no execution/resource authorization follows from that quote.
+
+| # | Finding (review excerpt) | Verdict / evidence | Planning correction / proof |
+|---|---|---|---|
+| N1 | "Two deadlines for one gate." | CONFIRMED in the `36f73258` spec, plan and handoff conditions. | Every operative merge condition now uses **2026-12-07 18:56:43 PT (PST; 2026-12-08T02:56:43Z)**. The calendar-only date survives only inside the exact historical decision quote. |
+| N2 | "No mid-sprint SLA check." | CONFIRMED; Task 0 previously assessed the schedule only at startup. | Check/report risk after Task 4 or by **2026-12-04 12:00 PT**, whichever comes first, and sooner on slippage. Session resume catches due checks; at risk, pause product work for the maintainer's split/sequencing decision. Task 0 and Task 4 name the same checkpoint. |
+| N3 | "The decision isn't quoted." | CONFIRMED omission; the decision itself is verified by the maintainer's earlier answer in this chat. | Quote preserved exactly once in Blockers and decisions; other summaries use the binding SLA timestamp. No confirmation or dependency-lane yes is inferred anew. |
+| N4 | "Wrong ADR wording in Task 0." | CONFIRMED; `docs/adr/ADR-059-dependency-security-gate.md:475` contains the Sprint 146 dependency notes. | Task 0 records remediation as an amendment to existing ADR-059, with evidence and generated landing docs. No new ADR number is requested for that task. |
+| N5 | "existing tests/helpers/admissionOrder.ts" / "array header" | CONFIRMED: directory exists, helper file does not; isolated Node HTTP probe below verifies transport normalization. | Spec calls the file new in the existing directory. Task 1's defensive array request is synthetic/unit-only; Task 8 sends duplicate headers and expects rejection of the normalized comma-separated string. |
+
+N5 probe on Node **v24.11.1**, exit 0: a local `node:http` client sent `X-Community-ID: first` and
+`X-Community-ID: second`; the server observed `{normalizedValue:"first, second",type:"string",rawOccurrences:2}`.
+This was an isolated transport probe, not a product service, route assertion or real-DB test.
+Follow-up checks at parent `36f73258` plus documentation WIP: source/path checks, exact decision quote appearing
+once, and critical-note equality passed; the deadline conversion produced `2026-12-07 18:56:43 -08:00`;
+`git diff --check` exited 0. Git Bash `bash scripts/pre-commit-check.sh` at parent `36f73258` plus staged tree
+`0d2d76e017aaec8f05e3ca5bc8fc63a7031c6129` **exited 1**: 26/27 tasks successful/cached, root
+`@karmyq/tests#test` failed, elapsed 2m51.077s. Local summary: `%TEMP%/karmyq-sprint-147-nits-precommit.log`.
+This evidence note was added after that snapshot. The recorded local planning-only exception remains in use
+with normal commit hooks. No implemented Sprint 147 behavior, fresh full-suite green result, integration proof,
+dependency edit, push or new resource authorization is claimed.
 
 ## Critical Implementation Notes
 
@@ -167,7 +210,7 @@ any execution/resource authorization.
 4. The designated winner must be asserted in each order case. Test-only scoped database gates prove overlapping requests; retain separate community-row contention proof and clean up every gate on failure.
 5. New service tests start in that service's tests/tdd and are explicitly promoted to regression. Root CI integration files end in .integration.test.ts; ignore-scripts disables automatic posttest promotion.
 6. Author guides, CONTEXT, registry and existing ADR amendments, then regenerate landing docs explicitly; never hand-edit generated JSON or retain unrelated generator churn.
-7. The maintainer selected a bundled Task 0 security fix before product implementation, conditional on merge by 2026-12-08 within advisory SLA. Design approval and a dependency-lane yes precede dependency edits; version, merge slot, any new ADR number and demo operations remain separately gated. No execution is authorized by this planning revision.
+7. The maintainer selected a bundled Task 0 security fix before product implementation, conditional on merge by 2026-12-07 18:56:43 PT (PST; 2026-12-08T02:56:43Z). Reassess SLA risk after Task 4 or by 2026-12-04 12:00 PT, whichever comes first. Design approval and a dependency-lane yes precede dependency edits; version, merge slot, any new ADR number and demo operations remain separately gated. No execution is authorized by this planning revision.
 
 ## Candidate inventory (carried forward; first three selected for Sprint 147)
 

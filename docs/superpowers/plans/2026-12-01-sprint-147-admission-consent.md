@@ -7,8 +7,8 @@
 > for a mechanical one-file task, opus final review). Codex uses its available model names and applicable session
 > instructions, never those Claude-only names.
 
-**Status:** Planning artifact only. Claude's independent review of `1a7ddfc1` is addressed by this revision;
-maintainer design approval is next. Bundled Task 0 sequencing is approved conditionally; no execution is authorized.
+**Status:** Planning artifact only. Claude verified the review resolution at `36f73258`; N1–N5 are addressed
+by this revision. Maintainer design approval is next; no execution is authorized.
 **Goal:** Close BUG-109 and BUG-107, and prove both winner orders of every supported Sprint 145 last-slot pair.
 **Architecture:** A small social-graph generation service owns one locked transaction. Community-service keeps
 an authenticated retirement tombstone; fixtures use invitation acceptance and tests control order in a disposable DB.
@@ -21,7 +21,8 @@ Task 0 is the separately gated security remediation prerequisite.
 
 - Planning is authorized; implementation starts in the next chat after independent review and design approval.
 - Version, merge slot, any new ADR number and demo data operations are NOT authorized. For dependencies, the
-  maintainer selected bundling as Task 0 / first implementation commit if the PR can merge by 2026-12-08;
+  maintainer selected bundling as Task 0 / first implementation commit if the PR can merge by
+  **2026-12-07 18:56:43 PT (PST; 2026-12-08T02:56:43Z)**;
   dependency edits and dependency-lane assignment are still NOT authorized in this planning session.
 - The planning final check was red on 2026-12-01; the project red baseline is the live dependency audit alone.
   PowerShell fixture errors remain local verification limitations (see handoff). The maintainer allowed a local
@@ -70,7 +71,8 @@ Task 0 is the separately gated security remediation prerequisite.
 | Generated `apps/landing/src/data/docs/` affected guide/service/API/ADR JSON | Regenerate from sources; inspect and exclude unrelated churn. |
 
 Conditional Task 0 paths: root/workspace manifests and `package-lock.json` only where source-verified remediation
-requires them, plus affected dependency docs/tests. Exact pins/paths must be derived after the dependency-lane yes;
+requires them, plus affected dependency docs/tests and an amendment to existing
+`docs/adr/ADR-059-dependency-security-gate.md`. Exact pins/paths must be derived after the dependency-lane yes;
 none is selected or edited by this planning revision. Product tasks require no dependency changes. No production
 migration, generated init.sql or Sprint 146 archive edit is planned. Recheck new file paths at execution time.
 
@@ -90,7 +92,7 @@ promote or run them as acceptance gates. Inventory and disposition are in the sp
 4. The designated winner must be asserted in each order case. Test-only scoped database gates prove overlapping requests; retain separate community-row contention proof and clean up every gate on failure.
 5. New service tests start in that service's tests/tdd and are explicitly promoted to regression. Root CI integration files end in .integration.test.ts; ignore-scripts disables automatic posttest promotion.
 6. Author guides, CONTEXT, registry and existing ADR amendments, then regenerate landing docs explicitly; never hand-edit generated JSON or retain unrelated generator churn.
-7. The maintainer selected a bundled Task 0 security fix before product implementation, conditional on merge by 2026-12-08 within advisory SLA. Design approval and a dependency-lane yes precede dependency edits; version, merge slot, any new ADR number and demo operations remain separately gated. No execution is authorized by this planning revision.
+7. The maintainer selected a bundled Task 0 security fix before product implementation, conditional on merge by 2026-12-07 18:56:43 PT (PST; 2026-12-08T02:56:43Z). Reassess SLA risk after Task 4 or by 2026-12-04 12:00 PT, whichever comes first. Design approval and a dependency-lane yes precede dependency edits; version, merge slot, any new ADR number and demo operations remain separately gated. No execution is authorized by this planning revision.
 
 ## Review focus
 
@@ -105,28 +107,37 @@ promote or run them as acceptance gates. Inventory and disposition are in the sp
 **Files:** Source-verified affected manifests/lock nodes and their docs/tests only; enumerate the exact diff
 after authorization. No dependency edit is authorized by this planning document.
 **Maintainer decision (2026-12-01):** bundle the fix as the first implementation commit on this branch, provided
-the product PR can merge by 2026-12-08. Planning commits and the Sprint 146 record precede it historically.
+the product PR can merge by **2026-12-07 18:56:43 PT (PST; 2026-12-08T02:56:43Z)**. The exact decision is quoted
+in the handoff. Planning commits and the Sprint 146 record precede the first implementation commit historically.
 
 - [ ] Before any execution, obtain maintainer design approval and an explicit dependency-lane assignment/yes.
   Read CLAUDE/handoff and confirm this branch and a clean tree; fetch origin and reconcile master/PR state before
   any authorized dependency action. If master moved, merge it with a merge commit; never rebase or force-push.
-  Confirm a credible merge schedule within each advisory's one-week SLA. If the December 8 merge condition
+  Confirm a credible merge schedule by **2026-12-07 18:56:43 PT (PST; 2026-12-08T02:56:43Z)**. If that condition
   cannot be met, stop and return sequencing to the maintainer; do not self-open a separate security lane/PR.
 - [ ] After authorization, re-read the live audit and primary advisories, derive every resolved vulnerable node,
   importer/declarer, compatible patched version and reverse dependency path. Record exact targets and source
   evidence before editing. GitHub advisory API verified the four critical/high direct GHSAs were published
   2026-12-01 UTC; the earliest is engine.io at 02:56:43Z. Its seven-day timestamp is December 7, 2026 at
-  6:56:43 p.m. America/Los_Angeles (2026-12-08T02:56:43Z), so December 8 is not permission to exceed that SLA.
+  6:56:43 p.m. America/Los_Angeles (2026-12-08T02:56:43Z), the binding timestamp used in every merge condition.
+- [ ] Set the SLA risk checkpoint: **after Task 4 or by 2026-12-04 12:00 PT, whichever comes first**, and sooner
+  if the forecast worsens. At every session resume, check whether this checkpoint is due before more product work.
+  Report Task 0 status, remaining product tasks, CI-only integration proof, review/approval work, forecast merge
+  time and uncertainty to the maintainer and record them in the handoff. If timely merge is at risk, pause product
+  work and ask whether to split the security fix into a separate PR; the maintainer decides the new sequence.
 - [ ] Before editing the enumerated paths, read every affected workspace's local context and the scoped gotchas
   returned by `node scripts/gotcha-check.js --for <paths>`. This applies to Task 0 manifest/docs/test edits before
   Task 1's later context refresh; also read scripts/claude.md if scripts change.
 - [ ] Apply the smallest security-only manifest edits and lock-node splice. Preserve unrelated pins, the
   maintainer-retained scoped Expo/zod guard, and cross-platform optional nodes. No npm install --workspace,
-  dedupe, scratch lock regeneration, or unneeded root production dependency. A new ADR number still needs allocation.
+  dedupe, scratch lock regeneration, or unneeded root production dependency. Record the remediation as an
+  **ADR-059 amendment** (`docs/adr/ADR-059-dependency-security-gate.md`), following its Sprint 146 dependency notes;
+  no new ADR number is requested for this task.
 - [ ] Prove the splice with strict npm ci using the repository's existing toolchain; compare importers/declarers,
   lock diff, resolved tree and audit results. Run affected tests and the required unit/regression gates before
   product work. `node scripts/audit-exemptions.js` must exit 0 with no blocking findings; do not change exemptions
-  to hide these advisories. Update dependency CONTEXT/registry/ADR notes where the actual diff requires them.
+  to hide these advisories. Update dependency CONTEXT/registry where the actual diff requires them, and amend
+  ADR-059 with the advisories, exact remediation and evidence. Regenerate its affected landing docs from source.
 - [ ] Run `npm run analyze:services` after dependency changes; inspect and retain required dependency-graph /
   impact-analysis updates in this commit. Run the normal feedback check and resolve applicable doc feedback;
   an empty staged check is not proof of whole-branch documentation completeness.
@@ -146,8 +157,9 @@ the product PR can merge by 2026-12-08. Planning commits and the Sprint 146 reco
   Confirm Claude review resolution, design approval and completed Task 0 are recorded. Recheck the daily Expo
   drift workflow; read red rows before proceeding, and record an absent December 1 run as unobserved, not green.
 - [ ] Write failing route tests: caller validation, explicit non-empty header priority; absent and exactly empty
-  headers use a valid JWT hint; empty/absent without a valid hint is 400; non-empty malformed/whitespace or array
-  headers are 400 even with a valid hint. No platform fallback. Cover forged claims, exact success and ADR-074
+  headers use a valid JWT hint; empty/absent without a valid hint is 400; non-empty malformed/whitespace headers
+  are 400 even with a valid hint. Defensively test an array only through a synthetic hand-built request; HTTP
+  duplicates become a comma-separated string, not an array. No platform fallback. Cover forged claims, exact success and ADR-074
   errors; a nonexistent/deleted caller gets 403 at the membership gate, not a missing-user 404. Add one collision
   then success and three-collision exhaustion (503 ADMISSION_RETRY) tests. Write transaction-lifecycle tests for
   commit-before-success and failed-rollback client destruction. DB orchestration doubles cover lifecycle only;
@@ -218,6 +230,10 @@ DELETE, join and acceptance contracts intact.
   Replace Sprint 144 staff-add capacity tests with retirement proof; preserve join/approval/trigger coverage.
 - [ ] Verify Task 3 green, explicitly promote to regression and run the affected service regression files directly.
   Re-run the inventory after deletion. Commit with handoff checkpoint; no full pre-commit skill yet.
+- [ ] **SLA risk checkpoint before Task 5** (or earlier, by 2026-12-04 12:00 PT): perform Task 0's report against
+  the binding merge deadline **2026-12-07 18:56:43 PT (PST; 2026-12-08T02:56:43Z)**. Record the forecast and risks
+  in the handoff and tell the maintainer. If at risk, pause product work pending the maintainer's sequencing
+  decision; do not silently keep the security fix behind remaining product work.
 
 ## Task 5: Migrate fixture enrollment to the user's acceptance
 
@@ -294,8 +310,10 @@ landing JSON. Depends on completed Task 7 guide/ADR sources.
 - [ ] Expand the new integration suite with real JWT/router/DB paths and exact snapshots: outsider with forged
   admin claim, wrong community, stale removed caller, inactive/pending/left/NULL/unknown status → 403/no writes;
   active member/moderator/admin/NULL-role → 200 in public/private; absent/empty header + valid hint → 200;
-  absent/empty without a valid hint → 400; non-empty malformed/whitespace/array headers → 400 even with a valid
-  hint, before handler SQL. No caller → 401; full community generates but changes no member count.
+  absent/empty without a valid hint → 400; non-empty malformed/whitespace headers → 400 even with a valid hint,
+  before handler SQL. Send duplicate custom X-Community-ID headers and assert their normalized comma-separated
+  value is rejected with 400; do not label it an array request. The defensive array case belongs only to Task 1's
+  synthetic unit request. No caller → 401; full community generates but changes no member count.
   Unknown community or nonexistent/deleted user → 403; do not manufacture a normally unreachable user-404 case.
 - [ ] Prove two concurrent generations yield two distinct stored codes and sent delta 2. Exercise both removal
   orders with observed row locks. Force a stats INSERT/UPDATE failure through a test-only trigger scoped to the
