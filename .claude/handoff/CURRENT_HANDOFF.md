@@ -13,8 +13,9 @@ Real-DB proof **passed** at `3866592f`. CI run 46802824933 had Integration Tests
 all 12 order cases, 4 helper controls and 39 Sprint 147 cases. The run's only failure was the Code Scanning Gate on
 CodeQL #657/#658, test-only mounts that the maintainer dismissed as "used in tests" at 04:22Z. After that, Codex's
 review produced 3 P2 findings, all fixed with RED→GREEN tests, and the version was bumped to **v11.120.0**
-(maintainer allocation). The new head needs its own green CI run. Merge, deploy (Task 11) and demo operations
-remain the maintainer's. Merge deadline: **2026-12-07 18:56:43 PT**.
+(maintainer allocation). At the review-fix head `3942cd6e`, every CI run is green and Codex's re-review found no
+new findings (see *Codex re-review*). Merge, deploy (Task 11) and demo operations remain the maintainer's. Merge
+deadline: **2026-12-07 18:56:43 PT**.
 Goal: close BUG-109 generation authorization and BUG-107 direct-add consent, and prove both winner
 orders of the supported Sprint 145 last-slot races.
 
@@ -54,13 +55,13 @@ rides with the next product PR (never a docs-only master push). No Sprint 147 pr
 3. Recheck `gh run list --workflow expo-sdk-drift.yml --limit 3`. Run `46503746383` on `d9ae85ac` passed;
    the 2026-12-01 scheduled run was not listed at planning. If a later run is red, inspect its named rows first.
 4. **Tasks 0–10 DONE; PR #344 open.** Next, in this order:
-   1. Read `gh pr checks 344` and the run's conclusion and job count. A green check list can hide uncreated jobs.
-   2. The exact-head **Integration Tests** result closes, or reopens, the CI-owed proof for Tasks 5, 6 and 8. Check
-      that all 12 deterministic order cases and the 4 helper controls ran.
-   3. Codex non-author review, read-only. The review at `3866592f` is done and its 3 findings are fixed; re-review
-      the fix commit.
+   1. DONE at `3942cd6e`: `gh pr checks 344` exit 0, and every run concluded success with its full job count.
+      Re-check at the current head, because this handoff commit moves it.
+   2. DONE: Integration Tests at `3942cd6e`, 35 suites / 781 tests, closes the CI-owed proof for Tasks 5, 6 and 8.
+   3. DONE: Codex re-review of `3942cd6e`, no new findings; all three earlier P2 findings resolved.
    4. Release version: allocated as **v11.120.0** and bumped.
-   5. The maintainer decides on the merge (Task 11).
+   5. **NEXT: the maintainer decides on the merge (Task 11).** The PR is BLOCKED only on `REVIEW_REQUIRED`, which
+      this single-account repo cannot satisfy, so the path is an explicitly authorized admin merge naming the head.
 
    Before merge, re-run `npm audit --package-lock-only --audit-level=high` and `node scripts/audit-exemptions.js`
    (advisories publish mid-flight). Also re-read the three upstream repository advisory lists named in ADR-059's
@@ -72,10 +73,11 @@ rides with the next product PR (never a docs-only master push). No Sprint 147 pr
    sooner if the schedule slips. Catch up on a due checkpoint at session resume. If timely merge is at risk,
    pause product work and ask the maintainer whether to split the security fix out; record the forecast/decision.
 
-**Next unchecked task**: **Task 11** (merge + deploy, maintainer-gated). Before it, PR #344's head needs two
-things: a green CI run (all jobs, including Integration Tests and the Code Scanning Gate), and Codex's re-review of
-the review-fix commit. The version v11.120.0 is bumped. Tasks 0–10 are done; see *Codex review of PR #344* and
-*Task 10 checkpoint*. Per the maintainer (2026-12-01, below), execution
+**Next unchecked task**: **Task 11** (merge + deploy, maintainer-gated). Both of its preconditions are met at
+`3942cd6e`: a green CI run on all jobs, and Codex's clean re-review. The pre-merge advisory rechecks are clean too
+(see *Codex re-review*). The only remaining step is the maintainer's explicit admin-merge authorization naming the
+current head, after its CI is green. The version v11.120.0 is bumped. Tasks 0–10 are done; see *Codex review of
+PR #344* and *Task 10 checkpoint*. Per the maintainer (2026-12-01, below), execution
 continues through push + PR creation and stops there; merge, deploy and demo operations remain unauthorized.
 Execution ledger (git-ignored, machine-local):
 `.superpowers/sdd/2026-12-01-sprint-147-admission-consent/progress.md`; this handoff is the portable record.
@@ -228,6 +230,35 @@ Each finding was verified against the source before it was fixed.
 The review's CI statement was checked live. Run 46802824933 concluded failure with 8 jobs: 5 success, 1 failure (Code
 Scanning Gate), 2 skipped (deploy). Integration Tests: success. By the time of this check, #657 and #658 had been
 dismissed by the maintainer, and the PR ref had 0 open alerts.
+
+## Codex re-review of PR #344 at `3942cd6e` (2026-12-02) — no new findings
+
+Codex (read-only): "No new findings at `3942cd6e`. All three previous P2 findings are resolved." It ran both new
+regression files locally (10/10). It also confirmed that v11.120.0 changes only the manifest version and the lockfile's two root
+version fields.
+
+Claude checked the same head live:
+
+- **CI/CD Pipeline** run 46812274093: success, 14 jobs (13 success; Deploy to Demo skipped, as on every PR). That
+  includes Integration Tests (35 suites / 781 tests, all four admission suites PASS), the Code Scanning Gate and the
+  Security Audit.
+- **Other runs:** Tests 46812274177 success, 3 jobs. CodeQL 46812269147 success, 2 jobs. PR Contract success.
+- **Alerts:** 0 open code-scanning alerts on `refs/pull/344/merge`.
+- **Branch:** 0 commits behind `origin/master` `d9ae85ac`, and #344 is the only open PR. The last master deploy run
+  (46490276078, `d9ae85ac`) completed successfully, so no deploy is in flight.
+
+**Pre-merge advisory recheck** (Quick Start step 4), at 2026-12-02 on this tree:
+
+- `npm audit --package-lock-only --audit-level=high` exit 0, and 0 findings at every severity.
+- `node scripts/audit-exemptions.js` exit 0.
+- Upstream repository advisories published since 2026-11-25:
+  - moxystudio/node-cross-spawn: w3gc, m6qr, ghv9.
+  - socketio/socket.io: c8pq, v775.
+  - isaacs/minimatch: 3924.
+  - isaacs/node-glob: c6wh.
+
+  None is new since the fix. Every lock copy sits at or above the patched versions: cross-spawn 7.1.2, engine.io
+  6.6.13, minimatch 11.0.10, glob 14.0.7, ws 8.23.0 plus 4 × 7.5.14, terser 5.51.4, node-forge 1.4.4.
 
 ## Task 10 checkpoint — final check, push, PR (2026-12-01/02, Claude)
 
