@@ -488,8 +488,10 @@ describe('Sprint 147 POST /invitations/generate — removal in both orders (obse
         let removed: Promise<unknown> | undefined;
         let removalDone = false;
         let removalDoneAtRelease: boolean | undefined;
+        let gateHeld = false;
         try {
           await gate.query('SELECT pg_advisory_lock($1, $2)', [GATE_NS, gateKey]);
+          gateHeld = true;
           generation = Promise.resolve().then(() => generate(caller, { header: c }));
           generation.catch(() => undefined);
           // Parked at its invitation INSERT, i.e. after the member-row FOR SHARE lock.
@@ -502,14 +504,21 @@ describe('Sprint 147 POST /invitations/generate — removal in both orders (obse
           await waitFor(async () => (await lockWaiters('%s147-removal%')) === 1, 'the removal to wait on the share lock');
           removalDoneAtRelease = removalDone;
           await gate.query('SELECT pg_advisory_unlock($1, $2)', [GATE_NS, gateKey]);
+          gateHeld = false;
           expect(outcome(await generation)).toBe('200');
           await removed;
           await removal.query('COMMIT');
         } finally {
-          gate.release();
-          removal.release(await removal.query('ROLLBACK').then(() => undefined, (e: Error) => e));
+          // The gate first: a parked generation, and the removal queued behind its share lock, finish only once the
+          // gate's session lock is gone. Unlock it, or destroy the client (ending its session) if that fails. Only
+          // then settle both requests, and roll the removal back last: its ROLLBACK queues behind its own UPDATE.
+          const unlockError = gateHeld
+            ? await gate.query('SELECT pg_advisory_unlock($1, $2)', [GATE_NS, gateKey]).then(() => undefined, (e: Error) => e)
+            : undefined;
+          gate.release(unlockError);
           await generation?.catch(() => undefined);
           await removed?.catch(() => undefined);
+          removal.release(await removal.query('ROLLBACK').then(() => undefined, (e: Error) => e));
         }
         // The removal was still blocked on generation's share lock when the invitation was released to commit.
         expect(removalDoneAtRelease).toBe(false);

@@ -9,9 +9,12 @@ Tasks 0–10 are done. The execution chat stopped once the PR was open.
 - Fixtures enroll by acceptance; deterministic last-slot orders.
 - Docs, and all four gates.
 
-The real-DB proof for Tasks 5, 6 and 8 is **owed to the PR's exact-head Integration Tests job**. The release
-version is **not** bumped and needs the maintainer's allocation. Merge, deploy (Task 11) and demo operations remain
-the maintainer's. Merge deadline: **2026-12-07 18:56:43 PT**.
+Real-DB proof **passed** at `3866592f`. CI run 46802824933 had Integration Tests success: 35 suites / 781 tests,
+all 12 order cases, 4 helper controls and 39 Sprint 147 cases. The run's only failure was the Code Scanning Gate on
+CodeQL #657/#658, test-only mounts that the maintainer dismissed as "used in tests" at 04:22Z. After that, Codex's
+review produced 3 P2 findings, all fixed with RED→GREEN tests, and the version was bumped to **v11.120.0**
+(maintainer allocation). The new head needs its own green CI run. Merge, deploy (Task 11) and demo operations
+remain the maintainer's. Merge deadline: **2026-12-07 18:56:43 PT**.
 Goal: close BUG-109 generation authorization and BUG-107 direct-add consent, and prove both winner
 orders of the supported Sprint 145 last-slot races.
 
@@ -54,8 +57,9 @@ rides with the next product PR (never a docs-only master push). No Sprint 147 pr
    1. Read `gh pr checks 344` and the run's conclusion and job count. A green check list can hide uncreated jobs.
    2. The exact-head **Integration Tests** result closes, or reopens, the CI-owed proof for Tasks 5, 6 and 8. Check
       that all 12 deterministic order cases and the 4 helper controls ran.
-   3. Codex non-author review, read-only.
-   4. The maintainer allocates the release version.
+   3. Codex non-author review, read-only. The review at `3866592f` is done and its 3 findings are fixed; re-review
+      the fix commit.
+   4. Release version: allocated as **v11.120.0** and bumped.
    5. The maintainer decides on the merge (Task 11).
 
    Before merge, re-run `npm audit --package-lock-only --audit-level=high` and `node scripts/audit-exemptions.js`
@@ -68,9 +72,10 @@ rides with the next product PR (never a docs-only master push). No Sprint 147 pr
    sooner if the schedule slips. Catch up on a due checkpoint at session resume. If timely merge is at risk,
    pause product work and ask the maintainer whether to split the security fix out; record the forecast/decision.
 
-**Next unchecked task**: **Task 11** (merge + deploy, maintainer-gated). Before it, PR #344 needs three things:
-the exact-head Integration Tests result (which closes the CI-owed proof for Tasks 5, 6 and 8), the Codex review and
-the maintainer's release version allocation. Tasks 0–10 are done; see *Task 10 checkpoint*. Per the maintainer (2026-12-01, below), execution
+**Next unchecked task**: **Task 11** (merge + deploy, maintainer-gated). Before it, PR #344's head needs two
+things: a green CI run (all jobs, including Integration Tests and the Code Scanning Gate), and Codex's re-review of
+the review-fix commit. The version v11.120.0 is bumped. Tasks 0–10 are done; see *Codex review of PR #344* and
+*Task 10 checkpoint*. Per the maintainer (2026-12-01, below), execution
 continues through push + PR creation and stops there; merge, deploy and demo operations remain unauthorized.
 Execution ledger (git-ignored, machine-local):
 `.superpowers/sdd/2026-12-01-sprint-147-admission-consent/progress.md`; this handoff is the portable record.
@@ -116,9 +121,13 @@ Execution ledger (git-ignored, machine-local):
   once the PR is open. Plan Task 10 forbids inferring a release number, so **no version bump** is included; it waits
   for the maintainer's allocation. Merge, deploy (Task 11) and demo operations stay with the maintainer. The step-5
   stop after Task 0 came from the kickoff prompt.
-- **Pending**: Tasks 0, 0b (residuals) and 1–10 complete (5/6/8 DB proof owed to PR #344 CI); Task **11** unchecked.
-- **Pending (maintainer)**: release version allocation. Plan Task 10 forbids inferring it, so the PR opens with
-  the version step marked pending.
+- **Decision (2026-12-02, maintainer)**, verbatim: "Use v11.120.0 for the version bump". It is applied in the
+  root `package.json` and the `package-lock.json` root entries; nothing else carries the version.
+- **Decision (2026-12-02, maintainer, recorded from GitHub)**: CodeQL #657 and #658 (`js/missing-rate-limiting`)
+  were dismissed as "used in tests". They are the test-only Express mounts at
+  `tests/integration/sprint-147-admission-consent.integration.test.ts:255-256`, the same pattern as the Sprint
+  144/145 files. Later edits keep those two lines unmoved, so the dismissals still match.
+- **Pending**: Tasks 0, 0b (residuals) and 1–10 complete; Task **11** (merge/deploy) unchecked and maintainer-gated.
 - **Decision (2026-12-01, maintainer)**: "Authorize a local planning-only commit with the failed audit recorded;
   dependency work remains unauthorized." This exception covers this local planning checkpoint only, with normal
   commit hooks; it authorizes no push, product implementation, dependency fix, weakened gate, merge or deploy.
@@ -205,6 +214,20 @@ No `/simplify`, `/code-review` or `/security-review` has run yet (Task 9 covers 
 **SLA risk checkpoint**: not yet due (after Task 4 or 2026-12-04 12:00 PT). Task 0 ran from the decision commit
 `dce336d0` (14:05:36 PT) to `02fc15bc` (14:42:01 PT) on 12-01. Tasks 1–11, CI-only integration proof, review and
 approval remain.
+
+## Codex review of PR #344 at `3866592f` (2026-12-02) — three P2 findings, all fixed
+
+Each finding was verified against the source before it was fixed.
+
+| # | Finding (verbatim excerpt) | Verdict | Fix | Proof |
+|---|---|---|---|---|
+| 1 | "An unlock failure can hang the admission helper." `admissionOrder.ts:92` | CONFIRMED: `:92` cleared `held[i]` before the `:93` unlock, so a failed unlock in the main path made the `finally` skip that gate, and `allSettled` waited forever | `held[i]` clears only after a successful unlock. Cleanup destroys any gate it cannot unlock, which ends the session lock, before settling requests | New `tests/regression/sprint-147-admission-order-cleanup.test.ts` (in-memory pool, the helper's real code): winner and loser unlock failures. RED: still pending after 3 s. GREEN: settles, the barrier is destroyed, no waiters or holders remain, schema dropped. A control case covers the normal path |
+| 2 | "The generation/removal test leaks its gate on failure." `…integration.test.ts:509` | CONFIRMED: the `finally` returned the gate client to the pool still holding its session lock, then queued the removal's ROLLBACK behind an UPDATE blocked on generation, which was blocked on the gate | Track `gateHeld`. The `finally` unlocks the gate, or destroys it if the unlock fails, before settling requests, then rolls back the removal last | Compile check plus the green path in CI. **No failure-path test**: the code lives in a DB-only integration callback (see below) |
+| 3 | "Failed fixture undo still hides partial enrollment." `index.ts:443` | CONFIRMED: a failed leave logged and returned `false`, and exceptions after acceptance fell into a `catch` that returned `false` | By phase: errors before acceptance return `false`. An acceptance lost in transit throws ("membership unknown"). After acceptance, a refused or lost role step is undone by the user's own leave, and a failed undo throws ("still an active member") | New `tests/regression/sprint-147-fixture-enrollment-compensation.test.ts`, with the real fixture against a local Express fake: RED 4 failed, GREEN 7/7 |
+
+The review's CI statement was checked live. Run 46802824933 concluded failure with 8 jobs: 5 success, 1 failure (Code
+Scanning Gate), 2 skipped (deploy). Integration Tests: success. By the time of this check, #657 and #658 had been
+dismissed by the maintainer, and the PR ref had 0 open alerts.
 
 ## Task 10 checkpoint — final check, push, PR (2026-12-01/02, Claude)
 

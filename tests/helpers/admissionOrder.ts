@@ -87,10 +87,11 @@ export async function withAdmissionOrder<T>(
   const pending: Array<Promise<T> | undefined> = [undefined, undefined];
   let installed = false;
 
+  // `held` clears only after a successful unlock: a failed unlock leaves the gate held, so cleanup destroys that client.
   const release = async (i: 0 | 1) => {
     if (!held[i]) return;
-    held[i] = false;
     await barriers[i]!.query('SELECT pg_advisory_unlock($1, $2)', [ADMISSION_GATE_NAMESPACE, keys[i]]);
+    held[i] = false;
   };
 
   let primary: unknown;
@@ -153,7 +154,8 @@ export async function withAdmissionOrder<T>(
     throw error;
   } finally {
     const cleanupErrors: unknown[] = [];
-    // Gates first, so a parked contender can finish; then settle both requests before touching the trigger.
+    // Gates first, so a parked contender can finish; then settle both requests before touching the trigger. A gate
+    // that cannot be unlocked is destroyed: ending its session frees the advisory lock the contender waits on.
     for (const i of [0, 1] as const) {
       try {
         await release(i);
@@ -161,6 +163,7 @@ export async function withAdmissionOrder<T>(
         cleanupErrors.push(error);
         barriers[i]?.release(error as Error);
         barriers[i] = undefined;
+        held[i] = false;
       }
     }
     await Promise.allSettled(pending.filter(Boolean) as Promise<T>[]);

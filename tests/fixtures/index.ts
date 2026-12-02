@@ -386,9 +386,10 @@ export class CommunityFactory {
    * Enroll `user` in a community the way a person joins (Sprint 147, BUG-107: staff direct-add is retired):
    * the inviter behind `adminToken` generates a real invitation code, `user` accepts it with their own token,
    * and only then is a moderator/admin role set through the staff PUT. Every response is validated. `true` means
-   * an active member with the requested role; `false` means not enrolled: if the role PUT is refused after the
-   * acceptance, the user leaves again (their row ends `left`). An already-active user is not enrolled (false)
-   * and their role is never changed. 'outsider' is not an enrollment role.
+   * an active member with the requested role; `false` means not enrolled: if the role step fails (refused or lost in
+   * transit) after the acceptance, the user leaves again (their row ends `left`). It THROWS when the truth cannot be
+   * reported: the acceptance was lost in transit (it may have committed), or the undo itself failed. An already-
+   * active user is not enrolled (false) and their role is never changed. 'outsider' is not an enrollment role.
    *
    * Provenance: an enrolled user has an accepted invitation from the inviter, auth.users.invited_by, and the
    * inviter's sent/accepted statistics move. A failure after generation leaves that committed code unused and
@@ -403,52 +404,81 @@ export class CommunityFactory {
     if (role === 'outsider') return false;
     const inviterId = (jwt.decode(adminToken) as { userId?: string } | null)?.userId;
     const sameId = (a: unknown, b: unknown) => typeof a === 'string' && typeof b === 'string' && a.toLowerCase() === b.toLowerCase();
+
+    let code: unknown;
     try {
       const generated = await request(ServiceUrls.SOCIAL_GRAPH)
         .post('/invitations/generate')
         .set('Authorization', `Bearer ${adminToken}`)
         .set('X-Community-ID', communityId)
         .send({});
-      const code = generated.body?.data?.code;
+      code = generated.body?.data?.code;
       if (generated.status !== 200 || generated.body?.success !== true || typeof code !== 'string' || code === '') {
         console.log(`Fixture enrollment: generation failed (${generated.status}): ${JSON.stringify(generated.body)}`);
         return false;
       }
+    } catch (error) {
+      console.log('Fixture enrollment: generation error:', error);
+      return false;
+    }
 
-      const accepted = await request(ServiceUrls.SOCIAL_GRAPH)
+    let accepted: request.Response;
+    try {
+      accepted = await request(ServiceUrls.SOCIAL_GRAPH)
         .post('/invitations/accept')
         .set('Authorization', `Bearer ${user.token}`)
         .send({ invitation_code: code });
-      const admission = accepted.body?.data;
-      if (accepted.status !== 200 || accepted.body?.success !== true || !admission?.accepted_at
-        || !sameId(admission.community_id, communityId) || !sameId(admission.inviter_id, inviterId)) {
-        console.log(`Fixture enrollment: acceptance failed (${accepted.status}): ${JSON.stringify(accepted.body)}`);
-        return false;
-      }
+    } catch (error) {
+      // The acceptance may have committed before the response was lost, so "not enrolled" cannot be claimed.
+      throw new Error(`Fixture enrollment: acceptance for ${user.id} in ${communityId} was lost in transit; `
+        + `membership unknown: ${String(error)}`);
+    }
+    const admission = accepted.body?.data;
+    if (accepted.status !== 200 || accepted.body?.success !== true || !admission?.accepted_at
+      || !sameId(admission.community_id, communityId) || !sameId(admission.inviter_id, inviterId)) {
+      // A refused acceptance persists nothing (social-graph contract); an already-active user is left untouched.
+      console.log(`Fixture enrollment: acceptance failed (${accepted.status}): ${JSON.stringify(accepted.body)}`);
+      return false;
+    }
 
-      // A same-role PUT is refused with 409, so an ordinary member needs no role write.
-      if (role === 'member') return true;
-      const promoted = await request(ServiceUrls.COMMUNITY)
+    // Admitted. A same-role PUT is refused with 409, so an ordinary member needs no role write.
+    if (role === 'member') return true;
+    let promoted: request.Response | undefined;
+    let promoteError: unknown;
+    try {
+      promoted = await request(ServiceUrls.COMMUNITY)
         .put(`/communities/${communityId}/members/${user.id}`)
         .set('Authorization', `Bearer ${adminToken}`)
         .set('X-Community-ID', communityId)
         .send({ role });
-      if (promoted.status !== 200 || promoted.body?.success !== true) {
-        console.log(`Fixture enrollment: role ${role} failed (${promoted.status}): ${JSON.stringify(promoted.body)}`);
-        // Undo the admission so `false` always means "not a member": the user leaves with their own token.
-        const left = await request(ServiceUrls.COMMUNITY)
-          .delete(`/communities/${communityId}/members/${user.id}`)
-          .set('Authorization', `Bearer ${user.token}`)
-          .send({});
-        if (left.status !== 200 || left.body?.success !== true) {
-          console.log(`Fixture enrollment: undo by leaving failed (${left.status}): ${JSON.stringify(left.body)}`);
-        }
-        return false;
-      }
-      return true;
     } catch (error) {
-      console.log('Fixture enrollment error:', error);
-      return false;
+      promoteError = error;
+    }
+    if (promoted?.status === 200 && promoted.body?.success === true) return true;
+    console.log(`Fixture enrollment: role ${role} failed (${promoted ? `${promoted.status} ${JSON.stringify(promoted.body)}` : String(promoteError)})`);
+    await CommunityFactory.undoEnrollment(communityId, user);
+    return false;
+  }
+
+  /**
+   * After a failed role step, the admitted user leaves again with their own token, so `false` means "not a member".
+   * If the leave fails too, the fixture cannot be reported truthfully: throw.
+   */
+  private static async undoEnrollment(communityId: string, user: TestUser): Promise<void> {
+    let left: request.Response | undefined;
+    let leaveError: unknown;
+    try {
+      left = await request(ServiceUrls.COMMUNITY)
+        .delete(`/communities/${communityId}/members/${user.id}`)
+        .set('Authorization', `Bearer ${user.token}`)
+        .send({});
+    } catch (error) {
+      leaveError = error;
+    }
+    if (left?.status !== 200 || left.body?.success !== true) {
+      throw new Error(`Fixture enrollment: ${user.id} was admitted to ${communityId}, its role step failed, and the undo `
+        + `(leave) failed (${left ? `${left.status} ${JSON.stringify(left.body)}` : String(leaveError)}); `
+        + 'the user is still an active member');
     }
   }
 
