@@ -3022,3 +3022,16 @@ own member write, and the helper releases the designated winner first. The origi
 separate proof. BUG-110's status (shipped test fix) is unchanged.
 
 ---
+
+## BUG-111 · [2026-12-01] · open · pre-existing
+
+**A member whose name has no ASCII letters or digits can never generate an invitation code.** Found in the Sprint 147
+`/code-review`, confirmed against source. `auth.generate_invitation_code` builds the name segment with
+`UPPER(REGEXP_REPLACE(p_inviter_name, '[^A-Za-z0-9]', '', 'g'))` (`infrastructure/postgres/init.sql:200-201`), so a
+name such as `李明` or `—` yields `KARMYQ--2026-XXXX`. The `invitation_code_format` CHECK requires
+`^KARMYQ-[A-Z0-9]+-...` (`init.sql:949`), so the INSERT raises 23514. That is not a retryable code, and
+`POST /invitations/generate` answers an opaque 500 `INTERNAL_ERROR` every time. The pre-Sprint-147 handler failed
+the same way. A fix needs a fallback name segment (for example `MEMBER`, or a prefix of the user id) in the SQL
+function, through a migration, or in the route. Sprint 147 does not change it.
+
+---

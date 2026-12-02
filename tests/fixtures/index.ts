@@ -385,12 +385,14 @@ export class CommunityFactory {
   /**
    * Enroll `user` in a community the way a person joins (Sprint 147, BUG-107: staff direct-add is retired):
    * the inviter behind `adminToken` generates a real invitation code, `user` accepts it with their own token,
-   * and only then is a moderator/admin role set through the staff PUT. Every response is validated; any
-   * failure returns false (never a reported member that does not exist). An already-active user is not
-   * enrolled (false) and their role is never changed. 'outsider' is not an enrollment role.
+   * and only then is a moderator/admin role set through the staff PUT. Every response is validated. `true` means
+   * an active member with the requested role; `false` means not enrolled: if the role PUT is refused after the
+   * acceptance, the user leaves again (their row ends `left`). An already-active user is not enrolled (false)
+   * and their role is never changed. 'outsider' is not an enrollment role.
    *
    * Provenance: an enrolled user has an accepted invitation from the inviter, auth.users.invited_by, and the
-   * inviter's sent/accepted statistics move. Proven in tests/integration/sprint-147-admission-consent.integration.test.ts.
+   * inviter's sent/accepted statistics move. A failure after generation leaves that committed code unused and
+   * the inviter's sent statistic one higher. Proven in tests/integration/sprint-147-admission-consent.integration.test.ts.
    */
   static async addMember(
     communityId: string,
@@ -433,6 +435,14 @@ export class CommunityFactory {
         .send({ role });
       if (promoted.status !== 200 || promoted.body?.success !== true) {
         console.log(`Fixture enrollment: role ${role} failed (${promoted.status}): ${JSON.stringify(promoted.body)}`);
+        // Undo the admission so `false` always means "not a member": the user leaves with their own token.
+        const left = await request(ServiceUrls.COMMUNITY)
+          .delete(`/communities/${communityId}/members/${user.id}`)
+          .set('Authorization', `Bearer ${user.token}`)
+          .send({});
+        if (left.status !== 200 || left.body?.success !== true) {
+          console.log(`Fixture enrollment: undo by leaving failed (${left.status}): ${JSON.stringify(left.body)}`);
+        }
         return false;
       }
       return true;

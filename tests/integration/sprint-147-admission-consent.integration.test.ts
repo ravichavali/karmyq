@@ -158,17 +158,22 @@ describe('Sprint 147 fixture enrollment goes through the target\'s own invitatio
     expect(await unusedCodes(admin.id, community.id)).toBe(1);
   });
 
-  it('reports failure when the role PUT is refused; the target stays an ordinary member', async () => {
+  it('reports failure when the role PUT is refused, and undoes the admission (the target leaves)', async () => {
     const admin = await newUser('s147-fx-admin');
     const community = await newCommunity(admin);
     const ordinary = await newUser('s147-fx-ordinary');
     expect(await CommunityFactory.addMember(community.id, ordinary, admin.token)).toBe(true);
     const target = await newUser('s147-fx-target');
+    const countBefore = Number((await pool.query(
+      `SELECT current_members FROM communities.communities WHERE id = $1`, [community.id])).rows[0].current_members);
 
     // An ordinary member may invite (D3) but may not grant a staff role.
     expect(await CommunityFactory.addMember(community.id, target, ordinary.token, 'moderator')).toBe(false);
 
-    expect(await memberRow(community.id, target.id)).toEqual({ status: 'active', role: 'member' });
+    // `false` means "not a member": the admitted target left again, so the count is back where it was.
+    expect(await memberRow(community.id, target.id)).toEqual({ status: 'left', role: 'member' });
+    expect(Number((await pool.query(
+      `SELECT current_members FROM communities.communities WHERE id = $1`, [community.id])).rows[0].current_members)).toBe(countBefore);
   });
 
   it('reports an already-active target as not enrolled and never changes its role', async () => {

@@ -233,9 +233,9 @@ count are untouched.
 
 Every refusal persists nothing. D2's known cost: a member's invitation can admit someone whose join request staff are
 still reviewing, which leaves the earlier `join_request` notification stale. Notification-service is unchanged.
-Generation (`POST /invitations/generate`) still has no membership check and counts sent stats unconditionally
-(**BUG-109, open**). The acceptance-time inviter check is what keeps such a code from admitting anyone. Real-DB proof:
-`tests/integration/sprint-145-admission-integrity.integration.test.ts`.
+Since Sprint 147 (BUG-109), generation also requires the caller's locked live membership (contract under `POST
+/invitations/generate`). A code can outlive its inviter's membership, so this acceptance-time inviter check still
+decides. Real-DB proof: `tests/integration/sprint-145-admission-integrity.integration.test.ts`.
 
 ---
 
@@ -1165,10 +1165,10 @@ See [ADR-056](../../docs/adr/ADR-056-intrinsic-trust-decay.md) for full decision
 ### Current Limitations
 
 - No invitation code expiration
-- **BUG-109 (open)**: `POST /invitations/generate` trusts a supplied `X-Community-ID`, mints a code without checking
-  that the caller is a live member there, and increments `total_invitations_sent` regardless. Acceptance refuses such
-  a code (live inviter check), but the sent stats can be inflated.
 - No rate limiting on invitation generation
+- A caller whose name has no ASCII letters or digits cannot generate a code (BUG-111, pre-existing): the
+  generator's name segment comes out empty, the code fails the `invitation_code_format` CHECK, and the route answers
+  an opaque 500.
 - No detection of "invitation farms" (fake accounts)
 - Cache invalidation is time-based only (no manual purge)
 
