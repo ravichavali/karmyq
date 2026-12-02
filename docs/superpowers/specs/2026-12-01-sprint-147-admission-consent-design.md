@@ -1,7 +1,7 @@
 # Sprint 147: Admission authority and consent — Design Spec
 
 **Date**: 2026-12-01
-**Status**: Claude verified the review resolution at `36f73258`; N1–N5 addressed in this revision; maintainer design approval pending
+**Status**: Approved by the maintainer 2026-12-01 and executed (PR #344). Planning history: Claude verified the review resolution at `36f73258`; N1–N5 addressed in this revision
 **Version**: base v11.119.0; release version NOT allocated
 **Sprint Branch**: `agent/claude/sprint-147-planning`
 **Planning author**: Codex. Independent reviewer: Claude (read-only reviews of `1a7ddfc1` and `36f73258`, relayed by the maintainer).

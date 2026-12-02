@@ -7,8 +7,9 @@
 > for a mechanical one-file task, opus final review). Codex uses its available model names and applicable session
 > instructions, never those Claude-only names.
 
-**Status:** Planning artifact only. Claude verified the review resolution at `36f73258`; N1–N5 are addressed
-by this revision. Maintainer design approval is next; no execution is authorized.
+**Status:** Approved 2026-12-01 and executed through Task 10 (PR #344). Task 11 (merge/deploy) is maintainer-gated.
+Execution state and evidence are in the handoff. Planning history: Claude verified the review resolution at
+`36f73258`; N1–N5 were addressed by the planning revision.
 **Goal:** Close BUG-109 and BUG-107, and prove both winner orders of every supported Sprint 145 last-slot pair.
 **Architecture:** A small social-graph generation service owns one locked transaction. Community-service keeps
 an authenticated retirement tombstone; fixtures use invitation acceptance and tests control order in a disposable DB.

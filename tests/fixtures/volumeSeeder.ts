@@ -42,7 +42,7 @@ export interface SeedProgress {
 export class VolumeSeeder {
   private pool: Pool;
   private timeTravelFactory: TimeTravelFactory;
-  // POST /communities/:id/members is admin-only (BUG-061); the creator is the community admin.
+  // The creator's token is the inviter for fixture enrollment (Sprint 147: generate + accept; direct-add is retired).
   private creatorTokens = new Map<string, string>();
   private progress: SeedProgress = {
     usersCreated: 0,

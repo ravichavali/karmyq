@@ -176,14 +176,31 @@ describe('Sprint 147 fixture enrollment goes through the target\'s own invitatio
       `SELECT current_members FROM communities.communities WHERE id = $1`, [community.id])).rows[0].current_members)).toBe(countBefore);
   });
 
-  it('reports an already-active target as not enrolled and never changes its role', async () => {
+  it('refuses self-enrollment (inviter = target) and never changes the creator\'s role', async () => {
     const admin = await newUser('s147-fx-admin');
     const community = await newCommunity(admin);
 
-    // The creator is already the active admin; a re-enrollment as moderator must not demote them.
+    // Acceptance refuses one's own invitation (400); a re-enrollment as moderator must not demote the admin.
     expect(await CommunityFactory.addMember(community.id, admin, admin.token, 'moderator')).toBe(false);
 
     expect(await memberRow(community.id, admin.id)).toEqual({ status: 'active', role: 'admin' });
+  });
+
+  it('reports an already-active target as not enrolled (already_member, no write) and never PUTs a role', async () => {
+    const admin = await newUser('s147-fx-admin');
+    const community = await newCommunity(admin);
+    const member = await newUser('s147-fx-member');
+    expect(await CommunityFactory.addMember(community.id, member, admin.token)).toBe(true);
+    const before = await stats(admin.id, community.id);
+
+    // Acceptance answers 200 already_member with accepted_at null: the fixture reports false and sets no role.
+    expect(await CommunityFactory.addMember(community.id, member, admin.token, 'moderator')).toBe(false);
+
+    expect(await memberRow(community.id, member.id)).toEqual({ status: 'active', role: 'member' });
+    expect(await acceptedInvitations(community.id, member.id)).toEqual([{ inviter_id: admin.id, accepted: true }]);
+    // The second code was generated (sent +1) but never consumed (accepted unchanged).
+    expect(await stats(admin.id, community.id)).toEqual({ sent: before.sent + 1, accepted: before.accepted });
+    expect(await unusedCodes(admin.id, community.id)).toBe(1);
   });
 
   it('rejects "outsider" as an enrollment role without generating a code', async () => {

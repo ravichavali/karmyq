@@ -1,11 +1,17 @@
-# Sprint 147 — Admission authority and consent — Planning handoff
+# Sprint 147 — Admission authority and consent — Execution handoff (PR #344 open)
 
 **Date**: 2026-12-01
-**Status**: Execution in progress (Claude, continuous to PR creation). Task 0 `02fc15bc` + residuals
-`1b3653b7` (npm audit: 0 findings), Tasks 1–2 (BUG-109 generation, `78cb2154`) and Tasks 3–4 (BUG-107
-direct-add retired with 410, `54041514`) are done locally, not pushed. SLA checkpoint after Task 4: not at risk.
-Next: Task 5. The executor runs on without pausing and stops once the PR is open; merge, deploy (Task 11) and
-demo operations remain the maintainer's.
+**Status**: **[PR #344](https://github.com/ravichavali/karmyq/pull/344) is open** from `agent/claude/sprint-147-planning`.
+Tasks 0–10 are done. The execution chat stopped once the PR was open.
+- Task 0 + residuals: npm audit at 0 findings.
+- BUG-109: generation locked to live membership.
+- BUG-107: direct-add retired with 410.
+- Fixtures enroll by acceptance; deterministic last-slot orders.
+- Docs, and all four gates.
+
+The real-DB proof for Tasks 5, 6 and 8 is **owed to the PR's exact-head Integration Tests job**. The release
+version is **not** bumped and needs the maintainer's allocation. Merge, deploy (Task 11) and demo operations remain
+the maintainer's. Merge deadline: **2026-12-07 18:56:43 PT**.
 Goal: close BUG-109 generation authorization and BUG-107 direct-add consent, and prove both winner
 orders of the supported Sprint 145 last-slot races.
 
@@ -19,7 +25,7 @@ rides with the next product PR (never a docs-only master push). No Sprint 147 pr
 | **Branch** | `agent/claude/sprint-147-planning`, cut from `origin/master` `d9ae85ac` (fetched 2026-11-30) |
 | **Base** | `origin/master` `d9ae85ac` = Sprint 146, [PR #343](https://github.com/ravichavali/karmyq/pull/343), v11.119.0 |
 | **Active editor** | Claude (Sprint 147 execution, from 2026-12-01; maintainer: "Claude holds the development lane."), taking over the clean shared Windows tree at `cd3cc038`; Codex planned the sprint and reviews it; one editor at a time |
-| **Reviewer role** | Claude independently reviewed `1a7ddfc1`, then verified the resolution at `36f73258` read-only; findings and resolutions are below. Maintainer design approval is next |
+| **Reviewer role** | Planning: Claude reviewed `1a7ddfc1` and verified `36f73258` (below). Execution: Codex (non-author) reviews PR #344 read-only |
 | **Owned paths** | Planning: this handoff and the Sprint 147 spec/plan below. Retained Sprint 146 record: archive + BUG-110 status from `6c5b0a66`. Future implementation paths are enumerated in the plan; no other editor is assigned here |
 | **Shared resources needed** | None allocated. The next sprint's version, merge slot, any ADR number, dependency work and demo-data operations each need their own maintainer yes |
 
@@ -28,7 +34,8 @@ rides with the next product PR (never a docs-only master push). No Sprint 147 pr
 - **Shipped record**: [archive/2026-11-30-sprint-146-expo-drift-SHIPPED-v11.119.0.md](archive/2026-11-30-sprint-146-expo-drift-SHIPPED-v11.119.0.md)
 - **Spec**: [../../docs/superpowers/specs/2026-12-01-sprint-147-admission-consent-design.md](../../docs/superpowers/specs/2026-12-01-sprint-147-admission-consent-design.md)
 - **Plan**: [../../docs/superpowers/plans/2026-12-01-sprint-147-admission-consent.md](../../docs/superpowers/plans/2026-12-01-sprint-147-admission-consent.md)
-- **Sprint 147 PR**: none; planning stays on this branch for the product PR.
+- **Sprint 147 PR**: [#344](https://github.com/ravichavali/karmyq/pull/344) (opened 2026-12-01, head branch
+  `agent/claude/sprint-147-planning`; bundles the Sprint 146 shipped record `6c5b0a66`).
 
 ## Quick Start
 
@@ -43,22 +50,27 @@ rides with the next product PR (never a docs-only master push). No Sprint 147 pr
    decisions. It assigns no release resources (version, merge slot, new ADR number, demo operations).
 3. Recheck `gh run list --workflow expo-sdk-drift.yml --limit 3`. Run `46503746383` on `d9ae85ac` passed;
    the 2026-12-01 scheduled run was not listed at planning. If a later run is red, inspect its named rows first.
-4. **Task 0 DONE at `02fc15bc` (2026-12-01).** With the maintainer's go, the executor continues with product
-   **Task 1** via `superpowers:executing-plans` (ledger above). Before more product work, re-run
-   `npm audit --package-lock-only --audit-level=high` and `node scripts/audit-exemptions.js` (advisories publish
-   mid-flight) and re-read the three upstream repository advisory lists named in ADR-059's Sprint 147 amendment.
-   The bundled PR must merge by **2026-12-07 18:56:43 PT (PST; 2026-12-08T02:56:43Z)**; otherwise return
-   sequencing to the maintainer.
+4. **Tasks 0–10 DONE; PR #344 open.** Next, in this order:
+   1. Read `gh pr checks 344` and the run's conclusion and job count. A green check list can hide uncreated jobs.
+   2. The exact-head **Integration Tests** result closes, or reopens, the CI-owed proof for Tasks 5, 6 and 8. Check
+      that all 12 deterministic order cases and the 4 helper controls ran.
+   3. Codex non-author review, read-only.
+   4. The maintainer allocates the release version.
+   5. The maintainer decides on the merge (Task 11).
+
+   Before merge, re-run `npm audit --package-lock-only --audit-level=high` and `node scripts/audit-exemptions.js`
+   (advisories publish mid-flight). Also re-read the three upstream repository advisory lists named in ADR-059's
+   Sprint 147 amendment. The PR must merge by **2026-12-07 18:56:43 PT (PST; 2026-12-08T02:56:43Z)**; otherwise
+   return sequencing to the maintainer.
 5. Execution checkpoints: at most three tasks, and before a long suite/review, commit and update task state,
    actual SHA/evidence and what is being awaited here. The next executor reads this handoff, not inferred git history.
    Separately, reassess/report SLA risk **after Task 4 or by 2026-12-04 12:00 PT, whichever comes first**, and
    sooner if the schedule slips. Catch up on a due checkpoint at session resume. If timely merge is at risk,
    pause product work and ask the maintainer whether to split the security fix out; record the forecast/decision.
 
-**Next unchecked task**: **Task 10** (final `/pre-commit-check`, push, process-reviewer, open ONE PR without a
-version bump; the release version needs the maintainer's allocation). Tasks 0–9 are done; real-DB proof for Tasks
-5, 6 and 8 is owed to the PR's CI (see *Tasks 5–8 checkpoint*). After the PR opens, the next step is a Codex
-review plus the exact-head Integration Tests result, then the maintainer's version allocation and merge decision. Per the maintainer (2026-12-01, below), execution
+**Next unchecked task**: **Task 11** (merge + deploy, maintainer-gated). Before it, PR #344 needs three things:
+the exact-head Integration Tests result (which closes the CI-owed proof for Tasks 5, 6 and 8), the Codex review and
+the maintainer's release version allocation. Tasks 0–10 are done; see *Task 10 checkpoint*. Per the maintainer (2026-12-01, below), execution
 continues through push + PR creation and stops there; merge, deploy and demo operations remain unauthorized.
 Execution ledger (git-ignored, machine-local):
 `.superpowers/sdd/2026-12-01-sprint-147-admission-consent/progress.md`; this handoff is the portable record.
@@ -100,10 +112,11 @@ Execution ledger (git-ignored, machine-local):
   > Why are we stopping after each task? Isn't the idea to stop after PR creation?
 
   The first line is the dependency-lane yes for the glob/terser/node-forge residuals (done at `1b3653b7`). The
-  executor (Claude) read the second as: run Tasks 1–10 continuously, including the push, the version bump derived
-  from `origin/master` at that time and PR creation, then stop once the PR is open. Merge, deploy (Task 11) and demo
-  operations stay with the maintainer. The step-5 stop after Task 0 came from the kickoff prompt.
-- **Pending**: Tasks 0, 0b (residuals) and 1–8 complete (5/6/8 DB proof owed to CI); tasks **9–11** unchecked.
+  executor (Claude) read the second as: run Tasks 1–10 continuously, including the push and PR creation, then stop
+  once the PR is open. Plan Task 10 forbids inferring a release number, so **no version bump** is included; it waits
+  for the maintainer's allocation. Merge, deploy (Task 11) and demo operations stay with the maintainer. The step-5
+  stop after Task 0 came from the kickoff prompt.
+- **Pending**: Tasks 0, 0b (residuals) and 1–10 complete (5/6/8 DB proof owed to PR #344 CI); Task **11** unchecked.
 - **Pending (maintainer)**: release version allocation. Plan Task 10 forbids inferring it, so the PR opens with
   the version step marked pending.
 - **Decision (2026-12-01, maintainer)**: "Authorize a local planning-only commit with the failed audit recorded;
@@ -192,6 +205,33 @@ No `/simplify`, `/code-review` or `/security-review` has run yet (Task 9 covers 
 **SLA risk checkpoint**: not yet due (after Task 4 or 2026-12-04 12:00 PT). Task 0 ran from the decision commit
 `dce336d0` (14:05:36 PT) to `02fc15bc` (14:42:01 PT) on 12-01. Tasks 1–11, CI-only integration proof, review and
 approval remain.
+
+## Task 10 checkpoint — final check, push, PR (2026-12-01/02, Claude)
+
+- **Final check:** `bash scripts/pre-commit-check.sh` ran three times at parent `6ef60041`.
+  - Run 1, staged tree `15b69984`: npm test passed, then exit 1 on landing churn, including the real
+    social-graph-service JSON sync, which was kept.
+  - Run 2, `702c0693`: npm test passed, then exit 1 on metadata/CRLF churn only.
+  - Run 3, `702c0693`: exit 0, a Turbo replay of about 4 minutes.
+
+  The script hides npm test counts. `702c0693` is the tree of commit `1839fbd4`.
+- **Push (same HEAD `1839fbd4`):** the pre-push hook ran unit + regression, 27/27 tasks, exit 0 (26 cached,
+  `@karmyq/tests` fresh). Integration was skipped (no DB). The report-only TDD tier has 4 red workspaces, all older
+  untouched WIP files: social-graph sprint-66/67/68/100 and community sprint-67/100, verified directly.
+- **process-reviewer** (head `1839fbd4`): **FAIL**, docs-only.
+  - B1: fill the ledger. Done in the PR body.
+  - B2: the handoff contradicted itself. Fixed here.
+  - Non-blocking N1–N5:
+    - N1: a fixture integration case for the real `already_member` path.
+    - N2/N5: the service READMEs.
+    - N3: a seeder comment.
+    - N4: present-tense ADR-106 wording, ADR index lines, and spec/plan status lines.
+
+  All fixed in the commit that records PR #344. The reviewer confirmed that the code, tests and same-HEAD evidence
+  are sound.
+- **PR [#344](https://github.com/ravichavali/karmyq/pull/344)** was opened 2026-12-02 from `1839fbd4`. The template
+  is filled, Lane is `claude`, and there is no version bump. Dependabot alerts #192/#193/#194 on master are fixed by
+  this lock. The PR body ledger gains the pre-push row for the head that records this checkpoint.
 
 ## Task 9 checkpoint — SDLC gates (2026-12-01, Claude)
 

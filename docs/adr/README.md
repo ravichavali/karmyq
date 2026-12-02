@@ -32,7 +32,7 @@ When code implementing an ADR is deployed, update the status from `Accepted` →
 ### Core Architecture
 - [ADR-105: Platform Admin Is a Granted Role, Separate from Community Admin](ADR-105-platform-admin-role.md) — Implemented
 - [ADR-103: Listings Trust the Authenticated Caller, "All" Is an Explicit Status, and a Security Fix Must Not Switch On Dormant Simulation](ADR-103-authenticated-listings-and-simulation-containment.md) — Proposed
-- [ADR-102: Authorization Re-derives the Role from Live Membership](ADR-102-live-membership-authorization.md) — Implemented
+- [ADR-102: Authorization Re-derives the Role from Live Membership](ADR-102-live-membership-authorization.md) — Implemented (Sprint 147 amendment: invitation generation reads locked live membership, BUG-109)
 - [ADR-101: Per-Consumer Event Queues](ADR-101-per-consumer-event-queues.md) — Implemented
 - [ADR-100: Skill Visibility and Endorsements](ADR-100-skill-visibility-and-endorsements.md) — Implemented
 - [ADR-099: Inventories and Directed Requests](ADR-099-inventories-and-directed-requests.md) — Implemented
@@ -51,7 +51,7 @@ When code implementing an ADR is deployed, update the status from `Accepted` →
 - [ADR-008: 3-Column Dashboard Layout (V7)](ADR-008-three-column-dashboard.md) — Superseded
 
 ### Data & Infrastructure
-- [ADR-106: Database-Owned Community Member Count](ADR-106-database-owned-member-count.md) — **Implemented** (Sprint 144, v11.117.0)
+- [ADR-106: Database-Owned Community Member Count](ADR-106-database-owned-member-count.md) — **Implemented** (Sprint 144, v11.117.0; Sprint 147 amendment: decision 10 staff direct-add retired, BUG-107)
 - [ADR-009: Ephemeral Data Design](ADR-009-ephemeral-data.md) — Accepted
 - [ADR-011: Reputation Decay System](ADR-011-reputation-decay.md) — Accepted
 - [ADR-012: Real-Time Communication Stack (WebSocket + SSE)](ADR-012-realtime-communication.md) — Accepted

@@ -94,7 +94,7 @@ Operators repair only through this function. A direct `UPDATE` of the column is 
 admitting path runs it **after** its member write, on the same `withTransaction` client:
 
 - join to `active` (including a `left` rejoin);
-- staff add;
+- staff add (retired in Sprint 147; see the amendment below);
 - staff PUT approve;
 - the duplicate-create join.
 
@@ -145,7 +145,8 @@ rolls back, instead of stalling it.
   `communities.communities`, the `community_isolation` policy could silently filter the trigger's `UPDATE` and leave a
   count stale; such a role needs a policy that admits the sync, or the function needs a reviewed `SECURITY DEFINER`.
 - **Staff direct-add stays a documented consent exception** (decision 10). It still activates a user directly and is
-  admin-only and API-only. The consent gap is BUG-107.
+  admin-only and API-only. The consent gap is BUG-107. (Retired in Sprint 147: the route answers 410; see the
+  amendment below.)
 - **BUG-106 is out of scope.** Invitation accept loses only its manual increment. It still ignores capacity and
   silently no-ops on an existing row. (Sprint 145 fixed BUG-106, deployed in v11.118.0 on 2026-11-24. It
   uses this ADR's trigger and the same post-write capacity check, on social-graph's own transaction client; see the
