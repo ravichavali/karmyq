@@ -55,9 +55,10 @@ rides with the next product PR (never a docs-only master push). No Sprint 147 pr
    sooner if the schedule slips. Catch up on a due checkpoint at session resume. If timely merge is at risk,
    pause product work and ask the maintainer whether to split the security fix out; record the forecast/decision.
 
-**Next unchecked task**: **Task 9** (SDLC gates: /simplify, /code-review, /security-review), then Task 10 (final
-check, push, PR without a version bump: the release version needs the maintainer's allocation). Tasks 0–8 are
-done locally; real-DB proof for Tasks 5, 6 and 8 is owed to PR CI (see *Tasks 5–8 checkpoint*). Per the maintainer (2026-12-01, below), execution
+**Next unchecked task**: **Task 10** (final `/pre-commit-check`, push, process-reviewer, open ONE PR without a
+version bump; the release version needs the maintainer's allocation). Tasks 0–9 are done; real-DB proof for Tasks
+5, 6 and 8 is owed to the PR's CI (see *Tasks 5–8 checkpoint*). After the PR opens, the next step is a Codex
+review plus the exact-head Integration Tests result, then the maintainer's version allocation and merge decision. Per the maintainer (2026-12-01, below), execution
 continues through push + PR creation and stops there; merge, deploy and demo operations remain unauthorized.
 Execution ledger (git-ignored, machine-local):
 `.superpowers/sdd/2026-12-01-sprint-147-admission-consent/progress.md`; this handoff is the portable record.
@@ -191,6 +192,34 @@ No `/simplify`, `/code-review` or `/security-review` has run yet (Task 9 covers 
 **SLA risk checkpoint**: not yet due (after Task 4 or 2026-12-04 12:00 PT). Task 0 ran from the decision commit
 `dce336d0` (14:05:36 PT) to `02fc15bc` (14:42:01 PT) on 12-01. Tasks 1–11, CI-only integration proof, review and
 approval remain.
+
+## Task 9 checkpoint — SDLC gates (2026-12-01, Claude)
+
+- **/simplify** (head `c9917361`): four angle agents. Reuse and simplification hit the account's 5-hour subagent
+  limit, so those two angles were done as a native self-pass. Applied at `4f6d3bda`:
+  - `resolveGenerationCommunity` delegates to `resolveCommunityContext`;
+  - `ROLES` is unexported;
+  - the RED-phase lazy-require shim is gone.
+
+  Skipped, with reasons in the ledger:
+  - fewer generation statements (spec'd, test-pinned sequence);
+  - a shared error base class (outside the diff);
+  - the fixture signature (plan interface);
+  - a repo-wide UUID helper;
+  - the tombstone 401 (spec).
+- **/code-review high** (head `4f6d3bda`), 5 findings, resolved at `6ef60041`:
+  - **important**: the fixture returned `false` while the user was active after a refused role PUT. It now undoes by
+    the user's own leave.
+  - **nit**: stale BUG-109 text in the social-graph CONTEXT. Fixed.
+  - **nit**: a failed enrollment leaves an unused code. Documented.
+  - **nit**: the legacy service-tier `invitations.test.ts` fails. Kept deferred per the approved spec.
+  - **pre-existing**: non-ASCII names cannot generate. Logged as **BUG-111**.
+- **/security-review** (head `6ef60041`): no HIGH/MEDIUM finding with confidence ≥ 7. Checked: SQL injection,
+  authorization including the lock/role window, header abuse, JWT handling and data exposure. Pre-existing note: the
+  4-hex code suffix (16 bits; the validate endpoint is rate-limited). Not introduced here.
+- **Task 10 checks so far** (head `6ef60041`): `origin/master` still `d9ae85ac`, no open PRs. Social-graph,
+  community and frontend `tsc --noEmit` plus the shared `type-check` all exit 0. `git grep addCommunityMember|
+  communityService.addMember` finds docs only, no code definition or caller.
 
 ## Tasks 5–8 checkpoint (2026-12-01, Claude, Windows box)
 
