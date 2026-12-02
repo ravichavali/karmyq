@@ -42,7 +42,7 @@ export type Plan =
 
 const STATUSES: readonly string[] = ['active', 'inactive', 'left'];
 /** Every community member role, the one list for staff PUT validation (staff direct-add was retired in Sprint 147). */
-export const ROLES: readonly string[] = ['member', 'moderator', 'admin'];
+const ROLES: readonly string[] = ['member', 'moderator', 'admin'];
 const IGNORED_KEYS = new Set(['admin_user_id']);
 
 const refuse = (http: Refusal['http'], code: RefusalCode, message: string): Refusal =>

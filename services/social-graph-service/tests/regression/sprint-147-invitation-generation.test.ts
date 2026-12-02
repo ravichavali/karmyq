@@ -30,10 +30,9 @@ const mockLogger = { info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: 
 jest.mock('../../src/config/logger', () => ({ logger: mockLogger }));
 
 import invitationsRouter from '../../src/routes/invitations';
-import * as generationModule from '../../src/services/invitationGeneration';
-
-// Written as a lazy require while the module did not exist (Sprint 147 RED); now a plain import.
-const generation = () => generationModule;
+import {
+  generateInvitation, InvitationGenerationError, resolveGenerationCommunity,
+} from '../../src/services/invitationGeneration';
 
 const C = 'c1470000-0000-4000-8000-00000000000c';
 const OTHER_C = 'c1470000-0000-4000-8000-0000000000ff';
@@ -204,7 +203,6 @@ describe('Sprint 147 resolveGenerationCommunity — synthetic shapes HTTP cannot
     ['whitespace only', '   ', C],
     ['a padded UUID', ` ${C} `, C],
   ])('rejects %s header as malformed even with a valid hint', (_label, header, hint) => {
-    const { resolveGenerationCommunity, InvitationGenerationError } = generation();
     let thrown: unknown;
     try { resolveGenerationCommunity(header, hint); } catch (e) { thrown = e; }
     expect(thrown).toBeInstanceOf(InvitationGenerationError);
@@ -212,7 +210,6 @@ describe('Sprint 147 resolveGenerationCommunity — synthetic shapes HTTP cannot
   });
 
   it('returns the canonical (lower-case) header, or the hint when the header is absent or empty', () => {
-    const { resolveGenerationCommunity } = generation();
     expect(resolveGenerationCommunity(C.toUpperCase(), OTHER_C)).toBe(C);
     expect(resolveGenerationCommunity(undefined, OTHER_C.toUpperCase())).toBe(OTHER_C);
     expect(resolveGenerationCommunity('', OTHER_C)).toBe(OTHER_C);
@@ -347,7 +344,7 @@ describe('Sprint 147 POST /invitations/generate — collisions and failures', ()
 });
 
 describe('Sprint 147 generateInvitation — one client, locked authority, commit before success', () => {
-  const run = (communityId = C, userId = CALLER) => generation().generateInvitation({ userId, communityId });
+  const run = (communityId = C, userId = CALLER) => generateInvitation({ userId, communityId });
   const idx = (db: FakeDb, re: RegExp) => db.sql().findIndex((s) => re.test(s));
 
   it('runs every statement on one client in lock → live role → name → code → insert → stat → COMMIT order', async () => {
@@ -386,7 +383,7 @@ describe('Sprint 147 generateInvitation — one client, locked authority, commit
     const before = scenario({ members: [] });
     const db = install(before, { afterCallerLock: (s) => { s.members.push(memberRow(CALLER)); } });
     const error = await run().catch((e: unknown) => e);
-    expect(error).toBeInstanceOf(generation().InvitationGenerationError);
+    expect(error).toBeInstanceOf(InvitationGenerationError);
     expect(error).toMatchObject({ status: 403, code: 'FORBIDDEN' });
     expect(db.writes()).toEqual([]);
     expect(db.sql()).toContain('ROLLBACK');

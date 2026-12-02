@@ -55,8 +55,9 @@ rides with the next product PR (never a docs-only master push). No Sprint 147 pr
    sooner if the schedule slips. Catch up on a due checkpoint at session resume. If timely merge is at risk,
    pause product work and ask the maintainer whether to split the security fix out; record the forecast/decision.
 
-**Next unchecked task**: **Task 5** (migrate fixture enrollment to the user's acceptance). Tasks 0–4 are done;
-see the *Task 0 checkpoint*, *Tasks 0b–2 checkpoint* and *SLA risk checkpoint* below. Per the maintainer (2026-12-01, below), execution
+**Next unchecked task**: **Task 9** (SDLC gates: /simplify, /code-review, /security-review), then Task 10 (final
+check, push, PR without a version bump: the release version needs the maintainer's allocation). Tasks 0–8 are
+done locally; real-DB proof for Tasks 5, 6 and 8 is owed to PR CI (see *Tasks 5–8 checkpoint*). Per the maintainer (2026-12-01, below), execution
 continues through push + PR creation and stops there; merge, deploy and demo operations remain unauthorized.
 Execution ledger (git-ignored, machine-local):
 `.superpowers/sdd/2026-12-01-sprint-147-admission-consent/progress.md`; this handoff is the portable record.
@@ -101,7 +102,9 @@ Execution ledger (git-ignored, machine-local):
   executor (Claude) read the second as: run Tasks 1–10 continuously, including the push, the version bump derived
   from `origin/master` at that time and PR creation, then stop once the PR is open. Merge, deploy (Task 11) and demo
   operations stay with the maintainer. The step-5 stop after Task 0 came from the kickoff prompt.
-- **Pending**: Tasks 0, 0b (residuals) and 1–4 complete; tasks **5–11** unchecked.
+- **Pending**: Tasks 0, 0b (residuals) and 1–8 complete (5/6/8 DB proof owed to CI); tasks **9–11** unchecked.
+- **Pending (maintainer)**: release version allocation. Plan Task 10 forbids inferring it, so the PR opens with
+  the version step marked pending.
 - **Decision (2026-12-01, maintainer)**: "Authorize a local planning-only commit with the failed audit recorded;
   dependency work remains unauthorized." This exception covers this local planning checkpoint only, with normal
   commit hooks; it authorizes no push, product implementation, dependency fix, weakened gate, merge or deploy.
@@ -188,6 +191,20 @@ No `/simplify`, `/code-review` or `/security-review` has run yet (Task 9 covers 
 **SLA risk checkpoint**: not yet due (after Task 4 or 2026-12-04 12:00 PT). Task 0 ran from the decision commit
 `dce336d0` (14:05:36 PT) to `02fc15bc` (14:42:01 PT) on 12-01. Tasks 1–11, CI-only integration proof, review and
 approval remain.
+
+## Tasks 5–8 checkpoint (2026-12-01, Claude, Windows box)
+
+| Task | Commit | Evidence |
+|---|---|---|
+| 5 fixtures | `97811533` | `CommunityFactory.addMember(c, user: TestUser, adminToken, role)` = generate as admin → accept as target → staff PUT only for moderator/admin. `already_member` is not enrolled; `outsider` is rejected; `TestScenario.setupBasic` throws on failure; both volumeSeeder calls pass the TestUser. New root integration file part 1 (8 cases). RED was TS2345 (old string signature) |
+| 6 order | `189e6771` | `tests/helpers/admissionOrder.ts` (per-call schema + scoped BEFORE INSERT/UPDATE gate trigger + two advisory barriers); Sprint 145 suite: 4 helper controls + 6 pairs × 2 winners = 12 named cases; contention tests kept; `lastSlot` loses its 201 parameter |
+| 7 docs | `aa49b025` | admin + joining guides; ADR-102 (locked generation) and ADR-106 (decision 10 retired) amendments; index lines unchanged (not misdescribing) |
+| 8 docs/proof | `c9917361` | both CONTEXTs, registry, BUGS (107/109 fixed pending deploy; 110 follow-up note), integration part 2 (context, authority matrix, concurrency, removal both orders with observed locks, scoped forced stats failure + log, forced collisions 1/3, retirement via real auth), landing regenerated (8 JSON kept, churn reverted); doc drift 41/41; license + event-route gates 42/42; `analyze:services` no change; `generate-service-context.js` output reverted (unrelated drift) |
+
+**Owed to PR CI (no local PostgreSQL):** every real-DB case in `sprint-147-admission-consent`, the Sprint 145
+helper/order cases and the edited Sprint 132/144/145 integration cases. Locally they are compile-checked under
+ts-jest only (4 files, 189 tests discovered; a planted-type-error negative control fails as it should). Tasks 5, 6
+and 8 are not verified until the PR's exact-head Integration Tests job passes.
 
 ## SLA risk checkpoint (after Task 4; 2026-12-01 15:25 PST) — NOT AT RISK
 

@@ -20,7 +20,7 @@ import type { PoolClient } from 'pg';
 import { pool } from '../config/database';
 import { logger } from '../config/logger';
 import { getLiveRole } from '../database/liveRole';
-import { isUuid } from './communityContext';
+import { resolveCommunityContext } from './communityContext';
 
 export interface GeneratedInvitation {
   code: string;
@@ -47,19 +47,18 @@ const refuse = (status: number, code: string, message: string) => new Invitation
 const retry = () => refuse(503, 'ADMISSION_RETRY', 'The invitation could not be created because of a concurrent change; please try again');
 
 /**
- * The community to generate for: the explicit X-Community-ID header when present and non-empty, otherwise the
- * JWT currentCommunityId hint (a missing or exactly empty header counts as absent, as in communityContext.ts).
- * A non-empty header that is not exactly a UUID (an array, whitespace, padding, a comma-joined duplicate) is
- * 400 even when the hint is valid; no usable context at all is 400. There is no platform fallback. Returns the
- * canonical lower-case UUID.
+ * The community to generate for, by the same precedence as trust paths (communityContext.ts): the explicit
+ * X-Community-ID header when present and non-empty, otherwise the JWT currentCommunityId hint. A non-empty header
+ * that is not exactly a UUID (an array, whitespace, padding, a comma-joined duplicate) is 400 even when the hint is
+ * valid. Unlike trust paths there is no platform fallback: no usable community is 400. Returns the canonical
+ * lower-case UUID.
  */
 export function resolveGenerationCommunity(header: unknown, hint: unknown): string {
-  if (header !== undefined && header !== '') {
-    if (!isUuid(header)) throw refuse(400, 'VALIDATION_ERROR', 'X-Community-ID must be a valid UUID');
-    return header.toLowerCase();
-  }
-  if (!isUuid(hint)) throw refuse(400, 'VALIDATION_ERROR', 'Choose a community to invite people to');
-  return hint.toLowerCase();
+  // Non-string input (an array header, a non-string claim) is rejected by isUuid inside the resolver.
+  const resolved = resolveCommunityContext(header as string | undefined, hint as string | undefined);
+  if (!resolved.ok) throw refuse(400, 'VALIDATION_ERROR', resolved.reason!);
+  if (resolved.context!.scope === 'platform') throw refuse(400, 'VALIDATION_ERROR', 'Choose a community to invite people to');
+  return resolved.context!.communityId.toLowerCase();
 }
 
 async function mint(client: PoolClient, userId: string, communityId: string): Promise<GeneratedInvitation> {
