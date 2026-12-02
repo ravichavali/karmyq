@@ -541,3 +541,101 @@ Dependabot alert #178, dismissed `tolerable_risk` on 2026-10-28 (Sprint 134), at
 exemption change, and the obligation is closed. `decode-uri-component`
 GHSA-vcc3-ghjq-m6fr (moderate) stays BUG-041: alert #150 was dismissed as tolerable risk on 2026-09-14, and 0.5.1
 (2026-10-23) is still ESM-only.
+
+## Amendment (Sprint 147, 2026-12-01): cross-spawn critical; engine.io, ws, minimatch highs
+
+**Status**: Accepted · **Decision**: maintainer, 2026-12-01: bundle the fix as Sprint 147 Task 0, the first
+implementation commit, if the PR merges by 2026-12-07 18:56:43 PT (2026-12-08T02:56:43Z); "dependency-lane yes for
+Task 0". That deadline is seven days after the earliest advisory below (engine.io, 02:56:43Z).
+
+Four advisories in the global database, all published on 2026-12-01, failed the gate on every branch. npm audit
+reported 1 critical and 7 high. The other four highs (`engine.io-client`, `socket.io`, `socket.io-adapter` and
+`socket.io-client`) were parents flagged through `engine.io` or `ws`, and none of them had to move. Each upstream
+repository's published advisories were also read. Three of them had not reached the global database by the
+2026-12-01 check (`gh api /advisories/<id>` returned 404, and `?affects=` found nothing for the versions below):
+
+| Package | Advisories | Range → first patched | Lock | Reach |
+|---|---|---|---|---|
+| `cross-spawn` | GHSA-ghv9-86vm-4v8m (critical); repository GHSA-w3gc-668g-rf8f (high, CVE-2026-137197) and GHSA-m6qr-m48x-3xhh (moderate) | 7.x `< 7.1.0` → 7.1.0; 7.x `< 7.1.1` → 7.1.1 | 7.0.6 → **7.1.2** | eslint (root and cleanup-service), execa, `@expo/spawn-async`, `@react-native/debugger-shell`. Every advisory is Windows `cmd.exe` only, and every image is `node:24-alpine` |
+| `engine.io` | GHSA-v775-f652-7rv6 (high); repository GHSA-c8pq-854x-25q2 (high, published 13:02:48Z) | `< 6.6.12` → 6.6.12; `< 6.6.13` → 6.6.13 | 6.6.11 → **6.6.13** | messaging-service's Socket.IO server (`socket.io` 4.8.3, `~6.6.0`) |
+| `ws` | GHSA-37g9-w4hg-h9qr (high) | 8.x `< 8.23.0`, 7.x `< 7.5.14` (also 5.x and 6.x lines) | hoisted 8.21.0 → **8.23.0**; the four 7.x copies under `react-native`, `metro`, `@react-native/dev-middleware` (7.5.13) and `react-devtools-core` (7.5.11) → **7.5.14**; one extraneous copy removed | `engine.io` and `socket.io-adapter` in messaging-service; `engine.io-client` under both apps' `socket.io-client`; `jsdom`; the React Native dev servers (7.x) |
+| `minimatch` | GHSA-cf2h-pxjq-68xw (high); GHSA-c859-jr93-m5j4, GHSA-hqmv-qgp3-jx75 (moderate); repository GHSA-3924-r96c-gp9w (low) | `11.0.0–11.0.6` → 11.0.7; `<= 11.0.7` → 11.0.8; `11.0.6–11.0.9` → 11.0.10 | 11.0.3 → **11.0.10**, with `@isaacs/nonrecursive-glob-match` 1.0.3 → 1.1.0 (11.0.10 requires `^1.1.0`) | eslint and its plugins, `glob`, nodemon, `test-exclude`, typescript-estree, `@expo/fingerprint` |
+
+**Targets go past what today's audit asks for.** The first versions that clear the 2026-12-01 audit (`cross-spawn`
+7.1.0, `engine.io` 6.6.12, `minimatch` 11.0.8) are still affected by the three repository advisories, so the gate
+would fail again once those reach the global database. Sprint 134 saw the same pattern with node-forge
+(GHSA-2g46-22mc-6gwp named the fix before the global record did). `cross-spawn` goes to 7.1.2, not 7.1.1: 7.1.2
+fixes a 7.1.0 Windows regression where a batch file found in `PATH` lost its own directory in `%~dp0`, and its
+dependencies are unchanged. `ws` stays on the first patched releases: 8.23.1 carries no advisory.
+
+**Fix.** Four override values change, and nothing is added:
+
+- `engine.io` `.` 6.6.11 → 6.6.13.
+- The scoped `ws` pins under `engine.io`, `engine.io-client` and `socket.io-adapter`: 8.21.0 → 8.23.0.
+- The `minimatch` floor: `>=11.0.1` → `>=11.0.10`.
+
+`engine.io` 6.6.13 now declares `ws ^8.23.0` (6.6.12 still declared `~8.21.0`), so its own pin sits inside its range.
+`engine.io-client` 6.6.5 and `socket.io-adapter` 2.5.7 still declare `~8.20.1`, so their pins force 8.23.0, as they
+forced 8.21.0 before. Several things are unchanged: no new override, root dependency or registry entry; the
+`@expo/cli` zod guard; and all 26 `libc` fields and 129 `os`/`cpu` entries. The `jsdom` `ws >=8.20.1` floor and
+the `ws@8.0.0 - 8.20.0` selector stay too, because neither decides a locked node.
+
+The lock splices nine nodes in place and removes one. Each spliced node equals npm 11.19.1's own
+`npm update cross-spawn engine.io ws minimatch @isaacs/nonrecursive-glob-match --package-lock-only` result field
+for field, and equals `npm view <name>@<version> --json` (map fields key-sorted). That reference also rewrote one
+node outside this change, `deepmerge`'s `dev` flag, which was not taken.
+
+The removed node is `apps/mobile/node_modules/@expo/cli/node_modules/ws` 8.21.1. Sprint 121 (#165) added it under a
+nested `@expo/cli`, and Sprint 122 PR 3 (#186) removed that parent and left it flagged `extraneous`. No lock node is
+its parent, and `npm ci` never installs it, but npm audit still reads it.
+npm 11.19.1 keeps extraneous entries in `--package-lock-only` mode (neither `update` nor `prune` removed it), so
+deleting it is a deliberate edit. The other two extraneous entries, the nested `globals` 16.4.0 under each app's
+`eslint-config-next`, carry no advisory and stay.
+
+**Windows behaviour change.** `cross-spawn` 7.1.x changes how `cmd.exe` runs batch files. A line break in an
+argument throws a `TypeError`. Inner quotes are escaped as `""`, `cmd.exe` runs with `/e:on /v:off`, and the
+command is always quoted, so a command string with its arguments inside it now fails with `ENOENT`. The images
+are Linux, so this reaches only local Windows development.
+
+**Proof** (2026-12-01, Windows box, CI's npm 11.19.1 and Node 24 major):
+
+- Strict `npx -y npm@11.19.1 ci` exits 0 from a `C:\` cwd, and the lock and manifest are byte-identical afterwards.
+- Lock-only `npm ls --all` problem lists match before and after (64 lines each). The targeted `npm ls` tree has the
+  same shape, and only the target versions move. On the installed tree, `npm ls --all` reports only the known
+  `color-string`, `ms` and `picomatch` entries plus the existing `@react-native/metro-config` gap.
+- npm audit drops from 1 critical, 7 high, 10 moderate and 1 low to 0, 0, 10 and 1, and
+  `node scripts/audit-exemptions.js` exits 0.
+- `tests/regression/sprint-131-d9-security-overrides.test.ts` goes red on the old lock (seven cases) and green on
+  the new one. It now holds four things:
+  - `engine.io` at 6.6.13 or later;
+  - the `minimatch` floor and every copy at 11.0.10 or later;
+  - each scoped `ws` pin equal to the patched hoisted copy;
+  - every `cross-spawn` and `ws` copy on a patched release of its own line.
+
+  A copy on a line the advisories do not cover fails until someone checks it.
+
+**Below the gate, fixed in a second commit.** Three more advisories published on 2026-12-01 sit below the gate,
+inside their two-week SLA (due 2026-12-15). The maintainer bundled them the same day ("Bundle the residuals as a
+second commit"):
+
+| Package | Advisories | Range → first patched | Lock | Reach |
+|---|---|---|---|---|
+| `glob` | GHSA-qxr8-q827-836c (moderate); repository GHSA-c6wh-w8c3-cv3g (low, `<= 14.0.5`, not yet in the global database) | `13.0.5–14.0.5` → 14.0.6 | 14.0.3 → **14.0.7** | jest (`@jest/reporters`, `jest-config`, `jest-runtime`), `test-exclude`, `@expo/cli`, `@expo/config`, `@expo/config-plugins`, `@expo/metro-config` |
+| `terser` | GHSA-6jpm-p5cq-9q44 (moderate) | 5.x `< 5.51.3` → 5.51.3; `< 4.8.2` → 4.8.2 | 5.48.0 → **5.51.4** | `metro-minify-terser` (mobile bundles) |
+| `node-forge` | GHSA-w73w-hhm4-q25p (low) | `<= 1.4.3` → 1.4.4 | 1.4.3 → **1.4.4** | `@expo/cli`, `@expo/code-signing-certificates` |
+
+Overrides: `glob` `>=14.0.2` → `^14.0.6` and `node-forge` `>=1.4.3` → `>=1.4.4`. The `glob` floor is now **bounded to
+its major**. glob 15.0.0 shipped on 2026-11-30, so an unbounded floor would carry jest and Expo across a major on the
+next re-resolve (the `uuid` `^11.1.1` lesson in *Implementation Notes*). `terser` needs no override: its one dependent declares
+`^5.15.0`.
+
+Each target is npm 11.19.1's own `npm update glob terser node-forge --package-lock-only` choice, and each node
+equals the registry (the same `deepmerge` `dev` flag was again left out). glob 14.0.7 adds only a memory-retention
+fix over 14.0.6. terser 5.51.4 removes source maps that 5.51.3 shipped by accident. terser 5.51.3 also changes
+source-map output: with an input source map, `includeSources` must now be set explicitly to embed the original
+source. That reaches only Metro's minified mobile bundles. Nothing is added or removed, and the `libc` and
+`os`/`cpu` counts are unchanged.
+
+Proof: strict `npx -y npm@11.19.1 ci` exits 0, with the lock and manifest unchanged. Lock-only `npm ls --all`
+problem lists are identical, and npm audit is **clean, 0 findings at every severity**. The d9 test fails on three
+cases first: the `glob` and `node-forge` floors, and a new `terser` per-line check.

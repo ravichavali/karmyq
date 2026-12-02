@@ -14,6 +14,10 @@
  * Sprint 144 (note 3a): POST /members now canonicalizes body user_id and refuses a malformed one
  * with 400 before any SQL, so the synthetic user ids became valid UUIDs. Every authorization,
  * bound-identity and no-write assertion is unchanged.
+ *
+ * Sprint 147 (BUG-107): POST /members is retired. The same spoof bodies, the admin case and the bad
+ * role now all get 410 MEMBER_DIRECT_ADD_RETIRED through the production app and JWT middleware, with
+ * no SQL at all, so no body identity can reach a write.
  */
 
 process.env.JWT_SECRET = 'test-secret';
@@ -88,42 +92,30 @@ beforeEach(() => {
   mockDb();
 });
 
-describe('BUG-061: POST /communities/:id/members is admin-only and never trusts body identity', () => {
-  it('rejects a non-member granting themselves admin', async () => {
+describe('BUG-061 → Sprint 147 (BUG-107): POST /communities/:id/members is retired for every caller', () => {
+  it.each([
+    ['a non-member granting themselves admin', ATTACKER, { user_id: ATTACKER, role: 'admin', invited_by: ADMIN }],
+    ['an ordinary member adding someone', MEMBER, { user_id: NEWBIE }],
+    ['an admin adding a member and naming another inviter', ADMIN, { user_id: NEWBIE, invited_by: ATTACKER }],
+    ['an admin with an unknown role', ADMIN, { user_id: NEWBIE, role: 'superuser' }],
+  ])('%s gets 410 through the production app, with no SQL', async (_label, caller, body) => {
     const res = await request(app)
       .post(`/communities/${COMMUNITY}/members`)
-      .set('Authorization', tokenFor(ATTACKER))
-      .send({ user_id: ATTACKER, role: 'admin', invited_by: ADMIN });
-    expect(res.status).toBe(403);
-    expect(writes()).toHaveLength(0);
+      .set('Authorization', tokenFor(caller))
+      .send(body);
+    expect(res.status).toBe(410);
+    expect(res.body).toMatchObject({
+      success: false,
+      error: 'MEMBER_DIRECT_ADD_RETIRED',
+      message: 'Direct member addition is retired. Ask the person to join or accept an invitation.',
+    });
+    expect(mockQuery).not.toHaveBeenCalled();
   });
 
-  it('rejects an ordinary member adding someone', async () => {
-    const res = await request(app)
-      .post(`/communities/${COMMUNITY}/members`)
-      .set('Authorization', tokenFor(MEMBER))
-      .send({ user_id: NEWBIE });
-    expect(res.status).toBe(403);
-    expect(writes()).toHaveLength(0);
-  });
-
-  it('lets an admin add a member, recording the JWT caller as invited_by', async () => {
-    const res = await request(app)
-      .post(`/communities/${COMMUNITY}/members`)
-      .set('Authorization', tokenFor(ADMIN))
-      .send({ user_id: NEWBIE, invited_by: ATTACKER });
-    expect(res.status).toBe(201);
-    const insert = writes().find(([sql]) => /INSERT INTO communities\.members/.test(String(sql)));
-    expect(insert![1]).toEqual([COMMUNITY, NEWBIE, 'member', ADMIN]);
-  });
-
-  it('rejects an unknown role', async () => {
-    const res = await request(app)
-      .post(`/communities/${COMMUNITY}/members`)
-      .set('Authorization', tokenFor(ADMIN))
-      .send({ user_id: NEWBIE, role: 'superuser' });
-    expect(res.status).toBe(400);
-    expect(writes()).toHaveLength(0);
+  it('an unauthenticated request is refused before the handler', async () => {
+    const res = await request(app).post(`/communities/${COMMUNITY}/members`).send({ user_id: NEWBIE });
+    expect(res.status).toBe(401);
+    expect(mockQuery).not.toHaveBeenCalled();
   });
 });
 

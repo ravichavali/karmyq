@@ -4,92 +4,32 @@ import { logger } from '../config/logger';
 import { AuthenticatedRequest } from '@karmyq/shared/middleware/auth';
 import { sendError, sendSuccess } from '@karmyq/shared';
 import { acceptInvitation, InvitationAcceptanceError } from '../services/invitationAcceptance';
+import {
+  generateInvitation, InvitationGenerationError, resolveGenerationCommunity,
+} from '../services/invitationGeneration';
 import { isUuid } from '../services/communityContext';
 
 const router = express.Router();
 
-// POST /invitations/generate - Generate invitation code
+// POST /invitations/generate - Generate an invitation code (Sprint 147, BUG-109).
+// The caller must hold a live, share-locked active membership in the selected community (explicit
+// X-Community-ID, else the JWT currentCommunityId hint). One transaction inserts one new code and one sent
+// increment. Contract: services/social-graph-service/CONTEXT.md and src/services/invitationGeneration.ts.
 router.post('/generate', async (req: AuthenticatedRequest, res: Response) => {
+  const rawUserId = req.user?.userId;
+  if (!isUuid(rawUserId)) return sendError(res, 'UNAUTHORIZED', 'Authentication required', 401);
+  const userId = rawUserId.toLowerCase();
+  let communityId: string | undefined;
   try {
-    const userId = req.user?.userId;
-    const communityId = req.headers['x-community-id'] as string || req.user?.currentCommunityId;
-
-    if (!userId || !communityId) {
-      return res.status(401).json({
-        success: false,
-        message: 'Authentication required',
-      });
-    }
-
-    // Get user's name for code generation
-    const userResult = await pool.query(
-      'SELECT name FROM auth.users WHERE id = $1',
-      [userId]
-    );
-
-    if (userResult.rows.length === 0) {
-      return res.status(404).json({
-        success: false,
-        message: 'User not found',
-      });
-    }
-
-    const userName = userResult.rows[0].name;
-    const year = new Date().getFullYear();
-
-    // Generate invitation code using database function
-    const codeResult = await pool.query(
-      'SELECT auth.generate_invitation_code($1, $2) as code',
-      [userName, year]
-    );
-
-    const invitationCode = codeResult.rows[0].code;
-
-    // Create invitation record (without invitee yet)
-    const invitationResult = await pool.query(
-      `INSERT INTO auth.user_invitations
-       (inviter_id, invitee_id, community_id, invitation_code, invitation_method)
-       VALUES ($1, NULL, $2, $3, 'link')
-       ON CONFLICT (invitation_code) DO UPDATE SET invitation_code = EXCLUDED.invitation_code
-       RETURNING id, invitation_code, invited_at`,
-      [userId, communityId, invitationCode]
-    );
-
-    const invitation = invitationResult.rows[0];
-
-    // Update inviter stats
-    await pool.query(
-      `INSERT INTO auth.inviter_stats (user_id, community_id, total_invitations_sent)
-       VALUES ($1, $2, 1)
-       ON CONFLICT (user_id, community_id) DO UPDATE
-       SET total_invitations_sent = auth.inviter_stats.total_invitations_sent + 1,
-           last_computed = NOW()`,
-      [userId, communityId]
-    );
-
-    logger.info('Invitation code generated', {
-      userId,
-      communityId,
-      invitationCode,
-    });
-
+    communityId = resolveGenerationCommunity(req.headers['x-community-id'], req.user?.currentCommunityId);
+    const { code, created_at } = await generateInvitation({ userId, communityId });
     const baseUrl = process.env.FRONTEND_URL || 'http://localhost:3000';
-
-    res.json({
-      success: true,
-      data: {
-        code: invitationCode,
-        url: `${baseUrl}/invite/${invitationCode}`,
-        created_at: invitation.invited_at,
-        expires_at: null, // No expiration for now
-      },
-    });
+    return sendSuccess(res, { code, url: `${baseUrl}/invite/${code}`, created_at, expires_at: null });
   } catch (error) {
-    logger.error('Error generating invitation code', error instanceof Error ? error : undefined);
-    res.status(500).json({
-      success: false,
-      message: 'Failed to generate invitation code',
-    });
+    if (error instanceof InvitationGenerationError) return sendError(res, error.code, error.message, error.status);
+    logger.error('Error generating invitation code', error instanceof Error ? error : new Error(String(error)),
+      { route: 'POST /invitations/generate', userId, communityId });
+    return sendError(res, 'INTERNAL_ERROR', 'Failed to generate invitation code', 500);
   }
 });
 

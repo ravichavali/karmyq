@@ -94,7 +94,7 @@ Operators repair only through this function. A direct `UPDATE` of the column is 
 admitting path runs it **after** its member write, on the same `withTransaction` client:
 
 - join to `active` (including a `left` rejoin);
-- staff add;
+- staff add (retired in Sprint 147; see the amendment below);
 - staff PUT approve;
 - the duplicate-create join.
 
@@ -145,7 +145,8 @@ rolls back, instead of stalling it.
   `communities.communities`, the `community_isolation` policy could silently filter the trigger's `UPDATE` and leave a
   count stale; such a role needs a policy that admits the sync, or the function needs a reviewed `SECURITY DEFINER`.
 - **Staff direct-add stays a documented consent exception** (decision 10). It still activates a user directly and is
-  admin-only and API-only. The consent gap is BUG-107.
+  admin-only and API-only. The consent gap is BUG-107. (Retired in Sprint 147: the route answers 410; see the
+  amendment below.)
 - **BUG-106 is out of scope.** Invitation accept loses only its manual increment. It still ignores capacity and
   silently no-ops on an existing row. (Sprint 145 fixed BUG-106, deployed in v11.118.0 on 2026-11-24. It
   uses this ADR's trigger and the same post-write capacity check, on social-graph's own transaction client; see the
@@ -159,3 +160,29 @@ rolls back, instead of stalling it.
 **Never write `communities.communities.current_members`.** Insert, update or delete `communities.members` rows; the
 database counts them. Read the count for display and for the early refusal, and run `assertWithinCapacity` after any
 write that admits someone.
+
+## Amendment (Sprint 147, 2026-12-01): decision 10 retired — staff direct-add is gone (BUG-107)
+
+**Status**: Accepted · **Decision**: maintainer, 2026-12-01: "retire direct-add with 410; migrate fixtures and
+race coverage to supported admission paths"
+
+Decision 10 kept staff direct-add (`POST /communities/:communityId/members`) as a documented consent exception:
+an admin could activate any user with no action from that person. That exception is withdrawn. The route stays
+mounted behind authentication as a tombstone. Every authenticated UUID caller, admin or not, with any body or
+community path, gets 410 `MEMBER_DIRECT_ADD_RETIRED`. The handler runs no SQL, opens no transaction and
+publishes no event. A missing or non-UUID caller is 401. People now enter only through their own action:
+
+- a join (public), or a join request that staff approve (private);
+- accepting a member's invitation;
+- a duplicate-create join of an existing public community.
+
+**Capacity paths.** Decision 5's list of admitting paths loses "staff add". The paths that run
+`assertWithinCapacity` (or, for acceptance, the same post-write check on social-graph's client) after their member
+write are: join to `active` (including a `left` rejoin), staff PUT approve, the duplicate-create join and
+invitation acceptance. The trigger, the column guard, the recount function and the lock order are unchanged.
+
+The unused web-client wrapper and the dormant shared API-client method for the route are removed. The test
+fixtures now enroll people by real invitation acceptance (`tests/fixtures/index.ts` `CommunityFactory.addMember`).
+The Sprint 145 last-slot races drop the staff-add pair. Each remaining supported pair now runs both winner orders
+deterministically (`tests/helpers/admissionOrder.ts`). The original decision text above stays as the historical
+record.

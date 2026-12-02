@@ -169,35 +169,22 @@ describe('Sprint 144 POST /communities/:communityId/join post-check', () => {
   });
 });
 
-describe('Sprint 144 POST /communities/:communityId/members (staff add) post-check', () => {
-  it('rolls back an add that overfills the community with 400 COMMUNITY_FULL', async () => {
-    installDb({ callerRole: 'admin', preCount: 2, capacity: { current_members: 4, max_members: 3 } });
+// Sprint 147 (BUG-107): staff direct-add is retired, so it is no longer a capacity path. Its old post-check
+// cases are replaced by the tombstone: an admin into a full or an open community gets 410, and no
+// transaction, member write, counter read or event happens. Full contract:
+// tests/regression/sprint-147-direct-add-retired.test.ts.
+describe('Sprint 147 POST /communities/:communityId/members (retired staff add) is not a capacity path', () => {
+  it.each([
+    ['a full community', { current_members: 3, max_members: 3 }],
+    ['an open community', { current_members: 1, max_members: 3 }],
+  ])('an admin adding into %s gets 410 with no transaction, SQL or event', async (_label, capacity) => {
+    installDb({ callerRole: 'admin', preCount: capacity.current_members, capacity });
     const res = await request(app(ADMIN)).post(`/communities/${COMMUNITY}/members`).send({ user_id: JOINER });
-    expect(res.status).toBe(400);
-    expect(res.body).toMatchObject({ success: false, error: 'COMMUNITY_FULL' });
-    const sql = txSql();
-    expect(indexOf(sql, CAPACITY_READ)).toBeGreaterThan(indexOf(sql, /INSERT INTO communities\.members/i));
-    expect(indexOf(sql, /INSERT INTO communities\.members/i)).toBeGreaterThanOrEqual(0);
-    expect(tx).toEqual({ opened: 1, rolledBack: 1, committed: 0 });
+    expect(res.status).toBe(410);
+    expect(res.body).toMatchObject({ success: false, error: 'MEMBER_DIRECT_ADD_RETIRED' });
+    expect(tx).toEqual({ opened: 0, rolledBack: 0, committed: 0 });
+    expect(allSql()).toEqual([]);
     expect(mockPublish).not.toHaveBeenCalled();
-  });
-
-  it('adds inside one transaction without writing the counter', async () => {
-    installDb({ callerRole: 'admin', preCount: 2, capacity: { current_members: 3, max_members: 3 } });
-    const res = await request(app(ADMIN)).post(`/communities/${COMMUNITY}/members`).send({ user_id: JOINER });
-    expect(res.status).toBe(201);
-    expect(tx).toEqual({ opened: 1, rolledBack: 0, committed: 1 });
-    expect(allSql().some((sql) => /UPDATE communities\.communities/i.test(sql))).toBe(false);
-    expect(mockPublish).toHaveBeenCalledWith('user_joined_community', expect.objectContaining({ community_id: COMMUNITY, user_id: JOINER }));
-  });
-
-  it('answers an unexpected failure with INTERNAL_ERROR and no raw detail', async () => {
-    installDb({ callerRole: 'admin', capacity: { current_members: 1, max_members: 3 } });
-    mockTxQuery.mockRejectedValue(new Error('secret SQL detail: relation communities.members'));
-    const res = await request(app(ADMIN)).post(`/communities/${COMMUNITY}/members`).send({ user_id: JOINER });
-    expect(res.status).toBe(500);
-    expect(res.body.error).toBe('INTERNAL_ERROR');
-    expect(JSON.stringify(res.body)).not.toMatch(/secret|relation|SQL/);
   });
 });
 

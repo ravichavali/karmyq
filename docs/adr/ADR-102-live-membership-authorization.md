@@ -113,3 +113,30 @@ together by the static gate.
 ### Re-issue the token on every role change
 The auth service cannot push a new token to a client that is not making requests, and the old token stays valid
 until it expires. Rejected.
+
+## Amendment (Sprint 147, 2026-12-01): invitation generation reads locked live membership (BUG-109)
+
+**Status**: Accepted · **Decision**: maintainer approved the Sprint 147 design on 2026-12-01
+
+Invitation generation (`POST /invitations/generate`, social-graph) used to mint a code for any community named
+in `X-Community-ID` or the JWT `currentCommunityId` hint, with no membership check at all. It also raised the
+caller's sent count (BUG-109). Sprint 145 already made acceptance refuse such codes, so a minted code admitted
+nobody, but the counter was still wrong.
+
+Generation now follows this ADR's rule inside one transaction on one checked-out client
+(`services/social-graph-service/src/services/invitationGeneration.ts`). It share-locks the caller's own **active**
+membership row in the selected community, then reads the live role through `getLiveRole(communityId, userId, client)`
+on that same client.
+
+- An absent lock result is always 403 `FORBIDDEN`, even when a membership commits before the role read. That
+  membership would be visible without being locked, and could be removed before the invitation commits.
+- The JWT `communities` claim, the `currentCommunityId` hint and memberships in other communities never
+  authorize. The hint only *selects* the community when no explicit header is sent.
+- Every active role, `NULL` included, may generate, in public and private communities alike, as Sprint 145's D3
+  already allows for acceptance.
+
+A removal committed before the lock means 403. A removal that starts while generation holds the share lock waits
+for it to finish. A code can outlive its inviter's membership, so acceptance still re-checks the inviter (Sprint
+145). The exported `generateInvitation` delegates to a non-exported worker, as `acceptInvitation` does. So
+`tests/regression/sprint-134-pr-k-claim-gate.test.ts` derives the same helper names as before, and still requires
+the worker's `getLiveRole` call to be awaited. A deliberately un-awaited call fails the gate at that line.

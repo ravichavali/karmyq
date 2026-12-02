@@ -26,7 +26,8 @@ Service health check
 ### Members
 
 - `GET /communities/:id/members` - List community members
-- `POST /communities/:id/members` - Join community
+- `POST /communities/:id/join` - Join community (public: active; private: a request staff approve)
+- `POST /communities/:id/members` - **Retired** (Sprint 147): 410 `MEMBER_DIRECT_ADD_RETIRED`; staff cannot add people directly
 - `DELETE /communities/:id/members/:userId` - Leave/remove member
 
 ### Norms

@@ -100,6 +100,15 @@ too. Staff approval is not part of it. The member cap and blocks still apply: an
 a full community, and it never lifts a block. It also only works while the member who sent it is still active in
 your community.
 
+Only someone who is an active member of your community right now can create an invitation for it. A person who
+left, was removed or is still waiting for approval cannot, whatever role their sign-in still shows, and neither can
+someone who belongs only to other communities. A full community can still hand out invitations, but each one admits
+someone only if there is room when they accept it.
+
+**People always join through their own action.** Staff cannot add someone to a community directly. Ask the person
+to accept an invitation from a member, or to send a join request you can approve. The old "add member" request now
+answers that it has been retired, and it adds no one.
+
 Someone whose join request is still pending becomes an ordinary member as soon as they accept a member's invitation.
 Any join-request notification you already received about them can then be out of date. Check the People tab before
 acting on it.
@@ -108,9 +117,9 @@ Every other change is an admin power: removing a member, lifting a block, and ch
 always keeps at least one admin, so the last admin cannot be demoted or removed.
 
 The member count on the community page always equals the number of active members. The database keeps it, so every
-join, approval, removal and departure updates it. Joining, approval, accepting an invitation, re-creating an existing
-community and an admin adding someone directly all check the cap at the moment they admit the person, so two of them
-can never take the last free place at once. Merging two communities can still go over it.
+join, approval, removal and departure updates it. Joining, approval, accepting an invitation and re-creating an
+existing community all check the cap at the moment they admit the person, so two of them can never take the last free
+place at once. Merging two communities can still go over it.
 
 ---
 

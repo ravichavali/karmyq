@@ -32,7 +32,7 @@ When code implementing an ADR is deployed, update the status from `Accepted` →
 ### Core Architecture
 - [ADR-105: Platform Admin Is a Granted Role, Separate from Community Admin](ADR-105-platform-admin-role.md) — Implemented
 - [ADR-103: Listings Trust the Authenticated Caller, "All" Is an Explicit Status, and a Security Fix Must Not Switch On Dormant Simulation](ADR-103-authenticated-listings-and-simulation-containment.md) — Proposed
-- [ADR-102: Authorization Re-derives the Role from Live Membership](ADR-102-live-membership-authorization.md) — Implemented
+- [ADR-102: Authorization Re-derives the Role from Live Membership](ADR-102-live-membership-authorization.md) — Implemented (Sprint 147 amendment: invitation generation reads locked live membership, BUG-109)
 - [ADR-101: Per-Consumer Event Queues](ADR-101-per-consumer-event-queues.md) — Implemented
 - [ADR-100: Skill Visibility and Endorsements](ADR-100-skill-visibility-and-endorsements.md) — Implemented
 - [ADR-099: Inventories and Directed Requests](ADR-099-inventories-and-directed-requests.md) — Implemented
@@ -51,7 +51,7 @@ When code implementing an ADR is deployed, update the status from `Accepted` →
 - [ADR-008: 3-Column Dashboard Layout (V7)](ADR-008-three-column-dashboard.md) — Superseded
 
 ### Data & Infrastructure
-- [ADR-106: Database-Owned Community Member Count](ADR-106-database-owned-member-count.md) — **Implemented** (Sprint 144, v11.117.0)
+- [ADR-106: Database-Owned Community Member Count](ADR-106-database-owned-member-count.md) — **Implemented** (Sprint 144, v11.117.0; Sprint 147 amendment: decision 10 staff direct-add retired, BUG-107)
 - [ADR-009: Ephemeral Data Design](ADR-009-ephemeral-data.md) — Accepted
 - [ADR-011: Reputation Decay System](ADR-011-reputation-decay.md) — Accepted
 - [ADR-012: Real-Time Communication Stack (WebSocket + SSE)](ADR-012-realtime-communication.md) — Accepted
@@ -103,7 +103,7 @@ When code implementing an ADR is deployed, update the status from `Accepted` →
 - [ADR-056: Intrinsic Trust Decay (Interaction Half-Life)](ADR-056-intrinsic-trust-decay.md) — **Implemented**
 - [ADR-057: Community Fission Mechanism](ADR-057-fission-mechanism.md) — **Implemented**
 - [ADR-058: Community Fusion Mechanism](ADR-058-fusion-mechanism.md) — **Implemented**
-- [ADR-059: Dependency Vulnerability Remediation + Blocking CI Security Gate](ADR-059-dependency-security-gate.md) — **Implemented** (Sprints 123–125: shared registry and renewal cadence; Sprint 128 amendment, deployment pending: reject unavailable audit evidence, remove image-size through SDK remediation, and patch release-time web/XML/YAML findings; Sprint 132 amendments: 7-day node-forge and braces exemptions, and a package the monitor does not watch may be exempted for at most 7 days, see BUG-058; Sprint 134: node-forge fixed upstream, exemption removed, registry empty; Sprint 146: deepmerge advisory withdrawn, #178 re-check closed; `@expo/cli` zod pin now inert, kept; no override or registry change)
+- [ADR-059: Dependency Vulnerability Remediation + Blocking CI Security Gate](ADR-059-dependency-security-gate.md) — **Implemented** (Sprints 123–125: shared registry and renewal cadence; Sprint 128 amendment, deployment pending: reject unavailable audit evidence, remove image-size through SDK remediation, and patch release-time web/XML/YAML findings; Sprint 132 amendments: 7-day node-forge and braces exemptions, and a package the monitor does not watch may be exempted for at most 7 days, see BUG-058; Sprint 134: node-forge fixed upstream, exemption removed, registry empty; Sprint 146: deepmerge advisory withdrawn, #178 re-check closed; `@expo/cli` zod pin now inert, kept; no override or registry change; Sprint 147: cross-spawn critical and engine.io/ws/minimatch highs fixed in place, including three upstream repository advisories not yet in the global database; four override values move, one extraneous `ws` lock node removed; then glob/terser/node-forge residuals, glob floor bounded to `^14.0.6`, audit at 0 findings)
 - [ADR-060: Code Scanning Remediation + Blocking CI Code-Scanning Gate](ADR-060-code-scanning-gate.md) — **Implemented**
 - [ADR-061: Supply-Chain & Secrets Hardening](ADR-061-supply-chain-and-secrets-hardening.md) — **Implemented**
 - [ADR-062: Community Identity & Idempotent Creation](ADR-062-community-identity-idempotent-creation.md) — **Implemented**

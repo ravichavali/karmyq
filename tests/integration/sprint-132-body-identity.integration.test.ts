@@ -8,6 +8,9 @@
  *
  * Cast: A creates the community (its admin) and a request; X is an ordinary user. Every
  * prerequisite THROWS on failure so a broken setup cannot pass as green.
+ *
+ * Sprint 147 (BUG-107): POST /members is retired (410, no write) for the spoofing non-member and for
+ * the admin alike. X becomes a member by their own public join, which the later member cases need.
  */
 
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
@@ -84,22 +87,31 @@ describe('Sprint 132 BUG-061: body-supplied identity is ignored (real services)'
   const membership = async (userId: string) =>
     (await pool.query('SELECT role, invited_by FROM communities.members WHERE community_id = $1 AND user_id = $2', [communityId, userId])).rows[0];
 
-  it('a non-member cannot add themselves as admin via POST /members', async () => {
+  it('a non-member cannot add themselves as admin via POST /members (retired: 410, no row)', async () => {
     const res = await request(COMMUNITY)
       .post(`/communities/${communityId}/members`)
       .set('Authorization', auth(X))
       .send({ user_id: X.id, role: 'admin', invited_by: A.id });
-    expect(res.status).toBe(403);
+    expect(res.status).toBe(410);
+    expect(res.body?.error).toBe('MEMBER_DIRECT_ADD_RETIRED');
     expect(await membership(X.id)).toBeUndefined();
   });
 
-  it('the admin adds a member, and invited_by is the JWT caller', async () => {
-    const res = await request(COMMUNITY)
+  it('the admin cannot add X either (410, no row); X joins by their own request', async () => {
+    const add = await request(COMMUNITY)
       .post(`/communities/${communityId}/members`)
       .set('Authorization', auth(A))
       .send({ user_id: X.id, invited_by: X.id });
-    expect(res.status).toBe(201);
-    expect(await membership(X.id)).toEqual({ role: 'member', invited_by: A.id });
+    expect(add.status).toBe(410);
+    expect(await membership(X.id)).toBeUndefined();
+
+    const join = await request(COMMUNITY)
+      .post(`/communities/${communityId}/join`)
+      .set('Authorization', auth(X))
+      .send({});
+    expect(join.status).toBe(200);
+    expect(join.body?.data?.status).toBe('active');
+    expect(await membership(X.id)).toEqual({ role: 'member', invited_by: null });
   });
 
   it('a member cannot edit or archive the community by naming the admin', async () => {

@@ -1,276 +1,524 @@
-# Sprint 146 in execution — Expo SDK drift reconciliation (#329) + Deepmerge #178 close-out — Handoff
+# Sprint 147 — Admission authority and consent — Execution handoff (PR #344 open)
 
-**Date**: 2026-11-25
-**Outcome**: **PR [#343](https://github.com/ravichavali/karmyq/pull/343) open, reviewed (Codex PASS at
-`a7e3651f`), awaiting the maintainer's merge decision.** It was opened 2026-11-25 at `73e93812`, and
-CI runs on it. Plan Tasks 1-10 are done. In Task 11 the pre-PR `process-reviewer` returned FAIL
-(B1: "#178" is Dependabot alert #178, not PR #178), and its findings are fixed in `73e93812`.
-**CI on `379177af` was red** in Integration Tests, attempt 1 and the maintainer's rerun (both 726/727). The cause is
-[BUG-110](../../docs/BUGS.md), a Sprint 145 test bug: `lastSlot()` counted only 200s, and a winning staff add answers
-201. The maintainer asked for the bug to be logged and the test fixed (2026-11-25), so the fix rides on this PR.
-The fix commit `31708656` is **green in CI**: CI/CD run [45720042129](https://github.com/ravichavali/karmyq/actions/runs/45720042129),
-14/14 jobs, Integration Tests 727/727, and every PR check passed.
-**Codex's non-author review of `a7e3651f` passed** (2026-11-25) on code and dependencies, with head CI green
-([45722664229](https://github.com/ravichavali/karmyq/actions/runs/45722664229)). Its one finding was ledger
-provenance: two `## Validation` rows named a commit for evidence taken before that commit existed. Claude
-relabelled both, plus three more rows a sweep found with the same defect, in the PR body (wording only, no re-run).
-**Merge and deploy are NOT authorized**; they need a fresh maintainer yes.
+**Date**: 2026-12-01
+**Status**: **[PR #344](https://github.com/ravichavali/karmyq/pull/344) is open** from `agent/claude/sprint-147-planning`.
+Tasks 0–10 are done. The execution chat stopped once the PR was open.
+- Task 0 + residuals: npm audit at 0 findings.
+- BUG-109: generation locked to live membership.
+- BUG-107: direct-add retired with 410.
+- Fixtures enroll by acceptance; deterministic last-slot orders.
+- Docs, and all four gates.
 
-Sprint 146 goal, named by the maintainer 2026-11-24: **Expo drift #329**, which aligns the nine
-drifted SDK-57 pins in `apps/mobile` to Expo's live version map. Two maintainer authorizations
-came with the goal: the Deepmerge #178 re-check rides along as a docs task, and the version
-bump (→ v11.119.0, now done). Merge/deploy, any ADR number, further dependency work and
-demo-data operations remain unauthorized.
+Real-DB proof **passed** at `3866592f`. CI run 46802824933 had Integration Tests success: 35 suites / 781 tests,
+all 12 order cases, 4 helper controls and 39 Sprint 147 cases. The run's only failure was the Code Scanning Gate on
+CodeQL #657/#658, test-only mounts that the maintainer dismissed as "used in tests" at 04:22Z. After that, Codex's
+review produced 3 P2 findings, all fixed with RED→GREEN tests, and the version was bumped to **v11.120.0**
+(maintainer allocation). At the review-fix head `3942cd6e`, every CI run is green and Codex's re-review found no
+new findings (see *Codex re-review*). Merge, deploy (Task 11) and demo operations remain the maintainer's. Merge
+deadline: **2026-12-07 18:56:43 PT**.
+Goal: close BUG-109 generation authorization and BUG-107 direct-add consent, and prove both winner
+orders of the supported Sprint 145 last-slot races.
+
+**Previous sprint**: Sprint 146 shipped v11.119.0. Its post-merge record at `6c5b0a66` remains on this branch and
+rides with the next product PR (never a docs-only master push). No Sprint 147 product code changed in planning.
 
 ## Ownership and base
 
 | Field | Value |
 |---|---|
-| **Branch** | `agent/claude/sprint-146-planning`, cut from `origin/master` `95d5e8c1` (fetched 2026-11-24; re-checked 2026-11-25, unchanged) |
-| **Base** | `origin/master` `95d5e8c1` = Sprint 145, [PR #342](https://github.com/ravichavali/karmyq/pull/342), v11.118.0 |
-| **Active editor** | Claude (executor) ran Tasks 1-11 on 2026-11-24/25, one checkpoint commit per task. Next editor: the maintainer for merge; one editor at a time in the shared Windows checkout |
-| **Reviewer role** | Codex cleared the spec and plan at `6ee743ca` (planning only). The Task 9 gates and the pre-PR `process-reviewer` are done (see the Task 9 and Task 11 rows). Codex's non-author branch review **passed at `a7e3651f`**; its ledger-provenance finding is fixed in the PR body |
-| **Owned paths** | The Sprint 145 post-merge record (rides with this PR), the Sprint 146 spec, plan and this handoff, `apps/mobile/package.json`, `package-lock.json`, root `package.json` version, `apps/mobile/claude.md`, `docs/adr/ADR-059-dependency-security-gate.md`, the ADR-059 line of `docs/adr/README.md`, `apps/landing/src/data/docs/concepts/adr-059-dependency-security-gate.json`, and the zod-case comment in `tests/regression/sprint-131-d9-security-overrides.test.ts` (from `/code-review` F2). Bundled 2026-11-25 (maintainer): the BUG-110 entry in `docs/BUGS.md` and `lastSlot()` plus the staff-add case in `tests/integration/sprint-145-admission-integrity.integration.test.ts` |
-| **Shared resources needed** | Version bump AUTHORIZED and done (v11.119.0, re-derived from `origin/master` at 11.118.0). Merge slot, any ADR number, further dependency work and demo-data operations each need their own maintainer yes |
+| **Branch** | `agent/claude/sprint-147-planning`, cut from `origin/master` `d9ae85ac` (fetched 2026-11-30) |
+| **Base** | `origin/master` `d9ae85ac` = Sprint 146, [PR #343](https://github.com/ravichavali/karmyq/pull/343), v11.119.0 |
+| **Active editor** | Claude (Sprint 147 execution, from 2026-12-01; maintainer: "Claude holds the development lane."), taking over the clean shared Windows tree at `cd3cc038`; Codex planned the sprint and reviews it; one editor at a time |
+| **Reviewer role** | Planning: Claude reviewed `1a7ddfc1` and verified `36f73258` (below). Execution: Codex (non-author) reviews PR #344 read-only |
+| **Owned paths** | Planning: this handoff and the Sprint 147 spec/plan below. Retained Sprint 146 record: archive + BUG-110 status from `6c5b0a66`. Future implementation paths are enumerated in the plan; no other editor is assigned here |
+| **Shared resources needed** | None allocated. The next sprint's version, merge slot, any ADR number, dependency work and demo-data operations each need their own maintainer yes |
 
 ## Links
 
-- **Sprint 145 shipped record**: [archive/2026-11-24-sprint-145-admission-integrity-SHIPPED-v11.118.0.md](archive/2026-11-24-sprint-145-admission-integrity-SHIPPED-v11.118.0.md)
-- **Sprint 146 spec**: [docs/superpowers/specs/2026-11-24-sprint-146-expo-drift-design.md](../../docs/superpowers/specs/2026-11-24-sprint-146-expo-drift-design.md)
-- **Sprint 146 plan**: [docs/superpowers/plans/2026-11-24-sprint-146-expo-drift.md](../../docs/superpowers/plans/2026-11-24-sprint-146-expo-drift.md)
-- **PR**: [#343](https://github.com/ravichavali/karmyq/pull/343) (opened 2026-11-25 at `73e93812`; its `## Validation` ledger holds the final same-HEAD evidence)
+- **Shipped record**: [archive/2026-11-30-sprint-146-expo-drift-SHIPPED-v11.119.0.md](archive/2026-11-30-sprint-146-expo-drift-SHIPPED-v11.119.0.md)
+- **Spec**: [../../docs/superpowers/specs/2026-12-01-sprint-147-admission-consent-design.md](../../docs/superpowers/specs/2026-12-01-sprint-147-admission-consent-design.md)
+- **Plan**: [../../docs/superpowers/plans/2026-12-01-sprint-147-admission-consent.md](../../docs/superpowers/plans/2026-12-01-sprint-147-admission-consent.md)
+- **Sprint 147 PR**: [#344](https://github.com/ravichavali/karmyq/pull/344) (opened 2026-12-01, head branch
+  `agent/claude/sprint-147-planning`; bundles the Sprint 146 shipped record `6c5b0a66`).
 
 ## Quick Start
 
-1. Read this handoff, then confirm live state before trusting it: `git status --short`,
-   `git branch --show-current`, `git fetch origin`, `git log --oneline origin/master -1` (must
-   still be `95d5e8c1`; if it moved, stop and re-plan, because the base changed), `gh pr list`.
-2. Reuse the existing task branch `agent/claude/sprint-146-planning`. Never branch off a stale
-   local master; unpushed local-master commits leak in via the squash-merge.
-3. Open the plan: `docs/superpowers/plans/2026-11-24-sprint-146-expo-drift.md`.
-4. Continue execution with `superpowers:subagent-driven-development` (or
-   `superpowers:executing-plans`), invoked directly. There is no `/execute-plan` slash command;
-   superpowers removed it as a deprecated stub.
-5. Checkpoint: after every group of at most 3 tasks, and before any long-running suite or
-   subagent review, commit and update this handoff's task status (task, state, SHA, evidence)
-   and say what you are waiting on. A mid-sprint pickup reads this handoff, never `git log`.
+1. Read [CLAUDE.md](../../CLAUDE.md) and this handoff. First checks:
+   `git status -sb && git fetch origin && git log --oneline origin/master -3 && gh pr list`.
+   Use separate checked commands in PowerShell if `&&` is unavailable. Confirm the branch and clean tree;
+   master was `d9ae85ac` at planning. Reuse `agent/claude/sprint-147-planning`; never rebase.
+   **Planning checkpoint**: the maintainer authorized a local planning-only commit despite the recorded failed
+   check; retain normal git hooks. Dependency work remains unauthorized. Confirm the committed planning head
+   with `git rev-parse HEAD` and the clean tree before role takeover.
+2. **Maintainer design approval: DONE (2026-12-01)**, with the Task 0 dependency-lane yes; quoted in Blockers and
+   decisions. It assigns no release resources (version, merge slot, new ADR number, demo operations).
+3. Recheck `gh run list --workflow expo-sdk-drift.yml --limit 3`. Run `46503746383` on `d9ae85ac` passed;
+   the 2026-12-01 scheduled run was not listed at planning. If a later run is red, inspect its named rows first.
+4. **Tasks 0–10 DONE; PR #344 open.** Next, in this order:
+   1. DONE at `3942cd6e`: `gh pr checks 344` exit 0, and every run concluded success with its full job count.
+      Re-check at the current head, because this handoff commit moves it.
+   2. DONE: Integration Tests at `3942cd6e`, 35 suites / 781 tests, closes the CI-owed proof for Tasks 5, 6 and 8.
+   3. DONE: Codex re-review of `3942cd6e`, no new findings; all three earlier P2 findings resolved.
+   4. Release version: allocated as **v11.120.0** and bumped.
+   5. **NEXT: the maintainer decides on the merge (Task 11).** The PR is BLOCKED only on `REVIEW_REQUIRED`, which
+      this single-account repo cannot satisfy, so the path is an explicitly authorized admin merge naming the head.
 
-**Next step**: the **maintainer's merge decision on PR #343**. The Codex review passed at `a7e3651f`;
-commits after it change only this handoff. Before merging, re-derive the head and confirm CI is green on
-it: `gh pr view 343 --json headRefOid,statusCheckRollup`. If Integration Tests ever goes red in
-the last-slot races again, the assertion now prints both responses; read them before changing anything.
-On a yes, use the `deploy` skill (merge → CI/CD → health). After merge, confirm the next daily
-`expo-sdk-drift.yml` run is green and #329 is closed (Task 11's remaining verification).
+   Before merge, re-run `npm audit --package-lock-only --audit-level=high` and `node scripts/audit-exemptions.js`
+   (advisories publish mid-flight). Also re-read the three upstream repository advisory lists named in ADR-059's
+   Sprint 147 amendment. The PR must merge by **2026-12-07 18:56:43 PT (PST; 2026-12-08T02:56:43Z)**; otherwise
+   return sequencing to the maintainer.
+5. Execution checkpoints: at most three tasks, and before a long suite/review, commit and update task state,
+   actual SHA/evidence and what is being awaited here. The next executor reads this handoff, not inferred git history.
+   Separately, reassess/report SLA risk **after Task 4 or by 2026-12-04 12:00 PT, whichever comes first**, and
+   sooner if the schedule slips. Catch up on a due checkpoint at session resume. If timely merge is at risk,
+   pause product work and ask the maintainer whether to split the security fix out; record the forecast/decision.
 
-## Sprint 146 goal and arc
-
-Align nine `expo-*/@expo/*` pins (live capture 2026-11-24: metro-runtime → ~57.0.19, expo →
-~57.0.34, expo-constants → ~57.0.25, expo-image-picker → ~57.0.22, expo-linking → ~57.0.14,
-expo-location → ~57.0.24, expo-notifications → ~57.0.26, expo-router → ~57.0.32,
-expo-splash-screen → ~57.0.12) to Expo's live SDK-57 map, prove the drift gates green, close #329,
-and land the Deepmerge #178 re-check as an ADR-059 docs reconciliation. Ship as v11.119.0.
-Arc: S121/122 built the Expo SDK gates (ADR-088/094) → prior SDK alignments and S136 mobile
-deps → **S146: further drift reconciliation using the existing machinery**. #329 closes via the
-PR's closing keyword at merge.
-
-## Critical implementation notes (verbatim from the spec)
-
-1. **Never trust a drift number older than the run that produced it.** Capture
-   `npx expo install --check` (or `node scripts/expo-divergences.js`) output at execution time
-   and bump to *those* values. The issue's numbers and the spec table are evidence, not
-   instructions. If the live map differs, the live map wins; if it moved a `SDK_PINNED` package,
-   that map entry changes too, with a written reason per its comment contract.
-2. **Lockfile edits are surgical, and the splice unit is the closure, not the nine — computed
-   with root overrides applied.** Never `npm install --workspace`, never `npm dedupe`, never a
-   scratch regen. Run the override-aware closure probe (Sprint 131 PR-268 technique plus a check
-   of the root `package.json` `overrides`) to compute every hoisted node the new manifests force
-   to move — 22 transitive moves at planning time, 31 nodes total. Then run a reverse-break
-   scan: any hoisted node that serves another requirer must NOT move. At planning time the probe
-   resolves minimatch via its override (`package.json:70` sets `>=11.0.1`; hoisted 11.0.3
-   satisfies it), so there is no minimatch move and NO nest — `tests/regression/sprint-131-d9-security-overrides.test.ts`
-   floors every locked copy at the patched version and rejects below-floor copies, nested
-   included. Update the `apps/mobile` workspace node's mirrored `dependencies` in the same
-   splice. Every changed node is registry-verified (version, resolved, integrity, field set);
-   the expected end state is 31 moved nodes + the workspace mirror, 1845 → 1845 nodes, proven by
-   strict pinned-npm `npm ci` and a before/after comparison of
-   `npm ls --all --package-lock-only --json` root problems (9 at HEAD; none new afterwards).
-3. **Do not touch the registered divergences.** `security/expo-divergences.json` stays as-is;
-   removing a still-matching entry fails the gate, and widening one to hide drift is forbidden
-   (ADR-094).
-4. **The gate must report exactly two cleared divergences and zero blocking drift.** Any other
-   shape (a stale entry, an unparsed row, exit status other than 0/1) is a gate failure, not a
-   partial success.
-5. **Windows host.** `scripts/expo-divergences.js` already wraps `npx` in `cmd.exe` on win32;
-   use the script rather than hand-running npx for the authoritative result. Use `node -e` for
-   lockfile inspection; `jq` is absent in Git Bash.
-6. **Deepmerge work is documentation only.** No dependency edit, no upgrade, no registry entry.
-7. **No new tests are added.** The sprint-122 alignment test, sprint-124 divergence-gate
-   regression test and the daily drift workflow are the red→green proof. If the live map
-   surprises us, tests-first applies to any gate edit.
-
-**Self-audit.** At planning, one fresh-context reviewer subagent ran the Step-5b checklist: 4
-findings, 1 BLOCKER fixed (raw `expo install --check` exit 1 with the two jest rows is the steady
-state, not exit 0), 2 NITs fixed, 1 NIT rejected with evidence. **Self-audit at `edb6cc48`: 2
-findings fixed.** Twelve live citations this handoff carries were re-checked against the files
-and all 12 hold (`package.json:70`; the sprint-131-d9 every-copy floor; `sprint-122…:103-115`;
-the `cmd.exe` wrap; the two registered divergences; the ADR-059 deepmerge close-out, then at `:524-531` and now at `:532-541`; `invitations.ts:12-94`;
-`generate-docs` ADR publishing; `.npmrc` `ignore-scripts`; root `jest.config.js` testMatch;
-`instantiateMetro.js:295`; lock 11.119.0 / 1845 nodes). The two fixes: the old Task 3 row
-ended "Steps 6-8 … pending" after recording them done (removed in this rewrite), and the
-next-chat block listed a "process review" that plan Task 9 does not name (fixed in
-`edb6cc48`). Plan Task 9's stale nested-minimatch expectation was later given an erratum line
-under that task (`4ce53806`), and the spec has an erratum for the #178 identity (Task 11).
-
-## Task status
-
-| Task | State | Commit / evidence |
-|---|---|---|
-| 1 Branch state + live drift capture | **done** 2026-11-24 | Evidence only, at `ca97d62c` (record `7dccfd53`). Live gate exit 1: exactly the nine planned BLOCKING rows and the two registered jest rows; no `SDK_PINNED` drift. Baselines below |
-| 2 Bump nine manifest ranges | **done** 2026-11-24, red by design | `2ce2c83e`. `apps/mobile/package.json` 9+/9−, only the nine. Red run: sprint-122 exit 1, **1 of 16** fails ("the lockfile satisfies every apps/mobile declaration"), naming exactly the nine `lock has <old>, manifest wants <new>` |
-| 3 Lockfile splice + strict proof | **done** 2026-11-24, green | `0ae053d1` (record `557c4183`). Override-aware closure probe exit 0: 31 moves equal to the plan table, plus one `OVERRIDE >=11.0.1 satisfied by 11.0.3 — no move` line. Reverse-break scan CLEAN. Diff proof: **changed 32, added 0, removed 0**, every integrity/tarball equals `npm view`, key order kept, workspace-node parity OK, minimatch untouched. `npx -y npm@11.19.0 ci` from uppercase `C:\` exit 0 with the lock unchanged. `npm ls --package-lock-only` root problems **9 → 9**, total problem lines **45 → 45**. All 31 installed at their targets. sprint-122 **16/16**. `npm audit --audit-level=high` exit 0 (0 vulnerabilities) |
-| 4 Drift gates green | **done** 2026-11-24 | Evidence only, at `557c4183` (record `03e398fe`). Raw `npx expo install --check` (from `apps/mobile`) exit 1 with exactly the two jest rows, the designed ADR-094 state. `node scripts/expo-divergences.js` **exit 0**: two REGISTERED DIVERGENCE lines plus `✅ Expo divergence gate clean (2 registered divergence(s)).`. sprint-124 **31/31** |
-| 5 Mobile tests + type check + root regression | **done** 2026-11-25 | Evidence only, at `03e398fe` (record `69fe86a6`). Mobile `tsc --noEmit` exit 0; mobile jest 2 suites / 5 tests. `npm test -- --force`: exit 0, **27/27 Turbo tasks, 0 cached**, 11m13s; root `@karmyq/tests` 50 suites / 1098 tests + 10 / 101, sprint-122 and sprint-124 PASS in that run. The landing generator churn it leaves was reverted |
-| 6 ADR-059 deepmerge reconciliation | **done** 2026-11-25 | `68e806ec` + `24236a8a` (record `cb51b1fc`). Live re-check 2026-11-25T15:24Z: advisory withdrawn 2026-11-16T18:55:38Z (CVE-2026-93753), deepmerge 4.3.1 latest = locked. ⚠️ **Corrected in Task 11 (process review B1):** "#178" is **Dependabot alert #178** (deepmerge, dismissed `tolerable_risk` 2026-10-28), not PR #178 (an unrelated 2026-07-30 dev-deps bump). `gh api …/dependabot/alerts/178` returns HTTP 410, "Alert number 178 has been withdrawn", and there are 0 open Dependabot alerts (2026-11-25). The ADR, landing page and spec erratum are fixed. Commit `68e806ec`'s message still says PR #178. `ADR-059…:532-541` (was 524-531): original sentence kept, dated close-out appended. `docs/adr/README.md` ADR-059 line gains the Sprint 146 note. Landing: the ADR-059 page delta is `content` only, matching the source exactly; unrelated churn reverted. Doc drift gate 41/41 |
-| 7 Version v11.119.0 + mobile doc line | **done** 2026-11-25 | `8d50a0b2` (+ `edb6cc48`). Version 11.119.0 in `package.json` and both lock entries (4 lock lines, version-only against the splice). `apps/mobile/claude.md` Sprint 146 bullet: pins, closure, override lesson, BUG-041 still stands (expo-router 57.0.32 keeps `query-string ^7.1.3`), `@expo/cli` 57.0.35 still defaults tsconfig paths on, plus the `edgesOut` correction (and a pointer in the S134 bullet). Branch landing set = the five expected files. 3 suites / 69 tests |
-| 8 Handoff rewrite | **done** 2026-11-25 | This rewrite (a handoff cannot record its own SHA). Self-audit line above |
-| 9 SDLC quality gates | **done** 2026-11-25 | **`/simplify`** at `3b10d021`: run inline (four angles, no source code in the diff). 1 fixed in `cfa22949` (the mobile bullet restated derivable pins); 2 altitude findings skipped as outside the diff and listed under Open candidates. **`/code-review` medium** at `cfa22949`: 5 findings, all verified. **F1** (Important, CONFIRMED): `@expo/cli` 57.0.35 lists `zod` only as a devDependency, so the `package.json:108-110` scoped override is inert. Maintainer decision 2026-11-25: keep it as a guard and document it. **F2** (Important, PARTIAL): the sprint-131-d9 zod comment was false, but the case still enforces one locked copy at the pin; comment corrected, assertions unchanged, mutation-proved able to fail. **F3** (nit, CONFIRMED): `ADR-059` Sprint 146 zod note added after line 475; landing page regenerated (`content` only). **F4** (nit, CONFIRMED): mobile bullet notes the dropped zod. **F5** (nit, CONFIRMED): plan erratum under Task 9. After the fixes, d9 + sprint-122 + sprint-124 + the doc drift gate pass, 4 suites / 100 tests. **`/code-review` re-run** on `cfa22949...a3ba68c1`: 4 nits, all CONFIRMED and fixed. Say "no runtime `zod`", because 57.0.35 keeps `zod ^3.25.76` as a devDependency; the registry shows 57.0.32/58.1.15 runtime and 57.0.35/58.1.21 dev-only. A bump that brings a runtime `zod ^3` back must re-run the Sprint 134 consumer check. The d9 comment now matches its assertions. **`/security-review`** at `4c2b0223`: **no findings**. Run inline, since the diff has no executable code; the only code-like file is the comment-only d9 test edit. Supply-chain check on the lock vs `origin/master`: changed 33 (31 moves + `apps/mobile` + root version), added 0, removed 0. All 31 package nodes come from `registry.npmjs.org` with sha512 integrity equal to `npm view`. No `hasInstallScript`/`bin`/`os`/`cpu` changes. None of the 29 override-governed packages moved. All 266 dependency edges of the moved nodes resolve to existing lock nodes. `npm audit --audit-level=high` exit 0, 0 vulnerabilities; `.npmrc` `ignore-scripts=true` |
-| 10 Final verification | **done** 2026-11-25 | Evidence only, at `acd22556`. Run 1, with Turbo's cache forced off: `npm test` exited 0, and the script failed closed only on the landing churn, restored from its snapshot. Run 2: `pre-commit-check` exit 0 with a clean tree. See Verification references |
-| 11 Merge + deploy | **PR #343 open**; merge **maintainer-authorized only** | **`process-reviewer`** at `a27740c0`: FAIL. All findings were verified and fixed in the Task 11 fix commit. **B1** (blocking, CONFIRMED): the obligation is Dependabot alert #178 (dismissed `tolerable_risk` 2026-10-28), which now returns HTTP 410 "withdrawn", with 0 open Dependabot alerts. PR #178 is unrelated. ADR-059 close-out rewritten, landing page regenerated (`content` = source), spec erratum added. **S1**: runtime `zod` was dropped in 57.0.33 / 58.1.18 (registry), not 57.0.35 / 58.1.21; ADR note and d9 comment fixed. **S2**: PR ledger cache labels and same-HEAD evidence corrected (handoff files feed the doc drift gate). **S3**: stale handoff rows fixed. **N1-N3**: ledger wording, README "no override or registry change", PR body notes the Sprint 144 CONTEXT flip. **N4**: no change; the tripwire is already a candidate. It also ran `pre-commit-check` at `a27740c0`: exit 0. **Then, at `73e93812`:** `pre-commit-check` passed on the second run; the first failed only on the usual churn, restored. The push ran the pre-push hook: unit + regression 27/27, root regression 50 suites / 1098 tests. The report-only TDD tier was red in 4 workspaces, all `ECONNREFUSED :5432`/`:3001`, the box's lack of a DB and running services. **PR [#343](https://github.com/ravichavali/karmyq/pull/343) opened** (closes #329). **CI on `379177af`:** CI/CD run [45680564241](https://github.com/ravichavali/karmyq/actions/runs/45680564241) failed in Integration Tests on attempt 1 and on the maintainer's rerun, the same case both times: "invitation versus staff add", 726/727. Every other check passed. The run on `73e93812` ([45679554686](https://github.com/ravichavali/karmyq/actions/runs/45679554686)) passed 14/14 with identical code. Root cause **BUG-110** (test only): `lastSlot()` required one 200, staff add answers 201 (`members.ts:288`), so each staff win failed. Fix bundled (maintainer, 2026-11-25): per-contender success status and one `toEqual` over both outcomes, so a failure prints both responses. A synthetic check of the committed lines passed 11/11 pairs (old line fails on a staff win). The edited file compiles under ts-jest; it cannot run here (no PostgreSQL). Fix commit `31708656`: `pre-commit-check` exit 0 on its first run, on the staged tree before the commit; the pre-push hook passed unit + regression 27/27 on the commit. **CI/CD run [45720042129](https://github.com/ravichavali/karmyq/actions/runs/45720042129) on `31708656`: success, 14/14 jobs, Integration Tests 727/727**; all PR checks passed. Which contender won that run's race is not recorded. **Codex non-author review at `a7e3651f`: PASS** (head CI [45722664229](https://github.com/ravichavali/karmyq/actions/runs/45722664229) green, 727/727). One finding, ledger provenance: "BUG-110 head" and "Security floors hold" named commits for evidence taken before them. Both relabelled; a sweep found and relabelled "The splice is surgical", "Landing pages match source" (plus a field-level check at `a7e3651f`: all five branch pages changed only `content`) and the "Tests pass" line. Remaining: maintainer merge yes, deploy, then confirm the drift workflow and that #329 closed |
-
-### Execution evidence carried forward
-
-- **HEAD baselines (Task 1, at `ca97d62c`)**: 1845 lock nodes; `npm ls --all
-  --package-lock-only --json` exit 1 `ELSPROBLEMS` with 9 root problems: invalid minimatch@11.0.3,
-  color-string@2.1.4, ms@2.0.0, picomatch@2.3.2, @emnapi/core@1.10.0, @emnapi/runtime@1.10.0,
-  @emnapi/wasi-threads@1.2.1, @emnapi/runtime@1.11.2 (under sharp-wasm32); missing
-  @react-native/metro-config@* (react-native-worklets@0.10.1). 45 total problem lines. Green
-  pre-change baseline: sprint-122 + sprint-124 + sprint-131-d9 = 3 suites / 59 tests.
-- **The 22 transitive moves (Task 3)** equal the plan table exactly. The largest is
-  `@expo/cli` 57.0.32 → 57.0.35; the rest are patch moves in `@expo/*`, `expo-*`,
-  `babel-preset-expo` and `agent-cli-detector`.
-- **Landing set vs `origin/master`** (Task 7): `adr-059` (Sprint 146) plus the four Sprint 145
-  pages from `013d4923` (`adr-062`, `adr-106`, `community-service`, `social-graph-service`).
-- Raw outputs, check scripts and the execution ledger are git-ignored, on this Windows box only:
-  `.superpowers/sdd/2026-11-24-sprint-146-expo-drift/` (ledger `progress.md`) and `.tmp/sprint-146/`.
-  This section is the copy that travels.
-
-### Execution rulings (from the ledger; listed for the reviewers)
-
-- **Task 1**: accepted the 8 planning/review commits after `013d4923` (they touch only the
-  handoff, plan and spec). The gate-shape check was made mechanical and mutation-proved.
-- **Task 2**: committed the intentionally red state as a checkpoint (the squash merge removes it).
-- **Task 3**: the probe, splice and diff scripts call `npm-cli.js` through node with no shell,
-  because cmd.exe rewrites `^`, `>`, `<`, `|` in range arguments. The plan's Step 4 manifest
-  bump was not repeated (done in Task 2). The splice was committed before `npm ci` per the
-  checkpoint rule, against PR-268's "do not commit" (ci passed). The `npm ls` compare
-  normalizes drive-letter case.
-- **Task 4**: the raw arbiter was compared by hand; the committed gate was checked mechanically.
-- **Task 5**: ran `npm test -- --force` rather than bare `npm test`. The ledger verified the saved
-  full run rather than re-running 11 minutes at an unchanged HEAD; Task 10 re-runs at the final HEAD.
-- **Task 6**: appended a dated close-out rather than rewriting the Sprint 134 amendment sentence.
-  That ruling cited "PR #178 closed unmerged" while noting its generic dev-deps title. The mismatch
-  was the signal, and the process review (Task 11, B1) resolved it: the obligation is Dependabot
-  alert #178, now withdrawn (HTTP 410).
-  Added the `docs/adr/README.md` index note (not in the plan file map; CLAUDE.md Discipline 6).
-- **Task 7**: the mobile bullet carries more than the plan's one line: the override lesson, two
-  re-verified facts, and the `edgesOut` correction assigned to this task.
-
-### Planning review history (condensed; full text in this file at `ca97d62c`)
-
-| Round | Reviewed | Verdict | Findings | Resolved in |
-|---|---|---|---|---|
-| Codex 1 | `1e1248c1` | FIX-FIRST | R1 closure beyond the nine; R2 workspace-node mirror; R3 root jest config finds no regression tests; R4 ADR-059 landing page must be regenerated | `93a7d4f6` |
-| Codex 2 | `93a7d4f6` | FIX-FIRST | RR1 the probe ignored overrides (minimatch nest rejected); RR2 crashing `npm ls` is no proof, so compare `--package-lock-only` problems; RR3 one bare jest command left; RR4 contradictory acceptance criteria, counts re-derived | `c2373694` |
-| Codex 3 | `c2373694` | FIX-FIRST | R3-1 the landing check must expect the five-file branch set | `6ee743ca` |
-| Codex 4 | `6ee743ca` | **PASS** | none; planning review cleared | — |
+**Next unchecked task**: **Task 11** (merge + deploy, maintainer-gated). Both of its preconditions are met at
+`3942cd6e`: a green CI run on all jobs, and Codex's clean re-review. The pre-merge advisory rechecks are clean too
+(see *Codex re-review*). The only remaining step is the maintainer's explicit admin-merge authorization naming the
+current head, after its CI is green. The version v11.120.0 is bumped. Tasks 0–10 are done; see *Codex review of
+PR #344* and *Task 10 checkpoint*. Per the maintainer (2026-12-01, below), execution
+continues through push + PR creation and stops there; merge, deploy and demo operations remain unauthorized.
+Execution ledger (git-ignored, machine-local):
+`.superpowers/sdd/2026-12-01-sprint-147-admission-consent/progress.md`; this handoff is the portable record.
 
 ## Blockers and decisions
 
-- **Blockers**: none. The BUG-110 fix is green in CI on `31708656`. Planning review is cleared;
-  Tasks 1-10 are done and the Task 9 gates are resolved. Codex's non-author branch review passed at
-  `a7e3651f`. Merge requires a fresh maintainer yes (Sprint 145's merge authorization does not carry over).
-- **Decision (2026-11-25, maintainer)**: log BUG-110 and fix the test on this PR ("we need both"),
-  since it blocks this PR's CI. Scope: the BUG-110 entry and the Sprint 145 integration test's
-  `lastSlot()` and staff-add case only. No service code changes.
-- **Decision (2026-11-24, Sprint 146 planning)**: goal = Expo drift #329; the #178 re-check rides
-  along as docs only; version bump to v11.119.0 authorized. BUG-109 (invitation-generation
-  membership check) is the natural next sprint's candidate; BUG-107 stays deferred.
-- **Decision (2026-11-25, Task 6)**: the Deepmerge #178 re-check is **closed**. The advisory was
-  withdrawn, so there is no upgrade, registry entry or exemption. It no longer appears among the
-  open candidates.
-- **Decision (2026-11-25, Task 9, maintainer)**: keep the now-inert `"@expo/cli": { "zod": "4.6.6" }`
-  override (`package.json:108-110`) as a guard for any `@expo/cli` that declares a runtime `zod ^3`, and
-  document it (ADR-059 Sprint 146 note, the sprint-131-d9 comment, the mobile bullet). No dependency
-  change this sprint. Retiring it is an open candidate.
-- **Decision (Sprint 145, 2026-11-23)**: D1 an active invitee gets a no-write 200; D2 an
-  invitation promotes a pending applicant; D3 any live active member may admit someone to a
-  private community. Shipped; do not re-debate.
+- **Decision (2026-12-01, maintainer; execution start)**, verbatim:
 
-## Open candidates (carried forward)
+  > Design approved; dependency-lane yes for Task 0
 
-- **[BUG-109](../../docs/BUGS.md) (security, untriaged).** Invitation generation mints codes for
-  any community without a live-membership check and inflates `total_invitations_sent`
-  (`services/social-graph-service/src/routes/invitations.ts:12-94`; the Sprint 145 acceptance
-  side already refuses outsider-minted codes). Natural follow-up on the same surface.
-- **[BUG-107](../../docs/BUGS.md).** Staff direct-add consent gap; deferred.
-- **Last-slot winner order (new, BUG-110 follow-up).** The Sprint 145 last-slot races leave the
-  winner to whichever trigger update runs first, so a green run proves only the branch that ran.
-  The staff-add case's staff-win branch first runs after the BUG-110 fix. Making each case run
-  both winner orders would prove both branches every run.
-- **Sprint 145 review candidates (not filed).** Guessable 4-hex invitation-code suffix; a refused
-  acceptance lands on discovery without saying why; deferred minors (shared social-graph test
-  builders, integration `as()` helper, `MEMBERSHIP_CHANGED` wording, untrimmed code lookup,
-  `liveRole.ts` `db` doc placement).
-- **Inert `@expo/cli` zod pin (new, Sprint 146).** `@expo/cli` 57.0.35 lists `zod` only as a
-  devDependency (58.1.21 too; 57.0.32 and 58.1.15 had a runtime `zod ^3.25.76`), so the scoped
-  override applies to nothing in this lock. Retiring it means removing the override, rewriting the
-  sprint-131-d9 zod case and adding an ADR-059 note, and it needs a dependency-lane yes. Two
-  re-checks: any bump that brings a runtime `zod ^3` back needs the Sprint 134 consumer check,
-  and adding `expo-mcp` means checking its `zod`. A d9 tripwire (fail if the lock's `@expo/cli`
-  gains a `zod` dependency) is an option.
-- **Committed drift-splice tool (new, /simplify altitude).** Every Expo drift sprint (S131,
-  S134, S146) re-types the closure, reverse-scan, splice and diff scripts from plan text. A
-  committed, tested `scripts/` tool would end the transcription and the Windows shell-quoting bug.
-- **`edgesOut` cwd gotcha (new, /simplify altitude).** Plain `npm ls --all` crashes from a
-  lowercase `c:\` cwd and completes from `C:\`. It belongs in `docs/gotchas/` with a machine
-  check (the `learned` skill), not only in the mobile sprint bullet.
-- **Landing generator churn (new, pre-existing cause).** Every regeneration rewrites
-  `architecture.json` (timestamp), `build.json` (sha, date, and `adrCount`, where the tracked
-  file says 99 and the generator counts 104) and `adr-010` (CRLF → LF). Executors revert it each
-  time; a one-off refresh or a generator fix would end the churn.
-- **Gotcha candidate (not filed).** Bare supertest request is a thenable without `.finally`;
-  needs a `docs/gotchas/` entry with a machine check.
-- **Pre-existing doc defect.** `tests/claude.md` says the TDD promoter "runs as root
-  `posttest`", but `.npmrc` `ignore-scripts=true` stops npm from running it.
-- **Stale status headers (pre-existing).** `docs/BUGS.md` BUG-034, BUG-036, BUG-037 still say
-  "pending deploy"; check each against its deploy before changing it.
-- **CI image matrix.** `ci.yml` builds seven service images but not social-graph-service;
-  deploys unaffected (`scripts/deploy.sh` builds all on the server).
-- **Parked `origin/lane/lanes-provenance`.** Design, PR-1 plan and lane file exist only on that
-  branch; its old ADR-098 number is taken on master, so any ADR needs a fresh maintainer allocation.
-- **Branches.** `agent/claude/sprint-145-planning` (merged) still exists on the remote; deleting
-  it is the maintainer's call.
-- **Carry-forward.** Governance rotation, revocation, delegation and opposition; close and
-  expiry notifications; legacy member-handler error envelopes; mobile revival debt (BUG-041
-  blocks shipping the app); the demo platform-admin grant and smoke (separate authorization);
-  Sprint 144 review minors.
+  > Claude holds the development lane.
+
+  Design approval covers the revised spec and plan at `cd3cc038`. The dependency-lane yes covers Task 0 only.
+  Claude is the only editor on this branch; Codex planned the sprint and reviews it. The executor stops after
+  Task 0 and waits for the maintainer's go before Task 1. No push, PR, version bump, merge or demo operation is
+  authorized by these decisions.
+
+- **Decision (2026-12-01, maintainer; Claude review finding 1 / N3)**: exact answer in this chat:
+
+  > Bundle it as Task 0 and the first implementation commit on this branch, provided the PR can merge by December 8 (recommended)
+
+  That confirms the decision's provenance without a new permission request. The binding operational merge
+  condition is **2026-12-07 18:56:43 PT (PST; 2026-12-08T02:56:43Z)**, resolving the quote's calendar-only
+  wording against the advisory SLA (N1). This selects the sequence only; before execution require maintainer
+  design approval and an explicit dependency-lane assignment/yes. If the binding merge condition cannot be met,
+  stop and return sequencing to the maintainer. No version, merge slot, new ADR number or demo operation is allocated.
+  GitHub advisory API publication timestamps were verified for the four direct critical/high GHSAs named below:
+  all are 2026-12-01 UTC. The earliest, engine.io at 02:56:43Z, reaches seven days at 2026-12-08T02:56:43Z
+  (**2026-12-07 18:56:43 PT, PST**). This is the timestamp in every operative merge condition. API reads did not
+  research or select dependency versions.
+- **SLA risk checkpoint (N2)**: after Task 4 or by **2026-12-04 12:00 PT**, whichever comes first, report Task 0
+  status, remaining product/CI/review/approval work, forecast merge time and uncertainty to the maintainer and
+  record them here. Check at every session resume for a due checkpoint, or earlier if the forecast worsens.
+  If timely merge is at risk, pause product work for the maintainer's decision on splitting out the fix.
+- **Decision (2026-12-01, maintainer; after the Task 0 report)**, verbatim:
+
+  > Bundle the residuals as a second commit, then go Task 1
+  >
+  > Why are we stopping after each task? Isn't the idea to stop after PR creation?
+
+  The first line is the dependency-lane yes for the glob/terser/node-forge residuals (done at `1b3653b7`). The
+  executor (Claude) read the second as: run Tasks 1–10 continuously, including the push and PR creation, then stop
+  once the PR is open. Plan Task 10 forbids inferring a release number, so **no version bump** is included; it waits
+  for the maintainer's allocation. Merge, deploy (Task 11) and demo operations stay with the maintainer. The step-5
+  stop after Task 0 came from the kickoff prompt.
+- **Decision (2026-12-02, maintainer)**, verbatim: "Use v11.120.0 for the version bump". It is applied in the
+  root `package.json` and the `package-lock.json` root entries; nothing else carries the version.
+- **Decision (2026-12-02, maintainer, recorded from GitHub)**: CodeQL #657 and #658 (`js/missing-rate-limiting`)
+  were dismissed as "used in tests". They are the test-only Express mounts at
+  `tests/integration/sprint-147-admission-consent.integration.test.ts:255-256`, the same pattern as the Sprint
+  144/145 files. Later edits keep those two lines unmoved, so the dismissals still match.
+- **Pending**: Tasks 0, 0b (residuals) and 1–10 complete; Task **11** (merge/deploy) unchecked and maintainer-gated.
+- **Decision (2026-12-01, maintainer)**: "Authorize a local planning-only commit with the failed audit recorded;
+  dependency work remains unauthorized." This exception covers this local planning checkpoint only, with normal
+  commit hooks; it authorizes no push, product implementation, dependency fix, weakened gate, merge or deploy.
+- **Blocker (2026-12-01)**: final planning `/pre-commit-check` exited 1. Its `npm test` run reported 26 successful
+  tasks (cached), 1 failed task (`@karmyq/tests#test`, uncached), elapsed 8m37.934s. The retained diagnostic root run
+  reproduces dependency-audit failures in `sprint-75-security-gate.test.ts` and
+  `sprint-123-audit-exemption-gate.test.ts`. **The project red baseline is the dependency audit only**
+  (Claude review finding 2, 2026-12-01). Claude reports the three unchanged fixture suites **not reproduced in
+  Git Bash** at `1a7ddfc1`: 3 suites / 45 tests, exit 0. The earlier PowerShell diagnostic's
+  shell/temp-path and hook-fixture errors are local verification limitations, not additional project-baseline
+  defects or proposed Sprint 147 work. No fixture test pass is inferred from this correction.
+  A direct read-only `npm audit --package-lock-only --json` exited 1 and reported 1 critical, 7 high, 10 moderate,
+  1 low (19 total). Critical: `cross-spawn`, [GHSA-ghv9-86vm-4v8m](https://github.com/advisories/GHSA-ghv9-86vm-4v8m).
+  High direct findings include `engine.io` GHSA-v775-f652-7rv6, `minimatch` GHSA-cf2h-pxjq-68xw, and `ws`
+  GHSA-37g9-w4hg-h9qr; audit also reports affected parents. These are live audit observations on the unchanged
+  lockfile, not a researched remediation or an approved dependency task. No exemption or dependency was edited.
+  Maintainer authorization is required for dependency work. The planning-only local commit exception above
+  permits saving these artifacts; it does not clear the failed checks. Nothing is pushed.
+- **Decision (2026-12-01, maintainer)**: plan all three goals proposed in the scope question: BUG-109,
+  BUG-107 and deterministic last-slot winner orders. For BUG-107: retire direct-add with 410 and migrate fixtures
+  and race coverage to supported admission paths. Pending-only direct-add and a replacement invitation endpoint
+  were not selected. Generation's exact errors/transaction and test barrier design are planner proposals for review.
+- **Live checks (2026-12-01, N1–N5 follow-up)**: clean branch `agent/claude/sprint-147-planning` at `36f73258`; fetched
+  `origin/master` remains `d9ae85ac` (no merge needed); `gh pr list` returned no open PRs.
+- **Drift re-check (2026-12-01)**: `gh run list --workflow expo-sdk-drift.yml --limit 3` returned
+  [46503746383](https://github.com/ravichavali/karmyq/actions/runs/46503746383) as latest, success,
+  created 2026-11-30T20:13:22Z. No December 1 run was listed. The earlier successful new-master run is
+  independently confirmed with `gh run view`: head `d9ae85aca9270467d27a4eaca26bc435c6ca4be9`, completed success,
+  updated 20:13:59Z. Today's scheduled run remains unobserved, not failed; do not dispatch a workflow just to fill it.
+- **Decision (2026-11-25, maintainer)**: keep the now-inert `"@expo/cli": { "zod": "4.6.6" }` override as a guard
+  for any `@expo/cli` that declares a runtime `zod ^3` (ADR-059 Sprint 146 note). Retiring it needs a
+  dependency-lane yes.
+- **Decision (2026-11-30)**: the release was approved ("Approved — merge PR #343 and deploy"), and the admin-override
+  merge got its own "Yes, admin merge". Neither carries over to the next PR.
+- **Decision (Sprint 145, 2026-11-23)**: D1 an active invitee gets a no-write 200; D2 an invitation promotes a pending
+  applicant; D3 any live active member may admit someone to a private community. Shipped; do not re-debate.
+
+## Task 0 checkpoint (2026-12-01, Claude, Windows box)
+
+**Commit `02fc15bc`** (`fix(security): Sprint 147 Task 0 …`), parent `dce336d0` (handoff decision record), on
+`agent/claude/sprint-147-planning`; normal hooks ran (feedback-loop advisory only). Not pushed. Files:
+`package.json` (4 override values), `package-lock.json` (9 nodes spliced, 1 extraneous node removed),
+`tests/regression/sprint-131-d9-security-overrides.test.ts`, `docs/adr/ADR-059-dependency-security-gate.md`
+(Sprint 147 amendment, the full record), `docs/adr/README.md`, and the regenerated landing
+`concepts/adr-059-dependency-security-gate.json`.
+
+| Package | Lock before → after | Why that version |
+|---|---|---|
+| `cross-spawn` | 7.0.6 → 7.1.2 | GHSA-ghv9 (critical) + repository GHSA-w3gc (high, < 7.1.1, not yet in the global DB); 7.1.2 fixes a 7.1.0 Windows regression |
+| `engine.io` | 6.6.11 → 6.6.13 | GHSA-v775 (high) + repository GHSA-c8pq (high, < 6.6.13, not yet in the global DB) |
+| `ws` | 8.21.0 → 8.23.0 hoisted; four 7.x copies → 7.5.14; extraneous mobile `@expo/cli` copy (8.21.1) removed | GHSA-37g9 (high) |
+| `minimatch` (+ `@isaacs/nonrecursive-glob-match` 1.0.3 → 1.1.0) | 11.0.3 → 11.0.10 | GHSA-cf2h (high), two moderates, repository GHSA-3924 (low) |
+
+Overrides: `engine.io` `.` → 6.6.13; scoped `ws` under `engine.io`/`engine.io-client`/`socket.io-adapter` →
+8.23.0; `minimatch` floor → `>=11.0.10`. Preserved: the `@expo/cli` zod guard, 26 `libc` nodes, 129 `os`/`cpu`
+nodes; no root dependency, exemption or registry change.
+
+| Check (all at the Task 0 working tree, committed unchanged as `02fc15bc`) | Result |
+|---|---|
+| CI npm version, from run 46490276078 "Environment details" (all 5 jobs) | **npm 11.19.1**, Node 24.22.3 (local Node 24.11.1; PATH npm 10.8.2 unused for proof) |
+| `npm audit --package-lock-only --json` before / after | exit 1 / exit 1: 1C 7H 10M 1L → **0C 0H** 10M 1L (residual moderates/low only) |
+| `node scripts/audit-exemptions.js` | **exit 0**, "ADR-059 gate clean: 0 high/critical" |
+| Reference: scratch copy of all workspace manifests + lock, `npx -y npm@11.19.1 update cross-spawn engine.io ws minimatch @isaacs/nonrecursive-glob-match --package-lock-only` | exit 0; vs base: 0 added/removed, 0 key-order changes, 10 nodes changed = the 9 targets + `deepmerge` `dev` flag (not taken) |
+| Registry parity (`npm view <pkg>@<ver> --json`, map fields sorted) on the 9 spliced nodes; negative control on a tampered copy | 9/9 OK, exit 0; tampered → MISMATCH, exit 1 |
+| `npx -y npm@11.19.1 ls --all --package-lock-only` HEAD vs working tree (scratch copies) | both exit 1 with identical problem lists (64 lines; pre-existing UNMET optional/peer + invalid `color-string`/`ms`/`picomatch`/`@emnapi/*`); targeted `npm ls` of the 9 packages: same tree shape (87 lines), only target versions move |
+| `npx -y npm@11.19.1 ci` from `C:\` cwd (a first run from a lowercase `c:\` cwd also exited 0 and was superseded) | **exit 0**, 1699 added, ~4 min; lock/manifest sha256 unchanged after |
+| Installed tree: `npm ls --all` (actual) | exit 1: only the known `color-string`, `ms`, `picomatch` invalid + `@react-native/metro-config` missing; target versions verified on disk |
+| d9 test RED: HEAD manifest+lock (backed up, restored, sha256 verified) | **7 failed** / 9 passed (the seven new/raised cases) |
+| GREEN: d9 + sprint-75 + sprint-123 + sprint-128 + workspace-declarations + dependabot-security-only, `--no-cache` | exit 0, 6 suites / 124 tests; re-run by `task-done` at `02fc15bc`: same |
+| `npm run type-check` for shared, auth, community, messaging, mobile (CI's Lint & Type Check set) | all exit 0 |
+| `node scripts/expo-divergences.js` | exit 0 (2 registered jest divergences) |
+| `npx turbo run test --force` (unit + regression, all workspaces), 22:32–22:41Z | **exit 0**, 27/27 tasks, **0 cached**, 9m0.7s; 397 suites / 5039 tests passed, 0 failed (8 skipped, 6 todo pre-existing) |
+| `npm run analyze:services` | exit 0; `dependency-graph.md`/`impact-analysis.md`/`version-drift.md` unchanged (service graph has no npm versions) |
+| `cd apps/landing && npm run generate-docs` | exit 0; kept `adr-059` JSON; reverted `architecture.json`/`build.json` metadata and `adr-010` (CR-only, 107 escapes) after the last test run |
+| `npm run feedback:check` (staged) | ADR README index (done); status unchanged (Implemented) |
+
+**Limitations.** Windows only; no CI run, because nothing is pushed. The integration tier was not run (no local
+DB), and `posttest`/TDD promotion did not run (`ignore-scripts`). Actual-tree `npm ls` has no before-image: only
+lock-only before/after was compared. Behavioural checks for the Windows `cmd.exe` changes in cross-spawn 7.1.x
+were limited to the suites above. The three repository advisories were absent from the global DB at check time
+(`gh api /advisories/<id>` 404; `?affects=` empty, with a positive control that returned hits for old versions).
+No `/simplify`, `/code-review` or `/security-review` has run yet (Task 9 covers the branch).
+
+**SLA risk checkpoint**: not yet due (after Task 4 or 2026-12-04 12:00 PT). Task 0 ran from the decision commit
+`dce336d0` (14:05:36 PT) to `02fc15bc` (14:42:01 PT) on 12-01. Tasks 1–11, CI-only integration proof, review and
+approval remain.
+
+## Codex review of PR #344 at `3866592f` (2026-12-02) — three P2 findings, all fixed
+
+Each finding was verified against the source before it was fixed.
+
+| # | Finding (verbatim excerpt) | Verdict | Fix | Proof |
+|---|---|---|---|---|
+| 1 | "An unlock failure can hang the admission helper." `admissionOrder.ts:92` | CONFIRMED: `:92` cleared `held[i]` before the `:93` unlock, so a failed unlock in the main path made the `finally` skip that gate, and `allSettled` waited forever | `held[i]` clears only after a successful unlock. Cleanup destroys any gate it cannot unlock, which ends the session lock, before settling requests | New `tests/regression/sprint-147-admission-order-cleanup.test.ts` (in-memory pool, the helper's real code): winner and loser unlock failures. RED: still pending after 3 s. GREEN: settles, the barrier is destroyed, no waiters or holders remain, schema dropped. A control case covers the normal path |
+| 2 | "The generation/removal test leaks its gate on failure." `…integration.test.ts:509` | CONFIRMED: the `finally` returned the gate client to the pool still holding its session lock, then queued the removal's ROLLBACK behind an UPDATE blocked on generation, which was blocked on the gate | Track `gateHeld`. The `finally` unlocks the gate, or destroys it if the unlock fails, before settling requests, then rolls back the removal last | Compile check plus the green path in CI. **No failure-path test**: the code lives in a DB-only integration callback (see below) |
+| 3 | "Failed fixture undo still hides partial enrollment." `index.ts:443` | CONFIRMED: a failed leave logged and returned `false`, and exceptions after acceptance fell into a `catch` that returned `false` | By phase: errors before acceptance return `false`. An acceptance lost in transit throws ("membership unknown"). After acceptance, a refused or lost role step is undone by the user's own leave, and a failed undo throws ("still an active member") | New `tests/regression/sprint-147-fixture-enrollment-compensation.test.ts`, with the real fixture against a local Express fake: RED 4 failed, GREEN 7/7 |
+
+The review's CI statement was checked live. Run 46802824933 concluded failure with 8 jobs: 5 success, 1 failure (Code
+Scanning Gate), 2 skipped (deploy). Integration Tests: success. By the time of this check, #657 and #658 had been
+dismissed by the maintainer, and the PR ref had 0 open alerts.
+
+## Codex re-review of PR #344 at `3942cd6e` (2026-12-02) — no new findings
+
+Codex (read-only): "No new findings at `3942cd6e`. All three previous P2 findings are resolved." It ran both new
+regression files locally (10/10). It also confirmed that v11.120.0 changes only the manifest version and the lockfile's two root
+version fields.
+
+Claude checked the same head live:
+
+- **CI/CD Pipeline** run 46812274093: success, 14 jobs (13 success; Deploy to Demo skipped, as on every PR). That
+  includes Integration Tests (35 suites / 781 tests, all four admission suites PASS), the Code Scanning Gate and the
+  Security Audit.
+- **Other runs:** Tests 46812274177 success, 3 jobs. CodeQL 46812269147 success, 2 jobs. PR Contract success.
+- **Alerts:** 0 open code-scanning alerts on `refs/pull/344/merge`.
+- **Branch:** 0 commits behind `origin/master` `d9ae85ac`, and #344 is the only open PR. The last master deploy run
+  (46490276078, `d9ae85ac`) completed successfully, so no deploy is in flight.
+
+**Pre-merge advisory recheck** (Quick Start step 4), at 2026-12-02 on this tree:
+
+- `npm audit --package-lock-only --audit-level=high` exit 0, and 0 findings at every severity.
+- `node scripts/audit-exemptions.js` exit 0.
+- Upstream repository advisories published since 2026-11-25:
+  - moxystudio/node-cross-spawn: w3gc, m6qr, ghv9.
+  - socketio/socket.io: c8pq, v775.
+  - isaacs/minimatch: 3924.
+  - isaacs/node-glob: c6wh.
+
+  None is new since the fix. Every lock copy sits at or above the patched versions: cross-spawn 7.1.2, engine.io
+  6.6.13, minimatch 11.0.10, glob 14.0.7, ws 8.23.0 plus 4 × 7.5.14, terser 5.51.4, node-forge 1.4.4.
+
+## Task 10 checkpoint — final check, push, PR (2026-12-01/02, Claude)
+
+- **Final check:** `bash scripts/pre-commit-check.sh` ran three times at parent `6ef60041`.
+  - Run 1, staged tree `15b69984`: npm test passed, then exit 1 on landing churn, including the real
+    social-graph-service JSON sync, which was kept.
+  - Run 2, `702c0693`: npm test passed, then exit 1 on metadata/CRLF churn only.
+  - Run 3, `702c0693`: exit 0, a Turbo replay of about 4 minutes.
+
+  The script hides npm test counts. `702c0693` is the tree of commit `1839fbd4`.
+- **Push (same HEAD `1839fbd4`):** the pre-push hook ran unit + regression, 27/27 tasks, exit 0 (26 cached,
+  `@karmyq/tests` fresh). Integration was skipped (no DB). The report-only TDD tier has 4 red workspaces, all older
+  untouched WIP files: social-graph sprint-66/67/68/100 and community sprint-67/100, verified directly.
+- **process-reviewer** (head `1839fbd4`): **FAIL**, docs-only.
+  - B1: fill the ledger. Done in the PR body.
+  - B2: the handoff contradicted itself. Fixed here.
+  - Non-blocking N1–N5:
+    - N1: a fixture integration case for the real `already_member` path.
+    - N2/N5: the service READMEs.
+    - N3: a seeder comment.
+    - N4: present-tense ADR-106 wording, ADR index lines, and spec/plan status lines.
+
+  All fixed in the commit that records PR #344. The reviewer confirmed that the code, tests and same-HEAD evidence
+  are sound.
+- **PR [#344](https://github.com/ravichavali/karmyq/pull/344)** was opened 2026-12-02 from `1839fbd4`. The template
+  is filled, Lane is `claude`, and there is no version bump. Dependabot alerts #192/#193/#194 on master are fixed by
+  this lock. The PR body ledger gains the pre-push row for the head that records this checkpoint.
+
+## Task 9 checkpoint — SDLC gates (2026-12-01, Claude)
+
+- **/simplify** (head `c9917361`): four angle agents. Reuse and simplification hit the account's 5-hour subagent
+  limit, so those two angles were done as a native self-pass. Applied at `4f6d3bda`:
+  - `resolveGenerationCommunity` delegates to `resolveCommunityContext`;
+  - `ROLES` is unexported;
+  - the RED-phase lazy-require shim is gone.
+
+  Skipped, with reasons in the ledger:
+  - fewer generation statements (spec'd, test-pinned sequence);
+  - a shared error base class (outside the diff);
+  - the fixture signature (plan interface);
+  - a repo-wide UUID helper;
+  - the tombstone 401 (spec).
+- **/code-review high** (head `4f6d3bda`), 5 findings, resolved at `6ef60041`:
+  - **important**: the fixture returned `false` while the user was active after a refused role PUT. It now undoes by
+    the user's own leave.
+  - **nit**: stale BUG-109 text in the social-graph CONTEXT. Fixed.
+  - **nit**: a failed enrollment leaves an unused code. Documented.
+  - **nit**: the legacy service-tier `invitations.test.ts` fails. Kept deferred per the approved spec.
+  - **pre-existing**: non-ASCII names cannot generate. Logged as **BUG-111**.
+- **/security-review** (head `6ef60041`): no HIGH/MEDIUM finding with confidence ≥ 7. Checked: SQL injection,
+  authorization including the lock/role window, header abuse, JWT handling and data exposure. Pre-existing note: the
+  4-hex code suffix (16 bits; the validate endpoint is rate-limited). Not introduced here.
+- **Task 10 checks so far** (head `6ef60041`): `origin/master` still `d9ae85ac`, no open PRs. Social-graph,
+  community and frontend `tsc --noEmit` plus the shared `type-check` all exit 0. `git grep addCommunityMember|
+  communityService.addMember` finds docs only, no code definition or caller.
+
+## Tasks 5–8 checkpoint (2026-12-01, Claude, Windows box)
+
+| Task | Commit | Evidence |
+|---|---|---|
+| 5 fixtures | `97811533` | `CommunityFactory.addMember(c, user: TestUser, adminToken, role)` = generate as admin → accept as target → staff PUT only for moderator/admin. `already_member` is not enrolled; `outsider` is rejected; `TestScenario.setupBasic` throws on failure; both volumeSeeder calls pass the TestUser. New root integration file part 1 (8 cases). RED was TS2345 (old string signature) |
+| 6 order | `189e6771` | `tests/helpers/admissionOrder.ts` (per-call schema + scoped BEFORE INSERT/UPDATE gate trigger + two advisory barriers); Sprint 145 suite: 4 helper controls + 6 pairs × 2 winners = 12 named cases; contention tests kept; `lastSlot` loses its 201 parameter |
+| 7 docs | `aa49b025` | admin + joining guides; ADR-102 (locked generation) and ADR-106 (decision 10 retired) amendments; index lines unchanged (not misdescribing) |
+| 8 docs/proof | `c9917361` | both CONTEXTs, registry, BUGS (107/109 fixed pending deploy; 110 follow-up note), integration part 2 (context, authority matrix, concurrency, removal both orders with observed locks, scoped forced stats failure + log, forced collisions 1/3, retirement via real auth), landing regenerated (8 JSON kept, churn reverted); doc drift 41/41; license + event-route gates 42/42; `analyze:services` no change; `generate-service-context.js` output reverted (unrelated drift) |
+
+**Owed to PR CI (no local PostgreSQL):** every real-DB case in `sprint-147-admission-consent`, the Sprint 145
+helper/order cases and the edited Sprint 132/144/145 integration cases. Locally they are compile-checked under
+ts-jest only (4 files, 189 tests discovered; a planted-type-error negative control fails as it should). Tasks 5, 6
+and 8 are not verified until the PR's exact-head Integration Tests job passes.
+
+## SLA risk checkpoint (after Task 4; 2026-12-01 15:25 PST) — NOT AT RISK
+
+- **Task 0 status**: done at `02fc15bc` (+ residuals `1b3653b7`); local audit 0 findings. Nothing is pushed yet.
+- **Done**: Tasks 0–4. Task 3 `51b36f41` (retirement tests RED), Task 4 `54041514` (410 tombstone; wrappers
+  removed; Sprint 132/144/145 tests reconciled; community-service 35 suites / 582 pass; integration files
+  compile-checked only).
+- **Remaining**: Task 5 (fixture enrollment via acceptance), Task 6 (deterministic last-slot order helper and 12
+  cases, the largest), Task 7 (guides/ADR amendments), Task 8 (CONTEXT/registry, new real-DB integration file,
+  landing regen), Task 9 (/simplify, /code-review, /security-review), Task 10 (pre-commit check, version bump,
+  push, PR). All integration proof (Tasks 4–6, 8) is CI-only: the first DB run is the PR's CI.
+- **Forecast**: PR open on 2026-12-02 (PT); CI ~15 min per round. The main uncertainty is integration fix
+  rounds with no local DB (the Task 6 barrier helper is new code proven only in CI), plus the Codex review and the
+  maintainer's merge. Expected merge 2026-12-03 to 12-05, leaving 2+ days before **2026-12-07 18:56:43 PT**.
+- **Trigger to re-raise**: if the PR is not open by 2026-12-04 12:00 PT, or CI integration still fails after
+  two fix rounds, report again and offer to split the security commits into their own PR.
+
+## Tasks 0b–2 checkpoint (2026-12-01, Claude, Windows box)
+
+| Task | Commit | Evidence (command → result) |
+|---|---|---|
+| 0b residuals | `1b3653b7` | glob 14.0.3 → 14.0.7 (override `>=14.0.2` → `^14.0.6`, bounded: glob 15.0.0 shipped 11-30), terser 5.48.0 → 5.51.4, node-forge 1.4.3 → 1.4.4; ADR-059 amendment extended. `npx -y npm@11.19.1 ci` (`C:\`) exit 0, lock unchanged; lock-only `npm ls` problems identical; `npm audit` **0 findings** exit 0; `audit-exemptions.js` exit 0; d9 RED 3 → GREEN (6 suites / 125); `npx turbo run test --force` 27/27, **0 cached**, 10m18s, 5040 passed / 0 failed |
+| 1 | `1d1a39f8` | New `services/social-graph-service/tests/tdd/sprint-147-invitation-generation.test.ts` + generation statements in `tests/helpers/fakeInvitationDb.ts`. RED: 39 failed / 8 passed (the 8 are success pairs the old handler meets; 0 harness errors). Existing social-graph unit+regression 30 suites / 276 passed |
+| 2 | `78cb2154` | New `src/services/invitationGeneration.ts`; route delegates; acceptance comment updated. Generation test GREEN 47/47, then `git mv` to `tests/regression/` and rerun 47/47; social-graph unit+regression 31 suites / 323 passed; `tsc --noEmit` exit 0; root claim gate 17/17 **unchanged** (worker not exported, like acceptance) with the new file tracked, and a negative control (un-awaited `getLiveRole`) failing at `invitationGeneration.ts:72` |
+
+Transport fact (scratch probe, Node 24.11.1): node:http trims a header value's surrounding whitespace, so a
+whitespace-only `X-Community-ID` arrives as `''` (absent → JWT hint), and duplicates arrive comma-joined. The spec's
+whitespace/array 400 is therefore proven on the exported `resolveGenerationCommunity` with synthetic input.
+Limitations: no CI, no integration tier yet (Task 8 adds the real-DB file; proof comes from PR CI). Expo drift:
+latest run is still 46503746383 (success, 11-30); no December 1 run is listed (unobserved, not green).
+
+## Planning verification and task status
+
+- Spec + 12-task plan (0–11) revised; no implementation, dependency edit, version allocation, new ADR number,
+  demo operation, push, PR, merge or deploy performed by this planning/review-response session.
+- Fresh-context self-audit at base `6c5b0a66` plus the planning working diff: **2 findings fixed** — include the
+  dormant shared direct-add wrapper in retirement scope, and reconcile the claim gate's derived helper-name
+  expectation for generation. Verified at `packages/shared/api/client.ts:143` and
+  `tests/regression/sprint-134-pr-k-claim-gate.test.ts:166`, `:272`. Read-only builder check found no further
+  maintainer decision needed at that initial draft. This historical self-audit is distinct from Claude's later review.
+- Author self-check also corrected citation offsets and the CI-only DB ordering (`ci.yml:3`): unavailable local
+  DB proof stays owed through PR creation, then required exact-head integration CI must close it before merge.
+- Planning verification: source citations re-opened; spec/plan/handoff critical notes checked for equality;
+  `git diff --check` exit 0 on the planning diff. The failed final check tested parent HEAD `6c5b0a66` plus
+  staged tree `bfb2f4859c0267092c60d871443028ef1b89a159`; this blocker/evidence note was added afterward.
+  Local diagnostic logs: `%TEMP%/karmyq-sprint-147-root-tests.log`, `%TEMP%/karmyq-sprint-147-audit.json` (machine-local;
+  the findings above are the portable record). No Sprint 147 implementation or integration result is claimed.
+- Historical PowerShell diagnostic at parent `6c5b0a66` plus planning WIP: `npm test --workspace=tests` exited 1,
+  unit 10 suites / 101 tests passed; regression 5 failed / 45 passed suites, 34 failed / 1064 passed tests.
+  Three failed suites involved local shell/temp-path or missing shell-tool errors (CodeQL fixture, pre-push TDD
+  report fixture, hook-installation fixture). These results are retained for provenance only, excluded from the
+  project red baseline per finding 2, and are not reusable clean-final-HEAD green evidence.
+- Review-response verification at `1a7ddfc1` plus documentation WIP (not a clean final-HEAD full-suite result):
+  Git Bash `npm exec --workspace=tests -- jest --runTestsByPath regression/sprint-123-git-hooks-installed.test.ts
+  regression/sprint-139-prepush-tdd-report.test.ts regression/sprint-122-adr-060-code-scanning-gate.test.ts
+  --runInBand --no-cache` **exit 0, 3 suites / 45 tests**. The previous fixture errors were independently
+  **not reproduced in Git Bash**. Local log: `%TEMP%/karmyq-sprint-147-review-fixtures.log`.
+- Review-response fresh-context self-audit at base `1a7ddfc1` plus documentation diff: **2 findings fixed** — Task 0
+  now requires local workspace context/scoped gotchas before edits, and `npm run analyze:services` with inspected
+  generated dependency feedback after dependency changes. Both verified against CLAUDE.md's local-context and
+  docs-feedback rules. This is the planning skill's self-audit, not an additional independent review round.
+- Final review-response check: Git Bash `bash scripts/pre-commit-check.sh` at parent HEAD `1a7ddfc1` plus
+  staged tree `140cdb40b9e45aacfdb5eaaadec7144ab1c82650` **exited 1**: 26/27 tasks successful/cached, root
+  `@karmyq/tests#test` failed, elapsed 5m1.185s. No passing full-suite evidence is claimed. A separate
+  `node scripts/audit-exemptions.js` exited 1 with critical cross-spawn and the seven high packages listed above.
+  Local full-check summary: `%TEMP%/karmyq-sprint-147-review-precommit.log`. This evidence note was added after
+  that staged snapshot; all edits remain planning documentation. The existing local planning-only exception
+  is retained with normal git hooks; it does not authorize a push, dependency edits or product execution.
+
+## Claude review resolution (read-only review of `1a7ddfc1`, 2026-12-01)
+
+The maintainer relayed the review in this chat. Findings were checked against the named source before edits;
+changes here are to the spec, plan and handoff only. Planned behavior/tests remain unimplemented.
+
+| # | Finding (review excerpt) | Verdict / evidence | Resolution / proof |
+|---|---|---|---|
+| 1 | "The dependency audit is red, and the plan has no step that resolves it." | CONFIRMED; prior retained audit, root regression audit tests, and GitHub advisory API dates. | Maintainer selected bundled Task 0 / first implementation commit if the PR can merge by 2026-12-07 18:56:43 PT (PST; 2026-12-08T02:56:43Z). Explicit design approval and dependency-lane yes still required; no dependencies edited. |
+| 2 | "The handoff overstates the red baseline." | CONFIRMED; Claude's 45-test Git Bash result reproduced here with no cache (command above). | Project baseline narrowed to audit alone; historical PowerShell fixture errors retained only as local verification limitations. |
+| 3 | "One checkpoint leaves a failing case." | CONFIRMED; `tests/integration/sprint-145-admission-integrity.integration.test.ts:818` still calls direct-add. | Task 4 now removes that case and its unused request helper before the retirement checkpoint, not in Task 6. Source/plan ordering checked; no integration run claimed for future code. |
+| 4 | "The generation inventory is incomplete." | CONFIRMED for three legacy suites; PARTIAL for event wording: `services/social-graph-service/CONTEXT.md:798` already says "None currently. Future consideration". | Whole-repo generation inventory and each legacy file's deferred/unchanged disposition added to both documents; none is credited as CI proof. Task 8 makes the current no-event contract explicit, without inventing an existing publisher. |
+| 5 | "The 404 'missing user' branch can't be reached." | CONFIRMED; `infrastructure/postgres/init.sql:5850` membership FK cascades on user deletion. | Removed generation's public 404 branch/test promise. Missing/deleted caller gets 403 before name lookup; impossible missing-name data after the lock is an opaque internal invariant error. |
+| 6 | "Empty-header behavior isn't decided." | CONFIRMED; `services/social-graph-service/src/services/communityContext.ts:54` treats empty as absent. | Absent/exactly empty header uses a valid JWT hint; malformed/whitespace context remains 400, as does absent/empty without valid context. Defensive array proof is unit-only; duplicate HTTP headers normalize to a malformed comma-separated string in Task 8. Design approval pending. |
+| 7 | "Tasks 7 and 8 depend on each other." | CONFIRMED in the original plan's regeneration steps. | Task 7 completes guide/ADR sources; Task 8 completes CONTEXT/registry and regenerates/verifies landing docs last. Dependency is now one-way. |
+| 8 | "Minor fixes" — collisions, helper location, type-check, ADR, fixture role/data shape. | CONFIRMED/PARTIAL: `tests/helpers/junctionTableQueries.ts` exists; shared tsconfig excludes api/client at `:27`; staffTransitions `:101` rejects same-role; ADR-106 `:147` owns decision 10, while ADR-064 has no direct-add decision. | Planner selected 3 total collision attempts then 503 ADMISSION_RETRY; helper moved to tests/helpers in the plan; code search is deletion proof; amend ADR-102/106 and the staff-add comment, not ADR-064; skip member role PUT; record fixture admin-inviter provenance. All are spec/plan requirements, not implemented behavior. |
+
+Maintainer design approval is next. This resolution does not claim Claude reviewed the subsequent edits or grant
+any execution/resource authorization.
+
+## Claude verification at `36f73258` and N1–N5 follow-up (2026-12-01)
+
+The maintainer relayed Claude's read-only verification: the original review resolutions hold, and the
+`invitation.sent` criticism was Claude's false positive (CONTEXT already marks it as future consideration).
+Claude reports a root regression run at `36f73258`: **48/50 suites and 1095/1098 tests pass**; the only failures
+are the two audit suites (3 tests). This verifies the audit-only red baseline in that tier. It is attributed
+to Claude's reported run, not a fresh run by this follow-up session. Claude did not rerun root unit/service
+workspaces, which were cached in the earlier Codex full run; integration proof remains owed to future CI.
+
+This session independently confirmed the clean starting head `36f73258`, fetched master `d9ae85ac`, and no open
+PRs. The Task 0 decision is confirmed from the maintainer's exact earlier chat answer, quoted above; no new
+confirmation is needed and no execution/resource authorization follows from that quote.
+
+| # | Finding (review excerpt) | Verdict / evidence | Planning correction / proof |
+|---|---|---|---|
+| N1 | "Two deadlines for one gate." | CONFIRMED in the `36f73258` spec, plan and handoff conditions. | Every operative merge condition now uses **2026-12-07 18:56:43 PT (PST; 2026-12-08T02:56:43Z)**. The calendar-only date survives only inside the exact historical decision quote. |
+| N2 | "No mid-sprint SLA check." | CONFIRMED; Task 0 previously assessed the schedule only at startup. | Check/report risk after Task 4 or by **2026-12-04 12:00 PT**, whichever comes first, and sooner on slippage. Session resume catches due checks; at risk, pause product work for the maintainer's split/sequencing decision. Task 0 and Task 4 name the same checkpoint. |
+| N3 | "The decision isn't quoted." | CONFIRMED omission; the decision itself is verified by the maintainer's earlier answer in this chat. | Quote preserved exactly once in Blockers and decisions; other summaries use the binding SLA timestamp. No confirmation or dependency-lane yes is inferred anew. |
+| N4 | "Wrong ADR wording in Task 0." | CONFIRMED; `docs/adr/ADR-059-dependency-security-gate.md:475` contains the Sprint 146 dependency notes. | Task 0 records remediation as an amendment to existing ADR-059, with evidence and generated landing docs. No new ADR number is requested for that task. |
+| N5 | "existing tests/helpers/admissionOrder.ts" / "array header" | CONFIRMED: directory exists, helper file does not; isolated Node HTTP probe below verifies transport normalization. | Spec calls the file new in the existing directory. Task 1's defensive array request is synthetic/unit-only; Task 8 sends duplicate headers and expects rejection of the normalized comma-separated string. |
+
+N5 probe on Node **v24.11.1**, exit 0: a local `node:http` client sent `X-Community-ID: first` and
+`X-Community-ID: second`; the server observed `{normalizedValue:"first, second",type:"string",rawOccurrences:2}`.
+This was an isolated transport probe, not a product service, route assertion or real-DB test.
+Follow-up checks at parent `36f73258` plus documentation WIP: source/path checks, exact decision quote appearing
+once, and critical-note equality passed; the deadline conversion produced `2026-12-07 18:56:43 -08:00`;
+`git diff --check` exited 0. Git Bash `bash scripts/pre-commit-check.sh` at parent `36f73258` plus staged tree
+`0d2d76e017aaec8f05e3ca5bc8fc63a7031c6129` **exited 1**: 26/27 tasks successful/cached, root
+`@karmyq/tests#test` failed, elapsed 2m51.077s. Local summary: `%TEMP%/karmyq-sprint-147-nits-precommit.log`.
+This evidence note was added after that snapshot. The recorded local planning-only exception remains in use
+with normal commit hooks. No implemented Sprint 147 behavior, fresh full-suite green result, integration proof,
+dependency edit, push or new resource authorization is claimed.
+
+## Critical Implementation Notes
+
+1. Reuse `agent/claude/sprint-147-planning`; keep Sprint 146 commit `6c5b0a66`. Fetch master and merge moved master with a merge commit; never rebase, force-push or create a worktree.
+2. Generation uses one checked-out client for the membership lock, live-role read, code INSERT and sent-stat write; an absent lock result is always a refusal. Return success only after commit; destroy a failed-rollback client.
+3. Direct-add is a no-write authenticated 410 tombstone. No fixture, product wrapper or capacity race may rely on it admitting a user.
+4. The designated winner must be asserted in each order case. Test-only scoped database gates prove overlapping requests; retain separate community-row contention proof and clean up every gate on failure.
+5. New service tests start in that service's tests/tdd and are explicitly promoted to regression. Root CI integration files end in .integration.test.ts; ignore-scripts disables automatic posttest promotion.
+6. Author guides, CONTEXT, registry and existing ADR amendments, then regenerate landing docs explicitly; never hand-edit generated JSON or retain unrelated generator churn.
+7. The maintainer selected a bundled Task 0 security fix before product implementation, conditional on merge by 2026-12-07 18:56:43 PT (PST; 2026-12-08T02:56:43Z). Reassess SLA risk after Task 4 or by 2026-12-04 12:00 PT, whichever comes first. Design approval and a dependency-lane yes precede dependency edits; version, merge slot, any new ADR number and demo operations remain separately gated. No execution is authorized by this planning revision.
+
+## Candidate inventory (carried forward; first three selected for Sprint 147)
+
+- **[BUG-109](../../docs/BUGS.md) (security, untriaged).** Invitation generation mints codes for any community
+  without a live-membership check and inflates `total_invitations_sent`
+  (`services/social-graph-service/src/routes/invitations.ts:12-94`; the Sprint 145 acceptance side already refuses
+  outsider-minted codes). The natural follow-up on the same surface.
+- **[BUG-107](../../docs/BUGS.md).** Staff direct-add consent gap; selected for Sprint 147 retirement with 410.
+- **Last-slot winner order (BUG-110 follow-up).** The Sprint 145 last-slot races leave the winner to whichever
+  trigger update runs first, so a green run proves only the branch that ran. The staff-add case's staff-win branch
+  is not yet known to have run. Making each case run both winner orders would prove both branches every run.
+  Sprint 147 retires that staff-add pair and plans both orders for the six supported pairs.
+- **Sprint 145 review candidates (not filed).** Guessable 4-hex invitation-code suffix; a refused acceptance lands
+  on discovery without saying why; deferred minors (shared social-graph test builders, integration `as()` helper,
+  `MEMBERSHIP_CHANGED` wording, untrimmed code lookup, `liveRole.ts` `db` doc placement).
+- **Inert `@expo/cli` zod pin (Sprint 146).** `@expo/cli` 57.0.35 lists `zod` only as a devDependency, so the scoped
+  override applies to nothing in this lock. Retiring it means removing the override, rewriting the sprint-131-d9
+  zod case and adding an ADR-059 note, with a dependency-lane yes. Any bump that brings a runtime `zod ^3` back
+  needs the Sprint 134 consumer check, and adding `expo-mcp` means checking its `zod`. A d9 tripwire (fail if the
+  lock's `@expo/cli` gains a `zod` dependency) is an option.
+- **Lock observations (Sprint 147 Task 0, not acted on).** npm 11.19.1's `update` reference re-flags
+  `node_modules/deepmerge` as `dev: true` (master's lock has no flag), so master's lock is not byte-for-byte what npm
+  writes there. Two extraneous lock nodes remain: the nested `globals` 16.4.0 under each app's `eslint-config-next`.
+  Neither carries an advisory.
+- **Committed drift-splice tool (Sprint 146 /simplify).** Every Expo drift sprint (S131, S134, S146) re-types the
+  closure, reverse-scan, splice and diff scripts from plan text. A committed, tested `scripts/` tool would end that.
+- **`edgesOut` cwd gotcha (Sprint 146 /simplify).** Plain `npm ls --all` crashes from a lowercase `c:\` cwd and
+  completes from `C:\`. It belongs in `docs/gotchas/` with a machine check (the `learned` skill).
+- **Landing generator churn (pre-existing cause).** Every regeneration rewrites `architecture.json` (timestamp),
+  `build.json` (sha, date, and `adrCount`, 99 tracked vs 104 counted) and `adr-010` (CRLF → LF). A one-off refresh
+  or a generator fix would end the churn.
+- **Ledger provenance (Codex review of #343).** Rows that named a commit for evidence taken before it existed were
+  relabelled. Recording each run's `git rev-parse HEAD` (as `pcc*.head` did) when it runs would prevent the class.
+- **Gotcha candidate (not filed).** A bare supertest request is a thenable without `.finally`; needs a
+  `docs/gotchas/` entry with a machine check.
+- **Pre-existing doc defects.** `tests/claude.md` says the TDD promoter "runs as root `posttest`", but `.npmrc`
+  `ignore-scripts=true` stops npm from running it. The `docs/adr/README.md` ADR-059 index line still says the
+  Sprint 128 amendment is "deployment pending". Earlier shipped archives (Sprint 145) use relative links one level
+  too shallow for `archive/`.
+- **Stale status headers (pre-existing).** `docs/BUGS.md` BUG-034, BUG-036 and BUG-037 still say "pending deploy";
+  check each against its deploy before changing it.
+- **CI image matrix.** `ci.yml` builds seven service images but not social-graph-service; deploys are unaffected
+  (`scripts/deploy.sh` builds all on the server).
+- **Parked `origin/lane/lanes-provenance`.** Design, PR-1 plan and lane file exist only on that branch; its old
+  ADR-098 number is taken on master, so any ADR needs a fresh maintainer allocation.
+- **Branches.** GitHub auto-delete is OFF. `agent/claude/sprint-145-planning` and `agent/claude/sprint-146-planning`
+  (both merged) still exist on the remote; deleting them is the maintainer's call.
+- **Carry-forward.** Governance rotation, revocation, delegation and opposition; close and expiry notifications;
+  legacy member-handler error envelopes; mobile revival debt (BUG-041 blocks shipping the app); the demo
+  platform-admin grant and smoke (separate authorization); Sprint 144 review minors.
 
 ## Verification references
 
-- **Sprint 146 final verification (local, not yet CI), at `acd22556`.** Run 1:
-  `TURBO_FORCE=true bash scripts/pre-commit-check.sh`. `npm test` exited 0 with no cached result
-  replayed (2026-11-25T17:08-17:18Z), and the script failed closed only on the usual landing
-  generator churn, restored from its pre-npm snapshot. Run 2: `bash scripts/pre-commit-check.sh`
-  exit 0 (17:19-17:23Z), tree clean, nothing untracked. The root `@karmyq/tests#test` is
-  `cache: false`, so run 2 re-ran root unit + regression; other workspaces may have replayed.
-  `process-reviewer` also ran `pre-commit-check` at `a27740c0`: exit 0. The Task 11 fixes moved
-  HEAD again. `.claude/handoff/*.md` is a `doc-context-drift-gate` input, so the final same-HEAD
-  evidence is in the PR's `## Validation` ledger, not here. Earlier: the full root suite at
-  `03e398fe` (`npm test -- --force`, 27/27, 0 cached).
-- **Sprint 146 live evidence**: master `95d5e8c1` and no open PRs (observed 2026-11-25); drift gate
-  green after the splice (Task 4); deepmerge advisory withdrawn (2026-11-16), Dependabot alert
-  #178 returns HTTP 410 "withdrawn", 0 open Dependabot alerts (observed 2026-11-25).
-- **Sprint 145**: PR #342 merged 2026-11-24T19:42:37Z as squash `95d5e8c1`; CI/CD 45473083712
-  success 14/14 with deploy; nine services healthy (observed 2026-11-24).
+- PR #343 merged 2026-11-30T18:59:20Z as squash `d9ae85ac` (observed 2026-11-30).
+- [CI/CD 46490276078](https://github.com/ravichavali/karmyq/actions/runs/46490276078): success, 14/14 jobs, Deploy
+  to Demo included; all nine services healthy; no migration applied (observed 2026-11-30).
+- Open CodeQL alerts on master: 0 (observed 2026-11-30). #329 closed 2026-11-30T18:59:22Z.
+- External probe 2026-11-30: `GET /` → 200; wrong-password `POST /api/auth/login` → 401 ADR-074 envelope.
+- Expo drift gate on a tree identical to `d9ae85ac`, against the live map (2026-11-30): exit 0, the two registered
+  jest divergences only. Daily run `46503746383` on new master passed; verified 2026-12-01. The December 1 run
+  was not listed at this check (Quick Start step 3).
+- Full evidence: the shipped archive linked above.
 
 ⚠️ **GitHub status goes stale.** Re-derive PR and deploy state before trusting anything here.

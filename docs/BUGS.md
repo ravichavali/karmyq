@@ -2905,7 +2905,7 @@ proof is in the social-graph regression tier. The real-DB state, rollback and ra
 
 ---
 
-## BUG-107 · [2026-11-19] · open
+## BUG-107 · [2026-11-19] · fixed (Sprint 147), pending deploy
 
 **Staff direct-add makes an arbitrary user an active member without their consent.** Found in Codex's Sprint 144
 plan review (round 2, R1). `POST /communities/:communityId/members` (`services/community-service/src/routes/members.ts`,
@@ -2915,6 +2915,13 @@ simulation screen calls it (`apps/frontend/src/lib/api.ts` `addMember` is unused
 (`tests/fixtures/index.ts` `createAdmin`, `addMember`) and the Sprint 132 security tests rely on it. The maintainer
 chose to keep it as a documented exception in Sprint 144 (spec decision 10). Retiring it, or turning it into an
 invitation the person accepts, is later work.
+
+**Fixed (Sprint 147, pending deploy; ADR-106 decision 10 retired).** The maintainer chose retirement on 2026-12-01.
+The route is an authenticated tombstone: every UUID caller gets 410 `MEMBER_DIRECT_ADD_RETIRED`, with no SQL,
+transaction or event, and a missing or non-UUID caller gets 401. The unused web wrapper and the dormant shared
+API-client method are removed. The fixtures enroll by real invitation acceptance, and the Sprint 132/144/145 tests
+now use the supported admission paths. Proof: `services/community-service/tests/regression/sprint-147-direct-add-retired.test.ts`
+and root `tests/integration/sprint-147-admission-consent.integration.test.ts` (real DB in CI).
 
 ---
 
@@ -2944,7 +2951,7 @@ in PR #342 CI.
 
 ---
 
-## BUG-109 · [2026-11-23] · open · **security (severity not yet triaged)**
+## BUG-109 · [2026-11-23] · fixed (Sprint 147), pending deploy · **security (severity not yet triaged)**
 
 **Invitation generation accepts an arbitrary community id without verifying the caller's live membership and
 increments that caller's sent statistics for the community.** Found in Claude's Sprint 145 design review;
@@ -2969,9 +2976,18 @@ It would not fix generation or sent-stat inflation. Generation's membership gate
 is authorized by recording it. Future work must derive generation authority from live membership rather than
 the header or JWT community hint.
 
+**Fixed (Sprint 147, pending deploy; ADR-102 amended).** Generation now runs as one transaction on one client
+(`services/social-graph-service/src/services/invitationGeneration.ts`). It share-locks the caller's active member row
+in the selected community, then reads the live role on that client. An absent lock is always 403, and claims, the
+hint and other communities never authorize. The header and hint only *select* the community: a malformed non-empty
+header is 400, and there is no platform fallback. A colliding code is never reused (`DO NOTHING`, at most 3 attempts,
+then 503 `ADMISSION_RETRY`), and only a new code adds one sent statistic. Proof:
+`services/social-graph-service/tests/regression/sprint-147-invitation-generation.test.ts` and root
+`tests/integration/sprint-147-admission-consent.integration.test.ts` (real DB in CI).
+
 ---
 
-## BUG-110 · [2026-11-25] · fixed (Sprint 146 PR #343, pending merge) · test only
+## BUG-110 · [2026-11-25] · fixed and deployed (Sprint 146, v11.119.0) · test only
 
 **The Sprint 145 integration case "invitation versus staff add" fails whenever the staff add wins the last-slot
 race.** `lastSlot()` requires exactly one 200 response
@@ -2995,5 +3011,27 @@ the old line fails on a staff win, as in CI. The fix does not control which cont
 only the branch that ran; fixing the winner order is a follow-up. CI/CD run 45720042129 on the fix commit
 `31708656` passed 14/14 jobs, with Integration Tests 727/727 including this case. A passing log does not record
 which contender won, so the staff-win branch is not yet known to have run.
+
+**Shipped (2026-11-30).** PR #343 merged as squash `d9ae85ac`. CI/CD run 46490276078 on it passed 14/14 jobs,
+Integration Tests 727/727 and Deploy to Demo included. The winner-order follow-up is still open.
+
+**Follow-up coverage (Sprint 147, pending CI).** The staff-add pair is gone, because staff direct-add is retired
+(BUG-107). Each of the six supported last-slot pairs now runs both winner orders deterministically, 12 named
+cases, through `tests/helpers/admissionOrder.ts`. A disposable per-call trigger parks both real requests at their
+own member write, and the helper releases the designated winner first. The original contention cases stay as
+separate proof. BUG-110's status (shipped test fix) is unchanged.
+
+---
+
+## BUG-111 · [2026-12-01] · open · pre-existing
+
+**A member whose name has no ASCII letters or digits can never generate an invitation code.** Found in the Sprint 147
+`/code-review`, confirmed against source. `auth.generate_invitation_code` builds the name segment with
+`UPPER(REGEXP_REPLACE(p_inviter_name, '[^A-Za-z0-9]', '', 'g'))` (`infrastructure/postgres/init.sql:200-201`), so a
+name such as `李明` or `—` yields `KARMYQ--2026-XXXX`. The `invitation_code_format` CHECK requires
+`^KARMYQ-[A-Z0-9]+-...` (`init.sql:949`), so the INSERT raises 23514. That is not a retryable code, and
+`POST /invitations/generate` answers an opaque 500 `INTERNAL_ERROR` every time. The pre-Sprint-147 handler failed
+the same way. A fix needs a fallback name segment (for example `MEMBER`, or a prefix of the user id) in the SQL
+function, through a migration, or in the route. Sprint 147 does not change it.
 
 ---

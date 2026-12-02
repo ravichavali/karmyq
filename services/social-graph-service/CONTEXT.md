@@ -134,7 +134,7 @@ member lookup. All deployed Nginx variants return 404 for the corresponding publ
 
 ### POST /invitations/generate
 
-Generate a new invitation code for current user.
+Generate an invitation code for a community the caller is an active member of right now.
 
 **Request** (authenticated):
 ```json
@@ -156,12 +156,33 @@ Generate a new invitation code for current user.
 }
 ```
 
-**Implementation**: [src/routes/invitations.ts:11](src/routes/invitations.ts#L11)
+**Implementation**: route `src/routes/invitations.ts` → `src/services/invitationGeneration.ts` (Sprint 147, BUG-109).
 
-**Key Features**:
-- Invitation codes follow format: `KARMYQ-{NAME}-{YEAR}-{RANDOM}`
-- Uses database function `auth.generate_invitation_code()`
-- Automatically updates `inviter_stats.total_invitations_sent`
+**Contract (Sprint 147)**:
+- **Caller**: a UUID JWT `userId`, else 401 `UNAUTHORIZED` before any other check.
+- **Community**: the explicit `X-Community-ID` header when present and non-empty, else the JWT `currentCommunityId`
+  hint. An absent or exactly empty header uses a valid hint. A non-empty header that is not a UUID (including
+  duplicate headers, which arrive comma-joined) is 400 `VALIDATION_ERROR` even with a valid hint. No usable context is
+  400. There is no platform fallback. UUIDs are canonicalized (lower case).
+- **Authority** (ADR-102): one transaction on one checked-out client share-locks the caller's **active** member row
+  in that community, then reads `getLiveRole(communityId, userId, client)` on that client. An absent lock result is
+  always 403 `FORBIDDEN`. JWT claims, the hint and memberships in other communities never authorize. Any active
+  role, `NULL` included, may generate in public and private communities. A deleted or nonexistent caller has no row
+  to lock, so it is 403, never a missing-user 404.
+- **Write**: name → `auth.generate_invitation_code(name, year)` → `INSERT ... ON CONFLICT (invitation_code) DO
+  NOTHING RETURNING`. A collision generates and inserts again on the same client, at most **3 attempts**, then 503
+  `ADMISSION_RETRY`. A colliding code is never reused or changed. Only a newly inserted code adds exactly one
+  `total_invitations_sent`, then COMMIT.
+- **Lock order**: caller member row (FOR SHARE) → new invitation row → caller's stats row. The community row is
+  never locked.
+- **Response**: 200 `{code, url, created_at, expires_at: null}` only after COMMIT. A full community still generates:
+  no place is reserved, and acceptance checks capacity.
+- **Errors**: 40P01/40001 → 503 `ADMISSION_RETRY`. Anything unexpected → opaque 500 `INTERNAL_ERROR`, with the cause
+  logged with route, caller and community. Every refusal rolls back both writes. A client whose ROLLBACK fails is
+  destroyed.
+- **Logging**: success is logged after commit without the bearer code.
+- **Tests**: `tests/regression/sprint-147-invitation-generation.test.ts` (fake DB, 47 cases) and root
+  `tests/integration/sprint-147-admission-consent.integration.test.ts` (real DB, CI).
 
 ---
 
@@ -212,9 +233,9 @@ count are untouched.
 
 Every refusal persists nothing. D2's known cost: a member's invitation can admit someone whose join request staff are
 still reviewing, which leaves the earlier `join_request` notification stale. Notification-service is unchanged.
-Generation (`POST /invitations/generate`) still has no membership check and counts sent stats unconditionally
-(**BUG-109, open**). The acceptance-time inviter check is what keeps such a code from admitting anyone. Real-DB proof:
-`tests/integration/sprint-145-admission-integrity.integration.test.ts`.
+Since Sprint 147 (BUG-109), generation also requires the caller's locked live membership (contract under `POST
+/invitations/generate`). A code can outlive its inviter's membership, so this acceptance-time inviter check still
+decides. Real-DB proof: `tests/integration/sprint-145-admission-integrity.integration.test.ts`.
 
 ---
 
@@ -638,7 +659,9 @@ SELECT auth.generate_invitation_code('Mike Chen', 2024);
 -- Returns: KARMYQ-MIKECHEN-2024-A7B3
 ```
 
-**Collision Prevention**: Loop until unique code is generated.
+**Collision handling** (Sprint 147): the route inserts with `ON CONFLICT (invitation_code) DO NOTHING`, and a
+lost race generates and inserts again, at most 3 attempts in all, then 503 `ADMISSION_RETRY`. It never reuses an
+existing code (the old `DO UPDATE` returned someone else's code and still counted it as sent).
 
 ---
 
@@ -795,11 +818,11 @@ const path = await fetch(`/paths/${requesterId}`);
 
 ## Events Published
 
-None currently. Future consideration:
-
-- `invitation.sent` - When code is generated
-- `invitation.accepted` - When code is used
-- `path.computed` - When new path is calculated
+**None.** This is the current contract, not a gap. Invitation generation (Sprint 147) writes the invitation row and
+the sent statistic in one transaction and publishes nothing. Acceptance publishes nothing either. No event route,
+publisher or consumer exists for invitations or paths. The old "future consideration" ideas (`invitation.sent`,
+`invitation.accepted`, `path.computed`) were never implemented. Adding one would need a route in
+`packages/shared/events/routes.ts` (ADR-101) and its own design.
 
 ---
 
@@ -1011,6 +1034,15 @@ See [ADR-056](../../docs/adr/ADR-056-intrinsic-trust-decay.md) for full decision
 
 ## Recent Changes
 
+### Sprint 147: invitation generation requires locked live membership (2026-12-01, BUG-109)
+- **FIX (BUG-109, fixed; pending deploy)**: `POST /invitations/generate` minted a code for any community named by the
+  header or JWT hint, with no membership check. It raised the caller's sent count there, and on a code collision
+  it returned the existing (someone else's) code and still counted it. Generation is now one locked transaction
+  (`src/services/invitationGeneration.ts`); the contract is under the endpoint above. Acceptance's inviter re-check
+  is unchanged. `tests/helpers/fakeInvitationDb.ts` gains the generation statements. Tests:
+  `tests/regression/sprint-147-invitation-generation.test.ts` and root
+  `tests/integration/sprint-147-admission-consent.integration.test.ts`.
+
 ### Sprint 145: atomic invitation acceptance (2026-11-23, BUG-106; approved D1–D3)
 - **FIX (BUG-106, fixed; deployed in v11.118.0 on 2026-11-24)**: `POST /invitations/accept` used to run four separate
   pool statements. It consumed the code and attributed the user before the membership insert, ignored capacity,
@@ -1133,10 +1165,10 @@ See [ADR-056](../../docs/adr/ADR-056-intrinsic-trust-decay.md) for full decision
 ### Current Limitations
 
 - No invitation code expiration
-- **BUG-109 (open)**: `POST /invitations/generate` trusts a supplied `X-Community-ID`, mints a code without checking
-  that the caller is a live member there, and increments `total_invitations_sent` regardless. Acceptance refuses such
-  a code (live inviter check), but the sent stats can be inflated.
 - No rate limiting on invitation generation
+- A caller whose name has no ASCII letters or digits cannot generate a code (BUG-111, pre-existing): the
+  generator's name segment comes out empty, the code fails the `invitation_code_format` CHECK, and the route answers
+  an opaque 500.
 - No detection of "invitation farms" (fake accounts)
 - Cache invalidation is time-based only (no manual purge)
 

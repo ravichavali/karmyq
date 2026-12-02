@@ -377,35 +377,26 @@ const add = (caller: string, body: any) => request(app)
   .set('Authorization', `Bearer ${tokenFor(caller)}`)
   .send(body);
 
-describe('Sprint 144 POST /communities/:communityId/members canonical body user_id', () => {
-  it('inserts the canonical id when the body spells it in uppercase', async () => {
-    installDb([{ user_id: ADMIN, role: 'admin', status: 'active' }]);
-    const res = await add(ADMIN, { user_id: NEWCOMER.toUpperCase() });
-    expect(res.status).toBe(201);
-    const insert = writes.find((w) => /INSERT INTO communities\.members/i.test(w.sql));
-    expect(insert?.params.slice(0, 2)).toEqual([COMMUNITY, NEWCOMER]);
-  });
-
-  it('refuses an uppercase spelling of an existing member as already a member', async () => {
+// Sprint 147 (BUG-107): staff direct-add is retired. The Sprint 144 body canonicalization cases (an uppercase new
+// id, an uppercase existing member, malformed, non-string and missing ids) now all get the tombstone before any
+// SQL, so no body spelling can reach a member write.
+describe('Sprint 147 POST /communities/:communityId/members (retired) ignores every body user_id', () => {
+  it.each([
+    ['an uppercase new id', NEWCOMER.toUpperCase()],
+    ['an uppercase existing member', MEMBER.toUpperCase()],
+    ['a malformed id', 'newbie-user'],
+    ['a non-string id', 42],
+    ['a missing id', undefined],
+  ])('%s gets 410 MEMBER_DIRECT_ADD_RETIRED before any SQL', async (_label, userId) => {
     installDb([
       { user_id: ADMIN, role: 'admin', status: 'active' },
       { user_id: MEMBER, role: 'member', status: 'active' },
     ]);
-    const res = await add(ADMIN, { user_id: MEMBER.toUpperCase() });
-    expect(res.status).toBe(400);
-    expect(writes.some((w) => /INSERT INTO communities\.members/i.test(w.sql))).toBe(false);
-  });
-
-  it.each([
-    ['a malformed id', 'newbie-user', 'user_id must be a valid UUID'],
-    ['a non-string id', 42, 'user_id must be a valid UUID'],
-    ['a missing id', undefined, 'user_id is required'],
-  ])('returns 400 VALIDATION_ERROR for %s before any SQL', async (_label, userId, message) => {
-    installDb([{ user_id: ADMIN, role: 'admin', status: 'active' }]);
     const res = await add(ADMIN, { user_id: userId });
-    expect(res.status).toBe(400);
-    expect(res.body).toMatchObject({ success: false, error: 'VALIDATION_ERROR', message });
+    expect(res.status).toBe(410);
+    expect(res.body).toMatchObject({ success: false, error: 'MEMBER_DIRECT_ADD_RETIRED' });
     expect(mockQuery).not.toHaveBeenCalled();
     expect(mockTxQuery).not.toHaveBeenCalled();
+    expect(writes).toEqual([]);
   });
 });

@@ -178,7 +178,7 @@
         {
           "method": "POST",
           "path": "/communities/:communityId/members",
-          "description": "Add a member directly (**active community admin only**, BUG-061). `invited_by` is always the JWT"
+          "description": "**Retired (Sprint 147, BUG-107): every authenticated caller gets 410 and nobody is added.**"
         },
         {
           "method": "PUT",
@@ -954,7 +954,7 @@
         {
           "method": "POST",
           "path": "/invitations/generate",
-          "description": "Generate a new invitation code for current user."
+          "description": "Generate an invitation code for a community the caller is an active member of right now."
         },
         {
           "method": "POST",

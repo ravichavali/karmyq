@@ -50,9 +50,13 @@ POST   /paths/batch              # Get paths to multiple users (feed ranking)
 
 ### Generate Invitation Code
 
+The caller must be an active member of the community right now (Sprint 147). Name the community with
+`X-Community-ID`, or the token's `currentCommunityId` is used. Anyone else gets 403.
+
 ```bash
 curl -X POST http://localhost:3010/invitations/generate \
-  -H "Authorization: Bearer $TOKEN"
+  -H "Authorization: Bearer $TOKEN" \
+  -H "X-Community-ID: $COMMUNITY_ID"
 ```
 
 **Response**:

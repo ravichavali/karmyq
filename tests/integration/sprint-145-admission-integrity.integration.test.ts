@@ -27,6 +27,7 @@ import communitiesRouter from '../../services/community-service/src/routes/commu
 import invitationsRouter from '../../services/social-graph-service/src/routes/invitations';
 import { pool as socialGraphPool } from '../../services/social-graph-service/src/config/database';
 import { authMiddleware } from '../../packages/shared/middleware/auth';
+import { AdmissionOrderError, leftoverGates, withAdmissionOrder } from '../helpers/admissionOrder';
 
 jest.mock('../../services/community-service/src/events/publisher', () => ({
   publishEvent: jest.fn(),
@@ -137,8 +138,6 @@ const as = (userId: string, claims: unknown[] = []) => ({
   accept: (code: unknown) => request(app).post('/invitations/accept').auth(tokenFor(userId, claims), { type: 'bearer' })
     .send({ invitation_code: code }),
   join: (c: string) => request(app).post(`/communities/${c}/join`).auth(tokenFor(userId), { type: 'bearer' }).send({}),
-  add: (c: string, user_id: string) => request(app).post(`/communities/${c}/members`)
-    .auth(tokenFor(userId), { type: 'bearer' }).send({ user_id }),
   put: (c: string, target: string, body: object) => request(app).put(`/communities/${c}/members/${target}`)
     .auth(tokenFor(userId), { type: 'bearer' }).send(body),
   del: (c: string, target: string) => request(app).delete(`/communities/${c}/members/${target}`)
@@ -781,20 +780,18 @@ describe('Sprint 145 last-slot capacity races across admission paths', () => {
   type Contenders = (c: string, a: string, b: string, inviter: string, admin: string) => Promise<request.Response[]>;
 
   /**
-   * Exactly one of two contenders is admitted at the last slot; stored count == active rows == cap. `success`
-   * is each contender's admitted status: a staff add answers 201 Created, every other admission path 200.
+   * Exactly one of two contenders is admitted at the last slot; stored count == active rows == cap. Every
+   * supported admission path answers 200 (Sprint 147 retired staff add, the only 201).
    */
   async function lastSlot(fire: Contenders, waits: Array<[string, number]> = [[MEMBER_INSERT, 2]],
-    setup?: (c: string, a: string, b: string) => Promise<void>, success: [number, number] = [200, 200]) {
+    setup?: (c: string, a: string, b: string) => Promise<void>) {
     const { c, inviter, admin } = await invitingCommunity({ max: 3 });
     const [a, b] = await users(2);
     if (setup) await setup(c, a, b);
     const responses = await holdAndRace(COMMUNITY_ROW_LOCK(c), waits, () => fire(c, a, b, inviter, admin));
-    // Both outcomes in one comparison, so a failure prints both responses. BUG-110: a count of 200s alone
-    // failed every staff-add win (201) and showed neither response.
+    // Both outcomes in one comparison, so a failure prints both responses (BUG-110).
     const outcomes = responses.map((r) => `${r.status} ${r.body?.error ?? ''}`.trim());
-    const [first, second] = success.map(String);
-    expect(outcomes).toEqual(outcomes[0] === first ? [first, '400 COMMUNITY_FULL'] : ['400 COMMUNITY_FULL', second]);
+    expect(outcomes).toEqual(outcomes[0] === '200' ? ['200', '400 COMMUNITY_FULL'] : ['400 COMMUNITY_FULL', '200']);
     expect(await count(c)).toBe(3);
     expect(await activeRows(c)).toBe(3);
     return { c, a, b, inviter, responses };
@@ -802,6 +799,8 @@ describe('Sprint 145 last-slot capacity races across admission paths', () => {
 
   // Winner order here is whichever admission's trigger update commits first (see raceInOrder): each case
   // asserts the full outcome for the winner it observed, both admissions' rows and the invitation's effects.
+  // These stay as the simultaneous community-row contention proof; Sprint 147's staged-order matrix below
+  // makes each contender win on purpose.
   it('invitation versus ordinary join: one admission; a losing invitation leaves its code unconsumed', async () => {
     let id = '';
     const { c, a, b, inviter, responses } = await lastSlot(async (c0, a0, b0, inv0) => {
@@ -815,18 +814,9 @@ describe('Sprint 145 last-slot capacity races across admission paths', () => {
     await expectInvitationSettled(c, a, inviter, id, invitationWon);
   });
 
-  it('invitation versus staff add', async () => {
-    let id = '';
-    const { c, a, b, inviter, responses } = await lastSlot(async (c0, a0, b0, inv0, admin0) => {
-      const inv = await invite(inv0, c0);
-      id = inv.id;
-      return Promise.all([as(a0).accept(inv.code), as(admin0).add(c0, b0)]);
-    }, undefined, undefined, [200, 201]);
-    const invitationWon = responses[0].status === 200;
-    expect(await memberRow(c, invitationWon ? a : b)).toMatchObject({ status: 'active', role: 'member' });
-    expect(await memberRow(c, invitationWon ? b : a)).toBeUndefined();
-    await expectInvitationSettled(c, a, inviter, id, invitationWon);
-  });
+  // Sprint 147 (BUG-107): "invitation versus staff add" is gone. Staff direct-add is retired (410, no write), so it
+  // is no longer an admission path; its no-write proof is in sprint-144-staff-write-integrity and
+  // sprint-147-admission-consent.
 
   it('invitation versus staff approval of a different pending applicant (ordinary-member inviter)', async () => {
     let id = '';
@@ -884,6 +874,138 @@ describe('Sprint 145 last-slot capacity races across admission paths', () => {
     if (invitationWon) expect(await memberRow(c, b)).toMatchObject({ status: 'left', role: 'moderator' });
     else expect(await memberRow(c, a)).toMatchObject({ status: 'left', role: 'admin' });
     await expectInvitationSettled(c, a, inviter, id, invitationWon);
+  });
+});
+
+// ─── Sprint 147 Task 6: deterministic last-slot winner order (tests/helpers/admissionOrder.ts) ──────────────
+
+const outcome = (r: request.Response) => `${r.status} ${r.body?.error ?? ''}`.trim();
+const ok200 = (r: request.Response) => expect(outcome(r)).toBe('200');
+
+describe('Sprint 147 admission-order helper — gates, failures and cleanup', () => {
+  it('stages two joins, admits both in a roomy community, and leaves no schema, trigger or advisory lock', async () => {
+    const { c } = await invitingCommunity({ max: 150 });
+    const [a, b] = await users(2);
+    const responses = await withAdmissionOrder(pool, {
+      communityId: c, userIds: [a, b], winner: 1, fire: [() => as(a).join(c), () => as(b).join(c)],
+    }, ok200);
+    expect(responses.map(outcome)).toEqual(['200', '200']);
+    expect(await memberRow(c, a)).toMatchObject({ status: 'active', role: 'member' });
+    expect(await memberRow(c, b)).toMatchObject({ status: 'active', role: 'member' });
+    expect(await leftoverGates(pool)).toEqual({ schemas: [], triggers: [], locks: 0 });
+  });
+
+  it('a failed winner assertion rejects, still releases and settles the loser, and cleans up', async () => {
+    const { c } = await invitingCommunity({ max: 150 });
+    const [a, b] = await users(2);
+    await expect(withAdmissionOrder(pool, {
+      communityId: c, userIds: [a, b], winner: 0, fire: [() => as(a).join(c), () => as(b).join(c)],
+    }, () => { throw new Error('deliberate winner assertion failure'); })).rejects.toThrow('deliberate winner assertion failure');
+    // The loser was released in the helper's finally and settled before it returned.
+    expect(await memberRow(c, b)).toMatchObject({ status: 'active' });
+    expect(await leftoverGates(pool)).toEqual({ schemas: [], triggers: [], locks: 0 });
+  });
+
+  it('an impossible waiter expectation times out; an ungated write passes freely; everything settles', async () => {
+    const { c } = await invitingCommunity({ max: 150 });
+    const elsewhere = (await invitingCommunity({ max: 150 })).c;
+    const [a, unrelated] = await users(2);
+    let ungated: request.Response | undefined;
+    // `unrelated` is gated only in `c`; its join goes to `elsewhere`, so it never parks and the helper cannot see
+    // two waiters.
+    await expect(withAdmissionOrder(pool, {
+      communityId: c, userIds: [a, unrelated], winner: 0, timeoutMs: 3000,
+      fire: [() => as(a).join(c), async () => { ungated = await as(unrelated).join(elsewhere); return ungated; }],
+    }, ok200)).rejects.toBeInstanceOf(AdmissionOrderError);
+    expect(ungated && outcome(ungated)).toBe('200');
+    expect(await memberRow(elsewhere, unrelated)).toMatchObject({ status: 'active' });
+    expect(await memberRow(c, a)).toMatchObject({ status: 'active' }); // released and settled, not left parked
+    expect(await leftoverGates(pool)).toEqual({ schemas: [], triggers: [], locks: 0 });
+  });
+
+  it('a partial install failure (duplicate gate) removes the partly installed schema and fires nothing', async () => {
+    const { c } = await invitingCommunity({ max: 150 });
+    const [a] = await users(1);
+    const fire = jest.fn(() => as(a).join(c));
+    await expect(withAdmissionOrder(pool, { communityId: c, userIds: [a, a], winner: 0, fire: [fire, fire] }, ok200))
+      .rejects.toMatchObject({ code: '23505' });
+    expect(fire).not.toHaveBeenCalled();
+    expect(await memberRow(c, a)).toBeUndefined();
+    expect(await leftoverGates(pool)).toEqual({ schemas: [], triggers: [], locks: 0 });
+  });
+});
+
+describe('Sprint 147 last-slot winner order — each supported contender wins on purpose', () => {
+  interface Staged {
+    fire: [() => PromiseLike<request.Response>, () => PromiseLike<request.Response>];
+    /** The invitation each contender accepts, if any (index = contender). */
+    invitations: [{ id: string } | null, { id: string } | null];
+  }
+  type Stage = (ctx: { c: string; a: string; b: string; inviter: string; admin: string }) => Promise<Staged>;
+
+  const PAIRS: Array<[string, Stage]> = [
+    ['two invitations through the same ordinary-member inviter', async ({ c, a, b, inviter }) => {
+      const [i0, i1] = [await invite(inviter, c), await invite(inviter, c)];
+      return { fire: [() => as(a).accept(i0.code), () => as(b).accept(i1.code)], invitations: [i0, i1] };
+    }],
+    ['invitation versus ordinary public join', async ({ c, a, b, inviter }) => {
+      const i0 = await invite(inviter, c);
+      return { fire: [() => as(a).accept(i0.code), () => as(b).join(c)], invitations: [i0, null] };
+    }],
+    ['invitation versus staff approval of a different pending applicant', async ({ c, a, b, inviter, admin }) => {
+      await addMember(c, b, 'pending', 'member', 'please let me in');
+      const i0 = await invite(inviter, c);
+      return { fire: [() => as(a).accept(i0.code), () => as(admin).put(c, b, { status: 'active' })], invitations: [i0, null] };
+    }],
+    ['invitation versus duplicate-create public join', async ({ c, a, b, inviter }) => {
+      const i0 = await invite(inviter, c);
+      const body = await duplicateBody(c);
+      return { fire: [() => as(a).accept(i0.code), () => as(b).create(body)], invitations: [i0, null] };
+    }],
+    ['two duplicate-create joins', async ({ c, a, b }) => {
+      const body = await duplicateBody(c);
+      return { fire: [() => as(a).create(body), () => as(b).create(body)], invitations: [null, null] };
+    }],
+    ['a left member invited versus a different left member rejoining by duplicate create', async ({ c, a, b, inviter }) => {
+      await addMember(c, a, 'left', 'admin');
+      await addMember(c, b, 'left', 'moderator');
+      const i0 = await invite(inviter, c);
+      const body = await duplicateBody(c);
+      return { fire: [() => as(a).accept(i0.code), () => as(b).create(body)], invitations: [i0, null] };
+    }],
+  ];
+
+  const CASES = PAIRS.flatMap(([label, stage]) => ([0, 1] as const).map((winner) => [label, winner, stage] as const));
+
+  it.each(CASES)('%s — contender %i wins', async (_label, winner, stage) => {
+    const { c, inviter, admin } = await invitingCommunity({ max: 3 });
+    const [a, b] = await users(2);
+    const staged = await stage({ c, a, b, inviter, admin });
+    const contenders = [a, b] as const;
+    const loser = (1 - winner) as 0 | 1;
+    const loserRowBefore = await memberRow(c, contenders[loser]);
+
+    const responses = await withAdmissionOrder(pool, { communityId: c, userIds: [a, b], winner, fire: staged.fire }, ok200);
+
+    expect(responses.map(outcome)).toEqual(winner === 0 ? ['200', '400 COMMUNITY_FULL'] : ['400 COMMUNITY_FULL', '200']);
+    expect(await count(c)).toBe(3);
+    expect(await activeRows(c)).toBe(3);
+    expect(await memberRow(c, contenders[winner])).toMatchObject({ status: 'active', role: 'member' });
+    expect(await memberRow(c, contenders[loser])).toEqual(loserRowBefore);
+    for (const i of [0, 1] as const) {
+      const invitation = staged.invitations[i];
+      if (!invitation) continue;
+      const won = i === winner;
+      expect(await invitationRow(invitation.id)).toMatchObject(won
+        ? { invitee_id: contenders[i], invitation_accepted_at: expect.any(Date) }
+        : { invitee_id: null, invitation_accepted_at: null });
+      expect(await attribution(contenders[i])).toEqual(won
+        ? { invited_by: inviter, invitation_accepted_at: expect.any(Date) }
+        : { invited_by: null, invitation_accepted_at: null });
+    }
+    // One accepted-stat increment exactly when the winner accepted an invitation (shared inviter included).
+    expect(await acceptedStat(inviter, c)).toBe(staged.invitations[winner] ? 1 : 0);
+    expect(await leftoverGates(pool)).toEqual({ schemas: [], triggers: [], locks: 0 });
   });
 });
 

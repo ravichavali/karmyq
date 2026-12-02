@@ -140,11 +140,6 @@ class ApiClient {
     return response.data;
   }
 
-  async addCommunityMember(communityId: string, data: { user_id: string; invited_by?: string; role?: string }) {
-    const response = await this.client.post(`/communities/${communityId}/members`, data);
-    return response.data;
-  }
-
   async updateCommunityMember(communityId: string, userId: string, data: { role?: string; status?: string; admin_user_id: string }) {
     const response = await this.client.put(`/communities/${communityId}/members/${userId}`, data);
     return response.data;

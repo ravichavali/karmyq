@@ -42,7 +42,7 @@ export interface SeedProgress {
 export class VolumeSeeder {
   private pool: Pool;
   private timeTravelFactory: TimeTravelFactory;
-  // POST /communities/:id/members is admin-only (BUG-061); the creator is the community admin.
+  // The creator's token is the inviter for fixture enrollment (Sprint 147: generate + accept; direct-add is retired).
   private creatorTokens = new Map<string, string>();
   private progress: SeedProgress = {
     usersCreated: 0,
@@ -252,9 +252,11 @@ export class VolumeSeeder {
         const user = memberPool[i];
         const role = i === 0 ? 'moderator' : 'member';
 
+        // Sprint 147: the user accepts the creator's invitation (no staff direct-add); an already-active
+        // user (e.g. the creator) is not counted and keeps their role.
         const success = await CommunityFactory.addMember(
           community.id,
-          user.id,
+          user,
           this.creatorTokens.get(community.id) ?? users[0].token,
           role
         );
@@ -340,12 +342,15 @@ export class VolumeSeeder {
     const helper = await UserFactory.create({ prefix: 'helper' });
     if (!helper) return;
 
-    // Add helper to community
-    await CommunityFactory.addMember(
+    // Add helper to community (Sprint 147: by accepting an invitation). A helper who is not a member would
+    // make every later workflow step a lie, so fail visibly.
+    if (!(await CommunityFactory.addMember(
       community.id,
-      helper.id,
+      helper,
       this.creatorTokens.get(community.id) ?? requester.token
-    );
+    ))) {
+      throw new Error(`volumeSeeder: enrolling helper ${helper.id} in ${community.id} failed`);
+    }
 
     // Create aged workflow
     const daysAgo = Math.floor(Math.random() * (ageMonths * 30)); // Random within age range
