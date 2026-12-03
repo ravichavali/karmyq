@@ -53,6 +53,77 @@ function extractDescription(content: string): string {
   return '';
 }
 
+const MAX_DESCRIPTION = 200;
+
+/** Strip markdown emphasis, code ticks and link syntax so a description reads as plain text. */
+function stripInlineMarkdown(text: string): string {
+  return text
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/\*\*([^*]+)\*\*/g, '$1')
+    .replace(/__([^_]+)__/g, '$1')
+    .replace(/`([^`]*)`/g, '$1')
+    .replace(/(^|[^\w])_([^_]+)_(?=$|[^\w])/g, '$1$2')
+    .replace(/\*([^*]+)\*/g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/** Truncate to MAX_DESCRIPTION characters at a word boundary, appending an ellipsis. */
+function truncateDescription(text: string): string {
+  if (text.length <= MAX_DESCRIPTION) return text;
+  const cut = text.slice(0, MAX_DESCRIPTION - 1);
+  const lastSpace = cut.lastIndexOf(' ');
+  const base = lastSpace > 0 ? cut.slice(0, lastSpace) : cut;
+  return base.replace(/[\s,;:.-]+$/, '') + '…';
+}
+
+/** First paragraph (blank-line separated) of `lines` that is not a heading or a `**Key**:` metadata line. */
+function firstParagraph(lines: string[]): string {
+  const para: string[] = [];
+  for (const raw of lines) {
+    const line = raw.trim();
+    const skip = line.startsWith('#') || /^\*\*[^*]+\*\*\s*:/.test(line);
+    if (line === '' || skip) {
+      if (para.length > 0) break;
+      continue;
+    }
+    para.push(line);
+  }
+  return para.join(' ');
+}
+
+export interface AdrSplit {
+  plain: string | null;
+  builders: string | null;
+  description: string;
+}
+
+/**
+ * Split an ADR. A converted (plain-first) ADR has exactly one `## In plain words` line followed by one
+ * `## For builders` line; plain is the text between them, builders everything after. This is the same
+ * line-based rule as the format gate (apps/landing/tests/tdd/sprint-149-adr-format-gate.test.ts).
+ * Unconverted ADRs get plain/builders null. The description is the first plain paragraph (converted) or the
+ * first non-metadata paragraph (unconverted), with inline markdown stripped and capped at 200 characters.
+ */
+export function splitAdr(content: string): AdrSplit {
+  const lines = content.split('\n').map(l => l.replace(/\r$/, ''));
+  const plainAt = lines.findIndex(l => l.trim() === '## In plain words');
+  const buildersAt = lines.findIndex(l => l.trim() === '## For builders');
+  if (plainAt >= 0 && buildersAt > plainAt) {
+    const plainLines = lines.slice(plainAt + 1, buildersAt);
+    return {
+      plain: plainLines.join('\n').trim(),
+      builders: lines.slice(buildersAt + 1).join('\n').trim(),
+      description: truncateDescription(stripInlineMarkdown(firstParagraph(plainLines))),
+    };
+  }
+  return {
+    plain: null,
+    builders: null,
+    description: truncateDescription(stripInlineMarkdown(firstParagraph(lines))),
+  };
+}
+
 /** Extract ADR status from content (Status: accepted, etc.) */
 function extractAdrStatus(content: string): string {
   const match = content.match(/\*?\*?Status\*?\*?:\s*[^a-zA-Z]*(\w+)/i);
@@ -201,6 +272,8 @@ function generateConcepts() {
     title: string;
     status: string;
     description: string;
+    plain: string | null;
+    builders: string | null;
     filename: string;
   }> = [];
 
@@ -213,7 +286,7 @@ function generateConcepts() {
     const slug = file.replace('.md', '').toLowerCase();
     const title = extractTitle(content, file.replace('.md', ''));
     const status = extractAdrStatus(content);
-    const description = extractDescription(content);
+    const { plain, builders, description } = splitAdr(content);
 
     // Write individual concept file
     writeJson(path.join(OUT_DIR, 'concepts', `${slug}.json`), {
@@ -222,11 +295,13 @@ function generateConcepts() {
       title,
       status,
       description,
+      plain,
+      builders,
       content,
       filename: file,
     });
 
-    concepts.push({ slug, number, title, status, description, filename: file });
+    concepts.push({ slug, number, title, status, description, plain, builders, filename: file });
   }
 
   // Write concept index
@@ -698,4 +773,4 @@ function main() {
   console.log(`  Output: ${OUT_DIR}\n`);
 }
 
-main();
+if (require.main === module) main();

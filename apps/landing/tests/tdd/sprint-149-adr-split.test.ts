@@ -1,0 +1,93 @@
+/**
+ * Sprint 149 — generator split: plain-first ADRs yield `plain` / `builders`, every ADR gets a readable
+ * index description. The split is line-based and agrees with the format gate
+ * (sprint-149-adr-format-gate.test.ts): plain = text between `## In plain words` and `## For builders`.
+ */
+import * as fs from 'fs';
+import * as path from 'path';
+import { splitAdr } from '../../../../scripts/generate-docs';
+
+const ADR_DIR = path.resolve(__dirname, '..', '..', '..', '..', 'docs', 'adr');
+
+const CONVERTED = [
+  '# ADR-900: Sample Decision',
+  '',
+  '## In plain words',
+  '',
+  'We now **store** the _thing_ in `a place`, see [the guide](https://example.org/guide) for more.',
+  '',
+  'A second paragraph that is not part of the description.',
+  '',
+  '## For builders',
+  '',
+  '**Status**: Accepted',
+  '',
+  '### Context',
+  '',
+  'Technical body.',
+  '',
+].join('\n');
+
+describe('splitAdr', () => {
+  it('splits a converted ADR into plain, builders and a stripped description', () => {
+    const r = splitAdr(CONVERTED);
+    expect(r.plain).toBe(
+      'We now **store** the _thing_ in `a place`, see [the guide](https://example.org/guide) for more.\n\n' +
+        'A second paragraph that is not part of the description.',
+    );
+    expect(r.builders).toBe('**Status**: Accepted\n\n### Context\n\nTechnical body.');
+    expect(r.description).toBe('We now store the thing in a place, see the guide for more.');
+  });
+
+  it('truncates a 230-character first paragraph to at most 200 characters at a word boundary with an ellipsis', () => {
+    const words: string[] = [];
+    while (words.join(' ').length < 230) words.push('wordy');
+    const para = words.join(' ').slice(0, 230).trim();
+    expect(para.length).toBeGreaterThan(200);
+    const doc = ['# ADR-901: Long', '', '## In plain words', '', para, '', '## For builders', '', 'x'].join('\n');
+    const d = splitAdr(doc).description;
+    expect(d.length).toBeLessThanOrEqual(200);
+    expect(d.endsWith('…')).toBe(true);
+    const body = d.slice(0, -1);
+    expect(body.endsWith(' ')).toBe(false);
+    expect(body.split(' ').every(w => w === 'wordy')).toBe(true);
+  });
+
+  it('gives an unconverted ADR plain null and a description from the first non-metadata paragraph', () => {
+    const doc = [
+      '# ADR-902: Old Style',
+      '',
+      '**Status**: Accepted',
+      '**Date**: 2026-01-01',
+      '',
+      '## Context',
+      '',
+      'The old context sentence that explains the problem.',
+      '',
+      '## Decision',
+      '',
+      'Do the thing.',
+    ].join('\n');
+    const r = splitAdr(doc);
+    expect(r.plain).toBeNull();
+    expect(r.builders).toBeNull();
+    expect(r.description).toBe('The old context sentence that explains the problem.');
+  });
+
+  it('never starts the description of the real ADR-083 with a bold metadata marker', () => {
+    const file = fs.readdirSync(ADR_DIR).find(f => f.startsWith('ADR-083'))!;
+    const content = fs.readFileSync(path.join(ADR_DIR, file), 'utf8');
+    const d = splitAdr(content).description;
+    expect(d.length).toBeGreaterThan(0);
+    expect(d.startsWith('**')).toBe(false);
+  });
+
+  it('splits the real ADR-107 the same way the format gate does', () => {
+    const file = fs.readdirSync(ADR_DIR).find(f => f.startsWith('ADR-107'))!;
+    const r = splitAdr(fs.readFileSync(path.join(ADR_DIR, file), 'utf8'));
+    expect(r.plain).toEqual(expect.any(String));
+    expect(r.builders).toEqual(expect.any(String));
+    expect(r.plain).not.toContain('## For builders');
+    expect(r.description.startsWith('**')).toBe(false);
+  });
+});
