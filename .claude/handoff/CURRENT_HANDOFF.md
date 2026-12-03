@@ -24,7 +24,7 @@ product PR.
 | **Active editor** | Claude, for these post-merge records only. The maintainer picks who plans the next sprint |
 | **Reviewer role** | The non-author agent reviews the next sprint's plan and PR |
 | **Owned paths** | `.claude/handoff/`, `docs/BUGS.md`, status wording in `services/social-graph-service/CONTEXT.md` |
-| **Shared resources needed** | None held. The version is 11.121.0 on master; the next one is the maintainer's to allocate. No demo-data, dependency or ADR allocation is open |
+| **Shared resources needed** | **v11.122.0** is allocated to the next product PR (maintainer, 2026-12-03); bump it in that PR, and re-derive it from `origin/master` if anything merges first. **ADR-107** is the next available ADR number. While there is a single stream, the active agent takes the next available number. No demo-data or dependency work is open |
 
 The shared Windows checkout is on this branch. Its tree was clean at commit time.
 
@@ -57,13 +57,20 @@ redesign sprints merge?
 - **Decision (maintainer, 2026-12-03):** v11.121.0 was allocated before merge; BUG-113 is deferred, not fixed.
   The admin merge of #345 was authorized and Claude ran it.
 - **Decision (maintainer, 2026-12-03):** Claude runs the post-merge actions, with the records on this branch.
-- **Open, security-relevant: BUG-112.** RLS is off on live `auth.user_invitations`, although ledgered migration 009
-  enables it. Cause and impact are unverified, and it needs triage before anyone relies on that table's isolation.
+- **Decision (maintainer, 2026-12-03):** Claude may delete the merged branches (done), triage BUG-112 (done) and
+  allocate the next version and ADR number. The maintainer's ADR rule: "use the next available number as there is
+  only a single stream now". The maintainer allocates again once a second stream starts (`.claude/handoff/README.md` →
+  *Parallel development rules*).
+- **Open, low: BUG-112 (triaged 2026-12-03).** Exactly the three migration-009 tables lack RLS and policies on
+  live. The likely cause is that 009's body rolled back on the runner's first pass while its ledger row committed.
+  Today's impact is none, because every demo service session connects as superuser `karmyq_prod` and bypasses
+  RLS everywhere. Restoring 009's policies as written would break invitation preview and acceptance under a
+  non-bypass role, so they need redesign alongside any move off the superuser role. See `docs/BUGS.md`.
 - **Open: BUG-114.** CI deploys cannot roll back code, because `ci.yml:448-449` resets the host before
   `deploy.sh:62` records its rollback point. Until it is fixed, treat "rollback on failure" as unavailable.
 - **Open, low: BUG-113** (member-state sign-in link) and BUG-109's untriaged severity.
-- **Not authorized:** deleting branches (`agent/codex/next-product` and `claude/optimistic-goodall-qjrl1y` remain
-  on origin; auto-delete is off), demo-data operations, dependency work, version or ADR allocation.
+- **Not authorized:** demo-data operations (each needs its own yes), dependency work, any live RLS or role
+  change.
 
 ## Verification references
 
@@ -73,6 +80,11 @@ redesign sprints merge?
   concluded success with 14/14 jobs, including Deploy to Demo (observed 2026-12-03).
 - After #346: 0 open critical/high CodeQL alerts on master and 0 open Dependabot alerts (observed 2026-12-03).
 - State reconciled 2026-12-03: `origin/master` is `d800110c`, and `gh pr list` showed no open PRs.
+- **Branches deleted 2026-12-03:** `agent/codex/next-product` (origin and local, at `b2980efb`, #345's merged head)
+  and `claude/optimistic-goodall-qjrl1y` (origin, at `75ff462e`, #346's merged head). No open PR used either.
+- **BUG-112 triage:** one read-only, rolled-back catalog and `pg_stat_activity` query as `karmyq_prod`
+  (2026-12-03); results are summarized in `docs/BUGS.md`. ADR-107 was confirmed absent from every
+  branch and from history before allocation.
 
 ⚠️ GitHub status goes stale. Re-derive PR and deploy state before trusting anything above.
 
@@ -81,4 +93,5 @@ redesign sprints merge?
 For the maintainer, then the planning agent: "Read CLAUDE.md and `.claude/handoff/CURRENT_HANDOFF.md`. Run
 `git status -sb` and `git fetch origin`; reuse `agent/claude/sprint-149-planning` (it carries the Sprint 148
 post-merge records). Confirm which sprint is next from the 2026-12-03 entries in `docs/IDEAS.md` and who plans it,
-then run `/sprint-planning`. No version, ADR, dependency or demo-data allocation is held."
+then run `/sprint-planning`. The next product PR is v11.122.0, and the next ADR is ADR-107 (single-stream rule:
+take the next available number). No dependency or demo-data allocation is held."

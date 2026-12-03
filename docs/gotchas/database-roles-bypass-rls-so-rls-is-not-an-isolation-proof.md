@@ -11,9 +11,12 @@ entirely. A test asserting that RLS hides another community's rows therefore can
   PR #338's CI integration log (run 43513192874, 2026-11-13) printed
   `{ current_user: 'karmyq_test', rolsuper: true, rolbypassrls: true }`.
 - **Services by default**: `.env.example` connects as `karmyq_user`, the `POSTGRES_USER` of
-  `infrastructure/docker/docker-compose.yml`, which is also the image's superuser. The live demo's
-  `DATABASE_URL` is supplied by the environment, so its role's flags are **UNVERIFIED**. Measure
-  them; don't infer them.
+  `infrastructure/docker/docker-compose.yml`, which is also the image's superuser.
+- **Live demo (measured 2026-12-03, BUG-112 triage)**: every service session connects as
+  `karmyq_prod`, with `rolsuper` and `rolbypassrls` both true (6 sessions from 5 client addresses in
+  `pg_stat_activity`). RLS is enforced on no table for demo app traffic. The demo also has a
+  non-superuser login role, `karmyq`, which no service session used. Re-measure after any
+  `DATABASE_URL` change; don't infer it.
 - **Context setting**: `dbContextMiddleware` (`packages/shared/middleware/dbContext.ts`) calls
   `set_config(..., true)` through a separate `pool.query`. A transaction-local setting does not
   reach the route's later queries on other pooled connections, so even a role subject to RLS would

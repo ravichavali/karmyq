@@ -3062,14 +3062,44 @@ integration test, not live.
 
 ---
 
-## BUG-112 · [2026-12-03] · open
+## BUG-112 · [2026-12-03] · open · triaged 2026-12-03 · low severity
 
 Maintainer-authorized read-only demo catalog snapshot, supplied by Claude: RLS is off for
 `auth.user_invitations` on live database `karmyq_prod` at master `d00212f8`, although
 `009_social_graph.sql` enables it and is in the live migration ledger. The snapshot's migration
-role is superuser `karmyq_prod`. Cause and broader service impact are UNVERIFIED; this mismatch
-predates Sprint 148 deployment and is out of scope for its invitation-code migration. Capture only;
-no live RLS change, investigation or repair was performed by Codex.
+role is superuser `karmyq_prod`. This mismatch predates Sprint 148 deployment and is out of scope for
+its invitation-code migration.
+
+**Triage (2026-12-03, Claude, maintainer-authorized).** The live facts come from one read-only, rolled-back
+catalog query as `karmyq_prod`; no row data was read and nothing was changed.
+
+- **Scope: exactly the three tables migration 009 creates.** `init.sql` enables RLS on 24 tables; live has it
+  on 21. The three missing are `auth.user_invitations`, `auth.social_distances` and `auth.inviter_stats`, and
+  none of them has any policy live. No live table has policies with RLS off.
+- **Likely cause (inferred, consistent with every observation; there are no logs from the time).** The
+  `init.sql` of 2026-02-13 (`a1eaa469`) created these tables and their indexes with no RLS. The migration
+  runner's first demo pass recorded `009_social_graph.sql` as applied at 2026-02-14 04:55:40. Its `run_psql`
+  then had no `ON_ERROR_STOP` (`git show a1eaa469:scripts/apply-migrations.sh`, lines 32-38), and 009 carries its own top-level
+  `BEGIN;`/`COMMIT;`. Its `CREATE INDEX idx_invitations_inviter` has no `IF NOT EXISTS`, so it would fail on
+  the existing index and abort the transaction. The file's own `COMMIT` then rolls the whole body back, and the
+  runner's ledger insert after it commits alone, as `docs/gotchas/migration-appliers-disagree-on-transaction-wrapping.md` describes.
+  Result: 009 is in the ledger, but its RLS and policies never applied.
+- **Impact today: none observable.** Every service session connects as `karmyq_prod`, which is superuser with
+  `bypassrls` (6 sessions from 5 client addresses), so RLS is enforced on no table for app traffic on the demo
+  ([gotcha](gotchas/database-roles-bypass-rls-so-rls-is-not-an-isolation-proof.md)). The invitation queries carry explicit
+  predicates: by code (`services/social-graph-service/src/index.ts:82`,
+  `src/services/invitationAcceptance.ts:87`) or by inviter/invitee plus community (`src/routes/invitations.ts:95`, `:111`).
+- **Latent trap.** Restoring 009's policies as written would break invitations under any role RLS applies to.
+  Preview runs with no user context, and `current_setting('app.current_user_id')` without `missing_ok` raises.
+  The select policy only shows invitations in communities the caller already belongs to, which hides an
+  invitee's own invitation from acceptance. `src/services/pathComputation.ts:362` reads the whole invitation graph.
+- **Wider risk, not checked.** Other migrations ledgered in the same 2026-02-14 first pass that carry their own
+  `BEGIN`/`COMMIT` could also be recorded but not applied. A schema-only diff of live against `init.sql`
+  would find any.
+
+**Recommendation (not done).** Do not enable RLS on live as a one-off. Decide these tables' policy design
+together with moving services off a superuser role, then repair through a migration. Add a live schema drift
+check so a ledgered-but-unapplied migration is caught.
 
 ---
 

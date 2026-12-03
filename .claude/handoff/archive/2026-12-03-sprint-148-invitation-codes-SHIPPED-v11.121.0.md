@@ -38,8 +38,8 @@ This post-merge record supersedes all pending/open status text in the historical
 
 ## Remaining candidates
 
-- **BUG-112** (open, untriaged): RLS is off on live `auth.user_invitations`. The superuser snapshot cannot show
-  isolation.
+- **BUG-112** (open, triaged low on 2026-12-03 after this record): RLS and policies are missing on live for
+  the three migration-009 tables. Demo services connect as a superuser, so nothing changes today; see `docs/BUGS.md`.
 - **BUG-113** (open, low): the member-state "Sign in again" link still returns to the invitation.
 - **BUG-114** (open): CI deploys cannot roll back code; the rollback point is always the new commit.
 - Deferred minor: a repeated same-name/year UUID uniqueness smoke sample.
