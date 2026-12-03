@@ -1336,3 +1336,75 @@ Accepted cost: the current graph defects (unreadable labels, invisible "you" rin
 until sprint 5. Accessibility rules from sprint 1 apply to the redesign from day one.
 
 ---
+
+## [2026-12-03] ux — Critical review and redesign of karmyq.org (and the app's visual system)
+
+Maintainer: there are minor cosmetic issues across the site as well; a thorough, critical review and redesign of
+karmyq.org makes sense. Accessibility for all is the governing principle.
+
+Evidence found so far (2026-12-03):
+- **The main muted text colour fails accessibility.** `--color-text-muted` `#b48455` on the `#faf8f3` surface is
+  3.10:1, and `--color-text-subtle` `#c19a6f` is 2.44:1 (`apps/frontend/src/styles/globals.css:37-38`). WCAG AA needs
+  4.5:1 for body text. Muted text is used for subtitles, descriptions and helper copy across the app, so this is
+  site-wide, not a graph problem. (Body text `#5c3e30` is fine at 9.05:1.)
+- Off-brand one-offs seen in the graph audit (browser-blue slider, indigo toggle) suggest more of the same elsewhere.
+- The landing app (`apps/landing/`) has its own `globals.css` (43 `--color` definitions) separate from the frontend's.
+  Two token sets can drift.
+
+Scope to decide in planning:
+- **Review:** every karmyq.org page plus the main app surfaces, desktop and phone, against a checklist: contrast,
+  type scale, spacing rhythm, component consistency, empty and error states, copy readability, keyboard and
+  screen-reader use. Output is a findings gallery like the graph audit.
+- **Redesign:** one shared design-token set for the landing site and the app (likely in `packages/shared` or a new
+  package), accessible colour pairs by construction, then a page-by-page refresh of karmyq.org.
+
+---
+
+## [2026-12-03] architecture — Community skins: let communities make their space look like theirs
+
+Maintainer: make the app skinnable with relative ease, so communities can make their community look the way they want.
+
+What exists:
+- Semantic tokens already exist: Tailwind v4 `@theme` in `apps/frontend/src/styles/globals.css` (`--color-primary`,
+  `--color-accent`, `--color-surface`, `--color-text`, …). Swapping these CSS variables is the natural skin mechanism.
+- **The blocker:** about 782 hard-coded palette classes (`text-gray-500`, `bg-indigo-600`, …) across 103 frontend
+  files bypass the tokens, and 23 distinct hex colours sit in TS/TSX (e.g. the graph palette in
+  `graphVisualEncoding.ts`). A skin can't reach any of those. Converting them to semantic tokens is the prerequisite.
+- A community configuration system already exists (migration `011_community_configuration_system.sql`, community
+  config templates in the frontend), which is a likely home for a community's skin choice.
+
+Design ideas and guardrails:
+- **Skins set tokens, not CSS.** A community picks or adjusts a small set of tokens (primary, accent, surface, a
+  heading font from a vetted list, maybe a banner image). The app derives the rest.
+- **Accessibility can't be skinned away.** Every skin is validated: text/background pairs must pass AA, and failing
+  choices are refused or auto-adjusted. Graph encodings (fading, "you") keep meaning under any skin.
+- **Scope of a skin:** the community's own pages (home, people, graph tab), not the person's whole app. A member of
+  three communities sees each in its own colours, with Karmyq's frame (nav, account, safety UI) unchanged so
+  people always know where they are, and a lookalike skin can't impersonate system UI.
+- **Who decides:** a steward action, logged like other config changes; possibly a governance proposal for big changes.
+- **Starter skins:** a few ready-made, accessible presets so most communities never touch a colour picker.
+- Mobile (`apps/mobile`) needs the same token source to follow.
+
+---
+
+## [2026-12-03] open-question — Where the karmyq.org redesign and community skins fit in the sequence
+
+Proposed (not yet confirmed) update to the five-sprint order above:
+
+1. Plain-language ADRs
+2. Knowledge graph Sprint A
+3. Knowledge graph Sprint B
+4. Knowledge graph Sprint C
+5. **Site review + shared design tokens.** Review karmyq.org and the app; fix the muted-text contrast; one token set for
+   landing and app; convert hard-coded palette classes to tokens.
+6. **karmyq.org redesign** on the new tokens.
+7. **Community skins.** Possible only after sprint 5's token conversion; the steward UI and validation.
+8. **Belonging-graph redesign (still last).** It uses the tokens, so graphs follow community skins, and it inherits the
+   accessibility rules.
+
+Open questions:
+- Is the muted-text contrast fix (a few lines in `globals.css`, site-wide accessibility) too important to wait for
+  sprint 5?
+- Do sprints 5 and 6 merge into one?
+
+---
