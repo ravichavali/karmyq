@@ -98,3 +98,31 @@ describe('conceptIndexEntry', () => {
     expect(conceptIndexEntry(entry)).toEqual({ slug: 'adr-900', number: '900', title: 'T', status: 'accepted', description: 'D', filename: 'f.md' });
   });
 });
+
+describe('splitAdr description of unconverted ADRs', () => {
+  const doc = (body: string[]) => ['# ADR-903: Shape', '', ...body].join('\n');
+
+  it('skips a horizontal rule before the Context', () => {
+    const r = splitAdr(doc(['**Status**: Accepted', '**Date**: 2026-01-01', '', '---', '', '## Context', '', 'Real context text.']));
+    expect(r.description).toBe('Real context text.');
+  });
+
+  it('skips a blockquote amendment note before the Context', () => {
+    const r = splitAdr(doc(['**Status**: Accepted', '', '> **Amended by ADR-082:** the thing changed,', '> and so on.', '', '## Context', '', 'Real context text.']));
+    expect(r.description).toBe('Real context text.');
+  });
+
+  it('treats a wrapped metadata line and its continuation as one metadata paragraph', () => {
+    const r = splitAdr(doc(['**Date**: 2026-08-07', '**Related**: [ADR-087](ADR-087.md) ·', '[ADR-092](ADR-092.md) · Sprint 123', '', '## Context', '', 'Real context text.']));
+    expect(r.description).toBe('Real context text.');
+  });
+
+  it('gives every real ADR a readable description', () => {
+    const files = fs.readdirSync(ADR_DIR).filter(f => f.startsWith('ADR-') && f.endsWith('.md'));
+    expect(files.length).toBeGreaterThan(100);
+    const bad = files
+      .map(f => ({ f, d: splitAdr(fs.readFileSync(path.join(ADR_DIR, f), 'utf8')).description }))
+      .filter(({ d }) => d === '---' || d.startsWith('>') || d.startsWith('**') || d.length < 30);
+    expect(bad).toEqual([]);
+  });
+});

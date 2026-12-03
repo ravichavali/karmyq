@@ -77,19 +77,29 @@ function truncateDescription(text: string): string {
   return base.replace(/[\s,;:.-]+$/, '') + '…';
 }
 
-/** First paragraph (blank-line separated) of `lines` that is not a heading or a `**Key**:` metadata line. */
+/**
+ * First prose paragraph of \`lines\`. Skipped: headings, horizontal rules (\`---\`, \`***\`, \`___\`), blockquote
+ * paragraphs (amendment notes), and metadata paragraphs - one whose first line is \`**Key**:\`, with all its
+ * wrapped continuation lines up to the next blank line. Headings and rules also end a paragraph.
+ */
 function firstParagraph(lines: string[]): string {
-  const para: string[] = [];
+  let para: string[] = [];
+  const usable = (): boolean => {
+    if (para.length === 0) return false;
+    const first = para[0];
+    return !first.startsWith('>') && !/^\*\*[^*]+\*\*\s*:/.test(first);
+  };
   for (const raw of lines) {
     const line = raw.trim();
-    const skip = line.startsWith('#') || /^\*\*[^*]+\*\*\s*:/.test(line);
-    if (line === '' || skip) {
-      if (para.length > 0) break;
+    const separator = line === '' || line.startsWith('#') || /^([-*_])(\s*\1){2,}$/.test(line);
+    if (separator) {
+      if (usable()) return para.join(' ');
+      para = [];
       continue;
     }
     para.push(line);
   }
-  return para.join(' ');
+  return usable() ? para.join(' ') : '';
 }
 
 export interface AdrSplit {

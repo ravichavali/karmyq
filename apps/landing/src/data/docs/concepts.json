@@ -77,7 +77,7 @@
       "number": "010",
       "title": "ADR-010: JWT-Based Multi-Community Authentication",
       "status": "accepted",
-      "description": "live membership (communities.members); the communities claim is a hint only. The Authorization Pattern below and the \"no database lookup per request\" consequence no longer hold for authorization…",
+      "description": "Users need to belong to multiple communities with a single account. We needed an authentication system that supports: - Single sign-on across all communities - Different roles per community (admin…",
       "filename": "ADR-010-jwt-multi-community-auth.md"
     },
     {
@@ -189,7 +189,7 @@
       "number": "024",
       "title": "ADR-024: Synthetic User Simulation for Demo Environment",
       "status": "implemented",
-      "description": "> Sprint 117 amendment (2026-07-02). The purely-continuous, purely-additive model below is > superseded by a hybrid: a deterministic, age-aware curated baseline established by a single > guarded…",
+      "description": "Currently, production seeding creates static demo data (2000 users, 200 communities, historical requests/matches). While this provides initial data, it lacks the dynamic, living quality of a real…",
       "filename": "ADR-024-synthetic-user-simulation.md"
     },
     {
@@ -213,7 +213,7 @@
       "number": "029",
       "title": "ADR-029: Test-Driven Development (TDD) Framework",
       "status": "implemented",
-      "description": "---",
+      "description": "The project had issues with testing and CI/CD: - Tests were frequently skipped due to failures - No clear separation between unit tests, integration tests, and work-in-progress tests - Integration…",
       "filename": "ADR-029-tdd-test-framework.md"
     },
     {
@@ -221,7 +221,7 @@
       "number": "030",
       "title": "ADR-030: Community Configuration System (Phase 1)",
       "status": "accepted",
-      "description": "---",
+      "description": "Karmyq communities are \"digital villages\" (max 150 members) that coordinate non-monetary exchanges. Different communities have different values, trust models, and coordination patterns. We need a…",
       "filename": "ADR-030-community-configuration-system.md"
     },
     {
@@ -229,7 +229,7 @@
       "number": "031",
       "title": "ADR-031: Unified Trust-Scored Feed & Community Specialization",
       "status": "accepted",
-      "description": "> Amended by ADR-082 (Sprint 112): the requester's > exact reputation (\"requester trust\") is removed from feed ranking — no longer read or scored, > feed_weight_requester_trust is not…",
+      "description": "Karmyq v9.0 shipped a polymorphic request system, curated feed with match scoring, community configuration, and trust path computation. These subsystems work individually but are not connected — the…",
       "filename": "ADR-031-unified-trust-scored-feed.md"
     },
     {
@@ -237,7 +237,7 @@
       "number": "032",
       "title": "ADR-032: Server-Driven UI - Database-Driven Request Type Schemas",
       "status": "accepted",
-      "description": "---",
+      "description": "Currently, adding a new request type (e.g., \"dog walking\", \"tutoring\") requires: 1. Backend Zod schema changes (code) 2. UI schema changes (code) 3. Frontend form changes (Next.js) 4. Mobile app…",
       "filename": "ADR-032-server-driven-ui-dynamic-schemas.md"
     },
     {
@@ -245,7 +245,7 @@
       "number": "033",
       "title": "ADR-033: Offer Fulfillment Workflow",
       "status": "proposed",
-      "description": "---",
+      "description": "Karmyq's current match lifecycle ends at matched status — both parties know a match was accepted, but there is no structured guidance for what happens next. For time-sensitive requests (rides, tool…",
       "filename": "ADR-033-offer-fulfillment-workflow.md"
     },
     {
@@ -261,7 +261,7 @@
       "number": "035",
       "title": "ADR-035: Karma Allocation Strategy and Trust Score Abstraction",
       "status": "implemented",
-      "description": "---",
+      "description": "The reputation system had two related problems:",
       "filename": "ADR-035-karma-allocation-trust-score-strategy.md"
     },
     {
@@ -277,7 +277,7 @@
       "number": "037",
       "title": "ADR-037: Multi-Signal Trust Score — Bonding Capital, Bridging Capital, and Community-Configurable Floors",
       "status": "implemented",
-      "description": "---",
+      "description": "Three clarifications to how this model is fed. The formula itself is unchanged.",
       "filename": "ADR-037-multi-signal-trust-score.md"
     },
     {
@@ -285,7 +285,7 @@
       "number": "038",
       "title": "ADR-038: Cross-Community Trust — Carry Model with Community-Configurable Decay",
       "status": "implemented",
-      "description": "---",
+      "description": "Trust scores in Karmyq are computed per-community. A user joining a new community starts with a score of 0 and must earn trust from scratch. This creates two problems:",
       "filename": "ADR-038-cross-community-trust.md"
     },
     {
@@ -293,7 +293,7 @@
       "number": "039",
       "title": "ADR-039: Trust Score Decay Consistency — Time-Weighted Signals",
       "status": "implemented",
-      "description": "---",
+      "description": "ADR-011 established a 6-month half-life exponential decay on karma points, correctly recognizing that old activity should matter less over time. getUserKarmaWithDecay() implements this.",
       "filename": "ADR-039-trust-score-decay-consistency.md"
     },
     {
@@ -301,7 +301,7 @@
       "number": "040",
       "title": "ADR-040: Community Trust Score",
       "status": "implemented",
-      "description": "---",
+      "description": "Karmyq computes trust scores for individual users (ADR-037), but communities themselves have no trust signal. A user considering whether to post a request in a new community — or whether to trust an…",
       "filename": "ADR-040-community-trust-score.md"
     },
     {
@@ -309,7 +309,7 @@
       "number": "041",
       "title": "ADR-041: Two-Layer Mutual Aid + Professional Services",
       "status": "accepted",
-      "description": "> Note (Sprint 125, 2026-08-17) — narrowed by ADR-095, NOT superseded. > Two clauses below have moved: > - \"Publicly visible\" is now \"visible to any authenticated user.\" The directory routes require…",
+      "description": "Karmyq is a mutual aid platform built on a gift economy: karma, reciprocity, community scoping. But real neighborhoods also contain people who do provide services for pay — rickshaw operators…",
       "filename": "ADR-041-two-layer-mutual-aid-services.md"
     },
     {
@@ -317,7 +317,7 @@
       "number": "042",
       "title": "ADR-042: Provider Trust Score",
       "status": "implemented",
-      "description": "---",
+      "description": "Layer 2 providers (ADR-041) need a trust signal that is: - Visible to anyone considering hiring the provider - Based on direct service experience, not community relationships - Separate from ADR-037…",
       "filename": "ADR-042-provider-trust-score.md"
     },
     {
@@ -325,7 +325,7 @@
       "number": "043",
       "title": "ADR-043: Three-Score Model — Karma, Personal Trust, and Provider Trust",
       "status": "implemented",
-      "description": "---",
+      "description": "Karmyq users accumulate three distinct reputation signals as they participate on the platform:",
       "filename": "ADR-043-three-score-model.md"
     },
     {
@@ -333,7 +333,7 @@
       "number": "044",
       "title": "ADR-044: Community Trust Model Questionnaire",
       "status": "implemented",
-      "description": "---",
+      "description": "Community configuration has 17+ abstract numeric fields (trust_depth_weight: 0.6, karma_split_helper: 80, karma_decay_half_life_days: 90, etc.). Founders found these numbers difficult to reason…",
       "filename": "ADR-044-community-trust-questionnaire.md"
     },
     {
@@ -341,7 +341,7 @@
       "number": "045",
       "title": "ADR-045: Network Cohesion Score",
       "status": "implemented",
-      "description": "---",
+      "description": "ADR-040 introduced a Community Trust Score measuring member quality and bonding/bridging social capital rates. That model captures who the members are and whether help gets completed, but it does…",
       "filename": "ADR-045-network-cohesion-score.md"
     },
     {
@@ -365,7 +365,7 @@
       "number": "048",
       "title": "ADR-048: Feed Ranking v2 — 7-Signal Formula + Interaction Logging",
       "status": "implemented",
-      "description": "> Amended by ADR-082 (Sprint 112): the 7-signal > formula's \"requester trust\" signal is removed from outward-affecting feed ranking (it let another > member's exact reputation be reconstructed from…",
+      "description": "Sprint 43 extends ADR-031's 4-signal feed scoring with 3 additional signals: requester trust score, prior interaction history, and request recency. It also introduces a requests.feed_events table to…",
       "filename": "ADR-048-feed-ranking-v2.md"
     },
     {
@@ -405,7 +405,7 @@
       "number": "053",
       "title": "ADR-053: Feed Design Philosophy",
       "status": "accepted",
-      "description": "---",
+      "description": "Karmyq has two types of feeds: the community Browse feed (where members find open requests) and the dashboard Active tab (where members track their commitments). Both need design principles grounded…",
       "filename": "ADR-053-feed-design-philosophy.md"
     },
     {
@@ -413,7 +413,7 @@
       "number": "054",
       "title": "ADR-054: Trust Graph Architecture",
       "status": "implemented",
-      "description": "---",
+      "description": "The platform previously used karma as a proxy for trust in path computation. Karma measures what a user has done globally; it does not capture the bond between two specific people. The…",
       "filename": "ADR-054-trust-graph-architecture.md"
     },
     {
@@ -421,7 +421,7 @@
       "number": "055",
       "title": "ADR-055: Trust-Based Governance Architecture",
       "status": "implemented",
-      "description": "---",
+      "description": "The maintainer selected equal votes over trust-qualified or trust-weighted ratification. New nominations use max(3, ceil(E / 5)), where E is the active membership excluding the nominee at creation…",
       "filename": "ADR-055-trust-governance-architecture.md"
     },
     {
@@ -429,7 +429,7 @@
       "number": "056",
       "title": "ADR-056: Intrinsic Trust Decay (Interaction Half-Life)",
       "status": "implemented",
-      "description": "---",
+      "description": "Trust edges in Karmyq encode the strength of the relationship between two members. Prior to this ADR, raw_weight was a static snapshot — a cumulative score that never changed after being set. This…",
       "filename": "ADR-056-intrinsic-trust-decay.md"
     },
     {
@@ -437,7 +437,7 @@
       "number": "057",
       "title": "ADR-057: Community Fission Mechanism",
       "status": "implemented",
-      "description": "---",
+      "description": "Communities following Dunbar's Number (~150 members) become dysfunctional as they grow. Social cohesion degrades, trust becomes diluted across too many relationships, and the mutual-aid promise…",
       "filename": "ADR-057-fission-mechanism.md"
     },
     {
@@ -453,7 +453,7 @@
       "number": "059",
       "title": "ADR-059: Dependency Vulnerability Remediation + Blocking CI Security Gate",
       "status": "implemented",
-      "description": "---",
+      "description": "A routine audit surfaced 31 npm audit vulnerabilities (6 high, 25 moderate) across the single root package-lock.json (npm workspaces; no separate mobile lockfile), corresponding to ~13–25 open…",
       "filename": "ADR-059-dependency-security-gate.md"
     },
     {
@@ -461,7 +461,7 @@
       "number": "060",
       "title": "ADR-060: Code Scanning Remediation + Blocking CI Code-Scanning Gate",
       "status": "implemented",
-      "description": "---",
+      "description": "ADR-059 closed the dependency half of our security posture with a blocking npm audit gate. The code half — CodeQL static analysis — was running but advisory only: alerts accumulated on the Security…",
       "filename": "ADR-060-code-scanning-gate.md"
     },
     {
@@ -469,7 +469,7 @@
       "number": "061",
       "title": "ADR-061: Supply-Chain & Secrets Hardening",
       "status": "implemented",
-      "description": "---",
+      "description": "ADR-059 (dependency audit gate) and ADR-060 (code-scanning gate) close the known-vulnerability and static-analysis gaps. Neither addresses the supply-chain ingestion vector: the path by which a…",
       "filename": "ADR-061-supply-chain-and-secrets-hardening.md"
     },
     {
@@ -477,7 +477,7 @@
       "number": "062",
       "title": "ADR-062: Community Identity & Idempotent Creation",
       "status": "implemented",
-      "description": "---",
+      "description": "The demo database accumulated 707 communities across only ~23 distinct names (697 duplicates; \"PDX Service Providers Network\" appeared 78 times). 3,047 memberships and 1,410 request-links were…",
       "filename": "ADR-062-community-identity-idempotent-creation.md"
     },
     {
@@ -485,7 +485,7 @@
       "number": "063",
       "title": "ADR-063: Canonical Decayed Trust Metric & Unified Graph Visualization",
       "status": "implemented",
-      "description": "> Amended by ADR-083 (Sprint 115): the unified > single-renderer visualization is partially superseded — person graphs now render through > deterministic, context-specific renderers (ego orbits…",
+      "description": "Karmyq accumulated several trust-graph views that drifted apart on two axes:",
       "filename": "ADR-063-canonical-trust-metric-and-unified-graph.md"
     },
     {
@@ -629,7 +629,7 @@
       "number": "081",
       "title": "ADR-081: Belonging Graph System — One Engine, One Language, One Explorer",
       "status": "implemented",
-      "description": "> Superseded in part by ADR-082 (Sprint 112): the > graph-node numeric reputation contract here (nodes carrying trust_score/karma, even redacted to > zero for non-callers) is replaced by an…",
+      "description": "Karmyq's trust/belonging graphs are one of the platform's most important surfaces — the primary way the product tells a member's story: who they are, which communities they belong to, and how their…",
       "filename": "ADR-081-belonging-graph-system.md"
     },
     {
@@ -685,7 +685,7 @@
       "number": "088",
       "title": "ADR-088: Test-Tier Truthfulness",
       "status": "implemented",
-      "description": "Strategy), Sprint 122 PR 2 plan and spec",
+      "description": "A green test result is only useful if it is evidence that the current code was actually exercised. Four independent mechanisms in the repository let a green result be produced without that evidence…",
       "filename": "ADR-088-test-tier-truthfulness.md"
     },
     {
@@ -701,7 +701,7 @@
       "number": "090",
       "title": "ADR-090: The Container Runtime Floor Is Node 24, and It Is Enforced",
       "status": "implemented",
-      "description": "ADR-059 (Dependency Security Gate), ADR-088 (Test-Tier Truthfulness), Sprint 122 PR 5",
+      "description": "Dependabot #169 proposed redis (node-redis) 4.7.1 → 6.2.0. node-redis 6 declares engines.node: \">= 20.0.0\". Every backend Dockerfile built and ran on node:18-alpine, and root package.json declared…",
       "filename": "ADR-090-container-runtime-floor.md"
     },
     {
@@ -709,7 +709,7 @@
       "number": "091",
       "title": "ADR-091: Verification Before Assertion — the Sprint 122 review-loop retrospective",
       "status": "implemented",
-      "description": "---",
+      "description": "At the end of Sprint 122's PR 4, the maintainer flagged that the correction cycles were too expensive and asked for the review loop to be examined once the sprint closed, with data rather than…",
       "filename": "ADR-091-verification-before-assertion.md"
     },
     {
@@ -717,7 +717,7 @@
       "number": "092",
       "title": "ADR-092: AGPL-3.0-or-later, and the Manifesto Audit That Produced It",
       "status": "implemented",
-      "description": "ADR-082 · ADR-091 · ADR-093 · Sprint 123",
+      "description": "Karmyq's public manifesto at karmyq.org makes a specific promise: \"Every line of code is public. Fork it, improve it, make it yours. The infrastructure for cooperation should belong to everyone —…",
       "filename": "ADR-092-agpl-licensing-and-manifesto-audit.md"
     },
     {
@@ -725,7 +725,7 @@
       "number": "093",
       "title": "ADR-093: The `federation` Schema Is Reserved, Not Live",
       "status": "implemented",
-      "description": "ADR-092 · Sprint 123",
+      "description": "CLAUDE.md told every agent the database has 13 schemas. It has twelve live ones and one fossil.",
       "filename": "ADR-093-federation-schema-reserved.md"
     },
     {
@@ -733,7 +733,7 @@
       "number": "094",
       "title": "ADR-094: Generalized Exemption Registries",
       "status": "implemented",
-      "description": "ADR-088 · BUG-035 · Sprint 124",
+      "description": "A gate that has no honest way to record a reviewed exception eventually becomes noise. The dependency-audit gate first exposed this problem when a high-severity image-size advisory had no published…",
       "filename": "ADR-094-generalized-exemption-registries.md"
     },
     {
@@ -741,7 +741,7 @@
       "number": "095",
       "title": "ADR-095: Authenticated Provider Directory and Reach-Gated Standing",
       "status": "accepted",
-      "description": "---",
+      "description": "Migration 022-provider-profiles.sql added three columns to communities.community_configs:",
       "filename": "ADR-095-authenticated-provider-directory-and-reach-gated-standing.md"
     },
     {
@@ -749,7 +749,7 @@
       "number": "096",
       "title": "ADR-096: Canonical Completed-Match Standing Projection",
       "status": "accepted",
-      "description": "---",
+      "description": "Personal standing is a projection of completed exchanges. Three separate code paths claimed to perform that projection, and all three disagreed.",
       "filename": "ADR-096-canonical-completed-match-standing-projection.md"
     },
     {
@@ -789,7 +789,7 @@
       "number": "101",
       "title": "ADR-101: Per-Consumer Event Queues",
       "status": "implemented",
-      "description": "ADR-100 (endorsement queue), BUG-060, BUG-066",
+      "description": "Before this decision, every service published to one Bull queue, karmyq-events, and three services (notification, reputation, social-graph) attached workers to it. Each worker registered only the…",
       "filename": "ADR-101-per-consumer-event-queues.md"
     },
     {
@@ -797,7 +797,7 @@
       "number": "102",
       "title": "ADR-102: Authorization Re-derives the Role from Live Membership",
       "status": "implemented",
-      "description": "ADR-064 (identity from the verified JWT, never the body), ADR-082 (live membership for disclosure), BUG-065, BUG-069, BUG-071",
+      "description": "ADR-010 put the caller's communities and roles in the JWT (communities: [{ id, name, role }]) so a gate could authorize \"with no database lookup per request\". The claim is written at login and…",
       "filename": "ADR-102-live-membership-authorization.md"
     },
     {
@@ -805,7 +805,7 @@
       "number": "103",
       "title": "ADR-103: Listings Trust the Authenticated Caller, \"All\" Is an Explicit Status, and a Security Fix Must Not Switch On Dormant Simulation",
       "status": "proposed",
-      "description": "ADR-102 (authorization re-derives membership live), ADR-055 (governance nomination and ratification), ADR-074 (response envelope), BUG-097 (Sprint 139 offer expiry scoping)",
+      "description": "Sprint 140 PR A changes three services at once, which CLAUDE.md says needs an ADR.",
       "filename": "ADR-103-authenticated-listings-and-simulation-containment.md"
     },
     {
@@ -813,7 +813,7 @@
       "number": "104",
       "title": "ADR-104: Agent Process Economy — Mechanical Checks Are Scripts, Judgment Runs Once per PR, and Context and Model Fit the Task",
       "status": "implemented",
-      "description": "ADR-088 (test-tier truthfulness), ADR-091 (verification before assertion), ADR-097 (repo-scoped operational knowledge)",
+      "description": "Most of this repository's changes are written and reviewed by coding agents, so the cost of the process is mostly the cost of agent sessions. Three costs were paid repeatedly without buying any…",
       "filename": "ADR-104-agent-process-economy.md"
     },
     {
@@ -821,7 +821,7 @@
       "number": "105",
       "title": "ADR-105: Platform Admin Is a Granted Role, Separate from Community Admin",
       "status": "implemented",
-      "description": "allocated 2026-11-12); Claude (implementation)",
+      "description": "Any authenticated user can create a community, and POST /communities makes the creator that community's admin. Three platform-wide surfaces admitted \"a live admin of any community\":",
       "filename": "ADR-105-platform-admin-role.md"
     },
     {
@@ -829,7 +829,7 @@
       "number": "106",
       "title": "ADR-106: Database-Owned Community Member Count",
       "status": "implemented",
-      "description": "2026-11-19); Claude (implementation)",
+      "description": "communities.communities.current_members is a cache of the number of active communities.members rows. People see it: the community hero shows \"N neighbours · room for M more\" and disables Join when…",
       "filename": "ADR-106-database-owned-member-count.md"
     },
     {
