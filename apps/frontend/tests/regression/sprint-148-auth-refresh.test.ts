@@ -9,7 +9,7 @@ const adapter = axios.defaults.adapter
 const clientAdapters: Array<{ value: any; original: any }> = []
 const A = { id: 'account-a', name: 'Account A', email: 'a@example.com', communities: [] }
 const B = { ...A, id: 'account-b', email: 'b@example.com' }
-const jwt = (id: string, communities: any[] = []) => `e30.${btoa(JSON.stringify({ userId: id, communities }))}.sig`
+const jwt = (id: string, communities: any[] = [], sessionMode?: string) => `e30.${btoa(JSON.stringify({ userId: id, communities, sessionMode }))}.sig`
 const refresh = () => {
   const fn = (client as any).refreshAuthSession
   expect(typeof fn).toBe('function') // Behavioral entry-point red, never an unresolved import.
@@ -102,3 +102,42 @@ it('changes login generation on account selection, preserves it on membership re
   session.setAuthSession({ token: jwt(B.id), refreshToken: 'refresh-b', user: B }); expect(get()).not.toBe(first)
   session.clearAuthSession(); expect(get()).toBeNull()
 })
+it('does not strand a demo visitor by refreshing or redirecting an expired demo read', async () => {
+  const demoToken = jwt(A.id, [], 'demo_read_only')
+  session.setAuthSession({ token: demoToken, user: A })
+  const original = client.api.get('/ordinary-demo-read').catch(error => error)
+  await waitFor(() => expect(calls).toHaveLength(1))
+  reply(calls[0], 401, { success: false, error: 'UNAUTHORIZED' })
+  expect(await original).toBeInstanceOf(Error)
+  expect(calls).toHaveLength(1); expect(localStorage.getItem('token')).toBe(demoToken)
+})
+it('keeps the refreshed session when replay fails with an ordinary server error', async () => {
+  const original = client.api.get('/ordinary-request').catch(error => error)
+  await waitFor(() => expect(calls).toHaveLength(1)); reply(calls[0], 401, { error: 'UNAUTHORIZED' })
+  await waitFor(() => expect(calls).toHaveLength(2))
+  reply(calls[1], 200, { token: jwt(A.id), refreshToken: 'rotated' })
+  await waitFor(() => expect(calls).toHaveLength(3)); reply(calls[2], 500, { error: 'INTERNAL_ERROR' })
+  expect((await original).response.status).toBe(500)
+  expect(localStorage.getItem('refreshToken')).toBe('rotated')
+})
+it('does not clear B when A automatic refresh fails after account switch', async () => {
+  const original = client.api.get('/ordinary-request').catch(error => error)
+  await waitFor(() => expect(calls).toHaveLength(1)); reply(calls[0], 401, { error: 'UNAUTHORIZED' })
+  await waitFor(() => expect(calls).toHaveLength(2))
+  session.setAuthSession({ token: jwt(B.id), refreshToken: 'refresh-b', user: B })
+  reply(calls[1], 401, { error: 'UNAUTHORIZED' }); expect(await original).toBeInstanceOf(Error)
+  expect(localStorage.getItem('refreshToken')).toBe('refresh-b'); expect(calls).toHaveLength(2)
+})
+it('rejects the old generation even when the same account signs in again', async () => {
+  const original = client.api.post('/ordinary-action').catch(error => error)
+  await waitFor(() => expect(calls).toHaveLength(1))
+  session.setAuthSession({ token: jwt(A.id), refreshToken: 'new-login', user: A })
+  reply(calls[0], 401, { error: 'UNAUTHORIZED' }); expect(await original).toBeInstanceOf(Error)
+  expect(calls).toHaveLength(1); expect(localStorage.getItem('refreshToken')).toBe('new-login')
+})
+it.each([{}, { token: 'invalid', refreshToken: 'r2' }, { token: jwt(A.id), refreshToken: '' }])(
+  'rejects malformed refresh payload before mutation: %j', async data => {
+    const before = { ...localStorage }; const pending = refresh().catch(error => error)
+    await waitFor(() => expect(calls).toHaveLength(1)); reply(calls[0], 200, data)
+    expect(await pending).toBeInstanceOf(Error); expect({ ...localStorage }).toEqual(before)
+  })

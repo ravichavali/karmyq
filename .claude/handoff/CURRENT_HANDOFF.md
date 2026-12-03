@@ -10,7 +10,7 @@ clarifications were committed as `22375077`. Task 1's five workspace TDD files n
 RED against the unchanged product code (`8d58a2a3`). Task 2 migration `f923e3ba` passed SQL/rollback/
 rehearsal proof and Actions regeneration; artifact commit is `08c2f27b`. Task 3 is implemented/verified
 and its route tests are promoted (`97b5b536`). Task 4 quotas are implemented/verified and promoted;
-Task 5 frontend refresh/recovery is next.
+Task 5 frontend refresh/recovery is implemented and verified; docs/integration are next.
 No PR is open.
 
 ## Ownership and base
@@ -33,7 +33,7 @@ No PR is open.
    [spec](../../docs/superpowers/specs/2026-12-02-sprint-148-invitation-codes-design.md),
    [plan](../../docs/superpowers/plans/2026-12-02-sprint-148-invitation-codes.md), this handoff and the source
    citations. Invoke `superpowers:executing-plans`; resume Task 2 after Task 1's expected-red checkpoint.
-   Maintainer authorized isolated throwaway DB work on the demo host for migration/root integration
+   Tasks 1–5 are complete; resume Task 6. Maintainer authorized isolated throwaway DB work on the demo host for migration/root integration
    tests; live application DBs remain excluded. Required maintainer catalog evidence still gates merge.
 4. Bundle checkpoint `25cbf41e` into the Sprint 148 PR. Describe the bundle in Summary and include #659's maintainer
    dismissal in **Security dismissals**; do not open a standalone docs PR or push master for these records.
@@ -41,7 +41,7 @@ No PR is open.
    checks pass. Re-read open master alerts after the merge, confirm the analysis SHA, and verify the pipeline's
    conclusion, complete job count and Deploy to Demo after any maintainer dismissal/rerun.
 
-**Next unchecked task**: Task 5 shared frontend refresh/session generation, invitation recovery and safe login return
+**Next unchecked task**: Task 6 source/landing joining docs, then Task 7 cross-workspace integration/contracts
 on this branch using `superpowers:executing-plans`. Technical review and frontend scope approval are complete.
 Checkpoint after at most three tasks and before a long suite/review; update task/status/SHA/evidence
 here, commit, and state what is pending. No disposable-host DB work without separate authorization.
@@ -55,7 +55,7 @@ here, commit, and state what is pending. No disposable-host DB work without sepa
 | Task 2 | Complete: migration `f923e3ba`; SQL RED 16 failed/3 passed then final cold **20/20 GREEN**. Real runner one→zero, legacy rows/stats and failed-DDL ledger rollback proven. Actual CI replay rejected E_DDL/E_CHECK_COUNT and accepted canonical zero-drift. ACL review finding RED→GREEN. Actions artifact evidence below |
 | Task 3 | Complete: trim-only boundaries, grouped outward errors with precise internal diagnostics, active community/inviter preview. Focused cold 113/113 GREEN; full service unit 12/12 and regression 349 passed/3 pre-existing todo across31 suites. Service tsc exit0. Sprint148 code tests explicitly promoted to regression; admission transaction unchanged |
 | Task 4 | Complete: separate pre-auth IP30/user10 quotas per15min; 10/10 cold HTTP/auth/real-store cases GREEN and promoted. Full service unit12/regression359 passed, 3 existing todo across32 regression suites; tsc exit0 |
-| Task 5 | Next: shared-flight token refresh, session-generation request binding, invitation recovery/account choice and safe login return; frontend TDD remains expected RED |
+| Task 5 | Complete: shared-flight refresh, session-generation request binding, explicit account choice/recovery, safe login return/log cleanup. Focused cold94/94 GREEN; frontend tsc exit0; installed Chrome verified actual valid/unsafe hard redirects, no auto-consumption and account-switch reload. Three tests explicitly promoted to regression |
 | Tasks 6–9 | Pending: source/landing docs, integration expansion and final branch gates |
 
 TDD evidence at source `22375077` plus these new test files: direct `npx jest --runTestsByPath ...
@@ -319,3 +319,18 @@ GitHub state reconciled on 2026-12-02: `git fetch origin` succeeded; `origin/mas
 `gh pr list` returned no open PRs. Initial clean branch head for this re-review response was `7ec7ebed`, four commits
 ahead of origin/master. Re-derive HEAD with `git rev-parse HEAD`; do not write this handoff's own final SHA
 inside itself. Host: Windows (`MSYS_NT-10.0-26300` via Git's `uname.exe`).
+
+Task 5 evidence (on `1c01e9e7` plus checkpoint code/tests): focused direct six-file Jest run,
+`--runInBand --no-cache`, **94/94** exit0; `npx tsc --noEmit` exit0. Three Sprint148 files explicitly
+promoted to `apps/frontend/tests/regression/`. Real Chrome/Playwright against local Next dev with
+mocked backend transport verified successful login hard-navigation to the preserved invitation,
+explicit identity confirmation/no auto-consumption, clear+reload account switching, and unsafe return
+fallback to dashboard. Browser diagnostics contained none of the sentinel secrets. This proves browser
+wiring, not a live service login. Local dev server stopped; generated AGENTS/next-env churn removed.
+
+Task 5 rulings: login/register/refresh are excluded from automatic401 recovery; demo reads preserve
+signup instead of logging out/redirecting. Account switching reloads the same invitation after clearing
+session/recovery to remount identity-caching providers. A new real-transport replay500 case reproduced
+an erroneous refresh-catch logout; catch now covers refresh only and preserves replay failures/session.
+Logs in ignored plan workspace: frontend-task5.json/log, frontend-types.log, login-browser.log and
+replay-red.log. No full-monorepo or CI-green claim at this checkpoint.

@@ -1,16 +1,7 @@
 import axios, { InternalAxiosRequestConfig } from 'axios'
 import { buildValidateInvitationUrl } from './socialGraphUrls'
 import { decodeJwtPayload } from './jwt'
-
-// Module-level refresh state — MUST be outside interceptor function body.
-// If declared inside, they reset on every request and the queue never works.
-let isRefreshing = false
-let pendingRequests: Array<(token: string) => void> = []
-
-function drainPendingRequests(newToken: string) {
-  pendingRequests.forEach(resolve => resolve(newToken))
-  pendingRequests = []
-}
+import { clearAuthSession, getAuthSessionGeneration, persistMembershipToken } from './session'
 
 const AUTH_API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001'
 const COMMUNITY_API_URL = process.env.NEXT_PUBLIC_COMMUNITY_API_URL || 'http://localhost:3002'
@@ -19,6 +10,64 @@ const REPUTATION_API_URL = process.env.NEXT_PUBLIC_REPUTATION_API_URL || 'http:/
 const NOTIFICATION_API_URL = process.env.NEXT_PUBLIC_NOTIFICATION_API_URL || 'http://localhost:3005'
 const MESSAGING_API_URL = process.env.NEXT_PUBLIC_MESSAGING_API_URL || 'http://localhost:3006'
 const SOCIAL_GRAPH_API_URL = process.env.NEXT_PUBLIC_SOCIAL_GRAPH_API_URL || 'http://localhost:3010'
+
+interface AuthIdentity { userId: string; generation: string; demo: boolean }
+interface SessionRequestConfig extends InternalAxiosRequestConfig { _authIdentity?: AuthIdentity | null; _retry?: boolean }
+interface RefreshedCommunity { id: string; name: string; role: string | null }
+interface RefreshedSession { token: string; userId: string; communities: RefreshedCommunity[] }
+let refreshFlight: { identity: AuthIdentity; promise: Promise<RefreshedSession> } | undefined
+
+function currentIdentity(): AuthIdentity | null {
+  if (typeof window === 'undefined') return null
+  const token = localStorage.getItem('token')
+  const payload = token ? decodeJwtPayload(token) : null
+  const generation = getAuthSessionGeneration()
+  if (!generation || typeof payload?.userId !== 'string') return null
+  return { userId: payload.userId, generation, demo: payload.sessionMode === 'demo_read_only' }
+}
+function sameIdentity(a: AuthIdentity | null | undefined, b: AuthIdentity | null | undefined): boolean {
+  return !!a && !!b && a.userId === b.userId && a.generation === b.generation && a.demo === b.demo
+}
+function refreshError(code: 'AUTH_SESSION_CHANGED' | 'AUTH_REFRESH_REQUIRED' | 'AUTH_REFRESH_INVALID'): Error & { code: string } {
+  return Object.assign(new Error(code === 'AUTH_SESSION_CHANGED' ? 'The selected account changed'
+    : code === 'AUTH_REFRESH_REQUIRED' ? 'Sign in again to refresh your session' : 'Could not refresh your session'), { code })
+}
+
+/** One refresh rotation per selected login, shared with automatic 401 handling. No navigation here. */
+export function refreshAuthSession(): Promise<RefreshedSession> {
+  const identity = currentIdentity()
+  const storedRefreshToken = typeof window !== 'undefined' ? localStorage.getItem('refreshToken') : null
+  if (!identity || identity.demo || !storedRefreshToken) return Promise.reject(refreshError('AUTH_REFRESH_REQUIRED'))
+  if (refreshFlight && sameIdentity(refreshFlight.identity, identity)) return refreshFlight.promise
+
+  const promise = (async () => {
+    const stored = localStorage.getItem('user')
+    let user: any
+    try { user = stored ? JSON.parse(stored) : null } catch { throw refreshError('AUTH_REFRESH_INVALID') }
+    if (user?.id !== identity.userId) throw refreshError('AUTH_REFRESH_INVALID')
+    // Raw axios avoids recursive refresh on a refresh-endpoint 401.
+    const response = await axios.post(`${AUTH_API_URL}/auth/refresh`, { refreshToken: storedRefreshToken })
+    const data = response.data?.data ?? response.data
+    const payload = typeof data?.token === 'string' ? decodeJwtPayload(data.token) : null
+    if (typeof data?.refreshToken !== 'string' || !data.refreshToken || payload?.userId !== identity.userId
+      || payload?.sessionMode === 'demo_read_only' || !Array.isArray(payload?.communities)
+      || !payload.communities.every((community: any) => typeof community?.id === 'string'
+        && typeof community?.name === 'string' && (typeof community?.role === 'string' || community?.role === null))) {
+      throw refreshError('AUTH_REFRESH_INVALID')
+    }
+    if (!sameIdentity(identity, currentIdentity()) || localStorage.getItem('refreshToken') !== storedRefreshToken) {
+      throw refreshError('AUTH_SESSION_CHANGED')
+    }
+    // Validate everything before any write; keep profile/identity fields from this selected account.
+    persistMembershipToken(data.token)
+    localStorage.setItem('refreshToken', data.refreshToken)
+    return { token: data.token, userId: identity.userId, communities: payload.communities }
+  })()
+  const flight = { identity, promise }
+  refreshFlight = flight
+  void promise.finally(() => { if (refreshFlight === flight) refreshFlight = undefined }).catch(() => {})
+  return promise
+}
 
 // Export API configuration
 export const API_CONFIG = {
@@ -37,6 +86,7 @@ function authInterceptor(config: InternalAxiosRequestConfig) {
     if (token) {
       config.headers.Authorization = `Bearer ${token}`
     }
+    ;(config as SessionRequestConfig)._authIdentity = currentIdentity()
   }
   return config
 }
@@ -112,51 +162,27 @@ const errorInterceptor = async (error: any) => {
   const url = error.config?.url || ''
   const isOptionalEndpoint = optionalEndpoints.some(ep => url.includes(ep))
 
-  if (error.response?.status === 401 && !error.config?._retry && !isOptionalEndpoint) {
+  const config = error.config as SessionRequestConfig | undefined
+  const originalIdentity = config?._authIdentity
+  const authEntry = /\/auth\/(login|register|refresh)(?:[?#]|$)/.test(url)
+  if (error.response?.status === 401 && config && !config._retry && !isOptionalEndpoint && !authEntry) {
     if (typeof window === 'undefined') return Promise.reject(error)
-
-    const storedRefreshToken = localStorage.getItem('refreshToken')
-    if (!storedRefreshToken) {
-      localStorage.removeItem('token')
-      localStorage.removeItem('user')
-      localStorage.removeItem('demoContext')
-      window.location.href = '/login'
-      return Promise.reject(error)
-    }
-
-    if (isRefreshing) {
-      return new Promise(resolve => {
-        pendingRequests.push((token: string) => {
-          error.config.headers.Authorization = `Bearer ${token}`
-          error.config._retry = true
-          resolve(axios(error.config))
-        })
-      })
-    }
-
-    error.config._retry = true
-    isRefreshing = true
-
+    // Bind the ORIGINAL dispatch, not whichever account exists when a delayed 401 arrives.
+    if (!sameIdentity(originalIdentity, currentIdentity()) || originalIdentity?.demo) return Promise.reject(error)
+    config._retry = true
+    let refreshed: RefreshedSession
     try {
-      const response = await axios.post(`${AUTH_API_URL}/auth/refresh`, {
-        refreshToken: storedRefreshToken,
-      })
-      const { token: newToken, refreshToken: newRefreshToken } = response.data.data ?? response.data
-      localStorage.setItem('token', newToken)
-      localStorage.setItem('refreshToken', newRefreshToken)
-      drainPendingRequests(newToken)
-      error.config.headers.Authorization = `Bearer ${newToken}`
-      return axios(error.config)
+      refreshed = await refreshAuthSession()
     } catch {
-      localStorage.removeItem('token')
-      localStorage.removeItem('refreshToken')
-      localStorage.removeItem('user')
-      localStorage.removeItem('demoContext')
-      window.location.href = '/login'
+      if (sameIdentity(originalIdentity, currentIdentity())) {
+        clearAuthSession()
+        window.location.href = '/login'
+      }
       return Promise.reject(error)
-    } finally {
-      isRefreshing = false
     }
+    if (!sameIdentity(originalIdentity, currentIdentity())) return Promise.reject(error)
+    config.headers.Authorization = `Bearer ${refreshed.token}`
+    return responseInterceptor(await axios(config))
   }
 
   if (error.response?.status === 401 && isOptionalEndpoint) {
@@ -912,10 +938,10 @@ export const socialGraphService = {
     }),
 
   validateInvitationCode: (invitationCode: string) =>
-    axios.get(buildValidateInvitationUrl(SOCIAL_GRAPH_API_URL, invitationCode)),
+    axios.get(buildValidateInvitationUrl(SOCIAL_GRAPH_API_URL, invitationCode.trim())),
 
   acceptInvitationCode: (invitationCode: string) =>
-    socialGraphApi.post('/invitations/accept', { invitation_code: invitationCode }),
+    socialGraphApi.post('/invitations/accept', { invitation_code: invitationCode.trim() }),
 
   getInvitations: (communityId?: string) =>
     socialGraphApi.get('/invitations', {
