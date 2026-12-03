@@ -1313,3 +1313,26 @@ Ideas:
   sprint before or after. Sequencing is the maintainer's call.
 
 ---
+
+## [2026-12-03] open-question — Sequence for the 2026-12-03 initiatives (maintainer-approved order)
+
+Five sprints, run one after another; each starts in a fresh chat with `/sprint-planning` after the previous one has
+merged and deployed:
+
+1. **Plain-language ADRs.** New `docs/adr/template.md` (plain words first, "For builders" after), the accessibility
+   writing rule for all published content, website shows the plain part by default. Rewrite first the ADRs the graph
+   redesign will revisit (ADR-054, ADR-063, ADR-081, ADR-083) and the most-read public ones.
+2. **Knowledge graph Sprint A.** Vocabularies, ontology, graph build, warn-only drift checks, and the three registry
+   fixes.
+3. **Knowledge graph Sprint B.** The `kg impact` query, `describes:` links on public pages, ADR tags. The same pass over
+   every ADR header adds plain-language summaries to the ADRs sprint 1 didn't rewrite.
+4. **Knowledge graph Sprint C.** Demo-story links, generated docs, shared metric definitions.
+5. **Belonging-graph redesign (last).** Quick fixes and the trust-scaffolding layer together. Going last means it
+   inherits: plain-language ADRs to amend or supersede; `kg impact` to see which concept pages, demo stories and
+   website pages each graph change touches; and Sprint C's metric definitions as the base for each graph's spec card
+   (question, data, encoding).
+
+Accepted cost: the current graph defects (unreadable labels, invisible "you" ring, profile legend overlap) stay live
+until sprint 5. Accessibility rules from sprint 1 apply to the redesign from day one.
+
+---
