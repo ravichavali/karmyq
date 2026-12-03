@@ -7,7 +7,8 @@ and approved by Claude (maintainer report, 2026-12-02). Claude reviewed planning
 read-only and found it not ready to execute; Claude's re-review approved revised `7ec7ebed` to execute.
 The maintainer approved the frontend expansion and catalog/owner policy on 2026-12-02. Four small
 clarifications were committed as `22375077`. Task 1's five workspace TDD files now demonstrate expected
-RED against the unchanged product code. Task 2 is next; no PR is open.
+RED against the unchanged product code (`8d58a2a3`). Task 2 SQL/rollback/rehearsal proof is green;
+the migration checkpoint must be pushed for Actions regeneration before Task 2 is complete. No PR is open.
 
 ## Ownership and base
 
@@ -37,7 +38,8 @@ RED against the unchanged product code. Task 2 is next; no PR is open.
    checks pass. Re-read open master alerts after the merge, confirm the analysis SHA, and verify the pipeline's
    conclusion, complete job count and Deploy to Demo after any maintainer dismissal/rerun.
 
-**Next unchecked task**: Codex executes Task 2 (real DB tests/migration/Actions regeneration)
+**Next unchecked task**: finish Task 2 by pushing its reviewed migration checkpoint with normal hooks,
+dispatching Actions regeneration and byte-copying/committing the artifact (branch init still equals base)
 on this branch using `superpowers:executing-plans`. Technical review and frontend scope approval are complete.
 Checkpoint after at most three tasks and before a long suite/review; update task/status/SHA/evidence
 here, commit, and state what is pending. No disposable-host DB work without separate authorization.
@@ -47,14 +49,27 @@ here, commit, and state what is pending. No disposable-host DB work without sepa
 | Task | State / evidence |
 |---|---|
 | Clarification checkpoint | `22375077`, docs-only; link/note/whitespace and live-allowlist message checks passed; normal commit hook passed |
-| Task 1 | Expected-red checkpoint complete: five workspace `tests/tdd/` files, real routes/admission and real client transport boundary. Final cold service run: 34 failed / 8 passed (42); frontend: 43 failed / 2 passed (45). All failures are assertions, no module/compile/suite errors; no product behavior implemented or tests promoted |
-| Task 2 | Next; isolated throwaway host DB work authorized below. SSH host-OS probe returned Linux; no remote mutation yet |
+| Task 1 | Expected-red checkpoint `8d58a2a3`: five workspace `tests/tdd/` files. Cold service: 34 failed / 8 passed (42); frontend: 43 failed / 2 passed (45). Assertions only, no suite/import/compile errors; no tests promoted |
+| Task 2 | SQL RED 16 failed/3 passed before migration; final cold SQL GREEN **20/20**, direct root integration command below. Real runner applied exactly one then zero; preserved legacy rows/stats and failed-DDL ledger rollback proven. Real CI replay rejected E_DDL/E_CHECK_COUNT and passed canonical zero-drift case. Migration-validator ACL finding reproduced RED then fixed GREEN. **Actions regeneration pending** |
 | Tasks 3–9 | Pending; service/client/UI GREEN and explicit regression promotion still owed |
 
 TDD evidence at source `22375077` plus these new test files: direct `npx jest --runTestsByPath ...
 --runInBand --no-cache --json` for the two service and three frontend files. Both exit 1 as expected.
 Detailed logs/JSON are in this plan's ignored `.superpowers/sdd/2026-12-02-sprint-148-invitation-codes/`
 workspace; the tracked tests preserve the reproducers. This is not a passing product suite or CI claim.
+
+Task 2 local command from `tests/`: `npx jest --config jest.integration.config.js --runTestsByPath
+integration/sprint-148-invitation-codes.integration.test.ts --runInBand --no-cache --json`, exit 0,
+20/20 on the current migration/test bytes before this checkpoint commit. Reviewer: **"Verify the
+recreated function’s effective ACL before completing the block."** CONFIRMED by ALTER DEFAULT
+PRIVILEGES case that unexpectedly succeeded before the fix; post-CREATE owner/ACL guard now rejects
+and restores the snapshot. No same-HEAD full-suite or hosted-CI result is claimed.
+
+Isolated environment: container `karmyq-s148-codex-test`, labels task=sprint148/owner=codex, tmpfs data,
+loopback host port 5548; DB `karmyq_s148_test`, role `karmyq_s148`. Local SSH tunnel is port 5549
+(tool session 51985 in this session). Only this isolated DB was changed; live demo catalog/data untouched.
+Rehearsal copies/logs are under host `/tmp/karmyq-s148-codex/`; its test scripts drive the actual deploy/CI
+runners and do not replace repository scripts. Cleanup this owned test environment when finished.
 
 Task 1 rulings: the task explicitly requires RED, so its checkpoint is complete with expected assertion
 failures rather than the execution skill's usual GREEN completion marker. New helper imports are avoided

@@ -13,6 +13,18 @@ Manages invitation tracking, social graph computation, and trust path visualizat
 
 ## Database Schema
 
+### Sprint 148 generator migration (unreleased branch)
+
+`20261202-invitation-code-hardening.sql` keeps the positional generator API but uses `MEMBER` when
+ASCII name stripping is empty, and a full uppercase 32-hex random UUID-v4 suffix. The CHECK accepts
+issued four-character alphanumeric suffixes and new 32-hex suffixes; issued rows are never rewritten.
+One DO block drops/recreates the function safely across stale parameter names and checks routine,
+owner/default ACL (before and after creation), and the unique code CHECK in live catalogs. Unknown
+drift aborts atomically with fixed `S148_INVITATION_GUARD` diagnostics; custom ownership is not restored
+silently. Application INSERT collision arbitration remains three attempts. Real SQL/rollback cases
+are in root `tests/integration/sprint-148-invitation-codes.integration.test.ts`; regeneration is via
+the existing Actions artifact workflow. Other Sprint 148 API/UI changes are still in progress.
+
 ### Tables Owned by This Service
 
 ```sql
