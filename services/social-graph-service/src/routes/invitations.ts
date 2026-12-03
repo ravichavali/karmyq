@@ -8,6 +8,8 @@ import {
   generateInvitation, InvitationGenerationError, resolveGenerationCommunity,
 } from '../services/invitationGeneration';
 import { isUuid } from '../services/communityContext';
+import { normalizeInvitationCode, INVITATION_INPUT_MESSAGE } from '../services/invitationCode';
+import { presentInvitationAcceptanceError } from '../services/invitationErrors';
 
 const router = express.Router();
 
@@ -43,16 +45,22 @@ router.post('/generate', async (req: AuthenticatedRequest, res: Response) => {
 router.post('/accept', async (req: AuthenticatedRequest, res: Response) => {
   const userId = req.user?.userId;
   if (!isUuid(userId)) return sendError(res, 'UNAUTHORIZED', 'Authentication required', 401);
-  const invitationCode = req.body?.invitation_code;
-  if (typeof invitationCode !== 'string' || invitationCode.trim() === '') {
-    return sendError(res, 'VALIDATION_ERROR', 'invitation_code must be a non-empty string', 400);
+  const invitationCode = normalizeInvitationCode(req.body?.invitation_code);
+  if (!invitationCode) {
+    return sendError(res, 'VALIDATION_ERROR', INVITATION_INPUT_MESSAGE, 400);
   }
 
   try {
     const result = await acceptInvitation({ userId, invitationCode });
     return sendSuccess(res, result);
   } catch (error) {
-    if (error instanceof InvitationAcceptanceError) return sendError(res, error.code, error.message, error.status);
+    if (error instanceof InvitationAcceptanceError) {
+      logger.warn('Invitation acceptance refused', {
+        route: 'POST /invitations/accept', userId, internalCode: error.code, reason: error.message,
+      });
+      const outward = presentInvitationAcceptanceError(error);
+      return sendError(res, outward.code, outward.message, outward.status);
+    }
     logger.error('Error accepting invitation', error instanceof Error ? error : new Error(String(error)),
       { route: 'POST /invitations/accept', userId });
     return sendError(res, 'INTERNAL_ERROR', 'Failed to accept invitation', 500);

@@ -25,6 +25,27 @@ silently. Application INSERT collision arbitration remains three attempts. Real 
 are in root `tests/integration/sprint-148-invitation-codes.integration.test.ts`; regeneration is via
 the existing Actions artifact workflow. Other Sprint 148 API/UI changes are still in progress.
 
+### Sprint 148 lookup and refusal boundary (unreleased branch)
+
+Preview and acceptance trim surrounding Unicode whitespace, preserving case and interior text. Empty/
+non-string input is 400 `VALIDATION_ERROR` before SQL; a direct operation uses internal
+`INVITATION_INPUT_INVALID`, distinct from self-invitation. Public preview returns identity only for
+an unused code with an active community and an active inviter membership (NULL role allowed). Preview
+does not check capacity or caller-specific state and does not reserve admission.
+
+Missing/used/self/bound-to-another codes, missing/inactive community and missing/inactive inviter
+all serialize as 400 `INVITATION_UNAVAILABLE`: "This invitation cannot be used. Ask the person who
+invited you for a new link." Internal reasons and transaction/rollback ordering remain intact; the
+route logs fixed internal reason/code without the bearer value. Capacity/restoration/conflict/retry
+errors remain actionable. The standard response helpers append timestamp metadata.
+
+Residual disclosure: successful preview is a validity oracle, preserved legacy codes retain their
+short suffix search space, and the shared request logger still logs the **full preview code in
+req.path**, despite removing the explicit success field. Shared/proxy request-log redaction is
+deferred; service logs are not claimed redacted. The old service integration `invitations.test.ts`
+is a known-stale pre-transaction harness with wrong relative imports/non-UUID callers; it is not CI
+coverage. Blocking Sprint 145/148 regression and root DB tests own current proof.
+
 ### Tables Owned by This Service
 
 ```sql

@@ -1,3 +1,9 @@
+/** Known-stale legacy harness, not selected by root CI integration: imports below predate the current
+ * tests/ directory depth, mock a removed index.pool export, and use non-UUID callers. It does not cover
+ * the transactional service. Current proof: regression/sprint-145-invitation-routes.test.ts,
+ * regression/sprint-148-invitation-codes.test.ts after promotion, and root Sprint 145/147/148 DB cases.
+ * Retained for a separate harness consolidation; do not cite these old 404/message assertions as coverage.
+ */
 import request from 'supertest';
 import express from 'express';
 import invitationRoutes from '../src/routes/invitations';

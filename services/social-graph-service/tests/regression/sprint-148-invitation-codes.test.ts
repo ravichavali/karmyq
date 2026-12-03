@@ -29,12 +29,20 @@ jest.mock('../../src/config/database', () => ({ pool: {
 process.env.RATE_LIMIT_DISABLED = 'true';
 const app = require('../../src/index').default;
 const { acceptInvitation } = require('../../src/services/invitationAcceptance');
+const { InvitationAcceptanceError } = require('../../src/services/invitationAcceptance');
+const { normalizeInvitationCode } = require('../../src/services/invitationCode');
+const { presentInvitationAcceptanceError } = require('../../src/services/invitationErrors');
 const C = 'c1480000-0000-4000-8000-00000000000c';
 const A = 'a1480000-0000-4000-8000-00000000000a';
 const B = 'b1480000-0000-4000-8000-00000000000b';
 const CODE = 'KARMYQ-S148-2026-Z9QX';
 const UNAVAILABLE = { success: false, error: 'INVITATION_UNAVAILABLE',
   message: 'This invitation cannot be used. Ask the person who invited you for a new link.' };
+function contract(body: any) {
+  const { meta, ...fields } = body;
+  expect(meta).toEqual({ timestamp: expect.any(String) });
+  return fields;
+}
 const auth = (userId = B) => `Bearer ${jwt.sign({ userId, email: 'invitee@test.invalid', communities: [] }, process.env.JWT_SECRET!)}`;
 function state(): FakeState {
   return { invitations: [{ id: 'e1480000-0000-4000-8000-00000000000e', invitation_code: CODE,
@@ -64,7 +72,7 @@ describe('copied codes and admission invariants', () => {
   });
   it.each([CODE.toLowerCase(), CODE.replace('S148', 'S 148')])('preserves case/interior text: %s', async (code) => {
     const before = mockDb.current!.state();
-    expect((await accept(code)).body).toEqual(UNAVAILABLE);
+    expect(contract((await accept(code)).body)).toEqual(UNAVAILABLE);
     const lookup = mockDb.current!.calls.find(call => /WHERE invitation_code = \$1/.test(call.sql));
     expect(lookup?.params).toEqual([code]);
     expect(mockDb.current!.state()).toEqual(before);
@@ -72,7 +80,7 @@ describe('copied codes and admission invariants', () => {
   it.each([null, 42, {}, [], '', ' \t\u00a0'])('rejects malformed input %j before connecting', async (value) => {
     const result = await accept(value);
     expect(result.status).toBe(400);
-    expect(result.body).toEqual({ success: false, error: 'VALIDATION_ERROR', message: 'Invitation code must be a non-empty string' });
+    expect(contract(result.body)).toEqual({ success: false, error: 'VALIDATION_ERROR', message: 'Invitation code must be a non-empty string' });
     expect(mockDb.current!.pool.connect).not.toHaveBeenCalled();
   });
   it('distinguishes direct invalid operation input from self-invitation internally', async () => {
@@ -110,7 +118,7 @@ describe('public refusal presentation', () => {
       if (kind === 'inviter-left') initial.members[0].status = 'left';
       mockDb.current = createFakeDb(initial);
       const result = await accept(CODE, caller);
-      expect(result.status).toBe(400); expect(result.body).toEqual(UNAVAILABLE);
+      expect(result.status).toBe(400); expect(contract(result.body)).toEqual(UNAVAILABLE);
       expect(mockDb.current.state()).toEqual(initial);
       const diagnostics = JSON.stringify([mockLogger.info.mock.calls, mockLogger.warn.mock.calls, mockLogger.error.mock.calls]);
       expect(diagnostics).not.toContain(CODE);
@@ -147,7 +155,7 @@ describe('public refusal presentation', () => {
 
 describe('public preview eligibility', () => {
   it('returns the existing nested preview envelope for a usable invitation', async () => {
-    expect((await preview()).body).toEqual({ success: true, data: { inviter_name: '李明', community_id: C, community_name: 'Neighbours' } });
+    expect(contract((await preview()).body)).toEqual({ success: true, data: { inviter_name: '李明', community_id: C, community_name: 'Neighbours' } });
     expect(mockQueries[0].params).toEqual([CODE]);
   });
   it.each(['missing', 'used', 'community-inactive', 'inviter-left'])('refuses %s without identity', async (kind) => {
@@ -156,7 +164,7 @@ describe('public preview eligibility', () => {
     if (kind === 'community-inactive') mockPreview.status = 'archived';
     if (kind === 'inviter-left') mockPreview.inviterStatus = 'left';
     const result = await preview();
-    expect(result.status).toBe(400); expect(result.body).toEqual(UNAVAILABLE);
+    expect(result.status).toBe(400); expect(contract(result.body)).toEqual(UNAVAILABLE);
   });
   it('does not put the code in the explicit success diagnostic', async () => {
     await preview(); expect(JSON.stringify(mockLogger.info.mock.calls)).not.toContain(CODE);
@@ -165,7 +173,19 @@ describe('public preview eligibility', () => {
   it('rechecks inviter eligibility after a successful preview', async () => {
     expect((await preview()).status).toBe(200);
     const initial = state(); initial.members[0].status = 'left'; mockDb.current = createFakeDb(initial);
-    expect((await accept()).body).toEqual(UNAVAILABLE);
+    expect(contract((await accept()).body)).toEqual(UNAVAILABLE);
     expect(mockDb.current.state()).toEqual(initial);
+  });
+});
+
+describe('service-local normalization and presentation boundaries', () => {
+  it.each([[` \u00a0${CODE}\t`, CODE], [CODE.toLowerCase(), CODE.toLowerCase()], ['A B', 'A B'], ['', null], [null, null]])(
+    'normalizes %j without changing interior/case', (value, expected) => expect(normalizeInvitationCode(value)).toBe(expected));
+  it('keeps malformed input distinct from self-invitation while preserving internal reasons', () => {
+    const invalid = new InvitationAcceptanceError(400, 'INVITATION_INPUT_INVALID', 'internal input');
+    const self = new InvitationAcceptanceError(400, 'VALIDATION_ERROR', 'You cannot accept your own invitation');
+    expect(presentInvitationAcceptanceError(invalid)).toEqual({ status: 400, code: 'VALIDATION_ERROR', message: 'Invitation code must be a non-empty string' });
+    expect(presentInvitationAcceptanceError(self)).toEqual({ status: 400, code: 'INVITATION_UNAVAILABLE', message: UNAVAILABLE.message });
+    expect(self.code).toBe('VALIDATION_ERROR'); expect(self.message).toBe('You cannot accept your own invitation');
   });
 });
