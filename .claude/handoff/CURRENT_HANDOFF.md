@@ -6,7 +6,8 @@ branch to ride with the Sprint 148 invitation-code PR. Checkpoint `25cbf41e` was
 and approved by Claude (maintainer report, 2026-12-02). Claude reviewed planning checkpoint `e5417116`
 read-only and found it not ready to execute; Claude's re-review approved revised `7ec7ebed` to execute.
 The maintainer approved the frontend expansion and catalog/owner policy on 2026-12-02. Four small
-clarifications are recorded in this docs-only checkpoint; Task 1 follows. No product implementation or open PR yet.
+clarifications were committed as `22375077`. Task 1's five workspace TDD files now demonstrate expected
+RED against the unchanged product code. Task 2 is next; no PR is open.
 
 ## Ownership and base
 
@@ -27,19 +28,44 @@ clarifications are recorded in this docs-only checkpoint; Task 1 follows. No pro
 3. **Codex execution:** open the approved/clarified
    [spec](../../docs/superpowers/specs/2026-12-02-sprint-148-invitation-codes-design.md),
    [plan](../../docs/superpowers/plans/2026-12-02-sprint-148-invitation-codes.md), this handoff and the source
-   citations. Invoke `superpowers:executing-plans`; after the clarification docs-only commit start
-   Task 1's workspace TDD tests. Keep pre-PR DB runs/upgrade rehearsal pending explicit disposable-host
-   authorization; that approval has not been given. Required maintainer catalog evidence gates merge.
+   citations. Invoke `superpowers:executing-plans`; resume Task 2 after Task 1's expected-red checkpoint.
+   Maintainer authorized isolated throwaway DB work on the demo host for migration/root integration
+   tests; live application DBs remain excluded. Required maintainer catalog evidence still gates merge.
 4. Bundle checkpoint `25cbf41e` into the Sprint 148 PR. Describe the bundle in Summary and include #659's maintainer
    dismissal in **Security dismissals**; do not open a standalone docs PR or push master for these records.
 5. For product changes touching `apps/frontend/src/lib/api.ts` or `apps/frontend/src/pages/login.tsx`, budget the post-merge alert check even if PR
    checks pass. Re-read open master alerts after the merge, confirm the analysis SHA, and verify the pipeline's
    conclusion, complete job count and Deploy to Demo after any maintainer dismissal/rerun.
 
-**Next unchecked task**: Codex executes Task 1 after this docs-only clarification checkpoint
+**Next unchecked task**: Codex executes Task 2 (real DB tests/migration/Actions regeneration)
 on this branch using `superpowers:executing-plans`. Technical review and frontend scope approval are complete.
 Checkpoint after at most three tasks and before a long suite/review; update task/status/SHA/evidence
 here, commit, and state what is pending. No disposable-host DB work without separate authorization.
+
+## Execution progress
+
+| Task | State / evidence |
+|---|---|
+| Clarification checkpoint | `22375077`, docs-only; link/note/whitespace and live-allowlist message checks passed; normal commit hook passed |
+| Task 1 | Expected-red checkpoint complete: five workspace `tests/tdd/` files, real routes/admission and real client transport boundary. Final cold service run: 34 failed / 8 passed (42); frontend: 43 failed / 2 passed (45). All failures are assertions, no module/compile/suite errors; no product behavior implemented or tests promoted |
+| Task 2 | Next; isolated throwaway host DB work authorized below. SSH host-OS probe returned Linux; no remote mutation yet |
+| Tasks 3–9 | Pending; service/client/UI GREEN and explicit regression promotion still owed |
+
+TDD evidence at source `22375077` plus these new test files: direct `npx jest --runTestsByPath ...
+--runInBand --no-cache --json` for the two service and three frontend files. Both exit 1 as expected.
+Detailed logs/JSON are in this plan's ignored `.superpowers/sdd/2026-12-02-sprint-148-invitation-codes/`
+workspace; the tracked tests preserve the reproducers. This is not a passing product suite or CI claim.
+
+Task 1 rulings: the task explicitly requires RED, so its checkpoint is complete with expected assertion
+failures rather than the execution skill's usual GREEN completion marker. New helper imports are avoided
+until they exist; refresh/return-validator cases assert the missing entry point, then exercise real
+behavior once implemented. Expose `getLoginReturnPath(value: unknown): string` from the existing login
+page for direct validator tests; no new module. Actual login navigation wiring remains Task 5 work.
+
+**Additional maintainer authorization (2026-12-02):** "Authorize isolated throwaway DB work" for a
+dedicated throwaway PostgreSQL container/database on the demo host, solely for Sprint 148 failing-first
+DB tests, migration/rollback rehearsal and root integration. Live application databases remain untouched.
+This does not authorize reading the live demo catalog as an agent, migration of demo data, merge or deploy.
 
 ## Delegated choices — 2026-12-02
 
@@ -236,8 +262,8 @@ Revised fresh-context self-audit (both CONFIRMED from source; corrected in spec/
   `origin/master`; carry the BUG-107/109 deployed status, Sprint 147 shipped archive and #659 recurrence record
   into the next product PR. This is the scope of this checkpoint.
 - Sprint 147 release evidence is historical above. Sprint 148 plan execution is approved, including
-  frontend expansion. Actions regeneration needs no demo-data authorization; disposable-host upgrade/
-  pre-PR DB runs still do. Current demo catalogs remain UNVERIFIED and maintainer evidence is required
+  frontend expansion and isolated throwaway-host DB testing. Actions regeneration needs no demo-data
+  authorization. Current demo catalogs remain UNVERIFIED and maintainer evidence is required
   before merge; owner mismatch continues to abort.
 - **BUG-111 remains open** (`docs/BUGS.md`, no-ASCII inviter names), now assigned to Sprint 148 planning.
 - Other backlog and operational candidates are retained in the archive's historical **Candidate inventory**;
