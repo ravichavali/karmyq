@@ -175,7 +175,8 @@ Additional for PR B:
 ## Task 9: Every ADR is gated; ADR-107 implemented
 
 **Files:** `apps/landing/tests/regression/sprint-149-adr-format-gate.test.ts`, `docs/adr/ADR-107-plain-language-decision-records.md`,
-`docs/adr/README.md`, `docs/IDEAS.md`, `docs/BUGS.md` (only if a finding needs logging).
+`docs/adr/README.md`, `docs/IDEAS.md`, `docs/BUGS.md` (only if a finding needs logging),
+`apps/landing/src/app/docs/concepts/page.tsx` (intro copy).
 
 - [ ] Replace the in-scope rule with "every `docs/adr/ADR-*.md`" and delete `CONVERTED`. Keep the fixtures. Add a
   case asserting the in-scope count equals the number of ADR files (live `readdirSync`, never a literal).
@@ -184,6 +185,10 @@ Additional for PR B:
   → expect none; fix any found.
 - [ ] Citation re-check: each citation in *Review focus* 3 still names an existing number or `§` in its ADR.
 - [ ] ADR-107 → **Implemented** (note: all 104 converted, Sprint 149 PR B); README index line likewise.
+- [ ] Concepts index intro copy (`apps/landing/src/app/docs/concepts/page.tsx`): PR A said the rewrite is "in
+  progress" so the site never overstated what was live (PR A ruling T5-b). Now that every record is converted, say
+  that every record opens in plain words, with the full technical record one click away at the bottom of each page.
+  ≤60 words; ADR-107 decision 3 writing rule.
 - [ ] `npm run docs:readability -- docs/adr`: record the remaining advisory count in the ledger.
 - [ ] Verify: format gate + drift gate; `npm run feedback:check` after staging.
 
