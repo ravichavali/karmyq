@@ -56,8 +56,9 @@ service interruption offers **Try invitation again**, without creating your acco
 
 If you joined but your session could not refresh, choose **Try refreshing again**. This refreshes
 your session only; it does not accept the invitation again or keep your signup password. **Sign in
-again** preserves the invitation link. If the link is already used when you return, it stays
-unavailable; explore your communities instead of treating it as a new acceptance.
+again** takes you through normal sign-in to your dashboard, where you can open your communities;
+it does not reopen the invitation you already accepted. Before a join is confirmed, sign-in keeps
+the invitation link. A used link stays unavailable and is never treated as a new acceptance.
 
 If the acceptance response was lost, Karmyq checks your active memberships. A confirmed membership
 offers **Open community** without claiming an invitation bond. Otherwise, it says it could not

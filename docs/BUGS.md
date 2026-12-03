@@ -3054,3 +3054,14 @@ generation/preview/acceptance roundtrip for a non-Latin inviter and legacy links
 maintainer allocation and authorization; older deployments remain affected until migration runs.
 
 ---
+
+## BUG-112 · [2026-12-03] · open
+
+Maintainer-authorized read-only demo catalog snapshot, supplied by Claude: RLS is off for
+`auth.user_invitations` on live database `karmyq_prod` at master `d00212f8`, although
+`009_social_graph.sql` enables it and is in the live migration ledger. The snapshot's migration
+role is superuser `karmyq_prod`. Cause and broader service impact are UNVERIFIED; this mismatch
+predates Sprint 148 deployment and is out of scope for its invitation-code migration. Capture only;
+no live RLS change, investigation or repair was performed by Codex.
+
+---

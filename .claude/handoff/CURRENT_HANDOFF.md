@@ -1,6 +1,10 @@
 # Sprint 148 — invitation codes
 
 **Date**: 2026-12-03
+**Current review state:** PR #345 is open. Expired-demo logout is fixed in `533640d7`.
+The maintainer-supplied live catalog evidence below meets that merge condition for the unchanged
+Sprint148 migration. This checkpoint adds confirmed-membership sign-in recovery and logs BUG-112;
+updated-head hosted gates and maintainer release allocations remain separate requirements.
 **Status**: Sprint 147 shipped **v11.120.0** via PR #344 (`d00212f8`); its post-merge records are on this
 branch to ride with the Sprint 148 invitation-code PR. Checkpoint `25cbf41e` was reviewed read-only
 and approved by Claude (maintainer report, 2026-12-02). Claude reviewed planning checkpoint `e5417116`
@@ -39,16 +43,17 @@ the actual final SHA/results; local evidence is not hosted CI or merge readiness
    citations. Invoke `superpowers:executing-plans`; Tasks 1–8 implementation/review are complete;
    If the product PR exists, Claude reviews it read-only in the next chat; if absent, Codex finishes
    Task9 publication gates. The isolated DB proof is complete and its resources are removed;
-   no live database was read or changed. Required maintainer catalog evidence still gates merge.
+   no live database was read or changed by Codex. The supplied catalog snapshot below now meets
+   the catalog-evidence condition; do not repeat the live check without maintainer authorization.
 4. Bundle checkpoint `25cbf41e` into the Sprint 148 PR. Describe the bundle in Summary and include #659's maintainer
    dismissal in **Security dismissals**; do not open a standalone docs PR or push master for these records.
 5. For product changes touching `apps/frontend/src/lib/api.ts` or `apps/frontend/src/pages/login.tsx`, budget the post-merge alert check even if PR
    checks pass. Re-read open master alerts after the merge, confirm the analysis SHA, and verify the pipeline's
    conclusion, complete job count and Deploy to Demo after any maintainer dismissal/rerun.
 
-**Next action**: PR #345 is open. Codex owns the narrow expired-demo review fix below; after its push,
-Claude reviews the updated SHA and hosted gates read-only. Technical review and frontend scope approval
-are complete; release authority remains with the maintainer.
+**Next action**: Claude reviews PR #345's updated SHA and complete hosted gates read-only. The expired-demo
+fix is already pushed; this checkpoint records catalog evidence and the smaller sign-in recovery fix.
+Version, serialized merge slot and deploy allocation remain the maintainer's; no merge is authorized.
 Checkpoint after at most three tasks and before a long suite/review; update task/status/SHA/evidence
 here, commit, and state what is pending. No disposable-host DB work without separate authorization.
 
@@ -424,3 +429,51 @@ version allocation, serialized merge slot and deployment authorization. No live 
 deploy was performed in this follow-up. Next Claude chat: start gitstatus, read this handoff, reuse
 agent/codex/next-product, review updated PR345 head and complete hosted graph read-only; report
 readiness without editing, merging or deploying. Historical local/CI evidence names its actual SHA.
+
+## Supplied live catalog evidence — condition met (2026-12-03)
+
+Provenance: the maintainer supplied Claude's **maintainer-authorized read-only** SSH snapshot, taken
+as deploy migration role `karmyq_prod` (superuser) on database `karmyq_prod`, host master `d00212f8`,
+PostgreSQL15.15. SELECTs on catalogs inside a read-only transaction rolled back, plus one invitation-row
+count; no write, migration execution or invitation-code output. Codex did not connect to the host or
+independently repeat the snapshot. Accepted as the required maintainer-supplied evidence for the
+unchanged `20261202-invitation-code-hardening.sql`; the prior catalog-evidence merge blocker is met.
+This is preflight evidence, not proof that the migration has executed on demo.
+
+Runner wiring is verified in repo: `scripts/deploy.sh:118-120` exports/loads `.env.demo`, and
+`scripts/apply-migrations.sh:36` uses POSTGRES_USER for container psql. The supplied host value is
+`karmyq_prod`; compose's fallback `karmyq_user` does not describe that execution role.
+
+Supplied results: ledger78/78 entries match branch, with only S148 pending; exactly one plpgsql
+`auth.generate_invitation_code(text,integer)` returns text, is not SECURITY DEFINER, and has legacy
+argument names `{user_name,year}` handled by DROP/CREATE. Function owner and table owner are
+`karmyq_prod`; effective ACL is default, with no function default-privilege rules, so recreation retains
+that baseline. No blocking dependents/overloads. One validated legacy `invitation_code_format` CHECK;
+`no_self_invitation` references different columns. Invitation row count is0, so E_ROWS passes and demo
+has no legacy invitation rows. Core gen_random_uuid is available. These observations support every
+migration guard, and abort-on-owner-mismatch remains selected (no mismatch in this snapshot).
+
+Incidental live RLS-off state on `auth.user_invitations`, despite ledgered009 enabling it, is captured
+as **BUG-112** in docs/BUGS.md. Cause/broader impact remain UNVERIFIED, pre-existing relative to S148
+deployment, out of scope; no RLS repair or live investigation was performed. Do not use superuser
+results as evidence of RLS isolation.
+
+## Confirmed-membership sign-in follow-up
+
+The smaller review finding at invite/[code].tsx:367 is confirmed: the shared sign-in link returned a
+confirmed admission to a code that can now be consumed. This checkpoint uses plain `/login` after
+confirmed admission or D1 success, whose existing safe default is dashboard. Unconfirmed recovery
+keeps the encoded invitation return. No redirect allowlist expansion, receipt persistence, registration
+or acceptance retry is added. Two real rendered cases RED (2failed34passed), then refresh/invite/login
+files75/75 coldGREEN; frontend tsc exit0 on533640d7 plus this exact staged change. Canonical frontend
+CONTEXT, guide, spec and generated guide reflect the clarification. Scoped simplify/code/security
+review found no further issue; full normal pre-commit and pre-push gates govern publication, with
+actual final SHA/commands/cache in PR Validation.
+
+Reconciled older checklist: expired-demo fix533640d7 is pushed; maintainer dispositions660-664
+false-positive and665-675 used-in-tests are already recorded (no agent dismissals). At the initial
+533640d7 status read, some hosted jobs were running and CodeQL/Code Scanning Gate showed failure;
+that is not a successful updated-head pipeline. The supplied catalog condition is now met. Remaining:
+complete hosted checks/reviewer readiness, maintainer version allocation, serialized merge slot and
+deploy authorization. Next Claude chat: start gitstatus, read handoff, reuse agent/codex/next-product;
+review final PR345 head and job graph read-only, without edits, merge or deploy.

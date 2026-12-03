@@ -364,7 +364,7 @@ function InvitationFlow({ code }: { code: string | null }) {
               onClick={() => withAccount(async () => { router.push(`/communities/${invitationInfo?.community_id}`); })}
               className="btn-primary w-full">Open community</button>}
             {recovery !== 'none' && <div className="space-y-4 mt-4">
-              <Link href={signInHref} className="block text-primary">Sign in again</Link>
+              <Link href={confirmed ? '/login' : signInHref} className="block text-primary">Sign in again</Link>
               <button disabled={loading} onClick={() => router.push('/communities?welcome=true')}
                 className="text-primary">Explore communities</button>
             </div>}

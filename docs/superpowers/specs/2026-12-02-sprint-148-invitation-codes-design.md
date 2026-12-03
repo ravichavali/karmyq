@@ -112,7 +112,10 @@ and strips ordinary file wrappers (`scripts/apply-migrations.sh:83`,
 A renamed or extra old CHECK is **not silently removed**: the final catalog check raises, rolling
 back the whole block and deploy ledger insert. Report its catalog definition for maintainer review.
 Likewise abort on extra generator overloads. This is the selected safe response to unknown live drift;
-the current demo catalog is UNVERIFIED. A read-only demo query is optional, not a prerequisite to
+the demo catalog was UNVERIFIED during planning. The maintainer-supplied 2026-12-03 read-only snapshot
+now supports the unchanged migration's guards (runner/owner `karmyq_prod`, default ACL, one legacy
+code CHECK, no dependents/overloads, zero invitation rows); see the handoff's attributed record.
+A read-only demo query is optional during implementation, not a prerequisite to
 writing this migration. Rehearse both drifted and canonical schemas; a healthy HTTP endpoint alone
 cannot establish generation works.
 
@@ -329,7 +332,7 @@ We couldn't refresh your session. Try again to continue.
 | Generic unavailable | Generic copy above plus ask-for-new-link guidance; no retry for that code. |
 | 409 `CONFLICT`, 503 `ADMISSION_RETRY`, 429 | Explicit `Try invitation again` plus discovery. For 429 disable retry until Retry-After seconds elapse (fallback 900 seconds); retries only call acceptance. |
 | Network failure or unexpected 500 during acceptance | Outcome uncertain; refresh plus full membership read as above. No speculative bond or automatic acceptance retry. Account-created prefix only when applicable. |
-| Acceptance success, refresh fails | Retain confirmed result; retry `/auth/refresh` only. Missing/invalid refresh uses sign-in with preserved invitation. No password retention. |
+| Acceptance success, refresh fails | Retain confirmed result; retry `/auth/refresh` only. Sign-in uses `/login` with its default dashboard destination, avoiding a consumed invitation. No password retention. |
 | Actual acceptance + refresh success | Existing invitation arrival context and `/welcome`, derived from confirmed response and fresh session. |
 | D1 already-member + refresh success | Open response `community_id`; no arrival bond. Refresh failure uses the same refresh-only recovery with `You're already a member` copy. |
 
@@ -342,7 +345,9 @@ retry of the same link, and preview429 honors Retry-After (900-second fallback).
 must not imply an unusable code or advise replacement. Never render registration
 as a retry of an account already created in this component.
 
-Sign-in recovery links to `/login?returnTo=<encoded /invite/{code}>`. Update `login.tsx` to accept only
+Before confirmed admission, sign-in recovery links to `/login?returnTo=<encoded /invite/{code}>`.
+After confirmed admission or D1 success, use plain `/login` and its default dashboard destination;
+reloading a used code cannot restore a receipt. Update `login.tsx` to accept only
 a strictly local `/invite/<one encoded code segment>` return target after successful authentication;
 reject schemes, protocol-relative URLs, backslashes, control characters and any other destination.
 Keep the default `/dashboard` when no valid target exists. The current unconditional dashboard redirect

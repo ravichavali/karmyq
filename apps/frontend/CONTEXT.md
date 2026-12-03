@@ -750,7 +750,9 @@ navigation or password retention. Confirmed admission with failed refresh retrie
 read the full `getMyCommunities` list, offer the community if present without a bond; absence stays
 unconfirmed (inactive communities are filtered too). JWT community claims are capped at 15 and cannot
 prove absence. Quota retries honor Retry-After seconds, default 900; conflict/transient retries never
-register again. Missing/invalid refresh offers invitation-preserving sign-in.
+register again. Missing/invalid refresh before confirmed admission offers invitation-preserving sign-in.
+After confirmed admission or already-member success, sign-in uses `/login` and its default dashboard
+destination, avoiding a return to a consumed invitation. It does not recreate an arrival receipt.
 Preview 429 waits for Retry-After (900-second fallback) and offers retry of the same link; network/5xx
 preview failures are retryable and never claim the code is unusable. Recovery/receipts are remounted
 per normalized code, so navigation to another invitation requires fresh account confirmation.

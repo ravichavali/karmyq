@@ -84,6 +84,16 @@ it('retries refresh alone after a confirmed success', async () => {
   expect(api.post).toHaveBeenCalledTimes(1)
   expect(refreshAuthSession).toHaveBeenCalledTimes(2)
 })
+it.each([false, true])('confirmed membership with failed refresh signs in without reopening the invitation (already_member=%s)', async alreadyMember => {
+  socialGraphService.acceptInvitationCode.mockResolvedValue({ data: { ...ACCEPTED, already_member: alreadyMember } })
+  refreshAuthSession.mockRejectedValue(new Error('offline'))
+  await continueExisting()
+  const signIn = await screen.findByRole('link', { name: /sign in again/i })
+  expect(signIn).toHaveAttribute('href', '/login')
+  expect(socialGraphService.acceptInvitationCode).toHaveBeenCalledTimes(1)
+  expect(api.post).not.toHaveBeenCalled(); expect(mockRouter.push).not.toHaveBeenCalled()
+  expect(sessionStorage.getItem(ARRIVAL_KEY)).toBeNull()
+})
 it('existing-account D1 refreshes and opens the community without a bond', async () => {
   socialGraphService.acceptInvitationCode.mockResolvedValue({ data: { ...ACCEPTED, accepted_at: null, already_member: true } })
   await continueExisting()
