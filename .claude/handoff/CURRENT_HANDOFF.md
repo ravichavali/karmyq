@@ -154,7 +154,8 @@ addition or the allowlist widening (`2e5f9d0b..HEAD`); the maintainer started ex
 | Planning | Codex focused check, round 3 (of `2e5f9d0b`, scope `8859c083..2e5f9d0b`) | **signed off**, no findings | Task 8 uses only identifiers present in ADR-055 and ADR-030 (both match `d800110c`); the numbered-heading path rule keeps keys distinct and survives heading-text changes; the spec agrees with Task 8; Task 2 requires the renderer-under-Jest proof, which stays implementation work. Codex supports the three pending defaults |
 | Planning | Acronym allowlist check (maintainer request, after sign-off) | done | Inventory of the planned rule over `docs/concepts/` (34), `docs/guides/` (31) and the 104 ADRs. Added `ASAP`, `ID`, `TBD`, `RSVP` (on-screen labels or everyday words), plus an emphasis rule (`NOT`, `NEVER`) and a filename rule (`CLAUDE.md`) with paired positives (`API` beside `api.ts` still flagged). `ADR` is deliberately not allowed. What is still flagged is real acronyms or place names (PDX, NW6) |
 | Execution | Maintainer answers *Pending* (D10–D12) | done | 25 words and 100–250/300 confirmed; `ADR` added to the allowlist → spec *Decisions* and plan Task 8 test list updated |
-| PR A | 1–15 | not started | — |
+| PR A | 1 — live state + baseline + gotchas | **in progress**: waiting on the baseline `npm test` | Live state 2026-12-03: `origin/master` still `d800110c` (no merge needed); `gh pr list` empty; all 12 PR A ADRs match the pre-trim SHA (`git diff --quiet`); gotcha-check named 5 (ADR-059 audit evidence, demo-host scripts, landing docs generated, license gate phrases, Node 24 floor), all read. SDD pre-flight scan clean, 3 rulings (ledger under `.superpowers/sdd/`) |
+| PR A | 2–15 | not started | — |
 | PR B | 1–12 | not started (after PR A deploys) | — |
 
 ## Blockers and carry-forward
