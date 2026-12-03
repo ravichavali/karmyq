@@ -736,15 +736,49 @@ Used for components that reference browser APIs (`window`, `canvas`, `document`)
 ### Join funnel + arrival gate (Sprint 118, ADR-085)
 Invite-primary funnel: `/invite/[code]` is the landing (context card + inline account form;
 preserves the register side effects: `token`, `refreshToken`, `user`, `demoContext` clear) →
-accept → re-login → `/welcome`. Open path: `/register` (invite nudge) →
+accept → token-only `/auth/refresh` → `/welcome`. Open path: `/register` (invite nudge) →
 `/communities?welcome=true` → first public join → `/welcome`. Both paths stash the arrival
 context in **sessionStorage `karmyq_arrival`** (`{path, inviterId?, inviterName?, communityId,
 communityName}`); `/welcome` renders `ArrivalGraph` (ring primitives, never sparse-gated; the
 invitation bond is a distinct dashed chord from funnel context — NEVER a trust edge) and writes
 the user-scoped onboarded key on completion/skip.
 
-Sprint 145 (BUG-106, D1): a refused acceptance still keeps the registered session and routes to
-`/communities?welcome=true` with no re-login and no arrival context. Defensively, an acceptance
+Sprint 148: refusals keep the registered session and explain the reason with explicit discovery
+(`/communities?welcome=true`); account creation does not prove membership. No automatic fallback
+navigation or password retention. Confirmed admission with failed refresh retries refresh only;
+401 refreshes/retries acceptance once, never 403. Network/500 acceptance is uncertain: refresh then
+read the full `getMyCommunities` list, offer the community if present without a bond; absence stays
+unconfirmed (inactive communities are filtered too). JWT community claims are capped at 15 and cannot
+prove absence. Quota retries honor Retry-After seconds, default 900; conflict/transient retries never
+register again. Missing/invalid refresh before confirmed admission offers invitation-preserving sign-in.
+After confirmed admission or already-member success, sign-in uses `/login` and its default dashboard
+destination, avoiding a return to a consumed invitation. It does not recreate an arrival receipt.
+Preview 429 waits for Retry-After (900-second fallback) and offers retry of the same link; network/5xx
+preview failures are retryable and never claim the code is unusable. Recovery/receipts are remounted
+per normalized code, so navigation to another invitation requires fresh account confirmation.
+
+Real accounts explicitly confirm `Continue as {name} ({email})`. Demo-mode JWTs, including expired
+ones, get registration/sign-in. Stale demoContext alone does not override a real token. Switching
+accounts clears session/arrival/recovery then reloads this invitation to remount cached providers.
+Async results are bound to principal/login generation and ignored after unmount or account changes.
+`setAuthSession` replaces `karmyq_session_generation`, clear removes it, legacy tokens lazily receive
+one, refresh preserves it. This marker coordinates requests; it grants no authority.
+
+`refreshAuthSession` and ordinary automatic 401 recovery share one raw-axios refresh flight per
+selected login, validate returned identity/shape before writes, and persist both rotated tokens plus
+community display fields. Late responses cannot replay or clear a newer login, even for the same user.
+Confirmed admission calls `refreshAuthSession({afterPending:true})`: await any older flight, then rotate
+again using its rotated token so a pre-admission membership snapshot cannot complete arrival. On invite
+routes automatic refresh failures propagate to explicit recovery without clearing or hard-navigation,
+including globally mounted providers and membership reads. Other routes keep default logout behavior.
+Ordinary replay errors preserve the refreshed session. Optional endpoints retain their bypass;
+login/register/refresh bypass automatic recovery. Demo reads never send a refresh request: expired-demo
+401s outside invitation routes clear the session and return to login; on `/invite/` they preserve the
+signup/sign-in choices. Stale responses cannot clear a newly selected real account. Login accepts returnTo
+only for local `/invite/<one encoded segment>`, otherwise dashboard; successful login hard-navigates
+to remount providers. Login diagnostics omit credentials and raw HTTP error objects.
+
+Sprint 145 (BUG-106, D1): defensively, an acceptance
 answering `already_member: true` (a no-write success, `accepted_at: null`) refreshes the session
 as usual, then opens `/communities/<community_id>` and returns before `beginArrival`, so no bond is
 manufactured. Validation keeps the raw Axios envelope (`response.data.data`). Test:

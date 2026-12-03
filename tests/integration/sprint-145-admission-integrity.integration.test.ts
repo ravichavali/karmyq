@@ -39,7 +39,7 @@ const OLD_JOIN = '2025-01-02T03:04:05';
 const CONFLICT_MESSAGE = 'You previously joined this community through this inviter. Ask a different member '
   + 'for an invitation. If the community is public, rejoin from its community page.';
 const RESTORE_MESSAGE = 'Ask a community admin to lift the block; then you can rejoin';
-const USED_MESSAGE = 'This invitation code has already been used';
+const USED_MESSAGE = 'This invitation cannot be used. Ask the person who invited you for a new link.';
 
 const createdCommunities: string[] = [];
 const createdUsers: string[] = [];
@@ -408,7 +408,7 @@ describe('Sprint 145 invitation acceptance — identity, authority and invitatio
     const before = await snapshot(c, inviter, inviter, [inv.id]);
     const res = await as(inviter).accept(inv.code);
     expect(res.status).toBe(400);
-    expect(res.body.error).toBe('VALIDATION_ERROR');
+    expect(res.body.error).toBe('INVITATION_UNAVAILABLE');
     expect(await snapshot(c, inviter, inviter, [inv.id])).toEqual(before);
   });
 
@@ -419,14 +419,14 @@ describe('Sprint 145 invitation acceptance — identity, authority and invitatio
       .rejects.toMatchObject({ code: '23514', constraint: 'no_self_invitation' });
   });
 
-  it('refuses a code bound to a different invitee with 403 and persists nothing (synthetic fixture)', async () => {
+  it('refuses a code bound to a different invitee generically and persists nothing (synthetic fixture)', async () => {
     const { c, inviter } = await invitingCommunity();
     const [p, someoneElse] = await users(2);
     const inv = await invite(inviter, c, someoneElse);
     const before = await snapshot(c, p, inviter, [inv.id]);
     const res = await as(p).accept(inv.code);
-    expect(res.status).toBe(403);
-    expect(res.body.error).toBe('FORBIDDEN');
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe('INVITATION_UNAVAILABLE');
     expect(await snapshot(c, p, inviter, [inv.id])).toEqual(before);
     // Paired success: the bound invitee themself is admitted.
     expect((await as(someoneElse).accept(inv.code)).status).toBe(200);
@@ -436,15 +436,15 @@ describe('Sprint 145 invitation acceptance — identity, authority and invitatio
     ['left', 'left'],
     ['was removed', 'inactive'],
     ['is pending', 'pending'],
-  ])('refuses with 403 when the inviter %s, persisting nothing', async (_label, status) => {
+  ])('refuses generically when the inviter %s, persisting nothing', async (_label, status) => {
     const { c, inviter } = await invitingCommunity();
     const [p] = await users(1);
     const inv = await invite(inviter, c);
     await pool.query(`UPDATE communities.members SET status=$3 WHERE community_id=$1 AND user_id=$2`, [c, inviter, status]);
     const before = await snapshot(c, p, inviter, [inv.id]);
     const res = await as(p).accept(inv.code);
-    expect(res.status).toBe(403);
-    expect(res.body.error).toBe('FORBIDDEN');
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe('INVITATION_UNAVAILABLE');
     expect(await snapshot(c, p, inviter, [inv.id])).toEqual(before);
   });
 
@@ -457,24 +457,25 @@ describe('Sprint 145 invitation acceptance — identity, authority and invitatio
     const before = await snapshot(c, p, outsider, [inv.id]);
     // The caller's forged claim of admin in C is irrelevant: authority is the INVITER's live row in C.
     const res = await as(p, [{ id: c, name: 'C', role: 'admin' }]).accept(inv.code);
-    expect(res.status).toBe(403);
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe('INVITATION_UNAVAILABLE');
     expect(await snapshot(c, p, outsider, [inv.id])).toEqual(before);
   });
 
-  it('refuses a code with no stored community, and one whose community does not exist, with 404', async () => {
+  it('refuses missing stored communities with the grouped unavailable envelope', async () => {
     const [inviter, p] = await users(2);
     const orphan = await invite(inviter, null);
     const missing = await invite(inviter, randomUUID());
     for (const inv of [orphan, missing]) {
       const res = await as(p).accept(inv.code);
-      expect(res.status).toBe(404);
-      expect(res.body.error).toBe('NOT_FOUND');
+      expect(res.status).toBe(400);
+      expect(res.body.error).toBe('INVITATION_UNAVAILABLE');
       expect(await invitationRow(inv.id)).toMatchObject({ invitee_id: null, invitation_accepted_at: null });
     }
     expect(await attribution(p)).toEqual({ invited_by: null, invitation_accepted_at: null });
   });
 
-  it('refuses an inactive community with 400 COMMUNITY_INACTIVE', async () => {
+  it('refuses an inactive community with grouped 400 INVITATION_UNAVAILABLE', async () => {
     const { c, inviter } = await invitingCommunity();
     const [p] = await users(1);
     const inv = await invite(inviter, c);
@@ -482,11 +483,11 @@ describe('Sprint 145 invitation acceptance — identity, authority and invitatio
     const before = await snapshot(c, p, inviter, [inv.id]);
     const res = await as(p).accept(inv.code);
     expect(res.status).toBe(400);
-    expect(res.body.error).toBe('COMMUNITY_INACTIVE');
+    expect(res.body.error).toBe('INVITATION_UNAVAILABLE');
     expect(await snapshot(c, p, inviter, [inv.id])).toEqual(before);
   });
 
-  it('refuses a used code for everyone, including the member who used it, and an unknown code with 404', async () => {
+  it('refuses used and unknown codes with the same unavailable envelope', async () => {
     const { c, inviter } = await invitingCommunity();
     const [first, second] = await users(2);
     const inv = await invite(inviter, c);
@@ -495,12 +496,13 @@ describe('Sprint 145 invitation acceptance — identity, authority and invitatio
     for (const u of [second, first]) {
       const res = await as(u).accept(inv.code);
       expect(res.status).toBe(400);
-      expect(res.body).toMatchObject({ error: 'INVITATION_ALREADY_USED', message: USED_MESSAGE });
+      expect(res.body).toMatchObject({ error: 'INVITATION_UNAVAILABLE', message: USED_MESSAGE });
     }
     expect(await snapshot(c, first, inviter, [inv.id])).toEqual(after);
     expect(await memberRow(c, second)).toBeUndefined();
     const unknown = await as(second).accept(newCode());
-    expect(unknown.status).toBe(404);
+    expect(unknown.status).toBe(400);
+    expect(unknown.body).toMatchObject({ error: 'INVITATION_UNAVAILABLE', message: USED_MESSAGE });
   });
 
   it.each([[''], [null], [['x']], [7]])('refuses invitation_code %p with 400 before any SQL', async (code) => {
@@ -626,7 +628,7 @@ describe('Sprint 145 invitation acceptance — single-use and capacity races', (
     expect(responses.map((r) => r.status).sort()).toEqual([200, 400]);
     const winner = responses[0].status === 200 ? n1 : n2;
     const loser = winner === n1 ? n2 : n1;
-    expect(responses.find((r) => r.status === 400)!.body.error).toBe('INVITATION_ALREADY_USED');
+    expect(responses.find((r) => r.status === 400)!.body.error).toBe('INVITATION_UNAVAILABLE');
     expect((await invitationRow(inv.id)).invitee_id).toBe(winner);
     expect(await memberRow(c, loser)).toBeUndefined();
     expect(await attribution(loser)).toEqual({ invited_by: null, invitation_accepted_at: null });
@@ -1075,7 +1077,7 @@ describe('Sprint 145 state and authority interleavings — the committed winner 
     expect((await invitationRow(inv.id)).invitee_id).toBe(p);
   });
 
-  it('an acceptance waiting behind the inviter\'s removal is refused with 403 and consumes nothing', async () => {
+  it('an acceptance waiting behind the inviter\'s removal is refused generically and consumes nothing', async () => {
     const { c, inviter } = await invitingCommunity();
     const [p] = await users(1);
     const inv = await invite(inviter, c);
@@ -1084,8 +1086,8 @@ describe('Sprint 145 state and authority interleavings — the committed winner 
       ...MEMBER_ROW_LOCK(c, inviter),
       mutate: (b) => b.query(`UPDATE communities.members SET status='inactive' WHERE community_id=$1 AND user_id=$2`, [c, inviter]),
     }, [['%communities.members%FOR SHARE%', 1]], () => as(p).accept(inv.code));
-    expect(res.status).toBe(403);
-    expect(res.body.error).toBe('FORBIDDEN');
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe('INVITATION_UNAVAILABLE');
     const after = await snapshot(c, p, inviter, [inv.id]);
     expect(after.invitations).toEqual(before.invitations);
     expect(after.attribution).toEqual(before.attribution);
@@ -1117,7 +1119,7 @@ describe('Sprint 145 state and authority interleavings — the committed winner 
       mutate: (b) => b.query(`UPDATE communities.communities SET status='archived' WHERE id=$1`, [c]),
     }, [[MEMBER_INSERT, 1]], () => (path === 'acceptance' ? as(p).accept(inv.code) : as(p).create(body)));
     expect(res.status).toBe(400);
-    expect(res.body.error).toBe('COMMUNITY_INACTIVE');
+    expect(res.body.error).toBe(path === 'acceptance' ? 'INVITATION_UNAVAILABLE' : 'COMMUNITY_INACTIVE');
     expect(await memberRow(c, p)).toBeUndefined();
     expect(await count(c)).toBe(2);
     expect(await invitationRow(inv.id)).toMatchObject({ invitee_id: null, invitation_accepted_at: null });
@@ -1172,7 +1174,7 @@ describe('Sprint 145 state and authority interleavings — the committed winner 
   // PR #342 review, finding 2: the inviter's FOR SHARE select is the authority lock. Ids are ordered so the
   // acceptance runs that select first (finding no row), then parks on the invitee row while the inviter's
   // membership commits. The later live-role read would see that row, but it was never locked.
-  it('refuses with 403 when the inviter\'s membership commits after the authority lock found no row', async () => {
+  it('refuses generically when the inviter\'s membership commits after the authority lock found no row', async () => {
     const [inviter, p] = (await users(2)).sort();
     const [admin] = await users(1);
     const c = await community({ creator: admin });
@@ -1184,8 +1186,8 @@ describe('Sprint 145 state and authority interleavings — the committed winner 
       mutate: (b) => b.query(`INSERT INTO communities.members(community_id,user_id,role,status,joined_at)
         VALUES($1,$2,'member','active',$3)`, [c, inviter, OLD_JOIN]),
     }, [[INVITEE_LOCK, 1]], () => as(p).accept(inv.code));
-    expect(res.status).toBe(403);
-    expect(res.body).toMatchObject({ success: false, error: 'FORBIDDEN' });
+    expect(res.status).toBe(400);
+    expect(res.body).toMatchObject({ success: false, error: 'INVITATION_UNAVAILABLE' });
     expect(await memberRow(c, inviter)).toMatchObject({ status: 'active' });
     expect(await memberRow(c, p)).toMatchObject({ status: 'left', role: 'member' });
     await expectInvitationSettled(c, p, inviter, inv.id, false);

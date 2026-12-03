@@ -14,6 +14,10 @@ import trustDecayConfigRoutes from './routes/trustDecayConfig';
 import internalRelationshipContextRoutes from './routes/internalRelationshipContext';
 import { internalAuth } from './middleware/internalAuth';
 import { initEventSubscriber } from './events/subscriber';
+import { sendError, sendSuccess } from '@karmyq/shared';
+import { normalizeInvitationCode, INVITATION_INPUT_MESSAGE } from './services/invitationCode';
+import { INVITATION_UNAVAILABLE_MESSAGE } from './services/invitationErrors';
+import { invitationAcceptanceIpLimiter } from './middleware/invitationRateLimits';
 
 const app = express();
 // ADR-098 (BUG-049): exactly one proxy hop. Must stay 1 — `true` lets a client spoof req.ip.
@@ -57,13 +61,10 @@ app.get('/health', (req: Request, res: Response) => {
 // Strict rate limiting to prevent brute-force enumeration of invitation codes
 app.get('/invitations/validate/:code', rateLimiters.auth, async (req: Request, res: Response) => {
   try {
-    const { code } = req.params;
+    const code = normalizeInvitationCode(req.params.code);
 
     if (!code) {
-      return res.status(400).json({
-        success: false,
-        message: 'Invitation code required',
-      });
+      return sendError(res, 'VALIDATION_ERROR', INVITATION_INPUT_MESSAGE, 400);
     }
 
     // Find the invitation
@@ -78,47 +79,39 @@ app.get('/invitations/validate/:code', rateLimiters.auth, async (req: Request, r
        FROM auth.user_invitations ui
        JOIN auth.users u ON ui.inviter_id = u.id
        LEFT JOIN communities.communities c ON ui.community_id = c.id
-       WHERE ui.invitation_code = $1`,
+       WHERE ui.invitation_code = $1
+         AND c.status = 'active'
+         AND EXISTS (
+           SELECT 1 FROM communities.members m
+           WHERE m.community_id = ui.community_id AND m.user_id = ui.inviter_id AND m.status = 'active'
+         )`,
       [code]
     );
 
     if (invitationResult.rows.length === 0) {
-      return res.status(404).json({
-        success: false,
-        message: 'Invalid invitation code',
-      });
+      return sendError(res, 'INVITATION_UNAVAILABLE', INVITATION_UNAVAILABLE_MESSAGE, 400);
     }
 
     const invitation = invitationResult.rows[0];
 
     // Check if already accepted
     if (invitation.invitation_accepted_at) {
-      return res.status(400).json({
-        success: false,
-        message: 'This invitation code has already been used',
-      });
+      return sendError(res, 'INVITATION_UNAVAILABLE', INVITATION_UNAVAILABLE_MESSAGE, 400);
     }
 
     logger.info('Invitation validated', {
-      invitationCode: code,
       inviterId: invitation.inviter_id,
       communityId: invitation.community_id,
     });
 
-    res.json({
-      success: true,
-      data: {
+    return sendSuccess(res, {
         inviter_name: invitation.inviter_name,
         community_id: invitation.community_id,
         community_name: invitation.community_name || 'Karmyq Community',
-      },
     });
   } catch (error) {
     logger.error('Error validating invitation', error instanceof Error ? error : undefined);
-    res.status(500).json({
-      success: false,
-      message: 'Failed to validate invitation code',
-    });
+    return sendError(res, 'INTERNAL_ERROR', 'Failed to validate invitation code', 500);
   }
 });
 
@@ -132,6 +125,8 @@ app.use(
 );
 
 // All routes require authentication (except public endpoints above)
+// This POST-only quota must see IP identity before auth attaches req.user.
+app.post('/invitations/accept', invitationAcceptanceIpLimiter);
 app.use(authMiddleware);
 
 // Routes

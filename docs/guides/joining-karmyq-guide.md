@@ -12,8 +12,18 @@ yourself.
 
 If someone sent you an invite link, open it. You'll land on their invitation itself: who invited
 you, and which community they're bringing you into. Your account form lives right inside that
-context. Fill it in, and you join their community directly, no browsing required, as long as the
-invitation can still admit you (see below).
+context. Create your account there, then accept to join directly, as long as the invitation can
+still admit you (see below). Creating an account and joining are separate steps.
+
+Already signed in? Check the name and email shown, then choose **Continue as** to use that account.
+Choose **Use a different account** to clear that session and register or sign in instead. A demo
+tour session can create a real account or sign in; it cannot accept invitations itself. Signing in
+from the invitation brings you back to confirm the selected account before using the link.
+An expired demo session still lets you create an account from an invitation. Elsewhere, a rejected
+expired demo session returns you to sign-in.
+
+Copied codes can have surrounding whitespace; Karmyq trims it without changing the code's case or
+interior characters. Previously issued links still work. New links have a longer random suffix.
 
 Your inviter matters here. The moment you accept, Karmyq remembers the **invitation bond** between
 you — the relationship that brought you in. It isn't trust yet: trust on Karmyq is earned through
@@ -36,8 +46,31 @@ you actually join, and a refused invitation stays unused:
   public, rejoin from its community page. Your earlier invitation history is kept.
 - The code was already used. Each invitation admits one person, once.
 
-If this happens while you're signing up, your new account is still created and you stay signed
-in. Karmyq takes you to community discovery instead of the arrival moment.
+Unavailable links share one message: **This invitation cannot be used. Ask the person who invited
+you for a new link.** A usable link still previews its inviter and community before you accept.
+
+If acceptance is refused after signup, your account is ready and you stay signed in. Read the
+reason, ask for a new link or staff help where indicated, or choose **Explore communities**.
+Karmyq waits for your choice; it does not silently send you elsewhere. A temporary conflict or
+service interruption offers **Try invitation again**, without creating your account again.
+
+If you joined but your session could not refresh, choose **Try refreshing again**. This refreshes
+your session only; it does not accept the invitation again or keep your signup password. **Sign in
+again** takes you through normal sign-in to your dashboard, where you can open your communities;
+it does not reopen the invitation you already accepted. Before a join is confirmed, sign-in keeps
+the invitation link. A used link stays unavailable and is never treated as a new acceptance.
+
+If the acceptance response was lost, Karmyq checks your active memberships. A confirmed membership
+offers **Open community** without claiming an invitation bond. Otherwise, it says it could not
+confirm whether you joined: choose **Check membership again** or explore communities. An absent
+community is not proof that you never joined; the community may have become inactive.
+
+Invitation attempts are limited. Preview allows 10 attempts per shared IP address per 15 minutes;
+acceptance allows 30 per IP and 10 per account over that period, including failed attempts. Preview
+can therefore be the tighter limit on a shared network. Wait until the retry action is available;
+it uses the server's wait time or a 15-minute fallback. These limits apply per service process.
+If preview is throttled or temporarily offline, **Try this link again** checks the same invitation;
+that interruption does not mean you need a new link.
 
 ### Pending requests, private communities and existing members
 

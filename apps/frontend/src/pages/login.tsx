@@ -5,8 +5,19 @@ import { api } from '@/lib/api'
 import { getErrorMessage } from '@/lib/errors'
 import { setAuthSession } from '@/lib/session'
 import AuthBrandHeader from '@/components/AuthBrandHeader'
+import { useRouter } from 'next/router'
+
+export function getLoginReturnPath(value: unknown): string {
+  if (typeof value !== 'string' || !/^\/invite\/[^/\\?#\s\x00-\x1f\x7f]+$/.test(value)) return '/dashboard'
+  try {
+    const segment = decodeURIComponent(value.slice('/invite/'.length))
+    if (!segment || segment === '.' || segment === '..' || /[/\\?#\s\x00-\x1f\x7f]/.test(segment)) return '/dashboard'
+    return value
+  } catch { return '/dashboard' }
+}
 
 export default function Login() {
+  const router = useRouter()
   const [formData, setFormData] = useState({
     email: '',
     password: ''
@@ -21,13 +32,9 @@ export default function Login() {
 
     try {
       const response = await api.post('/auth/login', formData)
-      console.log('Login response:', response)
-      console.log('Response data:', response.data)
-      console.log('Token:', response.data?.token)
-      console.log('User:', response.data?.user)
 
       if (!response.data || !response.data.token || !response.data.user) {
-        console.error('Invalid response structure', { error: response instanceof Error ? response.message : String(response) })
+        console.error('Invalid login response')
         setError('Invalid response from server')
         setLoading(false)
         return
@@ -36,13 +43,10 @@ export default function Login() {
       setAuthSession(response.data)
 
       // Hard redirect so ProviderContext (and other auth-gated contexts) re-mount with the token in place
-      window.location.href = '/dashboard'
+      window.location.href = getLoginReturnPath(router.query.returnTo)
     } catch (err: any) {
-      console.error('Login error', { error: err instanceof Error ? err.message : String(err) })
-      console.error('Error response:', err.response)
-      console.error('Error data:', err.response?.data)
+      console.error('Login failed', { status: err.response?.status })
       const errorMessage = getErrorMessage(err, 'Login failed')
-      console.error('Setting error', { error: errorMessage })
       setError(errorMessage)
     } finally {
       setLoading(false)

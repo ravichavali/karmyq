@@ -24,7 +24,8 @@ jest.mock('../../src/config/database', () => ({
 const mockLogger = { info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() };
 jest.mock('../../src/config/logger', () => ({ logger: mockLogger }));
 
-import invitationsRouter from '../../src/routes/invitations';
+process.env.RATE_LIMIT_DISABLED = 'true'; // This suite proves admission; Sprint 148 tests real quotas separately.
+const invitationsRouter = require('../../src/routes/invitations').default;
 
 const C = 'c1450000-0000-4000-8000-00000000000c';
 const OTHER_C = 'c1450000-0000-4000-8000-0000000000ff';
@@ -35,7 +36,7 @@ const INV_ID = 'e1450000-0000-4000-8000-00000000000e';
 const CODE = 'KARMYQ-S145-2026-AB12';
 const OLD_JOIN = new Date('2025-01-02T03:04:05.000Z');
 
-const USED_MESSAGE = 'This invitation code has already been used';
+const UNAVAILABLE_MESSAGE = 'This invitation cannot be used. Ask the person who invited you for a new link.';
 const CONFLICT_MESSAGE = 'You previously joined this community through this inviter. Ask a different member '
   + 'for an invitation. If the community is public, rejoin from its community page.';
 const RESTORE_MESSAGE = 'Ask a community admin to lift the block; then you can rejoin';
@@ -206,7 +207,7 @@ describe('Sprint 145 accept — D1 already-active invitee is a no-write success'
     const db = install(state);
     const res = await accept({ invitation_code: CODE });
     expect(res.status).toBe(400);
-    expect(res.body).toMatchObject({ success: false, error: 'INVITATION_ALREADY_USED', message: USED_MESSAGE });
+    expect(res.body).toMatchObject({ success: false, error: 'INVITATION_UNAVAILABLE', message: UNAVAILABLE_MESSAGE });
     expect(db.writes()).toEqual([]);
   });
 
@@ -214,8 +215,8 @@ describe('Sprint 145 accept — D1 already-active invitee is a no-write success'
     const state = scenario({ invitee: { status: 'active' }, inviter: { status: 'left' } });
     const db = install(state);
     const res = await accept({ invitation_code: CODE });
-    expect(res.status).toBe(403);
-    expect(res.body.error).toBe('FORBIDDEN');
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe('INVITATION_UNAVAILABLE');
     expect(db.writes()).toEqual([]);
   });
 });
@@ -244,20 +245,20 @@ describe('Sprint 145 accept — refusals change nothing', () => {
     expectNothingPersisted(db, state);
   });
 
-  it('refuses an unknown code with 404 NOT_FOUND', async () => {
+  it('refuses an unknown code with the grouped unavailable response', async () => {
     const db = install(scenario());
     const res = await accept({ invitation_code: 'KARMYQ-S145-2026-ZZZZ' });
-    expect(res.status).toBe(404);
-    expect(res.body).toMatchObject({ success: false, error: 'NOT_FOUND', message: 'Invalid invitation code' });
+    expect(res.status).toBe(400);
+    expect(res.body).toMatchObject({ success: false, error: 'INVITATION_UNAVAILABLE', message: UNAVAILABLE_MESSAGE });
     expect(db.writes()).toEqual([]);
   });
 
-  it('refuses an already-used code with 400 INVITATION_ALREADY_USED and its existing message', async () => {
+  it('refuses an already-used code with the same grouped unavailable response', async () => {
     const state = scenario({ invitation: { invitee_id: STRANGER, invitation_accepted_at: OLD_JOIN } });
     const db = install(state);
     const res = await accept({ invitation_code: CODE });
     expect(res.status).toBe(400);
-    expect(res.body).toMatchObject({ success: false, error: 'INVITATION_ALREADY_USED', message: USED_MESSAGE });
+    expect(res.body).toMatchObject({ success: false, error: 'INVITATION_UNAVAILABLE', message: UNAVAILABLE_MESSAGE });
     expectNothingPersisted(db, state);
   });
 
@@ -266,7 +267,7 @@ describe('Sprint 145 accept — refusals change nothing', () => {
     const db = install(state);
     const res = await accept({ invitation_code: CODE }, caller);
     expect(res.status).toBe(400);
-    expect(res.body.error).toBe('VALIDATION_ERROR');
+    expect(res.body.error).toBe('INVITATION_UNAVAILABLE');
     expect(db.writes()).toEqual([]);
     expectNothingPersisted(db, state);
   });
@@ -277,16 +278,16 @@ describe('Sprint 145 accept — refusals change nothing', () => {
       error: pgError('violates check constraint "no_self_invitation"', { code: '23514', constraint: 'no_self_invitation' }) } });
     const res = await accept({ invitation_code: CODE });
     expect(res.status).toBe(400);
-    expect(res.body.error).toBe('VALIDATION_ERROR');
+    expect(res.body.error).toBe('INVITATION_UNAVAILABLE');
     expectNothingPersisted(db, state);
   });
 
-  it('refuses an invitation bound to a different invitee with 403 FORBIDDEN', async () => {
+  it('refuses a code bound to another invitee without exposing that reason', async () => {
     const state = scenario({ invitation: { invitee_id: STRANGER } });
     const db = install(state);
     const res = await accept({ invitation_code: CODE });
-    expect(res.status).toBe(403);
-    expect(res.body.error).toBe('FORBIDDEN');
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe('INVITATION_UNAVAILABLE');
     expectNothingPersisted(db, state);
   });
 
@@ -303,40 +304,40 @@ describe('Sprint 145 accept — refusals change nothing', () => {
     ['was removed', { status: 'inactive' }],
     ['is still pending', { status: 'pending' }],
     ['is active only in another community', { community_id: OTHER_C }],
-  ] as const)('refuses with 403 FORBIDDEN when the inviter %s', async (_label, inviter) => {
+  ] as const)('refuses with grouped unavailable when the inviter %s', async (_label, inviter) => {
     const state = scenario({ inviter: inviter as Partial<FakeMember> | null });
     const db = install(state);
     const res = await accept({ invitation_code: CODE });
-    expect(res.status).toBe(403);
-    expect(res.body).toMatchObject({ success: false, error: 'FORBIDDEN' });
+    expect(res.status).toBe(400);
+    expect(res.body).toMatchObject({ success: false, error: 'INVITATION_UNAVAILABLE' });
     expect(db.writes()).toEqual([]);
     expectNothingPersisted(db, state);
   });
 
-  it('refuses an invitation with no stored community with 404 NOT_FOUND', async () => {
+  it('refuses a missing stored community without exposing its identity', async () => {
     const state = scenario({ invitation: { community_id: null } });
     const db = install(state);
     const res = await accept({ invitation_code: CODE });
-    expect(res.status).toBe(404);
-    expect(res.body.error).toBe('NOT_FOUND');
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe('INVITATION_UNAVAILABLE');
     expectNothingPersisted(db, state);
   });
 
-  it('refuses an invitation whose community no longer exists with 404 NOT_FOUND', async () => {
+  it('refuses a deleted community without exposing its identity', async () => {
     const state = scenario({ noCommunity: true });
     const db = install(state);
     const res = await accept({ invitation_code: CODE });
-    expect(res.status).toBe(404);
-    expect(res.body.error).toBe('NOT_FOUND');
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe('INVITATION_UNAVAILABLE');
     expectNothingPersisted(db, state);
   });
 
-  it('refuses an inactive community with 400 COMMUNITY_INACTIVE', async () => {
+  it('refuses an inactive community with grouped unavailable', async () => {
     const state = scenario({ communityStatus: 'archived' });
     const db = install(state);
     const res = await accept({ invitation_code: CODE });
     expect(res.status).toBe(400);
-    expect(res.body.error).toBe('COMMUNITY_INACTIVE');
+    expect(res.body.error).toBe('INVITATION_UNAVAILABLE');
     expectNothingPersisted(db, state);
   });
 

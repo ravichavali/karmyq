@@ -1,16 +1,35 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/router';
 import Head from 'next/head';
 import Link from 'next/link';
-import { api, socialGraphService } from '@/lib/api';
+import { api, communityService, refreshAuthSession, socialGraphService } from '@/lib/api';
 import { getErrorMessage } from '@/lib/errors';
-import { setAuthSession, beginArrival } from '@/lib/session';
+import { setAuthSession, beginArrival, clearAuthSession, getAuthSessionGeneration, ARRIVAL_KEY } from '@/lib/session';
+import { decodeJwtPayload } from '@/lib/jwt';
 
 interface InvitationInfo {
   inviter_name: string;
   community_name: string;
   community_id: string;
 }
+
+interface SelectedAccount { id: string; name: string; email: string; generation: string }
+interface AcceptedInvitation { community_id: string; inviter_id?: string; already_member?: boolean }
+type Recovery = 'none' | 'refused' | 'retry' | 'refresh' | 'uncertain' | 'member' | 'signin';
+
+function selectedAccount(): SelectedAccount | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const token = localStorage.getItem('token');
+    const payload = token ? decodeJwtPayload(token) : null;
+    const user = JSON.parse(localStorage.getItem('user') || 'null');
+    const generation = getAuthSessionGeneration();
+    if (!generation || payload?.sessionMode === 'demo_read_only' || !user?.id || user.id !== payload?.userId) return null;
+    return { id: user.id, name: user.name || 'this account', email: user.email || '', generation };
+  } catch { return null; }
+}
+
+const unavailable = 'This invitation cannot be used. Ask the person who invited you for a new link.';
 
 /**
  * Sprint 118 (ADR-085) — invitation is the celebrated join path. This page IS the landing: the
@@ -19,12 +38,19 @@ interface InvitationInfo {
  * the bond is provenance from the funnel, never a manufactured trust edge.
  */
 export default function InviteAcceptance() {
+  const { code } = useRouter().query;
+  const normalized = code === undefined ? null : typeof code === 'string' ? code.trim() : '';
+  return <InvitationFlow key={normalized ?? 'pending'} code={normalized} />;
+}
+
+function InvitationFlow({ code }: { code: string | null }) {
   const router = useRouter();
-  const { code } = router.query;
 
   const [invitationInfo, setInvitationInfo] = useState<InvitationInfo | null>(null);
   const [validating, setValidating] = useState(true);
   const [validationError, setValidationError] = useState('');
+  const [previewRetryable, setPreviewRetryable] = useState(false);
+  const [previewAttempt, setPreviewAttempt] = useState(0);
 
   const [formData, setFormData] = useState({
     name: '',
@@ -34,34 +60,167 @@ export default function InviteAcceptance() {
   });
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [account, setAccount] = useState<SelectedAccount | null>(null);
+  const [accountCreated, setAccountCreated] = useState(false);
+  const [recovery, setRecovery] = useState<Recovery>('none');
+  const [confirmed, setConfirmed] = useState<AcceptedInvitation | null>(null);
+  const [retryAt, setRetryAt] = useState(0);
+  const [now, setNow] = useState(Date.now());
+  const busy = useRef(false);
+  const mounted = useRef(false);
+  const invitationCode = typeof code === 'string' ? code.trim() : '';
+  const currentCode = useRef(invitationCode);
+  currentCode.current = invitationCode;
+  const signInHref = `/login?returnTo=${encodeURIComponent(`/invite/${encodeURIComponent(invitationCode)}`)}`;
+
+  useEffect(() => {
+    mounted.current = true;
+    setAccount(selectedAccount());
+    return () => { mounted.current = false; };
+  }, []);
+  useEffect(() => {
+    if (!retryAt) return;
+    const timer = setInterval(() => setNow(Date.now()), 500);
+    return () => clearInterval(timer);
+  }, [retryAt]);
+
+  function isCurrent(identity: SelectedAccount, operationCode: string): boolean {
+    const current = selectedAccount();
+    return mounted.current && currentCode.current === operationCode
+      && current?.id === identity.id && current.generation === identity.generation;
+  }
+
+  function showChangedAccount(identity: SelectedAccount) {
+    setAccount(identity); setAccountCreated(false); setConfirmed(null); setRecovery('none'); setRetryAt(0);
+    sessionStorage.removeItem(ARRIVAL_KEY);
+    setError('The selected account changed. Confirm the account shown before continuing.');
+  }
+
+  async function withAccount(action: (identity: SelectedAccount, operationCode: string) => Promise<void>) {
+    if (busy.current) return;
+    const identity = selectedAccount();
+    if (!identity) { setRecovery('signin'); setError('Your session has expired. Sign in again to continue.'); return; }
+    if (identity.id !== account?.id || identity.generation !== account.generation) {
+      showChangedAccount(identity); return;
+    }
+    busy.current = true; setLoading(true); setError('');
+    try { await action(identity, invitationCode); }
+    finally { busy.current = false; if (mounted.current) setLoading(false); }
+  }
+
+  async function finishAdmission(result: AcceptedInvitation, identity: SelectedAccount, operationCode: string) {
+    try {
+      const fresh = await refreshAuthSession({ afterPending: true });
+      if (!isCurrent(identity, operationCode) || fresh.userId !== identity.id) return;
+      if (result.already_member) {
+        router.push(`/communities/${result.community_id}`);
+      } else {
+        beginArrival({ path: 'invite', userId: identity.id, inviterId: result.inviter_id,
+          inviterName: invitationInfo?.inviter_name, communityId: result.community_id,
+          communityName: invitationInfo?.community_name });
+        router.push('/welcome');
+      }
+    } catch {
+      if (!isCurrent(identity, operationCode)) return;
+      setRecovery('refresh'); setError("We couldn't refresh your session. Try again to continue.");
+    }
+  }
+
+  async function checkMembership(identity: SelectedAccount, operationCode: string) {
+    setRecovery('uncertain');
+    try {
+      const fresh = await refreshAuthSession();
+      if (!isCurrent(identity, operationCode) || fresh.userId !== identity.id) return;
+      const response = await communityService.getMyCommunities(identity.id);
+      if (!isCurrent(identity, operationCode)) return;
+      if (!Array.isArray(response.data?.communities)) throw new Error('Invalid membership response');
+      if (response.data.communities.some((community: { id: string }) => community.id === invitationInfo?.community_id)) {
+        setRecovery('member'); setError('Your active membership is confirmed. Open the community to continue.');
+      } else {
+        setError("We couldn't confirm an active membership in this community. You can check again or explore communities.");
+      }
+    } catch {
+      if (isCurrent(identity, operationCode)) setError("We couldn't confirm whether you joined. Check membership again or sign in to continue.");
+    }
+  }
+
+  async function accept(identity: SelectedAccount, operationCode: string, createdHere = accountCreated) {
+    let response;
+    try {
+      try { response = await socialGraphService.acceptInvitationCode(operationCode); }
+      catch (err: any) {
+        if (!isCurrent(identity, operationCode)) return;
+        if (err.response?.status !== 401) throw err;
+        try { await refreshAuthSession(); }
+        catch { if (isCurrent(identity, operationCode)) { setRecovery('signin'); setError('Your session has expired. Sign in again to continue.'); } return; }
+        if (!isCurrent(identity, operationCode)) return;
+        response = await socialGraphService.acceptInvitationCode(operationCode);
+      }
+    } catch (err: any) {
+      if (!isCurrent(identity, operationCode)) return;
+      const status = err.response?.status;
+      const reason = err.response?.data?.error;
+      if (status === 401) { setRecovery('signin'); setError('Your session has expired. Sign in again to continue.'); return; }
+      if (!status || status >= 500 && reason !== 'ADMISSION_RETRY') { await checkMembership(identity, operationCode); return; }
+      const retryable = status === 429 || status === 409 && reason === 'CONFLICT' || status === 503 && reason === 'ADMISSION_RETRY';
+      setRecovery(retryable ? 'retry' : 'refused');
+      if (status === 429) {
+        const seconds = Number(err.response?.headers?.['retry-after']);
+        setNow(Date.now()); setRetryAt(Date.now() + (Number.isFinite(seconds) && seconds > 0 ? seconds : 900) * 1000);
+      } else setRetryAt(0);
+      setError(reason === 'INVITATION_UNAVAILABLE' ? unavailable
+        : reason === 'COMMUNITY_FULL' ? (createdHere
+          ? "This community is full. Your account is ready, but you haven't joined this community."
+          : "This community is full. You haven't joined this community.")
+        : status === 403 ? 'This demo session is read-only. Create an account or sign in to use an invitation.'
+        : getErrorMessage(err, 'We could not use this invitation. Explore communities or ask for another link.'));
+      return;
+    }
+    if (!isCurrent(identity, operationCode)) return;
+    setConfirmed(response.data); setRecovery('refresh');
+    await finishAdmission(response.data, identity, operationCode);
+  }
 
   // Validate invitation code on mount
   useEffect(() => {
-    if (!code || typeof code !== 'string') return;
-
-    const invitationCode = code as string; // Type narrowing
+    if (code === null) return; // Pages Router has not supplied its route parameter yet.
+    if (!invitationCode) { setValidationError(unavailable); setValidating(false); return; }
+    let cancelled = false;
 
     async function validateCode() {
       setValidating(true);
       setValidationError('');
+      setPreviewRetryable(false);
 
       try {
         const response = await socialGraphService.validateInvitationCode(invitationCode);
-        setInvitationInfo(response.data.data);
+        if (!cancelled) { setInvitationInfo(response.data.data); setRetryAt(0); }
       } catch (err: any) {
-        setValidationError(
-          err.response?.data?.message || 'Invalid or expired invitation code'
-        );
+        if (!cancelled) {
+          const status = err.response?.status;
+          const transient = !status || status === 429 || status >= 500;
+          setPreviewRetryable(transient);
+          setValidationError(status === 429 ? 'Too many invitation previews. Please wait before trying this link again.'
+            : transient ? "We couldn't check this invitation. Try this link again." : unavailable);
+          if (status === 429) {
+            const seconds = Number(err.response?.headers?.['retry-after']);
+            setNow(Date.now()); setRetryAt(Date.now() + (Number.isFinite(seconds) && seconds > 0 ? seconds : 900) * 1000);
+          } else setRetryAt(0);
+        }
       } finally {
-        setValidating(false);
+        if (!cancelled) setValidating(false);
       }
     }
 
     validateCode();
-  }, [code]);
+    return () => { cancelled = true; };
+  }, [code, invitationCode, previewAttempt]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (busy.current || accountCreated || account) return;
+    const existing = selectedAccount();
+    if (existing) { showChangedAccount(existing); return; }
     setError('');
 
     if (formData.password !== formData.confirmPassword) {
@@ -79,7 +238,9 @@ export default function InviteAcceptance() {
       return;
     }
 
-    const invitationCode = code as string; // Type narrowing
+    const beforeRegistration = getAuthSessionGeneration();
+    const operationCode = invitationCode;
+    busy.current = true;
     setLoading(true);
 
     try {
@@ -90,53 +251,18 @@ export default function InviteAcceptance() {
         password: formData.password,
       });
 
-      // Same registration side effects as register.tsx (the request interceptor picks the
-      // token up from localStorage — no manual auth-header write needed).
+      if (!mounted.current || currentCode.current !== operationCode || getAuthSessionGeneration() !== beforeRegistration) return;
       setAuthSession(registerResponse.data);
-
-      // Accept the invitation, then refresh the session so the JWT carries the new membership.
-      try {
-        const acceptResponse = await socialGraphService.acceptInvitationCode(invitationCode);
-        const inviterId = acceptResponse?.data?.inviter_id;
-
-        // Re-login to get updated JWT with community memberships
-        const loginResponse = await api.post('/auth/login', {
-          email: formData.email,
-          password: formData.password,
-        });
-        setAuthSession(loginResponse.data);
-
-        // Sprint 145 (D1, defensive): the account was already an active member, so nothing was
-        // accepted and there is no invitation bond to celebrate. Open the community instead.
-        if (acceptResponse?.data?.already_member === true) {
-          router.push(`/communities/${acceptResponse.data.community_id}`);
-          return;
-        }
-
-        // Hand the invitation-bond context to the arrival moment (stamped with the account it
-        // belongs to — /welcome drops a context left behind by another login on this tab).
-        beginArrival({
-          path: 'invite',
-          userId: loginResponse.data.user?.id,
-          inviterId,
-          inviterName: invitationInfo?.inviter_name,
-          communityId: invitationInfo?.community_id,
-          communityName: invitationInfo?.community_name,
-        });
-
-        router.push('/welcome');
-        return;
-      } catch (acceptErr) {
-        console.error('Failed to accept invitation or refresh session', { error: acceptErr instanceof Error ? acceptErr.message : String(acceptErr) });
-        // Don't fail the signup if invitation acceptance fails — the account exists; land them on
-        // the open discovery path instead of a broken arrival.
-        router.push('/communities?welcome=true');
-        return;
-      }
+      setAccountCreated(true);
+      setFormData({ name: '', email: '', password: '', confirmPassword: '' });
+      const identity = selectedAccount();
+      setAccount(identity);
+      if (identity) await accept(identity, operationCode, true);
     } catch (err: any) {
-      setError(getErrorMessage(err, 'Registration failed'));
+      if (mounted.current && currentCode.current === operationCode && getAuthSessionGeneration() === beforeRegistration) setError(getErrorMessage(err, 'Registration failed'));
     } finally {
-      setLoading(false);
+      busy.current = false;
+      if (mounted.current) setLoading(false);
     }
   };
 
@@ -172,11 +298,12 @@ export default function InviteAcceptance() {
               <svg className="w-16 h-16 text-error mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
               </svg>
-              <h1 className="text-2xl font-bold text-text mb-2">Invalid Invitation</h1>
+              <h1 className="text-2xl font-bold text-text mb-2">{previewRetryable ? 'Unable to check invitation' : 'Invalid Invitation'}</h1>
               <p className="text-text-muted mb-6">{validationError}</p>
-              <Link href="/" className="text-primary hover:underline">
-                Return to Home
-              </Link>
+              {previewRetryable && <button disabled={now < retryAt} onClick={() => setPreviewAttempt(value => value + 1)}
+                className="btn-primary block mx-auto mb-4">Try this link again</button>}
+              <Link href={signInHref} className="text-primary hover:underline">Sign in</Link>
+              <button onClick={() => router.push('/communities?welcome=true')} className="block mx-auto mt-4 text-primary">Explore communities</button>
             </div>
           </div>
         </div>
@@ -208,19 +335,48 @@ export default function InviteAcceptance() {
           </div>
 
           <div className="bg-surface-raised rounded-xl shadow-lg border border-border p-8">
-            <h2 className="text-lg font-semibold text-text mb-1">Create your account</h2>
+            <h2 className="text-lg font-semibold text-text mb-1">{confirmed
+              ? confirmed.already_member ? "You're already a member" : 'You joined the community'
+              : accountCreated ? 'Your account is ready' : account ? 'Use your account' : 'Create your account'}</h2>
             <p className="text-sm text-text-muted mb-6">
               You&apos;ll arrive in {invitationInfo?.community_name} with{' '}
               {invitationInfo?.inviter_name} at your side.
             </p>
 
             {error && (
-              <div className="bg-error-light border border-error/20 text-error px-4 py-3 rounded mb-4">
+              <div role="alert" className="bg-error-light border border-error/20 text-error px-4 py-3 rounded mb-4">
                 {error}
               </div>
             )}
 
-            <form onSubmit={handleSubmit} className="space-y-4">
+            {account && recovery === 'none' && !accountCreated && <button disabled={loading}
+              onClick={() => withAccount(accept)} className="btn-primary w-full">
+              Continue as {account.name} ({account.email})
+            </button>}
+            {recovery === 'retry' && <button disabled={loading || now < retryAt}
+              onClick={() => withAccount(accept)} className="btn-primary w-full">Try invitation again</button>}
+            {recovery === 'refresh' && confirmed && <button disabled={loading}
+              onClick={() => withAccount((identity, operationCode) => finishAdmission(confirmed, identity, operationCode))}
+              className="btn-primary w-full">Try refreshing again</button>}
+            {recovery === 'uncertain' && <button disabled={loading}
+              onClick={() => withAccount(checkMembership)} className="btn-primary w-full">Check membership again</button>}
+            {recovery === 'member' && <button disabled={loading}
+              onClick={() => withAccount(async () => { router.push(`/communities/${invitationInfo?.community_id}`); })}
+              className="btn-primary w-full">Open community</button>}
+            {recovery !== 'none' && <div className="space-y-4 mt-4">
+              <Link href={confirmed ? '/login' : signInHref} className="block text-primary">Sign in again</Link>
+              <button disabled={loading} onClick={() => router.push('/communities?welcome=true')}
+                className="text-primary">Explore communities</button>
+            </div>}
+            {account && <button disabled={loading} className="block mt-4 text-primary" onClick={() => {
+              if (busy.current) return;
+              clearAuthSession(); sessionStorage.removeItem(ARRIVAL_KEY);
+              setAccount(null); setAccountCreated(false); setConfirmed(null); setRecovery('none'); setError(''); setRetryAt(0);
+              // Providers cache identity on mount. Reload the same invitation after clearing it.
+              window.location.reload();
+            }}>Use a different account</button>}
+
+            {!account && !accountCreated && <form onSubmit={handleSubmit} className="space-y-4">
               <div>
                 <label htmlFor="invite-name" className="block text-sm font-medium text-text mb-2">
                   Full Name
@@ -288,7 +444,7 @@ export default function InviteAcceptance() {
               >
                 {loading ? 'Creating Account...' : `Join ${invitationInfo?.community_name || 'the community'}`}
               </button>
-            </form>
+            </form>}
 
             <div className="mt-6 pt-6 border-t border-border">
               <p className="text-center text-sm text-text-muted">
@@ -305,7 +461,7 @@ export default function InviteAcceptance() {
 
             <p className="text-center mt-4 text-text-muted">
               Already have an account?{' '}
-              <Link href="/login" className="text-primary hover:underline font-medium">
+              <Link href={signInHref} className="text-primary hover:underline font-medium">
                 Login
               </Link>
             </p>

@@ -8,11 +8,9 @@
  *
  * It also pins the three lookalikes that bypass the interceptor, by behaviour where the client allows it:
  * `validateInvitationCode` is raw axios (the envelope comes back whole, so the invite page's `response.data.data` is
- * right), and useMessaging's REST fallback is raw fetch (so `data.data.messages` is right). The token-refresh fallback
- * runs inside the error interceptor, so it stays a source pin.
+ * right), and useMessaging's REST fallback is raw fetch (so `data.data.messages` is right). Sprint148
+ * refresh-envelope coverage exercises real axios/interceptors in sprint-148-auth-refresh.test.ts.
  */
-import fs from 'fs'
-import path from 'path'
 import axios from 'axios'
 import { renderHook, act } from '@testing-library/react'
 
@@ -95,9 +93,4 @@ describe('lookalikes that bypass the interceptor keep their own double read', ()
     expect(String(fetchSpy.mock.calls[0][0])).toMatch(/\/match\/m1$/)
   })
 
-  it('token-refresh fallback posts with raw axios and reads the envelope itself (source pin: it runs in the error interceptor)', () => {
-    const src = fs.readFileSync(path.join(__dirname, '../../src/lib/api.ts'), 'utf8')
-    expect(src).toMatch(
-      /const response = await axios\.post\(`\$\{AUTH_API_URL\}\/auth\/refresh`, \{\s+refreshToken: storedRefreshToken,\s+\}\)\s+const \{ token: newToken, refreshToken: newRefreshToken \} = response\.data\.data \?\? response\.data/)
-  })
 })
