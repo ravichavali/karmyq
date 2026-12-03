@@ -1,17 +1,36 @@
-# Between sprints — Sprint 148 shipped, next sprint not yet chosen — Handoff
+# Sprint 149 — Plain-Language Decision Records — Handoff
 
 **Date**: 2026-12-03
-**Outcome**: shipped (Sprint 148, v11.121.0). No sprint is in flight.
+**Outcome**: planned, not started. Spec and two plans (PR A, PR B) are committed on this branch and await the
+non-author agent's review. Sprint 148 shipped as v11.121.0.
 
 > The handoff carries **state between sessions**. It is branch-local, so it can reserve nothing; see
 > `.claude/handoff/README.md` → *Parallel development rules* for how contended resources are allocated.
 
-Sprint 148 (invitation codes and admission recovery) merged as `89f3595d` (v11.121.0) and deployed on
-2026-12-03. The full post-merge record is in the
-[Sprint 148 shipped archive](archive/2026-12-03-sprint-148-invitation-codes-SHIPPED-v11.121.0.md). The
-maintainer then merged docs PR #346 (`d800110c`), which adds the 2026-12-03 initiatives and their proposed
-sprint order to `docs/IDEAS.md`. This branch carries the Sprint 148 post-merge records, which ride with the next
-product PR.
+**Sprint goal:** every Karmyq decision record opens in plain words anyone can read; the technical part is trimmed
+and folded behind "For builders" on karmyq.org; new records can't ship without the plain part.
+
+---
+
+## Quick Start
+
+1. Read this handoff and [claude.md](../../claude.md). Confirm live state: `git status -sb`, `git fetch origin`,
+   `gh pr list`, `git log --oneline origin/master -3`.
+2. **If the plan review has not happened yet, it comes first** (see *Next-chat prompt*). Execution starts only after
+   the reviewer's findings are resolved.
+3. Reuse **`agent/claude/sprint-149-planning`** for PR A (it carries the Sprint 148 post-merge records and the
+   planning docs). If `origin/master` moved, `git merge origin/master`; never rebase or force-push, never branch
+   off local master.
+4. Open plan: [`docs/superpowers/plans/2026-12-03-sprint-149-pr-a-plain-language-adrs.md`](../../docs/superpowers/plans/2026-12-03-sprint-149-pr-a-plain-language-adrs.md).
+   PR B ([plan](../../docs/superpowers/plans/2026-12-03-sprint-149-pr-b-adr-rewrites.md)) starts only after PR A has
+   merged and deployed, on `feature/sprint-149-adr-rewrites` from `origin/master`.
+5. Invoke `superpowers:subagent-driven-development` directly (or `superpowers:executing-plans`). There is no
+   `/execute-plan` slash command — superpowers removed it as a deprecated stub.
+6. Checkpoint: after every group of at most 3 tasks, and before starting any long-running suite or subagent
+   review, commit and update this handoff's task status (task, state, SHA, evidence) and say what you are waiting
+   on. A mid-sprint pickup reads this handoff, never `git log`.
+
+**Next unchecked task**: non-author review of the spec and both plans (read-only). Then PR A Task 1.
 
 ---
 
@@ -19,79 +38,139 @@ product PR.
 
 | Field | Value |
 |---|---|
-| **Branch** | `agent/claude/sprint-149-planning` (no upstream set: push with `git push -u origin agent/claude/sprint-149-planning`) |
-| **Base** | `origin/master` at `d800110c` (fetched 2026-12-03) |
-| **Active editor** | Claude, for these post-merge records only. The maintainer picks who plans the next sprint |
-| **Reviewer role** | The non-author agent reviews the next sprint's plan and PR |
-| **Owned paths** | `.claude/handoff/`, `docs/BUGS.md`, status wording in `services/social-graph-service/CONTEXT.md` |
-| **Shared resources needed** | **v11.122.0** is allocated to the next product PR (maintainer, 2026-12-03); bump it in that PR, and re-derive it from `origin/master` if anything merges first. **ADR-107** is the next available ADR number. While there is a single stream, the active agent takes the next available number. No demo-data or dependency work is open |
-
-The shared Windows checkout is on this branch. Its tree was clean at commit time.
+| **Branch** | `agent/claude/sprint-149-planning`, tracking `origin/agent/claude/sprint-149-planning` (remote at `516987cb` before this planning commit; push the planning commit before the cross-machine review if the reviewer is not on this checkout) |
+| **Base** | `origin/master` at `d800110ce4f173b8eab0a150eed00ec63717fbe5` (fetched 2026-12-03). This is also PR A's pre-trim SHA |
+| **Active editor** | Claude (planning author). Executor of PR A: whoever the maintainer picks after review |
+| **Reviewer role** | The non-author agent reviews the plan, then the PR |
+| **Owned paths** | `.claude/handoff/`, `docs/superpowers/{specs,plans}/2026-12-03-sprint-149-*`, plus every path in PR A's File Map once execution starts |
+| **Shared resources** | **v11.122.0** allocated to PR A (maintainer). **ADR-107** taken by this sprint (single-stream rule). PR B's version is not allocated. No dependency, demo-data or master operation is authorized |
 
 ## Links
 
+- **Spec**: [`docs/superpowers/specs/2026-12-03-sprint-149-plain-language-adrs-design.md`](../../docs/superpowers/specs/2026-12-03-sprint-149-plain-language-adrs-design.md)
+- **PR A plan**: [`2026-12-03-sprint-149-pr-a-plain-language-adrs.md`](../../docs/superpowers/plans/2026-12-03-sprint-149-pr-a-plain-language-adrs.md) (15 tasks)
+- **PR B plan**: [`2026-12-03-sprint-149-pr-b-adr-rewrites.md`](../../docs/superpowers/plans/2026-12-03-sprint-149-pr-b-adr-rewrites.md) (12 tasks, 4 batches)
+- **Rewrite ledger** (created in PR A Task 10): `docs/superpowers/plans/2026-12-03-sprint-149-adr-rewrite-ledger.md`
 - **Sprint 148 shipped record**: [archive](archive/2026-12-03-sprint-148-invitation-codes-SHIPPED-v11.121.0.md)
-- **Next-sprint candidates**: [`docs/IDEAS.md`](../../docs/IDEAS.md), the 2026-12-03 entries, especially
-  "Sequence for the 2026-12-03 initiatives (maintainer-approved order)" and "Where the karmyq.org redesign and
-  community skins fit in the sequence" (proposed, not confirmed)
-- **PRs**: [#345](https://github.com/ravichavali/karmyq/pull/345) (Sprint 148), [#346](https://github.com/ravichavali/karmyq/pull/346) (initiatives docs)
+- **Initiatives and sequence**: `docs/IDEAS.md`, 2026-12-03 entries
 
-## Quick Start
+## Multi-sprint arc
 
-1. Read [claude.md](../../claude.md) and this handoff, then confirm live state: `git status -sb`, `git fetch origin`,
-   `gh pr list`, `git log --oneline origin/master -3`.
-2. Reuse **`agent/claude/sprint-149-planning`** for the next sprint's planning. It holds the Sprint 148 post-merge
-   records on top of `d800110c`. If master moves, merge `origin/master` into it; never rebase or force-push.
-3. Do not open a records-only PR or push master: every master push is a full deploy. The records ride with the
-   next product PR, whose body should say so.
-4. Plan the next sprint in a fresh chat with `/sprint-planning`, once the maintainer has chosen it.
+Approved order (`docs/IDEAS.md`, "Sequence for the 2026-12-03 initiatives"): **149 Plain-language ADRs** (this) →
+Knowledge graph A → B → C → (proposed) site review + shared tokens → karmyq.org redesign → community skins →
+belonging-graph redesign. This sprint changes two things in that entry (PR A Task 12 records them): Knowledge
+graph B no longer adds plain summaries (149 does all 104), and the muted-text contrast fix ships now.
 
-**Next unchecked task**: the maintainer picks Sprint 149 and its planning agent. The approved order in
-`docs/IDEAS.md` puts **Plain-language ADRs** first. A proposed reorder adds a site review with shared design tokens,
-a karmyq.org redesign and community skins before the belonging-graph redesign. It leaves two questions open: should
-the muted-text contrast fix (`apps/frontend/src/styles/globals.css:37-38`) wait, and should the review and
-redesign sprints merge?
+## Decisions (maintainer, 2026-12-03)
 
-## Blockers and decisions
+| # | Decision |
+|---|---|
+| D1 | All 104 ADRs get a plain-words opening |
+| D2 | Plain opening **and** trimmed technical body |
+| D3 | karmyq.org shows plain words first; "For builders" folded |
+| D4 | Blocking shape gate for new ADRs (107+); warn-only readability check |
+| D5 | Bundled in PR A: app muted-text contrast, landing docs-page contrast, BUG-114, BUG-054 |
+| D6 | 2 PRs: PR A = mechanism + bundled fixes + 12 ADRs (054, 063, 081, 083, 082, 105, 065, 075, 076, 017, 018, 088); PR B = other 92 in 4 batches, one chat per batch, one merge |
+| D7 | BUG-114 honest minimum: rollback point recorded before CI's reset; honest failure text; false claims removed |
+| D8 | Trim keeps every decision, its numbering, constraints, amendments, rejected alternatives and status; cuts repetition, logs, CI-run lists and SQL that lives in migrations; links the full earlier text by commit |
+| D9 | `--color-text-muted` → brown-800 `#714a38`; `--color-text-subtle` → brown-700 `#8b5b3f` |
+
+**Pending maintainer confirmation (defaults apply until then):** readability thresholds (25-word sentences;
+acronym rule with `OK/US/UK/PDF/FAQ` allowlist); plain-section length (100–250 words target, 300 hard cap).
+
+## Critical implementation notes (verbatim from the spec)
+
+1. **`ignore-scripts=true` kills every `pre*`/`post*` npm script** (`.npmrc`, ADR-061), locally and in CI. Never
+   re-add a `prebuild`; the `build` script calls `generate-docs` itself (BUG-054).
+2. **A red test in `apps/landing/tests/tdd/` fails `npm test` and the pre-push hook**: the landing jest
+   `testMatch` is `**/tests/**/*.test.ts` (`apps/landing/jest.config.js`), so it runs the tdd tier. Write it red,
+   implement, and go green before any push. The frontend runs `tests/unit` + `tests/regression` only.
+3. **Root `tests/tdd/` never promotes or blocks** (`tests/claude.md:25-30`). Gates for root scripts go straight
+   into `tests/regression/` or `tests/unit/`. Workspace tdd tests move to `regression/` with `git mv` once green.
+   Never run the promoter, which sweeps unrelated files.
+4. **`apps/landing/src/data/docs/` is gitignored but tracked.** Regenerate, then `git add -f` the changed concept
+   JSON, and restore `build.json`'s SHA/date churn. After BUG-054 the deployed site no longer depends on the
+   committed copy, but the copy stays truthful.
+5. **ADR-107's slug must be added to `ADR_GROUPS`** or the doc-context drift gate fails (`apps/claude.md:61-65`).
+6. **Decision numbers and `§N` markers never change.** Other docs cite them (at least 16: that is what a pattern search for `ADR-NNN decision|§|section…` found on 2026-12-03, e.g.
+   "ADR-106 decision 10" ×6, "ADR-103 §1/§2"). A trim may shorten an item's text, never renumber or drop it.
+7. **ADR filenames and titles never change.** They are the slug, the nav label, the README index text and the
+   citation identifier.
+8. **Demoting `##` to `###` under *For builders* is link-safe**: no tracked file links to an anchor inside an ADR
+   (0 matches on 2026-12-03). Re-run that search before PR B's final batch.
+9. **Verify the pre-trim SHA before editing**: `git diff --quiet <sha> HEAD -- <file>` must succeed. For PR A the
+   SHA is `d800110ce4f173b8eab0a150eed00ec63717fbe5`.
+10. **Record the rollback point inline in `ci.yml`, before the reset.** The host runs the old commit's files at that
+    moment; a new helper script would not exist on the first deploy after merge.
+11. **The rollback point must survive `deploy.sh`'s re-exec** (`:86-93`) as exported `DEPLOY_ROLLBACK_POINT`. The
+    merge deploy *will* re-exec, because `deploy.sh` changes in this PR and `PREVIOUS_COMMIT` now differs from
+    `COMMIT`.
+12. **BUG-114 and BUG-054 are proven live only at merge**: the deploy log's rollback-point line shows the previous
+    master SHA, and the docs BuildStamp on karmyq.org shows the merge commit's SHA.
+13. **The display gate is false-green unless CI builds first**: extend `ci.yml`'s `build-landing` step that sets
+    `REQUIRE_LANDING_BUILD=1` to run `sprint-149-adr-plain-display` too, with `--testPathPatterns` (plural).
+14. **Contrast gates resolve colours through the app's own CSS** and fail closed on anything unresolvable. Replace
+    unresolvable classes in scope; never allowlist them.
+15. **Plain words must not overstate status.** Accepted is not "in place"; a partly superseded ADR says which part
+    changed and links the successor.
+16. **License gate**: plain words that mention licensing can trip
+    `tests/regression/sprint-123-license-consistency-gate.test.ts`. Run it after any such ADR (ADR-092 in PR B).
+17. **Windows Bash tool**: code containing backslashes, regexes, `$` or apostrophes goes into files written with
+    the editor tool, never inline `node -e`, heredocs or `sed`.
+18. **Readability check, trim audit and the display test are advisory or skip locally.** Only the format gate,
+    the contrast gates, the split test, the build-script test and the rollback test block.
+19. **No `npx` for a build step that runs on every deploy.** Call the installed `tsx` binary so a missing one fails
+    closed. Prove the resolution in a scratch package; never execute a downloaded tarball.
+
+## Task status
+
+| Plan | Task | State | SHA / evidence |
+|---|---|---|---|
+| Planning | Spec + PR A plan + PR B plan + handoff | done; awaiting review | this commit |
+| Planning | Step 5b self-audit (inline; no schema, migration, dependency or security-gate task, so no reviewer subagent) | done | 5 findings fixed: 2 stale line ranges (`ci.yml` Pre-deploy, Notify), an unverified ADR-031/022 supersession claim marked UNVERIFIED, an incorrect status-drift claim (ADR-008 and 7 `**Status:**` variants parse fine) corrected; 1 design gap closed (stale rollback-point file ignored after 60 min). All cited `file:line`s re-read |
+| PR A | 1–15 | not started | — |
+| PR B | 1–12 | not started (after PR A deploys) | — |
+
+## Blockers and carry-forward
 
 - **Decision (maintainer, 2026-12-03):** v11.121.0 was allocated before merge; BUG-113 is deferred, not fixed.
   The admin merge of #345 was authorized and Claude ran it.
 - **Decision (maintainer, 2026-12-03):** Claude runs the post-merge actions, with the records on this branch.
-- **Decision (maintainer, 2026-12-03):** Claude may delete the merged branches (done), triage BUG-112 (done) and
-  allocate the next version and ADR number. The maintainer's ADR rule: "use the next available number as there is
-  only a single stream now". The maintainer allocates again once a second stream starts (`.claude/handoff/README.md` →
-  *Parallel development rules*).
-- **Open, low: BUG-112 (triaged 2026-12-03).** Exactly the three migration-009 tables lack RLS and policies on
-  live. The likely cause is that 009's body rolled back on the runner's first pass while its ledger row committed.
-  Today's impact is none, because every demo service session connects as superuser `karmyq_prod` and bypasses
-  RLS everywhere. Restoring 009's policies as written would break invitation preview and acceptance under a
-  non-bypass role, so they need redesign alongside any move off the superuser role. See `docs/BUGS.md`.
-- **Open: BUG-114.** CI deploys cannot roll back code, because `ci.yml:448-449` resets the host before
-  `deploy.sh:62` records its rollback point. Until it is fixed, treat "rollback on failure" as unavailable.
+  They ride with PR A; its body says so.
+- **Decision (maintainer, 2026-12-03):** Claude may delete merged branches (done), triage BUG-112 (done) and
+  allocate the next version and ADR number while there is a single stream.
+- **Fixed by PR A (pending deploy proof): BUG-054, BUG-114.**
+- **Open, low: BUG-112.** Exactly the three migration-009 tables lack RLS and policies on live; no impact while
+  every demo service session connects as superuser `karmyq_prod`. Redesign alongside any move off that role. See
+  `docs/BUGS.md`.
 - **Open, low: BUG-113** (member-state sign-in link) and BUG-109's untriaged severity.
-- **Not authorized:** demo-data operations (each needs its own yes), dependency work, any live RLS or role
-  change.
+- **Found while planning, not in scope:** `ADR-066:121` links `ADR-031-feed-scoring.md`, which does not exist
+  (the file is `ADR-031-unified-trust-scored-feed.md`). PR B's R2 read of ADR-066 should fix it in the trim.
+- **Not authorized:** demo-data operations (each needs its own yes), dependency work, any live RLS or role change,
+  automatic image rollback (needs its own ADR).
 
 ## Verification references
 
 - Sprint 148 merge, deploy, #678 dismissal, migration and live probe: see the archive's *Post-merge evidence*.
-- **#346:** merged 2026-12-03T19:19:52Z as `d800110ce4f173b8eab0a150eed00ec63717fbe5`; it changes only
-  `docs/IDEAS.md` (+290 lines). [CI/CD 47183801320](https://github.com/ravichavali/karmyq/actions/runs/47183801320)
-  concluded success with 14/14 jobs, including Deploy to Demo (observed 2026-12-03).
+- **#346:** merged 2026-12-03T19:19:52Z as `d800110ce4f173b8eab0a150eed00ec63717fbe5`; changes only `docs/IDEAS.md`.
+  [CI/CD 47183801320](https://github.com/ravichavali/karmyq/actions/runs/47183801320) concluded success, 14/14 jobs.
 - After #346: 0 open critical/high CodeQL alerts on master and 0 open Dependabot alerts (observed 2026-12-03).
-- State reconciled 2026-12-03: `origin/master` is `d800110c`, and `gh pr list` showed no open PRs.
-- **Branches deleted 2026-12-03:** `agent/codex/next-product` (origin and local, at `b2980efb`, #345's merged head)
-  and `claude/optimistic-goodall-qjrl1y` (origin, at `75ff462e`, #346's merged head). No open PR used either.
-- **BUG-112 triage:** one read-only, rolled-back catalog and `pg_stat_activity` query as `karmyq_prod`
-  (2026-12-03); results are summarized in `docs/BUGS.md`. ADR-107 was confirmed absent from every
-  branch and from history before allocation.
+- **Planning measurements (2026-12-03, all re-derivable):** 104 ADR files (numbers to 106), ~115,300 words; status
+  parse 64 Implemented / 36 Accepted / 3 Proposed / 1 Superseded; all 104 in `ADR_GROUPS`; all 104 index
+  descriptions are metadata lines; 0 anchor links into ADRs; 16 numbered-decision citations; contrast ratios in the
+  spec; repo visibility PUBLIC (`gh repo view`).
+- **Branches deleted 2026-12-03:** `agent/codex/next-product` and `claude/optimistic-goodall-qjrl1y`.
 
 ⚠️ GitHub status goes stale. Re-derive PR and deploy state before trusting anything above.
 
 ## Next-chat prompt
 
-For the maintainer, then the planning agent: "Read CLAUDE.md and `.claude/handoff/CURRENT_HANDOFF.md`. Run
-`git status -sb` and `git fetch origin`; reuse `agent/claude/sprint-149-planning` (it carries the Sprint 148
-post-merge records). Confirm which sprint is next from the 2026-12-03 entries in `docs/IDEAS.md` and who plans it,
-then run `/sprint-planning`. The next product PR is v11.122.0, and the next ADR is ADR-107 (single-stream rule:
-take the next available number). No dependency or demo-data allocation is held."
+**For the non-author agent (Codex), as reviewer, read-only:** "Read CLAUDE.md and
+`.claude/handoff/CURRENT_HANDOFF.md`. Review the Sprint 149 planning commit on `agent/claude/sprint-149-planning`
+(head SHA in `git log -1`): the spec `docs/superpowers/specs/2026-12-03-sprint-149-plain-language-adrs-design.md`
+and the plans `docs/superpowers/plans/2026-12-03-sprint-149-pr-a-plain-language-adrs.md` and
+`...-pr-b-adr-rewrites.md`. Check every `file:line` citation, that each gate names a red case and can fail, that the
+BUG-114 design survives `deploy.sh`'s re-exec and the first post-merge deploy, that BUG-054's build change cannot
+download code on the host, and that the trim rule protects decision fidelity. Make no edits; report findings with
+evidence. The maintainer still has to confirm the readability thresholds and the plain-section length (handoff →
+*Decisions*)."
