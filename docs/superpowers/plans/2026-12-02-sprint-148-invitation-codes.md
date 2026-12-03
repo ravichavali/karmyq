@@ -17,7 +17,8 @@ separates registration, admission and refresh with explicit recovery actions.
 **Tech Stack:** Canonical stack in `CLAUDE.md` → System Architecture; no dependency changes.
 
 **Spec:** [Sprint 148 design](../specs/2026-12-02-sprint-148-invitation-codes-design.md).
-**Status:** Revised after Claude's review of `e5417116`; read-only re-review precedes execution.
+**Status:** Claude approved `7ec7ebed` to execute; four clarifications added. Maintainer accepted the
+frontend expansion, required the pre-merge catalog check and retained abort-on-owner-mismatch on 2026-12-02.
 **Base evidence:** Product source re-read at `e5417116`; citations and policy rationale are in the spec.
 
 ## Global constraints
@@ -29,6 +30,11 @@ separates registration, admission and refresh with explicit recovery actions.
 - Acceptance limits are 10/user and 30/IP per 15 minutes; preview retains its existing quota and successful identity preview.
 - Read local contexts and path-scoped gotchas before edits. Keep git hooks; no worktrees, rebases, force pushes or master commits.
 - Version/ADR/dependency/merge resources remain unallocated. No live DB or demo-data operation without maintainer authorization.
+- Frontend automatic 401 handling, session-generation marker, safe login return and log cleanup are an
+  explicit scope expansion accepted by the maintainer on 2026-12-02. Bundle justification is the spec's provider
+  concurrency evidence; eventual PR Summary must name the expansion and its wider regression surface.
+- Maintainer requires a pre-merge read-only catalog snapshot and retained abort-on-owner-mismatch.
+  No agent demo-host action or disposable-host DB authorization is implied.
 
 ## Review focus
 
@@ -81,9 +87,9 @@ unrelated generated artifacts. Root version bump is a later maintainer allocatio
 
 ## Critical implementation notes
 
-1. Reuse `agent/codex/next-product`; planning only until Claude reviews this checkpoint. Keep one editor and a clean tree at role handoff.
+1. Reuse `agent/codex/next-product`; Claude and the maintainer approved execution after the clarification commit. Keep one editor and a clean tree at role handoff.
 2. Preserve issued codes and the Sprint 145/147 admission transaction. New generation uses a full UUID-v4 suffix; legacy links retain their guessing risk.
-3. Put migration DDL/catalog assertions in one DO block, with no file BEGIN/COMMIT. Drop/recreate the generator; fail closed on unknown catalog drift. Regenerate via Actions on Windows; only disposable-host upgrade rehearsal needs maintainer authorization.
+3. Put migration DDL/catalog assertions in one DO block, with no file BEGIN/COMMIT. Drop/recreate the generator; fail closed on unknown catalog drift with fixed S148_INVITATION_GUARD errors that avoid CI-filtered phrases. Regenerate via Actions on Windows; disposable-host rehearsal and pre-PR failing-first/root DB runs require explicit maintainer authorization.
 4. Trim outer whitespace only at both lookup boundaries. Keep case, interior text, bound SQL parameters and frontend URL encoding.
 5. Preview remains a validity oracle and checks live inviter/community eligibility. Group unusable-code refusals; distinguish invalid input internally. Remove explicit code logs but document that shared request logs still contain the preview code.
 6. Acceptance limits are 10/user and 30/IP per 15 minutes, process-local, using separate existing-factory instances before/after auth; preserve existing environment controls.
@@ -148,6 +154,8 @@ reach behavioral red with minimal declarations before implementation.
 - [ ] Before SQL changes, add real DB tests for all six spec name inputs, exact name segment, 32 uppercase
   hex suffix, version nibble `4`, accepted legacy/new CHECK branches and rejected malformed strings. Record red
   against the old schema. Test `Z9QX` as a valid legacy suffix. Reuse the root Sprint 147 fixture/cleanup pattern.
+  Pre-PR failing-first/root DB execution on Windows requires separate explicit disposable-host authorization;
+  the scope-acceptance decision alone is not that authorization.
 - [ ] Read the migration-applier gotcha. Implement all migration DDL and postconditions in **one DO block**,
   no file BEGIN/COMMIT. Preflight rows; inventory supported function owner/default ACL before dropping;
   DROP exact signature without CASCADE, then CREATE with nested function-body dollar quoting. Supported
@@ -157,11 +165,19 @@ reach behavioral red with minimal declarations before implementation.
   the expected signature/result and `pg_constraint`/`pg_attribute` for exactly one code-column CHECK,
   canonical name, validated state and new expression. A renamed/additional CHECK, extra generator
   overload or failed definition check raises before the DO block ends. No CASCADE or unknown-CHECK removal.
+  Use only the spec's fixed `S148_INVITATION_GUARD:` messages/reason tokens, no free-form catalog text in
+  ERROR lines. Avoid every phrase suppressed at `scripts/ci-apply-full-schema.sh:132`; verify a forced
+  guard survives the actual replay error filter and produces failure, paired with a successful replay.
+  Wrap other DO-block DDL exceptions as fixed `S148_INVITATION_GUARD:E_DDL`, original SQLSTATE in
+  DETAIL, so native dependency wording cannot be silently allowlisted either; test that negative case.
 - [ ] Add real-DB red/green cases for stale `(user_name, year)` parameter names; renamed/additional legacy
   CHECK (expected failure/full rollback); extra overload; custom ACL; and a forced postcondition failure.
-  Snapshot function definition, constraints and invitation rows before each negative case and assert
-  exact restoration, plus no ledger insert when exercised through the deploy runner. Scope fixtures to an
-  approved isolated DB; do not sabotage the shared CI schema while other suites run.
+  These run in the CI-selected root file on one checked-out client per case: BEGIN → drift fixture →
+  snapshot → SAVEPOINT before_migration → execute migration DO. After an expected error, ROLLBACK TO
+  SAVEPOINT, compare exact function definition/constraints/rows with the drift snapshot, then outer
+  ROLLBACK in finally. Successful fixture/replay cases also outer-rollback. No pool.query for these DDL
+  cases; no connection release until cleanup. CI root files are serial. Real-runner/ledger cases remain
+  host-only and need their own approved disposable DB; do not invoke that runner against shared CI.
 - [ ] **Upgrade rehearsal, approved disposable host only:** load fetched base init into a dedicated DB,
   seed accepted/unconsumed legacy invitations plus dependent stats and snapshot complete rows. Execute
   `scripts/apply-migrations.sh` with POSTGRES_CONTAINER/POSTGRES_USER/POSTGRES_DB pointing to that DB.
@@ -387,6 +403,7 @@ Expected: real SQL and unchanged admission invariants pass; guide/service genera
 - [ ] Reconcile fetch/log/PR state; update handoff. Push and open one product PR with every template section,
   Codex lane and commit-specific validation ledger. Describe Sprint 147 record bundle in Summary and #659's
   maintainer false-positive dismissal in Security dismissals. Do not open a planning-only PR.
+  Summary must explicitly describe the accepted frontend scope expansion and provider concurrency rationale.
 - [ ] Stop the execution chat when the PR opens. Supply next-chat reviewer prompt and pending merge authority.
 
 Verification: full tests/types/pre-commit results recorded without overstating local evidence as CI green;
@@ -400,8 +417,14 @@ PR template complete, clean role-handoff tree, no untracked test or generated no
   authorizes merge; this plan grants neither. Re-derive version from origin/master at that time.
 - [ ] Review CI conclusion and full job graph, migration/drift result and all required security gates.
   Merge only after explicit Admin authorization and a serialized deploy slot.
+  Before merge obtain the required maintainer-supplied read-only live
+  snapshot of execution role plus generator owner/ACL/overloads and all code CHECKs. Keep abort-on-owner-
+  mismatch; the maintainer approved that policy. Missing catalog evidence blocks merge readiness;
+  never assume compose fallback equals live ownership.
 - [ ] Follow deploy skill, monitor automatic demo deploy and all service health. Check post-merge master
-  CodeQL alerts/analysis SHA because `api.ts` changes can re-raise the known finding. Surface any alert for
+  CodeQL alerts/analysis SHA for both `api.ts` and `pages/login.tsx` because the shared-client edits and new
+  login redirect can raise findings. Expect recurring migration-file-read alerts from integration tests too.
+  Surface any alert for
   maintainer dismissal; do not dismiss it automatically or count a skipped deploy as success.
 - [ ] Only with explicit authorization, perform required migration/data operations. Reconcile shipped
   BUG-111/release evidence in handoff; bundle post-merge records with the next product PR.

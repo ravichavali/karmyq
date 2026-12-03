@@ -4,17 +4,18 @@
 **Status**: Sprint 147 shipped **v11.120.0** via PR #344 (`d00212f8`); its post-merge records are on this
 branch to ride with the Sprint 148 invitation-code PR. Checkpoint `25cbf41e` was reviewed read-only
 and approved by Claude (maintainer report, 2026-12-02). Claude reviewed planning checkpoint `e5417116`
-read-only and found it not ready to execute. Codex is reconciling that review in the spec/plan/handoff;
-the revised committed checkpoint goes back to Claude read-only. No product implementation or open PR.
+read-only and found it not ready to execute; Claude's re-review approved revised `7ec7ebed` to execute.
+The maintainer approved the frontend expansion and catalog/owner policy on 2026-12-02. Four small
+clarifications are recorded in this docs-only checkpoint; Task 1 follows. No product implementation or open PR yet.
 
 ## Ownership and base
 
 | Field | Value |
 |---|---|
 | **Branch** | `agent/codex/next-product`, cut from fetched `origin/master` `d00212f81b2d8d326754b06ea645d00d9f608da4` on 2026-12-02 |
-| **Active editor** | Codex for this planning checkpoint; Claude is next as read-only reviewer; one editor at a time |
-| **Reviewer role** | Codex authors the Sprint 148 spec and plan; Claude reviews their committed checkpoint read-only before execution |
-| **Owned paths** | This handoff and Sprint 148 spec/plan under `docs/superpowers/`; existing Sprint 147 checkpoint remains bundled |
+| **Active editor** | Codex, authorized to execute the approved/clarified plan; one editor at a time |
+| **Reviewer role** | Claude approved planning checkpoint `7ec7ebed` read-only; implementation receives the required final branch review |
+| **Owned paths** | Spec/plan/handoff plus the approved plan's service/frontend/test/docs paths, including expanded client/session/login work; existing Sprint 147 checkpoint remains bundled |
 | **Shared resources needed** | None for this record. No next version, ADR number, dependency lane, merge slot or demo-data operation is allocated |
 
 ## Quick Start
@@ -23,24 +24,22 @@ the revised committed checkpoint goes back to Claude read-only. No product imple
    `git log --oneline origin/master -3`, and `gh pr list`. Use separate checked commands in PowerShell.
 2. Reuse **`agent/codex/next-product`**. Confirm a clean tree before changing editor. Do not reuse the merged
    Sprint 147 branch. If master advances, update with a merge commit, never rebase or force-push.
-3. **Claude read-only review:** review the committed checkpoint's
+3. **Codex execution:** open the approved/clarified
    [spec](../../docs/superpowers/specs/2026-12-02-sprint-148-invitation-codes-design.md),
    [plan](../../docs/superpowers/plans/2026-12-02-sprint-148-invitation-codes.md), this handoff and the source
-   citations. Re-review the response ledger below: catalog/rollback safety under both appliers,
-   workflow regeneration/real-runner rehearsal, shared-flight refresh and membership reconciliation,
-   demo/shared-device account choice, safe login return and P3/nit dispositions. Report findings without
-   editing, staging, committing or implementing.
+   citations. Invoke `superpowers:executing-plans`; after the clarification docs-only commit start
+   Task 1's workspace TDD tests. Keep pre-PR DB runs/upgrade rehearsal pending explicit disposable-host
+   authorization; that approval has not been given. Required maintainer catalog evidence gates merge.
 4. Bundle checkpoint `25cbf41e` into the Sprint 148 PR. Describe the bundle in Summary and include #659's maintainer
    dismissal in **Security dismissals**; do not open a standalone docs PR or push master for these records.
-5. For a product change touching `apps/frontend/src/lib/api.ts`, budget the post-merge alert check even if PR
+5. For product changes touching `apps/frontend/src/lib/api.ts` or `apps/frontend/src/pages/login.tsx`, budget the post-merge alert check even if PR
    checks pass. Re-read open master alerts after the merge, confirm the analysis SHA, and verify the pipeline's
    conclusion, complete job count and Deploy to Demo after any maintainer dismissal/rerun.
 
-**Next unchecked task**: Claude re-reviews the revised committed Sprint 148 planning checkpoint read-only.
-After findings are reconciled and the checkpoint approved, a fresh execution chat reuses this branch
-and invokes `superpowers:executing-plans` on the linked plan (or SDD if the maintainer chooses it).
+**Next unchecked task**: Codex executes Task 1 after this docs-only clarification checkpoint
+on this branch using `superpowers:executing-plans`. Technical review and frontend scope approval are complete.
 Checkpoint after at most three tasks and before a long suite/review; update task/status/SHA/evidence
-here, commit, and state what is pending. No product implementation in this planning chat.
+here, commit, and state what is pending. No disposable-host DB work without separate authorization.
 
 ## Delegated choices — 2026-12-02
 
@@ -122,8 +121,32 @@ checkpoint review; they are not claims of separate maintainer answers to the ear
 | Original builder/self-audit | At `652313fd` plus original planning diff: 2 P2 corrections; review below supersedes the manual DB phase and sign-in-only existing-session resolution |
 | Revised self-audit | At `e5417116` plus revised planning diff: 2 material findings confirmed and corrected below; no implemented behavior audited |
 | Citation/link and consistency checks | Relative links/identical critical notes checked during revision, final checks rerun before staging; API_CHANGES proposal removed with rationale |
-| Planning verification | Required final checkpoint gate: staged `bash scripts/pre-commit-check.sh` before commit; session final reports outcome. No Sprint 148 implementation or DB evidence claimed |
-| Cross-agent review | `e5417116` reviewed NOT READY (maintainer-pasted Claude report); revised checkpoint awaits read-only re-review |
+| Planning verification | Prior planning checkpoint gate passed in its session. This intermediate clarification commit uses link/critical-note/whitespace checks plus a fixed-message check against the live CI allowlist and normal git hooks; full pre-commit gate remains final Task 9. No product/DB evidence claimed |
+| Cross-agent review | `e5417116` NOT READY; revised `7ec7ebed` APPROVED TO EXECUTE (maintainer-pasted Claude re-review); four clarifications below |
+
+## Approved re-review clarifications and maintainer decisions — 2026-12-02
+
+| Clarification (verbatim title) | Verification / disposition |
+|---|---|
+| "Record the frontend change as a scope expansion." | CONFIRMED: `apps/frontend/src/pages/_app.tsx:63-66` wraps invite in authenticated providers; `apps/frontend/src/contexts/NotificationContext.tsx:73-74` and `apps/frontend/src/contexts/ProviderContext.tsx:53` issue concurrent requests. Spec/plan/handoff now name the expansion; eventual PR Summary must too. Post-merge CodeQL includes api.ts and login.tsx. |
+| "Say where the drift-rollback tests run." | CONFIRMED ambiguity: root integration is serial (`tests/jest.integration.config.js:51`). CI-selected root file uses one-client BEGIN/fixture/SAVEPOINT/migration/ROLLBACK TO SAVEPOINT/outer ROLLBACK; real-runner/ledger tests are approved-host-only. |
+| "Word the migration's error messages carefully." | CONFIRMED: `scripts/ci-apply-full-schema.sh:132` filters broad phrases. Fixed S148_INVITATION_GUARD reason-token errors avoid every ignored phrase and free-form catalog text; other DDL errors get fixed E_DDL with SQLSTATE detail. Real replay must reject forced guard/native failures with a paired passing case. |
+| "Align critical note 3 across the spec, plan and handoff." | CONFIRMED: main CI push branches are main/master/develop, not feature branches (`.github/workflows/ci.yml:3-7`). Note 3 now covers rehearsal and pre-PR failing-first/root DB execution; no DB authorization is implied. |
+
+**Maintainer answers received:** "Approve those choices and proceed" to the explicit combined question:
+accept shared frontend 401/session-generation/login expansion, require maintainer read-only demo catalog
+check before merge, and keep abort-on-owner-mismatch. This authorizes plan execution after the docs-only
+clarification commit, not disposable-host DB work, version/ADR/dependency allocation or merge/deploy.
+
+**Scope expansion / bundle:** client-wide 401 coordination, session-generation marker, safe login return
+and login log cleanup ride in the invitation-code PR because authenticated app providers can race the
+invite page's account switch. The wider ordinary-request/login regression surface is covered by the
+plan's client/session/login tests. The eventual PR must state this expansion and its reason.
+
+**Catalog policy:** maintainer must supply execution role/current_user plus generator signature/owner/ACL/
+overloads and invitation-code CHECK definitions before merge. Compose fallback is karmyq_user
+(`infrastructure/docker/docker-compose.prod.yml:219`); demo-data instructions name karmyq_prod, neither
+is current live-owner evidence. Abort on owner mismatch; no silent owner restoration.
 
 Original self-audit findings (historical, superseded where stated):
 
@@ -178,9 +201,9 @@ Revised fresh-context self-audit (both CONFIRMED from source; corrected in spec/
 
 ## Critical implementation notes
 
-1. Reuse `agent/codex/next-product`; planning only until Claude reviews this checkpoint. Keep one editor and a clean tree at role handoff.
+1. Reuse `agent/codex/next-product`; Claude and the maintainer approved execution after the clarification commit. Keep one editor and a clean tree at role handoff.
 2. Preserve issued codes and the Sprint 145/147 admission transaction. New generation uses a full UUID-v4 suffix; legacy links retain their guessing risk.
-3. Put migration DDL/catalog assertions in one DO block, with no file BEGIN/COMMIT. Drop/recreate the generator; fail closed on unknown catalog drift. Regenerate via Actions on Windows; only disposable-host upgrade rehearsal needs maintainer authorization.
+3. Put migration DDL/catalog assertions in one DO block, with no file BEGIN/COMMIT. Drop/recreate the generator; fail closed on unknown catalog drift with fixed S148_INVITATION_GUARD errors that avoid CI-filtered phrases. Regenerate via Actions on Windows; disposable-host rehearsal and pre-PR failing-first/root DB runs require explicit maintainer authorization.
 4. Trim outer whitespace only at both lookup boundaries. Keep case, interior text, bound SQL parameters and frontend URL encoding.
 5. Preview remains a validity oracle and checks live inviter/community eligibility. Group unusable-code refusals; distinguish invalid input internally. Remove explicit code logs but document that shared request logs still contain the preview code.
 6. Acceptance limits are 10/user and 30/IP per 15 minutes, process-local, using separate existing-factory instances before/after auth; preserve existing environment controls.
@@ -212,9 +235,10 @@ Revised fresh-context self-audit (both CONFIRMED from source; corrected in spec/
 - **Decision (maintainer, 2026-12-02):** verify the rerun, alerts and login probe; cut the next branch from
   `origin/master`; carry the BUG-107/109 deployed status, Sprint 147 shipped archive and #659 recurrence record
   into the next product PR. This is the scope of this checkpoint.
-- Sprint 147 release evidence is historical above. Sprint 148 implementation waits for revised checkpoint
-  approval. Actions regeneration needs no demo-data authorization; disposable-host upgrade/integration
-  writes still do. Current demo catalogs remain UNVERIFIED, with fail-closed migration behavior planned.
+- Sprint 147 release evidence is historical above. Sprint 148 plan execution is approved, including
+  frontend expansion. Actions regeneration needs no demo-data authorization; disposable-host upgrade/
+  pre-PR DB runs still do. Current demo catalogs remain UNVERIFIED and maintainer evidence is required
+  before merge; owner mismatch continues to abort.
 - **BUG-111 remains open** (`docs/BUGS.md`, no-ASCII inviter names), now assigned to Sprint 148 planning.
 - Other backlog and operational candidates are retained in the archive's historical **Candidate inventory**;
   verify them before selecting any work. The archive preserves the previous plan/spec links and review ledger.
@@ -222,6 +246,6 @@ Revised fresh-context self-audit (both CONFIRMED from source; corrected in spec/
   is authorized by this checkpoint.
 
 GitHub state reconciled on 2026-12-02: `git fetch origin` succeeded; `origin/master` is `d00212f8`;
-`gh pr list` returned no open PRs. Initial clean branch head for this review response was `e5417116`, three commits
+`gh pr list` returned no open PRs. Initial clean branch head for this re-review response was `7ec7ebed`, four commits
 ahead of origin/master. Re-derive HEAD with `git rev-parse HEAD`; do not write this handoff's own final SHA
 inside itself. Host: Windows (`MSYS_NT-10.0-26300` via Git's `uname.exe`).

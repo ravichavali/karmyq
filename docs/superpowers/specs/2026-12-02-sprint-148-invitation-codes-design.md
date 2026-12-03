@@ -2,7 +2,9 @@
 
 **Date**: 2026-12-02
 
-**Status**: Revised after Claude's review of `e5417116`; read-only re-review pending; no implementation
+**Status**: Claude approved `7ec7ebed` to execute (maintainer-pasted re-review); four clarifications
+recorded here. Maintainer accepted the frontend expansion, required a pre-merge catalog check and
+retained abort-on-owner-mismatch on 2026-12-02; implementation follows the clarification commit.
 
 **Version**: current v11.120.0 (`package.json:3`); next version unallocated
 
@@ -22,6 +24,19 @@ These choices are recorded for review, not represented as separate maintainer po
 ### Core principle: State what actually completed
 
 Creating an account, accepting an invitation and refreshing a session are separate outcomes.
+
+### Frontend scope expansion — explicit bundle
+
+The automatic 401 path for all frontend requests, login-generation marker, safe login return and
+login secret-log cleanup expand the invitation-code scope. They belong in this product PR because
+the invite page is wrapped by authenticated providers (`apps/frontend/src/pages/_app.tsx:63-66`),
+which issue concurrent calls (`apps/frontend/src/contexts/NotificationContext.tsx:73-74`,
+`apps/frontend/src/contexts/ProviderContext.tsx:53`). Switching account on invite can therefore replay
+a provider's old request as the new account unless refresh/retry coordination covers the shared client.
+The larger regression surface is ordinary authenticated requests and sign-in; the shared-flight,
+generation and login tests cover it. Record this expansion and why it is bundled in the eventual PR
+Summary. **Maintainer accepted this expansion on 2026-12-02** in response to the explicit scope question.
+Post-merge CodeQL review must include both `api.ts` and `pages/login.tsx` (new redirect).
 
 ## Verified baseline
 
@@ -101,6 +116,18 @@ the current demo catalog is UNVERIFIED. A read-only demo query is optional, not 
 writing this migration. Rehearse both drifted and canonical schemas; a healthy HTTP endpoint alone
 cannot establish generation works.
 
+Every explicit migration guard raises a fixed message with prefix `S148_INVITATION_GUARD:` and a
+controlled reason token: `E_ROWS`, `E_ROUTINE_COUNT`, `E_ROUTINE_SIGNATURE`, `E_OWNER`, `E_ACL`,
+`E_CHECK_COUNT`, `E_CHECK_DEFINITION` or `E_DDL`. Do not interpolate free-form catalog text in the ERROR line.
+The DO block's exception handler preserves these controlled guard errors and converts other DDL
+exceptions to fixed `S148_INVITATION_GUARD:E_DDL` with original SQLSTATE in DETAIL; native errors such
+as dependency failures must not slip through the same CI allowlist.
+CI replay filters errors containing `already exists`, `does not exist`, `duplicate`, `multiple primary
+keys`, `cannot drop`, `cannot alter`, `is not a` or `no partition`
+(`scripts/ci-apply-full-schema.sh:132`); the prefix alone cannot override that filter. Fixed messages
+must avoid every filtered phrase. Test actual replay rejects a forced prefixed guard, paired with a
+successful replay; do not count a failure caused by an unrelated sentinel as this proof.
+
 Name segment: `COALESCE(NULLIF(UPPER(REGEXP_REPLACE(p_inviter_name, '[^A-Za-z0-9]', '', 'g')), ''), 'MEMBER')`.
 Suffix: `upper(replace(gen_random_uuid()::text, '-', ''))`. Return one candidate per function call;
 remove the old unbounded existence loop. The existing application's unique-index insertion and three
@@ -111,6 +138,24 @@ live grants: inventory them before dropping; if non-default ACL/ownership differ
 baseline, fail closed for maintainer reconciliation rather than silently discarding access. Do not rewrite migration 009 or any issued
 row. Preflight existing rows against the expanded CHECK and fail on unexpected data; never auto-repair.
 Test legacy alphanumeric suffixes containing letters outside A–F, not only old hex examples.
+
+Drift cases live in CI-selected `tests/integration/sprint-148-invitation-codes.integration.test.ts`:
+one checked-out client per case, `BEGIN`, create the drift fixture, snapshot it, `SAVEPOINT before_migration`,
+execute the single-DO migration, then `ROLLBACK TO SAVEPOINT` after expected errors and compare catalogs/rows.
+Always outer `ROLLBACK` in finally, including successful stale-parameter/replay cases. This restores the
+canonical schema before the next case; root integration is serial (`tests/jest.integration.config.js:51`).
+Real deploy-runner/ledger cases are separately host-only, require explicit disposable-host authorization,
+and never run the deploy runner against CI's shared database. Pre-PR failing-first and root DB runs on
+Windows also require that approved host; ordinary feature pushes do not run the main integration workflow
+(`.github/workflows/ci.yml:3-7`). No DB authorization is inferred from approval of the frontend scope.
+
+**Pre-merge catalog policy — maintainer decision, 2026-12-02:** require the maintainer supplies a read-only
+demo catalog snapshot (execution role/current_user, generator signature/owner/ACL/overloads and all
+invitation-code CHECK definitions). Compose's `POSTGRES_USER` fallback is `karmyq_user`
+(`infrastructure/docker/docker-compose.prod.yml:219`), while standing demo-data instructions name
+`karmyq_prod`; neither proves the actual function owner. Existing selected policy remains **abort on
+owner mismatch**, with no silent owner restoration. The maintainer approved retaining that default;
+changing it needs a new explicit decision after evidence. No agent demo read or mutation is authorized here.
 
 On Windows, generate init via **`.github/workflows/regenerate-init-sql.yml` workflow_dispatch** on
 the feature branch and download `regenerated-init-sql`. Before dispatch, prove the branch's committed
@@ -349,9 +394,9 @@ code needs a new link. No password or refresh token is stored in navigation para
 
 ## Critical implementation notes
 
-1. Reuse `agent/codex/next-product`; planning only until Claude reviews this checkpoint. Keep one editor and a clean tree at role handoff.
+1. Reuse `agent/codex/next-product`; Claude and the maintainer approved execution after the clarification commit. Keep one editor and a clean tree at role handoff.
 2. Preserve issued codes and the Sprint 145/147 admission transaction. New generation uses a full UUID-v4 suffix; legacy links retain their guessing risk.
-3. Put migration DDL/catalog assertions in one DO block, with no file BEGIN/COMMIT. Drop/recreate the generator; fail closed on unknown catalog drift. Regenerate via Actions on Windows; only disposable-host upgrade rehearsal needs maintainer authorization.
+3. Put migration DDL/catalog assertions in one DO block, with no file BEGIN/COMMIT. Drop/recreate the generator; fail closed on unknown catalog drift with fixed S148_INVITATION_GUARD errors that avoid CI-filtered phrases. Regenerate via Actions on Windows; disposable-host rehearsal and pre-PR failing-first/root DB runs require explicit maintainer authorization.
 4. Trim outer whitespace only at both lookup boundaries. Keep case, interior text, bound SQL parameters and frontend URL encoding.
 5. Preview remains a validity oracle and checks live inviter/community eligibility. Group unusable-code refusals; distinguish invalid input internally. Remove explicit code logs but document that shared request logs still contain the preview code.
 6. Acceptance limits are 10/user and 30/IP per 15 minutes, process-local, using separate existing-factory instances before/after auth; preserve existing environment controls.
