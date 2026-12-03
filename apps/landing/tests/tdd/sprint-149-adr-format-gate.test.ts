@@ -1,0 +1,391 @@
+/**
+ * Sprint 149 — ADR format gate (blocking for ADRs numbered >= 107 and for CONVERTED records).
+ *
+ * Structure is judged by the renderer that publishes the page (react-markdown + remark-gfm, exactly as
+ * src/components/docs/MarkdownContent.tsx), run in a child `node` process because Jest's module loader
+ * cannot load those ESM packages. Line regexes miss tilde fences, indented code, pipeless tables and
+ * setext headings (Critical note 21), so they are only used for the text checks that keep
+ * scripts/generate-docs.ts's line-based split in agreement with the renderer.
+ */
+import { spawnSync } from 'child_process';
+import * as fs from 'fs';
+import * as path from 'path';
+
+const LANDING_ROOT = path.resolve(__dirname, '..', '..');
+const REPO_ROOT = path.resolve(LANDING_ROOT, '..', '..');
+const ADR_DIR = path.join(REPO_ROOT, 'docs', 'adr');
+const RENDER_SCRIPT = path.join(LANDING_ROOT, 'scripts', 'render-markdown.mjs');
+const MARKDOWN_CONTENT = path.join(LANDING_ROOT, 'src', 'components', 'docs', 'MarkdownContent.tsx');
+
+// Scope: ADRs numbered >= 107, plus the migration ratchet below. PR B's final batch replaces
+// this list with "every ADR" and deletes it. It is a policy list, not a mirror of live state.
+// Entries are ADR ids such as 'ADR-083'.
+const CONVERTED: string[] = [];
+
+const FIRST_ADR_WITH_PLAIN_SECTION = 107;
+const MAX_PLAIN_WORDS = 300;
+const EXPECTED_H2 = ['In plain words', 'For builders'];
+
+type RenderMap = Record<string, string>;
+
+/** Render every markdown string once, through the page's own renderer. Fails loudly. */
+function renderAll(map: Record<string, string>): RenderMap {
+  const res = spawnSync(process.execPath, [RENDER_SCRIPT], {
+    input: JSON.stringify(map),
+    encoding: 'utf8',
+    cwd: LANDING_ROOT,
+    maxBuffer: 256 * 1024 * 1024,
+  });
+  if (res.error) throw new Error(`renderer failed to start: ${res.error.message}`);
+  if (res.status !== 0) {
+    throw new Error(`renderer exited with status ${res.status}: ${res.stderr}`);
+  }
+  if (!res.stdout || res.stdout.trim() === '') {
+    throw new Error(`renderer produced no output. stderr: ${res.stderr}`);
+  }
+  const parsed = JSON.parse(res.stdout) as RenderMap;
+  for (const id of Object.keys(map)) {
+    if (typeof parsed[id] !== 'string') throw new Error(`renderer returned no HTML for ${id}`);
+  }
+  return parsed;
+}
+
+function decodeEntities(s: string): string {
+  return s
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#x27;|&#39;/g, "'")
+    .replace(/&amp;/g, '&');
+}
+
+function htmlToText(html: string): string {
+  return decodeEntities(html.replace(/<[^>]*>/g, ' ')).replace(/\s+/g, ' ').trim();
+}
+
+function countWords(html: string): number {
+  const text = htmlToText(html);
+  return text === '' ? 0 : text.split(' ').length;
+}
+
+function escapeRegExp(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function adrNumber(file: string): number | null {
+  const m = /^ADR-(\d+)-/.exec(file);
+  return m ? parseInt(m[1], 10) : null;
+}
+
+function adrId(file: string): string | null {
+  const m = /^(ADR-\d+)-/.exec(file);
+  return m ? m[1] : null;
+}
+
+function inScope(file: string): boolean {
+  const n = adrNumber(file);
+  if (n === null) return false;
+  if (n >= FIRST_ADR_WITH_PLAIN_SECTION) return true;
+  const id = adrId(file);
+  return id !== null && CONVERTED.includes(id);
+}
+
+/** Returns violation strings; an empty array means the record conforms. */
+function checkAdr(md: string, html: string, file: string): string[] {
+  const violations: string[] = [];
+
+  // Renderer checks (the arbiter)
+  const h1Count = (html.match(/<h1[\s>]/g) || []).length;
+  if (h1Count !== 1) violations.push(`expected exactly one <h1>, found ${h1Count}`);
+
+  const h2Texts = Array.from(html.matchAll(/<h2[^>]*>([\s\S]*?)<\/h2>/g)).map((m) => htmlToText(m[1]));
+  if (JSON.stringify(h2Texts) !== JSON.stringify(EXPECTED_H2)) {
+    violations.push(
+      `<h2> headings must be exactly [${EXPECTED_H2.join(', ')}], found [${h2Texts.join(', ')}]`,
+    );
+  }
+
+  const firstH2End = html.indexOf('</h2>');
+  if (firstH2End !== -1 && h2Texts[0] === EXPECTED_H2[0]) {
+    const afterFirst = html.slice(firstH2End + '</h2>'.length);
+    const secondH2 = afterFirst.search(/<h2[\s>]/);
+    const plainHtml = secondH2 === -1 ? afterFirst : afterFirst.slice(0, secondH2);
+    if (/<pre[\s>]/.test(plainHtml)) violations.push('plain section renders a <pre> (code block)');
+    if (/<table[\s>]/.test(plainHtml)) violations.push('plain section renders a <table>');
+    const heading = /<h([1-6])[\s>]/.exec(plainHtml);
+    if (heading) violations.push(`plain section renders a heading <h${heading[1]}>`);
+    const words = countWords(plainHtml);
+    if (words < 1 || words > MAX_PLAIN_WORDS) {
+      violations.push(`plain section has ${words} words (need 1..${MAX_PLAIN_WORDS})`);
+    }
+  }
+
+  // Text checks (keep scripts/generate-docs.ts's line-based split in agreement with the renderer)
+  const lines = md.split(/\r?\n/);
+  const firstNonBlank = lines.find((l) => l.trim() !== '');
+  if (firstNonBlank === undefined || !firstNonBlank.startsWith('# ')) {
+    violations.push('first non-blank line must start with "# "');
+  }
+  const plainLines = lines.filter((l) => l.trimEnd() === '## In plain words').length;
+  if (plainLines !== 1) violations.push(`expected exactly one "## In plain words" line, found ${plainLines}`);
+  const buildersIdx = lines.findIndex((l) => l.trimEnd() === '## For builders');
+  const buildersLines = lines.filter((l) => l.trimEnd() === '## For builders').length;
+  if (buildersLines !== 1) violations.push(`expected exactly one "## For builders" line, found ${buildersLines}`);
+
+  const n = adrNumber(file);
+  if (n !== null && n < FIRST_ADR_WITH_PLAIN_SECTION) {
+    const builders = buildersIdx === -1 ? '' : lines.slice(buildersIdx + 1).join('\n');
+    const permalink = new RegExp(
+      `https://github\\.com/ravichavali/karmyq/blob/[0-9a-f]{40}/docs/adr/${escapeRegExp(file)}(?![\\w.-])`,
+    );
+    if (!permalink.test(builders)) {
+      violations.push(`For builders must link the full earlier text at a 40-hex SHA for ${file}`);
+    }
+  }
+
+  return violations;
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Fixtures
+// ---------------------------------------------------------------------------------------------------
+
+const FILE = 'ADR-107-fixture-record.md';
+const OLD_FILE = 'ADR-083-fixture-old-record.md';
+const SHA40 = 'd800110ce4f173b8eab0a150eed00ec63717fbe5';
+
+function plainWords(n: number): string {
+  return Array.from({ length: n }, () => 'word').join(' ');
+}
+
+interface Parts {
+  title?: string;
+  plain?: string | null;
+  builders?: string | null;
+  plainFirst?: boolean;
+  extra?: string;
+}
+
+function makeAdr(parts: Parts = {}): string {
+  const title = parts.title ?? '# ADR-107: Fixture Record';
+  const plain = parts.plain === undefined ? 'We decided something small.' : parts.plain;
+  const builders = parts.builders === undefined ? '### Context\n\nSome context.' : parts.builders;
+  const plainBlock = plain === null ? '' : `## In plain words\n\n${plain}\n\n`;
+  const buildersBlock = builders === null ? '' : `## For builders\n\n${builders}\n\n`;
+  const body = parts.plainFirst === false ? buildersBlock + plainBlock : plainBlock + buildersBlock;
+  return `${title}\n\n**Status**: Accepted\n**Date**: 2026-12-03\n\n${body}${parts.extra ?? ''}`;
+}
+
+interface Fixture {
+  id: string;
+  md: string;
+  file: string;
+  expect: string[] | 'contains';
+  contains?: string[];
+}
+
+const fixtures: Fixture[] = [
+  {
+    id: 'valid',
+    md: makeAdr(),
+    file: FILE,
+    expect: [],
+  },
+  {
+    id: 'nested-list-4-space',
+    md: makeAdr({ plain: '- First point\n    - A nested point\n- Second point' }),
+    file: FILE,
+    expect: [],
+  },
+  {
+    id: 'h2-inside-builders-code-fence',
+    md: makeAdr({ builders: '### Context\n\n```markdown\n## Not a real heading\n## Also not real\n```\n' }),
+    file: FILE,
+    expect: [],
+  },
+  {
+    id: 'valid-old-with-permalink',
+    md: makeAdr({
+      title: '# ADR-083: Old Record',
+      builders: `> Trimmed in Sprint 149 for readability. Full earlier text: [ADR-083 at d800110c](https://github.com/ravichavali/karmyq/blob/${SHA40}/docs/adr/${OLD_FILE})\n\n### Context\n\nText.`,
+    }),
+    file: OLD_FILE,
+    expect: [],
+  },
+  {
+    id: 'exactly-300-words',
+    md: makeAdr({ plain: plainWords(300) }),
+    file: FILE,
+    expect: [],
+  },
+  {
+    id: 'backtick-fence-in-plain',
+    md: makeAdr({ plain: 'Some words.\n\n```\ncode here\n```\n' }),
+    file: FILE,
+    expect: ['plain section renders a <pre> (code block)'],
+  },
+  {
+    id: 'tilde-fence-in-plain',
+    md: makeAdr({ plain: 'Some words.\n\n~~~\ncode here\n~~~\n' }),
+    file: FILE,
+    expect: ['plain section renders a <pre> (code block)'],
+  },
+  {
+    id: 'indented-code-in-plain',
+    md: makeAdr({ plain: 'Some words.\n\n    indented code here\n\nMore words.' }),
+    file: FILE,
+    expect: ['plain section renders a <pre> (code block)'],
+  },
+  {
+    id: 'pipeless-table-in-plain',
+    md: makeAdr({ plain: 'Some words.\n\na | b\n--|--\n1 | 2\n' }),
+    file: FILE,
+    expect: ['plain section renders a <table>'],
+  },
+  {
+    id: 'atx-heading-in-plain',
+    md: makeAdr({ plain: 'Some words.\n\n### A heading\n\nMore words.' }),
+    file: FILE,
+    expect: ['plain section renders a heading <h3>'],
+  },
+  {
+    id: 'setext-heading-in-plain',
+    md: makeAdr({ plain: 'Some words.\n\nA setext title\n-----------\n\nMore words.' }),
+    file: FILE,
+    expect: [`<h2> headings must be exactly [In plain words, For builders], found [In plain words, A setext title, For builders]`],
+  },
+  {
+    id: 'setext-dash-heading-in-builders',
+    md: makeAdr({ builders: '### Context\n\nSome context.\n\nAnother title\n---\n' }),
+    file: FILE,
+    expect: [`<h2> headings must be exactly [In plain words, For builders], found [In plain words, For builders, Another title]`],
+  },
+  {
+    id: 'extra-h2-context',
+    md: makeAdr({ extra: '## Context\n\nMore.\n' }),
+    file: FILE,
+    expect: [`<h2> headings must be exactly [In plain words, For builders], found [In plain words, For builders, Context]`],
+  },
+  {
+    id: 'plain-missing',
+    md: makeAdr({ plain: null }),
+    file: FILE,
+    expect: [
+      '<h2> headings must be exactly [In plain words, For builders], found [For builders]',
+      'expected exactly one "## In plain words" line, found 0',
+    ],
+  },
+  {
+    id: 'plain-not-first',
+    md: makeAdr({ plainFirst: false }),
+    file: FILE,
+    expect: ['<h2> headings must be exactly [In plain words, For builders], found [For builders, In plain words]'],
+  },
+  {
+    id: 'zero-words',
+    md: makeAdr({ plain: '' }),
+    file: FILE,
+    expect: ['plain section has 0 words (need 1..300)'],
+  },
+  {
+    id: '301-words',
+    md: makeAdr({ plain: plainWords(301) }),
+    file: FILE,
+    expect: ['plain section has 301 words (need 1..300)'],
+  },
+  {
+    id: 'old-without-permalink',
+    md: makeAdr({ title: '# ADR-083: Old Record' }),
+    file: OLD_FILE,
+    expect: [`For builders must link the full earlier text at a 40-hex SHA for ${OLD_FILE}`],
+  },
+  {
+    id: 'old-permalink-names-another-file',
+    md: makeAdr({
+      title: '# ADR-083: Old Record',
+      builders: `> [x](https://github.com/ravichavali/karmyq/blob/${SHA40}/docs/adr/ADR-084-other.md)\n\n### Context\n\nText.`,
+    }),
+    file: OLD_FILE,
+    expect: [`For builders must link the full earlier text at a 40-hex SHA for ${OLD_FILE}`],
+  },
+  {
+    id: 'old-permalink-short-sha',
+    md: makeAdr({
+      title: '# ADR-083: Old Record',
+      builders: `> [x](https://github.com/ravichavali/karmyq/blob/d800110c/docs/adr/${OLD_FILE})\n\n### Context\n\nText.`,
+    }),
+    file: OLD_FILE,
+    expect: [`For builders must link the full earlier text at a 40-hex SHA for ${OLD_FILE}`],
+  },
+];
+
+const realFiles = fs
+  .readdirSync(ADR_DIR)
+  .filter((f) => /^ADR-\d+-.*\.md$/.test(f))
+  .sort();
+const inScopeFiles = realFiles.filter(inScope);
+
+let rendered: RenderMap = {};
+
+beforeAll(() => {
+  const map: Record<string, string> = {};
+  for (const f of fixtures) map[`fixture:${f.id}`] = f.md;
+  for (const f of inScopeFiles) map[`real:${f}`] = fs.readFileSync(path.join(ADR_DIR, f), 'utf8');
+  // One renderer child per suite. It throws on a non-zero status, empty output or a missing id.
+  rendered = renderAll(map);
+});
+
+describe('ADR format gate: renderer', () => {
+  it('returns one non-empty HTML string for every fixture id (renderer ran under Jest)', () => {
+    for (const f of fixtures) {
+      expect(typeof rendered[`fixture:${f.id}`]).toBe('string');
+      expect(rendered[`fixture:${f.id}`].length).toBeGreaterThan(0);
+    }
+    expect(rendered['fixture:tilde-fence-in-plain']).toContain('<pre');
+    expect(rendered['fixture:pipeless-table-in-plain']).toContain('<table');
+    expect(rendered['fixture:setext-heading-in-plain']).toContain('<h2>A setext title</h2>');
+    expect(rendered['fixture:nested-list-4-space']).not.toContain('<pre');
+  });
+
+  it('renderer script uses exactly the plugins MarkdownContent.tsx uses', () => {
+    const page = fs.readFileSync(MARKDOWN_CONTENT, 'utf8');
+    const imports = Array.from(page.matchAll(/from\s+'([^']+)'/g)).map((m) => m[1]);
+    expect(imports.sort()).toEqual(['react-markdown', 'remark-gfm']);
+    expect(page).toContain('remarkPlugins={[remarkGfm]}');
+    expect(page).not.toContain('rehypePlugins');
+
+    const script = fs.readFileSync(RENDER_SCRIPT, 'utf8');
+    expect(script).toContain("import Markdown from 'react-markdown';");
+    expect(script).toContain("import remarkGfm from 'remark-gfm';");
+    expect(script).toContain('remarkPlugins: [remarkGfm]');
+    expect(script).not.toContain('rehypePlugins');
+  });
+});
+
+describe('ADR format gate: fixtures', () => {
+  for (const f of fixtures) {
+    it(`${f.id}`, () => {
+      expect(checkAdr(f.md, rendered[`fixture:${f.id}`], f.file)).toEqual(f.expect);
+    });
+  }
+});
+
+describe('ADR format gate: real records', () => {
+  it('has a non-empty in-scope set (ADR >= 107 or CONVERTED)', () => {
+    expect(inScopeFiles.length).toBeGreaterThan(0);
+  });
+
+  it('every CONVERTED id names an existing record', () => {
+    for (const id of CONVERTED) {
+      expect(realFiles.some((f) => adrId(f) === id)).toBe(true);
+    }
+  });
+
+  for (const file of inScopeFiles) {
+    it(`${file} conforms`, () => {
+      const md = fs.readFileSync(path.join(ADR_DIR, file), 'utf8');
+      expect(checkAdr(md, rendered[`real:${file}`], file)).toEqual([]);
+    });
+  }
+});

@@ -440,6 +440,7 @@ const ADR_GROUPS: Array<{ label: string; slugs: string[] }> = [
   {
     label: '— Foundation —',
     slugs: [
+      'adr-107-plain-language-decision-records',
       'adr-004-microservices-event-driven',
       'adr-010-jwt-multi-community-auth',
       'adr-102-live-membership-authorization',

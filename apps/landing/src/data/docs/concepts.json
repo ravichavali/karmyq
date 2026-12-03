@@ -831,6 +831,14 @@
       "status": "implemented",
       "description": "**Date**: 2026-11-19",
       "filename": "ADR-106-database-owned-member-count.md"
+    },
+    {
+      "slug": "adr-107-plain-language-decision-records",
+      "number": "107",
+      "title": "ADR-107: Plain-Language Decision Records",
+      "status": "accepted",
+      "description": "**Status**: Accepted",
+      "filename": "ADR-107-plain-language-decision-records.md"
     }
   ]
 }
