@@ -189,29 +189,14 @@ $$;
 CREATE FUNCTION auth.generate_invitation_code(p_inviter_name text, p_year integer DEFAULT (EXTRACT(year FROM now()))::integer) RETURNS text
     LANGUAGE plpgsql
     AS $$
-DECLARE
-    v_code TEXT;
-    v_random_suffix TEXT;
-    v_exists BOOLEAN;
-BEGIN
-    -- Generate random 4-character alphanumeric suffix
-    LOOP
-        v_random_suffix := UPPER(SUBSTRING(MD5(RANDOM()::TEXT) FROM 1 FOR 4));
-        v_code := FORMAT('KARMYQ-%s-%s-%s',
-            UPPER(REGEXP_REPLACE(p_inviter_name, '[^A-Za-z0-9]', '', 'g')),
-            p_year,
-            v_random_suffix
-        );
-
-        -- Check if code already exists
-        SELECT EXISTS(SELECT 1 FROM auth.user_invitations WHERE invitation_code = v_code) INTO v_exists;
-
-        EXIT WHEN NOT v_exists;
-    END LOOP;
-
-    RETURN v_code;
-END;
-$$;
+        BEGIN
+            RETURN format('KARMYQ-%s-%s-%s',
+                coalesce(nullif(upper(regexp_replace(p_inviter_name, '[^A-Za-z0-9]', '', 'g')), ''), 'MEMBER'),
+                p_year,
+                upper(replace(pg_catalog.gen_random_uuid()::text, '-', ''))
+            );
+        END;
+        $$;
 
 --
 -- Name: update_inviter_stats_on_acceptance(); Type: FUNCTION; Schema: auth; Owner: -
@@ -946,7 +931,7 @@ CREATE TABLE auth.user_invitations (
     community_id uuid,
     invitation_method character varying(50),
     inviter_note text,
-    CONSTRAINT invitation_code_format CHECK ((invitation_code ~ '^KARMYQ-[A-Z0-9]+-[0-9]{4}-[A-Z0-9]{4}$'::text)),
+    CONSTRAINT invitation_code_format CHECK ((invitation_code ~ '^KARMYQ-[A-Z0-9]+-[0-9]{4}-([A-Z0-9]{4}|[A-F0-9]{32})$'::text)),
     CONSTRAINT no_self_invitation CHECK (((invitee_id IS NULL) OR (inviter_id <> invitee_id)))
 );
 
@@ -7251,5 +7236,6 @@ INSERT INTO public.schema_migrations (migration_name) VALUES
   ('20261112-auth-platform-admins.sql'),
   ('20261112-governance-quorum.sql'),
   ('20261115-governance-nomination-lifecycle.sql'),
-  ('20261119-community-member-count-trigger.sql')
+  ('20261119-community-member-count-trigger.sql'),
+  ('20261202-invitation-code-hardening.sql')
 ON CONFLICT (migration_name) DO NOTHING;
