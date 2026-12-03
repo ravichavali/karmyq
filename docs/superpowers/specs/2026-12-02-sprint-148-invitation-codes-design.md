@@ -6,7 +6,7 @@
 recorded here. Maintainer accepted the frontend expansion, required a pre-merge catalog check and
 retained abort-on-owner-mismatch on 2026-12-02; implementation follows the clarification commit.
 
-**Version**: current v11.120.0 (`package.json:3`); next version unallocated
+**Version**: v11.121.0 allocated by the maintainer on 2026-12-03 (`package.json:3`); release pending admin merge and deployment.
 
 **Sprint Branch**: `agent/codex/next-product`
 

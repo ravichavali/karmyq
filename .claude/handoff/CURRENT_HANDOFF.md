@@ -1,10 +1,11 @@
 # Sprint 148 — invitation codes
 
 **Date**: 2026-12-03
-**Current review state:** PR #345 is open. Expired-demo logout is fixed in `533640d7`.
-The maintainer-supplied live catalog evidence below meets that merge condition for the unchanged
-Sprint148 migration. This checkpoint adds confirmed-membership sign-in recovery and logs BUG-112;
-updated-head hosted gates and maintainer release allocations remain separate requirements.
+**Current review state:** PR #345 is open; the maintainer allocated **v11.121.0** on 2026-12-03.
+The member-state sign-in gap is **deferred → BUG-113 (low severity)**, with no application-code fix
+in this PR. Catalog evidence is met; BUG-112 remains a separate reported RLS mismatch. Codex only
+commits/pushes this version-and-records checkpoint. Claude must verify the new head's checks and
+zero open alerts on `refs/pull/345/head` before the conditionally authorized admin merge below.
 **Status**: Sprint 147 shipped **v11.120.0** via PR #344 (`d00212f8`); its post-merge records are on this
 branch to ride with the Sprint 148 invitation-code PR. Checkpoint `25cbf41e` was reviewed read-only
 and approved by Claude (maintainer report, 2026-12-02). Claude reviewed planning checkpoint `e5417116`
@@ -29,7 +30,7 @@ the actual final SHA/results; local evidence is not hosted CI or merge readiness
 | **Active editor** | Codex, authorized to execute the approved/clarified plan; one editor at a time |
 | **Reviewer role** | Claude approved planning checkpoint `7ec7ebed` read-only; implementation receives the required final branch review |
 | **Owned paths** | Spec/plan/handoff plus the approved plan's service/frontend/test/docs paths, including expanded client/session/login work; existing Sprint 147 checkpoint remains bundled |
-| **Shared resources needed** | None for this record. No next version, ADR number, dependency lane, merge slot or demo-data operation is allocated |
+| **Shared resources needed** | v11.121.0 allocated by maintainer on 2026-12-03. Claude has the conditional admin-merge instruction below; no Codex merge, dependency/ADR allocation or demo-data operation is authorized |
 
 ## Quick Start
 
@@ -51,9 +52,10 @@ the actual final SHA/results; local evidence is not hosted CI or merge readiness
    checks pass. Re-read open master alerts after the merge, confirm the analysis SHA, and verify the pipeline's
    conclusion, complete job count and Deploy to Demo after any maintainer dismissal/rerun.
 
-**Next action**: Claude reviews PR #345's updated SHA and complete hosted gates read-only. The expired-demo
-fix is already pushed; this checkpoint records catalog evidence and the smaller sign-in recovery fix.
-Version, serialized merge slot and deploy allocation remain the maintainer's; no merge is authorized.
+**Next action**: Claude reviews PR #345's new version commit and complete hosted checks, and confirms
+`refs/pull/345/head` has **0 open alerts**. The maintainer then authorizes Claude's exact command
+`gh pr merge 345 --squash --admin` under those conditions. Codex must not merge. No separate manual
+deployment/data operation is granted by this checkpoint; follow the canonical post-merge CI/deploy checks.
 Checkpoint after at most three tasks and before a long suite/review; update task/status/SHA/evidence
 here, commit, and state what is pending. No disposable-host DB work without separate authorization.
 
@@ -477,3 +479,34 @@ that is not a successful updated-head pipeline. The supplied catalog condition i
 complete hosted checks/reviewer readiness, maintainer version allocation, serialized merge slot and
 deploy authorization. Next Claude chat: start gitstatus, read handoff, reuse agent/codex/next-product;
 review final PR345 head and job graph read-only, without edits, merge or deploy.
+
+## Maintainer release decision — v11.121.0 / BUG-113 (2026-12-03)
+
+The maintainer explicitly allocated **v11.121.0 before the admin merge** and chose **defer**, not fix,
+for the member-state sign-in gap. Captured as **BUG-113, low severity**, with the proposed href change
+and required future regression. No application code or test was changed for the deferred issue.
+The confirmed-acceptance refresh-state fix at af70d13e remains; the reconciled `member` state still
+returns to the invitation when `confirmed` is null. This is an accepted known limitation of PR #345.
+
+Starting tree was clean at **af70d13e1c73905f1c21f948445c0416c4dfdaa4**, branch
+`agent/codex/next-product`. Version metadata was edited directly in exactly `package.json:3`,
+`package-lock.json:3` and `package-lock.json:9`. No npm install or lockfile regeneration was run.
+Parsed before/after JSON comparison proves every other package and lockfile value unchanged;
+raw diff is one package version line and two root lockfile version lines. The Sprint148 spec now
+records the allocation. Scoped simplify/code/security review found no change to dependency resolution,
+auth, schema or runtime behavior. Normal repository pre-commit and pre-push gates govern this commit;
+PR Validation records the actual tested SHA, command, cache and outcome. Earlier hosted results apply
+to af70d13e, not automatically to the version commit.
+
+**Handoff to Claude — explicit maintainer instruction:** verify GitHub checks pass on the new commit
+and `refs/pull/345/head` has **0 open alerts**. Once those conditions hold, Claude is authorized by
+the maintainer to run exactly `gh pr merge 345 --squash --admin`. Codex is instructed **not to merge**
+and has not merged or deployed. This does not authorize a separate manual host/data operation.
+Follow canonical post-merge CI/deploy/health verification; only Claude marks the sprint complete.
+Catalog-evidence condition remains met by the supplied read-only snapshot; BUG-112 remains separate.
+
+Next-chat prompt for Claude: "Start git status -sb; read AGENTS/CLAUDE and CURRENT_HANDOFF; reuse
+agent/codex/next-product. Review PR345's new v11.121.0 commit and BUG-113 deferral, verify the complete
+hosted checks on that exact head and 0 open alerts for refs/pull/345/head. Then execute the maintainer's
+conditionally authorized gh pr merge 345 --squash --admin command and verify resulting CI/deploy health.
+Do not treat earlier-head green results as evidence for the version commit."

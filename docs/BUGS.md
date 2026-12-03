@@ -3065,3 +3065,18 @@ predates Sprint 148 deployment and is out of scope for its invitation-code migra
 no live RLS change, investigation or repair was performed by Codex.
 
 ---
+
+## BUG-113 · [2026-12-03] · open · low severity
+
+Maintainer decision: defer the member-state "Sign in again" gap from Sprint 148 / PR #345.
+After a lost acceptance response, the full membership read can confirm membership and set
+`recovery='member'` (`apps/frontend/src/pages/invite/[code].tsx:138`), while `confirmed` remains null:
+only the successful acceptance response sets it at line 180. The sign-in link at line 367 therefore
+still returns to `/invite/<code>`, despite membership being confirmed; the joining guide's general
+confirmed-join wording does not cover this remaining state accurately.
+
+Proposed fix: `(confirmed || recovery === 'member') ? '/login' : signInHref`, plus a regression test
+for that state. This is recorded as a known low-severity limitation, not fixed or tested as resolved
+in this PR. The confirmed-acceptance refresh-state fix remains in place.
+
+---
