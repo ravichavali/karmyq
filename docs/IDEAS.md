@@ -1178,3 +1178,46 @@ Problems already visible when the registry is read as a graph (found 2026-12-03,
 Limit: the graph flags a page or demo story that may be stale; a person still judges whether the wording is correct.
 
 ---
+
+## [2026-12-03] ux — Network graphs as "analog metrics": redesign for polish and meaning
+
+Maintainer is unsatisfied with the current graph surfaces (`apps/frontend/src/components/graphs/`:
+`EgoOrbitGraph`, `CommunityRingGraph`, `CommunityHubGraph`, `TrustGraphHEB`, `ArrivalGraph`, plus `RelationshipLens`;
+d3 v7 + SVG). They don't look polished. The graphs are Karmyq's stand-in for metrics: an analog parallel to numbers.
+The shape is read the way you read a gauge, not a digital readout.
+
+Constraints any redesign keeps (ADR-081, ADR-083, `docs/concepts/reading-the-trust-graph.md`): draw only what the
+data says; no inferred clusters, bundles, centrality or "health" scores; person nodes are all the same size;
+reputation numbers stay private; layouts are deterministic and stable under focus or expansion.
+
+Ideas to explore:
+1. **One question per graph, like a metric.** Name the question each surface answers: "Am I woven in?" (ego),
+   "Would this community hold if one person left?" (ring), "Is it growing or thinning?" (arrival),
+   "How do my communities touch?" (hub). Design every encoding for that question and drop the rest.
+   Write each as a spec card: question, data, encoding, what a healthy versus a worrying picture looks like.
+2. **Time as the analog trend line.** Small multiples (a month-by-month strip of ring snapshots, like a sparkline)
+   or a time-lapse scrubber showing ties forming and fading. Decay is the core story, and it's invisible in a
+   single still image.
+3. **Recognizable silhouettes.** A community's ring becomes a fingerprint you can compare side by side across
+   communities, the way you'd compare two charts, without ranking anyone.
+4. **Ring polish without inference.** Curved chords instead of straight lines. A fixed, explainable member order
+   (e.g. join date) that reduces crossings. Open question: does ordering by connectivity count as "inference"
+   under ADR-083?
+5. **Decay as texture, not just opacity.** Weathered or dashed strokes for "fading" and "nearly forgotten", which
+   also reads better in dark mode and for color-blind users.
+6. **Brand-consistent aesthetic.** Hand-drawn / organic line quality that fits "the village model" instead of a
+   generic tech look. Consistent type, spacing, legends and empty states across all five renderers.
+7. **Words alongside the picture.** A one-line caption written from the topology ("4 people have no ties yet",
+   "2 bonds are fading"), so the graph is readable without decoding it. Open question: where is the line between
+   a caption and a forbidden score?
+8. **Mobile parity.** Decide which instruments exist on `apps/mobile` and how they degrade on small screens.
+
+Process before code:
+- Audit: screenshot every graph surface with the curated demo data (light/dark, desktop/phone), list the
+  specific polish failures, and agree on a visual target (mood board or a few mock-ups).
+- A fixture gallery page rendering each graph in known states (empty, small, dense, decaying, partial view),
+  with Playwright screenshot regression so polish doesn't erode.
+- Ties to the knowledge-graph proposal (same date, above): each graph instrument becomes a declared spec (question →
+  data → encoding), the product-side counterpart of the shared metric definitions planned for Sprint C.
+
+---
