@@ -1268,3 +1268,48 @@ consistent chords, bridge view, scaffolding layer, replacing "5 of 9"). The rede
 the open questions in the entry above.
 
 ---
+
+## [2026-12-03] ux — Belonging-graph redesign: maintainer decisions
+
+Decisions on the audit entry above:
+1. **One redesign sprint, no separate quick-fix PR.** The quick fixes (label contrast, a visible "you" ring, legends
+   with line samples, the profile legend overlap, brand-coloured controls, stale depth subtitle, fit-to-content on
+   phone) are folded into the redesign sprint alongside the scaffolding layer.
+2. **Purpose leads; ADRs follow.** The graphs' job is to build trust, make it visible, and scaffold its growth, with no
+   gamification. Where that conflicts with an existing ADR (e.g. ADR-081, ADR-083 on inferred structure or ordering),
+   the sprint revisits that ADR: a new ADR supersedes or amends it. The redesign is not blocked by the old decision.
+   (ADR numbers remain maintainer-allocated.)
+3. **Accessibility is a requirement, not polish.** Contrast, readable labels on phone, keyboard focus, and plain-words
+   captions are acceptance criteria for the sprint.
+
+Planning starts in a fresh chat with `/sprint-planning`, pointing at the three 2026-12-03 ux entries.
+
+---
+
+## [2026-12-03] docs — Rewrite ADRs in plain, human language (accessibility for all)
+
+Maintainer: the ADRs read as too verbose and technical. Accessibility for everyone is the idea behind everything
+Karmyq does and produces, and that includes its decision records. Non-technical people (community stewards,
+contributors, readers of karmyq.org) should be able to understand why Karmyq works the way it does.
+
+What's there now: 106 ADRs, about 113,600 words (average ~1,070; the longest are ADR-059 at ~6,900, ADR-031 at
+~3,800, ADR-032 at ~2,700). `scripts/generate-docs.ts` publishes them to karmyq.org as "Concepts", so the
+technical tone is public-facing. `docs/adr/template.md` is the standard Context / Decision / Consequences form with
+no plain-language section.
+
+Ideas:
+- **New template, plain words first:** each ADR opens with a short plain-language part (what we decided, why it
+  matters to people, what it means for you) in everyday words, before any technical detail. Technical evidence
+  (deploy logs, SQL, CI runs) moves to a clearly marked "For builders" section or an appendix, or out to the PR.
+- **Rewrite existing ADRs** with that plain-language opening; superseded or historical ADRs may only need a
+  one-paragraph summary. Decide case by case if an ADR is so technical that a plain version adds little (e.g. the
+  dependency security gate).
+- **The website shows the plain part by default,** with technical detail one click away.
+- **Accessibility rule for all produced content:** a readability target (short sentences, defined terms, no
+  unexplained acronyms) applied to ADRs, concept pages, landing copy and in-app text. Could be a checklist item in
+  the pre-merge list, or a warn-only check.
+- Ties to the knowledge-graph proposal (same date): Sprint B already touches every ADR header (tags for grouping, the
+  `describes:` links). A plain-language summary field could be added in the same pass, or this could be its own
+  sprint before or after. Sequencing is the maintainer's call.
+
+---
