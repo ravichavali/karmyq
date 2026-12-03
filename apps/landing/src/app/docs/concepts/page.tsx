@@ -1,13 +1,6 @@
 import Link from 'next/link';
+import { adrStatusClasses } from '@/components/docs/adrStatus';
 import conceptsData from '@/data/docs/concepts.json';
-
-const statusColors: Record<string, string> = {
-  accepted: 'bg-green-100 text-green-700',
-  implemented: 'bg-blue-100 text-blue-700',
-  proposed: 'bg-yellow-100 text-yellow-700',
-  superseded: 'bg-gray-100 text-gray-500',
-  deprecated: 'bg-red-100 text-red-600',
-};
 
 export default function ConceptsPage() {
   const { concepts } = conceptsData;
@@ -25,7 +18,7 @@ export default function ConceptsPage() {
     <div>
       <h1 className="heading-2 mb-2">Concepts & Decisions</h1>
       <p className="body-large mb-8">
-        Architecture Decision Records (ADRs) document the key design choices behind Karmyq.
+        These are our decision records. Each one explains a choice we made and why. Every record opens in plain words, so you can follow it without technical skill. The full technical record is one click away, at the bottom of each page.
       </p>
 
       {/* Status summary */}
@@ -35,7 +28,7 @@ export default function ConceptsPage() {
             items.length > 0 && (
               <span
                 key={status}
-                className={`text-sm px-3 py-1 rounded-full ${statusColors[status] || 'bg-gray-100 text-gray-600'}`}
+                className={`text-sm px-3 py-1 rounded-full ${adrStatusClasses(status)}`}
               >
                 {items.length} {status}
               </span>
@@ -67,7 +60,7 @@ export default function ConceptsPage() {
               </div>
               <span
                 className={`text-xs px-2 py-0.5 rounded-full shrink-0 ${
-                  statusColors[concept.status] || 'bg-gray-100 text-gray-600'
+                  adrStatusClasses(concept.status)
                 }`}
               >
                 {concept.status}

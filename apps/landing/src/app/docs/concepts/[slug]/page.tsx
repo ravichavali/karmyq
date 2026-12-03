@@ -3,6 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import Link from 'next/link';
 import MarkdownContent from '@/components/docs/MarkdownContent';
+import { adrStatusClasses } from '@/components/docs/adrStatus';
 import conceptsData from '@/data/docs/concepts.json';
 
 interface AdrDoc {
@@ -12,6 +13,8 @@ interface AdrDoc {
   status: string;
   description: string;
   content: string;
+  plain?: string | null;
+  builders?: string | null;
   filename: string;
 }
 
@@ -53,13 +56,6 @@ export function generateStaticParams() {
   return [...adrSlugs, ...conceptSlugs];
 }
 
-const statusColors: Record<string, string> = {
-  accepted: 'bg-green-100 text-green-700',
-  implemented: 'bg-blue-100 text-blue-700',
-  proposed: 'bg-yellow-100 text-yellow-700',
-  superseded: 'bg-gray-100 text-gray-500',
-};
-
 export default async function ConceptPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const doc = getDoc(slug);
@@ -82,7 +78,7 @@ export default async function ConceptPage({ params }: { params: Promise<{ slug: 
           <span className="text-sm font-mono text-karmyq-green-600 bg-karmyq-green-50 px-2 py-0.5 rounded">
             ADR-{doc.number}
           </span>
-          <span className={`text-sm px-2 py-0.5 rounded-full ${statusColors[doc.status] || 'bg-gray-100 text-gray-600'}`}>
+          <span className={`text-sm px-2 py-0.5 rounded-full ${adrStatusClasses(doc.status)}`}>
             {doc.status}
           </span>
         </div>
@@ -90,7 +86,17 @@ export default async function ConceptPage({ params }: { params: Promise<{ slug: 
 
       <h1 className="heading-2 mb-6">{doc.title}</h1>
 
-      <MarkdownContent content={doc.content} />
+      {isAdr(doc) && doc.plain && doc.builders ? (
+        <>
+          <MarkdownContent content={doc.plain} />
+          <details className="adr-builders mt-8">
+            <summary>For builders: the full technical record</summary>
+            <MarkdownContent content={doc.builders} />
+          </details>
+        </>
+      ) : (
+        <MarkdownContent content={doc.content} />
+      )}
     </div>
   );
 }
