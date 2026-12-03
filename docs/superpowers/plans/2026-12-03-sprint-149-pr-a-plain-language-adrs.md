@@ -637,7 +637,8 @@ read_rollback_point() {
   build narratives, SQL that lives in a migration (replace with the migration's path). Never add a new claim.
 - **R6 Audit**: `node scripts/adr-trim-audit.js --before $PRETRIM docs/adr/<file>`. Restore each missing identifier,
   or record in the ledger why it is safe (e.g. a duplicate restatement of decision 2).
-- **R7 Gate**: add the filename to `CONVERTED` in the format gate (`apps/landing/tests/tdd/` in PR A,
+- **R7 Gate**: add the ADR's id (e.g. `'ADR-083'`, not the filename; the gate keys on ids and fails on an entry
+  that names no record) to `CONVERTED` in the format gate (`apps/landing/tests/tdd/` in PR A,
   `apps/landing/tests/regression/` after Task 13's move); run it (`cd apps/landing && npx jest
   tests/<tier>/sprint-149-adr-format-gate.test.ts`); `npm run docs:readability -- docs/adr/<file>` and fix
   reasonable findings.
