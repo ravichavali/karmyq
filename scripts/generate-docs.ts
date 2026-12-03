@@ -124,6 +124,18 @@ export function splitAdr(content: string): AdrSplit {
   };
 }
 
+/**
+ * The concepts.json index carries descriptions only: its readers need no ADR text, and the per-concept
+ * JSON holds plain/builders/content. Drops those text fields from an entry.
+ */
+export function conceptIndexEntry<T extends { plain?: unknown; builders?: unknown; content?: unknown }>(
+  entry: T,
+): Omit<T, 'plain' | 'builders' | 'content'> {
+  const { plain, builders, content, ...index } = entry;
+  void plain; void builders; void content;
+  return index;
+}
+
 /** Extract ADR status from content (Status: accepted, etc.) */
 function extractAdrStatus(content: string): string {
   const match = content.match(/\*?\*?Status\*?\*?:\s*[^a-zA-Z]*(\w+)/i);
@@ -272,8 +284,6 @@ function generateConcepts() {
     title: string;
     status: string;
     description: string;
-    plain: string | null;
-    builders: string | null;
     filename: string;
   }> = [];
 
@@ -301,7 +311,7 @@ function generateConcepts() {
       filename: file,
     });
 
-    concepts.push({ slug, number, title, status, description, plain, builders, filename: file });
+    concepts.push(conceptIndexEntry({ slug, number, title, status, description, filename: file, plain, builders }));
   }
 
   // Write concept index

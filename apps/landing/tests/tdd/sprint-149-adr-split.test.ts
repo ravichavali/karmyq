@@ -5,7 +5,7 @@
  */
 import * as fs from 'fs';
 import * as path from 'path';
-import { splitAdr } from '../../../../scripts/generate-docs';
+import { conceptIndexEntry, splitAdr } from '../../../../scripts/generate-docs';
 
 const ADR_DIR = path.resolve(__dirname, '..', '..', '..', '..', 'docs', 'adr');
 
@@ -89,5 +89,12 @@ describe('splitAdr', () => {
     expect(r.builders).toEqual(expect.any(String));
     expect(r.plain).not.toContain('## For builders');
     expect(r.description.startsWith('**')).toBe(false);
+  });
+});
+
+describe('conceptIndexEntry', () => {
+  it('keeps the index to descriptions: no plain, builders or content', () => {
+    const entry = { slug: 'adr-900', number: '900', title: 'T', status: 'accepted', description: 'D', filename: 'f.md', plain: 'P', builders: 'B', content: 'C' };
+    expect(conceptIndexEntry(entry)).toEqual({ slug: 'adr-900', number: '900', title: 'T', status: 'accepted', description: 'D', filename: 'f.md' });
   });
 });
