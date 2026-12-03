@@ -19,6 +19,8 @@ Already signed in? Check the name and email shown, then choose **Continue as** t
 Choose **Use a different account** to clear that session and register or sign in instead. A demo
 tour session can create a real account or sign in; it cannot accept invitations itself. Signing in
 from the invitation brings you back to confirm the selected account before using the link.
+An expired demo session still lets you create an account from an invitation. Elsewhere, a rejected
+expired demo session returns you to sign-in.
 
 Copied codes can have surrounding whitespace; Karmyq trims it without changing the code's case or
 interior characters. Previously issued links still work. New links have a longer random suffix.

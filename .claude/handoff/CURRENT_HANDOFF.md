@@ -46,9 +46,9 @@ the actual final SHA/results; local evidence is not hosted CI or merge readiness
    checks pass. Re-read open master alerts after the merge, confirm the analysis SHA, and verify the pipeline's
    conclusion, complete job count and Deploy to Demo after any maintainer dismissal/rerun.
 
-**Next action**: Resolve the branch PR, then Claude's read-only review of its final SHA and hosted gates.
-If the PR is not yet published, Codex must finish Task9 (normal push/process review/PR) first.
-on this branch using `superpowers:executing-plans`. Technical review and frontend scope approval are complete.
+**Next action**: PR #345 is open. Codex owns the narrow expired-demo review fix below; after its push,
+Claude reviews the updated SHA and hosted gates read-only. Technical review and frontend scope approval
+are complete; release authority remains with the maintainer.
 Checkpoint after at most three tasks and before a long suite/review; update task/status/SHA/evidence
 here, commit, and state what is pending. No disposable-host DB work without separate authorization.
 
@@ -388,3 +388,39 @@ Review the full branch including bundled Sprint147 records and four recovery fix
 merge or deploy. Report readiness and obtain maintainer live catalog evidence before merge; version,
 merge slot and deploy authorization remain unallocated. After any authorized merge, verify the full
 deploy graph/health and master CodeQL analysis for api.ts/login.tsx. Only Claude marks sprint complete."
+
+## Claude review follow-up — expired demo and hosted evidence (2026-12-03)
+
+PR [#345](https://github.com/ravichavali/karmyq/pull/345) is open, fetched head `1e0b11e0`, base master
+`d00212f8`. Claude's reported finding, **"expired-demo-session regression at api.ts:178"**, is CONFIRMED:
+the demo shortcut bypassed default logout on every route. The minimal fix removes that blanket shortcut;
+`refreshAuthSession` already refuses demo refresh without HTTP, then existing recovery preserves
+`/invite/` and clears/redirects elsewhere. Real transport tests RED2failed20passed, then focused62/62
+coldGREEN (refresh/invite/session files), frontend tsc exit0. Cases cover expired demo `/demo` and
+`/dashboard`, preserved invite signup and late demo401 after selecting a new real account. The source
+change is one line; JWT/server admission behavior is unchanged. Frontend CONTEXT, joining guide and
+source-derived landing guide corrected. Simplify/code/security review of this scoped diff found no
+further issue; original principal/generation guard, no-demo-refresh rule and invite recovery remain.
+Normal full pre-commit/pre-push gates still govern publication; final SHA/results belong in PR Validation.
+
+Hosted evidence verified on **1e0b11e01e738c1dd5b9a126cf617c37ed21afd4**, before this frontend-only fix:
+[CI run47127547051](https://github.com/ravichavali/karmyq/actions/runs/47127547051) has Security Audit,
+backend unit/regression, Lint/Type, landing build and Integration Tests SUCCESS. Integration job144331187005
+logs report **36 suites /805 tests passed**, including Sprint145/147/148, plus separate fixture-control
+checks. Code Scanning Gate failed; Docker build and demo deploy skipped for this PR. This is not an
+all-green pipeline or deployment claim. [Regeneration run47127546961](https://github.com/ravichavali/karmyq/actions/runs/47127546961)
+passed independent baseline, determinism, fresh boot, ledger, zero-drift and committed-byte comparison.
+The prior pending independent-comparison item is resolved for1e0b11e0; newer hosted head must be checked.
+
+Maintainer `ravichavali` dismissed **#660–#675**: #660–#664 as **false positive**, #665–#675 as
+**used in tests** (read individually from the API on2026-12-03). The latter are test fixture/SQL paths;
+production alerts cover the validated login return and fixed-origin API calls. Both reasons leave
+state=dismissed; ci.yml gates open critical/high alerts, not dismissal wording. No agent dismissed or
+reclassified an alert. The prior failed gate still needs a fresh successful run; don't infer one from
+dismissals. New frontend push triggers fresh hosted checks. PR body must record these actual reasons.
+
+Remaining maintainer gates: live execution-role/generator owner/ACL/overloads and code-CHECK snapshot,
+version allocation, serialized merge slot and deployment authorization. No live DB access, merge or
+deploy was performed in this follow-up. Next Claude chat: start gitstatus, read this handoff, reuse
+agent/codex/next-product, review updated PR345 head and complete hosted graph read-only; report
+readiness without editing, merging or deploying. Historical local/CI evidence names its actual SHA.

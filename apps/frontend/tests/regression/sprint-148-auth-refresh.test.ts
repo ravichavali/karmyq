@@ -103,6 +103,7 @@ it('changes login generation on account selection, preserves it on membership re
   session.clearAuthSession(); expect(get()).toBeNull()
 })
 it('does not strand a demo visitor by refreshing or redirecting an expired demo read', async () => {
+  history.replaceState({}, '', '/invite/KARMYQ-S148-2026-Z9QX')
   const demoToken = jwt(A.id, [], 'demo_read_only')
   session.setAuthSession({ token: demoToken, user: A })
   const original = client.api.get('/ordinary-demo-read').catch(error => error)
@@ -110,6 +111,29 @@ it('does not strand a demo visitor by refreshing or redirecting an expired demo 
   reply(calls[0], 401, { success: false, error: 'UNAUTHORIZED' })
   expect(await original).toBeInstanceOf(Error)
   expect(calls).toHaveLength(1); expect(localStorage.getItem('token')).toBe(demoToken)
+})
+it.each(['/demo', '/dashboard'])('clears an expired demo session on an ordinary 401 at %s without refreshing', async pathname => {
+  history.replaceState({}, '', pathname)
+  const demoToken = `e30.${btoa(JSON.stringify({ userId: A.id, communities: [], sessionMode: 'demo_read_only', exp: 1 }))}.sig`
+  session.setAuthSession({ token: demoToken, user: A }); localStorage.setItem('demoContext', '{"demo":true}')
+  const diagnostic = jest.spyOn(console, 'error').mockImplementation(() => {})
+  try {
+    const original = client.api.get('/ordinary-demo-read').catch(error => error)
+    await waitFor(() => expect(calls).toHaveLength(1))
+    reply(calls[0], 401, { error: 'UNAUTHORIZED' }); expect(await original).toBeInstanceOf(Error)
+    expect(calls).toHaveLength(1)
+    expect(localStorage.getItem('token')).toBeNull(); expect(localStorage.getItem('user')).toBeNull()
+    expect(localStorage.getItem('demoContext')).toBeNull(); expect(session.getAuthSessionGeneration()).toBeNull()
+  } finally { diagnostic.mockRestore() }
+})
+it('does not clear a new real account when an old demo request returns 401', async () => {
+  session.setAuthSession({ token: jwt(A.id, [], 'demo_read_only'), user: A })
+  const original = client.api.get('/ordinary-demo-read').catch(error => error)
+  await waitFor(() => expect(calls).toHaveLength(1))
+  session.setAuthSession({ token: jwt(B.id), refreshToken: 'refresh-b', user: B })
+  reply(calls[0], 401, { error: 'UNAUTHORIZED' }); expect(await original).toBeInstanceOf(Error)
+  expect(calls).toHaveLength(1); expect(localStorage.getItem('token')).toBe(jwt(B.id))
+  expect(localStorage.getItem('refreshToken')).toBe('refresh-b')
 })
 it('keeps the refreshed session when replay fails with an ordinary server error', async () => {
   const original = client.api.get('/ordinary-request').catch(error => error)

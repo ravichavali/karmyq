@@ -175,7 +175,7 @@ const errorInterceptor = async (error: any) => {
   if (error.response?.status === 401 && config && !config._retry && !isOptionalEndpoint && !authEntry) {
     if (typeof window === 'undefined') return Promise.reject(error)
     // Bind the ORIGINAL dispatch, not whichever account exists when a delayed 401 arrives.
-    if (!sameIdentity(originalIdentity, currentIdentity()) || originalIdentity?.demo) return Promise.reject(error)
+    if (!sameIdentity(originalIdentity, currentIdentity())) return Promise.reject(error)
     config._retry = true
     let refreshed: RefreshedSession
     try {

@@ -770,7 +770,9 @@ again using its rotated token so a pre-admission membership snapshot cannot comp
 routes automatic refresh failures propagate to explicit recovery without clearing or hard-navigation,
 including globally mounted providers and membership reads. Other routes keep default logout behavior.
 Ordinary replay errors preserve the refreshed session. Optional endpoints retain their bypass;
-login/register/refresh and demo reads never trigger automatic refresh/logout. Login accepts returnTo
+login/register/refresh bypass automatic recovery. Demo reads never send a refresh request: expired-demo
+401s outside invitation routes clear the session and return to login; on `/invite/` they preserve the
+signup/sign-in choices. Stale responses cannot clear a newly selected real account. Login accepts returnTo
 only for local `/invite/<one encoded segment>`, otherwise dashboard; successful login hard-navigates
 to remount providers. Login diagnostics omit credentials and raw HTTP error objects.
 
