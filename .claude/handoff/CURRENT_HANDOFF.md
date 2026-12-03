@@ -1,8 +1,8 @@
 # Sprint 149 — Plain-Language Decision Records — Handoff
 
 **Date**: 2026-12-03
-**Outcome**: planned, not started. Spec and two plans (PR A, PR B) are committed on this branch and await the
-non-author agent's review. Sprint 148 shipped as v11.121.0.
+**Outcome**: planned, not started. Spec and two plans (PR A, PR B) are committed on this branch. Codex's round-1
+review found 6 issues; all are fixed and await its round-2 re-review. Sprint 148 shipped as v11.121.0.
 
 > The handoff carries **state between sessions**. It is branch-local, so it can reserve nothing; see
 > `.claude/handoff/README.md` → *Parallel development rules* for how contended resources are allocated.
@@ -30,7 +30,7 @@ and folded behind "For builders" on karmyq.org; new records can't ship without t
    review, commit and update this handoff's task status (task, state, SHA, evidence) and say what you are waiting
    on. A mid-sprint pickup reads this handoff, never `git log`.
 
-**Next unchecked task**: non-author review of the spec and both plans (read-only). Then PR A Task 1.
+**Next unchecked task**: Codex's read-only re-review (round 2) of the revised plans. Then PR A Task 1 (Claude).
 
 ---
 
@@ -40,7 +40,7 @@ and folded behind "For builders" on karmyq.org; new records can't ship without t
 |---|---|
 | **Branch** | `agent/claude/sprint-149-planning`, tracking `origin/agent/claude/sprint-149-planning` (remote at `516987cb` before this planning commit; push the planning commit before the cross-machine review if the reviewer is not on this checkout) |
 | **Base** | `origin/master` at `d800110ce4f173b8eab0a150eed00ec63717fbe5` (fetched 2026-12-03). This is also PR A's pre-trim SHA |
-| **Active editor** | Claude (planning author). Executor of PR A: whoever the maintainer picks after review |
+| **Active editor** | Claude: planning author and executor of PR A (execution ownership confirmed in Codex's round-1 review, 2026-12-03) |
 | **Reviewer role** | The non-author agent reviews the plan, then the PR |
 | **Owned paths** | `.claude/handoff/`, `docs/superpowers/{specs,plans}/2026-12-03-sprint-149-*`, plus every path in PR A's File Map once execution starts |
 | **Shared resources** | **v11.122.0** allocated to PR A (maintainer). **ADR-107** taken by this sprint (single-stream rule). PR B's version is not allocated. No dependency, demo-data or master operation is authorized |
@@ -121,6 +121,16 @@ acronym rule with `OK/US/UK/PDF/FAQ` allowlist); plain-section length (100–250
     the contrast gates, the split test, the build-script test and the rollback test block.
 19. **No `npx` for a build step that runs on every deploy.** Call the installed `tsx` binary so a missing one fails
     closed. Prove the resolution in a scratch package; never execute a downloaded tarball.
+20. **Changing the landing `build` script breaks an existing blocking pin** (`landing-production-css.test.ts:165`,
+    `^next build\b`). Update the pin in the same task to check the `next build` segment for `--webpack`; don't
+    weaken it to a substring match on the whole script.
+21. **Markdown structure is judged by the renderer, not by regexes.** react-markdown + remark-gfm render tilde
+    fences and indented code blocks as `<pre>`, a table without outer pipes as `<table>`, and a setext underline as
+    `<h2>`; a line-regex gate misses all four (reproduced 2026-12-03). The format gate renders through
+    `apps/landing/scripts/render-markdown.mjs` (same imports and plugins as `MarkdownContent.tsx`) in a child
+    `node` process, because Jest's module loader cannot load these ESM packages.
+22. **The rollback capture must abort the reset on failure.** The remote heredoc has no `set -e`; guard the capture
+    explicitly and test the failure path.
 
 ## Task status
 
@@ -128,6 +138,7 @@ acronym rule with `OK/US/UK/PDF/FAQ` allowlist); plain-section length (100–250
 |---|---|---|---|
 | Planning | Spec + PR A plan + PR B plan + handoff | done; awaiting review | this commit |
 | Planning | Step 5b self-audit (inline; no schema, migration, dependency or security-gate task, so no reviewer subagent) | done | 5 findings fixed: 2 stale line ranges (`ci.yml` Pre-deploy, Notify), an unverified ADR-031/022 supersession claim marked UNVERIFIED, an incorrect status-drift claim (ADR-008 and 7 `**Status:**` variants parse fine) corrected; 1 design gap closed (stale rollback-point file ignored after 60 min). All cited `file:line`s re-read |
+| Planning | Codex plan review, round 1 (of `59582a00`) | 6 findings, all CONFIRMED and fixed | P1: Task 4 updates the `landing-production-css.test.ts:162-168` bundler pin (segment check, fixtures). P2: contrast scan reads every string literal (maps, ternaries, `adrStatus.ts`), with discovery proved by injection into real-file copies. P2: trim audit keys identifiers by section path and covers the forms in use (inventory: `### <n>.` ×29, `1. **` ×50, amendment ×15, alternative ×64, `§N` ×12, `### D<n>` ×1), using real-source fixtures plus a live tripwire. P2: rollback capture guarded (`\|\| { …; exit 1; }`) with failure-path tests. P2: the format gate moves to `apps/landing` and is judged by the real renderer; the reproduction also found **setext headings** slip past regexes. P3: gotcha review-date step removed (sidecar uses `verify`) |
 | PR A | 1–15 | not started | — |
 | PR B | 1–12 | not started (after PR A deploys) | — |
 
@@ -165,12 +176,12 @@ acronym rule with `OK/US/UK/PDF/FAQ` allowlist); plain-section length (100–250
 
 ## Next-chat prompt
 
-**For the non-author agent (Codex), as reviewer, read-only:** "Read CLAUDE.md and
-`.claude/handoff/CURRENT_HANDOFF.md`. Review the Sprint 149 planning commit on `agent/claude/sprint-149-planning`
-(head SHA in `git log -1`): the spec `docs/superpowers/specs/2026-12-03-sprint-149-plain-language-adrs-design.md`
-and the plans `docs/superpowers/plans/2026-12-03-sprint-149-pr-a-plain-language-adrs.md` and
-`...-pr-b-adr-rewrites.md`. Check every `file:line` citation, that each gate names a red case and can fail, that the
-BUG-114 design survives `deploy.sh`'s re-exec and the first post-merge deploy, that BUG-054's build change cannot
-download code on the host, and that the trim rule protects decision fidelity. Make no edits; report findings with
-evidence. The maintainer still has to confirm the readability thresholds and the plain-section length (handoff →
-*Decisions*)."
+**For the non-author agent (Codex), as reviewer, read-only re-review (round 2):** "Read CLAUDE.md and
+`.claude/handoff/CURRENT_HANDOFF.md`. Re-review the Sprint 149 plans on `agent/claude/sprint-149-planning` at the
+head SHA in `git log -1` (the commit after `59582a00`, titled 'docs: Sprint 149 plans — address Codex review round
+1'). Confirm each of your six round-1 findings is resolved (handoff → *Task status*, review round 1 row), in the
+spec, the PR A plan (Tasks 2, 4, 6, 8, 9, 12) and the PR B plan. Check the two design changes this round
+introduced: the format gate now lives in `apps/landing` and renders through `apps/landing/scripts/render-markdown.mjs`
+in a child `node`; and the rollback capture is a single guarded line in the heredoc. Make no edits; report findings
+with evidence. Claude keeps execution ownership; PR A Task 1 starts after your sign-off. The maintainer still has to
+confirm the readability thresholds and the plain-section length (handoff → *Decisions*)."

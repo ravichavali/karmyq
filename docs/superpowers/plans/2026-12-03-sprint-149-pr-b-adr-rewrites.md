@@ -52,7 +52,7 @@ None.
 | File | Change |
 |------|--------|
 | 92 files in `docs/adr/` (lists below) | Plain words + trimmed builders part |
-| `tests/regression/sprint-149-adr-format-gate.test.ts` | `CONVERTED` grows per batch; Task 9 replaces it with "every ADR" and deletes the list |
+| `apps/landing/tests/regression/sprint-149-adr-format-gate.test.ts` | `CONVERTED` grows per batch; Task 9 replaces it with "every ADR" and deletes the list |
 | `apps/landing/src/data/docs/concepts.json`, `apps/landing/src/data/docs/concepts/adr-*.json` | Regenerated (force-added) |
 | `docs/superpowers/plans/2026-12-03-sprint-149-adr-rewrite-ledger.md` | One row per ADR |
 | `docs/adr/ADR-107-plain-language-decision-records.md`, `docs/adr/README.md` | Task 9: ADR-107 → Implemented |
@@ -111,7 +111,7 @@ Additional for PR B:
 - [ ] `PRETRIM=$(git rev-parse origin/master)` (full SHA). Record it in the handoff and the ledger header. It is the
   SHA every pre-trim note in this PR links to.
 - [ ] Confirm the PR A tooling exists: `scripts/adr-trim-audit.js`, `scripts/readability-check.js`,
-  `tests/regression/sprint-149-adr-format-gate.test.ts` with 12 entries in `CONVERTED`, and the ledger.
+  `apps/landing/tests/regression/sprint-149-adr-format-gate.test.ts` with 12 entries in `CONVERTED`, and the ledger.
 - [ ] Baseline: `npm test; echo "exit=$?"`; restore landing-docs churn.
 
 ## Task 2: Batch B1a — Trust & Reputation, first 13
@@ -119,7 +119,7 @@ Additional for PR B:
 **Files:** ADR-020, 036, 037, 038, 039, 040, 044, 045, 046, 047, 011, 016, 043; `CONVERTED`; JSON; ledger.
 
 - [ ] R1–R9 per ADR; R10 fidelity review of the batch; R11 commits (≤4 ADRs each).
-- [ ] Verify: `cd tests && npx jest regression/sprint-149-adr-format-gate.test.ts regression/doc-context-drift-gate.test.ts`.
+- [ ] Verify: `cd apps/landing && npx jest tests/regression/sprint-149-adr-format-gate.test.ts && cd ../../tests && npx jest regression/doc-context-drift-gate.test.ts unit/sprint-149-adr-trim-audit.test.ts`.
 - [ ] Checkpoint: handoff task table (task, state, SHA, evidence).
 
 ## Task 3: Batch B1b — Trust & Reputation, last 13
@@ -174,7 +174,7 @@ Additional for PR B:
 
 ## Task 9: Every ADR is gated; ADR-107 implemented
 
-**Files:** `tests/regression/sprint-149-adr-format-gate.test.ts`, `docs/adr/ADR-107-plain-language-decision-records.md`,
+**Files:** `apps/landing/tests/regression/sprint-149-adr-format-gate.test.ts`, `docs/adr/ADR-107-plain-language-decision-records.md`,
 `docs/adr/README.md`, `docs/IDEAS.md`, `docs/BUGS.md` (only if a finding needs logging).
 
 - [ ] Replace the in-scope rule with "every `docs/adr/ADR-*.md`" and delete `CONVERTED`. Keep the fixtures. Add a

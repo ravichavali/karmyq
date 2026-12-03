@@ -97,8 +97,13 @@ Trust & Reputation 26, Foundation 14, Community & Scale + Requests & Matching 23
 - **Converted ADR**: an ADR in the new format. During the migration, the gate holds an explicit `CONVERTED` list
   (a migration ratchet, not a mirror of live state). PR B's last batch replaces it with "every ADR" and deletes the list.
 - **Trim audit**: a local review aid (`scripts/adr-trim-audit.js`) that lists the decision identifiers in an ADR
-  before and after a trim (status value, numbered decision items, `§N` markers, amendment and alternative headings)
-  and reports any that disappeared. The reviewer accounts for each one in the rewrite ledger.
+  before and after a trim and reports any that disappeared. The reviewer accounts for each one in the rewrite
+  ledger. It must recognise every form the ADRs actually use (inventory of all 104 outside code fences, 2026-12-03):
+  numbered decision headings `### 1.` (29 ADRs; other docs cite ADR-103's as "§1/§2", so a numbered heading also
+  answers to `§N`), bold numbered list items `1. **…**` (50), amendment headings (15), alternative headings (64),
+  inline `§N` (12), `### D1`-style headings (ADR-081), and the status value. Identifiers are keyed by their
+  enclosing section path, independent of heading level, so demotion (`###` → `####`) loses nothing and two decision
+  sections that both number from 1 (e.g. ADR-055's two amendments and its Decision) stay distinct.
 
 ### Converted ADR shape
 
@@ -156,7 +161,10 @@ No API change. No `services/registry.json` or service `CONTEXT.md` change.
 - **Status badges**: one shared map for the index and the detail page (today duplicated in both), using karmyq
   palette pairs that pass 4.5:1.
 - **Build regenerates docs (BUG-054)**: `apps/landing/package.json` `build` becomes
-  `npm run generate-docs && next build --webpack`, and the dead `prebuild` is removed. `.npmrc`
+  `npm run generate-docs && next build --webpack`, and the dead `prebuild` is removed. The existing blocking
+  bundler pin, `tests/regression/landing-production-css.test.ts:162-168` (assertion at `:165`), requires `build` to match
+  `^next build\b` for both apps, so it changes in the same task. It asserts the script's `next build` command
+  segment still carries `--webpack`, and fixture cases prove it still fails without it. `.npmrc`
   `ignore-scripts=true` (ADR-061) skips every `pre*`/`post*` script, so CI (`ci.yml:249`) and deploy
   (`deploy.sh:177`) have built from stale committed JSON since 2026-08-07. `generate-docs` runs through `npx tsx`;
   `tsx` is a root **devDependency** (`package.json:35,44`). CI installs devDependencies with `npm ci`. That the demo
@@ -200,7 +208,10 @@ Today `ci.yml:448-449` resets the host to `origin/master` before `deploy.sh:62` 
 
 - **CI pre-deploy step**: before `git fetch`/`git reset`, write `git rev-parse HEAD` to
   `~/.karmyq-deploy-rollback-point` (outside the repo, so `git clean` cannot remove it). This must be **inline in
-  `ci.yml`**: at that moment the host still has the *previous* commit's scripts, which lack any new helper.
+  `ci.yml`**: at that moment the host still has the *previous* commit's scripts, which lack any new helper. The
+  remote heredoc runs without `set -e` (`ci.yml:443-451`), so the capture is guarded: if `git rev-parse` or the
+  write fails, or the file ends up empty, the heredoc exits non-zero **before** the reset, and the deploy job
+  stops with the host untouched.
 - **`scripts/lib/deploy-rollback-point.sh`** (new, sourced by `deploy.sh`): `read_rollback_point` returns, in
   order: an exported `DEPLOY_ROLLBACK_POINT`; else the state file's SHA, if the file is under 60 minutes old and
   the SHA is a commit in the repo, then the file is deleted (consumed). A file left behind by a CI run that failed
@@ -239,14 +250,15 @@ migrations only move forward.
 
 | Gate | File | Fails when |
 |---|---|---|
-| ADR format | `tests/regression/sprint-149-adr-format-gate.test.ts` | An ADR numbered ≥107 or in `CONVERTED`: lacks `## In plain words` as its first H2; lacks `## For builders` as its second; has any other H2; plain body empty, over 300 words, or containing a heading, fence or table; (<107) lacks a pre-trim permalink naming its own file and a 40-hex SHA. Fixtures prove each rule red |
+| ADR format | `apps/landing/tests/tdd/sprint-149-adr-format-gate.test.ts` (→ regression) + `apps/landing/scripts/render-markdown.mjs` | Structure is judged by **the renderer that publishes the page** (react-markdown + remark-gfm, exactly as `MarkdownContent.tsx`), run in a child `node` process because both are ESM. For an ADR numbered ≥107 or in `CONVERTED`, the rendered HTML must have one `<h1>`, and `<h2>` texts exactly [In plain words, For builders]. The plain part must render no `<pre>`, `<table>` or heading, and have 1–300 words. Text checks keep the generator's split in agreement: the first line is `# `, there is exactly one ATX line each for `## In plain words` and `## For builders`, and (<107) a pre-trim permalink names this file at a 40-hex SHA. Each fixture fails red: backtick fence, tilde fence, indented code, table without outer pipes, ATX heading in plain, setext heading in plain or builders, 0 and 301 words, permalink missing, naming another file or with a short SHA |
 | Docs display | `tests/regression/sprint-149-adr-plain-display.test.ts` | Built `out/docs/concepts/adr-083-…/index.html` lacks the plain text before a closed `<details>` holding the builders text. Skips locally without a build; **fails** under `REQUIRE_LANDING_BUILD=1`, which the CI `build-landing` step sets (that step is extended to run this file) |
 | Build regenerates docs | `apps/landing/tests/tdd/sprint-149-build-regenerates-docs.test.ts` (→ regression) + CI `build-landing` check | `build` script doesn't start with `npm run generate-docs &&`; a `prebuild`/`postbuild` key exists; or `generate-docs` uses `npx`. CI live proof: after the build, `build.json` `commitSha` equals `git rev-parse --short HEAD`, which no committed `build.json` can, since a commit can't contain its own hash |
 | Generator split | `apps/landing/tests/tdd/sprint-149-adr-split.test.ts` (→ regression) | `splitAdr` on fixtures: wrong `plain`/`builders`/`description`; an unconverted ADR's description is a metadata line |
 | App contrast | `apps/frontend/tests/tdd/sprint-149-text-contrast.test.ts` (→ regression) | Any of `--color-text{,-muted,-subtle}` below 4.5:1 on `--color-surface`, `--color-surface-raised`, white or a `*-light` surface token, resolved from the live `globals.css`. Red on today's values |
-| Docs contrast | `apps/landing/tests/tdd/sprint-149-docs-contrast.test.ts` (→ regression) | A text colour class in docs scope resolves below 4.5:1 against its paired `bg-*` (same className) or every docs surface; **or** the class cannot be resolved through the landing `@theme` (Tailwind default palette, arbitrary value, opacity modifier): fail closed |
-| Rollback point | `tests/regression/sprint-149-deploy-rollback-point.test.ts` | Sandbox: host at A, origin at B; after the real `ci.yml` heredoc and `read_rollback_point`, the point is not A; the file is not consumed; an exported value doesn't win across a simulated re-exec; a missing file doesn't fall back to HEAD |
-| Readability, trim audit | `tests/unit/sprint-149-readability-check.test.ts`, `tests/unit/sprint-149-adr-trim-audit.test.ts` | Exact findings on fixtures; the readability CLI exits 0 with findings (warn-only contract) |
+| Docs contrast | `apps/landing/tests/tdd/sprint-149-docs-contrast.test.ts` (→ regression) | Scans **every string literal** (quoted, and each template literal's static parts) in every `.ts`/`.tsx` in docs scope, not only `className` attributes. That covers status and method badge maps (`methodColors`, `criticalityColors`, `statusColors`, the new `adrStatus.ts`) and ternary branches such as `DocsSidebar.tsx:55-58`, plus `@apply` lines in `.docs-prose`. Fails when a text colour resolves below 4.5:1 against its paired `bg-*` (same literal) or every docs surface, **or** cannot be resolved through the landing `@theme` (Tailwind default palette, arbitrary value, opacity modifier such as `/50`): fail closed. Discovery is proved by injecting a failing colour into temp copies of real files (a map value, a ternary branch, a plain `className`, an `@apply` rule); each must be reported |
+| Rollback point | `tests/regression/sprint-149-deploy-rollback-point.test.ts` | Sandbox: host at A, origin at B; after the real `ci.yml` heredoc and `read_rollback_point`, the point is not A; the file is not consumed; an exported value doesn't win across a simulated re-exec; a missing file doesn't fall back to HEAD. **Capture failure**: with the state path unwritable (a directory), the real heredoc exits non-zero and the host is still at A (no reset) |
+| Build bundler pin | `tests/regression/landing-production-css.test.ts` (updated) | Either app's `next build` command segment lacks `--webpack`, or there is no such segment. Fixture cases: `next build` and `npm run generate-docs && next build` fail; both `--webpack` forms pass |
+| Readability, trim audit | `tests/unit/sprint-149-readability-check.test.ts`, `tests/unit/sprint-149-adr-trim-audit.test.ts` | Exact findings on fixtures; the readability CLI exits 0 with findings (warn-only contract). Trim audit: real-source excerpts (ADR-081 `### D1`–`D6`, ADR-103 `### 1.`–`3.`, ADR-055's two amendments plus its numbered Decision, ADR-018's bold numbered list) find every identifier; one-level demotion (including to `####`) loses none; a removed or renumbered identifier is reported; a shortened one is not. A live tripwire asserts those identifiers exist in the real ADRs at HEAD |
 
 ---
 
@@ -273,7 +285,9 @@ migrations only move forward.
 - `apps/claude.md` *Authoring docs*: ADR shape; the build regenerates docs. `scripts/claude.md`: the
   `generate-docs.ts` line (no longer "the landing prebuild runs it"), plus the new scripts.
 - `docs/gotchas/landing-docs-are-generated-never-authored.md`: correct the mechanism ("the landing prebuild runs
-  `generate-docs`" is false under `ignore-scripts`); refresh its review date.
+  `generate-docs`" is false under `ignore-scripts`). Its sidecar carries a `verify` check, not a review date, and
+  the registry allows exactly one of `verify` or `expires` (`scripts/gotcha-registry.js:82-89`), so no date is
+  added.
 - `docs/GITHUB_ACTIONS_SETUP.md`: rollback claims.
 - `docs/BUGS.md`: BUG-054 and BUG-114 marked fixed on the branch, pending deploy proof.
 - `docs/IDEAS.md`: the two sequence edits under *Multi-Sprint Arc*.
@@ -331,3 +345,14 @@ migrations only move forward.
 19. **No `npx` for a build step that runs on every deploy.** `npx` downloads a missing package and runs it. Call the
     installed `tsx` binary so a missing one fails closed. Prove the resolution in a scratch package and never
     execute a downloaded tarball (memory `feedback_dependency_briefs_forbid_running_downloads`).
+20. **Changing the landing `build` script breaks an existing blocking pin** (`landing-production-css.test.ts:165`,
+    `^next build\b`). Update the pin in the same task to check the `next build` segment for `--webpack`; don't
+    weaken it to a substring match on the whole script.
+21. **Markdown structure is judged by the renderer, not by regexes.** react-markdown + remark-gfm render tilde
+    fences and indented code blocks (a 4-space indent after a blank line) as `<pre>`, while a 4-space nested list
+    item stays a list, a table without outer pipes as `<table>`, and a setext underline as
+    `<h2>`. A line-regex gate misses all four (reproduced 2026-12-03). The format gate renders through
+    `apps/landing/scripts/render-markdown.mjs`, which must import exactly what `MarkdownContent.tsx` uses. Run it
+    as a child `node` process: Jest's module loader cannot load these ESM packages.
+22. **The rollback capture must abort the reset on failure.** The remote heredoc has no `set -e`; guard the capture
+    explicitly and test the failure path.

@@ -37,8 +37,11 @@ rebase or force-push; merge `origin/master` in if it moves.
    (Tasks 10–11; the ledger and trim audit are the evidence).
 2. The display gate actually runs in CI (`REQUIRE_LANDING_BUILD=1` step) and is not a vacuous skip (Task 5).
 3. The rollback point survives `deploy.sh`'s re-exec and is not lost to a `$(...)` subshell (Task 9).
-4. Contrast gates resolve through the live CSS and fail closed on unresolvable classes (Tasks 6–7).
+4. Contrast gates resolve through the live CSS, fail closed on unresolvable classes, and see classes in maps and
+   ternaries, not only `className` attributes (Tasks 6–7).
 5. `generate-docs` fails closed when `tsx` is absent and never downloads (Task 4).
+6. The format gate's verdicts come from the page's own renderer; the audit recognises every identifier form the
+   ADRs use (Tasks 2, 8). A failed rollback capture stops the reset (Task 9).
 
 ---
 
@@ -48,7 +51,8 @@ rebase or force-push; merge `origin/master` in if it moves.
 | File | Responsibility |
 |------|---------------|
 | `docs/adr/ADR-107-plain-language-decision-records.md` | The decision, in its own format |
-| `tests/regression/sprint-149-adr-format-gate.test.ts` | Blocking ADR shape gate with `CONVERTED` ratchet and failing fixtures |
+| `apps/landing/scripts/render-markdown.mjs` | Renders markdown exactly as `MarkdownContent.tsx` does (react-markdown + remark-gfm); stdin JSON → stdout JSON of HTML |
+| `apps/landing/tests/tdd/sprint-149-adr-format-gate.test.ts` (→ `regression/`) | Blocking ADR shape gate, judged by the renderer, with `CONVERTED` ratchet and failing fixtures |
 | `apps/landing/tests/tdd/sprint-149-adr-split.test.ts` (→ `regression/`) | `splitAdr` exact outputs |
 | `apps/landing/tests/tdd/sprint-149-build-regenerates-docs.test.ts` (→ `regression/`) | Build script shape; no `pre*`/`post*`; no `npx` |
 | `tests/regression/sprint-149-adr-plain-display.test.ts` | Built HTML: plain before a closed `<details>` |
@@ -58,7 +62,8 @@ rebase or force-push; merge `origin/master` in if it moves.
 | `scripts/readability-check.js` | Warn-only readability detectors + CLI |
 | `scripts/adr-trim-audit.js` | Before/after decision-identifier audit (local review aid) |
 | `tests/unit/sprint-149-readability-check.test.ts` | Detector fixtures; CLI exit 0 |
-| `tests/unit/sprint-149-adr-trim-audit.test.ts` | Audit fixtures |
+| `tests/unit/sprint-149-adr-trim-audit.test.ts` | Audit fixtures (real-source excerpts) + live tripwire |
+| `tests/unit/fixtures/sprint-149-adr-trim-audit/*.md` | Verbatim excerpts at `d800110c` from ADR-081, ADR-103, ADR-055, ADR-018 |
 | `scripts/lib/deploy-rollback-point.sh` | `read_rollback_point` (BUG-114) |
 | `tests/regression/sprint-149-deploy-rollback-point.test.ts` | Sandbox proof using the real `ci.yml` heredoc |
 | `docs/superpowers/plans/2026-12-03-sprint-149-adr-rewrite-ledger.md` | Per-ADR rewrite evidence (PR A and PR B) |
@@ -71,6 +76,8 @@ rebase or force-push; merge `origin/master` in if it moves.
 | 12 ADRs: 054, 063, 081, 083, 082, 105, 065, 075, 076, 017, 018, 088 | Plain words + trimmed builders part |
 | `scripts/generate-docs.ts` | `splitAdr`; `plain`/`builders` fields; description fix; ADR-107 in `ADR_GROUPS` |
 | `apps/landing/package.json` | `build` runs `generate-docs`; drop `prebuild`; `generate-docs` calls `tsx` directly |
+| `tests/regression/landing-production-css.test.ts` | Bundler pin (`:162-168`) checks the `next build` segment for `--webpack` instead of `^next build`; fixture cases prove it still fails |
+| `apps/landing/src/app/docs/api/page.tsx`, `src/app/docs/services/page.tsx`, `src/app/docs/services/[name]/page.tsx` | Badge maps (`methodColors`, `criticalityColors`) moved to resolvable, passing karmyq pairs |
 | `apps/landing/src/app/docs/concepts/[slug]/page.tsx` | Plain first + `<details>` builders; shared badges |
 | `apps/landing/src/app/docs/concepts/page.tsx` | Plain intro copy; shared badges; contrast |
 | `apps/landing/src/app/docs/**`, `apps/landing/src/components/docs/**` | Contrast class fixes |
@@ -83,7 +90,7 @@ rebase or force-push; merge `origin/master` in if it moves.
 | `scripts/deploy.sh` | Source the lib; rollback-point log line; header comment; failure summary |
 | `CLAUDE.md` (tracked as `claude.md`), `AGENTS.md` if needed | Template line; Deployment rollback wording |
 | `apps/claude.md`, `scripts/claude.md` | Authoring docs; generator line; new scripts |
-| `docs/gotchas/landing-docs-are-generated-never-authored.md` | Mechanism correction; review date |
+| `docs/gotchas/landing-docs-are-generated-never-authored.md` | Mechanism correction only (its sidecar has `verify`, no date) |
 | `docs/GITHUB_ACTIONS_SETUP.md` | `:13,123,211` rollback claims |
 | `docs/BUGS.md` | BUG-054, BUG-114 fixed on branch (pending deploy proof) |
 | `docs/IDEAS.md` | Sequence edits (spec → *Multi-Sprint Arc*) |
@@ -123,6 +130,15 @@ Copied from the spec, verbatim in substance:
 18. Only the format gate, contrast gates, split test, build-script test and rollback test block.
 19. **No `npx` in a build step that runs on every deploy.** Call the installed `tsx`; prove resolution in a scratch
     package; never execute a downloaded tarball.
+20. **Changing the landing `build` script breaks an existing blocking pin** (`landing-production-css.test.ts:165`,
+    `^next build\b`). Update the pin in Task 4 to check the `next build` segment for `--webpack`; never weaken it to
+    a substring match on the whole script.
+21. **Markdown structure is judged by the renderer, not by regexes.** Tilde fences, indented code blocks, tables
+    without outer pipes and setext underlines all render as `<pre>`/`<table>`/`<h2>`, and line regexes miss them
+    (reproduced 2026-12-03). The format gate renders through `apps/landing/scripts/render-markdown.mjs` (same
+    imports and plugins as `MarkdownContent.tsx`) in a child `node` process.
+22. **The rollback capture must abort the reset on failure.** The remote heredoc has no `set -e`; the capture line
+    carries its own `|| { …; exit 1; }` and the failure path is tested.
 
 ---
 
@@ -149,56 +165,73 @@ git status --short   # generate-docs churn from the landing test: restore it, do
 ## Task 2: ADR format gate, template and ADR-107
 
 **Files:**
-- Create: `tests/regression/sprint-149-adr-format-gate.test.ts`, `docs/adr/ADR-107-plain-language-decision-records.md`
+- Create: `apps/landing/scripts/render-markdown.mjs`, `apps/landing/tests/tdd/sprint-149-adr-format-gate.test.ts`,
+  `docs/adr/ADR-107-plain-language-decision-records.md`
 - Modify: `docs/adr/template.md`, `docs/adr/README.md`, `scripts/generate-docs.ts` (`ADR_GROUPS` only)
 
-- [ ] **Write the gate first (red on fixtures).** A pure `checkAdr(markdown, fileName)` returns violation strings;
-  the suite (a) proves every rule fails on a fixture, (b) runs over every real ADR in scope.
+Why the gate lives in the landing workspace and renders: react-markdown + remark-gfm turn tilde fences, indented
+code, tables without outer pipes and setext underlines into `<pre>`, `<table>` and `<h2>`, and line regexes miss
+all four (reproduced 2026-12-03, Critical note 21). The page's own renderer is the arbiter. The landing declares
+`react`, `react-dom`, `react-markdown` and `remark-gfm` (`apps/landing/package.json:19-22`), so no dependency
+changes. The `.mjs` script is outside the landing `tsconfig` include (`**/*.ts`, `**/*.tsx`); confirm
+`apps/landing/tests/regression/next16-typecheck-scope.test.ts` still passes. Jest's module loader cannot load these ESM packages, so the test runs the renderer in a child `node`.
+
+- [ ] **Renderer script**, importing exactly what `src/components/docs/MarkdownContent.tsx` uses:
+
+```js
+// apps/landing/scripts/render-markdown.mjs — renders markdown exactly as MarkdownContent.tsx does, so
+// gates judge structure by the renderer that publishes the page. stdin: JSON {id: markdown};
+// stdout: JSON {id: html}. Keep the plugin list identical to MarkdownContent.tsx (a test checks it).
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import Markdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
+
+let raw = '';
+for await (const chunk of process.stdin) raw += chunk;
+const out = {};
+for (const [id, md] of Object.entries(JSON.parse(raw))) {
+  out[id] = renderToStaticMarkup(createElement(Markdown, { remarkPlugins: [remarkGfm] }, md));
+}
+process.stdout.write(JSON.stringify(out));
+```
+
+- [ ] **Write the gate first (red on fixtures).** `renderAll(map)` runs
+  `spawnSync(process.execPath, [renderScript], { input: JSON.stringify(map) })` once per suite and fails loudly on
+  a non-zero status or empty output. `checkAdr(md, html, file)` returns violation strings:
 
 ```typescript
 // Scope: ADRs numbered >= 107, plus the migration ratchet below. PR B's final batch replaces
 // this list with "every ADR" and deletes it. It is a policy list, not a mirror of live state.
 const CONVERTED: string[] = [];
 
-const PLAIN = 'In plain words';
-const BUILDERS = 'For builders';
-const PERMALINK = (file: string) =>
-  new RegExp(`https://github\\.com/ravichavali/karmyq/blob/[0-9a-f]{40}/docs/adr/${escapeRe(file)}\\)`);
-
-export function checkAdr(md: string, file: string): string[] {
-  const v: string[] = [];
-  const body = stripFences(md);                 // headings inside ``` blocks don't count
-  const h1 = [...body.matchAll(/^# (.+)$/gm)];
-  if (h1.length !== 1 || !md.trimStart().startsWith('# ')) v.push('exactly one H1, first line');
-  const h2 = [...body.matchAll(/^## (.+)$/gm)].map((m) => m[1].trim());
-  if (h2.length !== 2 || h2[0] !== PLAIN || h2[1] !== BUILDERS)
-    v.push(`H2 sequence must be [${PLAIN}, ${BUILDERS}], got [${h2.join(', ')}]`);
-  const plain = section(md, PLAIN);             // text between the two H2s
-  if (plain !== null) {
-    const words = plain.split(/\s+/).filter(Boolean).length;
-    if (words === 0) v.push('plain section empty');
-    if (words > 300) v.push(`plain section ${words} words > 300`);
-    if (/^#{1,6} /m.test(plain)) v.push('plain section contains a heading');
-    if (/^```/m.test(plain)) v.push('plain section contains code');
-    if (/^\s*\|.*\|\s*$/m.test(plain)) v.push('plain section contains a table');
-  }
-  const n = Number(/^ADR-(\d+)/.exec(file)?.[1]);
-  if (n < 107 && !PERMALINK(file).test(section(md, BUILDERS) ?? ''))
-    v.push('pre-trim permalink to this file at a 40-hex SHA missing');
-  return v;
-}
+// Renderer checks (the arbiter):
+//  - exactly one <h1>
+//  - <h2> texts, in order, exactly ['In plain words', 'For builders']
+//  - plain HTML = between the first </h2> and the second <h2>: no <pre, <table or <h1-6;
+//    text (tags stripped, entities decoded) has 1..300 words
+// Text checks (keep scripts/generate-docs.ts's line-based split in agreement with the renderer):
+//  - first non-blank line starts with '# '
+//  - exactly one line '## In plain words' and exactly one line '## For builders'
+//  - number < 107: the For builders text contains
+//    https://github.com/ravichavali/karmyq/blob/<40 hex>/docs/adr/<this file name>
 ```
 
-  Fixtures, each asserting the exact violation: no plain section; plain not first; extra `## Context` H2; empty
-  plain; 301-word plain; heading in plain; fence in plain; table in plain; <107 without permalink; permalink naming
-  another file; permalink with a short SHA; a valid fixture returning `[]`; a `## ` line inside a code fence not
-  counted. Real-file case: every ADR with number ≥107 or listed in `CONVERTED` returns `[]`.
+  Fixtures, each asserting its exact violation: backtick fence in plain; **tilde fence** in plain; **indented code
+  block** in plain; **table without outer pipes** in plain; ATX `### ` heading in plain; **setext heading** in plain;
+  **setext `---` heading in builders** (a third `<h2>`); extra `## Context` H2; plain section missing; plain not
+  first; 0 words; 301 words; <107 without permalink; permalink naming another file; permalink with a short SHA.
+  Positive fixtures returning `[]`: a valid record; a 4-space nested list item in plain (renders a list, not code);
+  `## ` inside a code fence in builders. A parity case reads `MarkdownContent.tsx` and asserts it still imports
+  only `react-markdown` and `remark-gfm` with `remarkPlugins={[remarkGfm]}` and no `rehypePlugins`, so the
+  script cannot drift from the page. Real-file case: every ADR with number ≥107 or in `CONVERTED` returns `[]`, and
+  the in-scope set is non-empty (red until ADR-107 exists).
 
 ```bash
-cd tests && npx jest regression/sprint-149-adr-format-gate.test.ts
+cd apps/landing && npx jest tests/tdd/sprint-149-adr-format-gate.test.ts
 ```
-  Expected now: fixture cases pass (they assert violations), the real-file case passes vacuously only if no
-  ADR ≥107 exists. Add a case asserting the in-scope set is non-empty once ADR-107 exists (red until the next step).
+  ⚠️ This red test sits in the landing tdd tier, which `npm test` and the pre-push hook run (Critical note 2): go
+  green before any push.
 
 - [ ] **Write `docs/adr/template.md`** in the new shape: H1 + metadata (`Status` from the fixed list
   Proposed | Accepted | Implemented | Superseded by ADR-YYY | Deprecated; `Date`; `Deciders`; `Related`), then
@@ -224,7 +257,7 @@ cd tests && npx jest regression/sprint-149-adr-format-gate.test.ts
 - [ ] **Verify**
 
 ```bash
-cd tests && npx jest regression/sprint-149-adr-format-gate.test.ts regression/doc-context-drift-gate.test.ts
+cd apps/landing && npx jest tests/tdd/sprint-149-adr-format-gate.test.ts && cd ../../tests && npx jest regression/doc-context-drift-gate.test.ts
 npm run docs:readability -- docs/adr/ADR-107-plain-language-decision-records.md   # after Task 8; skip now
 ```
 
@@ -268,7 +301,8 @@ git add -f apps/landing/src/data/docs/concepts.json apps/landing/src/data/docs/c
 
 **Files:**
 - Create: `apps/landing/tests/tdd/sprint-149-build-regenerates-docs.test.ts`
-- Modify: `apps/landing/package.json`, `.github/workflows/ci.yml` (`build-landing` → "Verify docs output")
+- Modify: `apps/landing/package.json`, `tests/regression/landing-production-css.test.ts` (`:162-168`),
+  `.github/workflows/ci.yml` (`build-landing` → "Verify docs output")
 
 - [ ] **Prove the resolution in a scratch package first** (in the session scratchpad, not the repo; no network, no
   downloaded code). Make a two-level npm workspace whose root has `node_modules/.bin/fake-tsx` (a tiny script) and
@@ -278,6 +312,16 @@ git add -f apps/landing/src/data/docs/concepts.json apps/landing/src/data/docs/c
   confirming that path exists in `node_modules/tsx/package.json` `bin`.
 - [ ] **Test first** (red): `build` starts with `npm run generate-docs && `; `generate-docs` does not contain
   `npx`; no key of `scripts` matches `/^(pre|post)/`.
+- [ ] **Update the existing bundler pin first** (`tests/regression/landing-production-css.test.ts:162-168`). Today
+  it asserts `build` matches `^next build\b` for both apps (`:165`), so the new landing script would fail it.
+  Replace that assertion with a pure `nextBuildSegment(script)`. It splits on `&&`, trims each part, and returns
+  the single part starting with `next build` (null for none or several). The real-file case asserts each app has
+  one segment and that it contains `--webpack`. Fixture cases with exact results: `next build --webpack` passes;
+  `npm run generate-docs && next build --webpack` passes; `next build` fails (no `--webpack`);
+  `npm run generate-docs && next build` fails; `echo next build --webpack` fails (no segment *starts* with
+  `next build`). Keep the comment block (`:156-161`) and say why the segment form exists (BUG-054). Run it red
+  against the new script before the change, then green:
+  `cd tests && npx jest regression/landing-production-css.test.ts`.
 - [ ] **Implement**: `"generate-docs": "tsx ../../scripts/generate-docs.ts"` (or the proven alternative),
   `"build": "npm run generate-docs && next build --webpack"`, delete `"prebuild"`.
 - [ ] **CI live proof**: append to `build-landing`'s "Verify docs output" step:
@@ -347,18 +391,30 @@ cd apps/landing && npm run build && cd ../../tests && REQUIRE_LANDING_BUILD=1 np
 
 - [ ] **Test first.** Helpers (in the test file): parse the landing `@theme` block of `globals.css` into a
   `name → hex` map (`--color-karmyq-brown-700` → `#8b5b3f`; add `white` `#ffffff`, `black` `#000000`); WCAG
-  relative luminance and ratio (as in the spec's measurements). Collect, from every `.tsx` in scope, each
-  `className` string literal and template-literal static part, plus each `@apply` line inside `.docs-prose` rules.
-  For each token `text-<colour>` (after stripping variant prefixes such as `hover:`, `group-hover:`): resolve via
-  the theme map; **unresolvable → violation** (Tailwind default palette, `/opacity`, `[arbitrary]`). Background:
-  the `bg-<colour>` in the same string if present (unresolvable → violation), else each docs surface
-  (`karmyq-warmWhite`, `white`, `karmyq-brown-50`). Ratio < 4.5 → violation `file: class on bg = ratio`.
-  Non-colour `text-*` utilities (`text-sm`, `text-left`, `text-xs`…) are skipped by an explicit size/alignment
-  list. Fixture cases: `text-karmyq-brown-500` fails at 3.21 on warmWhite; `text-gray-500` fails as unresolvable;
+  relative luminance and ratio (as in the spec's measurements). Collect **every string literal** from every `.ts`
+  and `.tsx` in scope: single- and double-quoted strings, and each template literal's static parts, including
+  strings inside `${…}` expressions. Don't restrict to `className` attributes. Classes reach the markup through
+  badge maps (`methodColors` in `docs/api/page.tsx:4` and `docs/services/[name]/page.tsx:32`, `criticalityColors`
+  in `docs/services/page.tsx:4`, both `statusColors` maps, the new `adrStatus.ts`) and through ternary branches
+  (`DocsSidebar.tsx:55-58`). Also collect each `@apply` line inside `.docs-prose` rules. Tokenise each literal on
+  whitespace; for each token `text-<colour>` (after stripping variant prefixes such as `hover:`, `group-hover:`),
+  resolve via the theme map. **Unresolvable → violation** (Tailwind default palette, `/opacity` such as
+  `hover:bg-karmyq-green-50/50`, `[arbitrary]`). Background: the `bg-<colour>` token in the same literal if
+  present (unresolvable → violation), else each docs surface (`karmyq-warmWhite`, `white`, `karmyq-brown-50`).
+  Ratio < 4.5 → violation `file: class on bg = ratio`. Non-colour `text-*` utilities (`text-sm`, `text-left`,
+  `text-xs`…) are skipped by an explicit size and alignment list.
+  Fixture cases: `text-karmyq-brown-500` fails at 3.21 on warmWhite; `text-gray-500` fails as unresolvable;
   `bg-karmyq-green-50 text-karmyq-green-800` passes; `hover:text-karmyq-brown-400` fails.
+  **Discovery proof on real sources**: copy `DocsSidebar.tsx`, `docs/services/page.tsx`, `docs/api/page.tsx` and
+  `docs/concepts/page.tsx` into a temp dir. Inject `text-karmyq-brown-400` into (a) a `Record` map value,
+  (b) DocsSidebar's inactive ternary branch, (c) a plain `className` literal, and (d) an `@apply` line of a
+  `.docs-prose` fixture. Run the scanner on the copies; each injection must be reported at its file. A scanner that
+  only reads `className="…"` fails (a), (b) and (d).
   Red now on the real files.
 - [ ] **Fix** each violation in scope: brown-300/400/500/600 text → brown-700 (secondary) or brown-800 (primary);
-  `.docs-prose blockquote` → brown-700; replace any Tailwind default-palette colour class in scope with a karmyq one.
+  `.docs-prose blockquote` → brown-700; replace every Tailwind default-palette colour class in scope with a karmyq
+  one, including the `methodColors` and `criticalityColors` badge maps; drop opacity modifiers on backgrounds that
+  sit behind text.
   Footer, home page, `how-it-works`, JoinForm, `landing/primitives.tsx` stay as they are (site-review sprint).
 - [ ] **Verify**
 
@@ -411,11 +467,32 @@ cd apps/landing && npx jest tests/tdd/sprint-149-docs-contrast.test.ts
 - [ ] **Implement** `scripts/readability-check.js` (exports detectors; CLI under `require.main === module`). In
   `scripts/feedback-loop.js`, for staged files matching the globs, append an advisory "Readability (warn-only)"
   block listing findings (cap 20 lines, then "…N more").
-- [ ] **Trim-audit tests first**: `extractIdentifiers(md)` returns `{ status, numbered: ['Decision 1: <first 8
-  words>', …], sections: ['§1', …], amendments: [...], alternatives: [...] }` from fixtures covering numbered lists
-  under `Decision` headings at `##` and `###` level, `**Decision N**` labels, `§N` markers, `Amendment` headings and
-  lines, and `Alternative` headings. `diffIdentifiers(before, after)` lists missing ones by key (number or label);
-  a renumbered item counts as missing; shortened text with the same number does not.
+- [ ] **Trim-audit fixtures from real sources.** Copy verbatim excerpts at `d800110c` (`git show
+  d800110c:docs/adr/<file>`) into `tests/unit/fixtures/sprint-149-adr-trim-audit/`. CI's shallow checkout can't
+  `git show` that commit, so the copies are frozen:
+  - `ADR-081` — its `### D1 —` … `### D6 —` decision headings (`ADR-081:63,77,84,103,121,145`);
+  - `ADR-103` — `### 1.` … `### 3.` headings under `## Decision` (`ADR-103:35,48,65`), which other docs cite as
+    `§1`/`§2`;
+  - `ADR-055` — two amendment sections under `## Context` (`### Sprint 142 amendment …`, `### Sprint 143
+    amendment …`, `ADR-055:14,46`) plus the numbered `### 1.`–`### 4.` under `## Decision` (`:85-103`): several
+    decision sections, each numbering from 1;
+  - `ADR-018` — bold numbered list items `1. **…**` (one of the 50 ADRs using that form);
+  - plus a synthetic fixture with inline `§N` markers and `## Alternatives considered` / `### Alternative 1:`.
+  The inventory behind these choices (all 104 ADRs, outside fences, 2026-12-03): `### <n>.` in 29 ADRs, `1. **` in
+  50, amendment headings in 15, alternative headings in 64, inline `§N` in 12, `### D<n>` in ADR-081 only.
+- [ ] **Trim-audit tests first**: `extractIdentifiers(md)` returns a set of keys `<section path> › <identifier>`.
+  The section path is the chain of enclosing heading texts, numbering stripped and case-folded, with heading level
+  ignored. Identifiers: `D<n>` headings; `<n>.`/`<n>)` headings, which also record a `§<n>` alias; numbered list
+  items (and `1. **label**`); inline `§<n>`; amendment and alternative headings by normalised text; the status value.
+  Exact-set assertions on each fixture (e.g. ADR-081 → `decision › D1` … `decision › D6`; ADR-055 → `context ›
+  sprint 142 amendment … › 1` distinct from `decision › 1`). `diffIdentifiers(before, after)` lists missing keys.
+  Cases: (a) demote every heading one level, including `###` → `####`, so the result is identical and nothing is
+  missing; (b) delete `### D4` → exactly `decision › D4` missing; (c) renumber ADR-103's `### 3.` to `### 2.`
+  (dropping the old 2) → reported; (d) shorten D2's heading text after the dash → not reported (key is `D2`); (e)
+  wrap everything under a new `## For builders` → nothing missing (the wrapper is ignored in section paths).
+  **Live tripwire**: run `extractIdentifiers` on the real `docs/adr/ADR-081-*.md`, `ADR-103-*.md`,
+  `ADR-055-*.md` at HEAD and assert those identifiers are present. That stays true before and after their trims,
+  because a trim must keep them.
 - [ ] **Implement** `scripts/adr-trim-audit.js` (`--before <sha> <file>`: reads the before text with
   `git show <sha>:<file>` via `execFileSync` argv, never a shell string). Exit 0 always; prints missing identifiers.
 - [ ] **Verify** — `cd tests && npx jest unit/sprint-149-readability-check.test.ts unit/sprint-149-adr-trim-audit.test.ts`
@@ -445,6 +522,11 @@ cd apps/landing && npx jest tests/tdd/sprint-149-docs-contrast.test.ts
      Note: `find -mmin` and `touch -d` are GNU; they work in Git Bash and on the Ubuntu CI runner and demo host.
   6. Ordering guard on the real `ci.yml`: in that heredoc, the line writing the rollback file comes before
      `git reset --hard`. Prove the guard fails on a fixture with the two lines swapped.
+  6b. **Capture failure aborts the reset.** Make `$HOME/.karmyq-deploy-rollback-point` a *directory* in the sandbox,
+     so the write fails. Run the real heredoc body: it must exit non-zero, and the host must still be at A (no
+     fetch/reset ran). Repeat with `HOME` pointing at a sandbox where `~/karmyq` is not a git repo (`rev-parse`
+     fails): non-zero exit and nothing written. Prove the assertion bites with a fixture heredoc whose capture line
+     lacks the guard: the host ends at B.
   7. `deploy.sh` step 1 sources the lib and calls `read_rollback_point` as a statement (not inside `$(...)`); prove
      the predicate fails on a fixture using `PREVIOUS_COMMIT=$(read_rollback_point …)`.
   Red now.
@@ -479,8 +561,16 @@ read_rollback_point() {
 }
 ```
 
-- [ ] **`ci.yml` Pre-deploy cleanup**: insert before `git fetch origin master`:
-  `git rev-parse HEAD > ~/.karmyq-deploy-rollback-point  # BUG-114: before the reset below`.
+- [ ] **`ci.yml` Pre-deploy cleanup**: the remote heredoc runs without `set -e` (`ci.yml:443-451`), so a failed
+  write would not stop the reset. Insert, before `git fetch origin master`:
+
+```bash
+            # BUG-114: record the rollback point BEFORE the reset below; abort the deploy if we can't.
+            rollback_point=$(git rev-parse HEAD) && echo "$rollback_point" > ~/.karmyq-deploy-rollback-point && [ -s ~/.karmyq-deploy-rollback-point ] || { echo "❌ Could not record the rollback point; not resetting the host (BUG-114)"; exit 1; }
+```
+  One line, no backslashes or continuations inside the quoted heredoc. Any failing link falls through to the `||`
+  block. `exit 1` ends the remote shell, so `ssh` returns non-zero, the step fails and the job stops before
+  `git fetch`/`git reset`. Write it with the editor tool (Critical note 17).
 - [ ] **`deploy.sh` step 1**: replace `:62-63` with
   `source "$APP_DIR/scripts/lib/deploy-rollback-point.sh"`, `read_rollback_point "$APP_DIR"`,
   `PREVIOUS_COMMIT=$(git rev-parse --short "$DEPLOY_ROLLBACK_POINT")`,
@@ -518,8 +608,10 @@ read_rollback_point() {
   build narratives, SQL that lives in a migration (replace with the migration's path). Never add a new claim.
 - **R6 Audit**: `node scripts/adr-trim-audit.js --before $PRETRIM docs/adr/<file>`. Restore each missing identifier,
   or record in the ledger why it is safe (e.g. a duplicate restatement of decision 2).
-- **R7 Gate**: add the filename to `CONVERTED`; run the format gate; `npm run docs:readability -- docs/adr/<file>`
-  and fix reasonable findings.
+- **R7 Gate**: add the filename to `CONVERTED` in the format gate (`apps/landing/tests/tdd/` in PR A,
+  `apps/landing/tests/regression/` after Task 13's move); run it (`cd apps/landing && npx jest
+  tests/<tier>/sprint-149-adr-format-gate.test.ts`); `npm run docs:readability -- docs/adr/<file>` and fix
+  reasonable findings.
 - **R8 Regenerate**: `npm run generate-docs --workspace=karmyq-landing`; `git add -f` the ADR's concept JSON and
   `concepts.json`; `git restore apps/landing/src/data/docs/build.json`.
 - **R9 Ledger row**: ADR | words before → after | plain words | audit missing → disposition | reviewer verdict | SHA.
@@ -537,7 +629,7 @@ read_rollback_point() {
 - Create: `docs/superpowers/plans/2026-12-03-sprint-149-adr-rewrite-ledger.md` (header, column legend, PRETRIM)
 - Modify: `docs/adr/ADR-054-trust-graph-architecture.md` (684 words), `ADR-063-canonical-trust-metric-and-unified-graph.md`
   (624), `ADR-081-belonging-graph-system.md` (1,853), `ADR-083-contextual-belonging-graph-rendering.md` (823);
-  `tests/regression/sprint-149-adr-format-gate.test.ts` (`CONVERTED`); regenerated concept JSON
+  `apps/landing/tests/tdd/sprint-149-adr-format-gate.test.ts` (`CONVERTED`); regenerated concept JSON
 
 - [ ] **R1–R9 for each**, in the order 054, 063, 081, 083 (each builds on the previous; ADR-083 partly supersedes
   063 and 081, so their plain words say which part changed and link ADR-083).
@@ -546,7 +638,7 @@ read_rollback_point() {
 - [ ] **Verify**
 
 ```bash
-cd tests && npx jest regression/sprint-149-adr-format-gate.test.ts regression/doc-context-drift-gate.test.ts
+cd apps/landing && npx jest tests/tdd/sprint-149-adr-format-gate.test.ts && cd ../../tests && npx jest regression/doc-context-drift-gate.test.ts unit/sprint-149-adr-trim-audit.test.ts
 ```
 
 ---
@@ -584,9 +676,11 @@ cd tests && npx jest regression/sprint-149-adr-format-gate.test.ts regression/do
   correct the `generate-docs.ts` sentence ("the landing prebuild runs it" → "the landing `build` and `npm test`'s
   docs-generation test run it"); add `readability-check.js`, `adr-trim-audit.js`, `lib/deploy-rollback-point.sh`
   (with the manual-deploy edge).
-- [ ] Gotcha `landing-docs-are-generated-never-authored.md`: fix "(the landing prebuild runs `generate-docs`)";
-  update the review date in its paired `.json` per ADR-097; run `node scripts/gotcha-check.js` with no arguments
-  (full mode validates schema, dates, pairing and references; `scripts/gotcha-check.js:89-100`).
+- [ ] Gotcha `landing-docs-are-generated-never-authored.md`: fix "(the landing prebuild runs `generate-docs`)".
+  Leave its `.json` sidecar alone: it carries a `verify` check, and the registry allows exactly one of `verify` or
+  `expires` (`scripts/gotcha-registry.js:82-89`), so there is no review date to update. Run
+  `node scripts/gotcha-check.js` with no arguments (full mode validates schema, dates, pairing and references;
+  `scripts/gotcha-check.js:89-100`).
 - [ ] `docs/GITHUB_ACTIONS_SETUP.md:13,123,211`: replace the auto-rollback claims with the honest behaviour.
 - [ ] `docs/BUGS.md`: BUG-054 and BUG-114 → "fixed on `agent/claude/sprint-149-planning` (Sprint 149 PR A), pending
   deploy proof" with the proofs to collect (Critical note 12). Final FIXED status is written post-merge.
