@@ -3,8 +3,9 @@
 **Date**: 2026-12-02
 **Status**: Sprint 147 shipped **v11.120.0** via PR #344 (`d00212f8`); its post-merge records are on this
 branch to ride with the Sprint 148 invitation-code PR. Checkpoint `25cbf41e` was reviewed read-only
-and approved by Claude (maintainer report, 2026-12-02). Spec and plan are written; their committed
-checkpoint goes to Claude for read-only review before implementation. No PR is open.
+and approved by Claude (maintainer report, 2026-12-02). Claude reviewed planning checkpoint `e5417116`
+read-only and found it not ready to execute. Codex is reconciling that review in the spec/plan/handoff;
+the revised committed checkpoint goes back to Claude read-only. No product implementation or open PR.
 
 ## Ownership and base
 
@@ -25,15 +26,17 @@ checkpoint goes to Claude for read-only review before implementation. No PR is o
 3. **Claude read-only review:** review the committed checkpoint's
    [spec](../../docs/superpowers/specs/2026-12-02-sprint-148-invitation-codes-design.md),
    [plan](../../docs/superpowers/plans/2026-12-02-sprint-148-invitation-codes.md), this handoff and the source
-   citations. Verify migration compatibility, quotas/auth placement, public disclosure and recovery-state
-   safety. Report findings without editing, staging, committing or implementing.
+   citations. Re-review the response ledger below: catalog/rollback safety under both appliers,
+   workflow regeneration/real-runner rehearsal, shared-flight refresh and membership reconciliation,
+   demo/shared-device account choice, safe login return and P3/nit dispositions. Report findings without
+   editing, staging, committing or implementing.
 4. Bundle checkpoint `25cbf41e` into the Sprint 148 PR. Describe the bundle in Summary and include #659's maintainer
    dismissal in **Security dismissals**; do not open a standalone docs PR or push master for these records.
 5. For a product change touching `apps/frontend/src/lib/api.ts`, budget the post-merge alert check even if PR
    checks pass. Re-read open master alerts after the merge, confirm the analysis SHA, and verify the pipeline's
    conclusion, complete job count and Deploy to Demo after any maintainer dismissal/rerun.
 
-**Next unchecked task**: Claude reviews the committed Sprint 148 planning checkpoint read-only.
+**Next unchecked task**: Claude re-reviews the revised committed Sprint 148 planning checkpoint read-only.
 After findings are reconciled and the checkpoint approved, a fresh execution chat reuses this branch
 and invokes `superpowers:executing-plans` on the linked plan (or SDD if the maintainer chooses it).
 Checkpoint after at most three tasks and before a long suite/review; update task/status/SHA/evidence
@@ -56,7 +59,9 @@ checkpoint review; they are not claims of separate maintainer answers to the ear
   Put the IP limiter before auth and the user limiter after auth; reuse the existing factory and environment
   controls. Keep the existing validation limit. These are process-local limits, not a distributed guarantee.
 - **Recovery:** explain refusals after account creation with explicit discovery/retry actions; a confirmed
-  acceptance followed by refresh failure retries refresh only. Never register the account again in that flow.
+  acceptance followed by refresh failure retries `/auth/refresh` only, never keeps the signup password.
+  Refresh then retry acceptance once after 401; reconcile uncertain membership through the full live read.
+  Demo sessions may register; real sessions show identity and a switch-account action before consumption.
 
 ## Sprint 148 maintainer decisions — 2026-12-02
 
@@ -113,35 +118,73 @@ checkpoint review; they are not claims of separate maintainer answers to the ear
 | Item | State / evidence |
 |---|---|
 | Scope and choices | Recorded under maintainer scope plus delegated choices; no product edits |
-| Spec and plan | Written at the Quick Start links; ten implementation/release tasks, all unchecked |
-| Fresh-context builder/self-audit | Self-audit at `652313fd` plus planning working diff: 2 P2 findings confirmed and corrected in docs; this is not an audit of implemented behavior |
-| Citation/link and consistency checks | Relative links resolve; reset/catch citations corrected; API_CHANGES explicitly marked new; critical notes match across all three artifacts |
+| Spec and plan | Revised at the Quick Start links; ten implementation/release tasks, all unchecked |
+| Original builder/self-audit | At `652313fd` plus original planning diff: 2 P2 corrections; review below supersedes the manual DB phase and sign-in-only existing-session resolution |
+| Revised self-audit | At `e5417116` plus revised planning diff: 2 material findings confirmed and corrected below; no implemented behavior audited |
+| Citation/link and consistency checks | Relative links/identical critical notes checked during revision, final checks rerun before staging; API_CHANGES proposal removed with rationale |
 | Planning verification | Required final checkpoint gate: staged `bash scripts/pre-commit-check.sh` before commit; session final reports outcome. No Sprint 148 implementation or DB evidence claimed |
-| Cross-agent review | Claude next, read-only; approval not yet claimed |
+| Cross-agent review | `e5417116` reviewed NOT READY (maintainer-pasted Claude report); revised checkpoint awaits read-only re-review |
 
-Self-audit findings (review-response verification):
+Original self-audit findings (historical, superseded where stated):
 
 1. **"DB proof can target the wrong database and omit fresh-init loading." — CONFIRMED.**
    `scripts/ci-apply-full-schema.sh:51-53` reads TEST_PG variables, while the generator uses REGEN_PG
-   variables (`scripts/regenerate-init-sql.sh:108-110`). Plan Task 2 now specifies separate upgrade,
-   regeneration and fresh DBs; an executable upgrade script, explicit init load and matching Jest URL.
+   variables (`scripts/regenerate-init-sql.sh:108-110`). Initial manual-phase correction was accurate
+   but is now replaced by the existing Actions workflow and real deploy-runner rehearsal.
 2. **"Existing-session recovery needs explicit auth/refresh transitions." — CONFIRMED.**
    Invitation 401 bypasses automatic refresh (`apps/frontend/src/lib/api.ts:111-115`, `:162`); the
    demo write guard returns 403 (`packages/shared/middleware/auth.ts:57`). Spec and Task 5 now define
-   explicit sign-in recovery, success/D1 without credentials and required tests. No empty login or bond.
+   explicit token-only refresh, bounded 401 retry and normal real-session completion. No empty login or
+   speculative bond. The earlier sign-in-only completion choice is superseded by Claude's review.
 
 Both corrections were checked against the cited source and resulting documents. Product behavior
 proof remains implementation work; no DB rehearsal or UI test was run in this planning session.
+
+## Claude review of `e5417116` — response ledger
+
+Reviewer headings/nit phrases are quoted verbatim; verdicts describe planning defects, not claims
+about the current live demo. Source was re-read at `e5417116`; product files remain unchanged.
+
+| # | Finding | Verdict / source evidence | Document correction / future symptom proof |
+|---|---|---|---|
+| 1 | "the migration assumes the demo database matches the repo" | CONFIRMED safety gap; current demo drift UNVERIFIED. `infrastructure/postgres/migrations/009_social_graph.sql:213-220`; `infrastructure/postgres/init.sql:938-950`; deploy wrapper `scripts/apply-migrations.sh:83-90` | One DO block, no file BEGIN/COMMIT; DROP/CREATE signature; live catalog postconditions; fail/rollback renamed or extra CHECKs/overloads/custom ACL. Task 2 tests stale parameter success and all drift rollback cases via actual runner. |
+| 2 | "session refresh ignores the existing `/auth/refresh` endpoint" | CONFIRMED endpoint/client gap; PARTIAL inference from token alone: `services/auth-service/src/routes/auth.ts:61-65`, `:339-365`; `apps/frontend/src/lib/api.ts:111-115`; `apps/frontend/src/lib/session.ts:28` | Shared-flight refresh, zero retained password, one 401 refresh/retry, normal existing-account completion. Unknown outcome uses full available memberships (`services/community-service/src/routes/communities.ts:366-395`), not capped-token absence, and no inferred invitation bond. Client/UI tests pin it. |
+| 3 | "hiding registration when any session exists strands demo visitors and shared devices" | CONFIRMED. `apps/frontend/src/pages/demo.tsx:73-77`; `apps/frontend/src/lib/session.ts:25-39`; auth demo write guard `packages/shared/middleware/auth.ts:57` | Demo gets registration/sign-in, real token shows name/email and explicit account switch; pending responses cannot switch identity. Task 5 tests demo-to-signup and shared-device choice. |
+| 4 | "Task 2 needs approval it may not need, and copies a script it should reuse" | CONFIRMED. `.github/workflows/regenerate-init-sql.yml:16`, `:53-61`, `:75-176`; `scripts/apply-migrations.sh:83-90` | Windows Actions artifact path, unchanged-init precondition, PR independent proof; remove duplicate runner/fresh-Docker phase. Only approved disposable-host upgrade/integration writes require authorization; real runner must apply exactly one then zero. |
+| 5 | "Preview still logs the invitation code." | CONFIRMED. `packages/shared/utils/logger.ts:289-298`, mounted `services/social-graph-service/src/index.ts:44` | Spec/Task 7/security review plainly retain full-code service request-log exposure; explicit success field removed only. Shared logger/proxy redaction deferred, not claimed fixed. |
+| 6 | "The error mapping can't tell two cases apart." | CONFIRMED. Acceptance self code at `services/social-graph-service/src/services/invitationAcceptance.ts:95`, `:193` | Direct malformed input gets distinct internal INVITATION_INPUT_INVALID → public VALIDATION_ERROR; existing internal self code maps unavailable. Task 1/3 tests both. |
+| 7 | "Preview approves links that acceptance will refuse." | CONFIRMED for inviter/community eligibility. `services/social-graph-service/src/index.ts:70-100`; `services/social-graph-service/src/services/invitationAcceptance.ts:78`, `:130` | Preview active community + EXISTS active inviter; generic refusal, no capacity/invitee disclosure. Actual admission still locks/rechecks; race test required. |
+| 8 | "The maintainer should decide whether to create it or treat that line as stale." | CONFIRMED absent API_CHANGES path; no reachable history from `git log --all -- <path>`; `services/social-graph-service/.claude/README.md:132` | Under delegated fix-or-record-reason scope, treat instruction as stale for this sprint, keep consumer contract in existing frontend CONTEXT. No new parallel doc. Maintainer may reconcile old process text separately. |
+| 9 | "asserts the old 404s and messages" | CONFIRMED. `services/social-graph-service/tests/integration/invitations.test.ts:135-167`; root config selects root integration only | Task 3 updates affected legacy assertions or explicitly records the pre-existing fake harness as known-stale; it never counts as CI coverage. Blocking regression and root DB tests own proof. |
+| 10 | "Limiter tests shouldn't expect it." | CONFIRMED default multiplier is 1 despite comment. `packages/shared/middleware/rateLimit.ts:25-26` | Task 1 tests actual default and explicit env multiplier, not assumed 10x. Shared config unchanged. Local expression probe separately verifies unset/1/10 behavior. |
+| 11 | "The preview limit (10 per IP per 15 minutes) is the real cap for a group joining from one network" | CONFIRMED. Preview mount `services/social-graph-service/src/index.ts:58`; preset `packages/shared/middleware/rateLimit.ts:43-46` | Spec, joining guide task and CONTEXT task state preview's tighter shared-IP cap; acceptance 30/IP is not end-to-end signup capacity. |
+
+Additional source-backed detail: `/login` currently hard-redirects to dashboard
+(`apps/frontend/src/pages/login.tsx:39`). Task 5 preserves the invite through a strictly validated local
+return target and requires explicit account confirmation afterward. No deployment, workflow dispatch,
+live catalog read, product implementation or new resource allocation occurred during this response.
+
+Revised fresh-context self-audit (both CONFIRMED from source; corrected in spec/Task 5):
+
+- **"Membership absence is overstated."** `services/community-service/src/routes/communities.ts:388`
+  filters community status too. An absent target now stays unconfirmed, never proves nonmembership or
+  that admission rolled back; add committed-admission→community-deactivation regression.
+- **"Bind automatic retries to the original request's session."**
+  `apps/frontend/src/lib/api.ts:118`, `:148-149` currently refreshes/replays using current storage.
+  Capture original principal/login generation at dispatch; reject stale A request after selecting B
+  before refresh/replay/clear/navigation. Add exact negative assertions and generation-helper lifecycle
+  tests. Refreshed tokens keep the same generation. Token debug logs in touched login code are removed
+  in the plan; no runtime privacy fix is claimed by these documentation edits.
 
 ## Critical implementation notes
 
 1. Reuse `agent/codex/next-product`; planning only until Claude reviews this checkpoint. Keep one editor and a clean tree at role handoff.
 2. Preserve issued codes and the Sprint 145/147 admission transaction. New generation uses a full UUID-v4 suffix; legacy links retain their guessing risk.
-3. Add a new migration and regenerate `init.sql`; never hand-edit generated SQL or rewrite migration 009. A dedicated disposable DB requires maintainer authorization on this Windows host.
+3. Put migration DDL/catalog assertions in one DO block, with no file BEGIN/COMMIT. Drop/recreate the generator; fail closed on unknown catalog drift. Regenerate via Actions on Windows; only disposable-host upgrade rehearsal needs maintainer authorization.
 4. Trim outer whitespace only at both lookup boundaries. Keep case, interior text, bound SQL parameters and frontend URL encoding.
-5. Preview remains a validity oracle. Group unusable-code refusals at serialization; retain internal diagnostic reasons without logging bearer codes.
+5. Preview remains a validity oracle and checks live inviter/community eligibility. Group unusable-code refusals; distinguish invalid input internally. Remove explicit code logs but document that shared request logs still contain the preview code.
 6. Acceptance limits are 10/user and 30/IP per 15 minutes, process-local, using separate existing-factory instances before/after auth; preserve existing environment controls.
-7. Account creation, acceptance and refresh have separate outcomes. Never re-register during recovery, retry acceptance after an uncertain result automatically, or re-accept after confirmed success.
+7. Use shared-flight `/auth/refresh`, no retained password; refresh/retry acceptance once on 401 only. Demo may register; real accounts require explicit identity choice. Never re-register during recovery, retry uncertain acceptance automatically or re-accept confirmed success; reconcile membership without inventing a bond.
 8. Explicitly promote workspace TDD tests, run root real-DB integration cases, update source and landing docs, and complete all four quality gates before push. No version, ADR number, dependency lane, merge or deploy is allocated here.
 
 ## Shipped evidence
@@ -169,8 +212,9 @@ proof remains implementation work; no DB rehearsal or UI test was run in this pl
 - **Decision (maintainer, 2026-12-02):** verify the rerun, alerts and login probe; cut the next branch from
   `origin/master`; carry the BUG-107/109 deployed status, Sprint 147 shipped archive and #659 recurrence record
   into the next product PR. This is the scope of this checkpoint.
-- Sprint 147 release evidence is historical above. Sprint 148 implementation waits for checkpoint review,
-  and any disposable-host DB work waits for maintainer authorization. No other planning blocker observed.
+- Sprint 147 release evidence is historical above. Sprint 148 implementation waits for revised checkpoint
+  approval. Actions regeneration needs no demo-data authorization; disposable-host upgrade/integration
+  writes still do. Current demo catalogs remain UNVERIFIED, with fail-closed migration behavior planned.
 - **BUG-111 remains open** (`docs/BUGS.md`, no-ASCII inviter names), now assigned to Sprint 148 planning.
 - Other backlog and operational candidates are retained in the archive's historical **Candidate inventory**;
   verify them before selecting any work. The archive preserves the previous plan/spec links and review ledger.
@@ -178,6 +222,6 @@ proof remains implementation work; no DB rehearsal or UI test was run in this pl
   is authorized by this checkpoint.
 
 GitHub state reconciled on 2026-12-02: `git fetch origin` succeeded; `origin/master` is `d00212f8`;
-`gh pr list` returned no open PRs. Initial clean branch head for this chat was `652313fd`, two commits
+`gh pr list` returned no open PRs. Initial clean branch head for this review response was `e5417116`, three commits
 ahead of origin/master. Re-derive HEAD with `git rev-parse HEAD`; do not write this handoff's own final SHA
 inside itself. Host: Windows (`MSYS_NT-10.0-26300` via Git's `uname.exe`).

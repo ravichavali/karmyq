@@ -17,8 +17,8 @@ separates registration, admission and refresh with explicit recovery actions.
 **Tech Stack:** Canonical stack in `CLAUDE.md` → System Architecture; no dependency changes.
 
 **Spec:** [Sprint 148 design](../specs/2026-12-02-sprint-148-invitation-codes-design.md).
-**Status:** Planning checkpoint only; Claude's read-only review and a later execution chat are next.
-**Base evidence:** Source at `652313fd`; detailed citations and policy rationale are in the spec.
+**Status:** Revised after Claude's review of `e5417116`; read-only re-review precedes execution.
+**Base evidence:** Product source re-read at `e5417116`; citations and policy rationale are in the spec.
 
 ## Global constraints
 
@@ -36,7 +36,7 @@ separates registration, admission and refresh with explicit recovery actions.
 2. Legacy suffix `Z9QX` must survive the hex-focused widening — Task 2 real CHECK and upgrade snapshot cases.
 3. Separate accounts behind one IP must share the IP quota while one user across IPs shares the user quota — Task 1/4 real middleware cases.
 4. Session refresh failing after a confirmed admission must never consume/register again — Task 1/5 retry counts and D1 case.
-5. Reloading after signup must not redisplay a registration form for the stored session — Task 1/5 mount/reload and used-preview cases.
+5. Stored demo or shared-device accounts must not consume an invitation implicitly — Task 1/5 demo signup, displayed identity, switch-account and late-response cases.
 
 ## File map
 
@@ -51,18 +51,22 @@ All new paths below are proposed; searches during planning found no Sprint 148 a
 | `services/social-graph-service/tests/tdd/sprint-148-invitation-codes.test.ts` | Normalization, preview, acceptance presentation and rollback; then promote to regression. |
 | `services/social-graph-service/tests/tdd/sprint-148-invitation-rate-limits.test.ts` | Real limiter behavior/auth placement; then promote to regression. |
 | `apps/frontend/tests/tdd/sprint-148-invitation-recovery.test.tsx` | Invite recovery states, request payloads and retries; then promote to regression. |
+| `apps/frontend/tests/tdd/sprint-148-auth-refresh.test.ts` | Actual client refresh coordination, persistence and identity checks; then promote. |
+| `apps/frontend/tests/tdd/sprint-148-login-return.test.tsx` | Safe invitation return target after login; then promote. |
 | `tests/integration/sprint-148-invitation-codes.integration.test.ts` | Real DB CHECK/function/legacy compatibility and full route round trips. |
-| `scripts/verify-sprint-148-invitation-upgrade.sh` | Dedicated disposable-DB upgrade/rerun and legacy-row preservation rehearsal. |
-| `apps/frontend/.claude/API_CHANGES.md` | New frontend consumer contract note required by social-graph's local workflow; absent at planning base. |
 
 | Existing files | Change |
 |---|---|
-| `services/social-graph-service/src/index.ts` | Preview trim/envelope/logging; acceptance-only pre-auth IP limiter. |
+| `services/social-graph-service/src/index.ts` | Preview trim/live eligibility/envelope/logging; acceptance-only pre-auth IP limiter. |
 | `services/social-graph-service/src/routes/invitations.ts` | Acceptance user limiter, trim and public error presenter. |
 | `services/social-graph-service/src/services/invitationAcceptance.ts` | Defensive normalization only; preserve transaction and internal reasons. |
 | `apps/frontend/src/pages/invite/[code].tsx` | Separate outcome states, stored-session continuation and explicit actions. |
 | `apps/frontend/src/lib/api.ts`, `src/lib/socialGraphUrls.ts` in that app | Trim wrapper/body and encoded preview input. |
+| `apps/frontend/src/lib/api.ts` | Add shared-flight token refresh used by invite and automatic interceptor; retain response contract. |
+| `apps/frontend/src/lib/session.ts` | Login-generation marker for original-request/refresh identity; set/clear helpers invalidate it, refresh preserves it. |
+| `apps/frontend/src/pages/login.tsx` | Validated local invitation return target; ordinary login still opens dashboard. |
 | `services/social-graph-service/tests/regression/sprint-145-invitation-routes.test.ts` | Update public error expectations; keep exact no-write and success assertions. |
+| `services/social-graph-service/tests/integration/invitations.test.ts` | Update affected legacy expectations; document that its fake-DB tier is not CI coverage. |
 | `apps/frontend/tests/regression/sprint-145-admission-feedback.test.tsx` | Replace automatic refusal navigation assertions with explicit-action behavior. |
 | `apps/frontend/tests/regression/sprint-118-invited-arrival.test.tsx` | Verify existing invitation success/session side-effect coverage; modify only if a proven expectation changes. |
 | `tests/integration/sprint-145-admission-integrity.integration.test.ts` | Update only route-envelope assertions affected by new presentation; retain real transaction proofs. |
@@ -79,16 +83,16 @@ unrelated generated artifacts. Root version bump is a later maintainer allocatio
 
 1. Reuse `agent/codex/next-product`; planning only until Claude reviews this checkpoint. Keep one editor and a clean tree at role handoff.
 2. Preserve issued codes and the Sprint 145/147 admission transaction. New generation uses a full UUID-v4 suffix; legacy links retain their guessing risk.
-3. Add a new migration and regenerate `init.sql`; never hand-edit generated SQL or rewrite migration 009. A dedicated disposable DB requires maintainer authorization on this Windows host.
+3. Put migration DDL/catalog assertions in one DO block, with no file BEGIN/COMMIT. Drop/recreate the generator; fail closed on unknown catalog drift. Regenerate via Actions on Windows; only disposable-host upgrade rehearsal needs maintainer authorization.
 4. Trim outer whitespace only at both lookup boundaries. Keep case, interior text, bound SQL parameters and frontend URL encoding.
-5. Preview remains a validity oracle. Group unusable-code refusals at serialization; retain internal diagnostic reasons without logging bearer codes.
+5. Preview remains a validity oracle and checks live inviter/community eligibility. Group unusable-code refusals; distinguish invalid input internally. Remove explicit code logs but document that shared request logs still contain the preview code.
 6. Acceptance limits are 10/user and 30/IP per 15 minutes, process-local, using separate existing-factory instances before/after auth; preserve existing environment controls.
-7. Account creation, acceptance and refresh have separate outcomes. Never re-register during recovery, retry acceptance after an uncertain result automatically, or re-accept after confirmed success.
+7. Use shared-flight `/auth/refresh`, no retained password; refresh/retry acceptance once on 401 only. Demo may register; real accounts require explicit identity choice. Never re-register during recovery, retry uncertain acceptance automatically or re-accept confirmed success; reconcile membership without inventing a bond.
 8. Explicitly promote workspace TDD tests, run root real-DB integration cases, update source and landing docs, and complete all four quality gates before push. No version, ADR number, dependency lane, merge or deploy is allocated here.
 
 ## Task 1: Resume branch and pin failing workspace behavior
 
-**Files:** Create the three workspace TDD files in the file map; read `tests/claude.md` and local contexts first.
+**Files:** Create the five workspace TDD files in the file map; read `tests/claude.md` and local contexts first.
 **Interfaces:** Consume existing app/router exports and fake invitation DB; produce regression contracts for Tasks 3–5.
 
 - [ ] Run `git status -sb`, fetch origin, read handoff and confirm checkpoint approval and exclusive editor ownership.
@@ -97,15 +101,29 @@ unrelated generated artifacts. Root version bump is a later maintainer allocatio
   non-string/empty rejected. Exercise actual preview and acceptance routes and inspect bound SQL parameters.
 - [ ] Write exact error/status/message cases for every spec matrix row, paired with valid admission and D1.
   Unknown exceptions must stay opaque; grouped typed errors must retain operator reason with no raw code.
+  Include inactive community/inviter preview refusals (including NULL-role active success), direct blank
+  operation input versus self-invitation, and a previously usable preview whose inviter leaves before acceptance.
 - [ ] Write limiter tests with the actual shared factory/middleware, fresh modules/stores, explicit
   `RATE_LIMIT_DISABLED=false`, `RATE_LIMIT_MULTIPLIER=1` and restored environment per suite. Use separate
   IP/user inputs, first allowed and next blocked calls, success/failure counting, unauthenticated IPs,
   IPv6 /56 normalization, window expiry and existing disable/multiplier controls. Mock only JWT verification
   and DB effects, not quota logic. Assert actual index/router placement, not only a toy middleware ordering.
+  The actual default multiplier is 1 even in NODE_ENV=test (`rateLimit.ts:25`); test that default and
+  explicit multiplier values. Do not expect the misleading comment's automatic 10x behavior or fix shared
+  limiter configuration in this sprint.
 - [ ] Write UI cases for every recovery row in the spec, the five review-focus cases, whitespace payloads,
   registration rejection, delayed double submit, disabled retry actions and response-envelope differences.
-  On rejection assert `router.push` untouched until the discovery button is clicked. On refresh retry assert
-  one register, one accept, two login calls; uncertain acceptance must never create arrival context.
+  On refusal assert no navigation until explicit action. On post-success refresh retry assert one register,
+  one accept, two refresh calls and **zero login calls**. Add existing-session success/D1, one 401→refresh→retry,
+  second 401 termination, no refresh on 403, demo signup and named-account switch before consumption.
+- [ ] In the client test, exercise actual helper/interceptor with mocked HTTP transport, not a mocked
+  refresh helper: concurrent explicit/automatic refresh shares one request, all failures settle, malformed
+  tokens do not mutate session, rotated tokens and decoded communities persist, and an account switch
+  discards the old response. Also dispatch as A, setAuthSession(B), then deliver A's delayed 401: assert
+  zero B refresh, original-request replay, session clearing or navigation. Verify retried ordinary
+  same-session responses are still unwrapped. No credential logging.
+- [ ] In login-return tests accept encoded `/invite/{code}` and reject external/protocol-relative URLs,
+  backslashes, controls, extra segments or non-invite destinations; no return target retains dashboard.
 - [ ] Verify red for the intended missing behavior, not syntax/import failures. Commit the tests with hooks.
 
 Verification (each command run from its named workspace):
@@ -114,7 +132,7 @@ Verification (each command run from its named workspace):
 # services/social-graph-service
 npx jest --runTestsByPath tests/tdd/sprint-148-invitation-codes.test.ts tests/tdd/sprint-148-invitation-rate-limits.test.ts --runInBand --no-cache
 # apps/frontend
-npx jest --runTestsByPath tests/tdd/sprint-148-invitation-recovery.test.tsx --runInBand --no-cache
+npx jest --runTestsByPath tests/tdd/sprint-148-invitation-recovery.test.tsx tests/tdd/sprint-148-auth-refresh.test.ts tests/tdd/sprint-148-login-return.test.tsx --runInBand --no-cache
 ```
 
 Expected: recorded assertion failures demonstrating old untrimmed lookup, detailed refusals,
@@ -123,61 +141,67 @@ reach behavioral red with minimal declarations before implementation.
 
 ## Task 2: Migrate generator and CHECK with real SQL proof
 
-**Files:** Create migration, root integration file and upgrade rehearsal script; regenerate `infrastructure/postgres/init.sql`.
-**Interfaces:** Preserve `auth.generate_invitation_code(p_inviter_name TEXT, p_year INTEGER DEFAULT EXTRACT(YEAR FROM NOW())::INTEGER) RETURNS TEXT`.
+**Files:** Create migration and root integration file; regenerate `infrastructure/postgres/init.sql` through Actions.
+**Interfaces:** Preserve positional `auth.generate_invitation_code(TEXT, INTEGER) RETURNS TEXT`, with
+`p_inviter_name`, `p_year` and the existing year default in the new definition. No new migration runner.
 
 - [ ] Before SQL changes, add real DB tests for all six spec name inputs, exact name segment, 32 uppercase
   hex suffix, version nibble `4`, accepted legacy/new CHECK branches and rejected malformed strings. Record red
   against the old schema. Test `Z9QX` as a valid legacy suffix. Reuse the root Sprint 147 fixture/cleanup pattern.
-- [ ] Read `scripts/claude.md` and scoped gotchas. Create `scripts/verify-sprint-148-invitation-upgrade.sh`
-  with a fail-closed contract: require an existing dedicated container in `TEST_PG_CONTAINER` and a DB
-  named exactly `karmyq_s148_upgrade` in `TEST_PG_DB`; use `TEST_PG_USER` for that container. Reject any
-  other DB name before resetting it. Capture `git show 652313fd:infrastructure/postgres/init.sql` to
-  a temporary file, load that pre-change schema, then seed representative unconsumed/accepted legacy rows
-  and stats. Snapshot their complete rows; apply only the new migration with strict transactional psql
-  twice and assert exact snapshot equality plus new generator output after each application. Restore
-  temporary-file state with a trap. This script runs only with disposable-host authorization; it never
-  resets the root integration DB. Document its successful output in the integration file's evidence notes.
-- [ ] Implement the exact spec expressions in an atomic migration, with an existing-row CHECK preflight.
-  Remove the unbounded generator loop; leave application three-attempt INSERT arbitration unchanged.
-- [ ] Obtain required disposable-host authorization before remote DB work. Regenerate with the canonical
-  script and explicit `REGEN_PG_CONTAINER`, `REGEN_PG_USER`, `REGEN_PG_DB`, `OUTPUT_INIT_SQL`; validate the
-  resolved DB is disposable. No production connection string. Do not substitute hand-edited generated SQL.
+- [ ] Read the migration-applier gotcha. Implement all migration DDL and postconditions in **one DO block**,
+  no file BEGIN/COMMIT. Preflight rows; inventory supported function owner/default ACL before dropping;
+  DROP exact signature without CASCADE, then CREATE with nested function-body dollar quoting. Supported
+  baseline is owner=current_user and effective ACL=`acldefault('f', proowner)` (NULL ACL is default);
+  abort custom owner/ACL rather than discard it. Remove unbounded generator loop; leave INSERT arbitration.
+- [ ] Drop/add the named CHECK, then query `pg_proc`/`pg_namespace` for exactly one same-name routine with
+  the expected signature/result and `pg_constraint`/`pg_attribute` for exactly one code-column CHECK,
+  canonical name, validated state and new expression. A renamed/additional CHECK, extra generator
+  overload or failed definition check raises before the DO block ends. No CASCADE or unknown-CHECK removal.
+- [ ] Add real-DB red/green cases for stale `(user_name, year)` parameter names; renamed/additional legacy
+  CHECK (expected failure/full rollback); extra overload; custom ACL; and a forced postcondition failure.
+  Snapshot function definition, constraints and invitation rows before each negative case and assert
+  exact restoration, plus no ledger insert when exercised through the deploy runner. Scope fixtures to an
+  approved isolated DB; do not sabotage the shared CI schema while other suites run.
+- [ ] **Upgrade rehearsal, approved disposable host only:** load fetched base init into a dedicated DB,
+  seed accepted/unconsumed legacy invitations plus dependent stats and snapshot complete rows. Execute
+  `scripts/apply-migrations.sh` with POSTGRES_CONTAINER/POSTGRES_USER/POSTGRES_DB pointing to that DB.
+  Assert exactly `Applied 1 migration(s) successfully.` and ledger delta containing only this migration;
+  rerun and assert `All migrations already applied. Database is up to date.` and byte-identical fixtures.
+  Replay the migration text twice directly in that isolated DB for DDL idempotence. Drive the existing
+  runner from the test/rehearsal; do not copy its transaction/ledger logic into a new shell script.
 - [ ] Have migration-validator review the migration before committing. Resolve findings against current
   source/global rules; do not copy stale schema names from that agent's historical examples.
-- [ ] Verify fresh-init plus full-chain replay with drift check and run the new integration file. Commit
-  migration, generated init and tests together; checkpoint handoff before a long DB run.
+- [ ] **Windows regeneration, no demo authorization needed:** first commit migration/tests with normal
+  focused checks/hooks and push this feature branch with pre-push enabled. Keep branch init unchanged
+  until artifact generation; prove its git blob equals fetched origin/master's init blob. Dispatch the
+  existing workflow on this branch, identify its exact run/head SHA, wait for success and download
+  `regenerated-init-sql` to a fresh empty directory. Inspect changes and byte-copy artifact over init.
+  Commit generated init and prove its committed blob hash equals the artifact hash. The one product PR
+  later runs the independent base-seeded byte comparison; manual success alone does not prove that.
+- [ ] Do not open a planning-only PR or add a hand-made fresh-Docker phase. The product PR's existing
+  regeneration job proves deterministic output, fresh boot, exact ledger, replay and byte equality.
+  Run root DB integration through the approved disposable-host tunnel; record role flags and exact
+  predicates, not an RLS isolation claim. Checkpoint handoff before long runs.
 
-Verification (approved disposable PostgreSQL 15 environment; root integration command from `tests/`):
+Verification (Actions commands on Windows; run only during later implementation):
 
-```bash
-# Repository root; after confirming this is a dedicated disposable container:
-export TEST_PG_CONTAINER=karmyq-s148-disposable
-export TEST_PG_USER=karmyq_test
-export TEST_PG_DB=karmyq_s148_upgrade
-bash scripts/verify-sprint-148-invitation-upgrade.sh
-
-export REGEN_PG_CONTAINER="$TEST_PG_CONTAINER"
-export REGEN_PG_USER="$TEST_PG_USER"
-export REGEN_PG_DB=karmyq_s148_regen
-export OUTPUT_INIT_SQL=infrastructure/postgres/init.sql
-bash scripts/regenerate-init-sql.sh
-
-# Fresh phase: a different empty database, loaded from NEW generated output.
-export TEST_PG_DB=karmyq_s148_fresh
-docker exec "$TEST_PG_CONTAINER" createdb -U "$TEST_PG_USER" "$TEST_PG_DB"
-docker exec -i "$TEST_PG_CONTAINER" psql -v ON_ERROR_STOP=1 -U "$TEST_PG_USER" -d "$TEST_PG_DB" < infrastructure/postgres/init.sql
-bash scripts/ci-apply-full-schema.sh --drift-check
-
-# In tests/ after configuring DATABASE_URL for karmyq_s148_fresh on its approved tunnel:
-npx jest --config jest.integration.config.js --runTestsByPath integration/sprint-148-invitation-codes.integration.test.ts --runInBand --no-cache
+```powershell
+git rev-parse HEAD:infrastructure/postgres/init.sql
+git rev-parse origin/master:infrastructure/postgres/init.sql
+gh workflow run regenerate-init-sql.yml --ref agent/codex/next-product
+gh run list --workflow regenerate-init-sql.yml --branch agent/codex/next-product --limit 3
 ```
 
-The fresh DB must not exist before `createdb`; if it does, stop and inspect its ownership/purpose rather
-than reusing/resetting it blindly. Configure Jest's `DATABASE_URL` through the approved tunnel with this
-same DB/user; do not print credentials. The upgrade script, generation DB and fresh DB are separate.
-Expected: successful migration rerun, exact unchanged issued rows, generation/CHECK assertions,
-successful loading of new init into empty DB and byte-identical schema before/after full-chain drift replay.
+The two init hashes must match **before dispatch**. Select/verify the returned run ID/head, then use
+`gh run view <id>` and `gh run download <id> -n regenerated-init-sql -D <fresh-empty-directory>`.
+Byte-copy with native PowerShell `Copy-Item -LiteralPath`; verify with `git hash-object <artifact>` and
+`git rev-parse HEAD:infrastructure/postgres/init.sql` after the artifact commit. No host-local Docker.
+For the approved host rehearsal use the real runner's POSTGRES_* variables, not the different
+TEST_PG_* variables read by CI replay. Set matching tunneled Jest DATABASE_URL without printing secrets.
+From `tests/`, run `npx jest --config jest.integration.config.js --runTestsByPath
+integration/sprint-148-invitation-codes.integration.test.ts --runInBand --no-cache`.
+Expected: exactly one deploy migration then zero, unchanged fixtures, catalog/rollback tests passing,
+artifact identity proven, and independent fresh-init/drift/byte checks green on the eventual product PR.
 
 ## Task 3: Normalize lookup and present safe refusals
 
@@ -188,17 +212,24 @@ update affected Sprint 145 public-route expectations.
 export `INVITATION_UNAVAILABLE_MESSAGE` from `invitationErrors.ts` with exact spec copy.
 
 - [ ] Implement trim-only normalization. Use before preview SQL and acceptance delegation, and before the
-  exported acceptance operation connects. Rejected direct operation input throws a validation-class error;
-  do not acquire a client for blank input.
+  exported acceptance operation connects. Blank direct input throws typed `INVITATION_INPUT_INVALID`
+  before connecting; presenter maps it to 400 VALIDATION_ERROR. Assert this differs from self-invitation.
 - [ ] Presenter maps internal NOT_FOUND, INVITATION_ALREADY_USED, FORBIDDEN, COMMUNITY_INACTIVE and the
   operation's self-invitation VALIDATION_ERROR to the generic 400. Preserve all other typed errors exactly.
   Keep route malformed-body handling outside the presenter. Do not group unexpected exceptions as refusals.
-- [ ] Preview missing/used both return the exact generic response; blank input gets the spec validation
-  envelope. Keep preview data shape and advisory semantics. Unexpected preview DB errors use opaque
+- [ ] Preview requires stored community status active and EXISTS inviter membership status active; no
+  role restriction. Missing/used/missing or inactive community/inactive inviter all get the exact generic
+  response; blank input gets validation. No identity on failures, no capacity or invitee-specific disclosure.
+  Keep advisory semantics and locked recheck on acceptance. Unexpected preview DB errors use opaque
   `500 INTERNAL_ERROR` through the standard response helper.
 - [ ] Log internal typed refusal diagnostics without bearer values; remove `invitationCode` from preview
   success log. Assert logging content alongside outward opacity. Keep all admission transaction logic intact.
-- [ ] Update old public response tests intentionally; leave service-internal reason tests intact. Run
+- [ ] Record residual full-code exposure from the existing shared `req.path` logger in CONTEXT/security
+  review. No shared logger rewrite; do not label the service logs redacted.
+- [ ] Update old public response tests intentionally, including the legacy unrun
+  `services/social-graph-service/tests/integration/invitations.test.ts` assertions. If its pre-existing
+  fake-pool harness cannot run against current transaction code, document it as known-stale explicitly
+  and point to blocking regression/root DB cases instead of claiming coverage. Leave internal reason tests intact. Run
   prior success/no-write/race tests too. Commit after focused green, promote this TDD file with `git mv`.
 
 Verification: direct no-cache run of `sprint-148-invitation-codes.test.ts` at its current tier plus
@@ -225,31 +256,61 @@ Read the actual library store behavior when testing timers; do not replace it wi
 
 ## Task 5: Explain outcomes and make recovery safe
 
-**Files:** Modify invite page, API wrappers/URL builder, affected frontend regression tests.
-**Interfaces:** Preserve wrapper method signatures and existing `setAuthSession`/`beginArrival`.
+**Files:** Modify invite/login pages, API wrappers/URL builder and affected frontend tests.
+**Interfaces:** Preserve invitation wrapper signatures and existing session helpers. Add
+`refreshAuthSession(): Promise<{token:string; userId:string; communities:Array<{id:string; name:string; role:string | null}>}>`
+to `api.ts`; it persists rotated tokens and updates stored user communities but never hard-navigates.
+Add `getAuthSessionGeneration(): string | null` in `session.ts`, with the exact marker lifecycle in the spec.
 
 - [ ] Trim wrapper inputs, preserving encoded URL segments, raw preview axios envelope and unwrapped acceptance.
-- [ ] Separate registration/acceptance/refresh scopes. Keep account-created and confirmed-acceptance state
-  in the component; hide registration once the account/session exists. Guard pending submissions synchronously
-  so two rapid clicks cannot register twice. Keep credentials out of storage and logging.
+- [ ] Implement shared-flight raw-axios `/auth/refresh` in the existing client: explicit caller and
+  automatic interceptor share the pending promise; clear it on success/failure, settle every waiting
+  request, no recursive refresh request. Validate token shape/user identity against the captured session;
+  reject/discard stale responses after account change. Persist rotated token and refreshToken, then use
+  `persistMembershipToken`; preserve identity/profile fields. Guard all storage writes before mutation.
+- [ ] Store local `karmyq_session_generation`: random marker replaced by setAuthSession, removed by
+  clearAuthSession, lazily created for existing stored tokens, preserved by refresh. Capture principal
+  from the original request JWT plus this generation in request metadata at dispatch. Before handling
+  its 401 or replaying, reject a mismatch with current session; never refresh/replay an A action as B.
+  The marker grants no authority; server JWT/live checks are unchanged. Test set/clear/refresh lifecycle.
+- [ ] Reuse helper in ordinary automatic 401 handling, retaining existing optional-endpoint behavior,
+  single retry markers and default logout behavior. Apply response unwrapping after an ordinary request
+  retry. Guard interceptor logout/redirect against the captured session too: neither helper nor
+  interceptor may clear a newer account when an old refresh fails. Assert both paths in client tests.
+- [ ] Separate registration/acceptance/refresh/membership-read scopes. After registration clear password
+  fields and retain no password for recovery. Guard pending submissions synchronously. Track actual account
+  creation separately from stored session presence; no credentials/tokens in logs or navigation parameters.
 - [ ] Implement all outcome/action rows and exact copy from the spec. Known refusal has no automatic
   navigation; discovery is explicit. Retry acceptance only for typed retryable outcomes, honor 429 delay
-  with a 900-second fallback, and use the stored session. Refresh retry calls login only.
-- [ ] Existing-session mount shows an explicit continuation action after usable preview; no automatic
-  acceptance. Used/unavailable preview still offers recovery. A reload has no confirmed receipt, so cannot
-  synthesize a bond. Network/500 acceptance uses uncertain-outcome copy.
-- [ ] Pin existing-session auth transitions: 401 shows the spec's sign-in message; demo/read-only 403
-  shows the safe demo copy. No registration, arrival bond or automatic acceptance retry. Confirmed
-  acceptance/D1 without signup credentials shows the sign-in-required panel only, never an empty login.
-  Test expired stored token, read-only demo token, success and D1 without credentials. Keep newly-created
-  account copy gated on registration actually completing; a stored session alone does not establish it.
+  with a 900-second fallback, and use the stored session. Refresh retry calls helper only.
+- [ ] Demo token (including expired sessionMode demo token) shows registration and sign-in, not real-account
+  continuation; real registration replaces demo through `setAuthSession`. A normal token with stale
+  demoContext remains a real account hint. Real-session continuation displays name/email and requires
+  explicit confirmation. `Use a different account` clears session and local recovery/arrival state before
+  registration. Disable switching while pending; invalidate late responses on unmount/identity change.
+- [ ] First acceptance 401: helper refresh once, accept same normalized code once. Stop after second 401;
+  no refresh/retry for 403. Missing/invalid refresh shows invitation-preserving sign-in. Existing real
+  sessions use normal success/D1 completion after refresh, without registration or login credentials.
+- [ ] Network/500 acceptance: helper refresh then existing `getMyCommunities` full read; target present
+  opens community without a bond, absent stays unconfirmed with the spec's check-again/discovery copy,
+  failed read stays uncertain. The endpoint filters community status too: test acceptance committed then
+  community deactivated. Add >15-membership case proving capped-token absence is not nonmembership.
+  Neither absence can establish that admission never happened. Never auto-retry acceptance.
+- [ ] Add `/login?returnTo=<encoded invitation path>` recovery. Validate login's return target as exactly
+  local `/invite/<one encoded segment>`; reject decoded slashes/backslashes/controls, origins, extra path
+  segments, query/hash and other destinations. Default to dashboard. Successful login returns to invite
+  with explicit identity confirmation, not automatic consumption. Used preview after reload stays generic.
+- [ ] Remove login's existing auth-response/token/request-config debug logs at `login.tsx:23-26` while
+  modifying its return path; retain safe messages only. Tests spy on console output and reject token,
+  refresh-token or password values on login/refresh success/failure. Do not log raw HTTP error objects.
 - [ ] Retain actual-success welcome and D1 community navigation after refresh. Exercise failed refresh
   followed by successful retry for both; assert token/session/arrival effects and exact request counts.
-- [ ] Run new and prior invite tests; explicitly promote the new frontend TDD file and commit.
+- [ ] Run new and prior invite/session tests; explicitly promote all three frontend TDD files and commit.
 
-Verification: from frontend, direct Jest `--runTestsByPath` on the new recovery file at its current tier,
+Verification: from frontend, direct Jest `--runTestsByPath` on the three new files at their current tier,
 `tests/regression/sprint-145-admission-feedback.test.tsx` and
-`tests/regression/sprint-118-invited-arrival.test.tsx`, with `--runInBand --no-cache`.
+`tests/regression/sprint-118-invited-arrival.test.tsx` plus
+`tests/regression/sprint-119-set-auth-session.test.ts`, with `--runInBand --no-cache`.
 Expected: every recovery state/action, success path, no duplicate writes and session side effect assertions pass.
 
 ## Task 6: Update joining guide, onboarding and landing docs
@@ -257,7 +318,9 @@ Expected: every recovery state/action, success path, no duplicate writes and ses
 **Files:** Guide and workflow in file map; generated landing outputs.
 
 - [ ] Update the invited path and refusal section, removing silent discovery routing; explain generic
-  unavailable links, explicit discovery/retry, account versus membership, uncertain acceptance and refresh recovery.
+  unavailable links, account choice/demo signup, explicit discovery/retry, account versus membership,
+  uncertain membership reconciliation, token-only refresh and invitation-preserving sign-in. State the
+  public preview's 10/IP/15-minute cap is tighter than acceptance's 30/IP quota for a shared network.
 - [ ] Update Communities → Your arrival onboarding copy for account creation versus joining and recovery.
   Preserve existing invitation-bond semantics.
 - [ ] Read `apps/claude.md`, explicitly generate landing docs, and build. Existing guide needs no new nav slug.
@@ -269,10 +332,13 @@ Expected: guide renders and links work; final Task 7 regeneration includes the s
 
 ## Task 7: Publish contracts and complete cross-workspace integration proof
 
-**Files:** Service/frontend CONTEXT, API_CHANGES, registry, BUGS, root integration file and handoff.
+**Files:** Existing service/frontend CONTEXT, registry, BUGS, root integration file and handoff.
 
 - [ ] Replace invitation format/error examples and lookup semantics in social-graph CONTEXT; document quotas,
-  internal versus public reasons, residual legacy risk and process-local stores. Move BUG-111 to Recent Fixes
+  internal versus public reasons, direct-input code, preview eligibility, catalog/rollback conditions,
+  residual legacy risk, full-code shared request logs and process-local stores. Record frontend consumers
+  in existing frontend CONTEXT; no new API_CHANGES file (stale local README instruction, rationale in spec).
+  Move BUG-111 to Recent Fixes
   only with evidence. Update three endpoint descriptions/notes in registry; frontend docs describe recovery.
 - [ ] Extend root integration tests before final route changes if any are needed: actual generation → public
   preview → authenticated acceptance for non-Latin inviter/new code and preserved legacy code, including
@@ -301,8 +367,9 @@ Expected: real SQL and unchanged admission invariants pass; guide/service genera
 - [ ] **`/code-review`:** high effort for bearer-code compatibility, migration and account/admission boundaries.
   Verification: no unresolved correctness findings; check the five review-focus cases and current citations.
 - [ ] **`/security-review`:** inspect entropy source, retained preview oracle/legacy risk, auth placement,
-  IPv6 keys, code/credential logging and safe UI copy.
-  Verification: findings resolved or explicitly justified; no claim that grouping errors hides code validity.
+  IPv6 keys, full preview-code request logs, refresh concurrency/session identity, safe return target and UI copy.
+  Verification: findings resolved or explicitly justified; clearly record residual service-log exposure and
+  deferred shared-log redaction; no claim that grouping errors hides code validity.
 - [ ] Commit fixes and handoff before a long final suite. Reuse evidence only for its actual clean tested HEAD.
 
 ## Task 9: Final verification, checkpoint and product PR

@@ -1,8 +1,11 @@
 # Sprint 148: Reliable invitation codes — Design Spec
 
-**Date**: 2026-12-02  
-**Status**: Codex design checkpoint; Claude read-only review pending; implementation not started  
-**Version**: current v11.120.0 (`package.json:3`); next version unallocated  
+**Date**: 2026-12-02
+
+**Status**: Revised after Claude's review of `e5417116`; read-only re-review pending; no implementation
+
+**Version**: current v11.120.0 (`package.json:3`); next version unallocated
+
 **Sprint Branch**: `agent/codex/next-product`
 
 ## Overview
@@ -22,7 +25,7 @@ Creating an account, accepting an invitation and refreshing a session are separa
 
 ## Verified baseline
 
-All repository citations below describe source at `652313fd`, before this planning-only checkpoint.
+Repository citations describe product source re-read at `e5417116` (unchanged from `652313fd`).
 
 | Evidence | Current behavior |
 |---|---|
@@ -46,7 +49,8 @@ All repository citations below describe source at `652313fd`, before this planni
 
 No expiry/revocation policy, transliteration dependency, bulk rewrite of issued codes, new authorization
 policy, admission-transaction rewrite, registration atomicity redesign, distributed limiter store,
-new service or dependency change. Keep Sprint 145/147 membership, consent, locking, rollback, attribution
+new service or dependency change. Frontend session refresh reuses the existing auth endpoint and
+membership read; auth-service/community-service behavior is unchanged. Keep Sprint 145/147 membership, consent, locking, rollback, attribution
 and collision guarantees. No ADR is proposed: this extends the existing invitation contract within one
 service. If implementation requires an architectural change, stop and obtain an allocated ADR number.
 
@@ -65,33 +69,64 @@ PostgreSQL documents `gen_random_uuid()` as a random version-4 UUID in its
 The UUID version/variant contain fixed bits; do not claim 128 random bits merely because there are 32 hex digits.
 Successful preview remains a validity oracle. Grouping failures does not eliminate that oracle, and retained
 legacy links retain their small suffix search space. Limits are per process and reset on process restart.
+Public preview's unchanged **10 requests/IP per 15 minutes** remains the tighter shared-network
+onboarding cap; 30 acceptance attempts/IP does not promise 30 complete signups from that network.
 
 ## Data model and migration
 
 Create **`infrastructure/postgres/migrations/20261202-invitation-code-hardening.sql`** (proposed new file).
-Apply atomically and make reruns safe: drop the named CHECK with `IF EXISTS`, recreate it with
-`^KARMYQ-[A-Z0-9]+-[0-9]{4}-([A-Z0-9]{4}|[A-F0-9]{32})$`, and `CREATE OR REPLACE` the existing
-`auth.generate_invitation_code(TEXT, INTEGER)` signature, parameter names and year default.
+Use one `DO $migration$ ... $migration$` statement, with **no file-level BEGIN/COMMIT**, so DDL and
+assertions are atomic under both appliers. Deploy wraps each file; CI/regeneration autocommits statements
+and strips ordinary file wrappers (`scripts/apply-migrations.sh:83`,
+`docs/gotchas/migration-appliers-disagree-on-transaction-wrapping.md`). Within the block:
+
+1. Preflight existing invitation rows against the expanded regex. Never repair/rewrite them.
+2. `DROP FUNCTION IF EXISTS auth.generate_invitation_code(TEXT, INTEGER)` without CASCADE, then create
+   that function with `p_inviter_name`, `p_year` and the existing year default. Use nested dollar quoting
+   for the function body. This handles legacy parameter names; CREATE OR REPLACE alone cannot
+   (`infrastructure/postgres/migrations/009_social_graph.sql:213-220`). Unknown dependencies fail closed.
+3. Drop the named `invitation_code_format` with IF EXISTS and add the validated CHECK
+   `^KARMYQ-[A-Z0-9]+-[0-9]{4}-([A-Z0-9]{4}|[A-F0-9]{32})$`.
+4. Before the block ends, query live catalogs: `pg_proc` joined to `pg_namespace` must contain exactly
+   one routine named `auth.generate_invitation_code`, with `(TEXT, INTEGER) -> TEXT`; `pg_constraint`
+   on `auth.user_invitations` must contain exactly one CHECK referencing the `invitation_code`
+   attribute (identify it via `pg_attribute.attnum` and `conkey`), named `invitation_code_format`,
+   validated, carrying the new expression. Compare the CHECK definition and prove old/new positive
+   and malformed negative examples in real DB tests; count/name alone is insufficient.
+
+A renamed or extra old CHECK is **not silently removed**: the final catalog check raises, rolling
+back the whole block and deploy ledger insert. Report its catalog definition for maintainer review.
+Likewise abort on extra generator overloads. This is the selected safe response to unknown live drift;
+the current demo catalog is UNVERIFIED. A read-only demo query is optional, not a prerequisite to
+writing this migration. Rehearse both drifted and canonical schemas; a healthy HTTP endpoint alone
+cannot establish generation works.
 
 Name segment: `COALESCE(NULLIF(UPPER(REGEXP_REPLACE(p_inviter_name, '[^A-Za-z0-9]', '', 'g')), ''), 'MEMBER')`.
 Suffix: `upper(replace(gen_random_uuid()::text, '-', ''))`. Return one candidate per function call;
 remove the old unbounded existence loop. The existing application's unique-index insertion and three
 attempts remain authoritative. New output matches only the new branch of the CHECK.
 
-No new table, column, index, extension, ownership or grants. Do not rewrite migration 009 or any issued
+No new table, column, index, extension or intended ownership/grant policy. Drop/create can affect custom
+live grants: inventory them before dropping; if non-default ACL/ownership differs from the supported
+baseline, fail closed for maintainer reconciliation rather than silently discarding access. Do not rewrite migration 009 or any issued
 row. Preflight existing rows against the expanded CHECK and fail on unexpected data; never auto-repair.
 Test legacy alphanumeric suffixes containing letters outside A–F, not only old hex examples.
 
-Regenerate `init.sql` from the complete chain with `scripts/regenerate-init-sql.sh`; its default output
-is `init.sql.generated`, so explicitly target `OUTPUT_INIT_SQL`. This script resets a scratch database
-(`scripts/regenerate-init-sql.sh:68`, `:149`); use only a dedicated disposable PostgreSQL 15 container.
-Windows has no local Docker: use the approved disposable-host workflow after maintainer authorization.
-No demo data or live DB mutation is authorized by this design checkpoint. Preserve a pre-migration
-fixture containing legacy invitations; apply the migration twice and compare its rows exactly.
-The plan provides a dedicated upgrade rehearsal script and a separate fresh-init phase. The drift
-runner uses `TEST_PG_CONTAINER`, `TEST_PG_USER`, `TEST_PG_DB` (`scripts/ci-apply-full-schema.sh:51`),
-not the generator's `REGEN_PG_*`; explicitly set both groups and match Jest's `DATABASE_URL` to the
-fresh DB. Load the newly generated init into an empty fresh DB before drift replay.
+On Windows, generate init via **`.github/workflows/regenerate-init-sql.yml` workflow_dispatch** on
+the feature branch and download `regenerated-init-sql`. Before dispatch, prove the branch's committed
+init is byte-identical to fetched origin/master's init. Manual dispatch seeds from that committed file
+and skips independent byte comparison (`:53-61`); the later product PR run seeds from the base revision
+and performs the independent comparison (`:142`). If the precondition fails, do not use a circular
+manual seed: obtain an independently base-seeded regeneration instead. No demo access or approval is
+needed for this existing Actions workflow. Do not run it during this planning-only task.
+
+Rely on the product PR's regeneration check for deterministic regeneration, fresh-init boot, exact ledger,
+full-chain drift replay and byte-for-byte equality (`.github/workflows/regenerate-init-sql.yml:75-176`).
+Do not duplicate it with a Windows-local Docker phase. For upgrade proof, obtain an approved disposable
+host DB, load base init plus legacy rows, run **`scripts/apply-migrations.sh` itself**, assert exactly one
+new migration/ledger row, then rerun and assert no pending migrations and unchanged rows. Test direct
+DDL replay twice too, including stale parameter names and renamed/additional CHECK failures with
+complete rollback. Do not introduce a wrapper that reimplements the migration runner.
 
 Rollback must retain the expanded CHECK once any new-format row exists. Do not restore the old narrow
 CHECK or generator as a deployment rollback; prefer a forward correction compatible with both formats.
@@ -101,14 +136,22 @@ CHECK or generator as a deployment rollback; prefer a forward correction compati
 | Endpoint | Auth / input | Result or change |
 |---|---|---|
 | POST `/invitations/generate` | Existing authenticated caller/community context | Same response keys; new code format; no admission-policy change. |
-| GET `/invitations/validate/:code` | Public; trim decoded string; reject blank/non-string before SQL | Same successful preview `{inviter_name, community_id, community_name}`; missing and used both use generic unavailable response. Preview is advisory and does not grant/reserve admission. |
+| GET `/invitations/validate/:code` | Public; trim decoded string; reject blank/non-string before SQL | Same successful preview `{inviter_name, community_id, community_name}` only for unused code with active community and active inviter membership; all unusable cases get generic unavailable. Preview is advisory and does not grant/reserve admission. |
 | POST `/invitations/accept` | JWT required; trim `body.invitation_code`; reject blank/non-string before SQL | Same successful admission/D1 payload; map known refusal classes at the public boundary as below. |
 
 Define service-local `normalizeInvitationCode(value: unknown): string | null`: string `.trim()`, else NULL;
 empty result NULL. Do not uppercase, strip interior whitespace, impose a new format check at lookup,
 or normalize stored rows. Use it in public preview, acceptance route and defensively in the exported
-acceptance operation. Direct invalid service input throws its existing validation-class error before
+acceptance operation. Direct invalid service input throws a typed acceptance error before
 connecting; the route still handles its own malformed-input response before calling the operation.
+Give that direct-operation rejection the distinct internal code `INVITATION_INPUT_INVALID`; its
+presenter returns `400 VALIDATION_ERROR`. Keep self-invitation's existing internal `VALIDATION_ERROR`
+mapped to unavailable; do not use one internal code for both cases.
+
+Preview's query must require `c.status='active'` and an `EXISTS` membership row for stored inviter and
+community with `status='active'` (including nullable member role). Check those before returning identity.
+Absent/used/missing or inactive community/inactive inviter all receive identical unavailable responses.
+Do not check capacity or invitee-specific state publicly; admission still rechecks everything under locks.
 
 All errors use `{success:false, error:string, message:string}`. Success uses the existing ADR-074 envelope.
 
@@ -117,7 +160,7 @@ All errors use `{success:false, error:string, message:string}`. Success uses the
 | Invalid authentication | 401 `UNAUTHORIZED` | Existing auth contract; no lookup. |
 | Read-only demo session attempts acceptance | 403 `FORBIDDEN` | Existing shared write guard; no lookup (`packages/shared/middleware/auth.ts:57`, `:157`). |
 | Empty/non-string input | 400 `VALIDATION_ERROR` | `Invitation code must be a non-empty string`. |
-| Preview: missing or used | 400 `INVITATION_UNAVAILABLE` | `This invitation cannot be used. Ask the person who invited you for a new link.` |
+| Preview: missing, used, missing/inactive community, inactive/missing inviter | 400 `INVITATION_UNAVAILABLE` | `This invitation cannot be used. Ask the person who invited you for a new link.` |
 | Accept: missing, used, own code, bound to another invitee, missing/inactive community, inactive/missing inviter | 400 `INVITATION_UNAVAILABLE` | Same exact generic copy. No IDs or internal refusal reason. |
 | Capacity | 400 `COMMUNITY_FULL` | Retain backend message; UI: `This community is full. Your account is ready, but you haven't joined this community.` |
 | Caller requires restoration | 409 `MEMBERSHIP_RESTORE_REQUIRES_STAFF` | Retain staff-restoration instruction. |
@@ -131,9 +174,13 @@ Keep `InvitationAcceptanceError`'s internal reasons and the transaction's order 
 service-local presenter for known typed errors; only route serialization groups them. The existing
 service `VALIDATION_ERROR` is self-invitation inside a valid route request; test that mapping explicitly.
 The route's malformed-input error stays separate. Preserve precise operator diagnostics with route,
-caller, internal code and reason; never log the bearer code. Remove the existing preview success log's
+caller, internal code and reason; new explicit diagnostics omit the bearer code. Remove the existing preview success log's
 `invitationCode` field (`services/social-graph-service/src/index.ts:103`); also omit raw code from new logs.
-This addresses explicit invitation logs, not a claim that every HTTP/proxy log redacts URL paths.
+**Residual exposure:** the service still logs the full preview bearer code through the shared request
+logger: it emits `req.path` in both message and metadata (`packages/shared/utils/logger.ts:289-298`),
+mounted at `services/social-graph-service/src/index.ts:44`. Removing the explicit success field does
+not redact these logs. State this plainly in CONTEXT and the security-review disposition. Shared request
+logger/proxy redaction is deferred from this sprint; no claim of bearer-code secrecy from service logs.
 
 ### Limiter placement
 
@@ -147,14 +194,72 @@ do not trust a client-supplied user ID or change `trust proxy`.
 
 ## Frontend changes
 
-Keep the existing invitation page and account/session helpers. Trim the route value before preview
-and acceptance; trim in API wrappers too so all frontend callers receive the same behavior. Preserve
-path encoding and the preview's nested axios response (`response.data.data`); acceptance remains
-`response.data`. No general API-client rewrite.
+Keep the invitation page and existing account/session helpers. Trim page and wrapper inputs. Preserve
+encoded paths, preview's nested raw-axios response (`response.data.data`) and acceptance's unwrapped
+`response.data`. Add the narrow refresh operation below; preserve other API/client behavior.
 
-Separate registration, acceptance and session-refresh try/catch scopes. After registration, hide the
-registration form and retain the account session. Offer the following state-specific recovery panel
-in the existing card (`role="alert"` for the message; disable pending actions):
+### Refresh without passwords
+
+Use existing POST `/auth/refresh`, which returns `{token, refreshToken}` and rebuilds community claims
+(`services/auth-service/src/routes/auth.ts:339-365`). Registration already stores the refresh token
+(`apps/frontend/src/lib/session.ts:28`). Never retain the password after registration for recovery.
+
+Export `refreshAuthSession()` from `apps/frontend/src/lib/api.ts`: use raw axios for the fixed auth
+refresh URL, so a refresh 401 cannot recursively invoke the error interceptor. Share a single pending
+refresh promise with the existing automatic 401 path; concurrent callers must not rotate the same
+refresh token twice. Persist both returned tokens and rebuild the existing user's community display
+state via `persistMembershipToken`; refresh has no `user` object, so do not call `setAuthSession` with
+missing user data. Validate response/token identity before storing; an account/session switch while
+refresh is pending must discard that old result. The helper has no hard redirect; callers choose recovery.
+The automatic interceptor's failure clear/redirect is also guarded by captured session identity so an
+old request cannot log out a newer account. Preserve other interceptor behavior and response unwrapping
+for retried ordinary requests. Remove existing login auth-response debug logs that print tokens or
+password-bearing request configuration (`apps/frontend/src/pages/login.tsx:23-26`); test secret omission.
+
+Bind retries to the **original request's** session at dispatch, not the session present when its 401
+arrives. Capture the request-token userId and a login-generation marker; before any refresh/replay,
+compare them with the current selected session. A late A response after switching to B is rejected
+without refreshing B, replaying A's request, clearing B or navigating. Extend existing `session.ts`
+helpers with `getAuthSessionGeneration(): string | null`: a local random generation stored as
+`karmyq_session_generation`, replaced on `setAuthSession`, removed on `clearAuthSession`, lazily
+established for an existing token that lacks it. Token refresh preserves that generation. It is a
+client coordination marker, never an authorization credential. Both invite operations and automatic
+interceptor use the captured principal/generation; pending promise cleanup cannot erase a newer flight.
+
+An acceptance **401** occurs before the admission operation. Refresh once, then retry acceptance once
+with the same normalized code. A second 401 or missing/invalid refresh token shows sign-in recovery;
+never loop or retry on 403. A transport failure during refresh does not imply admission failure.
+`/invitations` deliberately bypasses automatic refresh (`apps/frontend/src/lib/api.ts:111-115`),
+so this bounded retry belongs to the invitation flow. Post-success refresh and explicit refresh retry
+call this helper only; they never accept/register again.
+
+For a lost acceptance response/500, refresh once and query existing
+`communityService.getMyCommunities(userId)` (server identity comes from JWT; full active memberships at
+`services/community-service/src/routes/communities.ts:366-395`). If the preview's community is present,
+offer/open that community with **no invitation bond**: membership is confirmed, that acceptance/attribution
+is not. If absent, report `We couldn't confirm an active membership in this community. You can check
+again or explore communities.` The endpoint filters both member and community status; absence cannot
+prove nonmembership if the community was deactivated (`services/community-service/src/routes/communities.ts:388`).
+Offer check-again/discovery without inferring whether an earlier admission committed then changed. If refresh/read fails, keep
+`We couldn't confirm whether you joined` plus `Check membership again` and discovery/sign-in as appropriate.
+Do not retry the uncertain acceptance automatically. Refreshed JWTs contain at most 15 communities
+(`services/auth-service/src/routes/auth.ts:61-65`); token absence alone is never nonmembership proof.
+
+### Account choice and recovery states
+
+Decode session mode only for display/flow hints, never authorization. A token carrying
+`sessionMode:'demo_read_only'` is no real account for this page, even when expired: show registration
+and sign-in options. On real registration `setAuthSession` replaces demo state as today. A stale
+`demoContext` alone does not override a normal token (`apps/frontend/src/pages/demo.tsx:37-44`).
+For a non-demo stored session, show **`Continue as {name} ({email})`** and **`Use a different account`**
+before any acceptance. The latter calls `clearAuthSession`, clears local acceptance/arrival recovery
+state, invalidates pending operations and displays registration/sign-in choices. Never auto-consume an
+invitation using whichever account happens to be stored. Keep identity fixed across pending steps and
+disable account switches while a request is pending; ignore late responses after unmount/session change.
+
+Separate registration, acceptance, refresh and membership-read outcomes. Account-created wording is
+only for registration completed in this flow. Use the existing card with an accessible alert and
+disabled pending actions:
 
 ```text
 Your account is ready
@@ -162,53 +267,56 @@ This community is full. Your account is ready, but you haven't joined this commu
 [Explore communities]
 
 You joined the community
-We couldn't refresh your session. Refresh your sign-in to continue.
+We couldn't refresh your session. Try again to continue.
 [Try refreshing again]  [Sign in again]
 ```
 
 | Outcome | Recovery behavior |
 |---|---|
 | Registration refused | Existing form/error; no acceptance call, account-success claim or navigation. |
-| Acceptance 401 | `Your session has expired. Sign in again to continue.` Offer `/login`; no automatic registration, acceptance retry or arrival bond. Do not assume the client will refresh invitation requests. |
-| Acceptance 403 from auth guard | Show safe auth message and `/login` action. Demo copy: `This demo session is read-only. Sign in to use an invitation.` Never claim this session created an account. |
-| Known admission refusal | Show account-created text plus mapped reason. `Explore communities` explicitly navigates to `/communities?welcome=true`; no automatic redirect or arrival bond. |
+| Acceptance 401 | Refresh once then accept once; on persistent auth failure show `Your session has expired. Sign in again to continue.` Preserve invitation through sign-in; no bond on failure. |
+| Acceptance 403 from auth guard | No refresh/retry. Demo session shows registration/sign-in choices with `This demo session is read-only. Create an account or sign in to use an invitation.` Never claim demo created an account. |
+| Known admission refusal | Show mapped reason; account-created prefix only if registration completed in this flow. `Explore communities` explicitly navigates to `/communities?welcome=true`; no automatic redirect or arrival bond. |
 | Generic unavailable | Generic copy above plus ask-for-new-link guidance; no retry for that code. |
 | 409 `CONFLICT`, 503 `ADMISSION_RETRY`, 429 | Explicit `Try invitation again` plus discovery. For 429 disable retry until Retry-After seconds elapse (fallback 900 seconds); retries only call acceptance. |
-| Network failure or unexpected 500 during acceptance | Outcome is uncertain: `Your account is ready. We couldn't confirm whether you joined. Sign in again to check your communities.` Offer `/login` and discovery; no automatic acceptance retry, no assertion that admission rolled back. |
-| Acceptance success, refresh fails | Store acceptance result in component state; retries call `/auth/login` only, never accept/register. Keep credentials only in component memory; offer `/login` if retry unavailable. |
+| Network failure or unexpected 500 during acceptance | Outcome uncertain; refresh plus full membership read as above. No speculative bond or automatic acceptance retry. Account-created prefix only when applicable. |
+| Acceptance success, refresh fails | Retain confirmed result; retry `/auth/refresh` only. Missing/invalid refresh uses sign-in with preserved invitation. No password retention. |
 | Actual acceptance + refresh success | Existing invitation arrival context and `/welcome`, derived from confirmed response and fresh session. |
 | D1 already-member + refresh success | Open response `community_id`; no arrival bond. Refresh failure uses the same refresh-only recovery with `You're already a member` copy. |
 
 After account creation, repeated submits cannot call registration again. If an authenticated session
-exists on mount/reload, hide registration and show an explicit `Continue with this account` action
-to accept only after a successful preview; do not auto-accept. A failed preview still displays the
-safe unavailable message with sign-in/discovery actions. This is recovery via the existing session,
-not persistent storage of passwords or speculative acceptance receipts. A reload loses the local
-confirmed result; a used-code preview then cannot distinguish successful admission from other use.
-The member can sign in and inspect their communities; do not fabricate a bond or membership.
+exists on mount, require explicit account confirmation; demo is excluded. Confirmed real-session
+acceptance uses the normal refresh/welcome or D1 completion, without signup credentials. Failed preview
+shows the generic unavailable message and account/sign-in/discovery choices; never render registration
+as a retry of an account already created in this component.
 
-For existing-session continuation, confirmed acceptance/D1 shows `You joined the community` /
-`You're already a member` and `Sign in again to continue`, with a `/login` action only; it does not
-call `/auth/login` with absent credentials or create arrival context. Refresh retry and the automatic
-post-refresh welcome flow above apply to the freshly registered account while its credentials remain
-in component memory. Distinguish "account created in this flow" from "stored session exists" in state
-and copy. Invitation 401 deliberately bypasses automatic client refresh
-(`apps/frontend/src/lib/api.ts:111`, `:162`), so the explicit sign-in panel is required.
+Sign-in recovery links to `/login?returnTo=<encoded /invite/{code}>`. Update `login.tsx` to accept only
+a strictly local `/invite/<one encoded code segment>` return target after successful authentication;
+reject schemes, protocol-relative URLs, backslashes, control characters and any other destination.
+Keep the default `/dashboard` when no valid target exists. The current unconditional dashboard redirect
+(`apps/frontend/src/pages/login.tsx:39`) loses invitation context. Return to the invitation with no
+automatic acceptance; show/confirm the newly signed-in identity. A used preview after reload remains
+unavailable; do not persist/fabricate a receipt or bond to bypass preview. Retrying generic unavailable
+code needs a new link. No password or refresh token is stored in navigation parameters.
 
 ## User guide and doc updates
 
 - `docs/guides/joining-karmyq-guide.md`: invited path, copied-code whitespace, preserved issued links,
-  unavailable-link guidance, explicit post-signup recovery, uncertain outcomes and refresh-only retry.
+  unavailable-link guidance, explicit post-signup recovery, account choice/demo handling, uncertain
+  membership checks and refresh-only retry.
   Remove the automatic-discovery statement at line 40. Document the existence of rate limits without
   making a distributed guarantee.
 - `apps/frontend/src/lib/onboarding/workflows.ts`: Communities → Your arrival explains explicit refusal
   recovery and that account creation does not prove joining.
-- `services/social-graph-service/CONTEXT.md`: generation format/examples, lookup and public error matrix,
-  limits/diagnostics, BUG-111 moved to Recent Fixes after implementation and verification.
+- `services/social-graph-service/CONTEXT.md`: generation format/examples, catalog/rollback safety, preview
+  eligibility, public error matrix, limits/diagnostics and explicit full-code request-log exposure;
+  BUG-111 moved to Recent Fixes after implementation and verification. Explain the preview/IP bottleneck.
 - `services/registry.json`: the three invitation endpoint descriptions and social-graph notes.
-- `apps/frontend/CONTEXT.md`: recovery states and wrapper changes. Create
-  `apps/frontend/.claude/API_CHANGES.md` as the service-local workflow requires for frontend consumers;
-  that file is absent at the planning base, so it is a proposed new document.
+- `apps/frontend/CONTEXT.md`: recovery, token-only refresh, account choice and login-return contract.
+  Do not create `apps/frontend/.claude/API_CHANGES.md`: it is absent and has no reachable history; the
+  lone instruction in social-graph's old local README is treated as stale for this sprint. Keep the
+  consumer record in the existing canonical frontend CONTEXT. Maintainer may reconcile that old
+  instruction separately; no process-file change is bundled here.
 - Landing docs: author the guide/service sources above, then explicitly run `npm run generate-docs
   --workspace=apps/landing` and build. Commit relevant generated updates; discard only proven unrelated
   generated churn. No new nav slug is needed for the existing guide (`scripts/generate-docs.ts:320`).
@@ -220,15 +328,22 @@ and copy. Invitation 401 deliberately bypasses automatic client refresh
    names; exact name segments include `MIKECHEN`, `JOS`, and `MEMBER`. Version nibble is 4; suffix contains
    only uppercase hex. A repeated-generation uniqueness check is a smoke check, not an entropy proof.
 2. The migrated CHECK accepts old `KARMYQ-LEGACY-2026-Z9QX` and a new 32-hex suffix, rejects empty names,
-   wrong lengths and non-hex long suffixes. Upgrade/rerun preserves rows; regenerated fresh-init works.
+   wrong lengths and non-hex long suffixes. Upgrade/rerun preserves rows, handles stale parameter names,
+   and rolls back renamed/additional CHECKs, extra overloads, unsupported ACL and forced postcondition failure.
+   Actual deploy runner applies exactly one migration then zero. PR regeneration proves fresh-init/replay.
 3. Preview and acceptance trim ASCII/Unicode outer whitespace, preserve interior whitespace and case,
    and bind SQL parameters. Old and new codes both validate/accept; all refusal paths preserve DB state.
 4. Exact error matrix and internal diagnostic assertions pass; unknown errors stay opaque.
 5. Real middleware allows first 10/user then blocks 11th across IPs; permits up to 30/IP across users then
    blocks 31st; a different IP/user remains usable. Test success/failure counting, unauthenticated IP
    attempts, IPv6 normalization, expiry, and disable/multiplier controls with explicit test environment.
-6. UI tests cover every recovery row, no unsolicited navigation, retry payloads/call counts, delayed
-   double submit, existing sessions, refresh-only retries, and old/new successful arrival paths.
+6. UI/client tests cover every recovery row, bounded 401 retry, shared-flight refresh success/failure,
+   session-switch races (including old A request's delayed 401 after selecting B), no password retention,
+   demo-to-signup, explicit displayed-account choice,
+   login-return validation, delayed double submit, full available-membership reconciliation (including >15
+   memberships and a community deactivated after admission, with absence never proving nonmembership),
+   refresh-only retries, no speculative bond, and old/new successful arrival paths. Correct the stale
+   service integration invitation assertions or label their coverage limitations; do not claim CI runs that tier.
 7. New workspace tests start in `tests/tdd/`, run red, then promote explicitly to `tests/regression/`.
    Real DB cases use root `tests/integration/sprint-148-invitation-codes.integration.test.ts`, selected by CI.
 
@@ -236,9 +351,9 @@ and copy. Invitation 401 deliberately bypasses automatic client refresh
 
 1. Reuse `agent/codex/next-product`; planning only until Claude reviews this checkpoint. Keep one editor and a clean tree at role handoff.
 2. Preserve issued codes and the Sprint 145/147 admission transaction. New generation uses a full UUID-v4 suffix; legacy links retain their guessing risk.
-3. Add a new migration and regenerate `init.sql`; never hand-edit generated SQL or rewrite migration 009. A dedicated disposable DB requires maintainer authorization on this Windows host.
+3. Put migration DDL/catalog assertions in one DO block, with no file BEGIN/COMMIT. Drop/recreate the generator; fail closed on unknown catalog drift. Regenerate via Actions on Windows; only disposable-host upgrade rehearsal needs maintainer authorization.
 4. Trim outer whitespace only at both lookup boundaries. Keep case, interior text, bound SQL parameters and frontend URL encoding.
-5. Preview remains a validity oracle. Group unusable-code refusals at serialization; retain internal diagnostic reasons without logging bearer codes.
+5. Preview remains a validity oracle and checks live inviter/community eligibility. Group unusable-code refusals; distinguish invalid input internally. Remove explicit code logs but document that shared request logs still contain the preview code.
 6. Acceptance limits are 10/user and 30/IP per 15 minutes, process-local, using separate existing-factory instances before/after auth; preserve existing environment controls.
-7. Account creation, acceptance and refresh have separate outcomes. Never re-register during recovery, retry acceptance after an uncertain result automatically, or re-accept after confirmed success.
+7. Use shared-flight `/auth/refresh`, no retained password; refresh/retry acceptance once on 401 only. Demo may register; real accounts require explicit identity choice. Never re-register during recovery, retry uncertain acceptance automatically or re-accept confirmed success; reconcile membership without inventing a bond.
 8. Explicitly promote workspace TDD tests, run root real-DB integration cases, update source and landing docs, and complete all four quality gates before push. No version, ADR number, dependency lane, merge or deploy is allocated here.
