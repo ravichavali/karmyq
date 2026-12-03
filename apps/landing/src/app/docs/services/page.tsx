@@ -2,9 +2,9 @@ import Link from 'next/link';
 import servicesData from '@/data/docs/services.json';
 
 const criticalityColors: Record<string, string> = {
-  critical: 'bg-red-100 text-red-700',
-  important: 'bg-yellow-100 text-yellow-700',
-  optional: 'bg-gray-100 text-gray-600',
+  critical: 'bg-karmyq-orange-800 text-karmyq-orange-50',
+  important: 'bg-karmyq-orange-100 text-karmyq-orange-800',
+  optional: 'bg-karmyq-brown-100 text-karmyq-brown-800',
 };
 
 export default function ServicesPage() {
@@ -28,7 +28,7 @@ export default function ServicesPage() {
               <h2 className="text-lg font-serif font-semibold group-hover:text-karmyq-green-600 transition-colors">
                 {service.name.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())}
               </h2>
-              <span className="text-xs font-mono text-karmyq-brown-500">:{service.port}</span>
+              <span className="text-xs font-mono text-karmyq-brown-700">:{service.port}</span>
             </div>
             <div className="flex flex-wrap gap-2 mb-3">
               <span className={`text-xs px-2 py-0.5 rounded-full ${criticalityColors[service.criticality] || criticalityColors.optional}`}>
@@ -39,9 +39,9 @@ export default function ServicesPage() {
               </span>
             </div>
             {service.notes && (
-              <p className="text-sm text-karmyq-brown-600 line-clamp-2">{service.notes}</p>
+              <p className="text-sm text-karmyq-brown-700 line-clamp-2">{service.notes}</p>
             )}
-            <div className="mt-3 flex gap-4 text-xs text-karmyq-brown-500">
+            <div className="mt-3 flex gap-4 text-xs text-karmyq-brown-700">
               <span>{service.apis.length} APIs</span>
               <span>{service.dependencies.length} deps</span>
               <span>{service.infrastructure.length} infra</span>

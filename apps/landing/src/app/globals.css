@@ -248,7 +248,7 @@
   @apply bg-transparent p-0;
 }
 .docs-prose blockquote {
-  @apply border-l-4 border-karmyq-green-300 pl-4 italic text-karmyq-brown-600 my-4;
+  @apply border-l-4 border-karmyq-green-300 pl-4 italic text-karmyq-brown-700 my-4;
 }
 .docs-prose table {
   @apply w-full border-collapse mb-4;

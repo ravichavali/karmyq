@@ -12,7 +12,7 @@ function BuildStamp() {
     day: 'numeric',
   });
   return (
-    <div className="flex items-center gap-2 text-xs text-karmyq-brown-400 mb-6 pb-4 border-b border-karmyq-brown-100">
+    <div className="flex items-center gap-2 text-xs text-karmyq-brown-700 mb-6 pb-4 border-b border-karmyq-brown-100">
       <span>Docs</span>
       <span>·</span>
       <span className="font-mono">{buildData.commitSha}</span>

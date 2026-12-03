@@ -53,7 +53,7 @@ export default function ConceptsPage() {
                   {concept.title}
                 </p>
                 {concept.description && (
-                  <p className="text-xs text-karmyq-brown-500 mt-1 line-clamp-2">
+                  <p className="text-xs text-karmyq-brown-700 mt-1 line-clamp-2">
                     {concept.description}
                   </p>
                 )}

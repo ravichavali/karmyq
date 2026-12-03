@@ -65,7 +65,7 @@ export default async function ConceptPage({ params }: { params: Promise<{ slug: 
     <div>
       <Link
         href="/docs/concepts"
-        className="text-sm text-karmyq-brown-500 hover:text-karmyq-green-600 transition-colors mb-4 inline-flex items-center gap-1"
+        className="text-sm text-karmyq-brown-700 hover:text-karmyq-green-600 transition-colors mb-4 inline-flex items-center gap-1"
       >
         <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
           <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
