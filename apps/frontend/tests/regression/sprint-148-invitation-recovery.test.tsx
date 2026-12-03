@@ -238,3 +238,15 @@ it('a used preview stays generic and does not manufacture a receipt', async () =
   expect(screen.queryByText(/used by someone else/i)).not.toBeInTheDocument()
   expect(socialGraphService.acceptInvitationCode).not.toHaveBeenCalled()
 })
+it('requires the newly selected account to be displayed before a stale confirmation can consume', async () => {
+  setAuthSession({ token: token(), refreshToken: 'refresh-a', user: USER })
+  render(<InvitePage />)
+  const staleConfirmation = await screen.findByRole('button', { name: /continue as.*ines/i })
+  const other = { id: 'other-account', name: 'Other Person', email: 'other@example.com' }
+  const otherToken = `e30.${btoa(JSON.stringify({ userId: other.id, communities: [] }))}.sig`
+  setAuthSession({ token: otherToken, refreshToken: 'other-refresh', user: other })
+  fireEvent.click(staleConfirmation)
+  expect(socialGraphService.acceptInvitationCode).not.toHaveBeenCalled()
+  expect(await screen.findByRole('button', { name: /continue as.*other person.*other@example.com/i })).toBeInTheDocument()
+  expect(localStorage.getItem('refreshToken')).toBe('other-refresh')
+})

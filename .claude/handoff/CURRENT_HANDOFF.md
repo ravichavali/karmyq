@@ -10,7 +10,7 @@ clarifications were committed as `22375077`. Task 1's five workspace TDD files n
 RED against the unchanged product code (`8d58a2a3`). Task 2 migration `f923e3ba` passed SQL/rollback/
 rehearsal proof and Actions regeneration; artifact commit is `08c2f27b`. Task 3 is implemented/verified
 and its route tests are promoted (`97b5b536`). Task 4 quotas are implemented/verified and promoted;
-Task 5 frontend refresh/recovery is implemented and verified; docs/integration are next.
+Task 5 frontend refresh/recovery and Task 6 docs are implemented; Task 7 final DB rerun is pending.
 No PR is open.
 
 ## Ownership and base
@@ -33,7 +33,7 @@ No PR is open.
    [spec](../../docs/superpowers/specs/2026-12-02-sprint-148-invitation-codes-design.md),
    [plan](../../docs/superpowers/plans/2026-12-02-sprint-148-invitation-codes.md), this handoff and the source
    citations. Invoke `superpowers:executing-plans`; resume Task 2 after Task 1's expected-red checkpoint.
-   Tasks 1–5 are complete; resume Task 6. Maintainer authorized isolated throwaway DB work on the demo host for migration/root integration
+   Tasks 1–6 are complete; resume Task 7's recorded DB rerun, then whole-branch review/final gates. Maintainer authorized isolated throwaway DB work on the demo host for migration/root integration
    tests; live application DBs remain excluded. Required maintainer catalog evidence still gates merge.
 4. Bundle checkpoint `25cbf41e` into the Sprint 148 PR. Describe the bundle in Summary and include #659's maintainer
    dismissal in **Security dismissals**; do not open a standalone docs PR or push master for these records.
@@ -41,7 +41,7 @@ No PR is open.
    checks pass. Re-read open master alerts after the merge, confirm the analysis SHA, and verify the pipeline's
    conclusion, complete job count and Deploy to Demo after any maintainer dismissal/rerun.
 
-**Next unchecked task**: Task 6 source/landing joining docs, then Task 7 cross-workspace integration/contracts
+**Next unchecked task**: Task 7 final DB rerun, then Tasks 8–9 whole-branch review and final gates
 on this branch using `superpowers:executing-plans`. Technical review and frontend scope approval are complete.
 Checkpoint after at most three tasks and before a long suite/review; update task/status/SHA/evidence
 here, commit, and state what is pending. No disposable-host DB work without separate authorization.
@@ -56,7 +56,9 @@ here, commit, and state what is pending. No disposable-host DB work without sepa
 | Task 3 | Complete: trim-only boundaries, grouped outward errors with precise internal diagnostics, active community/inviter preview. Focused cold 113/113 GREEN; full service unit 12/12 and regression 349 passed/3 pre-existing todo across31 suites. Service tsc exit0. Sprint148 code tests explicitly promoted to regression; admission transaction unchanged |
 | Task 4 | Complete: separate pre-auth IP30/user10 quotas per15min; 10/10 cold HTTP/auth/real-store cases GREEN and promoted. Full service unit12/regression359 passed, 3 existing todo across32 regression suites; tsc exit0 |
 | Task 5 | Complete: shared-flight refresh, session-generation request binding, explicit account choice/recovery, safe login return/log cleanup. Focused cold94/94 GREEN; frontend tsc exit0; installed Chrome verified actual valid/unsafe hard redirects, no auto-consumption and account-switch reload. Three tests explicitly promoted to regression |
-| Tasks 6–9 | Pending: source/landing docs, integration expansion and final branch gates |
+| Task 6 | Complete `0a39d11d`: joining guide, arrival onboarding and generated landing docs. Explicit generation and static build exit0 |
+| Task 7 | In progress: contracts/BUG111 pending deploy, actual index preview/generation/acceptance SQL roundtrips. First full DB run155/156: S14824/24 and S14739/39 pass; S14592/93, one old race envelope assertion corrected, final rerun pending. Docs drift41/41 coldGREEN. Stale displayed-account confirmation reproduced RED→GREEN; final focused frontend49/49 |
+| Tasks 8–9 | Pending: whole-branch review, final types/full unit+regression/pre-commit and PR |
 
 TDD evidence at source `22375077` plus these new test files: direct `npx jest --runTestsByPath ...
 --runInBand --no-cache --json` for the two service and three frontend files. Both exit 1 as expected.

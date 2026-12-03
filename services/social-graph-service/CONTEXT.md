@@ -189,8 +189,8 @@ Generate an invitation code for a community the caller is an active member of ri
 {
   "success": true,
   "data": {
-    "code": "KARMYQ-MIKE-2024-A7B3",
-    "url": "http://localhost:3000/invite/KARMYQ-MIKE-2024-A7B3",
+    "code": "KARMYQ-MIKE-2026-00000000000040008000000000000001",
+    "url": "http://localhost:3000/invite/KARMYQ-MIKE-2026-00000000000040008000000000000001",
     "created_at": "2025-12-27T10:30:00Z",
     "expires_at": null
   }
@@ -233,7 +233,7 @@ Accept an invitation code for the verified caller (Sprint 145, BUG-106; approved
 
 **Request** (authenticated): `{ "invitation_code": "KARMYQ-MIKE-2024-A7B3" }`. A caller id that is not a UUID is 401
 `UNAUTHORIZED`; a code that is not a non-empty string is 400 `VALIDATION_ERROR` before any SQL. The code is looked up
-exactly as supplied.
+after trimming surrounding whitespace only; case and interior characters are unchanged.
 
 **Response** (actual admission): `{ inviter_id, community_id, accepted_at }`, where `accepted_at` is the stored
 acceptance timestamp. **D1, already-active invitee**: `{ inviter_id, community_id, accepted_at: null,
@@ -243,7 +243,11 @@ count are untouched.
 **Implementation**: [src/routes/invitations.ts](src/routes/invitations.ts) (validation and envelope) and
 [src/services/invitationAcceptance.ts](src/services/invitationAcceptance.ts) (the transaction).
 
-**One transaction on one checked-out client.** In order:
+**One transaction on one checked-out client.** The following are internal classifications, retained in
+operator diagnostics. At the HTTP boundary missing/used/self/other-invitee, missing/inactive community
+and inactive inviter all become 400 `INVITATION_UNAVAILABLE`, with the identical generic copy above.
+Blank/non-string input remains public 400 `VALIDATION_ERROR` (direct operation `INVITATION_INPUT_INVALID`).
+Capacity/restoration/conflict/transient outcomes remain distinct. In order:
 1. Lock the invitation `FOR UPDATE`. Missing → 404 `NOT_FOUND`. Already used, even by this caller → 400
    `INVITATION_ALREADY_USED` ("This invitation code has already been used"). The caller's own code → 400
    `VALIDATION_ERROR`, checked in code before D1, with the `no_self_invitation` CHECK as a backstop. Bound to another
@@ -692,12 +696,14 @@ Codes follow format: `KARMYQ-{NAME}-{YEAR}-{RANDOM}`
 - `KARMYQ`: Prefix
 - `MIKE`: Inviter's name (sanitized, alphanumeric only)
 - `2024`: Year
-- `A7B3`: Random 4-character suffix
+- `A7B3`: Preserved legacy four-character alphanumeric suffix. New codes use a full 32-character
+  uppercase hex UUID-v4 suffix, for example `KARMYQ-MIKE-2026-00000000000040008000000000000001`.
+- An empty ASCII-stripped name (including NULL/non-Latin/emoji-only input) becomes `MEMBER`.
 
 **Database Function**:
 ```sql
 SELECT auth.generate_invitation_code('Mike Chen', 2024);
--- Returns: KARMYQ-MIKECHEN-2024-A7B3
+-- Example: KARMYQ-MIKECHEN-2024-00000000000040008000000000000001
 ```
 
 **Collision handling** (Sprint 147): the route inserts with `ON CONFLICT (invitation_code) DO NOTHING`, and a
@@ -845,15 +851,17 @@ const path = await fetch(`/paths/${requesterId}`);
 
 ---
 
-### Auth Service
+### Frontend / Auth Service
 
 **Use Case**: Accept invitation code during signup
 
 **Flow**:
-1. User signs up with invitation code
-2. Auth Service calls `POST /invitations/accept`
-3. Social Graph Service links inviter → invitee
-4. User's `invited_by` field is set
+1. Frontend previews a usable code publicly and registers, or asks a real account to confirm identity.
+2. Frontend calls authenticated `POST /invitations/accept`; auth-service does not proxy acceptance.
+3. Social Graph Service atomically admits/consumes/attributes (`invited_by`) or refuses without writes.
+4. Frontend refreshes tokens through auth-service; confirmed admission proceeds to arrival, D1 opens the
+   community without a bond, refusal waits for explicit recovery. Lost responses use a full membership
+   read; neither absence from capped claims nor an inactive-community-filtered list proves nonmembership.
 
 ---
 
@@ -1075,6 +1083,17 @@ See [ADR-056](../../docs/adr/ADR-056-intrinsic-trust-decay.md) for full decision
 
 ## Recent Changes
 
+### Sprint 148: invitation code compatibility and recovery (2026-12-02, unreleased)
+- **FIX (BUG-111, pending deploy):** MEMBER fallback and full UUID-v4 suffix through the atomic
+  catalog-guarded migration; issued rows/history retained. Real SQL covers six name shapes, old/new
+  CHECKs, guard rollback and idempotence; route/DB proof covers non-Latin generation, preview,
+  Unicode outer whitespace, legacy acceptance and exact membership/attribution/stats/refusal snapshots.
+- Trim-only lookup, grouped public unusable-code errors, eligible public preview and per-process
+  acceptance quotas. Precise internal reasons and transaction admission invariants are retained.
+- Frontend explicit account choice, token-only refresh and uncertain-membership recovery are documented
+  in frontend CONTEXT and the joining guide. Successful public preview remains a validity oracle;
+  issued short codes retain guessing risk and shared preview request paths still expose full codes.
+
 ### Sprint 147: invitation generation requires locked live membership (2026-12-01, BUG-109)
 - **FIX (BUG-109, fixed; pending deploy)**: `POST /invitations/generate` minted a code for any community named by the
   header or JWT hint, with no membership check. It raised the caller's sent count there, and on a code collision
@@ -1207,8 +1226,6 @@ See [ADR-056](../../docs/adr/ADR-056-intrinsic-trust-decay.md) for full decision
 
 - No invitation code expiration
 - No dedicated generation quota beyond the existing standard limiter.
-- BUG-111 is fixed by the unreleased Sprint 148 generator migration; older deployments remain affected
-  until it runs. The migration preserves issued codes, whose short suffix guessing risk remains.
 - No detection of "invitation farms" (fake accounts)
 - Cache invalidation is time-based only (no manual purge)
 

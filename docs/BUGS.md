@@ -3035,7 +3035,7 @@ and Deploy to Demo (14/14 successful jobs).
 
 ---
 
-## BUG-111 · [2026-12-01] · open · pre-existing
+## BUG-111 · [2026-12-01] · fixed · pending deploy
 
 **A member whose name has no ASCII letters or digits can never generate an invitation code.** Found in the Sprint 147
 `/code-review`, confirmed against source. `auth.generate_invitation_code` builds the name segment with
@@ -3043,7 +3043,14 @@ and Deploy to Demo (14/14 successful jobs).
 name such as `李明` or `—` yields `KARMYQ--2026-XXXX`. The `invitation_code_format` CHECK requires
 `^KARMYQ-[A-Z0-9]+-...` (`init.sql:949`), so the INSERT raises 23514. That is not a retryable code, and
 `POST /invitations/generate` answers an opaque 500 `INTERNAL_ERROR` every time. The pre-Sprint-147 handler failed
-the same way. A fix needs a fallback name segment (for example `MEMBER`, or a prefix of the user id) in the SQL
-function, through a migration, or in the route. Sprint 147 does not change it.
+the same way. Sprint 147 did not change it.
+
+**Fixed in Sprint 148 (unreleased):** `20261202-invitation-code-hardening.sql` uses `MEMBER` when the
+ASCII-stripped segment is empty (including NULL), and a full uppercase UUID-v4 suffix. Its CHECK
+keeps issued four-character links valid, without rewriting history. Root SQL tests cover ASCII,
+mixed-script, non-Latin, emoji-only, empty and NULL names plus catalog drift rollback. The actual
+generation/preview/acceptance roundtrip for a non-Latin inviter and legacy links is covered in
+`tests/integration/sprint-148-invitation-codes.integration.test.ts`. Version/merge/deploy remain pending
+maintainer allocation and authorization; older deployments remain affected until migration runs.
 
 ---

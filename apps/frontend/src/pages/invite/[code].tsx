@@ -83,10 +83,19 @@ export default function InviteAcceptance() {
       && current?.id === identity.id && current.generation === identity.generation;
   }
 
+  function showChangedAccount(identity: SelectedAccount) {
+    setAccount(identity); setAccountCreated(false); setConfirmed(null); setRecovery('none'); setRetryAt(0);
+    sessionStorage.removeItem(ARRIVAL_KEY);
+    setError('The selected account changed. Confirm the account shown before continuing.');
+  }
+
   async function withAccount(action: (identity: SelectedAccount, operationCode: string) => Promise<void>) {
     if (busy.current) return;
     const identity = selectedAccount();
     if (!identity) { setRecovery('signin'); setError('Your session has expired. Sign in again to continue.'); return; }
+    if (identity.id !== account?.id || identity.generation !== account.generation) {
+      showChangedAccount(identity); return;
+    }
     busy.current = true; setLoading(true); setError('');
     try { await action(identity, invitationCode); }
     finally { busy.current = false; if (mounted.current) setLoading(false); }
@@ -191,6 +200,8 @@ export default function InviteAcceptance() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (busy.current || accountCreated || account) return;
+    const existing = selectedAccount();
+    if (existing) { showChangedAccount(existing); return; }
     setError('');
 
     if (formData.password !== formData.confirmPassword) {
@@ -329,7 +340,7 @@ export default function InviteAcceptance() {
             {recovery === 'uncertain' && <button disabled={loading}
               onClick={() => withAccount(checkMembership)} className="btn-primary w-full">Check membership again</button>}
             {recovery === 'member' && <button disabled={loading}
-              onClick={() => router.push(`/communities/${invitationInfo?.community_id}`)}
+              onClick={() => withAccount(async () => { router.push(`/communities/${invitationInfo?.community_id}`); })}
               className="btn-primary w-full">Open community</button>}
             {recovery !== 'none' && <div className="space-y-4 mt-4">
               <Link href={signInHref} className="block text-primary">Sign in again</Link>
