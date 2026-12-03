@@ -3035,7 +3035,7 @@ and Deploy to Demo (14/14 successful jobs).
 
 ---
 
-## BUG-111 · [2026-12-01] · fixed · pending deploy
+## BUG-111 · [2026-12-01] · fixed and deployed (Sprint 148, v11.121.0)
 
 **A member whose name has no ASCII letters or digits can never generate an invitation code.** Found in the Sprint 147
 `/code-review`, confirmed against source. `auth.generate_invitation_code` builds the name segment with
@@ -3045,13 +3045,20 @@ name such as `李明` or `—` yields `KARMYQ--2026-XXXX`. The `invitation_code_
 `POST /invitations/generate` answers an opaque 500 `INTERNAL_ERROR` every time. The pre-Sprint-147 handler failed
 the same way. Sprint 147 did not change it.
 
-**Fixed in Sprint 148 (unreleased):** `20261202-invitation-code-hardening.sql` uses `MEMBER` when the
+**Fixed in Sprint 148:** `20261202-invitation-code-hardening.sql` uses `MEMBER` when the
 ASCII-stripped segment is empty (including NULL), and a full uppercase UUID-v4 suffix. Its CHECK
 keeps issued four-character links valid, without rewriting history. Root SQL tests cover ASCII,
 mixed-script, non-Latin, emoji-only, empty and NULL names plus catalog drift rollback. The actual
 generation/preview/acceptance roundtrip for a non-Latin inviter and legacy links is covered in
-`tests/integration/sprint-148-invitation-codes.integration.test.ts`. Version/merge/deploy remain pending
-maintainer allocation and authorization; older deployments remain affected until migration runs.
+`tests/integration/sprint-148-invitation-codes.integration.test.ts`.
+
+**Deployed (2026-12-03, v11.121.0).** [PR #345](https://github.com/ravichavali/karmyq/pull/345) merged as
+`89f3595d`. [CI/CD run 47163456584](https://github.com/ravichavali/karmyq/actions/runs/47163456584), attempt 2,
+concluded success with all 14 jobs successful, including Deploy to Demo and its nine-service health sweep.
+The deploy log reports `20261202-invitation-code-hardening.sql applied successfully` (1 migration). An
+external preview probe of an unknown code returned the new 400 `INVITATION_UNAVAILABLE` envelope. No
+authenticated generation was run against the demo, so the non-Latin roundtrip is proven by the root
+integration test, not live.
 
 ---
 
@@ -3078,5 +3085,17 @@ confirmed-join wording does not cover this remaining state accurately.
 Proposed fix: `(confirmed || recovery === 'member') ? '/login' : signInHref`, plus a regression test
 for that state. This is recorded as a known low-severity limitation, not fixed or tested as resolved
 in this PR. The confirmed-acceptance refresh-state fix remains in place.
+
+---
+
+## BUG-114 · [2026-12-03] · open
+
+**CI deploys cannot roll back code.** The "Pre-deploy cleanup" step (`.github/workflows/ci.yml:448-449`) runs
+`git reset --hard origin/master` on the demo host before `scripts/deploy.sh:62` records `PREVIOUS_COMMIT`. So the
+rollback point is always the commit being deployed. The deploy log for `89f3595d` shows
+`Current commit: 89f3595d (rollback point)` at line 291 (CI/CD run 47163456584, attempt 2).
+`deploy.sh` has only one rollback, at `:157-161` on migration failure, and it checks out that same commit. A failed
+health check has no rollback path at all. `CLAUDE.md` ("rollback on failure") and `ci.yml:525` ("Auto-rollback
+capability") both claim auto-rollback.
 
 ---
