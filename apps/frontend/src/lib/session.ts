@@ -1,5 +1,22 @@
 import { decodeJwtPayload } from '@/lib/jwt'
 
+const GENERATION_KEY = 'karmyq_session_generation'
+function newGeneration(): string {
+  if (typeof crypto.randomUUID === 'function') return crypto.randomUUID()
+  return Array.from(crypto.getRandomValues(new Uint32Array(4)), value => value.toString(16).padStart(8, '0')).join('-')
+}
+
+/** Coordination only: token rotations preserve the login generation; account selection replaces it. */
+export function getAuthSessionGeneration(): string | null {
+  if (typeof window === 'undefined' || !localStorage.getItem('token')) return null
+  let generation = localStorage.getItem(GENERATION_KEY)
+  if (!generation) {
+    generation = newGeneration()
+    localStorage.setItem(GENERATION_KEY, generation)
+  }
+  return generation
+}
+
 export function persistMembershipToken(token: string): any | undefined {
   localStorage.setItem('token', token)
   try {
@@ -24,6 +41,7 @@ export function persistMembershipToken(token: string): any | undefined {
  * refreshToken so the read-only session expires (apps/frontend/CONTEXT.md).
  */
 export function setAuthSession(data: { token: string; refreshToken?: string; user: unknown }): void {
+  localStorage.setItem(GENERATION_KEY, newGeneration())
   localStorage.setItem('token', data.token)
   if (data.refreshToken) {
     localStorage.setItem('refreshToken', data.refreshToken)
@@ -40,6 +58,7 @@ export function setAuthSession(data: { token: string; refreshToken?: string; use
 
 /** Remove every trace of the session — logout, or stored auth state found missing/corrupt. */
 export function clearAuthSession(): void {
+  localStorage.removeItem(GENERATION_KEY)
   localStorage.removeItem('token')
   localStorage.removeItem('refreshToken')
   localStorage.removeItem('user')

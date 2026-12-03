@@ -68,7 +68,7 @@ export const WORKFLOWS: Record<string, WorkflowDef> = {
       },
       {
         title: 'Your arrival',
-        body: "Your first join lands on a welcome moment showing your first belonging graph — you on the ring of the community you just entered. Arrive through an invitation and you'll also see your invitation bond to the person who brought you in; it becomes trust when you help each other. One button takes you straight to the community's open asks.",
+        body: "Your first join lands on a welcome moment showing your first belonging graph — you on the ring of the community you just entered. Creating an account does not mean you've joined: an invitation can be refused, with a reason and explicit retry or discovery choices. If joining succeeds but your session needs refreshing, retry the refresh or sign in again. If the outcome is uncertain, check your membership before continuing. A confirmed invitation arrival shows your bond to the person who brought you in; it becomes trust when you help each other. One button takes you to the community's open asks.",
       },
       {
         title: 'Finding your way around',

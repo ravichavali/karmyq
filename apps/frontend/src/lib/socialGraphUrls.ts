@@ -4,5 +4,5 @@
 // alerts CodeQL raised on api.ts (Sprint 76, ADR-060). The host is always a
 // fixed NEXT_PUBLIC_* base URL, so this is hardening, not the SSRF fix itself.
 export function buildValidateInvitationUrl(baseUrl: string, invitationCode: string): string {
-  return `${baseUrl}/invitations/validate/${encodeURIComponent(invitationCode)}`;
+  return `${baseUrl}/invitations/validate/${encodeURIComponent(invitationCode.trim())}`;
 }

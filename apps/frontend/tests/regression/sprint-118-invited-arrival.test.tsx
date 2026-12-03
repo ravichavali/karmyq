@@ -21,6 +21,7 @@ const mockRouter = {
 jest.mock('next/router', () => ({ useRouter: () => mockRouter }))
 
 jest.mock('@/lib/api', () => ({
+  refreshAuthSession: jest.fn(),
   api: {
     post: jest.fn(),
     defaults: { headers: { common: {} } },
@@ -58,7 +59,8 @@ jest.mock('@/components/DiscoveryToggle', () => ({
   readDiscoveryMode: () => 'interests',
 }))
 
-const { api, communityService, reputationService, socialGraphService } = require('@/lib/api')
+const { api, communityService, reputationService, socialGraphService, refreshAuthSession } = require('@/lib/api')
+import { persistMembershipToken } from '../../src/lib/session'
 
 import InvitePage from '../../src/pages/invite/[code]'
 import RegisterPage from '../../src/pages/register'
@@ -67,6 +69,7 @@ import WelcomePage from '../../src/pages/welcome'
 import WelcomeModal from '../../src/components/WelcomeModal'
 
 const USER = { id: 'user-1', name: 'Nova New', email: 'nova@example.com' }
+const jwt = (communities: unknown[] = []) => `e30.${btoa(JSON.stringify({ userId: USER.id, communities }))}.sig`
 
 const INVITE_INFO = {
   inviter_name: 'Maria Reyes',
@@ -116,19 +119,16 @@ describe('invite landing (/invite/[code])', () => {
     api.post.mockImplementation((url: string) => {
       if (url === '/auth/register') {
         return Promise.resolve({
-          data: { token: 'tok.reg.1', refreshToken: 'refresh-1', user: USER },
-        })
-      }
-      if (url === '/auth/login') {
-        return Promise.resolve({
-          data: {
-            token: 'tok.fresh.2',
-            refreshToken: 'refresh-2',
-            user: { ...USER, communities: [{ id: 'comm-1', name: 'Berkeley Community Care', role: 'member' }] },
-          },
+          data: { token: jwt(), refreshToken: 'refresh-1', user: USER },
         })
       }
       return Promise.reject(new Error(`unexpected ${url}`))
+    })
+    refreshAuthSession.mockImplementation(async () => {
+      const communities = [{ id: 'comm-1', name: 'Berkeley Community Care', role: 'member' }]
+      const token = jwt(communities); persistMembershipToken(token)
+      localStorage.setItem('refreshToken', 'refresh-2')
+      return { token, userId: USER.id, communities }
     })
     socialGraphService.acceptInvitationCode.mockResolvedValue({
       data: { inviter_id: 'inviter-9', community_id: 'comm-1' },
@@ -148,7 +148,9 @@ describe('invite landing (/invite/[code])', () => {
     expect(socialGraphService.acceptInvitationCode).toHaveBeenCalledWith('KARMYQ-CODE-1')
 
     // registration side effects (note 7): token, refreshToken, user stored; demoContext cleared
-    expect(localStorage.getItem('token')).toBe('tok.fresh.2')
+    expect(JSON.parse(localStorage.getItem('user')!).communities[0].id).toBe('comm-1')
+    expect(api.post).toHaveBeenCalledTimes(1)
+    expect(refreshAuthSession).toHaveBeenCalledTimes(1)
     expect(localStorage.getItem('refreshToken')).toBeTruthy()
     expect(JSON.parse(localStorage.getItem('user') || '{}').id).toBe(USER.id)
     expect(localStorage.getItem('demoContext')).toBeNull()

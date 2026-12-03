@@ -21,6 +21,7 @@ import type { PoolClient } from 'pg';
 import { pool } from '../config/database';
 import { logger } from '../config/logger';
 import { getLiveRole } from '../database/liveRole';
+import { normalizeInvitationCode, INVITATION_INPUT_MESSAGE } from './invitationCode';
 
 export type InvitationAcceptance =
   | { inviter_id: string; community_id: string; accepted_at: Date }
@@ -202,12 +203,14 @@ function toAcceptanceError(error: unknown): unknown {
  * No automatic retry: a retryable failure surfaces as 503 ADMISSION_RETRY for the caller to resend.
  */
 export async function acceptInvitation(input: { userId: string; invitationCode: string }): Promise<InvitationAcceptance> {
+  const invitationCode = normalizeInvitationCode(input.invitationCode);
+  if (!invitationCode) throw refuse(400, 'INVITATION_INPUT_INVALID', INVITATION_INPUT_MESSAGE);
   const userId = input.userId.toLowerCase();
   const client = await pool.connect();
   let outcome: InvitationAcceptance;
   try {
     await client.query('BEGIN');
-    outcome = await admit(client, userId, input.invitationCode);
+    outcome = await admit(client, userId, invitationCode);
     await client.query('COMMIT');
   } catch (error) {
     const rollbackError = await client.query('ROLLBACK').then(() => undefined, (failure: Error) => failure);
