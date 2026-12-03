@@ -38,12 +38,19 @@ const unavailable = 'This invitation cannot be used. Ask the person who invited 
  * the bond is provenance from the funnel, never a manufactured trust edge.
  */
 export default function InviteAcceptance() {
+  const { code } = useRouter().query;
+  const normalized = code === undefined ? null : typeof code === 'string' ? code.trim() : '';
+  return <InvitationFlow key={normalized ?? 'pending'} code={normalized} />;
+}
+
+function InvitationFlow({ code }: { code: string | null }) {
   const router = useRouter();
-  const { code } = router.query;
 
   const [invitationInfo, setInvitationInfo] = useState<InvitationInfo | null>(null);
   const [validating, setValidating] = useState(true);
   const [validationError, setValidationError] = useState('');
+  const [previewRetryable, setPreviewRetryable] = useState(false);
+  const [previewAttempt, setPreviewAttempt] = useState(0);
 
   const [formData, setFormData] = useState({
     name: '',
@@ -103,7 +110,7 @@ export default function InviteAcceptance() {
 
   async function finishAdmission(result: AcceptedInvitation, identity: SelectedAccount, operationCode: string) {
     try {
-      const fresh = await refreshAuthSession();
+      const fresh = await refreshAuthSession({ afterPending: true });
       if (!isCurrent(identity, operationCode) || fresh.userId !== identity.id) return;
       if (result.already_member) {
         router.push(`/communities/${result.community_id}`);
@@ -176,18 +183,30 @@ export default function InviteAcceptance() {
 
   // Validate invitation code on mount
   useEffect(() => {
-    if (!invitationCode) return;
+    if (code === null) return; // Pages Router has not supplied its route parameter yet.
+    if (!invitationCode) { setValidationError(unavailable); setValidating(false); return; }
     let cancelled = false;
 
     async function validateCode() {
       setValidating(true);
       setValidationError('');
+      setPreviewRetryable(false);
 
       try {
         const response = await socialGraphService.validateInvitationCode(invitationCode);
-        if (!cancelled) setInvitationInfo(response.data.data);
+        if (!cancelled) { setInvitationInfo(response.data.data); setRetryAt(0); }
       } catch (err: any) {
-        if (!cancelled) setValidationError(unavailable);
+        if (!cancelled) {
+          const status = err.response?.status;
+          const transient = !status || status === 429 || status >= 500;
+          setPreviewRetryable(transient);
+          setValidationError(status === 429 ? 'Too many invitation previews. Please wait before trying this link again.'
+            : transient ? "We couldn't check this invitation. Try this link again." : unavailable);
+          if (status === 429) {
+            const seconds = Number(err.response?.headers?.['retry-after']);
+            setNow(Date.now()); setRetryAt(Date.now() + (Number.isFinite(seconds) && seconds > 0 ? seconds : 900) * 1000);
+          } else setRetryAt(0);
+        }
       } finally {
         if (!cancelled) setValidating(false);
       }
@@ -195,7 +214,7 @@ export default function InviteAcceptance() {
 
     validateCode();
     return () => { cancelled = true; };
-  }, [invitationCode]);
+  }, [code, invitationCode, previewAttempt]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -279,8 +298,10 @@ export default function InviteAcceptance() {
               <svg className="w-16 h-16 text-error mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
               </svg>
-              <h1 className="text-2xl font-bold text-text mb-2">Invalid Invitation</h1>
+              <h1 className="text-2xl font-bold text-text mb-2">{previewRetryable ? 'Unable to check invitation' : 'Invalid Invitation'}</h1>
               <p className="text-text-muted mb-6">{validationError}</p>
+              {previewRetryable && <button disabled={now < retryAt} onClick={() => setPreviewAttempt(value => value + 1)}
+                className="btn-primary block mx-auto mb-4">Try this link again</button>}
               <Link href={signInHref} className="text-primary hover:underline">Sign in</Link>
               <button onClick={() => router.push('/communities?welcome=true')} className="block mx-auto mt-4 text-primary">Explore communities</button>
             </div>

@@ -10,10 +10,10 @@ const clientAdapters: Array<{ value: any; original: any }> = []
 const A = { id: 'account-a', name: 'Account A', email: 'a@example.com', communities: [] }
 const B = { ...A, id: 'account-b', email: 'b@example.com' }
 const jwt = (id: string, communities: any[] = [], sessionMode?: string) => `e30.${btoa(JSON.stringify({ userId: id, communities, sessionMode }))}.sig`
-const refresh = () => {
+const refresh = (options?: { afterPending: boolean }) => {
   const fn = (client as any).refreshAuthSession
   expect(typeof fn).toBe('function') // Behavioral entry-point red, never an unresolved import.
-  return fn() as Promise<any>
+  return fn(options) as Promise<any>
 }
 function reply(call: Call, status: number, data: any) {
   const response = { status, statusText: String(status), data, headers: {}, config: call.config }
@@ -29,7 +29,7 @@ beforeAll(() => {
     }
   }
 })
-beforeEach(() => { calls.length = 0; localStorage.clear(); session.setAuthSession({ token: jwt(A.id), refreshToken: 'refresh-a', user: A }) })
+beforeEach(() => { calls.length = 0; history.replaceState({}, '', '/'); localStorage.clear(); session.setAuthSession({ token: jwt(A.id), refreshToken: 'refresh-a', user: A }) })
 afterAll(() => { axios.defaults.adapter = adapter; for (const { value, original } of clientAdapters) value.defaults.adapter = original })
 
 it('rotates both tokens and derives community display state without a user object in the response', async () => {
@@ -141,3 +141,44 @@ it.each([{}, { token: 'invalid', refreshToken: 'r2' }, { token: jwt(A.id), refre
     await waitFor(() => expect(calls).toHaveLength(1)); reply(calls[0], 200, data)
     expect(await pending).toBeInstanceOf(Error); expect({ ...localStorage }).toEqual(before)
   })
+it.each([
+  ['provider', client.api, '/providers/me'],
+  ['membership read', client.communityApi, '/communities/my/communities'],
+])('preserves invitation recovery when a %s 401 shares a failed explicit refresh', async (_name, http, url) => {
+  history.replaceState({}, '', '/invite/KARMYQ-S148-2026-Z9QX')
+  const original = (http as typeof client.api).get(url as string).catch(error => error)
+  await waitFor(() => expect(calls).toHaveLength(1))
+  const explicit = refresh().catch(error => error)
+  await waitFor(() => expect(calls).toHaveLength(2))
+  reply(calls[0], 401, { error: 'UNAUTHORIZED' })
+  await Promise.resolve(); reply(calls[1], 401, { error: 'UNAUTHORIZED' })
+  expect(await explicit).toBeInstanceOf(Error); expect(await original).toBeInstanceOf(Error)
+  expect(calls).toHaveLength(2)
+  expect(localStorage.getItem('refreshToken')).toBe('refresh-a')
+  expect(window.location.pathname).toBe('/invite/KARMYQ-S148-2026-Z9QX')
+})
+it('retains default logout after an automatic refresh failure outside invitation routes', async () => {
+  const diagnostic = jest.spyOn(console, 'error').mockImplementation(() => {})
+  try {
+    const original = client.api.get('/ordinary-request').catch(error => error)
+    await waitFor(() => expect(calls).toHaveLength(1)); reply(calls[0], 401, { error: 'UNAUTHORIZED' })
+    await waitFor(() => expect(calls).toHaveLength(2)); reply(calls[1], 401, { error: 'UNAUTHORIZED' })
+    expect(await original).toBeInstanceOf(Error)
+    expect(localStorage.getItem('token')).toBeNull(); expect(localStorage.getItem('refreshToken')).toBeNull()
+    expect(calls).toHaveLength(2)
+  } finally { diagnostic.mockRestore() }
+})
+it('starts a post-admission rotation after an older shared refresh finishes', async () => {
+  const older = refresh()
+  await waitFor(() => expect(calls).toHaveLength(1))
+  let finished = false
+  const afterAdmission = refresh({ afterPending: true }).then(value => { finished = true; return value })
+  reply(calls[0], 200, { token: jwt(A.id), refreshToken: 'rotated-before-admission' })
+  await older
+  await waitFor(() => expect(calls).toHaveLength(2))
+  expect(finished).toBe(false)
+  expect(JSON.parse(String(calls[1].config.data))).toEqual({ refreshToken: 'rotated-before-admission' })
+  const communities = [{ id: 'new-community', name: 'New community', role: 'member' }]
+  reply(calls[1], 200, { token: jwt(A.id, communities), refreshToken: 'rotated-after-admission' })
+  expect((await afterAdmission).communities).toEqual(communities)
+})

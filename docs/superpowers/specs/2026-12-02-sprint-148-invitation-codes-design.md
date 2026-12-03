@@ -256,7 +256,11 @@ refresh token twice. Persist both returned tokens and rebuild the existing user'
 state via `persistMembershipToken`; refresh has no `user` object, so do not call `setAuthSession` with
 missing user data. Validate response/token identity before storing; an account/session switch while
 refresh is pending must discard that old result. The helper has no hard redirect; callers choose recovery.
-The automatic interceptor's failure clear/redirect is also guarded by captured session identity so an
+Confirmed admission uses optional `{afterPending:true}`: if a flight already exists, await it then
+start/join a new rotation with its rotated token. Its membership read must start after admission;
+an older provider flight can contain pre-admission claims. Failed automatic refresh on an invite
+route rejects without clearing/navigation so explicit invitation recovery survives provider/read errors.
+The automatic interceptor's failure clear/redirect on other routes is guarded by captured session identity so an
 old request cannot log out a newer account. Preserve other interceptor behavior and response unwrapping
 for retried ordinary requests. Remove existing login auth-response debug logs that print tokens or
 password-bearing request configuration (`apps/frontend/src/pages/login.tsx:23-26`); test secret omission.
@@ -331,8 +335,11 @@ We couldn't refresh your session. Try again to continue.
 
 After account creation, repeated submits cannot call registration again. If an authenticated session
 exists on mount, require explicit account confirmation; demo is excluded. Confirmed real-session
-acceptance uses the normal refresh/welcome or D1 completion, without signup credentials. Failed preview
-shows the generic unavailable message and account/sign-in/discovery choices; never render registration
+acceptance uses the normal refresh/welcome or D1 completion, without signup credentials. Key the flow
+by normalized code so route changes discard receipts/recovery and require fresh confirmation.
+Unavailable preview shows generic copy and sign-in/discovery choices; network/5xx previews offer
+retry of the same link, and preview429 honors Retry-After (900-second fallback). Transient failures
+must not imply an unusable code or advise replacement. Never render registration
 as a retry of an account already created in this component.
 
 Sign-in recovery links to `/login?returnTo=<encoded /invite/{code}>`. Update `login.tsx` to accept only

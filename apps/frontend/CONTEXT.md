@@ -751,6 +751,9 @@ read the full `getMyCommunities` list, offer the community if present without a 
 unconfirmed (inactive communities are filtered too). JWT community claims are capped at 15 and cannot
 prove absence. Quota retries honor Retry-After seconds, default 900; conflict/transient retries never
 register again. Missing/invalid refresh offers invitation-preserving sign-in.
+Preview 429 waits for Retry-After (900-second fallback) and offers retry of the same link; network/5xx
+preview failures are retryable and never claim the code is unusable. Recovery/receipts are remounted
+per normalized code, so navigation to another invitation requires fresh account confirmation.
 
 Real accounts explicitly confirm `Continue as {name} ({email})`. Demo-mode JWTs, including expired
 ones, get registration/sign-in. Stale demoContext alone does not override a real token. Switching
@@ -762,6 +765,10 @@ one, refresh preserves it. This marker coordinates requests; it grants no author
 `refreshAuthSession` and ordinary automatic 401 recovery share one raw-axios refresh flight per
 selected login, validate returned identity/shape before writes, and persist both rotated tokens plus
 community display fields. Late responses cannot replay or clear a newer login, even for the same user.
+Confirmed admission calls `refreshAuthSession({afterPending:true})`: await any older flight, then rotate
+again using its rotated token so a pre-admission membership snapshot cannot complete arrival. On invite
+routes automatic refresh failures propagate to explicit recovery without clearing or hard-navigation,
+including globally mounted providers and membership reads. Other routes keep default logout behavior.
 Ordinary replay errors preserve the refreshed session. Optional endpoints retain their bypass;
 login/register/refresh and demo reads never trigger automatic refresh/logout. Login accepts returnTo
 only for local `/invite/<one encoded segment>`, otherwise dashboard; successful login hard-navigates

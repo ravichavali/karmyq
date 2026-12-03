@@ -1,6 +1,6 @@
 # Sprint 148 planning — invitation codes
 
-**Date**: 2026-12-02
+**Date**: 2026-12-03
 **Status**: Sprint 147 shipped **v11.120.0** via PR #344 (`d00212f8`); its post-merge records are on this
 branch to ride with the Sprint 148 invitation-code PR. Checkpoint `25cbf41e` was reviewed read-only
 and approved by Claude (maintainer report, 2026-12-02). Claude reviewed planning checkpoint `e5417116`
@@ -10,7 +10,8 @@ clarifications were committed as `22375077`. Task 1's five workspace TDD files n
 RED against the unchanged product code (`8d58a2a3`). Task 2 migration `f923e3ba` passed SQL/rollback/
 rehearsal proof and Actions regeneration; artifact commit is `08c2f27b`. Task 3 is implemented/verified
 and its route tests are promoted (`97b5b536`). Task 4 quotas are implemented/verified and promoted;
-Task 5 frontend refresh/recovery and Task 6 docs are implemented; Task 7 final DB rerun is pending.
+Tasks 1–7 are verified. Fresh whole-branch review found four important frontend recovery defects;
+all four now have failing-first regressions and focused green fixes. Final whole-suite gates and PR remain.
 No PR is open.
 
 ## Ownership and base
@@ -32,8 +33,8 @@ No PR is open.
 3. **Codex execution:** open the approved/clarified
    [spec](../../docs/superpowers/specs/2026-12-02-sprint-148-invitation-codes-design.md),
    [plan](../../docs/superpowers/plans/2026-12-02-sprint-148-invitation-codes.md), this handoff and the source
-   citations. Invoke `superpowers:executing-plans`; resume Task 2 after Task 1's expected-red checkpoint.
-   Tasks 1–6 are complete; resume Task 7's recorded DB rerun, then whole-branch review/final gates. Maintainer authorized isolated throwaway DB work on the demo host for migration/root integration
+   citations. Invoke `superpowers:executing-plans`; Tasks 1–8 implementation/review are complete;
+   resume Task 9 final verification/publication. Maintainer authorized isolated throwaway DB work on the demo host for migration/root integration
    tests; live application DBs remain excluded. Required maintainer catalog evidence still gates merge.
 4. Bundle checkpoint `25cbf41e` into the Sprint 148 PR. Describe the bundle in Summary and include #659's maintainer
    dismissal in **Security dismissals**; do not open a standalone docs PR or push master for these records.
@@ -41,7 +42,7 @@ No PR is open.
    checks pass. Re-read open master alerts after the merge, confirm the analysis SHA, and verify the pipeline's
    conclusion, complete job count and Deploy to Demo after any maintainer dismissal/rerun.
 
-**Next unchecked task**: Task 7 final DB rerun, then Tasks 8–9 whole-branch review and final gates
+**Next unchecked task**: Task 9 final whole-suite verification, normal push, process review and PR
 on this branch using `superpowers:executing-plans`. Technical review and frontend scope approval are complete.
 Checkpoint after at most three tasks and before a long suite/review; update task/status/SHA/evidence
 here, commit, and state what is pending. No disposable-host DB work without separate authorization.
@@ -57,8 +58,9 @@ here, commit, and state what is pending. No disposable-host DB work without sepa
 | Task 4 | Complete: separate pre-auth IP30/user10 quotas per15min; 10/10 cold HTTP/auth/real-store cases GREEN and promoted. Full service unit12/regression359 passed, 3 existing todo across32 regression suites; tsc exit0 |
 | Task 5 | Complete: shared-flight refresh, session-generation request binding, explicit account choice/recovery, safe login return/log cleanup. Focused cold94/94 GREEN; frontend tsc exit0; installed Chrome verified actual valid/unsafe hard redirects, no auto-consumption and account-switch reload. Three tests explicitly promoted to regression |
 | Task 6 | Complete `0a39d11d`: joining guide, arrival onboarding and generated landing docs. Explicit generation and static build exit0 |
-| Task 7 | In progress: contracts/BUG111 pending deploy, actual index preview/generation/acceptance SQL roundtrips. First full DB run155/156: S14824/24 and S14739/39 pass; S14592/93, one old race envelope assertion corrected, final rerun pending. Docs drift41/41 coldGREEN. Stale displayed-account confirmation reproduced RED→GREEN; final focused frontend49/49 |
-| Tasks 8–9 | Pending: whole-branch review, final types/full unit+regression/pre-commit and PR |
+| Task 7 | Complete `72d64373`: cold **156/156** root DB across S14593/S14739/S14824, exit0; docs drift41/41. Real JWT/SQL/triggers plus local HTTP fixture routes (queue delivery stubbed); unrelated S148 index routers stubbed for pre-existing root strict-null diagnostics. No live DB/compose event-delivery/RLS-isolation claim |
+| Task 8 | Fresh whole-branch code/security review complete on72d64373: no critical, four Important confirmed RED→GREEN in one fix pass; full suite belongs to Task9. Focused107/107, expanded invitation/refresh53/53 coldGREEN. Simplify: no further cleanup identified. One deferred minor: repeated same-name/year uniqueness smoke sample |
+| Task 9 | Pending final types/full unit+regression/pre-commit, normal pre-push, one process-reviewer and product PR. No merge/deploy/version authorization |
 
 TDD evidence at source `22375077` plus these new test files: direct `npx jest --runTestsByPath ...
 --runInBand --no-cache --json` for the two service and three frontend files. Both exit 1 as expected.
@@ -336,3 +338,22 @@ session/recovery to remount identity-caching providers. A new real-transport rep
 an erroneous refresh-catch logout; catch now covers refresh only and preserves replay failures/session.
 Logs in ignored plan workspace: frontend-task5.json/log, frontend-types.log, login-browser.log and
 replay-red.log. No full-monorepo or CI-green claim at this checkpoint.
+
+## Final review response — 2026-12-03
+
+Fresh read-only review on `72d64373` confirmed four Important findings: background401 could discard
+invitation recovery; changing codes retained an old receipt (blank input also spun forever); preview
+429/offline/5xx incorrectly advised a new link; an older pending refresh could complete admission
+with pre-commit claims. Real transport/rendered cases demonstrated RED (8 failed/43 passed), then
+all four fixes passed the seven-file cold107 suite and expanded invitation/refresh53 suite. The
+normal default logout outside invite remains tested. Key flow by normalized code; preview transient
+retry respects wait; invite refresh errors preserve explicit recovery; confirmed admission uses
+`refreshAuthSession({afterPending:true})` to await any older flight then read memberships anew.
+Spec/plan/guide/frontend CONTEXT and generated guide reflect these narrow clarifications.
+
+Review dispositions: retained preview oracle/legacy guessing/full-code shared logs/process-local
+quotas are approved residuals. Cross-tab rotation coordination stays deferred (same-tab flight only).
+Live catalog and independent generated-init equality remain merge/hosted gates; historical Sprint147
+release evidence is the supplied approved checkpoint, not a new live audit. Minor deferred: repeated
+same-name/year UUID uniqueness sample (format/version/variant and actual entropy function are covered).
+Task9 must obtain complete clean-HEAD unit/regression evidence; focused results do not substitute.

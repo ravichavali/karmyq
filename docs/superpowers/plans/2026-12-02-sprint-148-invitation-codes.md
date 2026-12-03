@@ -274,7 +274,7 @@ Read the actual library store behavior when testing timers; do not replace it wi
 
 **Files:** Modify invite/login pages, API wrappers/URL builder and affected frontend tests.
 **Interfaces:** Preserve invitation wrapper signatures and existing session helpers. Add
-`refreshAuthSession(): Promise<{token:string; userId:string; communities:Array<{id:string; name:string; role:string | null}>}>`
+`refreshAuthSession(options?: {afterPending?:boolean}): Promise<{token:string; userId:string; communities:Array<{id:string; name:string; role:string | null}>}>`
 to `api.ts`; it persists rotated tokens and updates stored user communities but never hard-navigates.
 Add `getAuthSessionGeneration(): string | null` in `session.ts`, with the exact marker lifecycle in the spec.
 
@@ -321,6 +321,9 @@ Add `getAuthSessionGeneration(): string | null` in `session.ts`, with the exact 
   refresh-token or password values on login/refresh success/failure. Do not log raw HTTP error objects.
 - [ ] Retain actual-success welcome and D1 community navigation after refresh. Exercise failed refresh
   followed by successful retry for both; assert token/session/arrival effects and exact request counts.
+  Final review clarification: confirmed admission uses `afterPending:true` so pre-admission provider
+  refresh claims cannot complete arrival. Failed automatic refresh on invite preserves explicit recovery.
+  Remount flow by normalized code; transient/429 preview failures retry the same link (quota delay applies).
 - [ ] Run new and prior invite/session tests; explicitly promote all three frontend TDD files and commit.
 
 Verification: from frontend, direct Jest `--runTestsByPath` on the three new files at their current tier,

@@ -34,11 +34,18 @@ function refreshError(code: 'AUTH_SESSION_CHANGED' | 'AUTH_REFRESH_REQUIRED' | '
 }
 
 /** One refresh rotation per selected login, shared with automatic 401 handling. No navigation here. */
-export function refreshAuthSession(): Promise<RefreshedSession> {
+export function refreshAuthSession(options: { afterPending?: boolean } = {}): Promise<RefreshedSession> {
   const identity = currentIdentity()
   const storedRefreshToken = typeof window !== 'undefined' ? localStorage.getItem('refreshToken') : null
   if (!identity || identity.demo || !storedRefreshToken) return Promise.reject(refreshError('AUTH_REFRESH_REQUIRED'))
-  if (refreshFlight && sameIdentity(refreshFlight.identity, identity)) return refreshFlight.promise
+  if (refreshFlight && sameIdentity(refreshFlight.identity, identity)) {
+    if (!options.afterPending) return refreshFlight.promise
+    // Admission may commit after this flight read its memberships. Rotate again after it settles.
+    return refreshFlight.promise.then(() => {
+      if (!sameIdentity(identity, currentIdentity())) throw refreshError('AUTH_SESSION_CHANGED')
+      return refreshAuthSession()
+    })
+  }
 
   const promise = (async () => {
     const stored = localStorage.getItem('user')
@@ -174,7 +181,8 @@ const errorInterceptor = async (error: any) => {
     try {
       refreshed = await refreshAuthSession()
     } catch {
-      if (sameIdentity(originalIdentity, currentIdentity())) {
+      // Invite owns explicit recovery, including failures shared with globally mounted providers.
+      if (sameIdentity(originalIdentity, currentIdentity()) && !window.location.pathname.startsWith('/invite/')) {
         clearAuthSession()
         window.location.href = '/login'
       }

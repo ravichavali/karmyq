@@ -66,6 +66,8 @@ Invitation attempts are limited. Preview allows 10 attempts per shared IP addres
 acceptance allows 30 per IP and 10 per account over that period, including failed attempts. Preview
 can therefore be the tighter limit on a shared network. Wait until the retry action is available;
 it uses the server's wait time or a 15-minute fallback. These limits apply per service process.
+If preview is throttled or temporarily offline, **Try this link again** checks the same invitation;
+that interruption does not mean you need a new link.
 
 ### Pending requests, private communities and existing members
 
