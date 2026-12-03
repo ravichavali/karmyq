@@ -63,7 +63,7 @@ rebase or force-push; merge `origin/master` in if it moves.
 | `scripts/adr-trim-audit.js` | Before/after decision-identifier audit (local review aid) |
 | `tests/unit/sprint-149-readability-check.test.ts` | Detector fixtures; CLI exit 0 |
 | `tests/unit/sprint-149-adr-trim-audit.test.ts` | Audit fixtures (real-source excerpts) + live tripwire |
-| `tests/unit/fixtures/sprint-149-adr-trim-audit/*.md` | Verbatim excerpts at `d800110c` from ADR-081, ADR-103, ADR-055, ADR-018 |
+| `tests/unit/fixtures/sprint-149-adr-trim-audit/*.md` | Verbatim excerpts at `d800110c` from ADR-081, ADR-103, ADR-055, ADR-030, ADR-018, plus two synthetic fixtures (inline `§N` + alternatives; sibling sections each numbering from 1) |
 | `scripts/lib/deploy-rollback-point.sh` | `read_rollback_point` (BUG-114) |
 | `tests/regression/sprint-149-deploy-rollback-point.test.ts` | Sandbox proof using the real `ci.yml` heredoc |
 | `docs/superpowers/plans/2026-12-03-sprint-149-adr-rewrite-ledger.md` | Per-ADR rewrite evidence (PR A and PR B) |
@@ -260,6 +260,16 @@ cd apps/landing && npx jest tests/tdd/sprint-149-adr-format-gate.test.ts
 cd apps/landing && npx jest tests/tdd/sprint-149-adr-format-gate.test.ts && cd ../../tests && npx jest regression/doc-context-drift-gate.test.ts
 npm run docs:readability -- docs/adr/ADR-107-plain-language-decision-records.md   # after Task 8; skip now
 ```
+
+  **Renderer under Jest, on this Windows box.** Planning ran the renderer only in a plain `node` child
+  (2026-12-03). Running it from inside Jest is **unverified**. The first gate run above is that proof. Before
+  calling Task 2 done, confirm and record in the handoff's Task status row that:
+  - the suite's `spawnSync` returned status 0 with non-empty JSON holding one HTML string per fixture id;
+  - the tilde-fence, indented-code, pipeless-table and setext fixtures each failed with their `<pre>`, `<table>` or
+    `<h2>` violation. That shows the HTML came from the renderer, not an empty fallback.
+
+  CI's Linux run of the same suite is the second host. If the child fails under Jest (path quoting, stdin, an ESM
+  resolution difference), stop and report it. Do not swap in a line-regex fallback, which Critical note 21 rules out.
 
 ---
 
@@ -473,26 +483,41 @@ cd apps/landing && npx jest tests/tdd/sprint-149-docs-contrast.test.ts
   - `ADR-081` — its `### D1 —` … `### D6 —` decision headings (`ADR-081:63,77,84,103,121,145`);
   - `ADR-103` — `### 1.` … `### 3.` headings under `## Decision` (`ADR-103:35,48,65`), which other docs cite as
     `§1`/`§2`;
-  - `ADR-055` — two amendment sections under `## Context` (`### Sprint 142 amendment …`, `### Sprint 143
-    amendment …`, `ADR-055:14,46`) plus the numbered `### 1.`–`### 4.` under `## Decision` (`:85-103`): several
-    decision sections, each numbering from 1;
+  - `ADR-055` — two amendment headings under `## Context` (`### Sprint 142 amendment …`, `### Sprint 143
+    amendment …`, `ADR-055:14,46`) plus the numbered `### 1.`–`### 4.` under `## Decision` (`:85-103`). It covers
+    amendment headings alongside numbered decisions. Its amendment sections contain **no** numbered items (lines
+    14–84 checked 2026-12-03), so it does not show two sections numbering from 1;
+  - `ADR-030` — excerpt `:46-121`: `### 1. Database Schema` under `## Decision` (`ADR-030:48`) and, inside
+    `### 2. Starter Templates` (`:114`), a list numbering from `1. **Cohousing Default**` (`:118-120`). It is a
+    verified source with two sections that each contain a `1`. The excerpt stops before `### 3.` (`:122`), so its
+    numbered keys are exactly the two headings and three list items;
   - `ADR-018` — bold numbered list items `1. **…**` (one of the 50 ADRs using that form);
-  - plus a synthetic fixture with inline `§N` markers and `## Alternatives considered` / `### Alternative 1:`.
+  - plus synthetic fixtures: one with inline `§N` markers and `## Alternatives considered` / `### Alternative 1:`;
+    one with sibling sections that each number from 1 (`## Amendment A` holding items `1.`–`2.`, and `## Decision`
+    holding `### 1.`–`### 2.`). That is the amendment-plus-decision shape ADR-055 does not actually have.
   The inventory behind these choices (all 104 ADRs, outside fences, 2026-12-03): `### <n>.` in 29 ADRs, `1. **` in
   50, amendment headings in 15, alternative headings in 64, inline `§N` in 12, `### D<n>` in ADR-081 only.
 - [ ] **Trim-audit tests first**: `extractIdentifiers(md)` returns a set of keys `<section path> › <identifier>`.
-  The section path is the chain of enclosing heading texts, numbering stripped and case-folded, with heading level
-  ignored. Identifiers: `D<n>` headings; `<n>.`/`<n>)` headings, which also record a `§<n>` alias; numbered list
+  The section path is the chain of enclosing headings below the H1 title, with heading level ignored. A numbered
+  or `D<n>` heading contributes its identifier (`2`, `D2`), so shortening its text changes no key below it; any
+  other heading contributes its text, case-folded. Identifiers: `D<n>` headings; `<n>.`/`<n>)` headings, which also record a `§<n>` alias; numbered list
   items (and `1. **label**`); inline `§<n>`; amendment and alternative headings by normalised text; the status value.
-  Exact-set assertions on each fixture (e.g. ADR-081 → `decision › D1` … `decision › D6`; ADR-055 → `context ›
-  sprint 142 amendment … › 1` distinct from `decision › 1`). `diffIdentifiers(before, after)` lists missing keys.
+  Exact-set assertions on each fixture, derived from the fixture text itself (e.g. ADR-081 → `decision › D1` …
+  `decision › D6`; ADR-055 → the two amendment-heading keys `context › sprint 142 amendment …` and `context ›
+  sprint 143 amendment …` plus `decision › 1` … `decision › 4` (each with its `§<n>` alias), and **no** numbered
+  key under either amendment; ADR-030 → `decision › 1` and `decision › 2` (with `§1`/`§2`) plus `decision › 2 › 1`
+  … `decision › 2 › 3`, so `decision › 1` and `decision › 2 › 1` stay distinct; the synthetic sibling fixture →
+  `amendment a › 1` distinct from `decision › 1`). `diffIdentifiers(before, after)` lists missing keys.
   Cases: (a) demote every heading one level, including `###` → `####`, so the result is identical and nothing is
   missing; (b) delete `### D4` → exactly `decision › D4` missing; (c) renumber ADR-103's `### 3.` to `### 2.`
-  (dropping the old 2) → reported; (d) shorten D2's heading text after the dash → not reported (key is `D2`); (e)
+  (dropping the old 2) → reported; (d) shorten D2's heading text after the dash → not reported (key is `D2`), and
+  rename ADR-030's `### 2. Starter Templates` to `### 2. Templates` → nothing reported (its items stay `decision ›
+  2 › 1`…`3`); (e)
   wrap everything under a new `## For builders` → nothing missing (the wrapper is ignored in section paths).
   **Live tripwire**: run `extractIdentifiers` on the real `docs/adr/ADR-081-*.md`, `ADR-103-*.md`,
-  `ADR-055-*.md` at HEAD and assert those identifiers are present. That stays true before and after their trims,
-  because a trim must keep them.
+  `ADR-055-*.md` and `ADR-030-*.md` at HEAD. Assert that the identifiers the fixtures above name are present, and
+  that each one exists in the real file: no key the source does not contain. That stays true before and after
+  their trims, because a trim must keep them.
 - [ ] **Implement** `scripts/adr-trim-audit.js` (`--before <sha> <file>`: reads the before text with
   `git show <sha>:<file>` via `execFileSync` argv, never a shell string). Exit 0 always; prints missing identifiers.
 - [ ] **Verify** — `cd tests && npx jest unit/sprint-149-readability-check.test.ts unit/sprint-149-adr-trim-audit.test.ts`

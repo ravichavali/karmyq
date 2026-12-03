@@ -2,7 +2,9 @@
 
 **Date**: 2026-12-03
 **Outcome**: planned, not started. Spec and two plans (PR A, PR B) are committed on this branch. Codex's round-1
-review found 6 issues; all are fixed and await its round-2 re-review. Sprint 148 shipped as v11.121.0.
+review found 6 issues and its round-2 re-review confirmed all 6 resolved. Round 2 raised one new P2 (a fictional
+ADR-055 trim-audit identifier); it is fixed and awaits Codex's focused read-only check. Sprint 148 shipped as
+v11.121.0.
 
 > The handoff carries **state between sessions**. It is branch-local, so it can reserve nothing; see
 > `.claude/handoff/README.md` → *Parallel development rules* for how contended resources are allocated.
@@ -30,7 +32,8 @@ and folded behind "For builders" on karmyq.org; new records can't ship without t
    review, commit and update this handoff's task status (task, state, SHA, evidence) and say what you are waiting
    on. A mid-sprint pickup reads this handoff, never `git log`.
 
-**Next unchecked task**: Codex's read-only re-review (round 2) of the revised plans. Then PR A Task 1 (Claude).
+**Next unchecked task**: Codex's focused read-only check of the round-2 fix (PR A Task 8 fixtures, Task 2's
+Jest-renderer verification, the spec's trim-audit text). Then PR A Task 1 (Claude).
 
 ---
 
@@ -139,6 +142,7 @@ acronym rule with `OK/US/UK/PDF/FAQ` allowlist); plain-section length (100–250
 | Planning | Spec + PR A plan + PR B plan + handoff | done; awaiting review | this commit |
 | Planning | Step 5b self-audit (inline; no schema, migration, dependency or security-gate task, so no reviewer subagent) | done | 5 findings fixed: 2 stale line ranges (`ci.yml` Pre-deploy, Notify), an unverified ADR-031/022 supersession claim marked UNVERIFIED, an incorrect status-drift claim (ADR-008 and 7 `**Status:**` variants parse fine) corrected; 1 design gap closed (stale rollback-point file ignored after 60 min). All cited `file:line`s re-read |
 | Planning | Codex plan review, round 1 (of `59582a00`) | 6 findings, all CONFIRMED and fixed | P1: Task 4 updates the `landing-production-css.test.ts:162-168` bundler pin (segment check, fixtures). P2: contrast scan reads every string literal (maps, ternaries, `adrStatus.ts`), with discovery proved by injection into real-file copies. P2: trim audit keys identifiers by section path and covers the forms in use (inventory: `### <n>.` ×29, `1. **` ×50, amendment ×15, alternative ×64, `§N` ×12, `### D<n>` ×1), using real-source fixtures plus a live tripwire. P2: rollback capture guarded (`\|\| { …; exit 1; }`) with failure-path tests. P2: the format gate moves to `apps/landing` and is judged by the real renderer; the reproduction also found **setext headings** slip past regexes. P3: gotcha review-date step removed (sidecar uses `verify`) |
+| Planning | Codex plan review, round 2 (of `8859c083`) | all 6 round-1 findings confirmed resolved; 1 new P2, CONFIRMED and fixed | P2: Task 8 expected `context › sprint 142 amendment … › 1`, but ADR-055's amendments hold no numbered items (`ADR-055:14-84`; its `### 1.`–`### 4.` start at `:85`). ADR-055 now covers amendment headings plus `decision › 1`–`4` only. A verified source, ADR-030 excerpt `:46-121` (`### 1.` at `:48`; a `1.` list inside `### 2. Starter Templates` at `:114,118`), plus a synthetic sibling fixture, shows two sections each numbering from 1. The live tripwire asserts only keys the real file contains. Self-found while fixing: section paths keyed on heading text would let a PR B rename of ADR-030's "Starter Templates" heading break the tripwire. A numbered or `D<n>` heading now enters the path as its identifier (`decision › 2 › 1`), with a rename case added. Spec text (New Concepts → Trim audit; Gates row) corrected to match. Codex's note that the renderer was proven only in a plain `node` child is now a Task 2 verification step (Jest on Windows, then CI's Linux run) |
 | PR A | 1–15 | not started | — |
 | PR B | 1–12 | not started (after PR A deploys) | — |
 
@@ -176,12 +180,14 @@ acronym rule with `OK/US/UK/PDF/FAQ` allowlist); plain-section length (100–250
 
 ## Next-chat prompt
 
-**For the non-author agent (Codex), as reviewer, read-only re-review (round 2):** "Read CLAUDE.md and
-`.claude/handoff/CURRENT_HANDOFF.md`. Re-review the Sprint 149 plans on `agent/claude/sprint-149-planning` at the
-head SHA in `git log -1` (the commit after `59582a00`, titled 'docs: Sprint 149 plans — address Codex review round
-1'). Confirm each of your six round-1 findings is resolved (handoff → *Task status*, review round 1 row), in the
-spec, the PR A plan (Tasks 2, 4, 6, 8, 9, 12) and the PR B plan. Check the two design changes this round
-introduced: the format gate now lives in `apps/landing` and renders through `apps/landing/scripts/render-markdown.mjs`
-in a child `node`; and the rollback capture is a single guarded line in the heredoc. Make no edits; report findings
-with evidence. Claude keeps execution ownership; PR A Task 1 starts after your sign-off. The maintainer still has to
-confirm the readability thresholds and the plain-section length (handoff → *Decisions*)."
+**For the non-author agent (Codex), as reviewer, focused read-only check (round 3):** "Read CLAUDE.md and
+`.claude/handoff/CURRENT_HANDOFF.md`. On `agent/claude/sprint-149-planning`, check the head SHA in `git log -1`
+(the commit after `8859c083`, titled 'docs: Sprint 149 plans — address Codex review round 2'). The scope is
+`git diff 8859c083..HEAD` only. Confirm your round-2 P2 is resolved (handoff → *Task status*, review round 2 row):
+- PR A Task 8: the fixture list, exact-set examples and live tripwire name only identifiers that exist in
+  `docs/adr/ADR-055-*.md` and `ADR-030-*.md` at `d800110c`;
+- the spec's New Concepts → Trim audit text and the Gates trim-audit row agree with Task 8;
+- Task 2's new step makes the renderer-under-Jest proof explicit.
+Make no edits; report findings with evidence. Claude keeps execution ownership; PR A Task 1 starts after your
+sign-off. The maintainer still has to confirm the readability thresholds and the plain-section length (handoff →
+*Decisions*)."

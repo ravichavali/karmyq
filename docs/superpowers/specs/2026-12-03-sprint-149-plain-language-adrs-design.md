@@ -102,8 +102,11 @@ Trust & Reputation 26, Foundation 14, Community & Scale + Requests & Matching 23
   numbered decision headings `### 1.` (29 ADRs; other docs cite ADR-103's as "§1/§2", so a numbered heading also
   answers to `§N`), bold numbered list items `1. **…**` (50), amendment headings (15), alternative headings (64),
   inline `§N` (12), `### D1`-style headings (ADR-081), and the status value. Identifiers are keyed by their
-  enclosing section path, independent of heading level, so demotion (`###` → `####`) loses nothing and two decision
-  sections that both number from 1 (e.g. ADR-055's two amendments and its Decision) stay distinct.
+  enclosing section path, independent of heading level, so demotion (`###` → `####`) loses nothing. A numbered
+  heading enters the path as its number, not its text, so shortening a heading's words moves no key. Two sections
+  that both number from 1 also stay distinct: e.g. ADR-030's `### 1. Database Schema` (`ADR-030:48`) and the list
+  `1. **Cohousing Default**` inside its `### 2. Starter Templates` (`:114,118`). ADR-055's amendments are amendment
+  headings only; they hold no numbered items (lines 14–84).
 
 ### Converted ADR shape
 
@@ -258,7 +261,7 @@ migrations only move forward.
 | Docs contrast | `apps/landing/tests/tdd/sprint-149-docs-contrast.test.ts` (→ regression) | Scans **every string literal** (quoted, and each template literal's static parts) in every `.ts`/`.tsx` in docs scope, not only `className` attributes. That covers status and method badge maps (`methodColors`, `criticalityColors`, `statusColors`, the new `adrStatus.ts`) and ternary branches such as `DocsSidebar.tsx:55-58`, plus `@apply` lines in `.docs-prose`. Fails when a text colour resolves below 4.5:1 against its paired `bg-*` (same literal) or every docs surface, **or** cannot be resolved through the landing `@theme` (Tailwind default palette, arbitrary value, opacity modifier such as `/50`): fail closed. Discovery is proved by injecting a failing colour into temp copies of real files (a map value, a ternary branch, a plain `className`, an `@apply` rule); each must be reported |
 | Rollback point | `tests/regression/sprint-149-deploy-rollback-point.test.ts` | Sandbox: host at A, origin at B; after the real `ci.yml` heredoc and `read_rollback_point`, the point is not A; the file is not consumed; an exported value doesn't win across a simulated re-exec; a missing file doesn't fall back to HEAD. **Capture failure**: with the state path unwritable (a directory), the real heredoc exits non-zero and the host is still at A (no reset) |
 | Build bundler pin | `tests/regression/landing-production-css.test.ts` (updated) | Either app's `next build` command segment lacks `--webpack`, or there is no such segment. Fixture cases: `next build` and `npm run generate-docs && next build` fail; both `--webpack` forms pass |
-| Readability, trim audit | `tests/unit/sprint-149-readability-check.test.ts`, `tests/unit/sprint-149-adr-trim-audit.test.ts` | Exact findings on fixtures; the readability CLI exits 0 with findings (warn-only contract). Trim audit: real-source excerpts (ADR-081 `### D1`–`D6`, ADR-103 `### 1.`–`3.`, ADR-055's two amendments plus its numbered Decision, ADR-018's bold numbered list) find every identifier; one-level demotion (including to `####`) loses none; a removed or renumbered identifier is reported; a shortened one is not. A live tripwire asserts those identifiers exist in the real ADRs at HEAD |
+| Readability, trim audit | `tests/unit/sprint-149-readability-check.test.ts`, `tests/unit/sprint-149-adr-trim-audit.test.ts` | Exact findings on fixtures; the readability CLI exits 0 with findings (warn-only contract). Trim audit: real-source excerpts (ADR-081 `### D1`–`D6`, ADR-103 `### 1.`–`3.`, ADR-055's two amendment headings plus its numbered Decision, ADR-030's numbered heading and the numbered list in a sibling section, ADR-018's bold numbered list) plus a synthetic fixture with two sibling sections each numbering from 1 find every identifier, and no key the source lacks; one-level demotion (including to `####`) loses none; a removed or renumbered identifier is reported; a shortened one is not. A live tripwire asserts those identifiers exist in the real ADRs at HEAD |
 
 ---
 
