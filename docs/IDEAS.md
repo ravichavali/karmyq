@@ -1221,3 +1221,50 @@ Process before code:
   data → encoding), the product-side counterpart of the shared metric definitions planned for Sprint C.
 
 ---
+
+## [2026-12-03] ux — Belonging-graph audit findings + "graphs that grow trust" direction
+
+Follow-up to the "analog metrics" entry above. Local run with the curated demo (36 people, 6 communities), signed in
+as Maria Reyes, desktop 1440px + phone 390px. The screenshot gallery lived in session scratch and is not committed.
+
+**Maintainer direction:** no numbers and no competition. Trustability and connectivity may differentiate people, but
+nothing is gamified. The graphs should build trust, visualize it, and scaffold its growth.
+
+Bugs / doc contradictions:
+- Node labels are `#cbd5e1` on cream (`EgoOrbitGraph.tsx:233`), about 1.4:1 contrast against the 4.5:1 minimum.
+  Names are nearly invisible on every surface.
+- The "you" focus ring is `#f8fafc` (`graphVisualEncoding.ts:16`), invisible on cream, although
+  `reading-the-trust-graph.md` says "emerald and white-ringed".
+- Ego depth 2–3: second- and third-hop people pile onto the 12 o'clock axis instead of sitting near the person who
+  links them, so links are ambiguous. The subtitle still says "first-degree" at depth 3; the empty outer orbit is drawn.
+- Profile card: the wrapped legend overprints "Explore your full network →".
+- Community tagline repeats the community name in quotes (Portland Mutual Aid), just above the graph.
+
+Polish:
+- Legends are coloured words with no line samples, set far from the graph; the hub legend lists 6 encodings none of
+  which are on screen. "Strong" and "warm" are indistinguishable in practice.
+- Off-brand controls: browser-blue depth slider; `bg-indigo-600` toggle (`TrustGraphTab.tsx:44`).
+- Ring: the ring itself isn't drawn; chord curvature is inconsistent; lines cross labels; the "How memory fades" panel
+  pushes the graph below the fold (three competing explanation blocks).
+- Graphs float small in oversized boxes, worst on phone (community ring text ~7px with a large empty band below).
+
+Meaning (the larger gap: the graphs are honest but passive; none helps trust grow):
+- SE PDX: Maria is a member with no ties. Sophia, whom she knows from Portland, is there, and Elena links Fatima and
+  Sophia. The graph says nothing; a scaffolding version would point to the warm route in.
+- Portland Mutual Aid: the steward has no bonds; the "This Community" view is dominated by Maria's own amber lines.
+- Across Communities: Maria bridges her two communities, but they render as two unconnected circles.
+- "You're bonded with 5 of 9 members here" reads as a progress bar toward 9/9, close to the gamification line.
+- Profile karma copy "stay engaged" (`profile.tsx:638`) is engagement framing.
+
+Scaffolding ideas: warm routes ("Elena could introduce you to Fatima"); familiar faces ("Sophia is here too");
+gentle tend-this prompts for fading bonds (no streaks or overdue alarms); "you connect these two places" on the hub;
+community-level resilience wording instead of personal ratios.
+Guardrails: no ratios, totals or percentages as goals; no ranking or comparing people; suggestions optional and quiet
+(no badges, no graph-driven notifications); only already-disclosed relationships (ADR-083).
+
+Split: a quick-fix PR (contrast, ring visibility, legends with samples, profile overlap, brand controls, stale
+subtitle, fit-to-content on phone), then a redesign sprint (ego placement near the linking person, drawn ring and
+consistent chords, bridge view, scaffolding layer, replacing "5 of 9"). The redesign needs maintainer decisions on
+the open questions in the entry above.
+
+---
