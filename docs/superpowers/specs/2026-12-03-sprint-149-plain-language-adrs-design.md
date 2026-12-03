@@ -75,10 +75,12 @@ ADR-018 ×4, counted 2026-12-03).
 **PR B's 92 ADRs**, by website nav group (`ADR_GROUPS`, `generate-docs.ts:439-569`; all 104 ADRs are grouped):
 Trust & Reputation 26, Foundation 14, Community & Scale + Requests & Matching 23, Infrastructure 29.
 
-**Pending, for the maintainer to confirm or adjust in plan review** (defaults below are used until then):
+**Confirmed by the maintainer, 2026-12-03** (formerly *Pending*; the sentence threshold and the length were
+confirmed as written, and the maintainer chose to add `ADR` to the allowlist):
 - Readability thresholds: flag sentences over **25 words**; flag an acronym (2–6 capitals or digits, e.g. `RLS`)
   unless it is spelled out in the same document as `Words (ACR)` or `ACR (words)`. A small allowlist covers
-  everyday forms and words the app shows on screen: `OK`, `US`, `UK`, `PDF`, `FAQ`, `ASAP`, `ID`, `TBD`, `RSVP`.
+  everyday forms, words the app shows on screen, and the record type itself: `OK`, `US`, `UK`, `PDF`, `FAQ`,
+  `ASAP`, `ID`, `TBD`, `RSVP`, `ADR`.
   `ASAP`, `TBD` and `ID` are on-screen labels (`requestParser.ts:541` "Need help ASAP", `CommitmentsTab.tsx:645`
   "Price TBD", `FusionProposalModal.tsx:60` "Target Community ID"); `RSVP` is in `docs/concepts/community-design.md:36`.
   Two rules keep words that are not acronyms out of the findings:
@@ -87,8 +89,8 @@ Trust & Reputation 26, Foundation 14, Community & Scale + Requests & Matching 23
     `/api/`) does not count.
   - **Filenames:** a token followed by `.` and a lowercase letter (`CLAUDE.md`, `README.md`) is a filename.
 
-  `ADR` is deliberately not allowlisted: a plain section says "this decision record", and `ADR-083`-style
-  identifiers are already exempt. Measured 2026-12-03: with these rules, everything still flagged in
+  `ADR` is allowlisted (maintainer, 2026-12-03): a plain section may say "ADR" or "this decision record", and
+  `ADR-083`-style identifiers were already exempt. Measured 2026-12-03 (before `ADR` was added): with these rules, everything still flagged in
   `docs/concepts/` and `docs/guides/` is a real acronym (API, JSON, UI, SQL, SDK, CI, PR…) or a place name (PDX,
   NW6).
 - Plain-section length: about 100–250 words recommended; the gate's hard cap is **300**.

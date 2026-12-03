@@ -469,8 +469,9 @@ cd apps/landing && npx jest tests/tdd/sprint-149-docs-contrast.test.ts
     → none; sentences split on `.`, `?`, `!` followed by space/end; list items count as sentences.
   - `findUnexplainedAcronyms(text)`: `RLS` alone → finding; `row-level security (RLS)` earlier in the document →
     none; `RLS (row-level security)` → none; each allowlisted form (`OK`, `US`, `UK`, `PDF`, `FAQ`, `ASAP`, `ID`,
-    `TBD`, `RSVP`) → none; `ADR` alone → finding, `ADR-083` → none (identifier); acronyms in fenced code, inline
-    code and link URLs → none. Emphasis rule: `NOT` in a text that also has a standalone `not` → none, but `NOT`
+    `TBD`, `RSVP`, `ADR`) → none (`ADR` added by the maintainer, 2026-12-03); `ADR-083` → none (identifier); a
+    near-miss of the allowlist (`ADRS` alone) → finding, so the allowlist matches whole tokens; acronyms in fenced
+    code, inline code and link URLs → none. Emphasis rule: `NOT` in a text that also has a standalone `not` → none, but `NOT`
     when the only lowercase `not` is inside `not.ts` or `/not/` → finding. Paired positive: `API` in a text whose
     only lowercase `api` is in `api.ts` → finding. Filename rule: `CLAUDE.md` → none; `CLAUDE` alone → finding.
   - `extractCheckedText(file, md)`: for `docs/adr/*` only the `## In plain words` body; for `docs/concepts/*` and
