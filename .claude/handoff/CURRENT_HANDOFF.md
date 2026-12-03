@@ -9,7 +9,8 @@ The maintainer approved the frontend expansion and catalog/owner policy on 2026-
 clarifications were committed as `22375077`. Task 1's five workspace TDD files now demonstrate expected
 RED against the unchanged product code (`8d58a2a3`). Task 2 migration `f923e3ba` passed SQL/rollback/
 rehearsal proof and Actions regeneration; artifact commit is `08c2f27b`. Task 3 is implemented/verified
-and its route tests are promoted; Task 4 dedicated quotas is next.
+and its route tests are promoted (`97b5b536`). Task 4 quotas are implemented/verified and promoted;
+Task 5 frontend refresh/recovery is next.
 No PR is open.
 
 ## Ownership and base
@@ -40,7 +41,7 @@ No PR is open.
    checks pass. Re-read open master alerts after the merge, confirm the analysis SHA, and verify the pipeline's
    conclusion, complete job count and Deploy to Demo after any maintainer dismissal/rerun.
 
-**Next unchecked task**: Task 4 dedicated IP/user acceptance quotas, then Task 5 frontend recovery
+**Next unchecked task**: Task 5 shared frontend refresh/session generation, invitation recovery and safe login return
 on this branch using `superpowers:executing-plans`. Technical review and frontend scope approval are complete.
 Checkpoint after at most three tasks and before a long suite/review; update task/status/SHA/evidence
 here, commit, and state what is pending. No disposable-host DB work without separate authorization.
@@ -53,8 +54,9 @@ here, commit, and state what is pending. No disposable-host DB work without sepa
 | Task 1 | Expected-red checkpoint `8d58a2a3`: five workspace `tests/tdd/` files. Cold service: 34 failed / 8 passed (42); frontend: 43 failed / 2 passed (45). Assertions only, no suite/import/compile errors; no tests promoted |
 | Task 2 | Complete: migration `f923e3ba`; SQL RED 16 failed/3 passed then final cold **20/20 GREEN**. Real runner one→zero, legacy rows/stats and failed-DDL ledger rollback proven. Actual CI replay rejected E_DDL/E_CHECK_COUNT and accepted canonical zero-drift. ACL review finding RED→GREEN. Actions artifact evidence below |
 | Task 3 | Complete: trim-only boundaries, grouped outward errors with precise internal diagnostics, active community/inviter preview. Focused cold 113/113 GREEN; full service unit 12/12 and regression 349 passed/3 pre-existing todo across31 suites. Service tsc exit0. Sprint148 code tests explicitly promoted to regression; admission transaction unchanged |
-| Task 4 | Next: dedicated acceptance quotas; TDD remains expected RED |
-| Tasks 5–9 | Pending: frontend GREEN, remaining promotions, user docs and final branch gates |
+| Task 4 | Complete: separate pre-auth IP30/user10 quotas per15min; 10/10 cold HTTP/auth/real-store cases GREEN and promoted. Full service unit12/regression359 passed, 3 existing todo across32 regression suites; tsc exit0 |
+| Task 5 | Next: shared-flight token refresh, session-generation request binding, invitation recovery/account choice and safe login return; frontend TDD remains expected RED |
+| Tasks 6–9 | Pending: source/landing docs, integration expansion and final branch gates |
 
 TDD evidence at source `22375077` plus these new test files: direct `npx jest --runTestsByPath ...
 --runInBand --no-cache --json` for the two service and three frontend files. Both exit 1 as expected.
@@ -90,6 +92,13 @@ direct cold promoted route/admission files 113/113; `npm test` from social-graph
 service-types.log in the ignored plan workspace. Renamed-test reference search found only historical
 plan TDD creation commands and the now-resolved regression documentation pointer. This is workspace
 proof, not full-monorepo/hosted-CI or real-lock-interleaving proof.
+
+Task 4 proof: cold direct quota file (now regression), 10/10 exit0; complete social-graph `npm test`
+unit12/regression359 and 3 existing todo, `npx tsc --noEmit` exit0, on `97b5b536` plus this checkpoint's
+exact code/tests. Actual stores/auth/index wiring tested, including successful/failed/anonymous attempts,
+IPv6 grouping, expiry, env controls, independent keys, excluded generation/history and existing preview
+quota. Logs quotas-green.json/log and service-task4-suite.log. Only historical plan creation commands
+still name the old TDD path; no test imported it. No full-repo/hosted-CI claim for this checkpoint.
 
 Task 1 rulings: the task explicitly requires RED, so its checkpoint is complete with expected assertion
 failures rather than the execution skill's usual GREEN completion marker. New helper imports are avoided

@@ -17,6 +17,7 @@ import { initEventSubscriber } from './events/subscriber';
 import { sendError, sendSuccess } from '@karmyq/shared';
 import { normalizeInvitationCode, INVITATION_INPUT_MESSAGE } from './services/invitationCode';
 import { INVITATION_UNAVAILABLE_MESSAGE } from './services/invitationErrors';
+import { invitationAcceptanceIpLimiter } from './middleware/invitationRateLimits';
 
 const app = express();
 // ADR-098 (BUG-049): exactly one proxy hop. Must stay 1 — `true` lets a client spoof req.ip.
@@ -124,6 +125,8 @@ app.use(
 );
 
 // All routes require authentication (except public endpoints above)
+// This POST-only quota must see IP identity before auth attaches req.user.
+app.post('/invitations/accept', invitationAcceptanceIpLimiter);
 app.use(authMiddleware);
 
 // Routes

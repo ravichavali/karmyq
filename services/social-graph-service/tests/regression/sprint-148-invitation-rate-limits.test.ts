@@ -37,6 +37,8 @@ it('shares the IP bucket across accounts and blocks the thirty-first before SQL'
   const before = mockPool.connect.mock.calls.length;
   const blocked = await hit(app, 4);
   expect(blocked.status).toBe(429); expect(blocked.body.error).toBe('RATE_LIMIT_EXCEEDED');
+  const { invitationAcceptanceIpLimiter } = require('../../src/middleware/invitationRateLimits');
+  expect((await invitationAcceptanceIpLimiter.getKey('203.0.113.1'))?.totalHits).toBe(31);
   expect(mockPool.connect.mock.calls.length).toBe(before);
   expect((await hit(app, 4, '203.0.113.2')).status).toBe(400);
 });

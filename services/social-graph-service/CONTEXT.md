@@ -46,6 +46,14 @@ deferred; service logs are not claimed redacted. The old service integration `in
 is a known-stale pre-transaction harness with wrong relative imports/non-UUID callers; it is not CI
 coverage. Blocking Sprint 145/148 regression and root DB tests own current proof.
 
+Dedicated acceptance quotas are 30 attempts/IP and 10 attempts/verified user per 15 minutes, counting
+successes and failures. The POST-only IP limiter is before auth; the user limiter is before acceptance
+body validation after auth. Anonymous attempts consume IP quota, invalid bodies consume both applicable
+quotas, and blocked calls never reach SQL. Stores are separate process-local MemoryStores and reset on
+restart; existing disable/multiplier environment controls remain. RATE_LIMIT_MULTIPLIER defaults to 1
+even in test mode. Public preview remains 10/IP/15 minutes, the tighter shared-network signup cap;
+the existing global/standard limits also remain. A 429 carries RATE_LIMIT_EXCEEDED and Retry-After.
+
 ### Tables Owned by This Service
 
 ```sql
@@ -1198,10 +1206,9 @@ See [ADR-056](../../docs/adr/ADR-056-intrinsic-trust-decay.md) for full decision
 ### Current Limitations
 
 - No invitation code expiration
-- No rate limiting on invitation generation
-- A caller whose name has no ASCII letters or digits cannot generate a code (BUG-111, pre-existing): the
-  generator's name segment comes out empty, the code fails the `invitation_code_format` CHECK, and the route answers
-  an opaque 500.
+- No dedicated generation quota beyond the existing standard limiter.
+- BUG-111 is fixed by the unreleased Sprint 148 generator migration; older deployments remain affected
+  until it runs. The migration preserves issued codes, whose short suffix guessing risk remains.
 - No detection of "invitation farms" (fake accounts)
 - Cache invalidation is time-based only (no manual purge)
 

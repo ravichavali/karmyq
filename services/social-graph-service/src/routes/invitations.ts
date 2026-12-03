@@ -10,6 +10,7 @@ import {
 import { isUuid } from '../services/communityContext';
 import { normalizeInvitationCode, INVITATION_INPUT_MESSAGE } from '../services/invitationCode';
 import { presentInvitationAcceptanceError } from '../services/invitationErrors';
+import { invitationAcceptanceUserLimiter } from '../middleware/invitationRateLimits';
 
 const router = express.Router();
 
@@ -42,7 +43,7 @@ router.post('/generate', async (req: AuthenticatedRequest, res: Response) => {
 // One transaction admits, consumes and attributes, or refuses with nothing persisted; an already-active
 // invitee gets a no-write 200 with already_member: true and accepted_at: null. Contract:
 // services/social-graph-service/CONTEXT.md and src/services/invitationAcceptance.ts.
-router.post('/accept', async (req: AuthenticatedRequest, res: Response) => {
+router.post('/accept', invitationAcceptanceUserLimiter, async (req: AuthenticatedRequest, res: Response) => {
   const userId = req.user?.userId;
   if (!isUuid(userId)) return sendError(res, 'UNAUTHORIZED', 'Authentication required', 401);
   const invitationCode = normalizeInvitationCode(req.body?.invitation_code);
