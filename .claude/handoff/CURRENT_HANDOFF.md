@@ -1,4 +1,4 @@
-# Sprint 148 planning — invitation codes
+# Sprint 148 — invitation codes
 
 **Date**: 2026-12-03
 **Status**: Sprint 147 shipped **v11.120.0** via PR #344 (`d00212f8`); its post-merge records are on this
@@ -11,8 +11,11 @@ RED against the unchanged product code (`8d58a2a3`). Task 2 migration `f923e3ba`
 rehearsal proof and Actions regeneration; artifact commit is `08c2f27b`. Task 3 is implemented/verified
 and its route tests are promoted (`97b5b536`). Task 4 quotas are implemented/verified and promoted;
 Tasks 1–7 are verified. Fresh whole-branch review found four important frontend recovery defects;
-all four now have failing-first regressions and focused green fixes. Final whole-suite gates and PR remain.
-No PR is open.
+all four have failing-first regressions and fixes committed as `922ec89e`. This is the final publication
+checkpoint: committing it is gated by the repository pre-commit check, and publication requires the
+normal clean-HEAD pre-push suite plus process review. The product PR's Validation ledger records
+the actual final SHA/results; local evidence is not hosted CI or merge readiness.
+**PR lookup:** `gh pr view agent/codex/next-product` (one product PR, base master).
 
 ## Ownership and base
 
@@ -34,15 +37,17 @@ No PR is open.
    [spec](../../docs/superpowers/specs/2026-12-02-sprint-148-invitation-codes-design.md),
    [plan](../../docs/superpowers/plans/2026-12-02-sprint-148-invitation-codes.md), this handoff and the source
    citations. Invoke `superpowers:executing-plans`; Tasks 1–8 implementation/review are complete;
-   resume Task 9 final verification/publication. Maintainer authorized isolated throwaway DB work on the demo host for migration/root integration
-   tests; live application DBs remain excluded. Required maintainer catalog evidence still gates merge.
+   If the product PR exists, Claude reviews it read-only in the next chat; if absent, Codex finishes
+   Task9 publication gates. The isolated DB proof is complete and its resources are removed;
+   no live database was read or changed. Required maintainer catalog evidence still gates merge.
 4. Bundle checkpoint `25cbf41e` into the Sprint 148 PR. Describe the bundle in Summary and include #659's maintainer
    dismissal in **Security dismissals**; do not open a standalone docs PR or push master for these records.
 5. For product changes touching `apps/frontend/src/lib/api.ts` or `apps/frontend/src/pages/login.tsx`, budget the post-merge alert check even if PR
    checks pass. Re-read open master alerts after the merge, confirm the analysis SHA, and verify the pipeline's
    conclusion, complete job count and Deploy to Demo after any maintainer dismissal/rerun.
 
-**Next unchecked task**: Task 9 final whole-suite verification, normal push, process review and PR
+**Next action**: Resolve the branch PR, then Claude's read-only review of its final SHA and hosted gates.
+If the PR is not yet published, Codex must finish Task9 (normal push/process review/PR) first.
 on this branch using `superpowers:executing-plans`. Technical review and frontend scope approval are complete.
 Checkpoint after at most three tasks and before a long suite/review; update task/status/SHA/evidence
 here, commit, and state what is pending. No disposable-host DB work without separate authorization.
@@ -60,7 +65,7 @@ here, commit, and state what is pending. No disposable-host DB work without sepa
 | Task 6 | Complete `0a39d11d`: joining guide, arrival onboarding and generated landing docs. Explicit generation and static build exit0 |
 | Task 7 | Complete `72d64373`: cold **156/156** root DB across S14593/S14739/S14824, exit0; docs drift41/41. Real JWT/SQL/triggers plus local HTTP fixture routes (queue delivery stubbed); unrelated S148 index routers stubbed for pre-existing root strict-null diagnostics. No live DB/compose event-delivery/RLS-isolation claim |
 | Task 8 | Fresh whole-branch code/security review complete on72d64373: no critical, four Important confirmed RED→GREEN in one fix pass; full suite belongs to Task9. Focused107/107, expanded invitation/refresh53/53 coldGREEN. Simplify: no further cleanup identified. One deferred minor: repeated same-name/year uniqueness smoke sample |
-| Task 9 | Pending final types/full unit+regression/pre-commit, normal pre-push, one process-reviewer and product PR. No merge/deploy/version authorization |
+| Task 9 | Publication gate: repository pre-commit check before this record commits, normal clean-HEAD pre-push and one process review before PR. Actual SHA/commands/cache/limits go in the PR Validation ledger. No merge/deploy/version authorization |
 
 TDD evidence at source `22375077` plus these new test files: direct `npx jest --runTestsByPath ...
 --runInBand --no-cache --json` for the two service and three frontend files. Both exit 1 as expected.
@@ -357,3 +362,29 @@ Live catalog and independent generated-init equality remain merge/hosted gates; 
 release evidence is the supplied approved checkpoint, not a new live audit. Minor deferred: repeated
 same-name/year UUID uniqueness sample (format/version/variant and actual entropy function are covered).
 Task9 must obtain complete clean-HEAD unit/regression evidence; focused results do not substitute.
+
+## Final publication routing and cleanup
+
+Remote reconciliation on 2026-12-03: fetched master remains `d00212f8`; no open PR at the pre-publication
+check. Resolve current state with the branch PR lookup above; this dated observation is not a claim
+about later hosted state. Code fixes after the DB-tested72d64373 are frontend/docs only; the root DB
+and migration bytes are unchanged, so156/156 applies to that exact recorded schema/service/test scope.
+Final frontend tsc passed after the four review fixes; service tsc passed on72d64373 and service source
+is unchanged. Cold final focused107 plus expanded53 are complementary evidence, not whole-suite proof.
+
+The local fixture HTTP process and SSH tunnel are stopped. Before removal, remote container labels
+were verified as `karmyq.owner=codex`, `karmyq.task=sprint148`; only `karmyq-s148-codex-test` and the
+resolved exact `/tmp/karmyq-s148-codex` and `/tmp/karmyq-s148-codex-init.sql` paths were removed.
+The tmpfs DB is gone. Live demo catalog/data remained untouched. A future DB rerun needs a fresh
+isolated environment; do not reuse the recorded tunnel/session IDs above.
+
+After final process review, the execution skill removes this plan's ignored scratch workspace.
+Historical log filenames above describe retained session evidence before cleanup; the PR's validation
+ledger, tracked regressions and git history are the lasting record. No sibling workspace is removed.
+
+Next-chat prompt for Claude: "Read AGENTS/CLAUDE and handoff. Start git status -sb; reuse
+agent/codex/next-product. Resolve its product PR, inspect final head and all hosted checks read-only.
+Review the full branch including bundled Sprint147 records and four recovery fixes. Do not edit,
+merge or deploy. Report readiness and obtain maintainer live catalog evidence before merge; version,
+merge slot and deploy authorization remain unallocated. After any authorized merge, verify the full
+deploy graph/health and master CodeQL analysis for api.ts/login.tsx. Only Claude marks sprint complete."
