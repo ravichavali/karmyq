@@ -77,8 +77,20 @@ Trust & Reputation 26, Foundation 14, Community & Scale + Requests & Matching 23
 
 **Pending, for the maintainer to confirm or adjust in plan review** (defaults below are used until then):
 - Readability thresholds: flag sentences over **25 words**; flag an acronym (2–6 capitals or digits, e.g. `RLS`)
-  unless it is spelled out in the same document as `Words (ACR)` or `ACR (words)`, with a small allowlist of
-  everyday forms (`OK`, `US`, `UK`, `PDF`, `FAQ`).
+  unless it is spelled out in the same document as `Words (ACR)` or `ACR (words)`. A small allowlist covers
+  everyday forms and words the app shows on screen: `OK`, `US`, `UK`, `PDF`, `FAQ`, `ASAP`, `ID`, `TBD`, `RSVP`.
+  `ASAP`, `TBD` and `ID` are on-screen labels (`requestParser.ts:541` "Need help ASAP", `CommitmentsTab.tsx:645`
+  "Price TBD", `FusionProposalModal.tsx:60` "Target Community ID"); `RSVP` is in `docs/concepts/community-design.md:36`.
+  Two rules keep words that are not acronyms out of the findings:
+  - **Emphasis:** a capitalised word whose lowercase form appears as a standalone word in the same checked text is
+    emphasis (`NOT`, `NEVER`, "DOG WALKING"). A lowercase form inside a filename, path or hyphenated name (`api.ts`,
+    `/api/`) does not count.
+  - **Filenames:** a token followed by `.` and a lowercase letter (`CLAUDE.md`, `README.md`) is a filename.
+
+  `ADR` is deliberately not allowlisted: a plain section says "this decision record", and `ADR-083`-style
+  identifiers are already exempt. Measured 2026-12-03: with these rules, everything still flagged in
+  `docs/concepts/` and `docs/guides/` is a real acronym (API, JSON, UI, SQL, SDK, CI, PR…) or a place name (PDX,
+  NW6).
 - Plain-section length: about 100–250 words recommended; the gate's hard cap is **300**.
 
 ---

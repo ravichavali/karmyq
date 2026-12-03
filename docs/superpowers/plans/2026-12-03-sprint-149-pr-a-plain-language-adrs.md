@@ -468,8 +468,11 @@ cd apps/landing && npx jest tests/tdd/sprint-149-docs-contrast.test.ts
   - `findLongSentences(text, 25)` on a 26-word sentence → one finding with its line number and word count; 25 words
     → none; sentences split on `.`, `?`, `!` followed by space/end; list items count as sentences.
   - `findUnexplainedAcronyms(text)`: `RLS` alone → finding; `row-level security (RLS)` earlier in the document →
-    none; `RLS (row-level security)` → none; `OK`, `US`, `UK`, `PDF`, `FAQ` → none; `ADR-083` → none (identifier);
-    acronyms in fenced code, inline code and link URLs → none.
+    none; `RLS (row-level security)` → none; each allowlisted form (`OK`, `US`, `UK`, `PDF`, `FAQ`, `ASAP`, `ID`,
+    `TBD`, `RSVP`) → none; `ADR` alone → finding, `ADR-083` → none (identifier); acronyms in fenced code, inline
+    code and link URLs → none. Emphasis rule: `NOT` in a text that also has a standalone `not` → none, but `NOT`
+    when the only lowercase `not` is inside `not.ts` or `/not/` → finding. Paired positive: `API` in a text whose
+    only lowercase `api` is in `api.ts` → finding. Filename rule: `CLAUDE.md` → none; `CLAUDE` alone → finding.
   - `extractCheckedText(file, md)`: for `docs/adr/*` only the `## In plain words` body; for `docs/concepts/*` and
     `docs/guides/*` the whole file minus code, tables and link targets; other paths → skipped.
   - CLI with findings exits **0** and prints `file:line: message`; with no paths it uses
