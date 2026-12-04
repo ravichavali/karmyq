@@ -4,7 +4,8 @@
 **Outcome so far**: **PR A shipped as v11.122.0** (#347, merge `f32086f3`, deploy-verified 2026-12-04). Its handoff,
 rulings and post-merge evidence are archived in
 [`archive/2026-12-04-sprint-149-pr-a-plain-language-adrs-SHIPPED-v11.122.0.md`](archive/2026-12-04-sprint-149-pr-a-plain-language-adrs-SHIPPED-v11.122.0.md).
-PR B has not started executing. Its branch exists and carries PR A's post-merge records (one commit).
+PR B is executing: Task 1 and Task 2 (batch B1a, 13 ADRs) are done on the branch; B1a awaits its non-author
+(Codex) read-only review before B1b starts.
 
 > The handoff carries **state between sessions**. It is branch-local, so it can reserve nothing; see
 > `.claude/handoff/README.md` → *Parallel development rules* for how contended resources are allocated.
@@ -28,7 +29,8 @@ ADRs plus ADR-107 (13 of 105) and shipped the tooling; PR B converts the other 9
    non-author agent before the next starts.
 5. Checkpoint after every task: commit and update this handoff's task status (task, state, SHA, evidence).
 
-**Next unchecked task**: PR B **Task 2** (batch B1a), in progress. `PRETRIM` is
+**Next step**: the **non-author (Codex) read-only review of batch B1a** (Task 2); see *Next-chat prompt*. After it,
+Claude fixes forward any verified findings, then runs **Task 3** (batch B1b). `PRETRIM` is
 `f32086f356330aef0b47aa94174efcb13e92f227` (the PR A merge; the records commit on this branch touches no ADR).
 
 ---
@@ -40,9 +42,33 @@ ADRs plus ADR-107 (13 of 105) and shipped the tooling; PR B converts the other 9
 | PR A | 1–15 | **shipped v11.122.0** | See the archive. Deploy run 47413018980 attempt 2, 14/14; BUG-054, BUG-114 and BUG-115 deploy-verified |
 | PR B | branch + PR A post-merge records | done on this branch | `docs/BUGS.md` (BUG-054/114/115 FIXED, with deploy proofs), `docs/IDEAS.md` (CodeQL #680/#681 follow-up), handoff archived |
 | PR B | 1 — branch, base SHA, baseline | **done** 2026-12-04 | `PRETRIM` `f32086f3…` in the ledger header (PR A rows keep `d800110c`); tooling present (`adr-trim-audit.js`, `readability-check.js`, format gate with 12 `CONVERTED`, ledger); `npm test` exit 0 at `ad751c66` (27/27 Turbo tasks, 25 cached), no landing-docs churn |
-| PR B | 2–8 — batches B1a, B1b, B2, B3a, B3b, B4a, B4b | not started | — |
+| PR B | 2 — batch B1a (ADR-037, 040, 043, 045, 011, 039, 046, 047, 016, 020, 036, 038, 044) | **done** 2026-12-04; **awaiting Codex review** | Task 1 `a02b9728`; group 2a `bcc22686` + ledger `622a684f`; 2b `5b6957f8` + `1fc3490c`; 2c `0cc326a2`, `cebb9033` + `6e45946d`; R10 fix `6ff3a9a0`; IDEAS `1273a452`. Format gate + doc-links 89 passed, drift + trim-audit unit 71 passed; trim audit "none missing" ×13; readability clean ×13; `CONVERTED` = 25. Ledger rows + R10 verdicts + deferred Minors in the ledger |
+| PR B | 3–8 — batches B1b, B2, B3a, B3b, B4a, B4b | not started | — |
 | PR B | 9 — every ADR gated; ADR-107 → Implemented | not started | Also restores the concepts index's "every record" wording (PR A Ruling T5-b) |
 | PR B | 10–12 — SDLC gates, final verification and PR, merge and deploy | not started | Version re-derived from `origin/master` at merge |
+
+## Rulings and lessons (PR B)
+
+- **B1a ran as three topical groups**, each with its own implementer and its own R10 fidelity review: 2a
+  trust-score core (037, 040, 043, 045), 2b decay and evolution (011, 039, 046, 047), 2c principles, feedback,
+  carry-over and recognition (016, 020, 036, 038, 044). This matches PR A's per-group R10, keeps each review diff
+  readable, and keeps related plain words consistent. Reuse the pattern for later batches.
+- **The SDD task reviewer is the R10 fidelity reviewer** (one seat). Reviewers get a filtered diff of `docs/adr`,
+  the gate and the ledger; the regenerated JSON is left out (generator output).
+- **Implementers also run `apps/landing/tests/regression/sprint-149-doc-links.test.ts`**: a trim can break a link.
+- **Ledger SHAs:** ADR commits first, then a ledger-only commit with the real SHAs.
+- **Batch review timing:** the plan's Task 3 puts the non-author review after B1 (Tasks 2–3); the maintainer's
+  next-chat prompt asked for it after B1a. The prompt wins: Codex reviews B1a now and B1b after Task 3.
+- **Writing rules that the reviews enforced** (put these in each implementer's dispatch): say outright whether a
+  later record changed the ADR, even when none did; attribute present-tense status to the record ("The record
+  lists three open questions"); keep the limits members care about (floors, caps) when summarising decay; a SELECT
+  query is not "SQL that lives in a migration"; when a record's SQL contradicts its migration, keep the SQL and log
+  the mismatch; never fix a source error in a trim, log it in `docs/IDEAS.md`.
+- **Trims so far are light** (most files grew because the plain section and the pre-trim note were added). D8
+  allows this; the reviewers flagged no lost decision.
+- SDD workspace (git-ignored): `.superpowers/sdd/2026-12-03-sprint-149-pr-b-adr-rewrites/` holds the briefs
+  (`task-2-common-brief.md`, `task-2{a,b,c}-brief.md`), reports, review lens and the SDD ledger `progress.md`.
+  Reuse the common brief for later batches; change only the group files.
 
 ## Carry-forward from PR A
 
@@ -66,9 +92,27 @@ ADRs plus ADR-107 (13 of 105) and shipped the tooling; PR B converts the other 9
 
 ## Next-chat prompt
 
-**For Claude, executing Sprint 149 PR B (Task 1, then batch B1a):** "Read CLAUDE.md and
-`.claude/handoff/CURRENT_HANDOFF.md`. Run `git status -sb`, `git fetch origin`, `gh pr list` and confirm you are on
-`feature/sprint-149-adr-rewrites`. Finish PR B Task 1 from the plan: record `PRETRIM`
-(`f32086f356330aef0b47aa94174efcb13e92f227`) in the ledger header, confirm the PR A tooling, and run the `npm test`
-baseline. Then invoke `superpowers:subagent-driven-development` for Task 2 (batch B1a). End the chat after the batch
-with a read-only review prompt for Codex. No dependency, demo-host or master operation."
+**For Codex, reviewing Sprint 149 PR B batch B1a (read-only):** "Read `AGENTS.md`, then
+`.claude/handoff/CURRENT_HANDOFF.md`. On `feature/sprint-149-adr-rewrites`, review the B1a commits
+`ad751c66..HEAD` (`git log --oneline ad751c66..HEAD`; the branch head is named in the chat that hands this over). It
+converts 13 ADRs (037, 040, 043, 045, 011, 039, 046, 047, 016, 020, 036, 038, 044) to the ADR-107 shape: a
+`## In plain words` section, then `## For builders` with a pre-trim note linking the full text at
+`f32086f356330aef0b47aa94174efcb13e92f227`. Compare each with `git diff f32086f356330aef0b47aa94174efcb13e92f227 -- docs/adr/<file>`.
+Rules: ADR-107 decisions 2–4 and 7; procedure R1–R11 in
+`docs/superpowers/plans/2026-12-03-sprint-149-pr-a-plain-language-adrs.md`; the PR B plan's *Review focus*. Check:
+(1) decision fidelity: every decision, number, phase, open question, amendment, rejected alternative and status
+survives each trim (`node scripts/adr-trim-audit.js --before f32086f356330aef0b47aa94174efcb13e92f227 <file>`
+is read-only); (2) plain words never overstate status (Accepted is not 'in place'; ADR-016 is 'Accepted (Phase 1
+implemented; Phase 2 planned)'), claim nothing the record does not say, and name later ADRs that changed it;
+(3) cited markers still resolve: ADR-039 `Phase 1`/`Phase 2` (cited from `services/cleanup-service`), ADR-016
+`Phase 1` (`badgeService.ts:2`), ADR-037 Open Question #5 (cited by ADR-038). Also triage the deferred Minor list
+and the source-error list in the ledger's notes (*PR B Task 2 (B1a)* bullets): say which must be fixed before merge.
+Ledger rows: `docs/superpowers/plans/2026-12-03-sprint-149-adr-rewrite-ledger.md`. Read-only: change no file, do not
+commit or push. Report findings by severity with file:line."
+
+**Then, for Claude (next chat, after the Codex review):** "Read CLAUDE.md and `.claude/handoff/CURRENT_HANDOFF.md`;
+`git status -sb`, `git fetch origin`, `gh pr list`. Verify each Codex B1a finding with the `review-response` skill
+and fix forward the verified ones (resume nothing: dispatch a fresh implementer with the common brief in the SDD
+workspace). Then run Task 3 (batch B1b) with `superpowers:subagent-driven-development`, using the B1a pattern in
+*Rulings and lessons*. End with a read-only Codex review prompt for B1b. No dependency, demo-host or master
+operation."

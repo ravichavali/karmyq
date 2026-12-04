@@ -31,19 +31,19 @@ Columns:
 | ADR-017 | 830 → 935 | 221 | none missing | R10: 1 Important + 5 Minor fixed in round 1 | 46b4ac02 |
 | ADR-018 | 1052 → 1244 | 213 | none missing | R10: 1 Important + 5 Minor fixed in round 1 | 46b4ac02 |
 | ADR-088 | 2172 → 2091 | 239 | none missing | R10: 1 Important + 5 Minor fixed in round 1 | 46b4ac02 |
-| ADR-037 | 2545 → 2561 | 234 | none missing | R10: pending | bcc22686 |
-| ADR-040 | 834 → 1015 | 202 | none missing | R10: pending | bcc22686 |
-| ADR-043 | 695 → 926 | 216 | none missing | R10: pending | bcc22686 |
-| ADR-045 | 886 → 1119 | 233 | none missing | R10: pending | bcc22686 |
-| ADR-011 | 321 → 526 | 185 | none missing | R10: pending | 5b6957f8 |
-| ADR-039 | 1450 → 1626 | 200 | none missing | R10: pending | 5b6957f8 |
-| ADR-046 | 436 → 674 | 218 | none missing | R10: pending | 5b6957f8 |
-| ADR-047 | 320 → 518 | 178 | none missing | R10: pending | 5b6957f8 |
-| ADR-016 | 814 → 1079 | 245 | none missing | R10: pending | 0cc326a2 |
-| ADR-020 | 859 → 1044 | 203 | none missing | R10: pending | 0cc326a2 |
-| ADR-036 | 659 → 892 | 217 | none missing | R10: pending | 0cc326a2 |
-| ADR-038 | 1369 → 1618 | 230 | none missing | R10: pending | 0cc326a2 |
-| ADR-044 | 738 → 967 | 217 | none missing | R10: pending | cebb9033 |
+| ADR-037 | 2545 → 2561 | 234 | none missing | R10: approved; 0 Important, 5 Minor (2 source errors to IDEAS, 3 deferred) | bcc22686 |
+| ADR-040 | 834 → 1015 | 202 | none missing | R10: approved; 0 Important, 5 Minor (2 source errors to IDEAS, 3 deferred) | bcc22686 |
+| ADR-043 | 695 → 926 | 216 | none missing | R10: approved; 0 Important, 5 Minor (2 source errors to IDEAS, 3 deferred) | bcc22686 |
+| ADR-045 | 886 → 1119 | 233 | none missing | R10: approved; 0 Important, 5 Minor (2 source errors to IDEAS, 3 deferred) | bcc22686 |
+| ADR-011 | 321 → 526 | 185 | none missing | R10: approved; 0 Important, 4 Minor deferred | 5b6957f8 |
+| ADR-039 | 1450 → 1626 | 200 | none missing | R10: approved; 0 Important, 4 Minor deferred | 5b6957f8 |
+| ADR-046 | 436 → 674 | 218 | none missing | R10: approved; 0 Important, 4 Minor deferred | 5b6957f8 |
+| ADR-047 | 320 → 518 | 178 | none missing | R10: approved; 0 Important, 4 Minor deferred | 5b6957f8 |
+| ADR-016 | 814 → 1079 | 245 | none missing | R10: 3 Important fixed in round 1 (6ff3a9a0); 2 Minor deferred | 0cc326a2 |
+| ADR-020 | 859 → 1044 | 203 | none missing | R10: 3 Important fixed in round 1 (6ff3a9a0); 2 Minor deferred | 0cc326a2 |
+| ADR-036 | 659 → 892 | 217 | none missing | R10: 3 Important fixed in round 1 (6ff3a9a0); 2 Minor deferred | 0cc326a2 |
+| ADR-038 | 1369 → 1618 | 230 | none missing | R10: 3 Important fixed in round 1 (6ff3a9a0); 2 Minor deferred | 0cc326a2 |
+| ADR-044 | 738 → 967 | 217 | none missing | R10: 3 Important fixed in round 1 (6ff3a9a0); 2 Minor deferred | cebb9033 |
 
 Notes:
 
@@ -86,3 +86,24 @@ Notes:
 - PR B Task 2 (B1a), group 2c: ADR-036 (Accepted). Light trim: the Implementation file list folded into two bullets (endpoint, no GET, fire-and-forget kept). Plain words say accepted, name ADR-037 (changed how the trust score is worked out; the record's 50-100 range predates it) and ADR-100 (cites it). They do not relate it to ADR-082, since neither record states a link. One 30-word sentence fixed; readability now clean.
 - PR B Task 2 (B1a), group 2c: ADR-038 (Implemented). Restructure only, no content cut; the SELECT query and config JSON examples kept. Plain words say it answers ADR-037's Open Question #5, relates to ADR-035, lists four open questions, and that ADR-039 builds on it and lists an open question about the carry trigger. Readability: no findings. The ADR-038 Phase 2 roadmap says table `community.members` while the schema is `communities.members` (record's own pre-existing error, left unchanged).
 - PR B Task 2 (B1a), group 2c: ADR-044 (Implemented). Light trim: the New files / Modified lists folded into two bullets (exports and the 3-step flow kept); the six questions, mappings, Q6 override, UX and revisit flow kept. Plain words say no later record changes it and name ADR-030, ADR-037, ADR-040 as related. Only a Status line as metadata (kept). Readability: no findings.
+- PR B Task 2 (B1a), R10 summary. Each group had its own fidelity review (ruling: per group, as PR A did per commit
+  group). Group 2a and 2b: approved with no Important findings. Group 2c: 1 Important (ADR-038 did not say whether a
+  later record changed it) plus 2 Minor that the controller raised to Important as overstated status under ADR-107
+  decision 2 (ADR-016 described planned Phase 2 nominations and badges in the present tense; ADR-038 said negative
+  trust "does not carry" where the record says "No, for now"). All three were fixed in round 1 (`6ff3a9a0`); the
+  re-review found them addressed. After that fix: ADR-016 plain 245 words, ADR-038 230.
+- PR B Task 2 (B1a), Minor findings deferred to the non-author batch review (not applied):
+  ADR-037 trim is light (2,545 → 2,561 words);
+  ADR-045's plain words end on a weak negative claim ("It does not say how this score is shared…");
+  ADR-039 says its three open questions are "still open" (attribute to the record), omits the 0.1 floor on old
+  feedback weight, and, like ADR-046, does not say outright that no later record changes it;
+  ADR-039 "the carry idea" and ADR-046 "(depth)"/"(breadth)" are loosely defined;
+  ADR-036's implementation bullets shortened three paths to bare filenames;
+  ADR-016's fix line "the record plans for thank-yous and simple badges" understates Phase 1, which the same
+  section says was implemented in Sprint 14.
+- PR B Task 2 (B1a), source errors in the records (left unchanged, logged in `docs/IDEAS.md`, 2026-12-04 entry): ADR-045
+  migration name and column precision; ADR-037 "two" problems listing three; ADR-016 schema with no migration and a
+  missing `docs/philosophy/` link; ADR-016's README index status; ADR-038 `community.members`.
+- PR B Task 2 (B1a), verification: format gate + doc-links 89 passed, drift gate + trim-audit unit 71 passed (exit 0);
+  trim audit "none missing" on all 13; readability no findings on all 13; `CONVERTED` holds 25 ids. No licensing
+  words in any plain section. No known-dead-link fixture entry touched.
