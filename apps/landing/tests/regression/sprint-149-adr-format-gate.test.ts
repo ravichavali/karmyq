@@ -201,9 +201,16 @@ interface Fixture {
   contains?: string[];
 }
 
-const LINKS_LOST_REC =
+const linksDiffer = (detail: string): string =>
   'links differ when the page renders each section separately (use an inline link, or keep a reference ' +
-  'definition in the section that uses it): lost [https://example.org/rec], gained []';
+  `definition in the section that uses it): ${detail}`;
+const LINKS_LOST_REC = linksDiffer(
+  'link 1 is <a href="https://example.org/rec">the earlier record</a> in the whole record but none on the page',
+);
+// PR #347 review round 3: the same destinations, swapped between links, must fail (a multiset could not see it).
+const LINKS_SWAPPED_ONE = linksDiffer(
+  'link 1 is <a href="https://example.org/a">one</a> in the whole record but <a href="https://example.org/b">one</a> on the page',
+);
 
 const fixtures: Fixture[] = [
   {
@@ -235,6 +242,50 @@ const fixtures: Fixture[] = [
     md: makeAdr({ plain: 'We follow [the earlier record][rec].\n\n[rec]: https://example.org/rec' }),
     file: FILE,
     expect: [],
+  },
+  {
+    // Codex's scenario: metadata defines the labels first (CommonMark keeps the first definition), and plain
+    // redefines them in reverse. The whole record links one → /a, the page links one → /b.
+    id: 'swapped-definitions-metadata-then-plain',
+    md: [
+      '# ADR-107: Fixture Record',
+      '',
+      '**Status**: Accepted',
+      '**Date**: 2026-12-03',
+      '',
+      '[a]: https://example.org/a',
+      '[b]: https://example.org/b',
+      '',
+      '## In plain words',
+      '',
+      'We link [one][a] and [two][b].',
+      '',
+      '[a]: https://example.org/b',
+      '[b]: https://example.org/a',
+      '',
+      '## For builders',
+      '',
+      '### Context',
+      '',
+      'Some context.',
+      '',
+    ].join('\n'),
+    file: FILE,
+    expect: [LINKS_SWAPPED_ONE],
+  },
+  {
+    // The same swap between plain (first definitions) and builders (local reverse definitions).
+    id: 'swapped-definitions-plain-then-builders',
+    md: makeAdr({
+      plain: 'We link [zero][a].\n\n[a]: https://example.org/a\n[b]: https://example.org/b',
+      builders: '### Context\n\nThen [one][b] and [two][a].\n\n[a]: https://example.org/b\n[b]: https://example.org/a',
+    }),
+    file: FILE,
+    expect: [
+      linksDiffer(
+        'link 2 is <a href="https://example.org/b">one</a> in the whole record but <a href="https://example.org/a">one</a> on the page',
+      ),
+    ],
   },
   {
     // A "[ref]: url" line that continues a paragraph is paragraph text, not a definition.
