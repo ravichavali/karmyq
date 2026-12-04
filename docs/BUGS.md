@@ -3129,3 +3129,18 @@ health check has no rollback path at all. `CLAUDE.md` ("rollback on failure") an
 capability") both claim auto-rollback.
 
 ---
+
+## BUG-115 · [2026-12-03] · fixed (Sprint 149 PR A, pending deploy proof)
+
+**Relative doc links 404 on the landing site.** ADRs, concept pages, guides, service `CONTEXT.md` and
+`docs/ARCHITECTURE.md` are written with GitHub-style relative links (`ADR-083-….md`, `../adr/…`,
+`../../services/…`). `MarkdownContent.tsx` (react-markdown, no link handling) rendered them as raw relative hrefs,
+so from `/docs/concepts/adr-063-…` the link resolved to `/docs/concepts/ADR-083-….md`, a 404. Counts before the fix
+(relative link targets in generated `content` fields): 178 in concepts/ADRs, 11 in guides, 38 in service docs.
+The bug predates Sprint 149; the plain-words sections made it visible because they must link the amending ADR.
+
+**Layer:** the generator, which knows the source path and the file system; the page is a dumb renderer. Fix:
+`rewriteDocLinks` + `buildDocRoutes` in `scripts/generate-docs.ts`, applied to every emitted markdown field (service
+docs, architecture, ADR `plain`/`builders`/`content`, concept pages, guides). Published targets map to site routes;
+everything else maps to a GitHub blob URL; code fences and spans are untouched. Test:
+`apps/landing/tests/tdd/sprint-149-doc-links.test.ts` (unit rule + every real source through the real renderer).

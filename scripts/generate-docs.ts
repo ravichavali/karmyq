@@ -35,6 +35,148 @@ function writeJson(filePath: string, data: unknown) {
   fs.writeFileSync(filePath, JSON.stringify(data, null, 2));
 }
 
+// ─── Relative doc links (BUG-115) ─────────────────────────────────────
+
+/**
+ * What the generator publishes. All names are basenames WITHOUT `.md`.
+ * `guides` maps a guide's file base to its nav slug; `services` holds service names whose
+ * `services/<name>/CONTEXT.md` gets a page.
+ */
+export interface DocRoutes {
+  adrs: Set<string>;
+  concepts: Set<string>;
+  guides: Record<string, string>;
+  services: Set<string>;
+}
+
+const GITHUB_BLOB = 'https://github.com/ravichavali/karmyq/blob/master/';
+
+/** Replace every character of fenced code blocks and inline code spans with a filler of equal length. */
+function maskCode(markdown: string): string {
+  const FILL = '\u0000';
+  const lines = markdown.split('\n');
+  let fence: { ch: string; len: number } | null = null;
+  const out = lines.map(line => {
+    const bare = line.replace(/\r$/, '');
+    if (fence) {
+      const close = /^ {0,3}(`{3,}|~{3,})\s*$/.exec(bare);
+      if (close && close[1][0] === fence.ch && close[1].length >= fence.len) fence = null;
+      return FILL.repeat(line.length);
+    }
+    const open = /^ {0,3}(`{3,}|~{3,})/.exec(bare);
+    if (open) {
+      fence = { ch: open[1][0], len: open[1].length };
+      return FILL.repeat(line.length);
+    }
+    return line.replace(/(`+)([\s\S]*?[^`])\1(?!`)/g, m => FILL.repeat(m.length));
+  });
+  return out.join('\n');
+}
+
+function mapDocTarget(target: string, sourceRepoPath: string, routes: DocRoutes): string | null {
+  if (target === '' || target.startsWith('#') || target.startsWith('/')) return null;
+  if (/^[a-z][a-z0-9+.-]*:/i.test(target)) return null;
+  const cut = target.search(/[?#]/);
+  const rel = cut === -1 ? target : target.slice(0, cut);
+  const tail = cut === -1 ? '' : target.slice(cut);
+  if (rel === '') return null;
+
+  const resolved = path.posix.normalize(path.posix.join(path.posix.dirname(sourceRepoPath), rel));
+  if (resolved === '..' || resolved.startsWith('../') || resolved.startsWith('/')) return null;
+
+  let decoded = resolved;
+  try {
+    decoded = decodeURIComponent(resolved);
+  } catch {
+    // keep the undecoded form
+  }
+  let m: RegExpExecArray | null;
+  if ((m = /^docs\/adr\/(.+)\.md$/.exec(decoded)) && routes.adrs.has(m[1])) {
+    return `/docs/concepts/${m[1].toLowerCase()}${tail}`;
+  }
+  if ((m = /^docs\/concepts\/(.+)\.md$/.exec(decoded)) && routes.concepts.has(m[1])) {
+    return `/docs/concepts/${m[1]}${tail}`;
+  }
+  if ((m = /^docs\/guides\/(.+)\.md$/.exec(decoded)) && Object.prototype.hasOwnProperty.call(routes.guides, m[1])) {
+    return `/docs/guides/${routes.guides[m[1]]}${tail}`;
+  }
+  if ((m = /^services\/([^/]+)\/CONTEXT\.md$/.exec(decoded)) && routes.services.has(m[1])) {
+    return `/docs/services/${m[1]}${tail}`;
+  }
+  if (decoded === 'docs/ARCHITECTURE.md') return `/docs/architecture${tail}`;
+  if (resolved === '.' || resolved === './') return null;
+  return `${GITHUB_BLOB}${resolved}${tail}`;
+}
+
+/**
+ * Rewrite repo-relative markdown link targets (written for GitHub) into landing-site routes, or GitHub
+ * blob URLs for anything the site does not publish. Only link targets change; code is never touched.
+ * Pure: no I/O. `sourceRepoPath` is the repo-relative POSIX path of the file the markdown came from.
+ */
+export function rewriteDocLinks(markdown: string, sourceRepoPath: string, routes: DocRoutes): string {
+  const masked = maskCode(markdown);
+  const edits: Array<{ start: number; end: number; text: string }> = [];
+
+  const consider = (start: number, rawTarget: string) => {
+    const angled = rawTarget.startsWith('<') && rawTarget.endsWith('>');
+    const inner = angled ? rawTarget.slice(1, -1) : rawTarget;
+    if (inner.includes('\u0000')) return;
+    const mapped = mapDocTarget(inner, sourceRepoPath, routes);
+    if (mapped === null) return;
+    edits.push({ start, end: start + rawTarget.length, text: angled ? `<${mapped}>` : mapped });
+  };
+
+  // Inline links and images: [text](target "title") — target is <...> or a run with balanced parens.
+  const inline = /\]\(\s*(<[^<>\n]*>|(?:[^\s()<>]|\([^\s()]*\))+)/g;
+  let m: RegExpExecArray | null;
+  while ((m = inline.exec(masked)) !== null) {
+    consider(m.index + m[0].length - m[1].length, m[1]);
+  }
+
+  // Reference definitions: [label]: target
+  const def = /^ {0,3}\[([^\]\n]+)\]:[ \t]*(<[^<>\n]*>|\S+)/gm;
+  while ((m = def.exec(masked)) !== null) {
+    if (m[1].startsWith('^')) continue;
+    consider(m.index + m[0].length - m[2].length, m[2]);
+  }
+
+  let out = markdown;
+  for (const e of edits.sort((a, b) => b.start - a.start)) {
+    out = out.slice(0, e.start) + e.text + out.slice(e.end);
+  }
+  return out;
+}
+
+/** Build the routes the generator publishes, from the same sources and rules the generators use. */
+export function buildDocRoutes(): DocRoutes {
+  const base = (f: string) => f.replace(/\.md$/, '');
+  const list = (dir: string) => (fs.existsSync(dir) ? fs.readdirSync(dir).filter(f => f.endsWith('.md')) : []);
+
+  const adrs = new Set(list(path.join(ROOT, 'docs', 'adr')).filter(f => f.startsWith('ADR-')).map(base));
+  const concepts = new Set(list(path.join(ROOT, 'docs', 'concepts')).map(base));
+  const guides: Record<string, string> = {};
+  for (const fileBase of GUIDE_ORDER) {
+    if (fs.existsSync(path.join(ROOT, 'docs', 'guides', `${fileBase}.md`))) {
+      guides[fileBase] = GUIDE_SLUGS[fileBase] || fileBase;
+    }
+  }
+  const services = new Set<string>();
+  const registry = JSON.parse(readFile(path.join(ROOT, 'services', 'registry.json')) || '{}');
+  for (const [name, config] of Object.entries<any>(registry.services || {})) {
+    if (config.path && fs.existsSync(path.join(ROOT, config.path, 'CONTEXT.md')) && config.path === `services/${name}`) {
+      services.add(name);
+    }
+  }
+  return { adrs, concepts, guides, services };
+}
+
+let routesCache: DocRoutes | null = null;
+/** Rewrite one source file's relative links for the site (routes built once per run). */
+function rw(markdown: string, sourceRepoPath: string): string {
+  routesCache = routesCache || buildDocRoutes();
+  return rewriteDocLinks(markdown, sourceRepoPath, routesCache);
+}
+
 /** Extract title from markdown (first # heading or filename) */
 function extractTitle(content: string, fallback: string): string {
   const match = content.match(/^#\s+(.+)$/m);
@@ -219,7 +361,7 @@ function generateServiceDocs(services: Array<{ name: string; path: string }>) {
         name: service.name,
         title: extractTitle(content, service.name),
         description: extractDescription(content),
-        content,
+        content: rw(content, `${service.path}/CONTEXT.md`),
         endpoints,
       });
       serviceDocs.push({ name: service.name, hasContext: true });
@@ -276,8 +418,8 @@ function generateArchitecture() {
 
   writeJson(path.join(OUT_DIR, 'architecture.json'), {
     title: 'System Architecture',
-    content: content || '# Architecture\n\nDocumentation coming soon.',
-    dependencyGraph: depGraph || '',
+    content: content ? rw(content, 'docs/ARCHITECTURE.md') : '# Architecture\n\nDocumentation coming soon.',
+    dependencyGraph: depGraph ? rw(depGraph, 'services/dependency-graph.md') : '',
   });
 }
 
@@ -315,9 +457,9 @@ function generateConcepts() {
       title,
       status,
       description,
-      plain,
-      builders,
-      content,
+      plain: plain === null ? null : rw(plain, `docs/adr/${file}`),
+      builders: builders === null ? null : rw(builders, `docs/adr/${file}`),
+      content: rw(content, `docs/adr/${file}`),
       filename: file,
     });
 
@@ -391,7 +533,7 @@ function generateConceptPages(): ConceptPage[] {
       slug,
       title,
       description,
-      content,
+      content: rw(content, `docs/concepts/${file}`),
     });
 
     pages.push({ slug, title, description });
@@ -519,7 +661,7 @@ function generateGuides(): GuidePage[] {
       slug: navSlug,
       title,
       description,
-      content,
+      content: rw(content, `docs/guides/${fileBase}.md`),
     });
 
     pages.push({ slug: navSlug, title, description });

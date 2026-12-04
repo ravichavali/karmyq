@@ -170,6 +170,10 @@ function renderAll(map: Record<string, string>): Record<string, string> {
   return JSON.parse(res.stdout) as Record<string, string>;
 }
 
+// Site-absolute (not relative) link authored in a guide, pointing at the frontend app's page, which exists
+// (apps/frontend/src/pages/about/memory.tsx) but is not a landing route. Out of scope for BUG-115.
+const KNOWN_ABSOLUTE = new Set(['/about/memory']);
+
 describe('real docs render with no dead relative links', () => {
   const real = buildDocRoutes();
   const sources: Record<string, string> = {};
@@ -200,6 +204,7 @@ describe('real docs render with no dead relative links', () => {
       while ((m = re.exec(out)) !== null) {
         const t = m[1].replace(/&amp;/g, '&');
         checked++;
+        if (KNOWN_ABSOLUTE.has(t)) continue;
         if (!/^(\/docs\/|https:\/\/|http:\/\/|mailto:|#)/.test(t)) {
           bad.push(`${rel}: ${t}`);
           continue;
