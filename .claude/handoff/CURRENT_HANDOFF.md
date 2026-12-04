@@ -5,9 +5,12 @@
 open as #347. **Codex's review round 1** (2026-12-04) found 4 P2 and 1 P3; all five were CONFIRMED and fixed. Codex's
 **round-2 re-review** marked four ADDRESSED. It found P2-3 incomplete and raised two new P2s, all three CONFIRMED and fixed.
 The **round-3 re-review** marked all three ADDRESSED and raised one new P2 (the gate compared only a destination
-multiset), CONFIRMED and fixed with red-then-green tests (see *Task status*). It awaits Codex's round-4 scoped
-re-review (see *Next-chat prompt*). Task 15 (merge and deploy) waits for that review and the maintainer's merge
-authorization. Every execution ruling is in *Rulings (PR A execution)*.
+multiset), CONFIRMED and fixed. The **round-4 re-review** (at `e78dc861`) found it ADDRESSED with no new findings, and
+the **maintainer authorized the merge** (2026-12-04). The pre-merge check then found GitHub's CI/CD Pipeline **red on
+every head since the PR opened** (never checked before; local runs were green). Three failures, all in this PR's
+tests, were fixed: see the *Task status* row 'CI fixes before merge'. **Task 15:** admin merge once CI is green on
+the head after this handoff commit; the post-merge closeout is in *Next-chat prompt*. Every execution ruling is in
+*Rulings (PR A execution)*.
 PR A execution started 2026-12-03 (maintainer answered the pending decisions, D10–D12). Spec and two plans (PR A, PR B) are committed on this branch. Codex's round-1
 review found 6 issues and its round-2 re-review confirmed all 6 resolved. Round 2 raised one new P2 (a fictional
 ADR-055 trim-audit identifier); it was fixed in `2e5f9d0b`. **Codex signed off the plan at `2e5f9d0b`** (round 3,
@@ -27,8 +30,9 @@ and folded behind "For builders" on karmyq.org; new records can't ship without t
 
 1. Read this handoff and [claude.md](../../claude.md). Confirm live state: `git status -sb`, `git fetch origin`,
    `gh pr list`, `git log --oneline origin/master -3`.
-2. **PR A is open as #347.** Codex's round-3 finding is fixed on the branch, and it awaits Codex's **round-4 scoped,
-   read-only re-review** (see *Next-chat prompt*). Task 15 starts only after that and the maintainer's merge authorization.
+2. **PR A is #347.** Codex's review is clean (round 4) and the maintainer authorized the merge. Check
+   `gh pr view 347 --json state,mergedAt,mergeCommit` first: if it is MERGED, start the post-merge closeout in
+   *Next-chat prompt* (deploy skill, Step 6). If it is still open, CI must be green on its head before the admin merge.
 3. Reuse **`agent/claude/sprint-149-planning`** for PR A (it carries the Sprint 148 post-merge records and the
    planning docs). If `origin/master` moved, `git merge origin/master`; never rebase or force-push, never branch
    off local master.
@@ -41,8 +45,8 @@ and folded behind "For builders" on karmyq.org; new records can't ship without t
    review, commit and update this handoff's task status (task, state, SHA, evidence) and say what you are waiting
    on. A mid-sprint pickup reads this handoff, never `git log`.
 
-**Next unchecked task**: Codex's round-4 scoped re-review of the round-3 fix (`10145e5c..HEAD`). After that comes PR A Task 15
-(merge and deploy; needs the maintainer's authorization, a later chat).
+**Next unchecked task**: PR A Task 15, merge and deploy (authorized 2026-12-04; admin merge after CI is green), then
+the post-merge closeout. PR B follows the deploy.
 
 ---
 
@@ -199,7 +203,8 @@ TDD tier reported 4 workspaces red; that tier does not block, and this branch to
 only later commit is this docs-only handoff update |
 | PR A | Codex review of #347, round 1 (2026-12-04) | 5 findings (4 P2, 1 P3), all CONFIRMED and fixed; scoped re-review pending | Codex found no fidelity loss or status overstatement in the 12 ADRs, no defect in the rollback failure path, D11 as approved, and all 39 dead links pre-existing. **P2-1** (Turbo replayed stale landing passes; reproduced: ADR-083 broken, Turbo said 11 passed, the gate failed): `karmyq-landing#test` is `cache: false`, and `karmyq-landing#build` hashes the generator's root sources via `$TURBO_ROOT$`. Proof: the same break now shows `cache bypass` and 1 failed. `sprint-122-turbo-test-inputs` checks both against Turbo's dry run (red with the old `turbo.json`: 2 failed) (`0cc173d3`). **Follow-up:** uncached, the `docs-generation` test rewrote the tracked `build.json` (wall-clock `generatedAt`) on every run, so `pre-commit-check` failed twice in a row. It now generates into a scratch directory (`KARMYQ_DOCS_OUT_DIR`) and asserts the tracked copy is untouched; red 22 failed, now 22/22 (`fd94c619`). **P2-2** (the trim audit missed `**1. label**`; 12 ADRs and 52 lines use it, 063 and 018 among PR A's): pattern widened; frozen ADR-063 fixture plus a decision-3 deletion test, red 2 then 30/30; all 12 ADRs still none missing (`adf269cf`, `257c25ee`). **P2-3** (reference links split across sections; latent, since no ADR uses them today): `splitAdr` copies one-line definitions into each section that lacks them; red 2 then 17/17, rendered per section through the real renderer; tracked docs byte-identical (`aae26ef3`, `89121d5a`). **Replaced in round 2** (next row): the copy missed multi-line definitions and invented links from paragraph text. **P2-4** (hover/focus background-only states unchecked): per-state pairing; red under the old logic 2 then 20/20, including a real-file injection (f) (`1f62a367`). **P3-5** (directory arguments checked nothing): directories expand, the summary names the file count, and a run that matched nothing says "nothing checked"; red 2 then 54/54 (`fdc73bbc`, `a7023b1d`). **Same-HEAD validation at `fd94c619`:** `pre-commit-check` failed once (expected: the landing build re-ran because `generate-docs.ts` changed), then passed after restoring `build.json`; landing `tsc` exit 0; landing build plus `REQUIRE_LANDING_BUILD=1` display and CSS gates 25/25 at `a7023b1d` |
 | PR A | Codex re-review of #347, round 2 (2026-12-04, `e587604a..fa8fb03a`) | P2-1, P2-2, P2-4, P3-5 ADDRESSED; P2-3 NOT ADDRESSED plus 2 new P2s, all 3 CONFIRMED and fixed; round 3 marked all 3 ADDRESSED | Red tests `fe9888b4` (three landing suites: 11 failed, 77 passed), fix `a6e63210` (88/88). **P2-3** (multi-line definitions `[ref]:` + next-line destination were not carried) and **new P2-b** (a paragraph continuation line `[ref]: url` was copied as a real definition, turning literal `[text][ref]` into a link): the copy is removed (Ruling R2-a). `splitAdr` returns each section exactly as written. The blocking format gate renders each converted ADR whole and as the page's three sections, and fails when the link `href`/`src` multisets differ. Fixtures: one-line and multi-line definitions in another section fail ("lost [https://example.org/rec]"); a same-section definition passes; paragraph text passes and plain renders no `<a`. Real-record proof: a multi-line definition injected into ADR-107's builders, used in plain, fails the gate ("lost [https://example.org/injected-target]"), then restored. Regenerating the tracked docs changed only `build.json`, so no published page relied on the copy. **New P2-a** (`KARMYQ_DOCS_OUT_DIR=.` would be deleted recursively): `resolveOutDir` accepts only an existing directory strictly inside the real OS temp directory that neither holds nor sits inside the checkout, and throws before `main()` runs (Ruling R2-b). Tests refuse `.`, the repo root, the tracked copy, `os.tmpdir()` itself and a missing path. End to end, the generator run with a sentinel directory outside temp exits non-zero and leaves the sentinel intact; that test was red under the old code. **Validation at `a6e63210`:** `pre-commit-check` failed once (expected `build.json` churn: the generator changed), then exit 0 after restoring; landing `tsc` exit 0; `REQUIRE_LANDING_BUILD=1` display and CSS gates 25/25; `feedback:check` (branch diff) shows only the ADR-index reminder and pre-existing guide readability advisories |
-| PR A | Codex re-review of #347, round 3 (2026-12-04, `fa8fb03a..10145e5c`) | P2-3 ADDRESSED by rejection, P2-b and P2-a ADDRESSED; R2-a reasonable, R2-b and amended R1-b sound. 1 new P2, CONFIRMED and fixed; round-4 re-review pending | **New P2-c** (the gate sorted destinations and compared a multiset, so links that swapped destinations passed: metadata defines `[a]`→/a and `[b]`→/b, plain redefines them in reverse; the whole record links one→/a, the page one→/b). Reproduced through the real renderer: two swap fixtures (metadata then plain; plain then builders) returned no violation (red `55d83c6f`: 4 failed, including the 2 reworded lost-link fixtures). Fix `7bb2d0e8`: the gate compares every rendered `<a>` and `<img>` tag (element, destination, title, text or alt) in document order and names the first link that differs; 61/61 in the format-gate and split suites, all 13 real records pass. Real-record proof: the swap injected into ADR-107 fails the gate ("link 5 is …/a in the whole record but …/b on the page"), then restored. **Validation at `7bb2d0e8`:** `pre-commit-check` failed once (expected `build.json` churn: a landing file changed), then exit 0 after restoring; landing `tsc` exit 0; `feedback:check` (branch diff) unchanged |
+| PR A | Codex re-review of #347, round 3 (2026-12-04, `fa8fb03a..10145e5c`) | P2-3 ADDRESSED by rejection, P2-b and P2-a ADDRESSED; R2-a reasonable, R2-b and amended R1-b sound. 1 new P2, CONFIRMED and fixed; round 4 (at `e78dc861`) marked it ADDRESSED, no new findings, R2-a correction sound; the maintainer then authorized the merge | **New P2-c** (the gate sorted destinations and compared a multiset, so links that swapped destinations passed: metadata defines `[a]`→/a and `[b]`→/b, plain redefines them in reverse; the whole record links one→/a, the page one→/b). Reproduced through the real renderer: two swap fixtures (metadata then plain; plain then builders) returned no violation (red `55d83c6f`: 4 failed, including the 2 reworded lost-link fixtures). Fix `7bb2d0e8`: the gate compares every rendered `<a>` and `<img>` tag (element, destination, title, text or alt) in document order and names the first link that differs; 61/61 in the format-gate and split suites, all 13 real records pass. Real-record proof: the swap injected into ADR-107 fails the gate ("link 5 is …/a in the whole record but …/b on the page"), then restored. **Validation at `7bb2d0e8`:** `pre-commit-check` failed once (expected `build.json` churn: a landing file changed), then exit 0 after restoring; landing `tsc` exit 0; `feedback:check` (branch diff) unchanged |
+| PR A | CI fixes before merge (2026-12-04) | 3 CI failures fixed; CI on the new head to be confirmed before the merge | **Found at the merge check:** GitHub's CI/CD Pipeline failed on all 5 heads (`5543eb19` to `e78dc861`); nobody had checked it, and every local run was green. (1) **Landing doc links:** ADR-029 links `blob/master/CLAUDE.md`, but git tracks `claude.md` and GitHub is case-sensitive. Windows passed because `fs.existsSync` ignores case and this checkout holds `CLAUDE.md` on disk. The gate now checks `git ls-files` (tracked paths plus their parent directories); with it Windows reports the same single entry as CI, which is inventoried (40 entries, Ruling T10b-b) (`56f0cc09`). (2) **Rollback test:** the real-checkout tripwire read `git symbolic-ref HEAD`, which exits 128 on CI's detached checkout, so the suite failed in `beforeAll`. It now reads `git rev-parse --symbolic-full-name HEAD`. Proof on a local detached HEAD: 13/13 failed at `e78dc861`, 13/13 passed at the fix (`8ee6d504`). (3) **CodeQL #679** (`js/remote-property-injection`, high) on the frontend contrast test's token parser blocked the ADR-060 gate. The parser now fills a `Map`; 30/30, and an injected `#b48455` muted colour still fails 10 (`fff0e315`). The Build Landing, Docker and REQUIRE_LANDING_BUILD steps were skipped on every red run, so this head is their first CI run |
 | PR A | 15 — merge and deploy | not started (a later chat; needs the maintainer's merge authorization) | — |
 | PR B | 1–12 | not started (after PR A deploys) | — |
 
@@ -256,7 +261,7 @@ recorded with what it costs if it was wrong. The SDD ledger is git-ignored, so t
   - **BUG-115:** the live ADR-063 page links `/docs/concepts/adr-083-contextual-belonging-graph-rendering`, and the
     link resolves.
 
-  BUG-115 leaves 39 pre-existing dead source links, inventoried in
+  BUG-115 leaves 40 pre-existing dead source links (39, plus ADR-029's `CLAUDE.md` link that only Linux CI saw), inventoried in
   `apps/landing/tests/regression/fixtures/sprint-149-known-dead-doc-links.json` and not fixed (Ruling T10b-b). PR B's
   rewrites shrink that list.
 - **Human visual checks after the merge deploy** (no test can prove these):
@@ -293,22 +298,19 @@ recorded with what it costs if it was wrong. The SDD ledger is git-ignored, so t
 
 ## Next-chat prompt
 
-**For Codex, the non-author reviewer of PR #347 (round-4 scoped re-review, read-only):** "Read `AGENTS.md` and
-`.claude/handoff/CURRENT_HANDOFF.md`. Re-review **PR #347** on `agent/claude/sprint-149-planning`, scoped to the fix
-for your round-3 finding: `10145e5c..HEAD`. The *Task status* row 'Codex re-review of #347, round 3' lists the commits
-and evidence. **This review is read-only:** do not edit, commit or push.
+**For Claude, the post-merge closeout of PR #347 (Sprint 149 PR A):** "Read CLAUDE.md and
+`.claude/handoff/CURRENT_HANDOFF.md`. Run `git fetch origin`, `gh pr view 347 --json state,mergedAt,mergeCommit`.
+If it is not MERGED, stop and report its state and CI (the maintainer authorized the merge; an admin merge needs green
+CI on the head). If it is MERGED, invoke the `deploy` skill at Step 6:
+1. Find the CI/CD Pipeline run for the full merge SHA and judge it by conclusion **and** job count.
+2. Read the open CodeQL alerts on master.
+3. Collect the deploy proofs under *Blockers and carry-forward*: the BUG-114 `Rollback point:` line in the deploy log,
+   the BUG-054 BuildStamp, and the BUG-115 live ADR-063 → ADR-083 link. A demo-host read the classifier refuses goes
+   to the maintainer.
+4. On a new branch from `origin/master`, record the post-merge facts: BUGS 054/114/115 status, ADR-107 status if it
+   shipped, and the version. Archive this handoff (`.claude/handoff/README.md`) and start PR B's handoff. Those
+   records ride with PR B; never push docs to master.
+5. List the human visual checks for the maintainer.
 
-Say ADDRESSED or NOT ADDRESSED, with `file:line` evidence:
-- **P2-c** (the gate compared only a destination multiset): `renderedLinks` and `checkAdr` in
-  `apps/landing/tests/regression/sprint-149-adr-format-gate.test.ts` now compare whole `<a>`/`<img>` tags in document
-  order; the two swap fixtures are `swapped-definitions-metadata-then-plain` and
-  `swapped-definitions-plain-then-builders`.
-
-Then report any new P1–P3 the fix introduces, each with a failure scenario. Also judge the round-3 correction to
-ruling R2-a in *Rulings (PR A execution)*."
-
-**For Claude, after Codex's re-review:** "Read CLAUDE.md and `.claude/handoff/CURRENT_HANDOFF.md`. Run
-`git status -sb`, `git fetch origin` and `gh pr view 347`. Verify any new Codex finding against the branch before
-fixing it (`review-response` skill), and re-run the root gates before pushing. If the re-review is clean, Task 15
-(merge and deploy) still needs the maintainer's explicit merge authorization. The deploy proofs to collect are under
-*Blockers and carry-forward*."
+The three CI fixes (`56f0cc09`, `8ee6d504`, `fff0e315`) came after Codex's round-4 review at `e78dc861`; offer the
+maintainer a scoped Codex look at them, but they are test-only."

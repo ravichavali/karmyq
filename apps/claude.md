@@ -86,6 +86,8 @@ source lists in `scripts/generate-docs.ts` instead.
   Prefer inline links. The blocking ADR format gate fails a record whose links change when its sections render
   separately; `splitAdr` copies nothing between sections. A new dead link in any of those sources (ADRs, guides, concept pages, service `CONTEXT.md`, `ARCHITECTURE.md`) fails `apps/landing/tests/regression/sprint-149-doc-links.test.ts`; the known
   dead links are inventoried in `apps/landing/tests/regression/fixtures/sprint-149-known-dead-doc-links.json`, which must match exactly.
+  A GitHub blob link is dead unless git tracks that exact path (`git ls-files`): GitHub is case-sensitive, and on a
+  Windows checkout the root file can sit on disk as `CLAUDE.md` while git tracks `claude.md`.
 
 The landing site calls the API **cross-origin**, so it needs an absolute `karmyq.com/api` base and
 the origin present in the backend's `ALLOWED_ORIGINS` — a relative path works locally and breaks in

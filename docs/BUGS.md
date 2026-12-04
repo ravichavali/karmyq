@@ -3158,8 +3158,9 @@ everything else maps to a GitHub blob URL; code fences and spans are untouched. 
 **Fix round 1.** Bare site-slug links (`[x](provider-mode)`, `(adr-043-three-score-model)`, 11 in the real sources) now map
 to `/docs/guides/<slug>` or `/docs/concepts/<slug>`.
 
-**Residual (not fixed by PR A):** 39 known dead links remain in the source docs (pre-existing authoring errors: targets
-that do not exist in the repo; the guide's `/about/memory` is now an absolute `https://karmyq.com/about/memory` link). They are
+**Residual (not fixed by PR A):** 40 known dead links remain in the source docs (pre-existing authoring errors: targets
+that do not exist in the repo; ADR-029's link to `CLAUDE.md` is the 40th, dead because git tracks `claude.md` and
+GitHub paths are case-sensitive, which only Linux CI saw until the gate switched to git's tracked paths; the guide's `/about/memory` is now an absolute `https://karmyq.com/about/memory` link). They are
 inventoried in `apps/landing/tests/regression/fixtures/sprint-149-known-dead-doc-links.json`; the real-file test requires the
 dead set to equal that fixture exactly, so a new dead link fails and a fixed one forces its entry out.
 
