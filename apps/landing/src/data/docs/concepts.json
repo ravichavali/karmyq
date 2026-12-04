@@ -653,7 +653,7 @@
       "number": "084",
       "title": "ADR-084: Context-Bound Connection Visibility",
       "status": "accepted",
-      "description": "We decided that you may see how two specific people are connected only while you are deciding whether to help. There are three such moments. You are about to offer on an open request, you are…",
+      "description": "We decided that you may see how two specific people are connected only while you are deciding whether to help. There are three such moments. You are about to offer on a reachable open request, you…",
       "filename": "ADR-084-context-bound-connection-visibility.md"
     },
     {

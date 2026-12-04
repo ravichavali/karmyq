@@ -8,7 +8,7 @@
 
 We decided that a chain of people who have helped each other counts wherever the help happened. Say you and a neighbor are linked through two friends. That link is built from completed exchanges across the whole platform, not from one community. We could not do it any other way. A request can belong to several communities at once, so a finished exchange cannot be pinned to just one.
 
-What can differ by community is the score and karma that rank a chain. The record says those two numbers are measured in one community's context. The record says every answer states whether it used one community or the whole platform, and the screens label paths the same way. A missing or garbled community setting no longer breaks the request.
+What can differ by community is the score and karma. The record says those two numbers are measured in one community's context. The record says every answer states whether it used one community or the whole platform, and the screens label paths the same way. A missing community setting now falls back to the whole platform, and a garbled one gets a clear error instead of a crash.
 
 What it means for you: a connection you earned in one community shows up wherever someone looks at the path between you. Whether you can see a request is a separate decision, and a path never opens a request you could not otherwise see.
 

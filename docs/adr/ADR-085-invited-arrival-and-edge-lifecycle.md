@@ -8,7 +8,7 @@
 
 ## In plain words
 
-We decided that a new member's first minute should show their real place in the community, not a form and a list. A bond is a connection between two members. The invitation page becomes the main way to join, and it shows who invited you. After your first community join, a skippable welcome page appears once. It draws your own small network: you in the community's ring, plus a bond to the person who invited you.
+We decided that a new member's first minute should show their real place in the community, not a form and a list. A bond is a connection between two members. The invitation page becomes the main way to join, and it shows who invited you. After your first community join, a skippable welcome page appears once. It draws your own small network: you in the community's ring. If you came by invitation, it also shows a bond to the person who invited you.
 
 That invitation bond is drawn as a dashed line. It records who introduced you. It is not trust. The record says no trust is ever created from an invitation. The bond becomes trust when you help each other.
 

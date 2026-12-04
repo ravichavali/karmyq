@@ -7,7 +7,7 @@
 
 ## In plain words
 
-We decided that you may see how two specific people are connected only while you are deciding whether to help. There are three such moments. You are about to offer on an open request, you are reviewing a match, or you are reviewing a provider's offer. A bond is a connection between two members.
+We decided that you may see how two specific people are connected only while you are deciding whether to help. There are three such moments. You are about to offer on a reachable open request, you are reviewing a match, or you are reviewing a provider's offer. A bond is a connection between two members.
 
 The view shows both people, the shortest chain of past help between them, and a limited number of named neighbors. It also shows a rough history band: forming, growing (at least two completed exchanges) or established (at least four). The record says the view never shows exact reputation, karma, counts or dates. It says the view does not appear on profiles, in search or on the Network page. If it fails to load, you can still offer, accept, decline and withdraw.
 
