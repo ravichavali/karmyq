@@ -133,7 +133,7 @@
       "number": "017",
       "title": "ADR-017: Cohort-Based Community Layers",
       "status": "accepted",
-      "description": "Human communities naturally organize in layers based on interaction frequency and trust depth. Anthropological research (Robin Dunbar, etc.) shows: - Inner circles: 5-7 people (high frequency, deep…",
+      "description": "We decided to sort the members of a community into three layers, based on how often they take part. The inner circle is 5 to 7 people who interact weekly or more. The active community is about 15 to…",
       "filename": "ADR-017-cohort-based-community-layers.md"
     },
     {
@@ -141,7 +141,7 @@
       "number": "018",
       "title": "ADR-018: Community Splitting Mechanics",
       "status": "accepted",
-      "description": "Communities have a cognitive limit (Dunbar's Number ~150). Beyond this, trust and cohesion break down. We need a healthy process for communities to split before reaching dysfunction.",
+      "description": "We decided that a community should split into smaller ones before it grows too big, at around 130 to 140 members. The record gives its reason. A community of more than about 150 people loses trust…",
       "filename": "ADR-018-community-splitting-mechanics.md"
     },
     {
@@ -589,7 +589,7 @@
       "number": "076",
       "title": "ADR-076: Founding-Circle Backend Intake",
       "status": "accepted",
-      "description": "Sprint 95 relaunched karmyq.org as five static public routes (see ADR-075) and shaped the /join form around four fields — email, lens, contribution, concern — explicitly for a backend follow-up. But…",
+      "description": "We decided to save join requests from karmyq.org in a list we own. Until now, the join form opened the visitor's own email program. A note only reached us if that program worked and the visitor…",
       "filename": "ADR-076-founding-circle-intake.md"
     },
     {
@@ -685,7 +685,7 @@
       "number": "088",
       "title": "ADR-088: Test-Tier Truthfulness",
       "status": "implemented",
-      "description": "A green test result is only useful if it is evidence that the current code was actually exercised. Four independent mechanisms in the repository let a green result be produced without that evidence…",
+      "description": "This record is for contributors who write, run or review Karmyq's automated tests. If you do not work on the code, you can skip it.",
       "filename": "ADR-088-test-tier-truthfulness.md"
     },
     {

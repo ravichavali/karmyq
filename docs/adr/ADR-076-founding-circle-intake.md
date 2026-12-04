@@ -2,7 +2,21 @@
 
 **Status**: Accepted
 
-## Context
+## In plain words
+
+We decided to save join requests from karmyq.org in a list we own. Until now, the join form opened the visitor's own email program. A note only reached us if that program worked and the visitor pressed send. The record says the strongest signal a stranger can send is "I want to help build this". That signal was landing in the visitor's outbox and not in a list we own.
+
+The form asks for four things: an email, what draws you in, what you could contribute and any concern. A hidden extra field catches automated spam. If a bot fills it in, the site pretends the note was received but does not save it.
+
+What it means for you: when you send a note, the page tells you whether it arrived. Only a few named reviewers can read the notes, and each must also be an active community admin. If no reviewer is named, nobody can read them. Nobody is told when a new note arrives, so a reviewer has to open the list.
+
+Does it still hold? The record is marked Accepted, not Implemented, so we do not claim the list is in place. No later record replaces it. The record says a later decision may swap the reviewer list for a platform-wide admin role, and may add email or chat alerts.
+
+## For builders
+
+> Trimmed in Sprint 149 for readability. Full earlier text: [ADR-076 at d800110c](https://github.com/ravichavali/karmyq/blob/d800110ce4f173b8eab0a150eed00ec63717fbe5/docs/adr/ADR-076-founding-circle-intake.md)
+
+### Context
 
 Sprint 95 relaunched `karmyq.org` as five static public routes (see
 [ADR-075](ADR-075-karmyq-org-multi-route-relaunch.md)) and shaped the `/join` form around four
@@ -22,7 +36,7 @@ Three constraints shaped this decision:
    "notify the team on each submission" path would require standing up email/messaging transport
    with its own secrets and deliverability risk — out of scope for this sprint.
 
-## Decision
+### Decision
 
 Add a single public, unauthenticated endpoint —
 `POST /founding-circle/submissions` — hosted in **auth-service** (the platform's existing public
@@ -53,27 +67,18 @@ Key choices:
 - **Canonical error contract** ([ADR-074](ADR-074-canonical-error-response-contract.md)): all
   responses use the shared `sendSuccess` / `sendValidationError` / `sendInternalError` helpers.
 
-### Data model
+#### Data model
 
-```sql
-CREATE TABLE IF NOT EXISTS auth.founding_circle_submissions (
-  id            UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-  email         VARCHAR(320) NOT NULL,
-  lens          VARCHAR(200),
-  contribution  TEXT,
-  concern       TEXT,
-  source_page   VARCHAR(64)  NOT NULL DEFAULT 'join',
-  status        VARCHAR(24)  NOT NULL DEFAULT 'new',
-  created_at    TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  reviewed_at   TIMESTAMP
-);
-```
+Table `auth.founding_circle_submissions`, created by
+`infrastructure/postgres/migrations/20260612-founding-circle-submissions.sql`: `id`, `email`
+(max 320), `lens` (max 200), `contribution`, `concern`, `source_page` (default `join`), `status`
+(default `new`), `created_at`, `reviewed_at`.
 
 No FK to `auth.users` — submitters are pre-account leads by definition. `status` is the reviewer
 state (`new`, `reviewed`, `contacted`, `archived`). Sprint 103 reuses the existing column; no schema
 change was needed.
 
-### Review endpoints
+#### Review endpoints
 
 Sprint 103 adds authenticated reviewer tooling:
 
@@ -93,7 +98,7 @@ If neither allowlist is configured, the review endpoints deny every authenticate
 test credentials may include community-admin users. It deliberately avoids introducing a new
 platform-admin table or role during Sprint 103 while making demo access opt-in instead of broad.
 
-## Consequences
+### Consequences
 
 **Positive**
 
@@ -119,7 +124,7 @@ platform-admin table or role during Sprint 103 while making demo access opt-in i
   same-origin frontend) as unset and hard-falls-back to `https://karmyq.com/api`, so a misconfigured
   base does not silently fail — but CORS is the one hard requirement.
 
-## Future
+### Future
 
 When email/Slack transport is built, a later sprint can emit a `founding_circle_submitted` event on
 insert and deliver it. A future architecture decision can also replace the env allowlist with a true
