@@ -3,7 +3,10 @@
 Per-ADR rewrite evidence for Sprint 149 PR A (twelve records) and PR B (the other 92). Each row is filled by the
 implementer of the rewrite; the reviewer verdict comes from the fidelity review (procedure R10) afterwards.
 
-`PRETRIM = d800110ce4f173b8eab0a150eed00ec63717fbe5`
+`PRETRIM = d800110ce4f173b8eab0a150eed00ec63717fbe5` (PR A rows: ADR-054 … ADR-088)
+
+`PRETRIM = f32086f356330aef0b47aa94174efcb13e92f227` (PR B rows: the PR A merge, v11.122.0; every pre-trim note and
+audit in PR B uses this SHA)
 
 Columns:
 
