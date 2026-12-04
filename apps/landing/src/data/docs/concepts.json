@@ -277,7 +277,7 @@
       "number": "037",
       "title": "ADR-037: Multi-Signal Trust Score — Bonding Capital, Bridging Capital, and Community-Configurable Floors",
       "status": "implemented",
-      "description": "Three clarifications to how this model is fed. The formula itself is unchanged.",
+      "description": "We decided how Karmyq works out a person's trust score inside one community. The score now starts at 0, which means \"we know nothing yet\". It used to start at 50. A person earns trust from there…",
       "filename": "ADR-037-multi-signal-trust-score.md"
     },
     {
@@ -301,7 +301,7 @@
       "number": "040",
       "title": "ADR-040: Community Trust Score",
       "status": "implemented",
-      "description": "Karmyq computes trust scores for individual users (ADR-037), but communities themselves have no trust signal. A user considering whether to post a request in a new community — or whether to trust an…",
+      "description": "We decided that a community gets its own trust score, from 0 to 100, next to the personal trust score in ADR-037. It measures how reliably a community does mutual aid. It has three parts. Member…",
       "filename": "ADR-040-community-trust-score.md"
     },
     {
@@ -325,7 +325,7 @@
       "number": "043",
       "title": "ADR-043: Three-Score Model — Karma, Personal Trust, and Provider Trust",
       "status": "implemented",
-      "description": "Karmyq users accumulate three distinct reputation signals as they participate on the platform:",
+      "description": "We decided that Karmyq keeps three separate reputation scores, and they do not feed into each other. Karma is a points currency earned by giving and receiving help. Personal trust is how much a…",
       "filename": "ADR-043-three-score-model.md"
     },
     {
@@ -341,7 +341,7 @@
       "number": "045",
       "title": "ADR-045: Network Cohesion Score",
       "status": "implemented",
-      "description": "ADR-040 introduced a Community Trust Score measuring member quality and bonding/bridging social capital rates. That model captures who the members are and whether help gets completed, but it does…",
+      "description": "We decided to give each community a second score, called network cohesion, from 0 to 100. It looks at the shape of who helps whom over the last 90 days. It checks four things. Does help flow both…",
       "filename": "ADR-045-network-cohesion-score.md"
     },
     {

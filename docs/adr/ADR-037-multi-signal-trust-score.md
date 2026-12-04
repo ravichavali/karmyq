@@ -6,9 +6,21 @@
 **Supersedes**: ADR-035 (trust score portion only; karma allocation unchanged)
 **Amended by**: [ADR-096](ADR-096-canonical-completed-match-standing-projection.md) (Sprint 126) — canonical provenance, zero cold start, historical occurrence time
 
----
+## In plain words
 
-## Amendment — Sprint 126 (ADR-096)
+We decided how Karmyq works out a person's trust score inside one community. The score now starts at 0, which means "we know nothing yet". It used to start at 50. A person earns trust from there. Four things feed it. One is how many exchanges they finished. One is how people rated them. One is how often they helped the same people again. One is how many different people and communities they helped. Each community can set how much the last two count.
+
+Why it matters: the old score gave everyone 50 and leaned on karma. Karma is a points currency, not a measure of trust. The new score is meant to separate strangers from people with a record.
+
+What it means for you: the record says the score is an internal signal for feed ranking and trust distance. It says the score is not shown as a number. A later record, [ADR-082](ADR-082-reputation-disclosure-boundary.md), says your exact reputation numbers are visible only to you. If you are a community steward, you can set the weights and the rating threshold.
+
+Does it still hold? The record is marked Implemented. It replaced only the trust-score part of ADR-035. Karma allocation there is unchanged. The record's Sprint 126 amendment, from [ADR-096](ADR-096-canonical-completed-match-standing-projection.md), changes how the score is fed, not the formula. ADR-096 is marked Accepted. Several design questions in the record are still listed as open or deferred.
+
+## For builders
+
+> Trimmed in Sprint 149 for readability. Full earlier text: [ADR-037 at f32086f3](https://github.com/ravichavali/karmyq/blob/f32086f356330aef0b47aa94174efcb13e92f227/docs/adr/ADR-037-multi-signal-trust-score.md)
+
+### Amendment — Sprint 126 (ADR-096)
 
 Three clarifications to how this model is fed. The formula itself is unchanged.
 
@@ -33,11 +45,9 @@ replayed historical row with the current time would make a dormant member look f
 **zero rows** platform-wide, because the live karma writer raised `42703` on every completed match
 from Sprint 62 onward. The formula was never the problem; nothing was reaching it.
 
----
+### Context
 
-## Context
-
-### The Problem with the Current Formula
+#### The Problem with the Current Formula
 
 ADR-035 abstracted the trust score into `trustScoreStrategy.ts` with the formula:
 
@@ -48,55 +58,36 @@ range: 50–100
 
 This model has two fundamental problems:
 
-**1. The artificial base of 50 conflates strangers with participants.**
+**1. The artificial base of 50 conflates strangers with participants.** A new user who has never interacted
+with anyone scores 50, and a user with one interaction scores roughly 50–51. There is no distinction between "I have
+no information about this person" and "I know this person did one helpful thing." Trust should be earned from zero,
+not assumed: unknown people have trust score 0 (no information), not 50 (presumed trustworthy).
 
-A new user who has never interacted with anyone scores 50. A user who completed 1 interaction also scores roughly 50–51. There is no meaningful distinction between "I have no information about this person" and "I know this person did one helpful thing." Trust should be earned from zero, not assumed.
+**2. Karma is a blunt proxy for trust-building activity.** Karma is a community currency (social, publicly visible: how
+much you've given). Trust is how reliably and broadly you've demonstrated helpfulness (a private reputation signal).
+A user with 1000 karma from one tight community is not necessarily more trustworthy to a stranger than someone with
+200 karma spread across five communities. Width and depth matter, not just accumulated points.
 
-In real communities, trust is not the default state — familiarity is. A stranger on the street is not trusted, they're unknown. The platform should reflect this: unknown people have trust score 0 (no information), not 50 (presumed trustworthy).
+**3. No signal for the nature of interactions.** The model cannot distinguish someone who helped 50 different strangers
+across 3 communities (high bridging capital) from someone who helped the same 3 friends repeatedly in one community
+(high bonding capital). These are different kinds of trust, and different communities may value them differently.
 
-**2. Karma is a blunt proxy for trust-building activity.**
+### Sociological Basis: Bonding vs. Bridging Social Capital
 
-Karma was designed as a community currency — a visible reward for participation. Using it as a trust input conflates two distinct concepts:
-- **Karma** = how much you've given to the community (social currency, publicly visible)
-- **Trust** = how reliably and broadly you've demonstrated helpfulness (private reputation signal)
+Robert Putnam's social capital framework identifies two types. **Bonding capital** is dense connection within a group
+(deep, exclusive; strong reciprocity norms; risk: insularity, cliquishness). **Bridging capital** is sparse connection
+across groups (broad, inclusive; generalized trust that enables cooperation with strangers; risk: superficiality, lack
+of accountability).
 
-These overlap but are not the same. A user who earned 1000 karma by being the primary helper in one tight community is not necessarily more trustworthy to a stranger than someone with 200 karma spread across five communities. Width and depth of interactions matter, not just the accumulated points.
+Karmyq is fundamentally a platform about **enabling help between people who don't already know each other**, so
+bridging capital should be the primary trust signal. Bonding capital matters too: depth of relationship signals
+accountability within a specific community. **Both signals are useful, and different communities may legitimately
+prioritize them differently.** A cohousing community with dense relationships might weight bonding more; a
+neighborhood mutual aid network that wants to expand might weight bridging more.
 
-**3. No signal for the nature of interactions.**
+### Decision
 
-The current model cannot distinguish between:
-- Someone who helped 50 different strangers across 3 communities (high bridging capital)
-- Someone who helped the same 3 friends repeatedly in one community (high bonding capital)
-
-These represent different kinds of trust, and different communities may value them differently.
-
----
-
-## Sociological Basis: Bonding vs. Bridging Social Capital
-
-Robert Putnam's social capital framework identifies two distinct types:
-
-**Bonding capital** — dense connections within a group (deep, exclusive):
-- High trust between specific known individuals
-- Strong reciprocity norms
-- "I know this person, they've helped me before"
-- Risk: insularity, cliquishness, "good old boys" dynamics
-
-**Bridging capital** — sparse connections across groups (broad, inclusive):
-- Generalized trust beyond immediate circle
-- Enables cooperation with strangers
-- "This person helps whoever needs help, not just their friends"
-- Risk: superficiality, lack of accountability
-
-Karmyq is fundamentally a platform about **enabling help between people who don't already know each other**. This means bridging capital should be the primary trust signal — can we trust this person with someone they've never met? But bonding capital matters too: depth of relationship signals accountability and reliability within a specific community context.
-
-The key insight: **both signals are useful, and different communities may legitimately prioritize them differently**. A cohousing community that already has dense relationships might weight bonding more (established members are well-known). A neighborhood mutual aid network that wants to expand might weight bridging more (we want helpers who can serve strangers).
-
----
-
-## Decision
-
-### New Multi-Signal Formula
+#### New Multi-Signal Formula
 
 ```
 volume_score    = min(30, floor(log2(interactions_completed + 1) × 10))
@@ -129,7 +120,7 @@ floor = community_negative_allowed ? -50 : 0
 trust_score = max(floor, min(100, raw_score))
 ```
 
-### Score interpretation
+#### Score interpretation
 
 | Score | Meaning |
 |-------|---------|
@@ -140,36 +131,37 @@ trust_score = max(floor, min(100, raw_score))
 | 50–75 | Trusted member, broad or deep track record |
 | 75–100 | Highly trusted, diverse + high-quality contributions |
 
-### Why logarithmic for volume?
+#### Why logarithmic for volume?
 
-Logarithmic scaling prevents "trust farming" — a user cannot simply grind interactions to maximize trust. Each additional interaction contributes less than the previous one, so trust grows fast initially (each interaction matters a lot to a new participant) and plateaus as the signal saturates. Quality and breadth become the differentiators at higher activity levels.
+Logarithmic scaling prevents "trust farming": each additional interaction contributes less than the previous one, so
+trust grows fast initially and plateaus as the signal saturates. Quality and breadth become the differentiators at
+higher activity levels.
 
-### Why karma no longer drives trust?
+#### Why karma no longer drives trust?
 
-Karma remains as a community currency (visible on profiles, used for community status, subject to decay per ADR-011). It is NOT removed from the system. But it is removed as a trust input because:
+Karma remains as a community currency (visible on profiles, used for community status, subject to decay per ADR-011).
+It is NOT removed from the system. But it is removed as a trust input because:
 1. `interactions_completed` is a cleaner, direct measure of what karma was proxying (activity)
 2. Karma can be awarded in different amounts by community config (ADR-035), making raw karma non-comparable across communities
 3. Decoupling karma and trust allows each to evolve independently
 
----
-
-## Community Configuration
+### Community Configuration
 
 Two existing `community_configs` JSONB fields now formally used:
 
-### `trust_depth_weight` (existing, previously unused)
+#### `trust_depth_weight` (existing, previously unused)
 - Type: `FLOAT`, range 0.0–1.0
 - Default: 0.5
 - Controls how much bonding capital (repeat interactions) contributes to trust score
 - Example configs: Cohousing (0.6), Neighborhood Cautious (0.7), Experimental (0.5)
 
-### `trust_breadth_weight` (existing, previously unused)
+#### `trust_breadth_weight` (existing, previously unused)
 - Type: `FLOAT`, range 0.0–1.0
 - Default: 0.5
 - Controls how much bridging capital (distinct people + communities) contributes
 - Note: `depth_weight + breadth_weight` need not equal 1.0 — they scale independent sub-scores
 
-### `trust_feedback_threshold` (new field)
+#### `trust_feedback_threshold` (new field)
 - Type: `FLOAT`, range 1.0–5.0 (exclusive of 5.0)
 - Default: `3.0`
 - The star rating at which quality contribution is exactly zero. Ratings above contribute positively; ratings below contribute negatively.
@@ -184,7 +176,7 @@ Two existing `community_configs` JSONB fields now formally used:
 
 > **Note**: threshold 1.0 effectively disables negative quality scores. Communities that set `trust_negative_allowed: false` AND `trust_feedback_threshold: 1.0` will never see any user go below 0, regardless of how bad their feedback is — poor feedback simply won't build trust, but won't destroy it either.
 
-### `trust_negative_allowed` (new field)
+#### `trust_negative_allowed` (new field)
 - Type: `BOOLEAN`
 - Default: `false`
 - Determines whether bad actors can score below 0 (below the "stranger" baseline)
@@ -206,50 +198,44 @@ The floor of -50 is a platform constant, not configurable per community. This pr
 | Neighborhood safety | 3.0 | true | Poor actors visibly flagged below stranger baseline |
 | High-stakes / strict | 4.0 | true | Excellence required; poor feedback actively pushes below zero |
 
----
-
-## Migration Implications
+### Migration Implications
 
 **Existing users** who have trust scores computed under the ADR-035 formula (50-base) will see their scores reset when the new formula activates. Specifically:
 - Users with no interactions: 50 → 0 (correct: they are genuinely unknown)
 - Users with moderate karma: ~60 → 20–40 (lower, but more accurate)
 - Users with high karma + feedback: ~90 → 60–80 (lower absolute, higher relative to peers)
 
-This is not a regression — it is a more accurate representation. The trust score is an internal signal used for feed curation and trust distance filtering. It is not displayed as a number to users (ADR-036), so the reset is not visible as a jarring change. Feed recommendations will re-calibrate as the new scores propagate.
+This is not a regression. The trust score is an internal signal used for feed curation and trust distance filtering. It is not displayed as a number to users (ADR-036), so the reset is not visible as a jarring change. Feed recommendations will re-calibrate as the new scores propagate.
 
 **Rollout recommendation**: When Phase 2 (implementation) ships, recompute all trust scores in a background job at deploy time. The transition will be instantaneous for the scoring model.
 
----
+### Open Questions (To Resolve Before Phase 2 Implementation)
 
-## Open Questions (To Resolve Before Phase 2 Implementation)
-
-### 1. Depth: dyadic vs. effort-based
+#### 1. Depth: dyadic vs. effort-based
 The current depth definition (repeat counterparties) measures relational depth. An alternative is effort-based depth (e.g., ride requests require more commitment than generic asks). The two are not mutually exclusive. **Current decision: use dyadic depth (repeat pairs) for Phase 2; revisit effort-based in Phase 3.**
 
-### 2. How negative trust interacts with trust path visibility
+#### 2. How negative trust interacts with trust path visibility
 If a user's trust score is -20 in community A, should they appear in the trust path badge at all? Options:
 - Hide entirely from trust path
 - Show with a warning indicator
 - Show normally (path exists, trust score is separate)
 **Current decision: defer to Phase 3.**
 
-### 3. Cross-community trust aggregation
+#### 3. Cross-community trust aggregation
 The current model is per-community. Should there be a platform-wide trust score? **Current decision: keep per-community; platform-wide trust is the average or max across communities (TBD).**
 
-### 4. `min_interactions_for_trust` threshold
+#### 4. `min_interactions_for_trust` threshold
 The `bonus_score` awards 5 pts for meeting the community's minimum interaction threshold. This threshold is already in `community_configs` (e.g., 1, 3, or 5 interactions). **This is already configurable — just needs to be read and used.**
 
-### 5. Cross-community trust assignment for multi-community interactions
+#### 5. Cross-community trust assignment for multi-community interactions
 **This is an unresolved design problem that needs deeper thinking before Phase 2.**
 
-Karmyq allows a single request/offer to span multiple communities — a user in communities A, B, and C can post a request visible to members of all three. When that interaction completes, the trust signal (feedback, interaction count, repeat pairs) needs to be attributed to a community context. But which one?
+A single request/offer can span multiple communities. When it completes, the trust signal (feedback, interaction count,
+repeat pairs) needs to be attributed to a community context, but which one? The current model computes trust per
+community. This breaks down when, for example, the helper is in communities A and B, the requester is in B and C, or
+the request was posted in B but surfaced via C's feed.
 
-Current model: trust score is computed per-community. This breaks down when:
-- The helper is a member of community A and B; the requester is in B and C
-- The request was posted in B but the match was surfaced via C's feed
-- Both users are in 3 mutual communities — should all three get the depth/breadth signal?
-
-**The problem has multiple sub-questions:**
+**Sub-questions:**
 
 1. **Attribution**: Which community "owns" the interaction for trust purposes?
    - The community where the request was originally posted?
@@ -266,38 +252,26 @@ Current model: trust score is computed per-community. This breaks down when:
 
 **Current decision: defer to Phase 3. Phase 2 will attribute interactions to the community_id on the karma_record (the community where karma was awarded). This is a known simplification.**
 
----
+### Implementation Roadmap
 
-## Implementation Roadmap
-
-### Phase 1 (Complete): Documentation
+#### Phase 1 (Complete): Documentation
 - This ADR
 - Landing page concept doc
 - CONTEXT.md update
 
-### Phase 2 (Next implementation session): Formula
-1. Update `services/reputation-service/src/services/trustScoreStrategy.ts`
-   - New `TrustScoreInputs` interface (add depth/breadth/floor fields, remove total_karma)
-   - New formula implementation
-2. Create `services/reputation-service/src/database/trustMetricsDb.ts`
-   - `getTrustMetrics(userId, communityId)` — queries for distinct_people, distinct_communities, repeat_pairs, interactions_completed
-3. Update `services/reputation-service/src/services/karmaService.ts`
-   - Read `trust_depth_weight`, `trust_breadth_weight`, `trust_negative_allowed`, `trust_feedback_threshold` from community config
-   - Call `getTrustMetrics()` before computing trust score
-4. Update `services/reputation-service/src/routes/reputation.ts` (feedback endpoint)
-   - Same wiring
-5. Update tests in `trustScoreStrategy.test.ts`
-   - Remove 50-base assertions (will break by design)
-   - Add volume, depth, breadth, floor tests
+#### Phase 2 (Next implementation session): Formula
+1. Update `services/reputation-service/src/services/trustScoreStrategy.ts`: new `TrustScoreInputs` (add depth/breadth/floor fields, remove total_karma) and the new formula
+2. Create `services/reputation-service/src/database/trustMetricsDb.ts`: `getTrustMetrics(userId, communityId)` (distinct_people, distinct_communities, repeat_pairs, interactions_completed)
+3. Update `karmaService.ts`: read `trust_depth_weight`, `trust_breadth_weight`, `trust_negative_allowed`, `trust_feedback_threshold` from community config; call `getTrustMetrics()` before computing the score
+4. Update `routes/reputation.ts` (feedback endpoint): same wiring
+5. Update `trustScoreStrategy.test.ts`: remove 50-base assertions (they break by design); add volume, depth, breadth, floor tests
 
-### Phase 3 (Future): Community Config Wiring + Cross-Community Trust
+#### Phase 3 (Future): Community Config Wiring + Cross-Community Trust
 1. Add `trust_negative_allowed` and `trust_feedback_threshold` to `community_configs` JSONB defaults
 2. Surface in community admin UI (CommunityConfigEditor)
 3. Resolve open questions (negative trust display, cross-community trust assignment)
 
----
-
-## References
+### References
 
 - ADR-011: Reputation Decay System (karma decay, complements this model)
 - ADR-035: Karma Allocation Strategy and Trust Score Abstraction (karma model unchanged)
