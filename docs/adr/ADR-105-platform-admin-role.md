@@ -10,7 +10,23 @@ it recorded the "admin of any community" scope as inherited, not endorsed),
 [ADR-010](ADR-010-jwt-multi-community-auth.md) (the JWT `communities` claim, unchanged here),
 [ADR-032](ADR-032-server-driven-ui-dynamic-schemas.md) (the request-type schema catalog), BUG-073
 
-## Context
+## In plain words
+
+We decided that running a community does not make you an administrator of the whole platform. There are now two separate roles. A community admin looks after one community: its members, its settings and which request types it turns on. A platform admin looks after what every community shares. That means the list of request types, the trust questions, and one platform-wide job that recalculates provider trust scores.
+
+Why it matters: anyone can start a community, and the person who does becomes its admin. Before this decision, that was enough to edit settings that every community depends on.
+
+A platform admin is someone an operator has granted the role by hand, in the database. Nobody becomes one by creating or running a community. A platform admin gets no powers inside a community unless they also hold that role there. One person can hold both.
+
+What it means for you: if you run a community, you no longer see the Schema Manager links. To ask for a custom request type, ask a platform admin.
+
+Does it still hold? Yes. The record is marked Implemented, from Sprint 141. When it shipped, nobody could edit those shared settings until an operator granted the first platform admin. At the time of writing, the record said one grant was still owed on the demo site.
+
+## For builders
+
+> Trimmed in Sprint 149 for readability. Full earlier text: [ADR-105 at d800110c](https://github.com/ravichavali/karmyq/blob/d800110ce4f173b8eab0a150eed00ec63717fbe5/docs/adr/ADR-105-platform-admin-role.md)
+
+### Context
 
 Any authenticated user can create a community, and `POST /communities` makes the creator that community's `admin`.
 Three platform-wide surfaces admitted "a live admin of any community":
@@ -25,20 +41,12 @@ platform-role column, so "admin of some community" had stood in for a platform a
 live membership and recorded their scope as inherited. On 2026-10-26 the maintainer decided there are two roles:
 **community admin** and **platform admin**.
 
-## Decision
+### Decision
 
-### 1. A platform admin is a row in `auth.platform_admins`
+#### 1. A platform admin is a row in `auth.platform_admins`
 
-```sql
-CREATE TABLE IF NOT EXISTS auth.platform_admins (
-    user_id    uuid PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
-    granted_by uuid REFERENCES auth.users(id) ON DELETE SET NULL,
-    granted_at timestamptz NOT NULL DEFAULT now(),
-    note       text
-);
-```
-
-(`infrastructure/postgres/migrations/20261112-auth-platform-admins.sql`.) The grant is explicit, never inherited:
+The table has the columns `user_id` (primary key, references `auth.users`, `ON DELETE CASCADE`), `granted_by`
+(references `auth.users`, `ON DELETE SET NULL`), `granted_at` (default `now()`) and `note`. The DDL lives in `infrastructure/postgres/migrations/20261112-auth-platform-admins.sql`. The grant is explicit, never inherited:
 creating or administering a community makes you that community's admin and nothing more. There are no seed rows, so
 every environment starts with zero platform admins. The table has no RLS, matching `auth.users`.
 
@@ -46,7 +54,7 @@ every environment starts with zero platform admins. The table has no RLS, matchi
 demo data operation (DB user `karmyq_prod`) that needs the maintainer's authorization, and the maintainer chooses the
 account. It must not be a simulation persona whose credentials are shared.
 
-### 2. The two roles are independent, and each check reads only its own source
+#### 2. The two roles are independent, and each check reads only its own source
 
 - A **platform admin** governs the global catalogs (request-type schemas, the trust questionnaire) and platform-wide
   jobs (the provider-trust backfill). The grant gives **no** community-scoped power.
@@ -54,7 +62,7 @@ account. It must not be a simulation persona whose credentials are shared.
   gets no platform power.
 - No gate ORs the two checks. One person may hold both roles.
 
-### 3. Every check is live (ADR-102)
+#### 3. Every check is live (ADR-102)
 
 Each service that gates a platform surface reads the table through its own live-role module:
 `isLivePlatformAdmin(userId)` runs `SELECT 1 FROM auth.platform_admins WHERE user_id = $1 LIMIT 1`. An undefined user
@@ -78,25 +86,25 @@ request-service's admin-actions mount (boost, propose-match, urgent) keeps its a
 then scope to the request's own communities. To end the ambiguity that let BUG-073 hide, the middleware is renamed
 `requireAnyCommunityAdmin` / `communityAdminAuth`, with unchanged behavior.
 
-### 4. The catalogs stay global
+#### 4. The catalogs stay global
 
 `requests.ui_schemas` and `communities.trust_questions` stay platform-wide and become platform-admin only. Community-owned
 custom request types are a separate, later feature (`docs/IDEAS.md`).
 
-### 5. The UI follows the live check as a hint
+#### 5. The UI follows the live check as a hint
 
 auth-service answers `GET /users/me/platform-role` → `{ platformAdmin: boolean }` for the verified token's user, read
 live. The frontend's `usePlatformAdmin` hook fails closed on every error. The platform admin pages render and fetch
 nothing administrative until it says yes, and the two "Schema Manager" links are shown only to platform admins. The
 services remain the boundary.
 
-### 6. The curated demo reset clears every grant
+#### 6. The curated demo reset clears every grant
 
 `services/simulation-service/src/fixtures/curatedDemo/tablePolicy.ts` classifies `auth.platform_admins` as `reset`. Its
 rows reference reset users, and the reset deletes them, so `ON DELETE CASCADE` would remove them anyway. After a
 curated reset the operator re-grants. That step is documented, not automated.
 
-## Consequences
+### Consequences
 
 - **Fail-closed rollout.** After deploy, nobody can edit request-type schemas or trust questions, or run the backfill,
   until an operator grants a platform admin. Nothing automated calls those surfaces (checked 2026-11-12 across
@@ -109,7 +117,7 @@ curated reset the operator re-grants. That step is documented, not automated.
 - The e2e spec `tests/e2e/admin/schema-management.spec.ts` (not run in CI) needs a platform-admin fixture before it can
   pass again.
 
-## Alternatives Considered
+### Alternatives Considered
 
 - **A role column on `auth.users`.** That mixes an authorization grant into the identity row, and it can't record who
   granted it or when. A separate table keeps grants auditable and cascades cleanly.

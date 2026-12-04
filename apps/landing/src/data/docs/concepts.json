@@ -501,7 +501,7 @@
       "number": "065",
       "title": "ADR-065: Karmyq.org and Karmyq.com Domain Roles",
       "status": "implemented",
-      "description": "Karmyq now has two public surfaces that serve different audiences:",
+      "description": "We decided that our two websites do two different jobs. karmyq.org is the public home. It holds the manifesto, research, stories, documents and the invitation to the founding circle. karmyq.com is…",
       "filename": "ADR-065-karmyq-org-and-com-domain-roles.md"
     },
     {
@@ -581,7 +581,7 @@
       "number": "075",
       "title": "ADR-075: karmyq.org Multi-Route Relaunch",
       "status": "accepted",
-      "description": "karmyq.org is the public commons surface (per ADR-065): manifesto, principles, mechanics, research, and the founding-circle invitation. Until Sprint 95 all of that lived on a single long landing…",
+      "description": "We decided to split the karmyq.org website into five pages, each with one job. Before, everything sat on one long page. The story, the principles, how it works, the research and the invitation all…",
       "filename": "ADR-075-karmyq-org-multi-route-relaunch.md"
     },
     {
@@ -637,7 +637,7 @@
       "number": "082",
       "title": "ADR-082: Reputation Disclosure Boundary",
       "status": "implemented",
-      "description": "Sprint 111 (ADR-081) made the belonging graph coherent and added graph-node metric redaction, but post-deploy validation exposed a deeper, platform-wide inconsistency:",
+      "description": "We decided that your exact reputation numbers are yours alone. Reputation numbers stay private: no other member can see them, and neither can an administrator. Karmyq may show how people and…",
       "filename": "ADR-082-reputation-disclosure-boundary.md"
     },
     {
@@ -821,7 +821,7 @@
       "number": "105",
       "title": "ADR-105: Platform Admin Is a Granted Role, Separate from Community Admin",
       "status": "implemented",
-      "description": "Any authenticated user can create a community, and POST /communities makes the creator that community's admin. Three platform-wide surfaces admitted \"a live admin of any community\":",
+      "description": "We decided that running a community does not make you an administrator of the whole platform. There are now two separate roles. A community admin looks after one community: its members, its settings…",
       "filename": "ADR-105-platform-admin-role.md"
     },
     {

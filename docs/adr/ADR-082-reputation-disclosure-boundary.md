@@ -6,7 +6,23 @@
 **Version**: 11.18.0 → 11.19.0 → 11.20.0
 **Supersedes (partially)**: the graph-node numeric reputation contract from ADR-081
 
-## Context
+## In plain words
+
+We decided that your exact reputation numbers are yours alone. Reputation numbers stay private: no other member can see them, and neither can an administrator. Karmyq may show how people and communities are connected. It does not show how many points someone has.
+
+Why it matters: people ask for and offer help more freely when nobody is ranking them. Before this decision, the same person showed different numbers on different screens, and some screens could still reveal another member's score.
+
+What we did: the server now refuses to send another member's reputation numbers at all. Hiding them on screen was not enough. You see your own numbers in one place, as Reputation score and Current karma. Other people appear by name and by how close the relationship is, such as strong or fading. The member leaderboard is gone. Community totals appear only when at least five different members make them up, so no one person can be picked out. Ratings that service providers choose to make public are an explicit exception.
+
+What it means for you: you can see your own numbers and nobody else's.
+
+Does it still hold? Yes. The record is marked Implemented. Later records built on it. [ADR-083](ADR-083-contextual-belonging-graph-rendering.md) kept it and changed how the network picture is drawn. An amendment in Sprint 129 changed one reply: a denied community total now comes back empty instead of as an error.
+
+## For builders
+
+> Trimmed in Sprint 149 for readability. Full earlier text: [ADR-082 at d800110c](https://github.com/ravichavali/karmyq/blob/d800110ce4f173b8eab0a150eed00ec63717fbe5/docs/adr/ADR-082-reputation-disclosure-boundary.md)
+
+### Context
 
 Sprint 111 (ADR-081) made the belonging graph coherent and added graph-node metric *redaction*, but
 post-deploy validation exposed a deeper, platform-wide inconsistency:
@@ -20,14 +36,14 @@ post-deploy validation exposed a deeper, platform-wide inconsistency:
    could still reveal another ordinary member's exact reputation. Hiding values in the client is not
    a durable boundary; the API response itself must be safe.
 
-## Decision
+### Decision
 
 Establish one platform-wide reputation disclosure policy, enforced at the API boundary.
 
 **Core principle:** Karmyq may show how people and communities are connected, but an ordinary
 member's exact reputation numbers belong only to that member.
 
-### Disclosure classes
+#### Disclosure classes
 
 Every reputation-bearing outward contract belongs to exactly one class:
 
@@ -43,7 +59,7 @@ Every reputation-bearing outward contract belongs to exactly one class:
 There is **no administrator exception** for browsing another ordinary member's exact reputation.
 Governance and community exports follow the same rule.
 
-### Enforcement (defense in depth)
+#### Enforcement (defense in depth)
 
 1. **Query minimization** — do not select another member's metrics when the response doesn't need them.
 2. **Explicit projection** — map internal rows to strict outward DTOs at the response boundary;
@@ -59,14 +75,14 @@ Governance and community exports follow the same rule.
    ship unclassified, schema-less, or test-less, and protected fixtures are scanned for forbidden
    keys at any depth.
 
-### New canonical self contract
+#### New canonical self contract
 
 `GET /reputation/me/community-summary?community_id=` returns one `SelfCommunityReputation` (scope +
 reputation score/tier + decayed karma/trend + recent activity, with scale/window/timestamps).
 Profile, Home, and My Network consume this single read instead of recombining karma + trust + graph
 fields. UI copy standardizes on **Reputation score** (0–100) and **Current karma** (decayed).
 
-### Compatibility behavior
+#### Compatibility behavior
 
 - Cross-user reads of `:userId` reputation/config endpoints return ADR-074 `404 REPUTATION_NOT_FOUND`
   (not 403 — we do not confirm a user has reputation data). No admin exception on trust-config.
@@ -77,13 +93,13 @@ fields. UI copy standardizes on **Reputation score** (0–100) and **Current kar
 - Person graph nodes/links, trust cards, paths, invitations, governance, and exports carry identity,
   structure, and a qualitative `relationship_state` — never another member's exact metrics.
 
-### Relationship state
+#### Relationship state
 
 Member-facing graph contracts expose `relationship_state` (`strong | warm | fading |
 nearly_forgotten`, derived from the ADR-070 decay tier) instead of raw/effective edge weights. Exact
 edge weights and the numeric path strength remain internal (feed ranking still uses them).
 
-### Context-bound connection visibility (Sprint 116 / ADR-084)
+#### Context-bound connection visibility (Sprint 116 / ADR-084)
 
 An authenticated member may see another person's **named connection topology** only while deciding
 whether to help on a reachable request, or while either participant reviews an ordinary/provider
@@ -101,7 +117,7 @@ documented privacy trade-off made to give line thickness a legible history meani
 raw/effective weights, timestamps, karma, reputation, exchange content, and numeric path strength
 remain forbidden. Brightness carries no relationship meaning.
 
-### Defense in depth — UI layer (Sprint 113 / PR A)
+#### Defense in depth — UI layer (Sprint 113 / PR A)
 
 PR A (Sprint 112) closed the boundary in the API *contract*. Sprint 113 PR A makes the boundary
 *true on the screen* — the client must render the safe contract correctly, not reintroduce a leak or
@@ -131,7 +147,7 @@ a `NaN` where a field was intentionally omitted. Three rules, all enforced by fr
 
 These are validated by a two-user check (non-zero sentinels) before ADR-082 flips to **Implemented**.
 
-## Consequences
+### Consequences
 
 - **Positive:** one consistent, truthful self-facing language; a durable API-first privacy boundary;
   a regression gate that prevents new leaks; provider accountability and community health preserved
@@ -143,13 +159,13 @@ These are validated by a two-user check (non-zero sentinels) before ADR-082 flip
   decay, governance thresholds, vote weights, matching, and background jobs are unchanged; only
   naming, projection, authorization, and client consumption changed.
 
-## Delivery
+### Delivery
 
 Two ordered PRs: **PR A** (this) ships the API-enforced boundary + CI gate + canonical self summary
 + frontend contract alignment. **PR B** adds My Network navigation prominence, the Home preview, the
 shared self-summary UI, and retires the leaderboard UI — built only on PR A's safe contracts.
 
-## Sprint 129 amendment (2026-09-14): a denied community-trust aggregate is an empty state
+### Sprint 129 amendment (2026-09-14): a denied community-trust aggregate is an empty state
 
 `GET /reputation/community-trust/:communityId` no longer denies with `404 AGGREGATE_NOT_AVAILABLE`.
 It answers **`200 { "success": true, "data": null }`** (BUG-031).
@@ -178,7 +194,7 @@ scope. The self-only `404 REPUTATION_NOT_FOUND` contract is also untouched, incl
 `GET /trust/:userId/:communityId`. Its un-migrated per-member client caller is tracked as BUG-042,
 and the fix there is to remove the fan-out, not to change the status.
 
-## Sprint 130 note (2026-09-15): the client stops asking for what it cannot be given
+### Sprint 130 note (2026-09-15): the client stops asking for what it cannot be given
 
 No server contract changed. Two client fan-outs that this ADR guarantees will be denied were removed
 instead:

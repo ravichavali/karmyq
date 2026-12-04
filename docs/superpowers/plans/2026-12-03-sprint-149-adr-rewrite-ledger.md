@@ -20,6 +20,10 @@ Columns:
 | ADR-063 | 624 → 836 | 192 | none missing | R10: 2 Important + 5 Minor fixed in round 1 | 417a859b |
 | ADR-081 | 1853 → 2038 | 184 | none missing | R10: 2 Important + 5 Minor fixed in round 1 | 417a859b |
 | ADR-083 | 823 → 1048 | 205 | none missing | R10: 2 Important + 5 Minor fixed in round 1 | 417a859b |
+| ADR-082 | 1705 → 1957 | 232 | none missing | pending R10 | (pending) |
+| ADR-105 | 1048 → 1282 | 220 | none missing | pending R10 | (pending) |
+| ADR-065 | 363 → 589 | 206 | none missing | pending R10 | (pending) |
+| ADR-075 | 625 → 859 | 214 | none missing | pending R10 | (pending) |
 
 Notes:
 
@@ -30,3 +34,10 @@ Notes:
 - Readability check (`npm run docs:readability`): no findings on all four.
 - ADR-083 is `Accepted`; its plain words say "accepted" and "has not yet been marked as in place".
 - ADR-063 and ADR-081 name the ADR that changed them (ADR-083; ADR-082 and ADR-083) and link each.
+- Task 11a (ADR-082, 105, 065, 075): the only trim is ADR-105's SQL block, replaced by the column list plus a pointer
+  to `infrastructure/postgres/migrations/20261112-auth-platform-admins.sql`. The other three are restructured only.
+  Readability: two 25-word findings (ADR-105, ADR-075) fixed; none left. No licensing words, so the license gate does not apply.
+- Status in plain words: ADR-082 own Status line says Implemented (docs/adr/README.md lists it as Accepted; the record's
+  line was used). ADR-105 Implemented. ADR-065 Implemented. ADR-075 Accepted, so its plain words do not say in place.
+- ADR-065 and ADR-075 name ADR-076 (Accepted), which adds backend intake to the email-only join step; ADR-082 names
+  ADR-083 (preserves it) and its Sprint 129 amendment. No known-dead-link fixture entry touched these four.
