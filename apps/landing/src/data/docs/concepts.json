@@ -85,7 +85,7 @@
       "number": "011",
       "title": "ADR-011: Reputation Decay System (Social Karma v2)",
       "status": "accepted",
-      "description": "Karma/reputation systems often suffer from: - Early adopters dominating forever - Inactive users retaining high scores - No incentive to keep helping - \"Karma hoarding\" behavior",
+      "description": "We decided that karma, the points you earn for helping, should fade over time. The fade follows a six-month half-life. Karma you earn today counts in full. After six months it counts for half. After…",
       "filename": "ADR-011-reputation-decay.md"
     },
     {
@@ -293,7 +293,7 @@
       "number": "039",
       "title": "ADR-039: Trust Score Decay Consistency — Time-Weighted Signals",
       "status": "implemented",
-      "description": "ADR-011 established a 6-month half-life exponential decay on karma points, correctly recognizing that old activity should matter less over time. getUserKarmaWithDecay() implements this.",
+      "description": "We decided that all three inputs to the trust score should fade with time, not just karma. Karma is the points currency. The trust score is described in ADR-037. Before this, the trust score used…",
       "filename": "ADR-039-trust-score-decay-consistency.md"
     },
     {
@@ -349,7 +349,7 @@
       "number": "046",
       "title": "ADR-046: Trust Model Evolution",
       "status": "implemented",
-      "description": "Trust parameters (depth/breadth weights, carry factor, decay) are currently configured once at community setup and remain static. This means users with consistently positive cross-community…",
+      "description": "We decided that the settings behind trust can adjust themselves to what really happens. Before, they stayed fixed after a community was set up. The record names these settings. One is how much…",
       "filename": "ADR-046-trust-model-evolution.md"
     },
     {
@@ -357,7 +357,7 @@
       "number": "047",
       "title": "ADR-047: Community Evolution Engine",
       "status": "implemented",
-      "description": "Sprint 30 introduced individual trust evolution — each user's trust parameters calibrate based on lived experience. This creates a source of signal that had no destination: individual calibrations…",
+      "description": "We decided that a community's trust settings can drift on their own, guided by how its members' own trust settings have changed. ADR-046 lets each member's settings adjust to their experience. This…",
       "filename": "ADR-047-community-evolution-engine.md"
     },
     {
