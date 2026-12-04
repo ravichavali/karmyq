@@ -10,6 +10,7 @@
 //                                      ## Decision, ### 1.-### 4., Governance Templates)
 //   adr-030-decision-excerpt.md        lines 46-121 exactly (## Decision, ### 1., ### 2. with its 1-3 list)
 //   adr-018-bold-list-items.md         lines 1-5, 128-140, 142, 219-227 (status, alternatives, `1. **` list)
+//   adr-063-bold-numbered-decisions.md lines 1-2 (title), then 36-65 (## Decision, `**1.`-`**3.` paragraphs)
 // The two synthetic-*.md files are hand-written.
 import * as fs from 'fs';
 import * as os from 'os';
@@ -37,6 +38,7 @@ const A103 = fixture('adr-103-decision-headings.md');
 const A055 = fixture('adr-055-amendments-and-decision.md');
 const A030 = fixture('adr-030-decision-excerpt.md');
 const A018 = fixture('adr-018-bold-list-items.md');
+const A063 = fixture('adr-063-bold-numbered-decisions.md');
 const SYN_INLINE = fixture('synthetic-inline-markers.md');
 const SYN_SIBLING = fixture('synthetic-sibling-numbering.md');
 
@@ -90,6 +92,7 @@ const EXPECTED = {
     'implementation notes › ui components › 5',
     'implementation notes › ui components › 6',
   ]),
+  adr063: sorted(['decision › 1', 'decision › 2', 'decision › 3']),
   synInline: sorted([
     'status › proposed',
     'context › §3',
@@ -137,6 +140,10 @@ describe('extractIdentifiers: exact sets per fixture', () => {
     expect(keys(A018)).toEqual(EXPECTED.adr018);
   });
 
+  it('ADR-063: **1. label** bold-numbered decision paragraphs (no section-sign alias)', () => {
+    expect(keys(A063)).toEqual(EXPECTED.adr063);
+  });
+
   it('synthetic: inline section markers, alternatives and the status value', () => {
     expect(keys(SYN_INLINE)).toEqual(EXPECTED.synInline);
   });
@@ -173,6 +180,13 @@ describe('diffIdentifiers: what a trim must keep', () => {
     const after = A081.replace(/^### D4 — .*\n/m, '');
     expect(after).not.toBe(A081);
     expect(diffIdentifiers(A081, after)).toEqual(['decision › D4']);
+  });
+
+  it('(b) deleting ADR-063 bold-numbered decision 3 reports exactly decision › 3', () => {
+    const i3 = A063.indexOf('**3. ');
+    expect(i3).toBeGreaterThan(0);
+    const after = A063.slice(0, i3);
+    expect(diffIdentifiers(A063, after)).toEqual(['decision › 3']);
   });
 
   it('(c) renumbering decision 3 to 2 and dropping the old 2 is reported', () => {
@@ -232,6 +246,7 @@ describe('live tripwire: the real ADRs at HEAD still carry the identifiers the f
     ['ADR-103-', A103],
     ['ADR-055-', A055],
     ['ADR-030-', A030],
+    ['ADR-063-', A063],
   ])('%s keeps every identifier its fixture names', (prefix, frozen) => {
     const liveKeys = new Set(headingKeys(live(prefix)));
     const missing = headingKeys(frozen).filter((k) => !liveKeys.has(k));
