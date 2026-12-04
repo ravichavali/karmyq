@@ -20,13 +20,13 @@
 const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
+const { createFenceTracker } = require('./lib/markdown-fences');
 
 const MAX_SENTENCE_WORDS = 25;
 const ALLOWED_ACRONYMS = new Set(['OK', 'US', 'UK', 'PDF', 'FAQ', 'ASAP', 'ID', 'TBD', 'RSVP', 'ADR']);
 
 const ADR_RE = /^docs\/adr\/[^/]+\.md$/;
 const PROSE_RE = /^docs\/(?:concepts|guides)\/.+\.md$/;
-const FENCE_RE = /^\s{0,3}(`{3,}|~{3,})/;
 const HEADING_RE = /^\s{0,3}#{1,6}(?:\s|$)/;
 const LIST_RE = /^\s*(?:[-*+]|\d+[.)])\s+/;
 const RULE_RE = /^\s*([-*_])\1{2,}\s*$/;
@@ -56,7 +56,7 @@ function stripLinkTargets(line) {
 function findLongSentences(text, max = MAX_SENTENCE_WORDS) {
   const lines = normaliseText(text).split('\n');
   const findings = [];
-  let fence = null;
+  const fenceStep = createFenceTracker();
   let current = [];
 
   const flush = () => {
@@ -71,14 +71,9 @@ function findLongSentences(text, max = MAX_SENTENCE_WORDS) {
   };
 
   lines.forEach((raw, idx) => {
-    const fenceMatch = raw.match(FENCE_RE);
-    if (fence) {
-      if (fenceMatch && fenceMatch[1][0] === fence[0] && fenceMatch[1].length >= fence.length) fence = null;
-      return;
-    }
-    if (fenceMatch) {
-      flush();
-      fence = fenceMatch[1];
+    const fenceState = fenceStep(raw);
+    if (fenceState) {
+      if (fenceState === 'open') flush();
       return;
     }
     if (!raw.trim() || HEADING_RE.test(raw) || /^\s*\|/.test(raw) || RULE_RE.test(raw)) {
@@ -104,17 +99,9 @@ function findLongSentences(text, max = MAX_SENTENCE_WORDS) {
 /** Blank fenced code and inline code, drop link targets; keeps the line count. */
 function stripCode(text) {
   const lines = normaliseText(text).split('\n');
-  let fence = null;
+  const fenceStep = createFenceTracker();
   return lines.map((raw) => {
-    const fenceMatch = raw.match(FENCE_RE);
-    if (fence) {
-      if (fenceMatch && fenceMatch[1][0] === fence[0] && fenceMatch[1].length >= fence.length) fence = null;
-      return '';
-    }
-    if (fenceMatch) {
-      fence = fenceMatch[1];
-      return '';
-    }
+    if (fenceStep(raw)) return '';
     return stripLinkTargets(raw.replace(/`[^`]*`/g, ' '));
   });
 }
@@ -180,17 +167,9 @@ function extractCheckedText(file, md) {
   if (isAdr) {
     let start = -1;
     let end = lines.length;
-    let fence = null;
+    const fenceStep = createFenceTracker();
     for (let i = 0; i < lines.length; i++) {
-      const fenceMatch = lines[i].match(FENCE_RE);
-      if (fence) {
-        if (fenceMatch && fenceMatch[1][0] === fence[0] && fenceMatch[1].length >= fence.length) fence = null;
-        continue;
-      }
-      if (fenceMatch) {
-        fence = fenceMatch[1];
-        continue;
-      }
+      if (fenceStep(lines[i])) continue;
       if (start < 0) {
         if (/^##\s+in plain words\s*#*\s*$/i.test(lines[i])) start = i;
       } else if (/^#{1,2}\s/.test(lines[i])) {

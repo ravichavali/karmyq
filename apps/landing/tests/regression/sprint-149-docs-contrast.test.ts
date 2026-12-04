@@ -258,12 +258,14 @@ describe('docs contrast: helpers', () => {
 
 describe('docs contrast: the real docs scope', () => {
   const css = { label: 'apps/landing/src/app/globals.css', text: fs.readFileSync(GLOBALS_CSS, 'utf8') };
+  const scope = realScope();
 
   it('finds the docs files, the badge maps and the .docs-prose applies', () => {
-    const files = realScope();
+    const files = scope;
     expect(files.map((f) => f.label)).toEqual(
       expect.arrayContaining([
         'src/components/docs/adrStatus.ts',
+        'src/components/docs/methodColors.ts',
         'src/components/docs/DocsSidebar.tsx',
         'src/app/docs/api/page.tsx',
       ])
@@ -272,7 +274,7 @@ describe('docs contrast: the real docs scope', () => {
   });
 
   it('every text colour in docs scope resolves and reaches 4.5:1', () => {
-    expect(scanSources(realScope(), css, theme)).toEqual([]);
+    expect(scanSources(scope, css, theme)).toEqual([]);
   });
 
   it('adrStatus badge pairs all pass', () => {
@@ -292,7 +294,7 @@ describe('docs contrast: discovery proof on copies of real files', () => {
   const REAL = {
     'DocsSidebar.tsx': path.join(LANDING, 'src', 'components', 'docs', 'DocsSidebar.tsx'),
     'services-page.tsx': path.join(LANDING, 'src', 'app', 'docs', 'services', 'page.tsx'),
-    'api-page.tsx': path.join(LANDING, 'src', 'app', 'docs', 'api', 'page.tsx'),
+    'method-colors.ts': path.join(LANDING, 'src', 'components', 'docs', 'methodColors.ts'),
     'concepts-page.tsx': path.join(LANDING, 'src', 'app', 'docs', 'concepts', 'page.tsx'),
     'globals.css': GLOBALS_CSS,
   };
@@ -310,7 +312,7 @@ describe('docs contrast: discovery proof on copies of real files', () => {
   afterAll(() => fs.rmSync(dir, { recursive: true, force: true }));
 
   function scanTemp(): string[] {
-    const files = ['DocsSidebar.tsx', 'services-page.tsx', 'api-page.tsx', 'concepts-page.tsx'].map((n) => ({
+    const files = ['DocsSidebar.tsx', 'services-page.tsx', 'method-colors.ts', 'concepts-page.tsx'].map((n) => ({
       label: n,
       text: fs.readFileSync(path.join(dir, n), 'utf8'),
     }));
@@ -340,8 +342,8 @@ describe('docs contrast: discovery proof on copies of real files', () => {
   });
 
   it('(a) a Record map value is reported at its file', () => {
-    inject('api-page.tsx', /(const methodColors: Record<string, string> = \{)/, `$1\n  ZZZ: '${BAD}',`);
-    expectOneClassAt("api-page.tsx");
+    inject('method-colors.ts', /(const methodColors: Record<string, string> = \{)/, `$1\n  ZZZ: '${BAD}',`);
+    expectOneClassAt("method-colors.ts");
   });
 
   it('(b) the inactive ternary branch in DocsSidebar is reported at its file', () => {

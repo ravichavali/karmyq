@@ -118,7 +118,14 @@ function hostHead(sb: Sandbox): string {
 }
 
 /** The real ci.yml heredoc body of the "Pre-deploy cleanup" step. */
+let realHeredocCache: string | undefined
+
 function realHeredoc(): string {
+  if (realHeredocCache === undefined) realHeredocCache = parseRealHeredoc()
+  return realHeredocCache
+}
+
+function parseRealHeredoc(): string {
   const doc = YAML.parse(fs.readFileSync(CI_YML, 'utf8'))
   const steps: Array<{ name?: string; run?: string }> = []
   for (const job of Object.values<{ steps?: Array<{ name?: string; run?: string }> }>(doc.jobs)) {

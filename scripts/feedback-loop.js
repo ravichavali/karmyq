@@ -55,13 +55,14 @@ function detectSkippedTests(changedFiles, readFile) {
 
 // Readability (warn-only, Sprint 149): sentence length and unexplained acronyms in decision
 // records (plain section), concept pages and guides. ADVISORY ONLY. Injectable readFile.
-const { checkFile } = require('./readability-check');
+const { checkFile, isCheckedPath } = require('./readability-check');
 const READABILITY_REPORT_CAP = 20;
 
 function detectReadability(changedFiles, readFile) {
   const read = readFile || ((f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'));
   const hits = [];
   for (const file of changedFiles) {
+    if (!isCheckedPath(file)) continue; // skip the read for paths checkFile would ignore
     let content;
     try {
       content = read(file);
@@ -241,7 +242,7 @@ function generateFeedbackReport(updates) {
       updates.missingMigrationDocs.length === 0 &&
       updates.eventPatternChanges.length === 0 &&
       (updates.skippedTests || []).length === 0 &&
-      (updates.readabilityFindings || []).length === 0) {
+      updates.readabilityFindings.length === 0) {
     return null;
   }
 
@@ -396,7 +397,7 @@ function generateFeedbackReport(updates) {
   }
 
   // Readability (warn-only — advisory, never blocks; cap 20 lines)
-  const readability = updates.readabilityFindings || [];
+  const readability = updates.readabilityFindings;
   if (readability.length > 0) {
     report += '📖 Readability (warn-only):\n';
     readability.slice(0, READABILITY_REPORT_CAP).forEach(hit => {

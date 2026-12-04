@@ -6,14 +6,13 @@
  * test renders every published markdown source through the page's own renderer
  * (apps/landing/scripts/render-markdown.mjs, child node process) and checks every rendered href/src.
  */
-import { spawnSync } from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
+import { renderAll } from '../helpers/render-markdown';
 import { buildDocRoutes, rewriteDocLinks, DocRoutes } from '../../../../scripts/generate-docs';
 
 const LANDING_ROOT = path.resolve(__dirname, '..', '..');
 const REPO_ROOT = path.resolve(LANDING_ROOT, '..', '..');
-const RENDER_SCRIPT = path.join(LANDING_ROOT, 'scripts', 'render-markdown.mjs');
 const GH = 'https://github.com/ravichavali/karmyq/blob/master/';
 
 const routes: DocRoutes = {
@@ -202,18 +201,6 @@ describe('rewriteDocLinks (unit)', () => {
 });
 
 // ── Real files, real renderer ─────────────────────────────────────────
-
-function renderAll(map: Record<string, string>): Record<string, string> {
-  const res = spawnSync(process.execPath, [RENDER_SCRIPT], {
-    input: JSON.stringify(map),
-    encoding: 'utf8',
-    cwd: LANDING_ROOT,
-    maxBuffer: 512 * 1024 * 1024,
-  });
-  if (res.error) throw new Error(`renderer failed to start: ${res.error.message}`);
-  if (res.status !== 0) throw new Error(`renderer exited ${res.status}: ${res.stderr}`);
-  return JSON.parse(res.stdout) as Record<string, string>;
-}
 
 const FIXTURE = path.join(__dirname, 'fixtures', 'sprint-149-known-dead-doc-links.json');
 const BLOB = 'https://github.com/ravichavali/karmyq/blob/master/';

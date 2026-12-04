@@ -1,13 +1,6 @@
 import Link from 'next/link';
 import apiData from '@/data/docs/api.json';
-
-const methodColors: Record<string, string> = {
-  GET: 'bg-karmyq-teal-100 text-karmyq-teal-800',
-  POST: 'bg-karmyq-green-100 text-karmyq-green-800',
-  PUT: 'bg-karmyq-brown-200 text-karmyq-brown-900',
-  PATCH: 'bg-karmyq-orange-100 text-karmyq-orange-800',
-  DELETE: 'bg-karmyq-orange-800 text-karmyq-orange-50',
-};
+import { methodColors } from '@/components/docs/methodColors';
 
 export default function ApiReferencePage() {
   const totalEndpoints = apiData.groups.reduce((sum, g) => sum + g.endpoints.length, 0);

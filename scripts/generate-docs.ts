@@ -74,6 +74,20 @@ function maskCode(markdown: string): string {
   return out.join('\n');
 }
 
+/** Per-routes lookup sets for bare-slug links, computed once per DocRoutes object. */
+const lookupSetsCache = new WeakMap<DocRoutes, { guideSlugs: Set<string>; adrSlugsLower: Set<string> }>();
+function lookupSets(routes: DocRoutes) {
+  let sets = lookupSetsCache.get(routes);
+  if (!sets) {
+    sets = {
+      guideSlugs: new Set(Object.values(routes.guides)),
+      adrSlugsLower: new Set(Array.from(routes.adrs).map(a => a.toLowerCase())),
+    };
+    lookupSetsCache.set(routes, sets);
+  }
+  return sets;
+}
+
 function mapDocTarget(target: string, sourceRepoPath: string, routes: DocRoutes): string | null {
   if (target === '' || target.startsWith('#') || target.startsWith('/')) return null;
   if (/^[a-z][a-z0-9+.-]*:/i.test(target)) return null;
@@ -84,13 +98,11 @@ function mapDocTarget(target: string, sourceRepoPath: string, routes: DocRoutes)
 
   // Bare site slugs (`provider-mode`, `adr-043-…`): no slash, no extension. Guides link each other this way.
   if (!rel.includes('/') && !rel.includes('.')) {
-    const guideSlugs = Object.values(routes.guides);
-    const isConceptSlug = (): boolean =>
-      routes.concepts.has(rel) || Array.from(routes.adrs).some(a => a.toLowerCase() === rel);
+    const { guideSlugs, adrSlugsLower } = lookupSets(routes);
     const fromGuide = sourceRepoPath.startsWith('docs/guides/');
-    if (fromGuide && guideSlugs.includes(rel)) return `/docs/guides/${rel}${tail}`;
-    if (isConceptSlug()) return `/docs/concepts/${rel}${tail}`;
-    if (guideSlugs.includes(rel)) return `/docs/guides/${rel}${tail}`;
+    if (fromGuide && guideSlugs.has(rel)) return `/docs/guides/${rel}${tail}`;
+    if (routes.concepts.has(rel) || adrSlugsLower.has(rel)) return `/docs/concepts/${rel}${tail}`;
+    if (guideSlugs.has(rel)) return `/docs/guides/${rel}${tail}`;
   }
 
   const resolved = path.posix.normalize(path.posix.join(path.posix.dirname(sourceRepoPath), rel));
@@ -159,13 +171,27 @@ export function rewriteDocLinks(markdown: string, sourceRepoPath: string, routes
   return out;
 }
 
+const ADR_DIR = path.join(ROOT, 'docs', 'adr');
+const CONCEPTS_DIR = path.join(ROOT, 'docs', 'concepts');
+
+/** Decision-record files (`ADR-*.md`), sorted: the one rule generateConcepts and buildDocRoutes share. */
+function listAdrFiles(): string[] {
+  if (!fs.existsSync(ADR_DIR)) return [];
+  return fs.readdirSync(ADR_DIR).filter(f => f.startsWith('ADR-') && f.endsWith('.md')).sort();
+}
+
+/** Platform concept pages (`docs/concepts/*.md`), unsorted: shared by generateConceptPages and buildDocRoutes. */
+function listConceptFiles(): string[] {
+  if (!fs.existsSync(CONCEPTS_DIR)) return [];
+  return fs.readdirSync(CONCEPTS_DIR).filter(f => f.endsWith('.md'));
+}
+
 /** Build the routes the generator publishes, from the same sources and rules the generators use. */
 export function buildDocRoutes(): DocRoutes {
   const base = (f: string) => f.replace(/\.md$/, '');
-  const list = (dir: string) => (fs.existsSync(dir) ? fs.readdirSync(dir).filter(f => f.endsWith('.md')) : []);
 
-  const adrs = new Set(list(path.join(ROOT, 'docs', 'adr')).filter(f => f.startsWith('ADR-')).map(base));
-  const concepts = new Set(list(path.join(ROOT, 'docs', 'concepts')).map(base));
+  const adrs = new Set(listAdrFiles().map(base));
+  const concepts = new Set(listConceptFiles().map(base));
   const guides: Record<string, string> = {};
   for (const fileBase of GUIDE_ORDER) {
     if (fs.existsSync(path.join(ROOT, 'docs', 'guides', `${fileBase}.md`))) {
@@ -195,6 +221,9 @@ function extractTitle(content: string, fallback: string): string {
   return match ? match[1].trim() : fallback;
 }
 
+/** Longest description kept, for every doc type (extractDescription and truncateDescription). */
+const MAX_DESCRIPTION = 200;
+
 /** Extract first paragraph as description */
 function extractDescription(content: string): string {
   const lines = content.split('\n');
@@ -202,12 +231,11 @@ function extractDescription(content: string): string {
   for (const line of lines) {
     if (line.startsWith('#')) { inHeading = true; continue; }
     if (inHeading && line.trim() === '') continue;
-    if (inHeading && line.trim()) return line.trim().slice(0, 200);
+    if (inHeading && line.trim()) return line.trim().slice(0, MAX_DESCRIPTION);
   }
   return '';
 }
 
-const MAX_DESCRIPTION = 200;
 
 /** Strip markdown emphasis, code ticks and link syntax so a description reads as plain text. */
 function stripInlineMarkdown(text: string): string {
@@ -232,8 +260,8 @@ function truncateDescription(text: string): string {
 }
 
 /**
- * First prose paragraph of \`lines\`. Skipped: headings, horizontal rules (\`---\`, \`***\`, \`___\`), blockquote
- * paragraphs (amendment notes), and metadata paragraphs - one whose first line is \`**Key**:\`, with all its
+ * First prose paragraph of `lines`. Skipped: headings, horizontal rules (`---`, `***`, `___`), blockquote
+ * paragraphs (amendment notes), and metadata paragraphs - one whose first line is `**Key**:`, with all its
  * wrapped continuation lines up to the next blank line. Headings and rules also end a paragraph.
  */
 function firstParagraph(lines: string[]): string {
@@ -439,8 +467,8 @@ function generateArchitecture() {
 
 function generateConcepts() {
   console.log('  Generating concepts from ADRs...');
-  const adrDir = path.join(ROOT, 'docs', 'adr');
-  const files = fs.readdirSync(adrDir).filter(f => f.startsWith('ADR-') && f.endsWith('.md')).sort();
+  const adrDir = ADR_DIR;
+  const files = listAdrFiles();
 
   const concepts: Array<{
     slug: string;
@@ -460,7 +488,10 @@ function generateConcepts() {
     const slug = file.replace('.md', '').toLowerCase();
     const title = extractTitle(content, file.replace('.md', ''));
     const status = extractAdrStatus(content);
-    const { plain, builders, description } = splitAdr(content);
+    // The description is derived from the source text; plain/builders from one link rewrite of the whole ADR.
+    const { description } = splitAdr(content);
+    const rewritten = rw(content, `docs/adr/${file}`);
+    const { plain, builders } = splitAdr(rewritten);
 
     // Write individual concept file
     writeJson(path.join(OUT_DIR, 'concepts', `${slug}.json`), {
@@ -469,9 +500,9 @@ function generateConcepts() {
       title,
       status,
       description,
-      plain: plain === null ? null : rw(plain, `docs/adr/${file}`),
-      builders: builders === null ? null : rw(builders, `docs/adr/${file}`),
-      content: rw(content, `docs/adr/${file}`),
+      plain,
+      builders,
+      content: rewritten,
       filename: file,
     });
 
@@ -518,10 +549,9 @@ const CONCEPT_ORDER = [
 
 function generateConceptPages(): ConceptPage[] {
   console.log('  Generating platform concept pages...');
-  const conceptsDir = path.join(ROOT, 'docs', 'concepts');
+  const conceptsDir = CONCEPTS_DIR;
+  const allFiles = listConceptFiles();
   if (!fs.existsSync(conceptsDir)) return [];
-
-  const allFiles = fs.readdirSync(conceptsDir).filter(f => f.endsWith('.md'));
   // Sort by CONCEPT_ORDER first, then alphabetically for any extras
   const files = allFiles.sort((a, b) => {
     const ai = CONCEPT_ORDER.indexOf(a.replace('.md', ''));

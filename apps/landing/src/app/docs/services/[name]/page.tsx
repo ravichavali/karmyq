@@ -3,6 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import Link from 'next/link';
 import MarkdownContent from '@/components/docs/MarkdownContent';
+import { methodColors } from '@/components/docs/methodColors';
 import servicesData from '@/data/docs/services.json';
 
 interface ServiceDoc {
@@ -28,14 +29,6 @@ function getServiceDoc(name: string): ServiceDoc | null {
 export function generateStaticParams() {
   return servicesData.services.map((s) => ({ name: s.name }));
 }
-
-const methodColors: Record<string, string> = {
-  GET: 'bg-karmyq-teal-100 text-karmyq-teal-800',
-  POST: 'bg-karmyq-green-100 text-karmyq-green-800',
-  PUT: 'bg-karmyq-brown-200 text-karmyq-brown-900',
-  PATCH: 'bg-karmyq-orange-100 text-karmyq-orange-800',
-  DELETE: 'bg-karmyq-orange-800 text-karmyq-orange-50',
-};
 
 export default async function ServiceDocPage({ params }: { params: Promise<{ name: string }> }) {
   const { name } = await params;

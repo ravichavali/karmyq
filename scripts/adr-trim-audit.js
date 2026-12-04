@@ -23,9 +23,9 @@
 const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
+const { createFenceTracker } = require('./lib/markdown-fences');
 
 const SEP = ' › ';
-const FENCE_RE = /^\s{0,3}(`{3,}|~{3,})/;
 const HEADING_RE = /^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$/;
 const STATUS_LINE_RE = /^\s*>?\s*\**status\**\s*:\s*\**\s*([A-Za-z]+)/i;
 const LIST_ITEM_RE = /^\s*(\d+)[.)]\s+/;
@@ -55,22 +55,14 @@ function extractIdentifiers(md) {
   const keys = new Set();
   const lines = String(md).replace(/\r\n?/g, '\n').split('\n');
   const stack = []; // { level, label }
-  let fence = null;
+  const fenceStep = createFenceTracker();
   let statusPending = false;
 
   const pathLabels = () => stack.map((s) => s.label).filter((l) => l !== null);
   const add = (...parts) => keys.add([...pathLabels(), ...parts].join(SEP));
 
   for (const line of lines) {
-    const fenceMatch = line.match(FENCE_RE);
-    if (fence) {
-      if (fenceMatch && fenceMatch[1][0] === fence[0] && fenceMatch[1].length >= fence.length) fence = null;
-      continue;
-    }
-    if (fenceMatch) {
-      fence = fenceMatch[1];
-      continue;
-    }
+    if (fenceStep(line)) continue;
 
     const h = line.match(HEADING_RE);
     if (h) {
@@ -120,8 +112,8 @@ function diffIdentifiers(before, after) {
 const REVISION_RE = /^[0-9A-Za-z][0-9A-Za-z._/~^@{}-]*$/;
 
 /** The file's text at `sha`, via `git show` with an argv array. Throws if git fails. */
-function readBefore(sha, file, exec = execFileSync) {
-  return exec('git', ['show', `${sha}:${file}`], {
+function readBefore(sha, file) {
+  return execFileSync('git', ['show', `${sha}:${file}`], {
     encoding: 'utf8',
     maxBuffer: 32 * 1024 * 1024,
     stdio: ['ignore', 'pipe', 'ignore'],
@@ -171,4 +163,4 @@ if (require.main === module) {
   main(process.argv.slice(2));
 }
 
-module.exports = { extractIdentifiers, diffIdentifiers, readBefore, classifyHeading, main };
+module.exports = { extractIdentifiers, diffIdentifiers };

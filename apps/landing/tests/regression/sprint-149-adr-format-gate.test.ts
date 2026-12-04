@@ -7,9 +7,9 @@
  * setext headings (Critical note 21), so they are only used for the text checks that keep
  * scripts/generate-docs.ts's line-based split in agreement with the renderer.
  */
-import { spawnSync } from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
+import { renderAll } from '../helpers/render-markdown';
 
 const LANDING_ROOT = path.resolve(__dirname, '..', '..');
 const REPO_ROOT = path.resolve(LANDING_ROOT, '..', '..');
@@ -27,28 +27,6 @@ const MAX_PLAIN_WORDS = 300;
 const EXPECTED_H2 = ['In plain words', 'For builders'];
 
 type RenderMap = Record<string, string>;
-
-/** Render every markdown string once, through the page's own renderer. Fails loudly. */
-function renderAll(map: Record<string, string>): RenderMap {
-  const res = spawnSync(process.execPath, [RENDER_SCRIPT], {
-    input: JSON.stringify(map),
-    encoding: 'utf8',
-    cwd: LANDING_ROOT,
-    maxBuffer: 256 * 1024 * 1024,
-  });
-  if (res.error) throw new Error(`renderer failed to start: ${res.error.message}`);
-  if (res.status !== 0) {
-    throw new Error(`renderer exited with status ${res.status}: ${res.stderr}`);
-  }
-  if (!res.stdout || res.stdout.trim() === '') {
-    throw new Error(`renderer produced no output. stderr: ${res.stderr}`);
-  }
-  const parsed = JSON.parse(res.stdout) as RenderMap;
-  for (const id of Object.keys(map)) {
-    if (typeof parsed[id] !== 'string') throw new Error(`renderer returned no HTML for ${id}`);
-  }
-  return parsed;
-}
 
 function decodeEntities(s: string): string {
   return s
@@ -127,10 +105,11 @@ function checkAdr(md: string, html: string, file: string): string[] {
   if (firstNonBlank === undefined || !firstNonBlank.startsWith('# ')) {
     violations.push('first non-blank line must start with "# "');
   }
-  const plainLines = lines.filter((l) => l.trimEnd() === '## In plain words').length;
+  const countLines = (heading: string): number => lines.filter((l) => l.trimEnd() === heading).length;
+  const plainLines = countLines('## In plain words');
   if (plainLines !== 1) violations.push(`expected exactly one "## In plain words" line, found ${plainLines}`);
   const buildersIdx = lines.findIndex((l) => l.trimEnd() === '## For builders');
-  const buildersLines = lines.filter((l) => l.trimEnd() === '## For builders').length;
+  const buildersLines = countLines('## For builders');
   if (buildersLines !== 1) violations.push(`expected exactly one "## For builders" line, found ${buildersLines}`);
 
   const n = adrNumber(file);
