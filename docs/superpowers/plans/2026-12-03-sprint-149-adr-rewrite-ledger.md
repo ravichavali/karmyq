@@ -20,10 +20,10 @@ Columns:
 | ADR-063 | 624 → 836 | 192 | none missing | R10: 2 Important + 5 Minor fixed in round 1 | 417a859b |
 | ADR-081 | 1853 → 2038 | 184 | none missing | R10: 2 Important + 5 Minor fixed in round 1 | 417a859b |
 | ADR-083 | 823 → 1048 | 205 | none missing | R10: 2 Important + 5 Minor fixed in round 1 | 417a859b |
-| ADR-082 | 1705 → 1957 | 232 | none missing | pending R10 | (pending) |
-| ADR-105 | 1048 → 1282 | 220 | none missing | pending R10 | (pending) |
-| ADR-065 | 363 → 589 | 206 | none missing | pending R10 | (pending) |
-| ADR-075 | 625 → 859 | 214 | none missing | pending R10 | (pending) |
+| ADR-082 | 1705 → 1957 | 232 | none missing | pending R10 | 62b6ad7c |
+| ADR-105 | 1048 → 1282 | 220 | none missing | pending R10 | 62b6ad7c |
+| ADR-065 | 363 → 589 | 206 | none missing | pending R10 | 62b6ad7c |
+| ADR-075 | 625 → 859 | 214 | none missing | pending R10 | 62b6ad7c |
 
 Notes:
 
