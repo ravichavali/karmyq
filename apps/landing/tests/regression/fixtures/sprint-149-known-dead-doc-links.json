@@ -72,6 +72,10 @@
     "target": "https://github.com/ravichavali/karmyq/blob/master/docs/operations/SELF_HOSTED_REGISTRY.md"
   },
   {
+    "source": "docs/adr/ADR-029-tdd-test-framework.md",
+    "target": "https://github.com/ravichavali/karmyq/blob/master/CLAUDE.md"
+  },
+  {
     "source": "docs/adr/ADR-032-server-driven-ui-dynamic-schemas.md",
     "target": "https://github.com/ravichavali/karmyq/blob/master/docs/CLAUDE.md"
   },

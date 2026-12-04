@@ -8,6 +8,7 @@
  * rendered href/src. A per-kind source count equals an independent directory count, so a loop that iterates
  * nothing (for-of over a Set under landing's ES5 jest) fails instead of passing vacuously.
  */
+import { execFileSync } from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
 import { renderAll } from '../helpers/render-markdown';
@@ -207,6 +208,26 @@ describe('rewriteDocLinks (unit)', () => {
 const FIXTURE = path.join(__dirname, 'fixtures', 'sprint-149-known-dead-doc-links.json');
 const BLOB = 'https://github.com/ravichavali/karmyq/blob/master/';
 
+/**
+ * Every path GitHub can serve: git's tracked files and their parent directories, with git's exact case. The disk is
+ * not the arbiter: Windows and default macOS match case-insensitively, and a Windows checkout can even hold
+ * `CLAUDE.md` on disk while git tracks `claude.md`, so `blob/master/CLAUDE.md` passed locally and 404s on GitHub
+ * and Linux CI (PR #347 CI). Untracked files are not on GitHub either.
+ */
+const TRACKED_PATHS = new Set<string>();
+execFileSync('git', ['ls-files', '-z'], { cwd: REPO_ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
+  .split('\0')
+  .filter(Boolean)
+  .forEach(f => {
+    const parts = f.split('/');
+    for (let i = 1; i <= parts.length; i++) TRACKED_PATHS.add(parts.slice(0, i).join('/'));
+  });
+
+function onGitHub(rel: string): boolean {
+  const p = rel.split('/').filter(s => s !== '' && s !== '.').join('/');
+  return p === '' || TRACKED_PATHS.has(p);
+}
+
 describe('real docs render with no unexpected dead links', () => {
   const real = buildDocRoutes();
   const sources: Record<string, string> = {};
@@ -291,7 +312,7 @@ describe('real docs render with no unexpected dead links', () => {
         } catch {
           // keep as is
         }
-        isDead = !fs.existsSync(path.join(REPO_ROOT, p));
+        isDead = !onGitHub(p);
       } else if (t.startsWith('/') && !t.startsWith('/docs/')) {
         isDead = true;
       }
