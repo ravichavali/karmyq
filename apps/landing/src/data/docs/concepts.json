@@ -653,7 +653,7 @@
       "number": "084",
       "title": "ADR-084: Context-Bound Connection Visibility",
       "status": "accepted",
-      "description": "Karmyq asks people to help someone they may not know directly. A generic network explorer explains a member's own surroundings, but it does not answer the decision-time question: how are this…",
+      "description": "We decided that you may see how two specific people are connected only while you are deciding whether to help. There are three such moments. You are about to offer on an open request, you are…",
       "filename": "ADR-084-context-bound-connection-visibility.md"
     },
     {
@@ -661,7 +661,7 @@
       "number": "085",
       "title": "ADR-085: Invited Arrival & the Edge Lifecycle",
       "status": "implemented",
-      "description": "Three related gaps kept the belonging graph from telling a member's story end-to-end:",
+      "description": "We decided that a new member's first minute should show their real place in the community, not a form and a list. A bond is a connection between two members. The invitation page becomes the main way…",
       "filename": "ADR-085-invited-arrival-and-edge-lifecycle.md"
     },
     {
@@ -669,7 +669,7 @@
       "number": "086",
       "title": "ADR-086: Scale Answers — One Question per Zoom Level",
       "status": "implemented",
-      "description": "Sprint 114 removed a graph presentation that inferred groups and visual hierarchy the disclosed topology did not contain. ADR-083 replaced it with deterministic, earned structure, and ADR-085 gave…",
+      "description": "We decided that each zoom level of the belonging graph should answer one question for the person looking. The graph is the picture of how members are connected. We may emphasize facts we already…",
       "filename": "ADR-086-scale-answers-one-question-per-zoom-level.md"
     },
     {

@@ -4,9 +4,27 @@
 **Date**: 2026-07-08 (Accepted) → 2026-07-09 (Implemented — PR #146 deployed `b0267c8f`, demo validation passed)
 **Sprint**: 118
 **Version**: 11.27.0
-**Builds on**: [ADR-070](ADR-070-trust-edge-decay.md) (decay tiers), [ADR-077](ADR-077-trust-path-platform-topology.md) (platform-wide path topology), [ADR-082](ADR-082-reputation-disclosure-boundary.md) (disclosure boundary), [ADR-083](ADR-083-contextual-belonging-graph-rendering.md) (earned structure)
+**Builds on**: [ADR-070](ADR-070-visible-decay-model.md) (decay tiers), [ADR-077](ADR-077-trust-path-platform-topology.md) (platform-wide path topology), [ADR-082](ADR-082-reputation-disclosure-boundary.md) (disclosure boundary), [ADR-083](ADR-083-contextual-belonging-graph-rendering.md) (earned structure)
 
-## Context
+## In plain words
+
+We decided that a new member's first minute should show their real place in the community, not a form and a list. A bond is a connection between two members. The invitation page becomes the main way to join, and it shows who invited you. After your first community join, a skippable welcome page appears once. It draws your own small network: you in the community's ring, plus a bond to the person who invited you.
+
+That invitation bond is drawn as a dashed line. It records who introduced you. It is not trust. The record says no trust is ever created from an invitation. The bond becomes trust when you help each other.
+
+Bonds formed in the last 30 days are drawn as new, on top of the fading tiers (strong, warm, fading and nearly forgotten). Only a yes or no leaves the server, never the date.
+
+Any screen that says two people are connected must now rely on the same connections the network picture shows. One effect is that a bond that faded away and was cleaned up no longer earns the badge, even if a match once finished.
+
+What it means for you: new members see themselves inside their network from the start.
+
+Does it still hold? Yes. The record is marked Implemented. [ADR-086](ADR-086-scale-answers-one-question-per-zoom-level.md), dated later, builds on it and does not change it. No other later record changes it.
+
+## For builders
+
+> Trimmed in Sprint 149 for readability. Full earlier text: [ADR-085 at f32086f3](https://github.com/ravichavali/karmyq/blob/f32086f356330aef0b47aa94174efcb13e92f227/docs/adr/ADR-085-invited-arrival-and-edge-lifecycle.md)
+
+### Context
 
 Three related gaps kept the belonging graph from telling a member's story end-to-end:
 
@@ -24,12 +42,12 @@ Three related gaps kept the belonging graph from telling a member's story end-to
    2103 completed-match pairs had no trust edge at all — the badge celebrated connections the
    graph could not substantiate.
 
-## Decision
+### Decision
 
 **The graph is alive: bonds are visibly born at arrival, visibly strengthen and fade, and every
 surface that claims a connection must substantiate it from the edge set the graph discloses.**
 
-### 1. Invite-primary join funnel with a dedicated arrival moment
+#### 1. Invite-primary join funnel with a dedicated arrival moment
 
 - `/invite/[code]` **is the landing**: the inviter and community are the context; account creation
   happens inside that context. `/register` stays fully supported but nudges toward invitations.
@@ -45,7 +63,7 @@ surface that claims a connection must substantiate it from the edge set the grap
 - A purpose-built `ArrivalGraph` reuses the community-ring primitives but is **never gated on
   edge count** — a zero-trust-edge arrival is the intended picture, not an empty state.
 
-### 2. The invitation bond is provenance, not trust
+#### 2. The invitation bond is provenance, not trust
 
 Invitation acceptance writes `auth.user_invitations` / `users.invited_by` / membership — no trust
 edge. The arrival renders the bond from the invite-funnel context itself (validate/accept
@@ -54,7 +72,7 @@ that the bond *becomes* trust when you help each other. **No trust edge is ever 
 an invitation** (earned-structure principle, ADR-070/077/083). The ego graph gains no invitation
 edges.
 
-### 3. `formed_recently` — the growing half of the edge story
+#### 3. `formed_recently` — the growing half of the edge story
 
 - The neighborhood links query gains `MIN(tel.created_at) AS formed_at` per grouped pair: the
   pair's **first** formation across communities is the relationship's age, so a long-standing
@@ -67,7 +85,7 @@ edges.
   decay opacity bands, and the existing inline ego legend gains a "New bond" entry. No layout
   changes (ADR-083 orbits untouched).
 
-### 4. Connection paths derive from the disclosed edge set (BUG-028 fix)
+#### 4. Connection paths derive from the disclosed edge set (BUG-028 fix)
 
 `computeShortestPath` now BFS-walks `social_graph.trust_edges_live` with both endpoints active
 members of the edge's community — the same rows the neighborhood graph disclosed — instead of
@@ -76,9 +94,9 @@ ADR-077 preserved). The shared-community and invitation-chain fallbacks remain, 
 truthfully ("Fellow member…", "Joined through…"). The BFS also fixes an ordering bug that
 silently dropped exactly-3° paths.
 
-## Consequences
+### Consequences
 
-### Positive
+#### Positive
 
 - A new member's first minute shows them *inside* their graph with a real relationship, not a
   form and a list; the invitation path is celebrated without corrupting earned structure.
@@ -87,17 +105,16 @@ silently dropped exactly-3° paths.
 - Any surface claiming "connected" is substantiated by the graph; legacy seeded matches without
   trust edges no longer produce phantom badges.
 
-### Negative / trade-offs
+#### Negative / trade-offs
 
 - Cached `auth.social_distances` rows written before the fix can serve a stale exchange-path
-  claim for up to their 7-day TTL (the demo's live cache held only fallback community paths, so
-  nothing user-visible regresses there).
+  claim for up to their 7-day TTL.
 - Pairs whose bond decayed to `swept` lose their badge even though a match once completed — this
   is the intended "alive graph" semantic, but it is a behavior change.
 - One more localStorage key shape (`karmyq_onboarded:<userId>`); the legacy global key lingers
   for existing users by design.
 
-## Alternatives considered
+### Alternatives considered
 
 - **Manufacture a trust edge at invitation acceptance** — rejected: trust is earned through
   exchanges (ADR-070/077/083); an invited stranger would instantly look like a trusted bond.
