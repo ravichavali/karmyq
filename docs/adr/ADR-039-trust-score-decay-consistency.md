@@ -7,13 +7,13 @@
 
 ## In plain words
 
-We decided that all three inputs to the trust score should fade with time, not just karma. Karma is the points currency. The trust score is described in [ADR-037](ADR-037-multi-signal-trust-score.md). Before this, the trust score used raw karma and counted all-time interactions and all-time ratings. So someone active years ago and silent since still looked highly trusted. Now only the last 12 months of finished exchanges count. Older ratings count for less, with a six-month half-life. Karma uses the same decay as [ADR-011](ADR-011-reputation-decay.md).
+We decided that every input to the trust score should fade with time. When the record was written, the score had three inputs: finished exchanges, ratings and karma. Karma is the points currency. The score used all-time totals for all three. So someone active years ago and silent since still looked highly trusted. The record decided that only the last 12 months of finished exchanges count. Older ratings count for less, with a six-month half-life, but never below a tenth of their weight. Karma uses the same decay as [ADR-011](ADR-011-reputation-decay.md).
 
 Why it matters: trust in mutual aid is about being reliable now, not about what you did long ago.
 
 What it means for you: if you step away, your score does not drop to zero at once. The record says it fades smoothly. After 24 months of no activity, a once-top member would land in the New to Building range. The record says this is meant: you are not currently trusted until you return. It also says the carry idea in [ADR-038](ADR-038-cross-community-trust.md) gives a soft floor from your history in other communities.
 
-Does it still hold? The record is marked Implemented. It lists three open questions, still open: the weight floor, the returning-member experience, and the carry trigger.
+Does it still hold? The record is marked Implemented, but one part no longer applies. The trust score's formula, set out in [ADR-037](ADR-037-multi-signal-trust-score.md), does not use karma. [ADR-043](ADR-043-three-score-model.md) keeps karma and trust as separate scores. So the record's karma step no longer touches trust. Its 12-month window and fading ratings still apply: its plan adds them alongside ADR-037's formula. The record lists three open questions: the weight floor, the returning-member experience, and the carry trigger.
 
 ## For builders
 

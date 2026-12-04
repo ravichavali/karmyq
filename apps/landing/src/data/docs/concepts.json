@@ -293,7 +293,7 @@
       "number": "039",
       "title": "ADR-039: Trust Score Decay Consistency — Time-Weighted Signals",
       "status": "implemented",
-      "description": "We decided that all three inputs to the trust score should fade with time, not just karma. Karma is the points currency. The trust score is described in ADR-037. Before this, the trust score used…",
+      "description": "We decided that every input to the trust score should fade with time. When the record was written, the score had three inputs: finished exchanges, ratings and karma. Karma is the points currency…",
       "filename": "ADR-039-trust-score-decay-consistency.md"
     },
     {

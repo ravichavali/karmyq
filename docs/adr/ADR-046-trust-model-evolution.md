@@ -11,9 +11,9 @@ We decided that the settings behind trust can adjust themselves to what really h
 
 Why it matters: the record says a community can drift away from its first settings without anyone noticing. It also says people with good experiences elsewhere had no way to show that in their trust model.
 
-What it means for you: if you are a member, adjusting your own settings is opt-in. The record says each change is logged. The guiding rule is accuracy over direction. High trust is not better than low trust. An accurate low-trust model is healthier than an inaccurate high-trust one. If you are a community steward, the record says community settings can drift too, through the engine in [ADR-047](ADR-047-community-evolution-engine.md).
+What it means for you: if you are a member, the record made adjusting your own settings opt-in. A later record, [ADR-047](ADR-047-community-evolution-engine.md), made it on by default: you consent when you create your account, and you can opt out. The record says each change is logged. The guiding rule is accuracy over direction. High trust is not better than low trust. An accurate low-trust model is healthier than an inaccurate high-trust one. If you are a community steward, the record says community settings can drift too, through ADR-047's engine. That is on by default as well.
 
-Does it still hold? The record is marked Implemented. It says the three-sprint plan was complete as of Sprint 32. It lists known limits from Sprint 30. Its notes say one of them, personal settings not yet affecting shown scores, was wired in during Sprint 32.
+Does it still hold? The record is marked Implemented. It says the three-sprint plan was complete as of Sprint 32. It lists known limits from Sprint 30. Its notes say one of them, personal settings not yet affecting shown scores, was wired in during Sprint 32. ADR-047 is the one later record that changes it, as described above.
 
 ## For builders
 
