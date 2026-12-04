@@ -31,6 +31,10 @@ Columns:
 | ADR-017 | 830 → 935 | 221 | none missing | R10: 1 Important + 5 Minor fixed in round 1 | 46b4ac02 |
 | ADR-018 | 1052 → 1244 | 213 | none missing | R10: 1 Important + 5 Minor fixed in round 1 | 46b4ac02 |
 | ADR-088 | 2172 → 2091 | 239 | none missing | R10: 1 Important + 5 Minor fixed in round 1 | 46b4ac02 |
+| ADR-037 | 2545 → 2561 | 234 | none missing | R10: pending | bcc22686 |
+| ADR-040 | 834 → 1015 | 202 | none missing | R10: pending | bcc22686 |
+| ADR-043 | 695 → 926 | 216 | none missing | R10: pending | bcc22686 |
+| ADR-045 | 886 → 1119 | 233 | none missing | R10: pending | bcc22686 |
 
 Notes:
 
@@ -60,3 +64,7 @@ Notes:
   (ADR-089/090/094/104 only cite it).
 - Carried edits (T11a-a): ADR-105 sentence now "The record does not say whether this has been done."; ADR-075 redundant
   "We do not claim the form exists." removed.
+- PR B Task 2 (B1a), group 2a: ADR-037 (Implemented; supersedes only the trust-score part of ADR-035; amended by ADR-096, which is Accepted, so the plain words say "Accepted" and attribute the amendment to the record). Light trim: Context and Sociological Basis condensed, Phase 2 file list shortened but its five numbered steps kept, separator lines dropped. The formula, every weight and threshold, the config tables, the Sprint 126 amendment and all five Open Questions (with sub-questions) are intact, so ADR-038 Open Question #5 still resolves. Plain words also name ADR-082 (exact reputation numbers private). Readability: 2 findings fixed, none left. Left unchanged: the original says "two fundamental problems" but lists three.
+- PR B Task 2 (B1a), group 2a: ADR-040 (Implemented). Context condensed; the file lists were replaced by the pointer infrastructure/postgres/migrations/021-community-trust-scores.sql plus the code names; endpoint and response kept; Visibility Decision (Resolved - Sprint 17) and both open questions kept. Plain words say its public-visibility section is changed by ADR-082 (exact numbers private; community totals only with at least five members) and name ADR-045 as a separate score. Readability: no findings. Status line and README index both say Implemented.
+- PR B Task 2 (B1a), group 2a: ADR-043 (Implemented). No content cut, only restructured. Plain words say the three scores (karma, ADR-037 personal trust, ADR-042 provider trust) are independent, and that its "Visible to" lists are partly changed by ADR-082 (private numbers, leaderboard removed, public provider ratings an exception). ADR-046 only cites it; it does not change it. Readability: no findings.
+- PR B Task 2 (B1a), group 2a: ADR-045 (Implemented). The ALTER TABLE block was KEPT, not replaced by a migration pointer: the record says "migration 025" and NUMERIC(5,4)/(6,4), but infrastructure/postgres/migrations/025-community-links.sql is an unrelated migration, and the matching columns are in 20260311-network-cohesion-metrics.sql with NUMERIC(4,3)/(4,2). Not fixed (see controller findings). Code file list shortened; formulas, weights, labels, endpoint and all three open questions kept. Plain words say it keeps ADR-040 unchanged and name ADR-082. Readability: 1 finding fixed.
