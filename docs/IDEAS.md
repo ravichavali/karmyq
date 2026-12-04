@@ -1484,9 +1484,11 @@ amendment, or settle them in Knowledge graph Sprint A's taxonomy pass. Batch B1a
 - **ADR-037** says "This model has two fundamental problems" and lists three.
 - **ADR-016** shows `CREATE TABLE` SQL for `reputation.prestige_categories`, `prestige_nominations` and
   `prestige_awards`; no migration creates them (Phase 2 is planned). Its `**Related**` line names
-  `docs/philosophy/prestige-systems.md`, which does not exist.
-- **ADR-016 index mismatch:** `docs/adr/README.md:83` says "Partially Implemented (Phase 1)"; the record's Status is
-  "Accepted (Phase 1 implemented — Sprint 14; Phase 2 planned)". The plain words follow the record.
+  `docs/philosophy/prestige-systems.md`, which does not exist. The non-author review qualified this: the absent
+  tables fit a planned phase, so they are not necessarily an error. The missing document is a real error.
+- **ADR-016 index wording:** `docs/adr/README.md:83` says "Partially Implemented (Phase 1)"; the record's Status is
+  "Accepted (Phase 1 implemented — Sprint 14; Phase 2 planned)". The plain words follow the record. The non-author
+  review found the two broadly agree; only the wording differs. Settle it in the taxonomy pass.
 - **ADR-038**'s example query joins `community.members`; the schema is `communities.members`.
 
 ---

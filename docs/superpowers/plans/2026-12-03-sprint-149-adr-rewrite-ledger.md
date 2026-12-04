@@ -36,12 +36,12 @@ Columns:
 | ADR-043 | 695 → 926 | 216 | none missing | R10: approved; 0 Important, 5 Minor (2 source errors to IDEAS, 3 deferred) | bcc22686 |
 | ADR-045 | 886 → 1119 | 233 | none missing | R10: approved; 0 Important, 5 Minor (2 source errors to IDEAS, 3 deferred) | bcc22686 |
 | ADR-011 | 321 → 526 | 185 | none missing | R10: approved; 0 Important, 4 Minor deferred | 5b6957f8 |
-| ADR-039 | 1450 → 1626 | 200 | none missing | R10: approved; 0 Important, 4 Minor deferred | 5b6957f8 |
-| ADR-046 | 436 → 674 | 218 | none missing | R10: approved; 0 Important, 4 Minor deferred | 5b6957f8 |
+| ADR-039 | 1450 → 1683 | 257 | none missing | R10: approved; 0 Important, 4 Minor deferred. Codex B1a: 1 Important + 2 Minor fixed (6276855d) | 5b6957f8 |
+| ADR-046 | 436 → 714 | 258 | none missing | R10: approved; 0 Important, 4 Minor deferred. Codex B1a: 1 Important fixed (6276855d) | 5b6957f8 |
 | ADR-047 | 320 → 518 | 178 | none missing | R10: approved; 0 Important, 4 Minor deferred | 5b6957f8 |
-| ADR-016 | 814 → 1079 | 245 | none missing | R10: 3 Important fixed in round 1 (6ff3a9a0); 2 Minor deferred | 0cc326a2 |
+| ADR-016 | 814 → 1083 | 249 | none missing | R10: 3 Important fixed in round 1 (6ff3a9a0); 2 Minor deferred. Codex B1a: 1 Minor fixed (6276855d) | 0cc326a2 |
 | ADR-020 | 859 → 1044 | 203 | none missing | R10: 3 Important fixed in round 1 (6ff3a9a0); 2 Minor deferred | 0cc326a2 |
-| ADR-036 | 659 → 892 | 217 | none missing | R10: 3 Important fixed in round 1 (6ff3a9a0); 2 Minor deferred | 0cc326a2 |
+| ADR-036 | 659 → 927 | 252 | none missing | R10: 3 Important fixed in round 1 (6ff3a9a0); 2 Minor deferred. Codex B1a: 1 Important fixed (6276855d) | 0cc326a2 |
 | ADR-038 | 1369 → 1618 | 230 | none missing | R10: 3 Important fixed in round 1 (6ff3a9a0); 2 Minor deferred | 0cc326a2 |
 | ADR-044 | 738 → 967 | 217 | none missing | R10: 3 Important fixed in round 1 (6ff3a9a0); 2 Minor deferred | cebb9033 |
 
@@ -107,3 +107,29 @@ Notes:
 - PR B Task 2 (B1a), verification: format gate + doc-links 89 passed, drift gate + trim-audit unit 71 passed (exit 0);
   trim audit "none missing" on all 13; readability no findings on all 13; `CONVERTED` holds 25 ids. No licensing
   words in any plain section. No known-dead-link fixture entry touched.
+- PR B Task 2 (B1a), non-author review (Codex, read-only, at `72cb523a`): 3 Important, all verified and fixed in
+  `6276855d` (plain sections only; builders text untouched). (1) ADR-036 called karma public as if current; ADR-082
+  (`ADR-082:41-52`, the `self` class) makes exact reputation, karma included, self-only. The plain words now
+  attribute public karma to the record and name ADR-082's change. The earlier note that neither record links the
+  other was not a reason to skip a platform-wide rule. (2) ADR-046 called personal adjustment opt-in; ADR-047
+  decision 6 (`ADR-047:46`) defaults member and community adjustment to on. The plain words keep the record's
+  opt-in as history, state ADR-047's default and name it as the one later record that changes ADR-046 (only
+  ADR-047 cites it). (3) ADR-039 presented its three inputs, karma included, as the current trust score; ADR-037
+  (`ADR-037:140-146`) removes karma as a trust input and ADR-043 keeps them apart. The plain words now date the
+  three-input model and say the karma step no longer touches trust, while the 12-month window and weighted
+  ratings still apply (the record's Phase 2 builds them alongside ADR-037; `trustScoreStrategy.ts:7-19` and
+  `feedbackDb.ts:28` confirm, cited here, not in the plain words). ADR-037 is dated a day before ADR-039, so it is
+  not called "a later record".
+- PR B Task 2 (B1a), deferred Minors after the non-author review. Fixed in `6276855d`: ADR-016 "plans for
+  thank-yous and simple badges" (now Phase 1, with the display limit kept; the notification limit stays in the
+  status paragraph); ADR-039 "still open" (now "The record lists"); ADR-039's 0.1 floor on old ratings (now "never
+  below a tenth of their weight"); the ADR-039 and ADR-046 later-change statements (folded into findings 3 and 2).
+  Not before merge, by the reviewer's disposition: ADR-039 "carry idea" and ADR-046 depth/breadth (defined in
+  place); ADR-045's closing sentence (editorial); ADR-036's shortened paths (navigation only); ADR-037's light
+  trim (D8 sets no reduction target). Plain words after the fix: ADR-036 252, ADR-039 257, ADR-046 258, ADR-016
+  249. Three sit just over the 250 target because each now carries the later-change explanation; all are under the
+  300 cap. Trim audit "none missing" and readability clean on all four; format gate + doc-links 89 passed.
+- PR B Task 2 (B1a), source errors after the non-author review: none blocks the conversion; all stay logged in
+  `docs/IDEAS.md`. The reviewer qualified two ADR-016 items (recorded there): the absent Phase 2 tables fit a
+  planned phase, and the index's "Partially Implemented" broadly agrees with the qualified status. The missing
+  `docs/philosophy/prestige-systems.md` link is a real error.
