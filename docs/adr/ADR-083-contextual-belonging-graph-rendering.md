@@ -13,7 +13,7 @@ We decided that the pictures of how people are connected should show only what w
 
 Our earlier network pictures used a layout that grouped people automatically. Two members could look like a close group just because of a cutoff in our code. The picture made a claim we could not back up. A past experiment was dropped for the same reason. Where a person sits and which lines are drawn are the parts people read as true.
 
-So each kind of view gets its own simple drawing. Your own network shows you in the middle, with rings for how many steps away people are. A community shows its members around one circle, with a straight line for each known connection. Line thickness never stands for more trust.
+So each kind of view gets its own simple drawing. Your own network shows you in the middle, with rings for how many steps away people are. A community shows its members around one circle, with a gentle curve for each known connection. Line thickness never stands for more trust.
 
 The community view also picks members fairly, by name and not by trust score. If it cannot show everyone, it says so.
 

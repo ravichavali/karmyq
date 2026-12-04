@@ -17,11 +17,11 @@ We decided two things about how Karmyq shows trust between people.
 
 First, we use one measure of trust everywhere. Trust fades when two people stop helping each other. Before this decision, a person's dot could look big because of old help, while their lines to others had already faded. The picture contradicted itself. Now every view uses the faded number.
 
-Second, we decided that all our network pictures should look and read the same way. We removed three different drawing tools and used one. Every person is the same size, so nobody looks more important than anyone else. You read trust from the lines and groups, not from dot size. We also added a view of how communities connect to each other.
+Second, we decided that all our network pictures should look and read the same way. We retired two of the three drawing tools and kept one. Every person is the same size, except you, so you can find yourself. Nobody looks more important than anyone else. You read trust from the lines and groups, not from dot size. We also added a view of how communities connect to each other.
 
 What it means for you: a dot's size never tells you how trusted someone is.
 
-Does it still hold? Partly. The one measure of trust and the equal-size dots still hold. The choice of one drawing style for every view was changed by [ADR-083](ADR-083-contextual-belonging-graph-rendering.md). People's networks now use drawings that show only the connections we actually know about.
+Does it still hold? Partly. The one measure of trust and the equal-size dots still hold. The choice of one drawing style for every view was changed by [ADR-083](ADR-083-contextual-belonging-graph-rendering.md). That record decided that people's networks should use drawings that show only the connections we actually know about.
 
 ## For builders
 

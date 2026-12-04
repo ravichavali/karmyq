@@ -10,11 +10,11 @@ We decided that Karmyq should measure trust between two specific people, not jus
 
 So we built a separate record of each pair of people in a community. It counts the times they helped each other, endorsed each other, thanked each other and went to the same events. Real help counts most. Being at the same event counts least.
 
-Trust also fades. Every six months without contact, a bond counts for half as much. This keeps the picture current.
+Trust also fades. We started with a simple rule: every six months without contact, a bond counts for half as much. This keeps the picture current.
 
 What it means for you: the paths and pictures that show how people are connected now come from real shared history, not from karma totals.
 
-Does it still hold? Yes, this decision is in place. Later records changed how trust is shown. [ADR-063](ADR-063-canonical-trust-metric-and-unified-graph.md) made the faded trust number the standard everywhere.
+Does it still hold? Partly. The pair-by-pair record is in place. Two later records changed parts of it. [ADR-056](ADR-056-intrinsic-trust-decay.md) changed the fading rule, so bonds that keep being renewed fade more slowly. [ADR-063](ADR-063-canonical-trust-metric-and-unified-graph.md) made the faded trust number the standard everywhere.
 
 ## For builders
 

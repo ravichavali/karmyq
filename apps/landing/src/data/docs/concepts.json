@@ -629,7 +629,7 @@
       "number": "081",
       "title": "ADR-081: Belonging Graph System — One Engine, One Language, One Explorer",
       "status": "implemented",
-      "description": "We decided that every picture of how people belong to Karmyq should work the same way. Before, the app had six pictures of your network. They used different drawing styles and different code. Three…",
+      "description": "We decided that every picture of how people belong to Karmyq should work the same way. Before, the app had six network pictures. They used different drawing styles and different code. Three unused…",
       "filename": "ADR-081-belonging-graph-system.md"
     },
     {

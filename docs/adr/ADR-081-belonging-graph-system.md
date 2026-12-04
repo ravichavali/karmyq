@@ -21,13 +21,13 @@
 
 ## In plain words
 
-We decided that every picture of how people belong to Karmyq should work the same way. Before, the app had six pictures of your network. They used different drawing styles and different code. Three unused drawing tools were still bundled with the app. One "see the whole thing" link led nowhere.
+We decided that every picture of how people belong to Karmyq should work the same way. Before, the app had six network pictures. They used different drawing styles and different code. Three unused drawing tools were still bundled with the app. One "see the whole thing" link led nowhere.
 
 We built one shared network view that all of them use. We also built a full-page explorer, where you can zoom, search for a name and click a person to reveal their neighbors. Your profile now shows your network in a larger section of its own.
 
 What it means for you: you get one consistent network view, and the page the link promised now exists.
 
-Does it still hold? Partly. Two later records changed parts of it. [ADR-082](ADR-082-reputation-disclosure-boundary.md) replaced how the graph shows reputation. People's dots no longer carry trust numbers, and lines show a plain relationship state instead of raw weights. [ADR-083](ADR-083-contextual-belonging-graph-rendering.md) replaced the idea of one drawing style for everything. People's networks now use drawings that only show known connections. The shared data model and the single wrapper still hold.
+Does it still hold? Partly. Two later records changed parts of it. [ADR-082](ADR-082-reputation-disclosure-boundary.md) replaced how the graph shows reputation. People's dots no longer carry trust numbers, and lines show a plain relationship state instead of raw weights. [ADR-083](ADR-083-contextual-belonging-graph-rendering.md) changed the idea of one drawing style for everything. It decided that people's networks should use drawings that only show known connections. The shared data model and the single wrapper still hold.
 
 ## For builders
 
@@ -59,6 +59,9 @@ with six identifiable root causes making the experience feel patchy:
 6. **Under-presented altitude** — both dashboard and profile render the graph as a secondary card
    widget, visually indistinguishable from any other content block. For a surface that tells
    belonging, that altitude is too low.
+
+The Sprint 110 reference study (`docs/design/sprint-110-belonging-graphs/references.md`) drew from
+Obsidian/Roam, LinkedIn connection degrees, Are.na/Kumu, GitHub/Spotify Wrapped and D3 HEB galleries.
 
 The Sprint 110 design spec (`docs/superpowers/specs/2026-06-22-sprint-110-belonging-graph-system-research-design.md`)
 proposed six design decisions (D1–D6). This ADR records the chosen version of each.
