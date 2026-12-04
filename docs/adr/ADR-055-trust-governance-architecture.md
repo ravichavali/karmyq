@@ -11,7 +11,7 @@
 
 ## In plain words
 
-We decided that governance roles in a community, such as admin or moderator, are earned and not permanent. A role goes to someone whose trust is high enough, and the current role-holders confirm it by vote. The trust bar is a trust score of 50 by default, and a community can change it. A new community starts with limited powers that grow as its trust builds. A founder group of five or six people helps at the start.
+We decided that governance roles in a community, such as admin or moderator, are earned and not permanent. A role goes to someone whose trust is high enough, and the community's members confirm it by vote. The original design had current role-holders vote. The Sprint 142 amendment replaced that for new nominations. The trust bar is a trust score of 50 by default, and a community can change it. A new community starts with limited powers that grow as its trust builds. A founder group of five or six people helps at the start.
 
 Two amendments changed the vote. The Sprint 142 amendment gave every voter one equal vote. A nomination needs max(3, ceil(E / 5)) votes. E is the number of active members, not counting the nominee, when the nomination is made. With fewer than three other members, no nomination can be made. The voters are fixed at that moment. Late joiners cannot vote, and people leaving never lower the number needed. The Sprint 143 amendment lets the nominator withdraw, the nominee decline, and a pending nomination expire after 30 days. Expiry does not remove a role already granted. A returning member's earlier ballot can count again.
 

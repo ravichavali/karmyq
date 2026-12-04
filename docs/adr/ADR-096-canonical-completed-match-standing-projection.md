@@ -11,9 +11,9 @@
 
 We decided that your standing should come from one set of rules and one record. Standing means the karma and trust score built from finished exchanges. The record says three code paths each claimed to work this out, and they disagreed. It says the live one had failed on every finished exchange since Sprint 62. It asked for a database column that does not exist, so no karma was written. It says another path wrote rows that the trust calculator could not see.
 
-The record decides on one shared set of rules for what a finished exchange does to standing. The database itself refuses to record the same exchange twice, so a retry is safe. Replaying old exchanges gives the same answer each time. A replay changes standing only: nobody is badged or notified about help given months ago. A replay is a dry run unless an operator applies it, and applying it needs separate approval. A person with no history anywhere starts at a trust score of 0.
+The record decides on one shared set of rules for what a finished exchange does to standing. It decides that the database itself refuses to record the same exchange twice, so a retry is safe. It decides that replaying old exchanges gives the same answer each time. A replay would change standing only: nobody is badged or notified about help given months ago. A replay is to be a dry run unless an operator applies it, and applying it needs separate approval. It decides that a person with no history anywhere starts at a trust score of 0.
 
-What it means for you: if you are a member, standing comes only from exchanges that really finished, and none of it is made up. If you are an operator, a replay on real data is a separate, approved step.
+What it means for you: the record says standing is built only from stored exchanges, with no invented scores. If you are an operator, the record says a replay on real data is a separate, approved step.
 
 Does it still hold? The record is marked Accepted. That means decided, not marked as in place. No later record changes it. [ADR-037](ADR-037-multi-signal-trust-score.md) carries an amendment from this record, and [ADR-095](ADR-095-authenticated-provider-directory-and-reach-gated-standing.md) marks one of its open points resolved by it. Both describe the Sprint 126 work.
 

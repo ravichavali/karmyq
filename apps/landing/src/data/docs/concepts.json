@@ -421,7 +421,7 @@
       "number": "055",
       "title": "ADR-055: Trust-Based Governance Architecture",
       "status": "implemented",
-      "description": "We decided that governance roles in a community, such as admin or moderator, are earned and not permanent. A role goes to someone whose trust is high enough, and the current role-holders confirm it…",
+      "description": "We decided that governance roles in a community, such as admin or moderator, are earned and not permanent. A role goes to someone whose trust is high enough, and the community's members confirm it…",
       "filename": "ADR-055-trust-governance-architecture.md"
     },
     {
