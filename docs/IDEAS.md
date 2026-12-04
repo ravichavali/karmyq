@@ -1464,3 +1464,9 @@ Use one description pipeline for ADRs, guides, services and concepts instead of 
 The CI `build-landing` display step selects tests by regex (`regression/(landing-production-css|sprint-149-adr-plain-display)`), so a renamed file silently stops running. `test -f` both paths, or assert the suite count. (Sprint 149 final review M-3.)
 
 ---
+
+## [2026-12-04] ci — Drop the tag strip that CodeQL flags in the ADR display test
+
+`tests/regression/sprint-149-adr-plain-display.test.ts:51` strips tags from the built `<summary>` with `replace(/<[^>]*>/g, '')`. Master's CodeQL raised #681 (`js/incomplete-multi-character-sanitization`, high) on the merge of #347, which blocked the deploy until the maintainer dismissed it ("used in tests": the text is only compared with a constant). Compare the summary's inner HTML with the exact expected text instead, so no dismissal is needed if the line is re-raised. Also judge #680 (`js/shell-command-injection-from-environment`, medium, open) at `tests/regression/sprint-149-deploy-rollback-point.test.ts:63`. Not in PR B's scope (its plan limits it to ADR files and records).
+
+---

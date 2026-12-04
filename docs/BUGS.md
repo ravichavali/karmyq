@@ -1485,13 +1485,13 @@ Found during the prepush-test-runner PR's `/code-review`; not fixed there (out o
 
 ---
 
-## BUG-054 · [2026-09-27] · fixed on `agent/claude/sprint-149-planning` (Sprint 149 PR A), pending deploy proof
+## BUG-054 · [2026-09-27] · FIXED in v11.122.0 (#347, `f32086f3`), deploy-verified 2026-12-04
 
 Landing docs are never regenerated in CI or on deploy. `.npmrc` `ignore-scripts=true` (ADR-061) also suppresses npm pre/post lifecycle scripts, so `apps/landing`'s `prebuild` (`generate-docs`) never runs under `npm run build` (`ci.yml:249`, `scripts/deploy.sh:176`). karmyq.org/docs shows commitSha `8777c5dd` (2026-08-07), read from the tracked `build.json`, so docs content is only as fresh as the last committed regeneration. Found in Sprint 131 D7.
 
 This is the same `ignore-scripts` mechanism as BUG-053, which covers `posttest` and the TDD promoter. BUG-054 is the `prebuild` case. For BUG-053: in D7, running the promoter by hand found 5 unrelated green `tdd/` files (auth S129 ×2, reputation S125, request S125 ×2), and they were left unpromoted.
 
-**Fix (Sprint 149 PR A):** the landing `build` script is now `npm run generate-docs && next build --webpack` and `prebuild` is deleted; `generate-docs` calls the installed `tsx` (no `npx`). CI `build-landing` fails unless the built `build.json` `commitSha` equals HEAD. **Deploy proof to collect after the merge deploy** (it cannot be proven before): the deploy log's step 7 shows "Generating concepts from ADRs...", and the karmyq.org BuildStamp shows the merge SHA. Final FIXED status is written post-merge.
+**Fix (Sprint 149 PR A):** the landing `build` script is now `npm run generate-docs && next build --webpack` and `prebuild` is deleted; `generate-docs` calls the installed `tsx` (no `npx`). CI `build-landing` fails unless the built `build.json` `commitSha` equals HEAD. **Deploy proof to collect after the merge deploy** (it cannot be proven before): the deploy log's step 7 shows "Generating concepts from ADRs...", and the karmyq.org BuildStamp shows the merge SHA. **Deploy proof (2026-12-04, CI/CD run 47413018980 attempt 2, 14/14):** the deploy log shows "Generating concepts from ADRs...", and the karmyq.org docs BuildStamp reads `f32086f3`, the merge commit.
 
 ---
 
@@ -3120,7 +3120,7 @@ in this PR. The confirmed-acceptance refresh-state fix remains in place.
 
 ---
 
-## BUG-114 · [2026-12-03] · fixed on `agent/claude/sprint-149-planning` (Sprint 149 PR A), pending deploy proof
+## BUG-114 · [2026-12-03] · FIXED in v11.122.0 (#347, `f32086f3`), deploy-verified 2026-12-04
 
 **CI deploys cannot roll back code.** The "Pre-deploy cleanup" step (`.github/workflows/ci.yml:448-449`) runs
 `git reset --hard origin/master` on the demo host before `scripts/deploy.sh:62` records `PREVIOUS_COMMIT`. So the
@@ -3136,11 +3136,11 @@ capability") both claim auto-rollback.
 `Rollback point: <sha>` (the commit the host was on before the run: the last commit checked out, which may be a deploy that failed). On migration failure `deploy.sh` no longer checks anything out and says no automatic rollback
 ran. `CLAUDE.md`, `ci.yml` and `docs/GITHUB_ACTIONS_SETUP.md` no longer claim auto-rollback. To restore, revert the
 merge on master through a PR. **Deploy proof to collect after the merge deploy:** the deploy log shows
-`Rollback point: <sha>` with the previous master commit (not the merge commit). Final FIXED status is written post-merge.
+`Rollback point: <sha>` with the previous master commit (not the merge commit). **Deploy proof (2026-12-04, CI/CD run 47413018980 attempt 2):** the log reads `Rollback point: d800110c`, the previous master, while `HEAD is now at f32086f3`.
 
 ---
 
-## BUG-115 · [2026-12-03] · fixed on `agent/claude/sprint-149-planning` (Sprint 149 PR A), pending deploy proof
+## BUG-115 · [2026-12-03] · FIXED in v11.122.0 (#347, `f32086f3`), deploy-verified 2026-12-04
 
 **Relative doc links 404 on the landing site.** ADRs, concept pages, guides, service `CONTEXT.md` and
 `docs/ARCHITECTURE.md` are written with GitHub-style relative links (`ADR-083-….md`, `../adr/…`,
@@ -3165,6 +3165,6 @@ inventoried in `apps/landing/tests/regression/fixtures/sprint-149-known-dead-doc
 dead set to equal that fixture exactly, so a new dead link fails and a fixed one forces its entry out.
 
 **Deploy proof to collect after the merge deploy:** the live karmyq.org/karmyq.com ADR-063 page's ADR-083 link
-resolves (200). Final FIXED status is written post-merge.
+resolves (200). **Deploy proof (2026-12-04):** `https://karmyq.org/docs/concepts/adr-063-canonical-trust-metric-and-unified-graph/` (200) links `/docs/concepts/adr-083-contextual-belonging-graph-rendering`, which returns 200 with the ADR-083 page (plain words first, *For builders* closed). The known-dead inventory holds 40 links.
 
 ---
