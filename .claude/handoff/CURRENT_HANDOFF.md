@@ -23,7 +23,7 @@ and folded behind "For builders" on karmyq.org; new records can't ship without t
 
 1. Read this handoff and [claude.md](../../claude.md). Confirm live state: `git status -sb`, `git fetch origin`,
    `gh pr list`, `git log --oneline origin/master -3`.
-2. **PR A is open and awaits Codex's non-author review** (see *Next-chat prompt*). The review is read-only. Claude
+2. **PR A is open as #347 and awaits Codex's non-author review** (see *Next-chat prompt*). The review is read-only. Claude
    resolves its findings on this branch (`review-response` skill), and Task 15 starts only after that and the
    maintainer's merge authorization.
 3. Reuse **`agent/claude/sprint-149-planning`** for PR A (it carries the Sprint 148 post-merge records and the
@@ -47,7 +47,7 @@ Task 15 (merge and deploy; needs the maintainer's authorization, a later chat).
 
 | Field | Value |
 |---|---|
-| **Branch** | `agent/claude/sprint-149-planning`, tracking `origin/agent/claude/sprint-149-planning`. PR A is pushed with hooks, and its PR is open (number in the Task 14 row) |
+| **Branch** | `agent/claude/sprint-149-planning`, tracking `origin/agent/claude/sprint-149-planning`. PR A is pushed with hooks, and it is open as **[#347](https://github.com/ravichavali/karmyq/pull/347)** |
 | **Base** | `origin/master` at `d800110ce4f173b8eab0a150eed00ec63717fbe5` (fetched 2026-12-03). This is also PR A's pre-trim SHA |
 | **Active editor** | Claude: planning author and executor of PR A (execution ownership confirmed in Codex's round-1 review, 2026-12-03) |
 | **Reviewer role** | The non-author agent reviews the plan, then the PR |
@@ -176,7 +176,21 @@ addition or the allowlist widening (`2e5f9d0b..HEAD`); the maintainer started ex
 | PR A | Checkpoint 10–11 | done | `npm test` at `3950f2fb`: exit 0, Turbo 27/27 (24 cached, 4m59s); landing 11 suites / 165, root regression 54 / 1140. HEAD unchanged; generator churn restored |
 | PR A | 12 — docs, records, version 11.122.0 | done; task review **Approved** (0 Critical/Important, 6 Minor deferred to the final review) | `7175e8c6`, `3067b877`. Changes: `README` Format section; the README index now matches each record's own Status for all 13 converted ADRs (081 and 082 → Implemented); `claude.md` *Docs feedback loop* gains the ADR-template rule; *Deployment* now reads "rollback point recorded; no automatic rollback (BUG-114)". `apps/claude.md` and `scripts/claude.md` cover the ADR shape, the build running `generate-docs`, the doc-link rule, the two new scripts, and `lib/deploy-rollback-point.sh` with its manual re-exec edge. Stale "prebuild" prose is fixed everywhere it is live (`scripts/claude.md`, `generate-docs.ts`, `apps/claude.md`, `apps/frontend/CONTEXT.md`, `BUGS.md`, the gotcha); history is left alone. New gotcha `landing-jest-compiles-to-es5-so-set-spread-is-empty`. `GITHUB_ACTIONS_SETUP.md` is honest about rollback. `BUGS.md`: BUG-054/114/115 "fixed on this branch, pending deploy proof", with proofs to collect. IDEAS updated. **v11.122.0**: the `package-lock.json` diff is exactly 2 lines. `npm test` exit 0; gotcha-check clean (16) |
 | PR A | 13 — SDLC gates | done (each gate's findings resolved or dismissed with a reason; all go in the PR body) | **Testing:** the 5 landing sprint-149 suites and their fixture moved tdd → regression (`0e3b2cff`, `git mv`); 10 suites / 158 pass. Red evidence is per task in this table, plus the review round (`41cfa469` red → `cfb2ae53`). **`/simplify`** (4 parallel reviewers; 38 findings): 13 applied in `6969f614`, behaviour-preserving, with generated docs byte-identical except 2 intended `/about/memory` → `https://karmyq.com/about/memory` lines (ADR-065: karmyq.com is the app). Shared `scripts/lib/markdown-fences.js`, one link rewrite per ADR, precomputed slug sets, shared landing render helper and `methodColors.ts`. 19 dismissed or follow-ups with reasons. **`/code-review high`** (8 findings): **CR-1 Important**: converted ADR pages dropped the metadata block *and amendment notices* (spec `:168` says they stay above the plain section). `splitAdr` now returns `meta` and the page renders it first. **CR-2 Important**: 7 index descriptions were metadata (`**Status:**` form); fixed. CR-4: one status colour map. CR-5: rollback-point wording is "the commit the host was on before this run; it may be a failed deploy". CR-6: remaining auto-rollback claims fixed (deploy skill, handoff README, an ADR-101 bracketed correction). CR-7: AGENTS.md ADR rule. CR-3 (fence-aware split) and CR-8 (anchors need `rehype-slug`, a new dependency) dismissed (Ruling T13-a). Commits `41cfa469`, `cfb2ae53`, `ad26b152`. **`/security-review`**: 0 findings at ≥ 0.8 confidence; all 5 plan focus areas checked safe. **process-reviewer**: no code defects. It found stale tracked generated copies, fixed in `2d235b90`; the same-HEAD validation and this handoff are Task 14 |
-| PR A | 14 — final review, validation, PR | final review **clean after one fix wave**; validation, push and PR below | **Final whole-branch review (opus):** Critical 0, Important 1, Minor 6. **I-1:** the BUG-115 real-file test looped with `for…of` over Sets, which runs zero times under landing jest's ES5 target. So **0 of 34 concept pages and 0 of 10 service CONTEXT files were checked**, and the floors passed on ADRs and guides alone. **Fix wave** (Ruling T14-a): `f7d0d61f` red exact-source-count tests (0 vs 34, 0 vs 10) and a reverse-scope check in the format gate (an ADR with `## In plain words` must be in scope). `9bf4c145` changed the loops to `Array.from` and swept the generator and helpers. The corrected gate found **15 more pre-existing dead links** (14 in request-service CONTEXT, 1 in social-graph-service CONTEXT), so the known-dead fixture is now **39** entries. It also corrected BUG-115 and `apps/claude.md`, and fixed `sprint-95-routes.test.ts:148,155`. `ee67d629`: the ES5 gotcha's cause (`apps/landing/tsconfig.json` `target: es5`, merged by ts-jest) and its `verify` pin on that file; `GITHUB_ACTIONS_SETUP.md:123` now says a failed integration test leaves the deploy standing; doubled parentheses in `deploy.sh:65`; 9 dated IDEAS follow-ups (M-3 CI name-based test selection among them). M-5 (BUG-115 missing from *Fixed by PR A*) is fixed in this handoff. **Re-review:** all items addressed, no new breakage. **Merge-deploy risk: low**: the host has `tsx` (its `npm ci` installs 1,710 packages; Node v20.20.2). `generate-docs.ts` was unchanged by the fix wave. Same-HEAD validation and PR: filled in at PR creation |
+| PR A | 14 — final review, validation, PR | final review **clean after one fix wave**; validation, push and PR below | **Final whole-branch review (opus):** Critical 0, Important 1, Minor 6. **I-1:** the BUG-115 real-file test looped with `for…of` over Sets, which runs zero times under landing jest's ES5 target. So **0 of 34 concept pages and 0 of 10 service CONTEXT files were checked**, and the floors passed on ADRs and guides alone. **Fix wave** (Ruling T14-a): `f7d0d61f` red exact-source-count tests (0 vs 34, 0 vs 10) and a reverse-scope check in the format gate (an ADR with `## In plain words` must be in scope). `9bf4c145` changed the loops to `Array.from` and swept the generator and helpers. The corrected gate found **15 more pre-existing dead links** (14 in request-service CONTEXT, 1 in social-graph-service CONTEXT), so the known-dead fixture is now **39** entries. It also corrected BUG-115 and `apps/claude.md`, and fixed `sprint-95-routes.test.ts:148,155`. `ee67d629`: the ES5 gotcha's cause (`apps/landing/tsconfig.json` `target: es5`, merged by ts-jest) and its `verify` pin on that file; `GITHUB_ACTIONS_SETUP.md:123` now says a failed integration test leaves the deploy standing; doubled parentheses in `deploy.sh:65`; 9 dated IDEAS follow-ups (M-3 CI name-based test selection among them). M-5 (BUG-115 missing from *Fixed by PR A*) is fixed in this handoff. **Re-review:** all items addressed, no new breakage. **Merge-deploy risk: low**: the host has `tsx` (its `npm ci` installs 1,710 packages; Node v20.20.2). `generate-docs.ts` was unchanged by the fix wave. **Same-HEAD validation at `5543eb19` (the tested head):**
+- `pre-commit-check`: run 1 hit the documented `build.json` churn; after restoring it, run 2 exited 0;
+- root `npm test --workspace=tests`: unit 12 / 172, regression 54 / 1141;
+- landing `npx jest tests --no-cache`: 11 / 172;
+- frontend contrast `--no-cache`: 30 / 30;
+- landing build: exit 0, with `build.json` `commitSha` = `5543eb19`;
+- `REQUIRE_LANDING_BUILD=1` display + CSS gates: 25 / 25;
+- `tsc` for landing and frontend: exit 0;
+- `bash -n`: exit 0;
+- `feedback:check` over the branch diff: advisory only.
+
+**Pushed with hooks** (251 s): unit + regression passed, Turbo 27/27 (26 cached; the root regression ran fresh). The
+TDD tier reported 4 workspaces red; that tier does not block, and this branch touches no `tdd/` file. **PR
+[#347](https://github.com/ravichavali/karmyq/pull/347) is open**; its body carries the full validation ledger. The
+only later commit is this docs-only handoff update |
 | PR A | 15 — merge and deploy | not started (a later chat; needs the maintainer's merge authorization) | — |
 | PR B | 1–12 | not started (after PR A deploys) | — |
 
@@ -266,8 +280,9 @@ recorded with what it costs if it was wrong. The SDD ledger is git-ignored, so t
 ## Next-chat prompt
 
 **For Codex, the non-author reviewer of PR A (read-only):** "Read `AGENTS.md` and
-`.claude/handoff/CURRENT_HANDOFF.md`. Review Sprint 149 PR A (the PR number and tested head SHA are in the *Task
-status* Task 14 row) on `agent/claude/sprint-149-planning` against `origin/master` `d800110c`. **This review is
+`.claude/handoff/CURRENT_HANDOFF.md`. Review Sprint 149 PR A, **PR #347**, on
+`agent/claude/sprint-149-planning` against `origin/master` `d800110c`. The tested head is `5543eb19`; the one later
+commit changes only this handoff. **This review is
 read-only:** do not edit, commit or push.
 
 Report findings as P1–P3, each with `file:line` and a failure scenario.
@@ -298,7 +313,7 @@ Focus on these:
 - **D11.** You have not yet seen the `ADR` acronym-allowlist addition."
 
 **For Claude, after Codex's review:** "Read CLAUDE.md and `.claude/handoff/CURRENT_HANDOFF.md`. Run
-`git status -sb`, `git fetch origin` and `gh pr view <PR>`. Verify each Codex finding against the branch before
+`git status -sb`, `git fetch origin` and `gh pr view 347`. Verify each Codex finding against the branch before
 fixing it (`review-response` skill). Fix forward on `agent/claude/sprint-149-planning` with tests, and re-run the
 root gates before pushing. Task 15 (merge and deploy) needs the maintainer's explicit merge authorization. The
 deploy proofs to collect are under *Blockers and carry-forward*."
