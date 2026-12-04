@@ -44,19 +44,19 @@ Columns:
 | ADR-036 | 659 → 927 | 252 | none missing | R10: 3 Important fixed in round 1 (6ff3a9a0); 2 Minor deferred. Codex B1a: 1 Important fixed (6276855d) | 0cc326a2 |
 | ADR-038 | 1369 → 1618 | 230 | none missing | R10: 3 Important fixed in round 1 (6ff3a9a0); 2 Minor deferred | 0cc326a2 |
 | ADR-044 | 738 → 967 | 217 | none missing | R10: 3 Important fixed in round 1 (6ff3a9a0); 2 Minor deferred | cebb9033 |
-| ADR-035 | 770 → 1017 | 227 | none missing | R10: pending | 29d024f3 |
-| ADR-096 | 2091 → 2330 | 264 | none missing | R10: pending | 29d024f3 |
-| ADR-055 | 1170 → 1402 | 269 | none missing | R10: pending | c41cc110 |
-| ADR-057 | 758 → 1061 | 283 | none missing | R10: pending | c41cc110 |
-| ADR-058 | 353 → 555 | 182 | none missing | R10: pending | c41cc110 |
-| ADR-056 | 604 → 887 | 284 | none missing | R10: pending | 1241d573 |
-| ADR-069 | 778 → 1060 | 275 | none missing | R10: pending | 1241d573 |
-| ADR-070 | 441 → 747 | 293 | none missing | R10: pending | 1241d573 |
-| ADR-077 | 511 → 764 | 233 | none missing | R10: pending | 9076ca71 |
-| ADR-078 | 667 → 899 | 222 | none missing | R10: pending | 9076ca71 |
-| ADR-084 | 1237 → 1519 | 270 | none missing | R10: pending | 9ec22d8c |
-| ADR-085 | 955 → 1201 | 240 | none missing | R10: pending | 9ec22d8c |
-| ADR-086 | 737 → 974 | 217 | none missing | R10: pending | 9ec22d8c |
+| ADR-035 | 770 → 1017 | 227 | none missing | R10: 2 Important fixed in round 1 (a131863e); 6 Minor deferred | 29d024f3 |
+| ADR-096 | 2091 → 2330 | 264 | none missing | R10: 2 Important fixed in round 1 (a131863e); 6 Minor deferred | 29d024f3 |
+| ADR-055 | 1170 → 1402 | 269 | none missing | R10: 2 Important fixed in round 1 (a131863e); 6 Minor deferred | c41cc110 |
+| ADR-057 | 758 → 1061 | 283 | none missing | R10: 2 Important fixed in round 1 (a131863e); 6 Minor deferred | c41cc110 |
+| ADR-058 | 353 → 555 | 182 | none missing | R10: 2 Important fixed in round 1 (a131863e); 6 Minor deferred | c41cc110 |
+| ADR-056 | 604 → 887 | 284 | none missing | R10: 1 Important fixed in round 1 (792114dc); 5 Minor deferred | 1241d573 |
+| ADR-069 | 778 → 1060 | 275 | none missing | R10: 1 Important fixed in round 1 (792114dc); 5 Minor deferred | 1241d573 |
+| ADR-070 | 441 → 747 | 293 | none missing | R10: 1 Important fixed in round 1 (792114dc); 5 Minor deferred | 1241d573 |
+| ADR-077 | 511 → 764 | 233 | none missing | R10: approved; 4 Minor raised to Important, fixed in round 1 (13008f2e); 5 Minor deferred | 9076ca71 |
+| ADR-078 | 667 → 899 | 222 | none missing | R10: approved; 4 Minor raised to Important, fixed in round 1 (13008f2e); 5 Minor deferred | 9076ca71 |
+| ADR-084 | 1237 → 1519 | 270 | none missing | R10: approved; 4 Minor raised to Important, fixed in round 1 (13008f2e); 5 Minor deferred | 9ec22d8c |
+| ADR-085 | 955 → 1201 | 240 | none missing | R10: approved; 4 Minor raised to Important, fixed in round 1 (13008f2e); 5 Minor deferred | 9ec22d8c |
+| ADR-086 | 737 → 974 | 217 | none missing | R10: approved; 4 Minor raised to Important, fixed in round 1 (13008f2e); 5 Minor deferred | 9ec22d8c |
 
 Notes:
 
@@ -158,3 +158,34 @@ Notes:
 - PR B Task 3 (B1b), group 3c: ADR-084 trimmed the Implementation Notes file list to the schema path, the renderer and the no-migration line; both amendments (Sprint 117, Sprint 129) kept whole with their headings and named in the plain words; the bond_depth floors (2 and 4) kept. Plain words describe Accepted (not in place) and attribute amendment claims to the amendments; they name ADR-082 (dated 2026-06-24, earlier; its later-added section cites ADR-084), ADR-077 and ADR-102 (live membership). Readability: no findings. Observation: the Sprint 129 amendment says the opaque 503 DEMO_UNAVAILABLE "this ADR specifies", but the body text above it does not mention it; left as is. README index line matches.
 - PR B Task 3 (B1b), group 3c: ADR-085 trimmed one parenthetical about the demo cache; all four numbered decisions, the 30-day window and the alternatives kept. Dead link fixed per ruling R-5: Builds-on target ADR-070-trust-edge-decay.md changed to ADR-070-visible-decay-model.md (link text kept) and the matching entry removed from sprint-149-known-dead-doc-links.json. Plain words describe Implemented and name ADR-086 (builds on, no change), ADR-070 tiers. Readability: no findings.
 - PR B Task 3 (B1b), group 3c: ADR-086 trimmed nothing beyond restructuring (the scale 1/2/3 headings and every alternative kept). Plain words describe Implemented, say no later record changes it, and name ADR-082, ADR-083 and ADR-085 as what it builds on. Readability: no findings.
+- PR B Task 3 (B1b), R10 summary. Three topical groups, each with its own implementer and fidelity review, as in
+  B1a. Group 3a: 2 Important fixed in round 1 (`a131863e`). ADR-055's plain words had the superseded
+  role-holder vote as current; they now give the Sprint 142 member electorate and date the old rule. ADR-096's
+  plain words stated Accepted rules in the present tense; they now attribute each one to the record. Group 3b: 1
+  Important fixed in round 1 (`792114dc`). ADR-070's "nearly forgotten" tier clashed with ADR-069's
+  "forgetting" (erasing words); the plain words now say the tier name describes a bond, not erased words.
+  Group 3c: approved, but the controller raised 4 reviewer Minors to Important, because each was a claim the record
+  does not support or widened visibility. All four were fixed in round 1 (`13008f2e`): ADR-077 now says a garbled
+  community setting gets a clear error and no longer says "rank a chain"; ADR-084 now has "reachable open request";
+  ADR-085 now says "if you came by invitation". Each re-review found every finding addressed with no new breakage.
+- PR B Task 3 (B1b), Minor findings deferred to the non-author batch review (not applied):
+  ADR-057 plain words are 283 words, and ADR-056 284, ADR-069 275 and ADR-070 293 (over the 250 target, under the
+  300 cap; the limits are kept); ADR-055's builders cut "one atomic DO block under both appliers" (migration
+  narrative, borderline); ADR-057/058 plain words do not mention ADR-102 (no conflicting claim); ADR-057 "blocked
+  after one has run" (the record calls the unique constraint demo-scope acceptable); ADR-055 "Access is checked
+  against your current membership, as ADR-102 requires" (present tense; ADR-055 is Implemented and ADR-102 is
+  cited); ADR-096 mixes "would" and "is to be"; ADR-056 "a community's cutoff" is undefined in that section, and
+  "built from the times they helped each other" is narrower than "weighted interactions"; ADR-069's plain words omit
+  the standalone 180-day message backstop; ADR-077 "accepted but not yet marked in place, leaves the platform-wide
+  path in place" (two senses of "in place"); ADR-078 "shows between those two neighbors" could read as public (the
+  next sentence defers to ADR-084/082); ADR-085 cut a demo-cache mitigation parenthetical (D8 allows it).
+- PR B Task 3 (B1b), source errors in the records (left unchanged, logged in `docs/IDEAS.md`): ADR-084's Sprint 129
+  amendment speaks of "the opaque `503 DEMO_UNAVAILABLE` this ADR specifies", but at `f32086f3` the record names the
+  503 only inside that amendment (lines 132, 141, 148); its body never specifies it.
+- PR B Task 3 (B1b), dead links: ruling R-5 let ADR-085's trim correct its Builds-on target
+  (`ADR-070-trust-edge-decay.md` → `ADR-070-visible-decay-model.md`, link text kept) and drop the matching entry
+  from `sprint-149-known-dead-doc-links.json` (40 → 39 entries).
+- PR B Task 3 (B1b), verification (controller, after the last fix): trim audit "none missing" on all 13; readability
+  no findings on all 13; every row's word counts re-measured and matching; `CONVERTED` holds 38 ids; format gate +
+  doc-links 102 passed; drift gate + trim-audit unit + license gate 98 passed (exit 0). No licensing words in any
+  plain section.

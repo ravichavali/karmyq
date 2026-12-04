@@ -1491,4 +1491,11 @@ amendment, or settle them in Knowledge graph Sprint A's taxonomy pass. Batch B1a
   review found the two broadly agree; only the wording differs. Settle it in the taxonomy pass.
 - **ADR-038**'s example query joins `community.members`; the schema is `communities.members`.
 
+Batch B1b (checked against the files, 2026-12-04):
+
+- **ADR-084**'s Sprint 129 amendment speaks of "the opaque `503 DEMO_UNAVAILABLE` this ADR specifies". At
+  `f32086f3` the record names the 503 only inside that amendment (lines 132, 141, 148); its decision text never
+  specifies it. Either add the 503 contract to the decision by amendment or point the amendment at the record that
+  does specify it.
+
 ---
