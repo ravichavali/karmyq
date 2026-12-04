@@ -145,14 +145,14 @@ describe('star-line emphasis', () => {
     const paragraphTexts = homeContent.thinking
       .filter((b) => b.kind === 'p')
       .map((b) => blocksToText([b]));
-    for (const star of starTexts) {
+    for (const star of Array.from(starTexts)) {
       expect(paragraphTexts).not.toContain(star);
     }
     // Every star line originates from a block of kind 'star'.
     const starBlockTexts = homeContent.thinking
       .filter((b) => b.kind === 'star')
       .map((b) => blocksToText([b]));
-    for (const star of starTexts) {
+    for (const star of Array.from(starTexts)) {
       expect(starBlockTexts).toContain(star);
     }
   });

@@ -3,8 +3,10 @@
  *
  * Repo markdown links are written for GitHub (`ADR-083-x.md`, `../adr/…`). The generator rewrites them to
  * site routes (or GitHub blob URLs) at generation time. Unit tests pin the rule on a fixture; the real-file
- * test renders every published markdown source through the page's own renderer
- * (apps/landing/scripts/render-markdown.mjs, child node process) and checks every rendered href/src.
+ * test renders every published markdown source (ADRs, guides, concept pages, service CONTEXT files, ARCHITECTURE)
+ * through the page's own renderer (apps/landing/scripts/render-markdown.mjs, child node process) and checks every
+ * rendered href/src. A per-kind source count equals an independent directory count, so a loop that iterates
+ * nothing (for-of over a Set under landing's ES5 jest) fails instead of passing vacuously.
  */
 import * as fs from 'fs';
 import * as path from 'path';
@@ -213,8 +215,9 @@ describe('real docs render with no unexpected dead links', () => {
   };
   for (const f of fs.readdirSync(path.join(REPO_ROOT, 'docs', 'adr'))) if (f.startsWith('ADR-') && f.endsWith('.md')) add(`docs/adr/${f}`);
   for (const base of Object.keys(real.guides)) add(`docs/guides/${base}.md`);
-  for (const base of real.concepts) add(`docs/concepts/${base}.md`);
-  for (const n of real.services) add(`services/${n}/CONTEXT.md`);
+  // Array.from: landing jest compiles to ES5, where for-of over a Set runs zero times (see the gotcha).
+  Array.from(real.concepts).forEach(base => add(`docs/concepts/${base}.md`));
+  Array.from(real.services).forEach(n => add(`services/${n}/CONTEXT.md`));
   add('docs/ARCHITECTURE.md');
 
   const html = renderAll(sources);

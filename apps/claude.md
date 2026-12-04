@@ -73,8 +73,8 @@ source lists in `scripts/generate-docs.ts` instead.
 - **Links** — write ordinary relative markdown links in ADRs, guides, service docs and `ARCHITECTURE.md`.
   `rewriteDocLinks` in `scripts/generate-docs.ts` rewrites them (BUG-115): an ADR becomes `/docs/concepts/<slug>`,
   a published guide, service doc or the architecture page becomes its own page, and any other repo path becomes a
-  GitHub blob link on master. A new dead link fails `apps/landing/tests/regression/sprint-149-doc-links.test.ts`; the known
-  dead links are inventoried in its fixture, which must match exactly.
+  GitHub blob link on master. A new dead link in any of those sources (ADRs, guides, concept pages, service `CONTEXT.md`, `ARCHITECTURE.md`) fails `apps/landing/tests/regression/sprint-149-doc-links.test.ts`; the known
+  dead links are inventoried in `apps/landing/tests/regression/fixtures/sprint-149-known-dead-doc-links.json`, which must match exactly.
 
 The landing site calls the API **cross-origin**, so it needs an absolute `karmyq.com/api` base and
 the origin present in the backend's `ALLOWED_ORIGINS` — a relative path works locally and breaks in
