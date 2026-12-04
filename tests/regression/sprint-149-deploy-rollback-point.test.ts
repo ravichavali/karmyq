@@ -184,7 +184,9 @@ function realRepoState(): RepoState {
   const g = (...a: string[]) => execFileSync('git', a, { cwd: REPO_ROOT, encoding: 'utf8' }).trim()
   return {
     head: g('rev-parse', 'HEAD'),
-    branch: g('symbolic-ref', 'HEAD'),
+    // `refs/heads/<name>` on a branch, `HEAD` when detached (CI checks out pull requests detached;
+    // `symbolic-ref` exits 128 there, which failed this suite on every CI run of PR #347).
+    branch: g('rev-parse', '--symbolic-full-name', 'HEAD'),
     status: g('status', '--porcelain'),
   }
 }
