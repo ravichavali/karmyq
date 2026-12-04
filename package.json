@@ -28,6 +28,7 @@
     "health:check": "bash scripts/health-check.sh",
     "dashboard": "node scripts/dashboard.js",
     "feedback:check": "node scripts/feedback-loop.js",
+    "docs:readability": "node scripts/readability-check.js",
     "context:generate": "node scripts/generate-service-context.js",
     "hooks:install": "sh scripts/install-hooks.sh",
     "audit": "npm audit --audit-level=high"

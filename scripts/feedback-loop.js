@@ -53,6 +53,26 @@ function detectSkippedTests(changedFiles, readFile) {
   return hits;
 }
 
+// Readability (warn-only, Sprint 149): sentence length and unexplained acronyms in decision
+// records (plain section), concept pages and guides. ADVISORY ONLY. Injectable readFile.
+const { checkFile } = require('./readability-check');
+const READABILITY_REPORT_CAP = 20;
+
+function detectReadability(changedFiles, readFile) {
+  const read = readFile || ((f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'));
+  const hits = [];
+  for (const file of changedFiles) {
+    let content;
+    try {
+      content = read(file);
+    } catch {
+      continue; // unreadable (e.g. deleted) — nothing to check
+    }
+    hits.push(...checkFile(file, content));
+  }
+  return hits;
+}
+
 function getChangedFiles() {
   try {
     // --name-status so we can drop deletions: a removed route/schema/package file
@@ -87,6 +107,7 @@ function analyzeChanges(changedFiles) {
     sharedPackageContextMissing: false,
     eventPatternChanges: [],
     skippedTests: [],
+    readabilityFindings: [],
   };
 
   changedFiles.forEach(file => {
@@ -206,6 +227,7 @@ function analyzeChanges(changedFiles) {
   }
 
   updates.skippedTests = detectSkippedTests(changedFiles);
+  updates.readabilityFindings = detectReadability(changedFiles);
 
   return updates;
 }
@@ -218,7 +240,8 @@ function generateFeedbackReport(updates) {
       !updates.sharedPackageChanged &&
       updates.missingMigrationDocs.length === 0 &&
       updates.eventPatternChanges.length === 0 &&
-      (updates.skippedTests || []).length === 0) {
+      (updates.skippedTests || []).length === 0 &&
+      (updates.readabilityFindings || []).length === 0) {
     return null;
   }
 
@@ -372,6 +395,20 @@ function generateFeedbackReport(updates) {
     report += `     (Advisory — this does not block the merge.)\n\n`;
   }
 
+  // Readability (warn-only — advisory, never blocks; cap 20 lines)
+  const readability = updates.readabilityFindings || [];
+  if (readability.length > 0) {
+    report += '📖 Readability (warn-only):\n';
+    readability.slice(0, READABILITY_REPORT_CAP).forEach(hit => {
+      report += `  ${hit.file}:${hit.line}  ${hit.message}\n`;
+    });
+    if (readability.length > READABILITY_REPORT_CAP) {
+      report += `  …${readability.length - READABILITY_REPORT_CAP} more\n`;
+    }
+    report += `  ✅ TODO: shorten the sentence or spell the acronym out at first use.\n`;
+    report += `     (Advisory — this does not block the merge. Run: npm run docs:readability)\n\n`;
+  }
+
   report += '━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n';
   report += '💡 TIP: Use git commit hooks to automate these checks\n';
   report += '━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n';
@@ -401,4 +438,4 @@ if (require.main === module) {
   main();
 }
 
-module.exports = { analyzeChanges, generateFeedbackReport, detectSkippedTests };
+module.exports = { analyzeChanges, generateFeedbackReport, detectSkippedTests, detectReadability };
