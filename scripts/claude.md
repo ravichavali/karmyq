@@ -9,6 +9,7 @@ script — prefer those**, since they carry the right arguments and working dire
 |---|---|---|
 | `npm test` → `posttest` | `promote-tdd-tests.js` | Moves passing `tests/tdd/*` into `regression/` — **`services/*` and `apps/*` only**, not root `tests/`. ⚠️ Wired as `posttest`, but `ignore-scripts=true` stopped it running on npm 10.8.2 (see `git-hooks/` below); run it by hand |
 | `npm run feedback:check` | `feedback-loop.js` | Advisory docs to-do list for the staged diff |
+| `npm run docs:readability` | `readability-check.js` | Warn-only writing check (sentences over 25 words, unexplained acronyms) for `docs/adr/*` plain sections, `docs/concepts/*` and `docs/guides/*`; always exits 0; `feedback-loop.js` shows its findings. Sibling `adr-trim-audit.js --before <sha> <file>` lists decision identifiers a trimmed ADR lost (always exits 0) |
 | `npm run analyze:services` | `analyze-services.js` | Regenerates the dependency graph + impact analysis |
 | `npm run context:generate` | `generate-service-context.js` | Generates a service's `CONTEXT.md` |
 | `npm run health:check` | `health-check.sh` | Health of every production service in the registry |
