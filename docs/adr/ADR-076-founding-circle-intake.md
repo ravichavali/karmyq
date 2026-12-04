@@ -6,7 +6,7 @@
 
 We decided to save join requests from karmyq.org in a list we own. Until now, the join form opened the visitor's own email program. A note only reached us if that program worked and the visitor pressed send. The record says the strongest signal a stranger can send is "I want to help build this". That signal was landing in the visitor's outbox and not in a list we own.
 
-The form asks for four things: an email, what draws you in, what you could contribute and any concern. A hidden extra field catches automated spam. If a bot fills it in, the site pretends the note was received but does not save it.
+The form asks for four things: an email, a short answer called a lens, what you could contribute and any concern. A hidden extra field catches automated spam. If a bot fills it in, the site pretends the note was received but does not save it.
 
 What it means for you: when you send a note, the page tells you whether it arrived. Only a few named reviewers can read the notes, and each must also be an active community admin. If no reviewer is named, nobody can read them. Nobody is told when a new note arrives, so a reviewer has to open the list.
 

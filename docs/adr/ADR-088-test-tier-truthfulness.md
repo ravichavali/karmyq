@@ -10,13 +10,13 @@ Strategy), Sprint 122 PR 2 plan and spec
 
 ## In plain words
 
-This record is for contributors who write, run or review Karmyq's automated tests. If you do not work on the code, you can skip it.
+This record is for contributors who write, run or review Karmyq's automated tests.
 
-We decided that a green test result must be evidence that the current code was tested. The team found four ways a test run could show green without proving that. Turbo, the tool that caches test runs, ignored changes to test files. It could replay an old pass after a test was edited or deleted. The script that promotes finished work-in-progress tests never looked inside the apps folders. The mobile app's test setup excused itself from having tests when it already had some. And a failure to load the lint settings was swallowed by our automated checks, so the job stayed green.
+We decided that a green test result must be evidence that the current code was tested. The team found four ways a test run could show green without proving that. Turbo, the tool that caches test runs, ignored changes to test files. It could replay an old pass after a test was edited or deleted. The script that promotes finished work-in-progress tests never looked inside the apps folders. The mobile app's test setup excused itself from having tests when it already had some. And a broken setup file for the automatic code-style checker was swallowed, so the job stayed green.
 
 What it means for you: edit a test and the cached result no longer counts. New automatic checks fail if a test folder has files that no test command runs. The record says a later amendment, from a different work cycle, stopped work-in-progress tests from blocking a push in two services.
 
-Does it still hold? Yes. The record is marked Implemented, and no later record replaces it. It amends [ADR-029](ADR-029-tdd-test-framework.md) and does not replace it. The record also lists two known gaps it left open, so the checks do not yet cover everything.
+Does it still hold? Yes. The record is marked Implemented, and no later record replaces it. It amends [ADR-029](ADR-029-tdd-test-framework.md) and does not replace it. The record also names two gaps it left open, logged in [the bug list](../BUGS.md). One is that the promotion script cannot see most frontend tests (BUG-033). The bug list still shows it open. The other is that the messaging service had no tests (BUG-034). The bug list now marks it fixed.
 
 ## For builders
 

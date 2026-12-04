@@ -11,7 +11,7 @@ We decided to sort the members of a community into three layers, based on how of
 
 Why: the record says human communities naturally form layers like these, and that treating every member the same ignores that. The record also names the risks. Members of the outer layer may feel second-class, people may inflate their activity, and some communities may reject any ranking.
 
-What it means for you: you are never assigned a layer by hand. It follows from your activity over the last six months. You can see how it is calculated. The record says no stigma attaches to a layer, because it describes activity and does not judge anyone.
+What it means for you: you are never assigned a layer by hand. It follows from your activity over the last six months. The record says the calculation is visible to the member. The record says no stigma attaches to a layer, because it describes activity and does not judge anyone.
 
 Does it still hold? The record is marked Accepted. The part it describes as deployed is small. A layer label is calculated and shown to community admins, and it is for information only. The record lists perks for each layer, such as priority alerts and a stronger voice in decisions. It says layers change no notifications and no voting for now. Later steps are only planned.
 
@@ -150,7 +150,7 @@ No new tables: layers are computed values. The function is defined in
 
 #### API Changes
 
-`GET /communities/:id/members` returns, per member, `layer`, `interactionsPerMonth` and
+`GET /communities/:id/members` returns, per member, `id`, `name`, `layer`, `interactionsPerMonth` and
 `layerSince`, and a `layerCounts` object (`inner_circle`, `active_community`, `extended_network`)
 beside the `members` array, inside the standard `{ success, data }` envelope.
 

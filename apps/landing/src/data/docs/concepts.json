@@ -685,7 +685,7 @@
       "number": "088",
       "title": "ADR-088: Test-Tier Truthfulness",
       "status": "implemented",
-      "description": "This record is for contributors who write, run or review Karmyq's automated tests. If you do not work on the code, you can skip it.",
+      "description": "This record is for contributors who write, run or review Karmyq's automated tests.",
       "filename": "ADR-088-test-tier-truthfulness.md"
     },
     {

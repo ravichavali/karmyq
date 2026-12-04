@@ -180,11 +180,26 @@ See **ADR-057** for full decision record.
 
 The original proposal used a `community_relationships` table. Phase 1's `community_links`
 table is simpler and covers the same ground for now. The `split_proposals` table remains
-planned for Phase 2. The planned `split_proposals` shape (marked "not yet implemented") had
-`community_id`, `proposed_by`, `split_type` (`geographic`, `interest`, `size`), `rationale`,
-`proposed_communities` (JSONB), `status` (default `discussion`), `votes_for`, `votes_against`,
-`created_at` and `decision_date`. Phase 2 above lists `split_proposals` among the tables created;
-see ADR-057.
+planned for Phase 2.
+
+```sql
+-- PLANNED (Phase 2, not yet implemented)
+CREATE TABLE community.split_proposals (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    community_id UUID NOT NULL REFERENCES communities.communities(id),
+    proposed_by UUID NOT NULL REFERENCES auth.users(id),
+    split_type TEXT NOT NULL, -- 'geographic', 'interest', 'size'
+    rationale TEXT,
+    proposed_communities JSONB,
+    status TEXT DEFAULT 'discussion',
+    votes_for INTEGER DEFAULT 0,
+    votes_against INTEGER DEFAULT 0,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    decision_date TIMESTAMPTZ
+);
+```
+
+The table as built is in `infrastructure/postgres/migrations/20260527-fission.sql`.
 
 #### UI Components
 
