@@ -314,3 +314,26 @@ CI on the head). If it is MERGED, invoke the `deploy` skill at Step 6:
 
 The four CI fixes (`56f0cc09`, `8ee6d504`, `fff0e315`, `029ee77d`) came after Codex's round-4 review at `e78dc861`; offer the
 maintainer a scoped Codex look at them, but they are test-only."
+
+---
+
+## Post-merge evidence (2026-12-04)
+
+- **Merged:** #347 admin-squash-merged at 2026-12-04T19:53:46Z as `f32086f356330aef0b47aa94174efcb13e92f227`
+  (v11.122.0), with `--match-head-commit adb0e568` and the maintainer's explicit admin-merge answer. Master was
+  `d800110c` and no deploy was in flight.
+- **Before the merge:** CI/CD Pipeline at `adb0e568` was green, 14 jobs (the deploy job skipped on the PR event).
+- **Deploy, attempt 1** (CI/CD run 47413018980): failed at `Code Scanning Gate (ADR-060)`. Master's own CodeQL analysis
+  raised **#681** (`js/incomplete-multi-character-sanitization`, high) at
+  `tests/regression/sprint-149-adr-plain-display.test.ts:51`, which no PR analysis showed. Docker and Deploy were
+  skipped. The maintainer dismissed #681 ("used in tests") at 20:06:36Z.
+- **Deploy, attempt 2** (`gh run rerun 47413018980 --failed`): **success, 14/14**, including Deploy to Demo, and every
+  service healthy in the health-check step.
+- **BUG-114:** the deploy log reads `Rollback point: d800110c` (the previous master) and `HEAD is now at f32086f3`.
+- **BUG-054:** the deploy log shows "Generating concepts from ADRs...". The karmyq.org docs BuildStamp reads `f32086f3`.
+- **BUG-115:** `https://karmyq.org/docs/concepts/adr-063-canonical-trust-metric-and-unified-graph/` returns 200 and links
+  `/docs/concepts/adr-083-contextual-belonging-graph-rendering`. That page returns 200 with plain words first and
+  *For builders* in a closed `<details>`. (`karmyq.com/docs/...` is a 404; the docs live on karmyq.org.)
+- **Still open:** CodeQL **#680** (`js/shell-command-injection-from-environment`, medium, not blocking) at
+  `tests/regression/sprint-149-deploy-rollback-point.test.ts:63`; IDEAS has the follow-up for #680 and #681.
+- **Human visual checks** (no test can prove these) are listed under *Blockers and carry-forward* above.
