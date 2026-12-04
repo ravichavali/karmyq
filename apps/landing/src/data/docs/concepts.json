@@ -421,7 +421,7 @@
       "number": "055",
       "title": "ADR-055: Trust-Based Governance Architecture",
       "status": "implemented",
-      "description": "The maintainer selected equal votes over trust-qualified or trust-weighted ratification. New nominations use max(3, ceil(E / 5)), where E is the active membership excluding the nominee at creation…",
+      "description": "We decided that governance roles in a community, such as admin or moderator, are earned and not permanent. A role goes to someone whose trust is high enough, and the current role-holders confirm it…",
       "filename": "ADR-055-trust-governance-architecture.md"
     },
     {
@@ -437,7 +437,7 @@
       "number": "057",
       "title": "ADR-057: Community Fission Mechanism",
       "status": "implemented",
-      "description": "Communities following Dunbar's Number (~150 members) become dysfunctional as they grow. Social cohesion degrades, trust becomes diluted across too many relationships, and the mutual-aid promise…",
+      "description": "We decided how a community splits in two. The record calls this fission. It is a governed process with four stages, so no admin can split a community alone.",
       "filename": "ADR-057-fission-mechanism.md"
     },
     {
@@ -445,7 +445,7 @@
       "number": "058",
       "title": "ADR-058: Fusion Mechanism",
       "status": "implemented",
-      "description": "Fission (ADR-057) allows a community to split into two. Fusion is the symmetric inverse — two communities voluntarily merge into one. Both mechanisms complete the community lifecycle toolkit in the…",
+      "description": "We decided how two communities can merge into one. The record calls this fusion. It is the reverse of splitting a community, and both sides must agree at every step.",
       "filename": "ADR-058-fusion-mechanism.md"
     },
     {

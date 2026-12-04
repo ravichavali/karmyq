@@ -9,9 +9,23 @@
 
 ---
 
-## Context
+## In plain words
 
-### Sprint 142 amendment — equal votes and a frozen electorate
+We decided that governance roles in a community, such as admin or moderator, are earned and not permanent. A role goes to someone whose trust is high enough, and the current role-holders confirm it by vote. The trust bar is a trust score of 50 by default, and a community can change it. A new community starts with limited powers that grow as its trust builds. A founder group of five or six people helps at the start.
+
+Two amendments changed the vote. The Sprint 142 amendment gave every voter one equal vote. A nomination needs max(3, ceil(E / 5)) votes. E is the number of active members, not counting the nominee, when the nomination is made. With fewer than three other members, no nomination can be made. The voters are fixed at that moment. Late joiners cannot vote, and people leaving never lower the number needed. The Sprint 143 amendment lets the nominator withdraw, the nominee decline, and a pending nomination expire after 30 days. Expiry does not remove a role already granted. A returning member's earlier ballot can count again.
+
+What it means for you: if you help run a community, expect a nomination and a vote. Access is checked against your current membership, as [ADR-102](ADR-102-live-membership-authorization.md) requires. Exact trust numbers stay private to their owner under [ADR-082](ADR-082-reputation-disclosure-boundary.md).
+
+Does it still hold? The record is marked Implemented, as amended twice. The amendments replaced its older vote rules for new nominations. The record says they added no automatic role rotation, revocation or delegation.
+
+## For builders
+
+> Trimmed in Sprint 149 for readability. Full earlier text: [ADR-055 at f32086f3](https://github.com/ravichavali/karmyq/blob/f32086f356330aef0b47aa94174efcb13e92f227/docs/adr/ADR-055-trust-governance-architecture.md)
+
+### Context
+
+#### Sprint 142 amendment — equal votes and a frozen electorate
 
 The maintainer selected equal votes over trust-qualified or trust-weighted ratification. New nominations use
 `max(3, ceil(E / 5))`, where E is the active membership excluding the nominee at creation. Capture voter IDs,
@@ -29,12 +43,10 @@ granting/closing atomically. PostgreSQL 40P01 rolls back and becomes a retryable
 grant survives. Same/lower roles are refused. GET projects live counts and matching ratifier identities,
 coarse viewer eligibility and can_nominate, without exposing the full roster or personal metrics (ADR-082).
 
-Migration `20261112-governance-quorum.sql` uses one atomic DO block under both appliers. It fences old writers
-with transaction-local protocol guards, closes legacy pending nominations as withdrawn and preserves history.
-Already resolved nominations remain unchanged. Binary rollback leaves governance writes closed until compatible
-code returns. Tests cover preinstalled-guard replay in a rollback fixture and independent cutoff connections
-in an isolated scratch database. Explicit community predicates supply isolation; superuser CI role flags are
-recorded rather than crediting bypassed RLS. The new voter table is classified reset for curated fixtures.
+Migration `20261112-governance-quorum.sql` fences old writers with transaction-local protocol guards, closes
+legacy pending nominations as withdrawn and preserves history. Already resolved nominations remain
+unchanged. Binary rollback leaves governance writes closed until compatible code returns. The new voter
+table is classified reset for curated fixtures.
 
 Simulated nomination/ratification remains disabled. The maintainer accepts that persona-heavy demo communities
 may not reach quorum. The Sprint 142 implementation did not add role rotation, automatic revocation, delegation,
@@ -43,7 +55,7 @@ role-holder-only quorum and template-specific sizes are superseded by this amend
 
 Design: [Sprint 142 spec](../superpowers/specs/2026-11-12-sprint-142-governance-quorum-design.md).
 
-### Sprint 143 amendment — nomination lifecycle and member rejoin (2026-11-15)
+#### Sprint 143 amendment — nomination lifecycle and member rejoin (2026-11-15)
 
 A pending nomination can now close as `withdrawn` by its active nominator, `declined` by its active nominee, or
 `expired` after 30 days. Party authorization is derived from current membership, not JWT role hints, and historical
@@ -54,8 +66,7 @@ v1 rows from losing their expiry.
 Expiry is lazy: nomination writes close an expired pending row before refusing the operation, with
 `resolved_at = expires_at`; the 409 response does not roll that close back. GET hides expired rows without writing
 them, and creation can reclaim their nomination slot. The database guard independently refuses new ballots and `ratified` transitions
-after expiry even when the v1 protocol marker is present. Replay preserves constraints, trigger behavior and row
-values, and a second migration makes no changes.
+after expiry even when the v1 protocol marker is present.
 
 Every governance write keeps the nomination → membership lock order. Self-departure instead locks the target and all
 active admins in one user-ID-ordered statement, preserving the last-admin invariant without taking a nomination lock.
@@ -72,47 +83,47 @@ does not expire a role already granted.
 
 Design: [Sprint 143 spec](../superpowers/specs/2026-11-15-sprint-143-governance-nomination-lifecycle-design.md).
 
-### Original context (2026-05-25)
+#### Original context (2026-05-25)
 
 karmyq communities currently have static admin/moderator roles assigned at creation and never rotated. Sprint 65 added `social_graph.trust_edges` — a persistent, weighted, community-scoped record of member interactions. As trust data matures, there is an opportunity to ground governance authority in measured trust rather than legacy assignment.
 
 The problem with static roles: a founding admin who has become inactive retains governance authority indefinitely. This creates oligarchic lock-in and undermines the platform's mutual-aid philosophy where contribution drives standing.
 
-## Decision
+### Decision
 
 Governance roles are trust-gated and non-permanent. The architecture has four components:
 
-### 1. Founder Group
+#### 1. Founder Group
 - 5–6 members initialized at community creation
 - Selected by the creator; handles admin/mod/governance bootstrapping
 - Founders have full governance rights until the community's trust graph matures (avg trust score ≥ `eligibility_threshold` across founders)
 
-### 2. Role Eligibility
+#### 2. Role Eligibility
 - Eligibility threshold: trust score ≥ `governance.eligibility_threshold` (community-configurable, default 50)
 - Any eligible member can be nominated for a governance role
 - Ratification: a quorum of current role-holders must approve
 - A member's role becomes eligible for reassignment when their trust score drops below threshold
 
-### 3. Trust-Gated Authority
+#### 3. Trust-Gated Authority
 New communities have constrained governance rights that expand as trust matures:
 - **Constrained** (avg trust < threshold): invite-only membership decisions, read-only config
 - **Mature** (avg trust ≥ threshold): full governance rights — config changes, moderation, role assignment
 
 This prevents governance capture by communities that haven't built real trust yet.
 
-### 4. Anti-Oligarchy
+#### 4. Anti-Oligarchy
 - Roles are non-permanent: anyone rotates out when trust drops
 - No founding privilege after the community reaches maturity
 - Rotation is triggered by trust score drop, not time-based decay
 - Historical contribution (karma) does not protect a role — only current trust does
 
-### Governance Templates
+#### Governance Templates
 The `CommunityTrustQuestionnaire` questionnaire matching suggests governance templates from similar communities:
 - **small-collective**: 3-member quorum, flat authority
 - **council**: 5-member quorum, role specialization (admin/mod/treasurer)
 - **open-delegation**: trust-weighted voting on governance decisions
 
-## Implementation Plan
+### Implementation Plan
 
 Sprint 67 implements this ADR. Schema additions to `community_settings`:
 ```json
@@ -130,7 +141,7 @@ New API endpoints (Sprint 67):
 - `POST /communities/:id/governance/nominate` — nominate a member for a role
 - `POST /communities/:id/governance/ratify/:nominationId` — ratify a nomination
 
-## Consequences
+### Consequences
 
 **Positive**:
 - Roles reflect current trust, preventing oligarchic lock-in
