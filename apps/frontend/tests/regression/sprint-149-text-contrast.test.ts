@@ -7,7 +7,8 @@ import path from 'path';
 
 const CSS_PATH = path.resolve(__dirname, '../../src/styles/globals.css');
 
-function parseTheme(css: string): Record<string, string> {
+// A Map, not a plain object keyed by names read from the file (CodeQL js/remote-property-injection, PR #347).
+function parseTheme(css: string): Map<string, string> {
   const start = css.indexOf('@theme');
   if (start < 0) throw new Error('no @theme block in globals.css');
   const open = css.indexOf('{', start);
@@ -25,10 +26,10 @@ function parseTheme(css: string): Record<string, string> {
   }
   if (end < 0) throw new Error('unterminated @theme block');
   const body = css.slice(open + 1, end).replace(/\/\*[\s\S]*?\*\//g, '');
-  const tokens: Record<string, string> = {};
+  const tokens = new Map<string, string>();
   const re = /(--[\w-]+)\s*:\s*([^;]+);/g;
   let m: RegExpExecArray | null;
-  while ((m = re.exec(body)) !== null) tokens[m[1]] = m[2].trim();
+  while ((m = re.exec(body)) !== null) tokens.set(m[1], m[2].trim());
   return tokens;
 }
 
@@ -53,12 +54,14 @@ function ratio(fg: string, bg: string): number {
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
 const theme = parseTheme(fs.readFileSync(CSS_PATH, 'utf8'));
+// A missing token yields '', which luminance() rejects (fail closed).
+const token = (k: string): string => theme.get(k) ?? '';
 const TEXT_TOKENS = ['--color-text', '--color-text-muted', '--color-text-subtle'];
-const lightTokens = Object.keys(theme).filter((k) => /^--color-.+-light$/.test(k));
+const lightTokens = Array.from(theme.keys()).filter((k) => /^--color-.+-light$/.test(k));
 const SURFACES: Array<[string, string]> = [
-  ['--color-surface', theme['--color-surface']],
-  ['--color-surface-raised', theme['--color-surface-raised']],
-  ...lightTokens.map((k): [string, string] => [k, theme[k]]),
+  ['--color-surface', token('--color-surface')],
+  ['--color-surface-raised', token('--color-surface-raised')],
+  ...lightTokens.map((k): [string, string] => [k, token(k)]),
   ['#ffffff', '#ffffff'],
 ];
 
@@ -68,7 +71,7 @@ describe('sprint 149: app text contrast (D9)', () => {
   });
 
   it('parses the tokens it needs, and at least the five light surfaces', () => {
-    for (const t of TEXT_TOKENS) expect(theme[t]).toMatch(/^#[0-9a-f]{6}$/i);
+    for (const t of TEXT_TOKENS) expect(token(t)).toMatch(/^#[0-9a-f]{6}$/i);
     expect(lightTokens).toEqual(
       expect.arrayContaining([
         '--color-primary-light',
@@ -81,12 +84,12 @@ describe('sprint 149: app text contrast (D9)', () => {
   });
 
   it('muted and subtle have the exact ratios on cream', () => {
-    expect(theme['--color-surface']).toBe('#faf8f3');
-    expect(round2(ratio(theme['--color-text-muted'], theme['--color-surface']))).toBe(7.22);
-    expect(round2(ratio(theme['--color-text-subtle'], theme['--color-surface']))).toBe(5.4);
+    expect(token('--color-surface')).toBe('#faf8f3');
+    expect(round2(ratio(token('--color-text-muted'), token('--color-surface')))).toBe(7.22);
+    expect(round2(ratio(token('--color-text-subtle'), token('--color-surface')))).toBe(5.4);
   });
 
-  const pairs = TEXT_TOKENS.flatMap((t) => SURFACES.map(([s, v]) => [t, s, theme[t], v] as const));
+  const pairs = TEXT_TOKENS.flatMap((t) => SURFACES.map(([s, v]) => [t, s, token(t), v] as const));
   it.each(pairs)('%s on %s meets 4.5:1', (_t, _s, fg, bg) => {
     expect(ratio(fg, bg)).toBeGreaterThanOrEqual(4.5);
   });
