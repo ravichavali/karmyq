@@ -429,7 +429,7 @@
       "number": "056",
       "title": "ADR-056: Intrinsic Trust Decay (Interaction Half-Life)",
       "status": "implemented",
-      "description": "Trust edges in Karmyq encode the strength of the relationship between two members. Prior to this ADR, raw_weight was a static snapshot — a cumulative score that never changed after being set. This…",
+      "description": "We decided that a bond fades by itself as time passes. A bond is the connection between two members, built from the times they helped each other. Before this record, a bond's strength was a fixed…",
       "filename": "ADR-056-intrinsic-trust-decay.md"
     },
     {
@@ -533,7 +533,7 @@
       "number": "069",
       "title": "ADR-069: Data Retention and Forgetting (content anonymization policy)",
       "status": "implemented",
-      "description": "Karmyq's manifesto (§7) and ADR-066 promise a platform that is \"designed to forget.\" As of Sprint 89 that promise was real only at the edge layer — trustEdgeSweepJob deletes decayed trust edges…",
+      "description": "We decided that Karmyq should forget the words of old exchanges, not only fade bonds. Before this record, the free text of past requests and the messages in their conversations was kept forever…",
       "filename": "ADR-069-data-retention-and-forgetting.md"
     },
     {
@@ -541,7 +541,7 @@
       "number": "070",
       "title": "ADR-070: Visible Decay Model (decay tiers + re-warming nudge)",
       "status": "implemented",
-      "description": "The trust graph already decays: trust_edges_live.current_weight falls exponentially ([ADR-056], Sprint 68 half-life), and trustEdgeSweepJob deletes an edge once its decayed weight drops below the…",
+      "description": "We decided that members should be able to see a bond fade. A bond is the connection between two members. Under ADR-056, bonds already faded in the math. But a bond about to vanish looked the same as…",
       "filename": "ADR-070-visible-decay-model.md"
     },
     {

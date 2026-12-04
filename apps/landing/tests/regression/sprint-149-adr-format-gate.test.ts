@@ -21,7 +21,7 @@ const MARKDOWN_CONTENT = path.join(LANDING_ROOT, 'src', 'components', 'docs', 'M
 // Scope: ADRs numbered >= 107, plus the migration ratchet below. PR B's final batch replaces
 // this list with "every ADR" and deletes it. It is a policy list, not a mirror of live state.
 // Entries are ADR ids such as 'ADR-083'.
-const CONVERTED: string[] = ['ADR-054', 'ADR-063', 'ADR-081', 'ADR-083', 'ADR-082', 'ADR-105', 'ADR-065', 'ADR-075', 'ADR-076', 'ADR-017', 'ADR-018', 'ADR-088', 'ADR-037', 'ADR-040', 'ADR-043', 'ADR-045', 'ADR-011', 'ADR-039', 'ADR-046', 'ADR-047', 'ADR-016', 'ADR-020', 'ADR-036', 'ADR-038', 'ADR-044', 'ADR-035', 'ADR-096', 'ADR-055', 'ADR-057', 'ADR-058'];
+const CONVERTED: string[] = ['ADR-054', 'ADR-063', 'ADR-081', 'ADR-083', 'ADR-082', 'ADR-105', 'ADR-065', 'ADR-075', 'ADR-076', 'ADR-017', 'ADR-018', 'ADR-088', 'ADR-037', 'ADR-040', 'ADR-043', 'ADR-045', 'ADR-011', 'ADR-039', 'ADR-046', 'ADR-047', 'ADR-016', 'ADR-020', 'ADR-036', 'ADR-038', 'ADR-044', 'ADR-035', 'ADR-096', 'ADR-055', 'ADR-057', 'ADR-058', 'ADR-056', 'ADR-069', 'ADR-070'];
 
 const FIRST_ADR_WITH_PLAIN_SECTION = 107;
 const MAX_PLAIN_WORDS = 300;
