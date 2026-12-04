@@ -7,11 +7,11 @@
 
 ## In plain words
 
-We decided to recognise people for what they contribute, not for how many points they collect. Karma is the points you earn for helping. The record names five kinds of recognition: the Connector, the Reliable, the Teacher, the Catalyst and the Caregiver. Members nominate each other and tell the story of what the person did. Recognition fades unless you keep contributing, with a six-month half-life like karma.
+We decided to recognise people for what they contribute, not for how many points they collect. Karma is the points you earn for helping. The record names five kinds of recognition: the Connector, the Reliable, the Teacher, the Catalyst and the Caregiver. The record plans for members to nominate each other and tell the story of what the person did. The record says recognition fades unless you keep contributing, with a six-month half-life like karma.
 
 Why it matters: the record says points reward collecting, while recognition from peers is harder to game. It also says high recognition brings more duty, not more privilege. You are expected to help, to mentor newcomers and to take part in governance.
 
-What it means for you: as a member, you can be thanked and earn simple badges. As a community steward, the record plans for recognition, together with how recently someone contributed, to weigh in community decisions.
+What it means for you: as a member, the record plans for thank-yous and simple badges. Its amendment says no screen shows a badge yet. As a community steward, the record plans for recognition, together with how recently someone contributed, to weigh in community decisions.
 
 Does it still hold? The record is accepted, with a qualifier. Phase 1 (thank-yous, appreciation posts and simple badges) was implemented in Sprint 14. Phase 2 (nominations, stories and weighted decisions) is planned and is not live. A Sprint 134 amendment says no badge was actually written until that sprint fixed a bug. It also says no notification announces a badge and no screen shows one yet. No later record changes it. It is related to [ADR-011](ADR-011-reputation-decay.md), which fades karma the same way.
 
