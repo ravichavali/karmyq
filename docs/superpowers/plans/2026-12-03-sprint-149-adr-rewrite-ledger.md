@@ -16,10 +16,10 @@ Columns:
 
 | ADR | words before → after | plain words | audit missing → disposition | reviewer verdict | SHA |
 |---|---|---|---|---|---|
-| ADR-054 | 684 → 868 | 169 | none missing | pending R10 | (see below) |
-| ADR-063 | 624 → 824 | 180 | none missing | pending R10 | (see below) |
-| ADR-081 | 1853 → 2018 | 183 | none missing | pending R10 | (see below) |
-| ADR-083 | 823 → 1048 | 205 | none missing | pending R10 | (see below) |
+| ADR-054 | 684 → 868 | 169 | none missing | pending R10 | 417a859b |
+| ADR-063 | 624 → 824 | 180 | none missing | pending R10 | 417a859b |
+| ADR-081 | 1853 → 2018 | 183 | none missing | pending R10 | 417a859b |
+| ADR-083 | 823 → 1048 | 205 | none missing | pending R10 | 417a859b |
 
 Notes:
 
