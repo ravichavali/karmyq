@@ -261,7 +261,7 @@ function truncateDescription(text: string): string {
 
 /**
  * First prose paragraph of `lines`. Skipped: headings, horizontal rules (`---`, `***`, `___`), blockquote
- * paragraphs (amendment notes), and metadata paragraphs - one whose first line is `**Key**:`, with all its
+ * paragraphs (amendment notes), and metadata paragraphs - one whose first line is `**Key**:` or `**Key:**`, with all its
  * wrapped continuation lines up to the next blank line. Headings and rules also end a paragraph.
  */
 function firstParagraph(lines: string[]): string {
@@ -269,7 +269,7 @@ function firstParagraph(lines: string[]): string {
   const usable = (): boolean => {
     if (para.length === 0) return false;
     const first = para[0];
-    return !first.startsWith('>') && !/^\*\*[^*]+\*\*\s*:/.test(first);
+    return !first.startsWith('>') && !/^\*\*[^*]+?(?::\*\*|\*\*\s*:)/.test(first);
   };
   for (const raw of lines) {
     const line = raw.trim();
@@ -285,6 +285,8 @@ function firstParagraph(lines: string[]): string {
 }
 
 export interface AdrSplit {
+  /** Text between the H1 and `## In plain words` (status block, amendment notices); null when unconverted. */
+  meta: string | null;
   plain: string | null;
   builders: string | null;
   description: string;
@@ -294,7 +296,7 @@ export interface AdrSplit {
  * Split an ADR. A converted (plain-first) ADR has exactly one `## In plain words` line followed by one
  * `## For builders` line; plain is the text between them, builders everything after. This is the same
  * line-based rule as the format gate (apps/landing/tests/regression/sprint-149-adr-format-gate.test.ts).
- * Unconverted ADRs get plain/builders null. The description is the first plain paragraph (converted) or the
+ * meta is the text between the H1 and the plain heading. Unconverted ADRs get meta/plain/builders null. The description is the first plain paragraph (converted) or the
  * first non-metadata paragraph (unconverted), with inline markdown stripped and capped at 200 characters.
  */
 export function splitAdr(content: string): AdrSplit {
@@ -303,13 +305,16 @@ export function splitAdr(content: string): AdrSplit {
   const buildersAt = lines.findIndex(l => l.trim() === '## For builders');
   if (plainAt >= 0 && buildersAt > plainAt) {
     const plainLines = lines.slice(plainAt + 1, buildersAt);
+    const h1At = lines.findIndex(l => /^#\s/.test(l));
     return {
+      meta: lines.slice(h1At >= 0 && h1At < plainAt ? h1At + 1 : 0, plainAt).join('\n').trim(),
       plain: plainLines.join('\n').trim(),
       builders: lines.slice(buildersAt + 1).join('\n').trim(),
       description: truncateDescription(stripInlineMarkdown(firstParagraph(plainLines))),
     };
   }
   return {
+    meta: null,
     plain: null,
     builders: null,
     description: truncateDescription(stripInlineMarkdown(firstParagraph(lines))),
@@ -318,13 +323,13 @@ export function splitAdr(content: string): AdrSplit {
 
 /**
  * The concepts.json index carries descriptions only: its readers need no ADR text, and the per-concept
- * JSON holds plain/builders/content. Drops those text fields from an entry.
+ * JSON holds meta/plain/builders/content. Drops those text fields from an entry.
  */
-export function conceptIndexEntry<T extends { plain?: unknown; builders?: unknown; content?: unknown }>(
+export function conceptIndexEntry<T extends { meta?: unknown; plain?: unknown; builders?: unknown; content?: unknown }>(
   entry: T,
-): Omit<T, 'plain' | 'builders' | 'content'> {
-  const { plain, builders, content, ...index } = entry;
-  void plain; void builders; void content;
+): Omit<T, 'meta' | 'plain' | 'builders' | 'content'> {
+  const { meta, plain, builders, content, ...index } = entry;
+  void meta; void plain; void builders; void content;
   return index;
 }
 
@@ -491,7 +496,7 @@ function generateConcepts() {
     // The description is derived from the source text; plain/builders from one link rewrite of the whole ADR.
     const { description } = splitAdr(content);
     const rewritten = rw(content, `docs/adr/${file}`);
-    const { plain, builders } = splitAdr(rewritten);
+    const { meta, plain, builders } = splitAdr(rewritten);
 
     // Write individual concept file
     writeJson(path.join(OUT_DIR, 'concepts', `${slug}.json`), {
@@ -500,13 +505,14 @@ function generateConcepts() {
       title,
       status,
       description,
+      meta,
       plain,
       builders,
       content: rewritten,
       filename: file,
     });
 
-    concepts.push(conceptIndexEntry({ slug, number, title, status, description, filename: file, plain, builders }));
+    concepts.push(conceptIndexEntry({ slug, number, title, status, description, filename: file, meta, plain, builders }));
   }
 
   // Write concept index

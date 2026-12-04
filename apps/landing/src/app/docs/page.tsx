@@ -2,6 +2,7 @@ import Link from 'next/link';
 import servicesData from '@/data/docs/services.json';
 import conceptsData from '@/data/docs/concepts.json';
 import apiData from '@/data/docs/api.json';
+import { adrStatusClasses } from '@/components/docs/adrStatus';
 
 export default function DocsOverview() {
   const { services } = servicesData;
@@ -121,13 +122,7 @@ export default function DocsOverview() {
               <span className="text-sm font-medium text-karmyq-brown-800 group-hover:text-karmyq-green-600 transition-colors">
                 {concept.title}
               </span>
-              <span className={`ml-auto text-xs px-2 py-0.5 rounded-full ${
-                concept.status === 'accepted'
-                  ? 'bg-karmyq-green-100 text-karmyq-green-800'
-                  : concept.status === 'implemented'
-                  ? 'bg-karmyq-teal-100 text-karmyq-teal-800'
-                  : 'bg-karmyq-brown-100 text-karmyq-brown-800'
-              }`}>
+              <span className={`ml-auto text-xs px-2 py-0.5 rounded-full ${adrStatusClasses(concept.status)}`}>
                 {concept.status}
               </span>
             </div>

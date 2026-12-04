@@ -13,6 +13,7 @@ interface AdrDoc {
   status: string;
   description: string;
   content: string;
+  meta?: string | null;
   plain?: string | null;
   builders?: string | null;
   filename: string;
@@ -88,6 +89,7 @@ export default async function ConceptPage({ params }: { params: Promise<{ slug: 
 
       {isAdr(doc) && doc.plain && doc.builders ? (
         <>
+          {doc.meta && <MarkdownContent content={doc.meta} />}
           <MarkdownContent content={doc.plain} />
           <details className="adr-builders mt-8">
             <summary>For builders: the full technical record</summary>

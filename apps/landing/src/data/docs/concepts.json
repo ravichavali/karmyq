@@ -549,7 +549,7 @@
       "number": "071",
       "title": "ADR-071: Fold Feed Service Into Request Service",
       "status": "implemented",
-      "description": "Status: Implemented Date: 2026-06-07 Sprint: 91",
+      "description": "Karmyq entered Sprint 91 with 11 backend services. feed-service was a pure read/view layer: it owned no Bull queues, cron jobs, event subscribers, or durable write workflow. Its live behavior…",
       "filename": "ADR-071-service-consolidation-feed-service.md"
     },
     {
@@ -557,7 +557,7 @@
       "number": "072",
       "title": "ADR-072: Dibs Scope — the Neighbor/Provider First-Ask Seam",
       "status": "implemented",
-      "description": "Status: Implemented Date: 2026-06-08 Sprint: 92",
+      "description": "\"Dibs\" (ADR-051) lets a requester privately give one trusted person first right of refusal before a request goes public. It was designed in the service-provider layer (ADR-041's two-layer model)…",
       "filename": "ADR-072-dibs-scope.md"
     },
     {
@@ -565,7 +565,7 @@
       "number": "073",
       "title": "ADR-073: Provider↔Community Link-Up",
       "status": "accepted",
-      "description": "Status: Accepted Date: 2026-06-10 Sprint: 93",
+      "description": "Members reported the community / service-provider relationship \"seems confusing\" (IDEAS 2026-06-08). A Sprint 93 audit-first investigation (Playwright walkthrough of the live demo + code review —…",
       "filename": "ADR-073-provider-community-linkup.md"
     },
     {
@@ -573,7 +573,7 @@
       "number": "074",
       "title": "ADR-074: Canonical Error Response Contract",
       "status": "accepted",
-      "description": "Status: Accepted Date: 2026-06-11 Sprint: 94",
+      "description": "Karmyq's root API contract specifies errors as a string code plus a human-readable message:",
       "filename": "ADR-074-canonical-error-response-contract.md"
     },
     {
@@ -621,7 +621,7 @@
       "number": "080",
       "title": "ADR-080: Retain Geocoding Cache as External API Policy Boundary",
       "status": "implemented",
-      "description": "Status: Implemented Date: 2026-06-22 Sprint: 109",
+      "description": "ADR-071 listed geocoding-service as a candidate for removal after feed-service was folded into request-service. During Sprint 109 planning, we rechecked the public Nominatim usage policy. Karmyq's…",
       "filename": "ADR-080-geocoding-cache-policy-boundary.md"
     },
     {
@@ -757,7 +757,7 @@
       "number": "097",
       "title": "ADR-097: Ecosystem Knowledge Registry",
       "status": "implemented",
-      "description": "Status: Implemented Date: 2026-09-04 Deciders: ravichavali Supersedes: none Related: ADR-059, ADR-060, ADR-061, ADR-090, ADR-094",
+      "description": "Code in this repository has a mechanism for staying true: it evolves through commits, it is reviewed, and tests fail when it rots. Operational knowledge has none. Facts like \"git hooks install to…",
       "filename": "ADR-097-ecosystem-knowledge-registry.md"
     },
     {
@@ -765,7 +765,7 @@
       "number": "098",
       "title": "ADR-098: Trusted Proxy Hop and Rate Limit Key Derivation",
       "status": "proposed",
-      "description": "Status: Proposed Date: 2026-09-22 Deciders: ravichavali Supersedes: none Related: ADR-074, ADR-097",
+      "description": "packages/shared/middleware/rateLimit.ts is the one rate limiter every HTTP service uses. Its keyGenerator returned user:<userId> for authenticated requests and undefined for everyone else, with a…",
       "filename": "ADR-098-trusted-proxy-and-rate-limit-keys.md"
     },
     {
