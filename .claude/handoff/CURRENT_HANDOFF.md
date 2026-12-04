@@ -4,8 +4,8 @@
 **Outcome so far**: **PR A shipped as v11.122.0** (#347, merge `f32086f3`, deploy-verified 2026-12-04). Its handoff,
 rulings and post-merge evidence are archived in
 [`archive/2026-12-04-sprint-149-pr-a-plain-language-adrs-SHIPPED-v11.122.0.md`](archive/2026-12-04-sprint-149-pr-a-plain-language-adrs-SHIPPED-v11.122.0.md).
-PR B is executing: Task 1 and Task 2 (batch B1a, 13 ADRs) are done on the branch; B1a awaits its non-author
-(Codex) read-only review before B1b starts.
+PR B is executing: Task 1 and Task 2 (batch B1a, 13 ADRs) are done on the branch, and B1a's non-author (Codex)
+review is answered (3 Important fixed in `6276855d`). Task 3 (batch B1b) is in progress.
 
 > The handoff carries **state between sessions**. It is branch-local, so it can reserve nothing; see
 > `.claude/handoff/README.md` → *Parallel development rules* for how contended resources are allocated.
@@ -29,8 +29,7 @@ ADRs plus ADR-107 (13 of 105) and shipped the tooling; PR B converts the other 9
    non-author agent before the next starts.
 5. Checkpoint after every task: commit and update this handoff's task status (task, state, SHA, evidence).
 
-**Next step**: the **non-author (Codex) read-only review of batch B1a** (Task 2); see *Next-chat prompt*. After it,
-Claude fixes forward any verified findings, then runs **Task 3** (batch B1b). `PRETRIM` is
+**Next step**: **Task 3** (batch B1b), then the non-author (Codex) read-only review of B1b; see *Next-chat prompt*. `PRETRIM` is
 `f32086f356330aef0b47aa94174efcb13e92f227` (the PR A merge; the records commit on this branch touches no ADR).
 
 ---
@@ -42,8 +41,9 @@ Claude fixes forward any verified findings, then runs **Task 3** (batch B1b). `P
 | PR A | 1–15 | **shipped v11.122.0** | See the archive. Deploy run 47413018980 attempt 2, 14/14; BUG-054, BUG-114 and BUG-115 deploy-verified |
 | PR B | branch + PR A post-merge records | done on this branch | `docs/BUGS.md` (BUG-054/114/115 FIXED, with deploy proofs), `docs/IDEAS.md` (CodeQL #680/#681 follow-up), handoff archived |
 | PR B | 1 — branch, base SHA, baseline | **done** 2026-12-04 | `PRETRIM` `f32086f3…` in the ledger header (PR A rows keep `d800110c`); tooling present (`adr-trim-audit.js`, `readability-check.js`, format gate with 12 `CONVERTED`, ledger); `npm test` exit 0 at `ad751c66` (27/27 Turbo tasks, 25 cached), no landing-docs churn |
-| PR B | 2 — batch B1a (ADR-037, 040, 043, 045, 011, 039, 046, 047, 016, 020, 036, 038, 044) | **done** 2026-12-04; **awaiting Codex review** | Task 1 `a02b9728`; group 2a `bcc22686` + ledger `622a684f`; 2b `5b6957f8` + `1fc3490c`; 2c `0cc326a2`, `cebb9033` + `6e45946d`; R10 fix `6ff3a9a0`; IDEAS `1273a452`. Format gate + doc-links 89 passed, drift + trim-audit unit 71 passed; trim audit "none missing" ×13; readability clean ×13; `CONVERTED` = 25. Ledger rows + R10 verdicts + deferred Minors in the ledger |
-| PR B | 3–8 — batches B1b, B2, B3a, B3b, B4a, B4b | not started | — |
+| PR B | 2 — batch B1a (ADR-037, 040, 043, 045, 011, 039, 046, 047, 016, 020, 036, 038, 044) | **done** 2026-12-04; **Codex review answered** | Task 1 `a02b9728`; group 2a `bcc22686` + ledger `622a684f`; 2b `5b6957f8` + `1fc3490c`; 2c `0cc326a2`, `cebb9033` + `6e45946d`; R10 fix `6ff3a9a0`; IDEAS `1273a452`. Codex review at `72cb523a`: 3 Important (ADR-036 public karma vs ADR-082; ADR-046 opt-in vs ADR-047's on-by-default; ADR-039 karma as a trust input vs ADR-037/043) + 3 before-merge Minors (ADR-016 Phase 1 tense; ADR-039 "still open" and 0.1 floor), all verified and fixed in `6276855d`; dispositions + IDEAS qualifications `f60df2e8`. After the fix: format gate + doc-links 89 passed, drift + trim-audit unit 71 passed, audit none missing ×4, readability clean ×4. Five Minors not before merge, by the reviewer's disposition (ledger) |
+| PR B | 3 — batch B1b (ADR-035, 096, 055, 056, 057, 058, 069, 070, 077, 078, 084, 085, 086) | **in progress** | R1 pre-trim check passes on all 13 (unchanged since `PRETRIM`) |
+| PR B | 4–8 — batches B2, B3a, B3b, B4a, B4b | not started | — |
 | PR B | 9 — every ADR gated; ADR-107 → Implemented | not started | Also restores the concepts index's "every record" wording (PR A Ruling T5-b) |
 | PR B | 10–12 — SDLC gates, final verification and PR, merge and deploy | not started | Version re-derived from `origin/master` at merge |
 
@@ -64,6 +64,14 @@ Claude fixes forward any verified findings, then runs **Task 3** (batch B1b). `P
   lists three open questions"); keep the limits members care about (floors, caps) when summarising decay; a SELECT
   query is not "SQL that lives in a migration"; when a record's SQL contradicts its migration, keep the SQL and log
   the mismatch; never fix a source error in a trim, log it in `docs/IDEAS.md`.
+- **Writing rules from the B1a non-author review** (add these to every later dispatch): a platform-wide later
+  record changes an ADR even when neither record cites the other (ADR-082's private reputation numbers change any
+  record that calls karma or scores public); a "later" record's change can be a default as well as a rule (ADR-047
+  turned ADR-046's opt-in on by default); when a record describes a model that another record replaced, date the
+  model ("when the record was written") and say what still applies. Check dates before writing "a later record":
+  ADR-037 is dated a day before ADR-039.
+- **The B1a review fixes were made inline by the controller** (four plain-words paragraphs; verified finding by
+  finding with `review-response`), not by a dispatched implementer. A cold-start agent cost more than the change.
 - **Trims so far are light** (most files grew because the plain section and the pre-trim note were added). D8
   allows this; the reviewers flagged no lost decision.
 - SDD workspace (git-ignored): `.superpowers/sdd/2026-12-03-sprint-149-pr-b-adr-rewrites/` holds the briefs
