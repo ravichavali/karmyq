@@ -238,14 +238,25 @@ describe('BUG-114: the rollback point is recorded before the host is reset', () 
     git(sb.host, sandboxEnv(sb), 'fetch', 'origin', 'master')
     git(sb.host, sandboxEnv(sb), 'reset', '--hard', 'origin/master')
     expect(fs.existsSync(stateFile(sb))).toBe(false)
+    // `set -euo pipefail` makes a failed `source` abort; `declare -F` proves the lib defined the function.
+    const script = 'set -euo pipefail; source "$1"; declare -F read_rollback_point >/dev/null; read_rollback_point "$2"; echo "$DEPLOY_ROLLBACK_POINT"'
     const r = run(
       'bash',
-      ['-c', 'source "$1"; read_rollback_point "$2"; echo "$DEPLOY_ROLLBACK_POINT"', '_', toPosix(LIB), toPosix(sb.host)],
+      ['-c', script, '_', toPosix(LIB), toPosix(sb.host)],
       sb.host,
       sandboxEnv(sb, { DEPLOY_ROLLBACK_POINT: sb.shaA }),
     )
     expect(r.code).toBe(0)
     expect(r.stdout.trim()).toBe(sb.shaA)
+    // Bite proof: with the source path pointing at a missing file the same script must fail.
+    const missing = run(
+      'bash',
+      ['-c', script, '_', toPosix(path.join(sb.root, 'no-such-lib.sh')), toPosix(sb.host)],
+      sb.host,
+      sandboxEnv(sb, { DEPLOY_ROLLBACK_POINT: sb.shaA }),
+    )
+    expect(missing.code).not.toBe(0)
+    expect(missing.stdout.trim()).not.toBe(sb.shaA)
   })
 
   test('4. no file and no env falls back to HEAD (B)', () => {
@@ -363,6 +374,21 @@ describe('BUG-114: the rollback point is recorded before the host is reset', () 
     )
     expect(bad).not.toBe(text)
     expect(deployStepOneOk(bad)).toBe(false)
+  })
+
+  test('deploy.sh never checks out or resets to the rollback point (no unplanned source rollback)', () => {
+    const rollbackTarget = /git\s+(checkout|reset)\b[^\n]*\$(\{PREVIOUS_COMMIT\}|PREVIOUS_COMMIT\b|\{DEPLOY_ROLLBACK_POINT\}|DEPLOY_ROLLBACK_POINT\b)/
+    const text = fs.readFileSync(DEPLOY_SH, 'utf8')
+    expect(rollbackTarget.test(text)).toBe(false)
+    // Bite proof: each quoted/braced form is caught.
+    for (const bad of [
+      'git checkout "$PREVIOUS_COMMIT"',
+      'git checkout "${PREVIOUS_COMMIT}"',
+      'git reset --hard $DEPLOY_ROLLBACK_POINT',
+      'git reset --hard "${DEPLOY_ROLLBACK_POINT}"',
+    ]) {
+      expect(rollbackTarget.test(text + '\n' + bad + '\n')).toBe(true)
+    }
   })
 
   test('deploy.sh and ci.yml no longer claim an automatic rollback', () => {
