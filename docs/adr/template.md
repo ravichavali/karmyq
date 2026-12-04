@@ -1,78 +1,64 @@
 # ADR-XXX: [Short Title]
 
+**Status**: [Proposed | Accepted | Implemented | Superseded by ADR-YYY | Deprecated]
 **Date**: YYYY-MM-DD
-**Status**: [Proposed | Accepted | Deprecated | Superseded by ADR-YYY]
 **Deciders**: [List of people involved in the decision]
 **Related**: [Links to related ADRs, issues, PRs]
 
-## Context
+## In plain words
+
+<!--
+Write this first. Anyone should be able to read it, with no engineering background.
+Answer four questions, in this order, in prose or a short list:
+
+1. What did we decide?
+2. Why does it matter to people?
+3. What does it mean for you?
+4. Does it still hold? Say "current", "partly changed by ADR-X" or "replaced by ADR-Y".
+
+The writing rule (ADR-107 decision 3):
+- Short sentences. Aim for 25 words or fewer.
+- Everyday words. Say "check" before "validate".
+- Define a term the first time you use it.
+- No acronym unless you spell it out first, or it is one of OK, US, UK, PDF, FAQ, ASAP, ID, TBD, RSVP, ADR.
+- Speak to the reader. Say "you" and "we".
+
+Limits: aim for 100 to 250 words. The hard cap is 300. No headings, code blocks or tables here.
+Do not say a change is in place unless the Status says Implemented.
+Delete this comment when you write the record.
+-->
+
+## For builders
+
+### Context
 
 What is the issue that we're seeing that is motivating this decision or change?
 
 - What is the current situation?
 - What problem are we trying to solve?
 - What constraints do we face?
-- What requirements must we meet?
 
-## Decision
+### Decision
 
-What is the change that we're proposing and/or doing?
+What is the change that we're proposing and/or doing? Number each decision.
+Numbers never change once published; other documents cite them.
 
-- What will we implement?
-- How will it work?
-- What are the key components?
+1. First decision.
+2. Second decision.
 
-## Consequences
+### Consequences
 
 What becomes easier or more difficult to do because of this change?
 
-### Positive Consequences
+- Positive: what improves?
+- Negative: what trade-offs are we making?
 
-- What improves?
-- What problems does this solve?
-- What new capabilities does this enable?
+### Alternatives considered
 
-### Negative Consequences
+What other options did we consider, and why were they not chosen?
 
-- What becomes harder?
-- What trade-offs are we making?
-- What technical debt are we incurring?
+- **Alternative 1: [Name]** — why it was not chosen.
 
-### Neutral Consequences
+### References
 
-- What changes that is neither positive nor negative?
-- What shifts in approach or patterns?
-
-## Alternatives Considered
-
-What other options did we consider?
-
-### Alternative 1: [Name]
-
-- Description
-- Pros
-- Cons
-- Why rejected/not chosen
-
-### Alternative 2: [Name]
-
-- Description
-- Pros
-- Cons
-- Why rejected/not chosen
-
-## Implementation Notes
-
-Optional section for implementation details:
-
-- Files affected
-- Key code locations
-- Migration path (if applicable)
-- Rollback strategy (if applicable)
-
-## References
-
-- Links to discussions
-- Links to documentation
-- Links to code
-- External resources
+- Links to discussions, documentation, code and external resources.

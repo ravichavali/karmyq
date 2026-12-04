@@ -3,7 +3,10 @@
   "number": "008",
   "title": "ADR-008: 3-Column Dashboard Layout (V7)",
   "status": "superseded",
-  "description": "**Date**: 2025-12-29",
+  "description": "V7.0 introduced a complete UI overhaul focusing on information density and social engagement.",
+  "meta": null,
+  "plain": null,
+  "builders": null,
   "content": "# ADR-008: 3-Column Dashboard Layout (V7)\n\n**Date**: 2025-12-29\n**Status**: Superseded by ADR-005 (Minimalist Dashboard)\n**Deciders**: Development Team\n**Related**: docs/architecture/V7_UI_ARCHITECTURE.md, ADR-005\n\n## Context\n\nV7.0 introduced a complete UI overhaul focusing on information density and social engagement.\n\n## Decision\n\n**3-column layout inspired by Twitter/X and professional networking platforms:**\n- **Left Sidebar (25%)**: User profile, karma, trust score, community selector\n- **Center Feed (50%)**: Quick create, milestones, feed posts, requests, inline chat\n- **Right Sidebar (25%)**: Community health, recent milestones, top helpers\n\n**Responsive:**\n- Desktop (≥1024px): Full 3-column\n- Mobile (<1024px): Single column (center feed only)\n- Sticky sidebars on desktop\n\n## Why Superseded\n\nUser feedback preferred **minimalist, action-focused design** over information-dense layout:\n- 3-column was overwhelming on smaller screens\n- Cognitive load too high\n- Mobile-first approach better for target users\n- **V8.0 adopted minimalist dashboard (ADR-005)**\n\n## Historical Value\n\nV7 architecture teaches important lessons:\n- Information density has limits\n- Mobile-first > desktop-first for mutual aid\n- Action-oriented > stats-oriented\n- Progressive disclosure > show everything\n\n## References\n\n- V7 Architecture: `docs/architecture/V7_UI_ARCHITECTURE.md`\n- Current design: ADR-005 (Minimalist Dashboard Design)\n- User feedback: \"Preferred compact design\"\n",
   "filename": "ADR-008-three-column-dashboard.md"
 }

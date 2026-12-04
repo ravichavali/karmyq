@@ -2,7 +2,31 @@
 
 **Status**: Accepted
 
-## Context
+## In plain words
+
+We decided to split the karmyq.org website into five pages, each with one job. Before, everything sat on one long page. The story, the principles, how it works, the research and the invitation all competed for the same scroll.
+
+The five pages are:
+
+- The home page tells our story.
+- Principles sets out the six principles.
+- How it works explains the mechanics and design essays.
+- Research covers the eleven thinkers behind it.
+- Join is the invitation to the founding circle.
+
+The technical docs stay where they were, and every page links to them.
+
+Why it matters: one idea per page is easier to read, share and review. This changes how the site is organized, not how it looks.
+
+What it means for you: you can send someone a link straight to the page they need. Joining works by email, with the address shown so you can copy it. Two essays on reputation were merged into one. A new essay explains why no role is permanent.
+
+Does it still hold? The record is marked Accepted, not Implemented, so we do not claim it is fully in place. A later record, [ADR-076](ADR-076-founding-circle-intake.md), is accepted but not yet marked in place. It decided to add a join form that saves submissions in place of the email-only step. This record said that step would last until a later planned work cycle.
+
+## For builders
+
+> Trimmed in Sprint 149 for readability. Full earlier text: [ADR-075 at d800110c](https://github.com/ravichavali/karmyq/blob/d800110ce4f173b8eab0a150eed00ec63717fbe5/docs/adr/ADR-075-karmyq-org-multi-route-relaunch.md)
+
+### Context
 
 `karmyq.org` is the public commons surface (per [ADR-065](ADR-065-karmyq-org-and-com-domain-roles.md)):
 manifesto, principles, mechanics, research, and the founding-circle invitation. Until Sprint 95
@@ -19,7 +43,7 @@ Three constraints shaped the decision:
    remains authoritative. This is an information-architecture change, not a redesign.
 3. `/docs` (generated technical documentation) must stay unchanged and reachable from every page.
 
-## Decision
+### Decision
 
 Split the public commons into **five static routes**, each carrying one reader intention:
 
@@ -45,16 +69,16 @@ Supporting decisions:
   fallback address, and is laid out form-shaped (lens / contribution / concern / email) so Sprint 96
   can wire the same fields to a backend without restructuring the route.
 
-### Sprint 96 intake boundary
+#### Sprint 96 intake boundary
 
 Sprint 95 deliberately creates **no** database table or API endpoint for join submissions. Backend-
 backed founding-circle intake (public endpoint, persistence, validation, spam/rate controls,
 success/error UI) is owned by Sprint 96. The mailto + visible contact fallback remains the only
 active submission mechanism until then.
 
-## Consequences
+### Consequences
 
-### Positive
+#### Positive
 
 - One idea per route: easier to read, deep-link, and share; each page is independently reviewable.
 - The information architecture is regression-tested as data, so nav/route/copy drift fails CI.
@@ -62,26 +86,26 @@ active submission mechanism until then.
   fission/fusion are member-initiated, never automatic).
 - `/join` is ready for a backend swap in Sprint 96 with no structural rewrite.
 
-### Negative
+#### Negative
 
 - Five pages make the mobile hamburger a primary navigation surface; mobile nav must be validated
   on every deploy.
 - Static export still cannot accept form submissions, so founding-circle intake stays manual until
   Sprint 96.
 
-## Alternatives Considered
+### Alternatives Considered
 
-### Keep the single long landing page
+#### Keep the single long landing page
 
 Rejected. It was the problem being solved — competing intentions on one scroll, hard to share or
 review.
 
-### Adopt the v5 standalone CSS/visual system wholesale
+#### Adopt the v5 standalone CSS/visual system wholesale
 
 Rejected. The live Tailwind/Fraunces design system is the visual source of truth; pasting the v5
 essay CSS would have been an unscoped redesign. The v5 files informed content and structure only.
 
-### Ship backend intake in the same sprint
+#### Ship backend intake in the same sprint
 
 Rejected. A static export cannot host the endpoint, and the intake surface (persistence, validation,
 spam controls) is large enough to own its own sprint. Deferred to Sprint 96.

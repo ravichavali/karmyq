@@ -13,7 +13,7 @@ Manages invitation tracking, social graph computation, and trust path visualizat
 
 ## Database Schema
 
-### Sprint 148 generator migration (unreleased branch)
+### Sprint 148 generator migration (deployed v11.121.0)
 
 `20261202-invitation-code-hardening.sql` keeps the positional generator API but uses `MEMBER` when
 ASCII name stripping is empty, and a full uppercase 32-hex random UUID-v4 suffix. The CHECK accepts
@@ -23,9 +23,9 @@ owner/default ACL (before and after creation), and the unique code CHECK in live
 drift aborts atomically with fixed `S148_INVITATION_GUARD` diagnostics; custom ownership is not restored
 silently. Application INSERT collision arbitration remains three attempts. Real SQL/rollback cases
 are in root `tests/integration/sprint-148-invitation-codes.integration.test.ts`; regeneration is via
-the existing Actions artifact workflow. Other Sprint 148 API/UI changes are still in progress.
+the existing Actions artifact workflow. The v11.121.0 deploy applied it on the demo on 2026-12-03.
 
-### Sprint 148 lookup and refusal boundary (unreleased branch)
+### Sprint 148 lookup and refusal boundary (deployed v11.121.0)
 
 Preview and acceptance trim surrounding Unicode whitespace, preserving case and interior text. Empty/
 non-string input is 400 `VALIDATION_ERROR` before SQL; a direct operation uses internal
@@ -1083,8 +1083,8 @@ See [ADR-056](../../docs/adr/ADR-056-intrinsic-trust-decay.md) for full decision
 
 ## Recent Changes
 
-### Sprint 148: invitation code compatibility and recovery (2026-12-02, unreleased)
-- **FIX (BUG-111, pending deploy):** MEMBER fallback and full UUID-v4 suffix through the atomic
+### Sprint 148: invitation code compatibility and recovery (2026-12-02, deployed v11.121.0 on 2026-12-03)
+- **FIX (BUG-111, deployed):** MEMBER fallback and full UUID-v4 suffix through the atomic
   catalog-guarded migration; issued rows/history retained. Real SQL covers six name shapes, old/new
   CHECKs, guard rollback and idempotence; route/DB proof covers non-Latin generation, preview,
   Unicode outer whitespace, legacy acceptance and exact membership/attribution/stats/refusal snapshots.

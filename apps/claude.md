@@ -42,16 +42,25 @@ src/lib/
 ```bash
 cd apps/landing
 npm run dev            # http://localhost:3100
-npm run generate-docs  # npx tsx ../../scripts/generate-docs.ts
-npm run build          # prebuild runs generate-docs first
+npm run generate-docs  # tsx ../../scripts/generate-docs.ts
+npm run build          # build runs generate-docs first, then next build
 ```
 
-⚠️ **`prebuild` regenerates `src/data/docs/`, so running the full test/build suite leaves that
-directory dirty** with timestamp and HEAD-sha churn. Revert the noise before committing, or it
+⚠️ **`build` regenerates `src/data/docs/` (so does `npm test` whenever Turbo re-runs `karmyq-landing#build`,
+i.e. after its inputs changed), so running the full test/build suite can leave that directory dirty** with
+timestamp and HEAD-sha churn. The `docs-generation` test itself generates into a scratch directory
+(`KARMYQ_DOCS_OUT_DIR`) and leaves the tracked copy alone. Revert the noise before committing, or it
 lands in an unrelated diff.
 
-⚠️ **`src/data/docs/` is GENERATED — `nav.json` included.** The landing prebuild regenerates it
-and any hand edit is lost; a regeneration can also drop an entry you added by hand. Fix the
+⚠️ **The landing tests read repo-root sources** (`docs/adr/`, `docs/guides/`, service `CONTEXT.md`,
+`scripts/generate-docs.ts`). For that reason `turbo.json` never caches `karmyq-landing#test`, and
+`karmyq-landing#build` lists those sources as `$TURBO_ROOT$` inputs. If the generator starts reading
+a new root path, add it there too; `tests/regression/sprint-122-turbo-test-inputs.test.ts` checks the
+list against Turbo's dry run.
+
+⚠️ **`src/data/docs/` is GENERATED — `nav.json` included.** The landing `build` regenerates it
+(`build` is `npm run generate-docs && next build --webpack`; never re-add a `prebuild`, because `.npmrc`
+`ignore-scripts=true` skips it, BUG-054) and any hand edit is lost; a regeneration can also drop an entry you added by hand. Fix the
 source lists in `scripts/generate-docs.ts` instead.
 
 **Authoring docs** — author the SOURCE, never `src/data/docs/`:
@@ -63,6 +72,22 @@ source lists in `scripts/generate-docs.ts` instead.
   does *not* fall back to listing an ungrouped ADR: it emits the page with **no nav entry**, and the
   drift gate fails. ⚠️ `apps/landing/src/data/docs/` is gitignored but ~122 of its files are
   tracked, so a newly generated page is invisible to `git status` and needs `git add -f`.
+  **Shape (ADR-107):** start from `docs/adr/template.md`: `# ADR-NNN: Title`, the metadata lines, then exactly two
+  `##` sections, `## In plain words` (100 to 250 words, hard cap 300, no headings/code/tables) and `## For builders`
+  (every technical section nested at `###` or deeper). A blocking format gate judges it through the same renderer the
+  site uses (`apps/landing/scripts/render-markdown.mjs`); `node scripts/readability-check.js <file>` warns on
+  sentences over 25 words and unexplained acronyms. The site shows the plain section first and *For builders* in a
+  closed `<details>`.
+- **Links** — write ordinary relative markdown links in ADRs, guides, service docs and `ARCHITECTURE.md`.
+  `rewriteDocLinks` in `scripts/generate-docs.ts` rewrites them (BUG-115): an ADR becomes `/docs/concepts/<slug>`,
+  a published guide, service doc or the architecture page becomes its own page, and any other repo path becomes a
+  GitHub blob link on master. The site renders an ADR's metadata, plain and builders sections as three separate
+  documents, so a reference-style link (`[text][label]`) only works when its definition sits in the same section.
+  Prefer inline links. The blocking ADR format gate fails a record whose links change when its sections render
+  separately; `splitAdr` copies nothing between sections. A new dead link in any of those sources (ADRs, guides, concept pages, service `CONTEXT.md`, `ARCHITECTURE.md`) fails `apps/landing/tests/regression/sprint-149-doc-links.test.ts`; the known
+  dead links are inventoried in `apps/landing/tests/regression/fixtures/sprint-149-known-dead-doc-links.json`, which must match exactly.
+  A GitHub blob link is dead unless git tracks that exact path (`git ls-files`): GitHub is case-sensitive, and on a
+  Windows checkout the root file can sit on disk as `CLAUDE.md` while git tracks `claude.md`.
 
 The landing site calls the API **cross-origin**, so it needs an absolute `karmyq.com/api` base and
 the origin present in the backend's `ALLOWED_ORIGINS` — a relative path works locally and breaks in

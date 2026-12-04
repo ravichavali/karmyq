@@ -9,11 +9,11 @@ set -e
 #        SKIP_TESTS=1 ./scripts/deploy.sh  (skip pre-deployment tests)
 #
 # Pipeline:
-# 1. Save current commit for rollback
+# 1. Read the rollback point (the host HEAD recorded by CI before its reset; it may be a failed deploy)
 # 2. Pull latest code from master
 # 3. Install dependencies (npm ci)
 # 4. Load environment variables from .env.demo
-# 5. Run integration tests (auto-rollback if fail)
+# 5. Run integration tests
 # 6. Apply database migrations (idempotent — skips already-applied)
 # 7. Build landing page (karmyq.org static export)
 # 8. Build all Docker images on the server (ARM64 native)
@@ -59,8 +59,10 @@ log_step "1/9 - Preparing deployment"
 cd "$APP_DIR"
 log_info "Working directory: $(pwd)"
 
-PREVIOUS_COMMIT=$(git rev-parse --short HEAD)
-log_info "Current commit: $PREVIOUS_COMMIT (rollback point)"
+source "$APP_DIR/scripts/lib/deploy-rollback-point.sh"
+read_rollback_point "$APP_DIR"
+PREVIOUS_COMMIT=$(git rev-parse --short "$DEPLOY_ROLLBACK_POINT")
+log_info "Rollback point: $PREVIOUS_COMMIT (the last commit checked out on the host before this run; it may be a deploy that failed)"
 
 # =============================================================================
 # Step 2: Pull latest code
@@ -154,11 +156,7 @@ if [ -f "scripts/apply-migrations.sh" ]; then
     if bash scripts/apply-migrations.sh; then
         log_info "Database migrations applied"
     else
-        log_error "Migration failed! Rolling back to previous commit: $PREVIOUS_COMMIT"
-        if ! git diff-index --quiet HEAD --; then
-            git stash push -m "Auto-stash before rollback $(date +%Y%m%d-%H%M%S)"
-        fi
-        git checkout "$PREVIOUS_COMMIT"
+        log_error "Migration failed. No automatic rollback ran. Rollback point: $PREVIOUS_COMMIT; to restore, revert the merge on master through a PR (every master push redeploys)."
         exit 1
     fi
 else
@@ -405,6 +403,8 @@ else
     echo ""
     echo "Check logs with:"
     echo "  docker compose $COMPOSE_FILES logs -f <service-name>"
+    echo ""
+    echo "Rollback point: $PREVIOUS_COMMIT. No automatic rollback ran; to restore, revert the merge on master through a PR (every master push redeploys)."
 fi
 echo "=============================================="
 echo ""

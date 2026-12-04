@@ -50,7 +50,7 @@ and `reputation` (`interaction_feedback_submitted`). A consumer attaches through
 `startConsumerQueue(consumer, handlers, redisUrl)`, which **refuses to start** unless the handler
 names equal the routed events for that consumer exactly. A missing handler would recreate BUG-060
 deterministically, and an extra one is dead code. A startup failure makes the service unhealthy and
-the deploy rolls back.
+the deploy rolls back. (Correction, Sprint 149: no automatic rollback runs; a failed deploy stays on the failed commit until an operator acts. See BUG-114.)
 
 **An event needing two or more consumers is dedicated.** It follows the dispatch-and-fan-out pattern of
 `services/request-service/src/events/completionEvents.ts` (one dispatch job that adds an idempotent

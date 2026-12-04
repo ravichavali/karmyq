@@ -21,7 +21,7 @@ export default function DocsSidebar() {
           <div key={section.title} className="mb-6">
             <button
               onClick={() => toggle(section.title)}
-              className="flex items-center justify-between w-full text-xs font-semibold uppercase tracking-wider text-karmyq-brown-500 mb-2 hover:text-karmyq-green-600 transition-colors"
+              className="flex items-center justify-between w-full text-xs font-semibold uppercase tracking-wider text-karmyq-brown-700 mb-2 hover:text-karmyq-green-600 transition-colors"
             >
               {section.title}
               <svg
@@ -41,7 +41,7 @@ export default function DocsSidebar() {
                   if (navItem.divider) {
                     return (
                       <li key={`divider-${i}`} className="pt-3 pb-1">
-                        <span className="text-xs font-semibold uppercase tracking-wider text-karmyq-brown-400 px-3">
+                        <span className="text-xs font-semibold uppercase tracking-wider text-karmyq-brown-700 px-3">
                           {navItem.label}
                         </span>
                       </li>
@@ -55,7 +55,7 @@ export default function DocsSidebar() {
                         className={`block text-sm py-1 px-3 rounded-md transition-colors ${
                           active
                             ? 'bg-karmyq-green-50 text-karmyq-green-700 font-medium'
-                            : 'text-karmyq-brown-600 hover:text-karmyq-green-600 hover:bg-karmyq-green-50/50'
+                            : 'text-karmyq-brown-700 hover:text-karmyq-green-600 hover:bg-karmyq-green-50'
                         }`}
                       >
                         {item.label}

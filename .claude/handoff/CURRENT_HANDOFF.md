@@ -1,512 +1,316 @@
-# Sprint 148 — invitation codes
+# Sprint 149 — Plain-Language Decision Records — Handoff
 
-**Date**: 2026-12-03
-**Current review state:** PR #345 is open; the maintainer allocated **v11.121.0** on 2026-12-03.
-The member-state sign-in gap is **deferred → BUG-113 (low severity)**, with no application-code fix
-in this PR. Catalog evidence is met; BUG-112 remains a separate reported RLS mismatch. Codex only
-commits/pushes this version-and-records checkpoint. Claude must verify the new head's checks and
-zero open alerts on `refs/pull/345/head` before the conditionally authorized admin merge below.
-**Status**: Sprint 147 shipped **v11.120.0** via PR #344 (`d00212f8`); its post-merge records are on this
-branch to ride with the Sprint 148 invitation-code PR. Checkpoint `25cbf41e` was reviewed read-only
-and approved by Claude (maintainer report, 2026-12-02). Claude reviewed planning checkpoint `e5417116`
-read-only and found it not ready to execute; Claude's re-review approved revised `7ec7ebed` to execute.
-The maintainer approved the frontend expansion and catalog/owner policy on 2026-12-02. Four small
-clarifications were committed as `22375077`. Task 1's five workspace TDD files now demonstrate expected
-RED against the unchanged product code (`8d58a2a3`). Task 2 migration `f923e3ba` passed SQL/rollback/
-rehearsal proof and Actions regeneration; artifact commit is `08c2f27b`. Task 3 is implemented/verified
-and its route tests are promoted (`97b5b536`). Task 4 quotas are implemented/verified and promoted;
-Tasks 1–7 are verified. Fresh whole-branch review found four important frontend recovery defects;
-all four have failing-first regressions and fixes committed as `922ec89e`. This is the final publication
-checkpoint: committing it is gated by the repository pre-commit check, and publication requires the
-normal clean-HEAD pre-push suite plus process review. The product PR's Validation ledger records
-the actual final SHA/results; local evidence is not hosted CI or merge readiness.
-**PR lookup:** `gh pr view agent/codex/next-product` (one product PR, base master).
+**Date**: 2026-12-04
+**Outcome**: **PR A Tasks 1–14 are done.** The final whole-branch review is clean after one fix wave, and the PR is
+open as #347. **Codex's review round 1** (2026-12-04) found 4 P2 and 1 P3; all five were CONFIRMED and fixed. Codex's
+**round-2 re-review** marked four ADDRESSED. It found P2-3 incomplete and raised two new P2s, all three CONFIRMED and fixed.
+The **round-3 re-review** marked all three ADDRESSED and raised one new P2 (the gate compared only a destination
+multiset), CONFIRMED and fixed. The **round-4 re-review** (at `e78dc861`) found it ADDRESSED with no new findings, and
+the **maintainer authorized the merge** (2026-12-04). The pre-merge check then found GitHub's CI/CD Pipeline **red on
+every head since the PR opened** (never checked before; local runs were green). Four failures, all in this PR's
+tests, were fixed: see the *Task status* row 'CI fixes before merge'. **Task 15:** admin merge once CI is green on
+the head after this handoff commit; the post-merge closeout is in *Next-chat prompt*. Every execution ruling is in
+*Rulings (PR A execution)*.
+PR A execution started 2026-12-03 (maintainer answered the pending decisions, D10–D12). Spec and two plans (PR A, PR B) are committed on this branch. Codex's round-1
+review found 6 issues and its round-2 re-review confirmed all 6 resolved. Round 2 raised one new P2 (a fictional
+ADR-055 trim-audit identifier); it was fixed in `2e5f9d0b`. **Codex signed off the plan at `2e5f9d0b`** (round 3,
+2026-12-03: no remaining findings; a technical plan sign-off, not implementation validation). After sign-off,
+the acronym allowlist and two noise rules were added at the maintainer's request (Task 8 tests; spec → *Pending*).
+Sprint 148 shipped as v11.121.0.
+
+> The handoff carries **state between sessions**. It is branch-local, so it can reserve nothing; see
+> `.claude/handoff/README.md` → *Parallel development rules* for how contended resources are allocated.
+
+**Sprint goal:** every Karmyq decision record opens in plain words anyone can read; the technical part is trimmed
+and folded behind "For builders" on karmyq.org; new records can't ship without the plain part.
+
+---
+
+## Quick Start
+
+1. Read this handoff and [claude.md](../../claude.md). Confirm live state: `git status -sb`, `git fetch origin`,
+   `gh pr list`, `git log --oneline origin/master -3`.
+2. **PR A is #347.** Codex's review is clean (round 4) and the maintainer authorized the merge. Check
+   `gh pr view 347 --json state,mergedAt,mergeCommit` first: if it is MERGED, start the post-merge closeout in
+   *Next-chat prompt* (deploy skill, Step 6). If it is still open, CI must be green on its head before the admin merge.
+3. Reuse **`agent/claude/sprint-149-planning`** for PR A (it carries the Sprint 148 post-merge records and the
+   planning docs). If `origin/master` moved, `git merge origin/master`; never rebase or force-push, never branch
+   off local master.
+4. Open plan: [`docs/superpowers/plans/2026-12-03-sprint-149-pr-a-plain-language-adrs.md`](../../docs/superpowers/plans/2026-12-03-sprint-149-pr-a-plain-language-adrs.md).
+   PR B ([plan](../../docs/superpowers/plans/2026-12-03-sprint-149-pr-b-adr-rewrites.md)) starts only after PR A has
+   merged and deployed, on `feature/sprint-149-adr-rewrites` from `origin/master`.
+5. Invoke `superpowers:subagent-driven-development` directly (or `superpowers:executing-plans`). There is no
+   `/execute-plan` slash command — superpowers removed it as a deprecated stub.
+6. Checkpoint: after every group of at most 3 tasks, and before starting any long-running suite or subagent
+   review, commit and update this handoff's task status (task, state, SHA, evidence) and say what you are waiting
+   on. A mid-sprint pickup reads this handoff, never `git log`.
+
+**Next unchecked task**: PR A Task 15, merge and deploy (authorized 2026-12-04; admin merge after CI is green), then
+the post-merge closeout. PR B follows the deploy.
+
+---
 
 ## Ownership and base
 
 | Field | Value |
 |---|---|
-| **Branch** | `agent/codex/next-product`, cut from fetched `origin/master` `d00212f81b2d8d326754b06ea645d00d9f608da4` on 2026-12-02 |
-| **Active editor** | Codex, authorized to execute the approved/clarified plan; one editor at a time |
-| **Reviewer role** | Claude approved planning checkpoint `7ec7ebed` read-only; implementation receives the required final branch review |
-| **Owned paths** | Spec/plan/handoff plus the approved plan's service/frontend/test/docs paths, including expanded client/session/login work; existing Sprint 147 checkpoint remains bundled |
-| **Shared resources needed** | v11.121.0 allocated by maintainer on 2026-12-03. Claude has the conditional admin-merge instruction below; no Codex merge, dependency/ADR allocation or demo-data operation is authorized |
+| **Branch** | `agent/claude/sprint-149-planning`, tracking `origin/agent/claude/sprint-149-planning`. PR A is pushed with hooks, and it is open as **[#347](https://github.com/ravichavali/karmyq/pull/347)** |
+| **Base** | `origin/master` at `d800110ce4f173b8eab0a150eed00ec63717fbe5` (fetched 2026-12-03). This is also PR A's pre-trim SHA |
+| **Active editor** | Claude: planning author and executor of PR A (execution ownership confirmed in Codex's round-1 review, 2026-12-03) |
+| **Reviewer role** | The non-author agent reviews the plan, then the PR |
+| **Owned paths** | `.claude/handoff/`, `docs/superpowers/{specs,plans}/2026-12-03-sprint-149-*`, plus every path in PR A's File Map once execution starts |
+| **Shared resources** | **v11.122.0** allocated to PR A (maintainer). **ADR-107** taken by this sprint (single-stream rule). PR B's version is not allocated. No dependency, demo-data or master operation is authorized |
 
-## Quick Start
+## Links
 
-1. Read [claude.md](../../claude.md) and this handoff. Run `git status -sb`, `git fetch origin`,
-   `git log --oneline origin/master -3`, and `gh pr list`. Use separate checked commands in PowerShell.
-2. Reuse **`agent/codex/next-product`**. Confirm a clean tree before changing editor. Do not reuse the merged
-   Sprint 147 branch. If master advances, update with a merge commit, never rebase or force-push.
-3. **Codex execution:** open the approved/clarified
-   [spec](../../docs/superpowers/specs/2026-12-02-sprint-148-invitation-codes-design.md),
-   [plan](../../docs/superpowers/plans/2026-12-02-sprint-148-invitation-codes.md), this handoff and the source
-   citations. Invoke `superpowers:executing-plans`; Tasks 1–8 implementation/review are complete;
-   If the product PR exists, Claude reviews it read-only in the next chat; if absent, Codex finishes
-   Task9 publication gates. The isolated DB proof is complete and its resources are removed;
-   no live database was read or changed by Codex. The supplied catalog snapshot below now meets
-   the catalog-evidence condition; do not repeat the live check without maintainer authorization.
-4. Bundle checkpoint `25cbf41e` into the Sprint 148 PR. Describe the bundle in Summary and include #659's maintainer
-   dismissal in **Security dismissals**; do not open a standalone docs PR or push master for these records.
-5. For product changes touching `apps/frontend/src/lib/api.ts` or `apps/frontend/src/pages/login.tsx`, budget the post-merge alert check even if PR
-   checks pass. Re-read open master alerts after the merge, confirm the analysis SHA, and verify the pipeline's
-   conclusion, complete job count and Deploy to Demo after any maintainer dismissal/rerun.
+- **Spec**: [`docs/superpowers/specs/2026-12-03-sprint-149-plain-language-adrs-design.md`](../../docs/superpowers/specs/2026-12-03-sprint-149-plain-language-adrs-design.md)
+- **PR A plan**: [`2026-12-03-sprint-149-pr-a-plain-language-adrs.md`](../../docs/superpowers/plans/2026-12-03-sprint-149-pr-a-plain-language-adrs.md) (15 tasks)
+- **PR B plan**: [`2026-12-03-sprint-149-pr-b-adr-rewrites.md`](../../docs/superpowers/plans/2026-12-03-sprint-149-pr-b-adr-rewrites.md) (12 tasks, 4 batches)
+- **Rewrite ledger** (created in PR A Task 10): `docs/superpowers/plans/2026-12-03-sprint-149-adr-rewrite-ledger.md`
+- **Sprint 148 shipped record**: [archive](archive/2026-12-03-sprint-148-invitation-codes-SHIPPED-v11.121.0.md)
+- **Initiatives and sequence**: `docs/IDEAS.md`, 2026-12-03 entries
 
-**Next action**: Claude reviews PR #345's new version commit and complete hosted checks, and confirms
-`refs/pull/345/head` has **0 open alerts**. The maintainer then authorizes Claude's exact command
-`gh pr merge 345 --squash --admin` under those conditions. Codex must not merge. No separate manual
-deployment/data operation is granted by this checkpoint; follow the canonical post-merge CI/deploy checks.
-Checkpoint after at most three tasks and before a long suite/review; update task/status/SHA/evidence
-here, commit, and state what is pending. No disposable-host DB work without separate authorization.
+## Multi-sprint arc
 
-## Execution progress
+Approved order (`docs/IDEAS.md`, "Sequence for the 2026-12-03 initiatives"): **149 Plain-language ADRs** (this) →
+Knowledge graph A → B → C → (proposed) site review + shared tokens → karmyq.org redesign → community skins →
+belonging-graph redesign. This sprint changes two things in that entry (PR A Task 12 records them): Knowledge
+graph B no longer adds plain summaries (149 does all 104), and the muted-text contrast fix ships now.
 
-| Task | State / evidence |
+## Decisions (maintainer, 2026-12-03)
+
+| # | Decision |
 |---|---|
-| Clarification checkpoint | `22375077`, docs-only; link/note/whitespace and live-allowlist message checks passed; normal commit hook passed |
-| Task 1 | Expected-red checkpoint `8d58a2a3`: five workspace `tests/tdd/` files. Cold service: 34 failed / 8 passed (42); frontend: 43 failed / 2 passed (45). Assertions only, no suite/import/compile errors; no tests promoted |
-| Task 2 | Complete: migration `f923e3ba`; SQL RED 16 failed/3 passed then final cold **20/20 GREEN**. Real runner one→zero, legacy rows/stats and failed-DDL ledger rollback proven. Actual CI replay rejected E_DDL/E_CHECK_COUNT and accepted canonical zero-drift. ACL review finding RED→GREEN. Actions artifact evidence below |
-| Task 3 | Complete: trim-only boundaries, grouped outward errors with precise internal diagnostics, active community/inviter preview. Focused cold 113/113 GREEN; full service unit 12/12 and regression 349 passed/3 pre-existing todo across31 suites. Service tsc exit0. Sprint148 code tests explicitly promoted to regression; admission transaction unchanged |
-| Task 4 | Complete: separate pre-auth IP30/user10 quotas per15min; 10/10 cold HTTP/auth/real-store cases GREEN and promoted. Full service unit12/regression359 passed, 3 existing todo across32 regression suites; tsc exit0 |
-| Task 5 | Complete: shared-flight refresh, session-generation request binding, explicit account choice/recovery, safe login return/log cleanup. Focused cold94/94 GREEN; frontend tsc exit0; installed Chrome verified actual valid/unsafe hard redirects, no auto-consumption and account-switch reload. Three tests explicitly promoted to regression |
-| Task 6 | Complete `0a39d11d`: joining guide, arrival onboarding and generated landing docs. Explicit generation and static build exit0 |
-| Task 7 | Complete `72d64373`: cold **156/156** root DB across S14593/S14739/S14824, exit0; docs drift41/41. Real JWT/SQL/triggers plus local HTTP fixture routes (queue delivery stubbed); unrelated S148 index routers stubbed for pre-existing root strict-null diagnostics. No live DB/compose event-delivery/RLS-isolation claim |
-| Task 8 | Fresh whole-branch code/security review complete on72d64373: no critical, four Important confirmed RED→GREEN in one fix pass; full suite belongs to Task9. Focused107/107, expanded invitation/refresh53/53 coldGREEN. Simplify: no further cleanup identified. One deferred minor: repeated same-name/year uniqueness smoke sample |
-| Task 9 | Publication gate: repository pre-commit check before this record commits, normal clean-HEAD pre-push and one process review before PR. Actual SHA/commands/cache/limits go in the PR Validation ledger. No merge/deploy/version authorization |
+| D1 | All 104 ADRs get a plain-words opening |
+| D2 | Plain opening **and** trimmed technical body |
+| D3 | karmyq.org shows plain words first; "For builders" folded |
+| D4 | Blocking shape gate for new ADRs (107+); warn-only readability check |
+| D5 | Bundled in PR A: app muted-text contrast, landing docs-page contrast, BUG-114, BUG-054 |
+| D6 | 2 PRs: PR A = mechanism + bundled fixes + 12 ADRs (054, 063, 081, 083, 082, 105, 065, 075, 076, 017, 018, 088); PR B = other 92 in 4 batches, one chat per batch, one merge |
+| D7 | BUG-114 honest minimum: rollback point recorded before CI's reset; honest failure text; false claims removed |
+| D8 | Trim keeps every decision, its numbering, constraints, amendments, rejected alternatives and status; cuts repetition, logs, CI-run lists and SQL that lives in migrations; links the full earlier text by commit |
+| D9 | `--color-text-muted` → brown-800 `#714a38`; `--color-text-subtle` → brown-700 `#8b5b3f` |
 
-TDD evidence at source `22375077` plus these new test files: direct `npx jest --runTestsByPath ...
---runInBand --no-cache --json` for the two service and three frontend files. Both exit 1 as expected.
-Detailed logs/JSON are in this plan's ignored `.superpowers/sdd/2026-12-02-sprint-148-invitation-codes/`
-workspace; the tracked tests preserve the reproducers. This is not a passing product suite or CI claim.
+| D10 | Readability check flags sentences over **25 words** (confirmed as the default) |
+| D11 | Acronym allowlist `OK/US/UK/PDF/FAQ/ASAP/ID/TBD/RSVP` **plus `ADR`**, with the emphasis and filename rules (maintainer chose to add `ADR`; spec and Task 8 updated) |
+| D12 | Plain-section length: 100–250 words target, **300** hard cap in the blocking gate (confirmed as the default) |
 
-Task 2 local command from `tests/`: `npx jest --config jest.integration.config.js --runTestsByPath
-integration/sprint-148-invitation-codes.integration.test.ts --runInBand --no-cache --json`, exit 0,
-20/20 on the current migration/test bytes before this checkpoint commit. Reviewer: **"Verify the
-recreated function’s effective ACL before completing the block."** CONFIRMED by ALTER DEFAULT
-PRIVILEGES case that unexpectedly succeeded before the fix; post-CREATE owner/ACL guard now rejects
-and restores the snapshot. No same-HEAD full-suite or hosted-CI result is claimed.
+D10–D12 were the *Pending* items, answered by the maintainer at the start of the execution chat (2026-12-03). The
+allowlist had been widened earlier that day at the maintainer's request, from a measured inventory of
+`docs/concepts/`, `docs/guides/` and the ADRs. Codex signed off the defaults (round 3); it has not seen the `ADR`
+addition or the allowlist widening (`2e5f9d0b..HEAD`); the maintainer started execution without that check.
 
-Isolated environment: container `karmyq-s148-codex-test`, labels task=sprint148/owner=codex, tmpfs data,
-loopback host port 5548; DB `karmyq_s148_test`, role `karmyq_s148`. Local SSH tunnel is port 5549
-(tool session 51985 in this session). Only this isolated DB was changed; live demo catalog/data untouched.
-Rehearsal copies/logs are under host `/tmp/karmyq-s148-codex/`; its test scripts drive the actual deploy/CI
-runners and do not replace repository scripts. Cleanup this owned test environment when finished.
+## Critical implementation notes (verbatim from the spec)
 
-Task 2 hosted evidence: normal pre-push on `f923e3ba` passed required unit+regression and pushed to
-`origin/agent/codex/next-product`; nonblocking TDD reported failures in root/request/community/social-
-graph/frontend workspaces (including our expected RED). [Regeneration run 47036400106](https://github.com/ravichavali/karmyq/actions/runs/47036400106)
-on **f923e3ba7a88537373dbf85b5be38fa5b04a08d9** completed **success**: deterministic generation,
-fresh boot, exact ledger and zero-drift replay succeeded. Manual dispatch skipped independent byte
-comparison, as designed; eventual PR gate still owes that proof. The branch init blob matched fetched
-base `d640dd5b273ba45a7a6550041b9d57beb5f44eba` before dispatch. Downloaded artifact was byte-copied
-to init.sql; raw git blob hash is **3121e11a21047db6c50b852a41172504b75f2adc**. Only generator, CHECK
-and migration-ledger row changed. Local artifact is in the ignored plan workspace. No PR/merge/deploy.
+1. **`ignore-scripts=true` kills every `pre*`/`post*` npm script** (`.npmrc`, ADR-061), locally and in CI. Never
+   re-add a `prebuild`; the `build` script calls `generate-docs` itself (BUG-054).
+2. **A red test in `apps/landing/tests/tdd/` fails `npm test` and the pre-push hook**: the landing jest
+   `testMatch` is `**/tests/**/*.test.ts` (`apps/landing/jest.config.js`), so it runs the tdd tier. Write it red,
+   implement, and go green before any push. The frontend runs `tests/unit` + `tests/regression` only.
+3. **Root `tests/tdd/` never promotes or blocks** (`tests/claude.md:25-30`). Gates for root scripts go straight
+   into `tests/regression/` or `tests/unit/`. Workspace tdd tests move to `regression/` with `git mv` once green.
+   Never run the promoter, which sweeps unrelated files.
+4. **`apps/landing/src/data/docs/` is gitignored but tracked.** Regenerate, then `git add -f` the changed concept
+   JSON, and restore `build.json`'s SHA/date churn. After BUG-054 the deployed site no longer depends on the
+   committed copy, but the copy stays truthful.
+5. **ADR-107's slug must be added to `ADR_GROUPS`** or the doc-context drift gate fails (`apps/claude.md:61-65`).
+6. **Decision numbers and `§N` markers never change.** Other docs cite them (at least 16: that is what a pattern search for `ADR-NNN decision|§|section…` found on 2026-12-03, e.g.
+   "ADR-106 decision 10" ×6, "ADR-103 §1/§2"). A trim may shorten an item's text, never renumber or drop it.
+7. **ADR filenames and titles never change.** They are the slug, the nav label, the README index text and the
+   citation identifier.
+8. **Demoting `##` to `###` under *For builders* is link-safe**: no tracked file links to an anchor inside an ADR
+   (0 matches on 2026-12-03). Re-run that search before PR B's final batch.
+9. **Verify the pre-trim SHA before editing**: `git diff --quiet <sha> HEAD -- <file>` must succeed. For PR A the
+   SHA is `d800110ce4f173b8eab0a150eed00ec63717fbe5`.
+10. **Record the rollback point inline in `ci.yml`, before the reset.** The host runs the old commit's files at that
+    moment; a new helper script would not exist on the first deploy after merge.
+11. **The rollback point must survive `deploy.sh`'s re-exec** (`:86-93`) as exported `DEPLOY_ROLLBACK_POINT`. The
+    merge deploy *will* re-exec, because `deploy.sh` changes in this PR and `PREVIOUS_COMMIT` now differs from
+    `COMMIT`.
+12. **BUG-114 and BUG-054 are proven live only at merge**: the deploy log's rollback-point line shows the previous
+    master SHA, and the docs BuildStamp on karmyq.org shows the merge commit's SHA.
+13. **The display gate is false-green unless CI builds first**: extend `ci.yml`'s `build-landing` step that sets
+    `REQUIRE_LANDING_BUILD=1` to run `sprint-149-adr-plain-display` too, with `--testPathPatterns` (plural).
+14. **Contrast gates resolve colours through the app's own CSS** and fail closed on anything unresolvable. Replace
+    unresolvable classes in scope; never allowlist them.
+15. **Plain words must not overstate status.** Accepted is not "in place"; a partly superseded ADR says which part
+    changed and links the successor.
+16. **License gate**: plain words that mention licensing can trip
+    `tests/regression/sprint-123-license-consistency-gate.test.ts`. Run it after any such ADR (ADR-092 in PR B).
+17. **Windows Bash tool**: code containing backslashes, regexes, `$` or apostrophes goes into files written with
+    the editor tool, never inline `node -e`, heredocs or `sed`.
+18. **Readability check, trim audit and the display test are advisory or skip locally.** Only the format gate,
+    the contrast gates, the split test, the build-script test and the rollback test block.
+19. **No `npx` for a build step that runs on every deploy.** Call the installed `tsx` binary so a missing one fails
+    closed. Prove the resolution in a scratch package; never execute a downloaded tarball.
+20. **Changing the landing `build` script breaks an existing blocking pin** (`landing-production-css.test.ts:165`,
+    `^next build\b`). Update the pin in the same task to check the `next build` segment for `--webpack`; don't
+    weaken it to a substring match on the whole script.
+21. **Markdown structure is judged by the renderer, not by regexes.** react-markdown + remark-gfm render tilde
+    fences and indented code blocks as `<pre>`, a table without outer pipes as `<table>`, and a setext underline as
+    `<h2>`; a line-regex gate misses all four (reproduced 2026-12-03). The format gate renders through
+    `apps/landing/scripts/render-markdown.mjs` (same imports and plugins as `MarkdownContent.tsx`) in a child
+    `node` process, because Jest's module loader cannot load these ESM packages.
+22. **The rollback capture must abort the reset on failure.** The remote heredoc has no `set -e`; guard the capture
+    explicitly and test the failure path.
 
-Task 3 evidence ran on `08c2f27b` plus this checkpoint's exact service/test changes before commit:
-direct cold promoted route/admission files 113/113; `npm test` from social-graph unit12/regression349,
-3 existing todo; `npx tsc --noEmit` exit0. Logs api-green.json/log, service-task3-suite.log and
-service-types.log in the ignored plan workspace. Renamed-test reference search found only historical
-plan TDD creation commands and the now-resolved regression documentation pointer. This is workspace
-proof, not full-monorepo/hosted-CI or real-lock-interleaving proof.
+## Task status
 
-Task 4 proof: cold direct quota file (now regression), 10/10 exit0; complete social-graph `npm test`
-unit12/regression359 and 3 existing todo, `npx tsc --noEmit` exit0, on `97b5b536` plus this checkpoint's
-exact code/tests. Actual stores/auth/index wiring tested, including successful/failed/anonymous attempts,
-IPv6 grouping, expiry, env controls, independent keys, excluded generation/history and existing preview
-quota. Logs quotas-green.json/log and service-task4-suite.log. Only historical plan creation commands
-still name the old TDD path; no test imported it. No full-repo/hosted-CI claim for this checkpoint.
-
-Task 1 rulings: the task explicitly requires RED, so its checkpoint is complete with expected assertion
-failures rather than the execution skill's usual GREEN completion marker. New helper imports are avoided
-until they exist; refresh/return-validator cases assert the missing entry point, then exercise real
-behavior once implemented. Expose `getLoginReturnPath(value: unknown): string` from the existing login
-page for direct validator tests; no new module. Actual login navigation wiring remains Task 5 work.
-
-**Additional maintainer authorization (2026-12-02):** "Authorize isolated throwaway DB work" for a
-dedicated throwaway PostgreSQL container/database on the demo host, solely for Sprint 148 failing-first
-DB tests, migration/rollback rehearsal and root integration. Live application databases remain untouched.
-This does not authorize reading the live demo catalog as an agent, migration of demo data, merge or deploy.
-
-## Delegated choices — 2026-12-02
-
-The maintainer instructed Codex to reuse this branch, record its choices, write the spec and plan, and
-commit for Claude's read-only review. These are Codex's selected policies under that delegation, pending
-checkpoint review; they are not claims of separate maintainer answers to the earlier questions.
-
-- **Name:** retain ASCII alphanumeric stripping; use `MEMBER` if the result is empty (including NULL).
-- **Suffix / compatibility:** generate 32 uppercase hex characters with
-  `upper(replace(gen_random_uuid()::text, '-', ''))`. A new additive migration allows the existing four-character
-  alphanumeric suffix OR the new 32-character hex suffix. Preserve every issued code; legacy guessing risk remains.
-- **Disclosure:** keep inviter/community preview on usable codes. Group missing, used and otherwise unusable-code
-  acceptance errors as `400 INVITATION_UNAVAILABLE`; keep actionable capacity, caller-membership, conflict and
-  transient errors distinct. This reduces reason disclosure, not the existing validity oracle.
-- **Limits:** acceptance uses 10 attempts/user and 30 attempts/IP per 15 minutes, counting successes and failures.
-  Put the IP limiter before auth and the user limiter after auth; reuse the existing factory and environment
-  controls. Keep the existing validation limit. These are process-local limits, not a distributed guarantee.
-- **Recovery:** explain refusals after account creation with explicit discovery/retry actions; a confirmed
-  acceptance followed by refresh failure retries `/auth/refresh` only, never keeps the signup password.
-  Refresh then retry acceptance once after 401; reconcile uncertain membership through the full live read.
-  Demo sessions may register; real sessions show identity and a switch-account action before consumption.
-
-## Sprint 148 maintainer decisions — 2026-12-02
-
-- **Goal / approved scope:** invitation codes: BUG-111 (non-ASCII inviter-name failure;
-  reported locations `infrastructure/postgres/init.sql:189-213`, CHECK at `:949`, to reverify during planning),
-  the guessable four-hex `MD5(RANDOM())` suffix, explaining refused acceptance instead of silently routing
-  to discovery, and trimming whitespace before lookup.
-- **Authorship / review:** Codex writes spec + plan; Claude reviews the committed result read-only.
-- **Checkpoint approval (maintainer report):** Claude approved `25cbf41e` after checking version,
-  CI run 46948088521 attempt 2 (14/14 jobs), #659 dismissal and zero open master alerts, the unchanged
-  `api.ts:231` claim, and every relative link. This session has not independently repeated those external checks.
-- **Optional nits:** the shipped archive's Links section has old path text; BUG-109 severity remains untriaged.
-  Neither changes invitation-code scope or assigns a severity.
-- **Policy resolution:** the earlier four questions were delegated to Codex by the current request;
-  the choices above are now recorded in the reviewable spec and plan. No separate policy answers are claimed.
-- **Constraints:** checkpoint ships in the Sprint 148 PR; no standalone record PR. Allocate no version,
-  ADR number or dependency lane without the maintainer. No product implementation in this planning chat.
-
-## Verified planning investigation
-
-- **Source of BUG-111 / format:** `infrastructure/postgres/migrations/009_social_graph.sql:29` defines the
-  four-character suffix CHECK; `:220` defines the generator; `:232` uses four hex characters from
-  `MD5(RANDOM())`; `:234` strips non-ASCII characters from the name. Change the migration chain and regenerate
-  `init.sql`, never author the generated SQL. The reported `init.sql:189-213` / `:949` locations still match.
-- **Lookup / trimming:** `services/social-graph-service/src/routes/invitations.ts:46-52` uses `.trim()` only
-  to reject blank input, then passes the original string. `src/services/invitationAcceptance.ts:82-88`
-  looks it up unchanged. Public validation also uses the original route parameter (`src/index.ts:58-83`).
-- **Disclosure boundary:** public validation distinguishes missing/used codes and returns inviter/community
-  identity on success (`services/social-graph-service/src/index.ts:86-114`). Grouping acceptance errors alone
-  cannot remove that validity oracle. Acceptance already has distinct refusal reasons
-  (`src/services/invitationAcceptance.ts:90-130`, `:167`, `:189-193`). The chosen matrix retains preview
-  and groups unusable-code reasons; residual disclosure is explicit in the spec.
-- **UI failure boundary:** `apps/frontend/src/pages/invite/[code].tsx:86-133` registers and saves the account
-  session before acceptance. Acceptance and subsequent re-login share a catch that silently redirects to
-  discovery. The design must distinguish an admission refusal from a refresh failure after successful admission,
-  and avoid re-registering the already-created account on a recovery action.
-- **Existing limits:** public validation is before auth with `rateLimiters.auth`; authenticated invitation
-  routes share `rateLimiters.standard` (`services/social-graph-service/src/index.ts:58`, `:135-138`). Presets
-  are 10 requests/15 minutes and 60/minute respectively; identity is user id after auth, otherwise IP
-  (`packages/shared/middleware/rateLimit.ts:43-52`, `:125-130`). Both successes and failures count by default
-  (`:94-95`). The factory supplies no store; installed express-rate-limit defaults to MemoryStore
-  (`node_modules/express-rate-limit/dist/index.cjs:863-864`), so this is process-local protection.
-- **Alternatives:** the spec compares name fallback/transliteration, suffix length/reissuance, preview
-  disclosure and quota options. Delegated selections are recorded above; legacy links retain their guessing risk.
-- **Test/doc map read:** existing invitation tests in social-graph and frontend regression tiers; root DB
-  integration cases for Sprints 145/147. New workspace tests start in `tests/tdd/` and must be promoted explicitly
-  to block CI; the root integration config selects only `tests/integration/*.integration.test.ts`
-  (`tests/jest.integration.config.js:17`, `:38`). Relevant source guide is
-  `docs/guides/joining-karmyq-guide.md`, including its discovery fallback text; landing docs are generated from
-  source, per `apps/claude.md`. The linked plan supplies the implementation tasks.
-
-## Planning checkpoint ledger
-
-| Item | State / evidence |
-|---|---|
-| Scope and choices | Recorded under maintainer scope plus delegated choices; no product edits |
-| Spec and plan | Revised at the Quick Start links; ten implementation/release tasks, all unchecked |
-| Original builder/self-audit | At `652313fd` plus original planning diff: 2 P2 corrections; review below supersedes the manual DB phase and sign-in-only existing-session resolution |
-| Revised self-audit | At `e5417116` plus revised planning diff: 2 material findings confirmed and corrected below; no implemented behavior audited |
-| Citation/link and consistency checks | Relative links/identical critical notes checked during revision, final checks rerun before staging; API_CHANGES proposal removed with rationale |
-| Planning verification | Prior planning checkpoint gate passed in its session. This intermediate clarification commit uses link/critical-note/whitespace checks plus a fixed-message check against the live CI allowlist and normal git hooks; full pre-commit gate remains final Task 9. No product/DB evidence claimed |
-| Cross-agent review | `e5417116` NOT READY; revised `7ec7ebed` APPROVED TO EXECUTE (maintainer-pasted Claude re-review); four clarifications below |
-
-## Approved re-review clarifications and maintainer decisions — 2026-12-02
-
-| Clarification (verbatim title) | Verification / disposition |
-|---|---|
-| "Record the frontend change as a scope expansion." | CONFIRMED: `apps/frontend/src/pages/_app.tsx:63-66` wraps invite in authenticated providers; `apps/frontend/src/contexts/NotificationContext.tsx:73-74` and `apps/frontend/src/contexts/ProviderContext.tsx:53` issue concurrent requests. Spec/plan/handoff now name the expansion; eventual PR Summary must too. Post-merge CodeQL includes api.ts and login.tsx. |
-| "Say where the drift-rollback tests run." | CONFIRMED ambiguity: root integration is serial (`tests/jest.integration.config.js:51`). CI-selected root file uses one-client BEGIN/fixture/SAVEPOINT/migration/ROLLBACK TO SAVEPOINT/outer ROLLBACK; real-runner/ledger tests are approved-host-only. |
-| "Word the migration's error messages carefully." | CONFIRMED: `scripts/ci-apply-full-schema.sh:132` filters broad phrases. Fixed S148_INVITATION_GUARD reason-token errors avoid every ignored phrase and free-form catalog text; other DDL errors get fixed E_DDL with SQLSTATE detail. Real replay must reject forced guard/native failures with a paired passing case. |
-| "Align critical note 3 across the spec, plan and handoff." | CONFIRMED: main CI push branches are main/master/develop, not feature branches (`.github/workflows/ci.yml:3-7`). Note 3 now covers rehearsal and pre-PR failing-first/root DB execution; no DB authorization is implied. |
-
-**Maintainer answers received:** "Approve those choices and proceed" to the explicit combined question:
-accept shared frontend 401/session-generation/login expansion, require maintainer read-only demo catalog
-check before merge, and keep abort-on-owner-mismatch. This authorizes plan execution after the docs-only
-clarification commit, not disposable-host DB work, version/ADR/dependency allocation or merge/deploy.
-
-**Scope expansion / bundle:** client-wide 401 coordination, session-generation marker, safe login return
-and login log cleanup ride in the invitation-code PR because authenticated app providers can race the
-invite page's account switch. The wider ordinary-request/login regression surface is covered by the
-plan's client/session/login tests. The eventual PR must state this expansion and its reason.
-
-**Catalog policy:** maintainer must supply execution role/current_user plus generator signature/owner/ACL/
-overloads and invitation-code CHECK definitions before merge. Compose fallback is karmyq_user
-(`infrastructure/docker/docker-compose.prod.yml:219`); demo-data instructions name karmyq_prod, neither
-is current live-owner evidence. Abort on owner mismatch; no silent owner restoration.
-
-Original self-audit findings (historical, superseded where stated):
-
-1. **"DB proof can target the wrong database and omit fresh-init loading." — CONFIRMED.**
-   `scripts/ci-apply-full-schema.sh:51-53` reads TEST_PG variables, while the generator uses REGEN_PG
-   variables (`scripts/regenerate-init-sql.sh:108-110`). Initial manual-phase correction was accurate
-   but is now replaced by the existing Actions workflow and real deploy-runner rehearsal.
-2. **"Existing-session recovery needs explicit auth/refresh transitions." — CONFIRMED.**
-   Invitation 401 bypasses automatic refresh (`apps/frontend/src/lib/api.ts:111-115`, `:162`); the
-   demo write guard returns 403 (`packages/shared/middleware/auth.ts:57`). Spec and Task 5 now define
-   explicit token-only refresh, bounded 401 retry and normal real-session completion. No empty login or
-   speculative bond. The earlier sign-in-only completion choice is superseded by Claude's review.
-
-Both corrections were checked against the cited source and resulting documents. Product behavior
-proof remains implementation work; no DB rehearsal or UI test was run in this planning session.
-
-## Claude review of `e5417116` — response ledger
-
-Reviewer headings/nit phrases are quoted verbatim; verdicts describe planning defects, not claims
-about the current live demo. Source was re-read at `e5417116`; product files remain unchanged.
-
-| # | Finding | Verdict / source evidence | Document correction / future symptom proof |
+| Plan | Task | State | SHA / evidence |
 |---|---|---|---|
-| 1 | "the migration assumes the demo database matches the repo" | CONFIRMED safety gap; current demo drift UNVERIFIED. `infrastructure/postgres/migrations/009_social_graph.sql:213-220`; `infrastructure/postgres/init.sql:938-950`; deploy wrapper `scripts/apply-migrations.sh:83-90` | One DO block, no file BEGIN/COMMIT; DROP/CREATE signature; live catalog postconditions; fail/rollback renamed or extra CHECKs/overloads/custom ACL. Task 2 tests stale parameter success and all drift rollback cases via actual runner. |
-| 2 | "session refresh ignores the existing `/auth/refresh` endpoint" | CONFIRMED endpoint/client gap; PARTIAL inference from token alone: `services/auth-service/src/routes/auth.ts:61-65`, `:339-365`; `apps/frontend/src/lib/api.ts:111-115`; `apps/frontend/src/lib/session.ts:28` | Shared-flight refresh, zero retained password, one 401 refresh/retry, normal existing-account completion. Unknown outcome uses full available memberships (`services/community-service/src/routes/communities.ts:366-395`), not capped-token absence, and no inferred invitation bond. Client/UI tests pin it. |
-| 3 | "hiding registration when any session exists strands demo visitors and shared devices" | CONFIRMED. `apps/frontend/src/pages/demo.tsx:73-77`; `apps/frontend/src/lib/session.ts:25-39`; auth demo write guard `packages/shared/middleware/auth.ts:57` | Demo gets registration/sign-in, real token shows name/email and explicit account switch; pending responses cannot switch identity. Task 5 tests demo-to-signup and shared-device choice. |
-| 4 | "Task 2 needs approval it may not need, and copies a script it should reuse" | CONFIRMED. `.github/workflows/regenerate-init-sql.yml:16`, `:53-61`, `:75-176`; `scripts/apply-migrations.sh:83-90` | Windows Actions artifact path, unchanged-init precondition, PR independent proof; remove duplicate runner/fresh-Docker phase. Only approved disposable-host upgrade/integration writes require authorization; real runner must apply exactly one then zero. |
-| 5 | "Preview still logs the invitation code." | CONFIRMED. `packages/shared/utils/logger.ts:289-298`, mounted `services/social-graph-service/src/index.ts:44` | Spec/Task 7/security review plainly retain full-code service request-log exposure; explicit success field removed only. Shared logger/proxy redaction deferred, not claimed fixed. |
-| 6 | "The error mapping can't tell two cases apart." | CONFIRMED. Acceptance self code at `services/social-graph-service/src/services/invitationAcceptance.ts:95`, `:193` | Direct malformed input gets distinct internal INVITATION_INPUT_INVALID → public VALIDATION_ERROR; existing internal self code maps unavailable. Task 1/3 tests both. |
-| 7 | "Preview approves links that acceptance will refuse." | CONFIRMED for inviter/community eligibility. `services/social-graph-service/src/index.ts:70-100`; `services/social-graph-service/src/services/invitationAcceptance.ts:78`, `:130` | Preview active community + EXISTS active inviter; generic refusal, no capacity/invitee disclosure. Actual admission still locks/rechecks; race test required. |
-| 8 | "The maintainer should decide whether to create it or treat that line as stale." | CONFIRMED absent API_CHANGES path; no reachable history from `git log --all -- <path>`; `services/social-graph-service/.claude/README.md:132` | Under delegated fix-or-record-reason scope, treat instruction as stale for this sprint, keep consumer contract in existing frontend CONTEXT. No new parallel doc. Maintainer may reconcile old process text separately. |
-| 9 | "asserts the old 404s and messages" | CONFIRMED. `services/social-graph-service/tests/integration/invitations.test.ts:135-167`; root config selects root integration only | Task 3 updates affected legacy assertions or explicitly records the pre-existing fake harness as known-stale; it never counts as CI coverage. Blocking regression and root DB tests own proof. |
-| 10 | "Limiter tests shouldn't expect it." | CONFIRMED default multiplier is 1 despite comment. `packages/shared/middleware/rateLimit.ts:25-26` | Task 1 tests actual default and explicit env multiplier, not assumed 10x. Shared config unchanged. Local expression probe separately verifies unset/1/10 behavior. |
-| 11 | "The preview limit (10 per IP per 15 minutes) is the real cap for a group joining from one network" | CONFIRMED. Preview mount `services/social-graph-service/src/index.ts:58`; preset `packages/shared/middleware/rateLimit.ts:43-46` | Spec, joining guide task and CONTEXT task state preview's tighter shared-IP cap; acceptance 30/IP is not end-to-end signup capacity. |
+| Planning | Spec + PR A plan + PR B plan + handoff | done; reviewed and signed off (rows below) | `59582a00` |
+| Planning | Step 5b self-audit (inline; no schema, migration, dependency or security-gate task, so no reviewer subagent) | done | 5 findings fixed: 2 stale line ranges (`ci.yml` Pre-deploy, Notify), an unverified ADR-031/022 supersession claim marked UNVERIFIED, an incorrect status-drift claim (ADR-008 and 7 `**Status:**` variants parse fine) corrected; 1 design gap closed (stale rollback-point file ignored after 60 min). All cited `file:line`s re-read |
+| Planning | Codex plan review, round 1 (of `59582a00`) | 6 findings, all CONFIRMED and fixed | P1: Task 4 updates the `landing-production-css.test.ts:162-168` bundler pin (segment check, fixtures). P2: contrast scan reads every string literal (maps, ternaries, `adrStatus.ts`), with discovery proved by injection into real-file copies. P2: trim audit keys identifiers by section path and covers the forms in use (inventory: `### <n>.` ×29, `1. **` ×50, amendment ×15, alternative ×64, `§N` ×12, `### D<n>` ×1), using real-source fixtures plus a live tripwire. P2: rollback capture guarded (`\|\| { …; exit 1; }`) with failure-path tests. P2: the format gate moves to `apps/landing` and is judged by the real renderer; the reproduction also found **setext headings** slip past regexes. P3: gotcha review-date step removed (sidecar uses `verify`) |
+| Planning | Codex plan review, round 2 (of `8859c083`) | all 6 round-1 findings confirmed resolved; 1 new P2, CONFIRMED and fixed | P2: Task 8 expected `context › sprint 142 amendment … › 1`, but ADR-055's amendments hold no numbered items (`ADR-055:14-84`; its `### 1.`–`### 4.` start at `:85`). ADR-055 now covers amendment headings plus `decision › 1`–`4` only. A verified source, ADR-030 excerpt `:46-121` (`### 1.` at `:48`; a `1.` list inside `### 2. Starter Templates` at `:114,118`), plus a synthetic sibling fixture, shows two sections each numbering from 1. The live tripwire asserts only keys the real file contains. Self-found while fixing: section paths keyed on heading text would let a PR B rename of ADR-030's "Starter Templates" heading break the tripwire. A numbered or `D<n>` heading now enters the path as its identifier (`decision › 2 › 1`), with a rename case added. Spec text (New Concepts → Trim audit; Gates row) corrected to match. Codex's note that the renderer was proven only in a plain `node` child is now a Task 2 verification step (Jest on Windows, then CI's Linux run) |
+| Planning | Codex focused check, round 3 (of `2e5f9d0b`, scope `8859c083..2e5f9d0b`) | **signed off**, no findings | Task 8 uses only identifiers present in ADR-055 and ADR-030 (both match `d800110c`); the numbered-heading path rule keeps keys distinct and survives heading-text changes; the spec agrees with Task 8; Task 2 requires the renderer-under-Jest proof, which stays implementation work. Codex supports the three pending defaults |
+| Planning | Acronym allowlist check (maintainer request, after sign-off) | done | Inventory of the planned rule over `docs/concepts/` (34), `docs/guides/` (31) and the 104 ADRs. Added `ASAP`, `ID`, `TBD`, `RSVP` (on-screen labels or everyday words), plus an emphasis rule (`NOT`, `NEVER`) and a filename rule (`CLAUDE.md`) with paired positives (`API` beside `api.ts` still flagged). `ADR` is deliberately not allowed. What is still flagged is real acronyms or place names (PDX, NW6) |
+| Execution | Maintainer answers *Pending* (D10–D12) | done | 25 words and 100–250/300 confirmed; `ADR` added to the allowlist → spec *Decisions* and plan Task 8 test list updated |
+| PR A | 1 — live state + baseline + gotchas | done | Baseline at `04453a56`: `npm test` exit 0, Turbo 27/27 successful (**26 cached**, so a cache-backed baseline), 0 failed suites, tree clean afterwards (landing cached, no docs churn). Live state 2026-12-03: `origin/master` still `d800110c` (no merge needed); `gh pr list` empty; all 12 PR A ADRs match the pre-trim SHA (`git diff --quiet`); gotcha-check named 5 (ADR-059 audit evidence, demo-host scripts, landing docs generated, license gate phrases, Node 24 floor), all read. SDD pre-flight scan clean, 3 rulings (ledger under `.superpowers/sdd/`) |
+| PR A | 2 — format gate, template, ADR-107 | done; task review **Approved** (0 Critical/Important) | `55c57464`. RED: in-scope set empty before ADR-107; GREEN 25/25, re-run by the controller (exit 0). **Renderer under Jest on Windows: proven** — `renderAll` throws on non-zero `spawnSync` status, empty stdout or a missing id, and the suite ran; tilde fence and indented code → `plain section renders a <pre> (code block)`, pipeless table → `plain section renders a <table>`, setext → `<h2> headings must be exactly [In plain words, For builders], found [In plain words, A setext title, For builders]`. CI Linux run is the second host (at PR). License gate 27/27, drift gate 41/41, `next16-typecheck-scope` green, `npm test` exit 0. ADR-107 plain section 178 words. `CONVERTED` takes ids (`'ADR-083'`); plan R7 corrected to match |
+| PR A | 3 — generator split and descriptions | done; review clean after 1 fix round | `118694ef`, `cd0340ca`, `377cfb7e`. `splitAdr` exported; `main()` guarded by `require.main === module` (`npm run generate-docs` still runs it). Split test red → 10/10, including a real-file test over every ADR. **0 of 105** index descriptions are `---`, start with `>` or `**`, or run under 30 chars (was 32). Rulings: the `concepts.json` index carries `description` only, with no `plain`/`builders`, because nothing reads them there and they would double every PR B diff (41.7 KB vs 52.2 KB); 5 concept JSONs master was missing are now tracked (adr-091/095/096/097, how-karmyq-learns); descriptions skip rules, blockquote notes and wrapped metadata. Format gate 25/25, drift gate 41/41 |
+| PR A | Checkpoint 1–3 | done | `npm test` at `6157c735`: exit 0, Turbo 27/27 (24 cached; landing ran fresh, 100 tests). Generator churn outside `concepts*` restored. Deploy-path read for Task 4: `deploy.sh` runs `npm ci` at `:101` **before** sourcing `.env.demo` (`NODE_ENV=production`) at `:118-119`, and runs jest integration tests on the host (`:353`), so the root devDependency `tsx` is very likely installed there. That stays UNVERIFIED until the merge deploy's step-7 log (spec) |
+| PR A | 4 — landing build regenerates docs (BUG-054) | done; task review **Approved** | `e637551c`. **Scratch proof (Windows):** `npm run <s> --workspace=<ws>` finds the root `node_modules/.bin` shim; with the shim removed the run fails "not recognized", exit 1, and downloads nothing, so `generate-docs` is now `tsx ../../scripts/generate-docs.ts` (no fallback needed). `build` = `npm run generate-docs && next build --webpack`; `prebuild` deleted. Build-script test red (3) → 4/4. `landing-production-css` pin rewritten to `nextBuildSegment`: the old pin was red against the new script, now 16/16. Local `npm run build` exit 0, `build.json` `commitSha` = `9b550891` = HEAD. CI `build-landing` "Verify docs output" now fails unless `commitSha` = HEAD; **Linux resolution is proven only by that CI step (pending, at PR)**. `npm test` exit 0. Now-false prose for Task 12: `scripts/claude.md:54`, `scripts/generate-docs.ts:8-9`, `sprint-123-license-consistency-gate.test.ts:121` |
+| PR A | 5 — ADR page display, index copy, display gate | done; review clean after 1 fix round | `216becc1`, `b7746838`. A converted ADR page renders plain words, then a closed `<details class="adr-builders">` with the summary "For builders: the full technical record". Display gate (`tests/regression/sprint-149-adr-plain-display.test.ts`) was red against the old build ("no `<details>`"), and with `REQUIRE_LANDING_BUILD=1` it passes 24/24 alongside `landing-production-css`. It skips locally without a build and fails when the variable is set but no build exists. CI's `build-landing` CSS step now runs both with `--testPathPatterns`. Shared `adrStatus.ts` badges replace both inline maps. **Ruling T5-b:** the index intro says the plain-words rewrite is *in progress* (45 words), because PR A deploys with 13 of 105 converted; PR B's Task 9 restores the "every record" wording (added to the PR B plan). The display test points at ADR-107, so **Task 10 repoints its slug and both sentences at ADR-083**. `npm test` exit 0 (5m11s) |
+| PR A | 6 — landing docs contrast gate and fixes | done; task review **Approved** | `c4435236`. Gate `apps/landing/tests/tdd/sprint-149-docs-contrast.test.ts`: it parses the live landing `@theme`, reads every string literal through the TS parser (maps, ternaries, template parts) plus `.docs-prose` `@apply` lines, and fails closed on unresolvable classes. **RED: 154 violations** (37 unresolvable: default-palette badges, `/50` opacity); **GREEN 18/18**, re-run by the controller. Discovery proof: injections (a) map, (b) ternary, (c) className, (d) `@apply` are each reported at their copied real file. Fixture brown-500 on warmWhite = 3.21, computed from the real hex. All four `adrStatus` pairs pass. Pairing rule T6-a: a variant text class pairs with the same-variant background, else the base background, else each docs surface. **Human visual check for the PR:** DELETE and `critical` badges became solid dark orange because the palette has no red or blue; GET is teal |
+| PR A | Checkpoint 4–6 | done | `npm test` at `c4435236`: exit 0, Turbo 27/27 (5m03s, implementer's run; nothing changed since). Churn restored |
+| PR A | 7 — app muted-text tokens | done; task review **Approved** | `1d04d7b5`. D9 applied (`#714a38` / `#8b5b3f`). `apps/frontend/tests/regression/sprint-149-text-contrast.test.ts` was red (muted on cream 3.10), now green 30/30. Muted 7.22 and subtle 5.40 on cream; lowest pair subtle on border-light 4.80. Frontend unit 62 + regression 758. **Human visual check deferred to the demo site after deploy** (ruling T7-a, no local backend); muted text (7.22) now sits nearer body text (9.05) |
+| PR A | 8 — readability check and trim audit | done; task review **Approved** | `21c18257`, `58d17f1f`, `43808ba4`. `scripts/readability-check.js` (D10 at 25 words; D11 allowlist plus `ADR`, whole-token, emphasis and filename rules; the CLI always exits 0) and `scripts/adr-trim-audit.js` (section-path keys; argv-only `git show`; exits 0). `npm run docs:readability`; `feedback-loop.js` gains an advisory readability block. Unit tests were red, now 79 green across 3 suites (with `feedback-loop-skip-detect`). Fixtures are frozen from `d800110c`; the controller verified every line against the source. Live tripwire (ADR-081/103/055/030) passes 5/5. ADR-107: no readability findings (178 words, longest sentence 21). `npm test` exit 0 |
+| PR A | 9 — BUG-114 rollback point | done; task review **Approved** | `fd8150d0`, `bc1e809a`, `e5730ef9`, `05e12b84`. `ci.yml` Pre-deploy cleanup writes `~/.karmyq-deploy-rollback-point` **before** `git fetch`/`reset`, with its own `\|\| { …; exit 1; }`. `scripts/lib/deploy-rollback-point.sh` `read_rollback_point` (exported, called as a statement, stale after 60 min, validated as a commit). `deploy.sh` logs `Rollback point: <sha>`. All failure text is honest ("No automatic rollback ran…"). **Ruling T9-a:** the migration-failure path's `git checkout "$PREVIOUS_COMMIT"` was removed. It was a silent no-op while CI's reset made PREVIOUS = COMMIT, and fixing BUG-114 would have made it an undesigned automatic rollback; a static test now blocks it. Test `tests/regression/sprint-149-deploy-rollback-point.test.ts` was red 10 failed, now 13/13. It runs the **real** heredoc in an OS-temp sandbox behind safety rails (cwd and `HOME` in the sandbox, `GIT_CEILING_DIRECTORIES`, `uname` and GNU `find` asserted, real-repo HEAD/branch/status tripwire unchanged on every run). Side effects now live: the "Already at latest commit" log is accurate, and the `deploy.sh` re-exec fires on the merge deploy (critical note 11). **Task 12 owes** the `scripts/claude.md` manual re-exec edge note |
+| PR A | Checkpoint 7–9 | done | `npm test` at `e028cb8a`: exit 0, Turbo 27/27 (26 cached, 3m14s); root regression 54 suites / 1140 tests. The sandbox rollback test left the real repo's HEAD, branch and status unchanged |
+| PR A | 10 — rewrite ADR-054, 063, 081, 083 | done; R10 fidelity review clean after 1 fix round | `417a859b`, `786b9173`, `086af9f7`. Rewrite ledger `docs/superpowers/plans/2026-12-03-sprint-149-adr-rewrite-ledger.md` created. Plain words: 054 190, 063 192, 081 184, 083 205; audit none missing for all four; readability no findings. R10 caught 2 Important fidelity errors, both fixed: 054 now says it holds only **in part** (ADR-056 replaced the fixed half-life), and 063 retired **two** of three renderers. Five smaller accuracy fixes, including that ADR-083 is only Accepted, so it is not described as "now used". `CONVERTED` = 054/063/081/083. The display test now points at ADR-083 (24/24 after a build). **Task 12 owes:** `docs/adr/README.md:128` lists ADR-081 as Proposed, though it is Implemented (Ruling T10-c) |
+| PR A | 10b — relative doc links resolve on the site (**BUG-115**, added by Ruling T10-b) | done; review clean after 1 fix round | `8d99dff5`, `272488d9`, `6e9e25a8`, `f7d17d40`. **Scope expansion, for the PR body:** about 227 relative `.md` links in ADRs, guides and service docs rendered as dead hrefs on the landing site. The bug predates this sprint, but PR A's plain words must link the ADRs that amended them. `scripts/generate-docs.ts` `rewriteDocLinks` maps ADR targets to `/docs/concepts/<slug>`, guides, services and architecture to their pages, bare site slugs (11 links) to their pages, and everything else to a GitHub blob on master. Code fences and code spans are skipped. Test `apps/landing/tests/tdd/sprint-149-doc-links.test.ts` (31) renders every real source through the real renderer. Every blob target must exist, or be in the exact-set fixture `apps/landing/tests/tdd/fixtures/sprint-149-known-dead-doc-links.json`: **25 pre-existing dead source links, not fixed in PR A**, recorded in BUG-115. The built ADR-063 page links `/docs/concepts/adr-083-…`. **Trap found:** landing jest compiles to ES5, so `[...set]` is silently `[]`; this is a gotcha for Task 12. **Task 13** must move the `fixtures/` directory with the tests |
+| PR A | 11 — rewrite 8 ADRs (split by Ruling T11-a into 11a: 082, 105, 065, 075 and 11b: 076, 017, 018, 088) | done; each half's R10 fidelity review was clean after 1 fix round | **11a** `62b6ad7c`, `402cbf96`, `1e8eb8af`. R10 struck an invented "why" in ADR-082: the record never says people help more freely when nobody ranks them. It also hedged ADR-075/065, since ADR-076 is only Accepted and "decided to add" a join form rather than replacing the email step. Six smaller fixes. **11b** `46b4ac02`, `97b1429c`, `3950f2fb`. ADR-088 now says one of its two named gaps is fixed (BUG-034) and one is open (BUG-033). ADR-018's planned `split_proposals` SQL was restored **byte-identical**, because D8 cuts only SQL that lives in a migration. The new pointer is `20260527-fission.sql`. The 11b commit also carried two wording fixes for ADR-105/075. All 12 ADRs show audit none missing. ~~The whole-directory `docs:readability` reports 0 findings~~. **Corrected by
+review P3-5:** a directory argument was skipped silently, so that run checked nothing. After the fix, the 13
+converted ADRs show 0 findings in 13 files, and all of `docs/adr` 0 in 107. The audit's "none missing" was
+re-run after review P2-2 widened it to `**1. label**`: still none missing for all 12. No license wording, so that gate is n/a. The known-dead-link fixture is unchanged |
+| PR A | Checkpoint 10–11 | done | `npm test` at `3950f2fb`: exit 0, Turbo 27/27 (24 cached, 4m59s); landing 11 suites / 165, root regression 54 / 1140. HEAD unchanged; generator churn restored |
+| PR A | 12 — docs, records, version 11.122.0 | done; task review **Approved** (0 Critical/Important, 6 Minor deferred to the final review) | `7175e8c6`, `3067b877`. Changes: `README` Format section; the README index now matches each record's own Status for all 13 converted ADRs (081 and 082 → Implemented); `claude.md` *Docs feedback loop* gains the ADR-template rule; *Deployment* now reads "rollback point recorded; no automatic rollback (BUG-114)". `apps/claude.md` and `scripts/claude.md` cover the ADR shape, the build running `generate-docs`, the doc-link rule, the two new scripts, and `lib/deploy-rollback-point.sh` with its manual re-exec edge. Stale "prebuild" prose is fixed everywhere it is live (`scripts/claude.md`, `generate-docs.ts`, `apps/claude.md`, `apps/frontend/CONTEXT.md`, `BUGS.md`, the gotcha); history is left alone. New gotcha `landing-jest-compiles-to-es5-so-set-spread-is-empty`. `GITHUB_ACTIONS_SETUP.md` is honest about rollback. `BUGS.md`: BUG-054/114/115 "fixed on this branch, pending deploy proof", with proofs to collect. IDEAS updated. **v11.122.0**: the `package-lock.json` diff is exactly 2 lines. `npm test` exit 0; gotcha-check clean (16) |
+| PR A | 13 — SDLC gates | done (each gate's findings resolved or dismissed with a reason; all go in the PR body) | **Testing:** the 5 landing sprint-149 suites and their fixture moved tdd → regression (`0e3b2cff`, `git mv`); 10 suites / 158 pass. Red evidence is per task in this table, plus the review round (`41cfa469` red → `cfb2ae53`). **`/simplify`** (4 parallel reviewers; 38 findings): 13 applied in `6969f614`, behaviour-preserving, with generated docs byte-identical except 2 intended `/about/memory` → `https://karmyq.com/about/memory` lines (ADR-065: karmyq.com is the app). Shared `scripts/lib/markdown-fences.js`, one link rewrite per ADR, precomputed slug sets, shared landing render helper and `methodColors.ts`. 19 dismissed or follow-ups with reasons. **`/code-review high`** (8 findings): **CR-1 Important**: converted ADR pages dropped the metadata block *and amendment notices* (spec `:168` says they stay above the plain section). `splitAdr` now returns `meta` and the page renders it first. **CR-2 Important**: 7 index descriptions were metadata (`**Status:**` form); fixed. CR-4: one status colour map. CR-5: rollback-point wording is "the commit the host was on before this run; it may be a failed deploy". CR-6: remaining auto-rollback claims fixed (deploy skill, handoff README, an ADR-101 bracketed correction). CR-7: AGENTS.md ADR rule. CR-3 (fence-aware split) and CR-8 (anchors need `rehype-slug`, a new dependency) dismissed (Ruling T13-a). Commits `41cfa469`, `cfb2ae53`, `ad26b152`. **`/security-review`**: 0 findings at ≥ 0.8 confidence; all 5 plan focus areas checked safe. **process-reviewer**: no code defects. It found stale tracked generated copies, fixed in `2d235b90`; the same-HEAD validation and this handoff are Task 14 |
+| PR A | 14 — final review, validation, PR | final review **clean after one fix wave**; validation, push and PR below | **Final whole-branch review (opus):** Critical 0, Important 1, Minor 6. **I-1:** the BUG-115 real-file test looped with `for…of` over Sets, which runs zero times under landing jest's ES5 target. So **0 of 34 concept pages and 0 of 10 service CONTEXT files were checked**, and the floors passed on ADRs and guides alone. **Fix wave** (Ruling T14-a): `f7d0d61f` red exact-source-count tests (0 vs 34, 0 vs 10) and a reverse-scope check in the format gate (an ADR with `## In plain words` must be in scope). `9bf4c145` changed the loops to `Array.from` and swept the generator and helpers. The corrected gate found **15 more pre-existing dead links** (14 in request-service CONTEXT, 1 in social-graph-service CONTEXT), so the known-dead fixture is now **39** entries. It also corrected BUG-115 and `apps/claude.md`, and fixed `sprint-95-routes.test.ts:148,155`. `ee67d629`: the ES5 gotcha's cause (`apps/landing/tsconfig.json` `target: es5`, merged by ts-jest) and its `verify` pin on that file; `GITHUB_ACTIONS_SETUP.md:123` now says a failed integration test leaves the deploy standing; doubled parentheses in `deploy.sh:65`; 9 dated IDEAS follow-ups (M-3 CI name-based test selection among them). M-5 (BUG-115 missing from *Fixed by PR A*) is fixed in this handoff. **Re-review:** all items addressed, no new breakage. **Merge-deploy risk: low**: the host has `tsx` (its `npm ci` installs 1,710 packages; Node v20.20.2). `generate-docs.ts` was unchanged by the fix wave. **Same-HEAD validation at `5543eb19` (the tested head):**
+- `pre-commit-check`: run 1 hit the documented `build.json` churn; after restoring it, run 2 exited 0;
+- root `npm test --workspace=tests`: unit 12 / 172, regression 54 / 1141;
+- landing `npx jest tests --no-cache`: 11 / 172;
+- frontend contrast `--no-cache`: 30 / 30;
+- landing build: exit 0, with `build.json` `commitSha` = `5543eb19`;
+- `REQUIRE_LANDING_BUILD=1` display + CSS gates: 25 / 25;
+- `tsc` for landing and frontend: exit 0;
+- `bash -n`: exit 0;
+- `feedback:check` over the branch diff: advisory only.
 
-Additional source-backed detail: `/login` currently hard-redirects to dashboard
-(`apps/frontend/src/pages/login.tsx:39`). Task 5 preserves the invite through a strictly validated local
-return target and requires explicit account confirmation afterward. No deployment, workflow dispatch,
-live catalog read, product implementation or new resource allocation occurred during this response.
+**Pushed with hooks** (251 s): unit + regression passed, Turbo 27/27 (26 cached; the root regression ran fresh). The
+TDD tier reported 4 workspaces red; that tier does not block, and this branch touches no `tdd/` file. **PR
+[#347](https://github.com/ravichavali/karmyq/pull/347) is open**; its body carries the full validation ledger. The
+only later commit is this docs-only handoff update |
+| PR A | Codex review of #347, round 1 (2026-12-04) | 5 findings (4 P2, 1 P3), all CONFIRMED and fixed; scoped re-review pending | Codex found no fidelity loss or status overstatement in the 12 ADRs, no defect in the rollback failure path, D11 as approved, and all 39 dead links pre-existing. **P2-1** (Turbo replayed stale landing passes; reproduced: ADR-083 broken, Turbo said 11 passed, the gate failed): `karmyq-landing#test` is `cache: false`, and `karmyq-landing#build` hashes the generator's root sources via `$TURBO_ROOT$`. Proof: the same break now shows `cache bypass` and 1 failed. `sprint-122-turbo-test-inputs` checks both against Turbo's dry run (red with the old `turbo.json`: 2 failed) (`0cc173d3`). **Follow-up:** uncached, the `docs-generation` test rewrote the tracked `build.json` (wall-clock `generatedAt`) on every run, so `pre-commit-check` failed twice in a row. It now generates into a scratch directory (`KARMYQ_DOCS_OUT_DIR`) and asserts the tracked copy is untouched; red 22 failed, now 22/22 (`fd94c619`). **P2-2** (the trim audit missed `**1. label**`; 12 ADRs and 52 lines use it, 063 and 018 among PR A's): pattern widened; frozen ADR-063 fixture plus a decision-3 deletion test, red 2 then 30/30; all 12 ADRs still none missing (`adf269cf`, `257c25ee`). **P2-3** (reference links split across sections; latent, since no ADR uses them today): `splitAdr` copies one-line definitions into each section that lacks them; red 2 then 17/17, rendered per section through the real renderer; tracked docs byte-identical (`aae26ef3`, `89121d5a`). **Replaced in round 2** (next row): the copy missed multi-line definitions and invented links from paragraph text. **P2-4** (hover/focus background-only states unchecked): per-state pairing; red under the old logic 2 then 20/20, including a real-file injection (f) (`1f62a367`). **P3-5** (directory arguments checked nothing): directories expand, the summary names the file count, and a run that matched nothing says "nothing checked"; red 2 then 54/54 (`fdc73bbc`, `a7023b1d`). **Same-HEAD validation at `fd94c619`:** `pre-commit-check` failed once (expected: the landing build re-ran because `generate-docs.ts` changed), then passed after restoring `build.json`; landing `tsc` exit 0; landing build plus `REQUIRE_LANDING_BUILD=1` display and CSS gates 25/25 at `a7023b1d` |
+| PR A | Codex re-review of #347, round 2 (2026-12-04, `e587604a..fa8fb03a`) | P2-1, P2-2, P2-4, P3-5 ADDRESSED; P2-3 NOT ADDRESSED plus 2 new P2s, all 3 CONFIRMED and fixed; round 3 marked all 3 ADDRESSED | Red tests `fe9888b4` (three landing suites: 11 failed, 77 passed), fix `a6e63210` (88/88). **P2-3** (multi-line definitions `[ref]:` + next-line destination were not carried) and **new P2-b** (a paragraph continuation line `[ref]: url` was copied as a real definition, turning literal `[text][ref]` into a link): the copy is removed (Ruling R2-a). `splitAdr` returns each section exactly as written. The blocking format gate renders each converted ADR whole and as the page's three sections, and fails when the link `href`/`src` multisets differ. Fixtures: one-line and multi-line definitions in another section fail ("lost [https://example.org/rec]"); a same-section definition passes; paragraph text passes and plain renders no `<a`. Real-record proof: a multi-line definition injected into ADR-107's builders, used in plain, fails the gate ("lost [https://example.org/injected-target]"), then restored. Regenerating the tracked docs changed only `build.json`, so no published page relied on the copy. **New P2-a** (`KARMYQ_DOCS_OUT_DIR=.` would be deleted recursively): `resolveOutDir` accepts only an existing directory strictly inside the real OS temp directory that neither holds nor sits inside the checkout, and throws before `main()` runs (Ruling R2-b). Tests refuse `.`, the repo root, the tracked copy, `os.tmpdir()` itself and a missing path. End to end, the generator run with a sentinel directory outside temp exits non-zero and leaves the sentinel intact; that test was red under the old code. **Validation at `a6e63210`:** `pre-commit-check` failed once (expected `build.json` churn: the generator changed), then exit 0 after restoring; landing `tsc` exit 0; `REQUIRE_LANDING_BUILD=1` display and CSS gates 25/25; `feedback:check` (branch diff) shows only the ADR-index reminder and pre-existing guide readability advisories |
+| PR A | Codex re-review of #347, round 3 (2026-12-04, `fa8fb03a..10145e5c`) | P2-3 ADDRESSED by rejection, P2-b and P2-a ADDRESSED; R2-a reasonable, R2-b and amended R1-b sound. 1 new P2, CONFIRMED and fixed; round 4 (at `e78dc861`) marked it ADDRESSED, no new findings, R2-a correction sound; the maintainer then authorized the merge | **New P2-c** (the gate sorted destinations and compared a multiset, so links that swapped destinations passed: metadata defines `[a]`→/a and `[b]`→/b, plain redefines them in reverse; the whole record links one→/a, the page one→/b). Reproduced through the real renderer: two swap fixtures (metadata then plain; plain then builders) returned no violation (red `55d83c6f`: 4 failed, including the 2 reworded lost-link fixtures). Fix `7bb2d0e8`: the gate compares every rendered `<a>` and `<img>` tag (element, destination, title, text or alt) in document order and names the first link that differs; 61/61 in the format-gate and split suites, all 13 real records pass. Real-record proof: the swap injected into ADR-107 fails the gate ("link 5 is …/a in the whole record but …/b on the page"), then restored. **Validation at `7bb2d0e8`:** `pre-commit-check` failed once (expected `build.json` churn: a landing file changed), then exit 0 after restoring; landing `tsc` exit 0; `feedback:check` (branch diff) unchanged |
+| PR A | CI fixes before merge (2026-12-04) | 4 CI failures fixed; CI on the new head to be confirmed before the merge | **Found at the merge check:** GitHub's CI/CD Pipeline failed on all 5 heads (`5543eb19` to `e78dc861`); nobody had checked it, and every local run was green. (1) **Landing doc links:** ADR-029 links `blob/master/CLAUDE.md`, but git tracks `claude.md` and GitHub is case-sensitive. Windows passed because `fs.existsSync` ignores case and this checkout holds `CLAUDE.md` on disk. The gate now checks `git ls-files` (tracked paths plus their parent directories); with it Windows reports the same single entry as CI, which is inventoried (40 entries, Ruling T10b-b) (`56f0cc09`). (2) **Rollback test:** the real-checkout tripwire read `git symbolic-ref HEAD`, which exits 128 on CI's detached checkout, so the suite failed in `beforeAll`. It now reads `git rev-parse --symbolic-full-name HEAD`. Proof on a local detached HEAD: 13/13 failed at `e78dc861`, 13/13 passed at the fix (`8ee6d504`). (3) **CodeQL #679** (`js/remote-property-injection`, high) on the frontend contrast test's token parser blocked the ADR-060 gate. The parser now fills a `Map`; 30/30, and an injected `#b48455` muted colour still fails 10 (`fff0e315`). (4) **Turbo inputs** (seen once (1)–(3) were fixed, on `cc9992b0`): the round-1 check required Turbo to hash `services/dependency-graph.md`, which is gitignored and absent from CI's checkout (the generator reads it only when present). It is now required only when the file exists: 6/6 with and without it, and dropping its `turbo.json` input with the file present fails (`029ee77d`). The Build Landing, Docker and REQUIRE_LANDING_BUILD steps were skipped on every red run, so the next green head is their first CI run |
+| PR A | 15 — merge and deploy | not started (a later chat; needs the maintainer's merge authorization) | — |
+| PR B | 1–12 | not started (after PR A deploys) | — |
 
-Revised fresh-context self-audit (both CONFIRMED from source; corrected in spec/Task 5):
+## Rulings (PR A execution)
 
-- **"Membership absence is overstated."** `services/community-service/src/routes/communities.ts:388`
-  filters community status too. An absent target now stays unconfirmed, never proves nonmembership or
-  that admission rolled back; add committed-admission→community-deactivation regression.
-- **"Bind automatic retries to the original request's session."**
-  `apps/frontend/src/lib/api.ts:118`, `:148-149` currently refreshes/replays using current storage.
-  Capture original principal/login generation at dispatch; reject stale A request after selecting B
-  before refresh/replay/clear/navigation. Add exact negative assertions and generation-helper lifecycle
-  tests. Refreshed tokens keep the same generation. Token debug logs in touched login code are removed
-  in the plan; no runtime privacy fix is claimed by these documentation edits.
+Decisions the executor made without the maintainer, under `superpowers:subagent-driven-development`. Each one is
+recorded with what it costs if it was wrong. The SDD ledger is git-ignored, so this is their durable copy.
 
-## Critical implementation notes
+| Ruling | Decision | Cost if wrong |
+|---|---|---|
+| P1 | Task 1 ran in the controller with no implementer or reviewer. It changed no files, so a reviewer would have no diff | None; the evidence is re-derivable |
+| P2 | Task 8's implementer also ran the readability check on ADR-107 (Task 2 deferred it) | One advisory run |
+| P3 | Task 2 ran the license gate on ADR-107, because `docs/adr` is scanned | One extra test run |
+| T2-a | Pre-existing drift in tracked generated copies stayed out of Tasks 2–11's commits; regenerated once in `2d235b90` | Stale copies until that commit |
+| T2-b | `CONVERTED` holds ADR ids (`'ADR-083'`), not filenames; plan R7 corrected | A one-line plan edit |
+| T3-a | Kept the 5 concept JSONs that master's committed copy lacked (adr-091/095/096/097, how-karmyq-learns) | 5 generated files to drop |
+| T3-b | The `concepts.json` index carries `description` only; `plain`/`builders`/`meta` live in each concept JSON. Nothing reads them from the index, and they would double every PR B diff | Re-add the fields |
+| T3-c | Index descriptions skip blockquotes, horizontal rules and metadata paragraphs | Amended ADRs lose the amendment hint in the index (it stays on the page) |
+| T4-a | Landing's `generate-docs` runs the root devDependency `tsx` without declaring it in `apps/landing`. It runs a root script, not a landing import, and the plan forbids dependency changes | One devDependency line in `apps/landing` later |
+| T5-a | Implementers run long suites in the foreground and leave no background waiters | None |
+| T5-b | The concepts index intro says the rewrite is *in progress*, since PR A deploys with 13 of 105 converted. **PR B Task 9 restores the "every record" wording** (already in the PR B plan) | PR B forgets to restore it |
+| T6-a | Contrast pairing: a variant text class pairs with the same-variant background, else the base background, else each docs surface. **Superseded by review P2-4:** pairing is now per state, so a state that changes only the background is checked against the text it inherits | A few re-pairings |
+| T7-a | The app muted-text screenshot is a human check on the demo after deploy (no local backend) | Muted text could read too dark until someone looks |
+| T9-a | Removed `deploy.sh`'s migration-failure `git checkout "$PREVIOUS_COMMIT"`. It was a silent no-op, and BUG-114's fix would have made it an undesigned automatic rollback. A static test blocks it | A failed migration leaves the new code checked out (today's real behaviour) |
+| T9-b | The rollback test proves the helper library ran (`set -euo pipefail` + `declare -F`), red-proven | None |
+| T9-c | The `scripts/claude.md` manual re-exec note belonged to Task 12 (done) | None |
+| T10-a | R10 fidelity review = the controller's task review by a fresh reviewer | None |
+| T10-b | **Scope expansion:** BUG-115 (relative doc links dead on the site) fixed in PR A as Task 10b. The plain sections must link the ADRs that amended them | About one task of extra scope (recorded in the PR body) |
+| T10-c | `docs/adr/README.md` ADR-081 status fixed in Task 12 | None |
+| T10-d | R10's minor findings were applied in round 1, not deferred (plan R10 says "apply verified findings") | A slightly larger round |
+| T10b-a | A bare relative target (no `/`, no extension) that names a published slug links to that site page | A bare word that matches a slug links to that page |
+| T10b-b | Dead source links are inventoried in an exact-set fixture (set equality both ways), not fixed in PR A | A 39-entry fixture |
+| T11-a | Task 11 was split into 11a (082, 105, 065, 075) and 11b (076, 017, 018, 088), each with its own R10 review | One extra dispatch and review |
+| T11a-a | Two 11a wording fixes rode with 11b's commit | None |
+| T13-a | Dismissed CR-3 (fence-aware `splitAdr`): the split and the format gate share one line rule by design. Dismissed CR-8 (`#anchor` scrolling needs `rehype-slug`, a new dependency). Both are IDEAS follow-ups | A template quoted in a fence would mis-split (the gate flags it too); anchor links land at the top of the page |
+| T14-a | One final fix wave, F1–F5. M-3 went to IDEAS; M-5 is fixed in this handoff | None |
+| R1-a | Review P2-1: `karmyq-landing#test` uncached, not given an input list. The doc-links test checks that *any* repo path a link names exists, so no list is complete, and a `$TURBO_ROOT$/**` glob made Turbo's dry run run past 3 minutes. The build keeps caching with an explicit list | Landing tests (~10 s) run on every `npm test` |
+| R1-b | Review P2-1 follow-up: the `docs-generation` test generates into a scratch directory via a new `KARMYQ_DOCS_OUT_DIR`, instead of making `pre-commit-check` tolerate churn. **Amended by R2-b:** the override is validated before anything is deleted | An operator who sets the variable on the host gets a refusal (outside temp) or a build from the committed copy; CI's `commitSha` check would catch the latter |
+| R1-c | Review P2-3: only one-line link definitions are carried across sections; footnotes (`[^x]`) are not. **Superseded by R2-a** | — |
+| R2-a | Round-2 P2-3/P2-b: copy no definitions; the blocking format gate compares the rendered links between the whole-record render and the page's per-section renders. **Corrected in round 3 (P2-c):** whole `<a>`/`<img>` tags in document order, not a destination multiset. A correct copy needs a CommonMark parse; the parsers are ESM-only (Jest cannot load them in the generator) and undeclared in landing, so it would be a dependency change. Footnotes are already blocked by the gate's h2 rule (remark-gfm renders a "Footnotes" h2) | Authors must inline a reference link used across sections, or define it in the section that uses it; the gate says so |
+| R2-b | Round-2 P2-a: `KARMYQ_DOCS_OUT_DIR` must be an existing directory strictly inside `realpath(os.tmpdir())` and clear of the checkout, checked by real path at module load, before `main()` deletes anything | A developer who points it elsewhere gets an error, not output |
 
-1. Reuse `agent/codex/next-product`; Claude and the maintainer approved execution after the clarification commit. Keep one editor and a clean tree at role handoff.
-2. Preserve issued codes and the Sprint 145/147 admission transaction. New generation uses a full UUID-v4 suffix; legacy links retain their guessing risk.
-3. Put migration DDL/catalog assertions in one DO block, with no file BEGIN/COMMIT. Drop/recreate the generator; fail closed on unknown catalog drift with fixed S148_INVITATION_GUARD errors that avoid CI-filtered phrases. Regenerate via Actions on Windows; disposable-host rehearsal and pre-PR failing-first/root DB runs require explicit maintainer authorization.
-4. Trim outer whitespace only at both lookup boundaries. Keep case, interior text, bound SQL parameters and frontend URL encoding.
-5. Preview remains a validity oracle and checks live inviter/community eligibility. Group unusable-code refusals; distinguish invalid input internally. Remove explicit code logs but document that shared request logs still contain the preview code.
-6. Acceptance limits are 10/user and 30/IP per 15 minutes, process-local, using separate existing-factory instances before/after auth; preserve existing environment controls.
-7. Use shared-flight `/auth/refresh`, no retained password; refresh/retry acceptance once on 401 only. Demo may register; real accounts require explicit identity choice. Never re-register during recovery, retry uncertain acceptance automatically or re-accept confirmed success; reconcile membership without inventing a bond.
-8. Explicitly promote workspace TDD tests, run root real-DB integration cases, update source and landing docs, and complete all four quality gates before push. No version, ADR number, dependency lane, merge or deploy is allocated here.
+## Blockers and carry-forward
 
-## Shipped evidence
+- **Decision (maintainer, 2026-12-03):** v11.121.0 was allocated before merge; BUG-113 is deferred, not fixed.
+  The admin merge of #345 was authorized and Claude ran it.
+- **Decision (maintainer, 2026-12-03):** Claude runs the post-merge actions, with the records on this branch.
+  They ride with PR A; its body says so.
+- **Decision (maintainer, 2026-12-03):** Claude may delete merged branches (done), triage BUG-112 (done) and
+  allocate the next version and ADR number while there is a single stream.
+- **Fixed by PR A (pending deploy proof): BUG-054, BUG-114, BUG-115.** Proofs for Task 15:
+  - **BUG-114:** the merge deploy's log shows `Rollback point: <previous master SHA>`.
+  - **BUG-054:** the karmyq.org docs BuildStamp shows the merge SHA.
+  - **BUG-115:** the live ADR-063 page links `/docs/concepts/adr-083-contextual-belonging-graph-rendering`, and the
+    link resolves.
 
-- [PR #344](https://github.com/ravichavali/karmyq/pull/344) merged **2026-12-02T18:59:58Z** as
-  `d00212f81b2d8d326754b06ea645d00d9f608da4`, version **11.120.0** (`package.json:3`).
-- [Master CI/CD 46948088521](https://github.com/ravichavali/karmyq/actions/runs/46948088521): rerun **attempt 2**,
-  conclusion **success**, **14/14 successful jobs**, including **Deploy to Demo**. All nine services healthy in
-  the deploy job's log at **19:42:44Z**. Attempt 1 failed only the Code Scanning Gate and skipped build/deploy.
-- [CodeQL #659](https://github.com/ravichavali/karmyq/security/code-scanning/659): recurring `js/request-forgery`
-  false positive at `apps/frontend/src/lib/api.ts:231`; dismissed by `ravichavali` at **19:30:51Z** as
-  **false positive**. Master query returned **0 open alerts**, and master analyses name `d00212f8`.
-  Edits above a flagged line can re-raise alerts; check after every merge touching this client. In this instance
-  the flagged call itself did not move: PR #344 changed the wrapper immediately below it. A line-shift-only
-  explanation is **UNVERIFIED** (diff and alert evidence are in the archive).
-- External wrong-password `POST /api/auth/login` probe at **22:04:22Z** returned **401** with the expected
-  `success:false`, `Invalid email or password`, `UNAUTHORIZED` envelope. This is login error-path evidence,
-  not an authenticated product smoke test. This session triggered no deployment, dismissal or demo-data operation.
-- `docs/BUGS.md`: BUG-107/109 now deployed v11.120.0; BUG-110's follow-up coverage no longer says pending CI.
-- Full record and historical execution evidence:
-  [Sprint 147 shipped archive](archive/2026-12-02-sprint-147-admission-consent-SHIPPED-v11.120.0.md).
+  BUG-115 leaves 40 pre-existing dead source links (39, plus ADR-029's `CLAUDE.md` link that only Linux CI saw), inventoried in
+  `apps/landing/tests/regression/fixtures/sprint-149-known-dead-doc-links.json` and not fixed (Ruling T10b-b). PR B's
+  rewrites shrink that list.
+- **Human visual checks after the merge deploy** (no test can prove these):
+  - **Landing badges:** DELETE and `critical` badges are solid dark orange, and GET is teal (Task 6).
+  - **App muted and subtle text** (`#714a38` / `#8b5b3f`) on the dashboard, community and profile pages
+    (Ruling T7-a).
+  - **A converted ADR page:** the metadata block comes first, then plain words, then a closed "For builders"
+    `<details>`.
+- **Open, low: BUG-112.** Exactly the three migration-009 tables lack RLS and policies on live; no impact while
+  every demo service session connects as superuser `karmyq_prod`. Redesign alongside any move off that role. See
+  `docs/BUGS.md`.
+- **Open, low: BUG-113** (member-state sign-in link) and BUG-109's untriaged severity.
+- **Found while planning, not in scope:** `ADR-066:121` links `ADR-031-feed-scoring.md`, which does not exist
+  (the file is `ADR-031-unified-trust-scored-feed.md`). PR B's R2 read of ADR-066 should fix it in the trim.
+- **Found in Task 7 review, for the community-skins sprint:** `apps/frontend/src/contexts/ThemeContext.tsx` applies a
+  community theme's `textMuted`/`textSubtle` (and other tokens) with `setProperty` at runtime and never checks contrast,
+  so a community could set a failing muted colour. The defaults are gated (Task 7); overrides are not.
+- **Not authorized:** demo-data operations (each needs its own yes), dependency work, any live RLS or role change,
+  automatic image rollback (needs its own ADR).
 
-## Blockers, decisions and next candidates
+## Verification references
 
-- **Decision (maintainer, 2026-12-02):** verify the rerun, alerts and login probe; cut the next branch from
-  `origin/master`; carry the BUG-107/109 deployed status, Sprint 147 shipped archive and #659 recurrence record
-  into the next product PR. This is the scope of this checkpoint.
-- Sprint 147 release evidence is historical above. Sprint 148 plan execution is approved, including
-  frontend expansion and isolated throwaway-host DB testing. Actions regeneration needs no demo-data
-  authorization. Current demo catalogs remain UNVERIFIED and maintainer evidence is required
-  before merge; owner mismatch continues to abort.
-- **BUG-111 remains open** (`docs/BUGS.md`, no-ASCII inviter names), now assigned to Sprint 148 planning.
-- Other backlog and operational candidates are retained in the archive's historical **Candidate inventory**;
-  verify them before selecting any work. The archive preserves the previous plan/spec links and review ledger.
-- No standalone docs PR, branch deletion, new dependency work, version allocation, merge or demo-data operation
-  is authorized by this checkpoint.
+- Sprint 148 merge, deploy, #678 dismissal, migration and live probe: see the archive's *Post-merge evidence*.
+- **#346:** merged 2026-12-03T19:19:52Z as `d800110ce4f173b8eab0a150eed00ec63717fbe5`; changes only `docs/IDEAS.md`.
+  [CI/CD 47183801320](https://github.com/ravichavali/karmyq/actions/runs/47183801320) concluded success, 14/14 jobs.
+- After #346: 0 open critical/high CodeQL alerts on master and 0 open Dependabot alerts (observed 2026-12-03).
+- **Planning measurements (2026-12-03, all re-derivable):** 104 ADR files (numbers to 106), ~115,300 words; status
+  parse 64 Implemented / 36 Accepted / 3 Proposed / 1 Superseded; all 104 in `ADR_GROUPS`; all 104 index
+  descriptions are metadata lines; 0 anchor links into ADRs; 16 numbered-decision citations; contrast ratios in the
+  spec; repo visibility PUBLIC (`gh repo view`).
+- **Branches deleted 2026-12-03:** `agent/codex/next-product` and `claude/optimistic-goodall-qjrl1y`.
 
-GitHub state reconciled on 2026-12-02: `git fetch origin` succeeded; `origin/master` is `d00212f8`;
-`gh pr list` returned no open PRs. Initial clean branch head for this re-review response was `7ec7ebed`, four commits
-ahead of origin/master. Re-derive HEAD with `git rev-parse HEAD`; do not write this handoff's own final SHA
-inside itself. Host: Windows (`MSYS_NT-10.0-26300` via Git's `uname.exe`).
+⚠️ GitHub status goes stale. Re-derive PR and deploy state before trusting anything above.
 
-Task 5 evidence (on `1c01e9e7` plus checkpoint code/tests): focused direct six-file Jest run,
-`--runInBand --no-cache`, **94/94** exit0; `npx tsc --noEmit` exit0. Three Sprint148 files explicitly
-promoted to `apps/frontend/tests/regression/`. Real Chrome/Playwright against local Next dev with
-mocked backend transport verified successful login hard-navigation to the preserved invitation,
-explicit identity confirmation/no auto-consumption, clear+reload account switching, and unsafe return
-fallback to dashboard. Browser diagnostics contained none of the sentinel secrets. This proves browser
-wiring, not a live service login. Local dev server stopped; generated AGENTS/next-env churn removed.
+## Next-chat prompt
 
-Task 5 rulings: login/register/refresh are excluded from automatic401 recovery; demo reads preserve
-signup instead of logging out/redirecting. Account switching reloads the same invitation after clearing
-session/recovery to remount identity-caching providers. A new real-transport replay500 case reproduced
-an erroneous refresh-catch logout; catch now covers refresh only and preserves replay failures/session.
-Logs in ignored plan workspace: frontend-task5.json/log, frontend-types.log, login-browser.log and
-replay-red.log. No full-monorepo or CI-green claim at this checkpoint.
+**For Claude, the post-merge closeout of PR #347 (Sprint 149 PR A):** "Read CLAUDE.md and
+`.claude/handoff/CURRENT_HANDOFF.md`. Run `git fetch origin`, `gh pr view 347 --json state,mergedAt,mergeCommit`.
+If it is not MERGED, stop and report its state and CI (the maintainer authorized the merge; an admin merge needs green
+CI on the head). If it is MERGED, invoke the `deploy` skill at Step 6:
+1. Find the CI/CD Pipeline run for the full merge SHA and judge it by conclusion **and** job count.
+2. Read the open CodeQL alerts on master.
+3. Collect the deploy proofs under *Blockers and carry-forward*: the BUG-114 `Rollback point:` line in the deploy log,
+   the BUG-054 BuildStamp, and the BUG-115 live ADR-063 → ADR-083 link. A demo-host read the classifier refuses goes
+   to the maintainer.
+4. On a new branch from `origin/master`, record the post-merge facts: BUGS 054/114/115 status, ADR-107 status if it
+   shipped, and the version. Archive this handoff (`.claude/handoff/README.md`) and start PR B's handoff. Those
+   records ride with PR B; never push docs to master.
+5. List the human visual checks for the maintainer.
 
-## Final review response — 2026-12-03
-
-Fresh read-only review on `72d64373` confirmed four Important findings: background401 could discard
-invitation recovery; changing codes retained an old receipt (blank input also spun forever); preview
-429/offline/5xx incorrectly advised a new link; an older pending refresh could complete admission
-with pre-commit claims. Real transport/rendered cases demonstrated RED (8 failed/43 passed), then
-all four fixes passed the seven-file cold107 suite and expanded invitation/refresh53 suite. The
-normal default logout outside invite remains tested. Key flow by normalized code; preview transient
-retry respects wait; invite refresh errors preserve explicit recovery; confirmed admission uses
-`refreshAuthSession({afterPending:true})` to await any older flight then read memberships anew.
-Spec/plan/guide/frontend CONTEXT and generated guide reflect these narrow clarifications.
-
-Review dispositions: retained preview oracle/legacy guessing/full-code shared logs/process-local
-quotas are approved residuals. Cross-tab rotation coordination stays deferred (same-tab flight only).
-Live catalog and independent generated-init equality remain merge/hosted gates; historical Sprint147
-release evidence is the supplied approved checkpoint, not a new live audit. Minor deferred: repeated
-same-name/year UUID uniqueness sample (format/version/variant and actual entropy function are covered).
-Task9 must obtain complete clean-HEAD unit/regression evidence; focused results do not substitute.
-
-## Final publication routing and cleanup
-
-Remote reconciliation on 2026-12-03: fetched master remains `d00212f8`; no open PR at the pre-publication
-check. Resolve current state with the branch PR lookup above; this dated observation is not a claim
-about later hosted state. Code fixes after the DB-tested72d64373 are frontend/docs only; the root DB
-and migration bytes are unchanged, so156/156 applies to that exact recorded schema/service/test scope.
-Final frontend tsc passed after the four review fixes; service tsc passed on72d64373 and service source
-is unchanged. Cold final focused107 plus expanded53 are complementary evidence, not whole-suite proof.
-
-The local fixture HTTP process and SSH tunnel are stopped. Before removal, remote container labels
-were verified as `karmyq.owner=codex`, `karmyq.task=sprint148`; only `karmyq-s148-codex-test` and the
-resolved exact `/tmp/karmyq-s148-codex` and `/tmp/karmyq-s148-codex-init.sql` paths were removed.
-The tmpfs DB is gone. Live demo catalog/data remained untouched. A future DB rerun needs a fresh
-isolated environment; do not reuse the recorded tunnel/session IDs above.
-
-After final process review, the execution skill removes this plan's ignored scratch workspace.
-Historical log filenames above describe retained session evidence before cleanup; the PR's validation
-ledger, tracked regressions and git history are the lasting record. No sibling workspace is removed.
-
-Next-chat prompt for Claude: "Read AGENTS/CLAUDE and handoff. Start git status -sb; reuse
-agent/codex/next-product. Resolve its product PR, inspect final head and all hosted checks read-only.
-Review the full branch including bundled Sprint147 records and four recovery fixes. Do not edit,
-merge or deploy. Report readiness and obtain maintainer live catalog evidence before merge; version,
-merge slot and deploy authorization remain unallocated. After any authorized merge, verify the full
-deploy graph/health and master CodeQL analysis for api.ts/login.tsx. Only Claude marks sprint complete."
-
-## Claude review follow-up — expired demo and hosted evidence (2026-12-03)
-
-PR [#345](https://github.com/ravichavali/karmyq/pull/345) is open, fetched head `1e0b11e0`, base master
-`d00212f8`. Claude's reported finding, **"expired-demo-session regression at api.ts:178"**, is CONFIRMED:
-the demo shortcut bypassed default logout on every route. The minimal fix removes that blanket shortcut;
-`refreshAuthSession` already refuses demo refresh without HTTP, then existing recovery preserves
-`/invite/` and clears/redirects elsewhere. Real transport tests RED2failed20passed, then focused62/62
-coldGREEN (refresh/invite/session files), frontend tsc exit0. Cases cover expired demo `/demo` and
-`/dashboard`, preserved invite signup and late demo401 after selecting a new real account. The source
-change is one line; JWT/server admission behavior is unchanged. Frontend CONTEXT, joining guide and
-source-derived landing guide corrected. Simplify/code/security review of this scoped diff found no
-further issue; original principal/generation guard, no-demo-refresh rule and invite recovery remain.
-Normal full pre-commit/pre-push gates still govern publication; final SHA/results belong in PR Validation.
-
-Hosted evidence verified on **1e0b11e01e738c1dd5b9a126cf617c37ed21afd4**, before this frontend-only fix:
-[CI run47127547051](https://github.com/ravichavali/karmyq/actions/runs/47127547051) has Security Audit,
-backend unit/regression, Lint/Type, landing build and Integration Tests SUCCESS. Integration job144331187005
-logs report **36 suites /805 tests passed**, including Sprint145/147/148, plus separate fixture-control
-checks. Code Scanning Gate failed; Docker build and demo deploy skipped for this PR. This is not an
-all-green pipeline or deployment claim. [Regeneration run47127546961](https://github.com/ravichavali/karmyq/actions/runs/47127546961)
-passed independent baseline, determinism, fresh boot, ledger, zero-drift and committed-byte comparison.
-The prior pending independent-comparison item is resolved for1e0b11e0; newer hosted head must be checked.
-
-Maintainer `ravichavali` dismissed **#660–#675**: #660–#664 as **false positive**, #665–#675 as
-**used in tests** (read individually from the API on2026-12-03). The latter are test fixture/SQL paths;
-production alerts cover the validated login return and fixed-origin API calls. Both reasons leave
-state=dismissed; ci.yml gates open critical/high alerts, not dismissal wording. No agent dismissed or
-reclassified an alert. The prior failed gate still needs a fresh successful run; don't infer one from
-dismissals. New frontend push triggers fresh hosted checks. PR body must record these actual reasons.
-
-Remaining maintainer gates: live execution-role/generator owner/ACL/overloads and code-CHECK snapshot,
-version allocation, serialized merge slot and deployment authorization. No live DB access, merge or
-deploy was performed in this follow-up. Next Claude chat: start gitstatus, read this handoff, reuse
-agent/codex/next-product, review updated PR345 head and complete hosted graph read-only; report
-readiness without editing, merging or deploying. Historical local/CI evidence names its actual SHA.
-
-## Supplied live catalog evidence — condition met (2026-12-03)
-
-Provenance: the maintainer supplied Claude's **maintainer-authorized read-only** SSH snapshot, taken
-as deploy migration role `karmyq_prod` (superuser) on database `karmyq_prod`, host master `d00212f8`,
-PostgreSQL15.15. SELECTs on catalogs inside a read-only transaction rolled back, plus one invitation-row
-count; no write, migration execution or invitation-code output. Codex did not connect to the host or
-independently repeat the snapshot. Accepted as the required maintainer-supplied evidence for the
-unchanged `20261202-invitation-code-hardening.sql`; the prior catalog-evidence merge blocker is met.
-This is preflight evidence, not proof that the migration has executed on demo.
-
-Runner wiring is verified in repo: `scripts/deploy.sh:118-120` exports/loads `.env.demo`, and
-`scripts/apply-migrations.sh:36` uses POSTGRES_USER for container psql. The supplied host value is
-`karmyq_prod`; compose's fallback `karmyq_user` does not describe that execution role.
-
-Supplied results: ledger78/78 entries match branch, with only S148 pending; exactly one plpgsql
-`auth.generate_invitation_code(text,integer)` returns text, is not SECURITY DEFINER, and has legacy
-argument names `{user_name,year}` handled by DROP/CREATE. Function owner and table owner are
-`karmyq_prod`; effective ACL is default, with no function default-privilege rules, so recreation retains
-that baseline. No blocking dependents/overloads. One validated legacy `invitation_code_format` CHECK;
-`no_self_invitation` references different columns. Invitation row count is0, so E_ROWS passes and demo
-has no legacy invitation rows. Core gen_random_uuid is available. These observations support every
-migration guard, and abort-on-owner-mismatch remains selected (no mismatch in this snapshot).
-
-Incidental live RLS-off state on `auth.user_invitations`, despite ledgered009 enabling it, is captured
-as **BUG-112** in docs/BUGS.md. Cause/broader impact remain UNVERIFIED, pre-existing relative to S148
-deployment, out of scope; no RLS repair or live investigation was performed. Do not use superuser
-results as evidence of RLS isolation.
-
-## Confirmed-membership sign-in follow-up
-
-The smaller review finding at invite/[code].tsx:367 is confirmed: the shared sign-in link returned a
-confirmed admission to a code that can now be consumed. This checkpoint uses plain `/login` after
-confirmed admission or D1 success, whose existing safe default is dashboard. Unconfirmed recovery
-keeps the encoded invitation return. No redirect allowlist expansion, receipt persistence, registration
-or acceptance retry is added. Two real rendered cases RED (2failed34passed), then refresh/invite/login
-files75/75 coldGREEN; frontend tsc exit0 on533640d7 plus this exact staged change. Canonical frontend
-CONTEXT, guide, spec and generated guide reflect the clarification. Scoped simplify/code/security
-review found no further issue; full normal pre-commit and pre-push gates govern publication, with
-actual final SHA/commands/cache in PR Validation.
-
-Reconciled older checklist: expired-demo fix533640d7 is pushed; maintainer dispositions660-664
-false-positive and665-675 used-in-tests are already recorded (no agent dismissals). At the initial
-533640d7 status read, some hosted jobs were running and CodeQL/Code Scanning Gate showed failure;
-that is not a successful updated-head pipeline. The supplied catalog condition is now met. Remaining:
-complete hosted checks/reviewer readiness, maintainer version allocation, serialized merge slot and
-deploy authorization. Next Claude chat: start gitstatus, read handoff, reuse agent/codex/next-product;
-review final PR345 head and job graph read-only, without edits, merge or deploy.
-
-## Maintainer release decision — v11.121.0 / BUG-113 (2026-12-03)
-
-The maintainer explicitly allocated **v11.121.0 before the admin merge** and chose **defer**, not fix,
-for the member-state sign-in gap. Captured as **BUG-113, low severity**, with the proposed href change
-and required future regression. No application code or test was changed for the deferred issue.
-The confirmed-acceptance refresh-state fix at af70d13e remains; the reconciled `member` state still
-returns to the invitation when `confirmed` is null. This is an accepted known limitation of PR #345.
-
-Starting tree was clean at **af70d13e1c73905f1c21f948445c0416c4dfdaa4**, branch
-`agent/codex/next-product`. Version metadata was edited directly in exactly `package.json:3`,
-`package-lock.json:3` and `package-lock.json:9`. No npm install or lockfile regeneration was run.
-Parsed before/after JSON comparison proves every other package and lockfile value unchanged;
-raw diff is one package version line and two root lockfile version lines. The Sprint148 spec now
-records the allocation. Scoped simplify/code/security review found no change to dependency resolution,
-auth, schema or runtime behavior. Normal repository pre-commit and pre-push gates govern this commit;
-PR Validation records the actual tested SHA, command, cache and outcome. Earlier hosted results apply
-to af70d13e, not automatically to the version commit.
-
-**Handoff to Claude — explicit maintainer instruction:** verify GitHub checks pass on the new commit
-and `refs/pull/345/head` has **0 open alerts**. Once those conditions hold, Claude is authorized by
-the maintainer to run exactly `gh pr merge 345 --squash --admin`. Codex is instructed **not to merge**
-and has not merged or deployed. This does not authorize a separate manual host/data operation.
-Follow canonical post-merge CI/deploy/health verification; only Claude marks the sprint complete.
-Catalog-evidence condition remains met by the supplied read-only snapshot; BUG-112 remains separate.
-
-Next-chat prompt for Claude: "Start git status -sb; read AGENTS/CLAUDE and CURRENT_HANDOFF; reuse
-agent/codex/next-product. Review PR345's new v11.121.0 commit and BUG-113 deferral, verify the complete
-hosted checks on that exact head and 0 open alerts for refs/pull/345/head. Then execute the maintainer's
-conditionally authorized gh pr merge 345 --squash --admin command and verify resulting CI/deploy health.
-Do not treat earlier-head green results as evidence for the version commit."
+The four CI fixes (`56f0cc09`, `8ee6d504`, `fff0e315`, `029ee77d`) came after Codex's round-4 review at `e78dc861`; offer the
+maintainer a scoped Codex look at them, but they are test-only."

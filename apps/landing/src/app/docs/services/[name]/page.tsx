@@ -3,6 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import Link from 'next/link';
 import MarkdownContent from '@/components/docs/MarkdownContent';
+import { methodColors } from '@/components/docs/methodColors';
 import servicesData from '@/data/docs/services.json';
 
 interface ServiceDoc {
@@ -29,14 +30,6 @@ export function generateStaticParams() {
   return servicesData.services.map((s) => ({ name: s.name }));
 }
 
-const methodColors: Record<string, string> = {
-  GET: 'bg-blue-100 text-blue-700',
-  POST: 'bg-green-100 text-green-700',
-  PUT: 'bg-yellow-100 text-yellow-700',
-  PATCH: 'bg-orange-100 text-orange-700',
-  DELETE: 'bg-red-100 text-red-700',
-};
-
 export default async function ServiceDocPage({ params }: { params: Promise<{ name: string }> }) {
   const { name } = await params;
   const service = servicesData.services.find((s) => s.name === name);
@@ -48,7 +41,7 @@ export default async function ServiceDocPage({ params }: { params: Promise<{ nam
     <div>
       <Link
         href="/docs/services"
-        className="text-sm text-karmyq-brown-500 hover:text-karmyq-green-600 transition-colors mb-4 inline-flex items-center gap-1"
+        className="text-sm text-karmyq-brown-700 hover:text-karmyq-green-600 transition-colors mb-4 inline-flex items-center gap-1"
       >
         <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
           <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
@@ -62,13 +55,13 @@ export default async function ServiceDocPage({ params }: { params: Promise<{ nam
 
       {/* Meta row */}
       <div className="flex flex-wrap gap-3 mb-6">
-        <span className="text-sm font-mono text-karmyq-brown-500 bg-karmyq-brown-50 px-3 py-1 rounded">
+        <span className="text-sm font-mono text-karmyq-brown-700 bg-karmyq-brown-50 px-3 py-1 rounded">
           Port {service.port}
         </span>
         <span className="text-sm px-3 py-1 rounded bg-karmyq-green-50 text-karmyq-green-700">
           {service.status}
         </span>
-        <span className="text-sm px-3 py-1 rounded bg-karmyq-brown-50 text-karmyq-brown-600">
+        <span className="text-sm px-3 py-1 rounded bg-karmyq-brown-50 text-karmyq-brown-700">
           {service.criticality}
         </span>
       </div>
@@ -77,19 +70,19 @@ export default async function ServiceDocPage({ params }: { params: Promise<{ nam
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
         <div className="card !p-4">
           <p className="text-2xl font-bold text-karmyq-green-600">{service.apis.length}</p>
-          <p className="text-xs text-karmyq-brown-500">API Endpoints</p>
+          <p className="text-xs text-karmyq-brown-700">API Endpoints</p>
         </div>
         <div className="card !p-4">
           <p className="text-2xl font-bold text-karmyq-green-600">{service.dependencies.length}</p>
-          <p className="text-xs text-karmyq-brown-500">Service Deps</p>
+          <p className="text-xs text-karmyq-brown-700">Service Deps</p>
         </div>
         <div className="card !p-4">
           <p className="text-2xl font-bold text-karmyq-green-600">{service.infrastructure.length}</p>
-          <p className="text-xs text-karmyq-brown-500">Infrastructure</p>
+          <p className="text-xs text-karmyq-brown-700">Infrastructure</p>
         </div>
         <div className="card !p-4">
           <p className="text-2xl font-bold text-karmyq-green-600">{service.databaseSchemas.length}</p>
-          <p className="text-xs text-karmyq-brown-500">DB Schemas</p>
+          <p className="text-xs text-karmyq-brown-700">DB Schemas</p>
         </div>
       </div>
 
@@ -100,13 +93,13 @@ export default async function ServiceDocPage({ params }: { params: Promise<{ nam
           <div className="space-y-2">
             {doc.endpoints.map((ep, i) => (
               <div key={i} className="flex items-start gap-3 p-3 bg-white rounded-lg border border-karmyq-brown-100">
-                <span className={`text-xs font-mono font-bold px-2 py-1 rounded ${methodColors[ep.method] || 'bg-gray-100 text-gray-700'}`}>
+                <span className={`text-xs font-mono font-bold px-2 py-1 rounded ${methodColors[ep.method] || 'bg-karmyq-brown-100 text-karmyq-brown-800'}`}>
                   {ep.method}
                 </span>
                 <div>
                   <code className="text-sm font-mono text-karmyq-brown-800">{ep.path}</code>
                   {ep.description && (
-                    <p className="text-xs text-karmyq-brown-500 mt-1">{ep.description}</p>
+                    <p className="text-xs text-karmyq-brown-700 mt-1">{ep.description}</p>
                   )}
                 </div>
               </div>
@@ -119,7 +112,7 @@ export default async function ServiceDocPage({ params }: { params: Promise<{ nam
       <div className="grid md:grid-cols-2 gap-6 mb-8">
         {service.infrastructure.length > 0 && (
           <div>
-            <h3 className="text-sm font-semibold uppercase tracking-wider text-karmyq-brown-500 mb-2">Infrastructure</h3>
+            <h3 className="text-sm font-semibold uppercase tracking-wider text-karmyq-brown-700 mb-2">Infrastructure</h3>
             <div className="flex flex-wrap gap-2">
               {service.infrastructure.map((i) => (
                 <span key={i} className="text-sm px-3 py-1 rounded-full bg-karmyq-teal-50 text-karmyq-teal-700">{i}</span>
@@ -129,7 +122,7 @@ export default async function ServiceDocPage({ params }: { params: Promise<{ nam
         )}
         {service.dependencies.length > 0 && (
           <div>
-            <h3 className="text-sm font-semibold uppercase tracking-wider text-karmyq-brown-500 mb-2">Service Dependencies</h3>
+            <h3 className="text-sm font-semibold uppercase tracking-wider text-karmyq-brown-700 mb-2">Service Dependencies</h3>
             <div className="flex flex-wrap gap-2">
               {service.dependencies.map((d) => (
                 <Link
@@ -150,7 +143,7 @@ export default async function ServiceDocPage({ params }: { params: Promise<{ nam
         <div className="grid md:grid-cols-2 gap-6 mb-8">
           {service.events.publishes.length > 0 && (
             <div>
-              <h3 className="text-sm font-semibold uppercase tracking-wider text-karmyq-brown-500 mb-2">Publishes Events</h3>
+              <h3 className="text-sm font-semibold uppercase tracking-wider text-karmyq-brown-700 mb-2">Publishes Events</h3>
               <div className="flex flex-wrap gap-2">
                 {service.events.publishes.map((e) => (
                   <span key={e} className="text-xs font-mono px-2 py-1 rounded bg-karmyq-orange-50 text-karmyq-orange-700">{e}</span>
@@ -160,10 +153,10 @@ export default async function ServiceDocPage({ params }: { params: Promise<{ nam
           )}
           {service.events.subscribes.length > 0 && (
             <div>
-              <h3 className="text-sm font-semibold uppercase tracking-wider text-karmyq-brown-500 mb-2">Subscribes To</h3>
+              <h3 className="text-sm font-semibold uppercase tracking-wider text-karmyq-brown-700 mb-2">Subscribes To</h3>
               <div className="flex flex-wrap gap-2">
                 {service.events.subscribes.map((e) => (
-                  <span key={e} className="text-xs font-mono px-2 py-1 rounded bg-karmyq-brown-50 text-karmyq-brown-600">{e}</span>
+                  <span key={e} className="text-xs font-mono px-2 py-1 rounded bg-karmyq-brown-50 text-karmyq-brown-700">{e}</span>
                 ))}
               </div>
             </div>

@@ -1,0 +1,162 @@
+[
+  {
+    "source": "docs/ARCHITECTURE.md",
+    "target": "https://github.com/ravichavali/karmyq/blob/master/ENVIRONMENT_VARIABLES.md"
+  },
+  {
+    "source": "docs/ARCHITECTURE.md",
+    "target": "https://github.com/ravichavali/karmyq/blob/master/MULTI_TENANT_GUIDE.md"
+  },
+  {
+    "source": "docs/ARCHITECTURE.md",
+    "target": "https://github.com/ravichavali/karmyq/blob/master/development/creating-a-service.md"
+  },
+  {
+    "source": "docs/ARCHITECTURE.md",
+    "target": "https://github.com/ravichavali/karmyq/blob/master/development/workflow.md"
+  },
+  {
+    "source": "docs/ARCHITECTURE.md",
+    "target": "https://github.com/ravichavali/karmyq/blob/master/docs/DATA_MODEL.md"
+  },
+  {
+    "source": "docs/ARCHITECTURE.md",
+    "target": "https://github.com/ravichavali/karmyq/blob/master/guides/EPHEMERAL_DATA_GUIDE.md"
+  },
+  {
+    "source": "docs/ARCHITECTURE.md",
+    "target": "https://github.com/ravichavali/karmyq/blob/master/operations/ci-cd.md"
+  },
+  {
+    "source": "docs/ARCHITECTURE.md",
+    "target": "https://github.com/ravichavali/karmyq/blob/master/operations/logging-and-monitoring.md"
+  },
+  {
+    "source": "docs/ARCHITECTURE.md",
+    "target": "https://github.com/ravichavali/karmyq/blob/master/requirements/functional/FR-001-authentication.md"
+  },
+  {
+    "source": "docs/ARCHITECTURE.md",
+    "target": "https://github.com/ravichavali/karmyq/blob/master/requirements/functional/FR-002-communities.md"
+  },
+  {
+    "source": "docs/ARCHITECTURE.md",
+    "target": "https://github.com/ravichavali/karmyq/blob/master/requirements/technical/TR-001-microservices.md"
+  },
+  {
+    "source": "docs/ARCHITECTURE.md",
+    "target": "https://github.com/ravichavali/karmyq/blob/master/requirements/technical/TR-002-multi-tenancy.md"
+  },
+  {
+    "source": "docs/ARCHITECTURE.md",
+    "target": "https://github.com/ravichavali/karmyq/blob/master/requirements/technical/TR-003-events.md"
+  },
+  {
+    "source": "docs/ARCHITECTURE.md",
+    "target": "https://github.com/ravichavali/karmyq/blob/master/requirements/technical/TR-004-rls.md"
+  },
+  {
+    "source": "docs/ARCHITECTURE.md",
+    "target": "https://github.com/ravichavali/karmyq/blob/master/requirements/technical/TR-005-realtime.md"
+  },
+  {
+    "source": "docs/adr/ADR-023-infrastructure-standardization.md",
+    "target": "https://github.com/ravichavali/karmyq/blob/master/docs/DEVELOPMENT_PROCESS.md"
+  },
+  {
+    "source": "docs/adr/ADR-023-infrastructure-standardization.md",
+    "target": "https://github.com/ravichavali/karmyq/blob/master/docs/DEVELOPMENT_ROADMAP.md"
+  },
+  {
+    "source": "docs/adr/ADR-027-docker-image-optimization-deferred.md",
+    "target": "https://github.com/ravichavali/karmyq/blob/master/docs/operations/SELF_HOSTED_REGISTRY.md"
+  },
+  {
+    "source": "docs/adr/ADR-029-tdd-test-framework.md",
+    "target": "https://github.com/ravichavali/karmyq/blob/master/CLAUDE.md"
+  },
+  {
+    "source": "docs/adr/ADR-032-server-driven-ui-dynamic-schemas.md",
+    "target": "https://github.com/ravichavali/karmyq/blob/master/docs/CLAUDE.md"
+  },
+  {
+    "source": "docs/adr/ADR-032-server-driven-ui-dynamic-schemas.md",
+    "target": "https://github.com/ravichavali/karmyq/blob/master/docs/adr/ADR-001-postgresql-schemas.md"
+  },
+  {
+    "source": "docs/adr/ADR-062-community-identity-idempotent-creation.md",
+    "target": "https://github.com/ravichavali/karmyq/blob/master/docs/adr/ADR-001-postgresql-schemas.md"
+  },
+  {
+    "source": "docs/adr/ADR-066-unified-feed-model.md",
+    "target": "https://github.com/ravichavali/karmyq/blob/master/docs/adr/ADR-031-feed-scoring.md"
+  },
+  {
+    "source": "docs/adr/ADR-085-invited-arrival-and-edge-lifecycle.md",
+    "target": "https://github.com/ravichavali/karmyq/blob/master/docs/adr/ADR-070-trust-edge-decay.md"
+  },
+  {
+    "source": "docs/adr/ADR-098-trusted-proxy-and-rate-limit-keys.md",
+    "target": "https://github.com/ravichavali/karmyq/blob/master/docs/adr/ADR-074-api-response-contract.md"
+  },
+  {
+    "source": "services/request-service/CONTEXT.md",
+    "target": "https://github.com/ravichavali/karmyq/blob/master/docs/architecture/ARCHITECTURE.md"
+  },
+  {
+    "source": "services/request-service/CONTEXT.md",
+    "target": "https://github.com/ravichavali/karmyq/blob/master/docs/development/AGENT_DRIVEN_DEVELOPMENT.md"
+  },
+  {
+    "source": "services/request-service/CONTEXT.md",
+    "target": "https://github.com/ravichavali/karmyq/blob/master/docs/development/CONTEXT_AUDIT.md"
+  },
+  {
+    "source": "services/request-service/CONTEXT.md",
+    "target": "https://github.com/ravichavali/karmyq/blob/master/docs/development/SERVICE_CONTEXT_TEMPLATE.md"
+  },
+  {
+    "source": "services/request-service/CONTEXT.md",
+    "target": "https://github.com/ravichavali/karmyq/blob/master/docs/gemini-architecture-review/events_architecture.md"
+  },
+  {
+    "source": "services/request-service/CONTEXT.md",
+    "target": "https://github.com/ravichavali/karmyq/blob/master/docs/gemini-architecture-review/gateway_design.md"
+  },
+  {
+    "source": "services/request-service/CONTEXT.md",
+    "target": "https://github.com/ravichavali/karmyq/blob/master/docs/gemini-architecture-review/roadmap.md"
+  },
+  {
+    "source": "services/request-service/CONTEXT.md",
+    "target": "https://github.com/ravichavali/karmyq/blob/master/docs/testing/LOCAL_TESTING.md"
+  },
+  {
+    "source": "services/request-service/CONTEXT.md",
+    "target": "https://github.com/ravichavali/karmyq/blob/master/docs/testing/V8_TESTING_GUIDE.md"
+  },
+  {
+    "source": "services/request-service/CONTEXT.md",
+    "target": "https://github.com/ravichavali/karmyq/blob/master/services/request-service/apps/frontend/src/pages/admin/schemas/%5Bid%5D/edit.tsx"
+  },
+  {
+    "source": "services/request-service/CONTEXT.md",
+    "target": "https://github.com/ravichavali/karmyq/blob/master/services/request-service/apps/frontend/src/pages/admin/schemas/%5Bid%5D/versions.tsx"
+  },
+  {
+    "source": "services/request-service/CONTEXT.md",
+    "target": "https://github.com/ravichavali/karmyq/blob/master/services/request-service/apps/frontend/src/pages/admin/schemas/index.tsx"
+  },
+  {
+    "source": "services/request-service/CONTEXT.md",
+    "target": "https://github.com/ravichavali/karmyq/blob/master/services/request-service/apps/frontend/src/pages/admin/schemas/new.tsx"
+  },
+  {
+    "source": "services/request-service/CONTEXT.md",
+    "target": "https://github.com/ravichavali/karmyq/blob/master/tests/integration/request-service.test.ts"
+  },
+  {
+    "source": "services/social-graph-service/CONTEXT.md",
+    "target": "https://github.com/ravichavali/karmyq/blob/master/docs/features/SOCIAL_GRAPH_TRUST_PATHS.md"
+  }
+]

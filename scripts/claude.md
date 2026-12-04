@@ -9,6 +9,7 @@ script — prefer those**, since they carry the right arguments and working dire
 |---|---|---|
 | `npm test` → `posttest` | `promote-tdd-tests.js` | Moves passing `tests/tdd/*` into `regression/` — **`services/*` and `apps/*` only**, not root `tests/`. ⚠️ Wired as `posttest`, but `ignore-scripts=true` stopped it running on npm 10.8.2 (see `git-hooks/` below); run it by hand |
 | `npm run feedback:check` | `feedback-loop.js` | Advisory docs to-do list for the staged diff |
+| `npm run docs:readability` | `readability-check.js` | Warn-only writing check (sentences over 25 words, unexplained acronyms) for `docs/adr/*` plain sections, `docs/concepts/*` and `docs/guides/*`; takes files or directories (a directory is expanded), prints how many files it checked and says "nothing checked" rather than "no findings" when no path matched; always exits 0; `feedback-loop.js` shows its findings. Sibling `adr-trim-audit.js --before <sha> <file>` lists decision identifiers a trimmed ADR lost (always exits 0) |
 | `npm run analyze:services` | `analyze-services.js` | Regenerates the dependency graph + impact analysis |
 | `npm run context:generate` | `generate-service-context.js` | Generates a service's `CONTEXT.md` |
 | `npm run health:check` | `health-check.sh` | Health of every production service in the registry |
@@ -51,9 +52,19 @@ or finding output is evaluated. A critical finding cannot be exempted. Retry una
 remove an unmatched exemption only after a valid report establishes that it no longer matches.
 `tests/regression/sprint-128-audit-response-contract.test.ts` covers the boundary and actual CLI.
 
-`generate-docs.ts` (build-time landing-docs generator — the landing prebuild runs it, which is why
-`npm test` can leave `apps/landing/src/data/docs/` dirty; revert timestamp/HEAD-sha churn before
-committing) · `update-service-tdd-docs.js` · `add-tdd-scripts.js` ·
+`generate-docs.ts` (build-time landing-docs generator — the landing `build` runs it, so `npm test` can leave
+`apps/landing/src/data/docs/` dirty whenever Turbo re-runs `karmyq-landing#build`; revert timestamp/HEAD-sha
+churn before committing. `KARMYQ_DOCS_OUT_DIR` redirects its output; only the landing `docs-generation` test
+sets it, to a scratch directory. Generation deletes its output directory first, so `resolveOutDir` refuses any
+override that is not an existing directory strictly inside the OS temp directory and clear of the checkout) ·
+`readability-check.js` (warn-only: sentences over 25 words and unexplained acronyms in ADR plain sections, concepts and guides; always exits 0) · `adr-trim-audit.js`
+(`--before <sha> <file>`; advisory: lists decision identifiers a trimmed ADR lost, ADR-107 decision 4) ·
+`lib/deploy-rollback-point.sh` (sourced by `deploy.sh`, BUG-114: `read_rollback_point` takes the commit CI
+recorded in `~/.karmyq-deploy-rollback-point` before its reset (the host's HEAD then: the last commit checked out, which may be a deploy that failed), or else the current HEAD, and exports it as
+`DEPLOY_ROLLBACK_POINT`, which `deploy.sh` logs as `Rollback point: <sha>`; **no automatic rollback runs**, to
+restore, revert the merge on master through a PR. ⚠️ Manual edge: a manual `deploy.sh` run that crosses this
+change has the old script re-exec the new one without the exported value, so the new one reports HEAD as the
+rollback point and finds no state file) · `update-service-tdd-docs.js` · `add-tdd-scripts.js` ·
 `check-storage.sh` · `clean-docker-logs.sh` · `setup-log-rotation.sh` · `start-dev-services.sh` ·
 `test-all.{sh,bat}` / `test-local.{sh,bat}`.
 

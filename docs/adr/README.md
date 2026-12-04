@@ -8,12 +8,24 @@ An Architecture Decision Record (ADR) captures an important architectural decisi
 
 ## Format
 
-Each ADR follows this structure:
-- **Status**: Proposed → Accepted → Implemented | Superseded | Deprecated
-- **Context**: What is the issue we're trying to solve?
-- **Decision**: What is the change we're proposing/doing?
-- **Consequences**: What becomes easier or harder as a result?
-- **Alternatives Considered**: What other options did we evaluate?
+Each ADR is plain words first, builders second ([ADR-107](ADR-107-plain-language-decision-records.md);
+start from [`template.md`](template.md)). A record is one `# ADR-NNN: Title` heading, the metadata lines
+(**Status**: Proposed → Accepted → Implemented | Superseded | Deprecated), then exactly two `##` sections, in this order:
+
+1. **`## In plain words`**: what we decided, why it matters to people, what it means for the reader, and whether it
+   still holds. Prose or a short list; no headings, code or tables. Aim for 100 to 250 words (hard cap 300). It never
+   says a change is in place unless the Status is Implemented.
+2. **`## For builders`**: every technical section nests here at `###` or deeper: Context, Decision (numbered),
+   Consequences, Alternatives considered, References, amendments.
+
+**Writing rule** (ADR-107 decision 3): short sentences (flag anything over 25 words), everyday words, define a term at
+first use, no unexplained acronym, speak to the reader. `node scripts/readability-check.js` warns; it never blocks.
+
+**Trim rule** (ADR-107 decision 4): converting an older record keeps every decision and its number, every constraint,
+amendment and rejected alternative, and the status. It cuts repetition, logs, CI-run lists and SQL that lives in
+migrations, and links the full earlier text by commit. A trim never changes a decision. Check one with
+`node scripts/adr-trim-audit.js --before <sha> <file>` (advisory). A blocking format gate covers record 107 and up and
+every record on its `CONVERTED` list.
 
 ## Status Lifecycle
 
@@ -30,6 +42,7 @@ When code implementing an ADR is deployed, update the status from `Accepted` →
 ## Index
 
 ### Core Architecture
+- [ADR-107: Plain-Language Decision Records](ADR-107-plain-language-decision-records.md) — Accepted
 - [ADR-105: Platform Admin Is a Granted Role, Separate from Community Admin](ADR-105-platform-admin-role.md) — Implemented
 - [ADR-103: Listings Trust the Authenticated Caller, "All" Is an Explicit Status, and a Security Fix Must Not Switch On Dormant Simulation](ADR-103-authenticated-listings-and-simulation-containment.md) — Proposed
 - [ADR-102: Authorization Re-derives the Role from Live Membership](ADR-102-live-membership-authorization.md) — Implemented (Sprint 147 amendment: invitation generation reads locked live membership, BUG-109)
@@ -124,8 +137,8 @@ When code implementing an ADR is deployed, update the status from `Accepted` →
 - [ADR-078: Community Connection Reconciliation from `request_communities`](ADR-078-community-connection-reconciliation.md) — **Accepted**
 - [ADR-079: Karmyq Visual Design System v2 (finish the warm system + harden it into tokens)](ADR-079-visual-design-system-v2.md) — **Implemented**
 - [ADR-080: Retain Geocoding Cache as External API Policy Boundary](ADR-080-geocoding-cache-policy-boundary.md) — **Implemented**
-- [ADR-081: Belonging Graph System — One Engine, One Language, One Explorer](ADR-081-belonging-graph-system.md) — **Proposed**
-- [ADR-082: Reputation Disclosure Boundary](ADR-082-reputation-disclosure-boundary.md) — **Accepted** (amended Sprint 129: a denied community-trust aggregate is `200 { data: null }`, identical across causes)
+- [ADR-081: Belonging Graph System — One Engine, One Language, One Explorer](ADR-081-belonging-graph-system.md) — **Implemented**
+- [ADR-082: Reputation Disclosure Boundary](ADR-082-reputation-disclosure-boundary.md) — **Implemented** (amended Sprint 129: a denied community-trust aggregate is `200 { data: null }`, identical across causes)
 - [ADR-083: Contextual Belonging Graph Rendering (Earned Structure)](ADR-083-contextual-belonging-graph-rendering.md) — **Accepted**
 - [ADR-084: Context-Bound Connection Visibility](ADR-084-context-bound-connection-visibility.md) — **Accepted** (amended Sprint 117: curated historical floor + API verification; amended Sprint 129: opacity binds the response, not the log)
 - [ADR-085: Invited Arrival & the Edge Lifecycle](ADR-085-invited-arrival-and-edge-lifecycle.md) — **Implemented**
@@ -146,7 +159,7 @@ When code implementing an ADR is deployed, update the status from `Accepted` →
 ## Creating a New ADR
 
 1. Copy `template.md` to a new file: `ADR-XXX-short-title.md`
-2. Fill in all sections
+2. Fill in all sections; the `## In plain words` section comes first (see Format)
 3. Set status to `Proposed` or `Accepted`
 4. **Update this README index** (add entry under the right category with status)
 5. Submit for review

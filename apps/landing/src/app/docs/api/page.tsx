@@ -1,13 +1,6 @@
 import Link from 'next/link';
 import apiData from '@/data/docs/api.json';
-
-const methodColors: Record<string, string> = {
-  GET: 'bg-blue-100 text-blue-700',
-  POST: 'bg-green-100 text-green-700',
-  PUT: 'bg-yellow-100 text-yellow-700',
-  PATCH: 'bg-orange-100 text-orange-700',
-  DELETE: 'bg-red-100 text-red-700',
-};
+import { methodColors } from '@/components/docs/methodColors';
 
 export default function ApiReferencePage() {
   const totalEndpoints = apiData.groups.reduce((sum, g) => sum + g.endpoints.length, 0);
@@ -30,9 +23,9 @@ export default function ApiReferencePage() {
                 {group.service.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())}
               </Link>
               {group.port && (
-                <span className="text-xs font-mono text-karmyq-brown-400">:{group.port}</span>
+                <span className="text-xs font-mono text-karmyq-brown-700">:{group.port}</span>
               )}
-              <span className="text-xs text-karmyq-brown-400">
+              <span className="text-xs text-karmyq-brown-700">
                 {group.endpoints.length} endpoint{group.endpoints.length !== 1 ? 's' : ''}
               </span>
             </div>
@@ -44,7 +37,7 @@ export default function ApiReferencePage() {
                 >
                   <span
                     className={`text-xs font-mono font-bold px-2 py-1 rounded shrink-0 ${
-                      methodColors[ep.method] || 'bg-gray-100 text-gray-700'
+                      methodColors[ep.method] || 'bg-karmyq-brown-100 text-karmyq-brown-800'
                     }`}
                   >
                     {ep.method}
@@ -54,7 +47,7 @@ export default function ApiReferencePage() {
                       {ep.path}
                     </code>
                     {ep.description && (
-                      <p className="text-xs text-karmyq-brown-500 mt-1">{ep.description}</p>
+                      <p className="text-xs text-karmyq-brown-700 mt-1">{ep.description}</p>
                     )}
                   </div>
                 </div>

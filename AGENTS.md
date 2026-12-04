@@ -52,7 +52,8 @@ read by Claude Code only; other agents ignore it.
   green; unit + regression MUST pass before push.
 - **Docs feedback loop:** every behavior change updates `CONTEXT.md`, `registry.json`, an ADR if
   architectural, and the `apps/landing/` docs (see `CLAUDE.md` → Pre-Merge Checklist, "Landing
-  docs authoring").
+  docs authoring"). New ADRs start from `docs/adr/template.md`: `## In plain words` first (gated,
+  [ADR-107](docs/adr/ADR-107-plain-language-decision-records.md)).
 - **Quality gates before merge:** tests, `/simplify`, `/code-review`, `/security-review` —
   effort calibrated to diff size (see `CLAUDE.md` Pre-Merge Checklist).
 - **Verify before you assert:** every factual claim about the repo in a spec/plan/handoff is read

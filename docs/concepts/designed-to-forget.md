@@ -49,7 +49,7 @@ Forgetting is a feature, not a bug. It means:
 - **Your past asks don't follow you forever.** A hard month you went through is not a permanent record.
 - **Trust stays truthful.** Scores reflect living relationships, not stale history.
 - **The platform earns its promises.** "Designed to forget" is something you can *see* and *verify* —
-  read exactly what's kept and what's let go on the [What Karmyq Remembers](/about/memory) page.
+  read exactly what's kept and what's let go on the [What Karmyq Remembers](https://karmyq.com/about/memory) page.
 
 A community you can trust is one that knows how to forget.
 

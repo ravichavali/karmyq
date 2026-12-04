@@ -1459,7 +1459,7 @@ mid-sentence on the landing docs site.
 - **Scope:** found by the Sprint 131 D4 final whole-branch review (PR #267), which counted 22 of 186 endpoint
   descriptions across 6 services truncated the same way.
 - **Not caused by D4:** it is pre-existing and systemic. The landing build regenerates from source (the
-  `apps/landing` prebuild), so the deployed pages show the truncation too.
+  `apps/landing` build), so the deployed pages show the truncation too.
 - **Suggested fix:** join the first paragraph (every line up to the first blank line) instead of taking one line.
 - **Severity:** low (docs accuracy only).
 
@@ -1485,11 +1485,13 @@ Found during the prepush-test-runner PR's `/code-review`; not fixed there (out o
 
 ---
 
-## BUG-054 · [2026-09-27] · open
+## BUG-054 · [2026-09-27] · fixed on `agent/claude/sprint-149-planning` (Sprint 149 PR A), pending deploy proof
 
 Landing docs are never regenerated in CI or on deploy. `.npmrc` `ignore-scripts=true` (ADR-061) also suppresses npm pre/post lifecycle scripts, so `apps/landing`'s `prebuild` (`generate-docs`) never runs under `npm run build` (`ci.yml:249`, `scripts/deploy.sh:176`). karmyq.org/docs shows commitSha `8777c5dd` (2026-08-07), read from the tracked `build.json`, so docs content is only as fresh as the last committed regeneration. Found in Sprint 131 D7.
 
 This is the same `ignore-scripts` mechanism as BUG-053, which covers `posttest` and the TDD promoter. BUG-054 is the `prebuild` case. For BUG-053: in D7, running the promoter by hand found 5 unrelated green `tdd/` files (auth S129 ×2, reputation S125, request S125 ×2), and they were left unpromoted.
+
+**Fix (Sprint 149 PR A):** the landing `build` script is now `npm run generate-docs && next build --webpack` and `prebuild` is deleted; `generate-docs` calls the installed `tsx` (no `npx`). CI `build-landing` fails unless the built `build.json` `commitSha` equals HEAD. **Deploy proof to collect after the merge deploy** (it cannot be proven before): the deploy log's step 7 shows "Generating concepts from ADRs...", and the karmyq.org BuildStamp shows the merge SHA. Final FIXED status is written post-merge.
 
 ---
 
@@ -3035,7 +3037,7 @@ and Deploy to Demo (14/14 successful jobs).
 
 ---
 
-## BUG-111 · [2026-12-01] · fixed · pending deploy
+## BUG-111 · [2026-12-01] · fixed and deployed (Sprint 148, v11.121.0)
 
 **A member whose name has no ASCII letters or digits can never generate an invitation code.** Found in the Sprint 147
 `/code-review`, confirmed against source. `auth.generate_invitation_code` builds the name segment with
@@ -3045,24 +3047,61 @@ name such as `李明` or `—` yields `KARMYQ--2026-XXXX`. The `invitation_code_
 `POST /invitations/generate` answers an opaque 500 `INTERNAL_ERROR` every time. The pre-Sprint-147 handler failed
 the same way. Sprint 147 did not change it.
 
-**Fixed in Sprint 148 (unreleased):** `20261202-invitation-code-hardening.sql` uses `MEMBER` when the
+**Fixed in Sprint 148:** `20261202-invitation-code-hardening.sql` uses `MEMBER` when the
 ASCII-stripped segment is empty (including NULL), and a full uppercase UUID-v4 suffix. Its CHECK
 keeps issued four-character links valid, without rewriting history. Root SQL tests cover ASCII,
 mixed-script, non-Latin, emoji-only, empty and NULL names plus catalog drift rollback. The actual
 generation/preview/acceptance roundtrip for a non-Latin inviter and legacy links is covered in
-`tests/integration/sprint-148-invitation-codes.integration.test.ts`. Version/merge/deploy remain pending
-maintainer allocation and authorization; older deployments remain affected until migration runs.
+`tests/integration/sprint-148-invitation-codes.integration.test.ts`.
+
+**Deployed (2026-12-03, v11.121.0).** [PR #345](https://github.com/ravichavali/karmyq/pull/345) merged as
+`89f3595d`. [CI/CD run 47163456584](https://github.com/ravichavali/karmyq/actions/runs/47163456584), attempt 2,
+concluded success with all 14 jobs successful, including Deploy to Demo and its nine-service health sweep.
+The deploy log reports `20261202-invitation-code-hardening.sql applied successfully` (1 migration). An
+external preview probe of an unknown code returned the new 400 `INVITATION_UNAVAILABLE` envelope. No
+authenticated generation was run against the demo, so the non-Latin roundtrip is proven by the root
+integration test, not live.
 
 ---
 
-## BUG-112 · [2026-12-03] · open
+## BUG-112 · [2026-12-03] · open · triaged 2026-12-03 · low severity
 
 Maintainer-authorized read-only demo catalog snapshot, supplied by Claude: RLS is off for
 `auth.user_invitations` on live database `karmyq_prod` at master `d00212f8`, although
 `009_social_graph.sql` enables it and is in the live migration ledger. The snapshot's migration
-role is superuser `karmyq_prod`. Cause and broader service impact are UNVERIFIED; this mismatch
-predates Sprint 148 deployment and is out of scope for its invitation-code migration. Capture only;
-no live RLS change, investigation or repair was performed by Codex.
+role is superuser `karmyq_prod`. This mismatch predates Sprint 148 deployment and is out of scope for
+its invitation-code migration.
+
+**Triage (2026-12-03, Claude, maintainer-authorized).** The live facts come from one read-only, rolled-back
+catalog query as `karmyq_prod`; no row data was read and nothing was changed.
+
+- **Scope: exactly the three tables migration 009 creates.** `init.sql` enables RLS on 24 tables; live has it
+  on 21. The three missing are `auth.user_invitations`, `auth.social_distances` and `auth.inviter_stats`, and
+  none of them has any policy live. No live table has policies with RLS off.
+- **Likely cause (inferred, consistent with every observation; there are no logs from the time).** The
+  `init.sql` of 2026-02-13 (`a1eaa469`) created these tables and their indexes with no RLS. The migration
+  runner's first demo pass recorded `009_social_graph.sql` as applied at 2026-02-14 04:55:40. Its `run_psql`
+  then had no `ON_ERROR_STOP` (`git show a1eaa469:scripts/apply-migrations.sh`, lines 32-38), and 009 carries its own top-level
+  `BEGIN;`/`COMMIT;`. Its `CREATE INDEX idx_invitations_inviter` has no `IF NOT EXISTS`, so it would fail on
+  the existing index and abort the transaction. The file's own `COMMIT` then rolls the whole body back, and the
+  runner's ledger insert after it commits alone, as `docs/gotchas/migration-appliers-disagree-on-transaction-wrapping.md` describes.
+  Result: 009 is in the ledger, but its RLS and policies never applied.
+- **Impact today: none observable.** Every service session connects as `karmyq_prod`, which is superuser with
+  `bypassrls` (6 sessions from 5 client addresses), so RLS is enforced on no table for app traffic on the demo
+  ([gotcha](gotchas/database-roles-bypass-rls-so-rls-is-not-an-isolation-proof.md)). The invitation queries carry explicit
+  predicates: by code (`services/social-graph-service/src/index.ts:82`,
+  `src/services/invitationAcceptance.ts:87`) or by inviter/invitee plus community (`src/routes/invitations.ts:95`, `:111`).
+- **Latent trap.** Restoring 009's policies as written would break invitations under any role RLS applies to.
+  Preview runs with no user context, and `current_setting('app.current_user_id')` without `missing_ok` raises.
+  The select policy only shows invitations in communities the caller already belongs to, which hides an
+  invitee's own invitation from acceptance. `src/services/pathComputation.ts:362` reads the whole invitation graph.
+- **Wider risk, not checked.** Other migrations ledgered in the same 2026-02-14 first pass that carry their own
+  `BEGIN`/`COMMIT` could also be recorded but not applied. A schema-only diff of live against `init.sql`
+  would find any.
+
+**Recommendation (not done).** Do not enable RLS on live as a one-off. Decide these tables' policy design
+together with moving services off a superuser role, then repair through a migration. Add a live schema drift
+check so a ledgered-but-unapplied migration is caught.
 
 ---
 
@@ -3078,5 +3117,54 @@ confirmed-join wording does not cover this remaining state accurately.
 Proposed fix: `(confirmed || recovery === 'member') ? '/login' : signInHref`, plus a regression test
 for that state. This is recorded as a known low-severity limitation, not fixed or tested as resolved
 in this PR. The confirmed-acceptance refresh-state fix remains in place.
+
+---
+
+## BUG-114 · [2026-12-03] · fixed on `agent/claude/sprint-149-planning` (Sprint 149 PR A), pending deploy proof
+
+**CI deploys cannot roll back code.** The "Pre-deploy cleanup" step (`.github/workflows/ci.yml:448-449`) runs
+`git reset --hard origin/master` on the demo host before `scripts/deploy.sh:62` records `PREVIOUS_COMMIT`. So the
+rollback point is always the commit being deployed. The deploy log for `89f3595d` shows
+`Current commit: 89f3595d (rollback point)` at line 291 (CI/CD run 47163456584, attempt 2).
+`deploy.sh` has only one rollback, at `:157-161` on migration failure, and it checks out that same commit. A failed
+health check has no rollback path at all. `CLAUDE.md` ("rollback on failure") and `ci.yml:525` ("Auto-rollback
+capability") both claim auto-rollback.
+
+**Fix (Sprint 149 PR A):** the honest fix, not a new rollback. CI's "Pre-deploy cleanup" step writes the host's HEAD to
+`~/.karmyq-deploy-rollback-point` before `git fetch`/`reset`, and aborts the reset if it cannot; `scripts/lib/deploy-rollback-point.sh`
+`read_rollback_point` exports it as `DEPLOY_ROLLBACK_POINT` (surviving `deploy.sh`'s re-exec); `deploy.sh` logs
+`Rollback point: <sha>` (the commit the host was on before the run: the last commit checked out, which may be a deploy that failed). On migration failure `deploy.sh` no longer checks anything out and says no automatic rollback
+ran. `CLAUDE.md`, `ci.yml` and `docs/GITHUB_ACTIONS_SETUP.md` no longer claim auto-rollback. To restore, revert the
+merge on master through a PR. **Deploy proof to collect after the merge deploy:** the deploy log shows
+`Rollback point: <sha>` with the previous master commit (not the merge commit). Final FIXED status is written post-merge.
+
+---
+
+## BUG-115 · [2026-12-03] · fixed on `agent/claude/sprint-149-planning` (Sprint 149 PR A), pending deploy proof
+
+**Relative doc links 404 on the landing site.** ADRs, concept pages, guides, service `CONTEXT.md` and
+`docs/ARCHITECTURE.md` are written with GitHub-style relative links (`ADR-083-….md`, `../adr/…`,
+`../../services/…`). `MarkdownContent.tsx` (react-markdown, no link handling) rendered them as raw relative hrefs,
+so from `/docs/concepts/adr-063-…` the link resolved to `/docs/concepts/ADR-083-….md`, a 404. Counts before the fix
+(relative link targets in generated `content` fields): 178 in concepts/ADRs, 11 in guides, 38 in service docs.
+The bug predates Sprint 149; the plain-words sections made it visible because they must link the amending ADR.
+
+**Layer:** the generator, which knows the source path and the file system; the page is a dumb renderer. Fix:
+`rewriteDocLinks` + `buildDocRoutes` in `scripts/generate-docs.ts`, applied to every emitted markdown field (service
+docs, architecture, ADR `plain`/`builders`/`content`, concept pages, guides). Published targets map to site routes;
+everything else maps to a GitHub blob URL; code fences and spans are untouched. Test:
+`apps/landing/tests/regression/sprint-149-doc-links.test.ts` (unit rule + every real source through the real renderer: all ADRs, guides, concept pages, service CONTEXT files and ARCHITECTURE; an exact per-kind source count guards against a loop that silently iterates nothing).
+
+**Fix round 1.** Bare site-slug links (`[x](provider-mode)`, `(adr-043-three-score-model)`, 11 in the real sources) now map
+to `/docs/guides/<slug>` or `/docs/concepts/<slug>`.
+
+**Residual (not fixed by PR A):** 40 known dead links remain in the source docs (pre-existing authoring errors: targets
+that do not exist in the repo; ADR-029's link to `CLAUDE.md` is the 40th, dead because git tracks `claude.md` and
+GitHub paths are case-sensitive, which only Linux CI saw until the gate switched to git's tracked paths; the guide's `/about/memory` is now an absolute `https://karmyq.com/about/memory` link). They are
+inventoried in `apps/landing/tests/regression/fixtures/sprint-149-known-dead-doc-links.json`; the real-file test requires the
+dead set to equal that fixture exactly, so a new dead link fails and a fixed one forces its entry out.
+
+**Deploy proof to collect after the merge deploy:** the live karmyq.org/karmyq.com ADR-063 page's ADR-083 link
+resolves (200). Final FIXED status is written post-merge.
 
 ---

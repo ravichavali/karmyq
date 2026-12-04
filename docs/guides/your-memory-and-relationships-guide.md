@@ -43,7 +43,7 @@ Empty rows are hidden — if you have no fading bonds, you won't see an awkward 
 ## What's actually forgotten
 
 Curious what the platform keeps versus lets go? The
-[What Karmyq Remembers](/about/memory) page lays it out in plain language: completed-request text is
+[What Karmyq Remembers](https://karmyq.com/about/memory) page lays it out in plain language: completed-request text is
 anonymized about six months after the exchange **completed** (not after the request was last edited, so
 an old request you only just finished keeps its words for the full window), unanswered expired requests
 are deleted after a month, and messages are forgotten with their exchange. What's **always kept** is the aggregate — that you helped, your

@@ -11,7 +11,23 @@
 > contain. The canonical decayed trust metric, the privacy boundary, and uniform person-node sizing
 > from this ADR are preserved; only the one-universal-renderer choice changes.
 
-## Context
+## In plain words
+
+We decided two things about how Karmyq shows trust between people.
+
+First, we use one measure of trust everywhere. Trust fades when two people stop helping each other. Before this decision, a person's dot could look big because of old help, while their lines to others had already faded. The picture contradicted itself. Now every view uses the faded number.
+
+Second, we decided that all our network pictures should look and read the same way. We retired two of the three drawing tools and kept one. Every person is the same size, except you, so you can find yourself. Nobody looks more important than anyone else. You read trust from the lines and groups, not from dot size. We also added a view of how communities connect to each other.
+
+What it means for you: a dot's size never tells you how trusted someone is.
+
+Does it still hold? Partly. The one measure of trust and the equal-size dots still hold. The choice of one drawing style for every view was changed by [ADR-083](ADR-083-contextual-belonging-graph-rendering.md). That record decided that people's networks should use drawings that show only the connections we actually know about.
+
+## For builders
+
+> Trimmed in Sprint 149 for readability. Full earlier text: [ADR-063 at d800110c](https://github.com/ravichavali/karmyq/blob/d800110ce4f173b8eab0a150eed00ec63717fbe5/docs/adr/ADR-063-canonical-trust-metric-and-unified-graph.md)
+
+### Context
 
 Karmyq accumulated several trust-graph views that drifted apart on two axes:
 
@@ -33,7 +49,7 @@ Karmyq accumulated several trust-graph views that drifted apart on two axes:
    and two of them double-encoded it as node area, making large hubs dominate and
    structure (clusters, bridges) hard to see.
 
-## Decision
+### Decision
 
 **1. The canonical trust metric is decayed (`current_weight`), everywhere.**
 The node `trust_score` aggregate in the three ego functions now reads
@@ -63,7 +79,7 @@ drawn dashed in violet). This makes community lineage and cross-community trust
 legible for the first time. No schema changes were required — every input table
 already existed.
 
-## Consequences
+### Consequences
 
 - Node size is no longer a trust signal anywhere; users and docs must read trust
   from edges/clusters. This is a deliberate trade: structure-revealing over
@@ -75,7 +91,7 @@ already existed.
 - `community_trust_edges` is often sparse, so the depth view leans on fission
   lineage as the denser structural signal; that is expected.
 
-## Alternatives Considered
+### Alternatives Considered
 
 - **Keep per-view styling, only fix the metric.** Rejected — the inconsistent
   metric was the acute bug, but the divergent visuals were the chronic usability

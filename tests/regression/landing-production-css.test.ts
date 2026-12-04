@@ -158,12 +158,48 @@ describe('globals.css source ordering (both apps)', () => {
  * Google Fonts `@import url(...)` from both apps' CSS. No reference survives anywhere in the build,
  * and no web font loads. webpack keeps it. Both builds opt out with `--webpack` until font loading
  * moves off a CSS `@import`. The frontend has no built-CSS check in CI, so this pin is its guard.
+ *
+ * Sprint 149 (BUG-054): the landing `build` is now `npm run generate-docs && next build --webpack`,
+ * because `.npmrc` ignore-scripts=true skips a `prebuild`. So the pin judges the single `next build`
+ * SEGMENT of the script, not the whole string. It must never weaken to a substring match on the
+ * whole script: `echo next build --webpack` would then pass.
  */
+function nextBuildSegment(script: string): string | null {
+  const hits = script
+    .split('&&')
+    .map((part) => part.trim())
+    .filter((part) => part.startsWith('next build'));
+  return hits.length === 1 ? hits[0] : null;
+}
+
+function segmentHasWebpack(script: string): boolean {
+  const segment = nextBuildSegment(script);
+  return segment !== null && segment.split(/\s+/).includes('--webpack');
+}
+
 describe('next build bundler (both apps)', () => {
   it.each(['landing', 'frontend'])('%s builds with --webpack, which keeps the font @import', (app) => {
     const { build } = JSON.parse(read(`apps/${app}/package.json`)).scripts;
-    expect(build).toMatch(/^next build\b/);
-    expect(build.split(/\s+/)).toContain('--webpack');
+    const segment = nextBuildSegment(build);
+    expect(segment).not.toBeNull();
+    expect(segment).toContain('--webpack');
+    expect(segmentHasWebpack(build)).toBe(true);
+  });
+
+  it.each([
+    ['next build --webpack', true],
+    ['npm run generate-docs && next build --webpack', true],
+    ['next build', false],
+    ['npm run generate-docs && next build', false],
+    ['echo next build --webpack', false],
+  ])('segment check on fixture %j gives %s', (script, expected) => {
+    expect(segmentHasWebpack(script)).toBe(expected);
+  });
+
+  it('nextBuildSegment returns the segment, or null for none or several', () => {
+    expect(nextBuildSegment('npm run generate-docs && next build --webpack')).toBe('next build --webpack');
+    expect(nextBuildSegment('echo next build --webpack')).toBeNull();
+    expect(nextBuildSegment('next build && next build --webpack')).toBeNull();
   });
 });
 

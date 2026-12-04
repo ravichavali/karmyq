@@ -272,6 +272,10 @@
           "divider": true
         },
         {
+          "label": "Plain-Language Decision Records",
+          "href": "/docs/concepts/adr-107-plain-language-decision-records"
+        },
+        {
           "label": "Microservices Event-Driven Architecture",
           "href": "/docs/concepts/adr-004-microservices-event-driven"
         },

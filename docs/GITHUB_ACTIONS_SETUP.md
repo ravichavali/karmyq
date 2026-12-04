@@ -10,7 +10,7 @@ When you push to the `master` branch, GitHub Actions will automatically:
 3. ✅ SSH to karmyq.com
 4. ✅ Run `./scripts/deploy.sh` (which runs integration tests on production DB)
 5. ✅ Verify service health
-6. ✅ Auto-rollback if anything fails
+6. ✅ Record a rollback point before the deploy (no automatic rollback)
 
 ## Required GitHub Secrets
 
@@ -120,7 +120,8 @@ gh pr merge --squash
 ### On Failure
 - ❌ If tests fail in GitHub Actions → **No deployment attempted**
 - ❌ If SSH fails → **Deployment aborted**
-- ❌ If integration tests fail on server → **Auto-rollback to previous commit**
+- ❌ If a migration fails on server → **Deploy fails; no automatic rollback runs.** The log shows `Rollback point: <sha>` (the last commit checked out on the host before this run; it may be a deploy that failed); to restore, revert the merge on master through a PR (every master push redeploys)
+- ⚠️ Integration tests do not fail the deploy: CI deploys with `SKIP_TESTS=1`, and when they do run on the server a failure only warns ("deployment stands")
 - ❌ If health checks fail → **Marked as failed, but services may still be running**
 
 ## Deployment Timeline
@@ -208,7 +209,7 @@ SKIP_TESTS=1 ./scripts/deploy.sh
 
 ### Deployment Safety
 - ✅ Integration tests must pass before deployment
-- ✅ Auto-rollback on test failure
+- ✅ Rollback point recorded before the host is reset (BUG-114); restore by reverting the merge through a PR
 - ✅ Health checks verify deployment success
 - ✅ No manual intervention required
 

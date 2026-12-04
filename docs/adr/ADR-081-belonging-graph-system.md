@@ -19,7 +19,21 @@
 > canonical data model, the one-wrapper architecture, and uniform person-node sizing are preserved;
 > HEB is retained only for the fission group split.
 
-## Context
+## In plain words
+
+We decided that every picture of how people belong to Karmyq should work the same way. Before, the app had six network pictures. They used different drawing styles and different code. Three unused drawing tools were still bundled with the app. One "see the whole thing" link led nowhere.
+
+We built one shared network view that all of them use. We also built a full-page explorer, where you can zoom, search for a name and click a person to reveal their neighbors. Your profile now shows your network in a larger section of its own.
+
+What it means for you: you get one consistent network view, and the page the link promised now exists.
+
+Does it still hold? Partly. Two later records changed parts of it. [ADR-082](ADR-082-reputation-disclosure-boundary.md) replaced how the graph shows reputation. People's dots no longer carry trust numbers, and lines show a plain relationship state instead of raw weights. [ADR-083](ADR-083-contextual-belonging-graph-rendering.md) changed the idea of one drawing style for everything. It decided that people's networks should use drawings that only show known connections. The shared data model and the single wrapper still hold.
+
+## For builders
+
+> Trimmed in Sprint 149 for readability. Full earlier text: [ADR-081 at d800110c](https://github.com/ravichavali/karmyq/blob/d800110ce4f173b8eab0a150eed00ec63717fbe5/docs/adr/ADR-081-belonging-graph-system.md)
+
+### Context
 
 Karmyq's trust/belonging graphs are one of the platform's most important surfaces — the primary
 way the product tells a member's story: *who they are, which communities they belong to, and how
@@ -47,20 +61,18 @@ with six identifiable root causes making the experience feel patchy:
    belonging, that altitude is too low.
 
 The Sprint 110 reference study (`docs/design/sprint-110-belonging-graphs/references.md`) drew from
-Obsidian/Roam graph view (full-canvas first-class explorer), LinkedIn connection degrees (path as
-narrative), Are.na/Kumu (expand-on-click with collapse affordance), GitHub/Spotify Wrapped (personal
-data as identity), and D3 HEB galleries (tension, hover-highlight, transitions).
+Obsidian/Roam, LinkedIn connection degrees, Are.na/Kumu, GitHub/Spotify Wrapped and D3 HEB galleries.
 
 The Sprint 110 design spec (`docs/superpowers/specs/2026-06-22-sprint-110-belonging-graph-system-research-design.md`)
 proposed six design decisions (D1–D6). This ADR records the chosen version of each.
 
-## Decision
+### Decision
 
 **Adopt the Belonging Graph System: one D3 HEB engine, one client data model, one expandable
 full-page explorer at `/network`, with raised altitude on profile and a deliberate re-introduction
 of progressive expand scoped to the explorer.** Specifically:
 
-### D1 — One engine: D3 hierarchical edge bundling, polished
+#### D1 — One engine: D3 hierarchical edge bundling, polished
 
 Standardize **all** belonging views on the existing `TrustGraphHEB` engine. The inter-community
 "Communities" tab view (`CommunityDepthGraph`) is **folded into HEB**: communities become the
@@ -74,14 +86,14 @@ surface — and its `DepthNode`/`DepthLink` type split is the most severe data-m
 it into HEB reduces two idioms to one, eliminates the type split, and gives the Communities view the
 same interaction model (hover-highlight, node selection, decay fade) as every other graph view.
 
-### D2 — Remove the dead libraries
+#### D2 — Remove the dead libraries
 
 Drop `cytoscape`, `react-cytoscapejs`, `@types/cytoscape`, and `react-force-graph-2d` from
 `apps/frontend/package.json` and delete `src/types/react-cytoscapejs.d.ts`. D3 is the single graph
 dependency. (Verification: `rg "cytoscape|react-force-graph" apps/frontend/src --glob "!*.d.ts"`
 returns zero hits — no runtime imports.)
 
-### D3 — One client data model + one `<BelongingGraph mode>` wrapper
+#### D3 — One client data model + one `<BelongingGraph mode>` wrapper
 
 Collapse `NetworkGraph`, `TrustGraph`, `CommunityDepthGraph`, and the standalone `TrustGraphHEB`
 usages into a single `<BelongingGraph mode={…} />` component backed by a single canonical
@@ -100,7 +112,7 @@ Graph tab, fission tab, profile) moved to `<BelongingGraph>`. The canonical type
 `components/graphs/types.ts`; `DepthNode`/`DepthLink` normalization lives in
 `components/graphs/normalizeGraphData.ts` (pure), keeping `TrustGraphHEB` canonical-type-only.
 
-### D4 — A real, prominent full-page explorer at `/network`
+#### D4 — A real, prominent full-page explorer at `/network`
 
 Build the page the dead "View full →" link promises. Spec:
 
@@ -118,7 +130,7 @@ prevents two conflicting meanings of "community graph" (the S79 guard).
 
 Dashboard and profile widgets remain the compact static card; "View full →" becomes the invitation.
 
-### D5 — Reintroduce expand/explore deliberately
+#### D5 — Reintroduce expand/explore deliberately
 
 **Why S79 removed it**: Progressive expand caused layout instability on the 360px dashboard card.
 D3 HEB recomputes its entire `d3.cluster()` radial tree when nodes are added — on a small card
@@ -142,7 +154,7 @@ is unchanged. On the explorer:
 This answers the three failure modes S79 encountered: large-canvas context (not a card), smooth
 transitions (tween), bounded growth (cap + collapse).
 
-### D6 — Raise the altitude on profile
+#### D6 — Raise the altitude on profile
 
 The belonging graph on profile must not be a reused dashboard card. It becomes a distinct section
 with:
@@ -161,7 +173,7 @@ response the section already loads (via `onDataLoaded`) — no duplicate graph f
 `communityService.getMyCommunities(userId).length`; if that read fails, the section degrades to the
 graph-only sentence ("You're connected to N people.") rather than hiding.
 
-## Alternatives Considered
+### Alternatives Considered
 
 **A — Keep two idioms (`CommunityDepthGraph` as sanctioned exception)**
 
@@ -183,7 +195,7 @@ The dead `/network` link and two visual idioms are not causing user-facing failu
 maintainer explicitly named graphs as "the primary way Karmyq tells a member's story" and "more
 prominent and interactive" as the goal. The dead affordances actively underdeliver that goal.
 
-## Consequences
+### Consequences
 
 **Positive**:
 - One visual language across all belonging surfaces — the app reads as a single product.
@@ -205,7 +217,7 @@ prominent and interactive" as the goal. The dead affordances actively underdeliv
   a 400ms transition may still be perceptible on low-end devices. S111 should measure with
   `performance.mark` and cap graph size to 80 nodes before enabling expand.
 
-## Related ADRs
+### Related ADRs
 
 - **ADR-063**: Unified Trust Graph Visualisation — established D3 HEB as the canonical idiom.
 - **ADR-070**: Trust Relationship Memory & Decay — decay tiers drive edge opacity in TrustGraphHEB.

@@ -6,15 +6,53 @@
  * static export to consume.
  *
  * Usage: npx tsx scripts/generate-docs.ts
- * Called automatically via apps/landing prebuild script.
+ * Called by the apps/landing `build` script (npm run generate-docs && next build);
+ * a `prebuild` never runs because .npmrc ignore-scripts=true (BUG-054).
  */
 
 import * as fs from 'fs';
+import * as os from 'os';
 import * as path from 'path';
 import { execSync } from 'child_process';
 
 const ROOT = path.resolve(__dirname, '..');
-const OUT_DIR = path.join(ROOT, 'apps', 'landing', 'src', 'data', 'docs');
+const DEFAULT_OUT_DIR = path.join(ROOT, 'apps', 'landing', 'src', 'data', 'docs');
+
+const isStrictlyInside = (parent: string, child: string): boolean => {
+  const rel = path.relative(parent, child);
+  return rel !== '' && !rel.startsWith('..') && !path.isAbsolute(rel);
+};
+
+/**
+ * The output directory. KARMYQ_DOCS_OUT_DIR lets a test generate into a scratch directory instead of the
+ * tracked copy (build.json carries a wall-clock generatedAt, so every run there dirties the tree); the build
+ * and deploy never set it. main() deletes the output directory recursively, so an override is accepted only
+ * when it is an existing directory strictly inside the OS temp directory, compared by real path, and neither
+ * holds nor sits inside this checkout. Anything else throws before a file is touched (PR #347 review).
+ */
+export function resolveOutDir(override: string | undefined): string {
+  if (!override) return DEFAULT_OUT_DIR;
+  const refuse = (why: string): never => {
+    throw new Error(`KARMYQ_DOCS_OUT_DIR=${override} refused: ${why}`);
+  };
+  let real = '';
+  try {
+    real = fs.realpathSync.native(path.resolve(override));
+  } catch {
+    refuse('it does not exist');
+  }
+  if (!fs.statSync(real).isDirectory()) refuse('it is not a directory');
+  if (!isStrictlyInside(fs.realpathSync.native(os.tmpdir()), real)) {
+    refuse('only a directory inside the OS temp directory is accepted, because generation deletes it first');
+  }
+  const root = fs.realpathSync.native(ROOT);
+  if (real === root || isStrictlyInside(real, root) || isStrictlyInside(root, real)) {
+    refuse('it overlaps the repository checkout');
+  }
+  return real;
+}
+
+const OUT_DIR = resolveOutDir(process.env.KARMYQ_DOCS_OUT_DIR);
 
 // ─── Helpers ──────────────────────────────────────────────────────────
 
@@ -35,11 +73,193 @@ function writeJson(filePath: string, data: unknown) {
   fs.writeFileSync(filePath, JSON.stringify(data, null, 2));
 }
 
+// ─── Relative doc links (BUG-115) ─────────────────────────────────────
+
+/**
+ * What the generator publishes. All names are basenames WITHOUT `.md`.
+ * `guides` maps a guide's file base to its nav slug; `services` holds service names whose
+ * `services/<name>/CONTEXT.md` gets a page.
+ */
+export interface DocRoutes {
+  adrs: Set<string>;
+  concepts: Set<string>;
+  guides: Record<string, string>;
+  services: Set<string>;
+}
+
+const GITHUB_BLOB = 'https://github.com/ravichavali/karmyq/blob/master/';
+
+/** Replace every character of fenced code blocks and inline code spans with a filler of equal length. */
+function maskCode(markdown: string): string {
+  const FILL = '\u0000';
+  const lines = markdown.split('\n');
+  let fence: { ch: string; len: number } | null = null;
+  const out = lines.map(line => {
+    const bare = line.replace(/\r$/, '');
+    if (fence) {
+      const close = /^ {0,3}(`{3,}|~{3,})\s*$/.exec(bare);
+      if (close && close[1][0] === fence.ch && close[1].length >= fence.len) fence = null;
+      return FILL.repeat(line.length);
+    }
+    const open = /^ {0,3}(`{3,}|~{3,})/.exec(bare);
+    if (open) {
+      fence = { ch: open[1][0], len: open[1].length };
+      return FILL.repeat(line.length);
+    }
+    return line.replace(/(`+)([\s\S]*?[^`])\1(?!`)/g, m => FILL.repeat(m.length));
+  });
+  return out.join('\n');
+}
+
+/** Per-routes lookup sets for bare-slug links, computed once per DocRoutes object. */
+const lookupSetsCache = new WeakMap<DocRoutes, { guideSlugs: Set<string>; adrSlugsLower: Set<string> }>();
+function lookupSets(routes: DocRoutes) {
+  let sets = lookupSetsCache.get(routes);
+  if (!sets) {
+    sets = {
+      guideSlugs: new Set(Object.values(routes.guides)),
+      adrSlugsLower: new Set(Array.from(routes.adrs).map(a => a.toLowerCase())),
+    };
+    lookupSetsCache.set(routes, sets);
+  }
+  return sets;
+}
+
+function mapDocTarget(target: string, sourceRepoPath: string, routes: DocRoutes): string | null {
+  if (target === '' || target.startsWith('#') || target.startsWith('/')) return null;
+  if (/^[a-z][a-z0-9+.-]*:/i.test(target)) return null;
+  const cut = target.search(/[?#]/);
+  const rel = cut === -1 ? target : target.slice(0, cut);
+  const tail = cut === -1 ? '' : target.slice(cut);
+  if (rel === '') return null;
+
+  // Bare site slugs (`provider-mode`, `adr-043-…`): no slash, no extension. Guides link each other this way.
+  if (!rel.includes('/') && !rel.includes('.')) {
+    const { guideSlugs, adrSlugsLower } = lookupSets(routes);
+    const fromGuide = sourceRepoPath.startsWith('docs/guides/');
+    if (fromGuide && guideSlugs.has(rel)) return `/docs/guides/${rel}${tail}`;
+    if (routes.concepts.has(rel) || adrSlugsLower.has(rel)) return `/docs/concepts/${rel}${tail}`;
+    if (guideSlugs.has(rel)) return `/docs/guides/${rel}${tail}`;
+  }
+
+  const resolved = path.posix.normalize(path.posix.join(path.posix.dirname(sourceRepoPath), rel));
+  if (resolved === '..' || resolved.startsWith('../') || resolved.startsWith('/')) return null;
+
+  let decoded = resolved;
+  try {
+    decoded = decodeURIComponent(resolved);
+  } catch {
+    // keep the undecoded form
+  }
+  let m: RegExpExecArray | null;
+  if ((m = /^docs\/adr\/(.+)\.md$/.exec(decoded)) && routes.adrs.has(m[1])) {
+    return `/docs/concepts/${m[1].toLowerCase()}${tail}`;
+  }
+  if ((m = /^docs\/concepts\/(.+)\.md$/.exec(decoded)) && routes.concepts.has(m[1])) {
+    return `/docs/concepts/${m[1]}${tail}`;
+  }
+  if ((m = /^docs\/guides\/(.+)\.md$/.exec(decoded)) && Object.prototype.hasOwnProperty.call(routes.guides, m[1])) {
+    return `/docs/guides/${routes.guides[m[1]]}${tail}`;
+  }
+  if ((m = /^services\/([^/]+)\/CONTEXT\.md$/.exec(decoded)) && routes.services.has(m[1])) {
+    return `/docs/services/${m[1]}${tail}`;
+  }
+  if (decoded === 'docs/ARCHITECTURE.md') return `/docs/architecture${tail}`;
+  if (resolved === '.' || resolved === './') return null;
+  return `${GITHUB_BLOB}${resolved}${tail}`;
+}
+
+/**
+ * Rewrite repo-relative markdown link targets (written for GitHub) into landing-site routes, or GitHub
+ * blob URLs for anything the site does not publish. Only link targets change; code is never touched.
+ * Pure: no I/O. `sourceRepoPath` is the repo-relative POSIX path of the file the markdown came from.
+ */
+export function rewriteDocLinks(markdown: string, sourceRepoPath: string, routes: DocRoutes): string {
+  const masked = maskCode(markdown);
+  const edits: Array<{ start: number; end: number; text: string }> = [];
+
+  const consider = (start: number, rawTarget: string) => {
+    const angled = rawTarget.startsWith('<') && rawTarget.endsWith('>');
+    const inner = angled ? rawTarget.slice(1, -1) : rawTarget;
+    if (inner.includes('\u0000')) return;
+    const mapped = mapDocTarget(inner, sourceRepoPath, routes);
+    if (mapped === null) return;
+    edits.push({ start, end: start + rawTarget.length, text: angled ? `<${mapped}>` : mapped });
+  };
+
+  // Inline links and images: [text](target "title") — target is <...> or a run with balanced parens.
+  const inline = /\]\(\s*(<[^<>\n]*>|(?:[^\s()<>]|\([^\s()]*\))+)/g;
+  let m: RegExpExecArray | null;
+  while ((m = inline.exec(masked)) !== null) {
+    consider(m.index + m[0].length - m[1].length, m[1]);
+  }
+
+  // Reference definitions: [label]: target
+  const def = /^ {0,3}\[([^\]\n]+)\]:[ \t]*(<[^<>\n]*>|\S+)/gm;
+  while ((m = def.exec(masked)) !== null) {
+    if (m[1].startsWith('^')) continue;
+    consider(m.index + m[0].length - m[2].length, m[2]);
+  }
+
+  let out = markdown;
+  for (const e of edits.sort((a, b) => b.start - a.start)) {
+    out = out.slice(0, e.start) + e.text + out.slice(e.end);
+  }
+  return out;
+}
+
+const ADR_DIR = path.join(ROOT, 'docs', 'adr');
+const CONCEPTS_DIR = path.join(ROOT, 'docs', 'concepts');
+
+/** Decision-record files (`ADR-*.md`), sorted: the one rule generateConcepts and buildDocRoutes share. */
+function listAdrFiles(): string[] {
+  if (!fs.existsSync(ADR_DIR)) return [];
+  return fs.readdirSync(ADR_DIR).filter(f => f.startsWith('ADR-') && f.endsWith('.md')).sort();
+}
+
+/** Platform concept pages (`docs/concepts/*.md`), unsorted: shared by generateConceptPages and buildDocRoutes. */
+function listConceptFiles(): string[] {
+  if (!fs.existsSync(CONCEPTS_DIR)) return [];
+  return fs.readdirSync(CONCEPTS_DIR).filter(f => f.endsWith('.md'));
+}
+
+/** Build the routes the generator publishes, from the same sources and rules the generators use. */
+export function buildDocRoutes(): DocRoutes {
+  const base = (f: string) => f.replace(/\.md$/, '');
+
+  const adrs = new Set(listAdrFiles().map(base));
+  const concepts = new Set(listConceptFiles().map(base));
+  const guides: Record<string, string> = {};
+  for (const fileBase of GUIDE_ORDER) {
+    if (fs.existsSync(path.join(ROOT, 'docs', 'guides', `${fileBase}.md`))) {
+      guides[fileBase] = GUIDE_SLUGS[fileBase] || fileBase;
+    }
+  }
+  const services = new Set<string>();
+  const registry = JSON.parse(readFile(path.join(ROOT, 'services', 'registry.json')) || '{}');
+  for (const [name, config] of Object.entries<any>(registry.services || {})) {
+    if (config.path && fs.existsSync(path.join(ROOT, config.path, 'CONTEXT.md')) && config.path === `services/${name}`) {
+      services.add(name);
+    }
+  }
+  return { adrs, concepts, guides, services };
+}
+
+let routesCache: DocRoutes | null = null;
+/** Rewrite one source file's relative links for the site (routes built once per run). */
+function rw(markdown: string, sourceRepoPath: string): string {
+  routesCache = routesCache || buildDocRoutes();
+  return rewriteDocLinks(markdown, sourceRepoPath, routesCache);
+}
+
 /** Extract title from markdown (first # heading or filename) */
 function extractTitle(content: string, fallback: string): string {
   const match = content.match(/^#\s+(.+)$/m);
   return match ? match[1].trim() : fallback;
 }
+
+/** Longest description kept, for every doc type (extractDescription and truncateDescription). */
+const MAX_DESCRIPTION = 200;
 
 /** Extract first paragraph as description */
 function extractDescription(content: string): string {
@@ -48,9 +268,109 @@ function extractDescription(content: string): string {
   for (const line of lines) {
     if (line.startsWith('#')) { inHeading = true; continue; }
     if (inHeading && line.trim() === '') continue;
-    if (inHeading && line.trim()) return line.trim().slice(0, 200);
+    if (inHeading && line.trim()) return line.trim().slice(0, MAX_DESCRIPTION);
   }
   return '';
+}
+
+
+/** Strip markdown emphasis, code ticks and link syntax so a description reads as plain text. */
+function stripInlineMarkdown(text: string): string {
+  return text
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/\*\*([^*]+)\*\*/g, '$1')
+    .replace(/__([^_]+)__/g, '$1')
+    .replace(/`([^`]*)`/g, '$1')
+    .replace(/(^|[^\w])_([^_]+)_(?=$|[^\w])/g, '$1$2')
+    .replace(/\*([^*]+)\*/g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/** Truncate to MAX_DESCRIPTION characters at a word boundary, appending an ellipsis. */
+function truncateDescription(text: string): string {
+  if (text.length <= MAX_DESCRIPTION) return text;
+  const cut = text.slice(0, MAX_DESCRIPTION - 1);
+  const lastSpace = cut.lastIndexOf(' ');
+  const base = lastSpace > 0 ? cut.slice(0, lastSpace) : cut;
+  return base.replace(/[\s,;:.-]+$/, '') + '…';
+}
+
+/**
+ * First prose paragraph of `lines`. Skipped: headings, horizontal rules (`---`, `***`, `___`), blockquote
+ * paragraphs (amendment notes), and metadata paragraphs - one whose first line is `**Key**:` or `**Key:**`, with all its
+ * wrapped continuation lines up to the next blank line. Headings and rules also end a paragraph.
+ */
+function firstParagraph(lines: string[]): string {
+  let para: string[] = [];
+  const usable = (): boolean => {
+    if (para.length === 0) return false;
+    const first = para[0];
+    return !first.startsWith('>') && !/^\*\*[^*]+?(?::\*\*|\*\*\s*:)/.test(first);
+  };
+  for (const raw of lines) {
+    const line = raw.trim();
+    const separator = line === '' || line.startsWith('#') || /^([-*_])(\s*\1){2,}$/.test(line);
+    if (separator) {
+      if (usable()) return para.join(' ');
+      para = [];
+      continue;
+    }
+    para.push(line);
+  }
+  return usable() ? para.join(' ') : '';
+}
+
+export interface AdrSplit {
+  /** Text between the H1 and `## In plain words` (status block, amendment notices); null when unconverted. */
+  meta: string | null;
+  plain: string | null;
+  builders: string | null;
+  description: string;
+}
+
+/**
+ * Split an ADR. A converted (plain-first) ADR has exactly one `## In plain words` line followed by one
+ * `## For builders` line; plain is the text between them, builders everything after. This is the same
+ * line-based rule as the format gate (apps/landing/tests/regression/sprint-149-adr-format-gate.test.ts).
+ * meta is the text between the H1 and the plain heading. Unconverted ADRs get meta/plain/builders null. The description is the first plain paragraph (converted) or the
+ * first non-metadata paragraph (unconverted), with inline markdown stripped and capped at 200 characters.
+ */
+export function splitAdr(content: string): AdrSplit {
+  const lines = content.split('\n').map(l => l.replace(/\r$/, ''));
+  const plainAt = lines.findIndex(l => l.trim() === '## In plain words');
+  const buildersAt = lines.findIndex(l => l.trim() === '## For builders');
+  if (plainAt >= 0 && buildersAt > plainAt) {
+    const plainLines = lines.slice(plainAt + 1, buildersAt);
+    const h1At = lines.findIndex(l => /^#\s/.test(l));
+    // The page renders each section as its own markdown document, so a `[text][label]` whose definition sits
+    // in another section shows literal brackets. Sections are returned exactly as written; the blocking format
+    // gate fails any record whose links change when rendered this way (PR #347 review, round 2).
+    return {
+      meta: lines.slice(h1At >= 0 && h1At < plainAt ? h1At + 1 : 0, plainAt).join('\n').trim(),
+      plain: plainLines.join('\n').trim(),
+      builders: lines.slice(buildersAt + 1).join('\n').trim(),
+      description: truncateDescription(stripInlineMarkdown(firstParagraph(plainLines))),
+    };
+  }
+  return {
+    meta: null,
+    plain: null,
+    builders: null,
+    description: truncateDescription(stripInlineMarkdown(firstParagraph(lines))),
+  };
+}
+
+/**
+ * The concepts.json index carries descriptions only: its readers need no ADR text, and the per-concept
+ * JSON holds meta/plain/builders/content. Drops those text fields from an entry.
+ */
+export function conceptIndexEntry<T extends { meta?: unknown; plain?: unknown; builders?: unknown; content?: unknown }>(
+  entry: T,
+): Omit<T, 'meta' | 'plain' | 'builders' | 'content'> {
+  const { meta, plain, builders, content, ...index } = entry;
+  void meta; void plain; void builders; void content;
+  return index;
 }
 
 /** Extract ADR status from content (Status: accepted, etc.) */
@@ -126,7 +446,7 @@ function generateServiceDocs(services: Array<{ name: string; path: string }>) {
         name: service.name,
         title: extractTitle(content, service.name),
         description: extractDescription(content),
-        content,
+        content: rw(content, `${service.path}/CONTEXT.md`),
         endpoints,
       });
       serviceDocs.push({ name: service.name, hasContext: true });
@@ -183,8 +503,8 @@ function generateArchitecture() {
 
   writeJson(path.join(OUT_DIR, 'architecture.json'), {
     title: 'System Architecture',
-    content: content || '# Architecture\n\nDocumentation coming soon.',
-    dependencyGraph: depGraph || '',
+    content: content ? rw(content, 'docs/ARCHITECTURE.md') : '# Architecture\n\nDocumentation coming soon.',
+    dependencyGraph: depGraph ? rw(depGraph, 'services/dependency-graph.md') : '',
   });
 }
 
@@ -192,8 +512,8 @@ function generateArchitecture() {
 
 function generateConcepts() {
   console.log('  Generating concepts from ADRs...');
-  const adrDir = path.join(ROOT, 'docs', 'adr');
-  const files = fs.readdirSync(adrDir).filter(f => f.startsWith('ADR-') && f.endsWith('.md')).sort();
+  const adrDir = ADR_DIR;
+  const files = listAdrFiles();
 
   const concepts: Array<{
     slug: string;
@@ -213,7 +533,10 @@ function generateConcepts() {
     const slug = file.replace('.md', '').toLowerCase();
     const title = extractTitle(content, file.replace('.md', ''));
     const status = extractAdrStatus(content);
-    const description = extractDescription(content);
+    // The description is derived from the source text; plain/builders from one link rewrite of the whole ADR.
+    const { description } = splitAdr(content);
+    const rewritten = rw(content, `docs/adr/${file}`);
+    const { meta, plain, builders } = splitAdr(rewritten);
 
     // Write individual concept file
     writeJson(path.join(OUT_DIR, 'concepts', `${slug}.json`), {
@@ -222,11 +545,14 @@ function generateConcepts() {
       title,
       status,
       description,
-      content,
+      meta,
+      plain,
+      builders,
+      content: rewritten,
       filename: file,
     });
 
-    concepts.push({ slug, number, title, status, description, filename: file });
+    concepts.push(conceptIndexEntry({ slug, number, title, status, description, filename: file, meta, plain, builders }));
   }
 
   // Write concept index
@@ -269,10 +595,9 @@ const CONCEPT_ORDER = [
 
 function generateConceptPages(): ConceptPage[] {
   console.log('  Generating platform concept pages...');
-  const conceptsDir = path.join(ROOT, 'docs', 'concepts');
+  const conceptsDir = CONCEPTS_DIR;
+  const allFiles = listConceptFiles();
   if (!fs.existsSync(conceptsDir)) return [];
-
-  const allFiles = fs.readdirSync(conceptsDir).filter(f => f.endsWith('.md'));
   // Sort by CONCEPT_ORDER first, then alphabetically for any extras
   const files = allFiles.sort((a, b) => {
     const ai = CONCEPT_ORDER.indexOf(a.replace('.md', ''));
@@ -296,7 +621,7 @@ function generateConceptPages(): ConceptPage[] {
       slug,
       title,
       description,
-      content,
+      content: rw(content, `docs/concepts/${file}`),
     });
 
     pages.push({ slug, title, description });
@@ -424,7 +749,7 @@ function generateGuides(): GuidePage[] {
       slug: navSlug,
       title,
       description,
-      content,
+      content: rw(content, `docs/guides/${fileBase}.md`),
     });
 
     pages.push({ slug: navSlug, title, description });
@@ -440,6 +765,7 @@ const ADR_GROUPS: Array<{ label: string; slugs: string[] }> = [
   {
     label: '— Foundation —',
     slugs: [
+      'adr-107-plain-language-decision-records',
       'adr-004-microservices-event-driven',
       'adr-010-jwt-multi-community-auth',
       'adr-102-live-membership-authorization',
@@ -697,4 +1023,4 @@ function main() {
   console.log(`  Output: ${OUT_DIR}\n`);
 }
 
-main();
+if (require.main === module) main();

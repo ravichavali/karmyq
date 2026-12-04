@@ -1,5 +1,5 @@
 `apps/landing/src/data/docs/` — including `nav.json` — is **build output**. A hand edit survives
-until the next `npm test` (the landing prebuild runs `generate-docs`), then vanishes.
+until the next `npm test` or landing `build` (both run `generate-docs`), then vanishes.
 
 To add a concept page:
 

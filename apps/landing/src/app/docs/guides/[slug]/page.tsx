@@ -42,7 +42,7 @@ export default async function GuidePage({ params }: { params: Promise<{ slug: st
     <div>
       <Link
         href="/docs/guides/getting-started"
-        className="text-sm text-karmyq-brown-500 hover:text-karmyq-green-600 transition-colors mb-4 inline-flex items-center gap-1"
+        className="text-sm text-karmyq-brown-700 hover:text-karmyq-green-600 transition-colors mb-4 inline-flex items-center gap-1"
       >
         <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
           <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
@@ -51,7 +51,7 @@ export default async function GuidePage({ params }: { params: Promise<{ slug: st
       </Link>
 
       <h1 className="heading-2 mb-2">{doc.title}</h1>
-      <p className="text-karmyq-brown-600 mb-6">{doc.description}</p>
+      <p className="text-karmyq-brown-700 mb-6">{doc.description}</p>
 
       <MarkdownContent content={doc.content} />
     </div>

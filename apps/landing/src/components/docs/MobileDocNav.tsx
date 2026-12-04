@@ -13,7 +13,7 @@ export default function MobileDocNav() {
     <div className="lg:hidden mb-6">
       <button
         onClick={() => setOpen(!open)}
-        className="flex items-center gap-2 text-sm font-medium text-karmyq-brown-600 border border-karmyq-brown-200 rounded-lg px-4 py-2 w-full hover:bg-karmyq-green-50 transition-colors"
+        className="flex items-center gap-2 text-sm font-medium text-karmyq-brown-700 border border-karmyq-brown-200 rounded-lg px-4 py-2 w-full hover:bg-karmyq-green-50 transition-colors"
       >
         <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
           <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h16" />
@@ -33,7 +33,7 @@ export default function MobileDocNav() {
         <nav className="mt-2 border border-karmyq-brown-200 rounded-lg p-4 bg-white max-h-80 overflow-y-auto">
           {navData.sections.map((section) => (
             <div key={section.title} className="mb-4 last:mb-0">
-              <p className="text-xs font-semibold uppercase tracking-wider text-karmyq-brown-500 mb-1">
+              <p className="text-xs font-semibold uppercase tracking-wider text-karmyq-brown-700 mb-1">
                 {section.title}
               </p>
               <ul className="space-y-1">
@@ -42,7 +42,7 @@ export default function MobileDocNav() {
                   if (navItem.divider) {
                     return (
                       <li key={`divider-${i}`} className="pt-2 pb-0.5">
-                        <span className="text-xs font-semibold uppercase tracking-wider text-karmyq-brown-400 px-2">
+                        <span className="text-xs font-semibold uppercase tracking-wider text-karmyq-brown-700 px-2">
                           {navItem.label}
                         </span>
                       </li>
@@ -56,7 +56,7 @@ export default function MobileDocNav() {
                         className={`block text-sm py-1 px-2 rounded ${
                           pathname === item.href
                             ? 'text-karmyq-green-700 font-medium bg-karmyq-green-50'
-                            : 'text-karmyq-brown-600 hover:text-karmyq-green-600'
+                            : 'text-karmyq-brown-700 hover:text-karmyq-green-600'
                         }`}
                       >
                         {item.label}
