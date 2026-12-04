@@ -7,40 +7,40 @@
 
 ---
 
-## Context
+## In plain words
+
+We decided that your standing should come from one set of rules and one record. Standing means the karma and trust score built from finished exchanges. The record says three code paths each claimed to work this out, and they disagreed. It says the live one had failed on every finished exchange since Sprint 62. It asked for a database column that does not exist, so no karma was written. It says another path wrote rows that the trust calculator could not see.
+
+The record decides on one shared set of rules for what a finished exchange does to standing. The database itself refuses to record the same exchange twice, so a retry is safe. Replaying old exchanges gives the same answer each time. A replay changes standing only: nobody is badged or notified about help given months ago. A replay is a dry run unless an operator applies it, and applying it needs separate approval. A person with no history anywhere starts at a trust score of 0.
+
+What it means for you: if you are a member, standing comes only from exchanges that really finished, and none of it is made up. If you are an operator, a replay on real data is a separate, approved step.
+
+Does it still hold? The record is marked Accepted. That means decided, not marked as in place. No later record changes it. [ADR-037](ADR-037-multi-signal-trust-score.md) carries an amendment from this record, and [ADR-095](ADR-095-authenticated-provider-directory-and-reach-gated-standing.md) marks one of its open points resolved by it. Both describe the Sprint 126 work.
+
+## For builders
+
+> Trimmed in Sprint 149 for readability. Full earlier text: [ADR-096 at f32086f3](https://github.com/ravichavali/karmyq/blob/f32086f356330aef0b47aa94174efcb13e92f227/docs/adr/ADR-096-canonical-completed-match-standing-projection.md)
+
+### Context
 
 Personal standing is a **projection** of completed exchanges. Three separate code paths claimed to
 perform that projection, and all three disagreed.
 
-### The live writer had been crashing since Sprint 62
+#### The live writer had been crashing since Sprint 62
 
 `karmaService.getCommunityKarmaConfig()` selected `config->'enabled_request_types'` from
 `communities.community_configs`. That table has **no `config` column** — `enabled_request_types` is
 a top-level `jsonb` column, and no migration ever created a `config` column. PostgreSQL therefore
 raised `42703` at parse time and `awardKarmaForCompletedMatch()` threw on **every call**.
 
-Confirmed on the demo server on 2026-08-20, in live logs rather than by inspection:
-
-```
-❌ Failed to award karma for match: <uuid> error: column "config" does not exist
-   code: '42703'
-   at async awardKarmaForCompletedMatch (karmaService.js:112:30)
-```
-
-The database agreed exactly:
-
-| Measure | Value |
-|---|---|
-| Completed matches | 7,860 |
-| `karma_records` written by the live path | **0** |
-| `karma_records` written by the curated fixture | 174 |
-| `reputation.trust_scores` rows | **0** |
-| `reputation.activity_log` rows | **0** |
+Confirmed on the demo server on 2026-08-20, in live logs rather than by inspection, and the database
+agreed exactly: 7,860 completed matches, **0** `karma_records` written by the live path, 174 written
+by the curated fixture, **0** `reputation.trust_scores` rows, **0** `reputation.activity_log` rows.
 
 Every completed match since the Sprint 117 reset produced no standing at all. This is why ADR-095's
 reach gate — correct in itself — emptied the provider layer at any floor above 0.
 
-### The fixture projector had drifted on four axes
+#### The fixture projector had drifted on four axes
 
 Where the live path crashed, the curated fixture wrote rows the trust calculator cannot see:
 
@@ -54,15 +54,15 @@ Where the live path crashed, the curated fixture wrote rows the trust calculator
 `updateTrustScore` counts `reason = 'Provided help'` / `'Received help'` **in SQL**. Snake-case rows
 are stored and then invisible: the curated demo looked populated while scoring nothing.
 
-### Why duplication caused this
+#### Why duplication caused this
 
 Each copy was "held identical by convention" — a comment asserting two functions agree, with no test
 that could fail when they stopped agreeing. A projection replayed from history is only trustworthy
 if replaying it cannot change the answer, and that guarantee cannot rest on convention.
 
-## Decision
+### Decision
 
-### 1. One pure policy owns the rules
+#### 1. One pure policy owns the rules
 
 `@karmyq/shared` `src/projections/completedMatchStanding.ts` is the single definition of what a
 completed match does to standing: `COMPLETED_MATCH_REASONS`, `COMPLETED_MATCH_MILESTONES`,
@@ -76,17 +76,14 @@ parallel surface.
 
 The reason strings are a **data contract, not labels**, because SQL predicates compare against them.
 
-### 2. Projection identity lives in PostgreSQL
+#### 2. Projection identity lives in PostgreSQL
 
-```sql
-CREATE UNIQUE INDEX uq_karma_match_projection
-  ON reputation.karma_records (user_id, community_id, reason, related_entity_id)
-  WHERE related_entity_id IS NOT NULL;
-
-CREATE UNIQUE INDEX uq_activity_match_projection
-  ON reputation.activity_log (user_id, community_id, activity_type, related_entity_id)
-  WHERE related_entity_id IS NOT NULL;
-```
+Two **partial unique indexes**, `uq_karma_match_projection` on
+`reputation.karma_records (user_id, community_id, reason, related_entity_id)` and
+`uq_activity_match_projection` on
+`reputation.activity_log (user_id, community_id, activity_type, related_entity_id)`, each
+`WHERE related_entity_id IS NOT NULL`. They are defined in
+`infrastructure/postgres/migrations/20260819-standing-projection-foundation.sql`.
 
 Idempotency is a database guarantee, not an application one. A CLI checkpoint file or a
 `SELECT`-then-`INSERT` check cannot survive a crash between the check and the write.
@@ -96,7 +93,7 @@ Manual adjustments carry a NULL `related_entity_id` and stay unconstrained, beca
 legitimately be identical. The identity includes `reason` / `activity_type` because one match
 legitimately writes several rows for the same user in the same community.
 
-### 3. One replay key, two as-of boundaries
+#### 3. One replay key, two as-of boundaries
 
 `asOf = (completed_at, match_id)` totally orders replay. The id tie-break is not cosmetic: first-help
 and milestone outcomes depend on chronological rank, so matches sharing a timestamp must replay in a
@@ -123,7 +120,7 @@ Every projector predicate is as-of — a function of stored history plus the mat
 current table state. `updateTrustScore` is the deliberate exception: that cache is supposed to
 reflect the present, and it runs *after* every as-of decision.
 
-### 3b. Anomaly severity: corrupt source data blocks; only routine membership loss does not
+#### 3b. Anomaly severity: corrupt source data blocks; only routine membership loss does not
 
 `canApply` originally demanded zero anomalies of any kind, which made routine data permanently
 fatal. The line is now drawn at **corrupt source facts versus routine history**.
@@ -145,7 +142,7 @@ history), and ignored link status (a pending admin-created link sufficed). Since
 cannot be derived from the match's own facts, it cannot be verified here at all; the run blocks and
 an operator reconciles it deliberately.
 
-### 4. One transaction per match, and historical time is data
+#### 4. One transaction per match, and historical time is data
 
 Each match projects inside one transaction, serialised by
 `pg_advisory_xact_lock(hashtextextended(matchId, 0))`. A partial projection is worse than none: the
@@ -159,7 +156,7 @@ The event payload is a message, not a record. Participants, status and completio
 from the database under the lock, and a payload that disagrees is rejected rather than projected
 onto someone else's karma.
 
-### 5. Standing only, and the operator boundary
+#### 5. Standing only, and the operator boundary
 
 Historical replay projects **standing side effects only**. Badges, provider metrics, notifications
 and trust evolution stay subscriber-owned and live-only — nobody should be badged for, or notified
@@ -174,7 +171,7 @@ Historical mode **fails closed** when no community is eligible; only live delive
 single request community, ordered deterministically so a retry cannot award the same match in a
 different community.
 
-### 6. Zero is the cold start
+#### 6. Zero is the cold start
 
 `reputation.trust_scores.score` becomes `DEFAULT 0 NOT NULL`, so a stored cold-start row and a
 missing row finally agree. This resolves the inconsistency ADR-095 recorded as deferred.
@@ -194,9 +191,9 @@ formula, the provider floors, the `PROVIDERS_QUERY` filters and the apply author
 unchanged. Preview/apply equivalence is now proved against a real database running the real writer,
 rather than against a mocked one.
 
-## Consequences
+### Consequences
 
-### Positive Consequences
+#### Positive Consequences
 
 - **Live karma awarding works again.** The `42703` crash is gone with the function that caused it.
   After deploy, a completed match writes standing for the first time since Sprint 62.
@@ -206,7 +203,7 @@ rather than against a mocked one.
 - **Equivalence is now testable.** The claim that fixture and live agree is a test that can fail,
   not a comment.
 
-### Negative Consequences
+#### Negative Consequences
 
 - **Curated demo karma output changes on all four axes.** Reason labels, milestone schedule,
   milestone scope, and community selection all differ from what previous resets produced. This is
@@ -217,7 +214,7 @@ rather than against a mocked one.
 - **A brief deploy window** runs the new indexes against old service images. Every pre-existing
   karma writer was made conflict-safe first for exactly this reason.
 
-### Neutral Consequences
+#### Neutral Consequences
 
 - Cap-3 selection has **no validation from real demo data** — all 7,860 stored matches resolve to
   exactly one eligible community, so multi-community selection and its tie-break are exercised only
@@ -225,25 +222,25 @@ rather than against a mocked one.
 - `communities.community_configs.base_karma_pool_per_request` is read and then ignored; the pool is
   the flat `DEFAULT_KARMA_POOL`. Pre-existing, documented on the constant, not changed here.
 
-## Alternatives Considered
+### Alternatives Considered
 
-### Alternative 1: Keep three implementations, add an equivalence test
+#### Alternative 1: Keep three implementations, add an equivalence test
 
 Rejected. A test comparing three implementations pins them at the points it samples and nothing
 else — and cannot compare a SQL derivation against a TypeScript one at all. The `42703` crash lived
 undetected for three months precisely because no test exercised the real query.
 
-### Alternative 2: Deduplicate in the application before inserting
+#### Alternative 2: Deduplicate in the application before inserting
 
 Rejected. `SELECT`-then-`INSERT` is not atomic; a crash in between leaves exactly the partial state
 the backfill must survive. Uniqueness belongs where the write happens.
 
-### Alternative 3: Backfill by writing plausible scores directly
+#### Alternative 3: Backfill by writing plausible scores directly
 
 Rejected outright — it is the thing this sprint exists to avoid. Standing must be derivable from
 stored facts through the same rules new activity uses, or it is decoration.
 
-## Implementation Notes
+### Implementation Notes
 
 - Migration: `infrastructure/postgres/migrations/20260819-standing-projection-foundation.sql`.
   A `NULL`-fill precedes `SET NOT NULL`, which would otherwise abort.
@@ -255,7 +252,7 @@ stored facts through the same rules new activity uses, or it is decoration.
   `(reason, match)` identity in both origin communities; a bare `ON CONFLICT DO NOTHING` there would
   have silently and nondeterministically lost points.
 
-## References
+### References
 
 - ADR-031 — shared-community karma model
 - ADR-032 / ADR-035 — karma allocation and the tuning surface

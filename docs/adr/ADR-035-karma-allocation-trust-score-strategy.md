@@ -6,7 +6,21 @@
 
 ---
 
-## Context
+## In plain words
+
+We decided how karma is handed out. Karma is the points you earn for helping. Each finished exchange hands out one fixed pool of points, 15 by default. The pool does not grow when a request reaches several communities that you and the other person both belong to. The record says the old way paid out in every shared community, so belonging to many communities earned more than helping did. Now the pool is shared out across those communities. Each community still applies its own split between helper and requester. Rounding makes the whole-number awards add up to exactly the pool.
+
+We also decided to move the trust-score formula into its own module, so it can grow without touching the karma code. Its first formula used karma and feedback ratings together.
+
+What it means for you: if you belong to several communities, you earn slightly less karma per exchange than before. The record says this is by design. Community stewards keep control of the helper and requester split.
+
+Does it still hold? The karma allocation part holds. [ADR-037](ADR-037-multi-signal-trust-score.md), dated the same day, replaced the trust-score formula only. [ADR-096](ADR-096-canonical-completed-match-standing-projection.md), which is accepted, moved the allocation code into the shared package. The record says the arithmetic is unchanged. The record does not say karma is public. [ADR-082](ADR-082-reputation-disclosure-boundary.md) later made your exact reputation numbers, karma included, visible only to you.
+
+## For builders
+
+> Trimmed in Sprint 149 for readability. Full earlier text: [ADR-035 at f32086f3](https://github.com/ravichavali/karmyq/blob/f32086f356330aef0b47aa94174efcb13e92f227/docs/adr/ADR-035-karma-allocation-trust-score-strategy.md)
+
+### Context
 
 The reputation system had two related problems:
 
@@ -27,9 +41,9 @@ Trust should reflect the full picture of a user's standing — their karma, thei
 
 ---
 
-## Decision
+### Decision
 
-### Karma: Fixed pool per interaction, divided across communities
+#### Karma: Fixed pool per interaction, divided across communities
 
 A fixed karma pool (`BASE_KARMA_POOL = 15` pts by default) is awarded per interaction, regardless of how many communities the request spans. The pool is divided proportionally across shared communities, with each community applying its own helper/requester split ratio to its share.
 
@@ -46,7 +60,7 @@ Community B share = 7.5 → helper=3.75, requester=3.75
 After rounding:   A=(5,3),   B=(4,3)  →  total sum = 15 ✓
 ```
 
-### Trust score: Abstracted, multi-factor, extensible
+#### Trust score: Abstracted, multi-factor, extensible
 
 The trust score formula is moved into `trustScoreStrategy.ts` with a typed `TrustScoreInputs` interface designed to accept more signals over time. The initial formula incorporates karma AND feedback ratings (already stored but previously unused):
 
@@ -58,7 +72,7 @@ Range: 50–100. Future inputs (connections, recency, tenure) are documented in 
 
 ---
 
-## Implementation
+### Implementation
 
 Two new modules in `services/reputation-service/src/services/`:
 
@@ -74,7 +88,7 @@ Two new modules in `services/reputation-service/src/services/`:
 
 ---
 
-## Consequences
+### Consequences
 
 **Positive:**
 - Karma no longer inflates for users in many communities
@@ -97,7 +111,7 @@ Two new modules in `services/reputation-service/src/services/`:
 
 ---
 
-## Future Directions
+### Future Directions
 
 - `BASE_KARMA_POOL` could be made configurable per community (already partially supported via `base_karma_pool_per_request` in `community_configs`)
 - `allocateKarma` can accept community weights (communities that contribute more to the match get a larger share of the pool)

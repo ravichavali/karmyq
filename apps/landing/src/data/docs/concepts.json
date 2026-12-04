@@ -261,7 +261,7 @@
       "number": "035",
       "title": "ADR-035: Karma Allocation Strategy and Trust Score Abstraction",
       "status": "implemented",
-      "description": "The reputation system had two related problems:",
+      "description": "We decided how karma is handed out. Karma is the points you earn for helping. Each finished exchange hands out one fixed pool of points, 15 by default. The pool does not grow when a request reaches…",
       "filename": "ADR-035-karma-allocation-trust-score-strategy.md"
     },
     {
@@ -749,7 +749,7 @@
       "number": "096",
       "title": "ADR-096: Canonical Completed-Match Standing Projection",
       "status": "accepted",
-      "description": "Personal standing is a projection of completed exchanges. Three separate code paths claimed to perform that projection, and all three disagreed.",
+      "description": "We decided that your standing should come from one set of rules and one record. Standing means the karma and trust score built from finished exchanges. The record says three code paths each claimed…",
       "filename": "ADR-096-canonical-completed-match-standing-projection.md"
     },
     {
