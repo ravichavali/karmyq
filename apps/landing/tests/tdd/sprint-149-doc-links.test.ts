@@ -288,8 +288,8 @@ describe('real docs render with no unexpected dead links', () => {
     const known = new Set(fixture.map(e => `${e.source} -> ${e.target}`));
     expect(known.size).toBe(fixture.length); // no duplicate entries
     // Both directions: a new dead link fails, and so does a fixed source link with a stale fixture entry.
-    expect([...dead].filter(x => !known.has(x)).sort()).toEqual([]);
-    expect([...known].filter(x => !dead.has(x)).sort()).toEqual([]);
+    expect(Array.from(dead).filter(x => !known.has(x)).sort()).toEqual([]);
+    expect(Array.from(known).filter(x => !dead.has(x)).sort()).toEqual([]);
   });
 
   it('the previously dead bare-slug links now resolve (none left in the fixture)', () => {

@@ -81,6 +81,17 @@ function mapDocTarget(target: string, sourceRepoPath: string, routes: DocRoutes)
   const tail = cut === -1 ? '' : target.slice(cut);
   if (rel === '') return null;
 
+  // Bare site slugs (`provider-mode`, `adr-043-…`): no slash, no extension. Guides link each other this way.
+  if (!rel.includes('/') && !rel.includes('.')) {
+    const guideSlugs = Object.values(routes.guides);
+    const isConceptSlug = (): boolean =>
+      routes.concepts.has(rel) || Array.from(routes.adrs).some(a => a.toLowerCase() === rel);
+    const fromGuide = sourceRepoPath.startsWith('docs/guides/');
+    if (fromGuide && guideSlugs.includes(rel)) return `/docs/guides/${rel}${tail}`;
+    if (isConceptSlug()) return `/docs/concepts/${rel}${tail}`;
+    if (guideSlugs.includes(rel)) return `/docs/guides/${rel}${tail}`;
+  }
+
   const resolved = path.posix.normalize(path.posix.join(path.posix.dirname(sourceRepoPath), rel));
   if (resolved === '..' || resolved.startsWith('../') || resolved.startsWith('/')) return null;
 

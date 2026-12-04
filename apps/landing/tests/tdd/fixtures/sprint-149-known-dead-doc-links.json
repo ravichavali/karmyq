@@ -1,0 +1,102 @@
+[
+  {
+    "source": "docs/ARCHITECTURE.md",
+    "target": "https://github.com/ravichavali/karmyq/blob/master/ENVIRONMENT_VARIABLES.md"
+  },
+  {
+    "source": "docs/ARCHITECTURE.md",
+    "target": "https://github.com/ravichavali/karmyq/blob/master/MULTI_TENANT_GUIDE.md"
+  },
+  {
+    "source": "docs/ARCHITECTURE.md",
+    "target": "https://github.com/ravichavali/karmyq/blob/master/development/creating-a-service.md"
+  },
+  {
+    "source": "docs/ARCHITECTURE.md",
+    "target": "https://github.com/ravichavali/karmyq/blob/master/development/workflow.md"
+  },
+  {
+    "source": "docs/ARCHITECTURE.md",
+    "target": "https://github.com/ravichavali/karmyq/blob/master/docs/DATA_MODEL.md"
+  },
+  {
+    "source": "docs/ARCHITECTURE.md",
+    "target": "https://github.com/ravichavali/karmyq/blob/master/guides/EPHEMERAL_DATA_GUIDE.md"
+  },
+  {
+    "source": "docs/ARCHITECTURE.md",
+    "target": "https://github.com/ravichavali/karmyq/blob/master/operations/ci-cd.md"
+  },
+  {
+    "source": "docs/ARCHITECTURE.md",
+    "target": "https://github.com/ravichavali/karmyq/blob/master/operations/logging-and-monitoring.md"
+  },
+  {
+    "source": "docs/ARCHITECTURE.md",
+    "target": "https://github.com/ravichavali/karmyq/blob/master/requirements/functional/FR-001-authentication.md"
+  },
+  {
+    "source": "docs/ARCHITECTURE.md",
+    "target": "https://github.com/ravichavali/karmyq/blob/master/requirements/functional/FR-002-communities.md"
+  },
+  {
+    "source": "docs/ARCHITECTURE.md",
+    "target": "https://github.com/ravichavali/karmyq/blob/master/requirements/technical/TR-001-microservices.md"
+  },
+  {
+    "source": "docs/ARCHITECTURE.md",
+    "target": "https://github.com/ravichavali/karmyq/blob/master/requirements/technical/TR-002-multi-tenancy.md"
+  },
+  {
+    "source": "docs/ARCHITECTURE.md",
+    "target": "https://github.com/ravichavali/karmyq/blob/master/requirements/technical/TR-003-events.md"
+  },
+  {
+    "source": "docs/ARCHITECTURE.md",
+    "target": "https://github.com/ravichavali/karmyq/blob/master/requirements/technical/TR-004-rls.md"
+  },
+  {
+    "source": "docs/ARCHITECTURE.md",
+    "target": "https://github.com/ravichavali/karmyq/blob/master/requirements/technical/TR-005-realtime.md"
+  },
+  {
+    "source": "docs/adr/ADR-023-infrastructure-standardization.md",
+    "target": "https://github.com/ravichavali/karmyq/blob/master/docs/DEVELOPMENT_PROCESS.md"
+  },
+  {
+    "source": "docs/adr/ADR-023-infrastructure-standardization.md",
+    "target": "https://github.com/ravichavali/karmyq/blob/master/docs/DEVELOPMENT_ROADMAP.md"
+  },
+  {
+    "source": "docs/adr/ADR-027-docker-image-optimization-deferred.md",
+    "target": "https://github.com/ravichavali/karmyq/blob/master/docs/operations/SELF_HOSTED_REGISTRY.md"
+  },
+  {
+    "source": "docs/adr/ADR-032-server-driven-ui-dynamic-schemas.md",
+    "target": "https://github.com/ravichavali/karmyq/blob/master/docs/CLAUDE.md"
+  },
+  {
+    "source": "docs/adr/ADR-032-server-driven-ui-dynamic-schemas.md",
+    "target": "https://github.com/ravichavali/karmyq/blob/master/docs/adr/ADR-001-postgresql-schemas.md"
+  },
+  {
+    "source": "docs/adr/ADR-062-community-identity-idempotent-creation.md",
+    "target": "https://github.com/ravichavali/karmyq/blob/master/docs/adr/ADR-001-postgresql-schemas.md"
+  },
+  {
+    "source": "docs/adr/ADR-066-unified-feed-model.md",
+    "target": "https://github.com/ravichavali/karmyq/blob/master/docs/adr/ADR-031-feed-scoring.md"
+  },
+  {
+    "source": "docs/adr/ADR-085-invited-arrival-and-edge-lifecycle.md",
+    "target": "https://github.com/ravichavali/karmyq/blob/master/docs/adr/ADR-070-trust-edge-decay.md"
+  },
+  {
+    "source": "docs/adr/ADR-098-trusted-proxy-and-rate-limit-keys.md",
+    "target": "https://github.com/ravichavali/karmyq/blob/master/docs/adr/ADR-074-api-response-contract.md"
+  },
+  {
+    "source": "docs/guides/your-memory-and-relationships-guide.md",
+    "target": "/about/memory"
+  }
+]
