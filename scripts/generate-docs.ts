@@ -284,6 +284,42 @@ function firstParagraph(lines: string[]): string {
   return usable() ? para.join(' ') : '';
 }
 
+interface ReferenceDefinition {
+  label: string;
+  line: string;
+}
+
+// A CommonMark link reference definition on one line, `[label]: destination "title"`; `[^x]:` is a footnote.
+const REFERENCE_DEFINITION_RE = /^ {0,3}\[(?!\^)((?:[^\]\\]|\\.)+)\]:[ \t]*\S/;
+
+const normaliseLabel = (label: string): string => label.trim().replace(/\s+/g, ' ').toLowerCase();
+
+/** One-line link reference definitions outside code, first per label (CommonMark keeps the first). */
+function referenceDefinitions(markdown: string): ReferenceDefinition[] {
+  const lines = markdown.split('\n');
+  const seen = new Set<string>();
+  const defs: ReferenceDefinition[] = [];
+  maskCode(markdown)
+    .split('\n')
+    .forEach((masked, i) => {
+      const m = REFERENCE_DEFINITION_RE.exec(masked);
+      if (!m) return;
+      const label = normaliseLabel(m[1]);
+      if (seen.has(label)) return;
+      seen.add(label);
+      defs.push({ label, line: lines[i].replace(/\r$/, '').trim() });
+    });
+  return defs;
+}
+
+/** Append the definitions a non-empty section does not define itself. */
+function withDefinitions(section: string, defs: ReferenceDefinition[]): string {
+  if (!section || defs.length === 0) return section;
+  const own = new Set(referenceDefinitions(section).map(d => d.label));
+  const missing = defs.filter(d => !own.has(d.label));
+  return missing.length ? `${section}\n\n${missing.map(d => d.line).join('\n')}` : section;
+}
+
 export interface AdrSplit {
   /** Text between the H1 and `## In plain words` (status block, amendment notices); null when unconverted. */
   meta: string | null;
@@ -306,10 +342,13 @@ export function splitAdr(content: string): AdrSplit {
   if (plainAt >= 0 && buildersAt > plainAt) {
     const plainLines = lines.slice(plainAt + 1, buildersAt);
     const h1At = lines.findIndex(l => /^#\s/.test(l));
+    // The page renders each section as its own markdown document, so each one carries the document's
+    // link reference definitions (they render nothing) or a `[text][label]` in it shows literal brackets.
+    const defs = referenceDefinitions(lines.join('\n'));
     return {
-      meta: lines.slice(h1At >= 0 && h1At < plainAt ? h1At + 1 : 0, plainAt).join('\n').trim(),
-      plain: plainLines.join('\n').trim(),
-      builders: lines.slice(buildersAt + 1).join('\n').trim(),
+      meta: withDefinitions(lines.slice(h1At >= 0 && h1At < plainAt ? h1At + 1 : 0, plainAt).join('\n').trim(), defs),
+      plain: withDefinitions(plainLines.join('\n').trim(), defs),
+      builders: withDefinitions(lines.slice(buildersAt + 1).join('\n').trim(), defs),
       description: truncateDescription(stripInlineMarkdown(firstParagraph(plainLines))),
     };
   }
