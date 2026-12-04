@@ -44,6 +44,11 @@ Columns:
 | ADR-036 | 659 → 927 | 252 | none missing | R10: 3 Important fixed in round 1 (6ff3a9a0); 2 Minor deferred. Codex B1a: 1 Important fixed (6276855d) | 0cc326a2 |
 | ADR-038 | 1369 → 1618 | 230 | none missing | R10: 3 Important fixed in round 1 (6ff3a9a0); 2 Minor deferred | 0cc326a2 |
 | ADR-044 | 738 → 967 | 217 | none missing | R10: 3 Important fixed in round 1 (6ff3a9a0); 2 Minor deferred | cebb9033 |
+| ADR-035 | 770 → 1017 | 227 | none missing | R10: pending | 29d024f3 |
+| ADR-096 | 2091 → 2321 | 255 | none missing | R10: pending | 29d024f3 |
+| ADR-055 | 1170 → 1386 | 253 | none missing | R10: pending | c41cc110 |
+| ADR-057 | 758 → 1061 | 283 | none missing | R10: pending | c41cc110 |
+| ADR-058 | 353 → 555 | 182 | none missing | R10: pending | c41cc110 |
 
 Notes:
 
@@ -133,3 +138,7 @@ Notes:
   `docs/IDEAS.md`. The reviewer qualified two ADR-016 items (recorded there): the absent Phase 2 tables fit a
   planned phase, and the index's "Partially Implemented" broadly agrees with the qualified status. The missing
   `docs/philosophy/prestige-systems.md` link is a real error.
+- PR B Task 3 (B1b), group 3a: ADR-035 trimmed nothing (the record is short); plain words describe Implemented, name ADR-037 as replacing only the trust-score formula (same date, 2026-02-25, so not called "later"), ADR-096 (Accepted) as having moved the allocation code (arithmetic unchanged, per the record), and ADR-082 (2026-06-24) for karma visibility (ADR-035 itself does not say karma is public). Readability clean. The Sprint 134 PR L2 and 2026-10-27 maintainer-decision text was kept.
+- PR B Task 3 (B1b), group 3a: ADR-096 trimmed the demo-server log excerpt and the five-row measures table (folded into one sentence with the same numbers) and replaced the two CREATE UNIQUE INDEX statements with names, columns and the migration path `infrastructure/postgres/migrations/20260819-standing-projection-foundation.sql` (confirmed present, both indexes defined there). Plain words describe Accepted ("decided, not marked as in place"), attribute the Sprint 126 history to the record, and name ADR-037's amendment and ADR-095's "RESOLVED" note without calling anything live. No later record changes it. The first readability finding (30-word sentence) was fixed. Status matches the README index (Accepted).
+- PR B Task 3 (B1b), group 3a: ADR-055 trimmed the Sprint 142 migration/test narrative (guard replay fixture, scratch-database cutoff test, RLS role-flag note) and one Sprint 143 replay sentence; every decision, lock-order rule, threshold and both amendment headings kept. Plain words state the current rules as amended (`max(3, ceil(E / 5))`, frozen electorate, 30-day expiry, withdraw/decline) and name both amendments and the record's own statement that no rotation, revocation or delegation was added; ADR-102 and ADR-082 are linked. The `**Amended**:` line is untouched. ADR-103 (Proposed) is not described as changing it. The Sprint 143 amendment names the dates 2026-11-13 and 2026-11-15 only in metadata. Cited "ADR-055:8,14-17,46" line numbers are from the brief and cannot be preserved by line after a restructure; the amendment text is intact. README index line matches (Implemented, both amendments).
+- PR B Task 3 (B1b), group 3a: ADR-057 and ADR-058 trimmed nothing beyond restructuring (both are short, every line is a decision, number or limit). ADR-057 plain words (283 words, over the 250 target and under the 300 cap) keep the 120/130/140 alerts, 60%/60% thresholds and 0.40 carry, and name ADR-018 (consistent: vote-based split implemented) and ADR-055 (role votes moved to equal votes; it does not mention the split vote). ADR-058 plain words keep 60%/60% and the 0.70 carry; no later record cites or changes it (R2 search). Readability clean for both. Word counts rise for all five because the plain-words section is new and little was cut.
