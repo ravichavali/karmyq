@@ -81,9 +81,10 @@ source lists in `scripts/generate-docs.ts` instead.
 - **Links** — write ordinary relative markdown links in ADRs, guides, service docs and `ARCHITECTURE.md`.
   `rewriteDocLinks` in `scripts/generate-docs.ts` rewrites them (BUG-115): an ADR becomes `/docs/concepts/<slug>`,
   a published guide, service doc or the architecture page becomes its own page, and any other repo path becomes a
-  GitHub blob link on master. Reference-style links (`[text][label]`) work across an ADR's sections:
-  `splitAdr` copies each one-line `[label]: target` definition into every published section that
-  lacks it (footnotes are not carried). A new dead link in any of those sources (ADRs, guides, concept pages, service `CONTEXT.md`, `ARCHITECTURE.md`) fails `apps/landing/tests/regression/sprint-149-doc-links.test.ts`; the known
+  GitHub blob link on master. The site renders an ADR's metadata, plain and builders sections as three separate
+  documents, so a reference-style link (`[text][label]`) only works when its definition sits in the same section.
+  Prefer inline links. The blocking ADR format gate fails a record whose links change when its sections render
+  separately; `splitAdr` copies nothing between sections. A new dead link in any of those sources (ADRs, guides, concept pages, service `CONTEXT.md`, `ARCHITECTURE.md`) fails `apps/landing/tests/regression/sprint-149-doc-links.test.ts`; the known
   dead links are inventoried in `apps/landing/tests/regression/fixtures/sprint-149-known-dead-doc-links.json`, which must match exactly.
 
 The landing site calls the API **cross-origin**, so it needs an absolute `karmyq.com/api` base and

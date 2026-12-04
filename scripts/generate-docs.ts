@@ -11,15 +11,48 @@
  */
 
 import * as fs from 'fs';
+import * as os from 'os';
 import * as path from 'path';
 import { execSync } from 'child_process';
 
 const ROOT = path.resolve(__dirname, '..');
-// KARMYQ_DOCS_OUT_DIR lets a test generate into a scratch directory instead of the tracked copy (build.json
-// carries a wall-clock generatedAt, so every run there dirties the tree). The build and deploy never set it.
-const OUT_DIR = process.env.KARMYQ_DOCS_OUT_DIR
-  ? path.resolve(process.env.KARMYQ_DOCS_OUT_DIR)
-  : path.join(ROOT, 'apps', 'landing', 'src', 'data', 'docs');
+const DEFAULT_OUT_DIR = path.join(ROOT, 'apps', 'landing', 'src', 'data', 'docs');
+
+const isStrictlyInside = (parent: string, child: string): boolean => {
+  const rel = path.relative(parent, child);
+  return rel !== '' && !rel.startsWith('..') && !path.isAbsolute(rel);
+};
+
+/**
+ * The output directory. KARMYQ_DOCS_OUT_DIR lets a test generate into a scratch directory instead of the
+ * tracked copy (build.json carries a wall-clock generatedAt, so every run there dirties the tree); the build
+ * and deploy never set it. main() deletes the output directory recursively, so an override is accepted only
+ * when it is an existing directory strictly inside the OS temp directory, compared by real path, and neither
+ * holds nor sits inside this checkout. Anything else throws before a file is touched (PR #347 review).
+ */
+export function resolveOutDir(override: string | undefined): string {
+  if (!override) return DEFAULT_OUT_DIR;
+  const refuse = (why: string): never => {
+    throw new Error(`KARMYQ_DOCS_OUT_DIR=${override} refused: ${why}`);
+  };
+  let real = '';
+  try {
+    real = fs.realpathSync.native(path.resolve(override));
+  } catch {
+    refuse('it does not exist');
+  }
+  if (!fs.statSync(real).isDirectory()) refuse('it is not a directory');
+  if (!isStrictlyInside(fs.realpathSync.native(os.tmpdir()), real)) {
+    refuse('only a directory inside the OS temp directory is accepted, because generation deletes it first');
+  }
+  const root = fs.realpathSync.native(ROOT);
+  if (real === root || isStrictlyInside(real, root) || isStrictlyInside(root, real)) {
+    refuse('it overlaps the repository checkout');
+  }
+  return real;
+}
+
+const OUT_DIR = resolveOutDir(process.env.KARMYQ_DOCS_OUT_DIR);
 
 // ─── Helpers ──────────────────────────────────────────────────────────
 
@@ -288,42 +321,6 @@ function firstParagraph(lines: string[]): string {
   return usable() ? para.join(' ') : '';
 }
 
-interface ReferenceDefinition {
-  label: string;
-  line: string;
-}
-
-// A CommonMark link reference definition on one line, `[label]: destination "title"`; `[^x]:` is a footnote.
-const REFERENCE_DEFINITION_RE = /^ {0,3}\[(?!\^)((?:[^\]\\]|\\.)+)\]:[ \t]*\S/;
-
-const normaliseLabel = (label: string): string => label.trim().replace(/\s+/g, ' ').toLowerCase();
-
-/** One-line link reference definitions outside code, first per label (CommonMark keeps the first). */
-function referenceDefinitions(markdown: string): ReferenceDefinition[] {
-  const lines = markdown.split('\n');
-  const seen = new Set<string>();
-  const defs: ReferenceDefinition[] = [];
-  maskCode(markdown)
-    .split('\n')
-    .forEach((masked, i) => {
-      const m = REFERENCE_DEFINITION_RE.exec(masked);
-      if (!m) return;
-      const label = normaliseLabel(m[1]);
-      if (seen.has(label)) return;
-      seen.add(label);
-      defs.push({ label, line: lines[i].replace(/\r$/, '').trim() });
-    });
-  return defs;
-}
-
-/** Append the definitions a non-empty section does not define itself. */
-function withDefinitions(section: string, defs: ReferenceDefinition[]): string {
-  if (!section || defs.length === 0) return section;
-  const own = new Set(referenceDefinitions(section).map(d => d.label));
-  const missing = defs.filter(d => !own.has(d.label));
-  return missing.length ? `${section}\n\n${missing.map(d => d.line).join('\n')}` : section;
-}
-
 export interface AdrSplit {
   /** Text between the H1 and `## In plain words` (status block, amendment notices); null when unconverted. */
   meta: string | null;
@@ -346,13 +343,13 @@ export function splitAdr(content: string): AdrSplit {
   if (plainAt >= 0 && buildersAt > plainAt) {
     const plainLines = lines.slice(plainAt + 1, buildersAt);
     const h1At = lines.findIndex(l => /^#\s/.test(l));
-    // The page renders each section as its own markdown document, so each one carries the document's
-    // link reference definitions (they render nothing) or a `[text][label]` in it shows literal brackets.
-    const defs = referenceDefinitions(lines.join('\n'));
+    // The page renders each section as its own markdown document, so a `[text][label]` whose definition sits
+    // in another section shows literal brackets. Sections are returned exactly as written; the blocking format
+    // gate fails any record whose links change when rendered this way (PR #347 review, round 2).
     return {
-      meta: withDefinitions(lines.slice(h1At >= 0 && h1At < plainAt ? h1At + 1 : 0, plainAt).join('\n').trim(), defs),
-      plain: withDefinitions(plainLines.join('\n').trim(), defs),
-      builders: withDefinitions(lines.slice(buildersAt + 1).join('\n').trim(), defs),
+      meta: lines.slice(h1At >= 0 && h1At < plainAt ? h1At + 1 : 0, plainAt).join('\n').trim(),
+      plain: plainLines.join('\n').trim(),
+      builders: lines.slice(buildersAt + 1).join('\n').trim(),
       description: truncateDescription(stripInlineMarkdown(firstParagraph(plainLines))),
     };
   }

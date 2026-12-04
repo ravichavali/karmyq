@@ -55,8 +55,9 @@ remove an unmatched exemption only after a valid report establishes that it no l
 `generate-docs.ts` (build-time landing-docs generator — the landing `build` runs it, so `npm test` can leave
 `apps/landing/src/data/docs/` dirty whenever Turbo re-runs `karmyq-landing#build`; revert timestamp/HEAD-sha
 churn before committing. `KARMYQ_DOCS_OUT_DIR` redirects its output; only the landing `docs-generation` test
-sets it, to a scratch directory) · `readability-check.js` (warn-only: sentences over 25 words and
-unexplained acronyms in ADR plain sections, concepts and guides; always exits 0) · `adr-trim-audit.js`
+sets it, to a scratch directory. Generation deletes its output directory first, so `resolveOutDir` refuses any
+override that is not an existing directory strictly inside the OS temp directory and clear of the checkout) ·
+`readability-check.js` (warn-only: sentences over 25 words and unexplained acronyms in ADR plain sections, concepts and guides; always exits 0) · `adr-trim-audit.js`
 (`--before <sha> <file>`; advisory: lists decision identifiers a trimmed ADR lost, ADR-107 decision 4) ·
 `lib/deploy-rollback-point.sh` (sourced by `deploy.sh`, BUG-114: `read_rollback_point` takes the commit CI
 recorded in `~/.karmyq-deploy-rollback-point` before its reset (the host's HEAD then: the last commit checked out, which may be a deploy that failed), or else the current HEAD, and exports it as
