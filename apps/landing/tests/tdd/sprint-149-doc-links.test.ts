@@ -150,6 +150,51 @@ describe('rewriteDocLinks (unit)', () => {
     expect(rewriteDocLinks(md, FROM_ADR, routes)).toBe(md);
   });
 
+  describe('bare site-slug targets (no extension, no slash)', () => {
+    const slugRoutes: DocRoutes = {
+      adrs: new Set(['ADR-043-three-score-model', 'ADR-070-shared']),
+      concepts: new Set(['trust-and-karma', 'shared']),
+      guides: { 'provider-mode-guide': 'provider-mode', 'shared-guide': 'shared', 'dibs-request': 'dibs-request' },
+      services: new Set(),
+    };
+    it('guide source + guide slug -> guide route (keeps anchor and query)', () => {
+      expect(rewriteDocLinks('[a](provider-mode#x)', 'docs/guides/g.md', slugRoutes)).toBe(
+        '[a](/docs/guides/provider-mode#x)',
+      );
+      expect(rewriteDocLinks('[a](dibs-request?v=1)', 'docs/guides/g.md', slugRoutes)).toBe(
+        '[a](/docs/guides/dibs-request?v=1)',
+      );
+    });
+    it('guide source: a slug that is both a guide and a concept slug goes to the guide', () => {
+      expect(rewriteDocLinks('[a](shared)', 'docs/guides/g.md', slugRoutes)).toBe('[a](/docs/guides/shared)');
+    });
+    it('non-guide source: a concept slug (also guide) goes to the concept', () => {
+      expect(rewriteDocLinks('[a](shared)', FROM_ADR, slugRoutes)).toBe('[a](/docs/concepts/shared)');
+    });
+    it('concept slug from an ADR slug (lowercased) and from a concepts page', () => {
+      expect(rewriteDocLinks('[a](adr-043-three-score-model)', 'docs/concepts/c.md', slugRoutes)).toBe(
+        '[a](/docs/concepts/adr-043-three-score-model)',
+      );
+      expect(rewriteDocLinks('[a](trust-and-karma#s)', 'docs/guides/g.md', slugRoutes)).toBe(
+        '[a](/docs/concepts/trust-and-karma#s)',
+      );
+    });
+    it('non-guide source with only a guide slug -> guide route', () => {
+      expect(rewriteDocLinks('[a](provider-mode)', FROM_ADR, slugRoutes)).toBe('[a](/docs/guides/provider-mode)');
+    });
+    it('a bare word that is not a slug falls through to the GitHub rule', () => {
+      expect(rewriteDocLinks('[a](nonsense)', 'docs/guides/g.md', slugRoutes)).toBe(`[a](${GH}docs/guides/nonsense)`);
+    });
+    it('a target with an extension or a slash is not treated as a slug', () => {
+      expect(rewriteDocLinks('[a](provider-mode.md)', 'docs/guides/g.md', slugRoutes)).toBe(
+        `[a](${GH}docs/guides/provider-mode.md)`,
+      );
+      expect(rewriteDocLinks('[a](sub/provider-mode)', 'docs/guides/g.md', slugRoutes)).toBe(
+        `[a](${GH}docs/guides/sub/provider-mode)`,
+      );
+    });
+  });
+
   it('returns markdown without links byte for byte', () => {
     const md = '# T\r\n\r\nPlain text, `code`, **bold**.\r\n\r\n- item\r\n';
     expect(rewriteDocLinks(md, FROM_ADR, routes)).toBe(md);
@@ -170,11 +215,10 @@ function renderAll(map: Record<string, string>): Record<string, string> {
   return JSON.parse(res.stdout) as Record<string, string>;
 }
 
-// Site-absolute (not relative) link authored in a guide, pointing at the frontend app's page, which exists
-// (apps/frontend/src/pages/about/memory.tsx) but is not a landing route. Out of scope for BUG-115.
-const KNOWN_ABSOLUTE = new Set(['/about/memory']);
+const FIXTURE = path.join(__dirname, 'fixtures', 'sprint-149-known-dead-doc-links.json');
+const BLOB = 'https://github.com/ravichavali/karmyq/blob/master/';
 
-describe('real docs render with no dead relative links', () => {
+describe('real docs render with no unexpected dead links', () => {
   const real = buildDocRoutes();
   const sources: Record<string, string> = {};
   const add = (rel: string) => {
@@ -187,37 +231,70 @@ describe('real docs render with no dead relative links', () => {
   add('docs/ARCHITECTURE.md');
 
   const html = renderAll(sources);
-  const adrSlugs = new Set(fs.readdirSync(path.join(REPO_ROOT, 'docs', 'adr')).filter(f => f.endsWith('.md')).map(f => f.replace('.md', '').toLowerCase()));
+  const adrSlugs = new Set(
+    fs
+      .readdirSync(path.join(REPO_ROOT, 'docs', 'adr'))
+      .filter(f => f.endsWith('.md'))
+      .map(f => f.replace('.md', '').toLowerCase()),
+  );
+
+  /** Every rendered href/src per source, entity-decoded. */
+  const hrefs: Array<{ source: string; target: string }> = [];
+  for (const [rel, out] of Object.entries(html)) {
+    const re = /\b(?:href|src)="([^"]*)"/g;
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(out)) !== null) hrefs.push({ source: rel, target: m[1].replace(/&amp;/g, '&') });
+  }
 
   it('discovers the real routes', () => {
     expect(real.adrs.size).toBeGreaterThan(50);
     expect(Object.keys(real.guides).length).toBeGreaterThan(5);
     expect(real.services.size).toBeGreaterThan(3);
+    expect(hrefs.length).toBeGreaterThan(200);
   });
 
-  it('every rendered href/src is absolute, a site route, or a fragment, and site routes exist', () => {
+  it('every site route href names a published route; no relative target is left', () => {
     const bad: string[] = [];
-    let checked = 0;
-    for (const [rel, out] of Object.entries(html)) {
-      const re = /\b(?:href|src)="([^"]*)"/g;
-      let m: RegExpExecArray | null;
-      while ((m = re.exec(out)) !== null) {
-        const t = m[1].replace(/&amp;/g, '&');
-        checked++;
-        if (KNOWN_ABSOLUTE.has(t)) continue;
-        if (!/^(\/docs\/|https:\/\/|http:\/\/|mailto:|#)/.test(t)) {
-          bad.push(`${rel}: ${t}`);
-          continue;
-        }
-        const c = /^\/docs\/concepts\/([^#?]+)/.exec(t);
-        if (c && !adrSlugs.has(c[1]) && !real.concepts.has(c[1])) bad.push(`${rel}: unknown concept ${t}`);
-        const g = /^\/docs\/guides\/([^#?]+)/.exec(t);
-        if (g && !Object.values(real.guides).includes(g[1])) bad.push(`${rel}: unknown guide ${t}`);
-        const s = /^\/docs\/services\/([^#?]+)/.exec(t);
-        if (s && !real.services.has(s[1])) bad.push(`${rel}: unknown service ${t}`);
-      }
+    for (const { source, target: t } of hrefs) {
+      const c = /^\/docs\/concepts\/([^#?/]+)/.exec(t);
+      if (c && !adrSlugs.has(c[1]) && !real.concepts.has(c[1])) bad.push(`${source}: unknown concept ${t}`);
+      const g = /^\/docs\/guides\/([^#?/]+)/.exec(t);
+      if (g && !Object.values(real.guides).includes(g[1])) bad.push(`${source}: unknown guide ${t}`);
+      const s = /^\/docs\/services\/([^#?/]+)/.exec(t);
+      if (s && !real.services.has(s[1])) bad.push(`${source}: unknown service ${t}`);
+      if (!/^(\/|https:\/\/|http:\/\/|mailto:|#)/.test(t)) bad.push(`${source}: relative ${t}`);
     }
-    expect(checked).toBeGreaterThan(200);
     expect(bad).toEqual([]);
+  });
+
+  it('dead targets (missing GitHub blob path, or a site-absolute non-/docs/ path) equal the fixture exactly', () => {
+    const dead = new Set<string>();
+    for (const { source, target: t } of hrefs) {
+      let isDead = false;
+      if (t.startsWith(BLOB)) {
+        let p = t.slice(BLOB.length).replace(/[?#].*$/, '');
+        try {
+          p = decodeURIComponent(p);
+        } catch {
+          // keep as is
+        }
+        isDead = !fs.existsSync(path.join(REPO_ROOT, p));
+      } else if (t.startsWith('/') && !t.startsWith('/docs/')) {
+        isDead = true;
+      }
+      if (isDead) dead.add(`${source} -> ${t}`);
+    }
+    const fixture = JSON.parse(fs.readFileSync(FIXTURE, 'utf8')) as Array<{ source: string; target: string }>;
+    const known = new Set(fixture.map(e => `${e.source} -> ${e.target}`));
+    expect(known.size).toBe(fixture.length); // no duplicate entries
+    // Both directions: a new dead link fails, and so does a fixed source link with a stale fixture entry.
+    expect([...dead].filter(x => !known.has(x)).sort()).toEqual([]);
+    expect([...known].filter(x => !dead.has(x)).sort()).toEqual([]);
+  });
+
+  it('the previously dead bare-slug links now resolve (none left in the fixture)', () => {
+    const fixture = JSON.parse(fs.readFileSync(FIXTURE, 'utf8')) as Array<{ source: string; target: string }>;
+    const slugLike = fixture.filter(e => /\/docs\/(guides|concepts)\/[^/]+$/.test(e.target));
+    expect(slugLike).toEqual([]);
   });
 });
