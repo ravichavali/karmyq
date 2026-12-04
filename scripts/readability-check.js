@@ -215,6 +215,24 @@ function listChangedFiles(run = defaultRun) {
     .filter(isCheckedPath);
 }
 
+/** A path, or every file below it when it is a directory (sorted; node_modules and dot directories skipped). */
+function expandPath(rel) {
+  const abs = path.resolve(process.cwd(), rel);
+  let stat;
+  try {
+    stat = fs.statSync(abs);
+  } catch {
+    return [rel]; // deleted or missing: the caller skips it
+  }
+  if (!stat.isDirectory()) return [rel];
+  const prefix = rel === '.' || rel === '' ? '' : `${rel.replace(/\/+$/, '')}/`;
+  return fs
+    .readdirSync(abs, { withFileTypes: true })
+    .filter((e) => e.name !== 'node_modules' && !e.name.startsWith('.'))
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .flatMap((e) => (e.isDirectory() ? expandPath(`${prefix}${e.name}`) : [`${prefix}${e.name}`]));
+}
+
 function main(argv) {
   let files = argv;
   if (files.length === 0) {
@@ -226,8 +244,11 @@ function main(argv) {
     }
   }
   let count = 0;
-  for (const arg of files) {
-    const rel = normalisePath(path.isAbsolute(arg) ? path.relative(process.cwd(), arg) : arg);
+  let checked = 0;
+  const paths = files.flatMap((arg) =>
+    expandPath(normalisePath(path.isAbsolute(arg) ? path.relative(process.cwd(), arg) : arg)),
+  );
+  for (const rel of paths) {
     if (!isCheckedPath(rel)) continue;
     let md;
     try {
@@ -235,12 +256,19 @@ function main(argv) {
     } catch {
       continue; // deleted or unreadable: nothing to check
     }
+    checked++;
     for (const f of checkFile(rel, md)) {
       console.log(`${f.file}:${f.line}: ${f.message}`);
       count++;
     }
   }
-  console.log(count === 0 ? 'readability: no findings' : `readability: ${count} finding(s) (warn-only)`);
+  if (checked === 0) {
+    console.log('readability: nothing checked (no ADR, concept or guide markdown in the given paths)');
+  } else if (count === 0) {
+    console.log(`readability: no findings in ${checked} file(s)`);
+  } else {
+    console.log(`readability: ${count} finding(s) in ${checked} file(s) (warn-only)`);
+  }
 }
 
 if (require.main === module) {
