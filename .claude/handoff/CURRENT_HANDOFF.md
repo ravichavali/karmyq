@@ -162,8 +162,9 @@ addition or the allowlist widening (`2e5f9d0b..HEAD`); the maintainer started ex
 | PR A | 5 — ADR page display, index copy, display gate | done; review clean after 1 fix round | `216becc1`, `b7746838`. A converted ADR page renders plain words, then a closed `<details class="adr-builders">` with the summary "For builders: the full technical record". Display gate (`tests/regression/sprint-149-adr-plain-display.test.ts`) was red against the old build ("no `<details>`"), and with `REQUIRE_LANDING_BUILD=1` it passes 24/24 alongside `landing-production-css`. It skips locally without a build and fails when the variable is set but no build exists. CI's `build-landing` CSS step now runs both with `--testPathPatterns`. Shared `adrStatus.ts` badges replace both inline maps. **Ruling T5-b:** the index intro says the plain-words rewrite is *in progress* (45 words), because PR A deploys with 13 of 105 converted; PR B's Task 9 restores the "every record" wording (added to the PR B plan). The display test points at ADR-107, so **Task 10 repoints its slug and both sentences at ADR-083**. `npm test` exit 0 (5m11s) |
 | PR A | 6 — landing docs contrast gate and fixes | done; task review **Approved** | `c4435236`. Gate `apps/landing/tests/tdd/sprint-149-docs-contrast.test.ts`: it parses the live landing `@theme`, reads every string literal through the TS parser (maps, ternaries, template parts) plus `.docs-prose` `@apply` lines, and fails closed on unresolvable classes. **RED: 154 violations** (37 unresolvable: default-palette badges, `/50` opacity); **GREEN 18/18**, re-run by the controller. Discovery proof: injections (a) map, (b) ternary, (c) className, (d) `@apply` are each reported at their copied real file. Fixture brown-500 on warmWhite = 3.21, computed from the real hex. All four `adrStatus` pairs pass. Pairing rule T6-a: a variant text class pairs with the same-variant background, else the base background, else each docs surface. **Human visual check for the PR:** DELETE and `critical` badges became solid dark orange because the palette has no red or blue; GET is teal |
 | PR A | Checkpoint 4–6 | done | `npm test` at `c4435236`: exit 0, Turbo 27/27 (5m03s, implementer's run; nothing changed since). Churn restored |
-| PR A | 7 — app muted-text tokens | **in progress**: implementer (`sonnet`) dispatched | — |
-| PR A | 8–15 | not started | — |
+| PR A | 7 — app muted-text tokens | done; task review **Approved** | `1d04d7b5`. D9 applied (`#714a38` / `#8b5b3f`). `apps/frontend/tests/regression/sprint-149-text-contrast.test.ts` was red (muted on cream 3.10), now green 30/30. Muted 7.22 and subtle 5.40 on cream; lowest pair subtle on border-light 4.80. Frontend unit 62 + regression 758. **Human visual check deferred to the demo site after deploy** (ruling T7-a, no local backend); muted text (7.22) now sits nearer body text (9.05) |
+| PR A | 8 — readability check and trim audit | **in progress**: implementer (`sonnet`) dispatched | — |
+| PR A | 9–15 | not started | — |
 | PR B | 1–12 | not started (after PR A deploys) | — |
 
 ## Blockers and carry-forward
@@ -181,6 +182,9 @@ addition or the allowlist widening (`2e5f9d0b..HEAD`); the maintainer started ex
 - **Open, low: BUG-113** (member-state sign-in link) and BUG-109's untriaged severity.
 - **Found while planning, not in scope:** `ADR-066:121` links `ADR-031-feed-scoring.md`, which does not exist
   (the file is `ADR-031-unified-trust-scored-feed.md`). PR B's R2 read of ADR-066 should fix it in the trim.
+- **Found in Task 7 review, for the community-skins sprint:** `apps/frontend/src/contexts/ThemeContext.tsx` applies a
+  community theme's `textMuted`/`textSubtle` (and other tokens) with `setProperty` at runtime and never checks contrast,
+  so a community could set a failing muted colour. The defaults are gated (Task 7); overrides are not.
 - **Not authorized:** demo-data operations (each needs its own yes), dependency work, any live RLS or role change,
   automatic image rollback (needs its own ADR).
 
