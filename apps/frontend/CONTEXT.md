@@ -128,9 +128,9 @@ next 16's source, not the changelog:
 - **`@swc/helpers`:** the root override follows next's exact pin (0.5.23); see ADR-059 note 4.
 - ⚠️ `scripts/deploy.sh` builds landing **on the demo host** and only warns on failure, so a green
   deploy does not prove landing built.
-- ⚠️ `.npmrc` `ignore-scripts=true` (ADR-061) also suppresses **`prebuild`**, so landing's
-  `generate-docs` never runs in CI or on deploy. The docs site's commit stamp is the tracked
-  `build.json`. See `docs/BUGS.md`.
+- ⚠️ `.npmrc` `ignore-scripts=true` (ADR-061) suppresses `pre*` lifecycle scripts, so landing's `build`
+  calls `generate-docs` itself (`npm run generate-docs && next build --webpack`, BUG-054). Never re-add a
+  `prebuild`. CI's `build-landing` step fails unless `build.json`'s `commitSha` equals HEAD.
 
 ---
 

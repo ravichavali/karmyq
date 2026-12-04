@@ -6,7 +6,8 @@
  * static export to consume.
  *
  * Usage: npx tsx scripts/generate-docs.ts
- * Called automatically via apps/landing prebuild script.
+ * Called by the apps/landing `build` script (npm run generate-docs && next build);
+ * a `prebuild` never runs because .npmrc ignore-scripts=true (BUG-054).
  */
 
 import * as fs from 'fs';

@@ -42,16 +42,17 @@ src/lib/
 ```bash
 cd apps/landing
 npm run dev            # http://localhost:3100
-npm run generate-docs  # npx tsx ../../scripts/generate-docs.ts
-npm run build          # prebuild runs generate-docs first
+npm run generate-docs  # tsx ../../scripts/generate-docs.ts
+npm run build          # build runs generate-docs first, then next build
 ```
 
-⚠️ **`prebuild` regenerates `src/data/docs/`, so running the full test/build suite leaves that
+⚠️ **`build` regenerates `src/data/docs/` (so does `npm test`), so running the full test/build suite leaves that
 directory dirty** with timestamp and HEAD-sha churn. Revert the noise before committing, or it
 lands in an unrelated diff.
 
-⚠️ **`src/data/docs/` is GENERATED — `nav.json` included.** The landing prebuild regenerates it
-and any hand edit is lost; a regeneration can also drop an entry you added by hand. Fix the
+⚠️ **`src/data/docs/` is GENERATED — `nav.json` included.** The landing `build` regenerates it
+(`build` is `npm run generate-docs && next build --webpack`; never re-add a `prebuild`, because `.npmrc`
+`ignore-scripts=true` skips it, BUG-054) and any hand edit is lost; a regeneration can also drop an entry you added by hand. Fix the
 source lists in `scripts/generate-docs.ts` instead.
 
 **Authoring docs** — author the SOURCE, never `src/data/docs/`:
@@ -63,6 +64,17 @@ source lists in `scripts/generate-docs.ts` instead.
   does *not* fall back to listing an ungrouped ADR: it emits the page with **no nav entry**, and the
   drift gate fails. ⚠️ `apps/landing/src/data/docs/` is gitignored but ~122 of its files are
   tracked, so a newly generated page is invisible to `git status` and needs `git add -f`.
+  **Shape (ADR-107):** start from `docs/adr/template.md`: `# ADR-NNN: Title`, the metadata lines, then exactly two
+  `##` sections, `## In plain words` (100 to 250 words, hard cap 300, no headings/code/tables) and `## For builders`
+  (every technical section nested at `###` or deeper). A blocking format gate judges it through the same renderer the
+  site uses (`apps/landing/scripts/render-markdown.mjs`); `node scripts/readability-check.js <file>` warns on
+  sentences over 25 words and unexplained acronyms. The site shows the plain section first and *For builders* in a
+  closed `<details>`.
+- **Links** — write ordinary relative markdown links in ADRs, guides, service docs and `ARCHITECTURE.md`.
+  `rewriteDocLinks` in `scripts/generate-docs.ts` rewrites them (BUG-115): an ADR becomes `/docs/concepts/<slug>`,
+  a published guide, service doc or the architecture page becomes its own page, and any other repo path becomes a
+  GitHub blob link on master. A new dead link fails `apps/landing/tests/tdd/sprint-149-doc-links.test.ts`; the known
+  dead links are inventoried in its fixture, which must match exactly.
 
 The landing site calls the API **cross-origin**, so it needs an absolute `karmyq.com/api` base and
 the origin present in the backend's `ALLOWED_ORIGINS` — a relative path works locally and breaks in

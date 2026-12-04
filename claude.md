@@ -83,7 +83,8 @@ you create one.
    endpoint/schema/event/dependency → service `CONTEXT.md` + `services/registry.json` (+ migration
    in `infrastructure/postgres/migrations/`); shared-package export → `packages/shared/CONTEXT.md`;
    architectural decision or a change across 3+ services → ADR in `docs/adr/` + its `README.md`
-   index (Proposed → Accepted → Implemented | Superseded | Deprecated). Then
+   index (Proposed → Accepted → Implemented | Superseded | Deprecated); new ADRs start from
+   `docs/adr/template.md`: `## In plain words` first (gated, [ADR-107](docs/adr/ADR-107-plain-language-decision-records.md)). Then
    `npm run analyze:services` if dependencies changed, and `npm run feedback:check`.
 
 ---
@@ -244,7 +245,7 @@ Creation Checklist* + [ADR-028](docs/adr/ADR-028-npm-workspace-docker-build.md);
 **Dev:** `npm run dev`; `pm2 restart|logs karmyq-{service}`.
 **Demo (karmyq.com — demo/QA on ARM64/Oracle, NOT production, but master is protected and every
 master push is a full deploy):** merging to `master` runs GitHub Actions — tests, ARM64 images,
-`./scripts/deploy.sh` over SSH, health verify, **rollback on failure**
+`./scripts/deploy.sh` over SSH, health verify, **rollback point recorded; no automatic rollback (BUG-114)**
 ([docs/GITHUB_ACTIONS_SETUP.md](docs/GITHUB_ACTIONS_SETUP.md)).
 
 ---

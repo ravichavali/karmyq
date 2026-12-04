@@ -52,9 +52,17 @@ or finding output is evaluated. A critical finding cannot be exempted. Retry una
 remove an unmatched exemption only after a valid report establishes that it no longer matches.
 `tests/regression/sprint-128-audit-response-contract.test.ts` covers the boundary and actual CLI.
 
-`generate-docs.ts` (build-time landing-docs generator — the landing prebuild runs it, which is why
-`npm test` can leave `apps/landing/src/data/docs/` dirty; revert timestamp/HEAD-sha churn before
-committing) · `update-service-tdd-docs.js` · `add-tdd-scripts.js` ·
+`generate-docs.ts` (build-time landing-docs generator — the landing `build` and `npm test`'s
+docs-generation test run it, which is why `npm test` can leave `apps/landing/src/data/docs/` dirty; revert
+timestamp/HEAD-sha churn before committing) · `readability-check.js` (warn-only: sentences over 25 words and
+unexplained acronyms in ADR plain sections, concepts and guides; always exits 0) · `adr-trim-audit.js`
+(`--before <sha> <file>`; advisory: lists decision identifiers a trimmed ADR lost, ADR-107 decision 4) ·
+`lib/deploy-rollback-point.sh` (sourced by `deploy.sh`, BUG-114: `read_rollback_point` takes the commit CI
+recorded in `~/.karmyq-deploy-rollback-point` before its reset, or else the host's HEAD, and exports it as
+`DEPLOY_ROLLBACK_POINT`, which `deploy.sh` logs as `Rollback point: <sha>`; **no automatic rollback runs**, to
+restore, revert the merge on master through a PR. ⚠️ Manual edge: a manual `deploy.sh` run that crosses this
+change has the old script re-exec the new one without the exported value, so the new one reports HEAD as the
+rollback point and finds no state file) · `update-service-tdd-docs.js` · `add-tdd-scripts.js` ·
 `check-storage.sh` · `clean-docker-logs.sh` · `setup-log-rotation.sh` · `start-dev-services.sh` ·
 `test-all.{sh,bat}` / `test-local.{sh,bat}`.
 

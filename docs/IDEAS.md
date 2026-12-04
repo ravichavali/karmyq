@@ -1326,6 +1326,7 @@ merged and deployed:
    fixes.
 3. **Knowledge graph Sprint B.** The `kg impact` query, `describes:` links on public pages, ADR tags. The same pass over
    every ADR header adds plain-language summaries to the ADRs sprint 1 didn't rewrite.
+   *(Changed 2026-12-03 by Sprint 149: Sprint 149 rewrites all 104 ADRs with a plain-words opening, so Sprint B no longer adds plain-language summaries.)*
 4. **Knowledge graph Sprint C.** Demo-story links, generated docs, shared metric definitions.
 5. **Belonging-graph redesign (last).** Quick fixes and the trust-scaffolding layer together. Going last means it
    inherits: plain-language ADRs to amend or supersede; `kg impact` to see which concept pages, demo stories and
@@ -1334,6 +1335,7 @@ merged and deployed:
 
 Accepted cost: the current graph defects (unreadable labels, invisible "you" ring, profile legend overlap) stay live
 until sprint 5. Accessibility rules from sprint 1 apply to the redesign from day one.
+*(Changed 2026-12-03 by Sprint 149: the muted-text contrast fix is not held until sprint 5; it ships in Sprint 149.)*
 
 ---
 

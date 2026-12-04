@@ -1459,7 +1459,7 @@ mid-sentence on the landing docs site.
 - **Scope:** found by the Sprint 131 D4 final whole-branch review (PR #267), which counted 22 of 186 endpoint
   descriptions across 6 services truncated the same way.
 - **Not caused by D4:** it is pre-existing and systemic. The landing build regenerates from source (the
-  `apps/landing` prebuild), so the deployed pages show the truncation too.
+  `apps/landing` build), so the deployed pages show the truncation too.
 - **Suggested fix:** join the first paragraph (every line up to the first blank line) instead of taking one line.
 - **Severity:** low (docs accuracy only).
 
@@ -1485,11 +1485,13 @@ Found during the prepush-test-runner PR's `/code-review`; not fixed there (out o
 
 ---
 
-## BUG-054 · [2026-09-27] · open
+## BUG-054 · [2026-09-27] · fixed on `agent/claude/sprint-149-planning` (Sprint 149 PR A), pending deploy proof
 
 Landing docs are never regenerated in CI or on deploy. `.npmrc` `ignore-scripts=true` (ADR-061) also suppresses npm pre/post lifecycle scripts, so `apps/landing`'s `prebuild` (`generate-docs`) never runs under `npm run build` (`ci.yml:249`, `scripts/deploy.sh:176`). karmyq.org/docs shows commitSha `8777c5dd` (2026-08-07), read from the tracked `build.json`, so docs content is only as fresh as the last committed regeneration. Found in Sprint 131 D7.
 
 This is the same `ignore-scripts` mechanism as BUG-053, which covers `posttest` and the TDD promoter. BUG-054 is the `prebuild` case. For BUG-053: in D7, running the promoter by hand found 5 unrelated green `tdd/` files (auth S129 ×2, reputation S125, request S125 ×2), and they were left unpromoted.
+
+**Fix (Sprint 149 PR A):** the landing `build` script is now `npm run generate-docs && next build --webpack` and `prebuild` is deleted; `generate-docs` calls the installed `tsx` (no `npx`). CI `build-landing` fails unless the built `build.json` `commitSha` equals HEAD. **Deploy proof to collect after the merge deploy** (it cannot be proven before): the deploy log's step 7 shows "Generating concepts from ADRs...", and the karmyq.org BuildStamp shows the merge SHA. Final FIXED status is written post-merge.
 
 ---
 
@@ -3118,7 +3120,7 @@ in this PR. The confirmed-acceptance refresh-state fix remains in place.
 
 ---
 
-## BUG-114 · [2026-12-03] · open
+## BUG-114 · [2026-12-03] · fixed on `agent/claude/sprint-149-planning` (Sprint 149 PR A), pending deploy proof
 
 **CI deploys cannot roll back code.** The "Pre-deploy cleanup" step (`.github/workflows/ci.yml:448-449`) runs
 `git reset --hard origin/master` on the demo host before `scripts/deploy.sh:62` records `PREVIOUS_COMMIT`. So the
@@ -3128,9 +3130,17 @@ rollback point is always the commit being deployed. The deploy log for `89f3595d
 health check has no rollback path at all. `CLAUDE.md` ("rollback on failure") and `ci.yml:525` ("Auto-rollback
 capability") both claim auto-rollback.
 
+**Fix (Sprint 149 PR A):** the honest fix, not a new rollback. CI's "Pre-deploy cleanup" step writes the host's HEAD to
+`~/.karmyq-deploy-rollback-point` before `git fetch`/`reset`, and aborts the reset if it cannot; `scripts/lib/deploy-rollback-point.sh`
+`read_rollback_point` exports it as `DEPLOY_ROLLBACK_POINT` (surviving `deploy.sh`'s re-exec); `deploy.sh` logs
+`Rollback point: <sha>`. On migration failure `deploy.sh` no longer checks anything out and says no automatic rollback
+ran. `CLAUDE.md`, `ci.yml` and `docs/GITHUB_ACTIONS_SETUP.md` no longer claim auto-rollback. To restore, revert the
+merge on master through a PR. **Deploy proof to collect after the merge deploy:** the deploy log shows
+`Rollback point: <sha>` with the previous master commit (not the merge commit). Final FIXED status is written post-merge.
+
 ---
 
-## BUG-115 · [2026-12-03] · fixed (Sprint 149 PR A, pending deploy proof)
+## BUG-115 · [2026-12-03] · fixed on `agent/claude/sprint-149-planning` (Sprint 149 PR A), pending deploy proof
 
 **Relative doc links 404 on the landing site.** ADRs, concept pages, guides, service `CONTEXT.md` and
 `docs/ARCHITECTURE.md` are written with GitHub-style relative links (`ADR-083-….md`, `../adr/…`,
@@ -3152,5 +3162,8 @@ to `/docs/guides/<slug>` or `/docs/concepts/<slug>`.
 that do not exist in the repo, plus the guide's `/about/memory`, which exists only in the frontend app). They are
 inventoried in `apps/landing/tests/tdd/fixtures/sprint-149-known-dead-doc-links.json`; the real-file test requires the
 dead set to equal that fixture exactly, so a new dead link fails and a fixed one forces its entry out.
+
+**Deploy proof to collect after the merge deploy:** the live karmyq.org/karmyq.com ADR-063 page's ADR-083 link
+resolves (200). Final FIXED status is written post-merge.
 
 ---
