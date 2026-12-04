@@ -99,9 +99,14 @@ package directory, so `@karmyq/tests#test`'s inputs never include the services/a
 checking — a change to, say, `services/reputation-service/package.json` doesn't invalidate the
 `tests` workspace's cache, and a warm cache would replay a stale pass instead of re-running the
 gate. `turbo.json` gives `@karmyq/tests#test` a package-specific override (`"cache": false`), so
-it always runs live. **A local `npm test` only guarantees a task ran for real if either it isn't
-cross-workspace, or it's the `tests` workspace** — don't assume a green cached run elsewhere
-re-validated anything outside its own package directory.
+it always runs live. **`karmyq-landing#test` is uncached for the same reason** (Sprint 149): the
+landing docs gates read `docs/adr/`, `docs/guides/`, service `CONTEXT.md` files and
+`scripts/generate-docs.ts`. A cached run replayed a pass after an ADR edit had broken the
+format gate. `karmyq-landing#build` stays cached but hashes the same root sources through `$TURBO_ROOT$`
+inputs. `tests/regression/sprint-122-turbo-test-inputs.test.ts` checks both against Turbo's own dry
+run. **A local `npm test` only guarantees a task ran for real if either it isn't cross-workspace,
+or it is one of these uncached tasks.** Don't assume a green cached run elsewhere re-validated
+anything outside its own package directory.
 
 Two ways to bypass the cache when you need a guaranteed real run on a workspace that IS cached:
 

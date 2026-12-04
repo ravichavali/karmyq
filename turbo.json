@@ -22,6 +22,26 @@
       "outputs": ["coverage/**"],
       "cache": false
     },
+    "karmyq-landing#test": {
+      "dependsOn": ["build"],
+      "outputs": ["coverage/**"],
+      "cache": false
+    },
+    "karmyq-landing#build": {
+      "dependsOn": ["^build"],
+      "outputs": ["dist/**", ".next/**", "build/**"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/docs/adr/**",
+        "$TURBO_ROOT$/docs/concepts/**",
+        "$TURBO_ROOT$/docs/guides/**",
+        "$TURBO_ROOT$/docs/ARCHITECTURE.md",
+        "$TURBO_ROOT$/services/registry.json",
+        "$TURBO_ROOT$/services/dependency-graph.md",
+        "$TURBO_ROOT$/services/*/CONTEXT.md",
+        "$TURBO_ROOT$/scripts/generate-docs.ts"
+      ]
+    },
     "test:tdd": {
       "dependsOn": ["build"],
       "outputs": [],

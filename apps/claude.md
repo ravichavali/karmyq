@@ -50,6 +50,12 @@ npm run build          # build runs generate-docs first, then next build
 directory dirty** with timestamp and HEAD-sha churn. Revert the noise before committing, or it
 lands in an unrelated diff.
 
+⚠️ **The landing tests read repo-root sources** (`docs/adr/`, `docs/guides/`, service `CONTEXT.md`,
+`scripts/generate-docs.ts`). For that reason `turbo.json` never caches `karmyq-landing#test`, and
+`karmyq-landing#build` lists those sources as `$TURBO_ROOT$` inputs. If the generator starts reading
+a new root path, add it there too; `tests/regression/sprint-122-turbo-test-inputs.test.ts` checks the
+list against Turbo's dry run.
+
 ⚠️ **`src/data/docs/` is GENERATED — `nav.json` included.** The landing `build` regenerates it
 (`build` is `npm run generate-docs && next build --webpack`; never re-add a `prebuild`, because `.npmrc`
 `ignore-scripts=true` skips it, BUG-054) and any hand edit is lost; a regeneration can also drop an entry you added by hand. Fix the

@@ -1,5 +1,5 @@
 import { execSync } from 'child_process';
-import { existsSync, readFileSync } from 'fs';
+import { existsSync, readdirSync, readFileSync } from 'fs';
 import { join } from 'path';
 
 /**
@@ -18,7 +18,9 @@ import { join } from 'path';
  */
 const ROOT = join(__dirname, '..', '..');
 
-type DryRun = { tasks: Array<{ taskId: string; inputs: Record<string, string> }> };
+type DryRun = {
+  tasks: Array<{ taskId: string; inputs: Record<string, string>; resolvedTaskDefinition?: { cache?: boolean } }>;
+};
 
 let dry: DryRun;
 
@@ -85,5 +87,49 @@ describe('turbo test-task inputs are honest', () => {
   it('turbo.json does not reinstate a hand-maintained input list for test', () => {
     const turbo = JSON.parse(readFileSync(join(ROOT, 'turbo.json'), 'utf8'));
     expect(turbo.tasks.test.inputs).toEqual(['$TURBO_DEFAULT$']);
+  });
+});
+
+/**
+ * Sprint 149 (Codex review of PR #347): the landing tests and build read sources outside
+ * apps/landing (docs/adr, docs/concepts, docs/guides, docs/ARCHITECTURE.md, services/registry.json,
+ * services/<name>/CONTEXT.md, services/dependency-graph.md, scripts/generate-docs.ts). Hashing only
+ * the package let a warm `npm test` replay a pass after an ADR edit broke the format gate.
+ */
+describe('landing tasks that read repo-root sources never replay a stale result', () => {
+  const task = (taskId: string) => {
+    const t = dry.tasks.find((x) => x.taskId === taskId);
+    if (!t) throw new Error(`no such turbo task: ${taskId}`);
+    return t;
+  };
+
+  it('karmyq-landing#test is uncached, like @karmyq/tests#test', () => {
+    expect(task('karmyq-landing#test').resolvedTaskDefinition?.cache).toBe(false);
+    expect(task('@karmyq/tests#test').resolvedTaskDefinition?.cache).toBe(false);
+  });
+
+  it('karmyq-landing#build hashes every ADR file and each other root source generate-docs reads', () => {
+    const inputs = new Set(inputsOf('karmyq-landing#build'));
+    const adrs = readdirSync(join(ROOT, 'docs', 'adr')).filter((f) => f.endsWith('.md'));
+    expect(adrs.length).toBeGreaterThan(100);
+    expect(adrs.filter((f) => !inputs.has(`../../docs/adr/${f}`))).toEqual([]);
+    for (const dir of ['concepts', 'guides']) {
+      const files = readdirSync(join(ROOT, 'docs', dir)).filter((f) => f.endsWith('.md'));
+      expect(files.length).toBeGreaterThan(0);
+      expect(files.filter((f) => !inputs.has(`../../docs/${dir}/${f}`))).toEqual([]);
+    }
+    const registry = JSON.parse(readFileSync(join(ROOT, 'services', 'registry.json'), 'utf8'));
+    const servicePaths: string[] = Object.values(registry.services || registry)
+      .map((s) => (s as { path?: string }).path)
+      .filter((p): p is string => typeof p === 'string' && existsSync(join(ROOT, p, 'CONTEXT.md')));
+    expect(servicePaths.length).toBeGreaterThan(5);
+    const others = [
+      ...servicePaths.map((p) => `../../${p}/CONTEXT.md`),
+      '../../docs/ARCHITECTURE.md',
+      '../../services/registry.json',
+      '../../services/dependency-graph.md',
+      '../../scripts/generate-docs.ts',
+    ];
+    expect(others.filter((p) => !inputs.has(p))).toEqual([]);
   });
 });
