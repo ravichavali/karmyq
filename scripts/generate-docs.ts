@@ -15,7 +15,11 @@ import * as path from 'path';
 import { execSync } from 'child_process';
 
 const ROOT = path.resolve(__dirname, '..');
-const OUT_DIR = path.join(ROOT, 'apps', 'landing', 'src', 'data', 'docs');
+// KARMYQ_DOCS_OUT_DIR lets a test generate into a scratch directory instead of the tracked copy (build.json
+// carries a wall-clock generatedAt, so every run there dirties the tree). The build and deploy never set it.
+const OUT_DIR = process.env.KARMYQ_DOCS_OUT_DIR
+  ? path.resolve(process.env.KARMYQ_DOCS_OUT_DIR)
+  : path.join(ROOT, 'apps', 'landing', 'src', 'data', 'docs');
 
 // ─── Helpers ──────────────────────────────────────────────────────────
 

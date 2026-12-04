@@ -46,8 +46,10 @@ npm run generate-docs  # tsx ../../scripts/generate-docs.ts
 npm run build          # build runs generate-docs first, then next build
 ```
 
-⚠️ **`build` regenerates `src/data/docs/` (so does `npm test`), so running the full test/build suite leaves that
-directory dirty** with timestamp and HEAD-sha churn. Revert the noise before committing, or it
+⚠️ **`build` regenerates `src/data/docs/` (so does `npm test` whenever Turbo re-runs `karmyq-landing#build`,
+i.e. after its inputs changed), so running the full test/build suite can leave that directory dirty** with
+timestamp and HEAD-sha churn. The `docs-generation` test itself generates into a scratch directory
+(`KARMYQ_DOCS_OUT_DIR`) and leaves the tracked copy alone. Revert the noise before committing, or it
 lands in an unrelated diff.
 
 ⚠️ **The landing tests read repo-root sources** (`docs/adr/`, `docs/guides/`, service `CONTEXT.md`,

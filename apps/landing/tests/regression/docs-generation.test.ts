@@ -12,14 +12,35 @@
 
 import { execSync } from 'child_process';
 import * as fs from 'fs';
+import * as os from 'os';
 import * as path from 'path';
 
 const LANDING_DIR = path.join(__dirname, '..', '..');
-const DOCS_DIR = path.join(LANDING_DIR, 'src', 'data', 'docs');
+const TRACKED_DOCS_DIR = path.join(LANDING_DIR, 'src', 'data', 'docs');
+// Generate into a scratch directory. Writing the tracked copy left build.json (wall-clock generatedAt)
+// dirty after every run, which an uncached karmyq-landing#test made permanent (PR #347 review).
+const DOCS_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'karmyq-docs-gen-'));
+let trackedBuildBefore: string | null = null;
+
+const readIfExists = (file: string): string | null => (fs.existsSync(file) ? fs.readFileSync(file, 'utf-8') : null);
 
 // Run doc generation before all tests
 beforeAll(() => {
-  execSync('npm run generate-docs', { cwd: LANDING_DIR, stdio: 'pipe' });
+  trackedBuildBefore = readIfExists(path.join(TRACKED_DOCS_DIR, 'build.json'));
+  execSync('npm run generate-docs', {
+    cwd: LANDING_DIR,
+    stdio: 'pipe',
+    env: { ...process.env, KARMYQ_DOCS_OUT_DIR: DOCS_DIR },
+  });
+});
+
+afterAll(() => fs.rmSync(DOCS_DIR, { recursive: true, force: true }));
+
+describe('Doc generation writes to the requested directory only', () => {
+  test('the scratch directory holds build.json and the tracked copy is untouched', () => {
+    expect(fs.existsSync(path.join(DOCS_DIR, 'build.json'))).toBe(true);
+    expect(readIfExists(path.join(TRACKED_DOCS_DIR, 'build.json'))).toBe(trackedBuildBefore);
+  });
 });
 
 describe('Doc generation produces expected files', () => {
