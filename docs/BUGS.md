@@ -3133,7 +3133,7 @@ capability") both claim auto-rollback.
 **Fix (Sprint 149 PR A):** the honest fix, not a new rollback. CI's "Pre-deploy cleanup" step writes the host's HEAD to
 `~/.karmyq-deploy-rollback-point` before `git fetch`/`reset`, and aborts the reset if it cannot; `scripts/lib/deploy-rollback-point.sh`
 `read_rollback_point` exports it as `DEPLOY_ROLLBACK_POINT` (surviving `deploy.sh`'s re-exec); `deploy.sh` logs
-`Rollback point: <sha>`. On migration failure `deploy.sh` no longer checks anything out and says no automatic rollback
+`Rollback point: <sha>` (the commit the host was on before the run: the last commit checked out, which may be a deploy that failed). On migration failure `deploy.sh` no longer checks anything out and says no automatic rollback
 ran. `CLAUDE.md`, `ci.yml` and `docs/GITHUB_ACTIONS_SETUP.md` no longer claim auto-rollback. To restore, revert the
 merge on master through a PR. **Deploy proof to collect after the merge deploy:** the deploy log shows
 `Rollback point: <sha>` with the previous master commit (not the merge commit). Final FIXED status is written post-merge.

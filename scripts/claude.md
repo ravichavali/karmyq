@@ -58,7 +58,7 @@ timestamp/HEAD-sha churn before committing) · `readability-check.js` (warn-only
 unexplained acronyms in ADR plain sections, concepts and guides; always exits 0) · `adr-trim-audit.js`
 (`--before <sha> <file>`; advisory: lists decision identifiers a trimmed ADR lost, ADR-107 decision 4) ·
 `lib/deploy-rollback-point.sh` (sourced by `deploy.sh`, BUG-114: `read_rollback_point` takes the commit CI
-recorded in `~/.karmyq-deploy-rollback-point` before its reset, or else the host's HEAD, and exports it as
+recorded in `~/.karmyq-deploy-rollback-point` before its reset (the host's HEAD then: the last commit checked out, which may be a deploy that failed), or else the current HEAD, and exports it as
 `DEPLOY_ROLLBACK_POINT`, which `deploy.sh` logs as `Rollback point: <sha>`; **no automatic rollback runs**, to
 restore, revert the merge on master through a PR. ⚠️ Manual edge: a manual `deploy.sh` run that crosses this
 change has the old script re-exec the new one without the exported value, so the new one reports HEAD as the

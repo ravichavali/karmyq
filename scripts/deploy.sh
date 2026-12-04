@@ -9,7 +9,7 @@ set -e
 #        SKIP_TESTS=1 ./scripts/deploy.sh  (skip pre-deployment tests)
 #
 # Pipeline:
-# 1. Read the rollback point (recorded by CI before its reset)
+# 1. Read the rollback point (the host HEAD recorded by CI before its reset; it may be a failed deploy)
 # 2. Pull latest code from master
 # 3. Install dependencies (npm ci)
 # 4. Load environment variables from .env.demo
@@ -62,7 +62,7 @@ log_info "Working directory: $(pwd)"
 source "$APP_DIR/scripts/lib/deploy-rollback-point.sh"
 read_rollback_point "$APP_DIR"
 PREVIOUS_COMMIT=$(git rev-parse --short "$DEPLOY_ROLLBACK_POINT")
-log_info "Rollback point: $PREVIOUS_COMMIT (the commit deployed before this run)"
+log_info "Rollback point: $PREVIOUS_COMMIT (the commit the host was on before this run (the last commit checked out; it may be a deploy that failed))"
 
 # =============================================================================
 # Step 2: Pull latest code

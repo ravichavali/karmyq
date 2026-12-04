@@ -120,7 +120,7 @@ gh pr merge --squash
 ### On Failure
 - ❌ If tests fail in GitHub Actions → **No deployment attempted**
 - ❌ If SSH fails → **Deployment aborted**
-- ❌ If a migration or integration test fails on server → **Deploy fails; no automatic rollback runs.** The log shows `Rollback point: <sha>` (the commit deployed before this run); to restore, revert the merge on master through a PR (every master push redeploys)
+- ❌ If a migration or integration test fails on server → **Deploy fails; no automatic rollback runs.** The log shows `Rollback point: <sha>` (the commit the host was on before this run (the last commit checked out; it may be a deploy that failed)); to restore, revert the merge on master through a PR (every master push redeploys)
 - ❌ If health checks fail → **Marked as failed, but services may still be running**
 
 ## Deployment Timeline

@@ -14,7 +14,7 @@ starts at Step 6.**
 **Skip entirely if the plan is tagged `no-deploy`.**
 
 > ⚠️ **Deployment happens by merging an approved PR — never by pushing the master branch.**
-> Every master push is a full deploy with rollback-on-failure, so a direct push bypasses the
+> Every master push is a full deploy (no automatic rollback runs: a failed health verify leaves the failed commit deployed, BUG-114), so a direct push bypasses the
 > review gates and can 502 the demo. Contributors do not self-merge and do not push master.
 > See `CLAUDE.md` → *Merge, Deploy & Security-Gate Discipline*.
 
@@ -78,7 +78,7 @@ gh run view <run id> --json conclusion,jobs         # conclusion AND job count
 ```
 
 Wait for the run to go green. If it fails, read the logs and fix the root cause — do not re-run
-blindly without diagnosing. The pipeline rolls back on failed health verification.
+blindly without diagnosing. No automatic rollback runs (BUG-114): a failed health verification leaves the failed commit deployed until an operator reverts the merge through a PR or redeploys.
 
 Judge the run by its conclusion and its jobs, not by `gh pr checks`: a job that was never created
 does not show up in the checks list, which can read all-pass while the run failed.

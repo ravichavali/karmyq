@@ -1,5 +1,6 @@
 #!/bin/bash
-# Sourced by scripts/deploy.sh (BUG-114). CI's "Pre-deploy cleanup" step writes the host's HEAD to
+# Sourced by scripts/deploy.sh (BUG-114). CI's "Pre-deploy cleanup" step writes the host's HEAD (the last
+# commit checked out there; if the previous deploy failed after its reset, that is the failed commit) to
 # the state file BEFORE resetting to origin/master; this reads it once and exports it so the
 # value survives deploy.sh's re-exec. Call as a statement — inside $(...) the export is lost.
 DEPLOY_ROLLBACK_STATE_FILE="${DEPLOY_ROLLBACK_STATE_FILE:-$HOME/.karmyq-deploy-rollback-point}"

@@ -79,7 +79,7 @@ idle.
 
 | Surface | Why it collides | Rule |
 |---|---|---|
-| `master` merges | Every master push is a full deploy with rollback-on-failure; overlapping deploys restart services and 502 the demo | **One merge at a time.** Wait for the deploy AND health verify to finish before the next PR merges. |
+| `master` merges | Every master push is a full deploy (no automatic rollback: a failed deploy stays on the failed commit, BUG-114); overlapping deploys restart services and 502 the demo | **One merge at a time.** Wait for the deploy AND health verify to finish before the next PR merges. |
 | `package.json` version | One line, bumped every sprint; second merge ships a duplicate or skipped version | First PR to merge takes the bump; the second re-bumps at merge time, not at branch time. |
 | `package.json` / `package-lock.json` | Lockfile conflicts cannot be resolved by regeneration (scratch-regen is forbidden — it rewrites exact pins) | **One maintainer-designated active holder.** An open Dependabot PR is a queued proposal, NOT the holder (below). |
 | ADR numbers | Both lanes mint the same next number → filename AND `docs/adr/README.md` index conflict | **Maintainer-allocated** — never self-assigned from a derived list. Uniqueness is gate-enforced (below). |
