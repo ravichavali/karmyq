@@ -10,7 +10,7 @@ Why it matters: Karmyq is not a finished public product yet. Mixing the two site
 
 What it means for you: on karmyq.org, the main button invites you to join the founding circle. That is a small first group of specialists we ask to help shape Karmyq. You join by emailing contact@karmyq.org. The address stays visible so you can copy it if your mail program does not open. Links to the demo are secondary. Docs and research stay open for anyone who wants to look at the system first.
 
-Does it still hold? The split between the two sites does. The record is marked Implemented. One step has since been added to. [ADR-076](ADR-076-founding-circle-intake.md), which is accepted, adds a form on the site that saves join requests to our own list. That changes the email-only step described here.
+Does it still hold? The split between the two sites does. The record is marked Implemented. One step may change. [ADR-076](ADR-076-founding-circle-intake.md) is accepted but not yet marked in place. It decided to add a form on the site that saves join requests to our own list, in place of the email-only step described here.
 
 ## For builders
 

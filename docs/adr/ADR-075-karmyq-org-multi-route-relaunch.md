@@ -6,13 +6,21 @@
 
 We decided to split the karmyq.org website into five pages, each with one job. Before, everything sat on one long page. The story, the principles, how it works, the research and the invitation all competed for the same scroll.
 
-The five pages are the home page, which tells our story, and Principles, which sets out the six principles. How it works explains the mechanics and design essays. Research covers the eleven thinkers behind it. Join is the invitation to the founding circle. The technical docs stay where they were, and every page links to them.
+The five pages are:
+
+- The home page tells our story.
+- Principles sets out the six principles.
+- How it works explains the mechanics and design essays.
+- Research covers the eleven thinkers behind it.
+- Join is the invitation to the founding circle.
+
+The technical docs stay where they were, and every page links to them.
 
 Why it matters: one idea per page is easier to read, share and review. This changes how the site is organized, not how it looks.
 
-What it means for you: you can send someone a link straight to the page they need. Joining still works by email, with the address shown so you can copy it. Two essays on reputation were merged into one. A new essay explains why no role is permanent.
+What it means for you: you can send someone a link straight to the page they need. Joining works by email, with the address shown so you can copy it. Two essays on reputation were merged into one. A new essay explains why no role is permanent.
 
-Does it still hold? The record is marked Accepted, not Implemented, so we do not claim it is fully in place. A later record, [ADR-076](ADR-076-founding-circle-intake.md), adds a join form that saves submissions. It replaces the email-only step that this record said would last until Sprint 96.
+Does it still hold? The record is marked Accepted, not Implemented, so we do not claim it is fully in place. A later record, [ADR-076](ADR-076-founding-circle-intake.md), is accepted but not yet marked in place. It decided to add a join form that saves submissions in place of the email-only step. This record said that step would last until a later planned work cycle. We do not claim the form exists.
 
 ## For builders
 

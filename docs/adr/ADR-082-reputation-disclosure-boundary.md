@@ -10,13 +10,13 @@
 
 We decided that your exact reputation numbers are yours alone. Reputation numbers stay private: no other member can see them, and neither can an administrator. Karmyq may show how people and communities are connected. It does not show how many points someone has.
 
-Why it matters: people ask for and offer help more freely when nobody is ranking them. Before this decision, the same person showed different numbers on different screens, and some screens could still reveal another member's score.
+Why it matters: before this decision, the same person showed different numbers on different screens. Some screens could also still reveal another member's score.
 
 What we did: the server now refuses to send another member's reputation numbers at all. Hiding them on screen was not enough. You see your own numbers in one place, as Reputation score and Current karma. Other people appear by name and by how close the relationship is, such as strong or fading. The member leaderboard is gone. Community totals appear only when at least five different members make them up, so no one person can be picked out. Ratings that service providers choose to make public are an explicit exception.
 
 What it means for you: you can see your own numbers and nobody else's.
 
-Does it still hold? Yes. The record is marked Implemented. Later records built on it. [ADR-083](ADR-083-contextual-belonging-graph-rendering.md) kept it and changed how the network picture is drawn. An amendment in Sprint 129 changed one reply: a denied community total now comes back empty instead of as an error.
+Does it still hold? Yes. The record is marked Implemented. A later record, [ADR-083](ADR-083-contextual-belonging-graph-rendering.md), kept it and changed how the network picture is drawn. An amendment dated 2026-09-14 changed one reply: when you are denied the community trust total, it now comes back empty instead of as an error.
 
 ## For builders
 

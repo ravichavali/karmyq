@@ -20,10 +20,10 @@ Columns:
 | ADR-063 | 624 → 836 | 192 | none missing | R10: 2 Important + 5 Minor fixed in round 1 | 417a859b |
 | ADR-081 | 1853 → 2038 | 184 | none missing | R10: 2 Important + 5 Minor fixed in round 1 | 417a859b |
 | ADR-083 | 823 → 1048 | 205 | none missing | R10: 2 Important + 5 Minor fixed in round 1 | 417a859b |
-| ADR-082 | 1705 → 1957 | 232 | none missing | pending R10 | 62b6ad7c |
-| ADR-105 | 1048 → 1282 | 220 | none missing | pending R10 | 62b6ad7c |
-| ADR-065 | 363 → 589 | 206 | none missing | pending R10 | 62b6ad7c |
-| ADR-075 | 625 → 859 | 214 | none missing | pending R10 | 62b6ad7c |
+| ADR-082 | 1705 → 1946 | 221 | none missing | R10: 2 Important + 6 Minor fixed in round 1 | 62b6ad7c |
+| ADR-105 | 1048 → 1298 | 236 | none missing | R10: 2 Important + 6 Minor fixed in round 1 | 62b6ad7c |
+| ADR-065 | 363 → 595 | 212 | none missing | R10: 2 Important + 6 Minor fixed in round 1 | 62b6ad7c |
+| ADR-075 | 625 → 883 | 238 | none missing | R10: 2 Important + 6 Minor fixed in round 1 | 62b6ad7c |
 
 Notes:
 
@@ -36,7 +36,7 @@ Notes:
 - ADR-063 and ADR-081 name the ADR that changed them (ADR-083; ADR-082 and ADR-083) and link each.
 - Task 11a (ADR-082, 105, 065, 075): the only trim is ADR-105's SQL block, replaced by the column list plus a pointer
   to `infrastructure/postgres/migrations/20261112-auth-platform-admins.sql`. The other three are restructured only.
-  Readability: two 25-word findings (ADR-105, ADR-075) fixed; none left. No licensing words, so the license gate does not apply.
+  Readability: one over-length sentence each in ADR-105 (26 words) and ADR-075 (35 words) fixed; none left. No licensing words, so the license gate does not apply.
 - Status in plain words: ADR-082 own Status line says Implemented (docs/adr/README.md lists it as Accepted; the record's
   line was used). ADR-105 Implemented. ADR-065 Implemented. ADR-075 Accepted, so its plain words do not say in place.
 - ADR-065 and ADR-075 name ADR-076 (Accepted), which adds backend intake to the email-only join step; ADR-082 names

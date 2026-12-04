@@ -16,11 +16,11 @@ We decided that running a community does not make you an administrator of the wh
 
 Why it matters: anyone can start a community, and the person who does becomes its admin. Before this decision, that was enough to edit settings that every community depends on.
 
-A platform admin is someone an operator has granted the role by hand, in the database. Nobody becomes one by creating or running a community. A platform admin gets no powers inside a community unless they also hold that role there. One person can hold both.
+A platform admin is someone that the people who run the site (the operators) have granted the role by hand, in the database. Nobody becomes one by creating or running a community. A platform admin gets no powers inside a community unless they also hold that role there. One person can hold both.
 
-What it means for you: if you run a community, you no longer see the Schema Manager links. To ask for a custom request type, ask a platform admin.
+What it means for you: if you run a community, you no longer see the Schema Manager links. The Schema Manager is the page where request types are edited, and it is now for platform admins only.
 
-Does it still hold? Yes. The record is marked Implemented, from Sprint 141. When it shipped, nobody could edit those shared settings until an operator granted the first platform admin. At the time of writing, the record said one grant was still owed on the demo site.
+Does it still hold? Yes. The record is marked Implemented, from 2026-11-12 (Sprint 141). The record notes one follow-up: an operator still has to grant the first platform admin on the demo site, and again after each demo reset. We have not checked whether that has been done.
 
 ## For builders
 
