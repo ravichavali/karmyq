@@ -413,7 +413,7 @@
       "number": "054",
       "title": "ADR-054: Trust Graph Architecture",
       "status": "implemented",
-      "description": "The platform previously used karma as a proxy for trust in path computation. Karma measures what a user has done globally; it does not capture the bond between two specific people. The…",
+      "description": "We decided that Karmyq should measure trust between two specific people, not just count how much good a person has done overall. Karma is a score you earn when someone marks your help as complete…",
       "filename": "ADR-054-trust-graph-architecture.md"
     },
     {
@@ -485,7 +485,7 @@
       "number": "063",
       "title": "ADR-063: Canonical Decayed Trust Metric & Unified Graph Visualization",
       "status": "implemented",
-      "description": "Karmyq accumulated several trust-graph views that drifted apart on two axes:",
+      "description": "We decided two things about how Karmyq shows trust between people.",
       "filename": "ADR-063-canonical-trust-metric-and-unified-graph.md"
     },
     {
@@ -629,7 +629,7 @@
       "number": "081",
       "title": "ADR-081: Belonging Graph System — One Engine, One Language, One Explorer",
       "status": "implemented",
-      "description": "Karmyq's trust/belonging graphs are one of the platform's most important surfaces — the primary way the product tells a member's story: who they are, which communities they belong to, and how their…",
+      "description": "We decided that every picture of how people belong to Karmyq should work the same way. Before, the app had six pictures of your network. They used different drawing styles and different code. Three…",
       "filename": "ADR-081-belonging-graph-system.md"
     },
     {
@@ -645,7 +645,7 @@
       "number": "083",
       "title": "ADR-083: Contextual Belonging Graph Rendering (Earned Structure)",
       "status": "accepted",
-      "description": "ADR-081 unified every belonging-graph surface onto one renderer (the hierarchical edge bundling radial, TrustGraphHEB), and ADR-063 made node size and the trust metric consistent. That consolidation…",
+      "description": "We decided that the pictures of how people are connected should show only what we actually know. They should not invent patterns.",
       "filename": "ADR-083-contextual-belonging-graph-rendering.md"
     },
     {

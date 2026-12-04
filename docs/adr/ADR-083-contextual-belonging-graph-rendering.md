@@ -7,7 +7,25 @@
 **Supersedes (partially)**: the single-universal-renderer choice in [ADR-063](ADR-063-canonical-trust-metric-and-unified-graph.md) and [ADR-081](ADR-081-belonging-graph-system.md)
 **Builds on**: [ADR-082](ADR-082-reputation-disclosure-boundary.md) (reputation disclosure boundary — preserved)
 
-## Context
+## In plain words
+
+We decided that the pictures of how people are connected should show only what we actually know. They should not invent patterns.
+
+Our earlier network pictures used a layout that grouped people automatically. Two members could look like a close group just because of a cutoff in our code. The picture made a claim we could not back up. A past experiment was dropped for the same reason. Where a person sits and which lines are drawn are the parts people read as true.
+
+So each kind of view gets its own simple drawing. Your own network shows you in the middle, with rings for how many steps away people are. A community shows its members around one circle, with a straight line for each known connection. Line thickness never stands for more trust.
+
+The community view also picks members fairly, by name and not by trust score. If it cannot show everyone, it says so.
+
+What it means for you: you can read the picture directly, without being misled by the layout.
+
+Does it still hold? This decision is accepted. It has not yet been marked as in place. It changes part of [ADR-063](ADR-063-canonical-trust-metric-and-unified-graph.md) and [ADR-081](ADR-081-belonging-graph-system.md): the choice of one drawing style for everything.
+
+## For builders
+
+> Trimmed in Sprint 149 for readability. Full earlier text: [ADR-083 at d800110c](https://github.com/ravichavali/karmyq/blob/d800110ce4f173b8eab0a150eed00ec63717fbe5/docs/adr/ADR-083-contextual-belonging-graph-rendering.md)
+
+### Context
 
 ADR-081 unified every belonging-graph surface onto one renderer (the hierarchical edge bundling
 radial, `TrustGraphHEB`), and ADR-063 made node size and the trust metric consistent. That
@@ -31,14 +49,14 @@ structure that the data does not contain**:
 The position of a node and the existence of an edge are the parts of a graph people read as truth.
 If we cannot stand behind them, we should not draw them.
 
-## Decision
+### Decision
 
 Keep **one canonical graph contract** (`GraphData`, one fetch/normalize wrapper `BelongingGraph`,
 one shared visual encoding) but render it through **purpose-built, deterministic renderers** — one
 per context — instead of a single universal renderer. Structure is **earned**: position and edges
 come only from disclosed topology.
 
-### Contextual renderers (the mode map)
+#### Contextual renderers (the mode map)
 
 | Mode | Renderer | Geometry |
 |---|---|---|
@@ -47,7 +65,7 @@ come only from disclosed topology.
 | `communities` (Across Communities) | `CommunityHubGraph` | Unchanged egocentric hub; a node is a *community* and its size honestly encodes membership. |
 | `fission` | `TrustGraphHEB` | Unchanged; the radial now renders **only** the group-split proposal. |
 
-### Visual truth (shared encoding)
+#### Visual truth (shared encoding)
 
 - **Equal person nodes** — node size never encodes a person's importance (ADR-063 preserved).
 - **Direct disclosed links** — a chord/line exists iff the relationship was disclosed; nothing inferred.
@@ -60,7 +78,7 @@ come only from disclosed topology.
 - Geometry is derived from local BFS distance, **never** from the response-supplied
   `degrees_of_separation`, which an expansion can report incorrectly.
 
-### API correction
+#### API correction
 
 `/trust/graph/:communityId/full` now selects up to **149 non-caller active members neutrally** by
 normalized name + ID (never by trust score), **always unions the caller**, and returns additive
@@ -68,9 +86,9 @@ structural completeness metadata `meta: { totalActiveMembers, truncated }`. An i
 "Showing N of M active members. This view is incomplete." and suppresses any complete-community
 interpretation. No migration, no new endpoint; the projection stays ADR-082-safe.
 
-## Consequences
+### Consequences
 
-### Positive
+#### Positive
 
 - The graph only ever asserts what the data contains: read multiple routes, bridges, isolates, or one
   indispensable person from the **topology**, not from a layout's invented grouping.
@@ -78,19 +96,19 @@ interpretation. No migration, no new endpoint; the projection stays ADR-082-safe
   directly unit-testable; focus never recomputes geometry, so the mental map is stable.
 - Truncation is honest and visible; neutral selection removes a ranking leak.
 
-### Negative / trade-offs
+#### Negative / trade-offs
 
 - More components than one universal renderer (four renderers vs one), and some duplicated SVG/zoom
   scaffolding (mitigated by the shared `graphVisualEncoding`, `graphZoom`, and container-width hook).
 - No automatic "cluster" affordance — redundant belonging is read structurally, by eye, on purpose.
 - **No** person health score, reputation display, inferred clusters, bundles, or centrality.
 
-### Deferred (separate future sprints)
+#### Deferred (separate future sprints)
 
 Named connection corridors + offer context; public profiles (pending an API-enforced visibility
 contract); temporal fission/fusion lineage (pending durable event/history design).
 
-## Supersession
+### Supersession
 
 Partially supersedes ADR-063 and ADR-081 **only** where they mandate a single universal *person*
 renderer. The canonical data model, the one-wrapper architecture, uniform person-node sizing, and the

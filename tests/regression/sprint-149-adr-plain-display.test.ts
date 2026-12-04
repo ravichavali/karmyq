@@ -8,7 +8,7 @@
  * Missing build: skips locally; FAILS when REQUIRE_LANDING_BUILD is set (ci.yml `build-landing` sets it
  * after building), so the gate cannot pass vacuously. Same opt-in as landing-production-css.test.ts.
  *
- * Task 10 repoints SLUG and the two sentences at ADR-083.
+ * SLUG and the two sentences point at ADR-083, an older record converted in Sprint 149 (not the new ADR-107).
  */
 import fs from 'fs';
 import path from 'path';
@@ -16,11 +16,11 @@ import path from 'path';
 const REPO_ROOT = path.resolve(__dirname, '../..');
 const REQUIRE_BUILD = !!process.env.REQUIRE_LANDING_BUILD;
 
-const SLUG = 'adr-107-plain-language-decision-records';
+const SLUG = 'adr-083-contextual-belonging-graph-rendering';
 const PLAIN_SENTENCE =
-  'A community steward should not have to read database code to learn why we made a choice.';
+  'The picture made a claim we could not back up.';
 const BUILDERS_SENTENCE =
-  'Karmyq has 104 decision records before this one, about 115,000 words, all written for engineers.';
+  'The position of a node and the existence of an edge are the parts of a graph people read as truth.';
 const SUMMARY_TEXT = 'For builders: the full technical record';
 
 /** Returns a list of problems; empty means the page order and folding are correct. */
