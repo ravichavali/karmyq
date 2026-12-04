@@ -6,6 +6,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { conceptIndexEntry, splitAdr } from '../../../../scripts/generate-docs';
+import { renderAll } from '../helpers/render-markdown';
 
 const ADR_DIR = path.resolve(__dirname, '..', '..', '..', '..', 'docs', 'adr');
 
@@ -172,5 +173,56 @@ describe('splitAdr description of unconverted ADRs', () => {
           /^(Status|Date|Sprint|Deciders|Supersedes|Related|Builds on|Amended by)\b[^:]{0,20}:/i.test(d),
       );
     expect(bad).toEqual([]);
+  });
+});
+
+// PR #347 review P2-3: the page renders meta, plain and builders as three separate markdown documents,
+// so a reference link in one section whose definition sits in another rendered as literal brackets.
+const REFS = [
+  '# ADR-901: Reference links',
+  '',
+  '**Status**: Accepted, see [the old record][old]',
+  '',
+  '## In plain words',
+  '',
+  'This replaces [the earlier record][earlier] and keeps [old] too.',
+  '',
+  '## For builders',
+  '',
+  '### Context',
+  '',
+  'Background in [the earlier record][earlier].',
+  '',
+  '```',
+  '[fenced]: https://example.org/not-a-definition',
+  '```',
+  '',
+  '[earlier]: /docs/concepts/adr-063-x',
+  '[old]: https://example.org/old "Old record"',
+  '',
+].join('\n');
+
+describe('splitAdr carries link reference definitions into every published section', () => {
+  const DEFS = '[earlier]: /docs/concepts/adr-063-x\n[old]: https://example.org/old "Old record"';
+
+  it('appends exactly the definitions a section lacks, and never a fenced look-alike', () => {
+    const r = splitAdr(REFS);
+    expect(r.plain).toBe(`This replaces [the earlier record][earlier] and keeps [old] too.\n\n${DEFS}`);
+    expect(r.meta).toBe(`**Status**: Accepted, see [the old record][old]\n\n${DEFS}`);
+    expect(r.builders).toBe(
+      '### Context\n\nBackground in [the earlier record][earlier].\n\n' +
+        '```\n[fenced]: https://example.org/not-a-definition\n```\n\n' +
+        DEFS,
+    );
+  });
+
+  it('renders each section on its own with working reference links', () => {
+    const r = splitAdr(REFS);
+    const html = renderAll({ meta: r.meta!, plain: r.plain!, builders: r.builders! });
+    expect(html.plain).toContain('<a href="/docs/concepts/adr-063-x">the earlier record</a>');
+    expect(html.plain).toContain('<a href="https://example.org/old" title="Old record">old</a>');
+    expect(html.plain).not.toContain('[');
+    expect(html.meta).toContain('<a href="https://example.org/old" title="Old record">the old record</a>');
+    expect(html.builders).toContain('<a href="/docs/concepts/adr-063-x">the earlier record</a>');
   });
 });
