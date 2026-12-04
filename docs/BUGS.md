@@ -3153,7 +3153,7 @@ The bug predates Sprint 149; the plain-words sections made it visible because th
 `rewriteDocLinks` + `buildDocRoutes` in `scripts/generate-docs.ts`, applied to every emitted markdown field (service
 docs, architecture, ADR `plain`/`builders`/`content`, concept pages, guides). Published targets map to site routes;
 everything else maps to a GitHub blob URL; code fences and spans are untouched. Test:
-`apps/landing/tests/tdd/sprint-149-doc-links.test.ts` (unit rule + every real source through the real renderer).
+`apps/landing/tests/regression/sprint-149-doc-links.test.ts` (unit rule + every real source through the real renderer).
 
 **Fix round 1.** Bare site-slug links (`[x](provider-mode)`, `(adr-043-three-score-model)`, 11 in the real sources) now map
 to `/docs/guides/<slug>` or `/docs/concepts/<slug>`.

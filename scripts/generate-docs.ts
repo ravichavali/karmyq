@@ -265,7 +265,7 @@ export interface AdrSplit {
 /**
  * Split an ADR. A converted (plain-first) ADR has exactly one `## In plain words` line followed by one
  * `## For builders` line; plain is the text between them, builders everything after. This is the same
- * line-based rule as the format gate (apps/landing/tests/tdd/sprint-149-adr-format-gate.test.ts).
+ * line-based rule as the format gate (apps/landing/tests/regression/sprint-149-adr-format-gate.test.ts).
  * Unconverted ADRs get plain/builders null. The description is the first plain paragraph (converted) or the
  * first non-metadata paragraph (unconverted), with inline markdown stripped and capped at 200 characters.
  */
