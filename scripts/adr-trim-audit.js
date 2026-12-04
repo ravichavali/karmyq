@@ -14,7 +14,8 @@
  *     case-folded; a numbered heading contributes its number and a `D<n>` heading contributes `D<n>`,
  *     so rewording such a heading changes no key below it; a "For builders" wrapper is ignored;
  *   - identifiers: `D<n>` headings; `<n>.` / `<n>)` headings (which also record a `§<n>` alias);
- *     numbered list items (including `1. **label**`); inline `§<n>` markers; amendment and
+ *     numbered list items (including `1. **label**`) and bold-numbered paragraphs (`**1. label**`);
+ *     inline `§<n>` markers; amendment and
  *     alternative headings by normalised text; the status value as `status › <word>`.
  * Fenced code is ignored. Nested numbered lists that restart under one parent collide on one key;
  * the audit then sees them as a single identifier.
@@ -28,7 +29,8 @@ const { createFenceTracker } = require('./lib/markdown-fences');
 const SEP = ' › ';
 const HEADING_RE = /^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$/;
 const STATUS_LINE_RE = /^\s*>?\s*\**status\**\s*:\s*\**\s*([A-Za-z]+)/i;
-const LIST_ITEM_RE = /^\s*(\d+)[.)]\s+/;
+// A numbered list item (`1. text`, `1. **label**`) or a bold-numbered paragraph (`**1. label**`, ADR-063).
+const LIST_ITEM_RE = /^\s*(?:\*\*|__)?(\d+)[.)]\s+/;
 const WRAPPER_TEXT = 'for builders';
 
 function cleanHeading(text) {
