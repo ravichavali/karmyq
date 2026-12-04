@@ -9,10 +9,12 @@
  * TypeScript parser, so badge maps and ternary branches are seen, not just className="..."), plus every
  * `@apply` line of a `.docs-prose` rule in globals.css.
  *
- * PAIRING RULE (pairBackgrounds): a text token with a variant prefix (`hover:text-x`) is paired with the `bg-*`
- * token carrying the SAME variant prefix in the same literal, if one exists; otherwise with the literal's base
- * `bg-*` token; otherwise with each docs surface (karmyq-warmWhite, white, karmyq-brown-50). A base text token is
- * paired with the base `bg-*` token if present, else with each surface. A paired bg that does not resolve is
+ * PAIRING RULE (checkClassList, per state): the states are the base state plus every variant prefix
+ * (`hover:`, `focus:`, ...) on a text or `bg-*` colour token in the literal. In each state the text is that
+ * state's own text tokens, else the base text tokens (a state that changes only the background keeps the base
+ * text; PR #347 review), and the background is that state's own `bg-*` tokens, else the base `bg-*` tokens,
+ * else each docs surface (karmyq-warmWhite, white, karmyq-brown-50). Every text is checked against every
+ * background of the same state. Combined states (`hover:` text with a `focus:` bg) are not modelled. A paired bg that does not resolve is
  * a violation. A literal that holds a text colour and any unresolvable bg token fails too, so a hover
  * background such as `hover:bg-x/50` cannot hide.
  */
@@ -83,12 +85,10 @@ function isTextColour(t: Token): boolean {
   return t.utility.startsWith('text-') && !NON_COLOUR_TEXT.has(t.utility.slice(5));
 }
 
-export function pairBackgrounds(text: Token, bgs: Token[]): Token[] | null {
-  const same = bgs.filter((b) => b.variant === text.variant);
-  if (same.length > 0) return same;
-  const base = bgs.filter((b) => b.variant === '');
-  if (base.length > 0) return base;
-  return null; // caller uses every docs surface
+/** The tokens a state shows: that state's own tokens, else the base ones it inherits. */
+function inState(tokens: Token[], state: string): Token[] {
+  const own = tokens.filter((t) => t.variant === state);
+  return own.length > 0 ? own : tokens.filter((t) => t.variant === '');
 }
 
 /** Violation strings (without the file prefix) for one class list. */
@@ -102,23 +102,30 @@ export function checkClassList(classList: string, theme: Map<string, string>): s
   for (const b of bgs) {
     if (!theme.has(b.utility.slice(3))) out.push(`${b.variant}${b.utility} unresolvable`);
   }
-
   for (const t of texts) {
-    const cls = `${t.variant}${t.utility}`;
-    const fg = theme.get(t.utility.slice(5));
-    if (!fg) {
-      out.push(`${cls} unresolvable`);
-      continue;
-    }
-    const paired = pairBackgrounds(t, bgs);
-    const targets = paired
-      ? paired.map((b) => ({ label: `${b.variant}${b.utility}`, name: b.utility.slice(3) }))
-      : SURFACES.map((s) => ({ label: s, name: s }));
-    for (const target of targets) {
-      const bg = theme.get(target.name);
-      if (!bg) continue; // already reported above as an unresolvable bg
-      const ratio = contrast(fg, bg);
-      if (ratio < AA) out.push(`${cls} on ${target.label} = ${ratio.toFixed(2)}`);
+    if (!theme.has(t.utility.slice(5))) out.push(`${t.variant}${t.utility} unresolvable`);
+  }
+
+  // Every state the list colours: the base state plus each variant on a text or bg colour token.
+  const states = [''];
+  for (const t of texts.concat(bgs)) if (states.indexOf(t.variant) < 0) states.push(t.variant);
+
+  for (const state of states) {
+    const stateBgs = inState(bgs, state);
+    const targets =
+      stateBgs.length > 0
+        ? stateBgs.map((b) => ({ label: `${b.variant}${b.utility}`, name: b.utility.slice(3) }))
+        : SURFACES.map((s) => ({ label: s, name: s }));
+    for (const t of inState(texts, state)) {
+      const fg = theme.get(t.utility.slice(5));
+      if (!fg) continue; // already reported above as unresolvable
+      for (const target of targets) {
+        const bg = theme.get(target.name);
+        if (!bg) continue; // already reported above as an unresolvable bg
+        const ratio = contrast(fg, bg);
+        const v = `${t.variant}${t.utility} on ${target.label} = ${ratio.toFixed(2)}`;
+        if (ratio < AA && out.indexOf(v) < 0) out.push(v);
+      }
     }
   }
   return out;
@@ -254,6 +261,20 @@ describe('docs contrast: helpers', () => {
       expect.stringMatching(/^text-karmyq-green-300 on bg-karmyq-green-50 = \d\.\d\d$/),
     ]);
   });
+
+  it('pairing: a state that changes only the background keeps the base text (PR #347 review P2-4)', () => {
+    // hovering swaps the bg to white and keeps text-white: 1:1
+    expect(checkClassList('bg-karmyq-green-900 text-white hover:bg-white', theme)).toEqual([
+      'text-white on hover:bg-white = 1.00',
+    ]);
+    expect(checkClassList('bg-karmyq-green-900 text-white focus:bg-white', theme)).toEqual([
+      'text-white on focus:bg-white = 1.00',
+    ]);
+    // the state's own text colour replaces the base text in that state, so this passes
+    expect(checkClassList('bg-karmyq-green-900 text-white hover:bg-white hover:text-karmyq-green-900', theme)).toEqual(
+      [],
+    );
+  });
 });
 
 describe('docs contrast: the real docs scope', () => {
@@ -359,6 +380,15 @@ describe('docs contrast: discovery proof on copies of real files', () => {
   it('(d) an @apply line of a .docs-prose rule is reported at the css file', () => {
     inject('globals.css', /(\.docs-prose p \{\s*@apply mb-4)/, `$1 ${BAD}`);
     expectOneClassAt("globals.css");
+  });
+
+  it('(f) a hover that changes only the background is checked against the inherited text (PR #347 review)', () => {
+    inject(
+      'DocsSidebar.tsx',
+      /hover:text-karmyq-green-600 hover:bg-karmyq-green-50/,
+      'hover:bg-karmyq-brown-700',
+    );
+    expect(scanTemp()).toEqual(['DocsSidebar.tsx: text-karmyq-brown-700 on hover:bg-karmyq-brown-700 = 1.00']);
   });
 
   it('(e) a Tailwind default-palette colour in a copy is reported as unresolvable', () => {
