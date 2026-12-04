@@ -1,12 +1,12 @@
 {
-  "title": "Landing jest compiles TypeScript to ES5, so [...someSet] is silently [] — use Array.from",
+  "title": "Landing jest compiles TypeScript to ES5, so [...someSet] and for (x of someSet) silently do nothing — use Array.from",
   "owner": "ravichavali",
   "created": "2026-12-03",
   "scope": ["apps/landing/tests/", "apps/landing/jest.config.js", "apps/landing/tsconfig.json", "scripts/generate-docs.ts"],
   "verify": {
     "file_matches": {
-      "path": "apps/landing/jest.config.js",
-      "pattern": "tsconfig: \\{ module: 'commonjs', moduleResolution: 'node' \\}"
+      "path": "apps/landing/tsconfig.json",
+      "pattern": "\"target\": \"es5\""
     }
   },
   "see_also": ["landing-docs-are-generated-never-authored"]

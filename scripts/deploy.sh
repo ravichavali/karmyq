@@ -62,7 +62,7 @@ log_info "Working directory: $(pwd)"
 source "$APP_DIR/scripts/lib/deploy-rollback-point.sh"
 read_rollback_point "$APP_DIR"
 PREVIOUS_COMMIT=$(git rev-parse --short "$DEPLOY_ROLLBACK_POINT")
-log_info "Rollback point: $PREVIOUS_COMMIT (the commit the host was on before this run (the last commit checked out; it may be a deploy that failed))"
+log_info "Rollback point: $PREVIOUS_COMMIT (the last commit checked out on the host before this run; it may be a deploy that failed)"
 
 # =============================================================================
 # Step 2: Pull latest code

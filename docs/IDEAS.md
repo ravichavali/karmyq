@@ -1410,3 +1410,57 @@ Open questions:
 - Do sprints 5 and 6 merge into one?
 
 ---
+
+## [2026-12-04] docs — Heading anchors do not scroll on the docs site
+
+`#anchor` links do not scroll because the renderer emits no heading ids. Fixing it needs `rehype-slug` (a dependency) plus opening the `<details>` when the hash targets inside it. (Sprint 149 CR-8, Ruling T13-a; no `.md#` links are published today.)
+
+---
+
+## [2026-12-04] docs — Fence-aware ADR split
+
+Make `splitAdr` and the ADR format gate fence-aware together, if a record ever quotes the template inside a code fence. (Sprint 149 CR-3.)
+
+---
+
+## [2026-12-04] deploy — Pass the rollback point through $GITHUB_OUTPUT
+
+Hand the rollback point to the deploy step as `$GITHUB_OUTPUT` / `DEPLOY_ROLLBACK_POINT` instead of a `$HOME` state file, which would also drop the 60-minute heuristic. Needs its own review. (Sprint 149 /simplify altitude 1.)
+
+---
+
+## [2026-12-04] ux — Semantic landing tokens
+
+A semantic muted token and shared badge classes across the landing pages. (Sprint 149 /simplify altitude 2.)
+
+---
+
+## [2026-12-04] docs — Rewrite bare-slug guide links
+
+Rewrite the 11 bare-slug guide links as `.md` links, then delete the bare-slug rule from `rewriteDocLinks`. (Sprint 149 /simplify altitude 4.)
+
+---
+
+## [2026-12-04] docs — Stop duplicating ADR content in the generated JSON
+
+Stop storing `content` beside `meta`/`plain`/`builders` in the ADR JSON. (Sprint 149 /simplify altitude 6.)
+
+---
+
+## [2026-12-04] process — Gate over package.json lifecycle hooks
+
+A gate over the `package.json` lifecycle hooks that `ignore-scripts=true` silently skips, e.g. the root `posttest`. (Sprint 149 /simplify altitude 7.)
+
+---
+
+## [2026-12-04] docs — One description pipeline
+
+Use one description pipeline for ADRs, guides, services and concepts instead of per-kind extraction. (Sprint 149 /simplify altitude 8.)
+
+---
+
+## [2026-12-04] ci — Name-based CI test selection
+
+The CI `build-landing` display step selects tests by regex (`regression/(landing-production-css|sprint-149-adr-plain-display)`), so a renamed file silently stops running. `test -f` both paths, or assert the suite count. (Sprint 149 final review M-3.)
+
+---
