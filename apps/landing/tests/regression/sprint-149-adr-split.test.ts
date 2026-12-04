@@ -176,8 +176,10 @@ describe('splitAdr description of unconverted ADRs', () => {
   });
 });
 
-// PR #347 review P2-3: the page renders meta, plain and builders as three separate markdown documents,
-// so a reference link in one section whose definition sits in another rendered as literal brackets.
+// PR #347 review P2-3 / round 2: the page renders meta, plain and builders as separate documents. The split
+// must not invent link definitions: a line-based copy turned paragraph text ("Some text\n[ref]: url" is one
+// paragraph in CommonMark) into a real definition, and missed multi-line definitions. The blocking format
+// gate now fails any record whose links change when its sections render separately.
 const REFS = [
   '# ADR-901: Reference links',
   '',
@@ -185,44 +187,34 @@ const REFS = [
   '',
   '## In plain words',
   '',
-  'This replaces [the earlier record][earlier] and keeps [old] too.',
+  'Literal [text][ref] stays text; [the earlier record][earlier] needs its definition here.',
   '',
   '## For builders',
   '',
   '### Context',
   '',
-  'Background in [the earlier record][earlier].',
-  '',
-  '```',
-  '[fenced]: https://example.org/not-a-definition',
-  '```',
+  'Some text',
+  '[ref]: https://example.org/illustration',
   '',
   '[earlier]: /docs/concepts/adr-063-x',
-  '[old]: https://example.org/old "Old record"',
+  '[old]: https://example.org/old',
   '',
 ].join('\n');
 
-describe('splitAdr carries link reference definitions into every published section', () => {
-  const DEFS = '[earlier]: /docs/concepts/adr-063-x\n[old]: https://example.org/old "Old record"';
-
-  it('appends exactly the definitions a section lacks, and never a fenced look-alike', () => {
+describe('splitAdr never invents link definitions', () => {
+  it('returns each section exactly as written, with no definition copied in', () => {
     const r = splitAdr(REFS);
-    expect(r.plain).toBe(`This replaces [the earlier record][earlier] and keeps [old] too.\n\n${DEFS}`);
-    expect(r.meta).toBe(`**Status**: Accepted, see [the old record][old]\n\n${DEFS}`);
+    expect(r.meta).toBe('**Status**: Accepted, see [the old record][old]');
+    expect(r.plain).toBe('Literal [text][ref] stays text; [the earlier record][earlier] needs its definition here.');
     expect(r.builders).toBe(
-      '### Context\n\nBackground in [the earlier record][earlier].\n\n' +
-        '```\n[fenced]: https://example.org/not-a-definition\n```\n\n' +
-        DEFS,
+      '### Context\n\nSome text\n[ref]: https://example.org/illustration\n\n' +
+        '[earlier]: /docs/concepts/adr-063-x\n[old]: https://example.org/old',
     );
   });
 
-  it('renders each section on its own with working reference links', () => {
-    const r = splitAdr(REFS);
-    const html = renderAll({ meta: r.meta!, plain: r.plain!, builders: r.builders! });
-    expect(html.plain).toContain('<a href="/docs/concepts/adr-063-x">the earlier record</a>');
-    expect(html.plain).toContain('<a href="https://example.org/old" title="Old record">old</a>');
-    expect(html.plain).not.toContain('[');
-    expect(html.meta).toContain('<a href="https://example.org/old" title="Old record">the old record</a>');
-    expect(html.builders).toContain('<a href="/docs/concepts/adr-063-x">the earlier record</a>');
+  it('paragraph text that looks like a definition never becomes a link in another section', () => {
+    const html = renderAll({ plain: splitAdr(REFS).plain! }).plain;
+    expect(html).toContain('Literal [text][ref] stays text');
+    expect(html).not.toContain('<a ');
   });
 });

@@ -14,8 +14,9 @@ import { execSync } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
+import { resolveOutDir } from '../../../../scripts/generate-docs';
 
-const LANDING_DIR = path.join(__dirname, '..', '..');
+const LANDING_DIR = path.resolve(__dirname, '..', '..');
 const TRACKED_DOCS_DIR = path.join(LANDING_DIR, 'src', 'data', 'docs');
 // Generate into a scratch directory. Writing the tracked copy left build.json (wall-clock generatedAt)
 // dirty after every run, which an uncached karmyq-landing#test made permanent (PR #347 review).
@@ -40,6 +41,50 @@ describe('Doc generation writes to the requested directory only', () => {
   test('the scratch directory holds build.json and the tracked copy is untouched', () => {
     expect(fs.existsSync(path.join(DOCS_DIR, 'build.json'))).toBe(true);
     expect(readIfExists(path.join(TRACKED_DOCS_DIR, 'build.json'))).toBe(trackedBuildBefore);
+  });
+});
+
+// PR #347 review round 2: main() deletes the output directory recursively, so an unrestricted
+// KARMYQ_DOCS_OUT_DIR (e.g. `.`) would delete whatever it names. Only a directory inside the OS
+// temp directory is accepted, compared by real path.
+describe('KARMYQ_DOCS_OUT_DIR is refused outside the OS temp directory', () => {
+  const REPO_ROOT = path.resolve(LANDING_DIR, '..', '..');
+  const realTmp = fs.realpathSync.native(os.tmpdir());
+
+  test('resolveOutDir: unset is the tracked copy; a temp subdirectory is accepted by real path', () => {
+    expect(resolveOutDir(undefined)).toBe(TRACKED_DOCS_DIR);
+    expect(resolveOutDir('')).toBe(TRACKED_DOCS_DIR);
+    expect(resolveOutDir(DOCS_DIR)).toBe(fs.realpathSync.native(DOCS_DIR));
+  });
+
+  test.each([
+    ['the current directory', '.'],
+    ['the repository root', REPO_ROOT],
+    ['the landing tracked copy', TRACKED_DOCS_DIR],
+    ['the OS temp directory itself', os.tmpdir()],
+    ['a path that does not exist', path.join(realTmp, 'karmyq-no-such-dir-for-this-test')],
+  ])('resolveOutDir refuses %s', (_label, dir) => {
+    expect(() => resolveOutDir(dir)).toThrow(/KARMYQ_DOCS_OUT_DIR/);
+  });
+
+  test('the generator exits non-zero and deletes nothing when the override is outside temp', () => {
+    // A scratch directory deliberately OUTSIDE os.tmpdir(): the only thing a broken guard could delete.
+    const guard = fs.mkdtempSync(path.join(LANDING_DIR, 'tests', '.outdir-guard-'));
+    const sentinel = path.join(guard, 'sentinel.txt');
+    fs.writeFileSync(sentinel, 'must survive');
+    try {
+      expect(() =>
+        execSync('npm run generate-docs', {
+          cwd: LANDING_DIR,
+          stdio: 'pipe',
+          env: { ...process.env, KARMYQ_DOCS_OUT_DIR: guard },
+        }),
+      ).toThrow();
+      expect(fs.readFileSync(sentinel, 'utf-8')).toBe('must survive');
+      expect(fs.readdirSync(guard)).toEqual(['sentinel.txt']);
+    } finally {
+      fs.rmSync(guard, { recursive: true, force: true });
+    }
   });
 });
 

@@ -10,6 +10,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { renderAll } from '../helpers/render-markdown';
+import { splitAdr } from '../../../../scripts/generate-docs';
 
 const LANDING_ROOT = path.resolve(__dirname, '..', '..');
 const REPO_ROOT = path.resolve(LANDING_ROOT, '..', '..');
@@ -69,9 +70,45 @@ function inScope(file: string): boolean {
   return id !== null && CONVERTED.includes(id);
 }
 
-/** Returns violation strings; an empty array means the record conforms. */
-function checkAdr(md: string, html: string, file: string): string[] {
+/** Every href and src value in rendered HTML, sorted (a multiset: repeats are kept). */
+function linkTargets(html: string): string[] {
+  return Array.from(html.matchAll(/\s(?:href|src)="([^"]*)"/g))
+    .map((m) => m[1])
+    .sort();
+}
+
+/** Items of `a` not matched one-for-one in `b`. */
+function multisetMinus(a: string[], b: string[]): string[] {
+  const rest = b.slice();
+  return a.filter((x) => {
+    const i = rest.indexOf(x);
+    if (i < 0) return true;
+    rest.splice(i, 1);
+    return false;
+  });
+}
+
+/**
+ * Returns violation strings; an empty array means the record conforms. `sectionHtml` is the page's own
+ * rendering: splitAdr's meta, plain and builders, each rendered as a separate document and concatenated.
+ * The links it shows must be exactly the whole record's links (PR #347 review: a reference link whose
+ * definition sits in another section, single- or multi-line, would otherwise show literal brackets).
+ */
+function checkAdr(md: string, html: string, file: string, sectionHtml?: string): string[] {
   const violations: string[] = [];
+
+  if (sectionHtml !== undefined) {
+    const whole = linkTargets(html);
+    const split = linkTargets(sectionHtml);
+    const lost = multisetMinus(whole, split);
+    const gained = multisetMinus(split, whole);
+    if (lost.length > 0 || gained.length > 0) {
+      violations.push(
+        `links differ when the page renders each section separately (use an inline link, or keep a reference ` +
+          `definition in the section that uses it): lost [${lost.join(', ')}], gained [${gained.join(', ')}]`,
+      );
+    }
+  }
 
   // Renderer checks (the arbiter)
   const h1Count = (html.match(/<h1[\s>]/g) || []).length;
@@ -164,10 +201,48 @@ interface Fixture {
   contains?: string[];
 }
 
+const LINKS_LOST_REC =
+  'links differ when the page renders each section separately (use an inline link, or keep a reference ' +
+  'definition in the section that uses it): lost [https://example.org/rec], gained []';
+
 const fixtures: Fixture[] = [
   {
     id: 'valid',
     md: makeAdr(),
+    file: FILE,
+    expect: [],
+  },
+  {
+    id: 'reference-definition-in-another-section',
+    md: makeAdr({
+      plain: 'We follow [the earlier record][rec].',
+      builders: '### Context\n\nText.\n\n[rec]: https://example.org/rec',
+    }),
+    file: FILE,
+    expect: [LINKS_LOST_REC],
+  },
+  {
+    id: 'multiline-reference-definition-in-another-section',
+    md: makeAdr({
+      plain: 'We follow [the earlier record][rec].',
+      builders: '### Context\n\nText.\n\n[rec]:\n  https://example.org/rec',
+    }),
+    file: FILE,
+    expect: [LINKS_LOST_REC],
+  },
+  {
+    id: 'reference-definition-in-the-same-section',
+    md: makeAdr({ plain: 'We follow [the earlier record][rec].\n\n[rec]: https://example.org/rec' }),
+    file: FILE,
+    expect: [],
+  },
+  {
+    // A "[ref]: url" line that continues a paragraph is paragraph text, not a definition.
+    id: 'paragraph-text-is-not-a-definition',
+    md: makeAdr({
+      plain: 'Literal [text][ref] stays text.',
+      builders: '### Context\n\nSome text\n[ref]: https://example.org/illustration',
+    }),
     file: FILE,
     expect: [],
   },
@@ -307,10 +382,32 @@ const inScopeFiles = realFiles.filter(inScope);
 
 let rendered: RenderMap = {};
 
+const SECTIONS = ['meta', 'plain', 'builders'] as const;
+
+/** Add the page's per-section documents for `md` under `<id>:meta|plain|builders`, when it splits. */
+function addSections(map: Record<string, string>, id: string, md: string): void {
+  const s = splitAdr(md);
+  if (s.plain === null) return;
+  for (const k of SECTIONS) map[`${id}:${k}`] = s[k] ?? '';
+}
+
+/** The concatenated per-section HTML for `id`, or undefined when the record does not split. */
+function sectionHtml(id: string): string | undefined {
+  if (rendered[`${id}:plain`] === undefined) return undefined;
+  return SECTIONS.map((k) => rendered[`${id}:${k}`]).join('\n');
+}
+
 beforeAll(() => {
   const map: Record<string, string> = {};
-  for (const f of fixtures) map[`fixture:${f.id}`] = f.md;
-  for (const f of inScopeFiles) map[`real:${f}`] = fs.readFileSync(path.join(ADR_DIR, f), 'utf8');
+  for (const f of fixtures) {
+    map[`fixture:${f.id}`] = f.md;
+    addSections(map, `fixture:${f.id}`, f.md);
+  }
+  for (const f of inScopeFiles) {
+    const md = fs.readFileSync(path.join(ADR_DIR, f), 'utf8');
+    map[`real:${f}`] = md;
+    addSections(map, `real:${f}`, md);
+  }
   // One renderer child per suite. It throws on a non-zero status, empty output or a missing id.
   rendered = renderAll(map);
 });
@@ -345,7 +442,7 @@ describe('ADR format gate: renderer', () => {
 describe('ADR format gate: fixtures', () => {
   for (const f of fixtures) {
     it(`${f.id}`, () => {
-      expect(checkAdr(f.md, rendered[`fixture:${f.id}`], f.file)).toEqual(f.expect);
+      expect(checkAdr(f.md, rendered[`fixture:${f.id}`], f.file, sectionHtml(`fixture:${f.id}`))).toEqual(f.expect);
     });
   }
 });
@@ -372,7 +469,9 @@ describe('ADR format gate: real records', () => {
   for (const file of inScopeFiles) {
     it(`${file} conforms`, () => {
       const md = fs.readFileSync(path.join(ADR_DIR, file), 'utf8');
-      expect(checkAdr(md, rendered[`real:${file}`], file)).toEqual([]);
+      const sections = sectionHtml(`real:${file}`);
+      expect(sections).toEqual(expect.any(String)); // every in-scope record splits
+      expect(checkAdr(md, rendered[`real:${file}`], file, sections)).toEqual([]);
     });
   }
 });
