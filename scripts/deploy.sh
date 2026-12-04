@@ -156,11 +156,7 @@ if [ -f "scripts/apply-migrations.sh" ]; then
     if bash scripts/apply-migrations.sh; then
         log_info "Database migrations applied"
     else
-        log_error "Migration failed! Rolling back to previous commit: $PREVIOUS_COMMIT"
-        if ! git diff-index --quiet HEAD --; then
-            git stash push -m "Auto-stash before rollback $(date +%Y%m%d-%H%M%S)"
-        fi
-        git checkout "$PREVIOUS_COMMIT"
+        log_error "Migration failed. No automatic rollback ran. Rollback point: $PREVIOUS_COMMIT; to restore, revert the merge on master through a PR (every master push redeploys)."
         exit 1
     fi
 else
