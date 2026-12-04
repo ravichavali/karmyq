@@ -70,42 +70,34 @@ function inScope(file: string): boolean {
   return id !== null && CONVERTED.includes(id);
 }
 
-/** Every href and src value in rendered HTML, sorted (a multiset: repeats are kept). */
-function linkTargets(html: string): string[] {
-  return Array.from(html.matchAll(/\s(?:href|src)="([^"]*)"/g))
-    .map((m) => m[1])
-    .sort();
-}
-
-/** Items of `a` not matched one-for-one in `b`. */
-function multisetMinus(a: string[], b: string[]): string[] {
-  const rest = b.slice();
-  return a.filter((x) => {
-    const i = rest.indexOf(x);
-    if (i < 0) return true;
-    rest.splice(i, 1);
-    return false;
-  });
+/**
+ * Every link and image in rendered HTML, in document order, as its whole tag: element, destination, title and
+ * text (or alt) together. PR #347 review round 3: comparing destinations alone missed two links that swapped them.
+ */
+function renderedLinks(html: string): string[] {
+  return Array.from(html.matchAll(/<a\s[^>]*>[\s\S]*?<\/a>|<img\s[^>]*>/g)).map((m) => m[0]);
 }
 
 /**
  * Returns violation strings; an empty array means the record conforms. `sectionHtml` is the page's own
  * rendering: splitAdr's meta, plain and builders, each rendered as a separate document and concatenated.
- * The links it shows must be exactly the whole record's links (PR #347 review: a reference link whose
- * definition sits in another section, single- or multi-line, would otherwise show literal brackets).
+ * The links it shows must be exactly the whole record's links, in the same order (PR #347 review: a reference
+ * link whose definition sits in another section, single- or multi-line, would otherwise show literal brackets,
+ * and a section that redefines a label would otherwise send its link somewhere else).
  */
 function checkAdr(md: string, html: string, file: string, sectionHtml?: string): string[] {
   const violations: string[] = [];
 
   if (sectionHtml !== undefined) {
-    const whole = linkTargets(html);
-    const split = linkTargets(sectionHtml);
-    const lost = multisetMinus(whole, split);
-    const gained = multisetMinus(split, whole);
-    if (lost.length > 0 || gained.length > 0) {
+    // The sections are rendered in page order (meta, plain, builders), which is also their order in the record.
+    const whole = renderedLinks(html);
+    const page = renderedLinks(sectionHtml);
+    const at = Array.from({ length: Math.max(whole.length, page.length) }, (_, i) => i).find((i) => whole[i] !== page[i]);
+    if (at !== undefined) {
       violations.push(
         `links differ when the page renders each section separately (use an inline link, or keep a reference ` +
-          `definition in the section that uses it): lost [${lost.join(', ')}], gained [${gained.join(', ')}]`,
+          `definition in the section that uses it): link ${at + 1} is ${whole[at] ?? 'none'} in the whole record ` +
+          `but ${page[at] ?? 'none'} on the page`,
       );
     }
   }
