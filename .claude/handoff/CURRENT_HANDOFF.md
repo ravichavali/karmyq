@@ -2,9 +2,10 @@
 
 **Date**: 2026-12-04
 **Outcome**: **PR A Tasks 1–14 are done.** The final whole-branch review is clean after one fix wave, and the PR is
-open as #347. **Codex's review round 1** (2026-12-04) found 4 P2 and 1 P3. All five were verified against the branch,
-CONFIRMED and fixed with red-then-green tests. They await Codex's scoped re-review (see *Next-chat prompt*). Task 15 (merge and deploy) waits for that review and
-the maintainer's merge authorization. Every execution ruling is in *Rulings (PR A execution)*.
+open as #347. **Codex's review round 1** (2026-12-04) found 4 P2 and 1 P3; all five were CONFIRMED and fixed. Codex's
+**round-2 re-review** marked four ADDRESSED. It found P2-3 incomplete and raised two new P2s, all three CONFIRMED and fixed
+with red-then-green tests (see *Task status*). They await Codex's round-3 scoped re-review (see *Next-chat prompt*).
+Task 15 (merge and deploy) waits for that review and the maintainer's merge authorization. Every execution ruling is in *Rulings (PR A execution)*.
 PR A execution started 2026-12-03 (maintainer answered the pending decisions, D10–D12). Spec and two plans (PR A, PR B) are committed on this branch. Codex's round-1
 review found 6 issues and its round-2 re-review confirmed all 6 resolved. Round 2 raised one new P2 (a fictional
 ADR-055 trim-audit identifier); it was fixed in `2e5f9d0b`. **Codex signed off the plan at `2e5f9d0b`** (round 3,
@@ -24,8 +25,8 @@ and folded behind "For builders" on karmyq.org; new records can't ship without t
 
 1. Read this handoff and [claude.md](../../claude.md). Confirm live state: `git status -sb`, `git fetch origin`,
    `gh pr list`, `git log --oneline origin/master -3`.
-2. **PR A is open as #347.** Codex's round-1 findings are fixed on the branch, and they await Codex's **scoped, read-only
-   re-review** (see *Next-chat prompt*). Task 15 starts only after that and the maintainer's merge authorization.
+2. **PR A is open as #347.** Codex's round-2 findings are fixed on the branch, and they await Codex's **round-3 scoped,
+   read-only re-review** (see *Next-chat prompt*). Task 15 starts only after that and the maintainer's merge authorization.
 3. Reuse **`agent/claude/sprint-149-planning`** for PR A (it carries the Sprint 148 post-merge records and the
    planning docs). If `origin/master` moved, `git merge origin/master`; never rebase or force-push, never branch
    off local master.
@@ -38,7 +39,7 @@ and folded behind "For builders" on karmyq.org; new records can't ship without t
    review, commit and update this handoff's task status (task, state, SHA, evidence) and say what you are waiting
    on. A mid-sprint pickup reads this handoff, never `git log`.
 
-**Next unchecked task**: Codex's scoped re-review of the round-1 fixes (`e587604a..HEAD`). After that comes PR A Task 15
+**Next unchecked task**: Codex's round-3 scoped re-review of the round-2 fixes (`fa8fb03a..HEAD`). After that comes PR A Task 15
 (merge and deploy; needs the maintainer's authorization, a later chat).
 
 ---
@@ -194,7 +195,8 @@ re-run after review P2-2 widened it to `**1. label**`: still none missing for al
 TDD tier reported 4 workspaces red; that tier does not block, and this branch touches no `tdd/` file. **PR
 [#347](https://github.com/ravichavali/karmyq/pull/347) is open**; its body carries the full validation ledger. The
 only later commit is this docs-only handoff update |
-| PR A | Codex review of #347, round 1 (2026-12-04) | 5 findings (4 P2, 1 P3), all CONFIRMED and fixed; scoped re-review pending | Codex found no fidelity loss or status overstatement in the 12 ADRs, no defect in the rollback failure path, D11 as approved, and all 39 dead links pre-existing. **P2-1** (Turbo replayed stale landing passes; reproduced: ADR-083 broken, Turbo said 11 passed, the gate failed): `karmyq-landing#test` is `cache: false`, and `karmyq-landing#build` hashes the generator's root sources via `$TURBO_ROOT$`. Proof: the same break now shows `cache bypass` and 1 failed. `sprint-122-turbo-test-inputs` checks both against Turbo's dry run (red with the old `turbo.json`: 2 failed) (`0cc173d3`). **Follow-up:** uncached, the `docs-generation` test rewrote the tracked `build.json` (wall-clock `generatedAt`) on every run, so `pre-commit-check` failed twice in a row. It now generates into a scratch directory (`KARMYQ_DOCS_OUT_DIR`) and asserts the tracked copy is untouched; red 22 failed, now 22/22 (`fd94c619`). **P2-2** (the trim audit missed `**1. label**`; 12 ADRs and 52 lines use it, 063 and 018 among PR A's): pattern widened; frozen ADR-063 fixture plus a decision-3 deletion test, red 2 then 30/30; all 12 ADRs still none missing (`adf269cf`, `257c25ee`). **P2-3** (reference links split across sections; latent, since no ADR uses them today): `splitAdr` copies one-line definitions into each section that lacks them; red 2 then 17/17, rendered per section through the real renderer; tracked docs byte-identical (`aae26ef3`, `89121d5a`). **P2-4** (hover/focus background-only states unchecked): per-state pairing; red under the old logic 2 then 20/20, including a real-file injection (f) (`1f62a367`). **P3-5** (directory arguments checked nothing): directories expand, the summary names the file count, and a run that matched nothing says "nothing checked"; red 2 then 54/54 (`fdc73bbc`, `a7023b1d`). **Same-HEAD validation at `fd94c619`:** `pre-commit-check` failed once (expected: the landing build re-ran because `generate-docs.ts` changed), then passed after restoring `build.json`; landing `tsc` exit 0; landing build plus `REQUIRE_LANDING_BUILD=1` display and CSS gates 25/25 at `a7023b1d` |
+| PR A | Codex review of #347, round 1 (2026-12-04) | 5 findings (4 P2, 1 P3), all CONFIRMED and fixed; scoped re-review pending | Codex found no fidelity loss or status overstatement in the 12 ADRs, no defect in the rollback failure path, D11 as approved, and all 39 dead links pre-existing. **P2-1** (Turbo replayed stale landing passes; reproduced: ADR-083 broken, Turbo said 11 passed, the gate failed): `karmyq-landing#test` is `cache: false`, and `karmyq-landing#build` hashes the generator's root sources via `$TURBO_ROOT$`. Proof: the same break now shows `cache bypass` and 1 failed. `sprint-122-turbo-test-inputs` checks both against Turbo's dry run (red with the old `turbo.json`: 2 failed) (`0cc173d3`). **Follow-up:** uncached, the `docs-generation` test rewrote the tracked `build.json` (wall-clock `generatedAt`) on every run, so `pre-commit-check` failed twice in a row. It now generates into a scratch directory (`KARMYQ_DOCS_OUT_DIR`) and asserts the tracked copy is untouched; red 22 failed, now 22/22 (`fd94c619`). **P2-2** (the trim audit missed `**1. label**`; 12 ADRs and 52 lines use it, 063 and 018 among PR A's): pattern widened; frozen ADR-063 fixture plus a decision-3 deletion test, red 2 then 30/30; all 12 ADRs still none missing (`adf269cf`, `257c25ee`). **P2-3** (reference links split across sections; latent, since no ADR uses them today): `splitAdr` copies one-line definitions into each section that lacks them; red 2 then 17/17, rendered per section through the real renderer; tracked docs byte-identical (`aae26ef3`, `89121d5a`). **Replaced in round 2** (next row): the copy missed multi-line definitions and invented links from paragraph text. **P2-4** (hover/focus background-only states unchecked): per-state pairing; red under the old logic 2 then 20/20, including a real-file injection (f) (`1f62a367`). **P3-5** (directory arguments checked nothing): directories expand, the summary names the file count, and a run that matched nothing says "nothing checked"; red 2 then 54/54 (`fdc73bbc`, `a7023b1d`). **Same-HEAD validation at `fd94c619`:** `pre-commit-check` failed once (expected: the landing build re-ran because `generate-docs.ts` changed), then passed after restoring `build.json`; landing `tsc` exit 0; landing build plus `REQUIRE_LANDING_BUILD=1` display and CSS gates 25/25 at `a7023b1d` |
+| PR A | Codex re-review of #347, round 2 (2026-12-04, `e587604a..fa8fb03a`) | P2-1, P2-2, P2-4, P3-5 ADDRESSED; P2-3 NOT ADDRESSED plus 2 new P2s, all 3 CONFIRMED and fixed; round-3 re-review pending | Red tests `fe9888b4` (three landing suites: 11 failed, 77 passed), fix `a6e63210` (88/88). **P2-3** (multi-line definitions `[ref]:` + next-line destination were not carried) and **new P2-b** (a paragraph continuation line `[ref]: url` was copied as a real definition, turning literal `[text][ref]` into a link): the copy is removed (Ruling R2-a). `splitAdr` returns each section exactly as written. The blocking format gate renders each converted ADR whole and as the page's three sections, and fails when the link `href`/`src` multisets differ. Fixtures: one-line and multi-line definitions in another section fail ("lost [https://example.org/rec]"); a same-section definition passes; paragraph text passes and plain renders no `<a`. Real-record proof: a multi-line definition injected into ADR-107's builders, used in plain, fails the gate ("lost [https://example.org/injected-target]"), then restored. Regenerating the tracked docs changed only `build.json`, so no published page relied on the copy. **New P2-a** (`KARMYQ_DOCS_OUT_DIR=.` would be deleted recursively): `resolveOutDir` accepts only an existing directory strictly inside the real OS temp directory that neither holds nor sits inside the checkout, and throws before `main()` runs (Ruling R2-b). Tests refuse `.`, the repo root, the tracked copy, `os.tmpdir()` itself and a missing path. End to end, the generator run with a sentinel directory outside temp exits non-zero and leaves the sentinel intact; that test was red under the old code. **Validation at `a6e63210`:** `pre-commit-check` failed once (expected `build.json` churn: the generator changed), then exit 0 after restoring; landing `tsc` exit 0; `REQUIRE_LANDING_BUILD=1` display and CSS gates 25/25; `feedback:check` (branch diff) shows only the ADR-index reminder and pre-existing guide readability advisories |
 | PR A | 15 — merge and deploy | not started (a later chat; needs the maintainer's merge authorization) | — |
 | PR B | 1–12 | not started (after PR A deploys) | — |
 
@@ -232,8 +234,10 @@ recorded with what it costs if it was wrong. The SDD ledger is git-ignored, so t
 | T13-a | Dismissed CR-3 (fence-aware `splitAdr`): the split and the format gate share one line rule by design. Dismissed CR-8 (`#anchor` scrolling needs `rehype-slug`, a new dependency). Both are IDEAS follow-ups | A template quoted in a fence would mis-split (the gate flags it too); anchor links land at the top of the page |
 | T14-a | One final fix wave, F1–F5. M-3 went to IDEAS; M-5 is fixed in this handoff | None |
 | R1-a | Review P2-1: `karmyq-landing#test` uncached, not given an input list. The doc-links test checks that *any* repo path a link names exists, so no list is complete, and a `$TURBO_ROOT$/**` glob made Turbo's dry run run past 3 minutes. The build keeps caching with an explicit list | Landing tests (~10 s) run on every `npm test` |
-| R1-b | Review P2-1 follow-up: the `docs-generation` test generates into a scratch directory via a new `KARMYQ_DOCS_OUT_DIR`, instead of making `pre-commit-check` tolerate churn | An operator who sets the variable on the host would build from the committed copy; CI's `commitSha` check would catch it |
-| R1-c | Review P2-3: only one-line link definitions are carried across sections; footnotes (`[^x]`) are not (no ADR uses either today) | A future split footnote shows its marker as text |
+| R1-b | Review P2-1 follow-up: the `docs-generation` test generates into a scratch directory via a new `KARMYQ_DOCS_OUT_DIR`, instead of making `pre-commit-check` tolerate churn. **Amended by R2-b:** the override is validated before anything is deleted | An operator who sets the variable on the host gets a refusal (outside temp) or a build from the committed copy; CI's `commitSha` check would catch the latter |
+| R1-c | Review P2-3: only one-line link definitions are carried across sections; footnotes (`[^x]`) are not. **Superseded by R2-a** | — |
+| R2-a | Round-2 P2-3/P2-b: copy no definitions; the blocking format gate compares link targets between the whole-record render and the page's per-section renders. A correct copy needs a CommonMark parse; the parsers are ESM-only (Jest cannot load them in the generator) and undeclared in landing, so it would be a dependency change. Footnotes are already blocked by the gate's h2 rule (remark-gfm renders a "Footnotes" h2) | Authors must inline a reference link used across sections, or define it in the section that uses it; the gate says so |
+| R2-b | Round-2 P2-a: `KARMYQ_DOCS_OUT_DIR` must be an existing directory strictly inside `realpath(os.tmpdir())` and clear of the checkout, checked by real path at module load, before `main()` deletes anything | A developer who points it elsewhere gets an error, not output |
 
 ## Blockers and carry-forward
 
@@ -286,21 +290,21 @@ recorded with what it costs if it was wrong. The SDD ledger is git-ignored, so t
 
 ## Next-chat prompt
 
-**For Codex, the non-author reviewer of PR #347 (scoped re-review, read-only):** "Read `AGENTS.md` and
+**For Codex, the non-author reviewer of PR #347 (round-3 scoped re-review, read-only):** "Read `AGENTS.md` and
 `.claude/handoff/CURRENT_HANDOFF.md`. Re-review **PR #347** on `agent/claude/sprint-149-planning`, scoped to the fixes
-for your round-1 findings: `e587604a..HEAD`. The *Task status* row 'Codex review of #347, round 1' lists the commits
-and evidence. **This review is read-only:** do not edit, commit or push.
+for your round-2 findings: `fa8fb03a..HEAD`. The *Task status* row 'Codex re-review of #347, round 2' lists the
+commits and evidence. **This review is read-only:** do not edit, commit or push.
 
 For each finding, say ADDRESSED or NOT ADDRESSED, with `file:line` evidence:
-- **P2-1:** `turbo.json` makes `karmyq-landing#test` uncached and gives `karmyq-landing#build` root inputs. The
-  follow-up `KARMYQ_DOCS_OUT_DIR` scratch directory is used by `apps/landing/tests/regression/docs-generation.test.ts`.
-- **P2-2:** `scripts/adr-trim-audit.js` recognises `**1. label**`.
-- **P2-3:** `splitAdr` carries reference definitions into each section.
-- **P2-4:** `apps/landing/tests/regression/sprint-149-docs-contrast.test.ts` pairs per state.
-- **P3-5:** `scripts/readability-check.js` expands directories.
+- **P2-3** (multi-line definitions) and **P2-b** (paragraph text copied as a definition): `splitAdr` in
+  `scripts/generate-docs.ts` no longer copies definitions. The blocking gate in
+  `apps/landing/tests/regression/sprint-149-adr-format-gate.test.ts` compares link targets between the whole-record
+  render and the per-section renders.
+- **P2-a** (unrestricted deletion target): `resolveOutDir` in `scripts/generate-docs.ts`, with tests in
+  `apps/landing/tests/regression/docs-generation.test.ts`.
 
-Then report any new P1–P3 the fixes introduce, each with a failure scenario. Also judge rulings R1-a, R1-b and R1-c
-in *Rulings (PR A execution)*."
+Then report any new P1–P3 the fixes introduce, each with a failure scenario. Also judge rulings R2-a and R2-b, and the
+amended R1-b, in *Rulings (PR A execution)*."
 
 **For Claude, after Codex's re-review:** "Read CLAUDE.md and `.claude/handoff/CURRENT_HANDOFF.md`. Run
 `git status -sb`, `git fetch origin` and `gh pr view 347`. Verify any new Codex finding against the branch before
