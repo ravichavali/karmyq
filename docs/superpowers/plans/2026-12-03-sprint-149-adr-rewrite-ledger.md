@@ -52,10 +52,10 @@ Columns:
 | ADR-056 | 604 → 887 | 284 | none missing | R10: pending | 1241d573 |
 | ADR-069 | 778 → 1060 | 275 | none missing | R10: pending | 1241d573 |
 | ADR-070 | 441 → 747 | 293 | none missing | R10: pending | 1241d573 |
-| ADR-077 | 511 → 756 | 225 | none missing | R10: pending | 9076ca71 |
+| ADR-077 | 511 → 764 | 233 | none missing | R10: pending | 9076ca71 |
 | ADR-078 | 667 → 899 | 222 | none missing | R10: pending | 9076ca71 |
-| ADR-084 | 1237 → 1518 | 269 | none missing | R10: pending | 9ec22d8c |
-| ADR-085 | 955 → 1194 | 233 | none missing | R10: pending | 9ec22d8c |
+| ADR-084 | 1237 → 1519 | 270 | none missing | R10: pending | 9ec22d8c |
+| ADR-085 | 955 → 1201 | 240 | none missing | R10: pending | 9ec22d8c |
 | ADR-086 | 737 → 974 | 217 | none missing | R10: pending | 9ec22d8c |
 
 Notes:
