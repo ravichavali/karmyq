@@ -35,6 +35,10 @@ Columns:
 | ADR-040 | 834 → 1015 | 202 | none missing | R10: pending | bcc22686 |
 | ADR-043 | 695 → 926 | 216 | none missing | R10: pending | bcc22686 |
 | ADR-045 | 886 → 1119 | 233 | none missing | R10: pending | bcc22686 |
+| ADR-011 | 321 → 526 | 185 | none missing | R10: pending | 5b6957f8 |
+| ADR-039 | 1450 → 1626 | 200 | none missing | R10: pending | 5b6957f8 |
+| ADR-046 | 436 → 674 | 218 | none missing | R10: pending | 5b6957f8 |
+| ADR-047 | 320 → 518 | 178 | none missing | R10: pending | 5b6957f8 |
 
 Notes:
 
@@ -68,3 +72,7 @@ Notes:
 - PR B Task 2 (B1a), group 2a: ADR-040 (Implemented). Context condensed; the file lists were replaced by the pointer infrastructure/postgres/migrations/021-community-trust-scores.sql plus the code names; endpoint and response kept; Visibility Decision (Resolved - Sprint 17) and both open questions kept. Plain words say its public-visibility section is changed by ADR-082 (exact numbers private; community totals only with at least five members) and name ADR-045 as a separate score. Readability: no findings. Status line and README index both say Implemented.
 - PR B Task 2 (B1a), group 2a: ADR-043 (Implemented). No content cut, only restructured. Plain words say the three scores (karma, ADR-037 personal trust, ADR-042 provider trust) are independent, and that its "Visible to" lists are partly changed by ADR-082 (private numbers, leaderboard removed, public provider ratings an exception). ADR-046 only cites it; it does not change it. Readability: no findings.
 - PR B Task 2 (B1a), group 2a: ADR-045 (Implemented). The ALTER TABLE block was KEPT, not replaced by a migration pointer: the record says "migration 025" and NUMERIC(5,4)/(6,4), but infrastructure/postgres/migrations/025-community-links.sql is an unrelated migration, and the matching columns are in 20260311-network-cohesion-metrics.sql with NUMERIC(4,3)/(4,2). Not fixed (see controller findings). Code file list shortened; formulas, weights, labels, endpoint and all three open questions kept. Plain words say it keeps ADR-040 unchanged and name ADR-082. Readability: 1 finding fixed.
+- PR B Task 2 (B1a), group 2b: ADR-011 (Accepted). Restructure only, no content cut (SQL kept: it names init.sql, not a migration). Plain words say the record is Accepted (decided, not marked in place), and attribute to ADR-039 (Implemented) the statement that the 6-month karma decay was already built. Readability: no findings. Index: docs/adr/README.md also says Accepted, no mismatch.
+- PR B Task 2 (B1a), group 2b: ADR-039 (Implemented). Light trim: the "Why this matters" context paragraph condensed. Decisions 1-3, open questions 1-3, all four Design Choices answers, Phase 1 and Phase 2 headings (now ####, text unchanged, cited by cleanup-service CONTEXT.md, reputationDecayJob.ts, reputationDecayJob.test.ts) preserved. Plain words link ADR-011, ADR-037, ADR-038, answer the dormant-user question only as the record answers it (24 months dormant lands in New to Building). Readability: no findings. Index: README says Implemented, matches.
+- PR B Task 2 (B1a), group 2b: ADR-046 (Implemented). Restructure only; all content kept (decisions 1-3, signal table, Known Limitations, Implementation Notes). Plain words name ADR-037, ADR-040, ADR-043 as related only (the record does not say what it changed in them) and link ADR-047. Readability: no findings after one fix. Index: README says Implemented, matches.
+- PR B Task 2 (B1a), group 2b: ADR-047 (Implemented). Restructure only; all content kept (design decisions 1-6, three parameters). Plain words link ADR-046 and say nothing says a later record changed it (only ADR-057 and ADR-046 mention it). Readability: no findings. Index: README says Implemented, matches.
