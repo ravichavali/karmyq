@@ -45,8 +45,8 @@ Columns:
 | ADR-038 | 1369 → 1618 | 230 | none missing | R10: 3 Important fixed in round 1 (6ff3a9a0); 2 Minor deferred | 0cc326a2 |
 | ADR-044 | 738 → 967 | 217 | none missing | R10: 3 Important fixed in round 1 (6ff3a9a0); 2 Minor deferred | cebb9033 |
 | ADR-035 | 770 → 1017 | 227 | none missing | R10: pending | 29d024f3 |
-| ADR-096 | 2091 → 2321 | 255 | none missing | R10: pending | 29d024f3 |
-| ADR-055 | 1170 → 1386 | 253 | none missing | R10: pending | c41cc110 |
+| ADR-096 | 2091 → 2330 | 264 | none missing | R10: pending | 29d024f3 |
+| ADR-055 | 1170 → 1402 | 269 | none missing | R10: pending | c41cc110 |
 | ADR-057 | 758 → 1061 | 283 | none missing | R10: pending | c41cc110 |
 | ADR-058 | 353 → 555 | 182 | none missing | R10: pending | c41cc110 |
 
