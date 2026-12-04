@@ -240,6 +240,22 @@ describe('CLI', () => {
     expect(r.status).toBe(0);
     expect(r.stdout).not.toContain('README.md:');
   });
+
+  // PR #347 review P3-5: a directory argument used to be skipped and the run printed "no findings".
+  it('expands a directory argument to the checked markdown files below it', () => {
+    for (const arg of ['docs/guides', 'docs/guides/', 'docs']) {
+      const r = spawnSync(process.execPath, [SCRIPT, arg], { cwd: dir, encoding: 'utf8' });
+      expect(r.status).toBe(0);
+      expect(r.stdout).toContain('docs/guides/x.md:1: sentence has 26 words (limit 25)');
+      expect(r.stdout).toContain('readability: 2 finding(s) in 1 file(s) (warn-only)');
+    }
+  });
+
+  it('says so when nothing was checked, instead of reporting no findings', () => {
+    const r = spawnSync(process.execPath, [SCRIPT, 'README.md'], { cwd: dir, encoding: 'utf8' });
+    expect(r.status).toBe(0);
+    expect(r.stdout.trim()).toBe('readability: nothing checked (no ADR, concept or guide markdown in the given paths)');
+  });
 });
 
 describe('feedback-loop readability advisory', () => {
