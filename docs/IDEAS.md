@@ -1470,3 +1470,23 @@ The CI `build-landing` display step selects tests by regex (`regression/(landing
 `tests/regression/sprint-149-adr-plain-display.test.ts:51` strips tags from the built `<summary>` with `replace(/<[^>]*>/g, '')`. Master's CodeQL raised #681 (`js/incomplete-multi-character-sanitization`, high) on the merge of #347, which blocked the deploy until the maintainer dismissed it ("used in tests": the text is only compared with a constant). Compare the summary's inner HTML with the exact expected text instead, so no dismissal is needed if the line is re-raised. Also judge #680 (`js/shell-command-injection-from-environment`, medium, open) at `tests/regression/sprint-149-deploy-rollback-point.test.ts:63`. Not in PR B's scope (its plan limits it to ADR files and records).
 
 ---
+
+## [2026-12-04] docs — ADR source errors found by the Sprint 149 PR B rewrite (for Knowledge graph Sprint A)
+
+The rewrite never changes a fact in a record (PR B plan, critical note 21), so these stay as written. Fix each by
+amendment, or settle them in Knowledge graph Sprint A's taxonomy pass. Batch B1a (checked against the files,
+2026-12-04):
+
+- **ADR-045** names "migration 025" with `NUMERIC(5,4)`/`NUMERIC(6,4)` columns
+  (`docs/adr/ADR-045-network-cohesion-score.md`, builders part). `025-community-links.sql` is unrelated; the columns live in
+  `infrastructure/postgres/migrations/20260311-network-cohesion-metrics.sql:9-12` as `NUMERIC(4,3)`/`NUMERIC(4,2)`.
+  The SQL block was kept, not replaced by a pointer, because the pointer would contradict it.
+- **ADR-037** says "This model has two fundamental problems" and lists three.
+- **ADR-016** shows `CREATE TABLE` SQL for `reputation.prestige_categories`, `prestige_nominations` and
+  `prestige_awards`; no migration creates them (Phase 2 is planned). Its `**Related**` line names
+  `docs/philosophy/prestige-systems.md`, which does not exist.
+- **ADR-016 index mismatch:** `docs/adr/README.md:83` says "Partially Implemented (Phase 1)"; the record's Status is
+  "Accepted (Phase 1 implemented — Sprint 14; Phase 2 planned)". The plain words follow the record.
+- **ADR-038**'s example query joins `community.members`; the schema is `communities.members`.
+
+---
