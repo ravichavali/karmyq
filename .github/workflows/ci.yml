@@ -449,6 +449,8 @@ jobs:
             cd ~/karmyq
             # Remove Docker build artifacts with root ownership that block git operations
             sudo rm -rf services/geocoding-service/services/ 2>/dev/null || true
+            # BUG-114: record the rollback point BEFORE the reset below; abort the deploy if we can't.
+            rollback_point=$(git rev-parse HEAD) && echo "$rollback_point" > ~/.karmyq-deploy-rollback-point && [ -s ~/.karmyq-deploy-rollback-point ] || { echo "❌ Could not record the rollback point; not resetting the host (BUG-114)"; exit 1; }
             # Hard reset server to exactly match origin/master — restores any missing/corrupt files
             git fetch origin master
             git reset --hard origin/master
@@ -527,14 +529,15 @@ jobs:
           echo "  ✅ Landing page build + docs verification"
           echo "  ✅ Docker image builds"
           echo "  ✅ Service health verification"
-          echo "  ✅ Auto-rollback capability"
+          echo "  ✅ Rollback point recorded before deploy (no automatic rollback)"
 
       - name: Notify on failure
         if: failure()
         run: |
           echo "❌ Demo Deployment Failed"
           echo ""
-          echo "The deployment was automatically rolled back."
+          echo "No automatic rollback ran. The rollback point is in the 'Deploy to karmyq.com' step log."
+          echo "To restore it, revert the merge on master through a PR (every master push redeploys)."
           echo "Check the logs above for details."
           echo ""
           echo "To deploy manually:"
