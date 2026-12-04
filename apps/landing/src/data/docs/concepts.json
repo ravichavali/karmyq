@@ -597,7 +597,7 @@
       "number": "077",
       "title": "ADR-077: Trust Path Topology is Platform-Wide; Strength is Community-Scoped",
       "status": "implemented",
-      "description": "Karmyq shows relationship \"trust paths\" on many surfaces (feed request cards, provider pages, trust cards, dibs prompts). The Sprint 98 trust-truth audit asked a question the code had never answered…",
+      "description": "We decided that a chain of people who have helped each other counts wherever the help happened. Say you and a neighbor are linked through two friends. That link is built from completed exchanges…",
       "filename": "ADR-077-trust-path-platform-topology.md"
     },
     {
@@ -605,7 +605,7 @@
       "number": "078",
       "title": "ADR-078: Community Connection Reconciliation from `request_communities`",
       "status": "accepted",
-      "description": "The community pulse counts completed exchanges (\"N neighbours helped each other this week\"), and the \"How we're connected\" surface draws relationships from social_graph.trust_edges. These two should…",
+      "description": "We decided how a finished exchange turns into a connection between two neighbors. The community page counts completed exchanges. The \"How we're connected\" view draws relationships. They should…",
       "filename": "ADR-078-community-connection-reconciliation.md"
     },
     {
