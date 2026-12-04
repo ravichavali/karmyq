@@ -5,7 +5,23 @@
 **Deciders**: Development Team
 **Related**: ADR-016 (Prestige), ADR-019 (Referral Trust)
 
-## Context
+## In plain words
+
+We decided to design Karmyq on trust first. We plan for the 99 percent of people who mean well, and we do not build around the 1 percent who might cheat. The record asks whether focusing on cheaters creates the very behaviour it fears.
+
+Five principles follow. People are fundamentally good. Culture matters more than code. We choose openness over surveillance. Every exchange is about the relationship, with second chances. Each community sets its own norms.
+
+Instead of ID checks, the record uses referrals, gradual privileges and community vouching. When trust breaks, it prefers a restorative path: a private talk, mediation, a community circle, then a temporary suspension with a way back. Members can block others locally. Communities can vote to remove members.
+
+What it means for you: as a member, you are trusted from the start. As a community steward, the work of resolving conflict falls on your community, not on the platform. The record lists that burden and the risk from bad actors as costs.
+
+Does it still hold? The record is accepted. That means it is decided, not marked as in place. No later record changes it. Later records such as [ADR-021](ADR-021-trust-path-filtering.md) and [ADR-031](ADR-031-unified-trust-scored-feed.md) cite it as a guiding idea.
+
+## For builders
+
+> Trimmed in Sprint 149 for readability. Full earlier text: [ADR-020 at f32086f3](https://github.com/ravichavali/karmyq/blob/f32086f356330aef0b47aa94174efcb13e92f227/docs/adr/ADR-020-trust-first-design.md)
+
+### Context
 
 Platform design philosophy falls on a spectrum:
 
@@ -25,11 +41,11 @@ Platform design philosophy falls on a spectrum:
 
 **Core Question**: Does focusing on cheaters create an environment that enforces cheating (self-fulfilling prophecy)?
 
-## Decision
+### Decision
 
 **Design Karmyq with trust-first philosophy: optimize for the 99%, not defend against the 1%.**
 
-### Design Principles
+#### Design Principles
 
 **1. People Are Fundamentally Good**
 - Default assumption: users want to help and contribute
@@ -61,7 +77,7 @@ Platform design philosophy falls on a spectrum:
 - Cultural experimentation encouraged
 - Learn from each other's approaches
 
-### Trust Scaffolding (Not Walls)
+#### Trust Scaffolding (Not Walls)
 
 **Instead of preventing bad behavior, enable good behavior:**
 
@@ -80,7 +96,7 @@ Platform design philosophy falls on a spectrum:
 ❌ **Zero-Trust**: Centralized support tickets
 ✅ **Trust-First**: Peer-to-peer conflict resolution
 
-### When Trust Breaks Down
+#### When Trust Breaks Down
 
 **Acknowledge reality**: Some people will behave badly. Handle it gracefully:
 
@@ -103,9 +119,9 @@ Platform design philosophy falls on a spectrum:
 - Cultural evolution, not rigid rules
 - Strengthen trust scaffold based on what breaks
 
-## Consequences
+### Consequences
 
-### Positive
+#### Positive
 
 - **Welcoming Environment**: New members feel trusted, not suspected
 - **Prosocial Behavior**: Trust encourages more trustworthy behavior
@@ -113,7 +129,7 @@ Platform design philosophy falls on a spectrum:
 - **Reduced Overhead**: Less moderation, surveillance infrastructure
 - **Authentic Relationships**: Not transactional, performance-based
 
-### Negative
+#### Negative
 
 - **Vulnerable to Bad Actors**: No hard barriers to entry (mitigated by referrals)
 - **Slower Response**: Restorative justice takes time vs instant bans
@@ -121,48 +137,41 @@ Platform design philosophy falls on a spectrum:
 - **Cultural Risk**: Weak communities may develop toxic norms
 - **PR Risk**: Single bad incident may damage platform reputation
 
-## Alternatives Considered
+### Alternatives Considered
 
-### Alternative 1: Zero-Trust Design
+#### Alternative 1: Zero-Trust Design
 
 - **Why rejected**: Creates hostile environment; violates core mission of rebuilding trust
 
-### Alternative 2: Hybrid Model (Trust for Some, Surveillance for Others)
+#### Alternative 2: Hybrid Model (Trust for Some, Surveillance for Others)
 
 - **Why rejected**: Creates two-tier system; still embeds surveillance infrastructure
 
-### Alternative 3: Algorithmic Moderation
+#### Alternative 3: Algorithmic Moderation
 
 - **Why rejected**: Black box; removes human judgment; can't adapt to context
 
-## Implementation Notes
+### Implementation Notes
 
-### Phase 1: Cultural Foundation (v9.0)
+#### Phase 1: Cultural Foundation (v9.0)
 - Onboarding emphasizes trust-first philosophy
 - "People are good" messaging throughout UX
 - Positive story highlighting
 - Simple conflict resolution guidance
 
-### Phase 2: Restorative Justice Tools (v10.0)
+#### Phase 2: Restorative Justice Tools (v10.0)
 - Mediation request system
 - Community circle facilitation
 - Accountability tracking
 - Reintegration pathways
 
-### Phase 3: Pattern Learning (v11.0+)
+#### Phase 3: Pattern Learning (v11.0+)
 - Anonymous incident aggregation
 - Cross-community norm sharing
 - Cultural evolution metrics
 - Trust scaffold refinement
 
-### UX Examples
-
-**Welcoming Messages**:
-```
-"Welcome to Portland Tools! This community runs on trust.
-We believe you're here to help and be helped.
-Your neighbor Sarah vouched for you - feel free to reach out if you have questions."
-```
+#### UX Examples
 
 **Request Form**:
 ```
@@ -176,7 +185,7 @@ Instead of: "Block and report"
 Use: "Request mediation" or "Community circle"
 ```
 
-### Metrics to Track
+#### Metrics to Track
 
 **Trust Indicators** (what we measure):
 - Successful exchanges completed
@@ -191,7 +200,7 @@ Use: "Request mediation" or "Community circle"
 - Compliance scores
 - Conversion funnels
 
-## References
+### References
 
 - **Zero-trust vs high-trust societies**: Francis Fukuyama
 - **Self-fulfilling prophecies**: Robert Merton

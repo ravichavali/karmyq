@@ -125,7 +125,7 @@
       "number": "016",
       "title": "ADR-016: Prestige-Based Recognition System",
       "status": "accepted",
-      "description": "Traditional karma/reputation systems often create extractive dynamics (accumulation-focused) rather than generative ones (contribution-focused). We need a recognition system that: - Rewards ongoing…",
+      "description": "We decided to recognise people for what they contribute, not for how many points they collect. Karma is the points you earn for helping. The record names five kinds of recognition: the Connector…",
       "filename": "ADR-016-prestige-based-recognition.md"
     },
     {
@@ -157,7 +157,7 @@
       "number": "020",
       "title": "ADR-020: Trust-First Design Philosophy",
       "status": "accepted",
-      "description": "Platform design philosophy falls on a spectrum:",
+      "description": "We decided to design Karmyq on trust first. We plan for the 99 percent of people who mean well, and we do not build around the 1 percent who might cheat. The record asks whether focusing on cheaters…",
       "filename": "ADR-020-trust-first-design.md"
     },
     {
@@ -269,7 +269,7 @@
       "number": "036",
       "title": "ADR-036: Private Feedback Model — Trust Without Rating Economies",
       "status": "accepted",
-      "description": "After implementing the trust score formula (50 + karma_contribution + feedback_contribution), we needed a mechanism for users to submit quality feedback after a completed interaction. The…",
+      "description": "We decided that feedback ratings stay private. After a finished exchange you can give a rating of one to five stars. The rating feeds the trust score, which shapes what appears in your feed and how…",
       "filename": "ADR-036-private-feedback-model.md"
     },
     {
@@ -285,7 +285,7 @@
       "number": "038",
       "title": "ADR-038: Cross-Community Trust — Carry Model with Community-Configurable Decay",
       "status": "implemented",
-      "description": "Trust scores in Karmyq are computed per-community. A user joining a new community starts with a score of 0 and must earn trust from scratch. This creates two problems:",
+      "description": "We decided that your good name can follow you a little way into a new community. Trust scores are worked out one community at a time. Without this, a trusted helper joins a new community at zero…",
       "filename": "ADR-038-cross-community-trust.md"
     },
     {
@@ -333,7 +333,7 @@
       "number": "044",
       "title": "ADR-044: Community Trust Model Questionnaire",
       "status": "implemented",
-      "description": "Community configuration has 17+ abstract numeric fields (trust_depth_weight: 0.6, karma_split_helper: 80, karma_decay_half_life_days: 90, etc.). Founders found these numbers difficult to reason…",
+      "description": "We decided that people starting a community should answer six plain questions, not set a long list of numbers. Founders found settings like \"trust depth weight 0.6\" hard to understand. The questions…",
       "filename": "ADR-044-community-trust-questionnaire.md"
     },
     {
