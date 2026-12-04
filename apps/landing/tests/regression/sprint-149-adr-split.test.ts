@@ -39,6 +39,37 @@ describe('splitAdr', () => {
     expect(r.description).toBe('We now store the thing in a place, see the guide for more.');
   });
 
+  it('returns the metadata block (text between the H1 and In plain words) as meta', () => {
+    const doc = [
+      '# ADR-904: With Meta',
+      '',
+      '**Status**: Accepted',
+      '**Date**: 2026-01-01',
+      '',
+      '> **Amended by ADR-905:** it changed.',
+      '',
+      '## In plain words',
+      '',
+      'Plain sentence here for the description.',
+      '',
+      '## For builders',
+      '',
+      'x',
+    ].join('\n');
+    expect(splitAdr(doc).meta).toBe('**Status**: Accepted\n**Date**: 2026-01-01\n\n> **Amended by ADR-905:** it changed.');
+  });
+
+  it('gives an unconverted ADR meta null', () => {
+    expect(splitAdr('# ADR-906: Old\n\n**Status**: Accepted\n\n## Context\n\nSome real context text here.').meta).toBeNull();
+  });
+
+  it('keeps the real ADR-063 amendment notice and its link to ADR-083 in meta', () => {
+    const file = fs.readdirSync(ADR_DIR).find(f => f.startsWith('ADR-063'))!;
+    const r = splitAdr(fs.readFileSync(path.join(ADR_DIR, file), 'utf8'));
+    expect(r.meta).toContain('Amended by');
+    expect(r.meta).toContain('ADR-083-contextual-belonging-graph-rendering.md');
+  });
+
   it('truncates a 230-character first paragraph to at most 200 characters at a word boundary with an ellipsis', () => {
     const words: string[] = [];
     while (words.join(' ').length < 230) words.push('wordy');
@@ -93,6 +124,11 @@ describe('splitAdr', () => {
 });
 
 describe('conceptIndexEntry', () => {
+  it('drops meta from the index entry', () => {
+    const entry = { slug: 'a', number: '1', title: 'T', status: 's', description: 'D', filename: 'f.md', meta: 'M', plain: 'P', builders: 'B' };
+    expect(conceptIndexEntry(entry)).toEqual({ slug: 'a', number: '1', title: 'T', status: 's', description: 'D', filename: 'f.md' });
+  });
+
   it('keeps the index to descriptions: no plain, builders or content', () => {
     const entry = { slug: 'adr-900', number: '900', title: 'T', status: 'accepted', description: 'D', filename: 'f.md', plain: 'P', builders: 'B', content: 'C' };
     expect(conceptIndexEntry(entry)).toEqual({ slug: 'adr-900', number: '900', title: 'T', status: 'accepted', description: 'D', filename: 'f.md' });
@@ -112,6 +148,11 @@ describe('splitAdr description of unconverted ADRs', () => {
     expect(r.description).toBe('Real context text.');
   });
 
+  it('skips a **Key:** (colon inside the bold) metadata paragraph', () => {
+    const r = splitAdr(doc(['**Status:** Implemented', '**Date:** 2026-06-07', '**Sprint:** 91', '', '## Context', '', 'Real context text.']));
+    expect(r.description).toBe('Real context text.');
+  });
+
   it('treats a wrapped metadata line and its continuation as one metadata paragraph', () => {
     const r = splitAdr(doc(['**Date**: 2026-08-07', '**Related**: [ADR-087](ADR-087.md) ·', '[ADR-092](ADR-092.md) · Sprint 123', '', '## Context', '', 'Real context text.']));
     expect(r.description).toBe('Real context text.');
@@ -122,7 +163,14 @@ describe('splitAdr description of unconverted ADRs', () => {
     expect(files.length).toBeGreaterThan(100);
     const bad = files
       .map(f => ({ f, d: splitAdr(fs.readFileSync(path.join(ADR_DIR, f), 'utf8')).description }))
-      .filter(({ d }) => d === '---' || d.startsWith('>') || d.startsWith('**') || d.length < 30);
+      .filter(
+        ({ d }) =>
+          d === '---' ||
+          d.startsWith('>') ||
+          d.startsWith('**') ||
+          d.length < 30 ||
+          /^(Status|Date|Sprint|Deciders|Supersedes|Related|Builds on|Amended by)\b[^:]{0,20}:/i.test(d),
+      );
     expect(bad).toEqual([]);
   });
 });

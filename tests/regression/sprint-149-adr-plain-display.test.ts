@@ -21,6 +21,8 @@ const PLAIN_SENTENCE =
   'The picture made a claim we could not back up.';
 const BUILDERS_SENTENCE =
   'The position of a node and the existence of an edge are the parts of a graph people read as truth.';
+// From the `**Supersedes (partially)**` line of the metadata block above the plain section.
+const META_SENTENCE = 'the single-universal-renderer choice in';
 const SUMMARY_TEXT = 'For builders: the full technical record';
 
 /** Returns a list of problems; empty means the page order and folding are correct. */
@@ -99,6 +101,15 @@ describe('built ADR page shows plain words first, builders folded', () => {
     const exists = fs.existsSync(pagePath(SLUG));
     if (REQUIRE_BUILD) expect(exists).toBe(true);
     if (!exists) console.warn('apps/landing not built - ADR display assertions skipped');
+  });
+
+  it(`${SLUG} shows its metadata block before the plain sentence`, () => {
+    const file = pagePath(SLUG);
+    if (!fs.existsSync(file)) return;
+    const html = fs.readFileSync(file, 'utf8');
+    const metaAt = html.indexOf(META_SENTENCE);
+    expect(metaAt).toBeGreaterThanOrEqual(0);
+    expect(metaAt).toBeLessThan(html.indexOf(PLAIN_SENTENCE));
   });
 
   it(`${SLUG} renders in the right order`, () => {
