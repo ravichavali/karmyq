@@ -211,7 +211,7 @@ describe('real docs render with no unexpected dead links', () => {
   const add = (rel: string) => {
     sources[rel] = rewriteDocLinks(fs.readFileSync(path.join(REPO_ROOT, rel), 'utf8'), rel, real);
   };
-  for (const f of fs.readdirSync(path.join(REPO_ROOT, 'docs', 'adr'))) if (f.endsWith('.md')) add(`docs/adr/${f}`);
+  for (const f of fs.readdirSync(path.join(REPO_ROOT, 'docs', 'adr'))) if (f.startsWith('ADR-') && f.endsWith('.md')) add(`docs/adr/${f}`);
   for (const base of Object.keys(real.guides)) add(`docs/guides/${base}.md`);
   for (const base of real.concepts) add(`docs/concepts/${base}.md`);
   for (const n of real.services) add(`services/${n}/CONTEXT.md`);
@@ -232,6 +232,29 @@ describe('real docs render with no unexpected dead links', () => {
     let m: RegExpExecArray | null;
     while ((m = re.exec(out)) !== null) hrefs.push({ source: rel, target: m[1].replace(/&amp;/g, '&') });
   }
+
+  it('iterates every published source: per-kind counts equal an independent directory count', () => {
+    const keys = Object.keys(sources);
+    const count = (re: RegExp) => keys.filter(k => re.test(k)).length;
+    const readdir = (rel: string) => fs.readdirSync(path.join(REPO_ROOT, rel));
+    const registry = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'services', 'registry.json'), 'utf8'));
+    const serviceDirs = readdir('services').filter(
+      n =>
+        fs.existsSync(path.join(REPO_ROOT, 'services', n, 'CONTEXT.md')) &&
+        registry.services &&
+        registry.services[n] &&
+        registry.services[n].path === `services/${n}`,
+    );
+    expect(count(/^docs\/adr\//)).toBe(readdir('docs/adr').filter(f => f.startsWith('ADR-') && f.endsWith('.md')).length);
+    expect(count(/^docs\/guides\//)).toBe(Object.keys(real.guides).length);
+    expect(count(/^docs\/concepts\//)).toBe(readdir('docs/concepts').filter(f => f.endsWith('.md')).length);
+    expect(count(/^services\//)).toBe(serviceDirs.length);
+    expect(count(/^docs\/ARCHITECTURE\.md$/)).toBe(1);
+    // Identity, not a floor: a non-empty kind that iterates zero times is the ES5 Set trap (see the gotcha).
+    expect(count(/^docs\/concepts\//)).toBeGreaterThan(0);
+    expect(count(/^services\//)).toBeGreaterThan(0);
+    expect(keys.length).toBe(Object.keys(html).length);
+  });
 
   it('discovers the real routes', () => {
     expect(real.adrs.size).toBeGreaterThan(50);

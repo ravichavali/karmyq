@@ -361,6 +361,14 @@ describe('ADR format gate: real records', () => {
     }
   });
 
+  it('reverse scope: every ADR with a "## In plain words" line is in scope (a converted-but-unlisted record would publish unchecked)', () => {
+    const unlisted = realFiles.filter((f) => {
+      const md = fs.readFileSync(path.join(ADR_DIR, f), 'utf8');
+      return md.split('\n').some((line) => line.replace(/\r$/, '') === '## In plain words') && !inScope(f);
+    });
+    expect(unlisted).toEqual([]);
+  });
+
   for (const file of inScopeFiles) {
     it(`${file} conforms`, () => {
       const md = fs.readFileSync(path.join(ADR_DIR, file), 'utf8');
