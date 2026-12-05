@@ -14,25 +14,23 @@
 
 ## In plain words
 
-We would connect trust, skills, community settings and karma (points you earn for helping) into one feed. Each request would be ranked by skill match, trust distance (steps along a path, a chain of people), fit with community-chosen request types, and urgency. Feed items would show the requester's karma and trust score (a person's score in one community), with badges deferred. A finished match would earn karma in up to 3 shared communities.
+We would connect trust, skills, community settings and karma (points you earn for helping) into one feed. Each request would be ranked by four signals: skill match, trust distance (steps along a path, a chain of people), fit with community-chosen request types, and urgency. Feed items would show the requester's karma and trust score (a person's score in one community), with badges deferred. A finished match would earn karma in up to 3 shared communities.
 
 Why it matters: the record says the feed ignored trust and community settings.
 
-What it means for you: members would see requests ranked by skills and trust distance. Each community's admins would set its weights.
+What it means for you: members would see requests ranked by those signals; each community's admins would set the weights: how much each counts.
 
-Does it still hold? Partly. The record is Accepted and marks phases 2, 3 and 4 implemented (3 and 4 backend only), phase 1 unmarked.
+Does it still hold? Partly. The record is Accepted and marks three of four build steps done, two in the backend only.
 
 - [ADR-082](ADR-082-reputation-disclosure-boundary.md), Implemented, amended it: no composite score (the combined ranking number) or parts are returned; exact karma and trust show only to their owner.
 - [ADR-048](ADR-048-feed-ranking-v2.md), Implemented: seven signals, new default weights.
 - [ADR-035](ADR-035-karma-allocation-trust-score-strategy.md), Implemented: one fixed karma pool, 15 by default, shared across communities; [ADR-096](ADR-096-canonical-completed-match-standing-projection.md), Accepted: still up to three.
-- [ADR-053](ADR-053-feed-design-philosophy.md), Accepted: ranking only within one priority band, after admin-matched or offered-on requests; adds an admin boost.
+- [ADR-053](ADR-053-feed-design-philosophy.md), Accepted: ranking would apply only within one priority band, after admin-matched or offered-on requests, with an admin boost.
 - [ADR-046](ADR-046-trust-model-evolution.md), Implemented: starting trust for requesters with no path (this record: 10 or 20).
-- [ADR-018](ADR-018-community-splitting-mechanics.md), Accepted, updated 2026-03-04: built community links can add requests at a reduced score.
-- [ADR-085](ADR-085-invited-arrival-and-edge-lifecycle.md), Implemented: paths follow current bonds (connections) between active members. [ADR-034](ADR-034-multi-layer-trust-computation.md), Implemented: paths via exchanges (4 steps), shared communities (2), invitations (3).
-- [ADR-066](ADR-066-unified-feed-model.md), Implemented: one urgency scale. [ADR-071](ADR-071-service-consolidation-feed-service.md), Implemented: feed endpoints moved into the request service.
+- [ADR-018](ADR-018-community-splitting-mechanics.md), Accepted, updated 2026-03-04: marks built community links that can add requests at a reduced score.
+- [ADR-034](ADR-034-multi-layer-trust-computation.md), Implemented: paths via exchanges (4 steps), then a shared community (1 or 2), then invitations (3). [ADR-085](ADR-085-invited-arrival-and-edge-lifecycle.md), Implemented: exchange paths now use current connections between active members.
+- [ADR-066](ADR-066-unified-feed-model.md), Implemented: one urgency scale. [ADR-071](ADR-071-service-consolidation-feed-service.md), Implemented: the program handling requests now serves the feed.
 - [ADR-102](ADR-102-live-membership-authorization.md) and [ADR-105](ADR-105-platform-admin-role.md), Implemented: who sets the weights is unchanged.
-- [ADR-022](ADR-022-multi-tier-feed-architecture.md), Accepted: only its build order is set here.
-
 ## For builders
 
 > Trimmed in Sprint 149 for readability. Full earlier text: [ADR-031 at f32086f3](https://github.com/ravichavali/karmyq/blob/f32086f356330aef0b47aa94174efcb13e92f227/docs/adr/ADR-031-unified-trust-scored-feed.md)

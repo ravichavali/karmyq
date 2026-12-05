@@ -7,23 +7,23 @@
 
 ## In plain words
 
-We would let a request reach three circles, meaning how far it travels. First, your communities, where requests always show. Second, your trust network: people beyond your communities, linked by a path, a chain of people, of 1 to 6 steps. Third, the platform, which you would opt in to.
+We would let a request reach three circles, meaning how far it travels. First, your communities, where requests always show. Second, your trust network: people beyond your communities, linked by a path, a chain of people, of 1 to 6 steps. Third, the whole platform.
 
-Three levers: requesters would pick a circle, responders would pick what they see, and platform rules would limit reach by request type.
+Requesters would pick a circle, responders would choose what they see, and platform rules would limit reach by request type.
 
 Why it matters: the record says paths mean little where everyone knows everyone, and communities past about 150 overwhelm.
 
-What it means for you: members would see trust-network requests by default, up to 3 steps. The platform is off by default; they could opt in. Community admins could set a default reach and encourage or discourage platform use.
+What it means for you: members would see trust-network requests by default, up to 3 steps, and platform-wide ones only if they opt in. Community admins could set a default reach and encourage or discourage platform use.
 
 Does it still hold? The record is Accepted, not marked in place.
 
-- [ADR-003](ADR-003-multi-tenant-rls.md), Accepted: relaxed for feed reads, paths and platform requests; kept for writes, sensitive data and community management.
+- [ADR-003](ADR-003-multi-tenant-rls.md), Accepted: its database separation would be relaxed here for feed reads, paths and platform requests, not writes, sensitive data or community management.
 - [ADR-031](ADR-031-unified-trust-scored-feed.md), Accepted: backend marked built.
 - [ADR-018](ADR-018-community-splitting-mechanics.md), Accepted, updated 2026-03-04: marks built an admin-agreed community link that can add the other's requests to your feed at a reduced score.
-- [ADR-030](ADR-030-community-configuration-system.md), Accepted: community limit on path length, default 3, from 1 to 5. [ADR-047](ADR-047-community-evolution-engine.md), Implemented: it moves one step, only after three consecutive cycles agree; on by default.
-- [ADR-034](ADR-034-multi-layer-trust-computation.md), Implemented: paths via exchanges (to 4 steps), shared communities (2 steps) and invitations (to 3).
-- [ADR-085](ADR-085-invited-arrival-and-edge-lifecycle.md), Implemented: paths follow current bonds (connections) between active members; faded bonds no longer link you.
-- [ADR-071](ADR-071-service-consolidation-feed-service.md), Implemented: removed the feed service; live endpoints moved to the service holding requests.
+- [ADR-030](ADR-030-community-configuration-system.md), Accepted: community limit on path length, default 3, from 1 to 5. [ADR-047](ADR-047-community-evolution-engine.md), Implemented: the limit moves one step, only after three consecutive adjustment rounds agree; on by default.
+- [ADR-034](ADR-034-multi-layer-trust-computation.md), Implemented: paths via exchanges (to 4 steps), then a shared community (1 or 2), then invitations (to 3).
+- [ADR-085](ADR-085-invited-arrival-and-edge-lifecycle.md), Implemented: exchange paths now use current connections between active members; shared-community and invitation paths stay.
+- [ADR-071](ADR-071-service-consolidation-feed-service.md), Implemented: removed the separate feed program; the program handling requests now serves the feed.
 - [ADR-099](ADR-099-inventories-and-directed-requests.md), Implemented: keeps a borrow ask aimed at one item's owner off the feed.
 - [ADR-102](ADR-102-live-membership-authorization.md), Implemented: re-checks current membership; circles unchanged.
 

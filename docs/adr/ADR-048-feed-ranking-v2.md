@@ -14,18 +14,18 @@
 
 ## In plain words
 
-We decided that feed ranking would add three signals to the four in [ADR-031](ADR-031-unified-trust-scored-feed.md). The four are skill match, trust distance (steps along a path, a chain of people), community fit and urgency. Fit means the request type suits the community's chosen types. The new ones are the requester's trust score (a person's score in one community) and prior interaction (your exchange or community connection with the requester). The last is recency (newness). Default weights, in that order, are 25, 20, 15, 10, 15, 10 and 5 percent. They must total 100 percent. It also logs requests shown, offers made and matches completed, to tune weights later.
+We decided that feed ranking would add three signals to the four in [ADR-031](ADR-031-unified-trust-scored-feed.md). The four are skill match, trust distance (steps along a path, a chain of people), community fit and urgency. Fit means the request type suits the community's chosen types. The new ones are the requester's trust score (a person's score in one community), prior interaction (your exchange or community connection with the requester) and recency (newness). Default weights, in that order, are 25, 20, 15, 10, 15, 10 and 5 percent. They must total 100 percent. It also logs requests shown, offers made and matches completed, to tune weights later.
 
 Why it matters: the first four ignored your history with this person and how fresh a request is.
 
 What it means for you: requests from people you have a current bond with, and newer ones, rank higher. A bond is a connection between two members, built from help, endorsements, thanks and shared events. The record let community admins override all seven weights.
 
-Does it still hold? Partly. The record is Implemented and extends ADR-031's weights, not replaces them; [ADR-031](ADR-031-unified-trust-scored-feed.md) stays Accepted.
+Does it still hold? Partly. The record is Implemented and extends ADR-031's weights rather than replacing them.
 
 - [ADR-082](ADR-082-reputation-disclosure-boundary.md), Implemented, amended it: requester trust removed (its weight is no longer admins' to set). The other six total 100 percent. No composite score (combined ranking number) or parts are returned. Logging is unchanged and internal.
-- [ADR-066](ADR-066-unified-feed-model.md), Implemented: prior interaction now reads the current, decaying strength of your bond. A long-unused bond counts near zero, not the fixed 100, 50 or 0. It also set one urgency scale.
-- [ADR-053](ADR-053-feed-design-philosophy.md), Accepted: this ranking would apply only within one priority band, plus a community admin boost.
-- [ADR-085](ADR-085-invited-arrival-and-edge-lifecycle.md), Implemented: paths follow current bonds between active members.
+- [ADR-066](ADR-066-unified-feed-model.md), Implemented: prior interaction now reads the current, decaying strength of your bond. A long-unused bond counts near zero, not a fixed score. It also set one urgency scale.
+- [ADR-053](ADR-053-feed-design-philosophy.md), Accepted: this ranking would apply only within one priority band, after admin-matched or offered-on requests, plus a community admin boost.
+- [ADR-085](ADR-085-invited-arrival-and-edge-lifecycle.md), Implemented: exchange paths now use current bonds between active members.
 - [ADR-102](ADR-102-live-membership-authorization.md) and [ADR-105](ADR-105-platform-admin-role.md), Implemented: who sets the weights is unchanged.
 
 ## For builders
