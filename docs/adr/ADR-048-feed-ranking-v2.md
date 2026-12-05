@@ -12,17 +12,31 @@
 > the outward ranking signal is the server-sorted order (a non-reversible rank). Interaction logging
 > (the feed_events insert) is unchanged and remains internal.
 
-## Context
+## In plain words
+
+We decided that feed ranking would use seven signals, adding three to the four in [ADR-031](ADR-031-unified-trust-scored-feed.md). The four are skill match, trust distance, community fit and urgency. The three new ones are the requester's trust score (a person's score inside one community), prior interaction (past help exchanged with them) and recency (newness). The default weights are 25, 20, 15, 10, 15, 10 and 5 percent in that order. They must sum to 1.0, and a set that does not raises an error when ranking runs. It also logs when a request is shown, an offer is made and a match is completed, to tune weights later.
+
+Why it matters: the first four ignored whether you have helped this person before and how fresh a request is.
+
+What it means for you: requests from past partners and newer requests rank higher. Community admins can override all seven weights. [ADR-102](ADR-102-live-membership-authorization.md) makes admin checks read current membership; [ADR-105](ADR-105-platform-admin-role.md) does not mention feed weights.
+
+Does it still hold? Partly. The record is marked Implemented. [ADR-082](ADR-082-reputation-disclosure-boundary.md) amended it. Requester trust was removed, and the six remaining weights are normalized to sum to 1.0. The composite score and its parts are no longer returned. The logging is unchanged and stays internal. [ADR-066](ADR-066-unified-feed-model.md) says the prior-interaction signal must read the faded strength of the bond, or connection, between two members, not a raw count. It does not cite this record or mention the signal's fixed values. [ADR-053](ADR-053-feed-design-philosophy.md), Accepted, names its own ranking inputs and an admin boost, and does not mention the seven signals. The record says it extends ADR-031's weights, not replaces them; ADR-031 stays Accepted.
+
+## For builders
+
+> Trimmed in Sprint 149 for readability. Full earlier text: [ADR-048 at f32086f3](https://github.com/ravichavali/karmyq/blob/f32086f356330aef0b47aa94174efcb13e92f227/docs/adr/ADR-048-feed-ranking-v2.md)
+
+### Context
 
 Sprint 43 extends ADR-031's 4-signal feed scoring with 3 additional signals: requester trust score, prior interaction history, and request recency. It also introduces a `requests.feed_events` table to log impressions and outcomes for future weight tuning.
 
 The original 4 signals (skill match, trust distance, community relevance, urgency) captured match quality and connection strength but ignored whether a viewer has helped this person before or how fresh the request is. High-urgency old requests could crowd out timely new ones from known collaborators.
 
-## Decision
+### Decision
 
 Extend `FeedScoringWeights` and `FeedScoreInput` with `requesterTrustScore`, `priorInteractionScore`, and `recencyScore`. Redistribute default weights to sum to 1.0 across all 7 signals. Move weight-sum validation from DB constraint to application code. Add `requests.feed_events` table with fire-and-forget impression/outcome logging.
 
-## Signal Definitions
+### Signal Definitions
 
 | Signal | Source | Range | Default Weight |
 |--------|--------|-------|----------------|
@@ -38,7 +52,7 @@ Extend `FeedScoringWeights` and `FeedScoreInput` with `requesterTrustScore`, `pr
 
 **Recency scoring:** 0–1 day → 100, 2–3 days → 85, 4–7 days → 70, 8–14 days → 50, 15–30 days → 30, 30+ days → 15.
 
-## Logging Strategy
+### Logging Strategy
 
 `requests.feed_events` records three event types:
 - `impression` — logged fire-and-forget after each `/requests/curated` response
@@ -47,11 +61,11 @@ Extend `FeedScoringWeights` and `FeedScoreInput` with `requesterTrustScore`, `pr
 
 This creates a dataset for correlation analysis: do higher `priorInteractionScore` values lead to more completions? Weights can be tuned from this data in future sprints.
 
-## Weight Sum Validation
+### Weight Sum Validation
 
 The DB CHECK constraint on `communities.community_configs` is dropped. Validation moves to application code in `calculateFeedScore()`: throws `Error('Feed weights must sum to 1.0 (got X)')` if `|sum - 1.0| > 0.01`. Caught at call time, not silently ignored.
 
-## Consequences
+### Consequences
 
 - Feed results will shift: requests from prior exchange partners and fresher requests rank higher.
 - Skill match weight decreases from 40% to 25% of the total score.

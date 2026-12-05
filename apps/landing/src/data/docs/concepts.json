@@ -173,7 +173,7 @@
       "number": "022",
       "title": "ADR-022: Multi-Tier Feed Architecture (Explore-Exploit Balance)",
       "status": "accepted",
-      "description": "Karmyq faces a fundamental tension between community cohesion (exploit) and platform growth (explore). Our current implementation (ADR-003) enforces strict community boundaries via Row-Level…",
+      "description": "We would let a request reach three circles. A circle is how far a request travels. The first is your communities: requests there always show, and the record keeps complex or risky asks, such as…",
       "filename": "ADR-022-multi-tier-feed-architecture.md"
     },
     {
@@ -229,7 +229,7 @@
       "number": "031",
       "title": "ADR-031: Unified Trust-Scored Feed & Community Specialization",
       "status": "accepted",
-      "description": "Karmyq v9.0 shipped a polymorphic request system, curated feed with match scoring, community configuration, and trust path computation. These subsystems work individually but are not connected — the…",
+      "description": "We would connect trust, skills, community settings and karma, the points you earn for helping, into one feed. The record ranks each request by four signals. They are skill match, trust distance…",
       "filename": "ADR-031-unified-trust-scored-feed.md"
     },
     {
@@ -365,7 +365,7 @@
       "number": "048",
       "title": "ADR-048: Feed Ranking v2 — 7-Signal Formula + Interaction Logging",
       "status": "implemented",
-      "description": "Sprint 43 extends ADR-031's 4-signal feed scoring with 3 additional signals: requester trust score, prior interaction history, and request recency. It also introduces a requests.feed_events table to…",
+      "description": "We decided that feed ranking would use seven signals, adding three to the four in ADR-031. The four are skill match, trust distance, community fit and urgency. The three new ones are the requester's…",
       "filename": "ADR-048-feed-ranking-v2.md"
     },
     {

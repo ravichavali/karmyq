@@ -5,11 +5,27 @@
 **Deciders**: Product team, Engineering team
 **Related**: ADR-003 (Multi-Tenant RLS), ADR-019 (Referral Chain Trust), ADR-021 (Trust Path Filtering)
 
-## Context
+## In plain words
+
+We would let a request reach three circles. A circle is how far a request travels. The first is your communities: requests there always show, and the record keeps complex or risky asks, such as moving help, in this circle. The second is your trust network: requests from people beyond your communities, linked to you by 1 to 6 steps along a chain of people. The third is the whole platform, which you opt in to, for simple low-risk asks.
+
+Three levers tune it. The requester picks a request's circle. Each responder picks what they see: the trust network on by default up to 3 steps, the platform off by default. The platform sets limits by request type; the record says moving help stays in communities.
+
+Why it matters: the record says trust paths mean little in a small community where everyone knows everyone. A community past about 150 members overwhelms.
+
+What it means for you: members see requests from beyond their communities only as they choose. Community stewards keep complex asks inside.
+
+Does it still hold? The record is Accepted: decided, not marked in place. [ADR-003](ADR-003-multi-tenant-rls.md), also Accepted, is partly changed. This record relaxes its database rule for feed reads, trust paths and platform requests. It keeps the rule for writes, sensitive data and community management. [ADR-031](ADR-031-unified-trust-scored-feed.md), Accepted, records the backend as built. [ADR-030](ADR-030-community-configuration-system.md), Accepted, adds a community limit on path length, default 3 from 1 to 5; [ADR-047](ADR-047-community-evolution-engine.md), Implemented, can adjust it. [ADR-071](ADR-071-service-consolidation-feed-service.md) removed the feed service the record names. [ADR-099](ADR-099-inventories-and-directed-requests.md) keeps a directed borrow ask off the feed. [ADR-102](ADR-102-live-membership-authorization.md) re-checks current membership; the circles are unchanged.
+
+## For builders
+
+> Trimmed in Sprint 149 for readability. Full earlier text: [ADR-022 at f32086f3](https://github.com/ravichavali/karmyq/blob/f32086f356330aef0b47aa94174efcb13e92f227/docs/adr/ADR-022-multi-tier-feed-architecture.md)
+
+### Context
 
 Karmyq faces a fundamental tension between **community cohesion** (exploit) and **platform growth** (explore). Our current implementation (ADR-003) enforces strict community boundaries via Row-Level Security (RLS), which creates several problems:
 
-### Current Problems
+#### Current Problems
 
 1. **Trust Paths Don't Work in Small Communities**
    - Communities with 10-50 people are fully connected (everyone knows everyone)
@@ -34,7 +50,7 @@ Karmyq faces a fundamental tension between **community cohesion** (exploit) and 
    - Problem: Users may want to help beyond their community without joining it
    - Example: Expert in niche skill wants to help globally, but only belongs to local community
 
-### The Explore-Exploit Trade-off
+#### The Explore-Exploit Trade-off
 
 **Exploit (Community Cohesion):**
 - High-trust, deep relationships
@@ -52,13 +68,13 @@ Karmyq faces a fundamental tension between **community cohesion** (exploit) and 
 
 **Key Insight:** Task complexity should determine scope, not arbitrary user preferences.
 
-## Decision
+### Decision
 
 We will implement a **three-tier feed architecture** that balances community cohesion with platform growth, making the explore-exploit trade-off **tunable** at multiple levels.
 
-### Three-Tier Feed System
+#### Three-Tier Feed System
 
-#### Tier 1: My Communities (Exploit - High Trust)
+##### Tier 1: My Communities (Exploit - High Trust)
 ```
 Scope: Community members only
 Use For: Complex, risky, time-intensive requests
@@ -67,7 +83,7 @@ Examples: Moving help, childcare, lending tools, long-term mentorship
 RLS Enforcement: Yes (maintains ADR-003 for sensitive data)
 ```
 
-#### Tier 2: Trust Network (Balanced)
+##### Tier 2: Trust Network (Balanced)
 ```
 Scope: N-degree connections across communities
 Use For: Medium complexity, skill-based requests
@@ -76,7 +92,7 @@ Examples: Career advice, skill swap, project collaboration
 RLS Enforcement: Relaxed (reads span communities, writes stay in community)
 ```
 
-#### Tier 3: Platform Network (Explore - Low Trust)
+##### Tier 3: Platform Network (Explore - Low Trust)
 ```
 Scope: All users on platform (opt-in)
 Use For: Simple, low-risk, high-frequency tasks
@@ -85,9 +101,9 @@ Examples: Resume review, quick questions, digital tasks
 RLS Enforcement: No (global visibility)
 ```
 
-### Three Tuning Levers
+#### Three Tuning Levers
 
-#### Lever 1: Request Visibility Scope (Requester Choice)
+##### Lever 1: Request Visibility Scope (Requester Choice)
 When creating a request, requester chooses who can see it:
 
 ```typescript
@@ -102,7 +118,7 @@ interface RequestVisibility {
 - Trust Network: Best for skill-based help (default for most requests)
 - Platform: Best for quick questions, digital tasks
 
-#### Lever 2: Feed Filter Preferences (Responder Choice)
+##### Lever 2: Feed Filter Preferences (Responder Choice)
 Users configure what they see in their feed:
 
 ```typescript
@@ -121,7 +137,7 @@ interface FeedPreferences {
 - "Opt-in to platform network" (exploration mode)
 - "Filter platform by category" (e.g., only digital tasks)
 
-#### Lever 3: Request Type Constraints (Platform Rules)
+##### Lever 3: Request Type Constraints (Platform Rules)
 Certain request types have forced visibility rules for safety/trust:
 
 ```typescript
@@ -146,7 +162,7 @@ const REQUEST_TYPE_RULES = {
 }
 ```
 
-### Feed Query Logic
+#### Feed Query Logic
 
 ```sql
 WITH user_prefs AS (
@@ -203,7 +219,7 @@ ORDER BY
 LIMIT 50;
 ```
 
-### Evolution of ADR-003 (Multi-Tenant RLS)
+#### Evolution of ADR-003 (Multi-Tenant RLS)
 
 **ADR-003 Remains True For:**
 - **Writes**: Requests/offers are still owned by a community
@@ -234,9 +250,9 @@ CREATE POLICY requests_select ON requests.help_requests
   );
 ```
 
-## Consequences
+### Consequences
 
-### Positive Consequences
+#### Positive Consequences
 
 **Community Cohesion (Exploit):**
 - Communities remain primary identity (ADR-003 integrity maintained)
@@ -267,7 +283,7 @@ CREATE POLICY requests_select ON requests.help_requests
 - Trust paths span communities ("You → Alice (Community A) → Bob (Community B)")
 - Social graph features scale with platform, not just community size
 
-### Negative Consequences
+#### Negative Consequences
 
 **Complexity:**
 - Three-tier system is harder to explain than "just your community"
@@ -293,7 +309,7 @@ CREATE POLICY requests_select ON requests.help_requests
 - Users accustomed to community-only feeds may be confused
 - Must communicate change clearly
 
-### Neutral Consequences
+#### Neutral Consequences
 
 **Feed Behavior Changes:**
 - Users will see more requests (potentially overwhelming initially)
@@ -310,9 +326,9 @@ CREATE POLICY requests_select ON requests.help_requests
 - Encourages helping strangers (if they're vouched for)
 - May attract different user archetypes (open helpers vs. cautious helpers)
 
-## Alternatives Considered
+### Alternatives Considered
 
-### Alternative 1: Keep Strict RLS (Status Quo - ADR-003)
+#### Alternative 1: Keep Strict RLS (Status Quo - ADR-003)
 
 **Description:**
 - Maintain current architecture: communities are isolated silos
@@ -337,7 +353,7 @@ CREATE POLICY requests_select ON requests.help_requests
 - Platform growth is artificially limited
 - Doesn't balance explore/exploit trade-off
 
-### Alternative 2: Global Feed (No Communities)
+#### Alternative 2: Global Feed (No Communities)
 
 **Description:**
 - Remove community boundaries entirely
@@ -362,7 +378,7 @@ CREATE POLICY requests_select ON requests.help_requests
 - Users won't trust platform for complex/risky requests
 - Becomes generic marketplace, not mutual aid
 
-### Alternative 3: Federated Communities
+#### Alternative 3: Federated Communities
 
 **Description:**
 - Communities can "federate" with each other (admin decision)
@@ -389,7 +405,7 @@ CREATE POLICY requests_select ON requests.help_requests
 - Federation mechanics are orthogonal to explore/exploit balance
 - Could layer on top of multi-tier architecture later
 
-### Alternative 4: ML-Based Personalized Feeds
+#### Alternative 4: ML-Based Personalized Feeds
 
 **Description:**
 - Machine learning algorithm determines what each user sees
@@ -415,9 +431,9 @@ CREATE POLICY requests_select ON requests.help_requests
 - Privacy trade-offs unacceptable
 - Users should control their own exposure
 
-## Implementation Notes
+### Implementation Notes
 
-### Phase 1: Database Schema (Immediate)
+#### Phase 1: Database Schema (Immediate)
 
 ```sql
 -- Add to auth.users table (origin tracking)
@@ -460,14 +476,9 @@ ALTER TABLE communities.communities
 ADD COLUMN encourage_platform_participation BOOLEAN DEFAULT false;
 ```
 
-### Phase 2: Feed Service Updates (Backlog)
+#### Phase 2: Feed Service Updates (Backlog)
 
-**Files Affected:**
-- `services/feed-service/src/index.ts` - Implement three-tier query logic
-- `services/social-graph-service/src/services/pathComputation.ts` - Global trust paths
-- `services/request-service/src/routes/requests.ts` - Add visibility_scope field
-- `apps/frontend/src/components/CreateRequest.tsx` - Visibility scope selector
-- `apps/frontend/src/pages/profile.tsx` - Feed preferences UI
+**Scope**: Implement the three-tier query logic in the feed service, compute trust paths globally in the social graph service, add the `visibility_scope` field to requests, and add a visibility scope selector and a feed preferences UI in the frontend.
 
 **Migration Path:**
 1. Add database columns with safe defaults (no breaking changes)
@@ -483,7 +494,7 @@ ADD COLUMN encourage_platform_participation BOOLEAN DEFAULT false;
 - Set all `feed_show_platform` to false
 - Feature flag in Feed API to disable trust network and platform tiers
 
-### Phase 3: Metrics & Tuning (Post-Launch)
+#### Phase 3: Metrics & Tuning (Post-Launch)
 
 ```sql
 CREATE TABLE platform.explore_exploit_metrics (
@@ -519,7 +530,7 @@ CREATE TABLE platform.explore_exploit_metrics (
 - Per-community tuning (privacy-focused vs. growth-focused)
 - A/B test different defaults
 
-## References
+### References
 
 - **Related ADR**: [ADR-003: Multi-Tenant RLS Database Design](ADR-003-multi-tenant-rls.md) - Evolved, not replaced
 - **Related ADR**: [ADR-019: Referral Chain Trust System](ADR-019-referral-chain-trust.md) - Trust paths now global
