@@ -45,7 +45,7 @@
       "number": "006",
       "title": "ADR-006: Standardized API Response Format",
       "status": "accepted",
-      "description": "With 9 microservices, we needed a consistent API response format so that: - Frontend knows what to expect from every endpoint - Error handling is predictable - Debugging is easier with consistent…",
+      "description": "The record decided that every backend service would answer in one shared shape, built with shared helper functions. A successful answer has a success flag, the data and a small block of extra…",
       "filename": "ADR-006-standardized-api-response.md"
     },
     {
@@ -573,7 +573,7 @@
       "number": "074",
       "title": "ADR-074: Canonical Error Response Contract",
       "status": "accepted",
-      "description": "Karmyq's root API contract specifies errors as a string code plus a human-readable message:",
+      "description": "The record decided what an error reply from our application programming interface (API) looks like. It has a success flag set to false, a human-readable message and a plain-text error code. It may…",
       "filename": "ADR-074-canonical-error-response-contract.md"
     },
     {
