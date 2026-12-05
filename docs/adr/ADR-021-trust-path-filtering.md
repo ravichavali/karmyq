@@ -7,17 +7,17 @@
 
 ## In plain words
 
-The record would let members choose how far out in their trust network they see requests and offers. A degree is one step along a chain of people, so someone you know directly is one degree away.
+The record would let members choose how far out in their trust network they see requests and offers. A degree is one step along a chain of people, so a person you know is one degree away.
 
-The first phase, called immediate, would use a set limit that does not adapt. A community admin would set a default of 1 to 6 degrees; new communities would start at 3. Each member could set a personal limit of 1 to 6 instead, and the feed would hide requests beyond it.
+The first phase would use a set limit that does not adapt. An admin would set a default of 1 to 6 degrees; new communities would start at 3. Each member could set a personal limit of 1 to 6, and the feed would hide requests beyond it.
 
-The second phase, future and after launch, would adapt the limit. After 5 successful exchanges the app would suggest widening it by one degree. After 2 negative experiences, narrowing it. Nudges would be optional, monthly at most.
+The second phase, future and after launch, would adapt the limit. After 5 successful exchanges the app would suggest widening it by one degree, and after 2 negative experiences narrowing it by one. Nudges would be optional, monthly at most.
 
-Why: large communities are noisy, and distant strangers can feel unsafe. It rejected four other designs, such as a 3-degree cutoff for all.
+Why: the record says large communities are noisy and distant strangers can feel unsafe.
 
-What it means for you: if built, you would decide how far out you see. An admin would only set the start. [ADR-102](ADR-102-live-membership-authorization.md) makes admin checks read current membership. The default's rule is unchanged.
+What it means for you: you would decide how far out you see. [ADR-102](ADR-102-live-membership-authorization.md) makes admin checks read current membership; the default's rule is unchanged.
 
-Does it still hold? The record is Accepted: decided, not marked as in place. [ADR-022](ADR-022-multi-tier-feed-architecture.md) and [ADR-031](ADR-031-unified-trust-scored-feed.md), both Accepted, apply a degree limit only to requests from beyond your communities, which always show. ADR-031, which marks its backend built, also lets a request's author cap its reach. [ADR-030](ADR-030-community-configuration-system.md), Accepted, adds a community setting for the most steps a path may take: default 3, from 1 to 5. [ADR-047](ADR-047-community-evolution-engine.md), Implemented, lets it drift one step after three cycles agree; evolution is on by default. Neither says it is the admin default. [ADR-077](ADR-077-trust-path-platform-topology.md) and [ADR-085](ADR-085-invited-arrival-and-edge-lifecycle.md) decided that paths are built across the platform from current connections between active members, which sets what a degree counts.
+Does it still hold? The record is Accepted: decided, not marked in place. [ADR-022](ADR-022-multi-tier-feed-architecture.md) and [ADR-031](ADR-031-unified-trust-scored-feed.md), both Accepted, say requests from your communities always show. A degree limit applies only to those from beyond them. ADR-031 (backend marked built) also lets a request's author cap its reach. [ADR-030](ADR-030-community-configuration-system.md), Accepted, adds a community setting for the most steps a path may take: default 3, from 1 to 5. [ADR-047](ADR-047-community-evolution-engine.md), Implemented, lets community settings adjust by themselves, called evolution, on by default. It moves that setting one step, only after three consecutive cycles (adjustment rounds) agree. Neither says it is the admin default. [ADR-077](ADR-077-trust-path-platform-topology.md) and [ADR-085](ADR-085-invited-arrival-and-edge-lifecycle.md) decided paths are built across the platform from current connections between active members, which would set what a degree counts.
 
 ## For builders
 
@@ -155,6 +155,16 @@ We will implement **two-phased trust path filtering**:
 - Show all requests regardless of trust path distance
 - Rely on trust path badge to inform user decision
 
+**Pros:**
+- Simple to implement (already done)
+- Maximum discoverability
+- No risk of missing urgent requests
+
+**Cons:**
+- Feed overwhelm in large communities
+- Users feel unsafe with distant connections
+- No control over exposure
+
 **Why Rejected:**
 - Doesn't scale beyond ~100 member communities
 - User research shows desire for control
@@ -165,11 +175,19 @@ We will implement **two-phased trust path filtering**:
 - System-wide rule: only show requests up to 3 degrees
 - No user or community configuration
 
+**Pros:**
+- Dead simple to implement
+- Consistent behavior across platform
+- Research-backed number (Dunbar)
+
+**Cons:**
+- One-size-fits-all doesn't fit user diversity
+- No flexibility for small vs. large communities
+- Blocks naturally open helpers
+
 **Why Rejected:**
 - Too rigid for diverse user base
 - Doesn't allow for growth/learning
-- No flexibility for small vs. large communities
-- Blocks naturally open helpers
 
 #### Alternative 3: Machine Learning Based Filtering
 
@@ -177,12 +195,21 @@ We will implement **two-phased trust path filtering**:
 - ML algorithm automatically determines what each user should see
 - Based on past behavior, time of day, request urgency, etc.
 
+**Pros:**
+- Most personalized experience
+- No user configuration needed (just works)
+- Could optimize for match quality
+
+**Cons:**
+- Black box (users don't understand why they see what they see)
+- Requires massive data set to train
+- Privacy nightmare (extensive tracking needed)
+- Removes user agency
+
 **Why Rejected:**
 - Violates trust-first philosophy (transparency > optimization)
 - Too complex for current stage
 - Privacy trade-offs unacceptable
-- Requires massive data set to train
-- Removes user agency
 
 #### Alternative 4: Location-Based Filtering Only
 
@@ -190,10 +217,19 @@ We will implement **two-phased trust path filtering**:
 - Filter by geographic proximity instead of trust path
 - Assumption: nearby people are more helpful
 
+**Pros:**
+- Intuitive (help your neighbors)
+- Easy to understand
+- Aligns with mutual aid traditions
+
+**Cons:**
+- Misses remote help (skill-based, digital tasks)
+- Doesn't address trust/safety concerns
+- Urban density creates same overwhelm problem
+
 **Why Rejected:**
 - Geographic proximity ≠ trust
 - Limits platform to local-only use cases
-- Urban density creates same overwhelm problem
 
 ### Implementation Notes
 

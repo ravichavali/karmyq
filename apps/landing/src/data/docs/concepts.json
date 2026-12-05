@@ -149,7 +149,7 @@
       "number": "019",
       "title": "ADR-019: Referral Chain Trust System",
       "status": "implemented",
-      "description": "We decided that new members would be vouched for by existing members. A referral chain is the line of who invited whom. It turns down ID checks, black-box scoring and treating everyone as a suspect.",
+      "description": "We decided that new members would be vouched for by existing members. A referral chain is the line of who invited whom. The record's reason: open platforms attract bad actors. To refer someone, you…",
       "filename": "ADR-019-referral-chain-trust.md"
     },
     {
@@ -165,7 +165,7 @@
       "number": "021",
       "title": "ADR-021: Configurable Trust Path Filtering & Adaptive Trust Preferences",
       "status": "accepted",
-      "description": "The record would let members choose how far out in their trust network they see requests and offers. A degree is one step along a chain of people, so someone you know directly is one degree away.",
+      "description": "The record would let members choose how far out in their trust network they see requests and offers. A degree is one step along a chain of people, so a person you know is one degree away.",
       "filename": "ADR-021-trust-path-filtering.md"
     },
     {
