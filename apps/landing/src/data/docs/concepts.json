@@ -229,7 +229,7 @@
       "number": "031",
       "title": "ADR-031: Unified Trust-Scored Feed & Community Specialization",
       "status": "accepted",
-      "description": "We would connect trust, skills, community settings and karma (points you earn for helping) into one feed. Each request would be ranked by four signals: skill match, trust distance (steps along a…",
+      "description": "One feed would rank requests by four signals. They are skill match, trust distance (steps along a path, a chain of people), fit with community-chosen request types, and urgency. Feed items would…",
       "filename": "ADR-031-unified-trust-scored-feed.md"
     },
     {

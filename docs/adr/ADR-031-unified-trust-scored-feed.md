@@ -14,7 +14,7 @@
 
 ## In plain words
 
-We would connect trust, skills, community settings and karma (points you earn for helping) into one feed. Each request would be ranked by four signals: skill match, trust distance (steps along a path, a chain of people), fit with community-chosen request types, and urgency. Feed items would show the requester's karma and trust score (a person's score in one community), with badges deferred. A finished match would earn karma in up to 3 shared communities.
+One feed would rank requests by four signals. They are skill match, trust distance (steps along a path, a chain of people), fit with community-chosen request types, and urgency. Feed items would show the requester's karma (points you earn for helping) and trust score (a person's score in one community). A finished match would earn karma in up to 3 shared communities. We would also build [ADR-022](ADR-022-multi-tier-feed-architecture.md)'s three reach circles (your communities, trust network, platform).
 
 Why it matters: the record says the feed ignored trust and community settings.
 
@@ -28,9 +28,10 @@ Does it still hold? Partly. The record is Accepted and marks three of four build
 - [ADR-053](ADR-053-feed-design-philosophy.md), Accepted: ranking would apply only within one priority band, after admin-matched or offered-on requests, with an admin boost.
 - [ADR-046](ADR-046-trust-model-evolution.md), Implemented: starting trust for requesters with no path (this record: 10 or 20).
 - [ADR-018](ADR-018-community-splitting-mechanics.md), Accepted, updated 2026-03-04: marks built community links that can add requests at a reduced score.
-- [ADR-034](ADR-034-multi-layer-trust-computation.md), Implemented: paths via exchanges (4 steps), then a shared community (1 or 2), then invitations (3). [ADR-085](ADR-085-invited-arrival-and-edge-lifecycle.md), Implemented: exchange paths now use current connections between active members.
-- [ADR-066](ADR-066-unified-feed-model.md), Implemented: one urgency scale. [ADR-071](ADR-071-service-consolidation-feed-service.md), Implemented: the program handling requests now serves the feed.
+- [ADR-034](ADR-034-multi-layer-trust-computation.md), Implemented: paths via exchanges (to 4 steps), then a shared community (1 or 2), then invitations (to 3). [ADR-085](ADR-085-invited-arrival-and-edge-lifecycle.md), Implemented: exchange paths now use current connections between active members.
+- [ADR-066](ADR-066-unified-feed-model.md), Implemented: one urgency scale. [ADR-071](ADR-071-service-consolidation-feed-service.md), Implemented: removed the separate feed program.
 - [ADR-102](ADR-102-live-membership-authorization.md) and [ADR-105](ADR-105-platform-admin-role.md), Implemented: who sets the weights is unchanged.
+
 ## For builders
 
 > Trimmed in Sprint 149 for readability. Full earlier text: [ADR-031 at f32086f3](https://github.com/ravichavali/karmyq/blob/f32086f356330aef0b47aa94174efcb13e92f227/docs/adr/ADR-031-unified-trust-scored-feed.md)
