@@ -1498,4 +1498,20 @@ Batch B1b (checked against the files, 2026-12-04):
   specifies it. Either add the 503 contract to the decision by amendment or point the amendment at the record that
   does specify it.
 
+Batch B2 (checked against the files, 2026-12-04):
+
+- **ADR-103's Status is stale.** It reads "Proposed (Sprint 140 PR A; becomes Implemented when deployed)", and
+  `docs/adr/README.md:47` agrees, but `docs/BUGS.md:2733,2753` say the Sprint 140 PR A fixes shipped in #334
+  (`24bed69b`, v11.113.0). The plain words describe the record as proposed. If the deploy is confirmed, mark it
+  Implemented by amendment.
+- **ADR-003 and ADR-010 name the JWT claim `communityMemberships`** (`ADR-003:55,177`; `ADR-010:35,43,75`). The
+  claim is `communities` (`CLAUDE.md` *Authentication*; ADR-102 quotes `communities: [{ id, name, role }]` at
+  `ADR-102:29`). The builders text keeps the record's samples.
+- **ADR-099 says twice that it "remains Accepted until PR C deploys"** (`ADR-099:153,242`), but its Status is
+  Implemented (PR C v11.81.0). The sentences are stale PR A text.
+- **Index wording** in `docs/adr/README.md` (the plain words follow each record): `:52` titles ADR-003 "Multi-Tenant
+  RLS Database Design" against the file's "Multi-Tenant Row-Level Security (RLS) Database Design"; `:48` lists ADR-102
+  as Implemented with its Sprint 147 amendment without saying the amendment is Accepted (`ADR-102:132`); `:56` lists
+  ADR-007 as Accepted against its Status, Implemented (v9.0.0).
+
 ---

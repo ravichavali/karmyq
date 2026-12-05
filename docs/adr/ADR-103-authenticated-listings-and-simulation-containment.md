@@ -21,7 +21,7 @@ Why it matters: the record wants other people's community lists to stay private.
 
 What it means for you: if the record is adopted, nobody could list your communities by passing your ID. The record applies the rule of [ADR-064](ADR-064-authorize-from-authenticated-identity.md), that identity comes from the verified token, to a value sent in the query string. It also names [ADR-102](ADR-102-live-membership-authorization.md) as related.
 
-Does it still hold? The record is marked Proposed. Its Status says it would become Implemented when deployed. It is not marked as in place. It says the simulated actions stay off until a separate decision. It calls the quorum question, meaning how many votes a nomination needs, open. We did not find that this record changed [ADR-055](ADR-055-trust-governance-architecture.md), Its Sprint 142 amendment later set the quorum.
+Does it still hold? The record is marked Proposed. Its Status says it would become Implemented when deployed. It is not marked as in place. It says the simulated actions stay off until a separate decision. It calls the quorum question, meaning how many votes a nomination needs, open. We did not find that this record changed [ADR-055](ADR-055-trust-governance-architecture.md). Its Sprint 142 amendment later set the quorum.
 
 ## For builders
 
