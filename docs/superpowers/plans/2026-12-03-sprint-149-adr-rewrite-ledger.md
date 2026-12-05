@@ -71,10 +71,10 @@ Columns:
 | ADR-100 | 1589 → 1856 | 294 | none missing | R10: approved after round 2 (f06d32ff, 02a6b2e6) | 56f233ee, f06d32ff, 02a6b2e6 |
 | ADR-005 | 898 → 1215 | 296 | none missing | R10: approved after round 2 (f06d32ff, 02a6b2e6) | cd5b7195, f06d32ff, 02a6b2e6 |
 | ADR-008 | 184 → 427 | 223 | none missing | R10: approved after round 2 (f06d32ff, 02a6b2e6) | cd5b7195, f06d32ff, 02a6b2e6 |
-| ADR-019 | 929 → 1238 | 289 | none missing | R10: pending (fix round 2 applied) | 84624394, 0b8434b2, ea41576a, 55455e6d |
-| ADR-021 | 1482 → 1723 | 288 | none missing | R10: pending (fix round 2 applied) | 84624394, 0b8434b2, ea41576a, 55455e6d |
-| ADR-034 | 681 → 989 | 288 | none missing | R10: pending (fix round 2 applied) | 84624394, 0b8434b2, 55455e6d |
-| ADR-050 | 196 → 492 | 276 | none missing | R10: pending (fix round 2 applied) | 1d3ad9b8, 0b8434b2, 55455e6d |
+| ADR-019 | 929 → 1238 | 289 | none missing | R10: pending (fix round 3 applied) | 84624394, 0b8434b2, ea41576a, 55455e6d, 50d4d88d |
+| ADR-021 | 1482 → 1721 | 286 | none missing | R10: pending (fix round 3 applied) | 84624394, 0b8434b2, ea41576a, 55455e6d, 50d4d88d |
+| ADR-034 | 681 → 989 | 288 | none missing | R10: pending (fix round 3 applied) | 84624394, 0b8434b2, 55455e6d, 50d4d88d |
+| ADR-050 | 196 → 500 | 284 | none missing | R10: pending (fix round 3 applied) | 1d3ad9b8, 0b8434b2, 55455e6d, 50d4d88d |
 | ADR-062 | 1079 → 1365 | 276 | none missing | R10: pending (fix round 2 applied) | 1d3ad9b8, 0b8434b2, 55455e6d |
 | ADR-106 | 1774 → 2038 | 277 | none missing | R10: pending (fix round 2 applied) | 1d3ad9b8, 0b8434b2, 55455e6d |
 
@@ -382,7 +382,7 @@ Notes:
   large communities" and "Blocks naturally open helpers"; Alt 3 "Requires massive data set to train" and "Removes user
   agency"; Alt 4 "Urban density creates same overwhelm problem". CORRECTED in round 2: this round-1 claim that the
   Pros and other Cons each repeat a "Why Rejected" line was false (e.g. Alt 1 "No risk of missing urgent requests", Alt 4
-  "Aligns with mutual aid traditions"). ea41576a had cut all Pros and eight Cons; round 2 restored every Pros and Cons
+  "Aligns with mutual aid traditions"). the original trim (84624394) had cut all Pros and eight Cons (ea41576a changed only plain-words lines); round 2 restored every Pros and Cons
   list verbatim under "Pros:" and "Cons:" labels, with "Why Rejected" holding only the record's own reasons.
 - PR B Task 5 (B3a), group 5a, fix round 1, ADR-034: ADR-054 added (`ADR-054:92`, bond weights replace karma sums),
   ADR-077 stated as scoping path strength and karma to one community (`ADR-077:43-57`) with topology still platform-wide;
@@ -418,3 +418,15 @@ Notes:
   repeat help, range of people and communities). Plain words 276.
 - PR B Task 5 (B3a), group 5a, fix round 2, ADR-062: "decision 2" introduced as the join-if-exists rule. Plain words 276.
 - PR B Task 5 (B3a), group 5a, fix round 2, ADR-106: "a public community that already exists" (`ADR-106:190`). Plain words 277.
+- PR B Task 5 (B3a), group 5a, fix round 3 (commit 50d4d88d), ADR-021: evolution defined as three community trust settings
+  that adjust by themselves, following members' own changes (`ADR-047:9,49-53`); "community admin" and "called immediate"
+  restored (`ADR-021:56,59`); the ADR-022/031 degree-limit sentence rejoined to its attribution with a semicolon; to stay
+  at the cap the example "a person you know is one degree away" was cut from the plain words. Plain words 286.
+- PR B Task 5 (B3a), group 5a, fix round 3, ADR-019: blank line restored between paragraphs; founding group of 5 to 7 people
+  restored ("The record describes waves from a founding group of 5 to 7 people"); to fit the cap the definition "A referral
+  chain is the line of who invited whom" was cut (the term no longer appears in the plain words). Plain words 289.
+- PR B Task 5 (B3a), group 5a, fix round 3, ADR-034: blank line restored between paragraphs. Plain words 288.
+- PR B Task 5 (B3a), group 5a, fix round 3, ADR-050: restored "activities belong to a community" as the reason for
+  rejecting a separate service. Two cuts the findings did not ask for are now recorded: the sentence "Mutual aid
+  communities stay exactly as they were" (the idea survives in "In a mutual aid community nothing changes") and the
+  trimmed wording of the service reason (now restored). Plain words 284.
