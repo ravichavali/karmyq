@@ -29,7 +29,7 @@
       "number": "004",
       "title": "ADR-004: Microservices Event-Driven Architecture",
       "status": "accepted",
-      "description": "Karmyq requires multiple services handling different concerns (authentication, communities, requests, reputation, notifications, messaging, feed, etc.). We needed to decide how these services should…",
+      "description": "The record decided to build Karmyq as separate services, each owning one job. When it was written, it listed nine: sign-in, communities, requests, reputation, notifications, messaging, a feed…",
       "filename": "ADR-004-microservices-event-driven.md"
     },
     {
@@ -101,7 +101,7 @@
       "number": "013",
       "title": "ADR-013: Monorepo with Turborepo",
       "status": "accepted",
-      "description": "Karmyq has multiple applications (frontend web, mobile) and shared code (utilities, types, schemas). We needed to decide how to organize the codebase.",
+      "description": "The record decided to keep all of Karmyq's code in one repository, called a monorepo, and to use a build tool named Turborepo. The repository holds the web app, the mobile app, the services and one…",
       "filename": "ADR-013-monorepo-turborepo.md"
     },
     {
@@ -789,7 +789,7 @@
       "number": "101",
       "title": "ADR-101: Per-Consumer Event Queues",
       "status": "implemented",
-      "description": "Before this decision, every service published to one Bull queue, karmyq-events, and three services (notification, reputation, social-graph) attached workers to it. Each worker registered only the…",
+      "description": "We decided that every event goes through one routing table, and each service that handles events gets its own queue. A queue is a waiting line of jobs. Before this, the record says, several services…",
       "filename": "ADR-101-per-consumer-event-queues.md"
     },
     {

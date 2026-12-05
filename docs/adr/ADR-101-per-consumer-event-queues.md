@@ -7,7 +7,21 @@
 **Related**: [ADR-099](ADR-099-inventories-and-directed-requests.md) (completion and directed-notification queues),
 [ADR-100](ADR-100-skill-visibility-and-endorsements.md) (endorsement queue), BUG-060, BUG-066
 
-## Context
+## In plain words
+
+We decided that every event goes through one routing table, and each service that handles events gets its own queue. A queue is a waiting line of jobs. Before this, the record says, several services shared one queue, which [ADR-004](ADR-004-microservices-event-driven.md) had set up. A worker took any waiting job, even one it could not handle, and that job then failed. In one test, 15 of 60 new-request events were lost for good.
+
+Under the rule, every event name is sorted exactly once. One service handles it, it travels on its own dedicated route, or nobody handles it. Events nobody handles are no longer queued. An event that needs two or more services gets its own dispatch step. A service refuses to start unless its handlers match its routed events exactly. A test gate fails any publish that skips the table.
+
+What it means for you: the record says routed events are no longer lost to the wrong service. Members' notifications are not dropped that way. Contributors must add every new event to the table, or the gate fails.
+
+Does it still hold? The record is marked Implemented and was amended in Sprint 134, on 2026-10-22. The amendment, not the original decision, removed the old shared-queue handlers. It also made the notification service the only routed consumer. Reputation stopped being one and keeps its own dedicated queues. The record names [ADR-099](ADR-099-inventories-and-directed-requests.md) and [ADR-100](ADR-100-skill-visibility-and-endorsements.md) as related. It ties them to the completion, directed-notification and endorsement queues, and it leaves those queues as they are. We found no other later record that changes it.
+
+## For builders
+
+> Trimmed in Sprint 149 for readability. Full earlier text: [ADR-101 at f32086f3](https://github.com/ravichavali/karmyq/blob/f32086f356330aef0b47aa94174efcb13e92f227/docs/adr/ADR-101-per-consumer-event-queues.md)
+
+### Context
 
 Before this decision, every service published to one Bull queue, `karmyq-events`, and three services
 (notification, reputation, social-graph) attached workers to it. Each worker registered only the job
@@ -33,7 +47,7 @@ Two more defects surfaced while mapping the events:
 - 21 published event names had no handler anywhere. Each one failed three times and stayed parked
   in Redis forever (`removeOnFail: false`).
 
-## Decision
+### Decision
 
 **One routing table.** `packages/shared/events/routes.ts` classifies every event name exactly once:
 
@@ -71,26 +85,24 @@ scans `services/*/src` and fails on any of these:
 
 Each rule has a negative fixture proving it can fail.
 
-## Migration
+### Migration
 
 - **Legacy handlers stay for one release.** notification and reputation register every routed
   handler on both their own queue and `karmyq-events`, so jobs published by an old publisher during
   the rolling deploy still drain. social-graph keeps its Sprint 132 legacy `match_completed` handler.
   Nothing publishes to `karmyq-events` after this deploy.
-- **Deploy window.** An old publisher writing to `karmyq-events` while the new consumers are up is
-  drained by the legacy handlers (with the old competition, for those stragglers only). A new
-  publisher writing to the new queues while an old consumer is still up leaves jobs waiting in
-  Redis until the new consumer starts; none are lost. After a rollback, jobs already on the new
-  queues wait until the next successful deploy.
+- **Deploy window.** Old-publisher jobs on `karmyq-events` are drained by the legacy handlers (with the
+  old competition, for those stragglers only). New-publisher jobs wait in Redis until the new consumer
+  starts; none are lost. After a rollback, jobs already on the new queues wait until the next successful deploy.
 - **No redrive.** Failed jobs parked on the demo's `karmyq-events` are not replayed: they are
   stale notifications, and replaying them would notify people about old activity.
 - **Follow-up.** Remove the legacy handlers and retire the B1 live reproduction test once a
   read-only check shows the demo's `karmyq-events` has nothing waiting or delayed. **Done in Sprint 134
   PR L** (see the amendment below).
 
-## Consequences
+### Consequences
 
-### Positive
+#### Positive
 
 - BUG-060 is closed for every routed event. The PR Q integration test delivers 80 of 80 jobs
   with no failed attempt against the real containers.
@@ -98,7 +110,7 @@ Each rule has a negative fixture proving it can fail.
 - A new event cannot ship unclassified, and `services/registry.json` events are now true and stay
   true.
 
-### Negative
+#### Negative
 
 - A publishing service opens a consumer's Bull queue on its first publish to that consumer, so it
   holds at most one queue per consumer it actually uses. In practice only request-service uses both today.
@@ -107,31 +119,31 @@ Each rule has a negative fixture proving it can fail.
 - `publishEvent` now throws for an unclassified name. The gate makes that unreachable for literal
   call sites, and the publish sites that matter are wrapped in try/catch.
 
-### Neutral
+#### Neutral
 
 - Job options and the `{ eventType, payload, timestamp, source }` envelope are unchanged.
 - `getEventQueue` is removed from `createPublisher` (it had no callers).
 
-## Alternatives Considered
+### Alternatives Considered
 
-### Detach the non-notification workers from `karmyq-events`
+#### Detach the non-notification workers from `karmyq-events`
 
 - Leave notification as the only worker on the shared queue and give reputation its own queue
   for `interaction_feedback_submitted`.
 - This is smaller, but the next service to attach a worker reintroduces BUG-060 silently.
   Rejected in favor of a structural rule the gate can enforce.
 
-### One queue per event
+#### One queue per event
 
 - This would also remove the competition, but it multiplies queues and connections for no
   benefit: competition is between services, not between event names within one service.
 
-### Keep enqueuing unconsumed events to an archive queue
+#### Keep enqueuing unconsumed events to an archive queue
 
 - Rejected by the maintainer (2026-10-15). It's a queue that only grows, and it records nothing a
   consumer could use.
 
-## Amendment (Sprint 134, 2026-10-22): legacy handlers removed; reputation is no longer a consumer
+### Amendment (Sprint 134, 2026-10-22): legacy handlers removed; reputation is no longer a consumer
 
 **The drain check passed.** The maintainer ran the read-only check on the demo host on 2026-10-20, after
 #310 deployed: the legacy `bull:karmyq-events` had `wait`, `active`, `paused` and `delayed` all 0, and each
@@ -156,9 +168,7 @@ template literal in `services/*/src` code that starts with `karmyq-events` (foun
 comments do not count); on a `consumerQueueName(c)` or `startConsumerQueue(c, …)` call outside `c`'s own service;
 and on `register(...)` calls, merged across a service's files, that differ from the service's routes (`[]` for a
 service that is not in `EVENT_CONSUMERS`, so a dropped consumer's handlers cannot go unchecked). Each rule has
-negative fixtures. The BUG-060 integration test keeps only its mechanism half (a scratch queue); the PR Q integration
-test narrows to notification and asserts that no container attaches a worker to `karmyq-events` or to
-`karmyq-events-reputation`.
+negative fixtures.
 
 **After deploy.** The 2026-10-20 drain check predates the removal, so a job added to either queue in between
 would have no worker afterwards. Nothing in the source can add one (the gate forbids the names, and
