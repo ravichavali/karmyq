@@ -429,7 +429,7 @@
       "number": "056",
       "title": "ADR-056: Intrinsic Trust Decay (Interaction Half-Life)",
       "status": "implemented",
-      "description": "We decided that a bond fades by itself as time passes. A bond is the connection between two members, built from the times they helped each other. Before this record, a bond's strength was a fixed…",
+      "description": "We decided that a bond fades by itself as time passes. A bond is the connection between two members. It builds up when they help, endorse or thank each other, or go to the same events. Before this…",
       "filename": "ADR-056-intrinsic-trust-decay.md"
     },
     {
@@ -597,7 +597,7 @@
       "number": "077",
       "title": "ADR-077: Trust Path Topology is Platform-Wide; Strength is Community-Scoped",
       "status": "implemented",
-      "description": "We decided that a chain of people who have helped each other counts wherever the help happened. Say you and a neighbor are linked through two friends. That link is built from completed exchanges…",
+      "description": "We decided that a chain of people who have helped each other counts wherever the help happened. Say you and a neighbor are linked through two friends. When the record was written, that link was…",
       "filename": "ADR-077-trust-path-platform-topology.md"
     },
     {

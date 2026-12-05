@@ -43,7 +43,7 @@ granting/closing atomically. PostgreSQL 40P01 rolls back and becomes a retryable
 grant survives. Same/lower roles are refused. GET projects live counts and matching ratifier identities,
 coarse viewer eligibility and can_nominate, without exposing the full roster or personal metrics (ADR-082).
 
-Migration `20261112-governance-quorum.sql` fences old writers with transaction-local protocol guards, closes
+Migration `20261112-governance-quorum.sql` uses one atomic DO block under both appliers. It fences old writers with transaction-local protocol guards, closes
 legacy pending nominations as withdrawn and preserves history. Already resolved nominations remain
 unchanged. Binary rollback leaves governance writes closed until compatible code returns. The new voter
 table is classified reset for curated fixtures.
@@ -66,7 +66,8 @@ v1 rows from losing their expiry.
 Expiry is lazy: nomination writes close an expired pending row before refusing the operation, with
 `resolved_at = expires_at`; the 409 response does not roll that close back. GET hides expired rows without writing
 them, and creation can reclaim their nomination slot. The database guard independently refuses new ballots and `ratified` transitions
-after expiry even when the v1 protocol marker is present.
+after expiry even when the v1 protocol marker is present. Replay preserves constraints, trigger behavior and row
+values, and a second migration makes no changes.
 
 Every governance write keeps the nomination → membership lock order. Self-departure instead locks the target and all
 active admins in one user-ID-ordered statement, preserving the last-admin invariant without taking a nomination lock.

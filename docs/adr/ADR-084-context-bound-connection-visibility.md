@@ -7,17 +7,17 @@
 
 ## In plain words
 
-We decided that you may see how two specific people are connected only while you are deciding whether to help. There are three such moments. You are about to offer on a reachable open request, you are reviewing a match, or you are reviewing a provider's offer. A bond is a connection between two members.
+We decided that you may see how two specific people are connected only while you are deciding whether to help. There are three such moments. You are about to offer on a reachable open request, you are reviewing a match, or you are reviewing a provider's offer.
 
-The view shows both people, the shortest chain of past help between them, and a limited number of named neighbors. It also shows a rough history band: forming, growing (at least two completed exchanges) or established (at least four). The record says the view never shows exact reputation, karma, counts or dates. It says the view does not appear on profiles, in search or on the Network page. If it fails to load, you can still offer, accept, decline and withdraw.
+In the record's design, the view would show both people, the shortest chain of past help between them, and a limited number of named neighbors. It would also show a rough history band: forming, growing (at least two completed exchanges) or established (at least four). The record says the view never shows exact reputation, karma, counts or dates. It says the view does not appear on profiles, in search or on the Network page. It says that if the view fails to load, you can still offer, accept, decline and withdraw.
 
 Why it matters: a named connection can build confidence in helping a stranger. Open person search would turn that into a way to browse people.
 
 Two amendments followed. The Sprint 117 amendment (2026-07-02) says the demo should start from a fixed, truthful history, with the live story checked through ordinary APIs. The Sprint 129 amendment (2026-09-13) says the demo sign-in's refusal stays identical to the caller, but the server now logs the real reason.
 
-What it means for you: you see this only in those help moments, and only the coarse history bands.
+What it means for you: under this design, you would see this only in those help moments, and only the coarse history bands.
 
-Does it still hold? This record is accepted. It is not marked as in place. [ADR-082](ADR-082-reputation-disclosure-boundary.md), dated earlier, keeps exact numbers private, and this record follows it. [ADR-077](ADR-077-trust-path-platform-topology.md) still governs the path. [ADR-102](ADR-102-live-membership-authorization.md), dated later, re-checks current membership for access decisions.
+Does it still hold? This record is accepted. It is not marked as in place. [ADR-082](ADR-082-reputation-disclosure-boundary.md), dated earlier, keeps exact numbers private, and this record follows it. [ADR-077](ADR-077-trust-path-platform-topology.md) still keeps the path platform-wide. [ADR-085](ADR-085-invited-arrival-and-edge-lifecycle.md), dated later, builds paths from current connections between active members. [ADR-102](ADR-102-live-membership-authorization.md), dated later, re-checks current membership for access decisions.
 
 ## For builders
 

@@ -13,10 +13,11 @@ A bond is the connection between two members. Fading and forgetting are differen
 
 What gets forgotten, by default:
 - After a request is completed and 180 days pass, its title, description and details are replaced with "[forgotten]". Its conversation messages are forgotten at the same moment, together or not at all.
+- Any message that step missed is forgotten after 180 days by default. That check always uses the platform-wide window, not a community's.
 - A request that expired and was never matched is deleted after 30 days.
 - The match and the karma stay untouched. Karma is the points you earn for helping.
 
-What it means for you: if you are a member, the words of your old exchanges go away, but your record of helping stays. You can read what Karmyq keeps and lets go on a read-only transparency page. The record put buttons to forget one item or export your data on a later list. They are not part of it. If you are a community steward, each community can set its own windows. A request shared across communities uses the longest window.
+What it means for you: if you are a member, the words of your old exchanges go away, but your record of helping stays. You can read what Karmyq keeps and lets go on a read-only transparency page. Buttons to forget one item or export your data are on a later list, not in this record. If you are a community steward, each community can set its own windows. A request shared across communities uses the longest window.
 
 Does it still hold? The record is marked Implemented, and no later record changes it. It retired an older cleanup job that deleted completed requests after 30 days. [ADR-070](ADR-070-visible-decay-model.md) is the member-facing other half.
 

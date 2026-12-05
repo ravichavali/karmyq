@@ -10,9 +10,9 @@ We decided how two communities can merge into one. The record calls this fusion.
 
 One admin proposes the merge. The admin of the other community accepts or rejects it. The two admins can talk it over. Then each community votes on its own. Each vote is weighted by trust. Each community needs at least 60% of its members to vote, and at least 60% of the weighted votes to be yes. If both pass, either admin runs the merge. The result is a new community with all members, and with the trust and karma from both originals. The two originals stay on record as merged. Trust between members carries over at 70% of its weight.
 
-What it means for you: if your community is asked to merge, you get a vote. Nobody is absorbed against their will. If you are an admin, you can propose or accept, but your community's members decide.
+What it means for you: if your community is asked to merge, you get a vote. Neither community merges unless its own vote passes. If both pass, every active member moves to the new community, including members who voted no. If you are an admin, you can propose or accept, but your community's members decide.
 
-Does it still hold? The record is marked Implemented. No later record changes it.
+Does it still hold? The record is marked Implemented. [ADR-102](ADR-102-live-membership-authorization.md), dated later, checks admin and member rights against current membership. It leaves the vote rules unchanged. No other later record changes it.
 
 ## For builders
 

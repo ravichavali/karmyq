@@ -8,11 +8,11 @@
 
 ## In plain words
 
-We decided that a bond fades by itself as time passes. A bond is the connection between two members, built from the times they helped each other. Before this record, a bond's strength was a fixed number. A bond from a burst of activity years ago looked the same as one from last month.
+We decided that a bond fades by itself as time passes. A bond is the connection between two members. It builds up when they help, endorse or thank each other, or go to the same events. Before this record, a bond's strength was a fixed number. A bond from a burst of activity years ago looked the same as one from last month.
 
 Now the strength is worked out each time it is read. It depends on how long ago the two last interacted. Time does the fading, so no nightly job has to do it. A half-life is the time it takes a bond to lose half its strength. By default, a bond with one interaction has a half-life of 30 days. The record says it fades out in about three months. Each new interaction slows the fading. After 5 interactions the half-life is 62 days, after 10 it is 155 days, and after 20 it is about 957 days. A bond with 20 interactions takes about 8 years of silence to fade out.
 
-What it means for you: if you step away, your bonds fade, and the ones with more shared history fade more slowly. If you are a community steward, the record says the half-life can be set for each community. A cleanup job deletes bonds that have faded below a community's cutoff.
+What it means for you: if you step away, your bonds fade, and the ones with more shared history fade more slowly. If you are a community steward, the record says the half-life can be set for each community. So can the cutoff, the strength below which a cleanup job deletes a bond.
 
 This is about bonds. It is not karma or the trust score, which fade under [ADR-011](ADR-011-reputation-decay.md) and [ADR-039](ADR-039-trust-score-decay-consistency.md).
 
