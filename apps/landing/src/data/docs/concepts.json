@@ -37,7 +37,7 @@
       "number": "005",
       "title": "ADR-005: Minimalist Dashboard Design",
       "status": "accepted",
-      "description": "The record chose a minimalist, action-focused dashboard. The dashboard is the first page after you sign in. The main area would hold three things. They are requests that match your skills, a quick…",
+      "description": "The record chose a minimalist, action-focused dashboard. It calls the dashboard the main entry point after login. The main area would hold requests that match your skills, a quick box to post a…",
       "filename": "ADR-005-minimalist-dashboard.md"
     },
     {
@@ -53,7 +53,7 @@
       "number": "007",
       "title": "ADR-007: Polymorphic Request System (\"Everything App\")",
       "status": "implemented",
-      "description": "The record decided that every kind of help request lives in one database table. The details that differ by kind go into one flexible field, stored as JSON (a plain-text data format). It names five…",
+      "description": "The record decided that every kind of help request lives in one database table. The details that differ by kind go into one flexible field, stored as JSON (JavaScript Object Notation), a text data…",
       "filename": "ADR-007-polymorphic-request-system.md"
     },
     {
@@ -61,7 +61,7 @@
       "number": "008",
       "title": "ADR-008: 3-Column Dashboard Layout (V7)",
       "status": "superseded",
-      "description": "The record described a three-column dashboard, called V7. The dashboard is the first page after you sign in. The left column showed your profile, karma, trust score and community picker. Karma is…",
+      "description": "The record described a three-column dashboard, called V7. The left column showed your profile, karma, trust score and community picker. Karma is the points you earn for helping. A trust score is a…",
       "filename": "ADR-008-three-column-dashboard.md"
     },
     {
@@ -781,7 +781,7 @@
       "number": "100",
       "title": "ADR-100: Skill Visibility and Endorsements",
       "status": "implemented",
-      "description": "The record decided that your skills are shared by default with people who currently share an active community with you. You can turn that off in your settings, and you can always see your own…",
+      "description": "The record decided that your skills are shared by default with people who currently share an active community with you. You can turn that off, and you can always see your own skills. Only skill tags…",
       "filename": "ADR-100-skill-visibility-and-endorsements.md"
     },
     {

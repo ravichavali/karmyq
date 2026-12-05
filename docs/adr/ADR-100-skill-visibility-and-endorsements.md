@@ -6,15 +6,15 @@
 
 ## In plain words
 
-The record decided that your skills are shared by default with people who currently share an active community with you. You can turn that off in your settings, and you can always see your own skills. Only skill tags are shared, not your interests, needs or email. Members can then find skills through a community's directory and search. Search matches a whole skill name or a known synonym and returns up to 50 members.
+The record decided that your skills are shared by default with people who currently share an active community with you. You can turn that off, and you can always see your own skills. Only skill tags are shared, not interests, needs or email. A community's directory and search let members find skills. Search matches a whole skill name or a known synonym and returns up to 50 members.
 
-It also lets you vouch for someone's skill. You can vouch if you finished an exchange with them, in either direction, and can see the skill. You cannot vouch for your own. A vouch adds to the bond, the connection between two members. Each person counts at most once, so five vouches from one person count once.
+It also lets you vouch for someone's skill, if you finished an exchange with them and can see the skill. You cannot vouch for your own. A vouch, also called an endorsement, is one of four things that build the bond between two members in a community ([ADR-054](ADR-054-trust-graph-architecture.md)). The others are help, thanks and shared events. Five vouches from one person count once.
 
 Why it matters: you can find who can help, and each owner controls what is shared.
 
-What it means for you: opting out hides your skills from others at once. Leaving a community or becoming pending (not yet active) removes access at once. Vouches already given stay. [ADR-102](ADR-102-live-membership-authorization.md) makes live checks the platform rule and changes nothing here. [ADR-082](ADR-082-reputation-disclosure-boundary.md) hides exact karma and trust scores from others. It does not mention skills or vouches.
+What it means for you: opting out hides your skills from others at once, as does leaving a community or becoming pending (not yet active). Vouches already given stay. [ADR-102](ADR-102-live-membership-authorization.md) makes live checks the platform rule and changes nothing here. [ADR-082](ADR-082-reputation-disclosure-boundary.md) hides exact karma and trust scores from others, and does not mention skills or vouches.
 
-Does it still hold? The record is marked Implemented. Its Sprint 134 amendment, dated 2026-10-28, made the finished request's page a place to vouch and rate. It shows only whether you rated, so ratings stay private as in [ADR-036](ADR-036-private-feedback-model.md), which is accepted. [ADR-101](ADR-101-per-consumer-event-queues.md), dated 2026-10-15, records that vouch events moved to their own queue before it. It leaves that queue as it is. We found no other later record that changes it.
+Does it still hold? The record is marked Implemented. Its Sprint 134 amendment, dated 2026-10-28, decided that a finished request's page would be a place to vouch and rate. It would list at most 20 partners. A requester would see every completed helper, and a helper only the requester. It would show only whether you rated, keeping ratings private as in [ADR-036](ADR-036-private-feedback-model.md) (accepted). [ADR-101](ADR-101-per-consumer-event-queues.md), dated 2026-10-15, records that vouch events moved to their own queue before it, and leaves that queue as it is. We found no other later record that changes it.
 
 ## For builders
 
