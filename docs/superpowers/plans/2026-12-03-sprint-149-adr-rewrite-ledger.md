@@ -71,12 +71,12 @@ Columns:
 | ADR-100 | 1589 → 1856 | 294 | none missing | R10: approved after round 2 (f06d32ff, 02a6b2e6) | 56f233ee, f06d32ff, 02a6b2e6 |
 | ADR-005 | 898 → 1215 | 296 | none missing | R10: approved after round 2 (f06d32ff, 02a6b2e6) | cd5b7195, f06d32ff, 02a6b2e6 |
 | ADR-008 | 184 → 427 | 223 | none missing | R10: approved after round 2 (f06d32ff, 02a6b2e6) | cd5b7195, f06d32ff, 02a6b2e6 |
-| ADR-019 | 929 → 1240 | 291 | none missing | R10: pending (fix round 1 applied) | 84624394, 0b8434b2, ea41576a |
-| ADR-021 | 1482 → 1607 | 296 | none missing | R10: pending (fix round 1 applied) | 84624394, 0b8434b2, ea41576a |
-| ADR-034 | 681 → 991 | 290 | none missing | R10: pending (fix round 1 applied) | 84624394, 0b8434b2 |
-| ADR-050 | 196 → 488 | 272 | none missing | R10: pending (fix round 1 applied) | 1d3ad9b8, 0b8434b2 |
-| ADR-062 | 1079 → 1358 | 269 | none missing | R10: pending (fix round 1 applied) | 1d3ad9b8, 0b8434b2 |
-| ADR-106 | 1774 → 2037 | 274 | none missing | R10: pending (fix round 1 applied) | 1d3ad9b8, 0b8434b2 |
+| ADR-019 | 929 → 1238 | 289 | none missing | R10: pending (fix round 2 applied) | 84624394, 0b8434b2, ea41576a, 55455e6d |
+| ADR-021 | 1482 → 1723 | 288 | none missing | R10: pending (fix round 2 applied) | 84624394, 0b8434b2, ea41576a, 55455e6d |
+| ADR-034 | 681 → 989 | 288 | none missing | R10: pending (fix round 2 applied) | 84624394, 0b8434b2, 55455e6d |
+| ADR-050 | 196 → 492 | 276 | none missing | R10: pending (fix round 2 applied) | 1d3ad9b8, 0b8434b2, 55455e6d |
+| ADR-062 | 1079 → 1365 | 276 | none missing | R10: pending (fix round 2 applied) | 1d3ad9b8, 0b8434b2, 55455e6d |
+| ADR-106 | 1774 → 2038 | 277 | none missing | R10: pending (fix round 2 applied) | 1d3ad9b8, 0b8434b2, 55455e6d |
 
 Notes:
 
@@ -370,7 +370,7 @@ Notes:
   and is described as unchanged. Readability: no findings.
 - PR B Task 5 (B3a), group 5a, fix round 1 (commit 0b8434b2), ADR-019: plain words now say ADR-085 changed how an
   invitation counts (provenance, not trust; `ADR-085:66-72`) and kept the invitation chain in connection paths
-  (`ADR-085:93-94`); ADR-082 named with what it leaves alone; ADR-102's Accepted Sprint 147 amendment (`ADR-102:130-150`,
+  (`ADR-085:93-94`); ADR-082 named (round 1 did NOT yet say what it leaves alone; corrected in round 2); ADR-102's Accepted Sprint 147 amendment (`ADR-102:130-150`,
   `:148`) named conditionally (any current active member could create a code; no mention of the three-month or
   five-exchange rule); "trust path" defined; veto thresholds (3 vouchers, majority vote) kept; all three Phase 3 items
   listed; References section restored.
@@ -380,9 +380,10 @@ Notes:
   claiming the same setting; ADR-077 and ADR-085 effect on what a degree counts stated; ADR-102 named for the admin
   default; "fixed limit" reworded. Restored the reasons that appeared nowhere else: Alt 2 "No flexibility for small vs.
   large communities" and "Blocks naturally open helpers"; Alt 3 "Requires massive data set to train" and "Removes user
-  agency"; Alt 4 "Urban density creates same overwhelm problem". Pros and the other Cons stay cut because each
-  repeats a "Why Rejected" line or the Context (Alt 1 cons: feed overwhelm, unsafe, no control; Alt 2: one-size-fits-all;
-  Alt 3: black box, privacy nightmare; Alt 4: misses remote help, no trust/safety).
+  agency"; Alt 4 "Urban density creates same overwhelm problem". CORRECTED in round 2: this round-1 claim that the
+  Pros and other Cons each repeat a "Why Rejected" line was false (e.g. Alt 1 "No risk of missing urgent requests", Alt 4
+  "Aligns with mutual aid traditions"). ea41576a had cut all Pros and eight Cons; round 2 restored every Pros and Cons
+  list verbatim under "Pros:" and "Cons:" labels, with "Why Rejected" holding only the record's own reasons.
 - PR B Task 5 (B3a), group 5a, fix round 1, ADR-034: ADR-054 added (`ADR-054:92`, bond weights replace karma sums),
   ADR-077 stated as scoping path strength and karma to one community (`ADR-077:43-57`) with topology still platform-wide;
   bond defined with ADR-054's four kinds (help, endorsement, thanks, shared events). Plain words 290.
@@ -399,3 +400,21 @@ Notes:
   `recount_current`, `member_count_sync`: only ADR-057 reads the count, and it is earlier; ADR-107 is silent). Logged
   mismatch extended: `docs/adr/README.md:67` says "decision 10 staff direct-add retired" while the amendment Status is
   Accepted; not fixed.
+- PR B Task 5 (B3a), group 5a, fix round 2 (commit 55455e6d), ADR-019: restored "the record's reason: open platforms attract
+  bad actors" with a clear antecedent; restored "the record says" on the private-voucher rule (Phase 1 notes
+  `ADR-019:154-157` do not cover the privacy rules `:105-115`); defined prestige (ADR-016) and dropped "provenance"
+  for ADR-085's words ("records who introduced you"); one term, "trust paths"; ADR-082 now says the karma drop would show
+  only to the voucher and the record's rules are left alone (the record's visible list names no karma); Phase 3 listed as
+  "three later features" and the waves sentence cut to fit the cap. Plain words 289.
+- PR B Task 5 (B3a), group 5a, fix round 2, ADR-021: ADR-077/085 effect now conditional ("would set what a degree counts");
+  requests from your communities always show, a limit applies only beyond them; evolution and cycles defined with
+  "consecutive" restored (`ADR-047:41-43,53`); narrowing "by one"; "the record says" restored in Why; the list of rejected
+  designs dropped from the plain words (all four stay in the builders part); the record's Pros and Cons restored under their
+  own labels. Plain words 288.
+- PR B Task 5 (B3a), group 5a, fix round 2, ADR-034: karma and "records who introduced you" defined; ADR-077 stated as
+  scoping strength and the karma of people along the path to the given community, whole platform otherwise
+  (`ADR-077:43-52`); the rejected-designs list dropped from the plain words. Plain words 288.
+- PR B Task 5 (B3a), group 5a, fix round 2, ADR-050: trust score carries ADR-037's four inputs (finished exchanges, ratings,
+  repeat help, range of people and communities). Plain words 276.
+- PR B Task 5 (B3a), group 5a, fix round 2, ADR-062: "decision 2" introduced as the join-if-exists rule. Plain words 276.
+- PR B Task 5 (B3a), group 5a, fix round 2, ADR-106: "a public community that already exists" (`ADR-106:190`). Plain words 277.
