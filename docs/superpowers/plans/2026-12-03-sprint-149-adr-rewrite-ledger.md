@@ -71,8 +71,8 @@ Columns:
 | ADR-100 | 1589 → 1856 | 294 | none missing | R10: approved after round 2 (f06d32ff, 02a6b2e6) | 56f233ee, f06d32ff, 02a6b2e6 |
 | ADR-005 | 898 → 1215 | 296 | none missing | R10: approved after round 2 (f06d32ff, 02a6b2e6) | cd5b7195, f06d32ff, 02a6b2e6 |
 | ADR-008 | 184 → 427 | 223 | none missing | R10: approved after round 2 (f06d32ff, 02a6b2e6) | cd5b7195, f06d32ff, 02a6b2e6 |
-| ADR-019 | 929 → 1238 | 289 | none missing | R10: pending (fix round 3 applied) | 84624394, 0b8434b2, ea41576a, 55455e6d, 50d4d88d |
-| ADR-021 | 1482 → 1721 | 286 | none missing | R10: pending (fix round 3 applied) | 84624394, 0b8434b2, ea41576a, 55455e6d, 50d4d88d |
+| ADR-019 | 929 → 1240 | 291 | none missing | R10: pending (fix round 4 applied) | 84624394, 0b8434b2, ea41576a, 55455e6d, 50d4d88d, d3d9c0ed |
+| ADR-021 | 1482 → 1721 | 286 | none missing | R10: pending (fix round 4 applied) | 84624394, 0b8434b2, ea41576a, 55455e6d, 50d4d88d, d3d9c0ed |
 | ADR-034 | 681 → 989 | 288 | none missing | R10: pending (fix round 3 applied) | 84624394, 0b8434b2, 55455e6d, 50d4d88d |
 | ADR-050 | 196 → 500 | 284 | none missing | R10: pending (fix round 3 applied) | 1d3ad9b8, 0b8434b2, 55455e6d, 50d4d88d |
 | ADR-062 | 1079 → 1365 | 276 | none missing | R10: pending (fix round 2 applied) | 1d3ad9b8, 0b8434b2, 55455e6d |
@@ -382,7 +382,7 @@ Notes:
   large communities" and "Blocks naturally open helpers"; Alt 3 "Requires massive data set to train" and "Removes user
   agency"; Alt 4 "Urban density creates same overwhelm problem". CORRECTED in round 2: this round-1 claim that the
   Pros and other Cons each repeat a "Why Rejected" line was false (e.g. Alt 1 "No risk of missing urgent requests", Alt 4
-  "Aligns with mutual aid traditions"). the original trim (84624394) had cut all Pros and eight Cons (ea41576a changed only plain-words lines); round 2 restored every Pros and Cons
+  "Aligns with mutual aid traditions"). The original trim (84624394) had cut every Pros list and all four Cons lists (13 Cons items; round 1 restored 5 of them) (ea41576a changed only plain-words lines); round 2 restored every Pros and Cons
   list verbatim under "Pros:" and "Cons:" labels, with "Why Rejected" holding only the record's own reasons.
 - PR B Task 5 (B3a), group 5a, fix round 1, ADR-034: ADR-054 added (`ADR-054:92`, bond weights replace karma sums),
   ADR-077 stated as scoping path strength and karma to one community (`ADR-077:43-57`) with topology still platform-wide;
@@ -430,3 +430,4 @@ Notes:
   rejecting a separate service. Two cuts the findings did not ask for are now recorded: the sentence "Mutual aid
   communities stay exactly as they were" (the idea survives in "In a mutual aid community nothing changes") and the
   trimmed wording of the service reason (now restored). Plain words 284.
+- PR B Task 5 (B3a), group 5a, fix round 4: ADR-019 defines the invitation chain ("chains of who invited whom") and says growth comes in waves; ADR-021 names ADR-030's setting; ledger Cons count corrected.
