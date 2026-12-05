@@ -5,11 +5,25 @@
 **Deciders**: Development Team
 **Related**: docs/architecture/ARCHITECTURE.md, V6_ARCHITECTURAL_REVIEW.md
 
-## Context
+## In plain words
+
+The record decided to keep every community's data in one shared database. Each row that belongs to a community carries that community's ID. The database itself then hides the rows of communities you are not in. This is called row-level security. The record rejected a separate database for each community, a separate section for each community, no isolation at all, and filtering only in app code. It called app-only filtering too risky, because one bug would leak data.
+
+Why it matters: a member of one community should not see another community's data. The record wanted a guard inside the database, so a mistake in the app cannot expose it.
+
+What it means for you: the record says you see only data from the communities you belong to. It names a small cost, about 5 to 10 milliseconds per check.
+
+Does it still hold? The record is marked Accepted. It is partly changed by [ADR-022](ADR-022-multi-tier-feed-architecture.md), which is also Accepted and was written one day later. ADR-022 decided to relax the rule for feed reads across communities through the trust network, for trust paths, and for platform requests. It says the rule stays true for writes, sensitive data and community management, and calls this "evolved, not replaced". [ADR-031](ADR-031-unified-trust-scored-feed.md) records the backend for this as built. [ADR-102](ADR-102-live-membership-authorization.md) is Implemented. It says access decisions re-check your current membership live. It does not cite this record. We found no other later record that changes it.
+
+## For builders
+
+> Trimmed in Sprint 149 for readability. Full earlier text: [ADR-003 at f32086f3](https://github.com/ravichavali/karmyq/blob/f32086f356330aef0b47aa94174efcb13e92f227/docs/adr/ADR-003-multi-tenant-rls.md)
+
+### Context
 
 Karmyq is a mutual aid platform where communities help each other. We needed to decide how to isolate data between different communities while maintaining performance and simplicity.
 
-### Requirements
+#### Requirements
 
 - **Data Isolation**: Users should only see data from communities they're members of
 - **Multi-Community Users**: Users can belong to multiple communities
@@ -18,11 +32,11 @@ Karmyq is a mutual aid platform where communities help each other. We needed to 
 - **Simplicity**: Easy to understand and maintain
 - **Scalability**: Support thousands of communities
 
-## Decision
+### Decision
 
 **We will use Row-Level Security (RLS) with `community_id` on every multi-tenant table** instead of separate databases per community or schema-based isolation.
 
-### Implementation
+#### Implementation
 
 Every multi-tenant table includes:
 ```sql
@@ -41,7 +55,7 @@ Middleware sets `community_id` context:
 req.communityId = extractFromToken(req.user.communityMemberships)
 ```
 
-### Scope
+#### Scope
 
 **Multi-Tenant Tables** (community-scoped):
 - `requests.help_requests`
@@ -58,9 +72,9 @@ req.communityId = extractFromToken(req.user.communityMemberships)
 - `communities.communities`
 - `communities.members`
 
-## Consequences
+### Consequences
 
-### Positive Consequences
+#### Positive Consequences
 
 - **Simple queries**: Just add `WHERE community_id = $1`
 - **Single database**: Easier to manage, backup, replicate
@@ -70,7 +84,7 @@ req.communityId = extractFromToken(req.user.communityMemberships)
 - **Easy migration**: All data centralized
 - **Cost effective**: No database sprawl
 
-### Negative Consequences
+#### Negative Consequences
 
 - **Table bloat**: All communities in same tables (mitigated by partitioning if needed)
 - **RLS overhead**: Small performance cost (~5-10ms) for policy checks
@@ -79,15 +93,15 @@ req.communityId = extractFromToken(req.user.communityMemberships)
 - **Resource contention**: Large communities might affect small ones
 - **Complexity in queries**: Must always remember `community_id` filter
 
-### Neutral Consequences
+#### Neutral Consequences
 
 - **Index strategy**: Need indexes on `(community_id, ...)` for performance
 - **Backup strategy**: Single backup covers all communities
 - **Monitoring**: Single database to monitor
 
-## Alternatives Considered
+### Alternatives Considered
 
-### Alternative 1: Separate Database Per Community
+#### Alternative 1: Separate Database Per Community
 
 - **Description**: Each community gets its own PostgreSQL database
 - **Pros**:
@@ -103,7 +117,7 @@ req.communityId = extractFromToken(req.user.communityMemberships)
   - Expensive (connection overhead)
 - **Why rejected**: Operational complexity too high
 
-### Alternative 2: Schema-Based Multi-Tenancy
+#### Alternative 2: Schema-Based Multi-Tenancy
 
 - **Description**: One database, separate schema per community
 - **Pros**:
@@ -117,7 +131,7 @@ req.communityId = extractFromToken(req.user.communityMemberships)
   - Limited to ~1000 schemas realistically
 - **Why rejected**: Doesn't scale to thousands of communities
 
-### Alternative 3: No Isolation (Single Tenant)
+#### Alternative 3: No Isolation (Single Tenant)
 
 - **Description**: Single community only, no multi-tenancy
 - **Pros**:
@@ -130,7 +144,7 @@ req.communityId = extractFromToken(req.user.communityMemberships)
   - Major refactor needed later
 - **Why rejected**: Business model requires multi-tenancy
 
-### Alternative 4: Application-Level Filtering Only
+#### Alternative 4: Application-Level Filtering Only
 
 - **Description**: RLS disabled, rely on middleware to filter
 - **Pros**:
@@ -143,16 +157,9 @@ req.communityId = extractFromToken(req.user.communityMemberships)
   - Trust application layer completely
 - **Why rejected**: Too risky, RLS provides security guarantee
 
-## Implementation Notes
+### Implementation Notes
 
-### Files Affected
-
-- `infrastructure/postgres/init.sql` - All table definitions
-- `packages/shared/src/middleware/auth.ts` - Authentication middleware
-- `packages/shared/src/middleware/community.ts` - Community context extraction
-- All service route handlers - Community filtering
-
-### Middleware Chain
+#### Middleware Chain
 
 ```typescript
 app.use(authenticateToken)      // Extract user from JWT
@@ -160,7 +167,7 @@ app.use(extractCommunityContext) // Set req.communityId
 app.use(requireRole('member'))   // Check community membership
 ```
 
-### JWT Token Structure
+#### JWT Token Structure
 
 ```json
 {
@@ -174,32 +181,7 @@ app.use(requireRole('member'))   // Check community membership
 }
 ```
 
-### Database Schema Pattern
-
-```sql
-CREATE TABLE requests.help_requests (
-  id UUID PRIMARY KEY,
-  community_id UUID NOT NULL REFERENCES communities.communities(id),
-  requester_id UUID NOT NULL REFERENCES auth.users(id),
-  -- other fields --
-  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
-
-CREATE INDEX idx_help_requests_community ON requests.help_requests(community_id);
-CREATE INDEX idx_help_requests_community_status ON requests.help_requests(community_id, status);
-```
-
-### Query Pattern
-
-```sql
--- Always include community_id filter
-SELECT * FROM requests.help_requests
-WHERE community_id = $1
-  AND status = 'open'
-ORDER BY created_at DESC;
-```
-
-### Request-to-Community Mapping
+#### Request-to-Community Mapping
 
 Some requests can be posted to multiple communities:
 ```sql
@@ -210,27 +192,27 @@ CREATE TABLE requests.request_communities (
 );
 ```
 
-## Future Considerations
+### Future Considerations
 
-### Partitioning
+#### Partitioning
 
 If tables grow very large (millions of rows), consider partitioning by `community_id`:
 ```sql
 CREATE TABLE help_requests (...) PARTITION BY HASH (community_id);
 ```
 
-### Read Replicas
+#### Read Replicas
 
 Large communities could use dedicated read replicas with selective replication.
 
-### Caching Strategy
+#### Caching Strategy
 
 Community-scoped caching with Redis:
 ```
 redis-key: community:{community_id}:requests:{request_id}
 ```
 
-## References
+### References
 
 - Architecture overview: `docs/architecture/ARCHITECTURE.md`
 - V6 review: `docs/V6_ARCHITECTURAL_REVIEW.md`

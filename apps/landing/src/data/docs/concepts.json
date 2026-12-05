@@ -21,7 +21,7 @@
       "number": "003",
       "title": "ADR-003: Multi-Tenant Row-Level Security (RLS) Database Design",
       "status": "accepted",
-      "description": "Karmyq is a mutual aid platform where communities help each other. We needed to decide how to isolate data between different communities while maintaining performance and simplicity.",
+      "description": "The record decided to keep every community's data in one shared database. Each row that belongs to a community carries that community's ID. The database itself then hides the rows of communities you…",
       "filename": "ADR-003-multi-tenant-rls.md"
     },
     {
@@ -77,7 +77,7 @@
       "number": "010",
       "title": "ADR-010: JWT-Based Multi-Community Authentication",
       "status": "accepted",
-      "description": "Users need to belong to multiple communities with a single account. We needed an authentication system that supports: - Single sign-on across all communities - Different roles per community (admin…",
+      "description": "When you sign in, the app gives you a token, a signed digital pass that proves who you are. The record decided to put every community you belong to, and your role in each, inside that one token. One…",
       "filename": "ADR-010-jwt-multi-community-auth.md"
     },
     {
