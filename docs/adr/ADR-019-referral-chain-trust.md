@@ -5,7 +5,21 @@
 **Deciders**: Development Team
 **Related**: ADR-010 (JWT Multi-Community Auth), ADR-016 (Prestige Recognition)
 
-## Context
+## In plain words
+
+We decided that new members would be vouched for by existing members. A referral chain is the line of who invited whom. The record gives its reason: open platforms attract bad actors. It turns down ID checks, black-box risk scoring and treating everyone as a suspect.
+
+The record describes growth in waves. A founding group of 5 to 7 people invites 2 to 3 people each. To refer someone, you would need three months of membership, five finished exchanges and a prestige score above baseline. You could have no more than 2 to 3 active referrals. Prestige is the recognition for contribution that [ADR-016](ADR-016-prestige-based-recognition.md) describes. The record also describes shared risk. If the person you vouched for earns negative karma in their first six months, your karma would drop by 20 percent. Karma is the points you earn when your help is marked complete.
+
+What it means for you: if you invite someone, the record says you would stand behind them for six months. If you are invited, the record says your voucher stays private unless they choose to share it. Any member could flag a referral.
+
+Does it still hold? Only in part. The Status marks the first phase as implemented: invitation tracking and trust path integration. The record's implementation notes put shared reputation, the community veto and gradual privileges in a second phase, and referral analytics in a third. The record does not say those are built. [ADR-085](ADR-085-invited-arrival-and-edge-lifecycle.md), dated later, says an invitation bond records who introduced you and is provenance, not trust. It does not mention this record. [ADR-082](ADR-082-reputation-disclosure-boundary.md), also later, keeps exact karma visible only to its owner.
+
+## For builders
+
+> Trimmed in Sprint 149 for readability. Full earlier text: [ADR-019 at f32086f3](https://github.com/ravichavali/karmyq/blob/f32086f356330aef0b47aa94174efcb13e92f227/docs/adr/ADR-019-referral-chain-trust.md)
+
+### Context
 
 Open community platforms face the "bad actor" problem. Traditional solutions:
 - Centralized KYC/identity verification (privacy invasive, excludes marginalized)
@@ -14,11 +28,11 @@ Open community platforms face the "bad actor" problem. Traditional solutions:
 
 Karmyq's philosophy: **people are fundamentally good**. We need safeguards that protect vulnerable members without recreating surveillance systems.
 
-## Decision
+### Decision
 
 **Implement referral chain accountability where new members are vouched for by existing members.**
 
-### Referral Chain Model
+#### Referral Chain Model
 
 **Seed Group (Founders)**:
 - 5-7 trusted individuals who start the community
@@ -40,7 +54,7 @@ Wave 4: 40-189 people (2-3 invites each)
 - Must have prestige score above baseline
 - Limited to 2-3 active referrals at a time
 
-### Accountability Chain
+#### Accountability Chain
 
 **Vouching Commitment**:
 ```javascript
@@ -67,7 +81,7 @@ Wave 4: 40-189 people (2-3 invites each)
 - Reputational risk, not permanent penalty
 - Fades after 6-month accountability period
 
-### Protection Mechanisms
+#### Protection Mechanisms
 
 **Progressive Trust**:
 - New members start with limited privileges
@@ -86,7 +100,7 @@ Wave 4: 40-189 people (2-3 invites each)
 - Requires community review to restore
 - Prevents serial bad vouching
 
-### Privacy Considerations
+#### Privacy Considerations
 
 **What's Visible**:
 - That you were referred (not by whom, unless you choose to share)
@@ -98,9 +112,9 @@ Wave 4: 40-189 people (2-3 invites each)
 - Specific vouch statements (only to admins if needed)
 - Referral rejection reasons (only to voucher)
 
-## Consequences
+### Consequences
 
-### Positive
+#### Positive
 
 - **Natural Accountability**: Vouchers have skin in the game
 - **Quality Over Quantity**: Slower growth ensures cultural coherence
@@ -108,49 +122,49 @@ Wave 4: 40-189 people (2-3 invites each)
 - **Protects Vulnerable**: Bad actors less likely to gain access
 - **Community Ownership**: Members decide who joins
 
-### Negative
+#### Negative
 
 - **Slow Growth**: Limited to exponential waves, not viral
 - **Exclusion Risk**: May recreate homogeneous social networks
 - **Voucher Pressure**: Fear of reputation loss may prevent healthy invites
 - **Gaming Potential**: Coordinated bad actors could vouch for each other
 
-## Alternatives Considered
+### Alternatives Considered
 
-### Alternative 1: Open Registration
+#### Alternative 1: Open Registration
 
 - **Why rejected**: Vulnerable to bad actors; loses cultural coherence
 
-### Alternative 2: Admin-Only Approval
+#### Alternative 2: Admin-Only Approval
 
 - **Why rejected**: Centralized gatekeeping; doesn't scale; creates power imbalance
 
-### Alternative 3: Algorithmic Screening
+#### Alternative 3: Algorithmic Screening
 
 - **Why rejected**: Black box; discriminatory; violates "people are good" principle
 
-### Alternative 4: Paid Membership
+#### Alternative 4: Paid Membership
 
 - **Why rejected**: Excludes low-income; commercializes relationships
 
-## Implementation Notes
+### Implementation Notes
 
-### Phase 1: Basic Referrals (v9.0)
+#### Phase 1: Basic Referrals (v9.0)
 - Invitation code system
 - Track who invited whom
 - Display referral chain in profile
 
-### Phase 2: Accountability (v10.0)
+#### Phase 2: Accountability (v10.0)
 - Shared reputation during accountability period
 - Community veto process
 - Progressive trust for new members
 
-### Phase 3: Advanced Features (v11.0+)
+#### Phase 3: Advanced Features (v11.0+)
 - Referral analytics (diversity metrics)
 - Automated privilege escalation
 - Cross-community referral transfer
 
-### Database Schema
+#### Database Schema
 
 ```sql
 CREATE TABLE communities.referrals (
@@ -187,7 +201,7 @@ CREATE TABLE communities.invitation_codes (
 );
 ```
 
-### API Endpoints
+#### API Endpoints
 
 ```typescript
 // POST /communities/:id/referrals
@@ -211,7 +225,7 @@ CREATE TABLE communities.invitation_codes (
 }
 ```
 
-### UI Components
+#### UI Components
 
 **Referral Modal**:
 - Explain accountability commitment
@@ -223,11 +237,3 @@ CREATE TABLE communities.invitation_codes (
 - Tree diagram showing your referral network
 - Badges for successful referrals
 - Accountability period countdown
-
-## References
-
-- Six degrees of separation research
-- Social network theory (strong vs weak ties)
-- Dunbar's Number and referral chains
-- Vouching systems in mutual credit networks
-- Traditional apprenticeship models

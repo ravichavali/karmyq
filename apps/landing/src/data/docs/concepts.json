@@ -149,7 +149,7 @@
       "number": "019",
       "title": "ADR-019: Referral Chain Trust System",
       "status": "implemented",
-      "description": "Open community platforms face the \"bad actor\" problem. Traditional solutions: - Centralized KYC/identity verification (privacy invasive, excludes marginalized) - Algorithmic risk scoring (black box…",
+      "description": "We decided that new members would be vouched for by existing members. A referral chain is the line of who invited whom. The record gives its reason: open platforms attract bad actors. It turns down…",
       "filename": "ADR-019-referral-chain-trust.md"
     },
     {
@@ -165,7 +165,7 @@
       "number": "021",
       "title": "ADR-021: Configurable Trust Path Filtering & Adaptive Trust Preferences",
       "status": "accepted",
-      "description": "Karmyq's core value proposition is trust-based mutual aid through social graphs. As communities grow, users need control over how far out in their trust network they see requests and offers. Without…",
+      "description": "The record would let members choose how far out in their trust network they see requests and offers. A degree is one step along a chain of people. Someone you know directly is one degree away. The…",
       "filename": "ADR-021-trust-path-filtering.md"
     },
     {
@@ -253,7 +253,7 @@
       "number": "034",
       "title": "ADR-034: Multi-Layer Trust Path Computation",
       "status": "implemented",
-      "description": "When a user sees a request in the feed, we want to show them how they're connected to the requester. The challenge: not all users have completed exchanges yet. New members, recently joined…",
+      "description": "We decided to work out how you are connected to a person in three layers, and to show the strongest link found. A bond is a connection between two members. First comes a chain of people who…",
       "filename": "ADR-034-multi-layer-trust-computation.md"
     },
     {
