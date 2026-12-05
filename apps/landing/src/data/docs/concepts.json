@@ -317,7 +317,7 @@
       "number": "042",
       "title": "ADR-042: Provider Trust Score",
       "status": "implemented",
-      "description": "We decided that a service provider's trust score is a whole number from 0 to 100, built from three parts. Star ratings count for 60 percent, with one to five stars stretched onto 0 to 100…",
+      "description": "We decided that a service provider's trust score is a whole number from 0 to 100. Star ratings count for 60 percent, with one to five stars stretched onto 0 to 100. Completion rate, how many…",
       "filename": "ADR-042-provider-trust-score.md"
     },
     {

@@ -7,17 +7,18 @@
 
 ## In plain words
 
-We decided that a service provider's trust score is a whole number from 0 to 100, built from three parts. Star ratings count for 60 percent, with one to five stars stretched onto 0 to 100. Completion rate, how many accepted jobs get finished, counts for 30 percent. Response rate, how often a provider replies within 24 hours, counts for 10 percent. The record says response rate is not yet tracked, so it counts as 0. A new provider with no reviews and no finished jobs starts at 0.
+We decided that a service provider's trust score is a whole number from 0 to 100. Star ratings count for 60 percent, with one to five stars stretched onto 0 to 100. Completion rate, how many accepted jobs get finished, counts for 30 percent. Response rate, how often a provider replies within 24 hours, counts for 10 percent. The record says response rate is not yet tracked, so it counts as 0. A new provider with no reviews and no finished jobs starts at 0.
 
-Why it matters: the record says a provider who accepts jobs and does not finish them harms trust more than one with middling ratings. So completion counts for 30 percent. It allows one review per match per reviewer.
+Why it matters: the record says a provider who accepts jobs and does not finish them harms trust more than one with middling ratings. It allows one review per match per reviewer.
 
-What it means for you: if you hire a provider, the score is a quick signal. If you are a provider, a cancelled match lowers your completion rate.
+What it means for you: if you hire a provider, the score is a quick signal. If you are a provider, under the Sprint 139 amendment a cancelled match would lower your completion rate.
 
-Does it still hold? The record is marked Implemented. Its Sprint 139 amendment, dated 2026-11-09, changed the completion rate to finished jobs divided by finished plus cancelled ones. The original counted accepted jobs, so one finished job read 100 percent. It also adds a nightly 03:30 refresh, so a cancellation shows after the next successful run, with no guaranteed freshness bound during an outage. The amendment has no status of its own. Later records:
+Does it still hold? The record is marked Implemented. Its Sprint 139 amendment, dated 2026-11-09, has no status of its own. It decided that completion rate would be finished jobs divided by finished plus cancelled ones, and that a nightly 03:30 refresh would show a cancellation after the next successful run. Later records:
 
 - [ADR-043](ADR-043-three-score-model.md), marked Implemented, keeps this score separate from karma and personal trust.
-- [ADR-082](ADR-082-reputation-disclosure-boundary.md), marked Implemented, keeps provider ratings as an exception to hiding exact numbers. It does not withdraw this score.
-- [ADR-095](ADR-095-authenticated-provider-directory-and-reach-gated-standing.md), marked Accepted, would end open access to the provider directory and, per its table, this score's route. The record's "public" would then mean signed-in users.
+- [ADR-082](ADR-082-reputation-disclosure-boundary.md), marked Implemented, keeps opted-in public provider ratings as an exception to hiding exact numbers. It does not withdraw this score.
+- [ADR-095](ADR-095-authenticated-provider-directory-and-reach-gated-standing.md), marked Accepted, would end open access to the provider directory and, per its review note, this score's route. The record's "public" would then mean signed-in users.
+- [ADR-105](ADR-105-platform-admin-role.md), marked Implemented, lets only a platform admin, a separately granted role, recalculate all scores at once. [ADR-102](ADR-102-live-membership-authorization.md) records it was open to any community's admin.
 
 ## For builders
 
@@ -85,7 +86,7 @@ Score is recalculated on two events (and, since Sprint 139, by a nightly sweep �
 1. **Review submitted** — `POST /reputation/provider-reviews` calls `recalculateProviderTrustScore()` immediately after storing the review
 2. **Match completed** — `match_completed` event triggers `updateProviderCompletionRate()` in the reputation-service event subscriber, which updates `completion_rate` then calls `recalculateProviderTrustScore()`
 
-Both paths share the same `providerTrustService.ts` implementation to guarantee formula consistency.
+Both paths share the same `providerTrustService.ts` implementation to guarantee formula consistency. Simulation submits provider reviews after the requester marks a match done (`complete-match-workflow.ts`).
 
 #### Cold-start behavior
 A new provider with no reviews and no matches has `trust_score = 0`. As they complete matches (even with no reviews), `completion_rate` rises and the score reflects that — e.g. 100% completion with no reviews yields `0*0.6 + 100*0.3 + 0*0.1 = 30`. Once reviews arrive, avg_stars contributes the majority (60%) of the score.

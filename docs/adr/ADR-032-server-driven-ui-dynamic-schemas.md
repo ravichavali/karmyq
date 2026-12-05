@@ -16,9 +16,9 @@ Why it matters: the record says an admin could add a kind in under five minutes,
 
 What it means for you: a member would meet new request forms without updating the app.
 
-Does it still hold? The record's Status is Accepted: decided, not marked as in place. Its conclusion reports phases 1 and 2 (database, admin pages) deployed and phases 3 and 4 (mobile forms, validation) to do. Later records:
+Does it still hold? The record's Status is Accepted: decided, not marked as in place. Its conclusion reports phases 1 and 2 (database, admin pages) deployed and phases 3 and 4 (mobile forms; validation and A/B testing) to do. Later records:
 
-- [ADR-105](ADR-105-platform-admin-role.md), marked Implemented, changed who may edit the list of kinds. This record let a role on the sign-in token, or any community admin, manage it. ADR-105 limits the nine admin routes to a separately granted platform admin and removes the two Schema Manager links from community admins. The list stays shared by every community.
+- [ADR-105](ADR-105-platform-admin-role.md), marked Implemented, changed who may edit the list of kinds. This record let a role on the sign-in token, or any community admin, manage it. ADR-105 limits the nine admin routes to a separately granted platform admin and removes community admins' two links to the Schema Manager, the page where kinds are edited. The list stays shared by every community.
 - [ADR-102](ADR-102-live-membership-authorization.md), marked Implemented, made admin checks read current membership, not the token. It left the list open to an admin of any community until ADR-105.
 - [ADR-033](ADR-033-offer-fulfillment-workflow.md), marked Proposed, would add workflow steps to a form's definition and change nothing else here.
 
@@ -457,7 +457,7 @@ The record also lists editor components (schema, section and field editors, a li
 
 #### Success Criteria
 
-Phase 1 is a **SUCCESS** when the migration runs without errors on the demo server, the schema API returns database-driven schemas, the admin API works with auth, integration tests pass, and there is zero downtime (the code fallback works).
+Phase 1 is a **SUCCESS** when the migration runs without errors on the demo server, the schema API returns database-driven schemas, the admin API works with auth, integration tests pass, and there is zero downtime (the code fallback works). The record marks all five met.
 
 ---
 
@@ -475,7 +475,15 @@ Phase 1 is a **SUCCESS** when the migration runs without errors on the demo serv
 - [services/registry.json](../../services/registry.json) - Service registry (updated)
 - [Architecture](../ARCHITECTURE.md) - System architecture
 
-#---
+#### Implementation Files
+- Migration: `infrastructure/postgres/migrations/015_ui_schemas_dynamic.sql`
+- Service: `services/request-service/src/services/SchemaService.ts`
+- Admin Routes: `services/request-service/src/routes/admin-schemas.ts`
+- Admin Auth: `services/request-service/src/middleware/adminAuth.ts`
+- Seed Script: `scripts/seed-ui-schemas.ts`
+- Tests: `services/request-service/tests/tdd/*.test.ts`
+
+---
 
 ### Consequences
 
