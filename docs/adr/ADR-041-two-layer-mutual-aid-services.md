@@ -14,9 +14,25 @@
 >
 > Everything else in this ADR — the two-layer separation of karma and paid services — stands as written.
 
----
+## In plain words
 
-## Context
+The record decided that Karmyq would have two layers. Layer 1 is mutual aid, a gift economy. Members earn karma, points for giving and getting help, inside their communities. Layer 2 is professional services: people who work for pay, such as rickshaw operators, handypeople and tutors. Any signed-in user could create a provider profile. Layer 2 would involve no karma. Prices would be advisory, a free-text note, and Karmyq would never process payment or take a cut. Trust would come from star ratings and a completion record. [ADR-042](ADR-042-provider-trust-score.md) scores it, apart from mutual-aid trust. A community could switch provider listings on and set a minimum personal trust score. That score measures how much a community can rely on you as a neighbour.
+
+Why it matters: the record says mixing the layers would corrupt both. Karma would lose its gift meaning, and paid providers would be held to community access rules.
+
+What it means for you: you could find a provider without joining a community, or register as one yourself.
+
+Does it still hold? The record is marked Accepted and narrowed by [ADR-095](ADR-095-authenticated-provider-directory-and-reach-gated-standing.md), not superseded. Its Sprint 125 note says ADR-095 changes "publicly visible" to visible to any signed-in user. Self-registration is unchanged. Community standing gates a provider's reach, never their ability to register. ADR-095 is itself only Accepted. Other records:
+
+- [ADR-092](ADR-092-agpl-licensing-and-manifesto-audit.md), marked Implemented, records that the community listing settings shipped but were not enforced, and that open registration was deliberate.
+- [ADR-073](ADR-073-provider-community-linkup.md), marked Accepted, would list providers you share a community with first. The directory would stay open to browse.
+- [ADR-082](ADR-082-reputation-disclosure-boundary.md), marked Implemented, keeps public provider ratings as an exception to hiding exact numbers.
+
+## For builders
+
+> Trimmed in Sprint 149 for readability. Full earlier text: [ADR-041 at f32086f3](https://github.com/ravichavali/karmyq/blob/f32086f356330aef0b47aa94174efcb13e92f227/docs/adr/ADR-041-two-layer-mutual-aid-services.md)
+
+### Context
 
 Karmyq is a mutual aid platform built on a gift economy: karma, reciprocity, community scoping. But real neighborhoods also contain people who *do* provide services for pay — rickshaw operators, handypeople, tutors. These providers benefit from the same coordination infrastructure (matching, messaging, community context) without fitting the karma model.
 
@@ -24,17 +40,17 @@ The two systems don't conflict if kept clearly separate. Mixing them would corru
 
 ---
 
-## Decision
+### Decision
 
 Karmyq adopts a **two-layer model**:
 
-### Layer 1 — Mutual Aid (existing)
+#### Layer 1 — Mutual Aid (existing)
 - Karma-based, gift economy
 - Community-scoped (village model)
 - Trust via ADR-037 personal trust score
 - Request/match/feedback loop
 
-### Layer 2 — Professional Services (new)
+#### Layer 2 — Professional Services (new)
 - No karma earned or spent
 - Publicly visible (not community-gated) — a rickshaw stand serves the neighborhood, not one community
 - Trust via star ratings + completion record (ADR-042), separate from Layer 1 trust
@@ -44,26 +60,26 @@ Karmyq adopts a **two-layer model**:
 
 ---
 
-## Key Design Decisions
+### Key Design Decisions
 
-### Public visibility
+#### Public visibility
 Provider profiles are publicly visible without community membership. A neighborhood service provider shouldn't require someone to join a community to discover them.
 
-### No karma
+#### No karma
 Karmyq is coordination infrastructure for Layer 2, not a marketplace. Awarding karma for paid work would conflate gift giving with commercial exchange.
 
-### Advisory pricing
+#### Advisory pricing
 `pricing_notes` is free text ("~500/hr negotiable"). Karmyq never processes or validates pricing, never takes a cut.
 
-### Generic base + typed extensions
+#### Generic base + typed extensions
 `provider_profiles` stores generic fields (display_name, bio, service_type, pricing_notes). `provider_ride_details` is the Phase 1 extension for ride providers. Tradespeople and tutors get their own extension tables in Phase 2.
 
-### Self-registration
+#### Self-registration
 Any authenticated user can create a provider profile. Communities can gate visibility with `provider_services_enabled` and `provider_min_personal_trust_score`.
 
 ---
 
-## Database Tables
+### Database Tables
 
 ```sql
 requests.provider_profiles         -- Generic base (all service types)
@@ -74,7 +90,7 @@ reputation.provider_trust_scores   -- Computed cache (ADR-042 formula)
 
 ---
 
-## API Endpoints
+### API Endpoints
 
 | Service | Method | Path | Auth |
 |---------|--------|------|------|
@@ -89,7 +105,7 @@ reputation.provider_trust_scores   -- Computed cache (ADR-042 formula)
 
 ---
 
-## Consequences
+### Consequences
 
 **Positive**
 - Clear separation prevents karma inflation from commercial activity
@@ -102,7 +118,7 @@ reputation.provider_trust_scores   -- Computed cache (ADR-042 formula)
 
 ---
 
-## Phase 2 Notes
+### Phase 2 Notes
 
 - `provider_tradesperson_details` (tools, licenses, service area)
 - `provider_tutor_details` (subjects, level, format)

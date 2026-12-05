@@ -6,11 +6,29 @@
 **Implementer**: Claude Code (Claude 4.5)
 **Deciders**: Engineering Team
 
----
+## In plain words
 
-## Context
+The record decided that the forms for kinds of request would be stored in the database, not written in code. It says adding a kind, such as dog walking, took weeks: code changes to the server, the web app and the mobile app. Under the decision, an admin would build a form on an admin page, and both apps would draw it from the server. The record also plans A/B tests: different members see different versions of one form.
 
-### Problem Statement
+The five built-in kinds (ride, service, event, borrow and generic) would keep their checking rules in the application. New custom kinds would have theirs stored in the database. The record weighed three other designs.
+
+Why it matters: the record says an admin could add a kind in under five minutes, with no release.
+
+What it means for you: a member would meet new request forms without updating the app.
+
+Does it still hold? The record's Status is Accepted: decided, not marked as in place. Its conclusion reports phases 1 and 2 (database, admin pages) deployed and phases 3 and 4 (mobile forms, validation) to do. Later records:
+
+- [ADR-105](ADR-105-platform-admin-role.md), marked Implemented, changed who may edit the list of kinds. This record let a role on the sign-in token, or any community admin, manage it. ADR-105 limits the nine admin routes to a separately granted platform admin and removes the two Schema Manager links from community admins. The list stays shared by every community.
+- [ADR-102](ADR-102-live-membership-authorization.md), marked Implemented, made admin checks read current membership, not the token. It left the list open to an admin of any community until ADR-105.
+- [ADR-033](ADR-033-offer-fulfillment-workflow.md), marked Proposed, would add workflow steps to a form's definition and change nothing else here.
+
+## For builders
+
+> Trimmed in Sprint 149 for readability. Full earlier text: [ADR-032 at f32086f3](https://github.com/ravichavali/karmyq/blob/f32086f356330aef0b47aa94174efcb13e92f227/docs/adr/ADR-032-server-driven-ui-dynamic-schemas.md)
+
+### Context
+
+#### Problem Statement
 
 Currently, adding a new request type (e.g., "dog walking", "tutoring") requires:
 1. Backend Zod schema changes (code)
@@ -21,7 +39,7 @@ Currently, adding a new request type (e.g., "dog walking", "tutoring") requires:
 
 This process takes weeks and blocks rapid iteration.
 
-### Solution Overview
+#### Solution Overview
 
 Implement database-driven UI schemas with:
 - Admin UI for schema management (no code changes)
@@ -31,13 +49,13 @@ Implement database-driven UI schemas with:
 
 ---
 
-## Decision: Database-Driven Schema System
+### Decision: Database-Driven Schema System
 
 We decided to store UI schemas in PostgreSQL as JSONB documents, enabling server-driven forms without code deployments.
 
-### Alternatives Considered
+#### Alternatives Considered
 
-#### Alternative 1: Continue Code-Based Schemas (Status Quo)
+##### Alternative 1: Continue Code-Based Schemas (Status Quo)
 - **Approach**: Keep schemas in TypeScript code (`packages/shared/src/schemas/ui/`)
 - **Pros**:
   - Type safety (compile-time checking)
@@ -50,7 +68,7 @@ We decided to store UI schemas in PostgreSQL as JSONB documents, enabling server
   - Mobile app updates required for new types
   - Cannot A/B test form layouts
 
-#### Alternative 2: JSON Schema Validation (Fully Dynamic)
+##### Alternative 2: JSON Schema Validation (Fully Dynamic)
 - **Approach**: Store BOTH UI schemas AND validation rules as JSON Schema in database
 - **Pros**:
   - Complete flexibility - no code changes ever
@@ -62,7 +80,7 @@ We decided to store UI schemas in PostgreSQL as JSONB documents, enabling server
   - More complex (JSON Schema learning curve)
   - Performance overhead (runtime parsing)
 
-#### Alternative 3: Hybrid Approach (SELECTED) ✅
+##### Alternative 3: Hybrid Approach (SELECTED) ✅
 - **Approach**:
   - **UI schemas**: JSONB in PostgreSQL (database-driven)
   - **Validation**: Hybrid strategy
@@ -82,7 +100,7 @@ We decided to store UI schemas in PostgreSQL as JSONB documents, enabling server
   - Need custom types to use JSON Schema (less familiar)
   - Promotion workflow adds operational overhead
 
-#### Alternative 4: Microservice for Schema Management
+##### Alternative 4: Microservice for Schema Management
 - **Approach**: Separate schema-service to manage all schemas
 - **Pros**:
   - Clear separation of concerns
@@ -93,7 +111,7 @@ We decided to store UI schemas in PostgreSQL as JSONB documents, enabling server
   - More complex deployment
   - Increased operational overhead
 
-### Decision Rationale
+#### Decision Rationale
 
 **Selected**: Alternative 3 (Hybrid Approach)
 
@@ -128,57 +146,19 @@ We decided to store UI schemas in PostgreSQL as JSONB documents, enabling server
 
 ---
 
-## Architecture
+### Architecture
 
-### Database Schema
+#### Database Schema
 
-```sql
-CREATE TABLE requests.ui_schemas (
-  id UUID PRIMARY KEY,
-  type VARCHAR(50) UNIQUE NOT NULL,
-  version INTEGER NOT NULL DEFAULT 1,
-  label VARCHAR(100) NOT NULL,
-  icon VARCHAR(10) NOT NULL,
-  color VARCHAR(20) NOT NULL,
-  description TEXT NOT NULL,
-  sections JSONB NOT NULL DEFAULT '[]',
-  summary JSONB,
-  status VARCHAR(20) NOT NULL DEFAULT 'draft', -- draft, published, archived
-  variant VARCHAR(50), -- For A/B testing (control, variant_a, etc.)
-  rollout_percentage INTEGER DEFAULT 100, -- 0-100
-  created_by UUID REFERENCES auth.users(id),
-  updated_by UUID REFERENCES auth.users(id),
-  created_at TIMESTAMP DEFAULT NOW(),
-  updated_at TIMESTAMP DEFAULT NOW()
-);
+Three tables, defined in `infrastructure/postgres/migrations/015_ui_schemas_dynamic.sql`:
 
--- Version history for rollback
-CREATE TABLE requests.ui_schema_versions (
-  id UUID PRIMARY KEY,
-  schema_id UUID REFERENCES requests.ui_schemas(id) ON DELETE CASCADE,
-  version INTEGER NOT NULL,
-  schema_snapshot JSONB NOT NULL,
-  changed_by UUID REFERENCES auth.users(id),
-  change_description TEXT,
-  created_at TIMESTAMP DEFAULT NOW(),
-  UNIQUE (schema_id, version)
-);
+- `requests.ui_schemas`: one row per schema, holding its type, version, label, icon, color, description, sections and summary as JSONB, a status (draft, published or archived), a variant name for A/B testing, and a rollout percentage (0-100).
+- `requests.ui_schema_versions`: version history for rollback, one snapshot per (schema, version).
+- `requests.validation_rules`: the JSON Schema for a custom type, with its version, status, and an example valid and invalid payload.
 
--- Validation rules for custom types (JSON Schema)
-CREATE TABLE requests.validation_rules (
-  id UUID PRIMARY KEY,
-  type VARCHAR(50) REFERENCES requests.ui_schemas(type),
-  validation_schema JSONB NOT NULL,
-  version INTEGER NOT NULL DEFAULT 1,
-  status VARCHAR(20) NOT NULL DEFAULT 'active',
-  example_valid_payload JSONB,
-  example_invalid_payload JSONB
-);
-```
+#### API Endpoints
 
-### API Endpoints
-
-#### Public Schema API (No Auth)
+##### Public Schema API (No Auth)
 ```
 GET /schemas
   → List all published schemas (summary info)
@@ -190,7 +170,7 @@ GET /schemas/:type
   → Returns 304 If-None-Match matches
 ```
 
-#### Admin Schema API (Admin Role Required)
+##### Admin Schema API (Admin Role Required)
 ```
 POST /admin/schemas
   → Create new schema (status='draft')
@@ -228,9 +208,9 @@ POST /admin/schemas/:id/variants
   → Query: variant, label, sections, rollout_percentage
 ```
 
-### Validation Strategy
+#### Validation Strategy
 
-#### Built-in Types (Zod in Code)
+##### Built-in Types (Zod in Code)
 ```
 packages/shared/src/schemas/requests/
   ├── ride.ts (Zod schema)
@@ -243,7 +223,7 @@ Validation flow:
   Request → Type check → Zod schema → Pass/Fail
 ```
 
-#### Custom Types (JSON Schema in Database)
+##### Custom Types (JSON Schema in Database)
 ```
 requests.validation_rules table
   type: 'dogwalking'
@@ -260,7 +240,7 @@ Validation flow:
   Request → Type check → Get validation_rule → Ajv compile → Validate
 ```
 
-### Caching Strategy
+#### Caching Strategy
 
 **Three-layer cache (performance target: <50ms for cached requests)**
 
@@ -287,7 +267,7 @@ Request → Memory Cache? → Hit: return (1ms)
                                       → Miss: Query DB → Populate all caches → return (50-200ms)
 ```
 
-### A/B Testing
+#### A/B Testing
 
 **Deterministic variant selection** (same user always sees same variant):
 ```javascript
@@ -307,77 +287,32 @@ for (const variant of variants) {
 
 ---
 
-## Migration Strategy
+### Migration Strategy
 
-### Phase 1: Database & Backend (Weeks 1-2) ✅ COMPLETED
+#### Phase 1: Database & Backend (Weeks 1-2) ✅ COMPLETED
 
-**Files Created**:
-- `infrastructure/postgres/migrations/015_ui_schemas_dynamic.sql`
-  - 3 tables with triggers and constraints
-- `services/request-service/src/services/SchemaService.ts`
-  - Database-first loading with code fallback
-  - In-memory caching (1-hour TTL)
-  - A/B testing variant selection
-- `services/request-service/src/routes/admin-schemas.ts`
-  - Complete CRUD API for schema management
-  - Version history, rollback, variant support
-- `services/request-service/src/middleware/adminAuth.ts`
-  - JWT verification + admin role check
-- `services/request-service/src/routes/schemas.ts`
-  - Updated to read from database
-  - ETag support, 304 responses
-- `services/request-service/tests/tdd/` (4 test files, ~60 tests)
-  - `dynamic-schemas-api.test.ts`
-  - `admin-schemas-api.test.ts`
-  - `schema-caching.test.ts`
-  - `schema-fallback.test.ts`
-- `services/registry.json`
-  - Added 8 new admin endpoints
-- `scripts/seed-ui-schemas.ts`
-  - Migrates existing 5 schemas to database
-
-**Test Results**:
-- ✅ Public API: 8/8 passing (code fallback working)
-- ✅ Code Fallback: 8/8 passing (graceful degradation)
-- ⏸ Admin API: 0/11 passing (requires database - expected)
+**What Phase 1 built**: the migration (three tables with triggers and constraints); SchemaService (database-first loading with code fallback, in-memory caching with a 1-hour TTL, A/B variant selection); the admin CRUD routes with version history, rollback and variants; an admin-auth middleware (JWT verification plus an admin role check); the public schema routes reading from the database with ETag and 304 support; and a seed script that migrates the existing 5 schemas into the database. The record's test results: the public API and code fallback tests passed (8 of 8 each); the admin API tests needed a database.
 
 **Deployment Steps**:
-1. Run migration: `psql karmyq < infrastructure/postgres/migrations/015_ui_schemas_dynamic.sql`
-2. Seed schemas: `npx ts-node scripts/seed-ui-schemas.ts`
-3. Integration test: `npm run test:integration` (verify database-driven behavior)
-4. Deploy: `./scripts/deploy.sh` (includes migration in build)
+1. Run migration `015_ui_schemas_dynamic.sql`
+2. Seed schemas with `scripts/seed-ui-schemas.ts`
+3. Integration test (verify database-driven behavior)
+4. Deploy with `./scripts/deploy.sh` (includes the migration in the build)
 
-### Phase 2: Admin UI (Weeks 3-4) - COMPLETE ✅
+#### Phase 2: Admin UI (Weeks 3-4) - COMPLETE ✅
 
-**Frontend Pages to Create**:
+**Frontend pages**:
 - `/admin/schemas` - List all schemas with filters
 - `/admin/schemas/new` - Create new schema wizard
 - `/admin/schemas/[id]/edit` - Schema editor with drag-and-drop
 - `/admin/schemas/[id]/versions` - Version history viewer
 - `/admin/schemas/[id]/preview` - Live preview of form
 
-**Frontend Components**:
-- `SchemaEditor.tsx` - Main editor component
-- `SectionEditor.tsx` - Manage form sections
-- `FieldEditor.tsx` - Configure field properties
-- `LivePreview.tsx` - Preview using existing `DynamicForm`
-- `VersionTimeline.tsx` - Visual version history
-- `SchemaDiff.tsx` - Show before/after comparison
-- `ValidationEditor.tsx` - JSON Schema editor for custom types
+The record also lists editor components (schema, section and field editors, a live preview using the existing `DynamicForm`, a version timeline, a before/after diff, and a JSON Schema editor for custom types) and three dependencies: `dnd-kit` for reordering, `monaco-editor` for a JSON editor and `diff-viewer` for version comparison.
 
-**Dependencies to Install**:
-- `dnd-kit` - Drag and drop for reordering
-- `monaco-editor` - JSON editor for advanced users
-- `diff-viewer` - Visual diff for version comparison
+#### Phase 3: Mobile Dynamic Forms (Weeks 5-6) - TODO
 
-### Phase 3: Mobile Dynamic Forms (Weeks 5-6) - TODO
-
-**Mobile Components to Create**:
-- `DynamicForm.tsx` - Main form renderer (reuses logic from web)
-- `FieldRenderer.tsx` - Maps UIField types to React Native components
-- `TextField.tsx`, `SelectField.tsx`, `DateTimeField.tsx`, etc.
-- `LocationField.tsx` - Geocoding integration
-- `schemaCache.ts` - AsyncStorage caching for offline support
+**Mobile components planned**: a `DynamicForm` renderer (reusing the web logic), a `FieldRenderer` mapping UIField types to React Native components (text, select, date-time and other field components), a `LocationField` with geocoding, and `schemaCache` (AsyncStorage caching for offline support).
 
 **Implementation Priority**:
 1. Core field types (text, select, datetime, checkbox, number)
@@ -385,7 +320,7 @@ for (const variant of variants) {
 3. Location field with geocoding
 4. Offline caching
 
-### Phase 4: Validation & A/B Testing (Weeks 7-8) - TODO
+#### Phase 4: Validation & A/B Testing (Weeks 7-8) - TODO
 
 **Validation Implementation**:
 - Install `ajv` package
@@ -401,9 +336,9 @@ for (const variant of variants) {
 
 ---
 
-## Security Considerations
+### Security Considerations
 
-### Admin Access Control
+#### Admin Access Control
 
 1. **JWT Verification**:
    - Decode JWT token to verify user identity
@@ -424,7 +359,7 @@ for (const variant of variants) {
    - Version history tracks who made each change
    - Admin action logging (for compliance)
 
-### Database Security
+#### Database Security
 
 1. **Row-Level Security (RLS)**:
    - Not implemented for `requests.ui_schemas` (admin-only table)
@@ -443,9 +378,9 @@ for (const variant of variants) {
 
 ---
 
-## Performance Requirements
+### Performance Requirements
 
-### Targets
+#### Targets
 
 - **API Response Time**:
   - Cached requests: <50ms (P95)
@@ -462,7 +397,7 @@ for (const variant of variants) {
   - Offline cache: <10ms lookup
   - Schema download: <500ms
 
-### Monitoring
+#### Monitoring
 
 **Metrics to Track**:
 - Schema API latency (P50, P95, P99)
@@ -473,9 +408,9 @@ for (const variant of variants) {
 
 ---
 
-## Compliance & Privacy
+### Compliance & Privacy
 
-### Data Privacy
+#### Data Privacy
 
 1. **User Data**:
    - No personal information stored in schemas
@@ -487,7 +422,7 @@ for (const variant of variants) {
    - Version history (immutable, cannot delete)
    - IP logging (optional, for security audit)
 
-### GDPR Considerations
+#### GDPR Considerations
 
 1. **Right to Deletion**:
    - Archived schemas can be deleted after retention period
@@ -501,9 +436,9 @@ for (const variant of variants) {
 
 ---
 
-## Rollout Plan
+### Rollout Plan
 
-### Immediate (This Deployment)
+#### Immediate (This Deployment)
 
 1. Deploy database migration
 2. Deploy schema service changes
@@ -512,7 +447,7 @@ for (const variant of variants) {
 5. Integration testing against demo database
 6. Monitor for 24-48 hours
 
-### Post-Deployment (Next 1-2 weeks)
+#### Post-Deployment (Next 1-2 weeks)
 
 1. Create admin UI (Phase 2)
 2. Mobile dynamic forms (Phase 3)
@@ -520,44 +455,31 @@ for (const variant of variants) {
 4. A/B testing dashboard (Phase 4)
 5. Performance optimization based on production metrics
 
-### Success Criteria
+#### Success Criteria
 
-Phase 1 considered **SUCCESS** when:
-- ✅ Migration runs without errors on demo server
-- ✅ Schema API returns database-driven schemas
-- ✅ Admin API functional with auth
-- ✅ Integration tests pass
-- ✅ Zero downtime (code fallback works)
+Phase 1 is a **SUCCESS** when the migration runs without errors on the demo server, the schema API returns database-driven schemas, the admin API works with auth, integration tests pass, and there is zero downtime (the code fallback works).
 
 ---
 
-## References
+### References
 
-### Related ADRs
+#### Related ADRs
 - [ADR-001](ADR-001-postgresql-schemas.md) - PostgreSQL Schema Architecture
 - [ADR-004](ADR-004-microservices-event-driven.md) - Microservices + Event-Driven
 - [ADR-028](ADR-028-npm-workspace-docker-build.md) - NPM Workspace & Docker Build
 - [ADR-029](ADR-029-tdd-test-framework.md) - TDD Test Framework
 
-### Related Documentation
+#### Related Documentation
 - [CLAUDE.md](../CLAUDE.md) - Project guidelines
 - [services/request-service/CONTEXT.md](../../services/request-service/CONTEXT.md) - Request service docs (to be updated)
 - [services/registry.json](../../services/registry.json) - Service registry (updated)
 - [Architecture](../ARCHITECTURE.md) - System architecture
 
-### Implementation Files
-- Migration: `infrastructure/postgres/migrations/015_ui_schemas_dynamic.sql`
-- Service: `services/request-service/src/services/SchemaService.ts`
-- Admin Routes: `services/request-service/src/routes/admin-schemas.ts`
-- Admin Auth: `services/request-service/src/middleware/adminAuth.ts`
-- Seed Script: `scripts/seed-ui-schemas.ts`
-- Tests: `services/request-service/tests/tdd/*.test.ts`
+#---
 
----
+### Consequences
 
-## Consequences
-
-### Positive Impacts
+#### Positive Impacts
 
 - ✅ **Time-to-Market**: Reduced from weeks to hours for new request types
 - ✅ **Deployment Velocity**: UI schema changes no longer require deployment
@@ -565,7 +487,7 @@ Phase 1 considered **SUCCESS** when:
 - ✅ **Experimentation**: A/B testing enables rapid iteration
 - ✅ **Admin Empowerment**: Non-technical users can manage schemas
 
-### Risks & Mitigations
+#### Risks & Mitigations
 
 | Risk | Probability | Impact | Mitigation |
 |-------|------------|--------|------------|
@@ -576,7 +498,7 @@ Phase 1 considered **SUCCESS** when:
 | Mobile app shows old schema | Low | Medium | Schema caching with version check, TTL, background refresh |
 | JSON Schema complexity errors | Medium | Medium | Admin UI validation, examples, templates, documentation |
 
-### Costs
+#### Costs
 
 **Development Cost**:
 - Phase 1: 2 weeks (already complete)
@@ -593,40 +515,17 @@ Phase 1 considered **SUCCESS** when:
 
 ---
 
-## Future Considerations
+### Future Considerations
 
-### Potential Enhancements
+#### Potential Enhancements
 
-1. **Schema Marketplace**:
-   - Community-contributed schemas
-   - Rating and reviews
-   - Template library
-   - Import/export functionality
+1. **Schema Marketplace**: community-contributed schemas, rating and reviews, a template library, import/export.
+2. **AI-Powered Schema Generation**: natural language to schema ("Create a schema for tutoring requests"), auto-optimization based on usage data.
+3. **Visual Schema Builder**: a drag-and-drop canvas with real-time preview, a component library and a template gallery.
+4. **Advanced A/B Testing**: multi-variate testing, sequential testing (winner stays in control), Bayesian bandit algorithms, personalization based on user behavior.
+5. **Custom Field Types**: an extensible field type system with admin-defined components, a plugin architecture, and mobile and web renderers.
 
-2. **AI-Powered Schema Generation**:
-   - Natural language to schema
-   - "Create a schema for tutoring requests"
-   - Auto-optimization based on usage data
-
-3. **Visual Schema Builder**:
-   - Drag-and-drop canvas
-   - Real-time preview
-   - Component library
-   - Template gallery
-
-4. **Advanced A/B Testing**:
-   - Multi-variate testing
-   - Sequential testing (winner stays in control)
-   - Bayesian bandit algorithms
-   - Personalization based on user behavior
-
-5. **Custom Field Types**:
-   - Extensible field type system
-   - Admin-defined components
-   - Plugin architecture
-   - Mobile and web renderers
-
-### Deprecation Timeline
+#### Deprecation Timeline
 
 - Code-based schemas: **Immediate** after Phase 1 deployment
   - Kept for backward compatibility (fallback)
@@ -640,7 +539,7 @@ Phase 1 considered **SUCCESS** when:
 
 ---
 
-## Conclusion
+### Conclusion
 
 The hybrid database-driven schema system enables Karmyq to rapidly iterate on request types without deployment overhead, while maintaining type safety for core functionality through the built-in Zod validation path. The promotion workflow from custom to built-in provides a natural growth path for successful experiments, ensuring that the system can balance flexibility with long-term stability.
 

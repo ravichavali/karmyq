@@ -237,7 +237,7 @@
       "number": "032",
       "title": "ADR-032: Server-Driven UI - Database-Driven Request Type Schemas",
       "status": "accepted",
-      "description": "Currently, adding a new request type (e.g., \"dog walking\", \"tutoring\") requires: 1. Backend Zod schema changes (code) 2. UI schema changes (code) 3. Frontend form changes (Next.js) 4. Mobile app…",
+      "description": "The record decided that the forms for kinds of request would be stored in the database, not written in code. It says adding a kind, such as dog walking, took weeks: code changes to the server, the…",
       "filename": "ADR-032-server-driven-ui-dynamic-schemas.md"
     },
     {
@@ -309,7 +309,7 @@
       "number": "041",
       "title": "ADR-041: Two-Layer Mutual Aid + Professional Services",
       "status": "accepted",
-      "description": "Karmyq is a mutual aid platform built on a gift economy: karma, reciprocity, community scoping. But real neighborhoods also contain people who do provide services for pay — rickshaw operators…",
+      "description": "The record decided that Karmyq would have two layers. Layer 1 is mutual aid, a gift economy. Members earn karma, points for giving and getting help, inside their communities. Layer 2 is professional…",
       "filename": "ADR-041-two-layer-mutual-aid-services.md"
     },
     {
@@ -317,7 +317,7 @@
       "number": "042",
       "title": "ADR-042: Provider Trust Score",
       "status": "implemented",
-      "description": "Layer 2 providers (ADR-041) need a trust signal that is: - Visible to anyone considering hiring the provider - Based on direct service experience, not community relationships - Separate from ADR-037…",
+      "description": "We decided that a service provider's trust score is a whole number from 0 to 100, built from three parts. Star ratings count for 60 percent, with one to five stars stretched onto 0 to 100…",
       "filename": "ADR-042-provider-trust-score.md"
     },
     {
