@@ -4,7 +4,21 @@
 **Date**: 2026-10-01
 **Sprint**: 132 (number allocated by the maintainer)
 
-## Context
+## In plain words
+
+The record decided three things. First, your profile's skill tags are the one place skills are kept, and matching reads only from them. A list of known skills and synonyms recognizes common ones. Other phrases stay valid tags. Second, a person or a community can list things to share. Each item has one owner. A personal item stays private until its owner shares it with chosen communities. Third, a borrow ask can be aimed at one item's owner, a person or a community. Only the person asking and that owner, or that community's active admins, can see it. It stays off browse pages such as the feed.
+
+Why it matters: the record says a general request announces its title to active community members, so it could not keep a borrow ask private.
+
+What it means for you: you keep your skills in one place. Access to items and private asks follows your current membership. [ADR-102](ADR-102-live-membership-authorization.md) makes live checks the platform rule and changes nothing here. The catalog has no due dates or returns.
+
+Does it still hold? The record is marked Implemented. Two amendments inside it matter. The implementation amendment for the third part of the work sends private-ask notices through their own queue. A queue is a waiting line of jobs. The Completion delivery amendment, approved on 2026-10-05, gave each service its own completion queue after a finished private loan wrote no karma. Karma is the points for helping. Later records: [ADR-100](ADR-100-skill-visibility-and-endorsements.md), dated 2026-10-12, dropped the old skills table this record kept for rollback. It also retired the matched-requests route. [ADR-101](ADR-101-per-consumer-event-queues.md), dated 2026-10-15, leaves these queues as they are. Its Sprint 134 amendment removed the old shared-queue handlers this record kept for older queued jobs. We found no other later record that changes it.
+
+## For builders
+
+> Trimmed in Sprint 149 for readability. Full earlier text: [ADR-099 at f32086f3](https://github.com/ravichavali/karmyq/blob/f32086f356330aef0b47aa94174efcb13e92f227/docs/adr/ADR-099-inventories-and-directed-requests.md)
+
+### Context
 
 Members need to describe both skills they offer and things they can share. Before PR A,
 the profile's fixed skill picker and free-text tags were separate stores, and matching read
@@ -18,9 +32,9 @@ A general request cannot implement that privacy contract by itself: the existing
 notification and match-view caller-scoping holes (BUG-055 and BUG-057). BUG-056 remains a
 separate maintainer decision about ordinary request visibility.
 
-## Decision
+### Decision
 
-### One skill store
+#### One skill store
 
 `auth.user_tags`, filtered to `tag_type='skill'`, is authoritative. A new
 `auth.skill_vocabulary` table provides canonical slugs, display labels and synonyms.
@@ -42,7 +56,7 @@ Remove the fixed picker and its three `/users/:userId/skills` handlers. Retain t
 `auth.user_skills` table for image rollback; do not dual-write. A rolled-back image sees the
 legacy snapshot, not new tag edits. Removing the table is a later decision.
 
-### Inventory catalog (PR B)
+#### Inventory catalog (PR B)
 
 Use request-service with a new `inventory` schema, rather than another service. Each item has
 exactly one owner: a user or a community. Personal items are private until their owner shares
@@ -55,7 +69,7 @@ Other viewers see only available items through active community membership. A pe
 requires both the owner and viewer to remain active members of the shared community.
 Leaving withdraws access without deleting the share; rejoining restores it.
 
-### Directed borrowing (PR C)
+#### Directed borrowing (PR C)
 
 An item-specific borrow ask creates an ordinary help request with `is_directed=true`, a user
 or community target, and the item reference. The private audience is the requester plus the
@@ -79,7 +93,7 @@ match exists.
 Never publish `request_created` for a directed ask. Publish `directed_request_created` with
 recipients resolved from live ownership/membership; notify exactly those recipients.
 
-### Enforcement
+#### Enforcement
 
 All audience and write decisions query live membership. JWT claims are role hints, not
 authorization evidence. Do not rely on RLS: the generated schema does not force it, and an
@@ -90,7 +104,7 @@ the correct predicate or a justified non-listing classification, and prove the g
 an injected unguarded listing. Real database tests must prove both audience access and
 non-audience absence; notification and match tests also cover data outside help-request SQL.
 
-## Consequences
+### Consequences
 
 Members maintain skills once. Existing selections survive the transition, and arbitrary skills
 remain expressible. Vocabulary changes require migration/seed parity; a recognized label is
@@ -101,7 +115,7 @@ must preserve the shared predicates. Directed asks cannot appear on browse pages
 incoming inbox is necessary for recipients to act. Item possession does not yet influence the
 shared BorrowMatcher; inventory-aware matching is deferred.
 
-## Alternatives Considered
+### Alternatives Considered
 
 - **A separate inventory-service:** adds deployment and cross-service authorization work for a
   bounded catalog that already feeds requests.
@@ -110,11 +124,11 @@ shared BorrowMatcher; inventory-aware matching is deferred.
 - **Drop the legacy table immediately:** breaks image rollback against an already migrated schema.
 - **RLS alone:** does not protect against owner-role connections and cannot replace tested SQL scope.
 
-## Delivery Notes
+### Delivery Notes
 
 PR B implements the catalog through seven authenticated routes under `/requests/inventory`.
 The router mounts before the broad `/requests` routes, so `/:id` and admin middleware cannot
-capture inventory paths. A real-app route test protects that ordering. Reads apply one
+capture inventory paths. Reads apply one
 `itemAudienceSql`, composed from `itemManagerSql`, and writes apply the manager predicate.
 Non-audience item reads and writes return 404; visible-but-unmanageable writes return 403.
 Unavailable personal/community items remain visible only to owners/active admins respectively.
@@ -133,15 +147,14 @@ skill text, so an inner vocabulary join would hide valid legacy skills from the 
 The importer retains unmatched text with a null slug. Existing tags and legacy selections
 both use trim/lowercase/whitespace normalization and exact slug/label/synonym lookup before
 insertion, preserving canonical hints on the first run and keeping reruns idempotent. Exact
-raw tag uniqueness remains unchanged. Real PostgreSQL integration coverage exercises these
-cases, including known labels, synonyms, custom skills and existing exact collisions.
+raw tag uniqueness remains unchanged.
 
 PR A implements skills only. PR B and PR C will amend this record with their implementation
 evidence, including account-deletion and aggregate-count decisions. This ADR remains Accepted
 until PR C is deployed; catalog and directed-request behavior above is the approved design,
 not a claim that those later PRs have shipped.
 
-### PR C implementation amendment
+#### PR C implementation amendment
 
 Borrow creation locks the item and relevant live membership rows, validates the selected
 community's audience, and writes one directed borrow row and one attribution junction in a
@@ -191,7 +204,7 @@ not a general SQL authorization proof; ON semantics need exact reviewed exceptio
 tests remain authoritative. Execution notes carry
 the full file:line inventory.
 
-### Completion delivery amendment (maintainer-approved, 2026-10-05)
+#### Completion delivery amendment (maintainer-approved, 2026-10-05)
 
 Real PR C integration reproduced a preexisting event-delivery defect: notification, reputation
 and social-graph workers consumed the same Bull queue. Bull distributes jobs among workers;

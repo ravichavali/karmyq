@@ -5,11 +5,25 @@
 **Deciders**: Development Team
 **Related**: docs/guides/POLYMORPHIC_REQUESTS_GUIDE.md, V7_UI_ARCHITECTURE.md, services/request-service/CONTEXT.md
 
-## Context
+## In plain words
+
+The record decided that every kind of help request lives in one database table. The details that differ by kind go into one flexible field, stored as JSON (a plain-text data format). It names five kinds: ride, service, event, borrow and generic. A generic request is a free-form ask for help. Each kind has its own checking rules, applied by the application.
+
+Why it matters: the record says new kinds of request can be added without changing the database. All kinds share one application programming interface (API). They also share one set of sign-in and community checks, and one place to query. It accepts the costs. The database cannot check what is inside the flexible field. Queries on it can be slower. Changing its shape later needs a data migration, which rewrites stored data. It rejected separate tables per kind, one very wide table, a key-value table and a separate document database.
+
+What it means for you: members can ask for a ride, a service, an event, a borrowed item or general help. All five use the same kind of request. The record asks contributors to add a new kind by writing a schema, a form and a type name. It says no database migration is needed.
+
+Does it still hold? The record is marked Implemented, in version 9.0.0. [ADR-067](ADR-067-request-type-payload-vocabulary.md), marked Implemented and dated 2026-06-04, changed part of it without citing it. It keeps `request_type` as the five-value filter. It adds a second field, `payload_type`, worked out from the request's category, that decides how a request's details are drawn on the page. [ADR-030](ADR-030-community-configuration-system.md) (accepted) lists this record as related, and [ADR-033](ADR-033-offer-fulfillment-workflow.md) (proposed) says type-specific workflows would extend it. Neither changes it. We found no other later record that changes it.
+
+## For builders
+
+> Trimmed in Sprint 149 for readability. Full earlier text: [ADR-007 at f32086f3](https://github.com/ravichavali/karmyq/blob/f32086f356330aef0b47aa94174efcb13e92f227/docs/adr/ADR-007-polymorphic-request-system.md)
+
+### Context
 
 Users need to request different types of help: rides, services, events, borrowing items, and general assistance. We needed to decide how to model these different request types in the database and API.
 
-### Requirements
+#### Requirements
 
 - Support 5+ distinct request types with different fields
 - Add new request types without schema migrations
@@ -17,7 +31,7 @@ Users need to request different types of help: rides, services, events, borrowin
 - Consistent API across all types
 - Flexible enough for future expansion
 
-### Request Types Needed
+#### Request Types Needed
 
 1. **Ride** - Origin, destination, seats, time, preferences
 2. **Service** - Skills needed, location, duration, tools
@@ -25,11 +39,11 @@ Users need to request different types of help: rides, services, events, borrowin
 4. **Borrow** - Item, duration, return condition
 5. **Generic** - Free-form help request
 
-## Decision
+### Decision
 
 **We will use a single `help_requests` table with polymorphic type-specific data stored in a JSONB `payload` field.**
 
-### Schema Design
+#### Schema Design
 
 ```sql
 CREATE TABLE requests.help_requests (
@@ -48,7 +62,7 @@ CREATE TABLE requests.help_requests (
 );
 ```
 
-### Type-Specific Payloads
+#### Type-Specific Payloads
 
 **Ride Request:**
 ```json
@@ -82,7 +96,7 @@ CREATE TABLE requests.help_requests (
 }
 ```
 
-### Validation
+#### Validation
 
 Type-specific Zod schemas in `packages/shared/src/schemas/requests/`:
 ```typescript
@@ -96,7 +110,7 @@ export const RidePayloadSchema = z.object({
 });
 ```
 
-### API Usage
+#### API Usage
 
 ```typescript
 POST /requests
@@ -110,9 +124,9 @@ POST /requests
 }
 ```
 
-## Consequences
+### Consequences
 
-### Positive Consequences
+#### Positive Consequences
 
 - **Flexibility**: Add new request types without schema changes
 - **Consistent API**: All types use same endpoint structure
@@ -122,7 +136,7 @@ POST /requests
 - **Shared Logic**: Authentication, community isolation, status tracking unified
 - **JSONB Power**: Can query within payload: `payload->>'seats_needed' > 1`
 
-### Negative Consequences
+#### Negative Consequences
 
 - **Less Type Safety in DB**: JSONB can hold any JSON
 - **No Foreign Keys**: Can't reference JSONB fields from other tables
@@ -131,15 +145,15 @@ POST /requests
 - **Migration Harder**: Changing payload structure requires data migration
 - **ORM Limitations**: Some ORMs don't handle JSONB well
 
-### Neutral Consequences
+#### Neutral Consequences
 
 - **Documentation Critical**: Need clear payload schemas for each type
 - **Client-Side Types**: Frontend needs TypeScript interfaces for each type
 - **Testing More Complex**: Must test all request type variations
 
-## Alternatives Considered
+### Alternatives Considered
 
-### Alternative 1: Separate Tables Per Type
+#### Alternative 1: Separate Tables Per Type
 
 - **Description**: `ride_requests`, `service_requests`, `event_requests`, etc.
 - **Pros**:
@@ -155,7 +169,7 @@ POST /requests
   - N+1 queries for mixed feeds
 - **Why rejected**: Too rigid, doesn't scale with new types
 
-### Alternative 2: Single Table Inheritance (STI)
+#### Alternative 2: Single Table Inheritance (STI)
 
 - **Description**: One table with ALL possible columns (origin, destination, skills_needed, etc.)
 - **Pros**:
@@ -170,7 +184,7 @@ POST /requests
   - Poor indexing efficiency
 - **Why rejected**: Unmaintainable at scale
 
-### Alternative 3: EAV (Entity-Attribute-Value)
+#### Alternative 3: EAV (Entity-Attribute-Value)
 
 - **Description**: Separate `request_attributes` table with key-value pairs
 - **Pros**:
@@ -184,7 +198,7 @@ POST /requests
   - Debugging hell
 - **Why rejected**: EAV is an anti-pattern for good reason
 
-### Alternative 4: MongoDB (NoSQL)
+#### Alternative 4: MongoDB (NoSQL)
 
 - **Description**: Use MongoDB instead of PostgreSQL for requests
 - **Pros**:
@@ -199,17 +213,13 @@ POST /requests
   - Already using Postgres
 - **Why rejected**: PostgreSQL JSONB gives us 80% of benefits without new DB
 
-## Implementation Notes
+### Implementation Notes
 
-### Files Affected
+#### Files Affected
 
-- `infrastructure/postgres/init.sql` - Table definition
-- `packages/shared/src/schemas/requests/` - Validation schemas
-- `services/request-service/src/routes/requests.ts` - API endpoints
-- `apps/frontend/src/types/requests.ts` - TypeScript types
-- `apps/frontend/src/components/requests/` - Type-specific forms
+The record lists the table definition (`infrastructure/postgres/init.sql`), the validation schemas (`packages/shared/src/schemas/requests/`), the API endpoints (`services/request-service/src/routes/requests.ts`), the frontend types (`apps/frontend/src/types/requests.ts`) and the type-specific forms (`apps/frontend/src/components/requests/`).
 
-### Type Registry
+#### Type Registry
 
 Centralized registry of request types:
 ```typescript
@@ -225,16 +235,11 @@ export const REQUEST_TYPES = {
 export type RequestType = typeof REQUEST_TYPES[keyof typeof REQUEST_TYPES];
 ```
 
-### Payload Schemas
+#### Payload Schemas
 
-Each type has its own schema file:
-- `packages/shared/src/schemas/requests/ride.ts`
-- `packages/shared/src/schemas/requests/service.ts`
-- `packages/shared/src/schemas/requests/event.ts`
-- `packages/shared/src/schemas/requests/borrow.ts`
-- `packages/shared/src/schemas/requests/generic.ts`
+Each type has its own schema file in `packages/shared/src/schemas/requests/`: `ride.ts`, `service.ts`, `event.ts`, `borrow.ts` and `generic.ts`.
 
-### Frontend Type Guards
+#### Frontend Type Guards
 
 ```typescript
 export function isRideRequest(request: HelpRequest): request is RideRequest {
@@ -242,7 +247,7 @@ export function isRideRequest(request: HelpRequest): request is RideRequest {
 }
 ```
 
-### JSONB Indexing
+#### JSONB Indexing
 
 For performance on common queries:
 ```sql
@@ -250,7 +255,7 @@ CREATE INDEX idx_help_requests_payload_gin ON requests.help_requests USING GIN (
 CREATE INDEX idx_help_requests_type_status ON requests.help_requests(request_type, status);
 ```
 
-### Adding New Types
+#### Adding New Types
 
 1. Create schema in `packages/shared/src/schemas/requests/{type}.ts`
 2. Add to REQUEST_TYPES constant
@@ -258,9 +263,9 @@ CREATE INDEX idx_help_requests_type_status ON requests.help_requests(request_typ
 4. Update validation middleware
 5. **No database migration needed!**
 
-## Future Considerations
+### Future Considerations
 
-### Type Migration
+#### Type Migration
 
 If we ever need to split out a type:
 ```sql
@@ -277,7 +282,7 @@ WHERE request_type = 'ride';
 DELETE FROM requests.help_requests WHERE request_type = 'ride';
 ```
 
-### Computed Columns
+#### Computed Columns
 
 PostgreSQL generated columns for common queries:
 ```sql
@@ -286,82 +291,11 @@ ADD COLUMN origin_lat DOUBLE PRECISION
   GENERATED ALWAYS AS ((payload->'origin'->>'lat')::double precision) STORED;
 ```
 
-## Implementation Summary (v9.0.0 - February 2026)
+### Implementation Summary (v9.0.0 - February 2026)
 
-### What Was Built
+The record says the polymorphic request system was fully implemented in v9.0.0 with all 5 request types, a curated feed and user preferences. Phase 1 added the `request_type`, `payload` and `requirements` columns in `infrastructure/postgres/migrations/009_polymorphic_requests.sql`. The phase-by-phase build log, results, production SQL and lessons learned were cut in Sprint 149; the full text is at the commit linked above.
 
-The polymorphic request system was fully implemented in v9.0.0 with all 5 request types, curated feed, and user preferences. Implementation took 17 days from concept to production.
-
-**Phase 1: Core Polymorphic System (Days 1-5)**
-- ✅ Database migration (`009_polymorphic_requests.sql`) - Added `request_type`, `payload`, `requirements` columns
-- ✅ Zod discriminated union validation - Full type safety with runtime validation
-- ✅ Type-specific schemas - Generic, ride, service, event, borrow
-- ✅ Type guards - `isRideRequest()`, `isServiceRequest()`, etc.
-- ✅ Multi-community posting - Junction table for cross-community requests
-
-**Phase 2: UX Improvements (Days 6-8)**
-- ✅ Smart defaults - Default to generic type (2 clicks to post)
-- ✅ Progressive disclosure - Collapsible type selector
-- ✅ Curated feed endpoint - `/requests/curated` with match scores
-- ✅ Match score algorithm - Type-specific matchers with 0-100% scores
-- ✅ User preferences - Request type subscriptions + interest filtering
-- ✅ Preference persistence - `auth.user_request_preferences` table
-
-**Phase 3: Testing (Days 9-12)**
-- ✅ 69 unit tests - Curated feed algorithm validation
-- ✅ 40+ regression tests - Polymorphic lifecycle tests
-- ✅ 30+ integration tests - Preferences + curated feed
-- ✅ 25+ E2E tests - Complete user flows with Playwright
-
-**Phase 4: Documentation (Days 13-14)**
-- ✅ Updated CONTEXT.md to v9.0.0
-- ✅ Updated root CLAUDE.md and README.md
-- ✅ Updated this ADR with implementation details
-- ✅ Comprehensive API documentation with examples
-
-### Results Achieved
-
-**Performance Metrics:**
-- **95% noise reduction** in feed (100 requests → 5 highly relevant)
-  - Day 7: 85% reduction via skill-based matching
-  - Day 8: 67% additional reduction via preferences
-- **2 clicks** to create generic request (33% better than 3-click target)
-- **Match score transparency** - Users see why requests match (reasons + breakdown)
-
-**Code Quality:**
-- **200+ tests** covering all features
-- **Zero breaking changes** - Backward compatible with v8.0 generic requests
-- **Type-safe** - Zod + TypeScript ensure correctness
-- **Extensible** - Adding new types requires no schema changes
-
-### Production Usage (v9.0.0)
-
-**Database Schema:**
-```sql
-CREATE TYPE request_type_enum AS ENUM ('generic', 'ride', 'service', 'event', 'borrow');
-
-ALTER TABLE requests.help_requests
-  ADD COLUMN request_type request_type_enum NOT NULL DEFAULT 'generic',
-  ADD COLUMN payload JSONB,
-  ADD COLUMN requirements JSONB;
-
-CREATE INDEX idx_help_requests_type_status ON requests.help_requests(request_type, status);
-CREATE INDEX idx_help_requests_payload_gin ON requests.help_requests USING GIN (payload);
-```
-
-**API Endpoints:**
-- `POST /requests` - Create polymorphic request (accepts all 5 types)
-- `GET /requests/curated` - Intelligent feed with match scores
-- `GET /requests` - All requests (unchanged, backward compatible)
-
-**Frontend:**
-- Type selector with progressive disclosure
-- Curated feed toggle with match score slider
-- Match score badges (70%+ green, 50-69% blue, <50% yellow)
-- Match reason tooltips
-- Preferences page (`/settings/preferences`)
-
-### Validation Against Original Design
+#### Validation Against Original Design
 
 | Design Decision | Implementation Status | Notes |
 |-----------------|----------------------|-------|
@@ -373,26 +307,7 @@ CREATE INDEX idx_help_requests_payload_gin ON requests.help_requests USING GIN (
 | JSONB indexing | ✅ Implemented | GIN index on payload column |
 | Backward compatibility | ✅ Validated | All v8.0 generic requests work unchanged |
 
-### Lessons Learned
-
-**What Worked Well:**
-- JSONB flexibility allowed rapid iteration on payload structures
-- Zod discriminated unions provided excellent type safety
-- Type guards solved TypeScript narrowing challenges
-- Progressive disclosure UX dramatically reduced friction
-- Match score transparency increased user trust
-
-**Challenges Overcome:**
-- TypeScript type narrowing for discriminated unions (solved with type guards)
-- Jest import resolution for workspace packages (solved with relative paths)
-- Event matcher null safety (solved with proper validation)
-
-**Performance Observations:**
-- JSONB queries fast enough for production (< 10ms per request)
-- Match score calculation CPU-bound but efficient (~0.1ms per request)
-- Curated feed endpoint averages 50ms with 100 open requests
-
-### Future Enhancements
+#### Future Enhancements
 
 Based on v9.0 implementation:
 
@@ -402,15 +317,11 @@ Based on v9.0 implementation:
 4. **Image Upload** - Support images for borrow requests
 5. **Certification Verification** - Automated credential checks for service requests
 
-## References
+### References
 
 - **Implementation**: `services/request-service/CONTEXT.md` - Complete v9.0 documentation
 - **Schemas**: `packages/shared/src/schemas/requests/` - Zod validation schemas
 - **Matching**: `packages/shared/src/matching/` - Type-specific matchers
 - **API**: `services/request-service/src/routes/requests.ts` - REST endpoints
 - **Frontend**: `apps/frontend/src/pages/requests/` - UI components
-- **Tests**:
-  - `services/request-service/tests/unit/curated-feed.test.ts` - 69 unit tests
-  - `services/request-service/tests/integration/polymorphic-requests-lifecycle.test.ts` - 40+ integration tests
-  - `tests/e2e/tests/12-polymorphic-requests-ux.spec.ts` - 25+ E2E tests
 - **PostgreSQL JSONB**: https://www.postgresql.org/docs/current/datatype-json.html

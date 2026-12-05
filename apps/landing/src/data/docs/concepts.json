@@ -37,7 +37,7 @@
       "number": "005",
       "title": "ADR-005: Minimalist Dashboard Design",
       "status": "accepted",
-      "description": "The dashboard is the main entry point after login. We needed to decide what information and actions to show on the dashboard to create an effective, engaging user experience.",
+      "description": "The record chose a minimalist, action-focused dashboard. The dashboard is the first page after you sign in. The main area would hold three things. They are requests that match your skills, a quick…",
       "filename": "ADR-005-minimalist-dashboard.md"
     },
     {
@@ -53,7 +53,7 @@
       "number": "007",
       "title": "ADR-007: Polymorphic Request System (\"Everything App\")",
       "status": "implemented",
-      "description": "Users need to request different types of help: rides, services, events, borrowing items, and general assistance. We needed to decide how to model these different request types in the database and API.",
+      "description": "The record decided that every kind of help request lives in one database table. The details that differ by kind go into one flexible field, stored as JSON (a plain-text data format). It names five…",
       "filename": "ADR-007-polymorphic-request-system.md"
     },
     {
@@ -61,7 +61,7 @@
       "number": "008",
       "title": "ADR-008: 3-Column Dashboard Layout (V7)",
       "status": "superseded",
-      "description": "V7.0 introduced a complete UI overhaul focusing on information density and social engagement.",
+      "description": "The record described a three-column dashboard, called V7. The dashboard is the first page after you sign in. The left column showed your profile, karma, trust score and community picker. Karma is…",
       "filename": "ADR-008-three-column-dashboard.md"
     },
     {
@@ -773,7 +773,7 @@
       "number": "099",
       "title": "ADR-099: Inventories and Directed Requests",
       "status": "implemented",
-      "description": "Members need to describe both skills they offer and things they can share. Before PR A, the profile's fixed skill picker and free-text tags were separate stores, and matching read only the picker…",
+      "description": "The record decided three things. First, your profile's skill tags are the one place skills are kept, and matching reads only from them. A list of known skills and synonyms recognizes common ones…",
       "filename": "ADR-099-inventories-and-directed-requests.md"
     },
     {
@@ -781,7 +781,7 @@
       "number": "100",
       "title": "ADR-100: Skill Visibility and Endorsements",
       "status": "implemented",
-      "description": "Sprint 132 established skill tags as the single skill store. Caller-owned profile tags serve the editor and feed matching; members also need to find someone with a skill in their community. A…",
+      "description": "The record decided that your skills are shared by default with people who currently share an active community with you. You can turn that off in your settings, and you can always see your own…",
       "filename": "ADR-100-skill-visibility-and-endorsements.md"
     },
     {
