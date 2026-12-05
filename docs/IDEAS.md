@@ -1464,3 +1464,20 @@ Use one description pipeline for ADRs, guides, services and concepts instead of 
 The CI `build-landing` display step selects tests by regex (`regression/(landing-production-css|sprint-149-adr-plain-display)`), so a renamed file silently stops running. `test -f` both paths, or assert the suite count. (Sprint 149 final review M-3.)
 
 ---
+
+## [2026-12-05] architecture — Post-quantum TLS (near-term, small)
+
+Keep the server-readable model for normal chat (TLS in transit + encryption at rest), so moderation, search and notification previews keep working. The PQ path for that model is short: enable hybrid X25519+ML-KEM-768 key exchange wherever TLS terminates (needs OpenSSL >= 3.5 or a CDN/proxy that offers it), and use AES-256 for data at rest (symmetric crypto is already effectively quantum-resistant). No E2EE needed for this. UNVERIFIED: what currently terminates TLS in deploy, and whether Karmyq encrypts at rest today; audit both first.
+
+---
+
+## [2026-12-05] architecture — Emergency offline mesh over BLE + LoRa (future sprint)
+
+An opt-in "Emergency mode" that keeps communities talking when the internet and cell networks are down. Store-and-forward mesh (the Briar/Meshtastic model): phones find each other over BLE, swap message IDs, exchange the missing messages, relay them with TTL/hop limit/dedup ID, and sync to the server once connectivity returns.
+
+- **Scope v1:** offline copy of the community member list + public keys; three message types: "I need help", "I can help", "I'm safe" (with location if shared).
+- **LoRa bridge:** pair the app over BLE with community-owned Meshtastic radios (`@meshtastic/js` BLE API). Handhelds: Heltec V3/T114 ($20-35), LilyGO T-Beam/T-Echo, SenseCAP T1000-E (~$40). Backbone: solar rooftop repeaters on RAK WisBlock ($100-200). Licence-free ISM bands (915 MHz US / 868 MHz EU). ~200-byte payloads, ~1 kbps, EU duty-cycle caps. Compare MeshCore as an alternative firmware.
+- **Why E2EE here (and only here):** relays are other people's phones and radios, so hop-by-hop encryption would let every relay read messages. Mesh messages get encrypted with a community group key (members can read, outside relays can't) and signed by the sender. Synced to the server afterwards, so community moderation applies after the fact; the moderation gap is only the offline window.
+- **Constraints:** ML-KEM-768 public keys are ~1.2 KB vs a ~512-byte BLE packet, so exchange keys while online or by QR code and send only session-encrypted data over BLE/LoRa. Expo needs native modules and a dev build (no Expo Go). iOS limits: BLE background advertising is restricted, no hotspot creation, no phone-to-phone NFC. Rotate BLE temporary IDs for privacy; relay only messages signed by keys from your own communities, plus rate limits. Use a vetted protocol (Bridgefy's 2020 crypto flaws are the warning). If full E2EE is ever wanted: libsignal (PQ built in, but AGPL) vs MLS/RFC 9420 via OpenMLS or mls-rs (permissive licences). Needs an ADR (number maintainer-allocated).
+
+---
