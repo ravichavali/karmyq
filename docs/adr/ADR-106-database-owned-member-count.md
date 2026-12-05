@@ -16,7 +16,21 @@ passed 14/14 jobs. The deploy log records `20261119-community-member-count-trigg
 `COMMIT` (one migration) and all nine service health checks passing on 2026-11-23. This record uses
 the existing deploy log; no new demo database read or write was performed.
 
-## Context
+## In plain words
+
+We decided that the database owns the number of members a community shows. A trigger, a database rule that runs by itself whenever member records change, is the only writer of that number. A second rule ignores every other write to it. Why: the record says five code paths in two services adjusted the count by hand, and staff approval never counted at all. Two earlier recounts did not stop the drift. People see this count. The community page shows how many neighbours there are and how much room is left, and Join is disabled when the community is full.
+
+The record also decided that capacity is re-checked after each admission is written. If the community is full, the member write and the count roll back together. Operators repair counts only through one recount function.
+
+What it means for you: the count follows the real number of active members, and a full community refuses a new member.
+
+Does it still hold? The record is marked Implemented (Sprint 144, deployed 2026-11-23). It kept one consent exception that it calls decision 10: an admin could add any user directly, with no action from that person. Its Sprint 147 amendment is Accepted and not marked in place. The record accepted retiring that exception, so the admin add would answer with an error. People would then enter only through their own action: a join, an approved join request, an accepted invitation, or the duplicate-create join of [ADR-062](ADR-062-community-identity-idempotent-creation.md). [ADR-102](ADR-102-live-membership-authorization.md), dated earlier, says access decisions read current membership. This record leaves that unchanged.
+
+## For builders
+
+> Trimmed in Sprint 149 for readability. Full earlier text: [ADR-106 at f32086f3](https://github.com/ravichavali/karmyq/blob/f32086f356330aef0b47aa94174efcb13e92f227/docs/adr/ADR-106-database-owned-member-count.md)
+
+### Context
 
 `communities.communities.current_members` is a cache of the number of active `communities.members` rows. People see
 it: the community hero shows "N neighbours · room for M more" and disables Join when the community is full. Join
@@ -38,11 +52,11 @@ Capacity was not atomic either. Join read the count outside the transaction that
 concurrent joins could both pass, and approval ignored capacity entirely. Community-service's CONTEXT claimed that
 capacity "cannot be bypassed in code (database constraint)". No such constraint existed.
 
-## Decision
+### Decision
 
 **The database owns the column. Application code never writes it.**
 
-### 1. A sync trigger is the only writer
+#### 1. A sync trigger is the only writer
 
 `communities.sync_current_members()` runs on `communities.members`:
 
@@ -60,7 +74,7 @@ the order it scans them: for example a user deletion cascading through `members_
 running concurrently can deadlock, and PostgreSQL then aborts one of them. No product path issues such a statement.
 The only multi-community member deletion is the simulation's curated reset, and it runs as one transaction.
 
-### 2. A column guard ignores every other write
+#### 2. A column guard ignores every other write
 
 `communities.guard_current_members()` is a `BEFORE INSERT OR UPDATE OF current_members` trigger on
 `communities.communities`:
@@ -73,14 +87,13 @@ the services (`:225`), and a failed image build (`:208-219`) or a rollback leave
 trigger installed. Without the guard, an old join would do the trigger's `+1` and its own `+1`. With it, every old
 `±1` is a no-op and the count stays exact whichever binaries are running.
 
-### 3. Flag discipline
+#### 3. Flag discipline
 
 The sync function and the recount function set `karmyq.member_count_sync` to `'on'` only around their own
 `UPDATE`, and restore the prior value before returning. Leaving it on would let a later application write in the
-same transaction (old join code's `+1` after its member INSERT) through the guard. A real-database test proves that
-write is ignored.
+same transaction (old join code's `+1` after its member INSERT) through the guard.
 
-### 4. Recount, and the only repair path
+#### 4. Recount, and the only repair path
 
 `communities.recount_current_members(p_community_id uuid DEFAULT NULL)` takes `SHARE ROW EXCLUSIVE` on
 `communities.members`, which fences member writers for the rest of the caller's transaction. It then sets every
@@ -88,7 +101,7 @@ drifted count, or the named community's count, to its active-row count, and retu
 The migration runs it once. This is the third repair and the one authorized demo write; a rerun changes no row.
 Operators repair only through this function. A direct `UPDATE` of the column is ignored by the guard.
 
-### 5. Capacity is re-checked after the write
+#### 5. Capacity is re-checked after the write
 
 `services/community-service/src/database/memberCapacity.ts` exports `assertWithinCapacity(q, communityId)`. Every
 admitting path runs it **after** its member write, on the same `withTransaction` client:
@@ -105,7 +118,7 @@ READ COMMITTED the second one re-reads the first one's committed count. Lock ord
 community row everywhere. The pre-write "is it full?" read stays as a friendly early refusal; the post-check is
 authoritative.
 
-### The migration
+#### The migration
 
 `infrastructure/postgres/migrations/20261119-community-member-count-trigger.sql` has no top-level
 `BEGIN`/`COMMIT`/`LOCK`, because the two appliers disagree on transaction wrapping. The functions are top-level
@@ -115,7 +128,7 @@ takes `ACCESS EXCLUSIVE` on members, then communities, up front. Taking the weak
 for `ROW EXCLUSIVE` (found by the migration-validator review). A busy table fails the migration, and the deploy
 rolls back, instead of stalling it.
 
-## Alternatives rejected
+### Alternatives rejected
 
 - **Fix each writer in the application.** That was tried twice (Sprints 86 and 97). Five writers in two services,
   plus every future one and every old binary, would each have to stay correct.
@@ -128,7 +141,7 @@ rolls back, instead of stalling it.
 - **A CHECK constraint** (`current_members <= max_members`). It does not keep the count true, it fails fusion, and
   a drifted count would turn into errors on unrelated writes.
 
-## Consequences
+### Consequences
 
 - **Fixtures cannot set counts.** A test that needs a count, or a full community, creates the active rows or lowers
   `max_members`. The one deliberate corruption (the Sprint 134 L2 health test, which proves that health metrics read
@@ -155,13 +168,13 @@ rolls back, instead of stalling it.
   arithmetic on the column out of `services/*/src`, `apps/*/src` and `packages/*/src`. With the guard such arithmetic
   would already be a no-op, so the gate is hygiene: it stops dead code from misleading the next reader.
 
-## The rule
+### The rule
 
 **Never write `communities.communities.current_members`.** Insert, update or delete `communities.members` rows; the
 database counts them. Read the count for display and for the early refusal, and run `assertWithinCapacity` after any
 write that admits someone.
 
-## Amendment (Sprint 147, 2026-12-01): decision 10 retired — staff direct-add is gone (BUG-107)
+### Amendment (Sprint 147, 2026-12-01): decision 10 retired — staff direct-add is gone (BUG-107)
 
 **Status**: Accepted · **Decision**: maintainer, 2026-12-01: "retire direct-add with 410; migrate fixtures and
 race coverage to supported admission paths"
@@ -181,8 +194,6 @@ publishes no event. A missing or non-UUID caller is 401. People now enter only t
 write are: join to `active` (including a `left` rejoin), staff PUT approve, the duplicate-create join and
 invitation acceptance. The trigger, the column guard, the recount function and the lock order are unchanged.
 
-The unused web-client wrapper and the dormant shared API-client method for the route are removed. The test
-fixtures now enroll people by real invitation acceptance (`tests/fixtures/index.ts` `CommunityFactory.addMember`).
-The Sprint 145 last-slot races drop the staff-add pair. Each remaining supported pair now runs both winner orders
-deterministically (`tests/helpers/admissionOrder.ts`). The original decision text above stays as the historical
-record.
+The test fixtures now enroll people by real invitation acceptance (`tests/fixtures/index.ts`
+`CommunityFactory.addMember`), and the Sprint 145 last-slot races drop the staff-add pair. The original decision text
+above stays as the historical record.

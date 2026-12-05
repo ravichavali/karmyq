@@ -381,7 +381,7 @@
       "number": "050",
       "title": "ADR-050: Group Communities as a Distinct Community Type",
       "status": "implemented",
-      "description": "Karmyq communities have historically been uniform: all are mutual aid networks coordinating help requests. As the platform grows, users want to coordinate recurring shared activities — sports…",
+      "description": "We decided that communities come in two kinds. Until now, every community was a mutual aid network that coordinated help requests. The record adds a second kind, a group community, for recurring…",
       "filename": "ADR-050-group-communities.md"
     },
     {
@@ -477,7 +477,7 @@
       "number": "062",
       "title": "ADR-062: Community Identity & Idempotent Creation",
       "status": "implemented",
-      "description": "The demo database accumulated 707 communities across only ~23 distinct names (697 duplicates; \"PDX Service Providers Network\" appeared 78 times). 3,047 memberships and 1,410 request-links were…",
+      "description": "We decided that a community is identified by its name and its location, ignoring capital letters and extra spaces. Two active communities cannot share both. Why: the record says the demo database…",
       "filename": "ADR-062-community-identity-idempotent-creation.md"
     },
     {
@@ -829,7 +829,7 @@
       "number": "106",
       "title": "ADR-106: Database-Owned Community Member Count",
       "status": "implemented",
-      "description": "communities.communities.current_members is a cache of the number of active communities.members rows. People see it: the community hero shows \"N neighbours · room for M more\" and disables Join when…",
+      "description": "We decided that the database owns the number of members a community shows. A trigger, a database rule that runs by itself whenever member records change, is the only writer of that number. A second…",
       "filename": "ADR-106-database-owned-member-count.md"
     },
     {
