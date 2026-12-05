@@ -6,13 +6,13 @@
 
 ## In plain words
 
-The record decided what an error reply from our application programming interface (API) looks like. It has a success flag set to false, a human-readable message and a plain-text error code. It may also carry optional details and the usual timestamp and request ID. The error field must never hold an object. The record says a web page that showed that field directly crashed when it held an object. So it fixed the shared helper functions and the shared middleware that sent the old object shape.
+The record decided what an error reply from our application programming interface (API) looks like. It has a success flag set to false, a human-readable message and a plain-text error code. It may also carry optional details and the usual timestamp and request ID. The error field must never hold an object. The record says this stops a page from crashing when it shows the error field directly. The web app had already been guarded against that in Sprint 93. The record says Sprint 94 changed the shared helper functions to send the new shape. It says the same of the shared middleware, which is shared code that runs before a route.
 
-The record is clear about its limit. It does not claim that every direct route in every service sends the new shape. Those routes were not swept in Sprint 94. It lists known drift: some routes leave out the error code, and the cleanup service has its own object-shaped replies. Mobile error handling was put off. The web app still reads the old shape for a while.
+The record is clear about its limit. It does not claim that every route that writes its own reply, in every service, sends the new shape. It says those routes were not checked and changed one by one in Sprint 94. It lists known gaps: some of those routes leave out the error code, and the cleanup service has its own object-shaped replies. Mobile error-read tolerance is put off. The record says the web app reads both shapes during a compatibility window.
 
-What it means for you: members should see clearer error messages where shared helpers send them. Contributors should use the shared helpers, and move direct routes over when they touch them.
+What it means for you: the record asks contributors to use the shared helpers. It also asks them to move routes that write their own replies over when they touch them.
 
-Does it still hold? The record is marked Accepted, so we do not say it is in place. It replaced the error part of [ADR-006](ADR-006-standardized-api-response.md), which still sets the success shape. We found no later record that swept the direct routes or changed this boundary. [ADR-076](ADR-076-founding-circle-intake.md) and [ADR-082](ADR-082-reputation-disclosure-boundary.md) use it. ADR-095, ADR-098 and ADR-103 list it as related. We found that none of them changes it.
+Does it still hold? The record is marked Accepted, so we do not say it is in place. It supersedes the error part of [ADR-006](ADR-006-standardized-api-response.md), which still sets the success shape. We found no later record that swept the direct routes or changed this boundary. [ADR-076](ADR-076-founding-circle-intake.md) and [ADR-082](ADR-082-reputation-disclosure-boundary.md) use it. ADR-095, ADR-098 and ADR-103 list it as related. We found that none of them changes it.
 
 ## For builders
 

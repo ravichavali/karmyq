@@ -45,7 +45,7 @@
       "number": "006",
       "title": "ADR-006: Standardized API Response Format",
       "status": "accepted",
-      "description": "The record decided that every backend service would answer in one shared shape, built with shared helper functions. A successful answer has a success flag, the data and a small block of extra…",
+      "description": "The record decided that every backend service would answer in one shared shape, called an envelope, built with shared helper functions. A successful answer has a success flag, the data and a small…",
       "filename": "ADR-006-standardized-api-response.md"
     },
     {

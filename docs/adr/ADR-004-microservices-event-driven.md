@@ -11,9 +11,9 @@ The record decided to build Karmyq as separate services, each owning one job. Wh
 
 It accepted the costs: more services to run and watch, harder tracing across services, and answers that become consistent a little later. It rejected one big application, services calling each other with no queue, a dedicated message broker, and serverless functions.
 
-What it means for you: members see no change from this record alone. Contributors get the pattern. Each service owns its domain, and side effects travel as events.
+What it means for you: members see no change from this record alone. The record asks contributors to give each service its own domain, and to pass follow-up work, such as sending a notification, as events.
 
-Does it still hold? The record is marked Accepted, so we do not say it is in place. Two later records, both marked Implemented, changed it without citing it. [ADR-071](ADR-071-service-consolidation-feed-service.md), dated 2026-06-07, removed the feed service and serves the feed from the request service. [ADR-101](ADR-101-per-consumer-event-queues.md), dated 2026-10-15, replaced the one shared queue with one queue for each service that handles events. The service list and ports below are the record's own, as of 2025-12-29. We found no other later record that changes it.
+Does it still hold? The record is marked Accepted, so we do not say it is in place. Later records, all marked Implemented, changed parts of it, and none of their decision texts cites it. [ADR-071](ADR-071-service-consolidation-feed-service.md), dated 2026-06-07, removed the feed service and serves the feed from the request service. Before the queue change, [ADR-099](ADR-099-inventories-and-directed-requests.md) (2026-10-01) and [ADR-100](ADR-100-skill-visibility-and-endorsements.md) (2026-10-12) moved completed-exchange and endorsement events onto their own queues. [ADR-101](ADR-101-per-consumer-event-queues.md), dated 2026-10-15, replaced the one shared queue with one queue for each service that handles events. The service list and ports below are the record's own, as of 2025-12-29. We found no other later record that changes it.
 
 ## For builders
 
@@ -144,7 +144,7 @@ Reputation Service:
 
 #### Files Affected
 
-One directory per service under `services/` (the list is in `services/registry.json`). Docker Compose for all services: `infrastructure/docker/docker-compose.yml`.
+One directory per service under `services/`, one for each service listed above. Docker Compose for all services: `infrastructure/docker/docker-compose.yml`.
 
 #### Shared Code
 

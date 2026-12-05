@@ -7,11 +7,11 @@
 
 ## In plain words
 
-The record decided to keep all of Karmyq's code in one repository, called a monorepo, and to use a build tool named Turborepo. The repository holds the web app, the mobile app, the services and one shared package of common code. Turborepo rebuilds only what changed, runs builds in parallel and skips work it has already done. The record says one repository lets a change to shared code and every place that uses it land together. It also says refactoring is easier and every service uses the same shared code. It accepted a larger repository, a longer first download, a learning curve and more merge conflicts. It rejected a separate repository for each service, Lerna and Nx.
+The record decided to keep all of Karmyq's code in one repository, called a monorepo, and to use a build tool named Turborepo. The repository holds the web app, the mobile app, the services and one shared package of common code. Turborepo rebuilds only what changed, runs builds in parallel and skips work it has already done. The record says one repository lets a change to shared code and every place that uses it land together. It also says refactoring is easier and every service uses the same shared code. It accepted a larger repository, a longer first download, a learning curve and more merge conflicts. It rejected a separate repository for each service and two other monorepo tools, Lerna and Nx.
 
-What it means for you: contributors work in one place and import shared code from one package. Members see no change from this record.
+What it means for you: the record asks contributors to work in one place and import shared code from one package. Members see no change from this record.
 
-Does it still hold? The record is marked Accepted, so we do not say it is in place. [ADR-023](ADR-023-infrastructure-standardization.md) lists it as related. [ADR-028](ADR-028-npm-workspace-docker-build.md), dated 2026-01-30 and also Accepted, covers how the shared package is built into Docker images. We read both and found that neither changes the one-repository decision. We found no later record that changes it.
+Does it still hold? The record is marked Accepted, so we do not say it is in place. [ADR-023](ADR-023-infrastructure-standardization.md), dated 2026-01-09, lists it as related and does not change it. [ADR-028](ADR-028-npm-workspace-docker-build.md), dated 2026-01-30 and also Accepted, makes the shared code a package that is compiled before services use it, so Docker builds work. It leaves the one-repository and Turborepo choices in place. We found no other later record that changes it.
 
 ## For builders
 

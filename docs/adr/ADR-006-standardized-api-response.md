@@ -7,11 +7,11 @@
 
 ## In plain words
 
-The record decided that every backend service would answer in one shared shape, built with shared helper functions. A successful answer has a success flag, the data and a small block of extra details. The details hold a timestamp and a request ID. Lists come wrapped in an object with a count, and a single item comes back as it is. The web app unwraps this shape for you. The record says this means no service-specific code in the web app, predictable errors and easier tracing. It rejected no standard, GraphQL, the JSend format and no envelope at all. It accepted extra bytes, a migration effort and a rigid structure.
+The record decided that every backend service would answer in one shared shape, called an envelope, built with shared helper functions. A successful answer has a success flag, the data and a small block of tracking information. That block holds a timestamp and a request ID. Lists come wrapped in an object with a count, and a single item comes back as it is. The record says the web app would unwrap this shape automatically. It says this means no service-specific code in the web app, predictable errors and easier tracing. It rejected four options. They were no standard at all, GraphQL (where the client picks the data), JSend (an existing standard) and no envelope. It accepted extra bytes, a migration effort and a rigid structure.
 
-What it means for you: contributors use the shared helpers. Members see no change from this record.
+What it means for you: the record asks contributors to use the shared helpers. Members see no change from this record.
 
-Does it still hold? The record is marked Accepted, so we do not say it is in place. Its own migration list showed only some services converted when it was written. A later record changed one part of it. [ADR-074](ADR-074-canonical-error-response-contract.md), also Accepted and dated 2026-06-11, replaced the error shape. When written, ADR-006 used an error object holding a code and a message. ADR-074 puts the message at the top level and makes the error a plain code. The record's own note says the success shape stays as ADR-006 set it. ADR-074 says its change is enforced only for shared helpers and shared middleware. We found no other later record that changes it.
+Does it still hold? The record is marked Accepted, so we do not say it is in place. Its own migration list showed only some services converted when it was written. A later record changed one part of it. [ADR-074](ADR-074-canonical-error-response-contract.md), also Accepted and dated 2026-06-11, replaced the error shape. When written, ADR-006 used an error object holding a code and a message. ADR-074 puts the message at the top level and makes the error a plain code. The record's own note says the success shape stays as ADR-006 set it. ADR-074 says its change is enforced only for shared helpers and shared middleware, which is shared code that runs before a route does. We found no other later record that changes it.
 
 ## For builders
 
@@ -170,7 +170,7 @@ response.success = true
 
 #### Files Affected
 
-Helpers: `packages/shared/src/utils/response.ts`. Interceptor: `apps/frontend/src/lib/api.ts`. Every service route in `services/*/src/routes/*.ts` was updated; an example is `services/community-service/src/routes/communities.ts`.
+Helpers: `packages/shared/src/utils/response.ts`. Interceptor: `apps/frontend/src/lib/api.ts`. Service routes: `services/*/src/routes/*.ts` (example: `services/community-service/src/routes/communities.ts`).
 
 #### Migration Status
 

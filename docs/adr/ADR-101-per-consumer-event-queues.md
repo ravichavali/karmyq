@@ -11,11 +11,11 @@
 
 We decided that every event goes through one routing table, and each service that handles events gets its own queue. A queue is a waiting line of jobs. Before this, the record says, several services shared one queue, which [ADR-004](ADR-004-microservices-event-driven.md) had set up. A worker took any waiting job, even one it could not handle, and that job then failed. In one test, 15 of 60 new-request events were lost for good.
 
-Under the rule, every event name is sorted exactly once. One service handles it, it travels on its own dedicated route, or nobody handles it. Events nobody handles are no longer queued. An event that needs two or more services gets its own dispatch step. A service refuses to start unless its handlers match its routed events exactly. A test gate fails any publish that skips the table.
+Under the rule, every event name is sorted exactly once. One service handles it, it has a separate queue of its own outside the table, or nobody handles it. Events nobody handles are no longer queued. An event that needs two or more services gets that separate queue. One job hands a copy to each service's queue. A service refuses to start unless its handlers match its routed events exactly. A test gate fails any publish in service code that skips the table.
 
-What it means for you: the record says routed events are no longer lost to the wrong service. Members' notifications are not dropped that way. Contributors must add every new event to the table, or the gate fails.
+What it means for you: the record says routed events are no longer lost to the wrong service. Contributors must add every new event to the table, or the gate fails.
 
-Does it still hold? The record is marked Implemented and was amended in Sprint 134, on 2026-10-22. The amendment, not the original decision, removed the old shared-queue handlers. It also made the notification service the only routed consumer. Reputation stopped being one and keeps its own dedicated queues. The record names [ADR-099](ADR-099-inventories-and-directed-requests.md) and [ADR-100](ADR-100-skill-visibility-and-endorsements.md) as related. It ties them to the completion, directed-notification and endorsement queues, and it leaves those queues as they are. We found no other later record that changes it.
+Does it still hold? The record is marked Implemented and was amended in Sprint 134, on 2026-10-22. The amendment, not the original decision, removed the old shared-queue handlers. It also made the notification service the only service the table routes events to. Reputation stopped being one and keeps its own separate queues. The record names [ADR-099](ADR-099-inventories-and-directed-requests.md) and [ADR-100](ADR-100-skill-visibility-and-endorsements.md) as related. It ties them to the completion, directed-notification and endorsement queues, and it leaves those queues as they are. We found no other later record that changes it.
 
 ## For builders
 
@@ -168,7 +168,7 @@ template literal in `services/*/src` code that starts with `karmyq-events` (foun
 comments do not count); on a `consumerQueueName(c)` or `startConsumerQueue(c, …)` call outside `c`'s own service;
 and on `register(...)` calls, merged across a service's files, that differ from the service's routes (`[]` for a
 service that is not in `EVENT_CONSUMERS`, so a dropped consumer's handlers cannot go unchecked). Each rule has
-negative fixtures.
+negative fixtures. The BUG-060 integration test keeps only its mechanism half.
 
 **After deploy.** The 2026-10-20 drain check predates the removal, so a job added to either queue in between
 would have no worker afterwards. Nothing in the source can add one (the gate forbids the names, and
