@@ -71,6 +71,12 @@ Columns:
 | ADR-100 | 1589 → 1856 | 294 | none missing | R10: approved after round 2 (f06d32ff, 02a6b2e6) | 56f233ee, f06d32ff, 02a6b2e6 |
 | ADR-005 | 898 → 1215 | 296 | none missing | R10: approved after round 2 (f06d32ff, 02a6b2e6) | cd5b7195, f06d32ff, 02a6b2e6 |
 | ADR-008 | 184 → 427 | 223 | none missing | R10: approved after round 2 (f06d32ff, 02a6b2e6) | cd5b7195, f06d32ff, 02a6b2e6 |
+| ADR-019 | 929 → 1188 | 272 | none missing | R10: pending | 84624394 |
+| ADR-021 | 1482 → 1556 | 276 | none missing | R10: pending | 84624394 |
+| ADR-034 | 681 → 996 | 295 | none missing | R10: pending | 84624394 |
+| ADR-050 | 196 → 447 | 231 | none missing | R10: pending | 1d3ad9b8 |
+| ADR-062 | 1079 → 1338 | 249 | none missing | R10: pending | 1d3ad9b8 |
+| ADR-106 | 1774 → 2018 | 257 | none missing | R10: pending | 1d3ad9b8 |
 
 Notes:
 
@@ -313,3 +319,52 @@ Notes:
   stale sentences were confirmed. ADR-103 is amended once the deploy is confirmed (the reviewer did not check it).
   In the index, ADR-007's status needs correcting and ADR-102's amendment status needs clarifying. ADR-003's short
   title is minor.
+- PR B Task 5 (B3a), group 5a, ADR-019: trimmed only the References list (generic research topics). The SQL schema, API
+  sketch and UI notes stay: no migration holds the referral tables (searched `infrastructure/postgres/migrations` for
+  `referral_flags`, `invitation_codes`, `communities.referrals`: none), so there is no pointer to replace them with. The
+  plain words describe the Status exactly (Phase 1, invitation tracking and trust path integration, implemented); Phase 2
+  and Phase 3 are stated only as what the implementation notes list, with no "planned" or "live" claim. Later records
+  named: ADR-085 (provenance, not trust; `ADR-085:66-72`; it does not cite ADR-019) and ADR-082 (karma visible only to its
+  owner). Subject search done (`vouch`, `referral`, `invitation_codes`): ADR-100's vouching is about skills, so it is not
+  named. Mismatch: `docs/adr/README.md:86` lists ADR-019 as "Proposed" while its Status line says Implemented (Phase 1);
+  not fixed. Possible tension, not fixed: the record's privacy list says a voucher stays private, while ADR-085 shows an
+  invited member who invited them (`ADR-085:49-51`); neither cites the other. Readability: one 27-word sentence, split.
+- PR B Task 5 (B3a), group 5a, ADR-021: trimmed the two "Files Affected" lists and the Pros/Cons lists under each
+  rejected alternative (Description and Why Rejected stay, so every alternative keeps its reason), and two code pointers in
+  References. The Phase 1 and Phase 2 SQL stays (no migration holds it: searched for `default_trust_path_filter`,
+  `interaction_outcomes`, `trust_comfort`). Plain words use conditional wording throughout (Accepted). Named: ADR-022
+  (Lever 2 feed preferences, 1-6 degrees, default 3: `ADR-022:105-120`; calls ADR-021 valuable at scale: `:266`, `:527`),
+  ADR-031 (Phase 4 backend complete with a degrees preference: `ADR-031:396-404`), ADR-077 and ADR-085 (how paths are
+  built; neither cites ADR-021). The plain words never call a record "later" because of R-20: the `**Date**` line
+  (2025-01-01) is a likely source error, logged and not fixed. Subject search: `trust path`, `filter`, `degree`,
+  `social_distances`. Readability: no findings.
+- PR B Task 5 (B3a), group 5a, ADR-034: no trim beyond demoting headings (small record; every section kept, including
+  Implementation and the three rejected alternatives). Plain words describe Implemented and name ADR-085 decision 4
+  (`ADR-085:88-96`: layer 1 now walks live trust edges between active members instead of completed matches; platform-wide
+  topology and the shared-community and invitation-chain fallbacks kept, reworded), ADR-077 (platform-wide topology, kept),
+  ADR-082 (numeric path strength stays internal: `ADR-082:99-100`) and ADR-100 (clears a pair's cached paths when an
+  endorsement changes their edge: `ADR-100:80-85`). The Related line cites ADR-019, ADR-020 and ADR-021, none changed.
+  Readability: one 27-word sentence, split.
+- PR B Task 5 (B3a), group 5a, ADR-050: no trim beyond demoting headings (196-word record). The plain words say the
+  Sprint 49 deferral is the record's and give no outcome. ADR-068 (Implemented, 2026-06-06) keeps a group-only Activities
+  tab (`ADR-068:30,38`) and leaves the decision alone. Subject search (`community_type`, `activities`, `mutual_aid`,
+  `group communit`) found no other record. Readability: no findings.
+- PR B Task 5 (B3a), group 5a, ADR-062: the decision 3 SQL block is replaced by a pointer to
+  `infrastructure/postgres/migrations/20260530-community-dedup.sql` (confirmed it creates
+  `idx_communities_identity_active` at line 258; decision 1 and the partial-index sentence keep the expression and the
+  `status = 'active'` condition). The Sprint 145 deploy line lost its squash SHA, CI run link, job count and health list
+  (kept: v11.118.0, 2026-11-24, PR #342, "needed no migration"). The six decisions, the amendment outcomes and errors, and
+  the Related line (ADR-001 link unchanged, ruling R-15) are kept. Plain words credit the amendment for the join rules,
+  attribute its deploy to the record, name ADR-106 (database trigger owns the count; Sprint 147 amendment, Accepted, still
+  lists the duplicate-create join) and ADR-102 (live membership; does not mention these joins: searched `join`, `062`,
+  `106` in it). Subject search: `current_members`, `max_members`, `COMMUNITY_FULL`, `join-if-exists`, `idempotent`.
+  Readability: no findings.
+- PR B Task 5 (B3a), group 5a, ADR-106: trimmed one test-evidence sentence in decision 3 ("A real-database test proves that
+  write is ignored"; the flag-restore guarantee stays) and the web-client wrapper and race-ordering sentences at the end
+  of the Sprint 147 amendment (the fixture-enrolment statement and the "historical record" sentence stay). Kept verbatim:
+  every "decision 10" string, "(D7)", "Decision 5's list", the amendment heading and its Status line, the metadata block
+  and deployment evidence, the lock order, the 10 s lock timeout and "a busy table fails the migration". No item 10 added
+  (R-16); the plain words say "a consent exception that it calls decision 10". The amendment is described as Accepted and
+  not marked in place. Mismatch: Sprint 147 shipped (v11.120.0, archive `.claude/handoff/archive/2026-12-02-sprint-147-admission-consent-SHIPPED-v11.120.0.md`)
+  while the amendment Status still reads Accepted (same as ADR-102's Sprint 147 amendment); not fixed. ADR-102 is dated earlier
+  and is described as unchanged. Readability: no findings.
