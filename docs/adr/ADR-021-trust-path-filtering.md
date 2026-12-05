@@ -7,17 +7,17 @@
 
 ## In plain words
 
-The record would let members choose how far out in their trust network they see requests and offers. A degree is one step along a chain of people. Someone you know directly is one degree away.
+The record would let members choose how far out in their trust network they see requests and offers. A degree is one step along a chain of people, so someone you know directly is one degree away.
 
-The first phase, called immediate, would use a set limit that does not adapt. A community admin would set a default of 1 to 6 degrees; new communities would start at 3. Each member could set a personal limit of 1 to 6 instead. The feed would hide requests beyond it.
+The first phase, called immediate, would use a set limit that does not adapt. A community admin would set a default of 1 to 6 degrees; new communities would start at 3. Each member could set a personal limit of 1 to 6 instead, and the feed would hide requests beyond it.
 
-The second phase, future and after launch, would adapt the limit. After 5 successful exchanges the app would suggest widening it by one degree. After 2 negative experiences, narrowing it. Nudges would be monthly at most, with opt-out.
+The second phase, future and after launch, would adapt the limit. After 5 successful exchanges the app would suggest widening it by one degree. After 2 negative experiences, narrowing it. Nudges would be optional, monthly at most.
 
-Why: large communities are noisy, and distant strangers can feel unsafe. It rejected four other designs, such as one 3-degree cutoff with no member choice.
+Why: large communities are noisy, and distant strangers can feel unsafe. It rejected four other designs, such as a 3-degree cutoff for all.
 
-What it means for you: if built, you would decide how far out you see. An admin would only set the starting point. [ADR-102](ADR-102-live-membership-authorization.md) makes admin checks read current membership. The default's rule is unchanged.
+What it means for you: if built, you would decide how far out you see. An admin would only set the start. [ADR-102](ADR-102-live-membership-authorization.md) makes admin checks read current membership. The default's rule is unchanged.
 
-Does it still hold? The record is Accepted: decided, not marked as in place. [ADR-022](ADR-022-multi-tier-feed-architecture.md) and [ADR-031](ADR-031-unified-trust-scored-feed.md), both Accepted, apply a degree limit only to requests from beyond your communities, which always show. ADR-031, which marks its backend built, also lets a request's author cap its reach. [ADR-030](ADR-030-community-configuration-system.md), Accepted, adds a community setting for the most steps a path may take: default 3, from 1 to 5. [ADR-047](ADR-047-community-evolution-engine.md), Implemented, lets it drift one step after three cycles agree; evolution is on by default. Neither says it is this admin default. [ADR-077](ADR-077-trust-path-platform-topology.md) and [ADR-085](ADR-085-invited-arrival-and-edge-lifecycle.md) decided that paths are built across the platform from current connections between active members, which sets what a degree counts.
+Does it still hold? The record is Accepted: decided, not marked as in place. [ADR-022](ADR-022-multi-tier-feed-architecture.md) and [ADR-031](ADR-031-unified-trust-scored-feed.md), both Accepted, apply a degree limit only to requests from beyond your communities, which always show. ADR-031, which marks its backend built, also lets a request's author cap its reach. [ADR-030](ADR-030-community-configuration-system.md), Accepted, adds a community setting for the most steps a path may take: default 3, from 1 to 5. [ADR-047](ADR-047-community-evolution-engine.md), Implemented, lets it drift one step after three cycles agree; evolution is on by default. Neither says it is the admin default. [ADR-077](ADR-077-trust-path-platform-topology.md) and [ADR-085](ADR-085-invited-arrival-and-edge-lifecycle.md) decided that paths are built across the platform from current connections between active members, which sets what a degree counts.
 
 ## For builders
 

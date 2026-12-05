@@ -7,13 +7,13 @@
 
 ## In plain words
 
-We decided that new members would be vouched for by existing members. A referral chain is the line of who invited whom. The record turns down ID checks, black-box risk scoring and treating everyone as a suspect.
+We decided that new members would be vouched for by existing members. A referral chain is the line of who invited whom. It turns down ID checks, black-box scoring and treating everyone as a suspect.
 
 The record describes growth in waves from a founding group of 5 to 7 people. To refer someone, you would need three months of membership, five finished exchanges and a prestige score above baseline ([ADR-016](ADR-016-prestige-based-recognition.md) describes prestige). You could have at most 2 to 3 active referrals. If the person you vouched for earns negative karma in their first six months, your karma would drop by 20 percent. Karma is the points you earn when your help is marked complete.
 
 What it means for you: if you invite someone, you would stand behind them for six months. If you are invited, your voucher stays private unless they share it. Any member could flag a referral. A flagged referral would need 3 existing members to vouch, and the community could reject it by majority vote.
 
-Does it still hold? In part. The Status marks the first phase as implemented: invitation tracking and trust path integration. A trust path is the chain of people that shows how two members are connected. The notes put shared reputation, the community veto and gradual privileges in a second phase. They put referral analytics, automated privilege escalation and cross-community referral transfer in a third. It does not say they are built.
+Does it still hold? In part. The Status marks the first phase as implemented: invitation tracking and trust path integration. A trust path shows how two members are connected. The notes put shared reputation, the community veto and gradual privileges in a second phase. They put referral analytics, automated privilege escalation and cross-community referral transfer in a third. It does not say they are built.
 
 [ADR-085](ADR-085-invited-arrival-and-edge-lifecycle.md), dated later, changed how an invitation counts: it says an invitation is provenance, not trust. It kept the invitation chain in connection paths. [ADR-082](ADR-082-reputation-disclosure-boundary.md) keeps exact karma visible only to its owner. [ADR-102](ADR-102-live-membership-authorization.md)'s Accepted Sprint 147 amendment would let any current active member create an invitation code. It does not mention the three-month or five-exchange requirement.
 
