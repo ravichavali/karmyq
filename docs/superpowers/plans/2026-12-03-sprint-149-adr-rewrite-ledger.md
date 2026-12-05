@@ -71,12 +71,12 @@ Columns:
 | ADR-100 | 1589 → 1856 | 294 | none missing | R10: approved after round 2 (f06d32ff, 02a6b2e6) | 56f233ee, f06d32ff, 02a6b2e6 |
 | ADR-005 | 898 → 1215 | 296 | none missing | R10: approved after round 2 (f06d32ff, 02a6b2e6) | cd5b7195, f06d32ff, 02a6b2e6 |
 | ADR-008 | 184 → 427 | 223 | none missing | R10: approved after round 2 (f06d32ff, 02a6b2e6) | cd5b7195, f06d32ff, 02a6b2e6 |
-| ADR-019 | 929 → 1188 | 272 | none missing | R10: pending | 84624394 |
-| ADR-021 | 1482 → 1556 | 276 | none missing | R10: pending | 84624394 |
-| ADR-034 | 681 → 996 | 295 | none missing | R10: pending | 84624394 |
-| ADR-050 | 196 → 447 | 231 | none missing | R10: pending | 1d3ad9b8 |
-| ADR-062 | 1079 → 1338 | 249 | none missing | R10: pending | 1d3ad9b8 |
-| ADR-106 | 1774 → 2018 | 257 | none missing | R10: pending | 1d3ad9b8 |
+| ADR-019 | 929 → 1248 | 299 | none missing | R10: pending (fix round 1 applied) | 84624394, 0b8434b2 |
+| ADR-021 | 1482 → 1609 | 298 | none missing | R10: pending (fix round 1 applied) | 84624394, 0b8434b2 |
+| ADR-034 | 681 → 991 | 290 | none missing | R10: pending (fix round 1 applied) | 84624394, 0b8434b2 |
+| ADR-050 | 196 → 488 | 272 | none missing | R10: pending (fix round 1 applied) | 1d3ad9b8, 0b8434b2 |
+| ADR-062 | 1079 → 1358 | 269 | none missing | R10: pending (fix round 1 applied) | 1d3ad9b8, 0b8434b2 |
+| ADR-106 | 1774 → 2037 | 274 | none missing | R10: pending (fix round 1 applied) | 1d3ad9b8, 0b8434b2 |
 
 Notes:
 
@@ -368,3 +368,34 @@ Notes:
   not marked in place. Mismatch: Sprint 147 shipped (v11.120.0, archive `.claude/handoff/archive/2026-12-02-sprint-147-admission-consent-SHIPPED-v11.120.0.md`)
   while the amendment Status still reads Accepted (same as ADR-102's Sprint 147 amendment); not fixed. ADR-102 is dated earlier
   and is described as unchanged. Readability: no findings.
+- PR B Task 5 (B3a), group 5a, fix round 1 (commit 0b8434b2), ADR-019: plain words now say ADR-085 changed how an
+  invitation counts (provenance, not trust; `ADR-085:66-72`) and kept the invitation chain in connection paths
+  (`ADR-085:93-94`); ADR-082 named with what it leaves alone; ADR-102's Accepted Sprint 147 amendment (`ADR-102:130-150`,
+  `:148`) named conditionally (any current active member could create a code; no mention of the three-month or
+  five-exchange rule); "trust path" defined; veto thresholds (3 vouchers, majority vote) kept; all three Phase 3 items
+  listed; References section restored.
+- PR B Task 5 (B3a), group 5a, fix round 1, ADR-021: plain words rewritten: ADR-022 and ADR-031 apply a degree limit only
+  to requests from beyond the member's communities (`ADR-022:110`; `ADR-031:404`, author cap); ADR-030 (`ADR-030:78`,
+  default 3, 1 to 5) and ADR-047 (`ADR-047:41,46,53`, drift after three cycles, evolution on by default) named without
+  claiming the same setting; ADR-077 and ADR-085 effect on what a degree counts stated; ADR-102 named for the admin
+  default; "fixed limit" reworded. Restored the reasons that appeared nowhere else: Alt 2 "No flexibility for small vs.
+  large communities" and "Blocks naturally open helpers"; Alt 3 "Requires massive data set to train" and "Removes user
+  agency"; Alt 4 "Urban density creates same overwhelm problem". Pros and the other Cons stay cut because each
+  repeats a "Why Rejected" line or the Context (Alt 1 cons: feed overwhelm, unsafe, no control; Alt 2: one-size-fits-all;
+  Alt 3: black box, privacy nightmare; Alt 4: misses remote help, no trust/safety).
+- PR B Task 5 (B3a), group 5a, fix round 1, ADR-034: ADR-054 added (`ADR-054:92`, bond weights replace karma sums),
+  ADR-077 stated as scoping path strength and karma to one community (`ADR-077:43-57`) with topology still platform-wide;
+  bond defined with ADR-054's four kinds (help, endorsement, thanks, shared events). Plain words 290.
+- PR B Task 5 (B3a), group 5a, fix round 1, ADR-050: "Until now" became "When the record was written"; audience "members
+  of a group community" (`ADR-068:38`); karma and trust score defined (karma from ADR-054's wording; trust score from
+  ADR-037's plain words).
+- PR B Task 5 (B3a), group 5a, fix round 1, ADR-062: "spaces at either end"; repair sentence now says the duplicate
+  communities were deleted after moving members and requests and that some links among them were dropped
+  (`ADR-062:60-61,79`); "a full community refuses a join" credited to ADR-106 decision 5 (`ADR-106:104-112`), with
+  ADR-106 also taking over decision 2's count bump; ADR-102 stated as leaving the join rules unchanged.
+- PR B Task 5 (B3a), group 5a, fix round 1, ADR-106: trigger wording "when members join, leave or change status"
+  (decision 1, role-only updates do not fire it); duplicate-create join described in words; "We found no later record
+  that changes this one" added after a subject search (`member count`, `current_members`, `direct-add`,
+  `recount_current`, `member_count_sync`: only ADR-057 reads the count, and it is earlier; ADR-107 is silent). Logged
+  mismatch extended: `docs/adr/README.md:67` says "decision 10 staff direct-add retired" while the amendment Status is
+  Accepted; not fixed.
