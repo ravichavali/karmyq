@@ -7,7 +7,7 @@
 
 ## In plain words
 
-The record decided to keep every community's data in one shared database. Each row that belongs to a community carries that community's ID. The database itself then hides the rows of communities you are not in. This is called row-level security. The record rejected a separate database for each community, a separate section for each community, no isolation at all, and filtering only in app code. It called app-only filtering too risky, because one bug would leak data.
+The record decided to keep every community's data in one shared database. Each row that belongs to a community carries that community's ID. The database itself then hides the rows of communities you are not in. This is called row-level security. The record rejected a separate database for each community, a separate section for each community, a single-community system, and filtering only in app code. It called app-only filtering too risky, because one bug would leak data.
 
 Why it matters: a member of one community should not see another community's data. The record wanted a guard inside the database, so a mistake in the app cannot expose it.
 
