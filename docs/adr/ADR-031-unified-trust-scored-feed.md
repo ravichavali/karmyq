@@ -14,17 +14,30 @@
 
 ## In plain words
 
-We would connect trust, skills, community settings and karma, the points you earn for helping, into one feed. The record ranks each request by four signals. They are skill match, trust distance (steps along a chain of people to the requester), fit with the community's chosen request types, and urgency. Each community sets the weights, which must sum to 1; the builders part holds the record's two default sets. It showed the requester's karma and trust score (a person's score inside one community) on feed items. A finished match would earn karma in up to 3 shared communities. It also orders the build of [ADR-022](ADR-022-multi-tier-feed-architecture.md)'s three circles. They are your communities, your trust network and the platform.
+We would connect trust, skills, community settings and karma (points you earn for helping) into one feed. Each request would be ranked by skill match, trust distance (steps along a path, a chain of people), fit with community-chosen request types, and urgency. Feed items would show the requester's karma and trust score (a person's score in one community), with badges deferred. A finished match would earn karma in up to 3 shared communities.
 
-Why it matters: the record says these parts worked alone, so the feed ignored trust and community settings.
+Why it matters: the record says the feed ignored trust and community settings.
 
-What it means for you: members would see requests ranked by skills and closeness. Community stewards set the weights. [ADR-102](ADR-102-live-membership-authorization.md) makes that check read current membership; [ADR-105](ADR-105-platform-admin-role.md) does not mention feed weights.
+What it means for you: members would see requests ranked by skills and trust distance. Each community's admins would set its weights.
 
-Does it still hold? Partly. The Status is Accepted. The record marks phases 2, 3 and 4 implemented (3 and 4 backend only) and phase 1 unmarked. [ADR-082](ADR-082-reputation-disclosure-boundary.md) amended it: no composite score or parts are returned, and exact karma and trust numbers show only to their owner. [ADR-048](ADR-048-feed-ranking-v2.md) extended four signals to seven with new default weights. [ADR-035](ADR-035-karma-allocation-trust-score-strategy.md) replaced the karma award with one fixed pool shared across communities. [ADR-053](ADR-053-feed-design-philosophy.md), also Accepted, ranks within one band, after requests you were proposed for or offered on. [ADR-046](ADR-046-trust-model-evolution.md) records a starting-trust setting for requesters with no path. [ADR-066](ADR-066-unified-feed-model.md) set one urgency scale. [ADR-071](ADR-071-service-consolidation-feed-service.md) moved the live feed endpoints into the request service. ADR-022's design is unchanged.
+Does it still hold? Partly. The record is Accepted and marks phases 2, 3 and 4 implemented (3 and 4 backend only), phase 1 unmarked.
+
+- [ADR-082](ADR-082-reputation-disclosure-boundary.md), Implemented, amended it: no composite score (the combined ranking number) or parts are returned; exact karma and trust show only to their owner.
+- [ADR-048](ADR-048-feed-ranking-v2.md), Implemented: seven signals, new default weights.
+- [ADR-035](ADR-035-karma-allocation-trust-score-strategy.md), Implemented: one fixed karma pool, 15 by default, shared across communities; [ADR-096](ADR-096-canonical-completed-match-standing-projection.md), Accepted: still up to three.
+- [ADR-053](ADR-053-feed-design-philosophy.md), Accepted: ranking only within one priority band, after admin-matched or offered-on requests; adds an admin boost.
+- [ADR-046](ADR-046-trust-model-evolution.md), Implemented: starting trust for requesters with no path (this record: 10 or 20).
+- [ADR-018](ADR-018-community-splitting-mechanics.md), Accepted, updated 2026-03-04: built community links can add requests at a reduced score.
+- [ADR-085](ADR-085-invited-arrival-and-edge-lifecycle.md), Implemented: paths follow current bonds (connections) between active members. [ADR-034](ADR-034-multi-layer-trust-computation.md), Implemented: paths via exchanges (4 steps), shared communities (2), invitations (3).
+- [ADR-066](ADR-066-unified-feed-model.md), Implemented: one urgency scale. [ADR-071](ADR-071-service-consolidation-feed-service.md), Implemented: feed endpoints moved into the request service.
+- [ADR-102](ADR-102-live-membership-authorization.md) and [ADR-105](ADR-105-platform-admin-role.md), Implemented: who sets the weights is unchanged.
+- [ADR-022](ADR-022-multi-tier-feed-architecture.md), Accepted: only its build order is set here.
 
 ## For builders
 
 > Trimmed in Sprint 149 for readability. Full earlier text: [ADR-031 at f32086f3](https://github.com/ravichavali/karmyq/blob/f32086f356330aef0b47aa94174efcb13e92f227/docs/adr/ADR-031-unified-trust-scored-feed.md)
+
+---
 
 ### Context
 
