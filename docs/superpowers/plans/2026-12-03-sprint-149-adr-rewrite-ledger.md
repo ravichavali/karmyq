@@ -71,8 +71,8 @@ Columns:
 | ADR-100 | 1589 → 1856 | 294 | none missing | R10: approved after round 2 (f06d32ff, 02a6b2e6) | 56f233ee, f06d32ff, 02a6b2e6 |
 | ADR-005 | 898 → 1215 | 296 | none missing | R10: approved after round 2 (f06d32ff, 02a6b2e6) | cd5b7195, f06d32ff, 02a6b2e6 |
 | ADR-008 | 184 → 427 | 223 | none missing | R10: approved after round 2 (f06d32ff, 02a6b2e6) | cd5b7195, f06d32ff, 02a6b2e6 |
-| ADR-019 | 929 → 1248 | 299 | none missing | R10: pending (fix round 1 applied) | 84624394, 0b8434b2 |
-| ADR-021 | 1482 → 1609 | 298 | none missing | R10: pending (fix round 1 applied) | 84624394, 0b8434b2 |
+| ADR-019 | 929 → 1240 | 291 | none missing | R10: pending (fix round 1 applied) | 84624394, 0b8434b2, ea41576a |
+| ADR-021 | 1482 → 1607 | 296 | none missing | R10: pending (fix round 1 applied) | 84624394, 0b8434b2, ea41576a |
 | ADR-034 | 681 → 991 | 290 | none missing | R10: pending (fix round 1 applied) | 84624394, 0b8434b2 |
 | ADR-050 | 196 → 488 | 272 | none missing | R10: pending (fix round 1 applied) | 1d3ad9b8, 0b8434b2 |
 | ADR-062 | 1079 → 1358 | 269 | none missing | R10: pending (fix round 1 applied) | 1d3ad9b8, 0b8434b2 |
