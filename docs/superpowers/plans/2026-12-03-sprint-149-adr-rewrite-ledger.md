@@ -52,12 +52,12 @@ Columns:
 | ADR-056 | 604 → 898 | 295 | none missing | R10: 1 Important fixed in round 1 (792114dc); 5 Minor deferred. Codex B1b: 1 Important + 1 Minor fixed (af8b4554) | 1241d573 |
 | ADR-069 | 778 → 1079 | 294 | none missing | R10: 1 Important fixed in round 1 (792114dc); 5 Minor deferred. Codex B1b: 1 Minor fixed (af8b4554) | 1241d573 |
 | ADR-070 | 441 → 747 | 293 | none missing | R10: 1 Important fixed in round 1 (792114dc); 5 Minor deferred | 1241d573 |
-| ADR-077 | 511 → 818 | 287 | none missing | R10: approved; 4 Minor raised to Important, fixed in round 1 (13008f2e); 5 Minor deferred. Codex B1b: 1 Important fixed (af8b4554) | 9076ca71 |
+| ADR-077 | 511 → 825 | 294 | none missing | R10: approved; 4 Minor raised to Important, fixed in round 1 (13008f2e); 5 Minor deferred. Codex B1b: 1 Important fixed (af8b4554). Codex B2: 1 Important fixed (16f1e774) | 9076ca71 |
 | ADR-078 | 667 → 899 | 222 | none missing | R10: approved; 4 Minor raised to Important, fixed in round 1 (13008f2e); 5 Minor deferred | 9076ca71 |
 | ADR-084 | 1237 → 1537 | 288 | none missing | R10: approved; 4 Minor raised to Important, fixed in round 1 (13008f2e); 5 Minor deferred. Codex B1b: 1 Important fixed, plus ADR-085's path change named (af8b4554) | 9ec22d8c |
 | ADR-085 | 955 → 1201 | 240 | none missing | R10: approved; 4 Minor raised to Important, fixed in round 1 (13008f2e); 5 Minor deferred | 9ec22d8c |
 | ADR-086 | 737 → 974 | 217 | none missing | R10: approved; 4 Minor raised to Important, fixed in round 1 (13008f2e); 5 Minor deferred | 9ec22d8c |
-| ADR-003 | 823 → 1008 | 260 | none missing | R10: approved after round 1; 3 fixes (f7df092a) | e8f89948, f7df092a |
+| ADR-003 | 823 → 1007 | 259 | none missing | R10: approved after round 1; 3 fixes (f7df092a). Codex B2: 1 deferred Minor raised to Important, fixed (16f1e774) | e8f89948, f7df092a, 16f1e774 |
 | ADR-010 | 377 → 665 | 268 | none missing | R10: approved after round 1; 4 fixes (f7df092a) | e8f89948, f7df092a |
 | ADR-102 | 1334 → 1624 | 293 | none missing | R10: approved after round 1; 4 fixes (f7df092a) | 5de80ed6, f7df092a |
 | ADR-103 | 1061 → 1337 | 278 | none missing | R10: approved after round 1; 4 fixes (f7df092a); punctuation by controller (8a893037) | 5de80ed6, f7df092a, 8a893037 |
@@ -66,7 +66,7 @@ Columns:
 | ADR-013 | 368 → 609 | 221 | none missing | R10: approved after round 1 (a39a86e0) | 72d2cc98, a39a86e0 |
 | ADR-006 | 902 → 1066 | 269 | none missing | R10: approved after round 1 (a39a86e0) | 45b8eac9, a39a86e0 |
 | ADR-074 | 545 → 856 | 291 | none missing | R10: approved after round 1 (a39a86e0) | 45b8eac9, a39a86e0 |
-| ADR-007 | 1824 → 1660 | 290 | none missing | R10: approved after round 2 (f06d32ff, 02a6b2e6) | 56f233ee, f06d32ff, 02a6b2e6 |
+| ADR-007 | 1824 → 1726 | 296 | none missing | R10: approved after round 2 (f06d32ff, 02a6b2e6). Codex B2: 2 Important fixed, plus ADR-030 named (16f1e774) | 56f233ee, f06d32ff, 02a6b2e6, 16f1e774 |
 | ADR-099 | 2117 → 2409 | 296 | none missing | R10: approved after round 2 (f06d32ff, 02a6b2e6) | 56f233ee, f06d32ff, 02a6b2e6 |
 | ADR-100 | 1589 → 1856 | 294 | none missing | R10: approved after round 2 (f06d32ff, 02a6b2e6) | 56f233ee, f06d32ff, 02a6b2e6 |
 | ADR-005 | 898 → 1215 | 296 | none missing | R10: approved after round 2 (f06d32ff, 02a6b2e6) | cd5b7195, f06d32ff, 02a6b2e6 |
@@ -282,3 +282,34 @@ Notes:
   words merge the directory and search sentences, so "directory" now only modifies "search" (limits and audience
   intact); plain sections run long (12 of 14 over the 250 target, all at or under 296); the 4c fix reports give
   summary results rather than raw output (the controller re-ran every check).
+- PR B Task 4 (B2), non-author (Codex) review at `bb76ec33`, which also covered the B1b fixes: no Critical. The five
+  Important and four before-merge Minor B1b findings are resolved in `af8b4554`. Four Important findings, each
+  verified against the records with `review-response` and fixed inline by the controller in `16f1e774`:
+  (1) ADR-077: the `af8b4554` sentence "It stops showing up once it fades away and is cleaned up, or either of you
+  leaves that community" overstated. ADR-085 walks the union of live edges across communities (`ADR-085:90-93`), so
+  another community's bond or another chain can still link the pair. Now: it "stops counting" in those cases, and
+  "Another community's connection, or another chain of people, can still link you." Two score-paragraph sentences
+  were merged for room (the format gate counted 302 before). (2) ADR-007 missed ADR-032 (Accepted, 2026-02-15, does
+  not cite ADR-007): form schemas in the database, built-in types keep code validation, custom types keep JSON Schema
+  rules in the database (`ADR-032:66-71`; its Problem Statement, `:14-20`, lists ADR-007's code path as the status
+  quo). The plain words name it in conditional wording. Controller addition, the same defect: ADR-030 (Accepted,
+  2026-02-02) has community-defined request types, "no platform-wide categories" (`ADR-030:65,459`), so it changes
+  ADR-007 rather than only citing it. The plain words now say "Three later records change it" (ADR-030, 032, 067),
+  and only ADR-033 "cites this record without changing it". The disproved "We found no other later record" sentence
+  is gone. Dropped for room: the ADR-032/067 dates (both later), the unused "(API)" acronym, and the "What it means"
+  paragraph's last sentence, which repeated "without changing the database". (3) ADR-007's builders Implementation
+  Summary pointer restores the record's Phase 2 curated feed (`/requests/curated`, a 0 to 100% match score from
+  type-specific matchers), user preferences (request type subscriptions and interest filtering, persisted in
+  `auth.user_request_preferences`) and the frontend's match reason tooltips and badges (70%+ green, 50-69% blue,
+  below 50% yellow), from `f32086f3` lines 306-308 and 359-361. The build log, test counts, results, production SQL,
+  the other endpoint and frontend items and the lessons learned stay cut. (4) ADR-003's deferred Minor, raised:
+  Alternative 3 is "a single-community system" (`ADR-003:133-145`: "Single community only, no multi-tenancy").
+  After the fix: audit none missing ×3, readability clean ×3, no backtick in a plain section, plain counts (`wc -w`)
+  003=259, 007=296, 077=294; format gate + doc-links 116 passed; drift + trim-audit + license gate 98 passed.
+  Reviewer's triage: the other B2 deferred Minors (ADR-103's narrow "why", ADR-101's pronoun, ADR-100's merged
+  directory and search wording, lengths under the cap, summarized check reports) do not block merge. The *Batch B2*
+  IDEAS entries stay logged follow-ups outside the trim's scope. The JWT-field entry was confirmed against
+  `services/auth-service/src/routes/auth.ts:67-71` and comes first, once a source correction is authorized. ADR-099's
+  stale sentences were confirmed. ADR-103 is amended once the deploy is confirmed (the reviewer did not check it).
+  In the index, ADR-007's status needs correcting and ADR-102's amendment status needs clarifying. ADR-003's short
+  title is minor.

@@ -1506,12 +1506,19 @@ Batch B2 (checked against the files, 2026-12-04):
   Implemented by amendment.
 - **ADR-003 and ADR-010 name the JWT claim `communityMemberships`** (`ADR-003:55,177`; `ADR-010:35,43,75`). The
   claim is `communities` (`CLAUDE.md` *Authentication*; ADR-102 quotes `communities: [{ id, name, role }]` at
-  `ADR-102:29`). The builders text keeps the record's samples.
+  `ADR-102:29`). The builders text keeps the record's samples. The non-author review confirmed it against the token
+  payload (`services/auth-service/src/routes/auth.ts:67-71`) and puts it first, once a source correction is
+  authorized.
 - **ADR-099 says twice that it "remains Accepted until PR C deploys"** (`ADR-099:153,242`), but its Status is
   Implemented (PR C v11.81.0). The sentences are stale PR A text.
 - **Index wording** in `docs/adr/README.md` (the plain words follow each record): `:52` titles ADR-003 "Multi-Tenant
   RLS Database Design" against the file's "Multi-Tenant Row-Level Security (RLS) Database Design"; `:48` lists ADR-102
   as Implemented with its Sprint 147 amendment without saying the amendment is Accepted (`ADR-102:132`); `:56` lists
-  ADR-007 as Accepted against its Status, Implemented (v9.0.0).
+  ADR-007 as Accepted against its Status, Implemented (v9.0.0). The non-author review asks for ADR-007's index
+  status to be corrected and ADR-102's amendment status clarified; the short ADR-003 title is minor.
+- **ADR-032's Status disagrees with its own text and the index** (found answering the B2 non-author review). The
+  Status line says Accepted (`ADR-032:3`), but its Conclusion says "Phase 1 and Phase 2 deployed" (`ADR-032:647`) and
+  `docs/adr/README.md:92` lists it as Implemented. ADR-007's plain words call it accepted, following the Status line.
+  Settle it when ADR-032 is converted, by amendment if the deploy is confirmed.
 
 ---
