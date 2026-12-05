@@ -1519,6 +1519,50 @@ Batch B2 (checked against the files, 2026-12-04):
 - **ADR-032's Status disagrees with its own text and the index** (found answering the B2 non-author review). The
   Status line says Accepted (`ADR-032:3`), but its Conclusion says "Phase 1 and Phase 2 deployed" (`ADR-032:647`) and
   `docs/adr/README.md:92` lists it as Implemented. ADR-007's plain words call it accepted, following the Status line.
-  Settle it when ADR-032 is converted, by amendment if the deploy is confirmed.
+  Settle it when ADR-032 is converted, by amendment if the deploy is confirmed. *(Changed 2026-12-05 by Sprint 149
+  batch B3a: ADR-032 is now converted and kept as written (ruling R-18). Its plain words follow the Status line and
+  attribute the deploy report to the record's own conclusion, now `ADR-032:554`. An amendment, if the deploy is
+  confirmed, is still owed.)*
+
+Batch B3a (checked against the files, 2026-12-05):
+
+- **ADR-021's Date line predates the records it cites.** It reads 2025-01-01 (`ADR-021:3`), yet the record cites
+  ADR-019 and ADR-020 (both dated 2025-12-29). The date is likely a typo for 2025-12-29 or later. The rewrite ordered
+  records by citation and content, never by this date alone (ruling R-20).
+- **ADR-106 numbers its decisions 1-5, but "decision 10" is cited six times outside it** (`docs/BUGS.md:2921`,
+  community-service `CONTEXT.md:8,855`, `members.ts:202`,
+  `services/community-service/tests/regression/sprint-147-direct-add-retired.test.ts:4`, `services/registry.json:192`),
+  and in the record's own Consequences bullet and Sprint 147 amendment heading. The numbering ("decision 10", "(D7)")
+  is the Sprint 144 spec's. The rewrite kept every occurrence verbatim and never invented an item 10 (ruling R-16).
+  Renumber by amendment, or add a note mapping the spec numbers.
+- **ADR-106's Sprint 147 amendment is marked Accepted** (`ADR-106:179`) though Sprint 147 shipped (v11.120.0), the
+  same pattern as ADR-102's Sprint 147 amendment (Batch B2). `docs/adr/README.md:67` reads it as done ("decision 10
+  staff direct-add retired"). The plain words describe the amendment as accepted.
+- **Index status mismatches:** `docs/adr/README.md:86` lists ADR-019 as Proposed; its Status is "Implemented (Phase 1
+  — invitation tracking and trust path integration)". `:102` lists ADR-042 as Accepted; its Status is Implemented.
+  The plain words follow each record.
+- **ADR-031 gives two default weight sets.** The community-config block and platform defaults say skill 0.40, trust
+  0.30, relevance 0.20, urgency 0.10 (`ADR-031:118-119,132,503-504`); its Phase 2 status and the Cohousing template
+  say 0.40/0.25/0.20/0.15 (`:348,359`). The builders part keeps both; ADR-048 later replaced the defaults.
+- **ADR-022's Phase 1 SQL does not match the migration that built it.** The record's SQL adds `VARCHAR(50)` columns
+  with CHECK constraints, `origin_community_id`, `invited_at` and a `default_request_scope VARCHAR(50)`
+  (`ADR-022:451-483`); `infrastructure/postgres/migrations/014_multi_tier_visibility.sql` uses an enum, a separate
+  `auth.user_feed_preferences` table, no `origin_community_id`/`invited_at`, and `default_request_scope` defaulting to
+  `'community'`, not `'trust_network'` (`014_multi_tier_visibility.sql:7,13,27,44`). The SQL was kept, not replaced by
+  a pointer, because the pointer would contradict it.
+- **Related-line mislabels (not later changes):** `ADR-096:6` calls ADR-031 "Shared Community Karma" and ADR-032
+  "Karma Allocation"; `ADR-030:445-447` lists ADR-031, ADR-032 and ADR-033 as future "User Preference Layer",
+  "Trust Computation Using Configs" and "Karma Computation Using Configs". The real titles are Unified Trust-Scored
+  Feed, Server-Driven UI (request type schemas) and Offer Fulfillment Workflow; the numbers were reused. The same
+  mislabel reaches code: `packages/shared/CONTEXT.md:164` and
+  `packages/shared/src/projections/completedMatchStanding.ts:124,192` cite ADR-032 for karma allocation (the pool
+  split with largest-remainder rounding is ADR-035's, `ADR-035:53`).
+- **ADR-066 links a file that does not exist:** `ADR-066:121` → `ADR-031-feed-scoring.md` (the record is
+  `ADR-031-unified-trust-scored-feed.md`). ADR-066 is in batch B3b; the doc-links fixture lists it, and the handoff
+  plans the target fix in its trim.
+- **Possible tension, observation only:** ADR-019's privacy list keeps "your voucher's identity" private unless they
+  reveal it (`ADR-019:112-113`), while ADR-085 makes the inviter the context of the invite page, gives the invited
+  member an invitation bond to the inviter, and labels paths "Joined through…" (`ADR-085:52,57,94`). Neither cites the
+  other; the plain words state each record's own claim. Settle which holds in the taxonomy pass.
 
 ---
