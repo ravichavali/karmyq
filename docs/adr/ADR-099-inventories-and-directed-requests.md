@@ -6,7 +6,7 @@
 
 ## In plain words
 
-The record decided three things. First, your profile's skill tags are the one place skills are kept, and matching reads only from them. A list of known skills and synonyms recognizes common ones. Second, a person or a community can list things to share. A community's active admins manage its items. A personal item stays private until its owner shares it with chosen communities. Third, a borrow ask is aimed at the owner of one listed item, a person or a community. Only the person asking and that owner, or that community's active admins, can see it. A responder who already joined a match keeps their private history. It stays off browse pages such as the feed.
+The record decided three things. First, your profile's skill tags are the one place skills are kept, and matching reads only from them. A list of known skills and synonyms recognizes common ones. Second, a person or a community can list things to share. A community's active admins manage its items. A personal item stays private until its owner shares it with chosen communities. Third, a borrow ask is aimed at the owner of one listed item, a person or a community. Only the person asking and that owner, or that community's active admins, can see it. A responder who already joined a match keeps their private history. The ask stays off browse pages such as the feed.
 
 Why it matters: the record says a general request announces its title to active community members, so it cannot keep a borrow ask private.
 

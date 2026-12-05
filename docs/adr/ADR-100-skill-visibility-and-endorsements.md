@@ -6,9 +6,9 @@
 
 ## In plain words
 
-The record decided that your skills are shared by default with people who currently share an active community with you. You can turn that off, and you can always see your own skills. Only skill tags are shared, not interests, needs or email. A community's directory and search let members find skills. Search matches a whole skill name or a known synonym and returns up to 50 members.
+The record decided that your skills are shared by default with people who currently share an active community with you. You can turn that off, and you can always see your own skills. Only skill tags are shared, not interests, needs or email. Directory search within a community matches a whole skill name or a known synonym and returns up to 50 members.
 
-It also lets you vouch for someone's skill, if you finished an exchange with them and can see the skill. You cannot vouch for your own. A vouch, also called an endorsement, is one of four things that build the bond between two members in a community ([ADR-054](ADR-054-trust-graph-architecture.md)). The others are help, thanks and shared events. Five vouches from one person count once.
+It also lets you vouch for someone's skill, if you finished an exchange with them, in either direction, and can see the skill. You cannot vouch for your own. A vouch, also called an endorsement, is one of four things that build the bond between two members in a community ([ADR-054](ADR-054-trust-graph-architecture.md)). The others are help, thanks and shared events. Five vouches from one person count once.
 
 Why it matters: you can find who can help, and each owner controls what is shared.
 

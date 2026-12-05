@@ -7,7 +7,7 @@
 
 ## In plain words
 
-The record chose a minimalist, action-focused dashboard. It calls the dashboard the main entry point after login. The main area would hold requests that match your skills, a quick box to post a request, and your own active requests. Two sidebars would sit beside them, minimized by default. One would hold your karma and trust scores. The other would hold community health and milestones. Karma is the points you earn for helping. A trust score is a number for how much a community has reason to trust you. Detailed karma, member lists, skills management, leaderboards, notifications and messages would move to their own pages.
+The record chose a minimalist, action-focused dashboard. It calls the dashboard the main entry point after login. The main area would hold requests that match your skills, a quick box to post a request, and your own active requests. Two sidebars would sit beside them, minimized by default. One would hold your karma and trust scores. The other would hold community health and milestones. Karma is the points you earn for helping. A trust score is a person's score inside one community. [ADR-037](ADR-037-multi-signal-trust-score.md), written later, describes it. Detailed karma, member lists, skills management, leaderboards, notifications and messages would move to their own pages.
 
 Why it matters: the record says the earlier crowded dashboard overloaded people, suited phones badly and loaded slowly. It accepted the costs: less discovery, hidden stats and more clicking. It rejected a dashboard showing everything, one members customize, a feed-first one and one listing every open request.
 
