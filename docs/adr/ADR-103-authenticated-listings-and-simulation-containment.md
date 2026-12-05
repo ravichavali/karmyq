@@ -9,7 +9,25 @@
 [ADR-055](ADR-055-trust-governance-architecture.md) (governance nomination and ratification),
 [ADR-074](ADR-074-canonical-error-response-contract.md) (response envelope), BUG-097 (Sprint 139 offer expiry scoping)
 
-## Context
+## In plain words
+
+The record proposes three rules. First, the list of your own communities would take your identity from your signed-in token and ignore any user ID the app sends. The record says that before this, a signed-in person could list another person's communities and roles by passing that person's ID.
+
+Second, the "All" choice on the offers page would send an explicit "all" status. It would then list active, matched and withdrawn offers together. The same audience and expiry rules would still apply.
+
+Third, a fix that removes a failure other code relied on must also contain whatever that unlocks. The record says fixing the first problem would have started simulated moderator nominations and votes on the demo site. It proposes switching those two simulated actions off, with a weight of zero.
+
+Why it matters: the record wants other people's community lists to stay private.
+
+What it means for you: if the record is adopted, nobody could look up your communities by guessing your ID. It names [ADR-064](ADR-064-authorize-from-authenticated-identity.md) and [ADR-102](ADR-102-live-membership-authorization.md) as related. It does not change either.
+
+Does it still hold? The record is marked Proposed. Its Status says it would become Implemented when deployed. It is not marked as in place. It says the simulated actions stay off until a separate decision. It calls the quorum question, meaning how many votes a nomination needs, open. We did not find that this record changed [ADR-055](ADR-055-trust-governance-architecture.md), which later set its own quorum.
+
+## For builders
+
+> Trimmed in Sprint 149 for readability. Full earlier text: [ADR-103 at f32086f3](https://github.com/ravichavali/karmyq/blob/f32086f356330aef0b47aa94174efcb13e92f227/docs/adr/ADR-103-authenticated-listings-and-simulation-containment.md)
+
+### Context
 
 Sprint 140 PR A changes three services at once, which `CLAUDE.md` says needs an ADR.
 
@@ -30,9 +48,9 @@ Sprint 140 PR A changes three services at once, which `CLAUDE.md` says needs an 
    ([ADR-055](ADR-055-trust-governance-architecture.md) sets the design) is an open maintainer question, and the
    Sprint 140 spec defers it.
 
-## Decision
+### Decision
 
-### 1. A "my" listing derives its subject from the JWT and ignores any client-supplied identity
+#### 1. A "my" listing derives its subject from the JWT and ignores any client-supplied identity
 
 `GET /communities/my/communities` uses `req.user.userId` and nothing else.
 
@@ -45,7 +63,7 @@ Sprint 140 PR A changes three services at once, which `CLAUDE.md` says needs an 
 Ignoring the parameter, rather than rejecting a mismatch, keeps every existing caller working: web, simulation, and
 any old client still send their own id. It also means the parameter has no remaining authority anyone could rely on.
 
-### 2. "All" is the explicit value `all`, implemented as a null-aware status predicate
+#### 2. "All" is the explicit value `all`, implemented as a null-aware status predicate
 
 The offers page sends `status=all`. In `GET /offers`, exactly `all` binds `NULL` behind:
 
@@ -62,7 +80,7 @@ WHERE ($1::text IS NULL OR o.status = $1)
 - The audience and expiry predicates remain mandatory outer `AND`s. `all` cannot show an outsider's row or another
   member's expired active offer, and it does not change whether an offer may be held (visibility is not eligibility).
 
-### 3. Containment: a security fix must not activate dormant behaviour without its own decision
+#### 3. Containment: a security fix must not activate dormant behaviour without its own decision
 
 In every simulation profile, `nominateMember` and `ratifyNomination` now have **weight 0**. The `avgPerSession`
 values stay, so the actions can be switched back on later. `selectWorkflow` only admits truthy weights, so neither
@@ -73,24 +91,19 @@ The general rule is this. When a correctness or security fix also removes a fail
 depended on, without anyone intending that, find every caller the fix affects and contain any newly enabled
 behaviour in the same PR. Do not let it ship as a silent side effect.
 
-## Consequences
+### Consequences
 
-- **Privacy:** listing another user's memberships is closed. The real two-user test is
-  `tests/integration/sprint-140-community-membership-identity.integration.test.ts`. The route-level test is
-  `services/community-service/tests/regression/sprint-140-my-communities-identity.test.ts`.
+- **Privacy:** listing another user's memberships is closed.
 - **Offers:** "All" now lists active, matched and withdrawn offers together, under the unchanged audience and expiry
-  rules. Two existing SQL-pinning regressions (Sprint 138 and 139) now expect the null-aware predicate. The proofs are
-  `services/request-service/tests/regression/sprint-140-offer-status-all.test.ts` and
-  `tests/integration/sprint-140-offer-status-all.integration.test.ts`.
+  rules. Two existing SQL-pinning regressions (Sprint 138 and 139) now expect the null-aware predicate.
 - **Simulation:** after deploy, the demo keeps not producing simulated nominations or ratifications, which is what
-  it already did by accident. `services/simulation-service/tests/regression/sprint-140-governance-actions-disabled.test.ts`
-  sweeps the real selector. Whether the deployed artifact carries zero weights must be checked at deploy time.
+  it already did by accident. Whether the deployed artifact carries zero weights must be checked at deploy time.
 - **Callers:** the frontend still sends `user_id`. It is now harmless, and removing it from `api.ts` is optional
   cleanup, not required.
 - **Not covered here:** BUG-098 (frontend reads that unwrapped the response twice) involves no architectural decision.
   It is fixed in the same PR and recorded in `docs/BUGS.md`.
 
-## Alternatives Considered
+### Alternatives Considered
 
 - **Answer 403 when `user_id` differs from the caller.** Rejected. It keeps a meaningless parameter "load-bearing",
   breaks no attack the ignore rule does not already break, and would fail clients that pass a stale id.

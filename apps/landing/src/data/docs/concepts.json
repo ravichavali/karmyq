@@ -797,7 +797,7 @@
       "number": "102",
       "title": "ADR-102: Authorization Re-derives the Role from Live Membership",
       "status": "implemented",
-      "description": "ADR-010 put the caller's communities and roles in the JWT (communities: [{ id, name, role }]) so a gate could authorize \"with no database lookup per request\". The claim is written at login and…",
+      "description": "We decided that the app checks your current role in the database whenever it decides what you may do or see in a community. It no longer trusts the list of communities and roles inside your sign-in…",
       "filename": "ADR-102-live-membership-authorization.md"
     },
     {
@@ -805,7 +805,7 @@
       "number": "103",
       "title": "ADR-103: Listings Trust the Authenticated Caller, \"All\" Is an Explicit Status, and a Security Fix Must Not Switch On Dormant Simulation",
       "status": "proposed",
-      "description": "Sprint 140 PR A changes three services at once, which CLAUDE.md says needs an ADR.",
+      "description": "The record proposes three rules. First, the list of your own communities would take your identity from your signed-in token and ignore any user ID the app sends. The record says that before this, a…",
       "filename": "ADR-103-authenticated-listings-and-simulation-containment.md"
     },
     {
