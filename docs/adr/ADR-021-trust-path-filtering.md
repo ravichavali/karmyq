@@ -7,9 +7,9 @@
 
 ## In plain words
 
-The record would let members choose how far out in their trust network they see requests and offers. A degree is one step along a chain of people, so a person you know is one degree away.
+The record would let members choose how far out in their trust network they see requests and offers. A degree is one step along a chain of people.
 
-The first phase would use a set limit that does not adapt. An admin would set a default of 1 to 6 degrees; new communities would start at 3. Each member could set a personal limit of 1 to 6, and the feed would hide requests beyond it.
+The first phase, called immediate, would use a set limit that does not adapt. A community admin would set a default of 1 to 6 degrees; new communities would start at 3. Each member could set a personal limit of 1 to 6, and the feed would hide requests beyond it.
 
 The second phase, future and after launch, would adapt the limit. After 5 successful exchanges the app would suggest widening it by one degree, and after 2 negative experiences narrowing it by one. Nudges would be optional, monthly at most.
 
@@ -17,7 +17,7 @@ Why: the record says large communities are noisy and distant strangers can feel 
 
 What it means for you: you would decide how far out you see. [ADR-102](ADR-102-live-membership-authorization.md) makes admin checks read current membership; the default's rule is unchanged.
 
-Does it still hold? The record is Accepted: decided, not marked in place. [ADR-022](ADR-022-multi-tier-feed-architecture.md) and [ADR-031](ADR-031-unified-trust-scored-feed.md), both Accepted, say requests from your communities always show. A degree limit applies only to those from beyond them. ADR-031 (backend marked built) also lets a request's author cap its reach. [ADR-030](ADR-030-community-configuration-system.md), Accepted, adds a community setting for the most steps a path may take: default 3, from 1 to 5. [ADR-047](ADR-047-community-evolution-engine.md), Implemented, lets community settings adjust by themselves, called evolution, on by default. It moves that setting one step, only after three consecutive cycles (adjustment rounds) agree. Neither says it is the admin default. [ADR-077](ADR-077-trust-path-platform-topology.md) and [ADR-085](ADR-085-invited-arrival-and-edge-lifecycle.md) decided paths are built across the platform from current connections between active members, which would set what a degree counts.
+Does it still hold? The record is Accepted: decided, not marked in place. [ADR-022](ADR-022-multi-tier-feed-architecture.md) and [ADR-031](ADR-031-unified-trust-scored-feed.md), both Accepted, say requests from your communities always show; a degree limit applies only to those from beyond them. ADR-031 (backend marked built) also lets a request's author cap its reach. [ADR-030](ADR-030-community-configuration-system.md), Accepted, adds a community setting for the most steps a path may take: default 3, from 1 to 5. [ADR-047](ADR-047-community-evolution-engine.md), Implemented, lets three community trust settings adjust by themselves, following members' own changes (called evolution), on by default. It moves that setting one step, only after three consecutive cycles (adjustment rounds) agree. Neither says it is the admin default. [ADR-077](ADR-077-trust-path-platform-topology.md) and [ADR-085](ADR-085-invited-arrival-and-edge-lifecycle.md) decided paths are built platform-wide from current connections between active members, which would set what a degree counts.
 
 ## For builders
 

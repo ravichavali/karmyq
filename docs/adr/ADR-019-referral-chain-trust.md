@@ -7,14 +7,15 @@
 
 ## In plain words
 
-We decided that new members would be vouched for by existing members. A referral chain is the line of who invited whom. The record's reason: open platforms attract bad actors.
-To refer someone, you would need three months of membership, five finished exchanges and a prestige score above baseline. Prestige is recognition for what you contribute ([ADR-016](ADR-016-prestige-based-recognition.md)). You could have at most 2 to 3 active referrals. If the person you vouched for earns negative karma in their first six months, your karma would drop by 20 percent. Karma is the points you earn when your help is marked complete.
+We decided that new members would be vouched for by existing members. The record's reason: open platforms attract bad actors.
+
+The record describes waves from a founding group of 5 to 7 people. To refer someone, you would need three months of membership, five finished exchanges and a prestige score above baseline. Prestige is recognition for contributions ([ADR-016](ADR-016-prestige-based-recognition.md)). You could have at most 2 to 3 active referrals. If the person you vouched for earns negative karma in their first six months, your karma would drop by 20 percent. Karma is the points you earn when your help is marked complete.
 
 What it means for you: if you invite someone, you would stand behind them for six months. If you are invited, the record says your voucher stays private unless they share it. Any member could flag a referral. A flagged referral would need 3 existing members to vouch, and the community could reject it by majority vote.
 
 Does it still hold? In part. The Status marks the first phase as implemented: invitation tracking and trust path integration. A trust path shows how two members are connected. The notes put shared reputation, the community veto and gradual privileges in a second phase, and three later features in a third. It does not say they are built.
 
-[ADR-085](ADR-085-invited-arrival-and-edge-lifecycle.md), dated later, changed how an invitation counts: it records who introduced you and is not trust. It kept the invitation chain in trust paths. [ADR-082](ADR-082-reputation-disclosure-boundary.md) keeps exact karma visible only to its owner, so the karma drop would show only to the voucher. It leaves the record's rules alone. [ADR-102](ADR-102-live-membership-authorization.md)'s Accepted Sprint 147 amendment would let any current active member create an invitation code. It does not mention the three-month or five-exchange requirement.
+[ADR-085](ADR-085-invited-arrival-and-edge-lifecycle.md), dated later, changed how an invitation counts: it records who introduced you and is not trust. It kept the invitation chain in trust paths. [ADR-082](ADR-082-reputation-disclosure-boundary.md) keeps exact karma visible only to its owner, so the karma drop would show only to the voucher and the record's rules stay. [ADR-102](ADR-102-live-membership-authorization.md)'s Accepted Sprint 147 amendment would let any current active member create an invitation code. It does not mention the three-month or five-exchange requirement.
 
 ## For builders
 
