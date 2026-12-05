@@ -8,13 +8,13 @@
 
 ## In plain words
 
-We decided that a community is identified by its name and its location, ignoring capital letters and extra spaces. Two active communities cannot share both. Why: the record says the demo database held 707 communities under about 23 names, so every community looked nearly empty.
+We decided that a community is identified by its name and its location, ignoring capital letters and spaces at either end. Two active communities cannot share both. Why: the record says the demo database held 707 communities under about 23 names, so every community looked nearly empty.
 
-Creating a community that already exists now works as a join. For a public community, you are added and shown the existing one. For a private one, you are not added and you are told approval is required. A one-time repair merged the duplicates into the oldest copy, moving members and requests before deleting anything. A database rule now blocks new duplicates among active communities.
+Creating a community that already exists now works as a join. For a public community, you are added and shown the existing one. For a private one, you are not added and you are told approval is required. A one-time repair merged the duplicates into the oldest copy, moving members and requests before deleting the duplicate communities. Some links among the duplicates were dropped. A database rule now blocks new duplicates among active communities.
 
 What it means for you: if you create a community that exists, you may land in it instead. You cannot make a second active one with the same name in the same place.
 
-Does it still hold? Yes, with changes. The record is marked Implemented. Its Sprint 145 amendment, dated 2026-11-23, changed the public join, and the record says it was deployed on 2026-11-24. A new or former member is admitted as an ordinary member. Someone already active changes nothing. A pending member gets a conflict error. Someone inactive needs community staff to restore them. A full community refuses the join. [ADR-106](ADR-106-database-owned-member-count.md), dated later, says the database keeps the member count. Its Accepted Sprint 147 amendment still lists this join as a way in. [ADR-102](ADR-102-live-membership-authorization.md), also later, says access checks use current membership. It does not mention these joins.
+Does it still hold? Yes, with changes. The record is marked Implemented. Its Sprint 145 amendment, dated 2026-11-23, changed the public join, and the record says it was deployed on 2026-11-24. A new or former member is admitted as an ordinary member. Someone already active changes nothing. A pending member gets a conflict error. Someone inactive needs community staff to restore them. [ADR-106](ADR-106-database-owned-member-count.md), dated later, took over the member count from decision 2, and decided that a full community refuses a join. Its Accepted Sprint 147 amendment still lists this join as a way in. [ADR-102](ADR-102-live-membership-authorization.md), also later, says access checks use current membership. It does not mention these joins and leaves their rules unchanged.
 
 ## For builders
 

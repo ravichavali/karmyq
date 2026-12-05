@@ -18,13 +18,13 @@ the existing deploy log; no new demo database read or write was performed.
 
 ## In plain words
 
-We decided that the database owns the number of members a community shows. A trigger, a database rule that runs by itself whenever member records change, is the only writer of that number. A second rule ignores every other write to it. Why: the record says five code paths in two services adjusted the count by hand, and staff approval never counted at all. Two earlier recounts did not stop the drift. People see this count. The community page shows how many neighbours there are and how much room is left, and Join is disabled when the community is full.
+We decided that the database owns the number of members a community shows. A trigger, a database rule that runs by itself when members join, leave or change status, is the only writer of that number. A second rule ignores every other write to it. Why: the record says five code paths in two services adjusted the count by hand, and staff approval never counted at all. Two earlier recounts did not stop the drift. People see this count. The community page shows how many neighbours there are and how much room is left, and Join is disabled when the community is full.
 
 The record also decided that capacity is re-checked after each admission is written. If the community is full, the member write and the count roll back together. Operators repair counts only through one recount function.
 
 What it means for you: the count follows the real number of active members, and a full community refuses a new member.
 
-Does it still hold? The record is marked Implemented (Sprint 144, deployed 2026-11-23). It kept one consent exception that it calls decision 10: an admin could add any user directly, with no action from that person. Its Sprint 147 amendment is Accepted and not marked in place. The record accepted retiring that exception, so the admin add would answer with an error. People would then enter only through their own action: a join, an approved join request, an accepted invitation, or the duplicate-create join of [ADR-062](ADR-062-community-identity-idempotent-creation.md). [ADR-102](ADR-102-live-membership-authorization.md), dated earlier, says access decisions read current membership. This record leaves that unchanged.
+Does it still hold? The record is marked Implemented (Sprint 144, deployed 2026-11-23). It kept one consent exception that it calls decision 10: an admin could add any user directly, with no action from that person. Its Sprint 147 amendment is Accepted and not marked in place. The record accepted retiring that exception, so the admin add would answer with an error. People would then enter only through their own action. That means a join, an approved join request, an accepted invitation, or creating a community that already exists, which joins it ([ADR-062](ADR-062-community-identity-idempotent-creation.md)). [ADR-102](ADR-102-live-membership-authorization.md), dated earlier, says access decisions read current membership. This record leaves that unchanged. We found no later record that changes this one.
 
 ## For builders
 

@@ -7,17 +7,17 @@
 
 ## In plain words
 
-The record would let members choose how far out in their trust network they see requests and offers. A degree is one step along a chain of people. Someone you know directly is one degree away. The record would have two phases.
+The record would let members choose how far out in their trust network they see requests and offers. A degree is one step along a chain of people. Someone you know directly is one degree away.
 
-The first phase, labelled immediate, would filter by a fixed limit. A community admin would set a default of 1 to 6 degrees, and new communities would start at 3. Each member could set a personal limit of 1 to 6 instead. The feed would then hide requests beyond that limit.
+The first phase, called immediate, would use a set limit that does not adapt. A community admin would set a default of 1 to 6 degrees; new communities would start at 3. Each member could set a personal limit of 1 to 6 instead. The feed would hide requests beyond it.
 
-The second phase, labelled future and after launch, would adapt the limit. After 5 successful exchanges, the app would suggest widening it by one degree. After 2 negative experiences, it would suggest narrowing it by one. Nudges would come at most once a month, and members could opt out.
+The second phase, future and after launch, would adapt the limit. After 5 successful exchanges the app would suggest widening it by one degree. After 2 negative experiences, narrowing it. Nudges would be monthly at most, with opt-out.
 
-Why: the record says large communities create noise, and some people feel unsafe with distant strangers. It rejected showing everything, one fixed 3-degree cutoff for all, machine-learning filtering and location-only filtering.
+Why: large communities are noisy, and distant strangers can feel unsafe. It rejected four other designs, such as one 3-degree cutoff with no member choice.
 
-What it means for you: if it were built, you would decide how far out you see. An admin would only set the starting point.
+What it means for you: if built, you would decide how far out you see. An admin would only set the starting point. [ADR-102](ADR-102-live-membership-authorization.md) makes admin checks read current membership. The default's rule is unchanged.
 
-Does it still hold? The record is Accepted: decided, not marked as in place. [ADR-022](ADR-022-multi-tier-feed-architecture.md) and [ADR-031](ADR-031-unified-trust-scored-feed.md) are also Accepted. ADR-022 describes its own member setting for how many degrees to show, from 1 to 6, default 3. ADR-031 says its backend for a member degree setting is complete. Neither says it replaces this record. [ADR-077](ADR-077-trust-path-platform-topology.md) and [ADR-085](ADR-085-invited-arrival-and-edge-lifecycle.md) decided how connection paths are built: across the whole platform, and from current bonds. They do not mention this record.
+Does it still hold? The record is Accepted: decided, not marked as in place. [ADR-022](ADR-022-multi-tier-feed-architecture.md) and [ADR-031](ADR-031-unified-trust-scored-feed.md), both Accepted, apply a degree limit only to requests from beyond your communities, which always show. ADR-031, which marks its backend built, also lets a request's author cap its reach. [ADR-030](ADR-030-community-configuration-system.md), Accepted, adds a community setting for the most steps a path may take: default 3, from 1 to 5. [ADR-047](ADR-047-community-evolution-engine.md), Implemented, lets it drift one step after three cycles agree; evolution is on by default. Neither says it is this admin default. [ADR-077](ADR-077-trust-path-platform-topology.md) and [ADR-085](ADR-085-invited-arrival-and-edge-lifecycle.md) decided that paths are built across the platform from current connections between active members, which sets what a degree counts.
 
 ## For builders
 
@@ -168,6 +168,8 @@ We will implement **two-phased trust path filtering**:
 **Why Rejected:**
 - Too rigid for diverse user base
 - Doesn't allow for growth/learning
+- No flexibility for small vs. large communities
+- Blocks naturally open helpers
 
 #### Alternative 3: Machine Learning Based Filtering
 
@@ -179,6 +181,8 @@ We will implement **two-phased trust path filtering**:
 - Violates trust-first philosophy (transparency > optimization)
 - Too complex for current stage
 - Privacy trade-offs unacceptable
+- Requires massive data set to train
+- Removes user agency
 
 #### Alternative 4: Location-Based Filtering Only
 
@@ -189,6 +193,7 @@ We will implement **two-phased trust path filtering**:
 **Why Rejected:**
 - Geographic proximity ≠ trust
 - Limits platform to local-only use cases
+- Urban density creates same overwhelm problem
 
 ### Implementation Notes
 

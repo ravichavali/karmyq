@@ -149,7 +149,7 @@
       "number": "019",
       "title": "ADR-019: Referral Chain Trust System",
       "status": "implemented",
-      "description": "We decided that new members would be vouched for by existing members. A referral chain is the line of who invited whom. The record gives its reason: open platforms attract bad actors. It turns down…",
+      "description": "We decided that new members would be vouched for by existing members. A referral chain is the line of who invited whom. The record turns down ID checks, black-box risk scoring and treating everyone…",
       "filename": "ADR-019-referral-chain-trust.md"
     },
     {
@@ -165,7 +165,7 @@
       "number": "021",
       "title": "ADR-021: Configurable Trust Path Filtering & Adaptive Trust Preferences",
       "status": "accepted",
-      "description": "The record would let members choose how far out in their trust network they see requests and offers. A degree is one step along a chain of people. Someone you know directly is one degree away. The…",
+      "description": "The record would let members choose how far out in their trust network they see requests and offers. A degree is one step along a chain of people. Someone you know directly is one degree away.",
       "filename": "ADR-021-trust-path-filtering.md"
     },
     {
@@ -253,7 +253,7 @@
       "number": "034",
       "title": "ADR-034: Multi-Layer Trust Path Computation",
       "status": "implemented",
-      "description": "We decided to work out how you are connected to a person in three layers, and to show the strongest link found. A bond is a connection between two members. First comes a chain of people who…",
+      "description": "We decided to work out how you are connected to a person in three layers, and to show the strongest link found. First comes a chain of people who completed exchanges together, up to 4 steps long…",
       "filename": "ADR-034-multi-layer-trust-computation.md"
     },
     {
@@ -381,7 +381,7 @@
       "number": "050",
       "title": "ADR-050: Group Communities as a Distinct Community Type",
       "status": "implemented",
-      "description": "We decided that communities come in two kinds. Until now, every community was a mutual aid network that coordinated help requests. The record adds a second kind, a group community, for recurring…",
+      "description": "We decided that communities come in two kinds. When the record was written, every community was a mutual aid network that coordinated help requests. The record adds a second kind, a group community…",
       "filename": "ADR-050-group-communities.md"
     },
     {
@@ -477,7 +477,7 @@
       "number": "062",
       "title": "ADR-062: Community Identity & Idempotent Creation",
       "status": "implemented",
-      "description": "We decided that a community is identified by its name and its location, ignoring capital letters and extra spaces. Two active communities cannot share both. Why: the record says the demo database…",
+      "description": "We decided that a community is identified by its name and its location, ignoring capital letters and spaces at either end. Two active communities cannot share both. Why: the record says the demo…",
       "filename": "ADR-062-community-identity-idempotent-creation.md"
     },
     {
@@ -829,7 +829,7 @@
       "number": "106",
       "title": "ADR-106: Database-Owned Community Member Count",
       "status": "implemented",
-      "description": "We decided that the database owns the number of members a community shows. A trigger, a database rule that runs by itself whenever member records change, is the only writer of that number. A second…",
+      "description": "We decided that the database owns the number of members a community shows. A trigger, a database rule that runs by itself when members join, leave or change status, is the only writer of that…",
       "filename": "ADR-106-database-owned-member-count.md"
     },
     {

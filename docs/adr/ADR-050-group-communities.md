@@ -6,11 +6,11 @@
 
 ## In plain words
 
-We decided that communities come in two kinds. Until now, every community was a mutual aid network that coordinated help requests. The record adds a second kind, a group community, for recurring shared activities such as sports, fitness and social events. In a group community the unit of coordination is a scheduled event, not a help request. Group communities get activity scheduling and an Activities tab. Mutual aid communities stay exactly as they were.
+We decided that communities come in two kinds. When the record was written, every community was a mutual aid network that coordinated help requests. The record adds a second kind, a group community, for recurring shared activities such as sports, fitness and social events. In a group community the unit of coordination is a scheduled event, not a help request. Group communities get activity scheduling and an Activities tab. Mutual aid communities stay exactly as they were.
 
 Why: the record says users want to coordinate shared activities, and the platform had only one kind of community. It rejected two other designs. One was a single kind of community with on and off flags. The record says flags pile up and blur what a community is. The other was a separate activities service. The record says activities belong to a community, and a separate service would add cross-service queries for no benefit at current scale.
 
-What it means for you: in a group community you see an Activities tab. In a mutual aid community nothing changes. The record defers karma and trust for group activities to Sprint 49. It does not say whether that happened.
+What it means for you: members of a group community see an Activities tab. In a mutual aid community nothing changes. The record defers karma and trust for group activities to Sprint 49. Karma is the points you earn when your help is marked complete. A trust score, as [ADR-037](ADR-037-multi-signal-trust-score.md) defines it, is a person's score inside one community. It starts at 0, meaning nothing is known yet. The record does not say whether the deferred work happened.
 
 Does it still hold? Yes. The record is marked Implemented. [ADR-068](ADR-068-community-page-information-architecture.md), dated later, keeps a fifth Activities tab on the community page for group communities only. It leaves this decision alone. We found no other later record that changes it.
 
