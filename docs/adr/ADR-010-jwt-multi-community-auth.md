@@ -10,13 +10,13 @@ the "no database lookup per request" consequence no longer hold for authorizatio
 
 ## In plain words
 
-When you sign in, the app gives you a token, a signed digital pass that proves who you are. The record decided to put every community you belong to, and your role in each, inside that one token. One login then works across all your communities, and a service can read your role from the pass without a database lookup. The record rejected a session stored on the server, a separate token for each community, and a heavier outside sign-in standard.
+When you sign in, the app gives you a token, a signed digital pass that proves who you are. The record decided to put every community you belong to, and your role in each, inside that one token. One login then works across all your communities, and, the record said, a service could read your role from the pass without a database lookup. The record rejected a session stored on the server, a separate token for each community, and a heavier outside sign-in standard.
 
 Why it matters: one account can belong to many communities, with a different role in each. You might be an admin in one and a member in another.
 
 What it means for you: when the record was written, a role change needed a new token, so you had to sign out and in. It also names a risk. A stolen token would open all your communities.
 
-Does it still hold? The record is marked Accepted. [ADR-102](ADR-102-live-membership-authorization.md), dated later and Implemented, changed how it is used. Access decisions now re-check your current membership live, and the token's list is only a hint. ADR-102 says the record's Authorization Pattern and its "no database lookup" benefit no longer hold for those decisions. So a role change takes effect on your next request. ADR-102 also says the token keeps only your 15 most recently joined communities. [ADR-105](ADR-105-platform-admin-role.md), also Implemented, makes platform admin a separate granted role. A community admin is never one. We found no other later record that changes this one.
+Does it still hold? The record is marked Accepted. [ADR-102](ADR-102-live-membership-authorization.md), dated later and Implemented, changed how it is used. Access decisions now re-check your current membership live, and the token's list is only a hint. The record's own amendment note says its Authorization Pattern and its "no database lookup" benefit no longer hold for those decisions. So a role change takes effect on your next request. ADR-102 also says the token keeps only your 15 most recently joined communities. [ADR-105](ADR-105-platform-admin-role.md), also Implemented, leaves the token's list unchanged. It makes platform admin a separate granted role, so an admin role in your token never makes you a platform admin. We found no other later record that changes this one.
 
 ## For builders
 

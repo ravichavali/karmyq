@@ -797,7 +797,7 @@
       "number": "102",
       "title": "ADR-102: Authorization Re-derives the Role from Live Membership",
       "status": "implemented",
-      "description": "We decided that the app checks your current role in the database whenever it decides what you may do or see in a community. It no longer trusts the list of communities and roles inside your sign-in…",
+      "description": "We decided that the app checks your current role in the database whenever it decides what you may do or see in a community. It does the same before you use a platform-wide tool. The sign-in token no…",
       "filename": "ADR-102-live-membership-authorization.md"
     },
     {

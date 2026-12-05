@@ -10,15 +10,15 @@
 
 ## In plain words
 
-We decided that the app checks your current role in the database whenever it decides what you may do or see in a community. It no longer trusts the list of communities and roles inside your sign-in token. The token is the signed pass the app gives you when you sign in. The list is now only a hint. It may pick a default community, help decide whom to notify, or be sent back to you. It never decides access.
+We decided that the app checks your current role in the database whenever it decides what you may do or see in a community. It does the same before you use a platform-wide tool. The sign-in token no longer decides this. The token is the signed pass you get at sign-in. Its list of communities and roles is now only a hint. It may pick a default community, but it never decides access.
 
-Why it matters: the token is written at sign-in and lasts an hour. The record says an admin who was demoted or removed kept admin powers until it expired. The token also keeps only your 15 most recently joined communities. So an admin of a 16th community was wrongly refused.
+Why it matters: the token lasts an hour. The record says a demoted or removed admin kept admin powers until it expired. The token also keeps only your 15 most recently joined communities, so an admin of a 16th was wrongly refused.
 
-What it means for you: a role change takes effect on your next request. This covers the role checks in the request, community, reputation and social-graph services. Each check keeps its old reach. The record says a database outage now makes those checks fail with an error. The web app still reads the token to choose which controls to show. A demoted admin may see a control for up to an hour, but using it is refused.
+What it means for you: a role change takes effect on your next request. The web app still reads the token to choose controls, so a demoted admin may see one for up to an hour. Using it is refused.
 
-Does it still hold? The main decision is marked Implemented, deployed on 2026-10-27. It amended [ADR-010](ADR-010-jwt-multi-community-auth.md). [ADR-105](ADR-105-platform-admin-role.md), dated later, made platform admin a separate granted role. This record had left "admin of any community" as inherited, not endorsed.
+Does it still hold? The main decision is marked Implemented. It amended [ADR-010](ADR-010-jwt-multi-community-auth.md). The record covers three platform-wide tools: the request-type list, the trust questions and a job that recalculates provider trust scores. They were open to admins of any community, and anyone who creates a community is its admin, so every user could use them. The record called that inherited, not endorsed. [ADR-105](ADR-105-platform-admin-role.md), dated later, gates all three on a separately granted platform admin role. We found no other later record that changes this one.
 
-One amendment, dated 2026-12-01, is accepted but not marked in place. It would make creating an invitation code require your current, locked active membership in the chosen community. The record says that before, a code could be made for any community.
+One amendment, dated 2026-12-01, is accepted but not marked in place. It would make creating an invitation code require your current active membership in the chosen community. The record says codes could before be made for any community. After Sprint 145 they admitted nobody. The remaining problem was a wrong sent count.
 
 ## For builders
 
