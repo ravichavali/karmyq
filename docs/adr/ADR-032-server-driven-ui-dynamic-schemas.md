@@ -18,7 +18,7 @@ What it means for you: a member would meet new request forms without updating th
 
 Does it still hold? The record's Status is Accepted: decided, not marked as in place. Its conclusion reports phases 1 and 2 (database, admin pages) deployed and phases 3 and 4 (mobile forms; validation and A/B testing) to do. Later records:
 
-- [ADR-105](ADR-105-platform-admin-role.md), marked Implemented, changed who may edit the list of kinds. This record let a role on the sign-in token, or any community admin, manage it. ADR-105 limits the nine admin routes to a separately granted platform admin and removes community admins' two links to the Schema Manager, the page where kinds are edited. The list stays shared by every community.
+- [ADR-105](ADR-105-platform-admin-role.md), marked Implemented, changed who may edit the list of kinds. This record let a role on the sign-in token, or any community admin, manage it. ADR-105 limits the nine admin routes to a separately granted platform admin. It removes community admins' two links to the Schema Manager, the page where kinds are edited. The list stays shared by every community.
 - [ADR-102](ADR-102-live-membership-authorization.md), marked Implemented, made admin checks read current membership, not the token. It left the list open to an admin of any community until ADR-105.
 - [ADR-033](ADR-033-offer-fulfillment-workflow.md), marked Proposed, would add workflow steps to a form's definition and change nothing else here.
 
