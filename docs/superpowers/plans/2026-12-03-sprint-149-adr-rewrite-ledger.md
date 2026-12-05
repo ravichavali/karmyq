@@ -46,15 +46,15 @@ Columns:
 | ADR-044 | 738 → 967 | 217 | none missing | R10: 3 Important fixed in round 1 (6ff3a9a0); 2 Minor deferred | cebb9033 |
 | ADR-035 | 770 → 1017 | 227 | none missing | R10: 2 Important fixed in round 1 (a131863e); 6 Minor deferred | 29d024f3 |
 | ADR-096 | 2091 → 2330 | 264 | none missing | R10: 2 Important fixed in round 1 (a131863e); 6 Minor deferred | 29d024f3 |
-| ADR-055 | 1170 → 1402 | 269 | none missing | R10: 2 Important fixed in round 1 (a131863e); 6 Minor deferred | c41cc110 |
-| ADR-057 | 758 → 1061 | 283 | none missing | R10: 2 Important fixed in round 1 (a131863e); 6 Minor deferred | c41cc110 |
-| ADR-058 | 353 → 555 | 182 | none missing | R10: 2 Important fixed in round 1 (a131863e); 6 Minor deferred | c41cc110 |
-| ADR-056 | 604 → 887 | 284 | none missing | R10: 1 Important fixed in round 1 (792114dc); 5 Minor deferred | 1241d573 |
-| ADR-069 | 778 → 1060 | 275 | none missing | R10: 1 Important fixed in round 1 (792114dc); 5 Minor deferred | 1241d573 |
+| ADR-055 | 1170 → 1426 | 269 | none missing | R10: 2 Important fixed in round 1 (a131863e); 6 Minor deferred. Codex B1b: 1 Important fixed (af8b4554) | c41cc110 |
+| ADR-057 | 758 → 1071 | 293 | none missing | R10: 2 Important fixed in round 1 (a131863e); 6 Minor deferred. Codex B1b: 1 Minor fixed (af8b4554) | c41cc110 |
+| ADR-058 | 353 → 591 | 218 | none missing | R10: 2 Important fixed in round 1 (a131863e); 6 Minor deferred. Codex B1b: 1 Important + 1 Minor fixed (af8b4554) | c41cc110 |
+| ADR-056 | 604 → 898 | 295 | none missing | R10: 1 Important fixed in round 1 (792114dc); 5 Minor deferred. Codex B1b: 1 Important + 1 Minor fixed (af8b4554) | 1241d573 |
+| ADR-069 | 778 → 1079 | 294 | none missing | R10: 1 Important fixed in round 1 (792114dc); 5 Minor deferred. Codex B1b: 1 Minor fixed (af8b4554) | 1241d573 |
 | ADR-070 | 441 → 747 | 293 | none missing | R10: 1 Important fixed in round 1 (792114dc); 5 Minor deferred | 1241d573 |
-| ADR-077 | 511 → 764 | 233 | none missing | R10: approved; 4 Minor raised to Important, fixed in round 1 (13008f2e); 5 Minor deferred | 9076ca71 |
+| ADR-077 | 511 → 818 | 287 | none missing | R10: approved; 4 Minor raised to Important, fixed in round 1 (13008f2e); 5 Minor deferred. Codex B1b: 1 Important fixed (af8b4554) | 9076ca71 |
 | ADR-078 | 667 → 899 | 222 | none missing | R10: approved; 4 Minor raised to Important, fixed in round 1 (13008f2e); 5 Minor deferred | 9076ca71 |
-| ADR-084 | 1237 → 1519 | 270 | none missing | R10: approved; 4 Minor raised to Important, fixed in round 1 (13008f2e); 5 Minor deferred | 9ec22d8c |
+| ADR-084 | 1237 → 1537 | 288 | none missing | R10: approved; 4 Minor raised to Important, fixed in round 1 (13008f2e); 5 Minor deferred. Codex B1b: 1 Important fixed, plus ADR-085's path change named (af8b4554) | 9ec22d8c |
 | ADR-085 | 955 → 1201 | 240 | none missing | R10: approved; 4 Minor raised to Important, fixed in round 1 (13008f2e); 5 Minor deferred | 9ec22d8c |
 | ADR-086 | 737 → 974 | 217 | none missing | R10: approved; 4 Minor raised to Important, fixed in round 1 (13008f2e); 5 Minor deferred | 9ec22d8c |
 
@@ -189,3 +189,34 @@ Notes:
   no findings on all 13; every row's word counts re-measured and matching; `CONVERTED` holds 38 ids; format gate +
   doc-links 102 passed; drift gate + trim-audit unit + license gate 98 passed (exit 0). No licensing words in any
   plain section.
+- PR B Task 3 (B1b), non-author (Codex) review at `cbccc746`: the B1a fixes (`6276855d`) are resolved with no new
+  overstatement. Five Important findings and four before-merge Minors, each verified against the records with
+  `review-response` and fixed inline by the controller in `af8b4554` (as for B1a; a few plain-words paragraphs):
+  (1) ADR-055's builders had cut two amendment guarantees; restored verbatim: the Sprint 142 migration "uses one
+  atomic DO block under both appliers" (`ADR-055:46`) and the Sprint 143 "Replay preserves constraints, trigger
+  behavior and row values, and a second migration makes no changes" (`ADR-055:69`). The test-evidence sentences
+  stay trimmed. (2) ADR-058 "Nobody is absorbed against their will" overstated: the record guarantees each
+  community's consent (`ADR-058:57`) and execution adds all active members (`ADR-058:36`); now "Neither community
+  merges unless its own vote passes", and every active member moves, including members who voted no. (3) ADR-077
+  missed ADR-085 (`ADR-085:90-93`: paths walk live trust edges with both endpoints active members, not all-time
+  completed matches; topology stays platform-wide). The plain words now date the completed-exchange basis, name
+  ADR-085, say a past exchange alone no longer guarantees a path, and drop the double "in place". (4) ADR-084
+  (Accepted) said "The view shows" and "you see this"; now "In the record's design, the view would show" and "under
+  this design, you would see". Controller addition, the same defect as (3): ADR-084's "still hold" line names
+  ADR-085's path change (ADR-085 is dated 2026-07-08, after ADR-084's 2026-06-30); its unused "bond" definition was
+  dropped for room. (5) ADR-056 narrowed a bond to help; it now builds from help, endorsements, thanks and shared
+  events (ADR-054's weights, `ADR-054:60-63`, in ADR-054's plain-words terms), and the cutoff is defined as the
+  strength below which a cleanup job deletes a bond (`ADR-056:52,66`). Minors: ADR-057 and ADR-058 name ADR-102
+  (admin and member checks use current membership; `community-service` `routes/splits.ts` and `routes/fusions.ts`
+  call `isLiveAdmin`/`getLiveRole`); the vote rules are unchanged. ADR-057 now credits the equal-vote change to
+  ADR-055's Sprint 142 amendment (ADR-055 itself is dated two days before ADR-057) and says no other later record
+  changes it. ADR-069 states the 180-day message backstop and its platform-wide window (`ADR-069:58,86-88`).
+  Verification: trim audit none missing ×7; readability no findings ×7 (one 27-word ADR-077 sentence split first);
+  plain words ADR-056 295, ADR-069 294, ADR-057 293 (each tightened to stay under the 300 cap); format gate +
+  doc-links 102 passed; drift gate + trim-audit unit + license gate 98 passed.
+- PR B Task 3 (B1b), Minors not fixed before merge, by the non-author reviewer's disposition: plain sections over
+  the 250 target (all under 300); ADR-057's second-proposal limit (reports the record); ADR-055's present-tense
+  membership check (ADR-102 is Implemented); ADR-096's mixed modal wording (attributed to the Accepted record);
+  ADR-078's "shows between those two neighbors" (conditional, then qualified); ADR-085's demo-cache parenthetical
+  (a dated demo observation). ADR-077's double "in place" was folded into finding 3. ADR-084's logged 503 source
+  error does not block the conversion; its `docs/IDEAS.md` entry stays.
