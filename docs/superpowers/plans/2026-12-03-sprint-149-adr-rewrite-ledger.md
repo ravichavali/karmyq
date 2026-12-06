@@ -94,10 +94,10 @@ Columns:
 | ADR-068 | 765 → 1074 | 291 | none missing | R10 (6c, opus): approved after 1 fix round. Codex B3b: 1 Minor + 1 deferred Minor fixed (9a295076) | b7582ef4, 78bf7769, 9a295076 |
 | ADR-079 | 1196 → 1456 | 264 | none missing | R10 (6c, opus): approved after 1 fix round | b7582ef4, 78bf7769 |
 | ADR-052 | 417 → 740 | 303 | none missing | R10 (6c, opus): approved after 1 fix round. Codex B3b: 4 deferred Minors fixed (9a295076) | b7582ef4, 78bf7769, 9a295076 |
-| ADR-028 | 758 → 1005 | 227 | none missing | R10: pending | 840ea732 |
-| ADR-029 | 1724 → 1966 | 276 | 6 missing (implementation › file changes › 1-6): the file-by-file change list, folded into one paragraph that keeps every behavior in it | R10: pending | 840ea732 |
-| ADR-089 | 1222 → 1461 | 234 | none missing | R10: pending | 840ea732 |
-| ADR-090 | 1364 → 1613 | 242 | none missing | R10: pending | 840ea732 |
+| ADR-028 | 758 → 1033 | 255 | none missing | R10: pending | 840ea732, 28e47bca |
+| ADR-029 | 1724 → 1983 | 293 | 6 missing (implementation › file changes › 1-6): the file-by-file change list, folded into one paragraph that keeps every behavior in it | R10: pending | 840ea732, 28e47bca |
+| ADR-089 | 1222 → 1492 | 250 | none missing | R10: pending | 840ea732, 28e47bca |
+| ADR-090 | 1364 → 1674 | 290 | none missing | R10: pending | 840ea732, 28e47bca |
 
 Notes:
 
@@ -635,7 +635,8 @@ Notes:
   resolution; Node still resolves the runtime through `exports`, `ADR-089:54-70`). ADR-089 does not cite ADR-028.
   ADR-061 (`.npmrc` `ignore-scripts=true`, `ADR-061:17-21`) not named: its text does not say it changes the
   `npm install` steps. No later record touches decision 4 (geocoding as a JavaScript-only service): ADR-080, ADR-098
-  and ADR-052 mention geocoding for other subjects. Gate 225, wc 227; readability clean.
+  and ADR-052 mention geocoding for other subjects. Fix round 1 (28e47bca) defined terms in the plain words and
+  tightened claims. Gate 253, wc 255; readability clean.
 - PR B Task 7 (B4a), group 7a: ADR-029 (Implemented; contributor-facing plain words). Trim: the file-by-file File
   Changes list and Added Scripts note folded into one paragraph (no behavior dropped); the `---` rules removed; every
   Core Tenants item (heading spelled "Core Tenants"), the rationale, consequences, three alternatives, Related
@@ -645,18 +646,21 @@ Notes:
   install automatically; `ADR-061:21-24`; the hook's behavior unchanged; ADR-029 says nothing about installation).
   ADR-091:72 (root `tests/tdd/` never promoted) changes nothing: ADR-029 never says the root tier is promoted, so not
   named. ADR-104 and ADR-107 list it as related only. Status mismatch: Status line says Implemented,
-  `docs/adr/README.md:79` says Accepted (not fixed). Gate 273, wc 276; readability clean.
-- PR B Task 7 (B4a), group 7a: ADR-089 (Implemented; contributor-facing plain words). Trim: the Implementation
-  list's workspace-normalisation narrative tightened (the ts-jest declaration rule and the eleven-workspace count kept);
+  `docs/adr/README.md:79` says Accepted (not fixed). Fix round 1 (28e47bca) stated ADR-088's change at full
+  width (two open gaps) and restored the emergency exception. Gate 290, wc 293; readability clean.
+- PR B Task 7 (B4a), group 7a: ADR-089 (Implemented; contributor-facing plain words). Trim: headings only
+  (the two Implementation bullets were reworded in the first commit, dropping the gate's roster check; restored
+  verbatim in fix round 1, 28e47bca);
   context, mis-diagnosis lesson, decision, source-not-dist section, rejected-alternatives table and all consequences
   kept. Plain words name ADR-091 (cites ADR-089 only as prose written before CI had run, `ADR-091:76`; changes nothing
   in the decision; ADR-089's own text says its first version pointed at `dist` and CI rejected it,
   `ADR-089:75-78`). Subject search (`typesVersions`, `ts-jest`, `moduleResolution`, `node10`, `exports map`) found
-  only ADR-059:65, which is earlier (2026-05-30) and records the pin ADR-089 removed. Gate 234, wc 234; readability
+  only ADR-059:65, which is earlier (2026-05-30) and records the pin ADR-089 removed. Gate 250, wc 250; readability
   clean.
-- PR B Task 7 (B4a), group 7a: ADR-090 (Implemented; written for anyone, says who is affected). Trim: the
-  three example package names in Context dropped; everything else kept (four decisions, both "Why" sections,
+- PR B Task 7 (B4a), group 7a: ADR-090 (Implemented; written for anyone, says who is affected). Trim: headings
+  only (the three example package names in Context were dropped in the first commit and restored in fix round 1,
+  28e47bca); everything else kept (four decisions, both "Why" sections,
   consequences, gate limitations, four alternatives, "Not decided here"). Plain words name ADR-059 (mentions Node 24
   at `ADR-059:64,436,600`, floor unchanged), ADR-097 (lists it as related only, `ADR-097:7`) and ADR-028 (samples left
   as written). Subject search (`runtime floor`, `engines`, `engine-strict`, `EBADENGINE`, `NODE_VERSION`, `Node 2x`)
-  found nothing else. Gate 242, wc 242; readability clean.
+  found nothing else. Fix round 1 narrowed the gate description and the Node 18/20 image claim. Gate 290, wc 290; readability clean.
