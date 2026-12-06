@@ -1559,10 +1559,34 @@ Batch B3a (checked against the files, 2026-12-05):
   split with largest-remainder rounding is ADR-035's, `ADR-035:53`).
 - **ADR-066 links a file that does not exist:** `ADR-066:121` → `ADR-031-feed-scoring.md` (the record is
   `ADR-031-unified-trust-scored-feed.md`). ADR-066 is in batch B3b; the doc-links fixture lists it, and the handoff
-  plans the target fix in its trim.
+  plans the target fix in its trim. *(Changed 2026-12-05 by Sprint 149 batch B3b: fixed in ADR-066's trim,
+  `5ef17109`; the link now targets `ADR-031-unified-trust-scored-feed.md` (`ADR-066:143`), and the fixture entry is
+  gone, 39 to 38.)*
 - **Possible tension, observation only:** ADR-019's privacy list keeps "your voucher's identity" private unless they
   reveal it (`ADR-019:112-113`), while ADR-085 makes the inviter the context of the invite page, gives the invited
   member an invitation bond to the inviter, and labels paths "Joined through…" (`ADR-085:52,57,94`). Neither cites the
   other; the plain words state each record's own claim. Settle which holds in the taxonomy pass.
+
+Batch B3b (checked against the files, 2026-12-05):
+
+- **ADR-033's Status is Proposed, but part of it was built.** Migration
+  `infrastructure/postgres/migrations/016-match-fulfillment.sql:2` says "ADR-033 Phase 1" and adds `scheduled_at` and
+  `travel_time_minutes`; ADR-101 records `match_reminder` events from cleanup-service (`ADR-101:45`). The plain words
+  follow the Status line and say only what ADR-101 records. Mark the built phases by amendment if confirmed.
+- **ADR-095's Status is Accepted, but Sprint 125 shipped it.** The Sprint 125 archive is titled "SHIPPED v11.45.0"
+  (`.claude/handoff/archive/2026-08-19-sprint-125-provider-standing-SHIPPED-v11.45.0.md:1`), and ADR-041's Sprint 125
+  header note states the narrowing as done. The plain words describe ADR-095 as accepted, in conditional wording.
+- **ADR-095 says "three routes" where its own table lists five.** Decision 1 reads "The three routes gain
+  `authMiddleware`" (`ADR-095:62`); the table lists five public routes, the last two (reputation) found in code
+  review (`ADR-095:38-48`). The plain words say the directory would need sign-in and, per the record's review note,
+  two reputation routes too; they give no route count.
+- **ADR-072's Sprint 93 addendum calls an `exchange` edge "(community)"** (`ADR-072:141`), against ADR-051's
+  distinction between exchange and community connections (`ADR-051:49`). The builders part keeps it as written.
+- **ADR-073's Status is Accepted, but its text says "this sprint ships the community-framed provider home"**
+  (`ADR-073:94-95`). The plain words attribute the sentence ("It says the sprint ships the provider home") and use
+  conditional wording.
+- **ADR-054 plans to deprecate `social_graph.connections` "in Sprint 71"** (`ADR-054:87`); no record closes that out.
+- **ADR-041's plain words omit ADR-095's current-member condition** (a provider must be a current member to appear in
+  a community's list). Not a contradiction; add it when ADR-041 is next touched.
 
 ---
