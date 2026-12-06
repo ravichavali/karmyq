@@ -8,9 +8,9 @@
 
 The record decided that the community is the trust boundary, and every provider screen should say so. It would use a provider's own community memberships, with no new database table. It sets three steps:
 
-- F1: when you are signed in and browse the provider directory, each provider would show the communities you share. Those come from your current memberships, not your login token, so a community you left gets no badge. The page would list "In your communities" first.
+- F1: when you are signed in and browse the provider directory, each provider would show the communities you share. Those would come from your current memberships, not the community list in your login token, so a community you left would get no badge. The page would list "In your communities" first.
 - F2: provider sign-up would say the profile is visible to your communities.
-- F3: the "My Provider Presence" panel would become the provider's home. The record calls this a bounded step, not the full redesign it wants later.
+- F3: the "My Provider Presence" panel would become the provider's home. The record calls this a bounded step, not the full redesign the maintainer's notes want later.
 
 It rejected a hard filter showing only shared-community providers, because that would break the publicly browsable directory. It deferred a table where providers list the communities they serve.
 
@@ -21,9 +21,8 @@ What it means for you: you would see providers from your communities first.
 Does it still hold? The record is Accepted: decided, not marked as in place. It says the sprint ships the provider home. Later records:
 
 - [ADR-095](ADR-095-authenticated-provider-directory-and-reach-gated-standing.md), Accepted, would require sign-in for the directory routes, ending the public browsing F1 keeps. The directory would stay global, with a separate community list.
-- [ADR-072](ADR-072-dibs-scope.md), Implemented: this record calls its Sprint 93 addendum an extension. It changes no rule there.
 - [ADR-102](ADR-102-live-membership-authorization.md), Implemented, re-checks current membership, as F1 does. It leaves F1 unchanged.
-- [ADR-092](ADR-092-agpl-licensing-and-manifesto-audit.md), Implemented, records that a public directory with no sign-in existed and fit [ADR-082](ADR-082-reputation-disclosure-boundary.md)'s provider class. It changes nothing here.
+- [ADR-092](ADR-092-agpl-licensing-and-manifesto-audit.md), Implemented, records that a public directory with no sign-in existed and that [ADR-082](ADR-082-reputation-disclosure-boundary.md)'s exception for public provider ratings allowed it. It changes nothing here.
 
 ## For builders
 

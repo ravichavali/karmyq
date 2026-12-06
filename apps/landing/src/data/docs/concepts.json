@@ -557,7 +557,7 @@
       "number": "072",
       "title": "ADR-072: Dibs Scope — the Neighbor/Provider First-Ask Seam",
       "status": "implemented",
-      "description": "Dibs (ADR-051) lets a requester privately give one trusted person first right to help before a request goes public. It was built for service providers. The record found that every request type…",
+      "description": "Dibs (ADR-051) lets a requester privately give one trusted person first right to help before a request goes public. The record says it was designed for service providers. The record found that every…",
       "filename": "ADR-072-dibs-scope.md"
     },
     {

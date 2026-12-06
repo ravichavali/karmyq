@@ -6,10 +6,10 @@
 
 ## In plain words
 
-Dibs ([ADR-051](ADR-051-explore-exploit-dibs.md)) lets a requester privately give one trusted person first right to help before a request goes public. It was built for service providers. The record found that every request type triggered it, so a neighbour (an ordinary community member) was called a provider and the ask was refused. It made three decisions:
+Dibs ([ADR-051](ADR-051-explore-exploit-dibs.md)) lets a requester privately give one trusted person first right to help before a request goes public. The record says it was designed for service providers. The record found that every request type triggered it, so a neighbour (an ordinary community member) was called a provider and the ask was refused. It made three decisions:
 
 - Keep a first ask for neighbours and providers, with wording for each. The record rejected making it provider-only.
-- The server decides who to ask and why, and sends the reason and your history with them. One earlier completed task of the same kind adds 40 points, more than all unrelated exchanges together (about 35 at most). A Sprint 93 addendum adds a reason for a connected neighbour with no completed exchange. The prompt no longer says you worked together.
+- The server decides who to ask and why, and sends the reason and your history with them. One earlier similar completed task adds 40 points, more than all unrelated exchanges together (about 35 at most). A Sprint 93 addendum has no status of its own. It says a connected neighbour with no completed exchange would get a reason that does not claim you worked together.
 - Rating opens only when both people have marked the help done. A one-sided done never prompts.
 
 Why it matters: the record says members marked help done and then could not rate it.
@@ -18,11 +18,10 @@ What it means for you: you may be shown one person to ask first. The reason may 
 
 Does it still hold? The record is Implemented. Later records:
 
-- [ADR-073](ADR-073-provider-community-linkup.md), Accepted, dated 2026-06-10, calls the addendum's reason an extension. It changes no rule here.
-- [ADR-099](ADR-099-inventories-and-directed-requests.md), Implemented: dibs cannot act on asks sent to one person, and relationship context returns nothing for them.
-- [ADR-082](ADR-082-reputation-disclosure-boundary.md), Implemented, hides others' exact reputation numbers. It does not mention dibs; the history here is a count of exchanges, not a score.
-
-The rating step runs through the decisions you owe, which [ADR-066](ADR-066-unified-feed-model.md) puts first in the feed.
+- [ADR-073](ADR-073-provider-community-linkup.md), Accepted, calls the addendum's reason an extension. It changes no rule here.
+- [ADR-099](ADR-099-inventories-and-directed-requests.md), Implemented: dibs cannot act on asks sent to one person.
+- [ADR-085](ADR-085-invited-arrival-and-edge-lifecycle.md), Implemented: any screen that says two people are connected must use the current connections the network picture shows. It does not name dibs.
+- [ADR-082](ADR-082-reputation-disclosure-boundary.md), Implemented, hides others' exact reputation numbers. It does not mention dibs; the history here is your past exchanges with that person, not a score.
 
 ## For builders
 
