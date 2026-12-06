@@ -94,6 +94,10 @@ Columns:
 | ADR-068 | 765 → 1074 | 291 | none missing | R10 (6c, opus): approved after 1 fix round. Codex B3b: 1 Minor + 1 deferred Minor fixed (9a295076) | b7582ef4, 78bf7769, 9a295076 |
 | ADR-079 | 1196 → 1456 | 264 | none missing | R10 (6c, opus): approved after 1 fix round | b7582ef4, 78bf7769 |
 | ADR-052 | 417 → 740 | 303 | none missing | R10 (6c, opus): approved after 1 fix round. Codex B3b: 4 deferred Minors fixed (9a295076) | b7582ef4, 78bf7769, 9a295076 |
+| ADR-028 | 758 → 1005 | 227 | none missing | R10: pending | 840ea732 |
+| ADR-029 | 1724 → 1966 | 276 | 6 missing (implementation › file changes › 1-6): the file-by-file change list, folded into one paragraph that keeps every behavior in it | R10: pending | 840ea732 |
+| ADR-089 | 1222 → 1461 | 234 | none missing | R10: pending | 840ea732 |
+| ADR-090 | 1364 → 1613 | 242 | none missing | R10: pending | 840ea732 |
 
 Notes:
 
@@ -623,3 +627,36 @@ Notes:
       296, 291 and 293; the cap applies to the gate count);
     - format gate + doc-links: 139 passed; drift + trim-audit + license gate: 98 passed;
     - concept JSON regenerated (`concepts.json` changes only ADR-052's description).
+- PR B Task 7 (B4a), group 7a: ADR-028 (Accepted; plain words use Accepted wording throughout). No trim: only
+  headings demoted. The four decisions, Problems Encountered, every consequence, the checklist, Lessons Learned and
+  the Dockerfile samples are verbatim (ruling R-29: `node:18-alpine` stays). Plain words name ADR-090 (made Node 24 the
+  base image of every Dockerfile; a blocking test fails a new service that copies the Node 18 samples; the record's
+  samples left as written, `ADR-090:43-59,148-151`) and ADR-089 (added a source-pointing `typesVersions` map for type
+  resolution; Node still resolves the runtime through `exports`, `ADR-089:54-70`). ADR-089 does not cite ADR-028.
+  ADR-061 (`.npmrc` `ignore-scripts=true`, `ADR-061:17-21`) not named: its text does not say it changes the
+  `npm install` steps. No later record touches decision 4 (geocoding as a JavaScript-only service): ADR-080, ADR-098
+  and ADR-052 mention geocoding for other subjects. Gate 225, wc 227; readability clean.
+- PR B Task 7 (B4a), group 7a: ADR-029 (Implemented; contributor-facing plain words). Trim: the file-by-file File
+  Changes list and Added Scripts note folded into one paragraph (no behavior dropped); the `---` rules removed; every
+  Core Tenants item (heading spelled "Core Tenants"), the rationale, consequences, three alternatives, Related
+  Decisions, References (including the dead `CLAUDE.md` GitHub link, R-30; fixture stays at 38), Notes and the three
+  Implementation History entries kept. Plain words name ADR-088 (amends, does not supersede; tiers, promotion and
+  push rules stand, `ADR-088:101-103`), the record's own 2026-11-09 history entry, and ADR-061 (hooks no longer
+  install automatically; `ADR-061:21-24`; the hook's behavior unchanged; ADR-029 says nothing about installation).
+  ADR-091:72 (root `tests/tdd/` never promoted) changes nothing: ADR-029 never says the root tier is promoted, so not
+  named. ADR-104 and ADR-107 list it as related only. Status mismatch: Status line says Implemented,
+  `docs/adr/README.md:79` says Accepted (not fixed). Gate 273, wc 276; readability clean.
+- PR B Task 7 (B4a), group 7a: ADR-089 (Implemented; contributor-facing plain words). Trim: the Implementation
+  list's workspace-normalisation narrative tightened (the ts-jest declaration rule and the eleven-workspace count kept);
+  context, mis-diagnosis lesson, decision, source-not-dist section, rejected-alternatives table and all consequences
+  kept. Plain words name ADR-091 (cites ADR-089 only as prose written before CI had run, `ADR-091:76`; changes nothing
+  in the decision; ADR-089's own text says its first version pointed at `dist` and CI rejected it,
+  `ADR-089:75-78`). Subject search (`typesVersions`, `ts-jest`, `moduleResolution`, `node10`, `exports map`) found
+  only ADR-059:65, which is earlier (2026-05-30) and records the pin ADR-089 removed. Gate 234, wc 234; readability
+  clean.
+- PR B Task 7 (B4a), group 7a: ADR-090 (Implemented; written for anyone, says who is affected). Trim: the
+  three example package names in Context dropped; everything else kept (four decisions, both "Why" sections,
+  consequences, gate limitations, four alternatives, "Not decided here"). Plain words name ADR-059 (mentions Node 24
+  at `ADR-059:64,436,600`, floor unchanged), ADR-097 (lists it as related only, `ADR-097:7`) and ADR-028 (samples left
+  as written). Subject search (`runtime floor`, `engines`, `engine-strict`, `EBADENGINE`, `NODE_VERSION`, `Node 2x`)
+  found nothing else. Gate 242, wc 242; readability clean.
