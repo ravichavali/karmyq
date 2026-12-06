@@ -10,7 +10,7 @@ We decided how Karmyq's shared code is built and packaged for Docker, the tool t
 
 Why it matters: a service that will not start is a service members cannot use. The record would give every service the same build output and keep browser-only code out of server builds.
 
-What it means for you: the record concerns builds, so members see no change from it. A contributor who adds a TypeScript service would follow its checklist and its fixed order of build steps. The record would treat the geocoding service, which is plain JavaScript, as a special case.
+What it means for you: the record concerns builds, so members see no change from it. A contributor who adds a service written in TypeScript, a typed form of JavaScript, would follow its checklist and its fixed order of build steps. The record would treat the geocoding service, which is plain JavaScript, as a special case.
 
 Does it still hold? The record is marked Accepted, so we do not say it is in place. Two later records touch it.
 - [ADR-090](ADR-090-container-runtime-floor.md) (Implemented) made Node 24, the runtime that runs our server code, the version every Docker build must start from. A blocking test fails a new service that copies this record's Node 18 samples. The record's own samples were left as written.

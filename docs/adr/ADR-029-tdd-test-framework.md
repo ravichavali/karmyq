@@ -15,7 +15,7 @@ Why it matters: failing work-in-progress tests had blocked pushes, so people ski
 What it means for you: before a push, a hook (a script git runs for you) blocks the push if unit or regression tests fail. It blocks on integration tests only when a database is available. It reports work-in-progress tests and never blocks on them. Never skip unit or regression tests, except in an emergency.
 
 Does it still hold? The record is marked Implemented.
-- [ADR-088](ADR-088-test-tier-truthfulness.md) (Implemented) amends it and does not replace it. It requires a passing run to prove the current code was tested. It made Turbo, the tool that caches test runs, notice edited tests, and made the promotion script look inside the apps folders. It names two gaps it left open, one being that the script cannot see most frontend tests. The tiers and push rules stand.
+- [ADR-088](ADR-088-test-tier-truthfulness.md) (Implemented) amends it and does not replace it. It requires a passing run to prove the current code was tested. It made Turbo, the tool that caches test runs, notice changed tests, and made the promotion script look inside the apps folders. It names two gaps it left open, one being that the script cannot see most frontend tests. The tiers and push rules stand.
 - The record's history notes that a 2026-11-09 change made the hook report the real result of work-in-progress tests. It also stopped failing work-in-progress tests from blocking a push in two services.
 - [ADR-061](ADR-061-supply-chain-and-secrets-hardening.md) (Implemented) stopped the hooks installing automatically. After cloning, you install them yourself with one command. What the hook does is unchanged.
 
