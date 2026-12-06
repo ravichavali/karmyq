@@ -10,8 +10,9 @@ non-author (Codex) review is answered (5 Important + 4 Minors fixed in `af8b4554
 done on the branch, and its non-author (Codex) review, which also confirmed the `af8b4554` fixes, is answered
 (4 Important fixed in `16f1e774`, dispositions `3d7de690`). Task 5 (batch B3a, 12 ADRs) is done on the branch
 (records `52d2962a`), and its non-author (Codex) review, which also confirmed the `16f1e774` fixes, is answered
-(2 Important + 3 Minors fixed in `8811dffb` and `8f69c015`, dispositions in the ledger). 65 of 105 records are
-converted (`CONVERTED` = 64, plus ADR-107). **Task 6 (batch B3b) is next, in a fresh chat.**
+(2 Important + 3 Minors fixed in `8811dffb` and `8f69c015`, dispositions in the ledger). Task 6 (batch B3b, 11 ADRs) is done on the
+branch (records `04764c27`), so 76 of 105 records are converted (`CONVERTED` = 75, plus ADR-107). **Its non-author
+(Codex) review is next**; it also covers the B3a fix commits `8811dffb` and `8f69c015`.
 
 > The handoff carries **state between sessions**. It is branch-local, so it can reserve nothing; see
 > `.claude/handoff/README.md` → *Parallel development rules* for how contended resources are allocated.
@@ -35,9 +36,13 @@ ADRs plus ADR-107 (13 of 105) and shipped the tooling; PR B converts the other 9
    non-author agent before the next starts.
 5. Checkpoint after every task: commit and update this handoff's task status (task, state, SHA, evidence).
 
-**Next step**: **Task 6, batch B3b** (ADR-095, 051, 072, 073, 052, 053, 033, 066, 067, 068, 079), in a fresh chat;
-see *Next-chat prompt*. Its non-author (Codex) review afterwards also checks the B3a fix commits `8811dffb` and
-`8f69c015`, as the B3a review checked `16f1e774` (ruling R-19). `PRETRIM` is
+**Next step**: the **non-author (Codex) review of batch B3b**, read-only; see *Next-chat prompt*. It also checks the
+B3a fix commits `8811dffb` and `8f69c015`, as the B3a review checked `16f1e774` (ruling R-19). Claude then answers
+it, and Task 7 (batch B4a) starts in a fresh chat.
+
+**Live state (2026-12-05, end of the B3b chat):** `origin/master` is still `f32086f3`; the branch is local and
+unpushed past `72cb523a`. PR #348 (another session's, docs-only, `docs/IDEAS.md`) is open against `master`. If it
+merges first, `git merge origin/master` here may conflict in `docs/IDEAS.md`: keep both sides. `PRETRIM` is
 `f32086f356330aef0b47aa94174efcb13e92f227` (the PR A merge; the records commit on this branch touches no ADR).
 
 ---
@@ -53,7 +58,7 @@ see *Next-chat prompt*. Its non-author (Codex) review afterwards also checks the
 | PR B | 3 — batch B1b (ADR-035, 096, 055, 057, 058, 056, 069, 070, 077, 078, 084, 085, 086) | **done** 2026-12-04; **Codex review answered** | Group 3a `29d024f3`, `c41cc110` + ledger `efa6a626`, R10 fix `a131863e` + `34e87fb8`; 3b `1241d573` + `61fd058b`, fix `792114dc` + `2f406286`; 3c `9076ca71`, `9ec22d8c` + `b06b009a`, fix `13008f2e` + `95a8aa76`; verdicts, summary + IDEAS `2389d225`. 7 Important found by R10 (2 + 1 + 4 raised from Minor), all fixed and re-reviewed. Controller re-verified: audit none missing ×13, readability clean ×13, ledger word counts match, `CONVERTED` = 38, format gate + doc-links 102 passed, drift + trim-audit + license gate 98 passed. `bash scripts/pre-commit-check.sh` exit 0 at `2389d225` (silent success; the first run passed `npm test` and failed only on `build.json` churn, restored). ADR-085 dead link fixed (fixture 40 → 39). Codex review at `cbccc746` (B1a fixes confirmed resolved): 5 Important (ADR-055 two amendment guarantees trimmed; ADR-058 per-member consent overstated; ADR-077 missed ADR-085's live-edge paths; ADR-084 Accepted view stated as available; ADR-056 bond inputs too narrow) + 4 before-merge Minors (ADR-057/058 name ADR-102; ADR-056 cutoff defined; ADR-069 message backstop), all verified and fixed inline in `af8b4554` (plus ADR-084 naming ADR-085, same defect); ledger dispositions `88358293`. After the fix: audit none missing ×7, readability clean ×7, all plain sections ≤ 295 words, format gate + doc-links 102 passed, drift + trim-audit + license gate 98 passed. Six Minors not before merge, by the reviewer's disposition (ledger) |
 | PR B | 4 — batch B2 (ADR-004, 010, 102, 103, 013, 003, 006, 074, 007, 099, 100, 101, 005, 008) | **done** 2026-12-04; **Codex review answered** | Three groups (4a access and identity: 003, 010, 102, 103; 4b services, events and API contracts: 004, 101, 013, 006, 074; 4c requests, skills and the dashboard: 007, 099, 100, 005, 008). 4a `e8f89948`, `5de80ed6` + ledger `b689faaf`, fix `f7df092a` + `280e0a41`; 4b `72d2cc98`, `45b8eac9` + `b0d2b7d3`, fix `a39a86e0` + `de688edd`; 4c `56f233ee`, `cd5b7195` + `b400f171`, fix `f06d32ff` + `23ca2139`, round 2 `02a6b2e6` + `6bc47913`; ADR-103 punctuation + IDEAS `8a893037`; verdicts, summary and deferred Minors `dbdbd0aa`. R10 (opus) found 14 Important (5 + 6 + 3) and 21 Minors raised to Important (7 + 8 + 6), all fixed and re-reviewed clean (4c needed two rounds). Controller re-verified at `8a893037`: ledger counts match ×14, audit none missing ×14, readability clean ×14, no code in plain words, `CONVERTED` = 52, format gate + doc-links 116 passed, drift + trim-audit + license gate 98 passed, `bash scripts/pre-commit-check.sh` exit 0 (second run; the first passed `npm test` and failed only on `build.json` churn, restored). IDEAS logs four B2 source errors, including ADR-103's stale Proposed status (`docs/BUGS.md:2733,2753` say it shipped in v11.113.0). Codex review at `bb76ec33` (B1b fixes in `af8b4554` confirmed resolved): no Critical; 4 Important (ADR-077's `af8b4554` fix overstated, since ADR-085 keeps a union of live edges across communities; ADR-007 missed ADR-032's database-driven forms and hybrid validation; ADR-007's builders trim cut the 0–100% match score, subscriptions and interest filtering, and badge thresholds; ADR-003's Alternative 3 is a single-community system, a deferred Minor raised), all verified and fixed inline in `16f1e774`, plus a controller addition of the same defect (ADR-030's community-defined request types change ADR-007). Ledger dispositions and IDEAS (ADR-032's Status says Accepted, its text and the index say deployed) in `3d7de690`. After the fix: audit none missing ×3, readability clean ×3, plain counts 259/296/294, format gate + doc-links 116 passed, drift + trim-audit + license gate 98 passed. The other deferred Minors do not block merge (the reviewer's disposition) |
 | PR B | 5 — batch B3a (ADR-019, 021, 050, 062, 106, 022, 031, 048, 032, 034, 041, 042) | **done** 2026-12-05; **Codex review answered** | Three groups (5a trust paths and communities: 019, 021, 034 \| 050, 062, 106; 5b the feed: 022, 031, 048; 5c request forms and providers: 032, 041, 042). **5a done**: `84624394`, `1d3ad9b8` + ledger `adc4f9fd`; R10 (opus) found 6 Important + 1 confirmed cannot-verify (ADR-030/047 hop setting on ADR-021's subject), all 11 Minors raised; four fix rounds (`0b8434b2`, `ea41576a` + `3a53463a`, `71c45706`; `55455e6d` + `81a2966d`; `50d4d88d` + `24b03687`; `d3d9c0ed` + `a2a3794a`), re-reviewed on opus (ruling R-23), clean after round 4. Most churn came from cuts made to fit the 300-word cap; addendum rules 29–33 now carry those lessons. **5b done**: `f1151b8a` + ledger `276a2d5b`; R10 (opus) found the builders parts faithful and 8 Important in the plain words (ADR-018's 2026-03-04 update and the ADR-034/085 path rebuilds missed; overstated defaults and display), all 13 Minors raised; three fix rounds (`0382c65a` + `201832b3`; `22625b04` + `b871930d`; `637e15d7` + `c1d23109`), the last two with controller-written replacements measured by the format gate's own word count; clean after round 3 with Minors deferred in the SDD ledger. Addendum rules 34–35 added. **5c done**: `63553a30` + ledger `eeac6776`; R10 (opus) found the builders trims faithful and 6 Important (ADR-042's status-less amendment stated as in force; ADR-102/105 missed on the provider backfill; ADR-082's "opted-in" dropped; ADR-041 "standing"/"reach" undefined and ADR-073 undated; a stray `#---` from an unrecorded cut); two fix rounds (`8c074f4e` + `d3741ec1`; `81a0368c` + `83c76eed`), clean. **Batch end** (`52d2962a`): controller re-verify at `83c76eed` (audit none missing ×12, readability clean ×11 plus one deferred warn-only, gate word counts 278–297, `CONVERTED` = 64, gates exit 0; `pre-commit-check` exit 0 after restoring `build.json`); final R10 verdict cells; *Batch B3a* source errors in `docs/IDEAS.md`. **Codex review** at `1eb71528`: the `16f1e774` B2 fixes are resolved, with no new regression. No Critical. 2 Important (ADR-021 applied ADR-085's live-connection rule to all paths, but `ADR-085:90-94` keeps the shared-community and invitation fallbacks; ADR-031 named ADR-082's hidden score but not requester trust leaving the ranking, `ADR-031:9-13`, `requests.ts:127,736`) and 3 deferred Minors ruled fix-now (ADR-031 "trust network" defined, "out of 100"; ADR-048:17 shortened), all verified and fixed inline in `8811dffb`. `8f69c015` restores ADR-031's "the record says" (rule 29). The other three deferred Minors were left by the reviewer's ruling. After the fix: audit none missing ×3, readability clean ×3, gate counts 295/300 (the cap)/294, format gate + doc-links 128 passed, drift + trim-audit + license gate 98 passed. Dispositions in the ledger |
-| PR B | 6 — batch B3b (ADR-095, 051, 072, 073, 052, 053, 033, 066, 067, 068, 079) | **in progress** 2026-12-05 | Three groups (ruling R-26): 6a the feed and request vocabulary (053, 066, 067, 033); 6b dibs and providers (051, 072, 073, 095); 6c community page, design system and security (068, 079, 052). **6a done**: `5ef17109` + ledger `ae613abc`; R10 (opus) found the builders faithful and 8 Important in the plain words (texture placed on Dashboard Home; principle 1 widened; ADR-053 listed as later in ADR-066 though earlier; ADR-082's ranking change half-stated; undefined terms), 11 Minors raised; two fix rounds with controller-written replacements (`1f222589` + `f53b96e5`; `6efaeb10` + `c51073f0`), clean. ADR-066's dead link fixed (fixture 39 → 38). Gate counts 292/295/267/244. **6b done**: `92c371d0` + ledger `de67611f`; R10 (opus) found the builders lossless and 9 Important (the 50 default and real scores widened to providers; ADR-085's connection rule missed in ADR-051/072; a misread ADR-099 line from the controller's own brief lead; ADR-072's status-less addendum stated as live; an earlier record listed as later; ADR-095's member condition dropped); one fix round with controller-written replacements (`280fe185` + `ea3bbfc6`), clean, plus the maintainer's point that ADR-095's plain words say it narrows ADR-041. Gate counts 294/291/274/277. 6c next |
+| PR B | 6 — batch B3b (ADR-095, 051, 072, 073, 052, 053, 033, 066, 067, 068, 079) | **done** 2026-12-05; **Codex review next** | Three groups (ruling R-26): 6a the feed and request vocabulary (053, 066, 067, 033); 6b dibs and providers (051, 072, 073, 095); 6c community page, design system and security (068, 079, 052). **6a done**: `5ef17109` + ledger `ae613abc`; R10 (opus) found the builders faithful and 8 Important in the plain words (texture placed on Dashboard Home; principle 1 widened; ADR-053 listed as later in ADR-066 though earlier; ADR-082's ranking change half-stated; undefined terms), 11 Minors raised; two fix rounds with controller-written replacements (`1f222589` + `f53b96e5`; `6efaeb10` + `c51073f0`), clean. ADR-066's dead link fixed (fixture 39 → 38). Gate counts 292/295/267/244. **6b done**: `92c371d0` + ledger `de67611f`; R10 (opus) found the builders lossless and 9 Important (the 50 default and real scores widened to providers; ADR-085's connection rule missed in ADR-051/072; a misread ADR-099 line from the controller's own brief lead; ADR-072's status-less addendum stated as live; an earlier record listed as later; ADR-095's member condition dropped); one fix round with controller-written replacements (`280fe185` + `ea3bbfc6`), clean, plus the maintainer's point that ADR-095's plain words say it narrows ADR-041. Gate counts 294/291/274/277; the re-review's N1 (ADR-095) and an ADR-051 polish were applied by the controller in `7068d191` (gate 278/294), not re-reviewed by R10. **6c done**: `b7582ef4` + ledger `9e504262`; R10 (opus) found the builders faithful and 6 Important (ADR-079's Direction B stated as built, from the controller's own brief lead, and its status unattributed; ADR-052's unsupported refresh-token lifetime, ADR-082's members-only, five-member rule for a community's trust total missed, ADR-102 not named (rule 13), two undefined terms), 4 Minors raised; one fix round with controller-written replacements (`78bf7769` + `51bba3cd`), clean. Gate counts 295/264/293. **Batch end** (`04764c27`): controller re-verify at `7068d191` (audit none missing ×11, readability clean ×11, gate counts 244–295, `CONVERTED` = 75, dead-link fixture 38, format gate + doc-links 139 passed, drift + trim-audit + license gate 98 passed; `bash scripts/pre-commit-check.sh` exit 0 at `04764c27` with this handoff staged, third run, silent success. The first run passed `npm test` and failed only on `build.json` churn plus this handoff edited mid-run; the second refused the unstaged handoff); final R10 verdict cells; *Batch B3b* source errors in `docs/IDEAS.md` |
 | PR B | 7–8 — batches B4a, B4b | not started | — |
 | PR B | 9 — every ADR gated; ADR-107 → Implemented | not started | Also restores the concepts index's "every record" wording (PR A Ruling T5-b) |
 | PR B | 10–12 — SDLC gates, final verification and PR, merge and deploy | not started | Version re-derived from `origin/master` at merge |
@@ -188,6 +193,46 @@ see *Next-chat prompt*. Its non-author (Codex) review afterwards also checks the
   the 300-word cap; any later change there needs a cut of equal length. An ADR fix commit also carries its
   regenerated `apps/landing/src/data/docs/concepts/adr-*.json` (as `16f1e774` did); the B3a fixes missed theirs,
   which the next records commit synced. Restore `build.json`, which is only churn.
+- **B3b ran as three topical groups** (ruling R-26): 6a the feed and request vocabulary (053, 066, 067, 033), 6b dibs
+  and providers (051, 072, 073, 095), 6c community page, design system and security (068, 079, 052). Implementers on
+  sonnet; R10 reviews and scoped re-reviews on opus. Fix rounds: 6a two, 6b one, 6c one (B3a needed four, three and
+  two). **All three reviewers again found the builders trims faithful; every finding was in the plain words.**
+- **B3b rulings:** R-24, ADR-066's link target is certain (`ADR-031-unified-trust-scored-feed.md`), so the fixture
+  drops it (39 → 38). R-25, "keep consistent with ADR-031's and ADR-048's plain words" means no contradictory claim,
+  never copying an error. R-26, the three groups. R-27, every fix is a controller-written exact pair, dry-run with
+  `gate-count.js` before dispatch and checked byte for byte after (`check-applied.js`). The 6b re-review's two
+  phrases (ADR-095 N1, ADR-051 polish) went in as the controller's own commit `7068d191`; the Codex review checks
+  them. Source questions are logged in `docs/IDEAS.md` (*Batch B3b*).
+- **Check every brief lead against its file line before writing it into a brief.** Controller-written pairs closed
+  6b and 6c in one round each; the remaining errors were the controller's own leads. Two became Important findings
+  (6b: `ADR-099:188-189` concerns ADR-084's relationship-context contract, not dibs; 6c: ADR-079 deferred Direction
+  B's hooks, `ADR-079:57,89,139`, and never built them). The implementers caught four more and left them out
+  (ADR-072 replacing the subtitle; ADR-105's Schema Manager links under Stewardship; ADR-075 naming ADR-079; ADR-102
+  naming the pulse or the cleanup service). Write an unchecked lead as a question ("check whether…"), never as a fact.
+- **SDD workspace helpers** (git-ignored, `.superpowers/sdd/2026-12-03-sprint-149-pr-b-adr-rewrites/`):
+  - `mk-edits.js` turns a spec into exact pairs.
+  - `check-applied.js <root> <base> <edits.json>` proves HEAD equals base plus the pairs.
+  - `apply-edits.js <root> <edits.json>` applies pairs for the controller's own inline fixes.
+  - `filtered-package.sh <label> <base> <head>` writes a review diff limited to `docs/adr`, the format gate, the
+    ledger and the fixture.
+
+  An implementer may apply pairs by script instead of Edit; `check-applied.js` decides.
+- **Cap headroom after B3b:** ADR-066 and ADR-068 sit at gate 295, ADR-051 at 294, ADR-052 at 293 and ADR-031 at
+  300. Any fix there needs a cut of equal length.
+- **Deferred Minors from B3b** (the Codex review rules each: fix now, or leave):
+  - 6a M11: ADR-033 does not name ADR-102 (its Phase 4 names no gate).
+  - 6b M1: ADR-051's ADR-072 line does not say ADR-072 split neighbours and providers (ADR-072's own plain words do).
+  - 6b M3: ADR-051's "direct exchange connection" is not glossed; the record's own gloss (`ADR-051:49`) is ambiguous.
+  - 6c M5: ADR-068:10's "the feed of requests you can fill" is narrower than ADR-066's "community feed".
+  - 6c M6: ADR-052:14's "All 10 services" was the 2026-05 count; ADR-071 records 11 by Sprint 91. Dropped for the
+    cap.
+  - 6c M7: ADR-052's "Why it matters" says why the work was done, not why it matters.
+  - 6c M9: ADR-052's and ADR-079's "What it means for you" name no audience.
+  - 6c re-review: ADR-068:20's "Its Sprint 130 note removed…" states the note's change as fact. The note records
+    finished client work, so this is not a rule-20 breach.
+  - 6c re-review: ADR-052:20's "The record accepts that risk" names no risk. A word-neutral fix: "The record calls
+    this acceptable for a demo platform."
+  - 6c re-review: ADR-052:11's "The cleanup job" differs from ADR-033's "the cleanup service" (rule 15).
 
 ## Carry-forward from PR A
 
@@ -203,7 +248,7 @@ see *Next-chat prompt*. Its non-author (Codex) review afterwards also checks the
   - **A converted ADR page:** the metadata block comes first, then plain words, then a closed "For builders" `<details>`.
 - **Dead source links:** 40 inventoried in `apps/landing/tests/regression/fixtures/sprint-149-known-dead-doc-links.json`.
   PR B's rewrites should shrink it; the test requires the fixture to match exactly, so a fixed link drops its entry.
-  `ADR-066:121` links the non-existent `ADR-031-feed-scoring.md`; fix it in ADR-066's trim.
+  38 remain: B1b fixed ADR-085's link and B3b fixed ADR-066's (`5ef17109`).
 - **Open, low:** BUG-112 (migration-009 tables lack RLS), BUG-113 (member-state sign-in link), BUG-109 (untriaged).
 - **For the community-skins sprint:** `apps/frontend/src/contexts/ThemeContext.tsx` applies community colour tokens at
   runtime without a contrast check.
@@ -211,24 +256,73 @@ see *Next-chat prompt*. Its non-author (Codex) review afterwards also checks the
 
 ## Next-chat prompt
 
-**For Claude, Task 6 (batch B3b), in a fresh chat:** "Read `CLAUDE.md`, then `.claude/handoff/CURRENT_HANDOFF.md`.
-On `feature/sprint-149-adr-rewrites` (local and unpushed past `72cb523a`; the B3a review fixes end at `8f69c015`,
-followed by records commits only), execute Task 6 of `docs/superpowers/plans/2026-12-03-sprint-149-pr-b-adr-rewrites.md`: batch B3b,
-ADR-095, 051, 072, 073, 052, 053, 033, 066, 067, 068, 079. Invoke `superpowers:subagent-driven-development`.
-Run it as in B3a:
-- three topical groups;
+**For Codex, the non-author review of Sprint 149 PR B batch B3b (read-only):** "You are the non-author reviewer for
+Sprint 149 PR B, batch B3b, in `c:\Users\ravic\development\karmyq` on branch `feature/sprint-149-adr-rewrites`. Its
+commits are local and unpushed (origin's copy stops at `72cb523a`). The head is the handoff commit after
+`04764c27` (`git log --oneline -1`). Review read-only: no edits, commits, stashes, resets or branch changes. If a
+test run regenerates `apps/landing/src/data/docs/build.json`, say so and leave it for Claude.
+
+Scope: the B3b range `cf48e947..HEAD`, plus the B3a fix commits `8811dffb` and `8f69c015` (your B3a review's two
+Important and three deferred Minors, and the restored "the record says" in ADR-031: confirm each is fixed and nothing
+new broke). B3b converted 11 ADRs to the ADR-107 shape (`## In plain words`, then a D8-trimmed `## For builders`):
+ADR-053, 066, 067, 033 (group 6a); 051, 072, 073, 095 (6b); 068, 079, 052 (6c). Each group had an opus R10 fidelity
+review and one or two fix rounds with controller-written exact replacements. All three found the builders trims
+faithful; every finding was in the plain words. Two phrase edits the controller made in `7068d191` (ADR-095's "This
+record's review note", ADR-051's "the missing-score 50") were never re-reviewed by R10: check them.
+
+Read first: `CLAUDE.md`; `.claude/handoff/CURRENT_HANDOFF.md`, *Rulings and lessons*, the B3b bullets, including the
+deferred Minors; Task 6 and *Review focus* in `docs/superpowers/plans/2026-12-03-sprint-149-pr-b-adr-rewrites.md`;
+ADR-107 decisions 2, 4 and 7; the B3b rows and notes in `docs/superpowers/plans/2026-12-03-sprint-149-adr-rewrite-ledger.md`.
+
+Check, per ADR:
+1. **Decision fidelity.** In `git diff f32086f3 HEAD -- docs/adr/<file>`, every removed line reappears, or is a D8 cut
+   (repetition, logs, CI-run lists, build narrative, migration SQL replaced by a path). Also run
+   `node scripts/adr-trim-audit.js --before f32086f356330aef0b47aa94174efcb13e92f227 docs/adr/<file>`.
+2. **Plain words.**
+   - Every claim is supported by the record, or by the later record it names.
+   - Status is never overstated: Accepted and Proposed read "would", and so does an amendment with no status of its
+     own.
+   - No claim is wider than its source. A later record that changes one kind of a thing changes only that kind.
+   - Every later record that changed the ADR is named, with what it changed or left alone. Search by subject
+     (`git grep -n -i "<subject words>" docs/adr`), and check `**Updated**` lines and amendment dates. Dates decide
+     "later".
+   - Every term is defined, and related records use one word for one thing.
+3. **Consistency.** ADR-095's plain words agree with ADR-041's (ADR-095 narrows ADR-041). ADR-053's and ADR-066's
+   agree with what ADR-031's and ADR-048's plain words say of them (priority band and admin boost; one urgency scale,
+   decaying bond strength). ADR-031 sits at the 300-word cap.
+4. **Citations** from other docs still resolve. ADR-066's link to ADR-031 now resolves; its dead-link fixture entry is
+   gone (39 → 38). ADR-072 keeps its section 2 (`CONTEXT.md` cites it).
+5. **IDEAS.** Each claim in `docs/IDEAS.md` (*Batch B3b*, and the updated ADR-066 entry in *Batch B3a*) matches its
+   file line.
+6. **Deferred Minors.** Rule on each one listed in the handoff: fix now, or leave.
+
+Gates you may run:
+- `cd apps/landing && npx jest tests/regression/sprint-149-adr-format-gate.test.ts tests/regression/sprint-149-doc-links.test.ts`
+- `cd tests && npx jest regression/doc-context-drift-gate.test.ts unit/sprint-149-adr-trim-audit.test.ts regression/sprint-123-license-consistency-gate.test.ts`
+- `npm run docs:readability -- docs/adr/<file>`
+
+Report:
+- Findings by severity (Critical / Important / Minor), each with file:line, what is wrong, the evidence line and the
+  fix.
+- A verdict per ADR, and one on `8811dffb` and `8f69c015`.
+
+Merging stays with the maintainer. Not authorized: pushing, demo-data operations, dependency work, live RLS or role
+changes."
+
+**For Claude, after the Codex review:** "Read `CLAUDE.md`, then `.claude/handoff/CURRENT_HANDOFF.md`. On
+`feature/sprint-149-adr-rewrites` (local and unpushed past `72cb523a`), answer Codex's B3b review with the
+`review-response` skill. Verify each finding against the files before acting. Fix the confirmed ones, Important
+first, as exact replacements, gate-counted (see *Count words the way the gate does*); an ADR fix commit carries its
+regenerated concept JSON. Record dispositions in the ledger and this handoff.
+
+Then start Task 7, batch B4a (ADR-104, 097, 094, 092, 093, 091, 090, 089, 087, 071, 080, 028, 029, 030, 009), in a
+fresh chat. Plain words for the process ADRs (104, 097, 091, 089, 087, 029) are for contributors and say so; ADR-097
+§3 and §4 are cited, so keep them; after ADR-092, run the license gate. Run it as in B3b:
+- topical groups;
 - sonnet implementers, opus R10 reviews and opus scoped re-reviews;
-- the task-5 addendum and lens copied to task-6, with rules 1–37;
-- every fix written by the controller as exact replacements, dry-run with the SDD workspace's `gate-count.js`;
-  target a gate count of 290 or less at the first commit.
-
-ADR-066's trim fixes its dead `ADR-031-feed-scoring.md` link target (ruling R-5) and drops that fixture entry.
-ADR-095 is the record that narrows ADR-041; keep the two consistent. ADR-053 and ADR-066 are already summarised in
-ADR-031's and ADR-048's plain words (priority band and admin boost; one urgency scale, decaying bond strength);
-keep the B3b plain words consistent with them. ADR-031 sits at the 300-word cap.
-
-At batch end, update the ledger and this handoff and write the Codex review prompt. That review covers B3b plus
-the B3a fix commits `8811dffb` and `8f69c015`.
+- the task-6 addendum and lens copied to task-7, with every rule in *Rulings and lessons*;
+- every fix written by the controller as exact replacements, dry-run with `gate-count.js`; target a gate count of
+  290 or less at the first commit.
 
 First check live state: `git status -sb`, `git fetch origin`, `gh pr list`, `git log --oneline origin/master -3`.
 Merging stays with the maintainer. Not authorized: demo-data operations, dependency work, live RLS or role changes."
