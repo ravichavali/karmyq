@@ -397,7 +397,7 @@
       "number": "052",
       "title": "ADR-052: Security Hardening — OWASP Top 10 Baseline",
       "status": "implemented",
-      "description": "No security audit had been performed on Karmyq prior to Sprint 54. An OWASP Top 10 review identified vulnerabilities across six categories: SQL injection, broken access control, CORS…",
+      "description": "We decided to close, in one sprint, every weakness found in the platform's first security review. Each fix went at the layer where the weakness lived, with no change to the design. The record groups…",
       "filename": "ADR-052-security-hardening.md"
     },
     {
@@ -525,7 +525,7 @@
       "number": "068",
       "title": "ADR-068: Community Page Information Architecture (warm four-tab model)",
       "status": "implemented",
-      "description": "Sprint 88 shipped the warm \"warm-commons\" shell and reskinned the feed surface — the relationship-led RequestCard, the .kq-* shell, TrustPathBadge, finite \"caught up\" states. But the community page…",
+      "description": "We decided to cut the community page from about ten tabs to four, plus a fifth for group communities. Home and People are for everyone. How we're connected and Stewardship are for members…",
       "filename": "ADR-068-community-page-information-architecture.md"
     },
     {
@@ -613,7 +613,7 @@
       "number": "079",
       "title": "ADR-079: Karmyq Visual Design System v2 (finish the warm system + harden it into tokens)",
       "status": "implemented",
-      "description": "Sprint 88 shipped a \"warm commons\" design system — the .kq-* shell (karmyq-shell.css), Fraunces + Hanken Grotesk type, relationship-led RequestCard, finite \"caught up\" states, one quiet…",
+      "description": "We decided to finish the warm look the app already had. We also lock it into shared design settings, which the record calls tokens. Then pages cannot drift apart. A review scored four areas of the…",
       "filename": "ADR-079-visual-design-system-v2.md"
     },
     {

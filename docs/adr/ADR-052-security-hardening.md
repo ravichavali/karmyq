@@ -4,15 +4,41 @@
 **Status**: Implemented
 **Sprint**: 54
 
-## Context
+## In plain words
+
+We decided to close, in one sprint, every weakness found in the platform's first security review. Each fix went at the layer where the weakness lived, with no change to the design. The record groups its fixes into six categories:
+
+- The cleanup job's delete function takes only table names on an approved list. Before, a raw name went into a database command. A misspelled schema name that refused every cleanup admin request was also fixed.
+- Eight reputation routes, including karma, trust, leaderboard, history and badges, now require sign-in.
+- Browsers may call the services only from an approved list of sites.
+- All 10 services send standard security headers.
+- The sign-in token (the signed pass you get at sign-in) now lasts 1 hour, not 7 days. A longer-lived refresh token gets a new one. Each refresh token works once. If a used one comes back, all of that person's tokens are revoked.
+- Auth failure logs no longer record email addresses.
+
+Why it matters: no security audit had been done before.
+
+What it means for you: the record says everyone was signed out once when it deployed. The web app handles several requests failing at once when a token expires. It keeps refresh tokens in the browser's local storage. The record accepts that risk for a demo platform.
+
+Does it still hold? The record is Implemented. Later records:
+
+- [ADR-064](ADR-064-authorize-from-authenticated-identity.md), Implemented, keeps the 1-hour lifetime with rotation and declines a shorter one.
+- [ADR-082](ADR-082-reputation-disclosure-boundary.md), Implemented, goes further on those reputation routes. It stops sending another member's numbers and retires the leaderboard.
+- [ADR-076](ADR-076-founding-circle-intake.md), accepted, would add the karmyq.org addresses to the auth service's approved sites.
+- [ADR-060](ADR-060-code-scanning-gate.md) and [ADR-061](ADR-061-supply-chain-and-secrets-hardening.md), Implemented, add separate security checks. They change none of these rules.
+
+## For builders
+
+> Trimmed in Sprint 149 for readability. Full earlier text: [ADR-052 at f32086f3](https://github.com/ravichavali/karmyq/blob/f32086f356330aef0b47aa94174efcb13e92f227/docs/adr/ADR-052-security-hardening.md)
+
+### Context
 
 No security audit had been performed on Karmyq prior to Sprint 54. An OWASP Top 10 review identified vulnerabilities across six categories: SQL injection, broken access control, CORS misconfiguration, missing security headers, JWT token lifetime, and PII in log output.
 
-## Decision
+### Decision
 
 Close all identified vulnerabilities in one sprint using targeted fixes at the exact vulnerability layer. No architectural changes — only hardening of existing patterns.
 
-### Changes Made
+#### Changes Made
 
 **SQL Injection (A03)**
 - Added `ALLOWED_CLEANUP_TABLES` whitelist to `batchHardDelete()` in cleanup-service. The function accepted raw table names interpolated into a SQL query; now throws if the table is not in the allowlist.
@@ -40,7 +66,7 @@ Close all identified vulnerabilities in one sprint using targeted fixes at the e
 **PII in Logs (A09)**
 - Removed email field from all auth failure log entries in auth-service (`warn` and `error` calls on login/register failures).
 
-## Consequences
+### Consequences
 
 - Existing 7-day sessions are invalidated on deploy (users must re-login). Acceptable for demo env.
 - All services now require `ALLOWED_ORIGINS` env var for non-localhost CORS. Set in `.env.demo` as `https://karmyq.com`.
