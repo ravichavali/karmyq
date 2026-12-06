@@ -87,6 +87,10 @@ Columns:
 | ADR-066 | 1053 → 1345 | 287 | none missing | R10: pending | 5ef17109 |
 | ADR-067 | 535 → 803 | 248 | none missing | R10: pending | 5ef17109 |
 | ADR-033 | 784 → 1049 | 245 | none missing | R10: pending | 5ef17109 |
+| ADR-051 | 436 → 746 | 290 | none missing | R10: pending | 92c371d0 |
+| ADR-072 | 1116 → 1419 | 283 | none missing | R10: pending | 92c371d0 |
+| ADR-073 | 696 → 996 | 280 | none missing | R10: pending | 92c371d0 |
+| ADR-095 | 991 → 1295 | 284 | none missing | R10: pending | 92c371d0 |
 
 Notes:
 
@@ -546,3 +550,7 @@ Notes:
 - PR B Task 6 (B3b), group 6a, fix round 2, ADR-066 (commit 6efaeb10): the ADR-067 bullet no longer says cards show every request's details (only listed categories do); the 28-word sentence at line 24 split. Gate 295, readability clean.
 - PR B Task 6 (B3b), group 6a, fix round 2, ADR-067 (commit 6efaeb10): the 37-word sentence at line 21 split. Gate 267, readability clean.
 - PR B Task 6 (B3b), group 6a, fix round 2, ledger: the fix round 1 ADR-053 note's pointer `ADR-066:36` corrected to `ADR-066:59`.
+- PR B Task 6 (B3b), group 6b: ADR-051 (commit 92c371d0) kept whole (nothing cut; Context, three decisions, Rationale and Consequences intact). Plain words describe Implemented; name ADR-072 (builds on the scoring, `ADR-072:131`, `:78-84`; addendum says pool admission unchanged `:124`, does not mention the tiers), ADR-099 (dibs cannot act on directed asks, `ADR-099:187`), ADR-082 (does not mention dibs) and ADR-096 (Accepted; stored default 0, `ADR-095:80-85`; does not mention dibs). The 50 fallback is attributed to the record. ADR-054's plan to deprecate the connections table (`ADR-054:87`) was checked: no later record deprecates it, so nothing is said. Gate 289, readability clean.
+- PR B Task 6 (B3b), group 6b: ADR-072 (commit 92c371d0) got only the demotion; no text cut (the record is a contract and its addendum). `### 2.` keeps its number and text (CONTEXT.md:3397 cites ADR-072 section 2). Plain words describe Implemented, name ADR-073 (Accepted, `ADR-073:86`, changes no rule), ADR-099 (`ADR-099:187-189`), ADR-082 (no mention of dibs; context is a count, not a score) and ADR-066 (earlier, as the decisions list). The "(community)" wording of the addendum's exchange edge is in the builders part untouched. Gate 282, readability clean.
+- PR B Task 6 (B3b), group 6b: ADR-073 (commit 92c371d0) got only the demotion (Context, F1-F3, Consequences, both alternatives, Related kept). Plain words describe Accepted in conditional wording, attribute "this sprint ships the provider home"; name ADR-095 (`ADR-095:46-54` would require sign-in, `:59-72` separate list), ADR-072, ADR-102 (live join unchanged) and ADR-092 (`ADR-092:86-88`, records the public directory, changes nothing). Gate 278, readability clean.
+- PR B Task 6 (B3b), group 6b: ADR-095 (commit 92c371d0) lost only the SQL block, replaced by a words-and-defaults line plus the migration path `infrastructure/postgres/migrations/022-provider-profiles.sql` (exists). Everything else kept (five-route table, review note, three decisions, resolved Sprint 126 note, consequences). Plain words describe Accepted in conditional wording, use ADR-041's three setting names, say "the record's review note adds two reputation routes" (Decision 1 says three routes while the table lists five; not resolved), name ADR-096 and ADR-102. Status mismatch (logged, not fixed): the Sprint 125 handoff archive says shipped in v11.45.0 and ADR-041's header note states the changes as done, while ADR-095 is Accepted. Gate 284, readability clean.
