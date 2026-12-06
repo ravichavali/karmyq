@@ -94,10 +94,10 @@ Columns:
 | ADR-068 | 765 → 1074 | 291 | none missing | R10 (6c, opus): approved after 1 fix round. Codex B3b: 1 Minor + 1 deferred Minor fixed (9a295076) | b7582ef4, 78bf7769, 9a295076 |
 | ADR-079 | 1196 → 1456 | 264 | none missing | R10 (6c, opus): approved after 1 fix round | b7582ef4, 78bf7769 |
 | ADR-052 | 417 → 740 | 303 | none missing | R10 (6c, opus): approved after 1 fix round. Codex B3b: 4 deferred Minors fixed (9a295076) | b7582ef4, 78bf7769, 9a295076 |
-| ADR-028 | 758 → 1033 | 255 | none missing | R10: pending | 840ea732, 28e47bca |
-| ADR-029 | 1724 → 1983 | 293 | 6 missing (implementation › file changes › 1-6): the file-by-file change list, folded into one paragraph that keeps every behavior in it | R10: pending | 840ea732, 28e47bca |
+| ADR-028 | 758 → 1040 | 262 | none missing | R10: pending | 840ea732, 28e47bca, 6b0f7e91 |
+| ADR-029 | 1724 → 1983 | 293 | 6 missing (implementation › file changes › 1-6): the file-by-file change list, folded into one paragraph that keeps every behavior in it | R10: pending | 840ea732, 28e47bca, 6b0f7e91 |
 | ADR-089 | 1222 → 1492 | 250 | none missing | R10: pending | 840ea732, 28e47bca |
-| ADR-090 | 1364 → 1674 | 290 | none missing | R10: pending | 840ea732, 28e47bca |
+| ADR-090 | 1364 → 1672 | 288 | none missing | R10: pending | 840ea732, 28e47bca, 6b0f7e91 |
 
 Notes:
 
@@ -636,7 +636,7 @@ Notes:
   ADR-061 (`.npmrc` `ignore-scripts=true`, `ADR-061:17-21`) not named: its text does not say it changes the
   `npm install` steps. No later record touches decision 4 (geocoding as a JavaScript-only service): ADR-080, ADR-098
   and ADR-052 mention geocoding for other subjects. Fix round 1 (28e47bca) defined terms in the plain words and
-  tightened claims. Gate 253, wc 255; readability clean.
+  tightened claims. Fix round 2 (6b0f7e91) defined TypeScript. Gate 260, wc 262; readability clean.
 - PR B Task 7 (B4a), group 7a: ADR-029 (Implemented; contributor-facing plain words). Trim: the file-by-file File
   Changes list and Added Scripts note folded into one paragraph (no behavior dropped); the `---` rules removed; every
   Core Tenants item (heading spelled "Core Tenants"), the rationale, consequences, three alternatives, Related
@@ -663,4 +663,4 @@ Notes:
   consequences, gate limitations, four alternatives, "Not decided here"). Plain words name ADR-059 (mentions Node 24
   at `ADR-059:64,436,600`, floor unchanged), ADR-097 (lists it as related only, `ADR-097:7`) and ADR-028 (samples left
   as written). Subject search (`runtime floor`, `engines`, `engine-strict`, `EBADENGINE`, `NODE_VERSION`, `Node 2x`)
-  found nothing else. Fix round 1 narrowed the gate description and the Node 18/20 image claim. Gate 290, wc 290; readability clean.
+  found nothing else. Fix round 1 narrowed the gate description and the Node 18/20 image claim. Fix round 2 (6b0f7e91) described the lockfile at the record's width. Gate 288, wc 288; readability clean.
