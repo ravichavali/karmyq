@@ -7,7 +7,23 @@
 **Deciders**: Development Team
 **Related**: ADR-029 (TDD Test Framework), ADR-088 (Test-Tier Truthfulness), Sprint 122 PR 4
 
-## Context
+## In plain words
+
+This record is for contributors who write or run tests that import Karmyq's shared code package.
+
+We decided to add a second list to the shared package. It tells the type checker where each shared file's types live, one entry for each path the package already exports. A blocking test keeps the two lists identical. It fails if an entry is missing, extra or points at the wrong file. The second list affects type checking only. Node, the runtime, still finds the running code through the first list.
+
+Why it matters: the test tool, called ts-jest, forces an older way of finding files that cannot read the first list. Tests then failed with a "cannot find module" error, even though the code ran fine. The record says an earlier diagnosis of this was wrong and was disproved by measurement. Its rule: a green result you cannot explain points to a hidden cause, not to good health.
+
+What it means for you: when you add a path to the shared package's exports, add the matching entry too, or the blocking test fails. The entries point at source files, not built files, so type checks work before a build.
+
+Does it still hold? The record is marked Implemented. [ADR-091](ADR-091-verification-before-assertion.md) cites it only as an example of notes written before the automatic checks had run. It changes nothing in this decision. No other later record changes it.
+
+## For builders
+
+> Trimmed in Sprint 149 for readability. Full earlier text: [ADR-089 at f32086f3](https://github.com/ravichavali/karmyq/blob/f32086f356330aef0b47aa94174efcb13e92f227/docs/adr/ADR-089-ts-jest-subpath-type-resolution.md)
+
+### Context
 
 `@karmyq/shared` publishes its public surface through an `exports` map with subpaths
 (`@karmyq/shared/matching/types`, `@karmyq/shared/schemas/ui`, and 17 more). Node's runtime
@@ -27,7 +43,7 @@ Consequence: **no tsconfig setting can make ts-jest's CommonJS path read an `exp
 Setting `node16` is substituted away; setting `bundler` is substituted away. This is not a bug to
 wait out — it is ts-jest's deliberate contract.
 
-### Why this was mis-diagnosed once already
+#### Why this was mis-diagnosed once already
 
 Sprint 122 PR 3 recorded the cause as the root `jest.config.js` passing an **inline `tsconfig`
 object**, said to stop ts-jest 29.4.11+ reading the workspace `tsconfig.json`, and concluded the
@@ -51,7 +67,7 @@ The misleading signal was that request-service's suites *passed* on 29.4.6 under
 resolution cache built before the option fixup applied — an accident. **A green result the
 mechanism cannot account for is evidence of a hidden variable, not evidence of health.**
 
-## Decision
+### Decision
 
 **`packages/shared` declares `typesVersions` mirroring its `exports` map, entry for entry, and the
 two are held identical by a blocking test.**
@@ -67,7 +83,7 @@ against `exports` plus on-disk existence of every file both maps name. There is 
 build-time generator — the test is the mechanism that keeps them identical, and it fails on a
 missing subpath, an extra one, or a subpath pointed at the wrong file.
 
-### `typesVersions` points at SOURCE, not `dist` — this matters
+#### `typesVersions` points at SOURCE, not `dist` — this matters
 
 Each entry maps a subpath to the **`.ts` source** its declaration is built from
 (`matching/types` → `src/matching/types.ts`), not to `dist/**/*.d.ts`.
@@ -92,7 +108,7 @@ type-checks identically whether or not shared has been built. `exports` still po
 build guarantee hid a property about what *other* workspaces see. It now asserts source existence
 explicitly, and carries an injection for the dist-pointing regression itself.
 
-### Rejected alternatives
+#### Rejected alternatives
 
 | Alternative | Why not |
 |---|---|
@@ -102,9 +118,9 @@ explicitly, and carries an injection for the dist-pointing regression itself.
 | Drop the `exports` map, publish a flat `dist` | Throws away encapsulation of internals for a test-tooling limitation. |
 | Silence the diagnostic (`diagnostics: false`, ignore TS2307) | Turns a real type error into a green run — the exact defect class ADR-088 exists to prevent. |
 
-## Consequences
+### Consequences
 
-### Positive
+#### Positive
 
 - ts-jest is **unpinned**: the root `overrides` entry is deleted and every workspace declares
   `^29.4.12`. Security patches can land normally.
@@ -114,7 +130,7 @@ explicitly, and carries an injection for the dist-pointing regression itself.
 - The parity gate caught three `./api/*` exports that had pointed at files excluded from the build
   since 2026-01-23 (`11ebb6a4`) — broken public surface with zero importers, removed here.
 
-### Negative / limits
+#### Negative / limits
 
 - `typesVersions` duplicates information already in `exports`. Mitigated by deriving it from
   `exports` and asserting equality, but it is still two places on disk.
@@ -123,16 +139,15 @@ explicitly, and carries an injection for the dist-pointing regression itself.
   revisiting at the TypeScript 7 step (see `docs/IDEAS.md`, the "platform floor" arc).
 - This says nothing about runtime resolution, which was never broken.
 
-## Implementation
+### Implementation
 
 - `packages/shared/package.json` — `typesVersions` added (19 subpaths); dead `./api/client`,
   `./api/mobile-storage`, `./api/web-storage` exports removed.
 - `packages/shared/src/__tests__/exportsTypesVersionsParity.test.ts` — parity + on-disk gate.
-- Root `overrides."ts-jest": "29.4.6"` deleted. The nine workspaces that already declared ts-jest
-  were normalised to `^29.4.12`, and `cleanup-service` and `simulation-service` gained the
-  declaration they had been getting via root hoisting — **eleven** declaring workspaces in the
-  final tree.
+- Root `overrides."ts-jest": "29.4.6"` deleted. Every workspace that compiles through ts-jest
+  declares `^29.4.12` (**eleven** in the final tree; `cleanup-service` and `simulation-service`
+  gained the declaration they had been getting via root hoisting).
 - `tests/regression/sprint-122-jest-toolchain-gate.test.ts` — blocks re-drift for **both** `jest`
-  and `ts-jest`: the roster of workspaces whose resolved config compiles through ts-jest (including
-  the five that inherit it by spreading the root config and name it nowhere themselves), that each
-  declares it, and that each resolves the major it declares from its own directory.
+  and `ts-jest`: that each workspace whose resolved config compiles through ts-jest (including
+  the five that inherit it by spreading the root config) declares it, and that each resolves the
+  major it declares from its own directory.

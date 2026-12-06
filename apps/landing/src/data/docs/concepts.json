@@ -205,7 +205,7 @@
       "number": "028",
       "title": "ADR-028: NPM Workspace Package for Shared Code in Docker",
       "status": "accepted",
-      "description": "Services were failing at runtime with \"Cannot use import statement outside a module\" errors when importing from @karmyq/shared. Investigation revealed multiple issues with how the shared package was…",
+      "description": "We decided how Karmyq's shared code is built and packaged for Docker, the tool that runs each service in its own container. The record would make the shared code a package that is compiled to plain…",
       "filename": "ADR-028-npm-workspace-docker-build.md"
     },
     {
@@ -213,7 +213,7 @@
       "number": "029",
       "title": "ADR-029: Test-Driven Development (TDD) Framework",
       "status": "implemented",
-      "description": "The project had issues with testing and CI/CD: - Tests were frequently skipped due to failures - No clear separation between unit tests, integration tests, and work-in-progress tests - Integration…",
+      "description": "This record is for contributors who write, run or push Karmyq's automated tests.",
       "filename": "ADR-029-tdd-test-framework.md"
     },
     {
@@ -693,7 +693,7 @@
       "number": "089",
       "title": "ADR-089: ts-jest Cannot Read `exports` Maps — `typesVersions` Is the Contract",
       "status": "implemented",
-      "description": "@karmyq/shared publishes its public surface through an exports map with subpaths (@karmyq/shared/matching/types, @karmyq/shared/schemas/ui, and 17 more). Node's runtime resolver reads exports…",
+      "description": "This record is for contributors who write or run tests that import Karmyq's shared code package.",
       "filename": "ADR-089-ts-jest-subpath-type-resolution.md"
     },
     {
@@ -701,7 +701,7 @@
       "number": "090",
       "title": "ADR-090: The Container Runtime Floor Is Node 24, and It Is Enforced",
       "status": "implemented",
-      "description": "Dependabot #169 proposed redis (node-redis) 4.7.1 → 6.2.0. node-redis 6 declares engines.node: \">= 20.0.0\". Every backend Dockerfile built and ran on node:18-alpine, and root package.json declared…",
+      "description": "We decided that every Karmyq service image runs on Node 24, a version of the runtime that executes our server code. A blocking test enforces it. The images had run Node 18, which stopped getting…",
       "filename": "ADR-090-container-runtime-floor.md"
     },
     {

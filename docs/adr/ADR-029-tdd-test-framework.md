@@ -4,9 +4,26 @@
 **Date**: 2026-01-31
 **Deciders**: Development Team
 
----
+## In plain words
 
-## Context
+This record is for contributors who write, run or push Karmyq's automated tests.
+
+We decided on three tiers of tests, kept in separate folders. Unit tests are fast and use no outside services. Regression tests are locked-in behavior that must always pass. Work-in-progress tests, kept in a folder called tdd, may fail. Integration tests, which need a real database, run only where one is available. A script can move a passing work-in-progress test into the regression tier. The record says it must be run by hand for now.
+
+Why it matters: failing work-in-progress tests had blocked pushes, so people got into the habit of skipping the checks. Separate tiers let the blocking ones stay strict.
+
+What it means for you: before a push, a hook (a script git runs for you) blocks the push if unit or regression tests fail. It blocks on integration tests only when a database is available. It reports work-in-progress tests and never blocks on them. Put unfinished tests in the tdd folder. Never skip unit or regression tests.
+
+Does it still hold? The record is marked Implemented.
+- [ADR-088](ADR-088-test-tier-truthfulness.md) (Implemented) amends it and does not replace it. It requires a green run to be evidence that the current code was tested, and it fixed the cache and promotion script gaps. The tiers and push rules stand.
+- The record's history notes that a 2026-11-09 change made the hook report the real result of work-in-progress tests. It also stopped red work-in-progress tests from blocking a push in two services.
+- [ADR-061](ADR-061-supply-chain-and-secrets-hardening.md) (Implemented) stopped the hooks installing automatically. After cloning, you install them yourself with one command. What the hook does is unchanged.
+
+## For builders
+
+> Trimmed in Sprint 149 for readability. Full earlier text: [ADR-029 at f32086f3](https://github.com/ravichavali/karmyq/blob/f32086f356330aef0b47aa94174efcb13e92f227/docs/adr/ADR-029-tdd-test-framework.md)
+
+### Context
 
 The project had issues with testing and CI/CD:
 - Tests were frequently skipped due to failures
@@ -22,13 +39,11 @@ We needed a framework that:
 4. Automatically promotes passing TDD tests to regression
 5. Only runs integration tests when database is available
 
----
-
-## Decision
+### Decision
 
 We implemented a **three-tier TDD framework** with automatic test promotion:
 
-### Test Directory Structure
+#### Test Directory Structure
 
 Every service and app follows this structure:
 ```
@@ -39,7 +54,7 @@ tests/
   └── integration/  # Integration tests (require real database)
 ```
 
-### Test Scripts (package.json)
+#### Test Scripts (package.json)
 
 All services/apps have these scripts:
 ```json
@@ -61,7 +76,7 @@ All services/apps have these scripts:
 }
 ```
 
-### Git Pre-Push Hook Behavior
+#### Git Pre-Push Hook Behavior
 
 The pre-push hook (`scripts/git-hooks/pre-push`) enforces:
 
@@ -82,7 +97,7 @@ The pre-push hook (`scripts/git-hooks/pre-push`) enforces:
    - Reports npm's real exit status, the last 20 lines and the path of a kept log (Sprint 139 — see Implementation History)
    - Suggests promotion to regression only when that status is 0
 
-### Auto-Promotion Script
+#### Auto-Promotion Script
 
 `scripts/promote-tdd-tests.js` automates test promotion:
 
@@ -97,13 +112,11 @@ npm run test:promote-tdd
 - If test fails: leaves in `tdd/`
 - Reports: number promoted, number remaining
 
----
-
-## Core Tenants
+### Core Tenants
 
 These are **non-negotiable** rules of the framework:
 
-### 1. Unit + Regression Tests MUST ALWAYS Pass
+#### 1. Unit + Regression Tests MUST ALWAYS Pass
 
 ```bash
 # This MUST succeed before push
@@ -115,7 +128,7 @@ npm test
 - Any failure blocks the push
 - Fix the test or move to tdd/ if WIP
 
-### 2. TDD Tests Can Fail
+#### 2. TDD Tests Can Fail
 
 ```bash
 # This can fail without blocking
@@ -130,7 +143,7 @@ npm run test:tdd
   - Tests that need refactoring
   - Flaky tests being debugged
 
-### 3. Automatic Promotion
+#### 3. Automatic Promotion
 
 ```bash
 # When a TDD test passes once
@@ -142,7 +155,7 @@ mv tests/tdd/feature.test.ts tests/regression/feature.test.ts
 - Regression = contract with the codebase
 - Breaking regression test = breaking change
 
-### 4. Integration Tests Only When Database Available
+#### 4. Integration Tests Only When Database Available
 
 ```bash
 # Pre-push hook checks for database
@@ -157,11 +170,9 @@ fi
 - Run on server (karmyq.com) but not locally (unless DB setup)
 - Use environment detection to decide whether to run
 
----
+### Rationale
 
-## Rationale
-
-### Why Three Tiers?
+#### Why Three Tiers?
 
 1. **Unit Tests**: Fast, isolated, always pass
    - No external dependencies
@@ -178,7 +189,7 @@ fi
    - Doesn't block development
    - Automatically graduates when ready
 
-### Why Block on Unit + Regression?
+#### Why Block on Unit + Regression?
 
 **Previous problem**: Tests were frequently skipped because:
 - WIP tests were mixed with regression tests
@@ -190,7 +201,7 @@ fi
 - TDD tests don't block (they're expected to fail)
 - No need to skip hooks anymore
 
-### Why Auto-Promotion?
+#### Why Auto-Promotion?
 
 **Previous problem**: Developers forgot to move passing tests to regression
 
@@ -199,50 +210,13 @@ fi
 - Regression suite grows over time
 - No manual tracking needed
 
----
+### Implementation
 
-## Implementation
+All services and the frontend gained the tier scripts and the `tests/{unit,regression,tdd}/` directories, and existing tests were moved to the right tier. The hook is `scripts/git-hooks/pre-push` and the promotion script is `scripts/promote-tdd-tests.js`. The frontend's existing tests were moved to `tdd/` (they need work). The `@karmyq/tests` package uses `--testPathPatterns` for explicit filtering, required due to Jest path resolution issues. The root `package.json` has `test:unit`, `test:regression` and `test:tdd` scripts that delegate to turbo for parallel execution. `scripts/add-tdd-scripts.js` bulk-updated the service `package.json` files (avoiding JSON syntax errors from bash sed). The promotion script can be run manually or in CI.
 
-### File Changes
+### Consequences
 
-1. **All Services** (`services/*/package.json`):
-   - Added `test:unit`, `test:regression`, `test:tdd` scripts
-   - Created `tests/{unit,regression,tdd}/` directories
-   - Moved existing tests to appropriate tier
-
-2. **Frontend** (`apps/frontend/package.json`):
-   - Same structure as services
-   - Moved existing tests to `tdd/` (need work)
-
-3. **Tests Package** (`tests/package.json`):
-   - Uses `--testPathPatterns` for explicit filtering
-   - Required due to Jest path resolution issues
-
-4. **Root** (`package.json`):
-   - Added `test:unit`, `test:regression`, `test:tdd` scripts
-   - Delegates to turbo for parallel execution
-
-5. **Pre-Push Hook** (`scripts/git-hooks/pre-push`):
-   - Section 1: Integration tests (conditional)
-   - Section 2: Unit + regression (MUST PASS)
-   - Section 3: TDD tests (informational)
-
-6. **Auto-Promotion** (`scripts/promote-tdd-tests.js`):
-   - New script for automatic test promotion
-   - Can be run manually or in CI
-
-### Added Scripts
-
-Created `scripts/add-tdd-scripts.js`:
-- Bulk-updated all service package.json files
-- Avoided JSON syntax errors from bash sed
-- Consistent structure across services
-
----
-
-## Consequences
-
-### Positive
+#### Positive
 
 ✅ **Clear separation of concerns**
 - Developers know where to put each type of test
@@ -264,7 +238,7 @@ Created `scripts/add-tdd-scripts.js`:
 - No local failures due to missing database
 - Server runs full integration suite
 
-### Negative
+#### Negative
 
 ⚠️ **Three directories to manage**
 - More complexity than single `tests/` directory
@@ -278,11 +252,9 @@ Created `scripts/add-tdd-scripts.js`:
 - `unit/` and `regression/` may be empty for some services
 - Requires `--passWithNoTests` flag
 
----
+### Alternatives Considered
 
-## Alternatives Considered
-
-### Alternative 1: Single Test Directory with Tags
+#### Alternative 1: Single Test Directory with Tags
 
 Use Jest tags to mark tests as `@unit`, `@regression`, `@tdd`:
 
@@ -296,7 +268,7 @@ test('should do something', () => { ... });
 - Easy to forget tags
 - No file system boundary
 
-### Alternative 2: Separate Test Files by Suffix
+#### Alternative 2: Separate Test Files by Suffix
 
 Use naming convention: `*.unit.test.ts`, `*.regression.test.ts`, `*.tdd.test.ts`
 
@@ -305,7 +277,7 @@ Use naming convention: `*.unit.test.ts`, `*.regression.test.ts`, `*.tdd.test.ts`
 - No clear directory boundary
 - Easy to mix files in same directory
 
-### Alternative 3: Allow Failures in Default Test Suite
+#### Alternative 3: Allow Failures in Default Test Suite
 
 Keep single test suite but use `--passWithNoTests` or `--bail false`:
 
@@ -314,9 +286,7 @@ Keep single test suite but use `--passWithNoTests` or `--bail false`:
 - No way to know what "must pass"
 - Pre-push hook meaningless
 
----
-
-## Related Decisions
+### Related Decisions
 
 - **ADR-028**: npm workspace Docker build
   - TDD framework respects workspace structure
@@ -327,18 +297,14 @@ Keep single test suite but use `--passWithNoTests` or `--bail false`:
   - Coverage requirements per tier
   - Deployment gating on regression tests
 
----
-
-## References
+### References
 
 - [Pre-push hook](../../scripts/git-hooks/pre-push)
 - [Auto-promotion script](../../scripts/promote-tdd-tests.js)
 - [Add TDD scripts](../../scripts/add-tdd-scripts.js)
 - [CLAUDE.md](../../CLAUDE.md) - Updated with TDD workflow
 
----
-
-## Notes
+### Notes
 
 This ADR was created after implementing the TDD framework in response to:
 1. Frequent test failures blocking pushes
@@ -349,9 +315,7 @@ The framework has been validated by successful pushes with all unit + regression
 
 **Core Tenant Reminder**: Going forward, we should NEVER skip the unit + regression suite. That is a core tenant of our TDD framework.
 
----
-
-## Implementation History
+### Implementation History
 
 **2026-11-09 (Sprint 139, BUG-076 + BUG-092)**: the "reports only, never blocks" tier now does both halves of
 that promise. **Reports truthfully (BUG-076):** the hook ran `npm run test:tdd 2>&1 | tail -20` inside an `if`, so

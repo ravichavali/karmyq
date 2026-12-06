@@ -8,7 +8,21 @@
 **Related**: ADR-027 (Docker Image Optimization, Deferred), ADR-028 (npm Workspace Docker Build),
 ADR-059 (Dependency Security Gate), ADR-088 (Test-Tier Truthfulness), Sprint 122 PR 5
 
-## Context
+## In plain words
+
+We decided that every Karmyq service image runs on Node 24, a version of the runtime that executes our server code. A blocking test enforces it. The images had run Node 18, which stopped getting security fixes in April 2025. We chose 24 over 22 because our automatic checks already ran on Node 24. So those checks proved things about a runtime the demo site never used.
+
+Why it matters: npm does not stop a package from needing a newer Node than the one that runs it. A proposed upgrade of the redis library would have installed, passed every check and deployed on an unsupported runtime. The record found 61 production packages that already needed more than Node 18.
+
+What it means for you: members see no change in how Karmyq works. Contributors on a Node older than 24 will see warnings. A new service must use the Node 24 image. The test checks the Node version that the lockfile's packages require against three things. They are the images, the minimum declared in the root package file, and the version the automatic checks use. It compares major versions only.
+
+Does it still hold? The record is marked Implemented, and we found no later record that changes the Node 24 floor. [ADR-059](ADR-059-dependency-security-gate.md) mentions Node 24 in later sections without changing it. [ADR-097](ADR-097-ecosystem-knowledge-registry.md) lists this record as related and changes nothing here. The record left the older Node 18 samples in [ADR-028](ADR-028-npm-workspace-docker-build.md) as written.
+
+## For builders
+
+> Trimmed in Sprint 149 for readability. Full earlier text: [ADR-090 at f32086f3](https://github.com/ravichavali/karmyq/blob/f32086f356330aef0b47aa94174efcb13e92f227/docs/adr/ADR-090-container-runtime-floor.md)
+
+### Context
 
 Dependabot #169 proposed `redis` (node-redis) 4.7.1 → 6.2.0. node-redis 6 declares
 `engines.node: ">= 20.0.0"`. Every backend Dockerfile built and ran on **`node:18-alpine`**, and
@@ -20,9 +34,7 @@ package onto a runtime that package declares it does not support. Nothing anywhe
 numbers.
 
 **redis was not the first violation.** Measured against the lockfile while writing the gate for
-this ADR: **61 production packages already declared a Node floor above 18** — among them
-`@expo/env` (`>=20.12.0`), the `@img/sharp-*` family (`>=20.9.0`) and `react-native-maps`
-(`>= 20.19.4`). The images had been out of contract for a long time, silently. Dependabot simply
+this ADR: **61 production packages already declared a Node floor above 18**. The images had been out of contract for a long time, silently. Dependabot simply
 surfaced the first case where the gap was wide enough to notice.
 
 Two further facts made the situation worse than "an old base image":
@@ -40,7 +52,7 @@ Two further facts made the situation worse than "an old base image":
 adopted honestly until the runtime moves."* redis 6 turned that from a planned sequence into a
 blocker on the PR in hand.
 
-## Decision
+### Decision
 
 **The container runtime floor is Node 24, declared in one place per surface and enforced by a
 blocking test.**
@@ -57,7 +69,7 @@ blocking test.**
    run is at least that package's minimum major; root `engines.node` states that same number; and
    CI's `NODE_VERSION` is that number too.
 
-### Why Node 24 and not 22
+#### Why Node 24 and not 22
 
 | Major | Status on 2026-08-05 | EOL |
 |---|---|---|
@@ -72,15 +84,15 @@ defect this ADR exists to remove — CI proving things about a runtime the demo 
 moved one major over. Aligning the container with CI is the point; 24 also buys 32 months of
 support instead of 20.
 
-### Why the gate reads the lockfile rather than a built image
+#### Why the gate reads the lockfile rather than a built image
 
 The gate must run in every CI job, including ones with no Docker daemon, and `npm ci` is not a
 prerequisite for it. `package-lock.json` records `engines` for 1036 of its 1835 entries, which is
 enough to evaluate the property statically.
 
-## Consequences
+### Consequences
 
-### Positive
+#### Positive
 
 - The bump that motivated this ADR is now the *cheapest* possible failure: a red test naming the
   offending package and its range, rather than a silent deploy.
@@ -91,7 +103,7 @@ enough to evaluate the property statically.
   describe Node 24 APIs and the runtime is now Node 24.
 - Node 18 and 20 are receiving no security patches. This removes both.
 
-### Negative
+#### Negative
 
 - **Every backend image rebuilds on a new Node major in one deploy.** This is the largest runtime
   change in the sprint and its blast radius is all 9 services plus the frontend. Mitigations: no
@@ -105,7 +117,7 @@ enough to evaluate the property statically.
   runtime is 24. That is step 2 of the arc (#171) and is deliberately **not** fixed here — see
   "Not decided here".
 
-### Limitations of the gate — stated, not glossed
+#### Limitations of the gate — stated, not glossed
 
 Per ADR-088, a gate must not claim more than it proves:
 
@@ -119,7 +131,7 @@ Per ADR-088, a gate must not claim more than it proves:
 - It does not verify that `node:24-alpine` actually resolves to a Node 24 release — that is
   Docker Hub's contract, not ours.
 
-## Alternatives Considered
+### Alternatives Considered
 
 **Take redis 5 instead of 6** (`engines.node: ">= 18"`, so it fits today's images). Rejected: it
 buys one Dependabot cycle and leaves 61 packages still out of contract, two EOL runtimes still
@@ -139,7 +151,7 @@ is the runtime that actually matters here. It is worth considering as a compleme
 runtime floor is a prerequisite for three other queued majors, so paying it once here is cheaper
 than paying it as a blocker three more times.
 
-## Not decided here
+### Not decided here
 
 - **`@types/node` 20 → 26 (#171), TypeScript 7 (#168), ESLint 10 (#170).** Steps 2–4 of the
   platform-floor arc. Now unblocked, deliberately not bundled — this PR's blast radius is already

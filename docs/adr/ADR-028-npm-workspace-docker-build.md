@@ -4,11 +4,27 @@
 **Status**: Accepted
 **Decision Makers**: Engineering Team
 
-## Context
+## In plain words
+
+We decided how Karmyq's shared code is built and packaged for Docker, the tool that runs each service in its own container. The record would make the shared code a package that is compiled to plain JavaScript before any service installs it. The record says services had been crashing at start-up with an import error, because the wrong files were being loaded.
+
+Why it matters: a service that will not start is a service members cannot use. The record would make builds repeatable and keep browser-only code out of server builds.
+
+What it means for you: the record concerns builds, so members see no change from it. A contributor who adds a service would follow its checklist and its fixed order of build steps. The record would treat the geocoding service, which is plain JavaScript, as a special case.
+
+Does it still hold? The record is marked Accepted, so we do not say it is in place. Two later records touch it.
+- [ADR-090](ADR-090-container-runtime-floor.md) (Implemented) made Node 24 the base image every Docker file must use. A blocking test fails a new service that copies this record's Node 18 samples. The record's own samples were left as written.
+- [ADR-089](ADR-089-ts-jest-subpath-type-resolution.md) (Implemented) added a second map in the shared package that tells the type checker where types live. Node still finds the running code as this record describes.
+
+## For builders
+
+> Trimmed in Sprint 149 for readability. Full earlier text: [ADR-028 at f32086f3](https://github.com/ravichavali/karmyq/blob/f32086f356330aef0b47aa94174efcb13e92f227/docs/adr/ADR-028-npm-workspace-docker-build.md)
+
+### Context
 
 Services were failing at runtime with "Cannot use import statement outside a module" errors when importing from `@karmyq/shared`. Investigation revealed multiple issues with how the shared package was being built and deployed in Docker containers.
 
-### Problems Encountered
+#### Problems Encountered
 
 1. **TypeScript source imported instead of compiled JavaScript**: Production containers had both `.ts` source files and compiled `.js` files, causing Node.js to resolve incorrectly
 2. **Missing TypeScript type definitions**: `@types/express`, `@types/pg`, `@types/node` missing from shared package devDependencies
@@ -16,11 +32,11 @@ Services were failing at runtime with "Cannot use import statement outside a mod
 4. **Module resolution timing**: npm install ran before compiled shared package was available
 5. **Platform-specific code in builds**: `api/client.ts` included in server builds despite requiring browser-only dependencies
 
-## Decision
+### Decision
 
 Implement `@karmyq/shared` as a proper npm workspace package with the following requirements:
 
-### 1. Shared Package Configuration
+#### 1. Shared Package Configuration
 
 **packages/shared/tsconfig.json**:
 ```json
@@ -71,7 +87,7 @@ Implement `@karmyq/shared` as a proper npm workspace package with the following 
 }
 ```
 
-### 2. Service tsconfig Configuration
+#### 2. Service tsconfig Configuration
 
 **services/{service}/tsconfig.json**:
 ```json
@@ -85,7 +101,7 @@ Implement `@karmyq/shared` as a proper npm workspace package with the following 
 }
 ```
 
-### 3. Dockerfile Build Order (TypeScript Services)
+#### 3. Dockerfile Build Order (TypeScript Services)
 
 ```dockerfile
 # Build stage
@@ -139,7 +155,7 @@ WORKDIR /app/services/{service}
 CMD ["node", "dist/index.js"]
 ```
 
-### 4. Special Case: JavaScript-Only Services (geocoding)
+#### 4. Special Case: JavaScript-Only Services (geocoding)
 
 ```dockerfile
 # Production stage
@@ -158,9 +174,9 @@ COPY services/geocoding-service/index.js ./index.js
 CMD ["node", "./index.js"]
 ```
 
-## Consequences
+### Consequences
 
-### Positive
+#### Positive
 
 - **Proper module resolution**: Services correctly import compiled JavaScript
 - **Type safety during development**: TypeScript has all type definitions
@@ -168,18 +184,18 @@ CMD ["node", "./index.js"]
 - **Faster Docker builds**: Shared package built once, reused by all services
 - **Clear separation**: Platform-specific code excluded from server builds
 
-### Negative
+#### Negative
 
 - **Build complexity**: Multi-stage builds with specific ordering required
 - **Dockerfile duplication**: Similar patterns across all service Dockerfiles
 - **Debugging difficulty**: Build failures can be hard to trace through multiple stages
 
-### Neutral
+#### Neutral
 
 - **Workspace awareness required**: Developers must understand npm workspaces
 - **Build order dependency**: Shared package must build before services
 
-## Implementation Checklist
+### Implementation Checklist
 
 When creating a new TypeScript service:
 
@@ -198,19 +214,19 @@ When modifying shared package:
 - [ ] Run `npm run build` in shared package
 - [ ] Rebuild dependent services to test
 
-## Lessons Learned
+### Lessons Learned
 
 1. **Copy order matters**: Shared package dist/ must exist before `npm install` in production stage
 2. **Empty arrays don't override**: `volumes: []` in docker-compose doesn't clear volumes; use `volumes: ~`
 3. **TypeScript rootDir is critical**: Without it, directory structure is preserved in output
 4. **Workspace resolution is Node.js, not TypeScript**: package.json exports control runtime resolution
 
-## Related ADRs
+### Related ADRs
 
 - ADR-004: Microservices + Event-Driven Architecture
 - ADR-023: Infrastructure Standardization
 
-## References
+### References
 
 - [npm workspaces documentation](https://docs.npmjs.com/cli/v7/using-npm/workspaces)
 - [TypeScript Module Resolution](https://www.typescriptlang.org/docs/handbook/module-resolution.html)
