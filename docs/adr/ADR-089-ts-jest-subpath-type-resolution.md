@@ -11,9 +11,9 @@
 
 This record is for contributors who write or run tests that import Karmyq's shared code package.
 
-We decided to add a second list to the shared package. It tells the type checker where each shared file's types live, one entry for each path the package already exports. A blocking test keeps the two lists identical. It fails if an entry is missing, extra or points at the wrong file. The second list affects type checking only. Node, the runtime, still finds the running code through the first list.
+We decided to add a second list to the shared package, next to its first list of the paths it exports. The second list tells the type checker, which checks code before it runs, where each shared file's types live, one entry for each exported path. A blocking test keeps the two lists identical. It fails if an entry is missing, extra or points at the wrong file. The second list affects type checking only. Node, the runtime, still finds the running code through the first list.
 
-Why it matters: the test tool, called ts-jest, forces an older way of finding files that cannot read the first list. Tests then failed with a "cannot find module" error, even though the code ran fine. The record says an earlier diagnosis of this was wrong and was disproved by measurement. Its rule: a green result you cannot explain points to a hidden cause, not to good health.
+Why it matters: the test tool, called ts-jest, forces an older way of finding files that cannot read the first list. Tests then failed with a "cannot find module" error, even though the code ran fine. The record says an earlier diagnosis of this was wrong and was disproved by measurement. Its rule: a passing (green) result you cannot explain points to a hidden cause, not to good health.
 
 What it means for you: when you add a path to the shared package's exports, add the matching entry too, or the blocking test fails. The entries point at source files, not built files, so type checks work before a build.
 
@@ -144,10 +144,11 @@ explicitly, and carries an injection for the dist-pointing regression itself.
 - `packages/shared/package.json` — `typesVersions` added (19 subpaths); dead `./api/client`,
   `./api/mobile-storage`, `./api/web-storage` exports removed.
 - `packages/shared/src/__tests__/exportsTypesVersionsParity.test.ts` — parity + on-disk gate.
-- Root `overrides."ts-jest": "29.4.6"` deleted. Every workspace that compiles through ts-jest
-  declares `^29.4.12` (**eleven** in the final tree; `cleanup-service` and `simulation-service`
-  gained the declaration they had been getting via root hoisting).
+- Root `overrides."ts-jest": "29.4.6"` deleted. The nine workspaces that already declared ts-jest
+  were normalised to `^29.4.12`, and `cleanup-service` and `simulation-service` gained the
+  declaration they had been getting via root hoisting — **eleven** declaring workspaces in the
+  final tree.
 - `tests/regression/sprint-122-jest-toolchain-gate.test.ts` — blocks re-drift for **both** `jest`
-  and `ts-jest`: that each workspace whose resolved config compiles through ts-jest (including
-  the five that inherit it by spreading the root config) declares it, and that each resolves the
-  major it declares from its own directory.
+  and `ts-jest`: the roster of workspaces whose resolved config compiles through ts-jest (including
+  the five that inherit it by spreading the root config and name it nowhere themselves), that each
+  declares it, and that each resolves the major it declares from its own directory.

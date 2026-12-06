@@ -10,11 +10,11 @@ ADR-059 (Dependency Security Gate), ADR-088 (Test-Tier Truthfulness), Sprint 122
 
 ## In plain words
 
-We decided that every Karmyq service image runs on Node 24, a version of the runtime that executes our server code. A blocking test enforces it. The images had run Node 18, which stopped getting security fixes in April 2025. We chose 24 over 22 because our automatic checks already ran on Node 24. So those checks proved things about a runtime the demo site never used.
+We decided that every image Karmyq builds, the packaged form its programs run from, uses Node 24, the runtime that executes our server code. A blocking test enforces it. The service images had run Node 18, and the web app and test images Node 20. Neither version still got security fixes. We chose 24 over 22 because our automatic checks already ran on Node 24. So those checks proved things about a runtime the demo site never used.
 
-Why it matters: npm does not stop a package from needing a newer Node than the one that runs it. A proposed upgrade of the redis library would have installed, passed every check and deployed on an unsupported runtime. The record found 61 production packages that already needed more than Node 18.
+Why it matters: npm, the tool that installs packages, does not stop a package from needing a newer Node than the one that runs it. Only a strict setting would, and the record says Karmyq does not turn it on. A proposed upgrade of the redis library would have installed, passed every check and deployed on an unsupported runtime. The record found 61 production packages that already needed more than Node 18.
 
-What it means for you: members see no change in how Karmyq works. Contributors on a Node older than 24 will see warnings. A new service must use the Node 24 image. The test checks the Node version that the lockfile's packages require against three things. They are the images, the minimum declared in the root package file, and the version the automatic checks use. It compares major versions only.
+What it means for you: members see no change in how Karmyq works. Contributors on a Node older than 24 will see warnings. A new service must use the Node 24 image. The test reads the lockfile, the file that records every installed package. The images must run a Node major version, the first number of a version, at least as high as any production package there needs. The minimum in the root package file and the version the automatic checks use must name that same major.
 
 Does it still hold? The record is marked Implemented, and we found no later record that changes the Node 24 floor. [ADR-059](ADR-059-dependency-security-gate.md) mentions Node 24 in later sections without changing it. [ADR-097](ADR-097-ecosystem-knowledge-registry.md) lists this record as related and changes nothing here. The record left the older Node 18 samples in [ADR-028](ADR-028-npm-workspace-docker-build.md) as written.
 
@@ -34,7 +34,9 @@ package onto a runtime that package declares it does not support. Nothing anywhe
 numbers.
 
 **redis was not the first violation.** Measured against the lockfile while writing the gate for
-this ADR: **61 production packages already declared a Node floor above 18**. The images had been out of contract for a long time, silently. Dependabot simply
+this ADR: **61 production packages already declared a Node floor above 18** — among them
+`@expo/env` (`>=20.12.0`), the `@img/sharp-*` family (`>=20.9.0`) and `react-native-maps`
+(`>= 20.19.4`). The images had been out of contract for a long time, silently. Dependabot simply
 surfaced the first case where the gap was wide enough to notice.
 
 Two further facts made the situation worse than "an old base image":

@@ -8,15 +8,15 @@
 
 This record is for contributors who write, run or push Karmyq's automated tests.
 
-We decided on three tiers of tests, kept in separate folders. Unit tests are fast and use no outside services. Regression tests are locked-in behavior that must always pass. Work-in-progress tests, kept in a folder called tdd, may fail. Integration tests, which need a real database, run only where one is available. A script can move a passing work-in-progress test into the regression tier. The record says it must be run by hand for now.
+We decided on three tiers of tests, plus integration tests, each in its own folder. Unit tests are fast and use no outside services. Regression tests are locked-in behavior that must always pass. Work-in-progress tests, kept in a folder called tdd, may fail. Integration tests need a real database. A script can move a passing work-in-progress test into the regression tier. The record says it must be run by hand for now.
 
-Why it matters: failing work-in-progress tests had blocked pushes, so people got into the habit of skipping the checks. Separate tiers let the blocking ones stay strict.
+Why it matters: failing work-in-progress tests had blocked pushes, so people skipped the checks. Separate tiers let the blocking ones stay strict.
 
-What it means for you: before a push, a hook (a script git runs for you) blocks the push if unit or regression tests fail. It blocks on integration tests only when a database is available. It reports work-in-progress tests and never blocks on them. Put unfinished tests in the tdd folder. Never skip unit or regression tests.
+What it means for you: before a push, a hook (a script git runs for you) blocks the push if unit or regression tests fail. It blocks on integration tests only when a database is available. It reports work-in-progress tests and never blocks on them. Never skip unit or regression tests, except in an emergency.
 
 Does it still hold? The record is marked Implemented.
-- [ADR-088](ADR-088-test-tier-truthfulness.md) (Implemented) amends it and does not replace it. It requires a green run to be evidence that the current code was tested, and it fixed the cache and promotion script gaps. The tiers and push rules stand.
-- The record's history notes that a 2026-11-09 change made the hook report the real result of work-in-progress tests. It also stopped red work-in-progress tests from blocking a push in two services.
+- [ADR-088](ADR-088-test-tier-truthfulness.md) (Implemented) amends it and does not replace it. It requires a passing run to prove the current code was tested. It made Turbo, the tool that caches test runs, notice edited tests, and made the promotion script look inside the apps folders. It names two gaps it left open, one being that the script cannot see most frontend tests. The tiers and push rules stand.
+- The record's history notes that a 2026-11-09 change made the hook report the real result of work-in-progress tests. It also stopped failing work-in-progress tests from blocking a push in two services.
 - [ADR-061](ADR-061-supply-chain-and-secrets-hardening.md) (Implemented) stopped the hooks installing automatically. After cloning, you install them yourself with one command. What the hook does is unchanged.
 
 ## For builders

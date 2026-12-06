@@ -8,13 +8,13 @@
 
 We decided how Karmyq's shared code is built and packaged for Docker, the tool that runs each service in its own container. The record would make the shared code a package that is compiled to plain JavaScript before any service installs it. The record says services had been crashing at start-up with an import error, because the wrong files were being loaded.
 
-Why it matters: a service that will not start is a service members cannot use. The record would make builds repeatable and keep browser-only code out of server builds.
+Why it matters: a service that will not start is a service members cannot use. The record would give every service the same build output and keep browser-only code out of server builds.
 
-What it means for you: the record concerns builds, so members see no change from it. A contributor who adds a service would follow its checklist and its fixed order of build steps. The record would treat the geocoding service, which is plain JavaScript, as a special case.
+What it means for you: the record concerns builds, so members see no change from it. A contributor who adds a TypeScript service would follow its checklist and its fixed order of build steps. The record would treat the geocoding service, which is plain JavaScript, as a special case.
 
 Does it still hold? The record is marked Accepted, so we do not say it is in place. Two later records touch it.
-- [ADR-090](ADR-090-container-runtime-floor.md) (Implemented) made Node 24 the base image every Docker file must use. A blocking test fails a new service that copies this record's Node 18 samples. The record's own samples were left as written.
-- [ADR-089](ADR-089-ts-jest-subpath-type-resolution.md) (Implemented) added a second map in the shared package that tells the type checker where types live. Node still finds the running code as this record describes.
+- [ADR-090](ADR-090-container-runtime-floor.md) (Implemented) made Node 24, the runtime that runs our server code, the version every Docker build must start from. A blocking test fails a new service that copies this record's Node 18 samples. The record's own samples were left as written.
+- [ADR-089](ADR-089-ts-jest-subpath-type-resolution.md) (Implemented) added a second list to the shared package, mirroring its first list of exported paths. The second list affects only type checking, which checks code before it runs. Node still finds the running code through the first list, as this record describes.
 
 ## For builders
 

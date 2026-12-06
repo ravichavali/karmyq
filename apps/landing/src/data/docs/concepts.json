@@ -701,7 +701,7 @@
       "number": "090",
       "title": "ADR-090: The Container Runtime Floor Is Node 24, and It Is Enforced",
       "status": "implemented",
-      "description": "We decided that every Karmyq service image runs on Node 24, a version of the runtime that executes our server code. A blocking test enforces it. The images had run Node 18, which stopped getting…",
+      "description": "We decided that every image Karmyq builds, the packaged form its programs run from, uses Node 24, the runtime that executes our server code. A blocking test enforces it. The service images had run…",
       "filename": "ADR-090-container-runtime-floor.md"
     },
     {
