@@ -11,7 +11,7 @@
 
 The record decided two things about service providers. It is only Accepted, so this describes what it would do.
 
-- The provider directory would need sign-in, narrowing [ADR-041](ADR-041-two-layer-mutual-aid-services.md)'s "publicly visible" directory without replacing that record. It would stay global, so you could still find providers outside your communities. Registering as a provider would stay open to anyone, as ADR-041 sets. Per its review note, two reputation routes would also need sign-in; one gave out reviewers' real names.
+- The provider directory would need sign-in, narrowing [ADR-041](ADR-041-two-layer-mutual-aid-services.md)'s "publicly visible" directory without replacing that record. It would stay global, so you could still find providers outside your communities. Registering as a provider would stay open to anyone, as ADR-041 sets. This record's review note says two reputation routes would also need sign-in; one gave out reviewers' real names.
 - Each community would get its own list of providers who are its current members, filtered by three community settings. They are a listing switch (off by default), a minimum personal trust score (default 0) and the allowed kinds of service (empty means all). Personal trust score measures how much a community can rely on you as a neighbour. A provider with no score there would count as 0, so any minimum above 0 would leave them out. Only current members could see the list. It would be ordered by the separate provider trust score ([ADR-042](ADR-042-provider-trust-score.md)), which rates how reliable you are as a service provider.
 
 Why it matters: the record says stewards could switch provider services on and nothing changed, and anyone online could list every provider without an account.
