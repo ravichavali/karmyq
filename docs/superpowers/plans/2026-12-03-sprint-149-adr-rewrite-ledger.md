@@ -83,6 +83,10 @@ Columns:
 | ADR-032 | 2753 → 2894 | 294 | none missing | R10 (5c, opus): approved after 2 fix rounds | 63553a30, 8c074f4e, 81a0368c |
 | ADR-041 | 639 → 950 | 292 | none missing | R10 (5c, opus): approved after 2 fix rounds | 63553a30, 8c074f4e, 81a0368c |
 | ADR-042 | 965 → 1279 | 297 | none missing | R10 (5c, opus): approved after 2 fix rounds | 63553a30, 8c074f4e, 81a0368c |
+| ADR-053 | 682 → 987 | 285 | none missing | R10: pending | 5ef17109 |
+| ADR-066 | 1053 → 1345 | 287 | none missing | R10: pending | 5ef17109 |
+| ADR-067 | 535 → 803 | 248 | none missing | R10: pending | 5ef17109 |
+| ADR-033 | 784 → 1049 | 245 | none missing | R10: pending | 5ef17109 |
 
 Notes:
 
@@ -487,3 +491,49 @@ Notes:
   chain of past help (`ADR-084:12,52`), so they stay. No other plain section names ADR-048's seven signals. After the
   fix: trim audit none missing ×3, readability clean ×3, gate counts 295, 300 (the cap) and 294 (`wc -w` 292, 296,
   293), format gate + doc-links 128 passed, drift + trim-audit + license gate 98 passed.
+- PR B Task 6 (B3b), group 6a: ADR-053 (Accepted; conditional wording throughout). Nothing cut from the builders part
+  (all six principles, the four-group priority order, the +0.3 boost, 48 hours, "Community Pick", 1–2 hops, empty-state
+  rules and consequences kept); only the `---` rules stay as before. Plain words call the four ranked groups "priority
+  bands" (the term ADR-031 and ADR-048 use). Later records named, each with what it changed or left alone:
+  ADR-066 (`ADR-066:44-49`, orders Dashboard Home by action; renamed critical to urgent, `ADR-066:52`; does not cite
+  this record), ADR-068 (`ADR-068:34,40-42`, community Home shows the feed), ADR-079 (`ADR-079:99-101,128-129`, retired
+  the standalone request feed page it says breaks these principles), ADR-099 (`ADR-099:82-83,187`, directed requests
+  out of browse surfaces and boosts), ADR-102 and ADR-105 (`ADR-105:84-86`, boost stays a community-admin action scoped
+  to the request's own communities), ADR-085 (`ADR-085:90-94`, exchange paths only; other paths stay), ADR-082
+  (`ADR-082:100`, feed ranking still uses connection strength internally; exact numbers owner-only). ADR-048 and
+  ADR-031 are earlier, so not named as later. The context's "community Browse feed" and "dashboard Active tab" are
+  dated to 2026-05-25 without saying whether the Active tab still exists. Readability clean. Gate 287 (`wc -w` 285).
+  Subject searches: `grep -il "community pick\|admin boost\|48 hours"`, `grep -il urgency`,
+  `grep -il "infinite scroll\|engagement\|social proof\|trending"` over `docs/adr`; `git grep -n "ADR-053"`.
+- PR B Task 6 (B3b), group 6a: ADR-066 (Implemented). Cut only the sentence that a clean rebuild purged a stale guard
+  string from `dist/` (build narrative); kept the union, priorities, urgency scale and mappings, status lifecycle, match
+  score, verify-lock (request reopens), all four constraints with the decay formula and both struck-through Sprint 86
+  items. Dead link fixed (ruling R-5): `ADR-031-feed-scoring.md` became `ADR-031-unified-trust-scored-feed.md`, link text
+  and "(where present)" unchanged; fixture entry removed (39 to 38). Later records named: ADR-067 (closes the seam,
+  `ADR-067:10`), ADR-068 (`ADR-068:34`), ADR-071 (removed the feed service; this record already said request-service),
+  ADR-072 (`ADR-072:95-101,108-109`, decisions list gains counterparty and community; rating after full completion),
+  ADR-079 (`ADR-079:99-101`), ADR-099 (`ADR-099:82-83`), ADR-082 (`ADR-082:100`), ADR-069 (`ADR-069:30`, cites the
+  forgetting promise; adds erasing words, feed untouched), ADR-085 (decay rule unchanged; it supplements the decay
+  tiers, `ADR-085:83`), ADR-053 (earlier-dated, Accepted; does not cite this record). ADR-056 (2026-05-26) is earlier
+  and set the half-life rule the record reads, so it is not named. Readability clean. Gate 288 (`wc -w` 287). Subject
+  searches: `grep -il "feed_weight_prior_interaction\|trust_edges_live"`, `grep -il urgency`,
+  `grep -il "payload_type\|payload subtype"` over `docs/adr`; `git grep -n "ADR-066"`.
+- PR B Task 6 (B3b), group 6a: ADR-067 (Implemented; no migration). Nothing cut. Kept both jobs, the mixed-vocabulary
+  category explanation, the exact alias map, "everything else returns undefined", the single-place rule, both views and
+  both deferred items. Plain words name fields in words, no code. Later records: ADR-068 (`ADR-068:86` cites it,
+  changes nothing), ADR-072 (`ADR-072:86-93`, a separate task-similarity key from the same category; leaves this alone).
+  ADR-030 and ADR-032 are earlier, not later. ADR-066 (one day earlier) is named as the record that raised the seam.
+  Readability clean. Gate 249 (`wc -w` 248). Subject searches: `grep -il "payload_type\|payload subtype\|categoryToPayloadType"`
+  over `docs/adr`; `git grep -n "ADR-067"`.
+- PR B Task 6 (B3b), group 6a: ADR-033 (Proposed; proposal wording throughout). Nothing cut: four phases, the Phase 3
+  table, every Phase 4 field and action type, three alternatives (A and B deferred, C rejected), four open questions,
+  consequences, and the proposed SQL and types are all kept. Status mismatch (logged, never fixed, precedent R-18):
+  `infrastructure/postgres/migrations/016-match-fulfillment.sql:2` says "ADR-033 Phase 1" and adds the Phase 2 scheduled
+  time column plus a travel-time column; ADR-101 (`ADR-101:45`) records the cleanup service writing match reminder
+  events. The plain words follow the Status and say only what ADR-101 records. Later records: ADR-066 (`ADR-066:57`)
+  and ADR-072 (`ADR-072:95-101`) describe what follows a match and do not cite or change the proposal; ADR-101 does
+  not mention it; ADR-105 (platform admin edits the shared request-type list; the proposal does not say which admin
+  defines workflows). ADR-007 and ADR-032 are named only through "extending ADR-032" (ADR-032's own plain words say it
+  "would add workflow steps"). ADR-030 is not named (`ADR-030:447` mislabel already in `docs/IDEAS.md`). Readability
+  clean. Gate 242 (`wc -w` 245). Subject searches: `grep -il "scheduled_at\|match_reminder\|day-of\|fulfillment"`,
+  `grep -il "workflow step\|WorkflowStep\|loan_period"` over `docs/adr`; `git grep -n "ADR-033"`.
