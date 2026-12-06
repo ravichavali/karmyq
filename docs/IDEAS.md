@@ -1493,3 +1493,15 @@ Follow-up to the 2026-12-05 emergency mesh idea. Not every community needs it, s
 - **Licensing:** Meshtastic firmware and apps are open source (GPL-3.0); MeshCore is MIT. The LoRa radio itself is proprietary (Semtech). Note this in the docs.
 
 ---
+
+## [2026-12-06] framing — "Can we do this as a community instead of buying a service?"
+
+A standing design question for every feature and dependency: no trust escrows. Don't rely on a third party whose job is to be trusted on the community's behalf, when the community can hold the trust itself. The emergency mesh is the model case: community-owned radios and community-held keys instead of a carrier or a paid service.
+
+Already consistent: AGPL-3.0-or-later (ADR-092), federation schema reserved (ADR-093), public Nominatim with self-hosting noted as a future option (geocoding-service CONTEXT), self-hosted Docker registry. Where it is honestly not possible today: mobile push has to go through Apple/Google (APNs/FCM, via Expo), app-store distribution, and TLS certificate authorities. Name these as known exceptions rather than hide them.
+
+Make it durable: a manifesto line plus an ADR (number maintainer-allocated), and a fixed question in the sprint-planning skill's design step ("which part of this depends on a bought or trusted third party, and could the community own it?").
+
+Correction to the 2026-12-05 entry: libsignal's AGPL licence is not a blocker, because Karmyq is itself AGPL-3.0-or-later. The libsignal vs MLS choice comes down to fit (1:1 vs group), not licensing.
+
+---
