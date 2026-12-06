@@ -16,7 +16,7 @@
 
 One feed would rank requests by four signals. They are skill match, trust distance (steps along a path, a chain of people), fit with community-chosen request types, and urgency. Feed items would show the requester's karma (points you earn for helping) and trust score (a person's score in one community). A finished match would earn karma in up to 3 shared communities. We would also build [ADR-022](ADR-022-multi-tier-feed-architecture.md)'s three reach circles (your communities, people linked beyond them, the platform).
 
-Why: the feed then ignored trust and community settings.
+Why: the record says the feed ignored trust and community settings.
 
 What it means for you: community admins would weight each signal (how much it counts).
 
