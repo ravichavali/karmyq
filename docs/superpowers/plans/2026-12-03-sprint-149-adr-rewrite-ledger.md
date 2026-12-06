@@ -83,17 +83,17 @@ Columns:
 | ADR-032 | 2753 → 2894 | 294 | none missing | R10 (5c, opus): approved after 2 fix rounds | 63553a30, 8c074f4e, 81a0368c |
 | ADR-041 | 639 → 950 | 292 | none missing | R10 (5c, opus): approved after 2 fix rounds | 63553a30, 8c074f4e, 81a0368c |
 | ADR-042 | 965 → 1279 | 297 | none missing | R10 (5c, opus): approved after 2 fix rounds | 63553a30, 8c074f4e, 81a0368c |
-| ADR-053 | 682 → 992 | 290 | none missing | R10 (6a, opus): approved after 2 fix rounds | 5ef17109, 1f222589, 6efaeb10 |
-| ADR-066 | 1053 → 1353 | 295 | none missing | R10 (6a, opus): approved after 2 fix rounds | 5ef17109, 1f222589, 6efaeb10 |
+| ADR-053 | 682 → 993 | 291 | none missing | R10 (6a, opus): approved after 2 fix rounds. Codex B3b: 1 Minor fixed (9a295076) | 5ef17109, 1f222589, 6efaeb10, 9a295076 |
+| ADR-066 | 1053 → 1354 | 296 | none missing | R10 (6a, opus): approved after 2 fix rounds. Codex B3b: 1 Minor fixed (9a295076) | 5ef17109, 1f222589, 6efaeb10, 9a295076 |
 | ADR-067 | 535 → 821 | 266 | none missing | R10 (6a, opus): approved after 2 fix rounds | 5ef17109, 1f222589, 6efaeb10 |
 | ADR-033 | 784 → 1051 | 247 | none missing | R10 (6a, opus): approved after 2 fix rounds (changed in round 1 only) | 5ef17109, 1f222589 |
-| ADR-051 | 436 → 752 | 296 | none missing | R10 (6b, opus): approved after 1 fix round; re-review polish in 7068d191 | 92c371d0, 280fe185, 7068d191 |
-| ADR-072 | 1116 → 1428 | 292 | none missing | R10 (6b, opus): approved after 1 fix round | 92c371d0, 280fe185 |
+| ADR-051 | 436 → 757 | 301 | none missing | R10 (6b, opus): approved after 1 fix round; re-review polish in 7068d191. Codex B3b: 1 Minor + 1 deferred Minor fixed (9a295076) | 92c371d0, 280fe185, 7068d191, 9a295076 |
+| ADR-072 | 1116 → 1429 | 293 | none missing | R10 (6b, opus): approved after 1 fix round. Codex B3b: 1 Minor fixed (9a295076) | 92c371d0, 280fe185, 9a295076 |
 | ADR-073 | 696 → 992 | 276 | none missing | R10 (6b, opus): approved after 1 fix round | 92c371d0, 280fe185 |
 | ADR-095 | 991 → 1288 | 277 | none missing | R10 (6b, opus): approved after 1 fix round; re-review N1 in 7068d191 | 92c371d0, 280fe185, 7068d191 |
-| ADR-068 | 765 → 1077 | 294 | none missing | R10 (6c, opus): approved after 1 fix round | b7582ef4, 78bf7769 |
+| ADR-068 | 765 → 1074 | 291 | none missing | R10 (6c, opus): approved after 1 fix round. Codex B3b: 1 Minor + 1 deferred Minor fixed (9a295076) | b7582ef4, 78bf7769, 9a295076 |
 | ADR-079 | 1196 → 1456 | 264 | none missing | R10 (6c, opus): approved after 1 fix round | b7582ef4, 78bf7769 |
-| ADR-052 | 417 → 736 | 299 | none missing | R10 (6c, opus): approved after 1 fix round | b7582ef4, 78bf7769 |
+| ADR-052 | 417 → 740 | 303 | none missing | R10 (6c, opus): approved after 1 fix round. Codex B3b: 4 deferred Minors fixed (9a295076) | b7582ef4, 78bf7769, 9a295076 |
 
 Notes:
 
@@ -586,3 +586,40 @@ Notes:
   all 11; format-gate plain-word counts 244 to 295 (`wc -w` 247 to 299); `CONVERTED` has 75 entries; dead-link
   fixture 38; landing format gate and doc-links (139) and root drift, trim-audit and license gates (98) exit 0. The
   R10 verdict cells above are final.
+- PR B Task 6 (B3b), non-author (Codex) review at `30d3613e`, which also covered the B3a fixes. It found no Critical
+  or Important issue. It approved `8811dffb`, `8f69c015` and the two `7068d191` phrases (ADR-095's review-note
+  attribution, ADR-051's "missing-score 50"). It found the *Batch B3b* IDEAS claims supported, ADR-072's section 2
+  kept and ADR-066's corrected link resolving. Verdicts: Approved for 033, 067, 073, 079 and 095; faithful with Minors
+  for 051, 052, 053, 066, 068 and 072. The controller verified every finding with `review-response` and made the
+  fixes inline in `9a295076`.
+  - **New Minor.** Five plain sections said ADR-099 excludes "asks sent to one person": ADR-051:21, ADR-053:21,
+    ADR-066:23, ADR-068:19 and ADR-072:22. ADR-099 targets a user or a community (`ADR-099:74`) and keeps every
+    directed request off browse surfaces (`ADR-099:82`); its own plain words say "a person or a community"
+    (`ADR-099:9`). All five now say "private asks to borrow listed items". Same-defect search
+    (`git grep -n "ADR-099" docs/adr`): ADR-022:27 already says "a borrow ask aimed at one item's owner", and no
+    other plain section names the exclusion.
+  - **Deferred Minors fixed now**, as the reviewer ruled:
+    - 6b M1: ADR-051's ADR-072 line now says ADR-072 separates neighbour and provider wording and checks
+      (`ADR-072:61-65`).
+    - 6c M5: ADR-068's Home ends with "the community feed" (`ADR-068:54`, `ADR-066:127-131`).
+    - 6c M6: ADR-052 says "All 10 services then in place" (`ADR-052:56`; `ADR-071:9` records 11 by Sprint 91).
+    - 6c M7: ADR-052's "why" now says the fixes protect accounts and personal data. Its opening keeps the
+      prior-audit fact: "Karmyq's first security review" (`ADR-052:35`).
+    - ADR-052 now says "The record calls this acceptable for a demo platform" (`ADR-052:64`) and "The cleanup
+      service's" (`ADR-052:44`).
+  - **Deferred Minors left:**
+    - 6a M11: ADR-033's Phase 4 names no gate, so naming ADR-102 would invent one.
+    - 6b M3: ADR-051:11 already separates a direct exchange connection from shared membership, and the record's own
+      gloss is ambiguous.
+    - 6c M9: both "What it means for you" passages address app users, with no contributor or operator action.
+    - ADR-068's Sprint 130 note: `ADR-082:199,208` record the finished client removals.
+  - **Room under the cap.** To fit ADR-051 under the cap, its ADR-072 line drops "also". Its ADR-085 line now reads
+    "any screen saying two people are connected must use the network picture's current connections": the same
+    claim in 3 fewer words.
+  - **After the fix:**
+    - trim audit: none missing ×6;
+    - readability: clean ×6;
+    - gate counts 299, 297, 293, 296, 292 and 292 for 051, 052, 053, 066, 068 and 072 (`wc -w` 301, 303, 291,
+      296, 291 and 293; the cap applies to the gate count);
+    - format gate + doc-links: 139 passed; drift + trim-audit + license gate: 98 passed;
+    - concept JSON regenerated (`concepts.json` changes only ADR-052's description).
