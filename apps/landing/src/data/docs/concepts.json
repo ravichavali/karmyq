@@ -397,7 +397,7 @@
       "number": "052",
       "title": "ADR-052: Security Hardening — OWASP Top 10 Baseline",
       "status": "implemented",
-      "description": "We decided to close, in one sprint, every weakness found in the platform's first security review. Each fix went at the layer where the weakness lived, with no change to the design. The record groups…",
+      "description": "We decided to close, in one sprint, every weakness a security review found. Each fix went where the weakness lived, with no change to the design. The fixes fall into six groups:",
       "filename": "ADR-052-security-hardening.md"
     },
     {

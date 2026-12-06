@@ -17,10 +17,10 @@ Does it still hold? The record is Implemented. Later records:
 
 - [ADR-102](ADR-102-live-membership-authorization.md), Implemented: access decisions check current membership, not the community list in the pass you get at sign-in. This record gates the summary on that list. ADR-102 does not mention the summary.
 - [ADR-099](ADR-099-inventories-and-directed-requests.md), Implemented: the summary's counts and named helpers leave out asks sent to one person.
-- [ADR-082](ADR-082-reputation-disclosure-boundary.md), Implemented: the People tab no longer shows a score for each member.
+- [ADR-082](ADR-082-reputation-disclosure-boundary.md), Implemented, stops sending another member's numbers. Its Sprint 130 note removed the People tab's score for each member.
 - [ADR-081](ADR-081-belonging-graph-system.md), Implemented: the picture in How we're connected moved to one shared network view. [ADR-083](ADR-083-contextual-belonging-graph-rendering.md), accepted, would redraw community pictures.
 - [ADR-078](ADR-078-community-connection-reconciliation.md), accepted: each counted exchange would also appear in How we're connected.
-- [ADR-079](ADR-079-visual-design-system-v2.md), Implemented, spreads its design from this page and gave it a light polish. The tabs stay.
+- [ADR-079](ADR-079-visual-design-system-v2.md), Implemented, spreads its design from this page and gave it a light polish. It does not mention the tabs.
 
 ## For builders
 
@@ -30,7 +30,7 @@ Does it still hold? The record is Implemented. Later records:
 
 Sprint 88 shipped the warm "warm-commons" shell (the relationship-led `RequestCard`, the `.kq-*` shell,
 `TrustPathBadge`, finite "caught up" states) on the **feed surface** only. The community **page**
-(`/communities/[id]`) was left untouched, and two problems followed:
+(`/communities/[id]`) was deliberately left untouched, and two problems followed:
 
 1. **The warm feed was hidden from members.** On the live page the warm feed (`BrowseTab` →
    `UnifiedFeed`) rendered only on the `requests` tab, and that tab button was gated behind

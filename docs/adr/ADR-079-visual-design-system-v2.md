@@ -7,11 +7,11 @@
 
 ## In plain words
 
-We decided to finish the warm look the app already had. We also lock it into shared design settings, which the record calls tokens. Then pages cannot drift apart. A review scored four areas of the app from 1 to 5 and found the look about 60% adopted. The community page scored 4.4. The request feed scored 2.1. The maintainer chose "A-plus". Direction A, making every page match the best one, was the scope. Direction B, a faint paper texture and leaf motif, was built only as switched-off hooks and not shipped. Direction C, a bolder look, is parked. Eight principles guide the work. Principles 1 to 7 shipped in Sprint 105. The eighth, calm motion plus optional texture, is deferred.
+We decided to finish the warm look the app already had. We also lock it into shared design settings, which the record calls tokens. Then pages cannot drift apart. A review scored four areas of the app from 1 to 5 and found the look about 60% adopted. The community page scored 4.4. The request feed and request pages scored 2.1. The maintainer chose "A-plus". Direction A, making every page match the best one, was the scope. Direction B, a faint paper texture and leaf motif, was designed as switched-off hooks. The record deferred those hooks because nothing used them yet. The record parks Direction C, a bolder look. Eight principles guide the work. Principles 1 to 7 shipped in Sprint 105. The record defers the eighth, calm motion plus optional texture.
 
 Why it matters: the record says the app was half-converted, and the seam showed.
 
-What it means for you: pages share one content width, one card style and consistent corners. The standalone request feed page redirects to Dashboard Home, and each request opens on one request page. In Sprint 121 the way colors are stored changed, not the colors. Each community's own colors still apply.
+What it means for you: pages share one content width, one card style and consistent corners. The standalone request feed page redirects to Dashboard Home, and each request opens on one request page. The record says Sprint 121 changed how colors are stored, not the colors, and each community's own colors still apply.
 
 Does it still hold? The record is Implemented. Later records:
 

@@ -6,25 +6,25 @@
 
 ## In plain words
 
-We decided to close, in one sprint, every weakness found in the platform's first security review. Each fix went at the layer where the weakness lived, with no change to the design. The record groups its fixes into six categories:
+We decided to close, in one sprint, every weakness a security review found. Each fix went where the weakness lived, with no change to the design. The fixes fall into six groups:
 
-- The cleanup job's delete function takes only table names on an approved list. Before, a raw name went into a database command. A misspelled schema name that refused every cleanup admin request was also fixed.
+- The cleanup job's delete function takes only table names on an approved list. Before, a raw name went into a database command. A misspelled table name that refused every cleanup admin request was also fixed.
 - Eight reputation routes, including karma, trust, leaderboard, history and badges, now require sign-in.
 - Browsers may call the services only from an approved list of sites.
 - All 10 services send standard security headers.
-- The sign-in token (the signed pass you get at sign-in) now lasts 1 hour, not 7 days. A longer-lived refresh token gets a new one. Each refresh token works once. If a used one comes back, all of that person's tokens are revoked.
-- Auth failure logs no longer record email addresses.
+- The sign-in token (the signed pass you get at sign-in) now lasts 1 hour, not 7 days. A separate refresh token gets a new one. Each refresh token works once. If a used one comes back, all of that person's tokens are revoked.
+- Failed sign-in and sign-up logs no longer record email addresses.
 
 Why it matters: no security audit had been done before.
 
-What it means for you: the record says everyone was signed out once when it deployed. The web app handles several requests failing at once when a token expires. It keeps refresh tokens in the browser's local storage. The record accepts that risk for a demo platform.
+What it means for you: the record says everyone was signed out once when it deployed. The web app keeps refresh tokens in the browser's local storage. The record accepts that risk for a demo platform.
 
 Does it still hold? The record is Implemented. Later records:
 
 - [ADR-064](ADR-064-authorize-from-authenticated-identity.md), Implemented, keeps the 1-hour lifetime with rotation and declines a shorter one.
-- [ADR-082](ADR-082-reputation-disclosure-boundary.md), Implemented, goes further on those reputation routes. It stops sending another member's numbers and retires the leaderboard.
-- [ADR-076](ADR-076-founding-circle-intake.md), accepted, would add the karmyq.org addresses to the auth service's approved sites.
-- [ADR-060](ADR-060-code-scanning-gate.md) and [ADR-061](ADR-061-supply-chain-and-secrets-hardening.md), Implemented, add separate security checks. They change none of these rules.
+- [ADR-082](ADR-082-reputation-disclosure-boundary.md), Implemented, goes further on those reputation routes. It stops sending another member's numbers and retires the leaderboard. Only current members see a community's trust total, and only when at least five members make it up.
+- [ADR-076](ADR-076-founding-circle-intake.md), accepted, would add the karmyq.org addresses to the sign-in service's approved sites.
+- [ADR-102](ADR-102-live-membership-authorization.md), Implemented, makes access checks read current membership. The cleanup admin check fixed here already reads the membership table.
 
 ## For builders
 
