@@ -184,7 +184,9 @@ see *Next-chat prompt*. Its non-author (Codex) review afterwards also checks the
 - **The B3a review fixes were made inline by the controller**, like B1a's, B1b's and B2's. Measure every
   replacement with the gate counter before applying it. Restored lesson: rule 29 forbids cutting "the record says"
   from an Accepted record's "why" to make room, and `8811dffb` did, so `8f69c015` restored it. ADR-031 now sits at
-  the 300-word cap; any later change there needs a cut of equal length.
+  the 300-word cap; any later change there needs a cut of equal length. An ADR fix commit also carries its
+  regenerated `apps/landing/src/data/docs/concepts/adr-*.json` (as `16f1e774` did); the B3a fixes missed theirs,
+  which the next records commit synced. Restore `build.json`, which is only churn.
 
 ## Carry-forward from PR A
 
@@ -209,8 +211,8 @@ see *Next-chat prompt*. Its non-author (Codex) review afterwards also checks the
 ## Next-chat prompt
 
 **For Claude, Task 6 (batch B3b), in a fresh chat:** "Read `CLAUDE.md`, then `.claude/handoff/CURRENT_HANDOFF.md`.
-On `feature/sprint-149-adr-rewrites` (local and unpushed past `72cb523a`; the head is the handoff commit after
-`8f69c015`), execute Task 6 of `docs/superpowers/plans/2026-12-03-sprint-149-pr-b-adr-rewrites.md`: batch B3b,
+On `feature/sprint-149-adr-rewrites` (local and unpushed past `72cb523a`; the B3a review fixes end at `8f69c015`,
+followed by records commits only), execute Task 6 of `docs/superpowers/plans/2026-12-03-sprint-149-pr-b-adr-rewrites.md`: batch B3b,
 ADR-095, 051, 072, 073, 052, 053, 033, 066, 067, 068, 079. Invoke `superpowers:subagent-driven-development`.
 Run it as in B3a:
 - three topical groups;
