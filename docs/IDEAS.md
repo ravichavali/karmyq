@@ -1481,3 +1481,15 @@ An opt-in "Emergency mode" that keeps communities talking when the internet and 
 - **Constraints:** ML-KEM-768 public keys are ~1.2 KB vs a ~512-byte BLE packet, so exchange keys while online or by QR code and send only session-encrypted data over BLE/LoRa. Expo needs native modules and a dev build (no Expo Go). iOS limits: BLE background advertising is restricted, no hotspot creation, no phone-to-phone NFC. Rotate BLE temporary IDs for privacy; relay only messages signed by keys from your own communities, plus rate limits. Use a vetted protocol (Bridgefy's 2020 crypto flaws are the warning). If full E2EE is ever wanted: libsignal (PQ built in, but AGPL) vs MLS/RFC 9420 via OpenMLS or mls-rs (permissive licences). Needs an ADR (number maintainer-allocated).
 
 ---
+
+## [2026-12-06] ux — Emergency mesh as an opt-in, taught in stages
+
+Follow-up to the 2026-12-05 emergency mesh idea. Not every community needs it, so it is off by default and community admins turn it on per community.
+
+- **Stages, each optional:** (0) off; (1) phone-only BLE mesh, no hardware; (2) a few members carry LoRa handhelds; (3) solar rooftop repeaters as a community backbone.
+- **When to suggest it:** gently, from context only: disaster-prone regions (wildfire, hurricane, flood, earthquake) or rural areas with poor coverage. The geocoding-service may help here. Never force it.
+- **How to teach it:** a plain-language page in the landing docs; a readiness checklist for admins; practice drills (a monthly "I'm safe" check-in in test mode), because emergency features nobody has practised fail when needed.
+- **Use Karmyq to build it:** setting up a repeater or lending a radio becomes an ordinary request or offer, which is the mutual-aid model itself. Possible partners: CERT teams, local ham radio clubs, Meshtastic groups, local emergency management.
+- **Licensing:** Meshtastic firmware and apps are open source (GPL-3.0); MeshCore is MIT. The LoRa radio itself is proprietary (Semtech). Note this in the docs.
+
+---
