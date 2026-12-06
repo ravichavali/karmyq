@@ -72,14 +72,14 @@ Columns:
 | ADR-005 | 898 → 1215 | 296 | none missing | R10: approved after round 2 (f06d32ff, 02a6b2e6) | cd5b7195, f06d32ff, 02a6b2e6 |
 | ADR-008 | 184 → 427 | 223 | none missing | R10: approved after round 2 (f06d32ff, 02a6b2e6) | cd5b7195, f06d32ff, 02a6b2e6 |
 | ADR-019 | 929 → 1240 | 291 | none missing | R10 (5a, opus): approved after 4 fix rounds | 84624394, 0b8434b2, ea41576a, 55455e6d, 50d4d88d, d3d9c0ed |
-| ADR-021 | 1482 → 1721 | 286 | none missing | R10 (5a, opus): approved after 4 fix rounds | 84624394, 0b8434b2, ea41576a, 55455e6d, 50d4d88d, d3d9c0ed |
+| ADR-021 | 1482 → 1727 | 292 | none missing | R10 (5a, opus): approved after 4 fix rounds. Codex B3a: 1 Important fixed (8811dffb) | 84624394, 0b8434b2, ea41576a, 55455e6d, 50d4d88d, d3d9c0ed, 8811dffb |
 | ADR-034 | 681 → 989 | 288 | none missing | R10 (5a, opus): approved after 4 fix rounds | 84624394, 0b8434b2, 55455e6d, 50d4d88d |
 | ADR-050 | 196 → 500 | 284 | none missing | R10 (5a, opus): approved after 4 fix rounds | 1d3ad9b8, 0b8434b2, 55455e6d, 50d4d88d |
 | ADR-062 | 1079 → 1365 | 276 | none missing | R10 (5a, opus): approved after 4 fix rounds | 1d3ad9b8, 0b8434b2, 55455e6d |
 | ADR-106 | 1774 → 2038 | 277 | none missing | R10 (5a, opus): approved after 4 fix rounds | 1d3ad9b8, 0b8434b2, 55455e6d |
 | ADR-022 | 2447 → 2767 | 294 | none missing | R10 (5b, opus): approved after 3 fix rounds; Minors deferred | f1151b8a, 0382c65a, 22625b04 |
-| ADR-031 | 3943 → 4073 | 293 | none missing | R10 (5b, opus): approved after 3 fix rounds; Minors deferred | f1151b8a, 0382c65a, 22625b04, 637e15d7 |
-| ADR-048 | 547 → 861 | 294 | none missing | R10 (5b, opus): approved after 3 fix rounds; Minors deferred | f1151b8a, 0382c65a, 22625b04, 637e15d7 |
+| ADR-031 | 3943 → 4076 | 296 | none missing | R10 (5b, opus): approved after 3 fix rounds; Minors deferred. Codex B3a: 1 Important + 2 deferred Minors fixed (8811dffb, 8f69c015) | f1151b8a, 0382c65a, 22625b04, 637e15d7, 8811dffb, 8f69c015 |
+| ADR-048 | 547 → 860 | 293 | none missing | R10 (5b, opus): approved after 3 fix rounds; Minors deferred. Codex B3a: 1 deferred Minor fixed (8811dffb) | f1151b8a, 0382c65a, 22625b04, 637e15d7, 8811dffb |
 | ADR-032 | 2753 → 2894 | 294 | none missing | R10 (5c, opus): approved after 2 fix rounds | 63553a30, 8c074f4e, 81a0368c |
 | ADR-041 | 639 → 950 | 292 | none missing | R10 (5c, opus): approved after 2 fix rounds | 63553a30, 8c074f4e, 81a0368c |
 | ADR-042 | 965 → 1279 | 297 | none missing | R10 (5c, opus): approved after 2 fix rounds | 63553a30, 8c074f4e, 81a0368c |
@@ -461,3 +461,29 @@ Notes:
 - PR B Task 5 (B3a), group 5c, fix round 2, ADR-041 (commit 81a0368c): the 26-word ADR-095 sentence is split in two, keeping its words (N1). Plain words 292 by `wc -w`, gate count 293. Readability: no findings.
 - PR B Task 5 (B3a), group 5c, fix round 2, ADR-042 (commit 81a0368c): the 30-word amendment sentence is split in two (N1); "So completion weighs 30 percent." restored as its own sentence (N3); "recalculate all scores on demand", because the nightly refresh also recomputes every score and ADR-105 gates only the manual route (`ADR-105:75`) (N2). This note corrects the round-1 note for ADR-042 (N4): no Sprint 28 bullet is cut. The simulation bullet is back, verbatim and without a trailing period, as the last bullet under "Implementation notes (Sprint 28)" and removed from the triggers paragraph where round 1 had put it; the single-source bullet was kept as written; the two function bullets were folded into one line (`ADR-042:121-122`; pointer corrected at batch end). Plain words 297 (gate count 297). Readability: no findings.
 - PR B Task 5 (B3a), batch end (controller, at 83c76eed): trim audit none missing for all 12; readability clean for 11, with ADR-048:17 warn-only at 26 words (deferred); format-gate plain-word counts 278 to 297; CONVERTED has 64 entries; landing format gate and doc-links (128) and root drift, trim-audit and license gates exit 0. The R10 verdict cells above are final. Deferred Minors are listed in the handoff (*Rulings and lessons*, B3a).
+- PR B Task 5 (B3a), non-author (Codex) review at `1eb71528`, which also covered the B2 fixes: no Critical. The four
+  Important B2 findings are resolved in `16f1e774` with no new regression; the *Batch B3a* IDEAS entries and the
+  updated ADR-032 entry match their evidence; no new broken links. Verdicts: Pass for 019, 034, 050, 062, 106, 022,
+  032, 041 and 042; 048 Pass with a readability Minor; 021 and 031 changes required. Two Important findings, each
+  verified against the records with `review-response` and fixed inline by the controller in `8811dffb`:
+  (1) ADR-021: "ADR-077 and ADR-085 decided paths are built platform-wide from current connections between active
+  members" was wider than ADR-085, which walks live edges for exchange paths only and keeps the shared-community and
+  invitation-chain fallbacks (`ADR-085:90-94`). Now: ADR-077 decided paths are platform-wide; ADR-085 builds exchange
+  paths from current connections between active members, and shared-community and invitation paths stay (ADR-022's
+  wording, `ADR-022:25`). (2) ADR-031 said ADR-082 hid the composite score, not that requester trust left the ranking.
+  The record's own amendment notice says ADR-082 removed it (`ADR-031:9-13`), and the code pins its weight and score
+  to 0 (`services/request-service/src/routes/requests.ts:127,151,736`). ADR-031's own four signals never included
+  it (`ADR-031:116-121`), so ADR-048's bullet now comes first ("seven signals at first") and ADR-082's says "the
+  requester's trust score no longer ranks requests, leaving six". Deferred Minors, as the reviewer ruled. Fixed now:
+  ADR-031's "trust network" is replaced by its definition, "people linked beyond them", because no other sentence in
+  the section uses the term; ADR-031's no-path score reads "10 or 20 out of 100"; ADR-048:17 "The new ones are"
+  became "New ones are" (readability now clean). Left: ADR-022's moving-help example, ADR-031's "admin boost"
+  wording, ADR-031 decision 6's skill-demand bonus. To stay under the cap, ADR-031 also cut the "members would see
+  requests ranked by those signals" clause (repeats the opening sentence), "Why it matters" became "Why", "in the
+  backend only" became "backend-only", and the weights definition became "weight each signal (how much it counts)".
+  `8811dffb` also cut "the record says" from the why; rule 29 forbids that in an Accepted record, so `8f69c015`
+  restored it. Same-defect search over every plain section: ADR-022, ADR-031's ADR-085 line, ADR-034 and ADR-048
+  already limit live edges to exchange paths. ADR-077:15 and ADR-084:20 say "paths" where the record's subject is the
+  chain of past help (`ADR-084:12,52`), so they stay. No other plain section names ADR-048's seven signals. After the
+  fix: trim audit none missing ×3, readability clean ×3, gate counts 295, 300 (the cap) and 294 (`wc -w` 292, 296,
+  293), format gate + doc-links 128 passed, drift + trim-audit + license gate 98 passed.
