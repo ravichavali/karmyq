@@ -405,7 +405,7 @@
       "number": "053",
       "title": "ADR-053: Feed Design Philosophy",
       "status": "accepted",
-      "description": "The record decided that feeds would be work surfaces, not scroll surfaces. A feed would exist to produce one action: someone offering help on an open request. So it would show no likes, comments…",
+      "description": "The record decided that feeds would be work surfaces, not scroll surfaces. When it was written, these were the community Browse feed and the dashboard Active tab. The browse feed would exist for one…",
       "filename": "ADR-053-feed-design-philosophy.md"
     },
     {
@@ -509,7 +509,7 @@
       "number": "066",
       "title": "ADR-066: Unified Feed Model",
       "status": "implemented",
-      "description": "We decided that every feed would be one list, drawn in two views: Dashboard Home and the community feed. An item is a request you can fill, a decision you owe, or an activity or story card, which…",
+      "description": "We decided that every feed would share one list format, drawn in two views: Dashboard Home and the community feed. Items are requests you can fill, decisions you owe, and activity or story cards…",
       "filename": "ADR-066-unified-feed-model.md"
     },
     {

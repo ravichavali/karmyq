@@ -7,23 +7,22 @@
 
 ## In plain words
 
-We decided that every feed would be one list, drawn in two views: Dashboard Home and the community feed. An item is a request you can fill, a decision you owe, or an activity or story card, which the record calls texture. The server orders them by action. Decisions you owe come first, then requests you can fill, then texture. The record also set one urgency scale, one request lifecycle, and one 0 to 100 match score.
+We decided that every feed would share one list format, drawn in two views: Dashboard Home and the community feed. Items are requests you can fill, decisions you owe, and activity or story cards, which the record calls texture. The server puts decisions first, then requests, then texture. The record also set one urgency scale, one request lifecycle, and one 0 to 100 match score.
 
-Why it matters: the record says three overlapping feeds showed the same request differently and kept replies you owe in a separate tab.
+Why it matters: the record says three overlapping feeds showed the same request differently and kept decisions you owe in a separate tab.
 
-What it means for you: one ordering, with what you owe on top. The record binds four limits. The feed keeps no permanent public ledger of what members did. A bond (a connection between two members) counts less as it goes unused. Reasons explain a connection, not a scoreboard. Communities set their own weights.
+What it means for you: what you owe comes first. The record binds four limits. The feed is designed to forget: it keeps no permanent public ledger of what members did. A bond (a connection between two members, built from help, endorsements, thanks and shared events) counts less as it goes unused. Match reasons (why a request suits you) explain a connection, not a scoreboard. Communities set their own weights.
 
-Does it still hold? Yes: the record is Implemented. Later records:
+Does it still hold? Yes: the record is Implemented. Later records, all Implemented:
 
-- [ADR-067](ADR-067-request-type-payload-vocabulary.md), Implemented: closed the record's open modelling seam.
-- [ADR-068](ADR-068-community-page-information-architecture.md), Implemented: community Home shows this feed.
-- [ADR-071](ADR-071-service-consolidation-feed-service.md), Implemented: removed the separate feed service; this record already used the request service.
-- [ADR-072](ADR-072-dibs-scope.md), Implemented: the decisions list gains the other person and community. Rating opens after both sides finish.
-- [ADR-079](ADR-079-visual-design-system-v2.md), Implemented: the standalone request feed page redirects to Dashboard Home.
-- [ADR-099](ADR-099-inventories-and-directed-requests.md), Implemented: asks sent to one person stay out of the feed.
-- [ADR-082](ADR-082-reputation-disclosure-boundary.md), Implemented: only you see your exact reputation numbers. The four limits stand.
-- [ADR-069](ADR-069-data-retention-and-forgetting.md), Implemented, cites the forgetting promise and adds erasing old words; the feed is unchanged. [ADR-085](ADR-085-invited-arrival-and-edge-lifecycle.md), Implemented: the fading rule is unchanged.
-- [ADR-053](ADR-053-feed-design-philosophy.md), Accepted: would rank only within one priority band.
+- [ADR-067](ADR-067-request-type-payload-vocabulary.md): made request cards show each request's details.
+- [ADR-068](ADR-068-community-page-information-architecture.md): community Home shows this feed.
+- [ADR-071](ADR-071-service-consolidation-feed-service.md): removed the separate feed service; this record already used the request service.
+- [ADR-072](ADR-072-dibs-scope.md): the decisions list gains the other person and community. Rating opens after both sides finish.
+- [ADR-079](ADR-079-visual-design-system-v2.md): the standalone request feed page redirects to Dashboard Home.
+- [ADR-099](ADR-099-inventories-and-directed-requests.md): asks sent to one person stay out of the feed.
+- [ADR-082](ADR-082-reputation-disclosure-boundary.md): only you see your exact reputation numbers, and the requester's trust score (their score in one community) no longer ranks requests or is a weight communities set. The four limits stand.
+- [ADR-069](ADR-069-data-retention-and-forgetting.md): adds erasing the text of past exchanges and leaves the feed unchanged. [ADR-085](ADR-085-invited-arrival-and-edge-lifecycle.md) leaves the bond decay alone.
 
 ## For builders
 

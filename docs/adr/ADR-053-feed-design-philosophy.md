@@ -8,18 +8,19 @@
 
 ## In plain words
 
-The record decided that feeds would be work surfaces, not scroll surfaces. A feed would exist to produce one action: someone offering help on an open request. So it would show no likes, comments, follower counts, trending lists or infinite scroll. Six principles cover this. Requests would rank in four priority bands. Admin-matched requests come first, then ones you offered on, then requests fitting your skills, then all others. Ranking would apply only inside the third band.
+The record decided that feeds would be work surfaces, not scroll surfaces. When it was written, these were the community Browse feed and the dashboard Active tab. The browse feed would exist for one action: someone offering help on an open request. It would show no likes, comments, follower counts, trending lists or, by default, infinite scroll. Four priority bands would order requests: ones an admin proposed you for, ones you offered on, ones fitting your skills and availability, then the rest. Only the third band would be ranked. It would use skill match, trust distance (steps along a chain of people; nearer people rank higher, but no request is hidden), urgency and newness.
 
-Why it matters: the record says feed screens drift toward the engagement tricks of social media.
+Why it matters: the record says feed screens are tempting to build with social media's engagement tricks.
 
-What it means for you: members would see requests ordered by fit, trust distance and urgency. A community admin or moderator could boost one request for 48 hours, shown with a "Community Pick" badge.
+What it means for you: a community admin or moderator could boost one request for 48 hours, shown with a "Community Pick" badge.
+
 Does it still hold? The record is Accepted: decided, not marked as in place. Later records:
 
-- [ADR-066](ADR-066-unified-feed-model.md), Implemented, ordered Dashboard Home by decisions you owe, then requests you can fill, then activity and story cards. It does not cite this record. It renamed the top urgency value from critical to urgent.
-- [ADR-068](ADR-068-community-page-information-architecture.md), Implemented, made the community feed the community page's Home. [ADR-079](ADR-079-visual-design-system-v2.md), Implemented, retired the standalone request feed page, which it says broke these principles. The record's "community Browse feed" and "dashboard Active tab" describe 2026-05-25.
+- [ADR-066](ADR-066-unified-feed-model.md), Implemented, puts decisions you owe above requests you can fill, with activity and story cards in the community view. It renamed critical urgency to urgent.
+- [ADR-068](ADR-068-community-page-information-architecture.md), Implemented: community Home shows the feed. [ADR-079](ADR-079-visual-design-system-v2.md), Implemented, retired the standalone request feed page, which it says broke these principles.
 - [ADR-099](ADR-099-inventories-and-directed-requests.md), Implemented: asks sent to one person stay out of browse surfaces and boosts.
-- [ADR-102](ADR-102-live-membership-authorization.md) and [ADR-105](ADR-105-platform-admin-role.md), Implemented: boosting stays a community admin action, checked against current membership and limited to the request's own communities.
-- [ADR-085](ADR-085-invited-arrival-and-edge-lifecycle.md), Implemented: trust distance through exchanges uses current connections between active members; shared-community and invitation paths stay. [ADR-082](ADR-082-reputation-disclosure-boundary.md), Implemented: only you see your exact reputation numbers; ranking still uses connection strength internally.
+- [ADR-102](ADR-102-live-membership-authorization.md) and [ADR-105](ADR-105-platform-admin-role.md), Implemented: boosting stays a community-level action, checked against current membership and limited to the request's own communities.
+- [ADR-085](ADR-085-invited-arrival-and-edge-lifecycle.md), Implemented: trust distance through exchanges uses current connections between active members; shared-community and invitation paths stay. [ADR-082](ADR-082-reputation-disclosure-boundary.md), Implemented: only you see your exact reputation numbers; ranking still uses the strength of connections internally.
 
 ## For builders
 

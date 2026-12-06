@@ -19,10 +19,10 @@ Why it matters: the record expects fewer people to drop out after a match.
 
 What it means for you: members would get reminders and next steps. Nothing is decided yet. The record lists four open questions, including where tool photos would be stored.
 
-Does it still hold? The record's Status is Proposed: not decided, and no phase is described here as built. Later records:
+Does it still hold? The record's Status is Proposed: not yet decided. Later records:
 
-- [ADR-066](ADR-066-unified-feed-model.md) and [ADR-072](ADR-072-dibs-scope.md), both Implemented, describe what follows a match: the request lifecycle, two-phase completion and one rating prompt. Neither cites this proposal or changes it.
-- [ADR-101](ADR-101-per-consumer-event-queues.md), Implemented, records that the cleanup service wrote match reminder events, the name this record gives its reminder. It does not mention this record.
+- [ADR-066](ADR-066-unified-feed-model.md) and [ADR-072](ADR-072-dibs-scope.md), both Implemented, describe what follows a match: the request lifecycle, two-phase completion (both people mark the help done) and one rating prompt. Neither cites this proposal or changes it.
+- [ADR-101](ADR-101-per-consumer-event-queues.md), Implemented, records that the cleanup service wrote match reminder events, the name this record gives its reminder. It does not mention this proposal or change it.
 - [ADR-105](ADR-105-platform-admin-role.md), Implemented: only a platform admin edits the platform-wide list of request types. The record does not say which admin would define workflows.
 
 ## For builders
