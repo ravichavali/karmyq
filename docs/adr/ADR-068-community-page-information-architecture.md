@@ -7,7 +7,7 @@
 
 ## In plain words
 
-We decided to cut the community page from about ten tabs to four, plus a fifth for group communities. Home and People are for everyone. How we're connected and Stewardship are for members. Activities is for group community members only. Home opens first for every role, admins included. It shows member faces, a line saying the community is capped at 150 members, on purpose, and a "this week" summary. The summary counts exchanges finished this week, new members and open requests, and how many are time-sensitive (urgent or high urgency, open, not expired). It names recent helpers. Below it sits the feed of requests you can fill.
+We decided to cut the community page from about ten tabs to four, plus a fifth for group communities. Home and People are for everyone. How we're connected and Stewardship are for members. Activities is for group community members only. Home opens first for every role, admins included. It shows member faces, a line saying the community is capped at 150 members, on purpose, and a "this week" summary. The summary counts exchanges finished this week, new members and open requests, and how many are time-sensitive (urgent or high urgency, open, not expired). It names recent helpers. Below it sits the community feed.
 
 Why it matters: the record says members never saw the redesigned feed. The tab that showed it was visible only to admins and moderators.
 
@@ -16,7 +16,7 @@ What it means for you: members land on Home. Community admins reach management o
 Does it still hold? The record is Implemented. Later records:
 
 - [ADR-102](ADR-102-live-membership-authorization.md), Implemented: access decisions check current membership, not the community list in the pass you get at sign-in. This record gates the summary on that list. ADR-102 does not mention the summary.
-- [ADR-099](ADR-099-inventories-and-directed-requests.md), Implemented: the summary's counts and named helpers leave out asks sent to one person.
+- [ADR-099](ADR-099-inventories-and-directed-requests.md), Implemented: the summary's counts and named helpers leave out private asks to borrow listed items.
 - [ADR-082](ADR-082-reputation-disclosure-boundary.md), Implemented, stops sending another member's numbers. Its Sprint 130 note removed the People tab's score for each member.
 - [ADR-081](ADR-081-belonging-graph-system.md), Implemented: the picture in How we're connected moved to one shared network view. [ADR-083](ADR-083-contextual-belonging-graph-rendering.md), accepted, would redraw community pictures.
 - [ADR-078](ADR-078-community-connection-reconciliation.md), accepted: each counted exchange would also appear in How we're connected.

@@ -20,7 +20,7 @@ Does it still hold? Yes: the record is Implemented. Later records, all Implement
 - [ADR-071](ADR-071-service-consolidation-feed-service.md): removed the separate feed service; this record already used the request service.
 - [ADR-072](ADR-072-dibs-scope.md): the decisions list gains the other person and community. Rating opens after both sides finish.
 - [ADR-079](ADR-079-visual-design-system-v2.md): the standalone request feed page redirects to Dashboard Home.
-- [ADR-099](ADR-099-inventories-and-directed-requests.md): asks sent to one person stay out of the feed.
+- [ADR-099](ADR-099-inventories-and-directed-requests.md): private asks to borrow listed items stay out of the feed.
 - [ADR-082](ADR-082-reputation-disclosure-boundary.md): only you see your exact reputation numbers. The requester's trust score (their score in one community) no longer ranks requests or is a weight communities set. The four limits stand.
 - [ADR-069](ADR-069-data-retention-and-forgetting.md): adds erasing the text of past exchanges and leaves the feed unchanged. [ADR-085](ADR-085-invited-arrival-and-edge-lifecycle.md) leaves the bond decay alone.
 

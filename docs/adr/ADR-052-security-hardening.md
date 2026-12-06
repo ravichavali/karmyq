@@ -6,18 +6,18 @@
 
 ## In plain words
 
-We decided to close, in one sprint, every weakness a security review found. Each fix went where the weakness lived, with no change to the design. The fixes fall into six groups:
+We decided to close, in one sprint, every weakness Karmyq's first security review found. Each fix went where the weakness lived, with no change to the design. The fixes fall into six groups:
 
-- The cleanup job's delete function takes only table names on an approved list. Before, a raw name went into a database command. A misspelled table name that refused every cleanup admin request was also fixed.
+- The cleanup service's delete function takes only table names on an approved list. Before, a raw name went into a database command. A misspelled table name that refused every cleanup admin request was also fixed.
 - Eight reputation routes, including karma, trust, leaderboard, history and badges, now require sign-in.
 - Browsers may call the services only from an approved list of sites.
-- All 10 services send standard security headers.
+- All 10 services then in place send standard security headers.
 - The sign-in token (the signed pass you get at sign-in) now lasts 1 hour, not 7 days. A separate refresh token gets a new one. Each refresh token works once. If a used one comes back, all of that person's tokens are revoked.
 - Failed sign-in and sign-up logs no longer record email addresses.
 
-Why it matters: no security audit had been done before.
+Why it matters: the fixes protect accounts and personal data.
 
-What it means for you: the record says everyone was signed out once when it deployed. The web app keeps refresh tokens in the browser's local storage. The record accepts that risk for a demo platform.
+What it means for you: the record says everyone was signed out once when it deployed. The web app keeps refresh tokens in the browser's local storage. The record calls this acceptable for a demo platform.
 
 Does it still hold? The record is Implemented. Later records:
 

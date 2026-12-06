@@ -18,7 +18,7 @@ Does it still hold? The record is Accepted: decided, not marked as in place. Lat
 
 - [ADR-066](ADR-066-unified-feed-model.md), Implemented, puts decisions you owe above requests you can fill, with activity and story cards in the community view. It renamed critical urgency to urgent.
 - [ADR-068](ADR-068-community-page-information-architecture.md), Implemented: community Home shows the feed. [ADR-079](ADR-079-visual-design-system-v2.md), Implemented, retired the standalone request feed page, which it says broke these principles.
-- [ADR-099](ADR-099-inventories-and-directed-requests.md), Implemented: asks sent to one person stay out of browse surfaces and boosts.
+- [ADR-099](ADR-099-inventories-and-directed-requests.md), Implemented: private asks to borrow listed items stay out of browse surfaces and boosts.
 - [ADR-102](ADR-102-live-membership-authorization.md) and [ADR-105](ADR-105-platform-admin-role.md), Implemented: boosting stays a community-level action, checked against current membership and limited to the request's own communities.
 - [ADR-085](ADR-085-invited-arrival-and-edge-lifecycle.md), Implemented: trust distance through exchanges uses current connections between active members; shared-community and invitation paths stay. [ADR-082](ADR-082-reputation-disclosure-boundary.md), Implemented: only you see your exact reputation numbers; ranking still uses the strength of connections internally.
 
