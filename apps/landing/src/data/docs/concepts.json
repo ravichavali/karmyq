@@ -245,7 +245,7 @@
       "number": "033",
       "title": "ADR-033: Offer Fulfillment Workflow",
       "status": "proposed",
-      "description": "Karmyq's current match lifecycle ends at matched status — both parties know a match was accepted, but there is no structured guidance for what happens next. For time-sensitive requests (rides, tool…",
+      "description": "The record proposes that Karmyq would guide both people after a match is accepted. It says that, when written, a match's lifecycle ended at matched, with no help on what happens next. It proposes…",
       "filename": "ADR-033-offer-fulfillment-workflow.md"
     },
     {
@@ -405,7 +405,7 @@
       "number": "053",
       "title": "ADR-053: Feed Design Philosophy",
       "status": "accepted",
-      "description": "Karmyq has two types of feeds: the community Browse feed (where members find open requests) and the dashboard Active tab (where members track their commitments). Both need design principles grounded…",
+      "description": "The record decided that feeds would be work surfaces, not scroll surfaces. A feed would exist to produce one action: someone offering help on an open request. So it would show no likes, comments…",
       "filename": "ADR-053-feed-design-philosophy.md"
     },
     {
@@ -509,7 +509,7 @@
       "number": "066",
       "title": "ADR-066: Unified Feed Model",
       "status": "implemented",
-      "description": "Karmyq's feed surfaces grew by accretion: three overlapping implementations of \"a list of requests a member can act on\" (BrowseFeed, community BrowseTab, the unmounted Feed/Feed.tsx), each with its…",
+      "description": "We decided that every feed would be one list, drawn in two views: Dashboard Home and the community feed. An item is a request you can fill, a decision you owe, or an activity or story card, which…",
       "filename": "ADR-066-unified-feed-model.md"
     },
     {
@@ -517,7 +517,7 @@
       "number": "067",
       "title": "ADR-067: `request_type` vs `payload_type` Vocabulary",
       "status": "implemented",
-      "description": "ADR-066 shipped the unified feed but left one modelling seam documented and untouched: RequestCardData.request_type was typed as the fine payload-subtype union (transportation | moving_help |…",
+      "description": "We decided that a help request would carry two labels, not one. The kind (ride, service, event, borrow or generic) stays the broad label that members filter by. A new, finer label, the payload type…",
       "filename": "ADR-067-request-type-payload-vocabulary.md"
     },
     {
