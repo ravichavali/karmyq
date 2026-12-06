@@ -98,6 +98,10 @@ Columns:
 | ADR-029 | 1724 → 1983 | 293 | 6 missing (implementation › file changes › 1-6): the file-by-file change list, folded into one paragraph that keeps every behavior in it | R10: pending | 840ea732, 28e47bca, 6b0f7e91 |
 | ADR-089 | 1222 → 1492 | 250 | none missing | R10: pending | 840ea732, 28e47bca |
 | ADR-090 | 1364 → 1672 | 288 | none missing | R10: pending | 840ea732, 28e47bca, 6b0f7e91 |
+| ADR-009 | 314 → 616 | 288 | none missing | R10: pending | f165f938 |
+| ADR-030 | 2016 → 2051 | 292 | 4 missing (frontend implementation › user workflows › 1-4): the step-by-step workflows narrative, cut; each workflow's behavior and access rule survives in Pages, the Copy Configuration Modal and Access Control (Frontend) | R10: pending | f165f938 |
+| ADR-071 | 387 → 666 | 259 | none missing | R10: pending | f165f938 |
+| ADR-080 | 208 → 482 | 254 | none missing | R10: pending | f165f938 |
 
 Notes:
 
@@ -664,3 +668,53 @@ Notes:
   at `ADR-059:64,436,600`, floor unchanged), ADR-097 (lists it as related only, `ADR-097:7`) and ADR-028 (samples left
   as written). Subject search (`runtime floor`, `engines`, `engine-strict`, `EBADENGINE`, `NODE_VERSION`, `Node 2x`)
   found nothing else. Fix round 1 narrowed the gate description and the Node 18/20 image claim. Fix round 2 (6b0f7e91) described the lockfile at the record's width. Gate 288, wc 288; readability clean.
+- PR B Task 7 (B4a), group 7b: ADR-009 (Accepted; plain words use Accepted wording throughout). Trim: the two
+  `ALTER TABLE` lines under Database Flags became a pointer to
+  `infrastructure/postgres/migrations/001_ephemeral_data_and_decay.sql` (lines 47-49 add both columns to
+  `requests.help_requests`), keeping the column names, types and default. The mark-and-delete SQL (the record's own
+  cleanup logic), the schedule, the six default TTLs, every consequence, all three alternatives and References are
+  verbatim. Plain words name ADR-069 (Implemented, same subject, does not cite ADR-009): it says request text and
+  messages were kept forever before it, erases a completed request's words and its messages after 180 days by
+  default, lets each community set its windows, backs messages up with a platform-wide 180 days, deletes expired
+  never-matched requests after 30 days and keeps the match and karma (`ADR-069:10-20`); it never mentions offers,
+  notifications or sessions. The motto "Data fades like memory" is not quoted (ADR-069 defines fading as bond decay).
+  Not named, each changing nothing ADR-009 states: ADR-070 (bonds), ADR-052 (cleanup delete allowlist), ADR-064
+  (sign-in token lifetime), ADR-056 (bond sweep), ADR-071 (keeps cleanup separate), ADR-098 (Proposed; cleanup rate
+  limiter), ADR-101 (cleanup events), ADR-103 (Proposed; offer listing). Status mismatch (not fixed): Status Accepted
+  and `docs/adr/README.md:68` agree, but `docs/archive/testing/PHASE_2_RESULTS.md:15,164` says the TTL settings were
+  implemented. Gate 285, wc 288; readability clean.
+- PR B Task 7 (B4a), group 7b: ADR-030 (Accepted; plain words use Accepted wording and attribute nothing as built).
+  Trim, cuts only (rule 39): the Frontend Implementation intro sentence, the `CommunityConfig` type (it mirrors the
+  schema; the `RequestType` shape stays), page file paths, five display-only bullets (help text, edit mode, template
+  preview, community cards, expandable details), the User Workflows narrative (audit ids 1-4; each workflow's
+  behavior and access rule survives in Pages, the Copy Configuration Modal and Access Control) and Files
+  Modified/Created; the "39 unit tests" line under Validation Service; the `---` rules between sections. One shortened item: the API
+  Integration code sample became one line naming the five calls with every parameter and default
+  (`include_request_types` default `true`, `min_members` default 5). Kept verbatim: Context, Current Limitations,
+  Requirements, all six numbered decisions with the full schema SQL and templates table, the Implementation section
+  (all but the test count), client-side validation, Access Control,
+  Future Frontend Work, every consequence, all four alternatives, the Related list with its "Future" labels, the
+  Notes and the closing metadata. Plain words name ADR-037 (uses the two trust weights, drops sum-to-1,
+  `ADR-037:150,162`; its "Default: 0.5" at `ADR-037:154,160` disagrees with the later `ADR-043:51` "60% depth, 40%
+  breadth", so the plain words state no default change), ADR-047 (helper split and hop limit adjust from members' changes, on by default, three
+  consecutive cycles, `ADR-047:41,46,52-53`), ADR-035 (fixed pool 15, community split kept, `ADR-035:48,52`), ADR-096
+  (pool setting read and ignored, `ADR-096:222-223`), ADR-055 (read-only config until trust matures,
+  `ADR-055:110-111`), ADR-105 (shared request-type list, community admins choose which to enable, community-owned
+  types later, `ADR-105:91-92,113-114`) and ADR-102 (gates keep their scope, `ADR-102:75`). Not named: ADR-031 and
+  ADR-048 (add feed-weight settings and use the request-kind setting; change none of ADR-030's numbers), ADR-038,
+  ADR-040, ADR-043, ADR-095 (add or reuse settings), ADR-044 (questionnaire over the same settings; founders still
+  edit), ADR-056 (bond half-life in its own table; does not mention ADR-030's setting). Status mismatch (not fixed):
+  Status Accepted and `docs/adr/README.md:90` agree, but the record's own Frontend Implementation describes built
+  pages and `ADR-031:52` lists Phase 1 as "Full CRUD + templates + public browsing". Gate 288, wc 292; readability
+  clean.
+- PR B Task 7 (B4a), group 7b: ADR-071 (Implemented). No trim: headings demoted only; context, both endpoint lists,
+  decision (router order, middleware shape, auth forwarding), every consequence, both alternatives and all three
+  follow-ups verbatim. Plain words name ADR-080 (settled the geocoding follow-up, as the record's own follow-up line
+  says, `ADR-071:62-63`) and say no later record changes the move: `featured_stories` appears only in ADR-071, and
+  ADR-101 and ADR-102 have no feed-service wording. ADR-004, ADR-022, ADR-031 and ADR-066 describe the move but are
+  dated earlier, so they are not named. Gate 260, wc 259; readability clean.
+- PR B Task 7 (B4a), group 7b: ADR-080 (Implemented). No trim: headings demoted only; context, decision, every
+  consequence and both alternatives verbatim. Plain words name ADR-098 (Proposed: would make the service's own
+  incoming-request limiters key on the real caller, `ADR-098:92,112-118`; it never mentions outbound throttling or
+  Nominatim) and say no later record changes it; ADR-081 (no direct relation, `ADR-081:225`) is not named.
+  Gate 255, wc 254; readability clean.
