@@ -14,7 +14,7 @@
 
 ## In plain words
 
-We decided that feed ranking would add three signals to the four in [ADR-031](ADR-031-unified-trust-scored-feed.md). The four are skill match, trust distance (steps along a path, a chain of people), community fit and urgency. Fit means the request type suits the community's chosen types. The new ones are the requester's trust score (a person's score in one community), prior interaction (your exchange or community connection with them) and recency (newness). Default weights, in that order, are 25, 20, 15, 10, 15, 10 and 5 percent. They must total 100 percent. It also logs requests shown, offers made and matches completed, to tune weights later.
+We decided that feed ranking would add three signals to the four in [ADR-031](ADR-031-unified-trust-scored-feed.md). The four are skill match, trust distance (steps along a path, a chain of people), community fit and urgency. Fit means the request type suits the community's chosen types. New ones are the requester's trust score (a person's score in one community), prior interaction (your exchange or community connection with them) and recency (newness). Default weights, in that order, are 25, 20, 15, 10, 15, 10 and 5 percent. They must total 100 percent. It also logs requests shown, offers made and matches completed, to tune weights later.
 
 Why it matters: the first four ignored your history with this person and how fresh a request is.
 

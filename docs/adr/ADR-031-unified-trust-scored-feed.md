@@ -14,19 +14,19 @@
 
 ## In plain words
 
-One feed would rank requests by four signals. They are skill match, trust distance (steps along a path, a chain of people), fit with community-chosen request types, and urgency. Feed items would show the requester's karma (points you earn for helping) and trust score (a person's score in one community). A finished match would earn karma in up to 3 shared communities. We would also build [ADR-022](ADR-022-multi-tier-feed-architecture.md)'s three reach circles (your communities, trust network, platform).
+One feed would rank requests by four signals. They are skill match, trust distance (steps along a path, a chain of people), fit with community-chosen request types, and urgency. Feed items would show the requester's karma (points you earn for helping) and trust score (a person's score in one community). A finished match would earn karma in up to 3 shared communities. We would also build [ADR-022](ADR-022-multi-tier-feed-architecture.md)'s three reach circles (your communities, people linked beyond them, the platform).
 
-Why it matters: the record says the feed ignored trust and community settings.
+Why: the feed then ignored trust and community settings.
 
-What it means for you: members would see requests ranked by those signals; each community's admins would set the weights: how much each counts.
+What it means for you: community admins would weight each signal (how much it counts).
 
-Does it still hold? Partly. The record is Accepted and marks three of four build steps done, two in the backend only.
+Does it still hold? Partly. The record is Accepted and marks three of four build steps done, two backend-only.
 
-- [ADR-082](ADR-082-reputation-disclosure-boundary.md), Implemented, amended it: no composite score (the combined ranking number) or parts are returned; exact karma and trust show only to their owner.
-- [ADR-048](ADR-048-feed-ranking-v2.md), Implemented: seven signals, new default weights.
+- [ADR-048](ADR-048-feed-ranking-v2.md), Implemented: seven signals at first, new default weights.
+- [ADR-082](ADR-082-reputation-disclosure-boundary.md), Implemented, amended it: the requester's trust score no longer ranks requests, leaving six. No composite score (combined ranking number) or parts are returned; exact karma and trust show only to their owner.
 - [ADR-035](ADR-035-karma-allocation-trust-score-strategy.md), Implemented: one fixed karma pool, 15 by default, shared across communities; [ADR-096](ADR-096-canonical-completed-match-standing-projection.md), Accepted: still up to three.
 - [ADR-053](ADR-053-feed-design-philosophy.md), Accepted: ranking would apply only within one priority band, after admin-matched or offered-on requests, with an admin boost.
-- [ADR-046](ADR-046-trust-model-evolution.md), Implemented: starting trust for requesters with no path (this record: 10 or 20).
+- [ADR-046](ADR-046-trust-model-evolution.md), Implemented: starting trust for requesters with no path (this record: 10 or 20 out of 100).
 - [ADR-018](ADR-018-community-splitting-mechanics.md), Accepted, updated 2026-03-04: marks built community links that can add requests at a reduced score.
 - [ADR-034](ADR-034-multi-layer-trust-computation.md), Implemented: paths via exchanges (to 4 steps), then a shared community (1 or 2), then invitations (to 3). [ADR-085](ADR-085-invited-arrival-and-edge-lifecycle.md), Implemented: exchange paths now use current connections between active members.
 - [ADR-066](ADR-066-unified-feed-model.md), Implemented: one urgency scale. [ADR-071](ADR-071-service-consolidation-feed-service.md), Implemented: removed the separate feed program.
