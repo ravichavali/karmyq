@@ -69,7 +69,7 @@
       "number": "009",
       "title": "ADR-009: Ephemeral Data Design",
       "status": "accepted",
-      "description": "Mutual aid data has a natural lifecycle. Old requests, expired offers, and ancient messages lose relevance over time. We needed to decide how to handle data retention.",
+      "description": "The record, marked Accepted, decided that Karmyq would delete old data on a schedule. The cleanup service, the program that removes old data, would run at 2 every morning and delete data past its…",
       "filename": "ADR-009-ephemeral-data.md"
     },
     {
@@ -221,7 +221,7 @@
       "number": "030",
       "title": "ADR-030: Community Configuration System (Phase 1)",
       "status": "accepted",
-      "description": "Karmyq communities are \"digital villages\" (max 150 members) that coordinate non-monetary exchanges. Different communities have different values, trust models, and coordination patterns. We need a…",
+      "description": "The record decided that each community would choose its own settings, such as: - a member cap, from 10 to 150 (default 150); - its own kinds of request; - how karma, the points you earn for helping…",
       "filename": "ADR-030-community-configuration-system.md"
     },
     {
@@ -549,7 +549,7 @@
       "number": "071",
       "title": "ADR-071: Fold Feed Service Into Request Service",
       "status": "implemented",
-      "description": "Karmyq entered Sprint 91 with 11 backend services. feed-service was a pure read/view layer: it owned no Bull queues, cron jobs, event subscribers, or durable write workflow. Its live behavior…",
+      "description": "We decided to remove the feed service, the separate program behind the feed, your list of requests and community activity. The request service, the program that handles help requests, now serves the…",
       "filename": "ADR-071-service-consolidation-feed-service.md"
     },
     {
@@ -621,7 +621,7 @@
       "number": "080",
       "title": "ADR-080: Retain Geocoding Cache as External API Policy Boundary",
       "status": "implemented",
-      "description": "ADR-071 listed geocoding-service as a candidate for removal after feed-service was folded into request-service. During Sprint 109 planning, we rechecked the public Nominatim usage policy. Karmyq's…",
+      "description": "We decided to keep the geocoding service, a small program on our servers that turns an address into a place on the map. It calls Nominatim, a public address lookup service, and applies that…",
       "filename": "ADR-080-geocoding-cache-policy-boundary.md"
     },
     {
