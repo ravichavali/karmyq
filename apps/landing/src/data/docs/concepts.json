@@ -389,7 +389,7 @@
       "number": "051",
       "title": "ADR-051: Explore/Exploit Two-Tier Dibs Candidate Selection",
       "status": "implemented",
-      "description": "The dibs candidate selection system (filterEligibleCandidates in dibsScoringService.ts) previously required priorInteractions >= 1 as a hard gate. This is pure exploitation — it only considers…",
+      "description": "The record decided how Karmyq picks one person a requester can ask first. This private first chance to help, before a request goes public, is called dibs. Before, only people the requester had…",
       "filename": "ADR-051-explore-exploit-dibs.md"
     },
     {
@@ -557,7 +557,7 @@
       "number": "072",
       "title": "ADR-072: Dibs Scope — the Neighbor/Provider First-Ask Seam",
       "status": "implemented",
-      "description": "\"Dibs\" (ADR-051) lets a requester privately give one trusted person first right of refusal before a request goes public. It was designed in the service-provider layer (ADR-041's two-layer model)…",
+      "description": "Dibs (ADR-051) lets a requester privately give one trusted person first right to help before a request goes public. It was built for service providers. The record found that every request type…",
       "filename": "ADR-072-dibs-scope.md"
     },
     {
@@ -565,7 +565,7 @@
       "number": "073",
       "title": "ADR-073: Provider↔Community Link-Up",
       "status": "accepted",
-      "description": "Members reported the community / service-provider relationship \"seems confusing\" (IDEAS 2026-06-08). A Sprint 93 audit-first investigation (Playwright walkthrough of the live demo + code review —…",
+      "description": "The record decided that the community is the trust boundary, and every provider screen should say so. It would use a provider's own community memberships, with no new database table. It sets three…",
       "filename": "ADR-073-provider-community-linkup.md"
     },
     {
@@ -741,7 +741,7 @@
       "number": "095",
       "title": "ADR-095: Authenticated Provider Directory and Reach-Gated Standing",
       "status": "accepted",
-      "description": "Migration 022-provider-profiles.sql added three columns to communities.community_configs:",
+      "description": "The record decided two things about service providers. It is only Accepted, so this describes what it would do.",
       "filename": "ADR-095-authenticated-provider-directory-and-reach-gated-standing.md"
     },
     {
