@@ -405,7 +405,7 @@
       "number": "053",
       "title": "ADR-053: Feed Design Philosophy",
       "status": "accepted",
-      "description": "The record decided that feeds would be work surfaces, not scroll surfaces. When it was written, these were the community Browse feed and the dashboard Active tab. The browse feed would exist for one…",
+      "description": "The record decided that feeds would be work surfaces, not scroll surfaces. When it was written, these were the community Browse feed and the dashboard Active tab. The Browse feed would exist for one…",
       "filename": "ADR-053-feed-design-philosophy.md"
     },
     {

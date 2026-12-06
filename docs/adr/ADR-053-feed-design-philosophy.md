@@ -8,7 +8,7 @@
 
 ## In plain words
 
-The record decided that feeds would be work surfaces, not scroll surfaces. When it was written, these were the community Browse feed and the dashboard Active tab. The browse feed would exist for one action: someone offering help on an open request. It would show no likes, comments, follower counts, trending lists or, by default, infinite scroll. Four priority bands would order requests: ones an admin proposed you for, ones you offered on, ones fitting your skills and availability, then the rest. Only the third band would be ranked. It would use skill match, trust distance (steps along a chain of people; nearer people rank higher, but no request is hidden), urgency and newness.
+The record decided that feeds would be work surfaces, not scroll surfaces. When it was written, these were the community Browse feed and the dashboard Active tab. The Browse feed would exist for one action: someone offering help on an open request. It would show no likes, comments, follower counts, trending lists or, by default, infinite scroll. Four priority bands would order requests: ones an admin proposed you for, ones you offered on, ones fitting your skills and availability, then the rest. Only the third band would be ranked. It would use skill match, trust distance (steps along a chain of people; it would favor nearer people but hide no request), urgency and newness.
 
 Why it matters: the record says feed screens are tempting to build with social media's engagement tricks.
 

@@ -18,7 +18,7 @@ What it means for you: if you contribute code, a new category shows no details u
 Does it still hold? Yes: the record is Implemented. Later records:
 
 - [ADR-068](ADR-068-community-page-information-architecture.md), Implemented, cites this record as the fix to the card and changes nothing in it.
-- [ADR-072](ADR-072-dibs-scope.md), Implemented, builds a separate task-similarity key (a finer match on the task) from the request's own details, such as the kind of service or item, or else the same category, to choose who to ask first. It leaves this record's labels and list alone.
+- [ADR-072](ADR-072-dibs-scope.md), Implemented, builds a separate task-similarity key (a finer match on the task) to choose who to ask first. The key comes from the request's own details, such as the kind of service or item, or else the same category. It leaves this record's labels and list alone.
 
 [ADR-066](ADR-066-unified-feed-model.md), dated a day earlier, named the problem this record closes. We found no other later record that changes it.
 
