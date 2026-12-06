@@ -41,6 +41,7 @@ Key questions:
 - Are there known bugs or carry-forward items that should be included?
 - Any constraints (demo date, migration complexity, external dependencies)?
 - What does "done" look like for this sprint?
+- Which part of this depends on a bought or trusted third party, and could the community own it instead? (community-over-service; see `docs/design/community-over-service/adr-draft.md`)
 
 Reflect back a concise sprint goal and confirm before proceeding.
 
@@ -107,6 +108,12 @@ Required sections:
 ## User Guide & Doc Updates
 
 [MANDATORY — every sprint ships doc updates. List every user guide and concept page that needs creating or updating. Be specific: which guide, what section, what changes. If a new feature ships, a guide must ship with it.]
+
+---
+
+## Third-Party Dependencies
+
+[MANDATORY. List every bought or trusted third party this sprint adds or relies on. For each: could the community own it? If not, why not, and is it on the known-exceptions list? "None" is a valid answer.]
 
 ---
 
