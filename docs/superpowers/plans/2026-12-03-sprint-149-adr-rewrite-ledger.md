@@ -98,10 +98,10 @@ Columns:
 | ADR-029 | 1724 → 1983 | 293 | 6 missing (implementation › file changes › 1-6): the file-by-file change list, folded into one paragraph that keeps every behavior in it | R10: pending | 840ea732, 28e47bca, 6b0f7e91 |
 | ADR-089 | 1222 → 1492 | 250 | none missing | R10: pending | 840ea732, 28e47bca |
 | ADR-090 | 1364 → 1672 | 288 | none missing | R10: pending | 840ea732, 28e47bca, 6b0f7e91 |
-| ADR-009 | 314 → 616 | 288 | none missing | R10: pending | f165f938 |
-| ADR-030 | 2016 → 2051 | 292 | 4 missing (frontend implementation › user workflows › 1-4): the step-by-step workflows narrative, cut; each workflow's behavior and access rule survives in Pages, the Copy Configuration Modal and Access Control (Frontend) | R10: pending | f165f938 |
-| ADR-071 | 387 → 666 | 259 | none missing | R10: pending | f165f938 |
-| ADR-080 | 208 → 482 | 254 | none missing | R10: pending | f165f938 |
+| ADR-009 | 314 → 619 | 291 | none missing | R10: pending | f165f938, 41b3134f |
+| ADR-030 | 2016 → 2055 | 296 | 4 missing (frontend implementation › user workflows › 1-4): the step-by-step workflows narrative, cut; each workflow's behavior and access rule survives in Pages, the Copy Configuration Modal and Access Control (Frontend) | R10: pending | f165f938, 41b3134f |
+| ADR-071 | 387 → 670 | 263 | none missing | R10: pending | f165f938, 41b3134f |
+| ADR-080 | 208 → 488 | 260 | none missing | R10: pending | f165f938, 41b3134f |
 
 Notes:
 
@@ -682,7 +682,9 @@ Notes:
   (sign-in token lifetime), ADR-056 (bond sweep), ADR-071 (keeps cleanup separate), ADR-098 (Proposed; cleanup rate
   limiter), ADR-101 (cleanup events), ADR-103 (Proposed; offer listing). Status mismatch (not fixed): Status Accepted
   and `docs/adr/README.md:68` agree, but `docs/archive/testing/PHASE_2_RESULTS.md:15,164` says the TTL settings were
-  implemented. Gate 285, wc 288; readability clean.
+  implemented. Fix round 1 (41b3134f): the ADR-069 backstop is the platform-wide window, 180 days by default
+  (`ADR-069:16`). Deferred: naming ADR-069's retirement of the older 30-day cleanup job (R10 Minor 4; it would put
+  the plain words over the cap). Gate 288, wc 291; readability clean.
 - PR B Task 7 (B4a), group 7b: ADR-030 (Accepted; plain words use Accepted wording and attribute nothing as built).
   Trim, cuts only (rule 39): the Frontend Implementation intro sentence, the `CommunityConfig` type (it mirrors the
   schema; the `RequestType` shape stays), page file paths, five display-only bullets (help text, edit mode, template
@@ -705,16 +707,27 @@ Notes:
   ADR-040, ADR-043, ADR-095 (add or reuse settings), ADR-044 (questionnaire over the same settings; founders still
   edit), ADR-056 (bond half-life in its own table; does not mention ADR-030's setting). Status mismatch (not fixed):
   Status Accepted and `docs/adr/README.md:90` agree, but the record's own Frontend Implementation describes built
-  pages and `ADR-031:52` lists Phase 1 as "Full CRUD + templates + public browsing". Gate 288, wc 292; readability
-  clean.
+  pages and `ADR-031:52` lists Phase 1 as "Full CRUD + templates + public browsing". Fix round 1 (41b3134f): the
+  ADR-055 line now states the change to ADR-030's founder-only rule: settings stay read-only, though founders hold
+  full rights, until a community's trust matures; then members in roles earned through trust change them and
+  founders keep no special right (`ADR-055:100,110-111,117`). The ADR-105 line says the list "still" serves all
+  communities and community-owned kinds are "a separate, later feature" (`ADR-105:91-92`); the ADR-096 clause says
+  it changes nothing and names the pool-size setting (`ADR-096:223`). ADR-047's three-cycle detail was dropped from
+  the plain words to stay inside the cap (ADR-047's own plain words keep it; ruling R-33), and five wordings were
+  shortened without changing a claim. Gate 292, wc 296; readability clean.
 - PR B Task 7 (B4a), group 7b: ADR-071 (Implemented). No trim: headings demoted only; context, both endpoint lists,
   decision (router order, middleware shape, auth forwarding), every consequence, both alternatives and all three
   follow-ups verbatim. Plain words name ADR-080 (settled the geocoding follow-up, as the record's own follow-up line
   says, `ADR-071:62-63`) and say no later record changes the move: `featured_stories` appears only in ADR-071, and
   ADR-101 and ADR-102 have no feed-service wording. ADR-004, ADR-022, ADR-031 and ADR-066 describe the move but are
-  dated earlier, so they are not named. Gate 260, wc 259; readability clean.
+  dated earlier, so they are not named. Fix round 1 (41b3134f): the feed service "only showed data, with no lasting
+  writes" (`ADR-071:25`), not "only read data"; the featured stories are ones "the record left unread"
+  (`ADR-071:61`), not present tense; "backend services" became the plainer "server programs". Gate 264, wc 263;
+  readability clean.
 - PR B Task 7 (B4a), group 7b: ADR-080 (Implemented). No trim: headings demoted only; context, decision, every
   consequence and both alternatives verbatim. Plain words name ADR-098 (Proposed: would make the service's own
   incoming-request limiters key on the real caller, `ADR-098:92,112-118`; it never mentions outbound throttling or
   Nominatim) and say no later record changes it; ADR-081 (no direct relation, `ADR-081:225`) is not named.
-  Gate 255, wc 254; readability clean.
+  Fix round 1 (41b3134f): ADR-071 listed the service "as a candidate for removal" (`ADR-080:25`); "provider" is
+  defined at first use ("another provider of address lookups"); "backend services" became "server programs".
+  Gate 261, wc 260; readability clean.
