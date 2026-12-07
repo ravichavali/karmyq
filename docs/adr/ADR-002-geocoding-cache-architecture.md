@@ -13,12 +13,12 @@ So the record's design checks four layers of saved answers, in order:
 
 1. a store in your browser, filled in advance with about 38 common places, such as airports;
 2. a store in your browser of your own past searches;
-3. a shared cache, a store of past answers that all users share. The geocoding service keeps it: a small program on our servers that turns an address into a place on the map;
+3. a shared cache, a store of past answers that all users share. The geocoding service would keep it: a small program on our servers that turns an address into a place on the map;
 4. Nominatim itself, only when no layer has the answer. The answer would then be saved in every layer.
 
-The title says three tiers; the decision lists four.
+The title says three tiers, or layers; the decision lists four.
 
-Why it matters: the record wants suggestions within a tenth of a second. It targets more than 90% of lookups answered from saved answers, once 100 or more places are stored in advance. The record notes that saved answers do not expire yet.
+Why it matters: the record wants suggestions within a tenth of a second. It targets 90% or more of lookups answered from saved answers, once 100 or more places are stored in advance. The record notes that saved answers do not expire yet.
 
 What it means for you: under this decision, places saved in your browser would appear almost at once, even offline. A first search for a new place would be slower.
 

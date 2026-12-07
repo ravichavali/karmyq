@@ -11,16 +11,16 @@ We decided how errors show up, both for the people who run Karmyq's servers, its
 
 The record made four changes:
 
-1. Each logged error gets a label, user error or system error, set automatically from the reply's status number. The record ties the 400s to user-input errors and the 500s to system failures.
+1. Each logged error reply gets a label, user error or system error, set automatically from its status number. The record ties the 400s to user-input errors and the 500s to system failures.
 2. Every reply carries its request ID, an identifier the shared logging code creates for each request.
 3. An error dashboard shows five panels: error rate by service, rate over time, recent system errors, recent user errors, and errors with request IDs.
 4. If a system error reaches a page in the web app, the page shows that request ID as a reference number.
 
-Why it matters: operators can search every error by its label without adding code to each part of the system. You can quote the reference number when you report a problem. The record says one change, in the shared logging code, reached every service.
+Why it matters: operators can search every error reply by its label without adding code to each part of the system. You can quote the reference number when you report a problem. The record says one change, in the shared logging code, reached every service.
 
 What it means for you: if you are a member and a page shows a reference number after an error, include it in your report.
 
-Does it still hold? Yes: the record is marked Implemented. [ADR-074](ADR-074-canonical-error-response-contract.md), Accepted, decided what an error reply's body looks like, which may carry the request ID. It lists this record as related and leaves its four changes alone. We found no other later record that changes it.
+Does it still hold? Yes: the record is marked Implemented. [ADR-074](ADR-074-canonical-error-response-contract.md), Accepted, decided what an error reply's body looks like, which may carry the request ID. It lists this record as related and leaves its four changes alone. We found no later record that changes it.
 
 ## For builders
 

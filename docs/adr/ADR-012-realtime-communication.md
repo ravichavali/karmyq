@@ -15,7 +15,7 @@ Why it matters: the record says each tool fits its job. It calls the one-way str
 
 What it means for you: if you are a member, under this decision your chat messages and notifications would reach you as they happen.
 
-Does it still hold? The record is marked Accepted: decided, not marked as in place. [ADR-064](ADR-064-authorize-from-authenticated-identity.md), Implemented, records that the notification stream once trusted a user ID in its web address. A later work cycle, Sprint 81, closed that. The stream checks your sign-in token, the proof that you signed in. It rejects any request whose token identity does not match. That changes how the stream decides who is listening, and leaves the split between chat and notifications alone. The record's own code example still shows the user ID in the address. We found no other later record that changes it.
+Does it still hold? The record is marked Accepted: decided, not marked as in place. [ADR-064](ADR-064-authorize-from-authenticated-identity.md), Implemented, records that the notification stream once trusted a user ID in its web address. A later work cycle, Sprint 81, closed that. The stream checks your sign-in token, the proof that you signed in. It rejects any request whose token names a different user from the one asked for. That changes how the stream decides who is listening, and leaves the split between chat and notifications alone. The record's own code example still shows the user ID in the address. We found no other later record that changes it.
 
 ## For builders
 

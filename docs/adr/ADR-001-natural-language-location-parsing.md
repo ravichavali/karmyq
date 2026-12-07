@@ -7,11 +7,11 @@
 
 ## In plain words
 
-The record decided how you would name a place when you create a ride or event request. At first, you had to type an at sign (@) to see suggested places. The record says people do not type that naturally, and it had to be taught. It broke the flow of writing, and it belongs more in tools for programmers than in everyday apps.
+The record decided how you would name a place when you create a ride or event request. At first, you had to type an at sign (@) to see suggested places. The record says people do not type that naturally, and it had to be taught. It broke the flow of writing, and it is more common in tools for programmers than in everyday apps.
 
 So the record chose to read your own words. A parser, code that scans what you type, would look for set patterns: "from" and "to" for a ride, and "at" for an event. It would also try to spot an address typed directly. When it finds a place, it would look that place up on the map automatically. It would track where you are typing, so a suggestion would not replace the wrong text. The at sign would still work, as a fallback and for experienced users.
 
-Why it matters: you could describe what you need in an ordinary sentence, with no special rules to learn. The record also names costs. Common words such as "from", "to" and "at" might trigger by mistake. The parser would run on every key you press.
+Why it matters: you could describe what you need in an ordinary sentence, with no special rules to learn. The record also names costs, including these two. Common words such as "from", "to" and "at" might trigger by mistake. The parser would run on every key you press.
 
 What it means for you: if you are a member, under this decision you would type places in plain words.
 
