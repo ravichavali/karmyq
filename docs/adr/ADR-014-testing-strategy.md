@@ -5,15 +5,38 @@
 **Deciders**: Development Team
 **Related**: docs/testing/, CLAUDE.md, DEVELOPMENT_PROCESS.md
 
-## Context
+## In plain words
+
+This record is for contributors who write, run or review Karmyq's automated tests.
+
+The record chose three levels of tests. By its account:
+- Integration tests call each service, one of the programs on our servers, through its web interface. All take about one to two minutes.
+- End-to-end tests run whole tasks, such as signing up, in the web and mobile apps. They take about three to five minutes.
+- Unit tests check small pieces of logic, such as validation rules, from folders beside the code. They run in seconds and cover 98% or more of business logic.
+
+Why it matters: the record says many services, two apps and complex data flows need bugs caught at the right level, without duplicated effort.
+
+What it means for you: the record requires the full test suite before you commit, that is, save a change. It names scripts for Windows, Mac and Linux, and a quick mode of about 30 seconds. The record says the full suite takes five to ten minutes.
+
+Does it still hold? The record is marked Accepted, so we do not say it is in place.
+- [ADR-029](ADR-029-tdd-test-framework.md) (Implemented) puts tests in three tiers, unit, regression (locked-in behavior) and work-in-progress, plus integration tests. Each has its own folder, not beside the code. A hook, a script git runs for you, blocks a push, an upload of your changes, if unit or regression tests fail. It blocks on integration tests only when a database is available. ADR-029 does not mention end-to-end tests.
+- [ADR-104](ADR-104-agent-process-economy.md) (Implemented) has contributors run one routine check script once, before the final commit of a task or pull request, a proposed change. It does not mention this record's scripts or rule.
+
+We found no other later record on these subjects.
+
+## For builders
+
+> Trimmed in Sprint 149 for readability. Full earlier text: [ADR-014 at f32086f3](https://github.com/ravichavali/karmyq/blob/f32086f356330aef0b47aa94174efcb13e92f227/docs/adr/ADR-014-testing-strategy.md)
+
+### Context
 
 With 9 microservices, 2 frontends, and complex data flows, we needed a comprehensive testing strategy that catches bugs at the right level without duplicating effort.
 
-## Decision
+### Decision
 
 **Three-tier testing pyramid: Integration tests (API), E2E tests (UI workflows), Unit tests (business logic).**
 
-### 1. Integration Tests (API Level)
+#### 1. Integration Tests (API Level)
 
 **Location**: `tests/integration/`
 **Tool**: Custom test scripts + curl
@@ -39,7 +62,7 @@ cd tests/integration && node test-auth-service.js
 - Tests actual HTTP endpoints
 - Catches API contract breaks
 
-### 2. E2E Tests (Full Workflows)
+#### 2. E2E Tests (Full Workflows)
 
 **Web**: Playwright (`tests/e2e/`)
 **Mobile**: Maestro (`apps/mobile/.maestro/`)
@@ -65,7 +88,7 @@ maestro test apps/mobile/.maestro/
 - Validates frontend-backend connection
 - Slower (~3-5 minutes) but high confidence
 
-### 3. Unit Tests (Business Logic)
+#### 3. Unit Tests (Business Logic)
 
 **Tool**: Jest + TypeScript
 **Location**: `__tests__/` next to source files
@@ -90,7 +113,7 @@ npm run test:watch
 - Easy debugging
 - High coverage (98%+ on business logic)
 
-## Testing Before Commits
+### Testing Before Commits
 
 **Required**: Run full test suite before committing
 
@@ -107,37 +130,37 @@ scripts\test-all.bat
 ./scripts/test-local.sh quick  # ~30 seconds
 ```
 
-## Consequences
+### Consequences
 
-### Positive
+#### Positive
 
 - **Comprehensive**: Catches bugs at all levels
 - **Fast Feedback**: Unit tests run in seconds
 - **Confidence**: E2E tests validate real workflows
 - **Regression Prevention**: Integration tests catch API breaks
 
-### Negative
+#### Negative
 
 - **Maintenance**: Three test suites to maintain
 - **Time**: Full suite takes 5-10 minutes
 - **Flakiness**: E2E tests can be brittle
 - **Learning Curve**: Developers must know all tools
 
-## Alternatives Considered
+### Alternatives Considered
 
-### Alternative 1: E2E Only
+#### Alternative 1: E2E Only
 
 - **Why rejected**: Too slow, brittle, hard to debug
 
-### Alternative 2: Unit Tests Only
+#### Alternative 2: Unit Tests Only
 
 - **Why rejected**: Misses integration issues, false confidence
 
-### Alternative 3: Manual Testing Only
+#### Alternative 3: Manual Testing Only
 
 - **Why rejected**: Doesn't scale, regressions inevitable
 
-## References
+### References
 
 - Testing guide: `docs/testing/LOCAL_TESTING.md`
 - Mobile testing: `docs/testing/MOBILE_TESTING_GUIDE.md`

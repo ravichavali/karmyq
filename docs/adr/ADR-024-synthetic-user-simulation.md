@@ -11,7 +11,28 @@
 > population. See "Sprint 117: Hybrid Baseline + Guarded Reset" at the end of this document. The
 > original continuous-only vision is retained for historical context.
 
-## Context
+## In plain words
+
+When the record was written, in January 2026, it decided to bring the demo site to life. Made-up accounts, run by a program called the simulation, would keep browsing, posting requests, offering help and messaging.
+
+Why it matters: the record says seeded demo data goes stale and shows visitors no ongoing activity.
+
+Its Sprint 117 amendment, dated 2026-07-02, replaced how the demo is refreshed. The record says activity alone left demo data that could not be reproduced. A guarded full reset now rebuilds a fixed starting point of 36 people in six communities. Simulated activity continues on top.
+
+What it means for you: demo visitors see that starting point plus newer simulated activity. For people who run our servers, a reset only previews by default. Applying one takes five things: an explicit demo marker, paused jobs that change data, a completed, verified backup, a lock and a single all-or-nothing transaction. The reset clears all data except a short list the record names. It stops if a table is missing from its rules.
+
+Does it still hold? The record is marked Implemented, amendment included. Its older status section still says Proposed. The record does not mark its four planned phases as built.
+- [ADR-062](ADR-062-community-identity-idempotent-creation.md) (Implemented) made the simulation skip creating a community once it finds 50, fixing a limit that never worked. It also explicitly bars the simulation from acting as the accounts automated tests use.
+- [ADR-099](ADR-099-inventories-and-directed-requests.md) (Implemented) says the reset also keeps its list of recognized skills, which this record's short list omits.
+- [ADR-103](ADR-103-authenticated-listings-and-simulation-containment.md) (Proposed) would switch off two simulated actions with a weight of zero: nominations for community roles and the votes that confirm them.
+
+We found no other later record that changes it.
+
+## For builders
+
+> Trimmed in Sprint 149 for readability. Full earlier text: [ADR-024 at f32086f3](https://github.com/ravichavali/karmyq/blob/f32086f356330aef0b47aa94174efcb13e92f227/docs/adr/ADR-024-synthetic-user-simulation.md)
+
+### Context
 
 Currently, production seeding creates static demo data (2000 users, 200 communities, historical requests/matches). While this provides initial data, it lacks the dynamic, living quality of a real platform:
 
@@ -20,7 +41,7 @@ Currently, production seeding creates static demo data (2000 users, 200 communit
 - Missing realistic usage patterns and data maturation
 - Manual effort required to refresh demo environment
 
-### Vision
+#### Vision
 
 Transform the production environment into a **living demo** with synthetic users that continuously perform realistic actions:
 - 10-100 users "active" during business hours
@@ -28,7 +49,7 @@ Transform the production environment into a **living demo** with synthetic users
 - Organic data growth: karma accumulation, message threads, community engagement
 - Platform maturation: stress testing, bug detection, feature validation
 
-## Decision
+### Decision
 
 We will create a **Synthetic User Simulation System** that:
 
@@ -38,9 +59,9 @@ We will create a **Synthetic User Simulation System** that:
 4. **Grows organically** with new features (extensible architecture)
 5. **Provides observability** through logs and metrics
 
-## Architecture Options
+### Architecture Options
 
-### Option 1: Dedicated Simulation Service (Recommended)
+#### Option 1: Dedicated Simulation Service (Recommended)
 
 ```
 services/
@@ -72,7 +93,7 @@ services/
 - Additional service to maintain
 - Requires container orchestration
 
-### Option 2: Scheduled Scripts via Cron
+#### Option 2: Scheduled Scripts via Cron
 
 ```
 scripts/
@@ -94,13 +115,13 @@ Run via cron: `0 * * * * /usr/local/bin/node simulate-user-activity.ts`
 - Harder to maintain state across runs
 - Limited observability
 
-### Option 3: Hybrid Approach
+#### Option 3: Hybrid Approach
 
 Scheduled scripts for major activities, lightweight service for real-time simulation.
 
-## Implementation Strategy
+### Implementation Strategy
 
-### Phase 1: Foundation (v1.0)
+#### Phase 1: Foundation (v1.0)
 - **Goal**: Basic user simulation with 3 core workflows
 - **Scope**:
   - 5 user behavior profiles
@@ -110,7 +131,7 @@ Scheduled scripts for major activities, lightweight service for real-time simula
 - **Duration**: ~2 weeks
 - **Dependencies**: Completed production seeding
 
-### Phase 2: Realistic Behavior (v2.0)
+#### Phase 2: Realistic Behavior (v2.0)
 - **Goal**: Lifelike user patterns
 - **Scope**:
   - Business hours weighting (9am-9pm peak activity)
@@ -120,7 +141,7 @@ Scheduled scripts for major activities, lightweight service for real-time simula
 - **Duration**: ~1 week
 - **Dependencies**: Phase 1
 
-### Phase 3: Advanced Features (v3.0)
+#### Phase 3: Advanced Features (v3.0)
 - **Goal**: Full ecosystem simulation
 - **Scope**:
   - Community creation and management
@@ -131,7 +152,7 @@ Scheduled scripts for major activities, lightweight service for real-time simula
 - **Duration**: ~2 weeks
 - **Dependencies**: Phase 2
 
-### Phase 4: Self-Healing & Intelligence (v4.0)
+#### Phase 4: Self-Healing & Intelligence (v4.0)
 - **Goal**: Autonomous, adaptive simulation
 - **Scope**:
   - ML-based behavior adjustment
@@ -141,9 +162,9 @@ Scheduled scripts for major activities, lightweight service for real-time simula
 - **Duration**: ~3 weeks
 - **Dependencies**: Phase 3
 
-## User Behavior Profiles
+### User Behavior Profiles
 
-### 1. Active Helper (30% of simulated users)
+#### 1. Active Helper (30% of simulated users)
 ```typescript
 {
   name: "Active Helper",
@@ -160,7 +181,7 @@ Scheduled scripts for major activities, lightweight service for real-time simula
 }
 ```
 
-### 2. Requester (25% of simulated users)
+#### 2. Requester (25% of simulated users)
 ```typescript
 {
   name: "Requester",
@@ -177,7 +198,7 @@ Scheduled scripts for major activities, lightweight service for real-time simula
 }
 ```
 
-### 3. Browser (25% of simulated users)
+#### 3. Browser (25% of simulated users)
 ```typescript
 {
   name: "Browser",
@@ -193,7 +214,7 @@ Scheduled scripts for major activities, lightweight service for real-time simula
 }
 ```
 
-### 4. Community Builder (10% of simulated users)
+#### 4. Community Builder (10% of simulated users)
 ```typescript
 {
   name: "Community Builder",
@@ -210,7 +231,7 @@ Scheduled scripts for major activities, lightweight service for real-time simula
 }
 ```
 
-### 5. Social User (10% of simulated users)
+#### 5. Social User (10% of simulated users)
 ```typescript
 {
   name: "Social User",
@@ -227,7 +248,7 @@ Scheduled scripts for major activities, lightweight service for real-time simula
 }
 ```
 
-## Example Workflow: Help Exchange
+### Example Workflow: Help Exchange
 
 ```typescript
 async function simulateHelpWorkflow(user: SimulatedUser) {
@@ -275,7 +296,7 @@ async function simulateHelpWorkflow(user: SimulatedUser) {
 }
 ```
 
-## Rate Limiting Strategy
+### Rate Limiting Strategy
 
 **Design Principle**: Respect production rate limits by default
 
@@ -312,7 +333,7 @@ async function executeAction(action: Action) {
 }
 ```
 
-## Extensibility
+### Extensibility
 
 **Auto-Discovery of New Features**:
 ```typescript
@@ -336,7 +357,7 @@ interface SimulationPlugin {
 }
 ```
 
-## Monitoring & Observability
+### Monitoring & Observability
 
 1. **Metrics**:
    - Active simulated users per hour
@@ -355,7 +376,7 @@ interface SimulationPlugin {
    - Behavior profile distribution
    - System health metrics
 
-## Configuration
+### Configuration
 
 ```typescript
 // config/simulation.json
@@ -389,9 +410,9 @@ interface SimulationPlugin {
 }
 ```
 
-## Consequences
+### Consequences
 
-### Positive
+#### Positive
 
 - **Living Demo**: Platform always shows realistic, recent activity
 - **Continuous Testing**: Catches bugs and performance issues early
@@ -400,43 +421,43 @@ interface SimulationPlugin {
 - **Investor Appeal**: Demonstrates active platform with real usage patterns
 - **Load Testing**: Continuous stress testing in production-like conditions
 
-### Negative
+#### Negative
 
 - **Maintenance Overhead**: Simulation code must evolve with platform
 - **Data Pollution**: Synthetic data mixed with potential real user data
 - **Resource Usage**: Additional load on production infrastructure
 - **Complexity**: Another system to monitor and debug
 
-### Mitigation
+#### Mitigation
 
 1. **Data Separation**: Tag all synthetic users clearly in database
 2. **Resource Limits**: Cap concurrent sessions, respect rate limits
 3. **Kill Switch**: Easy way to disable simulation if needed
 4. **Gradual Rollout**: Start small (10 users), scale up over time
 
-## Alternatives Considered
+### Alternatives Considered
 
-### Alternative 1: Manual Demo Refresh
+#### Alternative 1: Manual Demo Refresh
 Periodically wipe and reseed production database.
 
 **Rejected because**: High manual effort, loses historical data, disrupts demos
 
-### Alternative 2: Separate Demo Environment
+#### Alternative 2: Separate Demo Environment
 Dedicated demo.karmyq.com with simulation.
 
 **Rejected because**: Infrastructure cost, duplicated effort, data divergence
 
-### Alternative 3: Recorded Replay
+#### Alternative 3: Recorded Replay
 Record real user sessions, replay them.
 
 **Rejected because**: Privacy concerns, not adaptive to new features
 
-## Related Decisions
+### Related Decisions
 
 - ADR-004: Microservices Event-Driven Architecture (provides foundation for simulation service)
 - ADR-003: Multi-Tenant RLS Database Design (enables data isolation for synthetic users)
 
-## Future Enhancements
+### Future Enhancements
 
 1. **Machine Learning**: Learn from real user patterns to improve simulation
 2. **Adversarial Testing**: Simulate edge cases and abuse scenarios
@@ -444,13 +465,13 @@ Record real user sessions, replay them.
 4. **Performance Benchmarking**: Track performance metrics over time
 5. **Community Growth Simulation**: Model network effects and viral growth
 
-## References
+### References
 
 - [Synthetic Data Generation Best Practices](https://martinfowler.com/articles/synthetic-data.html)
 - [Chaos Engineering Principles](https://principlesofchaos.org/)
 - [Load Testing Strategies](https://www.thoughtworks.com/insights/blog/load-testing-strategies)
 
-## Status
+### Status
 
 **Proposed** - Awaiting completion of:
 1. Production seeding (in progress)
@@ -459,14 +480,10 @@ Record real user sessions, replay them.
 
 **Target Start**: After production environment is stable (estimated: Q1 2026)
 
----
-
 **Last Updated**: 2026-01-02
 **Next Review**: After production seeding completion
 
----
-
-## Sprint 117: Hybrid Baseline + Guarded Reset (2026-07-02)
+### Sprint 117: Hybrid Baseline + Guarded Reset (2026-07-02)
 
 The continuous-only model produced fragile, non-reproducible demo state: topology drifted, the
 narrative persona's story could not be reliably reproduced, and refreshing meant additive rehearsal

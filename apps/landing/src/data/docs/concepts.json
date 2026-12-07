@@ -109,7 +109,7 @@
       "number": "014",
       "title": "ADR-014: Testing Strategy (Integration + E2E + Unit)",
       "status": "accepted",
-      "description": "With 9 microservices, 2 frontends, and complex data flows, we needed a comprehensive testing strategy that catches bugs at the right level without duplicating effort.",
+      "description": "This record is for contributors who write, run or review Karmyq's automated tests.",
       "filename": "ADR-014-testing-strategy.md"
     },
     {
@@ -181,7 +181,7 @@
       "number": "023",
       "title": "ADR-023: Infrastructure Standardization and Environment Management",
       "status": "accepted",
-      "description": "During deployment of the simulation service to production (January 2026), we encountered several critical issues stemming from inconsistent infrastructure configuration across environments:",
+      "description": "The record decided on one standard for setting up Karmyq's environments. An environment is one running copy of the system: development, staging for trials, or production. Under the record's six…",
       "filename": "ADR-023-infrastructure-standardization.md"
     },
     {
@@ -189,7 +189,7 @@
       "number": "024",
       "title": "ADR-024: Synthetic User Simulation for Demo Environment",
       "status": "implemented",
-      "description": "Currently, production seeding creates static demo data (2000 users, 200 communities, historical requests/matches). While this provides initial data, it lacks the dynamic, living quality of a real…",
+      "description": "When the record was written, in January 2026, it decided to bring the demo site to life. Made-up accounts, run by a program called the simulation, would keep browsing, posting requests, offering…",
       "filename": "ADR-024-synthetic-user-simulation.md"
     },
     {
@@ -197,7 +197,7 @@
       "number": "027",
       "title": "ADR-027: Docker Image Size Optimization (Deferred Technical Debt)",
       "status": "accepted",
-      "description": "During implementation of the self-hosted Docker registry (ADR-026), we discovered that our Docker images are significantly larger than optimal:",
+      "description": "The record decided to put off making Karmyq's images smaller. An image is the packaged form a service runs from. It calls this intentional technical debt, work left for later, not an oversight.",
       "filename": "ADR-027-docker-image-optimization-deferred.md"
     },
     {
