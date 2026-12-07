@@ -114,6 +114,10 @@ Columns:
 | ADR-012 | 318 → 631 | 293 | none missing | R10: pending | 73f60a4e, 559db83c |
 | ADR-015 | 564 → 883 | 299 | none missing | R10: pending | 9d548d66, 559db83c |
 | ADR-049 | 227 → 534 | 287 | none missing | R10: pending | 9d548d66, 559db83c |
+| ADR-014 | 451 → 766 | 295 | none missing | R10: pending | 362f8e08 |
+| ADR-024 | 2067 → 2372 | 287 | none missing | R10: pending | 362f8e08 |
+| ADR-023 | 1754 → 2068 | 294 | none missing | R10: pending | 362f8e08 |
+| ADR-027 | 982 → 1290 | 288 | none missing | R10: pending | 362f8e08 |
 
 Notes:
 
@@ -976,3 +980,90 @@ Notes:
   leaves the record alone (rule 17, Important). "each logged error" and "every error" became "each logged error
   reply" and "every error reply", the record's "every 4xx/5xx response" (`ADR-049:54`); "the reply's status number"
   became "its status number". Gate 285, wc 287; readability clean.
+- PR B Task 8 (B4b), group 8b: ADR-014 (Accepted; plain words for contributors, opening as ADR-088 does, ruling
+  R-37). No trim: headings demoted only; the context, the three levels with location, tool, scope, coverage list,
+  benefits and timings, every command, the "Testing Before Commits" rule with both scripts and quick mode, every
+  consequence, all three alternatives and the References are verbatim. Plain words use Accepted wording ("The record
+  chose", "By its account", "the record requires") and name ADR-029 (Implemented, 2026-01-31: three tiers plus
+  integration tests, each in its own folder, `ADR-029:11,48`, where this record kept unit tests beside the code,
+  `ADR-014:94`; the push hook blocks on unit or regression failures and on integration failures only with a database,
+  `ADR-029:15,85,90`; it never mentions end-to-end tests, Playwright or Maestro, confirmed by search) and ADR-104
+  (Implemented, 2026-11-11: one routine check script, run once before the final commit of a task or pull request,
+  `ADR-104:17,60`, in ADR-104's plain-words terms; it never names `test-all` or this record, so the plain words say it
+  does not mention this record's scripts or rule and claim no change to `ADR-014:118`). The closing line says "no
+  other later record on these subjects", not "that changes it". Checked, not named: ADR-088 (lists this record as
+  related, `ADR-088:8,216`; amends ADR-029's cache, promotion and coverage mechanisms and changes nothing this record
+  states), ADR-061 (`:31`, the end-to-end workflow's install made deterministic; levels unchanged), ADR-090 (`:47`,
+  the end-to-end workflow's Node pin), ADR-105 (`:117`, an end-to-end spec not run in automatic checks). Subject
+  search (`e2e`, `playwright`, `maestro`, `end-to-end`, `test-all`, `test-local`, `test:watch`, `before commit`,
+  `full suite`, `integration test`, `tests/integration`) found nothing else. Status agrees with
+  `docs/adr/README.md:73`. Gate 290, wc 295; readability clean.
+- PR B Task 8 (B4b), group 8b: ADR-024 (Implemented, amended Sprint 117; written for demo visitors and the people
+  who run the servers). The header blockquote stays above the plain words (ruling R-22). No trim: headings demoted,
+  and the two `---` rules around the in-body Status section's "Last Updated" lines dropped (formatting only; every
+  line of that section stays). The context and vision numbers, the five decision points, all three architecture
+  options with Pros and Cons, the four phases, the five profiles with every weight, per-session average and time
+  range, the example workflow (its 40%, 30% and 20% chances and its delays occur nowhere else), the rate-limiting
+  numbers, the extensibility, monitoring and configuration sections, every consequence and mitigation, all three
+  alternatives, the related decisions, the in-body Status section and the Sprint 117 amendment (every clause and all
+  three rejected alternatives) are verbatim. Plain words date the original model ("When the record was written, in
+  January 2026", "would keep browsing …"), credit the amendment (2026-07-02: refresh replaced by a guarded full reset
+  to a 36-person, six-community baseline, ambient activity on top; dry-run by default; the five apply conditions;
+  every table cleared except a short list; fails closed on drift, `ADR-024:495-506`), and attribute that the record
+  does not mark its four planned phases built (rule 35). **Status mismatch, logged and not fixed:** the in-body
+  Status section still says "Proposed - Awaiting completion of …", last updated 2026-01-02 (`ADR-024:476,483`),
+  against the Implemented Status line and `docs/adr/README.md:76`; the plain words say "Its older status section
+  still says Proposed". (README's parenthetical, "Sprint 117: hybrid deterministic baseline + guarded reset", words
+  the amendment differently from the Status line; same status.) Named: ADR-062 (Implemented, 2026-05-30: the
+  community-creation cap that never fired replaced by a 50-community bound, decision 6, `ADR-062:30,70-72`; an
+  explicit exclusion of the end-to-end and integration fixture accounts from the actor pool, decision 5, `:66-68`,
+  worded "explicitly" because the positive filter already excluded them), ADR-099 (Implemented, 2026-10-01: "Curated
+  demo resets preserve the vocabulary", `ADR-099:53`; the skill vocabulary is not among the amendment's
+  migration/schema/UI-catalog rows or `federation.local_instance`, `ADR-024:506`, so the lead's question is settled as
+  a widening and the plain words say the short list omits it) and ADR-103 (Proposed, 2026-11-10: "would" switch off
+  simulated nominations and the votes that confirm them with a weight of zero, `ADR-103:85`, in its plain words'
+  terms, `:18`). Checked, not named (uses or facts, no change to what ADR-024 states): ADR-105 (the reset clears every
+  platform-admin grant, `ADR-105:101-105`; the first grant must not be a simulation persona, `:55`), ADR-093
+  (`:89`, reset policy names the twelve federation tables), ADR-106 (`:75`, the reset is one transaction), ADR-098
+  (Proposed; the demo runs with rate limiting off, `:222-225`; the plain words make no rate-limit claim), ADR-055
+  (Sprint 142 amendment, `:51`: simulated nomination and ratification "remains disabled"; consistent with ADR-103's
+  line), ADR-042 (`:123`, the simulation submits provider reviews; an added workflow), ADR-084 (Accepted, 2026-06-30,
+  `:87,129`: demo rehearsal uses the baseline), ADR-092 (`:269`, runtime checks it left unverified), ADR-095
+  (`:67`), ADR-099 (`:137`, the deletion script), ADR-060 (`:53`), ADR-067 (`:48`). Subject search (`simulat`,
+  `synthetic user`, `sim user`, `actor pool`, `curated`, `reset`) found nothing else. Gate 284, wc 287; readability
+  clean.
+- PR B Task 8 (B4b), group 8b: ADR-023 (Accepted; written for the people who deploy and run Karmyq's servers;
+  members see no change). No trim: headings demoted only; the four current-situation items with their names, paths,
+  the deleted credentials file and compose variations, the problems, the requirements, all six numbered decisions
+  (naming and rationale, `/opt/karmyq/{env}` and rationale, the three-tier configuration and its directory tree, the
+  deployment script verbatim, the validation checklist, the documentation requirements), every consequence, all four
+  alternatives with Pros, Cons and reasons, the migration path's four phases, Files Affected, the rollback and
+  testing strategies, the References and the "Connection to Development Process" section are verbatim. The dead
+  links to `../DEVELOPMENT_PROCESS.md` and `../DEVELOPMENT_ROADMAP.md` stay exactly as they are (R-30; fixture
+  unchanged). Plain words use "would" for each of the six decisions and name ADR-028 (Accepted, 2026-01-30: lists
+  this record as related, `ADR-028:227`, and decides the Docker build order, changing none of the six decisions);
+  the closing line is "We found no later record that changes them" (rule 17). Checked, not named (descriptions of the
+  demo host in records about other decisions, per the brief; none decides a name, folder or script for ADR-023's
+  standard): ADR-105 (`:54`, demo data operations as DB user `karmyq_prod`), ADR-098 (Proposed, `:223`,
+  `~/karmyq/.env.demo`), ADR-106 (`:85`, `deploy.sh` applies migrations before restarting), ADR-032 (`:300`),
+  ADR-052 (`:72`), ADR-076 (`:64`); ADR-061 (supply-chain and secrets scanning, not configuration storage); ADR-013
+  (earlier). Subject search (`deploy.sh`, `validate-env`, `setup-secrets`, `/opt/karmyq`, `karmyq_user`,
+  `karmyq_prod`, `karmyq_dev`, `karmyq_staging`, `docs/environments`, `RUNBOOK`, `ecosystem.config`, `.env.demo`,
+  `git clean`, `symlink`, `vault`, `swarm`) found nothing else. Consistent with ADR-013's plain words ("lists it as
+  related and does not change it"). Status agrees with `docs/adr/README.md:75`. Gate 289, wc 294; readability clean.
+- PR B Task 8 (B4b), group 8b: ADR-027 (Accepted; written for contributors who build images; members see no
+  change). No trim: headings demoted only; the size table (every service, the total and the 66% reduction), the four
+  root causes with sizes, the optimization sample and savings, the decision, the four reasons with their numbers, the
+  four triggers with every sub-condition, every consequence, the future plan's three phases with the template, all
+  three alternatives, the References, the metrics with targets and the Notes are verbatim; both Dockerfile samples
+  keep `node:18-alpine` (R-29). The dead link to `../operations/SELF_HOSTED_REGISTRY.md` stays exactly as it is
+  (R-30; fixture unchanged). ADR-026, which the record cites for the registry, has no file and no index entry
+  (`git ls-files docs/adr | grep 026` finds nothing): the plain words describe "our own image store, a self-hosted
+  registry" and never name or link it. The plain words state no service count, so ADR-071 is not named; the trigger
+  "professional polish" is given without its sub-examples, so no licensing word appears. Named: ADR-028 (Accepted,
+  2026-01-30: would build each TypeScript service in a build stage and a production stage that installs production
+  packages only and copies compiled code, `ADR-028:104-150`; its stated reason is start-up crashes, `:9`; it never
+  mentions this record or image sizes) and ADR-090 (Implemented, 2026-08-05: Node 24 for every image, `:13`, in its
+  plain-words terms; ADR-027's Node 18 samples left as written, `:162-165`; no size work). Subject search (`image
+  size`, `optimi`, `multi-stage`, `docker image`, `registry`, `ghcr`, `omit=dev`, `--only=production`, `build tools`)
+  found nothing else. Status agrees with `docs/adr/README.md:77`. Gate 286, wc 288; readability clean.
