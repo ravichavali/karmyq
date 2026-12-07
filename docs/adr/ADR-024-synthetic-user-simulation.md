@@ -17,14 +17,15 @@ When the record was written, in January 2026, it decided to bring the demo site 
 
 Why it matters: the record says seeded demo data goes stale and shows visitors no ongoing activity.
 
-Its Sprint 117 amendment, dated 2026-07-02, replaced how the demo is refreshed. The record says activity alone left demo data that could not be reproduced. A guarded full reset now rebuilds a fixed starting point of 36 people in six communities. Simulated activity continues on top.
+Its Sprint 117 amendment, dated 2026-07-02, replaced how the demo is refreshed. The record says activity alone left demo data that could not be reproduced. A guarded full reset now rebuilds a repeatable starting point of 36 people in six communities. Simulated activity continues on top.
 
 What it means for you: demo visitors see that starting point plus newer simulated activity. For people who run our servers, a reset only previews by default. Applying one takes five things: an explicit demo marker, paused jobs that change data, a completed, verified backup, a lock and a single all-or-nothing transaction. The reset clears all data except a short list the record names. It stops if a table is missing from its rules.
 
 Does it still hold? The record is marked Implemented, amendment included. Its older status section still says Proposed. The record does not mark its four planned phases as built.
 - [ADR-062](ADR-062-community-identity-idempotent-creation.md) (Implemented) made the simulation skip creating a community once it finds 50, fixing a limit that never worked. It also explicitly bars the simulation from acting as the accounts automated tests use.
-- [ADR-099](ADR-099-inventories-and-directed-requests.md) (Implemented) says the reset also keeps its list of recognized skills, which this record's short list omits.
-- [ADR-103](ADR-103-authenticated-listings-and-simulation-containment.md) (Proposed) would switch off two simulated actions with a weight of zero: nominations for community roles and the votes that confirm them.
+- [ADR-099](ADR-099-inventories-and-directed-requests.md) (Implemented) says the reset also keeps the list of recognized skills, which this record's short list does not name.
+- [ADR-103](ADR-103-authenticated-listings-and-simulation-containment.md) (Proposed) would switch off two simulated actions: nominations for community roles and the votes that confirm them.
+- [ADR-055](ADR-055-trust-governance-architecture.md)'s later Sprint 142 amendment, marked deployed, records that both remain disabled.
 
 We found no other later record that changes it.
 

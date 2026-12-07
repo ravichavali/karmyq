@@ -16,7 +16,7 @@ Why it matters: the record says our own image store, a self-hosted registry, has
 What it means for you: members see no change. For contributors who build images, the record would start the work on any of four triggers. They are storage concerns, such as registry disk use above 70%, slow transfers, a wider push on build times, or a need for professional polish.
 
 Does it still hold? The record is marked Accepted, so we do not say it is in place.
-- [ADR-028](ADR-028-npm-workspace-docker-build.md) (Accepted), written to stop services crashing at start-up, would build each service written in TypeScript, a typed form of JavaScript, in two stages. The final stage would keep only compiled code and the packages needed to run it. It does not mention this record or image sizes.
+- [ADR-028](ADR-028-npm-workspace-docker-build.md) (Accepted), written to stop services crashing at start-up, would build each service written in TypeScript, a typed form of JavaScript, in two stages. The final stage would keep only compiled code and the packages needed to run it. It would make the kind of build this record put off, without mentioning this record or sizes.
 - [ADR-090](ADR-090-container-runtime-floor.md) (Implemented) made Node 24, the runtime that executes our server code, the version every image must use. It left this record's Node 18 samples as written.
 
 We found no other later record that changes it.

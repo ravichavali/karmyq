@@ -9,7 +9,7 @@
 
 The record decided on one standard for setting up Karmyq's environments. An environment is one running copy of the system: development, staging for trials, or production. Under the record's six decisions:
 1. Every database would be named after its environment, with one shared owner account everywhere.
-2. Staging and production would each live in one predictable folder on its server.
+2. Staging and production would each live in one predictable folder.
 3. Secrets, such as passwords, would sit outside the code folder, linked in and backed up separately. A service would stop with a clear error if a setting is missing, and never log a setting's value.
 4. One deployment script would pull the code, install, build, link the secrets, restart and check health.
 5. An automated checklist would test each environment before a deployment.
@@ -17,7 +17,7 @@ The record decided on one standard for setting up Karmyq's environments. An envi
 
 Why it matters: the record says a January 2026 deployment lost a file of sign-in details. A cleanup command in git, the tool that tracks our code, deleted files it did not track. Database names and folders differed between environments, which caused confusion.
 
-What it means for you: members see no change from this record. If you deploy or run Karmyq's servers, the record plans the move in four phases: staging, then production, then development, then the scripts and checks. It names costs, including a brief outage for the database rename and folder move, and updates to every script and document that uses old paths.
+What it means for you: the record says the database rename and folder move need a brief outage; members would see no other change. If you deploy or run Karmyq's servers, the record plans the move in four phases: staging, then production, then development, then the scripts and checks. It also names a cost: updating every script and document that uses old paths.
 
 Does it still hold? The record is marked Accepted, so we do not say it is in place. [ADR-028](ADR-028-npm-workspace-docker-build.md), dated 2026-01-30 and also Accepted, lists it as related and changes none of its six decisions. We found no later record that changes them.
 
