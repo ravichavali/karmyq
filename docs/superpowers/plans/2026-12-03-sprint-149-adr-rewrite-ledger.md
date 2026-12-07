@@ -109,11 +109,11 @@ Columns:
 | ADR-094 | 1148 → 1459 | 291 | none missing | R10 (7d, opus): approved after 1 fix round | b90056e1, 605779f8 |
 | ADR-097 | 1641 → 1958 | 297 | none missing | R10 (7d, opus): approved after 1 fix round | b90056e1, 605779f8 |
 | ADR-104 | 1622 → 1936 | 294 | none missing | R10 (7d, opus): approved after 1 fix round | b90056e1, 605779f8 |
-| ADR-001 | 598 → 898 | 280 | none missing | R10: pending | 73f60a4e |
-| ADR-002 | 804 → 1117 | 293 | none missing | R10: pending | 73f60a4e |
-| ADR-012 | 318 → 626 | 288 | none missing | R10: pending | 73f60a4e |
-| ADR-015 | 564 → 879 | 295 | none missing | R10: pending | 9d548d66 |
-| ADR-049 | 227 → 534 | 287 | none missing | R10: pending | 9d548d66 |
+| ADR-001 | 598 → 902 | 284 | none missing | R10: pending | 73f60a4e, 559db83c |
+| ADR-002 | 804 → 1120 | 296 | none missing | R10: pending | 73f60a4e, 559db83c |
+| ADR-012 | 318 → 631 | 293 | none missing | R10: pending | 73f60a4e, 559db83c |
+| ADR-015 | 564 → 883 | 299 | none missing | R10: pending | 9d548d66, 559db83c |
+| ADR-049 | 227 → 534 | 287 | none missing | R10: pending | 9d548d66, 559db83c |
 
 Notes:
 
@@ -900,7 +900,10 @@ Notes:
   ADR-005 and ADR-007 (same date), ADR-033 (Proposed; ride "Plan Route" link, not place entry), ADR-067 (payload
   labels, not typing). Subject search (`requestParser`, `natural language`, `LocationPicker`, `@ trigger`,
   `@ symbol`, `autocomplete`, `location`, `venue`, `address`) found no record that changes how a member types a
-  place. Status agrees with `docs/adr/README.md:61`. Gate 281, wc 280; readability clean.
+  place. Status agrees with `docs/adr/README.md:61`. Gate 281, wc 280; readability clean. Fix round 1 (559db83c):
+  the fourth problem now keeps the record's description, "is more common in tools for programmers" (rule 43), not a
+  judgment; "The record also names costs, including these two." so two of four costs do not read as the whole list.
+  Gate 285, wc 284; readability clean.
 - PR B Task 8 (B4b), group 8a: ADR-002 (Accepted; plain words use Accepted wording throughout; written for members
   who type a place into a request). No trim: headings demoted only. The five requirements, the Nominatim
   constraints, all four tiers with timings, roles, files and the seed size, the cache flow diagram, every
@@ -918,7 +921,9 @@ Notes:
   ADR-052 and ADR-088 (images, builds, helmet, tests). Subject search (`IndexedDB`, `localStorage`,
   `geocoding_cache`, `geocodingCache`, `cache hit`, `3009`, `TTL`, `expir`, `seed`, `geocod`, `nominatim`) found no
   record that sets an expiry or changes the seed data or the tiers. Status agrees with `docs/adr/README.md:62`.
-  Gate 290, wc 293; readability clean.
+  Gate 290, wc 293; readability clean. Fix round 1 (559db83c): "90% or more" for the record's "90%+" (rule 6);
+  "The geocoding service would keep it" (Accepted wording in the design list, rule 11); "three tiers, or layers"
+  ties the title's word to the section's term (rules 15, 30). Gate 293, wc 296; readability clean.
 - PR B Task 8 (B4b), group 8a: ADR-012 (Accepted; plain words use Accepted wording throughout; written for members
   who chat or get notifications). No trim: headings demoted only. Both code samples (including the SSE route that
   takes the user ID from the address), every consequence, all three alternatives with their reasons and the
@@ -934,7 +939,9 @@ Notes:
   (`socket.io`, `websocket`, `SSE`, `EventSource`, `server-sent`, `event-stream`, `long poll`, `real-time`,
   `messaging service`, `notification service`, `chat`, `conversation`) found no record that moves chat or
   notifications off WebSocket or SSE or moves either service. Status agrees with `docs/adr/README.md:70`. Gate 289,
-  wc 288; readability clean.
+  wc 288; readability clean. Fix round 1 (559db83c): "token identity" (undefined, and what it must match unsaid)
+  became "whose token names a different user from the one asked for" (rule 40; `ADR-064:33-37`). Gate 294, wc 293;
+  readability clean.
 - PR B Task 8 (B4b), group 8a: ADR-015 (Implemented; written for the people who run Karmyq's servers). No trim:
   headings demoted only. The architecture diagram stays: the component list carries every port and the Promtail and
   Prometheus arrows, but Grafana's reads from Loki and Prometheus appear only in the diagram. The context, the four
@@ -948,7 +955,11 @@ Notes:
   `ADR-061:105`), ADR-024 (the simulation's own logs and metrics), ADR-004 (same date). Subject search (`grafana`,
   `loki`, `prometheus`, `promtail`, `LOG_LEVEL`, `observab`, `/metrics`, `prom-client`, `logger`, `log level`,
   `debug`) found no record that replaces or drops a component or changes the logger's levels. Status agrees with
-  `docs/adr/README.md:74`. Gate 290, wc 295; readability clean.
+  `docs/adr/README.md:74`. Gate 290, wc 295; readability clean. Fix round 1 (559db83c): the ADR-049 line said the
+  web app shows a reference number "on system errors", wider than ADR-049, which shows it only when a system error
+  reaches a web app page (`ADR-049:49-50`); it now says "shown when a system error reaches a web app page"
+  (Important). "each logged error" became "each logged error reply", matching ADR-049's "every 4xx/5xx response".
+  Gate 294, wc 299; readability clean.
 - PR B Task 8 (B4b), group 8a: ADR-049 (Implemented; written for the people who run Karmyq's servers and for members
   who see an error). No trim: headings demoted only; context, all four numbered decisions and every consequence
   verbatim. Plain words list the four decisions by number (the two labels and the 4xx/5xx tie from the context, the
@@ -960,4 +971,8 @@ Notes:
   amendment (later, but about successful-query logs; a failing query still rejects with its original error).
   Subject search (`error_type`, `X-Request-Id`, `requestId`, `request logging`, `ErrorBoundary`, `refId`,
   `dashboard`, `4xx`, `5xx`, `status code`) found no record that changes the label, the header, the dashboard or
-  the error boundary. Status agrees with `docs/adr/README.md:109`. Gate 285, wc 287; readability clean.
+  the error boundary. Status agrees with `docs/adr/README.md:109`. Gate 285, wc 287; readability clean. Fix round 1
+  (559db83c): "We found no other later record" became "We found no later record", since the line before says ADR-074
+  leaves the record alone (rule 17, Important). "each logged error" and "every error" became "each logged error
+  reply" and "every error reply", the record's "every 4xx/5xx response" (`ADR-049:54`); "the reply's status number"
+  became "its status number". Gate 285, wc 287; readability clean.
