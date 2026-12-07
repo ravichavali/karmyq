@@ -99,7 +99,7 @@ Columns:
 | ADR-089 | 1222 → 1492 | 250 | none missing | R10 (7a, opus): approved after 1 fix round | 840ea732, 28e47bca |
 | ADR-090 | 1364 → 1672 | 288 | none missing | R10 (7a, opus): approved after 2 fix rounds | 840ea732, 28e47bca, 6b0f7e91 |
 | ADR-009 | 314 → 619 | 291 | none missing | R10 (7b, opus): approved after 1 fix round | f165f938, 41b3134f |
-| ADR-030 | 2016 → 2058 | 299 | 4 missing (frontend implementation › user workflows › 1-4): the step-by-step workflows narrative, cut; each workflow's behavior and access rule survives in Pages, the Copy Configuration Modal and Access Control (Frontend) | R10 (7b, opus): approved after 2 fix rounds | f165f938, 41b3134f, e408441f |
+| ADR-030 | 2016 → 2081 | 299 | 4 missing (frontend implementation › user workflows › 1-4): the step-by-step workflows narrative, cut; each workflow's behavior and access rule survives in Pages, the Copy Configuration Modal and Access Control (Frontend) | R10 (7b, opus): approved after 2 fix rounds. Codex B4a: 1 Important fixed (6312e318, four UI-behavior bullets restored) | f165f938, 41b3134f, e408441f, 6312e318 |
 | ADR-071 | 387 → 668 | 261 | none missing | R10 (7b, opus): approved after 3 fix rounds | f165f938, 41b3134f, e408441f, 955fbafc |
 | ADR-080 | 208 → 488 | 260 | none missing | R10 (7b, opus): approved after 1 fix round | f165f938, 41b3134f |
 | ADR-087 | 622 → 933 | 291 | none missing | R10 (7c, opus): approved, no fixes | 960e0a29 |
@@ -696,7 +696,9 @@ Notes:
 - PR B Task 7 (B4a), group 7b: ADR-030 (Accepted; plain words use Accepted wording and attribute nothing as built).
   Trim, cuts only (rule 39): the Frontend Implementation intro sentence, the `CommunityConfig` type (it mirrors the
   schema; the `RequestType` shape stays), page file paths, five display-only bullets (help text, edit mode, template
-  preview, community cards, expandable details), the User Workflows narrative (audit ids 1-4; each workflow's
+  preview, community cards, expandable details) [corrected after the Codex B4a review: four of these describe
+  user-facing behavior, which rule 26 keeps, and were restored verbatim in `6312e318`; only the edit-mode bullet
+  stays cut, since the editor's description keeps both modes, `ADR-030:226`], the User Workflows narrative (audit ids 1-4; each workflow's
   behavior and access rule survives in Pages, the Copy Configuration Modal and Access Control) and Files
   Modified/Created; the "39 unit tests" line under Validation Service; the `---` rules between sections. One shortened item: the API
   Integration code sample became one line naming the five calls with every parameter and default
@@ -852,3 +854,33 @@ Notes:
   and "the main model" became "the session's model" (one term each); "never bypass it" moved to the landing-docs
   failure it belongs to (`:150-151`); "Four decisions:" was cut to pay for these (the numbered list still shows
   four). Gate 290, wc 294; readability clean.
+- PR B Task 7 (B4a), non-author (Codex) review at `53f7aa31`, which also covered the B3b fixes. It found no Critical
+  issue and no new Minor, and one Important issue. It approved `9a295076` (every requested B3b fix present, no new
+  regression). It found the *Batch B4a* IDEAS claims matching their sources and the cited decision markers intact.
+  ADR-092's provenance table, which holds email addresses, is unchanged from PRETRIM, so this batch discloses
+  nothing new. Verdicts: Approved for 009, 028, 029 (the file-list fold keeps behavior), 071, 080, 087, 089, 090,
+  091, 092, 093, 094, 097 and 104; changes requested for 030. The controller verified the finding with
+  `review-response` and fixed it inline in `6312e318`.
+  - **Important, ADR-030.** The 7b builders trim cut four bullets that describe distinct UI behavior:
+    - "Help text for complex fields" (`f32086f3` line 216, under `CommunityConfigEditor`);
+    - "Template preview with key settings highlighted" (line 254, Template Browser);
+    - "Community cards showing config previews" and "Expandable config details" (lines 280-281, Thriving
+      Communities Browser).
+
+    No kept line states any of them: `grep -n -i -E "help text|preview|expandable|highlight"` on the file at
+    `53f7aa31` returned nothing. ADR-107 decision 4 and addendum rule 26 keep behavior. The 7b note had called them
+    "display-only", and the 7b R10 review accepted that label. All four are restored verbatim under their original
+    component and pages (`ADR-030:234,251,276-277`). Each line matches its `f32086f3` original byte for byte
+    (`grep -cxF`, 1 and 1).
+  - **Kept cut, as the reviewer ruled:** "Edit mode with CommunityConfigEditor" (Admin Configuration Panel). The
+    editor's description keeps "read-only and edit modes" (`ADR-030:226`).
+  - **Same-defect search.** `display-only`, `cosmetic` and `UI-only` appear in no other ledger note as a reason for
+    a cut. Codex's review covered all 15 B4a records.
+  - **Deferred Minor left, as the reviewer ruled:** ADR-009 does not name ADR-069's retirement of the older 30-day
+    cleanup job. Its summary already explains ADR-069's replacement behavior and that matches and karma are kept.
+  - **After the fix:**
+    - builders text only, so the plain section is unchanged at gate 295 (wc 299), dry-run with `gate-count.js`;
+    - trim audit: the same 4 user-workflow ids missing, R10-approved;
+    - readability: clean;
+    - format gate + doc-links: 154 passed; drift + trim-audit + license gate: 98 passed;
+    - concept JSON regenerated (`adr-030-community-configuration-system.json` only; `build.json` restored).
