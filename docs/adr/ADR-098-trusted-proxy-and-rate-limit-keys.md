@@ -12,11 +12,11 @@ The record proposes how rate limits, caps on each caller's requests in a set tim
 
 First, a limit would count a request by its internet address unless it can tie it to a signed-in person. The record says most limits run before the sign-in check, so that is almost every request.
 
-Second, the record says eight of our services, our server programs, sit behind our proxy, which passes requests on to them. Each would trust exactly one proxy, ours, to report your address, so a caller could not fake one. The cleanup service, which no proxy reaches, would trust none.
+Second, the record says eight of our services, our server programs, sit behind our proxy, which passes requests on to them. Each would trust exactly one proxy, ours, to report your address, so a caller could not fake one. Services no proxy reaches, such as the cleanup service, would trust none.
 
-Why it matters: the record says the old code put all those requests into one shared count. Turning limits on, it says, would have throttled the whole demo site. The fix would rely on a server settings file outside our code. If that file lost the address line, callers would silently share one count again.
+Why it matters: the record says the old code put all those requests into one shared count. Turning limits on, it says, would have throttled the whole demo site. The fix would rely on a server settings file outside our code. If that file stopped passing on addresses, callers would silently share one count again.
 
-What it means for you: the record makes limits safe to switch on but does not switch them on. It says the demo site runs with them off, so sign-in there has no limit on repeated password guesses. Once on, people sharing one internet address, such as a home or office, would share a count. Only six limits in one service, which run after the sign-in check, would count each person instead. If you run our servers, the record warns that anything put in front of our proxy would make this unsafe.
+What it means for you: the record's change would make limits safe to switch on but would not switch them on. It says the demo site runs with them off, so sign-in there has no limit on repeated password guesses. Once on, people sharing one internet address, such as a home or office, would share a count. Only six limits in one service, which run after the sign-in check, would count each person instead. If you run our servers, the record warns that anything put in front of our proxy would make this unsafe.
 
 Does it still hold? The record is marked Proposed, so we do not say it is in place. Our bug list records the shared-count fix as deployed in version 11.64.0. We found no later record that changes it.
 

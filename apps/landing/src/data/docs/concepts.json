@@ -493,7 +493,7 @@
       "number": "064",
       "title": "ADR-064: Authorize Mutations from Authenticated Identity, Not Client-Supplied IDs",
       "status": "implemented",
-      "description": "We made it a standing rule: when you change something, our servers take who you are from your sign-in token, a signed pass. A user ID sent in the request could be anyone's, so it never decides who…",
+      "description": "We made it a standing rule: when you change something, our servers take who you are from your sign-in token, a signed pass. A user ID sent in the request could be anyone's, so under the rule it…",
       "filename": "ADR-064-authorize-from-authenticated-identity.md"
     },
     {
