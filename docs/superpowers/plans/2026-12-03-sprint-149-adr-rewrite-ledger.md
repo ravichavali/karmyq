@@ -106,9 +106,9 @@ Columns:
 | ADR-091 | 1442 → 1755 | 294 | none missing | R10: pending | 960e0a29, d6e69dd8 |
 | ADR-092 | 2431 → 2742 | 291 | none missing | R10: pending | 960e0a29, d6e69dd8 |
 | ADR-093 | 707 → 1019 | 292 | none missing | R10: pending | 960e0a29, d6e69dd8 |
-| ADR-094 | 1148 → 1459 | 291 | none missing | R10: pending | b90056e1 |
-| ADR-097 | 1641 → 1957 | 296 | none missing | R10: pending | b90056e1 |
-| ADR-104 | 1622 → 1936 | 294 | none missing | R10: pending | b90056e1 |
+| ADR-094 | 1148 → 1459 | 291 | none missing | R10: pending | b90056e1, 605779f8 |
+| ADR-097 | 1641 → 1958 | 297 | none missing | R10: pending | b90056e1, 605779f8 |
+| ADR-104 | 1622 → 1936 | 294 | none missing | R10: pending | b90056e1, 605779f8 |
 
 Notes:
 
@@ -815,7 +815,10 @@ Notes:
   amendments (Sprint 128 evidence handling, Sprint 132 node-forge and braces exemptions and the unwatched-package
   rule, Sprint 133-147 renewals and fixes, Sprint 134's severity-ranking validator rule) change no rule ADR-094
   states and are not named. ADR-097 (reuses the core, `ADR-097:136`) was cut for the cap. Status agrees with
-  `docs/adr/README.md:153`. Gate 290, wc 291; readability clean.
+  `docs/adr/README.md:153`. Gate 290, wc 291; readability clean. Fix round 1 (605779f8): "a written, time-limited
+  permission" became "a written, expiring permission", since Expo entries expire on a version change and may stay
+  registered indefinitely (`ADR-094:122-125`); "moved the seven-day limit" became "revisited the seven-day limit",
+  neutral wording for two Accepted amendments (rules 11 and 20). Gate 290, wc 291; readability clean.
 - PR B Task 7 (B4a), group 7d: ADR-097 (Implemented). No trim: headings demoted only; §3 and §4 keep their numbers
   and headings (cited at `scripts/gotcha-registry.js:110` and
   `tests/regression/sprint-127-gotcha-registry-gate.test.ts:109`); all seven numbered decisions with their reasons,
@@ -826,7 +829,12 @@ Notes:
   ADR-107 cite it only in their Related lines (`ADR-098:7`, `ADR-104:9`, `ADR-107:9`); ADR-104's pre-commit script
   is a different mechanism from this record's credential hook, and ADR-104 keeps the installed git hooks as they are
   (`ADR-104:47-48`). No licensing words in the plain section; license gate after the ADR commit: 27 passed, exit 0.
-  Status agrees with `docs/adr/README.md:156`. Gate 289, wc 296; readability clean.
+  Status agrees with `docs/adr/README.md:156`. Gate 289, wc 296; readability clean. Fix round 1 (605779f8): rule 6
+  now says the files are ones "every copy of the project must contain", not "in the project's history", since every
+  anchor must appear in `git ls-files` (`ADR-097:155-158`) and a deleted file is in the history but fails the check;
+  "a test proves it" became "a test enforces it" (the record says "Asserted by the gate", `:133`); "ask which
+  entries apply" became "look up which entries apply" (one term with rule 6); "And" dropped to pay for the scope
+  fix. Gate 290, wc 297; readability clean; license gate after the commit: 27 passed, exit 0.
 - PR B Task 7 (B4a), group 7d: ADR-104 (Implemented). No trim: headings demoted only; the long Status line, the
   context's three costs and the no-weakening rule, decision 1's script behavior, run timing, reuse rule and all four
   "closes three holes" bullets, decision 2, decision 3's moved-section table (every section, home and edit), the
@@ -836,4 +844,10 @@ Notes:
   agents; they list the four decisions by number, using ADR-091's wording for decision 2, and attribute the
   unmeasured saving and the unchecked pointers to the record. No later record changes it: ADR-105, ADR-106 and
   ADR-107 are the only later records, and none names the check script, the review agent, the search agent or model
-  routing. Status agrees with `docs/adr/README.md:80`. Gate 290, wc 294; readability clean.
+  routing. Status agrees with `docs/adr/README.md:80`. Gate 290, wc 294; readability clean. Fix round 1 (605779f8):
+  the audience is people and coding agents "who make and review changes" (`ADR-104:34`); decision 1's last
+  sentence starts "It also fails when", so it does not read as the only failure condition (`:54-58`); decision 3's
+  limit now covers "the moved text or its pointers" (`:101-102`); "the judgment reviewer" became "the review agent"
+  and "the main model" became "the session's model" (one term each); "never bypass it" moved to the landing-docs
+  failure it belongs to (`:150-151`); "Four decisions:" was cut to pay for these (the numbered list still shows
+  four). Gate 290, wc 294; readability clean.
