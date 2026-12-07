@@ -8,7 +8,7 @@
 
 This record is for contributors, people or coding agents, who write or review plans, specs, handoffs and decision records. A handoff is the note passed between work sessions.
 
-The record asks why fixing mistakes cost so much in Sprint 122, a work cycle of six package upgrades. In one upgrade, four of five review findings were claims about how something works, never checked against the source. Automated reviews and checks stayed green. Another agent's review found that one gate, an automatic check meant to block bad changes, could never block one.
+The record asks why fixing mistakes cost so much in Sprint 122, a work cycle of six package-upgrade changes. In one change, four of five review findings were claims about how something works, never checked against the source. Automated reviews and checks stayed green. Another agent's review found that one gate, an automatic check meant to block bad changes, could never block one.
 
 We decided not to cut reviews: every round caught real defects. Instead, four rules move the same findings earlier:
 

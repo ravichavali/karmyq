@@ -10,13 +10,13 @@
 
 ## In plain words
 
-We decided that Karmyq is licensed under AGPL-3.0-or-later: the Affero General Public License (AGPL), version 3 or any later version. The copyright line goes in the project's readme, not the license file. A test checks that sixteen written statements and twenty package files agree.
+We decided to license Karmyq under AGPL-3.0-or-later: the Affero General Public License (AGPL), version 3 or any later version. The copyright line goes in the project's readme, not the license file. A test checks that sixteen written statements agree with twenty files describing the code's parts.
 
-Why it matters: our public manifesto promises that if someone runs Karmyq, their changes stay open too. An audit of its claims against the code found this one untrue. Files claimed MIT (a permissive license), the AGPL, or "Internal use only", and no license file existed, so no rights had been granted. A permissive license lets a company run a changed Karmyq as a service without publishing its changes; the AGPL does not.
+Why it matters: our public manifesto promises that if someone runs Karmyq, their changes stay open too. An audit of its claims against the code found this one untrue. Files claimed MIT (a permissive license), the AGPL, or "Internal use only", and with no license file, no rights had been granted. A permissive license lets a company run a changed Karmyq as a service without publishing its changes; the AGPL does not.
+
+Two more claims failed the audit. The manifesto says you earn standing, trust built in a community, before offering paid work. Yet anyone signed in could register as a paid provider at once, which [ADR-041](ADR-041-two-layer-mutual-aid-services.md) made deliberate. A community's three provider listing settings shipped but were not enforced. The record also notes a public provider directory without sign-in, allowed by [ADR-082](ADR-082-reputation-disclosure-boundary.md)'s exception for public provider ratings. The record lists seven unchecked claims, not to be cited either way until checked.
 
 What it means for you: [our explainer](../concepts/open-source-and-agpl.md) says you may run, read, change and share Karmyq. Run a changed copy as a service, and you must offer its users your changed source under the same license.
-
-Two more claims failed the audit. The manifesto says you earn standing, trust built in a community, before offering paid work. Yet anyone signed in could register as a paid provider at once, which [ADR-041](ADR-041-two-layer-mutual-aid-services.md) made deliberate. A community's three provider listing settings shipped but were not enforced. The record also notes a public provider directory with no sign-in, allowed by [ADR-082](ADR-082-reputation-disclosure-boundary.md)'s exception for public provider ratings. Seven unchecked claims are not to be cited either way until checked.
 
 Does it still hold? The record is marked Implemented, and no later record changes the license.
 - [ADR-093](ADR-093-federation-schema-reserved.md) (Implemented, same day) records the audit's finding of unused database tables.

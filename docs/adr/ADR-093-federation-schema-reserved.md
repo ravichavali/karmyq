@@ -8,7 +8,7 @@
 
 ## In plain words
 
-We decided to mark the federation schema, a named group of twelve database tables, as reserved: not live, not deleted. The tables describe separate Karmyq installations linking up. They include this installation's identity, a pair of keys, and a federation switch that starts off. One early migration, a file that changes the database one step, creates them. The record says no service uses any of it. A search on 2026-08-07 covered TypeScript code, a typed form of JavaScript, in the services, shared packages, web app source and mobile app. Only two files named the tables: a list for the demo site's reset, and its test. Neither does federation work.
+We decided to mark the federation schema, a named group of twelve database tables, as reserved: not live, not deleted. The tables describe separate Karmyq installations linking up. They include this installation's identity, a pair of security keys, and a federation switch that starts off. One early migration, a file that changes the database one step, creates them. The record says no service puts any of it to work. A search on 2026-08-07 covered TypeScript code, a typed form of JavaScript, in the services, shared packages, web app source and mobile app. Only two files named the tables: a list for the demo site's reset, and its test. Neither does federation work.
 
 Why it matters: our notes for coding agents said the database had 13 schemas, so an agent would assume federation worked. Keeping the tables saves the design choices they hold. Deleting them was rejected as a risky database change with no benefit to members, against a design the maintainer has not given up.
 

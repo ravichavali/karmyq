@@ -717,7 +717,7 @@
       "number": "092",
       "title": "ADR-092: AGPL-3.0-or-later, and the Manifesto Audit That Produced It",
       "status": "implemented",
-      "description": "We decided that Karmyq is licensed under AGPL-3.0-or-later: the Affero General Public License (AGPL), version 3 or any later version. The copyright line goes in the project's readme, not the license…",
+      "description": "We decided to license Karmyq under AGPL-3.0-or-later: the Affero General Public License (AGPL), version 3 or any later version. The copyright line goes in the project's readme, not the license file…",
       "filename": "ADR-092-agpl-licensing-and-manifesto-audit.md"
     },
     {
