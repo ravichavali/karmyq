@@ -6,7 +6,27 @@
 **Related**: [ADR-059](ADR-059-dependency-security-gate.md) ·
 [ADR-088](ADR-088-test-tier-truthfulness.md) · BUG-035 · Sprint 124
 
-## Context
+## In plain words
+
+An exemption is a written, time-limited permission to ship while a known problem is open. A registry is the file that lists them. We decided that one shared checker tests what registries have in common, such as shape and dates. Each registry keeps its own rules, so sharing code cannot quietly make them the same.
+
+There are two registries:
+- Security warnings. A high-severity warning about an outside code package we use can be exempted for at most seven days, by exact package and warning. Critical ones never can.
+- Expo differences. Expo is the toolkit behind our mobile app. A deliberate difference from its recommended versions lasts until the first number of the app's Expo version changes.
+
+In both, the automatic check fails on an expired, malformed or no-longer-matching entry. The Expo check also fails on output it cannot recognise, unless Expo reports success and the check recognises no difference.
+
+Why it matters: a check with no honest way to record a reviewed exception eventually becomes noise. The Expo check stayed red over two deliberate differences, hiding real updates. A security flaw needs a short deadline; a stable tooling choice does not.
+
+What it means for you: members see no change. If you add or update outside packages, give each entry a reason and an owner. Delete it once a fix lands or the versions match, or the check fails.
+
+Does it still hold? The record is marked Implemented. Two later changes to [ADR-059](ADR-059-dependency-security-gate.md), both marked Accepted, moved the seven-day limit. One, dated 2026-08-17, decided on thirty days while a weekly job watched for a fix. The other, dated 2026-10-10, decided to restore seven and retire that job. ADR-059 says seven days applies again. No other later record changes it.
+
+## For builders
+
+> Trimmed in Sprint 149 for readability. Full earlier text: [ADR-094 at f32086f3](https://github.com/ravichavali/karmyq/blob/f32086f356330aef0b47aa94174efcb13e92f227/docs/adr/ADR-094-generalized-exemption-registries.md)
+
+### Context
 
 A gate that has no honest way to record a reviewed exception eventually becomes noise. The
 dependency-audit gate first exposed this problem when a high-severity `image-size` advisory had no
@@ -25,7 +45,7 @@ generation and must be reconsidered when that generation changes. Making both us
 rule would either weaken the security SLA or impose arbitrary weekly churn on a stable SDK
 decision.
 
-## Decision
+### Decision
 
 Karmyq uses one spec-driven validator core at `scripts/lib/exemption-registry.js` for the mechanics
 common to exemption registries:
@@ -46,7 +66,7 @@ mandated one audit-shaped field of every future registry while looking generic. 
 in duplicate errors is spec-supplied (`entryName`) for the same reason: deriving it by trimming an
 `s` off the collection name is a guess that happens to work for the two nouns shipped today.
 
-### Audit exemptions: calendar expiry
+#### Audit exemptions: calendar expiry
 
 `scripts/audit-exemptions.js` supplies the ADR-059 rules for
 `security/audit-exemptions.json`: exact package plus GHSA identity, `high` severity only, and an
@@ -54,7 +74,7 @@ in duplicate errors is spec-supplied (`entryName`) for the same reason: deriving
 high-severity SLA. **Critical findings are never exemptible.** Expired, malformed, duplicate,
 partially matched, and no-longer-matched entries fail the gate.
 
-### Expo divergences: SDK-major expiry
+#### Expo divergences: SDK-major expiry
 
 `scripts/expo-divergences.js` supplies the rules for `security/expo-divergences.json`. Each entry
 names one exact package and records the declared range, Expo's expected range, the Expo SDK major,
@@ -69,7 +89,7 @@ Expo's Jest 29 pin exists to keep that preset aligned; it does not bind this pro
 setup. `@types/jest` follows the deliberate Jest 30 choice but remains separately registered so a
 change to either package is independently visible.
 
-### Fail-closed, complete-output gate
+#### Fail-closed, complete-output gate
 
 Expo's live `npx expo install --check` remains the arbiter. The gate parses the complete known
 drift envelope: header, every drift row, compatibility guidance, final footer, and process exit
@@ -84,9 +104,9 @@ that same exported module and spec behavior with constructed registries and fixt
 the policy without claiming to use the workflow's live registry data. The shared core removes
 duplicated mechanics; it does not create a second source of truth for either gate.
 
-## Consequences
+### Consequences
 
-### Positive
+#### Positive
 
 - A reviewed exception can make a gate green without hiding unrelated new findings.
 - The audit and Expo registries share shape, date, and duplicate validation while preserving their
@@ -95,7 +115,7 @@ duplicated mechanics; it does not create a second source of truth for either gat
   leaving dead allowlist data behind.
 - The Expo workflow can again distinguish the deliberate Jest pair from genuine SDK drift.
 
-### Negative
+#### Negative
 
 - Human-readable Expo CLI output is an integration boundary. A legitimate upstream formatting
   change will turn the workflow red until the parser and its captured fixture are reviewed.
@@ -106,37 +126,37 @@ duplicated mechanics; it does not create a second source of truth for either gat
 - Every registry consumer must define and test its own policy. Adding a third registry is not just
   adding JSON; it requires an explicit identity, field validation, expiry horizon, and live arbiter.
 
-## Alternatives Considered
+### Alternatives Considered
 
-### One universal calendar expiry
+#### One universal calendar expiry
 
 Apply ADR-059's seven-day window to every registry. **Rejected:** weekly renewal is appropriate for
 an unresolved high-severity advisory, not for a toolchain decision whose natural review boundary is
 an SDK upgrade. Repetitive renewals would train maintainers to approve without re-evaluating.
 
-### SDK-generation expiry for audit findings
+#### SDK-generation expiry for audit findings
 
 Keep audit exemptions until a dependency ecosystem milestone. **Rejected:** it would discard the
 existing one-week vulnerability SLA and could make a high-severity exemption effectively permanent.
 
-### Accept `expo install --check`'s exit status directly
+#### Accept `expo install --check`'s exit status directly
 
 This was BUG-035. **Rejected:** it made a deliberate, safe difference permanently red and caused
 real patch drift to blend into the same failure.
 
-### Parse only recognized package rows
+#### Parse only recognized package rows
 
 Ignore unfamiliar lines and subtract registered packages. **Rejected:** a changed Expo output
 format could yield zero parsed rows and a false-green gate. Complete framing and status agreement
 are part of the verdict.
 
-### Downgrade the whole monorepo to Jest 29
+#### Downgrade the whole monorepo to Jest 29
 
 Follow Expo's pin even though the mobile app does not use Expo's Jest preset. **Rejected:** it would
 restore test-toolchain divergence across workspaces to satisfy a compatibility constraint that does
 not apply to this setup.
 
-## Implementation Notes
+### Implementation Notes
 
 - Shared core: `scripts/lib/exemption-registry.js`
 - Audit policy and evaluator: `scripts/audit-exemptions.js`

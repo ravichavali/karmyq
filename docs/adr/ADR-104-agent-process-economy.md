@@ -8,7 +8,28 @@
 [ADR-091](ADR-091-verification-before-assertion.md) (verification before assertion),
 [ADR-097](ADR-097-ecosystem-knowledge-registry.md) (repo-scoped operational knowledge)
 
-## Context
+## In plain words
+
+This record is for contributors, people and coding agents, who check and review changes to Karmyq.
+
+We decided to stop three repeated costs that bought no extra safety, without weakening the four quality steps: testing, simplifying, code review and security review. The automatic checks and installed git hooks, scripts git runs for you, stay as they are. Four decisions:
+
+1. Routine checks are one script. It runs once, before the final commit (a saved change) of a task or pull request (a proposed change). It is silent on success and brief on failure. It fails when the tested files may differ from what gets saved.
+2. One review agent only judges whether tests mean something, documents are accurate and evidence names the version tested. It runs once per pull request, before it opens.
+3. The main instructions file keeps only global rules; area-specific text moved to each area's file. The record says every requirement was kept, and that no test checks the pointers left behind.
+4. The search agent runs on a cheaper model, the engine behind an agent, and the database-change checker on a mid-level one. The judgment reviewer keeps the session's model. These settings ship with the project.
+
+Why it matters: the record says coding agents write and review most changes here, so the process mostly costs agent time. Agents reran checks, every session loaded the whole instructions file, and every helper agent used the main model.
+
+What it means for you: run the check script before your final commit, and never bypass it. If it fails on regenerated website pages, undo them and rerun it.
+
+Does it still hold? The record is marked Implemented, and no later record changes it. It says no saving in agent use is measured or claimed.
+
+## For builders
+
+> Trimmed in Sprint 149 for readability. Full earlier text: [ADR-104 at f32086f3](https://github.com/ravichavali/karmyq/blob/f32086f356330aef0b47aa94174efcb13e92f227/docs/adr/ADR-104-agent-process-economy.md)
+
+### Context
 
 Most of this repository's changes are written and reviewed by coding agents, so the cost of the
 process is mostly the cost of agent sessions. Three costs were paid repeatedly without buying any
@@ -26,9 +47,9 @@ extra assurance:
 None of the remedies may weaken what the process guarantees: the four SDLC gates (testing,
 `/simplify`, `/code-review`, `/security-review`), the installed git hooks and CI stay as they are.
 
-## Decision
+### Decision
 
-### 1. Mechanical checks are one deterministic script, run once per task or PR (PR #335)
+#### 1. Mechanical checks are one deterministic script, run once per task or PR (PR #335)
 
 `scripts/pre-commit-check.sh` compares the Git index with `git merge-base origin/master HEAD`, so
 it also covers earlier commits on the branch, and it fails closed when that base is missing. It
@@ -56,13 +77,13 @@ The follow-up PR (#336) closes three holes where the script's own exit 0 could n
   from HEAD (`git restore --staged --worktree` with no source) would discard work that was staged
   before the run. The Codex re-review caught that.
 
-### 2. Judgment review runs once per PR
+#### 2. Judgment review runs once per PR
 
 `process-reviewer` does judgment work only: whether the tests are meaningful, whether
 `CONTEXT.md` and other docs are accurate, and whether the validation evidence is specific to a
 commit. It runs once per PR, before the PR is opened. Mechanical checks belong to the script in §1.
 
-### 3. Context is scoped to the work
+#### 3. Context is scoped to the work
 
 The root `CLAUDE.md` keeps global rules only. Text that applies to one area moves into the local
 context file that area already loads, and the root keeps a one-line pointer. The moves are **not
@@ -87,7 +108,7 @@ reminder (`scripts/service-context-hook.js`) emits `additionalContext` for a fil
 `services/<name>/`. It now exits 0 with no output when stdin is empty or malformed, instead of
 throwing.
 
-### 4. Model routing lives in repo agent frontmatter
+#### 4. Model routing lives in repo agent frontmatter
 
 - `.claude/agents/Explore.md` overrides the built-in `Explore` agent. It uses `model: haiku`,
   the tools `Read, Grep, Glob, Bash`, and `omitClaudeMd: true`. Claude Code's
@@ -108,7 +129,7 @@ The maintainer chose **repo frontmatter over user scope** (`~/.claude/agents/`) 
 development machines and every clone get the same routing, with no step to sync. The accepted
 trade-off is that Codex and Kimi ignore both `.claude/agents/` and `model:`.
 
-## Consequences
+### Consequences
 
 **Easier**
 - A task pays for one quiet test run instead of several runs read back into context.
@@ -131,7 +152,7 @@ trade-off is that Codex and Kimi ignore both `.claude/agents/` and `model:`.
 - **No token saving is measured or claimed.** Proving one would need `/usage` comparisons across
   comparable sessions before and after. UNVERIFIED.
 
-## Alternatives Considered
+### Alternatives Considered
 
 - **User-scope agents (`~/.claude/agents/`).** They are not in a clone and not synced between
   the two machines, so routing would differ per box.
@@ -143,7 +164,7 @@ trade-off is that Codex and Kimi ignore both `.claude/agents/` and `model:`.
   past incidents. Moving it keeps the knowledge and changes only who loads it.
 - **Keeping the per-commit pre-commit run.** That is the repeated cost this ADR exists to remove.
 
-## Verification
+### Verification
 
 - `tests/regression/pre-commit-check.test.ts`: disposable-repo fixtures for each violation,
   including the untracked-file refusal, and passing runs that change the tree or stage changes.

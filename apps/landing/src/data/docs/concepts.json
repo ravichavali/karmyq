@@ -733,7 +733,7 @@
       "number": "094",
       "title": "ADR-094: Generalized Exemption Registries",
       "status": "implemented",
-      "description": "A gate that has no honest way to record a reviewed exception eventually becomes noise. The dependency-audit gate first exposed this problem when a high-severity image-size advisory had no published…",
+      "description": "An exemption is a written, time-limited permission to ship while a known problem is open. A registry is the file that lists them. We decided that one shared checker tests what registries have in…",
       "filename": "ADR-094-generalized-exemption-registries.md"
     },
     {
@@ -757,7 +757,7 @@
       "number": "097",
       "title": "ADR-097: Ecosystem Knowledge Registry",
       "status": "implemented",
-      "description": "Code in this repository has a mechanism for staying true: it evolves through commits, it is reviewed, and tests fail when it rots. Operational knowledge has none. Facts like \"git hooks install to…",
+      "description": "This record is for contributors who learn a lasting, practical fact about working on Karmyq and want the next person to have it.",
       "filename": "ADR-097-ecosystem-knowledge-registry.md"
     },
     {
@@ -813,7 +813,7 @@
       "number": "104",
       "title": "ADR-104: Agent Process Economy — Mechanical Checks Are Scripts, Judgment Runs Once per PR, and Context and Model Fit the Task",
       "status": "implemented",
-      "description": "Most of this repository's changes are written and reviewed by coding agents, so the cost of the process is mostly the cost of agent sessions. Three costs were paid repeatedly without buying any…",
+      "description": "This record is for contributors, people and coding agents, who check and review changes to Karmyq.",
       "filename": "ADR-104-agent-process-economy.md"
     },
     {
