@@ -1505,3 +1505,20 @@ Make it durable: a manifesto line plus an ADR (number maintainer-allocated), and
 Correction to the 2026-12-05 entry: libsignal's AGPL licence is not a blocker, because Karmyq is itself AGPL-3.0-or-later. The libsignal vs MLS choice comes down to fit (1:1 vs group), not licensing.
 
 ---
+
+## [2026-12-07] framing — Community-over-service: proposals to validate at sprint planning
+
+Future idea, not decided. Validate during sprint planning before changing any other document. Builds on the 2026-12-06 framing entry. The drafts below were briefly written as files, then reverted so that IDEAS.md is the only home.
+
+- **ADR (number maintainer-allocated):** "Ask 'Can the community own this?' before buying a service." Proposed decisions:
+  1. Every design spec answers: which part depends on a bought or trusted third party, and could the community own it?
+  2. Order of preference: the community owns and runs it; then an open, self-hostable option with a hosted default; then a third-party service behind a swappable interface.
+  3. Choosing a third-party service needs a written reason in the spec.
+  4. Members or communities hold cryptographic keys, never a service on their behalf.
+  5. A public list of known exceptions with reasons: APNs/FCM push, app stores, TLS certificate authorities.
+- **Manifesto (`/principles`, `principlesContent` in `apps/landing/src/lib/landingContent.ts`), two options:**
+  - A (keeps six principles): add to "Community sovereignty": "And before Karmyq rents a service, it asks whether the community could own it instead — so no middleman ever holds your trust for you."
+  - B (a seventh principle; intro changes to "seven"): "No trust middlemen. Before we buy a service, we ask: can the community do this itself? Your keys, your messages and your connections should not depend on a company staying kind, solvent or online. Where there is no way around one today — app stores, phone notifications — we name it openly."
+- **Sprint-planning skill:** add the question to Step 2's scoping questions, plus a mandatory "Third-Party Dependencies" section in the design spec template ("None" is a valid answer).
+
+---
