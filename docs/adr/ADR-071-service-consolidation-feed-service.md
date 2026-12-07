@@ -6,7 +6,7 @@
 
 ## In plain words
 
-We decided to remove the feed service, the separate program behind the feed, your list of requests and community activity. The request service, the program that handles help requests, now serves the feed. The record calls the feed service a pure read-and-view layer, with no background work of its own. Of its nine web addresses, five were in use, and they moved to the request service. The other four had no caller in the app and were removed. Karmyq went from 11 server programs to 10.
+We decided to remove the feed service, the separate program behind the feed, your list of requests and community activity. The request service, the program that handles help requests, now serves the feed. The record says the feed service was a pure read-and-view program, with no background work of its own. Of its nine web addresses, five were in use, and they moved to the request service. The other four had no caller in the app and were removed. Karmyq went from 11 server programs to 10.
 
 The ranked feed asks another service for paths, chains of people between members. It now passes on the caller's own proof of sign-in. The old shortcut of passing a user ID was not carried forward.
 
