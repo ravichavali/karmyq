@@ -94,21 +94,21 @@ Columns:
 | ADR-068 | 765 → 1074 | 291 | none missing | R10 (6c, opus): approved after 1 fix round. Codex B3b: 1 Minor + 1 deferred Minor fixed (9a295076) | b7582ef4, 78bf7769, 9a295076 |
 | ADR-079 | 1196 → 1456 | 264 | none missing | R10 (6c, opus): approved after 1 fix round | b7582ef4, 78bf7769 |
 | ADR-052 | 417 → 740 | 303 | none missing | R10 (6c, opus): approved after 1 fix round. Codex B3b: 4 deferred Minors fixed (9a295076) | b7582ef4, 78bf7769, 9a295076 |
-| ADR-028 | 758 → 1040 | 262 | none missing | R10: pending | 840ea732, 28e47bca, 6b0f7e91 |
-| ADR-029 | 1724 → 1983 | 293 | 6 missing (implementation › file changes › 1-6): the file-by-file change list, folded into one paragraph that keeps every behavior in it | R10: pending | 840ea732, 28e47bca, 6b0f7e91 |
-| ADR-089 | 1222 → 1492 | 250 | none missing | R10: pending | 840ea732, 28e47bca |
-| ADR-090 | 1364 → 1672 | 288 | none missing | R10: pending | 840ea732, 28e47bca, 6b0f7e91 |
-| ADR-009 | 314 → 619 | 291 | none missing | R10: pending | f165f938, 41b3134f |
-| ADR-030 | 2016 → 2058 | 299 | 4 missing (frontend implementation › user workflows › 1-4): the step-by-step workflows narrative, cut; each workflow's behavior and access rule survives in Pages, the Copy Configuration Modal and Access Control (Frontend) | R10: pending | f165f938, 41b3134f, e408441f |
-| ADR-071 | 387 → 668 | 261 | none missing | R10: pending | f165f938, 41b3134f, e408441f, 955fbafc |
-| ADR-080 | 208 → 488 | 260 | none missing | R10: pending | f165f938, 41b3134f |
-| ADR-087 | 622 → 933 | 291 | none missing | R10: pending | 960e0a29 |
-| ADR-091 | 1442 → 1755 | 294 | none missing | R10: pending | 960e0a29, d6e69dd8 |
-| ADR-092 | 2431 → 2742 | 291 | none missing | R10: pending | 960e0a29, d6e69dd8 |
-| ADR-093 | 707 → 1019 | 292 | none missing | R10: pending | 960e0a29, d6e69dd8 |
-| ADR-094 | 1148 → 1459 | 291 | none missing | R10: pending | b90056e1, 605779f8 |
-| ADR-097 | 1641 → 1958 | 297 | none missing | R10: pending | b90056e1, 605779f8 |
-| ADR-104 | 1622 → 1936 | 294 | none missing | R10: pending | b90056e1, 605779f8 |
+| ADR-028 | 758 → 1040 | 262 | none missing | R10 (7a, opus): approved after 2 fix rounds | 840ea732, 28e47bca, 6b0f7e91 |
+| ADR-029 | 1724 → 1983 | 293 | 6 missing (implementation › file changes › 1-6): the file-by-file change list, folded into one paragraph that keeps every behavior in it | R10 (7a, opus): approved after 2 fix rounds | 840ea732, 28e47bca, 6b0f7e91 |
+| ADR-089 | 1222 → 1492 | 250 | none missing | R10 (7a, opus): approved after 1 fix round | 840ea732, 28e47bca |
+| ADR-090 | 1364 → 1672 | 288 | none missing | R10 (7a, opus): approved after 2 fix rounds | 840ea732, 28e47bca, 6b0f7e91 |
+| ADR-009 | 314 → 619 | 291 | none missing | R10 (7b, opus): approved after 1 fix round | f165f938, 41b3134f |
+| ADR-030 | 2016 → 2058 | 299 | 4 missing (frontend implementation › user workflows › 1-4): the step-by-step workflows narrative, cut; each workflow's behavior and access rule survives in Pages, the Copy Configuration Modal and Access Control (Frontend) | R10 (7b, opus): approved after 2 fix rounds | f165f938, 41b3134f, e408441f |
+| ADR-071 | 387 → 668 | 261 | none missing | R10 (7b, opus): approved after 3 fix rounds | f165f938, 41b3134f, e408441f, 955fbafc |
+| ADR-080 | 208 → 488 | 260 | none missing | R10 (7b, opus): approved after 1 fix round | f165f938, 41b3134f |
+| ADR-087 | 622 → 933 | 291 | none missing | R10 (7c, opus): approved, no fixes | 960e0a29 |
+| ADR-091 | 1442 → 1755 | 294 | none missing | R10 (7c, opus): approved after 1 fix round | 960e0a29, d6e69dd8 |
+| ADR-092 | 2431 → 2742 | 291 | none missing | R10 (7c, opus): approved after 1 fix round | 960e0a29, d6e69dd8 |
+| ADR-093 | 707 → 1019 | 292 | none missing | R10 (7c, opus): approved after 1 fix round | 960e0a29, d6e69dd8 |
+| ADR-094 | 1148 → 1459 | 291 | none missing | R10 (7d, opus): approved after 1 fix round | b90056e1, 605779f8 |
+| ADR-097 | 1641 → 1958 | 297 | none missing | R10 (7d, opus): approved after 1 fix round | b90056e1, 605779f8 |
+| ADR-104 | 1622 → 1936 | 294 | none missing | R10 (7d, opus): approved after 1 fix round | b90056e1, 605779f8 |
 
 Notes:
 
@@ -658,7 +658,8 @@ Notes:
   ADR-091:72 (root `tests/tdd/` never promoted) changes nothing: ADR-029 never says the root tier is promoted, so not
   named. ADR-104 and ADR-107 list it as related only. Status mismatch: Status line says Implemented,
   `docs/adr/README.md:79` says Accepted (not fixed). Fix round 1 (28e47bca) stated ADR-088's change at full
-  width (two open gaps) and restored the emergency exception. Gate 290, wc 293; readability clean.
+  width (two open gaps) and restored the emergency exception. Fix round 2 (6b0f7e91) widened "edited tests" to
+  "changed tests" (rule 38; ADR-088 says "edited or deleted"). Gate 290, wc 293; readability clean.
 - PR B Task 7 (B4a), group 7a: ADR-089 (Implemented; contributor-facing plain words). Trim: headings only
   (the two Implementation bullets were reworded in the first commit, dropping the gate's roster check; restored
   verbatim in fix round 1, 28e47bca);

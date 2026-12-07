@@ -1589,4 +1589,34 @@ Batch B3b (checked against the files, 2026-12-05):
 - **ADR-041's plain words omit ADR-095's current-member condition** (a provider must be a current member to appear in
   a community's list). Not a contradiction; add it when ADR-041 is next touched.
 
+Batch B4a (checked against the files, 2026-12-07):
+
+- **ADR-055 contradicts itself on settings in a young community.** `ADR-055:100` gives founders "full governance
+  rights until the community's trust graph matures"; `:110` makes config read-only in that same constrained stage.
+  ADR-030's plain words state both sides, attributed. Settle which one holds by amendment.
+- **ADR-037 and ADR-043 disagree on the trust-weight defaults.** `ADR-037:154,160` say "Default: 0.5" for each
+  weight (its example configs at `:156` use 0.6); the later `ADR-043:51` says "Default: 60% depth, 40% breadth".
+  ADR-030's plain words name ADR-037 only for dropping the add-up-to-1 rule.
+- **ADR-030's Status is Accepted, but its text describes a built UI.** Its own Frontend Implementation section and
+  `ADR-031:52` ("Full CRUD + templates + public browsing") describe shipped pages, and its Neutral consequence "No UI
+  Yet" contradicts that section (kept verbatim). `docs/adr/README.md:90` agrees with the Status line.
+- **ADR-009's Status is Accepted** (and `docs/adr/README.md:68`), while
+  `docs/archive/testing/PHASE_2_RESULTS.md:15,164` calls it implemented. The plain words follow the Status line.
+- **`docs/adr/README.md:79` lists ADR-029 as Accepted**; the record's Status says Implemented.
+- **ADR-088:39-40 says root `package.json` runs the TDD promoter as `posttest`** (so does `tests/claude.md`), but npm
+  skips pre- and post-scripts when `ignore-scripts` is set (ADR-061's `.npmrc`). ADR-029's plain words keep the
+  record's own "must be run manually" (`ADR-029:248`). Correct ADR-088 by amendment, or wire the promoter where it
+  runs.
+- **ADR-059:65 keeps the ts-jest 29.4.6 pin with a cause ADR-089 found to be a mis-diagnosis.** ADR-089 unpinned
+  ts-jest (`ADR-089:125`) and does not cite ADR-059.
+- **ADR-028's Dockerfile samples still say `node:18-alpine`.** `ADR-090:162-165` leaves superseding that template
+  "to whoever next touches ADR-028"; a trim may not change it (ruling R-29), so it takes an amendment.
+- **ADR-029's `CLAUDE.md` GitHub link is dead** and stays in the known-dead-links fixture (ruling R-30).
+- **ADR-013's plain words say ADR-028 "makes"** (present tense) while ADR-028 is Accepted. Not a contradiction of
+  ADR-028's own "would"; align the tense when ADR-013 is next touched.
+- **`docs/ARCHITECTURE.md:32` says "9 independent backend services"**; ADR-071, ADR-080 and `claude.md` say 10.
+- **ADR-087 never states that data a migration inserts misses a fresh install unless it is also in the seed file**
+  (its schema-only dump plus the applied-migrations backfill). ADR-099 handles this for its own vocabulary
+  (`ADR-099:51-52,110`). Record the consequence in ADR-087 by amendment if wanted.
+
 ---
