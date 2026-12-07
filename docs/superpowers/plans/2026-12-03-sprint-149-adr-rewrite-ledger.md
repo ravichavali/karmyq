@@ -99,8 +99,8 @@ Columns:
 | ADR-089 | 1222 → 1492 | 250 | none missing | R10: pending | 840ea732, 28e47bca |
 | ADR-090 | 1364 → 1672 | 288 | none missing | R10: pending | 840ea732, 28e47bca, 6b0f7e91 |
 | ADR-009 | 314 → 619 | 291 | none missing | R10: pending | f165f938, 41b3134f |
-| ADR-030 | 2016 → 2055 | 296 | 4 missing (frontend implementation › user workflows › 1-4): the step-by-step workflows narrative, cut; each workflow's behavior and access rule survives in Pages, the Copy Configuration Modal and Access Control (Frontend) | R10: pending | f165f938, 41b3134f |
-| ADR-071 | 387 → 670 | 263 | none missing | R10: pending | f165f938, 41b3134f |
+| ADR-030 | 2016 → 2058 | 299 | 4 missing (frontend implementation › user workflows › 1-4): the step-by-step workflows narrative, cut; each workflow's behavior and access rule survives in Pages, the Copy Configuration Modal and Access Control (Frontend) | R10: pending | f165f938, 41b3134f, e408441f |
+| ADR-071 | 387 → 667 | 260 | none missing | R10: pending | f165f938, 41b3134f, e408441f |
 | ADR-080 | 208 → 488 | 260 | none missing | R10: pending | f165f938, 41b3134f |
 
 Notes:
@@ -714,7 +714,10 @@ Notes:
   communities and community-owned kinds are "a separate, later feature" (`ADR-105:91-92`); the ADR-096 clause says
   it changes nothing and names the pool-size setting (`ADR-096:223`). ADR-047's three-cycle detail was dropped from
   the plain words to stay inside the cap (ADR-047's own plain words keep it; ruling R-33), and five wordings were
-  shortened without changing a claim. Gate 292, wc 296; readability clean.
+  shortened without changing a claim. Fix round 2 (e408441f): the ADR-047 detail was restored inline (the step
+  limit adjusts only "after three consecutive agreeing rounds", `ADR-047:42,53`; addendum rule 29 never cuts such
+  a qualifier), paid for by two one-word trims ("picks from it", "founders lose special rights"). Gate 295, wc 299;
+  readability clean.
 - PR B Task 7 (B4a), group 7b: ADR-071 (Implemented). No trim: headings demoted only; context, both endpoint lists,
   decision (router order, middleware shape, auth forwarding), every consequence, both alternatives and all three
   follow-ups verbatim. Plain words name ADR-080 (settled the geocoding follow-up, as the record's own follow-up line
@@ -722,7 +725,10 @@ Notes:
   ADR-101 and ADR-102 have no feed-service wording. ADR-004, ADR-022, ADR-031 and ADR-066 describe the move but are
   dated earlier, so they are not named. Fix round 1 (41b3134f): the feed service "only showed data, with no lasting
   writes" (`ADR-071:25`), not "only read data"; the featured stories are ones "the record left unread"
-  (`ADR-071:61`), not present tense; "backend services" became the plainer "server programs". Gate 264, wc 263;
+  (`ADR-071:61`), not present tense; "backend services" became the plainer "server programs". Fix round 2
+  (e408441f): "with no lasting writes" still overstated, since the record keeps live `PUT /feed/preferences` and
+  `POST /feed/dismiss/:itemId` routes and active tables (`ADR-071:31-32,60`); the plain words now use the record's
+  own label from `ADR-071:25`, "a pure read-and-view layer, with no background work of its own". Gate 261, wc 260;
   readability clean.
 - PR B Task 7 (B4a), group 7b: ADR-080 (Implemented). No trim: headings demoted only; context, decision, every
   consequence and both alternatives verbatim. Plain words name ADR-098 (Proposed: would make the service's own
