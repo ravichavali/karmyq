@@ -114,10 +114,10 @@ Columns:
 | ADR-012 | 318 → 631 | 293 | none missing | R10: pending | 73f60a4e, 559db83c |
 | ADR-015 | 564 → 883 | 299 | none missing | R10: pending | 9d548d66, 559db83c |
 | ADR-049 | 227 → 534 | 287 | none missing | R10: pending | 9d548d66, 559db83c |
-| ADR-014 | 451 → 766 | 295 | none missing | R10: pending | 362f8e08 |
-| ADR-024 | 2067 → 2372 | 287 | none missing | R10: pending | 362f8e08 |
-| ADR-023 | 1754 → 2068 | 294 | none missing | R10: pending | 362f8e08 |
-| ADR-027 | 982 → 1290 | 288 | none missing | R10: pending | 362f8e08 |
+| ADR-014 | 451 → 769 | 298 | none missing | R10: pending | 362f8e08, 846a4413 |
+| ADR-024 | 2067 → 2382 | 297 | none missing | R10: pending | 362f8e08, 846a4413 |
+| ADR-023 | 1754 → 2066 | 292 | none missing | R10: pending | 362f8e08, 846a4413 |
+| ADR-027 | 982 → 1298 | 296 | none missing | R10: pending | 362f8e08, 846a4413 |
 
 Notes:
 
@@ -990,14 +990,19 @@ Notes:
   `ADR-029:15,85,90`; it never mentions end-to-end tests, Playwright or Maestro, confirmed by search) and ADR-104
   (Implemented, 2026-11-11: one routine check script, run once before the final commit of a task or pull request,
   `ADR-104:17,60`, in ADR-104's plain-words terms; it never names `test-all` or this record, so the plain words say it
-  does not mention this record's scripts or rule and claim no change to `ADR-014:118`). The closing line says "no
-  other later record on these subjects", not "that changes it". Checked, not named: ADR-088 (lists this record as
-  related, `ADR-088:8,216`; amends ADR-029's cache, promotion and coverage mechanisms and changes nothing this record
+  does not mention this record's scripts or rule and claim no change to `ADR-014:118`). Checked, not named: ADR-088
+  (lists this record as related, `ADR-088:8,216`; amends ADR-029's cache, promotion and coverage mechanisms and changes nothing this record
   states), ADR-061 (`:31`, the end-to-end workflow's install made deterministic; levels unchanged), ADR-090 (`:47`,
   the end-to-end workflow's Node pin), ADR-105 (`:117`, an end-to-end spec not run in automatic checks). Subject
   search (`e2e`, `playwright`, `maestro`, `end-to-end`, `test-all`, `test-local`, `test:watch`, `before commit`,
   `full suite`, `integration test`, `tests/integration`) found nothing else. Status agrees with
-  `docs/adr/README.md:73`. Gate 290, wc 295; readability clean.
+  `docs/adr/README.md:73`. Gate 290, wc 295; readability clean. Fix round 1 (846a4413): the closing line "We found no
+  other later record on these subjects" was disproved (ADR-088 lists this record as related; ADR-061 and ADR-090 cover
+  the end-to-end workflow) and is now "We found no later record besides ADR-029 that changes it" (rules 17, 28,
+  Important). "Each has its own folder, not beside the code" was wider than ADR-029 (`ADR-029:48`, every service and
+  app; ADR-089 keeps a shared-package test beside the code, `ADR-089:79-81`) and now begins "In every service and
+  app" (Important); "that is, save a change" became "(save a change)" for room. "through its web interface" became
+  "send web requests to each service" (Minor). Gate 293, wc 298; readability clean.
 - PR B Task 8 (B4b), group 8b: ADR-024 (Implemented, amended Sprint 117; written for demo visitors and the people
   who run the servers). The header blockquote stays above the plain words (ruling R-22). No trim: headings demoted,
   and the two `---` rules around the in-body Status section's "Last Updated" lines dropped (formatting only; every
@@ -1020,18 +1025,24 @@ Notes:
   worded "explicitly" because the positive filter already excluded them), ADR-099 (Implemented, 2026-10-01: "Curated
   demo resets preserve the vocabulary", `ADR-099:53`; the skill vocabulary is not among the amendment's
   migration/schema/UI-catalog rows or `federation.local_instance`, `ADR-024:506`, so the lead's question is settled as
-  a widening and the plain words say the short list omits it) and ADR-103 (Proposed, 2026-11-10: "would" switch off
+  a widening and the plain words say the short list omits it), ADR-103 (Proposed, 2026-11-10: "would" switch off
   simulated nominations and the votes that confirm them with a weight of zero, `ADR-103:85`, in its plain words'
-  terms, `:18`). Checked, not named (uses or facts, no change to what ADR-024 states): ADR-105 (the reset clears every
+  terms, `:18`) and, from fix round 1, ADR-055 (Implemented; its later Sprint 142 amendment, marked deployed
+  2026-11-15, `ADR-055:8`, records that simulated nomination and ratification "remains disabled", `:28,51`).
+  Checked, not named (uses or facts, no change to what ADR-024 states): ADR-105 (the reset clears every
   platform-admin grant, `ADR-105:101-105`; the first grant must not be a simulation persona, `:55`), ADR-093
   (`:89`, reset policy names the twelve federation tables), ADR-106 (`:75`, the reset is one transaction), ADR-098
-  (Proposed; the demo runs with rate limiting off, `:222-225`; the plain words make no rate-limit claim), ADR-055
-  (Sprint 142 amendment, `:51`: simulated nomination and ratification "remains disabled"; consistent with ADR-103's
-  line), ADR-042 (`:123`, the simulation submits provider reviews; an added workflow), ADR-084 (Accepted, 2026-06-30,
-  `:87,129`: demo rehearsal uses the baseline), ADR-092 (`:269`, runtime checks it left unverified), ADR-095
-  (`:67`), ADR-099 (`:137`, the deletion script), ADR-060 (`:53`), ADR-067 (`:48`). Subject search (`simulat`,
-  `synthetic user`, `sim user`, `actor pool`, `curated`, `reset`) found nothing else. Gate 284, wc 287; readability
-  clean.
+  (Proposed; the demo runs with rate limiting off, `:222-225`; the plain words make no rate-limit claim), ADR-042
+  (`:123`, the simulation submits provider reviews; an added workflow), ADR-084 (Accepted, 2026-06-30, `:87,129`:
+  demo rehearsal uses the baseline), ADR-092 (`:269`, runtime checks it left unverified), ADR-095 (`:67`), ADR-099
+  (`:137`, the deletion script), ADR-060 (`:53`), ADR-067 (`:48`). Subject search (`simulat`, `synthetic user`,
+  `sim user`, `actor pool`, `curated`, `reset`) found nothing else. Gate 284, wc 287; readability clean. Fix round 1
+  (846a4413): ADR-055's later Sprint 142 amendment, which records that simulated nominations and votes remain
+  disabled, was missed; a new list line now names it ("marked deployed, records that both remain disabled";
+  Important). The undefined "with a weight of zero" was dropped from the ADR-103 line (rules 12, 40; Important).
+  "fixed starting point" became "repeatable starting point" (the dates move with the reset, `ADR-024:496-498`), and
+  the ADR-099 line now says "the list of recognized skills, which this record's short list does not name" instead of
+  "its list … omits" (Minors). Gate 294, wc 297; readability clean.
 - PR B Task 8 (B4b), group 8b: ADR-023 (Accepted; written for the people who deploy and run Karmyq's servers;
   members see no change). No trim: headings demoted only; the four current-situation items with their names, paths,
   the deleted credentials file and compose variations, the problems, the requirements, all six numbered decisions
@@ -1051,6 +1062,12 @@ Notes:
   `karmyq_prod`, `karmyq_dev`, `karmyq_staging`, `docs/environments`, `RUNBOOK`, `ecosystem.config`, `.env.demo`,
   `git clean`, `symlink`, `vault`, `swarm`) found nothing else. Consistent with ADR-013's plain words ("lists it as
   related and does not change it"). Status agrees with `docs/adr/README.md:75`. Gate 289, wc 294; readability clean.
+  Fix round 1 (846a4413): "members see no change from this record" contradicted the record's brief outage for the
+  database rename and folder move (`ADR-023:237,338`) and was present tense for an Accepted record; the line now
+  states the outage first, attributed, and says "members would see no other change", and the costs sentence keeps
+  "a cost: updating every script and document that uses old paths" (rules 11, 16; Important). "on its server" was
+  dropped from decision 2, since the record allows several environments on one machine (`ADR-023:99`; Minor). Gate
+  287, wc 292; readability clean.
 - PR B Task 8 (B4b), group 8b: ADR-027 (Accepted; written for contributors who build images; members see no
   change). No trim: headings demoted only; the size table (every service, the total and the 66% reduction), the four
   root causes with sizes, the optimization sample and savings, the decision, the four reasons with their numbers, the
@@ -1066,4 +1083,6 @@ Notes:
   mentions this record or image sizes) and ADR-090 (Implemented, 2026-08-05: Node 24 for every image, `:13`, in its
   plain-words terms; ADR-027's Node 18 samples left as written, `:162-165`; no size work). Subject search (`image
   size`, `optimi`, `multi-stage`, `docker image`, `registry`, `ghcr`, `omit=dev`, `--only=production`, `build tools`)
-  found nothing else. Status agrees with `docs/adr/README.md:77`. Gate 286, wc 288; readability clean.
+  found nothing else. Status agrees with `docs/adr/README.md:77`. Gate 286, wc 288; readability clean. Fix round 1
+  (846a4413): the ADR-028 line now says what ADR-028 would change, "It would make the kind of build this record put
+  off, without mentioning this record or sizes" (rule 17; Minor). Gate 294, wc 296; readability clean.
