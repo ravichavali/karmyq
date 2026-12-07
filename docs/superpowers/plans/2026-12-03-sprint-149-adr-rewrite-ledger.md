@@ -100,7 +100,7 @@ Columns:
 | ADR-090 | 1364 → 1672 | 288 | none missing | R10: pending | 840ea732, 28e47bca, 6b0f7e91 |
 | ADR-009 | 314 → 619 | 291 | none missing | R10: pending | f165f938, 41b3134f |
 | ADR-030 | 2016 → 2058 | 299 | 4 missing (frontend implementation › user workflows › 1-4): the step-by-step workflows narrative, cut; each workflow's behavior and access rule survives in Pages, the Copy Configuration Modal and Access Control (Frontend) | R10: pending | f165f938, 41b3134f, e408441f |
-| ADR-071 | 387 → 667 | 260 | none missing | R10: pending | f165f938, 41b3134f, e408441f |
+| ADR-071 | 387 → 668 | 261 | none missing | R10: pending | f165f938, 41b3134f, e408441f, 955fbafc |
 | ADR-080 | 208 → 488 | 260 | none missing | R10: pending | f165f938, 41b3134f |
 
 Notes:
@@ -728,8 +728,9 @@ Notes:
   (`ADR-071:61`), not present tense; "backend services" became the plainer "server programs". Fix round 2
   (e408441f): "with no lasting writes" still overstated, since the record keeps live `PUT /feed/preferences` and
   `POST /feed/dismiss/:itemId` routes and active tables (`ADR-071:31-32,60`); the plain words now use the record's
-  own label from `ADR-071:25`, "a pure read-and-view layer, with no background work of its own". Gate 261, wc 260;
-  readability clean.
+  own label from `ADR-071:25`, "a pure read-and-view layer, with no background work of its own". Fix round 3
+  (955fbafc): "layer" → "program" (rule 40); "calls" → "says" since the noun is no longer the record's word.
+  Gate 262, wc 261; readability clean.
 - PR B Task 7 (B4a), group 7b: ADR-080 (Implemented). No trim: headings demoted only; context, decision, every
   consequence and both alternatives verbatim. Plain words name ADR-098 (Proposed: would make the service's own
   incoming-request limiters key on the real caller, `ADR-098:92,112-118`; it never mentions outbound throttling or
