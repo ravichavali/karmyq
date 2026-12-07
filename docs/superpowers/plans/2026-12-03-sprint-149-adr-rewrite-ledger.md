@@ -109,6 +109,11 @@ Columns:
 | ADR-094 | 1148 → 1459 | 291 | none missing | R10 (7d, opus): approved after 1 fix round | b90056e1, 605779f8 |
 | ADR-097 | 1641 → 1958 | 297 | none missing | R10 (7d, opus): approved after 1 fix round | b90056e1, 605779f8 |
 | ADR-104 | 1622 → 1936 | 294 | none missing | R10 (7d, opus): approved after 1 fix round | b90056e1, 605779f8 |
+| ADR-001 | 598 → 898 | 280 | none missing | R10: pending | 73f60a4e |
+| ADR-002 | 804 → 1117 | 293 | none missing | R10: pending | 73f60a4e |
+| ADR-012 | 318 → 626 | 288 | none missing | R10: pending | 73f60a4e |
+| ADR-015 | 564 → 879 | 295 | none missing | R10: pending | 9d548d66 |
+| ADR-049 | 227 → 534 | 287 | none missing | R10: pending | 9d548d66 |
 
 Notes:
 
@@ -884,3 +889,75 @@ Notes:
     - readability: clean;
     - format gate + doc-links: 154 passed; drift + trim-audit + license gate: 98 passed;
     - concept JSON regenerated (`adr-030-community-configuration-system.json` only; `build.json` restored).
+- PR B Task 8 (B4b), group 8a: ADR-001 (Accepted; plain words use Accepted wording throughout; written for
+  members who type a place into a request). No trim: headings demoted only. The context (the earlier `@` trigger and
+  its four problems), the decision's three patterns and four implementation bullets, every consequence, all three
+  alternatives with Pros, Cons and reasons, Files Affected, the detected regex patterns, the position-tracking note
+  and References are verbatim. Plain words name ADR-080 (Implemented: kept the geocoding service, in ADR-080's own
+  definition; it is about the lookup and leaves the parsing alone, `ADR-080:32-35`). ADR-002 has the same date, so it
+  is not a later record. Checked, not named: ADR-032 (Accepted; its Phase 3, marked TODO, plans a mobile
+  `LocationField` with geocoding, `ADR-032:313-320`; a plan for mobile forms that leaves typed-text parsing alone),
+  ADR-005 and ADR-007 (same date), ADR-033 (Proposed; ride "Plan Route" link, not place entry), ADR-067 (payload
+  labels, not typing). Subject search (`requestParser`, `natural language`, `LocationPicker`, `@ trigger`,
+  `@ symbol`, `autocomplete`, `location`, `venue`, `address`) found no record that changes how a member types a
+  place. Status agrees with `docs/adr/README.md:61`. Gate 281, wc 280; readability clean.
+- PR B Task 8 (B4b), group 8a: ADR-002 (Accepted; plain words use Accepted wording throughout; written for members
+  who type a place into a request). No trim: headings demoted only. The five requirements, the Nominatim
+  constraints, all four tiers with timings, roles, files and the seed size, the cache flow diagram, every
+  consequence (including "90%+ cache hit rate", "Currently no expiration (simple but may need TTL)" and the ~50MB
+  note), all four alternatives with Pros, Cons and reasons, Files Affected, the seed data, the hit-rate metrics, the
+  five-line `geocoding_cache` SQL and References are verbatim. **Title/decision mismatch (not fixed):** the title
+  says "3-Tier"; the decision says "a 4-tier caching architecture" (`ADR-002:53`) and lists four
+  tiers. The plain words describe the four tiers, attributed, and say the title says three. Plain words name ADR-080
+  (Implemented: kept the geocoding service with three jobs, shared cache, centralized outbound throttling and
+  Nominatim application identification; the frontend stays local-cache-first and uses the backend cache before any
+  direct fallback, `ADR-080:32-35`). They say ADR-002 names only the cache and that ADR-080 keeps the order of
+  checks. ADR-080 says the service "continues to own" those jobs (`ADR-080:33`), so the plain words say "kept", not
+  "added". Checked, not named: ADR-071 (had listed the service for removal; removed nothing here), ADR-098
+  (Proposed; incoming-request limiter keys, not this record's subject), ADR-004 (same date), ADR-027, ADR-028,
+  ADR-052 and ADR-088 (images, builds, helmet, tests). Subject search (`IndexedDB`, `localStorage`,
+  `geocoding_cache`, `geocodingCache`, `cache hit`, `3009`, `TTL`, `expir`, `seed`, `geocod`, `nominatim`) found no
+  record that sets an expiry or changes the seed data or the tiers. Status agrees with `docs/adr/README.md:62`.
+  Gate 290, wc 293; readability clean.
+- PR B Task 8 (B4b), group 8a: ADR-012 (Accepted; plain words use Accepted wording throughout; written for members
+  who chat or get notifications). No trim: headings demoted only. Both code samples (including the SSE route that
+  takes the user ID from the address), every consequence, all three alternatives with their reasons and the
+  References are verbatim. Plain words describe WebSocket as a two-way live connection and Server-Sent Events as a
+  one-way stream of updates from the server, and name ADR-064 (Implemented: the notification stream once trusted a
+  `userId` path/query value; Sprint 81 closed that by verifying the token and rejecting any request whose token
+  identity does not match, `ADR-064:33-37`; it changes how the stream decides who is listening and leaves the
+  WebSocket/SSE split alone). They note that the record's own sample still shows the user ID in the address.
+  Checked, not named: ADR-099 (dedupes stored notifications and stream emissions, `ADR-099:172,224`: a use, not a
+  change), ADR-101 (per-consumer event queues; server-side routing, not the client transport), ADR-069 (forgets
+  message text, not the transport), ADR-090 (messaging's `redis` bump), ADR-031 (a rejected WebSocket alternative),
+  ADR-033 (Proposed; cites ADR-012 as related, `ADR-033:144`), ADR-004 and ADR-008 (same date). Subject search
+  (`socket.io`, `websocket`, `SSE`, `EventSource`, `server-sent`, `event-stream`, `long poll`, `real-time`,
+  `messaging service`, `notification service`, `chat`, `conversation`) found no record that moves chat or
+  notifications off WebSocket or SSE or moves either service. Status agrees with `docs/adr/README.md:70`. Gate 289,
+  wc 288; readability clean.
+- PR B Task 8 (B4b), group 8a: ADR-015 (Implemented; written for the people who run Karmyq's servers). No trim:
+  headings demoted only. The architecture diagram stays: the component list carries every port and the Promtail and
+  Prometheus arrows, but Grafana's reads from Loki and Prometheus appear only in the diagram. The context, the four
+  components with roles, ports and query languages, both instrumentation samples, the access URLs, every
+  consequence, all three alternatives with their reasons, the References and the Sprint 139 amendment (every
+  clause) are verbatim. Plain words attribute the amendment ("An amendment dated 2026-11-09 records … It decided …",
+  rule 20) and name ADR-049 (Implemented, 2026-04-06: adds the error label, a request ID on every reply, a
+  five-panel error dashboard and the web app's reference number; changes none of the four tools, `ADR-049:38-50`).
+  The plain words state no service count, so ADR-071 (feed-service no longer monitored, `ADR-071:63`) is not named.
+  Checked, not named: ADR-060 and ADR-061 (the shared logger's CR/LF sanitizing is a deferred backlog item,
+  `ADR-061:105`), ADR-024 (the simulation's own logs and metrics), ADR-004 (same date). Subject search (`grafana`,
+  `loki`, `prometheus`, `promtail`, `LOG_LEVEL`, `observab`, `/metrics`, `prom-client`, `logger`, `log level`,
+  `debug`) found no record that replaces or drops a component or changes the logger's levels. Status agrees with
+  `docs/adr/README.md:74`. Gate 290, wc 295; readability clean.
+- PR B Task 8 (B4b), group 8a: ADR-049 (Implemented; written for the people who run Karmyq's servers and for members
+  who see an error). No trim: headings demoted only; context, all four numbered decisions and every consequence
+  verbatim. Plain words list the four decisions by number (the two labels and the 4xx/5xx tie from the context, the
+  request ID on every reply, the five panels, the reference number on system errors), credit ADR-015 as the record
+  it builds on (earlier, not a later change), and name ADR-074 (Accepted, 2026-06-11: decides the error body, which
+  may carry the request ID, `ADR-074:63`; lists ADR-049 as related, `:117`; changes none of the four decisions). Its
+  wording matches ADR-074's plain words ("request ID"). Checked, not named: ADR-006 (same date as ADR-015, earlier;
+  `requestId` in response meta), ADR-032 (error-rate metrics for its own schema service), ADR-015's 2026-11-09
+  amendment (later, but about successful-query logs; a failing query still rejects with its original error).
+  Subject search (`error_type`, `X-Request-Id`, `requestId`, `request logging`, `ErrorBoundary`, `refId`,
+  `dashboard`, `4xx`, `5xx`, `status code`) found no record that changes the label, the header, the dashboard or
+  the error boundary. Status agrees with `docs/adr/README.md:109`. Gate 285, wc 287; readability clean.
