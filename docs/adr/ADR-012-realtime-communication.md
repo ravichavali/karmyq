@@ -5,7 +5,23 @@
 **Deciders**: Development Team
 **Related**: services/messaging-service, services/notification-service
 
-## Context
+## In plain words
+
+The record decided how live updates would reach you, in two kinds. Chat goes both ways: you send messages and receive them as they arrive. Notifications go one way: our servers tell you that something happened.
+
+So the record chose a different tool for each. Chat would use WebSocket, a two-way live connection between your app and our servers. It would run through Socket.IO, a ready-made code library for such connections, in the messaging service, one of our server programs. Notifications would use Server-Sent Events, a one-way stream of updates from the server, in the notification service.
+
+Why it matters: the record says each tool fits its job. It calls the one-way stream simpler: browsers support it without an extra library, and it reconnects on its own. It also says the stream saves battery, compared with asking the server again and again. The costs it names include running two technologies, handling dropped connections, and no notification stream in the old Internet Explorer browser.
+
+What it means for you: if you are a member, under this decision your chat messages and notifications would reach you as they happen.
+
+Does it still hold? The record is marked Accepted: decided, not marked as in place. [ADR-064](ADR-064-authorize-from-authenticated-identity.md), Implemented, records that the notification stream once trusted a user ID in its web address. A later work cycle, Sprint 81, closed that. The stream checks your sign-in token, the proof that you signed in. It rejects any request whose token identity does not match. That changes how the stream decides who is listening, and leaves the split between chat and notifications alone. The record's own code example still shows the user ID in the address. We found no other later record that changes it.
+
+## For builders
+
+> Trimmed in Sprint 149 for readability. Full earlier text: [ADR-012 at f32086f3](https://github.com/ravichavali/karmyq/blob/f32086f356330aef0b47aa94174efcb13e92f227/docs/adr/ADR-012-realtime-communication.md)
+
+### Context
 
 The application needs two types of real-time communication:
 1. **Chat/Messaging** - Bidirectional, interactive conversations
@@ -13,11 +29,11 @@ The application needs two types of real-time communication:
 
 We needed to choose the right technology for each use case.
 
-## Decision
+### Decision
 
 **Hybrid approach: WebSocket for chat, Server-Sent Events (SSE) for notifications.**
 
-### WebSocket for Messaging (Socket.IO)
+#### WebSocket for Messaging (Socket.IO)
 
 **Service**: Messaging Service (Port 3006)
 
@@ -42,7 +58,7 @@ socket.on('new_message', (message) => {
 });
 ```
 
-### SSE for Notifications
+#### SSE for Notifications
 
 **Service**: Notification Service (Port 3005)
 
@@ -69,9 +85,9 @@ eventSource.onmessage = (event) => {
 };
 ```
 
-## Consequences
+### Consequences
 
-### Positive
+#### Positive
 
 - **Right Tool for Job**: WebSocket bidirectional, SSE unidirectional
 - **SSE Simpler**: Native browser API, auto-reconnect, no library needed
@@ -79,28 +95,28 @@ eventSource.onmessage = (event) => {
 - **Separate Scaling**: Scale chat and notifications independently
 - **Battery Efficient**: SSE more efficient than polling
 
-### Negative
+#### Negative
 
 - **Two Technologies**: More complexity than single solution
 - **IE Compatibility**: No SSE support (but who uses IE?)
 - **Connection Management**: Must handle disconnects, reconnects
 - **Load Balancing**: Sticky sessions needed for WebSocket
 
-## Alternatives Considered
+### Alternatives Considered
 
-### Alternative 1: WebSocket for Everything
+#### Alternative 1: WebSocket for Everything
 
 - **Why rejected**: Overkill for unidirectional notifications
 
-### Alternative 2: Long Polling
+#### Alternative 2: Long Polling
 
 - **Why rejected**: Inefficient, high latency, server load
 
-### Alternative 3: GraphQL Subscriptions
+#### Alternative 3: GraphQL Subscriptions
 
 - **Why rejected**: Requires GraphQL infrastructure, overcomplicated
 
-## References
+### References
 
 - Messaging service: `services/messaging-service/src/index.ts`
 - Notification service: `services/notification-service/src/routes/notifications.ts`

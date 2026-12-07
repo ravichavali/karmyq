@@ -5,7 +5,7 @@
       "number": "001",
       "title": "ADR-001: Natural Language Parsing for Location Input",
       "status": "accepted",
-      "description": "Users need to input location information when creating ride requests and event requests. We needed to decide how users would specify locations (origin/destination for rides, venue for events).",
+      "description": "The record decided how you would name a place when you create a ride or event request. At first, you had to type an at sign (@) to see suggested places. The record says people do not type that…",
       "filename": "ADR-001-natural-language-location-parsing.md"
     },
     {
@@ -13,7 +13,7 @@
       "number": "002",
       "title": "ADR-002: 3-Tier Geocoding Cache Architecture",
       "status": "accepted",
-      "description": "The application requires geocoding (converting addresses to GPS coordinates) for location-based features like ride requests and event planning. We needed to decide how to handle geocoding…",
+      "description": "The record decided how Karmyq would quickly find a place on the map when you type an address into a request. It relies on Nominatim, a public address lookup service. The record says Nominatim is…",
       "filename": "ADR-002-geocoding-cache-architecture.md"
     },
     {
@@ -93,7 +93,7 @@
       "number": "012",
       "title": "ADR-012: Real-Time Communication Stack (WebSocket + SSE)",
       "status": "accepted",
-      "description": "The application needs two types of real-time communication: 1. Chat/Messaging - Bidirectional, interactive conversations 2. Notifications - Unidirectional, push updates to clients",
+      "description": "The record decided how live updates would reach you, in two kinds. Chat goes both ways: you send messages and receive them as they arrive. Notifications go one way: our servers tell you that…",
       "filename": "ADR-012-realtime-communication.md"
     },
     {
