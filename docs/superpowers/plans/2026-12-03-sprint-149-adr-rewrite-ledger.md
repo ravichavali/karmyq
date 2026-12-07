@@ -103,9 +103,9 @@ Columns:
 | ADR-071 | 387 → 668 | 261 | none missing | R10: pending | f165f938, 41b3134f, e408441f, 955fbafc |
 | ADR-080 | 208 → 488 | 260 | none missing | R10: pending | f165f938, 41b3134f |
 | ADR-087 | 622 → 933 | 291 | none missing | R10: pending | 960e0a29 |
-| ADR-091 | 1442 → 1755 | 294 | none missing | R10: pending | 960e0a29 |
-| ADR-092 | 2431 → 2740 | 289 | none missing | R10: pending | 960e0a29 |
-| ADR-093 | 707 → 1016 | 289 | none missing | R10: pending | 960e0a29 |
+| ADR-091 | 1442 → 1755 | 294 | none missing | R10: pending | 960e0a29, d6e69dd8 |
+| ADR-092 | 2431 → 2742 | 291 | none missing | R10: pending | 960e0a29, d6e69dd8 |
+| ADR-093 | 707 → 1019 | 292 | none missing | R10: pending | 960e0a29, d6e69dd8 |
 
 Notes:
 
@@ -763,7 +763,9 @@ Notes:
   non-author review or review rounds, and none of its moved CLAUDE.md sections, `ADR-104:72-77`, is Discipline 5 or
   Session Workflow) and say no other later record changes the rules (ADR-092, ADR-094, ADR-096, ADR-098 and ADR-101
   apply rule 2 without changing it). Status agrees with `docs/adr/README.md:150`. Gate 290, wc 294; readability
-  clean.
+  clean. Fix round 1 (d6e69dd8): "six package upgrades" / "In one upgrade" became "six package-upgrade changes" /
+  "In one change", since the record counts six pull requests, some covering several packages plus the Node floor
+  (`ADR-091:34`). Gate 290, wc 294; readability clean.
 - PR B Task 7 (B4a), group 7c: ADR-092 (Implemented). No trim: headings demoted only; F1 and its notes, 2.1/2.2/2.3
   with every claim row, F2/F3, the provenance section (identity table untouched; attestation and conclusion kept),
   Observables, the Decision table (D7-D11, D13; no D12), "Why AGPL and not MIT", the durable-output section, every
@@ -778,7 +780,12 @@ Notes:
   `ADR-095:14-15,62,83`). No later record changes the license: ADR-097 cites it in its context only
   (`ADR-097:20-21`) and ADR-094 does not mention licensing. D11 (sole authorship) is kept in the builders part and
   left out of the plain words for the cap. License gate after the ADR commit: 27 passed, exit 0. Status agrees with
-  `docs/adr/README.md:151`. Gate 288, wc 289; readability clean.
+  `docs/adr/README.md:151`. Gate 288, wc 289; readability clean. Fix round 1 (d6e69dd8): D13 is attributed ("The
+  record lists seven unchecked claims, not to be cited either way until checked", rule 5; `ADR-092:152,255`);
+  "twenty package files" became "twenty files describing the code's parts" (defined for any reader, rules 12 and
+  40); the audit paragraph moved up to follow "Why it matters", so the audit story is not split; offsets "We decided
+  to license Karmyq under", "and with no license file, no rights had been granted" and "a public provider directory
+  without sign-in". Gate 290, wc 291; readability clean; license gate after the commit: 27 passed, exit 0.
 - PR B Task 7 (B4a), group 7c: ADR-093 (Implemented). No trim: headings demoted only; context (the migration, the
   twelve tables, the keypair and flag pointers), the verified negative with its command and stated scope, the
   two-file table, why it matters, the decision's three points, every consequence, all three alternatives, the
@@ -789,3 +796,6 @@ Notes:
   ADR-092 (same day) is named as the sibling. No later record changes the federation decision: `federation` appears
   elsewhere only in ADR-022, ADR-024 (Sprint 117 amendment, 2026-07-02) and ADR-038, all earlier. No licensing words
   in the plain section. Status agrees with `docs/adr/README.md:152`. Gate 287, wc 289; readability clean.
+  Fix round 1 (d6e69dd8): "a pair of keys" became "a pair of security keys", and "no service uses any of it"
+  became "no service puts any of it to work", since the record says "implements" (`ADR-093:36`) and the demo-reset
+  list does touch the tables. Gate 290, wc 292; readability clean.
