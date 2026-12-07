@@ -117,7 +117,7 @@
       "number": "015",
       "title": "ADR-015: Observability Stack (Grafana/Loki/Prometheus)",
       "status": "implemented",
-      "description": "With 9 distributed microservices, we needed: - Centralized logging (debug across services) - Metrics collection (performance monitoring) - Visualization (dashboards) - Alerting (production issues)",
+      "description": "We decided how the people who run Karmyq's servers, its operators, see what those servers are doing. Karmyq runs as many server programs. The record says we needed four things. They are one place…",
       "filename": "ADR-015-observability-stack.md"
     },
     {
@@ -373,7 +373,7 @@
       "number": "049",
       "title": "ADR-049: Error Visibility — `error_type` Discriminator and `X-Request-Id` Convention",
       "status": "implemented",
-      "description": "All 11 services emit structured JSON logs via the shared logger. Grafana/Loki is deployed (ADR-015) but no dashboard existed specifically for error diagnosis. Operators had no way to distinguish…",
+      "description": "We decided how errors show up, both for the people who run Karmyq's servers, its operators, and for members who meet one. The record says operators could not tell user errors from system failures…",
       "filename": "ADR-049-error-visibility.md"
     },
     {

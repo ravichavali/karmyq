@@ -5,14 +5,35 @@
 **Deciders**: Development Team
 **Related**: ADR-015 (Observability Stack)
 
-## Context
+## In plain words
+
+We decided how errors show up, both for the people who run Karmyq's servers, its operators, and for members who meet one. The record says operators could not tell user errors from system failures without reading raw log lines, each program's notes. Members had no reference to give in a bug report. It builds on [ADR-015](ADR-015-observability-stack.md), which chose the tools that collect logs and draw dashboards (screens of charts).
+
+The record made four changes:
+
+1. Each logged error gets a label, user error or system error, set automatically from the reply's status number. The record ties the 400s to user-input errors and the 500s to system failures.
+2. Every reply carries its request ID, an identifier the shared logging code creates for each request.
+3. An error dashboard shows five panels: error rate by service, rate over time, recent system errors, recent user errors, and errors with request IDs.
+4. If a system error reaches a page in the web app, the page shows that request ID as a reference number.
+
+Why it matters: operators can search every error by its label without adding code to each part of the system. You can quote the reference number when you report a problem. The record says one change, in the shared logging code, reached every service.
+
+What it means for you: if you are a member and a page shows a reference number after an error, include it in your report.
+
+Does it still hold? Yes: the record is marked Implemented. [ADR-074](ADR-074-canonical-error-response-contract.md), Accepted, decided what an error reply's body looks like, which may carry the request ID. It lists this record as related and leaves its four changes alone. We found no other later record that changes it.
+
+## For builders
+
+> Trimmed in Sprint 149 for readability. Full earlier text: [ADR-049 at f32086f3](https://github.com/ravichavali/karmyq/blob/f32086f356330aef0b47aa94174efcb13e92f227/docs/adr/ADR-049-error-visibility.md)
+
+### Context
 
 All 11 services emit structured JSON logs via the shared logger. Grafana/Loki is deployed
 (ADR-015) but no dashboard existed specifically for error diagnosis. Operators had no way to
 distinguish user-input errors (4xx) from system failures (5xx) without reading raw log lines.
 End-users had no reference ID to attach to bug reports.
 
-## Decision
+### Decision
 
 1. Add `error_type: 'user_error' | 'system_error'` to `LogContext` and `LogEntry`.
    Set automatically by `requestLoggingMiddleware` based on response status code.
@@ -28,7 +49,7 @@ End-users had no reference ID to attach to bug reports.
 4. Frontend `ErrorBoundary` in `_app.tsx` surfaces `refId` (from axios-captured
    `X-Request-Id`) when a 5xx error reaches the render tree.
 
-## Consequences
+### Consequences
 
 - Every 4xx/5xx response is now tagged and queryable in Grafana without per-endpoint instrumentation.
 - Users can reference a request ID when reporting errors.
