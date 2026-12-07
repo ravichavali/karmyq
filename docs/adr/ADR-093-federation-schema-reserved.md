@@ -6,7 +6,23 @@
 **Related**: [ADR-087](ADR-087-one-seed-path-init-sql-regeneration.md) ·
 [ADR-092](ADR-092-agpl-licensing-and-manifesto-audit.md) · Sprint 123
 
-## Context
+## In plain words
+
+We decided to mark the federation schema, a named group of twelve database tables, as reserved: not live, not deleted. The tables describe separate Karmyq installations linking up. They include this installation's identity, a pair of keys, and a federation switch that starts off. One early migration, a file that changes the database one step, creates them. The record says no service uses any of it. A search on 2026-08-07 covered TypeScript code, a typed form of JavaScript, in the services, shared packages, web app source and mobile app. Only two files named the tables: a list for the demo site's reset, and its test. Neither does federation work.
+
+Why it matters: our notes for coding agents said the database had 13 schemas, so an agent would assume federation worked. Keeping the tables saves the design choices they hold. Deleting them was rejected as a risky database change with no benefit to members, against a design the maintainer has not given up.
+
+What it means for you: no federation feature exists, so members see nothing from it. The record changed those notes to twelve live schemas plus one reserved. The schema, its migration and its reset list stay as they are. Future federation work starts from this record. The empty tables stay in every copy of the database.
+
+Does it still hold? The record is marked Implemented, and no later record changes the decision.
+- When the record was written, the database had twelve live schemas. A later record, [ADR-099](ADR-099-inventories-and-directed-requests.md) (Implemented), added a live schema for things people and communities list to share, so that count is out of date. It changes nothing about federation.
+- [ADR-092](ADR-092-agpl-licensing-and-manifesto-audit.md) (Implemented), written the same day, records the audit that found these tables.
+
+## For builders
+
+> Trimmed in Sprint 149 for readability. Full earlier text: [ADR-093 at f32086f3](https://github.com/ravichavali/karmyq/blob/f32086f356330aef0b47aa94174efcb13e92f227/docs/adr/ADR-093-federation-schema-reserved.md)
+
+### Context
 
 CLAUDE.md told every agent the database has **13 schemas**. It has twelve live ones and one fossil.
 
@@ -40,7 +56,7 @@ system contains and never mentions. It matters because the agent-facing docs ass
 implied twelve working subsystems plus one, and an agent reading "13 schemas" would reasonably
 assume `federation` was live.
 
-## Decision
+### Decision
 
 **`federation` is documented as a reserved schema and deliberately not deleted.**
 
@@ -50,9 +66,9 @@ assume `federation` was live.
 - Any future federation work starts from this ADR rather than from the discovery that the tables
   already exist.
 
-## Consequences
+### Consequences
 
-### Positive
+#### Positive
 
 - The docs stop implying a subsystem that does not exist.
 - The next reader of `001_federation_schema.sql` learns its status in one hop instead of grepping
@@ -60,7 +76,7 @@ assume `federation` was live.
 - The design intent is preserved. The tables encode real decisions (keypair identity, inbox/outbox,
   reputation attestations across instances) that would otherwise have to be re-derived.
 
-### Negative
+#### Negative
 
 - Twelve empty tables persist in every environment, including the demo database. The cost is
   negligible — no rows, no indexes under load, no queries — but they show up in schema dumps and in
@@ -68,14 +84,14 @@ assume `federation` was live.
 - "Reserved" is a status that has to be *maintained*. If federation is never built, this ADR is the
   only thing preventing the count drifting back.
 
-### Neutral
+#### Neutral
 
 - `services/simulation-service`'s reset policy keeps naming the twelve tables. That is correct: the
   policy has to be total over tables that exist, live or not.
 
-## Alternatives Considered
+### Alternatives Considered
 
-### Delete the schema
+#### Delete the schema
 
 A migration dropping `federation` and its twelve tables, plus removing the reset-policy entries.
 
@@ -86,17 +102,17 @@ or adding a new drop migration that must run against the demo database, which al
 schema. That is real migration risk, for no user benefit and against a design the maintainer has not
 abandoned.
 
-### Leave it undocumented
+#### Leave it undocumented
 
 Zero work. **Rejected:** it is exactly the state that produced the wrong count in CLAUDE.md, and
 the audit had to spend a search proving the negative. Undocumented scaffolding is a tax on every
 future reader.
 
-### Implement federation
+#### Implement federation
 
 Out of scope by orders of magnitude, and not a decision this sprint is positioned to make.
 
-## Implementation Notes
+### Implementation Notes
 
 - `CLAUDE.md` — the *Database* section: "**13 schemas**, not 6" → 12 live + 1 reserved, naming
   `federation` and linking this ADR.
@@ -104,7 +120,7 @@ Out of scope by orders of magnitude, and not a decision this sprint is positione
 - The twelve live schemas are: `auth`, `communities`, `requests`, `reputation`, `notifications`,
   `messaging`, `social_graph`, `feed`, `governance`, `feedback`, `provider`, `events`.
 
-## References
+### References
 
 - `infrastructure/postgres/migrations/001_federation_schema.sql`
 - `services/simulation-service/src/fixtures/curatedDemo/tablePolicy.ts:151-162`

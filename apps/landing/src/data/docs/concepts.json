@@ -677,7 +677,7 @@
       "number": "087",
       "title": "ADR-087: One Seed Path — init.sql Regeneration",
       "status": "implemented",
-      "description": "Karmyq currently has two ways to construct a database: load infrastructure/postgres/init.sql, or apply the ordered migration chain. The snapshot has been maintained separately from the migrations…",
+      "description": "This record is for contributors who change Karmyq's database structure or development rows.",
       "filename": "ADR-087-one-seed-path-init-sql-regeneration.md"
     },
     {
@@ -709,7 +709,7 @@
       "number": "091",
       "title": "ADR-091: Verification Before Assertion — the Sprint 122 review-loop retrospective",
       "status": "implemented",
-      "description": "At the end of Sprint 122's PR 4, the maintainer flagged that the correction cycles were too expensive and asked for the review loop to be examined once the sprint closed, with data rather than…",
+      "description": "This record is for contributors, people or coding agents, who write or review plans, specs, handoffs and decision records. A handoff is the note passed between work sessions.",
       "filename": "ADR-091-verification-before-assertion.md"
     },
     {
@@ -717,7 +717,7 @@
       "number": "092",
       "title": "ADR-092: AGPL-3.0-or-later, and the Manifesto Audit That Produced It",
       "status": "implemented",
-      "description": "Karmyq's public manifesto at karmyq.org makes a specific promise: \"Every line of code is public. Fork it, improve it, make it yours. The infrastructure for cooperation should belong to everyone —…",
+      "description": "We decided that Karmyq is licensed under AGPL-3.0-or-later: the Affero General Public License (AGPL), version 3 or any later version. The copyright line goes in the project's readme, not the license…",
       "filename": "ADR-092-agpl-licensing-and-manifesto-audit.md"
     },
     {
@@ -725,7 +725,7 @@
       "number": "093",
       "title": "ADR-093: The `federation` Schema Is Reserved, Not Live",
       "status": "implemented",
-      "description": "CLAUDE.md told every agent the database has 13 schemas. It has twelve live ones and one fossil.",
+      "description": "We decided to mark the federation schema, a named group of twelve database tables, as reserved: not live, not deleted. The tables describe separate Karmyq installations linking up. They include this…",
       "filename": "ADR-093-federation-schema-reserved.md"
     },
     {
