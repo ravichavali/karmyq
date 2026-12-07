@@ -106,6 +106,9 @@ Columns:
 | ADR-091 | 1442 → 1755 | 294 | none missing | R10: pending | 960e0a29, d6e69dd8 |
 | ADR-092 | 2431 → 2742 | 291 | none missing | R10: pending | 960e0a29, d6e69dd8 |
 | ADR-093 | 707 → 1019 | 292 | none missing | R10: pending | 960e0a29, d6e69dd8 |
+| ADR-094 | 1148 → 1459 | 291 | none missing | R10: pending | b90056e1 |
+| ADR-097 | 1641 → 1957 | 296 | none missing | R10: pending | b90056e1 |
+| ADR-104 | 1622 → 1936 | 294 | none missing | R10: pending | b90056e1 |
 
 Notes:
 
@@ -799,3 +802,38 @@ Notes:
   Fix round 1 (d6e69dd8): "a pair of keys" became "a pair of security keys", and "no service uses any of it"
   became "no service puts any of it to work", since the record says "implements" (`ADR-093:36`) and the demo-reset
   list does touch the tables. Gate 290, wc 292; readability clean.
+- PR B Task 7 (B4a), group 7d: ADR-094 (Implemented). No trim: headings demoted only; the context, the shared core's
+  five checks and what it deliberately does not know, the note on spec-supplied date fields and entry noun, the
+  audit rules (critical never exemptible; the five failing entry kinds), the Expo rules with the Jest pair and its
+  reason, the fail-closed complete-output gate with the headerless exit-0 clean rule, every consequence, all five
+  alternatives and the Implementation Notes are verbatim. Plain words are for anyone: they define exemption and
+  registry, give both clocks, the fail-closed rule with its clean-result exception, and say members see no change
+  and people who add or update packages are affected. Later records: ADR-059's Sprint 125 amendment (2026-08-17,
+  Accepted: cap 7 → 30 days behind a weekly monitor, `ADR-059:218-222`) and Sprint 133 amendment (2026-10-10,
+  Accepted, decided 2026-10-08: back to 7, monitor retired, `ADR-059:345-356`), each credited as a change to
+  ADR-059 with "decided" wording; ADR-059's own text says seven days applies again (`ADR-059:213`). ADR-059's other
+  amendments (Sprint 128 evidence handling, Sprint 132 node-forge and braces exemptions and the unwatched-package
+  rule, Sprint 133-147 renewals and fixes, Sprint 134's severity-ranking validator rule) change no rule ADR-094
+  states and are not named. ADR-097 (reuses the core, `ADR-097:136`) was cut for the cap. Status agrees with
+  `docs/adr/README.md:153`. Gate 290, wc 291; readability clean.
+- PR B Task 7 (B4a), group 7d: ADR-097 (Implemented). No trim: headings demoted only; §3 and §4 keep their numbers
+  and headings (cited at `scripts/gotcha-registry.js:110` and
+  `tests/regression/sprint-127-gotcha-registry-gate.test.ts:109`); all seven numbered decisions with their reasons,
+  the context (including its one licensing mention, unchanged), every consequence and the Implementation section are
+  verbatim. Plain words are for contributors who learn a lasting fact about working on Karmyq, define a gotcha entry
+  (a short note about a trap in the work, with its evidence) and list the seven rules by number, with the fork reason
+  for rule 3 and the publishing reason for rule 7. No later record changes it: ADR-098 (Proposed), ADR-104 and
+  ADR-107 cite it only in their Related lines (`ADR-098:7`, `ADR-104:9`, `ADR-107:9`); ADR-104's pre-commit script
+  is a different mechanism from this record's credential hook, and ADR-104 keeps the installed git hooks as they are
+  (`ADR-104:47-48`). No licensing words in the plain section; license gate after the ADR commit: 27 passed, exit 0.
+  Status agrees with `docs/adr/README.md:156`. Gate 289, wc 296; readability clean.
+- PR B Task 7 (B4a), group 7d: ADR-104 (Implemented). No trim: headings demoted only; the long Status line, the
+  context's three costs and the no-weakening rule, decision 1's script behavior, run timing, reuse rule and all four
+  "closes three holes" bullets, decision 2, decision 3's moved-section table (every section, home and edit), the
+  maintainer's 2026-11-11 acceptance and the reminder hook's empty-input behavior, decision 4 with the agent-override
+  facts and their check date, every consequence (including "No token saving is measured or claimed", UNVERIFIED),
+  all five alternatives and the Verification list are verbatim. Plain words are for contributors, people and coding
+  agents; they list the four decisions by number, using ADR-091's wording for decision 2, and attribute the
+  unmeasured saving and the unchecked pointers to the record. No later record changes it: ADR-105, ADR-106 and
+  ADR-107 are the only later records, and none names the check script, the review agent, the search agent or model
+  routing. Status agrees with `docs/adr/README.md:80`. Gate 290, wc 294; readability clean.
