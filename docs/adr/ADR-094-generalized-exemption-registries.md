@@ -8,7 +8,7 @@
 
 ## In plain words
 
-An exemption is a written, time-limited permission to ship while a known problem is open. A registry is the file that lists them. We decided that one shared checker tests what registries have in common, such as shape and dates. Each registry keeps its own rules, so sharing code cannot quietly make them the same.
+An exemption is a written, expiring permission to ship while a known problem is open. A registry is the file that lists them. We decided that one shared checker tests what registries have in common, such as shape and dates. Each registry keeps its own rules, so sharing code cannot quietly make them the same.
 
 There are two registries:
 - Security warnings. A high-severity warning about an outside code package we use can be exempted for at most seven days, by exact package and warning. Critical ones never can.
@@ -20,7 +20,7 @@ Why it matters: a check with no honest way to record a reviewed exception eventu
 
 What it means for you: members see no change. If you add or update outside packages, give each entry a reason and an owner. Delete it once a fix lands or the versions match, or the check fails.
 
-Does it still hold? The record is marked Implemented. Two later changes to [ADR-059](ADR-059-dependency-security-gate.md), both marked Accepted, moved the seven-day limit. One, dated 2026-08-17, decided on thirty days while a weekly job watched for a fix. The other, dated 2026-10-10, decided to restore seven and retire that job. ADR-059 says seven days applies again. No other later record changes it.
+Does it still hold? The record is marked Implemented. Two later changes to [ADR-059](ADR-059-dependency-security-gate.md), both marked Accepted, revisited the seven-day limit. One, dated 2026-08-17, decided on thirty days while a weekly job watched for a fix. The other, dated 2026-10-10, decided to restore seven and retire that job. ADR-059 says seven days applies again. No other later record changes it.
 
 ## For builders
 

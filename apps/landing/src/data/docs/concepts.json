@@ -733,7 +733,7 @@
       "number": "094",
       "title": "ADR-094: Generalized Exemption Registries",
       "status": "implemented",
-      "description": "An exemption is a written, time-limited permission to ship while a known problem is open. A registry is the file that lists them. We decided that one shared checker tests what registries have in…",
+      "description": "An exemption is a written, expiring permission to ship while a known problem is open. A registry is the file that lists them. We decided that one shared checker tests what registries have in common…",
       "filename": "ADR-094-generalized-exemption-registries.md"
     },
     {
@@ -813,7 +813,7 @@
       "number": "104",
       "title": "ADR-104: Agent Process Economy — Mechanical Checks Are Scripts, Judgment Runs Once per PR, and Context and Model Fit the Task",
       "status": "implemented",
-      "description": "This record is for contributors, people and coding agents, who check and review changes to Karmyq.",
+      "description": "This record is for contributors, people and coding agents, who make and review changes to Karmyq.",
       "filename": "ADR-104-agent-process-economy.md"
     },
     {

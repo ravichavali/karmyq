@@ -10,18 +10,18 @@
 
 ## In plain words
 
-This record is for contributors, people and coding agents, who check and review changes to Karmyq.
+This record is for contributors, people and coding agents, who make and review changes to Karmyq.
 
-We decided to stop three repeated costs that bought no extra safety, without weakening the four quality steps: testing, simplifying, code review and security review. The automatic checks and installed git hooks, scripts git runs for you, stay as they are. Four decisions:
+We decided to stop three repeated costs that bought no extra safety, without weakening the four quality steps: testing, simplifying, code review and security review. The automatic checks and installed git hooks, scripts git runs for you, stay as they are.
 
-1. Routine checks are one script. It runs once, before the final commit (a saved change) of a task or pull request (a proposed change). It is silent on success and brief on failure. It fails when the tested files may differ from what gets saved.
+1. Routine checks are one script. It runs once, before the final commit (a saved change) of a task or pull request (a proposed change). It is silent on success and brief on failure. It also fails when the tested files may differ from what gets saved.
 2. One review agent only judges whether tests mean something, documents are accurate and evidence names the version tested. It runs once per pull request, before it opens.
-3. The main instructions file keeps only global rules; area-specific text moved to each area's file. The record says every requirement was kept, and that no test checks the pointers left behind.
-4. The search agent runs on a cheaper model, the engine behind an agent, and the database-change checker on a mid-level one. The judgment reviewer keeps the session's model. These settings ship with the project.
+3. The main instructions file keeps only global rules; area-specific text moved to each area's file. The record says every requirement was kept, and that no test checks the moved text or its pointers.
+4. The search agent runs on a cheaper model, the engine behind an agent, and the database-change checker on a mid-level one. The review agent keeps the session's model. These settings ship with the project.
 
-Why it matters: the record says coding agents write and review most changes here, so the process mostly costs agent time. Agents reran checks, every session loaded the whole instructions file, and every helper agent used the main model.
+Why it matters: the record says coding agents write and review most changes here, so the process mostly costs agent time. Agents reran checks, every session loaded the whole instructions file, and every helper agent used the session's model.
 
-What it means for you: run the check script before your final commit, and never bypass it. If it fails on regenerated website pages, undo them and rerun it.
+What it means for you: run the check script before your final commit. If it fails on regenerated website pages, undo them and rerun it; never bypass it.
 
 Does it still hold? The record is marked Implemented, and no later record changes it. It says no saving in agent use is measured or claimed.
 

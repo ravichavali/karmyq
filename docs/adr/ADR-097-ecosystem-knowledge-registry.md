@@ -15,14 +15,14 @@ We decided to keep such facts in the project's files, as gotcha entries: short n
 1. Each entry is a pair of files: its details and its explanation. A lone half is rejected.
 2. Each entry carries exactly one of a machine check or a review date. Renewing one needs fresh evidence, and allows at most 400 days from the last review.
 3. Checks come in four fixed kinds, and none runs a command from an entry. The project is public and takes changes from forks, copies anyone can make, so a command could run a stranger's code.
-4. Checking never uses the network, and a test proves it.
+4. Checking never uses the network, and a test enforces it.
 5. A check that cannot read its target fails, never skips.
-6. An entry names the files it covers, which must be in the project's history. Looking up entries also works for files not yet created.
+6. An entry names the files it covers, which every copy of the project must contain. Looking up entries also works for files not yet created.
 7. A screen checks entries for credentials, such as passwords and keys, before each commit (a saved change). Checking only after publishing would be too late.
 
-Why it matters: these facts lived in the private memory of one maintainer's coding agent. That memory does not travel with a copy of the project, between its two development machines, or to a fork. And notes nobody checks become confidently wrong.
+Why it matters: these facts lived in the private memory of one maintainer's coding agent. That memory does not travel with a copy of the project, between its two development machines, or to a fork. Notes nobody checks become confidently wrong.
 
-What it means for you: when you learn such a fact, add an entry. Before changing files, ask which entries apply to them.
+What it means for you: when you learn such a fact, add an entry. Before changing files, look up which entries apply to them.
 
 Does it still hold? The record is marked Implemented, and no later record changes it.
 
