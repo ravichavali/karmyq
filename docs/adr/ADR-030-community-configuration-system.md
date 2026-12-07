@@ -16,18 +16,18 @@ The record decided that each community would choose its own settings, such as:
 - how much repeat help and help to many people count toward trust (default 0.6 and 0.4, adding up to 1);
 - the most steps a trust path, a chain of people, may take (default 3, from 1 to 5).
 
-Communities could start from a ready-made template or copy a thriving community's settings.
+Communities could start from a template or copy a thriving one's settings.
 
-Why it matters: the record says all communities shared fixed rules, so none could try its own way or learn from another.
+Why it matters: the record says all communities shared fixed rules, so none could experiment or learn from another.
 
 What it means for you: in this first phase, only a community's founder would change its settings; members could read them.
 
-Does it still hold? Partly. The record is Accepted, not marked in place. Later records:
-- [ADR-037](ADR-037-multi-signal-trust-score.md), Implemented, uses those weights but drops the rule that they add up to 1.
-- [ADR-047](ADR-047-community-evolution-engine.md), Implemented: the helper's karma share and the step limit adjust by themselves, following members' own changes, on by default. The step limit needs three agreeing adjustment rounds in a row.
-- [ADR-035](ADR-035-karma-allocation-trust-score-strategy.md), Implemented: each finished exchange hands out one fixed pool of karma, 15 by default; communities keep their split. [ADR-096](ADR-096-canonical-completed-match-standing-projection.md), Accepted, says this record's pool setting (default 100) is ignored.
-- [ADR-055](ADR-055-trust-governance-architecture.md), Implemented, says a new community's settings stay read-only until its trust builds to a set level.
-- [ADR-105](ADR-105-platform-admin-role.md), Implemented: one list of request kinds serves all communities; each community's admin picks which to use. Community-owned kinds come later.
+Does it still hold? Partly. It is Accepted, not marked in place. Later records:
+- [ADR-037](ADR-037-multi-signal-trust-score.md), Implemented, uses those weights without requiring them to add up to 1.
+- [ADR-047](ADR-047-community-evolution-engine.md), Implemented: the helper's karma share and the step limit adjust by themselves, following members' own changes, on by default.
+- [ADR-035](ADR-035-karma-allocation-trust-score-strategy.md), Implemented: each finished exchange shares out a fixed pool of 15 karma by default; communities keep their split. [ADR-096](ADR-096-canonical-completed-match-standing-projection.md), Accepted, notes, changing nothing, that this record's pool-size setting (default 100) is ignored.
+- [ADR-055](ADR-055-trust-governance-architecture.md), Implemented, keeps settings read-only, though founders hold full rights, until a community's trust reaches a set level. Then members in roles earned through trust change them; founders keep no special right.
+- [ADR-105](ADR-105-platform-admin-role.md), Implemented: one list of request kinds still serves all communities; each community's admin picks which to use. Community-owned kinds are a separate, later feature.
 - [ADR-102](ADR-102-live-membership-authorization.md), Implemented: access checks read your current role; who may do what is unchanged.
 
 ## For builders

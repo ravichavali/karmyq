@@ -6,7 +6,7 @@
 
 ## In plain words
 
-We decided to remove the feed service, the separate program behind the feed, your list of requests and community activity. The request service, the program that handles help requests, now serves the feed. The record says the feed service only read data and did no background work of its own. Of its nine web addresses, five were in use, and they moved to the request service. The other four had no caller in the app and were removed. Karmyq went from 11 backend services to 10.
+We decided to remove the feed service, the separate program behind the feed, your list of requests and community activity. The request service, the program that handles help requests, now serves the feed. The record says the feed service only showed data, with no lasting writes and no background work of its own. Of its nine web addresses, five were in use, and they moved to the request service. The other four had no caller in the app and were removed. Karmyq went from 11 server programs to 10.
 
 The ranked feed asks another service for paths, chains of people between members. It now passes on the caller's own proof of sign-in. The old shortcut of passing a user ID was not carried forward.
 
@@ -14,7 +14,7 @@ Why it matters: the record says the separate program cost more to run than it wa
 
 What it means for you: the record names no change in what members see. The feed's public web address changed. For contributors and operators, there is one fewer program to build, route, test and monitor.
 
-Does it still hold? Yes: the record is Implemented, and no later record changes the move. [ADR-080](ADR-080-geocoding-cache-policy-boundary.md), Implemented, settled one of its follow-ups: it keeps the geocoding service, which turns an address into a place on the map. The record lists two other follow-ups. One is whether to drop or reuse a stored set of featured stories that nothing reads now. The other is to keep the cleanup service separate while it runs scheduled jobs that remove old data.
+Does it still hold? Yes: the record is Implemented, and no later record changes the move. [ADR-080](ADR-080-geocoding-cache-policy-boundary.md), Implemented, settled one of its follow-ups: it keeps the geocoding service, which turns an address into a place on the map. The record lists two other follow-ups. One is whether to drop or reuse a stored set of featured stories that the record left unread. The other is to keep the cleanup service separate while it runs scheduled jobs that remove old data.
 
 ## For builders
 
