@@ -102,6 +102,10 @@ Columns:
 | ADR-030 | 2016 → 2058 | 299 | 4 missing (frontend implementation › user workflows › 1-4): the step-by-step workflows narrative, cut; each workflow's behavior and access rule survives in Pages, the Copy Configuration Modal and Access Control (Frontend) | R10: pending | f165f938, 41b3134f, e408441f |
 | ADR-071 | 387 → 668 | 261 | none missing | R10: pending | f165f938, 41b3134f, e408441f, 955fbafc |
 | ADR-080 | 208 → 488 | 260 | none missing | R10: pending | f165f938, 41b3134f |
+| ADR-087 | 622 → 933 | 291 | none missing | R10: pending | 960e0a29 |
+| ADR-091 | 1442 → 1755 | 294 | none missing | R10: pending | 960e0a29 |
+| ADR-092 | 2431 → 2740 | 289 | none missing | R10: pending | 960e0a29 |
+| ADR-093 | 707 → 1016 | 289 | none missing | R10: pending | 960e0a29 |
 
 Notes:
 
@@ -738,3 +742,50 @@ Notes:
   Fix round 1 (41b3134f): ADR-071 listed the service "as a candidate for removal" (`ADR-080:25`); "provider" is
   defined at first use ("another provider of address lookups"); "backend services" became "server programs".
   Gate 261, wc 260; readability clean.
+- PR B Task 7 (B4a), group 7c: ADR-087 (Implemented). No trim: headings demoted only; context, all six decision
+  bullets, every consequence and all five alternatives with their reasons verbatim. Plain words are for contributors
+  who change the database structure or development rows, and cover every decision bullet (generated snapshot never
+  edited by hand, migrations only, the seed file appended, the applied-migrations backfill, the PostgreSQL 15
+  workflow validating a second fresh database, the drift guard and the kept collision checks). They name ADR-093
+  (kept the federation tables partly because the snapshot is generated, `ADR-093:98`; changes nothing) and ADR-099
+  (its skill vocabulary is also in `seed-data.sql`, with a parity test and a fresh-install check, `ADR-099:51-52,110`;
+  leaves the process unchanged), and say no later record changes the process. Considered, not named (cap): ADR-106
+  (cites "init.sql is generated" in its Related line only, `ADR-106:10-11`). Status agrees with
+  `docs/adr/README.md:146`. Gate 289, wc 291; readability clean.
+- PR B Task 7 (B4a), group 7c: ADR-091 (Implemented). No trim: headings demoted only. The `---` rule between the
+  metadata and the old Context heading was dropped (formatting; the other separators stay). Context, both data
+  tables, the reframing finding, the pattern, the decision's opening, rules 1-4 with their headings, corollaries and
+  *Enforced by* lines, the regression-tier note (`ADR-091:93`), the supporting practices, the three numbered
+  alternatives, every consequence including **Open**, and Related are verbatim. Plain words are for contributors
+  (people or coding agents who write or review plans, specs, handoffs and records), list the four rules by number
+  (rule 1 keeps "if it cannot be measured") and attribute the open question. They name ADR-104 (Implemented: the
+  process-reviewer runs once per PR, before it opens, for judgment only, `ADR-104:59-63`; it sets no rule on
+  non-author review or review rounds, and none of its moved CLAUDE.md sections, `ADR-104:72-77`, is Discipline 5 or
+  Session Workflow) and say no other later record changes the rules (ADR-092, ADR-094, ADR-096, ADR-098 and ADR-101
+  apply rule 2 without changing it). Status agrees with `docs/adr/README.md:150`. Gate 290, wc 294; readability
+  clean.
+- PR B Task 7 (B4a), group 7c: ADR-092 (Implemented). No trim: headings demoted only; F1 and its notes, 2.1/2.2/2.3
+  with every claim row, F2/F3, the provenance section (identity table untouched; attestation and conclusion kept),
+  Observables, the Decision table (D7-D11, D13; no D12), "Why AGPL and not MIT", the durable-output section, every
+  consequence, all five alternatives, the Implementation Notes, the seven UNVERIFIED claims with their searches, the
+  runtime note and References are verbatim. Plain words (ruling R-28) name the license, the copyright line's place,
+  the gate (sixteen statements and twenty package files, `ADR-092:184`), the manifesto promise and F1, why a
+  permissive license fails that promise, what the explainer says you may do and owe (attributed to
+  `docs/concepts/open-source-and-agpl.md`), F2 (ADR-041 made open registration deliberate, `ADR-092:92`), F3
+  (`:96`), the 2.3 public directory with ADR-082's exception (`:103`) and D13 with "until checked" (`:152,255`).
+  Later records: ADR-093 (same day; a sibling) and ADR-095 (Accepted: would require sign-in for the directory and
+  give each community its own list of member providers filtered by the three settings; registering stays open,
+  `ADR-095:14-15,62,83`). No later record changes the license: ADR-097 cites it in its context only
+  (`ADR-097:20-21`) and ADR-094 does not mention licensing. D11 (sole authorship) is kept in the builders part and
+  left out of the plain words for the cap. License gate after the ADR commit: 27 passed, exit 0. Status agrees with
+  `docs/adr/README.md:151`. Gate 288, wc 289; readability clean.
+- PR B Task 7 (B4a), group 7c: ADR-093 (Implemented). No trim: headings demoted only; context (the migration, the
+  twelve tables, the keypair and flag pointers), the verified negative with its command and stated scope, the
+  two-file table, why it matters, the decision's three points, every consequence, all three alternatives, the
+  Implementation Notes and References are verbatim. Plain words state the search's date and scope (TypeScript code
+  in the services, shared packages, web app source and mobile app), date the schema count ("When the record was
+  written, the database had twelve live schemas", `ADR-093:27,120`) and name ADR-099 (Implemented, 2026-10-01: a
+  new `inventory` schema, `ADR-099:61`; no federation wording) as the later record that put the count out of date;
+  ADR-092 (same day) is named as the sibling. No later record changes the federation decision: `federation` appears
+  elsewhere only in ADR-022, ADR-024 (Sprint 117 amendment, 2026-07-02) and ADR-038, all earlier. No licensing words
+  in the plain section. Status agrees with `docs/adr/README.md:152`. Gate 287, wc 289; readability clean.
