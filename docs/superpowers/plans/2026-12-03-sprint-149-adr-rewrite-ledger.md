@@ -118,6 +118,8 @@ Columns:
 | ADR-024 | 2067 → 2382 | 297 | none missing | R10: pending | 362f8e08, 846a4413 |
 | ADR-023 | 1754 → 2066 | 292 | none missing | R10: pending | 362f8e08, 846a4413 |
 | ADR-027 | 982 → 1298 | 296 | none missing | R10: pending | 362f8e08, 846a4413 |
+| ADR-064 | 673 → 976 | 283 | none missing | R10: pending | 0b93c5bf |
+| ADR-098 | 2173 → 2462 | 289 | none missing | R10: pending | 0b93c5bf |
 
 Notes:
 
@@ -1086,3 +1088,51 @@ Notes:
   found nothing else. Status agrees with `docs/adr/README.md:77`. Gate 286, wc 288; readability clean. Fix round 1
   (846a4413): the ADR-028 line now says what ADR-028 would change, "It would make the kind of build this record put
   off, without mentioning this record or sizes" (rule 17; Minor). Gate 294, wc 296; readability clean.
+- PR B Task 8 (B4b), group 8c: ADR-064 (Implemented; written for anyone: members whose match actions and notification
+  stream are protected). No trim: headings demoted only; the principle, both prior instances with the guard table and
+  its risks (a forged completion awards karma, `ADR-064:47`), the decision and every Sprint 83 specific (token
+  identity, unchanged guard comparison, leftover body ID ignored, travel time from the body, the web app stops
+  sending the ID, the regression test's two-sided contract), the log hardening, the token-lifetime decision with its
+  reason, every consequence and both follow-ups are verbatim. Plain words describe Implemented; "rotation" is glossed
+  from ADR-052's own definition (`ADR-052:15,60-61`: a one-use refresh token gets a new one), matching ADR-052's
+  plain words on this record ("keeps the 1-hour lifetime with rotation", `ADR-052:24`); the Sprint 81 stream sentence
+  matches ADR-012's plain words (`ADR-012:18`). The follow-ups are attributed ("It lists two follow-ups … It does not
+  say whether either was done", rule 46; `ADR-064:110-114`). Named: ADR-103 (Proposed, 2026-11-10: would apply this
+  rule to the list of your own communities, `ADR-103:37,53-57`, in its plain words' terms; changes nothing ADR-064
+  decided). Checked, not named: ADR-102 (Implemented, 2026-10-22: lists ADR-064 as Related, `ADR-102:8`; it changes
+  where a community role comes from, not who the caller is; ADR-064's guards compare the token's user with the
+  match's participants and read no role, so rule 13 does not apply; its rejected "shorter token lifetime" alternative,
+  `ADR-102:116-118`, leaves ADR-064's lifetime decision alone); ADR-066 (`:93`, uses the reject route, changes no
+  identity source); ADR-099 to ADR-101 (change how `match_completed` is delivered or handled, not who may complete); ADR-052 and ADR-012
+  (earlier). Closing line "We found no later record that changes it" (rule 17). Subject search (`DELETE /matches`,
+  `body.user_id`, `client-supplied`, `IDOR`, `access_token`, `EventSource`, `log_format`, `TTL`, `token lifetime`,
+  `1 hour`, `req.user.userId`, `verified JWT`, `match_completed`, `/matches/:id`, `user_id`, `Sprint 81`,
+  `rotation`, `SSE`, `notification stream`) found nothing else; no later record migrates the cancel route or reports
+  the audit. Status agrees with `docs/adr/README.md:124`. Gate 284, wc 283; readability: two long sentences in the
+  draft (30 and 33 words) split or shortened, then clean.
+- PR B Task 8 (B4b), group 8c: ADR-098 (Proposed; written for anyone: members who sign in or use the site from a
+  shared network, and the people who run Karmyq's servers). One cut: the Context sentence "The repository file
+  looked incomplete only because the relevant lines live in an included file that is not tracked here", which
+  restates the sentences before it (`ADR-098:63-69`: every `location` includes `/etc/nginx/proxy_params`, a host file
+  outside this repository). Otherwise headings demoted only; §1, §2, §3 and §4 keep their numbers and headings (§3 is
+  cited by `docs/gotchas/git-pathspec-double-star-needs-glob-magic.md:26`); the key-generator code, the `/56` and
+  `'unknown'` behavior, the rejected `req.socket.remoteAddress` term, the eight services by name, the cleanup-service
+  regression and the geocoding near-miss, the `1`-not-`true` and `1`-not-`'loopback'` reasons, the forwarded-header
+  probe table, the topology warning, all of §3, all seven injections, the seventeen-variant matrix, the behavioral
+  test's four properties and every consequence are verbatim. Ruling R-35: the Related link target
+  `ADR-074-api-response-contract.md` became `ADR-074-canonical-error-response-contract.md` (link text `ADR-074`
+  kept), and that one entry left `apps/landing/tests/regression/fixtures/sprint-149-known-dead-doc-links.json`
+  (38 → 37); the doc-links test passes. Plain words are conditional or attributed throughout (rule 11); "proxy"
+  and "service" are defined at first use; the topology is attributed ("the record says eight of our services … sit
+  behind our proxy"). **Status mismatch, not fixed:** the record says Proposed (agreeing with `docs/adr/README.md:157`),
+  but `docs/BUGS.md:1214` records BUG-049 as fixed in Sprint 131 and deployed in v11.64.0; following R-18, the plain
+  words follow the Status and attribute the deploy to the bug list. Checked, not named: ADR-059's Sprint 134
+  amendment (2026-10-28, its own Status Accepted, `ADR-059:496-519`), which notes both rate-limit keys go through
+  `ipKeyGenerator` while assessing the `ip-address` advisory: a description of the code that leaves ADR-098 alone;
+  ADR-076 (`:43,56,60,115`, uses the app-wide limiter, earlier); ADR-074 and ADR-080 (earlier, 2026-06-11 and
+  2026-06-22; their plain words on this record agree: Related only, and "would change how the service's own limits
+  on incoming requests tell callers apart"). Closing line "We found no later record that changes it" (rule 17).
+  Subject search (`trust proxy`, `rate limit`, `rate-limit`, `ratelimit`, `RATE_LIMIT`, `X-Forwarded-For`,
+  `forwarded`, `proxy_params`, `BUG-049`, `keyGenerator`, `ipKeyGenerator`, `req.ip`, `per-IP`, `brute`,
+  `limiter`, `nginx`, `CDN`, `Cloudflare`, `load balancer`) found nothing else among ADR-099 to ADR-107. Gate 289,
+  wc 289; readability clean.
