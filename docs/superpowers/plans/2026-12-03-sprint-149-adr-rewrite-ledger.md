@@ -118,8 +118,8 @@ Columns:
 | ADR-024 | 2067 → 2382 | 297 | none missing | R10: pending | 362f8e08, 846a4413 |
 | ADR-023 | 1754 → 2066 | 292 | none missing | R10: pending | 362f8e08, 846a4413 |
 | ADR-027 | 982 → 1298 | 296 | none missing | R10: pending | 362f8e08, 846a4413 |
-| ADR-064 | 673 → 976 | 283 | none missing | R10: pending | 0b93c5bf |
-| ADR-098 | 2173 → 2462 | 289 | none missing | R10: pending | 0b93c5bf |
+| ADR-064 | 673 → 980 | 287 | none missing | R10: pending | 0b93c5bf, a7ab82de |
+| ADR-098 | 2173 → 2466 | 293 | none missing | R10: pending | 0b93c5bf, a7ab82de |
 
 Notes:
 
@@ -1109,7 +1109,11 @@ Notes:
   `1 hour`, `req.user.userId`, `verified JWT`, `match_completed`, `/matches/:id`, `user_id`, `Sprint 81`,
   `rotation`, `SSE`, `notification stream`) found nothing else; no later record migrates the cancel route or reports
   the audit. Status agrees with `docs/adr/README.md:124`. Gate 284, wc 283; readability: two long sentences in the
-  draft (30 and 33 words) split or shortened, then clean.
+  draft (30 and 33 words) split or shortened, then clean. Fix round 1 (a7ab82de): "so it never decides who is
+  acting" became "so under the rule it never decides who is acting", since the record's own cancel follow-up is an
+  exception (`ADR-064:110-113`); "one cost" became "a known cost", since the trade-offs list has two bullets and the
+  record calls the leaked-token window "a known, accepted exposure window" (`ADR-064:104-106`) (both Minor). Gate
+  288, wc 287; readability clean.
 - PR B Task 8 (B4b), group 8c: ADR-098 (Proposed; written for anyone: members who sign in or use the site from a
   shared network, and the people who run Karmyq's servers). One cut: the Context sentence "The repository file
   looked incomplete only because the relevant lines live in an included file that is not tracked here", which
@@ -1135,4 +1139,11 @@ Notes:
   Subject search (`trust proxy`, `rate limit`, `rate-limit`, `ratelimit`, `RATE_LIMIT`, `X-Forwarded-For`,
   `forwarded`, `proxy_params`, `BUG-049`, `keyGenerator`, `ipKeyGenerator`, `req.ip`, `per-IP`, `brute`,
   `limiter`, `nginx`, `CDN`, `Cloudflare`, `load balancer`) found nothing else among ADR-099 to ADR-107. Gate 289,
-  wc 289; readability clean.
+  wc 289; readability clean. Fix round 1 (a7ab82de): "the record makes limits safe to switch on but does not switch
+  them on" stated a present effect for a Proposed record and contradicted the section's own "we do not say it is in
+  place"; it is now "the record's change would make limits safe to switch on but would not switch them on" (rule 11,
+  `ADR-098:238`; Important). "The cleanup service, which no proxy reaches, would trust none" named only one service
+  where the decision is "in no other service" and "the rule is the topology" (`ADR-098:73-74,112`); it is now
+  "Services no proxy reaches, such as the cleanup service, would trust none" (rules 16, 38; Minor). The undefined
+  "the address line" became "If that file stopped passing on addresses" (rule 40, the record's "loses the header",
+  `:175`; Minor). Gate 293, wc 293; readability clean.
