@@ -231,6 +231,7 @@ Modified `services/community-service/src/routes/communities.ts`:
   4. **Trust Mechanics**: depth/breadth weights (auto-adjusting to sum to 1.0), decay, path settings
   5. **Onboarding Rules**: approval requirements, lockout periods
 - Real-time validation with error display
+- Help text for complex fields
 - Auto-adjusts trust weights when one changes (ensures sum = 1.0)
 
 **Type Definitions** (`apps/frontend/src/types/community-config.ts`)
@@ -247,6 +248,7 @@ export interface RequestType {
 **1. Template Browser**
 - Browse pre-made configuration templates
 - Card grid display with sort options (usage/name/date)
+- Template preview with key settings highlighted
 - "Use This Template" button navigates to community creation
 
 **2. Community Creation** (Modified)
@@ -271,6 +273,8 @@ export interface RequestType {
 **5. Thriving Communities Browser**
 - Browse configurations from successful communities (with member filters)
 - Filter by minimum members: 5/10/25/50/100+
+- Community cards showing config previews
+- Expandable config details
 - **Copy Configuration Modal**:
   - Founder-only feature
   - Select source community and target community (from user's founded communities)
