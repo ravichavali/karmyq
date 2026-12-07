@@ -4,9 +4,27 @@
 **Date:** 2026-09-22
 **Deciders:** ravichavali
 **Supersedes:** none
-**Related:** [ADR-074](ADR-074-api-response-contract.md), [ADR-097](ADR-097-ecosystem-knowledge-registry.md)
+**Related:** [ADR-074](ADR-074-canonical-error-response-contract.md), [ADR-097](ADR-097-ecosystem-knowledge-registry.md)
 
-## Context
+## In plain words
+
+The record proposes how rate limits, caps on each caller's requests in a set time, would tell callers apart.
+
+First, a limit would count a request by its internet address unless it can tie it to a signed-in person. The record says most limits run before the sign-in check, so that is almost every request.
+
+Second, the record says eight of our services, our server programs, sit behind our proxy, which passes requests on to them. Each would trust exactly one proxy, ours, to report your address, so a caller could not fake one. The cleanup service, which no proxy reaches, would trust none.
+
+Why it matters: the record says the old code put all those requests into one shared count. Turning limits on, it says, would have throttled the whole demo site. The fix would rely on a server settings file outside our code. If that file lost the address line, callers would silently share one count again.
+
+What it means for you: the record makes limits safe to switch on but does not switch them on. It says the demo site runs with them off, so sign-in there has no limit on repeated password guesses. Once on, people sharing one internet address, such as a home or office, would share a count. Only six limits in one service, which run after the sign-in check, would count each person instead. If you run our servers, the record warns that anything put in front of our proxy would make this unsafe.
+
+Does it still hold? The record is marked Proposed, so we do not say it is in place. Our bug list records the shared-count fix as deployed in version 11.64.0. We found no later record that changes it.
+
+## For builders
+
+> Trimmed in Sprint 149 for readability. Full earlier text: [ADR-098 at f32086f3](https://github.com/ravichavali/karmyq/blob/f32086f356330aef0b47aa94174efcb13e92f227/docs/adr/ADR-098-trusted-proxy-and-rate-limit-keys.md)
+
+### Context
 
 `packages/shared/middleware/rateLimit.ts` is the one rate limiter every HTTP service uses. Its
 `keyGenerator` returned `user:<userId>` for authenticated requests and `undefined` for everyone
@@ -48,15 +66,14 @@ that nginx also needed a forwarded-for header. It does not: every `location` blo
 `infrastructure/nginx/nginx.conf` ends with `include /etc/nginx/proxy_params;`, a host file outside
 this repository. Read read-only on the demo host on 2026-09-22, it sets `X-Real-IP` and
 `X-Forwarded-For $proxy_add_x_forwarded_for`, and `nginx -T` confirms it is included in all 25
-proxying location blocks. The repository file looked incomplete only because the relevant lines
-live in an included file that is not tracked here.
+proxying location blocks.
 
-## Decision
+### Decision
 
 Derive rate limit keys from the client IP when the request is anonymous, and trust exactly one
 proxy hop in every service nginx proxies — and in no other service.
 
-### 1. The key generator falls back to `ipKeyGenerator`, never `undefined`
+#### 1. The key generator falls back to `ipKeyGenerator`, never `undefined`
 
 ```ts
 keyGenerator: (req: Request) => {
@@ -83,7 +100,7 @@ limiters all run before authentication. Where the presets promise "per user", th
 exactly one service; `packages/shared/CONTEXT.md` and `docs/IDEAS.md` record which is which rather
 than leaving the reader to infer it from the preset comments.
 
-### 2. Every service nginx proxies — and only those — trusts exactly one hop
+#### 2. Every service nginx proxies — and only those — trusts exactly one hop
 
 ```ts
 app.set('trust proxy', 1);
@@ -147,7 +164,7 @@ balancer, Cloudflare — the hop count changes and `1` becomes wrong in the spoo
 `docs/ARCHITECTURE.md` lists a CDN as a future consideration, so this is a live risk, not a
 hypothetical. Any such change must revisit this ADR.
 
-### 3. No nginx change, and the dependency that creates
+#### 3. No nginx change, and the dependency that creates
 
 `infrastructure/nginx/nginx.conf` is already correct via `proxy_params`. Adding duplicate
 `proxy_set_header` lines would be redundant at best, and at worst would shadow the host file with a
@@ -174,7 +191,7 @@ unquoted, and an unterminated directive invalidates the block rather than being 
 file remains unverifiable from here. If nginx is ever containerised, the headers should move into
 `nginx.conf` and this section should be revisited.
 
-### 4. Both halves are gated
+#### 4. Both halves are gated
 
 `tests/regression/sprint-131-rate-limit-trust-proxy.test.ts` derives the proxied set at run time
 from two live arbiters — nginx's `upstream` blocks and `services/registry.json`'s ports — and reads
@@ -217,7 +234,7 @@ Per-IP behaviour itself is proven behaviourally in
 buckets, a spoofed `X-Forwarded-For` prefix cannot escape, IPv6 keys by `/56`, and the authenticated
 branch keys by user independent of IP.
 
-## Consequences
+### Consequences
 
 **Rate limiting becomes safe to enable.** It is not enabled by this decision. The demo still runs
 `RATE_LIMIT_DISABLED=true`, sourced from `~/karmyq/.env.demo` where an archived seed script appended

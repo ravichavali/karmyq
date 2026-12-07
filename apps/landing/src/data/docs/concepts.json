@@ -493,7 +493,7 @@
       "number": "064",
       "title": "ADR-064: Authorize Mutations from Authenticated Identity, Not Client-Supplied IDs",
       "status": "implemented",
-      "description": "A mutation's authorization decision must answer \"is this actor allowed to do this?\" The actor is whoever the verified JWT says it is — req.user.userId, populated by authMiddleware after signature +…",
+      "description": "We made it a standing rule: when you change something, our servers take who you are from your sign-in token, a signed pass. A user ID sent in the request could be anyone's, so it never decides who…",
       "filename": "ADR-064-authorize-from-authenticated-identity.md"
     },
     {
@@ -765,7 +765,7 @@
       "number": "098",
       "title": "ADR-098: Trusted Proxy Hop and Rate Limit Key Derivation",
       "status": "proposed",
-      "description": "packages/shared/middleware/rateLimit.ts is the one rate limiter every HTTP service uses. Its keyGenerator returned user:<userId> for authenticated requests and undefined for everyone else, with a…",
+      "description": "The record proposes how rate limits, caps on each caller's requests in a set time, would tell callers apart.",
       "filename": "ADR-098-trusted-proxy-and-rate-limit-keys.md"
     },
     {
