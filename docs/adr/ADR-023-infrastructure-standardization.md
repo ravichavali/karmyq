@@ -19,7 +19,7 @@ Why it matters: the record says a January 2026 deployment lost a file of sign-in
 
 What it means for you: the record says the database rename and folder move need a brief outage; members would see no other change. If you deploy or run Karmyq's servers, the record plans the move in four phases: staging, then production, then development, then the scripts and checks. It also names a cost: updating every script and document that uses old paths.
 
-Does it still hold? The record is marked Accepted, so we do not say it is in place. [ADR-028](ADR-028-npm-workspace-docker-build.md), dated 2026-01-30 and also Accepted, lists it as related and changes none of its six decisions. We found no later record that changes them.
+Does it still hold? The record is marked Accepted: decided, not marked as in place. [ADR-028](ADR-028-npm-workspace-docker-build.md), dated 2026-01-30 and also Accepted, lists it as related and changes none of its six decisions. We found no later record that changes them.
 
 ## For builders
 

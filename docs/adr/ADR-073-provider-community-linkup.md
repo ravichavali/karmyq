@@ -8,7 +8,7 @@
 
 The record decided that the community is the trust boundary, and every provider screen should say so. It would use a provider's own community memberships, with no new database table. It sets three steps:
 
-- F1: when you are signed in and browse the provider directory, each provider would show the communities you share. Those would come from your current memberships, not the community list in your login token, so a community you left would get no badge. The page would list "In your communities" first.
+- F1: when you are signed in and browse the provider directory, each provider would show the communities you share. Those would come from your current memberships, not the community list in the signed pass you get at sign-in. A community you left would then get no badge. The page would list "In your communities" first.
 - F2: provider sign-up would say the profile is visible to your communities.
 - F3: the "My Provider Presence" panel would become the provider's home. The record calls this a bounded step, not the full redesign the maintainer's notes want later.
 

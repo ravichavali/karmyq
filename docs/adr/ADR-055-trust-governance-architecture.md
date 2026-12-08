@@ -17,7 +17,7 @@ Two amendments changed the vote. The Sprint 142 amendment gave every voter one e
 
 What it means for you: if you help run a community, expect a nomination and a vote. Access is checked against your current membership, as [ADR-102](ADR-102-live-membership-authorization.md) requires. Exact trust numbers stay private to their owner under [ADR-082](ADR-082-reputation-disclosure-boundary.md).
 
-Does it still hold? The record is marked Implemented, as amended twice. The amendments replaced its older vote rules for new nominations. The record says they added no automatic role rotation, revocation or delegation.
+Does it still hold? The record is marked Implemented, as amended twice. The record says the amendments added no automatic role rotation, revocation or delegation.
 
 ## For builders
 

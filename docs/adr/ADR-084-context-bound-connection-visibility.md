@@ -17,7 +17,7 @@ Two amendments followed. The Sprint 117 amendment (2026-07-02) says the demo sho
 
 What it means for you: under this design, you would see this only in those help moments, and only the coarse history bands.
 
-Does it still hold? This record is accepted. It is not marked as in place. [ADR-082](ADR-082-reputation-disclosure-boundary.md), dated earlier, keeps exact numbers private, and this record follows it. [ADR-077](ADR-077-trust-path-platform-topology.md) still keeps the path platform-wide. [ADR-085](ADR-085-invited-arrival-and-edge-lifecycle.md), dated later, builds paths from current connections between active members. [ADR-102](ADR-102-live-membership-authorization.md), dated later, re-checks current membership for access decisions.
+Does it still hold? The record is marked Accepted: decided, not marked as in place. [ADR-082](ADR-082-reputation-disclosure-boundary.md), dated earlier, keeps exact numbers private, and this record follows it. [ADR-077](ADR-077-trust-path-platform-topology.md) still keeps the path platform-wide. [ADR-085](ADR-085-invited-arrival-and-edge-lifecycle.md), dated later, builds paths from current connections between active members. [ADR-102](ADR-102-live-membership-authorization.md), dated later, re-checks current membership for access decisions.
 
 ## For builders
 

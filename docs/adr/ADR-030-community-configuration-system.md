@@ -24,7 +24,7 @@ What it means for you: in this first phase, only a community's founder would cha
 
 Does it still hold? Partly. It is Accepted, not marked in place. Later records:
 - [ADR-037](ADR-037-multi-signal-trust-score.md), Implemented, uses those weights without requiring them to add up to 1.
-- [ADR-047](ADR-047-community-evolution-engine.md), Implemented: the helper's karma share and, after three consecutive agreeing rounds, the step limit adjust by themselves, following members' own changes, on by default.
+- [ADR-047](ADR-047-community-evolution-engine.md), Implemented: the helper's karma share and, after three consecutive agreeing cycles, the step limit adjust by themselves, following members' own changes, on by default.
 - [ADR-035](ADR-035-karma-allocation-trust-score-strategy.md), Implemented: each finished exchange shares out a fixed pool of 15 karma by default; communities keep their split. [ADR-096](ADR-096-canonical-completed-match-standing-projection.md), Accepted, notes, changing nothing, that this record's pool-size setting (default 100) is ignored.
 - [ADR-055](ADR-055-trust-governance-architecture.md), Implemented, keeps settings read-only, though founders hold full rights, until a community's trust reaches a set level. Then members in roles earned through trust change them; founders lose special rights.
 - [ADR-105](ADR-105-platform-admin-role.md), Implemented: one list of request kinds still serves all communities; each community's admin picks from it. Community-owned kinds are a separate, later feature.

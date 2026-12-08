@@ -15,7 +15,7 @@ The record decides that the communities come from the request itself, at the mom
 
 What it means for you: if this is built as decided, each exchange counted on your community page also becomes a connection. It shows between those two neighbors, in every community the request was shared with.
 
-Does it still hold? This record is accepted. It is not marked as in place. No later record changes it, as far as we found. [ADR-077](ADR-077-trust-path-platform-topology.md) is listed beside it as related. Who can see a connection is a separate question. See [ADR-084](ADR-084-context-bound-connection-visibility.md) and [ADR-082](ADR-082-reputation-disclosure-boundary.md).
+Does it still hold? The record is marked Accepted: decided, not marked as in place. We found no later record that changes it. [ADR-077](ADR-077-trust-path-platform-topology.md) is listed beside it as related. Who can see a connection is a separate question. See [ADR-084](ADR-084-context-bound-connection-visibility.md) and [ADR-082](ADR-082-reputation-disclosure-boundary.md).
 
 ## For builders
 

@@ -12,7 +12,7 @@ Why it matters: before this, someone judging an unfamiliar community had no sign
 
 What it means for you: if you run a community, you can set how much bonding and bridging count. The record's default is 0.60 for bonding and 0.40 for bridging.
 
-Does it still hold? The record is marked Implemented. Its visibility section says trust scores are public. A later record, [ADR-082](ADR-082-reputation-disclosure-boundary.md), changed that. It says your exact reputation numbers are private to you. It also says community totals appear only when at least five different members make them up. Read ADR-082 for who sees what now. [ADR-045](ADR-045-network-cohesion-score.md) adds a separate score and keeps this one unchanged.
+Does it still hold? The record is marked Implemented. Its visibility section says trust scores are public. A later record, [ADR-082](ADR-082-reputation-disclosure-boundary.md), changed that. It says your exact reputation numbers are private to you. It also says community totals appear only when at least five different members make them up. [ADR-045](ADR-045-network-cohesion-score.md) adds a separate score and keeps this one unchanged.
 
 ## For builders
 

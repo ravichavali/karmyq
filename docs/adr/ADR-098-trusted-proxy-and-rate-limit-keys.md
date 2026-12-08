@@ -18,7 +18,7 @@ Why it matters: the record says the old code put all those requests into one sha
 
 What it means for you: the record's change would make limits safe to switch on but would not switch them on. It says the demo site runs with them off, so sign-in there has no limit on repeated password guesses. Once on, people sharing one internet address, such as a home or office, would share a count. Only six limits in one service, which run after the sign-in check, would count each person instead. If you run our servers, the record warns that anything put in front of our proxy would make this unsafe.
 
-Does it still hold? The record is marked Proposed, so we do not say it is in place. Our bug list records the shared-count fix as deployed in version 11.64.0. We found no later record that changes it.
+Does it still hold? The record is marked Proposed: not yet decided, not marked as in place. Our bug list records the shared-count fix as deployed in version 11.64.0. We found no later record that changes it.
 
 ## For builders
 

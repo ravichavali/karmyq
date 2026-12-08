@@ -10,7 +10,7 @@ We decided that a community's trust settings can drift on their own, guided by h
 
 Why it matters: without this, members' adjustments had no destination. The community's settings stayed fixed.
 
-What it means for you: the record says users and communities can each opt out, and both default to opted in. If you are a community steward, the record says you need a screen to see the history and switch it off. It also says the engine slows down when interaction is falling, so it does not drift toward settings that go with people disengaging. One high-impact setting, the number of hops in a trust path, moves only after three cycles in a row agree on direction.
+What it means for you: the record says users and communities can each opt out, and both default to opted in. If you are a community steward, the record says you need a screen to see the history and switch it off. It also says the engine slows down when interaction is falling, so it does not drift toward settings that go with people disengaging. One high-impact setting is the most steps a trust path, a chain of people, may take. It moves only after three adjustment cycles in a row agree on direction.
 
 Does it still hold? The record is marked Implemented, and nothing here says a later record changed it.
 

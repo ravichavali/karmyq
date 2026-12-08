@@ -18,7 +18,7 @@ Why it matters: the record says many services, two apps and complex data flows n
 
 What it means for you: the record requires the full test suite before you commit (save a change). It names scripts for Windows, Mac and Linux, and a quick mode of about 30 seconds. The record says the full suite takes five to ten minutes.
 
-Does it still hold? The record is marked Accepted, so we do not say it is in place.
+Does it still hold? The record is marked Accepted: decided, not marked as in place.
 - [ADR-029](ADR-029-tdd-test-framework.md) (Implemented) puts tests in three tiers, unit, regression (locked-in behavior) and work-in-progress, plus integration tests. In every service and app, each has its own folder, not beside the code. A hook, a script git runs for you, blocks a push, an upload of your changes, if unit or regression tests fail. It blocks on integration tests only when a database is available. ADR-029 does not mention end-to-end tests.
 - [ADR-104](ADR-104-agent-process-economy.md) (Implemented) has contributors run one routine check script once, before the final commit of a task or pull request, a proposed change. It does not mention this record's scripts or rule.
 

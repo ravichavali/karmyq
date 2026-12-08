@@ -11,9 +11,9 @@ We decided that your good name can follow you a little way into a new community.
 
 When you have no finished exchanges in a community, your score there gets a floor from your best score in your other communities. By default the floor is 40 percent of that best score. It is capped at 59, the top of the Building tier. So you can skip the New tier, but you can never arrive as Trusted. Once you earn more locally, the carried floor no longer matters. It never lowers a score you earned.
 
-What it means for you: as a member, your record elsewhere gives you a head start. As a community steward, you can turn the carry off or change the 40 percent. Carry goes one step only, from your own other communities. Negative trust does not carry for now. The record leaves that question open.
+What it means for you: as a member, your record elsewhere gives you a head start. As a community steward, you can turn the carry off or change the 40 percent. Carry goes one step only, from your own other communities. Negative trust does not carry for now.
 
-Does it still hold? The record is marked Implemented. No later record changes it. [ADR-039](ADR-039-trust-score-decay-consistency.md) builds on it and raises a question about when carry applies. The record lists four open questions. One is carrying negative trust. Another is carrying trust between federated networks. The record also relates to [ADR-035](ADR-035-karma-allocation-trust-score-strategy.md).
+Does it still hold? The record is marked Implemented. We found no later record that changes it. [ADR-039](ADR-039-trust-score-decay-consistency.md) builds on it and raises a question about when carry applies. The record lists four open questions. One is carrying negative trust. Another is carrying trust between federated networks. The record also relates to [ADR-035](ADR-035-karma-allocation-trust-score-strategy.md).
 
 ## For builders
 

@@ -13,7 +13,7 @@ Why it matters: the record says points reward collecting, while recognition from
 
 What it means for you: as a member, the record's Phase 1 gives you thank-yous, appreciation posts and simple badges. Its amendment says no screen shows a badge yet. As a community steward, the record plans for recognition, together with how recently someone contributed, to weigh in community decisions.
 
-Does it still hold? The record is accepted, with a qualifier. Phase 1 (thank-yous, appreciation posts and simple badges) was implemented in Sprint 14. Phase 2 (nominations, stories and weighted decisions) is planned and is not live. A Sprint 134 amendment says no badge was actually written until that sprint fixed a bug. It also says no notification announces a badge and no screen shows one yet. No later record changes it. It is related to [ADR-011](ADR-011-reputation-decay.md), which fades karma the same way.
+Does it still hold? The record is accepted, with a qualifier. Phase 1 was implemented in Sprint 14. Phase 2 (nominations, stories and weighted decisions) is planned and is not live. A Sprint 134 amendment says no badge was actually written until that sprint fixed a bug. It also says no notification announces a badge. We found no later record that changes it. It is related to [ADR-011](ADR-011-reputation-decay.md), which fades karma the same way.
 
 ## For builders
 

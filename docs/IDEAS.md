@@ -1474,8 +1474,9 @@ The CI `build-landing` display step selects tests by regex (`regression/(landing
 ## [2026-12-04] docs — ADR source errors found by the Sprint 149 PR B rewrite (for Knowledge graph Sprint A)
 
 The rewrite never changes a fact in a record (PR B plan, critical note 21), so these stay as written. Fix each by
-amendment, or settle them in Knowledge graph Sprint A's taxonomy pass. Batch B1a (checked against the files,
-2026-12-04):
+amendment, or settle them in Knowledge graph Sprint A's taxonomy pass. Line numbers cited in `docs/adr/README.md` are
+as the file stood before Task 9: its `e6b748cd` merged two lines above the index, so each index line is now one
+lower-numbered (`ADR-098` was `:157`, now `:156`). Batch B1a (checked against the files, 2026-12-04):
 
 - **ADR-045** names "migration 025" with `NUMERIC(5,4)`/`NUMERIC(6,4)` columns
   (`docs/adr/ADR-045-network-cohesion-score.md`, builders part). `025-community-links.sql` is unrelated; the columns live in
@@ -1662,5 +1663,33 @@ Batch B4b (checked against the files, 2026-12-07):
 - **More evidence for the B2 entry on ADR-103's stale Status** (above): ADR-055's Sprint 142 amendment, deployed
   2026-11-15 (`ADR-055:8`), says "Simulated nomination/ratification remains disabled" (`:51`), the containment
   ADR-103 decides (`ADR-103:85-88`).
+
+---
+
+## [2026-12-08] docs — One upstream fix each for the repeated ADR status items above (Sprint 149 PR B, Task 10 `/simplify`)
+
+The entry above logs the same kinds of defect record by record. The `/simplify` altitude pass on the PR B diff named
+one fix for each kind:
+
+- **Reconcile the stale Status lines in one amendment PR.** ADR-009, 030, 032, 033, 073, 095, 098 and 103, the Sprint
+  147 amendments of ADR-102 and ADR-106, ADR-024's older Status section and ADR-059's "deployment pending" each wait
+  on a deploy check (all logged above). Writing rule 11 makes every plain section that names one of them with its
+  status use conditional wording, so the same PR rewords those records' own plain words and every plain section that
+  cites them as Accepted or Proposed.
+- **Check the index against the records.** `docs/adr/README.md` restates each status by hand, and 6 of 105 index lines
+  disagree with their record's `**Status**` line today: ADR-007, 016, 019, 029, 032 and 042 (index lines 55, 82,
+  85, 78, 91 and 101 at `efe1e765`). `tests/regression/doc-context-drift-gate.test.ts:79-86` already checks that
+  every record is linked in the index; one more case comparing each index line's status word with the record's
+  would catch all six and any new one. Candidate home: Knowledge graph Sprint A's drift checks.
+- **Explain each status once, on the page.** Plain sections gloss Accepted and Proposed by hand (writing rule 40);
+  Task 10 converged 13 of them on "Accepted: decided, not marked as in place" (ADR-098: "Proposed: not yet
+  decided"), but other wordings remain. The concept page
+  already renders the status chip (`apps/landing/src/app/docs/concepts/[slug]/page.tsx:82-83`, classes from
+  `apps/landing/src/components/docs/adrStatus.ts`); a one-line meaning beside it would give every page the same words.
+- **One ADR file rule.** `listAdrFiles` (`scripts/generate-docs.ts:215-218`) selects the records the site publishes.
+  The format gate now compares against it through `buildDocRoutes()`, but the same rule is copied by hand at
+  `apps/landing/tests/regression/sprint-149-doc-links.test.ts:237,272` and `sprint-149-adr-split.test.ts:163`, and
+  `tests/regression/doc-context-drift-gate.test.ts:81,89` uses a different one (`/^ADR-\d+.*\.md$/`). Export it and
+  import it.
 
 ---

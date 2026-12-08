@@ -11,7 +11,7 @@ The record decided that every backend service would answer in one shared shape, 
 
 What it means for you: the record asks contributors to use the shared helpers. Members see no change from this record.
 
-Does it still hold? The record is marked Accepted, so we do not say it is in place. Its own migration list showed only some services converted when it was written. A later record changed one part of it. [ADR-074](ADR-074-canonical-error-response-contract.md), also Accepted and dated 2026-06-11, replaced the error shape. When written, ADR-006 used an error object holding a code and a message. ADR-074 puts the message at the top level and makes the error a plain code. The record's own note says the success shape stays as ADR-006 set it. ADR-074 says its change is enforced only for shared helpers and shared middleware, which is shared code that runs before a route does. We found no other later record that changes it.
+Does it still hold? The record is marked Accepted: decided, not marked as in place. Its own migration list showed only some services converted when it was written. A later record changed one part of it. [ADR-074](ADR-074-canonical-error-response-contract.md), also Accepted and dated 2026-06-11, replaced the error shape. When written, ADR-006 used an error object holding a code and a message. ADR-074 puts the message at the top level and makes the error a plain code. The record's own note says the success shape stays as ADR-006 set it. ADR-074 says its change is enforced only for shared helpers and shared middleware, which is shared code that runs before a route does. We found no other later record that changes it.
 
 ## For builders
 
