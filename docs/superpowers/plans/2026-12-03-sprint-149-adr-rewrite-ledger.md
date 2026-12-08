@@ -110,17 +110,17 @@ Columns:
 | ADR-097 | 1641 → 1958 | 297 | none missing | R10 (7d, opus): approved after 1 fix round | b90056e1, 605779f8 |
 | ADR-104 | 1622 → 1936 | 294 | none missing | R10 (7d, opus): approved after 1 fix round | b90056e1, 605779f8 |
 | ADR-001 | 598 → 902 | 284 | none missing | R10 (8a, opus): approved after 1 fix round | 73f60a4e, 559db83c |
-| ADR-002 | 804 → 1120 | 296 | none missing | R10 (8a, opus): approved after 1 fix round; 1 observation deferred to the Codex review | 73f60a4e, 559db83c |
+| ADR-002 | 804 → 1120 | 296 | none missing | R10 (8a, opus): approved after 1 fix round; 1 observation deferred to the Codex review. Codex B4b: approved; observation left, as the reviewer ruled | 73f60a4e, 559db83c |
 | ADR-012 | 318 → 631 | 293 | none missing | R10 (8a, opus): approved after 1 fix round | 73f60a4e, 559db83c |
 | ADR-015 | 564 → 883 | 299 | none missing | R10 (8a, opus): approved after 1 fix round | 9d548d66, 559db83c |
 | ADR-049 | 227 → 534 | 287 | none missing | R10 (8a, opus): approved after 1 fix round | 9d548d66, 559db83c |
 | ADR-014 | 451 → 769 | 298 | none missing | R10 (8b, opus): approved after 1 fix round | 362f8e08, 846a4413 |
-| ADR-024 | 2067 → 2382 | 297 | none missing | R10 (8b, opus): approved after 1 fix round; 1 optional Minor deferred to the Codex review | 362f8e08, 846a4413 |
+| ADR-024 | 2067 → 2380 | 295 | none missing | R10 (8b, opus): approved after 1 fix round; 1 optional Minor deferred to the Codex review. Codex B4b: that Minor fixed (f9da9c25) | 362f8e08, 846a4413, f9da9c25 |
 | ADR-023 | 1754 → 2066 | 292 | none missing | R10 (8b, opus): approved after 1 fix round | 362f8e08, 846a4413 |
-| ADR-027 | 982 → 1298 | 296 | none missing | R10 (8b, opus): approved after 1 fix round | 362f8e08, 846a4413 |
+| ADR-027 | 982 → 1298 | 296 | none missing | R10 (8b, opus): approved after 1 fix round. Codex B4b: 1 Minor fixed (f9da9c25) | 362f8e08, 846a4413, f9da9c25 |
 | ADR-064 | 673 → 980 | 287 | none missing | R10 (8c, opus): approved after 1 fix round | 0b93c5bf, a7ab82de |
 | ADR-098 | 2173 → 2466 | 293 | none missing | R10 (8c, opus): approved after 1 fix round | 0b93c5bf, a7ab82de |
-| ADR-059 | 6982 → 7051 | 296 | none missing | R10 (8d, opus): approved after 1 fix round and a readability amendment; 1 optional Minor deferred to the Codex review | 50f2a5b9, a6a9d7d2, a08085f3 |
+| ADR-059 | 6982 → 7050 | 295 | none missing | R10 (8d, opus): approved after 1 fix round and a readability amendment; 1 optional Minor deferred to the Codex review. Codex B4b: that Minor and 1 new Minor fixed (f9da9c25) | 50f2a5b9, a6a9d7d2, a08085f3, f9da9c25 |
 | ADR-060 | 2629 → 2923 | 294 | none missing | R10 (8e, opus): approved after 1 fix round | c490bea1, f4c092d9 |
 | ADR-061 | 1046 → 1362 | 297 | none missing | R10 (8e, opus): approved after 1 fix round | c490bea1, f4c092d9 |
 
@@ -1295,3 +1295,38 @@ Notes:
   now "Ready-made steps from publishers other than GitHub, which runs our checks, are pinned to an exact, unmovable
   version." ("GitHub" is new to the section, so it says what GitHub does; rule 40). Gate 291, wc 297, equal to the dry
   run; readability clean.
+- PR B Task 8 (B4b), non-author (Codex) review at `1b2b7037`, which also covered the ADR-091 fix `f4c092d9`. It found
+  no Critical or Important issue and four Minors, all ruled fix-now, none changing a decision. Verdicts: Approved for
+  001, 002, 012, 014, 015, 023, 049, 060, 061, 064, 091 (including `f4c092d9`) and 098; faithful with Minors for 024,
+  027 and 059. The trim audit found nothing missing and readability was clean on all 15. The paired plain sections
+  agree. The required section numbers and amendment citations survive. The *Batch B4b* IDEAS claims match their
+  sources, and the dead-link fixture holds 37 entries. The controller verified each finding with `review-response`
+  and fixed all four inline in `f9da9c25`.
+  - **M1, ADR-024:22.** "an explicit demo marker" did not say what the marker confirms; the record requires "an
+    explicit demo fingerprint" (`ADR-024:504-505`). Codex's exact replacement measured gate 295 but made a 28-word
+    sentence, over the 25-word limit. `readability-check.js:92` ends a sentence only at `.`, `?` or `!`, and the
+    old sentence was exactly 25 words. Codex's gloss is kept verbatim ("an explicit marker confirming the target is
+    the demo"), and two list items are tightened: "paused data-changing jobs" and "one all-or-nothing transaction",
+    the record's own "one PostgreSQL transaction" (`ADR-024:505`). All five safeguards and their qualifiers
+    ("explicit", "completed, verified") stay.
+  - **M2, ADR-059:17.** "members see no change" is now "members see no difference", so "change" keeps one sense
+    before "Changes cannot ship past it." This disposes of the Minor deferred from 8d.
+  - **M3, ADR-027:10.** "An image is the packaged form a service runs from." is now "An image packages a service, a
+    program on our servers.": the definition no longer rests on an undefined term (R-37, for anyone).
+  - **M4, ADR-059:22.** "the runtime for our server code" is now "which runs our server code", the plain sense
+    `ADR-090:13` gives.
+  - **Same-defect search (M3).** "service" also appears undefined in the plain words of ADR-015, 023, 049 and 064,
+    all written for anyone and all approved by Codex. Those uses are incidental ("error rate by service"; "a service
+    would stop with a clear error"), and no definition rests on them. ADR-015 sits at gate 294 with no room for a
+    gloss. Left unfixed, so the PR's final review can rule on them.
+  - **Rulings left, as the reviewer ruled:** ADR-002:25's deferred observation (`ADR-080:34-35` keeps browser cache,
+    then backend cache, then direct fallback, so nothing contradicts it); ADR-059's measurement sentence "Reach was
+    re-measured …" (`ADR-059:432`) could move behind the pre-trim link, nonblocking; ADR-097 unnamed in ADR-060, and
+    ADR-090 and ADR-097 unnamed in ADR-061, are justified (they use or describe those decisions without changing
+    them).
+  - **After the fix:**
+    - gate counts: ADR-024 292 (wc 295), ADR-027 294 (wc 296), ADR-059 292 (wc 295), all at most 295, each equal to
+      its `gate-count.js` dry run;
+    - trim audit: none missing ×3; readability: clean ×3;
+    - format gate + doc-links: 168 passed; drift + trim-audit + license gate: 98 passed;
+    - concept JSON regenerated (`concepts.json` and the three records' files; `build.json` restored).
