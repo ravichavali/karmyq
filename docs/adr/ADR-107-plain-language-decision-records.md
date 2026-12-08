@@ -1,8 +1,8 @@
 # ADR-107: Plain-Language Decision Records
 
-**Status**: Accepted
+**Status**: Implemented (Sprint 149 PR B: all 104 earlier records converted; the format gate covers every ADR)
 **Date**: 2026-12-03
-**Sprint**: 149 (PR A builds the mechanism and converts twelve records; PR B converts the other 92)
+**Sprint**: 149 (PR A built the mechanism and converted twelve records; PR B converted the other 92)
 **Deciders**: Maintainer (all scope and policy decisions D1-D12, 2026-12-03; ADR number allocated by the
 single-stream rule); Claude (drafting)
 **Related**: [ADR-029](ADR-029-tdd-test-framework.md) (test tiers the format gate sits in),
@@ -18,7 +18,7 @@ Why do this? Our decision records are also how Karmyq explains itself in public.
 
 What it means for you: when you read a record on karmyq.org, you will see the plain words first. The technical record sits one click away. When you write a record, you start from the template. You keep the plain section under 300 words and use short sentences and everyday words.
 
-Does it still hold? This decision is accepted, and the work is under way. The format and its automatic check are being built now. Twelve existing records will be rewritten first. The other 92 will follow in a later change. Until then, many records still use the old format.
+Does it still hold? Yes, and it is in place. Every decision record now opens in plain words, including the 104 written before this one. An automatic check blocks any record that lacks them. No later record has changed this one.
 
 ## For builders
 
@@ -52,9 +52,9 @@ deploy logs before the reason. The index is no better: every description on `/do
 5. **Website display.** karmyq.org shows the plain section first and the builders section folded inside a native
    `<details>` disclosure, closed by default. The concepts index uses the first paragraph of the plain section as
    each record's description.
-6. **Enforcement.** A blocking format gate covers every record numbered 107 or higher and every record on its
-   `CONVERTED` list (the migration ratchet; the final conversion batch replaces the list with "every ADR"). It
-   judges structure by the renderer that publishes the page. A readability check (sentence length, unexplained
+6. **Enforcement.** A blocking format gate covers every record. During the migration it covered record 107 and up
+   plus a `CONVERTED` list, the migration ratchet. Sprint 149 PR B, the final conversion batch, replaced that list
+   with every ADR. It judges structure by the renderer that publishes the page. A readability check (sentence length, unexplained
    acronyms) is warn-only. Contrast gates for the app and the docs pages block.
 7. **Titles and filenames are identifiers.** A record's title, filename and decision numbers never change in a
    conversion. Other documents cite them.
@@ -63,7 +63,8 @@ deploy logs before the reason. The index is no better: every description on `/do
 
 - A reader gets the point of a record without decoding it, and the technical record stays one click away.
 - Every new record costs a short plain section, and the format gate blocks a record without one.
-- Until PR B lands, the 92 unconverted records keep the old shape. The generator and the page handle both.
+- During the migration, unconverted records kept the old shape. The generator and the page handle both shapes;
+  since Sprint 149 PR B, every record uses the new one.
 - Trimming risks losing a decision. Decision 4 and the review aids in Sprint 149 exist to catch that.
 
 ### Alternatives considered
@@ -83,5 +84,6 @@ further reasons than these.
 - Sprint 149 design spec: `docs/superpowers/specs/2026-12-03-sprint-149-plain-language-adrs-design.md`
   (decisions D1-D12, gates table).
 - `docs/adr/template.md`: the template that carries these rules.
-- Implementation status: PR A builds the mechanism (template, format gate, generator split, page display) and
-  converts twelve records. PR B converts the other 92 and moves this record to Implemented.
+- Implementation status: PR A built the mechanism (template, format gate, generator split, page display) and
+  converted twelve records (v11.122.0). PR B converted the other 92, made the format gate cover every ADR and moved
+  this record to Implemented.

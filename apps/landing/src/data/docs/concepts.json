@@ -836,7 +836,7 @@
       "slug": "adr-107-plain-language-decision-records",
       "number": "107",
       "title": "ADR-107: Plain-Language Decision Records",
-      "status": "accepted",
+      "status": "implemented",
       "description": "From now on, every decision record we write opens with a short section in plain words. It says what we decided, why it matters to people, what it means for you, and whether the decision still holds…",
       "filename": "ADR-107-plain-language-decision-records.md"
     }
