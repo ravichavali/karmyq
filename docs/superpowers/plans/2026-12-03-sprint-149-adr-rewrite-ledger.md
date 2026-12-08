@@ -103,7 +103,7 @@ Columns:
 | ADR-071 | 387 → 668 | 261 | none missing | R10 (7b, opus): approved after 3 fix rounds | f165f938, 41b3134f, e408441f, 955fbafc |
 | ADR-080 | 208 → 488 | 260 | none missing | R10 (7b, opus): approved after 1 fix round | f165f938, 41b3134f |
 | ADR-087 | 622 → 933 | 291 | none missing | R10 (7c, opus): approved, no fixes | 960e0a29 |
-| ADR-091 | 1442 → 1755 | 294 | none missing | R10 (7c, opus): approved after 1 fix round | 960e0a29, d6e69dd8 |
+| ADR-091 | 1442 → 1757 | 296 | none missing | R10 (7c, opus): approved after 1 fix round | 960e0a29, d6e69dd8, f4c092d9 |
 | ADR-092 | 2431 → 2742 | 291 | none missing | R10 (7c, opus): approved after 1 fix round | 960e0a29, d6e69dd8 |
 | ADR-093 | 707 → 1019 | 292 | none missing | R10 (7c, opus): approved after 1 fix round | 960e0a29, d6e69dd8 |
 | ADR-094 | 1148 → 1459 | 291 | none missing | R10 (7d, opus): approved after 1 fix round | b90056e1, 605779f8 |
@@ -121,8 +121,8 @@ Columns:
 | ADR-064 | 673 → 980 | 287 | none missing | R10: pending | 0b93c5bf, a7ab82de |
 | ADR-098 | 2173 → 2466 | 293 | none missing | R10: pending | 0b93c5bf, a7ab82de |
 | ADR-059 | 6982 → 7051 | 296 | none missing | R10: pending | 50f2a5b9, a6a9d7d2, a08085f3 |
-| ADR-060 | 2629 → 2916 | 287 | none missing | R10: pending | c490bea1 |
-| ADR-061 | 1046 → 1359 | 294 | none missing | R10: pending | c490bea1 |
+| ADR-060 | 2629 → 2923 | 294 | none missing | R10: pending | c490bea1, f4c092d9 |
+| ADR-061 | 1046 → 1362 | 297 | none missing | R10: pending | c490bea1, f4c092d9 |
 
 Notes:
 
@@ -785,7 +785,13 @@ Notes:
   apply rule 2 without changing it). Status agrees with `docs/adr/README.md:150`. Gate 290, wc 294; readability
   clean. Fix round 1 (d6e69dd8): "six package upgrades" / "In one upgrade" became "six package-upgrade changes" /
   "In one change", since the record counts six pull requests, some covering several packages plus the Node floor
-  (`ADR-091:34`). Gate 290, wc 294; readability clean.
+  (`ADR-091:34`). Gate 290, wc 294; readability clean. B4b group 8e review fix (f4c092d9): the 8e R10 review found
+  "one gate … could never block one" wider than the record, which says the gate never gated a pull request
+  (`ADR-091:58`) and which ADR-060 says worked on pushes to master (`ADR-060:142`) (rule 16; controller ruling: fixed
+  in this round). It is now "could never block a pull request, a proposed change." The term is defined there at first
+  use, so the ADR-104 line's repeat gloss went ("once per pull request, before it opens."). The controller's two pairs
+  (`task-8e-fix1-edits.json`), applied verbatim; check-applied against 2d93020e: identical. Gate 292, wc 296, equal to
+  the dry run; readability clean.
 - PR B Task 7 (B4a), group 7c: ADR-092 (Implemented). No trim: headings demoted only; F1 and its notes, 2.1/2.2/2.3
   with every claim row, F2/F3, the provenance section (identity table untouched; attestation and conclusion kept),
   Observables, the Decision table (D7-D11, D13; no D12), "Why AGPL and not MIT", the durable-output section, every
@@ -1244,7 +1250,12 @@ Notes:
   `security-events`, `build-images`, `log-injection`, `log injection`, `request-forgery`, `Socket`, `unfalsifiable`,
   `seeded`) found only unrelated uses elsewhere (ADR-021 and ADR-071 feed "dismiss", ADR-096's own "fail-open",
   WebSocket and seed-data hits). Gate 288, wc 287; readability clean. Status Implemented agrees with
-  `docs/adr/README.md:120`.
+  `docs/adr/README.md:120`. Fix round 1 (f4c092d9): the controller's three pairs (`task-8e-fix1-edits.json`), applied
+  verbatim; check-applied against 2d93020e: identical. "the outside packages it installs" gained the gloss "(code
+  written by others)", as ADR-059 and ADR-061 say (rule 40; Minor). "It had looked for results where none are
+  published." became "On pull requests, it had looked …", since push events were always right (`ADR-060:142`; rule
+  16; Minor). "not a security finding" became the record's own label "not a security signal" (`ADR-060:144`; rule 43;
+  Minor). Gate 295, wc 294, equal to the dry run; readability clean.
 - PR B Task 8 (B4b), group 8e: ADR-061 (Implemented; written for anyone: members see no change; contributors install
   the git hooks themselves; whoever reviews package updates reviews each one). 1046 → 1359 words. Cut: only the `---`
   between the metadata and the first heading (as ADR-059). Nothing else cut: every numbered decision §1 to §7 with its
@@ -1278,3 +1289,9 @@ Notes:
   `lifecycle script`, `install script`, `postinstall`, `push protection`, `auto-merge`, `provenance`, `commit SHA`,
   `SHA-pin`, `hookspath`, `install-hooks`, `git hooks`, `pre-push hook`, `deterministic`, `secret`) found nothing
   else that changes it. Gate 288, wc 294; readability clean. Status Implemented agrees with `docs/adr/README.md:121`.
+  Fix round 1 (f4c092d9): the controller's one pair (`task-8e-fix1-edits.json`), applied verbatim; check-applied
+  against 2d93020e: identical. "Ready-made steps from other publishers in our checks are pinned" was wider than §6,
+  which pins third-party actions and leaves GitHub-owned `actions/*` on tags (`ADR-061:78`; rule 16; Important). It is
+  now "Ready-made steps from publishers other than GitHub, which runs our checks, are pinned to an exact, unmovable
+  version." ("GitHub" is new to the section, so it says what GitHub does; rule 40). Gate 291, wc 297, equal to the dry
+  run; readability clean.
