@@ -26,8 +26,8 @@ fixes in `49c1a71d`, `/security-review` no findings, process-reviewer PASS at `b
 ledger's Task 10 note. Task 11 is done: `bash scripts/pre-commit-check.sh` exited 0 at `2507031e` on a clean tree,
 and `3cd005fd` was pushed with hooks and opened as **PR #349** against `master`. The PR's non-author (Codex) review at
 `3cd005fd` found no Critical, Important or new Minor, approved the Task 10 fixes and the eight `/simplify`
-dismissals, and is recorded in the ledger (PR B review note). **Task 12 is next: version, the maintainer's merge,
-deploy.**
+dismissals, and is recorded in the ledger (PR B review note). **Task 12 is in progress: release v11.123.0 is
+prepared; merge and deploy await green CI on the release head and explicit admin-override authorization.**
 
 > The handoff carries **state between sessions**. It is branch-local, so it can reserve nothing; see
 > `.claude/handoff/README.md` → *Parallel development rules* for how contended resources are allocated.
@@ -51,17 +51,21 @@ ADRs plus ADR-107 (13 of 105) and shipped the tooling; PR B converts the other 9
    non-author agent before the next starts.
 5. Checkpoint after every task: commit and update this handoff's task status (task, state, SHA, evidence).
 
-**Next step**: **Task 12** in a fresh Claude chat with the `deploy` skill (the prompt is at the end of this file).
-Codex approved `3cd005fd` with no findings; the records commit after it changes only the ledger and this handoff.
-Before the merge: read CI on the head, re-derive the version from `origin/master`, commit the bump with this
-handoff, push with hooks, read CI again, then ask the maintainer to authorize the merge. After it: deploy, live
-check, master CodeQL alerts, archive this handoff.
+**Next step**: continue **Task 12** with the `deploy` skill. The maintainer asked Codex to prepare and deploy
+PR #349 and will supply admin-override authorization when required. Codex approved `3cd005fd` with no findings;
+`97294407` records that review only. This release commit changes the three root version values to **11.123.0**
+and this handoff. Strict `npm ci` passed on that release tree (Node 24.11.1, npm 10.8.2; 0 vulnerabilities).
+Use PR #349's **Validation** section to verify pre-commit, pre-push and CI evidence on the exact release head.
+Once the release head is green, ask for explicit admin-override authorization. No override has been authorized.
+After the authorized merge: deploy, live check, master CodeQL alerts, then handoff closeout.
 
 **Live state (2026-12-08, after the PR review):** `origin/master` is still `f32086f3`. **PR #349** is open against
 `master`; Codex reviewed head `3cd005fd`, and CI on it is green (CI/CD Pipeline run 48168686396, 14 jobs, 13 passed,
-Deploy to Demo skipped). The records commit that follows it is pushed with hooks; read its own CI before the merge
-ask. The PR has no approving review on GitHub (`reviewDecision` REVIEW_REQUIRED, since Codex reviews read-only), so
-the merge needs the maintainer's explicit authorization. PR #348 (another session's, docs-only, `docs/IDEAS.md`)
+Deploy to Demo skipped). The review-records head `97294407` is also green (CI/CD Pipeline 48174568959, 14 jobs:
+13 passed, Deploy to Demo skipped). On 2026-12-08, Codex re-fetched master at `f32086f3` (root version 11.122.0),
+confirmed the local tree clean at `97294407`, and found no master deploy in flight before preparing 11.123.0.
+The PR has no approving review on GitHub (`reviewDecision` REVIEW_REQUIRED), so the merge needs the maintainer's
+explicit admin-override authorization after release-head CI. PR #348 (another session's, docs-only, `docs/IDEAS.md`)
 is still open against `master`. If it merges first, `git merge origin/master` here may conflict in `docs/IDEAS.md`:
 keep both sides. `PRETRIM` is `f32086f356330aef0b47aa94174efcb13e92f227` (the PR A merge).
 
@@ -108,7 +112,7 @@ ledger |
 | PR B | 9 — every ADR gated; ADR-107 → Implemented | **done** 2026-12-08 (inline, no subagents) | **Gate** `e4dd521e`: the in-scope rule is every `docs/adr/ADR-NNN-slug.md`. `CONVERTED` (104 ids), the case that checked its ids and the reverse-scope case are gone (T9-3). A new case compares the in-scope set with an independent, looser live listing of `docs/adr`, by count and then identity (T9-2). Format gate + doc-links 166 passed (168, less three removed cases, plus one). **Proved it can still fail:** with ADR-001's `## In plain words` line deleted, only that record failed (1 failed, 133 passed); with a stray `docs/adr/ADR-108.md`, only the new case failed (106 against 105). Both were restored. **Anchor re-check:** two hits, both invented inputs to `rewriteDocLinks` unit cases (`sprint-149-doc-links.test.ts:37,127`). No document links to an anchor in an ADR. **Citation re-check:** every *Review focus* 3 citation resolves. The gotcha's "ADR-098 §3" pointer predates the PR and is already logged in IDEAS. **`e6b748cd`:** ADR-107 Implemented. Its plain words say the decision is in place (gate 170, readability clean); decision 6, Consequences and the implementation-status line are past tense for the retired ratchet (T9-1). `docs/adr/README.md` scope sentence and index line match. The concepts index intro is 37 words ("Every record opens in plain words…"). Regenerated JSON: 105 records, 65 implemented. **Readability:** `npm run docs:readability -- docs/adr` gives **0** advisories in 107 files; a planted 30-word sentence proved it can still flag one. Landing suite 280 passed; drift + trim-audit + license gate 98 passed; `feedback:check`'s two TODOs (README index, ADR status) done. `bash scripts/pre-commit-check.sh` exited 0 with the ledger staged. That was the second run; the first passed `npm test` and failed only on `build.json` churn, which was restored. Ledger note and rulings T9-1 to T9-3 are in the Task 9 records commit |
 | PR B | 10 — SDLC gates on the full branch diff | **done** 2026-12-08 (controller, opus subagents per R-32) | **Testing:** `npm test` exit 0 at `efe1e765` (27/27 Turbo tasks, 25 cached; landing 280 passed uncached, format gate and doc-links included; tests workspace 1143 passed; no `build.json` churn). **`/simplify`** (four reviewers) → `5db53669`: the format gate's every-ADR case now compares with `buildDocRoutes().adrs`, the generator's own listing, and drops the count assertion (mutation: a planted `docs/adr/ADR-108.md` failed it and the diff named the file); the constant renamed; one read per record. Plain words in 24 records (Accepted glossed one way, repeated facts cut, one term for ADR-047's path-length setting); IDEAS gets one upstream fix per repeated status defect. Eight dismissals written in the ledger (six findings, plus untouched wordings left and a pre-existing `spawnSync` timeout). **`/code-review medium`**: no Important, six nits → `49c1a71d` (ADR-024's list comma; "service" ruling; ADR-021/022/030 "same-direction cycles"; ADR-003/010/103 status glosses; T9-2 superseded in the ledger), plus the karma gloss in 14 records ("points for giving and getting help", `ADR-043:9`). ADR-107 marked Implemented before the merge is dismissed (plan Task 9 places the flip here; master gets it only with the merge, which deploys). **`/security-review`**: no findings (5,382 added lines scanned; the 94 concept JSON files match their sources). **process-reviewer** (once, opus, at `bd51a725`): **PASS, ready to open the PR**; its four record inaccuracies are fixed in the commit after `bd51a725` (ledger, Task 10 note). **Same-HEAD run:** `npm test` exit 0 at `bd51a725` on a clean tree (27/27 Turbo tasks, 24 cached; landing 280, tests 1143 + 177; `build.json` stamp restored). After the fixes: gate counts ≤ 295 except ADR-005 (299) and ADR-031 (300), neither raised by Task 10 (ADR-005 300 → 299); check-applied identical ×26; readability clean; format gate + doc-links 166 passed; drift + trim-audit + license gate 98 passed. Ledger: 39 rows updated, Task 10 note |
 | PR B | 11 — final verification and PR | **done** 2026-12-08; **Codex review approved** 2026-12-08 | `origin/master` unmoved (`f32086f3`), no merge. `bash scripts/pre-commit-check.sh` exit 0 at `2507031e`, first run, on a clean tree (silent success; no `build.json` churn). Gates re-run at `2507031e`: format gate + doc-links 166 passed; drift + trim-audit + license gate 98 passed; `npm run docs:readability -- docs/adr` no findings in 107 files (105 records). `3cd005fd` pushed with hooks (pre-push 27/27) and opened as **PR #349**. CI on `3cd005fd`: CI/CD Pipeline 48168686396 success, 14 jobs (13 passed, Deploy to Demo skipped); Tests, PR Contract and CodeQL passed; the scanning gate found every required analysis for the SHA and 0 open critical/high. **Codex review** at `3cd005fd`: no Critical, Important or new Minor; no Minor blocks merge. It approved the Task 10 fixes `5db53669` and `49c1a71d` (39 plain sections faithful; gate counts ≤ 295 except ADR-005 299 and ADR-031 300; readability clean), all eight `/simplify` dismissals, ADR-107 Implemented, T9-1, T9-3 and T9-2's supersession, and the bundled PR A records. Its state claims were verified with `review-response` (head, both CI runs, the scanning-gate log, PR A's deploy run attempt 2 at 14/14, both live ADR pages at 200 with the `f32086f3` stamp). Re-run at `3cd005fd`: format gate + doc-links 166, drift + trim-audit + license gate 98, readability no findings in 107 files. Nothing fixed. Ledger: PR B review note |
-| PR B | 12 — merge and deploy | **next** | Version re-derived from `origin/master` and committed with the handoff before the merge ask; merging stays with the maintainer (an `--admin` override needs its own explicit authorization). Then deploy, live check, master CodeQL alerts, archive |
+| PR B | 12 — merge and deploy | **in progress; admin authorization pending** | Maintainer asked Codex to deploy and will provide the admin override when required. Root version 11.123.0 is derived from fetched master `f32086f3` (11.122.0); only the three root version values and this handoff change. Strict `npm ci` passed on the release tree (Node 24.11.1, npm 10.8.2; 0 vulnerabilities). Pre-commit, pre-push and exact-head CI evidence go in PR #349's Validation section before the override request. No merge yet. After merge: deploy, live check, master CodeQL alerts, handoff closeout |
 
 ## Rulings and lessons (PR B)
 
@@ -380,20 +384,16 @@ ledger |
 
 ## Next-chat prompt
 
-**For Claude, Task 12 of Sprint 149 PR B (fresh chat):** "Read the bootstrap, then invoke `deploy` for **PR #349**
-(`feature/sprint-149-adr-rewrites`). Codex approved head `3cd005fd` with no findings; the records commit after it
-changes only the ledger and the handoff. First confirm the live head with `git fetch origin` and
-`gh pr view 349 --json headRefOid,state,mergeable`, and read the CI/CD Pipeline on that exact head
-(`gh run list --commit <head>`: conclusion and job count, since `gh pr checks` can show all-pass while jobs were
-never created). Then re-derive the version from `origin/master` (single stream: the next minor; if another lane
-is active, ask the maintainer). If `origin/master` moved, `git merge origin/master` first, never rebase. Bump root
-`package.json`, splice the two `package-lock.json` version lines (PR A's diff was exactly 2 lines), then prove it
-with `npm ci`. Run `bash scripts/pre-commit-check.sh`, update the handoff so it lands with the bump, push with
-hooks, and read CI on the new head. Then ask the maintainer to authorize the merge. The PR has no approving review
-on GitHub, so an `--admin` merge needs their explicit answer; try the merge once and never reroute. After the
-merge: watch Deploy to Demo, read master's CodeQL alerts
-(`gh api 'repos/ravichavali/karmyq/code-scanning/alerts?state=open&ref=refs/heads/master'`), and live-check three
-ADRs from different batches on karmyq.org (plain words first, a closed 'For builders') plus the concepts index (no
-`**Status**` descriptions, ADR-107 Implemented). Then archive this handoff and update the `docs/IDEAS.md` sequence
-(Sprint 149 complete); those records ride with the next PR, never a docs-only master push. Not authorized: demo-data
-operations, dependency work, live RLS or role changes."
+**For the deploy continuation, Task 12 of Sprint 149 PR B:** "Read the bootstrap, then invoke `deploy` for
+**PR #349** (`feature/sprint-149-adr-rewrites`). Codex approved `3cd005fd` without findings; `97294407` records
+that approval. The release change following it prepares root version **11.123.0** against master `f32086f3`.
+Confirm the live head and base with `git fetch origin` and `gh pr view 349 --json headRefOid,baseRefOid,state`.
+Check the PR's Validation section for strict-install, pre-commit and pre-push evidence. Complete any missing
+verification and push with hooks; do not bump the version a second time unless master has advanced.
+Read the CI/CD Pipeline on the exact pushed head: require success and all 14 jobs (Deploy to Demo skipped on a PR).
+Then obtain the maintainer's explicit admin-override authorization for that head; the request to deploy did not
+authorize an override. Try the authorized merge once and never reroute a rejected merge. After merge, watch the
+master pipeline through Deploy to Demo and health checks, read master's open CodeQL alerts, and live-check three
+ADRs from different batches on karmyq.org (plain words first, closed For builders), the concepts index and its
+BuildStamp. Post-merge records ride with the next PR, never a docs-only master push. Claude owns the final sprint
+completion and archive. Not authorized: demo-data operations, dependency work, live RLS or role changes."
