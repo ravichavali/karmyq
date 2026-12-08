@@ -4,26 +4,44 @@
 **Date**: 2026-05-30
 **Sprint**: 76
 
----
+## In plain words
 
-## Context
+Code scanning is an automatic reader that looks through our own code for patterns attackers use. Each place it flags is an alert, rated by severity.
+
+We decided to run it with deeper settings: more kinds of problems, more sources of untrusted input. Real problems are fixed; other alerts are dismissed, each with a written reason.
+
+A gate, an automatic check that must pass before a change is merged or deployed, fails on any open critical or high alert. Every alert has a deadline, as in [ADR-059](ADR-059-dependency-security-gate.md): one week if high or critical, two weeks otherwise.
+
+Why it matters: the record says alerts were piling up "with nothing blocking a merge".
+
+What it means for you: members see no change in how Karmyq works. If you change Karmyq's code or the outside packages it installs, an open critical or high alert blocks your change. You cannot skip it from your machine; an exception means dismissing that one alert with a written reason.
+
+Corrections in the record, the first dated 2026-08-05, say the gate had never blocked a pull request, a proposed change. It had looked for results where none are published. Under the corrections, it looks in the right place, waits for every kind of scan of the change's exact version, and fails on lookup errors. If no result arrives in time, it passes with a warning: the record calls a late scan a timing gap, not a security finding.
+
+Does it still hold? The record is marked Implemented, and we found no later record that changes it. [ADR-091](ADR-091-verification-before-assertion.md) (Implemented) drew a rule from this gate's failure: a check is trusted only after a saved test shows it failing on a planted mistake. It changes nothing here.
+
+## For builders
+
+> Trimmed in Sprint 149 for readability. Full earlier text: [ADR-060 at f32086f3](https://github.com/ravichavali/karmyq/blob/f32086f356330aef0b47aa94174efcb13e92f227/docs/adr/ADR-060-code-scanning-gate.md)
+
+### Context
 
 [ADR-059](ADR-059-dependency-security-gate.md) closed the *dependency* half of our security posture with a blocking `npm audit` gate. The *code* half — CodeQL static analysis — was running but **advisory only**: alerts accumulated on the Security tab with nothing blocking a merge. Sprint 76's mandate was to mirror ADR-059 for code scanning: drive the board to **zero open critical/high**, then make a regression impossible by adding a blocking gate.
 
-### Two starting problems
+#### Two starting problems
 
 1. **The scanner was under-powered.** CodeQL ran via GitHub **default setup** with the conservative `query_suite=default` + `threat_model=remote`. That combination gives partial coverage — it misses whole rule classes and treats only network-remote inputs as taint sources. For a codebase about to go public, "default" gives an unrealistically clean board.
 2. **CodeQL is default setup — there is no committed `codeql.yml`.** Default setup is configured through repo settings / the API, not a workflow file. Adding an advanced-setup workflow would *conflict* with default setup. So the gate cannot be "a CodeQL step that fails" — it has to be a **separate CI job that queries the code-scanning alerts API** after the async analysis lands.
 
-### What the suite upgrade surfaced
+#### What the suite upgrade surfaced
 
 Bumping default setup to **`security-extended` + `remote_and_local`** re-scanned the tree and surfaced **386 open critical/high** alerts (vs. a 15-alert baseline on the old config) plus 14 medium. This was expected — `remote_and_local` adds local/filesystem/path inputs as taint sources, and `security-extended` adds deeper rule classes. The decision (taken with the maintainer, given imminent public release) was to **keep the aggressive config and triage all 386 to zero** rather than dial the threat model back.
 
 ---
 
-## Decision
+### Decision
 
-### 1. Upgrade the CodeQL default-setup configuration
+#### 1. Upgrade the CodeQL default-setup configuration
 
 Applied via the API (settings, not a committed file — recorded here for reproducibility):
 
@@ -37,7 +55,7 @@ gh api repos/:owner/:repo/code-scanning/default-setup --jq '{query_suite, threat
 
 The PATCH triggers a fresh CodeQL Setup run; the analysis follows asynchronously.
 
-### 2. Remediation discipline: fix real, dismiss with written justification
+#### 2. Remediation discipline: fix real, dismiss with written justification
 
 Every one of the 386 critical/high (and the gate-relevant mediums) was triaged by **reading the source**, never blanket-dismissed. Dispositions:
 
@@ -54,17 +72,11 @@ Every one of the 386 critical/high (and the gate-relevant mediums) was triaged b
 | `actions/unpinned-tag` | 3 med | **fixed** | Third-party GitHub Actions (`docker/*`) pinned to full commit SHA (see [ADR-061](ADR-061-supply-chain-and-secrets-hardening.md)). |
 | `js/log-injection` | 11 med | dismiss: won't fix (backlog) | User-influenced values reach the structured logger without CR/LF stripping; logs are internal, no boundary crossed. Backlog: centrally sanitize in the shared logger. |
 
-Dismissals were applied via the API (not code) with the per-class justification as the `dismissed_comment`:
-
-```bash
-gh api -X PATCH repos/:owner/:repo/code-scanning/alerts/{n} \
-  -f state=dismissed -f dismissed_reason='false positive'|'won't fix'|'used in tests' \
-  -f dismissed_comment='<justification>'
-```
+Dismissals were applied via the API (not code) with the per-class justification as the `dismissed_comment`.
 
 > **Fixed ≠ dismissed.** Alert #88 (Movement.tsx) and the 3 unpinned-tag alerts are *fixed in code* and clear on the next CodeQL scan of the merged commit — they are **not** dismissed. Dismissing a fixed alert would hide a future regression.
 
-### 3. The blocking gate (`code-scanning-gate` CI job)
+#### 3. The blocking gate (`code-scanning-gate` CI job)
 
 A new job in `.github/workflows/ci.yml`, parallel to ADR-059's `security:` job and added to `build-images.needs` so a failure blocks the build + deploy:
 
@@ -104,17 +116,17 @@ code-scanning-gate:
 - **Severity filtered in `jq`, not the API query param.** The alerts endpoint's `severity` filter is unreliable across rule types; we fetch open alerts and filter on `rule.security_severity_level in (critical, high)` locally.
 - **Gate scope = critical + high.** Mediums are tracked (SLA below) but do not block, matching ADR-059's `--audit-level=high`.
 
-### 4. SLA
+#### 4. SLA
 
 - No **high/critical** code-scanning alert (or dependency vuln) open **> 1 week**.
 - No finding of **any** severity open **> 2 weeks**.
 - New genuine findings are fixed; new false positives are dismissed **with a written justification** — an undismissed, untriaged alert is itself an SLA breach.
 
-### 5. Escape hatch
+#### 5. Escape hatch
 
 `git push --no-verify` skips local hooks; the **CI gate cannot be bypassed** from a push. A genuinely needed exception is made by triaging/dismissing the specific alert with justification (which is auditable), not by disabling the job.
 
-### 6. Sprint 122 correction — the gate was inert on every pull request (2026-08-05)
+#### 6. Sprint 122 correction — the gate was inert on every pull request (2026-08-05)
 
 **The gate had never blocked a pull request.** From its introduction in Sprint 76 until this fix, the poll queried `ref=${{ github.ref }}&sha=${{ github.sha }}`. On a `pull_request` event those resolve to `refs/pull/N/merge` and the ephemeral **merge commit**, while CodeQL default setup publishes its analysis to `refs/pull/N/**head**` and the head sha. The query could therefore never match: 10 attempts → 0 analyses → the fail-open branch → `exit 0`. The alerts query at the next line carried the same defect, so even past the fail-open the critical/high count was a vacuous `0`.
 
@@ -131,7 +143,7 @@ Enumerating all published analyses confirms the rule: they appear only under `re
 
 **Fail-open, revisited deliberately.** Fail-open on a *genuinely missing* analysis is still correct — default setup is asynchronous and a rescan lag is an infrastructure race, not a security signal. Fail-open on a query that can **never** match is not; it is an unconditional pass wearing a gate's clothing. The distinction is now the whole point of the design, so the asymmetry stands as written in §3, with the scan target corrected beneath it.
 
-### 6b. Two further defects, found by review of the fix itself (PR #195)
+#### 6b. Two further defects, found by review of the fix itself (PR #195)
 
 The corrected gate went green on PR #195 and that was reported as "green for the right reason". It was not. Review found two ways the gate still under-asserted:
 
@@ -151,7 +163,7 @@ The expected set is read at run time from the live system rather than a hand-mai
 
 If the default branch has no analyses at all, there is nothing to require and the gate fails open with a warning — the same "missing analysis" branch, not a silent pass.
 
-### 6c. The `sha` query parameter is ignored by the API
+#### 6c. The `sha` query parameter is ignored by the API
 
 `GET /code-scanning/analyses?ref=…&sha=…` **does not filter on `sha`**. Demonstrated against this repo: querying `sha=0000000000000000000000000000000000000000` still returns results, and a query for `13e273b6`'s analyses returned rows whose `commit_sha` was `97110ebb`, `ec163073`, `855981d7`, `27e2d474` — every analysis on the ref.
 
@@ -171,7 +183,7 @@ Fork PRs without `security-events: read` will therefore fail this job rather tha
 
 ---
 
-## Alternatives Considered
+### Alternatives Considered
 
 1. **PR-based native severity gate** (GitHub's "code scanning results" required check with a severity threshold on PRs). Stronger and zero custom script — but it gates **pull requests**, and Karmyq currently deploys via **direct push to master** (see deploy workflow). Adopting it would mean reworking the branching model. **Recorded as the preferred future option**; deferred this sprint. The custom poll-gate fits the current direct-push flow.
 2. **Dial the threat model back to `remote`** to shrink the board from 386 to a smaller, mostly-remote-exploitable set. Rejected for this sprint: with public release imminent, maximum coverage + full triage was preferred over a quieter board.
@@ -179,7 +191,7 @@ Fork PRs without `security-events: read` will therefore fail this job rather tha
 
 ---
 
-## Consequences
+### Consequences
 
 **Positive**
 - Code-scanning debt can no longer silently accumulate; the board is at **0 open critical/high** and stays there or CI goes red.
@@ -193,7 +205,7 @@ Fork PRs without `security-events: read` will therefore fail this job rather tha
 
 ---
 
-## Related
+### Related
 
 - [ADR-059: Dependency Vulnerability Remediation + Blocking CI Security Gate](ADR-059-dependency-security-gate.md) — the dependency-audit sibling gate.
 - [ADR-061: Supply-Chain & Secrets Hardening](ADR-061-supply-chain-and-secrets-hardening.md) — `ignore-scripts`, `npm ci`, OSV-Scanner, Dependabot, action SHA-pinning, secret-scanning toggles, shipped alongside this gate.

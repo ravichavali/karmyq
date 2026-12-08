@@ -461,7 +461,7 @@
       "number": "060",
       "title": "ADR-060: Code Scanning Remediation + Blocking CI Code-Scanning Gate",
       "status": "implemented",
-      "description": "ADR-059 closed the dependency half of our security posture with a blocking npm audit gate. The code half — CodeQL static analysis — was running but advisory only: alerts accumulated on the Security…",
+      "description": "Code scanning is an automatic reader that looks through our own code for patterns attackers use. Each place it flags is an alert, rated by severity.",
       "filename": "ADR-060-code-scanning-gate.md"
     },
     {
@@ -469,7 +469,7 @@
       "number": "061",
       "title": "ADR-061: Supply-Chain & Secrets Hardening",
       "status": "implemented",
-      "description": "ADR-059 (dependency audit gate) and ADR-060 (code-scanning gate) close the known-vulnerability and static-analysis gaps. Neither addresses the supply-chain ingestion vector: the path by which a…",
+      "description": "Karmyq installs outside packages, code written by others. A package can carry an install script, a command it can run on your machine when installed. We chose these safeguards:",
       "filename": "ADR-061-supply-chain-and-secrets-hardening.md"
     },
     {
