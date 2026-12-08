@@ -6,20 +6,20 @@
 
 ## In plain words
 
-Karmyq builds on outside packages, code written by others that we install. A security advisory is a public warning, rated low, moderate, high or critical, that a package version has a flaw an attacker could use.
+Karmyq installs outside packages, code written by others. A security advisory is a public warning, rated low, moderate, high or critical, that a package version has a flaw an attacker could use.
 
 We decided on a gate, an automatic check that must pass before any change is merged or deployed. It fails on any high or critical advisory in our packages. Flaws in packages, or found by scanning our code, must close within one week if high or critical, two weeks otherwise.
 
-An amendment dated 2026-08-10 adds exemptions: written, expiring permissions to ship while a known problem is open. Without them, an advisory with no published fix would block every change. The amendment limits each to one exact package and high advisory, never critical, with a named owner, for at most seven days. Under it, expired, malformed or no-longer-matching entries fail the gate. Accepted amendments decided on thirty days with a weekly job watching for fixes (2026-08-17), then seven without it (2026-10-10). The record says seven applies again.
+An amendment dated 2026-08-10 adds exemptions: written, expiring permissions to ship while a known problem is open. Without them, an advisory with no published fix would block every change. The amendment limits each to one exact package and high advisory, never critical, with a named owner, for at most seven days. Under it, expired, malformed or no-longer-matching exemptions fail the gate. Accepted amendments set thirty days with a weekly job watching for fixes (2026-08-17), then seven without it (2026-10-10). The record says seven applies again.
 
-Why it matters: the record says the old critical-only check "let dependency debt silently reaccumulate": unfixed flaws piled up. Blocking releases stops that.
+Why it matters: the record says the old critical-only check "let dependency debt silently reaccumulate": unfixed flaws piled up. The record says blocking releases stops that.
 
-What it means for you: members see no change, but the gate protects them. Code or package changes cannot ship past it.
+What it means for you: members see no change, but the gate protects them. Changes cannot ship past it.
 
 Does it still hold? The record is marked Implemented. Later records, all Implemented, change details, not gate rules:
 - [ADR-094](ADR-094-generalized-exemption-registries.md) moved checks all exemption files share into one shared checker.
 - [ADR-089](ADR-089-ts-jest-subpath-type-resolution.md) removed a test tool's version lock that a note here records; its findings contradict that note's cause.
-- [ADR-090](ADR-090-container-runtime-floor.md) moved every packaged program we build to Node 24, the runtime that executes our server code.
+- [ADR-090](ADR-090-container-runtime-floor.md) moved every packaged program we build to Node 24, the runtime for our server code, including web app images this record put on Node 20.
 
 We found no other later record that changes it.
 

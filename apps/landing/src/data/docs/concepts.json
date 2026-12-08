@@ -453,7 +453,7 @@
       "number": "059",
       "title": "ADR-059: Dependency Vulnerability Remediation + Blocking CI Security Gate",
       "status": "implemented",
-      "description": "Karmyq builds on outside packages, code written by others that we install. A security advisory is a public warning, rated low, moderate, high or critical, that a package version has a flaw an…",
+      "description": "Karmyq installs outside packages, code written by others. A security advisory is a public warning, rated low, moderate, high or critical, that a package version has a flaw an attacker could use.",
       "filename": "ADR-059-dependency-security-gate.md"
     },
     {
