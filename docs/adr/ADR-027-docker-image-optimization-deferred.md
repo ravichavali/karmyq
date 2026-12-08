@@ -7,7 +7,7 @@
 
 ## In plain words
 
-The record decided to put off making Karmyq's images smaller. An image is the packaged form a service runs from. It calls this intentional technical debt, work left for later, not an oversight.
+The record decided to put off making Karmyq's images smaller. An image packages a service, a program on our servers. It calls this intentional technical debt, work left for later, not an oversight.
 
 When the record was written, the images totaled about 5 gigabytes. The record says a multi-stage build could cut that to about 1.7 gigabytes, 66% less. One stage builds the code, and a final stage keeps only what the service needs to run.
 

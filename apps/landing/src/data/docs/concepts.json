@@ -197,7 +197,7 @@
       "number": "027",
       "title": "ADR-027: Docker Image Size Optimization (Deferred Technical Debt)",
       "status": "accepted",
-      "description": "The record decided to put off making Karmyq's images smaller. An image is the packaged form a service runs from. It calls this intentional technical debt, work left for later, not an oversight.",
+      "description": "The record decided to put off making Karmyq's images smaller. An image packages a service, a program on our servers. It calls this intentional technical debt, work left for later, not an oversight.",
       "filename": "ADR-027-docker-image-optimization-deferred.md"
     },
     {

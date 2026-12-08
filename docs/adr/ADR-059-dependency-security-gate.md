@@ -14,12 +14,12 @@ An amendment dated 2026-08-10 adds exemptions: written, expiring permissions to 
 
 Why it matters: the record says the old critical-only check "let dependency debt silently reaccumulate": unfixed flaws piled up. The record says blocking releases stops that.
 
-What it means for you: members see no change, but the gate protects them. Changes cannot ship past it.
+What it means for you: members see no difference, but the gate protects them. Changes cannot ship past it.
 
 Does it still hold? The record is marked Implemented. Later records, all Implemented, change details, not gate rules:
 - [ADR-094](ADR-094-generalized-exemption-registries.md) moved checks all exemption files share into one shared checker.
 - [ADR-089](ADR-089-ts-jest-subpath-type-resolution.md) removed a test tool's version lock that a note here records; its findings contradict that note's cause.
-- [ADR-090](ADR-090-container-runtime-floor.md) moved every packaged program we build to Node 24, the runtime for our server code, replacing the web app's Node 20 from this record.
+- [ADR-090](ADR-090-container-runtime-floor.md) moved every packaged program we build to Node 24, which runs our server code, replacing the web app's Node 20 from this record.
 
 We found no other later record that changes it.
 

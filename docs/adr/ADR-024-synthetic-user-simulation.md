@@ -19,7 +19,7 @@ Why it matters: the record says seeded demo data goes stale and shows visitors n
 
 Its Sprint 117 amendment, dated 2026-07-02, replaced how the demo is refreshed. The record says activity alone left demo data that could not be reproduced. A guarded full reset now rebuilds a repeatable starting point of 36 people in six communities. Simulated activity continues on top.
 
-What it means for you: demo visitors see that starting point plus newer simulated activity. For people who run our servers, a reset only previews by default. Applying one takes five things: an explicit demo marker, paused jobs that change data, a completed, verified backup, a lock and a single all-or-nothing transaction. The reset clears all data except a short list the record names. It stops if a table is missing from its rules.
+What it means for you: demo visitors see that starting point plus newer simulated activity. For people running our servers, resets only preview by default. Applying one requires an explicit marker confirming the target is the demo, paused data-changing jobs, a completed, verified backup, a lock and one all-or-nothing transaction. The reset clears all data except a short list the record names. It stops if a table is missing from its rules.
 
 Does it still hold? The record is marked Implemented, amendment included. Its older status section still says Proposed. The record does not mark its four planned phases as built.
 - [ADR-062](ADR-062-community-identity-idempotent-creation.md) (Implemented) made the simulation skip creating a community once it finds 50, fixing a limit that never worked. It also explicitly bars the simulation from acting as the accounts automated tests use.
