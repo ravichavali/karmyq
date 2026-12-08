@@ -1,5 +1,5 @@
 /**
- * Sprint 149 — ADR format gate (blocking for ADRs numbered >= 107 and for CONVERTED records).
+ * Sprint 149 — ADR format gate (blocking for every record in docs/adr).
  *
  * Structure is judged by the renderer that publishes the page (react-markdown + remark-gfm, exactly as
  * src/components/docs/MarkdownContent.tsx), run in a child `node` process because Jest's module loader
@@ -18,11 +18,12 @@ const ADR_DIR = path.join(REPO_ROOT, 'docs', 'adr');
 const RENDER_SCRIPT = path.join(LANDING_ROOT, 'scripts', 'render-markdown.mjs');
 const MARKDOWN_CONTENT = path.join(LANDING_ROOT, 'src', 'components', 'docs', 'MarkdownContent.tsx');
 
-// Scope: ADRs numbered >= 107, plus the migration ratchet below. PR B's final batch replaces
-// this list with "every ADR" and deletes it. It is a policy list, not a mirror of live state.
-// Entries are ADR ids such as 'ADR-083'.
-const CONVERTED: string[] = ['ADR-054', 'ADR-063', 'ADR-081', 'ADR-083', 'ADR-082', 'ADR-105', 'ADR-065', 'ADR-075', 'ADR-076', 'ADR-017', 'ADR-018', 'ADR-088', 'ADR-037', 'ADR-040', 'ADR-043', 'ADR-045', 'ADR-011', 'ADR-039', 'ADR-046', 'ADR-047', 'ADR-016', 'ADR-020', 'ADR-036', 'ADR-038', 'ADR-044', 'ADR-035', 'ADR-096', 'ADR-055', 'ADR-057', 'ADR-058', 'ADR-056', 'ADR-069', 'ADR-070', 'ADR-077', 'ADR-078', 'ADR-084', 'ADR-085', 'ADR-086', 'ADR-003', 'ADR-010', 'ADR-102', 'ADR-103', 'ADR-004', 'ADR-101', 'ADR-013', 'ADR-006', 'ADR-074', 'ADR-007', 'ADR-099', 'ADR-100', 'ADR-005', 'ADR-008', 'ADR-019', 'ADR-021', 'ADR-034', 'ADR-050', 'ADR-062', 'ADR-106', 'ADR-022', 'ADR-031', 'ADR-048', 'ADR-032', 'ADR-041', 'ADR-042', 'ADR-053', 'ADR-066', 'ADR-067', 'ADR-033', 'ADR-051', 'ADR-072', 'ADR-073', 'ADR-095', 'ADR-068', 'ADR-079', 'ADR-052', 'ADR-028', 'ADR-029', 'ADR-089', 'ADR-090', 'ADR-009', 'ADR-030', 'ADR-071', 'ADR-080', 'ADR-087', 'ADR-091', 'ADR-092', 'ADR-093', 'ADR-094', 'ADR-097', 'ADR-104', 'ADR-001', 'ADR-002', 'ADR-012', 'ADR-015', 'ADR-049', 'ADR-014', 'ADR-024', 'ADR-023', 'ADR-027', 'ADR-064', 'ADR-098', 'ADR-059', 'ADR-060', 'ADR-061'];
+// Scope: every docs/adr/ADR-NNN-slug.md. Sprint 149 PR B converted the last records and retired the CONVERTED
+// migration ratchet, so no record is exempt.
+const ADR_FILE = /^ADR-\d+-.*\.md$/;
 
+// Records numbered below this were written before ADR-107 and trimmed in Sprint 149: they must link their full
+// earlier text by commit.
 const FIRST_ADR_WITH_PLAIN_SECTION = 107;
 const MAX_PLAIN_WORDS = 300;
 const EXPECTED_H2 = ['In plain words', 'For builders'];
@@ -55,19 +56,6 @@ function escapeRegExp(s: string): string {
 function adrNumber(file: string): number | null {
   const m = /^ADR-(\d+)-/.exec(file);
   return m ? parseInt(m[1], 10) : null;
-}
-
-function adrId(file: string): string | null {
-  const m = /^(ADR-\d+)-/.exec(file);
-  return m ? m[1] : null;
-}
-
-function inScope(file: string): boolean {
-  const n = adrNumber(file);
-  if (n === null) return false;
-  if (n >= FIRST_ADR_WITH_PLAIN_SECTION) return true;
-  const id = adrId(file);
-  return id !== null && CONVERTED.includes(id);
 }
 
 /**
@@ -417,11 +405,10 @@ const fixtures: Fixture[] = [
   },
 ];
 
-const realFiles = fs
+const inScopeFiles = fs
   .readdirSync(ADR_DIR)
-  .filter((f) => /^ADR-\d+-.*\.md$/.test(f))
+  .filter((f) => ADR_FILE.test(f))
   .sort();
-const inScopeFiles = realFiles.filter(inScope);
 
 let rendered: RenderMap = {};
 
@@ -491,22 +478,16 @@ describe('ADR format gate: fixtures', () => {
 });
 
 describe('ADR format gate: real records', () => {
-  it('has a non-empty in-scope set (ADR >= 107 or CONVERTED)', () => {
+  it('covers every ADR: the in-scope count equals a live listing of docs/adr', () => {
+    // An independent, looser listing: any file named like a record, in any letter case. A record whose name escapes
+    // the scope pattern (ADR-108.md, adr-108-x.md) would otherwise publish unchecked. Never compare to a literal.
+    const listed = fs
+      .readdirSync(ADR_DIR)
+      .filter((f) => /^adr-.*\.md$/i.test(f))
+      .sort();
     expect(inScopeFiles.length).toBeGreaterThan(0);
-  });
-
-  it('every CONVERTED id names an existing record', () => {
-    for (const id of CONVERTED) {
-      expect(realFiles.some((f) => adrId(f) === id)).toBe(true);
-    }
-  });
-
-  it('reverse scope: every ADR with a "## In plain words" line is in scope (a converted-but-unlisted record would publish unchecked)', () => {
-    const unlisted = realFiles.filter((f) => {
-      const md = fs.readFileSync(path.join(ADR_DIR, f), 'utf8');
-      return md.split('\n').some((line) => line.replace(/\r$/, '') === '## In plain words') && !inScope(f);
-    });
-    expect(unlisted).toEqual([]);
+    expect(inScopeFiles.length).toBe(listed.length);
+    expect(inScopeFiles).toEqual(listed);
   });
 
   for (const file of inScopeFiles) {
