@@ -1474,3 +1474,34 @@ Notes:
     13 status glosses converged where `49c1a71d` made it 16. It also asked that this `bd51a725` run be recorded, and
     noted that a lowercase `adr-*.md` is no longer checked; such a file is not published, so the narrowing is
     deliberate (T9-2, superseded).
+- PR B Task 11: `bash scripts/pre-commit-check.sh` exited 0 at `2507031e`. The handoff commit `3cd005fd` was pushed
+  with hooks (pre-push: unit + regression passed, 27/27 Turbo tasks) and opened as **PR #349** against `master`.
+  CI on `3cd005fd`: CI/CD Pipeline run 48168686396 success, 14 jobs (13 passed, Deploy to Demo skipped, as on every
+  PR); Tests (48168686000), PR Contract (48168685909) and CodeQL passed.
+- PR B, the PR's non-author (Codex) review of #349 at `3cd005fd`, read-only: **no Critical, Important or new Minor;
+  no Minor blocks merge.** It was the first non-author review of the Task 10 fixes `5db53669` and `49c1a71d`, and it
+  approved them:
+  - all 39 changed plain sections are faithful to their builders parts and the records they name;
+  - gate counts are at most 295, except ADR-005 (299) and ADR-031 (300);
+  - readability: no findings in 107 files;
+  - the karma gloss, the service definitions, ADR-024's safeguard list, the status glosses and "same-direction
+    cycles" are sound;
+  - the format gate compares with the generator's live listing, and sorted-array equality checks both membership
+    and count.
+
+  It agreed with each of the eight `/simplify` dismissals, with ADR-107 marked Implemented in this PR, with T9-1 and
+  T9-3, and with T9-2's supersession. The bundled PR A records check out: deploy run 47413018980 attempt 2 (14 jobs,
+  regeneration, rollback point `d800110c`, healthy services), both public ADR-063 and ADR-083 pages return 200, the
+  rewritten link resolves, and the BuildStamp shows `f32086f3`. Its own runs: format gate + doc-links 166 passed,
+  drift + trim-audit + license gate 98 passed, and no generated-content mismatch across the 93 changed ADR sources.
+  - **Verified by the controller with `review-response`** (no findings, so its state claims were checked):
+    - the PR head, `origin/feature/sprint-149-adr-rewrites` and local HEAD are all `3cd005fd`;
+    - run 48168686396 is on head `3cd005fd`, success, 14 jobs: 13 success, Deploy to Demo skipped;
+    - the scanning-gate log reads "All required analyses present for 3cd005fd…" and "0 open critical/high";
+    - run 47413018980 attempt 2: success on `f32086f3`, 14 of 14 jobs succeeded;
+    - both public pages return 200, ADR-063 links the ADR-083 page, and both carry the `f32086f3` stamp (read-only
+      fetch, 2026-12-08).
+  - **Re-run at `3cd005fd`:** format gate + doc-links 166 passed; drift + trim-audit + license gate 98 passed;
+    `npm run docs:readability -- docs/adr` no findings in 107 files.
+  - Nothing was fixed. No ADR, test or generated file changed after `49c1a71d`. `origin/master` is still
+    `f32086f3`. Task 12 (version, the maintainer's merge, deploy, live check, archive) is next.
