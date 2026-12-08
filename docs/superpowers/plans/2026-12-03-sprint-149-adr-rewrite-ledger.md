@@ -1457,7 +1457,20 @@ Notes:
     part said this at base (`ADR-098:222-225` at `f32086f3`), and the plain words attribute it to the record. Rate
     limiting is outside the review's scope, and whether the demo still runs that way is a maintainer check (demo
     operations are not authorized here). ADR-092's commit-author table predates this PR and is unchanged.
-  - **After the fixes:** gate counts all at most 295 except ADR-005 (299) and ADR-031 (300), both unchanged by Task
-    10, each equal to its `gate-count.js` dry run; `check-applied.js` identical ×26 for `49c1a71d`; readability
-    clean ×24 and ×26; format gate + doc-links 166 passed; drift + trim-audit + license gate 98 passed. Concept JSON
-    and `concepts.json` regenerated; `build.json` restored.
+  - **After the fixes:** gate counts all at most 295 except ADR-005 (299) and ADR-031 (300), neither raised by Task
+    10 (ADR-005 went 300 → 299 in `5db53669`; ADR-031 stayed at 300), each equal to its `gate-count.js` dry run;
+    `check-applied.js` identical ×26 for `49c1a71d`; readability clean ×24 and ×26; format gate + doc-links 166
+    passed; drift + trim-audit + license gate 98 passed. Concept JSON and `concepts.json` regenerated; `build.json`
+    restored.
+  - **Same-HEAD test run:** `npm test` exited 0 at `bd51a725` (the Task 10 records commit), on a tree that was clean
+    before the run: 27/27 Turbo tasks, 24 cached (services, shared, frontend and mobile, which read nothing this
+    diff touches); landing 280 passed; tests workspace 1143 and 177 passed. The only change after the run was the
+    generator's `build.json` stamp, restored.
+  - **process-reviewer** (once, opus, at `bd51a725`): **PASS, ready to open the PR.** Coverage and tiers, docs
+    accuracy (CONTEXT and registry N/A: no service, schema, endpoint, event or dependency change), same-HEAD
+    evidence and the gates, ledger and handoff all PASS. It found four record inaccuracies, fixed in the records
+    commit after `bd51a725`: ADR-005's count was called unchanged (it went 300 → 299); the handoff counted six
+    `/simplify` dismissals where the ledger lists eight; the handoff called this review done before it ran; IDEAS said
+    13 status glosses converged where `49c1a71d` made it 16. It also asked that this `bd51a725` run be recorded, and
+    noted that a lowercase `adr-*.md` is no longer checked; such a file is not published, so the narrowing is
+    deliberate (T9-2, superseded).

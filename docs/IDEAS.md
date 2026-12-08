@@ -1682,8 +1682,8 @@ one fix for each kind:
   every record is linked in the index; one more case comparing each index line's status word with the record's
   would catch all six and any new one. Candidate home: Knowledge graph Sprint A's drift checks.
 - **Explain each status once, on the page.** Plain sections gloss Accepted and Proposed by hand (writing rule 40);
-  Task 10 converged 13 of them on "Accepted: decided, not marked as in place" (ADR-098: "Proposed: not yet
-  decided"), but other wordings remain. The concept page
+  Task 10 converged 16 of them on "Accepted: decided, not marked as in place" (ADR-098 and ADR-103: "Proposed: not
+  yet decided"), but other wordings remain. The concept page
   already renders the status chip (`apps/landing/src/app/docs/concepts/[slug]/page.tsx:82-83`, classes from
   `apps/landing/src/components/docs/adrStatus.ts`); a one-line meaning beside it would give every page the same words.
 - **Define the common terms once.** About 40 plain sections say "service" (one of our server programs); Task 10
