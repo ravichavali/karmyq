@@ -19,7 +19,7 @@ What it means for you: members see no change, but the gate protects them. Change
 Does it still hold? The record is marked Implemented. Later records, all Implemented, change details, not gate rules:
 - [ADR-094](ADR-094-generalized-exemption-registries.md) moved checks all exemption files share into one shared checker.
 - [ADR-089](ADR-089-ts-jest-subpath-type-resolution.md) removed a test tool's version lock that a note here records; its findings contradict that note's cause.
-- [ADR-090](ADR-090-container-runtime-floor.md) moved every packaged program we build to Node 24, the runtime for our server code, including web app images this record put on Node 20.
+- [ADR-090](ADR-090-container-runtime-floor.md) moved every packaged program we build to Node 24, the runtime for our server code, replacing the web app's Node 20 from this record.
 
 We found no other later record that changes it.
 
