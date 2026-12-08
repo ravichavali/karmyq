@@ -103,26 +103,26 @@ Columns:
 | ADR-071 | 387 → 668 | 261 | none missing | R10 (7b, opus): approved after 3 fix rounds | f165f938, 41b3134f, e408441f, 955fbafc |
 | ADR-080 | 208 → 488 | 260 | none missing | R10 (7b, opus): approved after 1 fix round | f165f938, 41b3134f |
 | ADR-087 | 622 → 933 | 291 | none missing | R10 (7c, opus): approved, no fixes | 960e0a29 |
-| ADR-091 | 1442 → 1757 | 296 | none missing | R10 (7c, opus): approved after 1 fix round | 960e0a29, d6e69dd8, f4c092d9 |
+| ADR-091 | 1442 → 1757 | 296 | none missing | R10 (7c, opus): approved after 1 fix round. B4b 8e review fix (f4c092d9) approved on re-review (8e, opus) | 960e0a29, d6e69dd8, f4c092d9 |
 | ADR-092 | 2431 → 2742 | 291 | none missing | R10 (7c, opus): approved after 1 fix round | 960e0a29, d6e69dd8 |
 | ADR-093 | 707 → 1019 | 292 | none missing | R10 (7c, opus): approved after 1 fix round | 960e0a29, d6e69dd8 |
 | ADR-094 | 1148 → 1459 | 291 | none missing | R10 (7d, opus): approved after 1 fix round | b90056e1, 605779f8 |
 | ADR-097 | 1641 → 1958 | 297 | none missing | R10 (7d, opus): approved after 1 fix round | b90056e1, 605779f8 |
 | ADR-104 | 1622 → 1936 | 294 | none missing | R10 (7d, opus): approved after 1 fix round | b90056e1, 605779f8 |
-| ADR-001 | 598 → 902 | 284 | none missing | R10: pending | 73f60a4e, 559db83c |
-| ADR-002 | 804 → 1120 | 296 | none missing | R10: pending | 73f60a4e, 559db83c |
-| ADR-012 | 318 → 631 | 293 | none missing | R10: pending | 73f60a4e, 559db83c |
-| ADR-015 | 564 → 883 | 299 | none missing | R10: pending | 9d548d66, 559db83c |
-| ADR-049 | 227 → 534 | 287 | none missing | R10: pending | 9d548d66, 559db83c |
-| ADR-014 | 451 → 769 | 298 | none missing | R10: pending | 362f8e08, 846a4413 |
-| ADR-024 | 2067 → 2382 | 297 | none missing | R10: pending | 362f8e08, 846a4413 |
-| ADR-023 | 1754 → 2066 | 292 | none missing | R10: pending | 362f8e08, 846a4413 |
-| ADR-027 | 982 → 1298 | 296 | none missing | R10: pending | 362f8e08, 846a4413 |
-| ADR-064 | 673 → 980 | 287 | none missing | R10: pending | 0b93c5bf, a7ab82de |
-| ADR-098 | 2173 → 2466 | 293 | none missing | R10: pending | 0b93c5bf, a7ab82de |
-| ADR-059 | 6982 → 7051 | 296 | none missing | R10: pending | 50f2a5b9, a6a9d7d2, a08085f3 |
-| ADR-060 | 2629 → 2923 | 294 | none missing | R10: pending | c490bea1, f4c092d9 |
-| ADR-061 | 1046 → 1362 | 297 | none missing | R10: pending | c490bea1, f4c092d9 |
+| ADR-001 | 598 → 902 | 284 | none missing | R10 (8a, opus): approved after 1 fix round | 73f60a4e, 559db83c |
+| ADR-002 | 804 → 1120 | 296 | none missing | R10 (8a, opus): approved after 1 fix round; 1 observation deferred to the Codex review | 73f60a4e, 559db83c |
+| ADR-012 | 318 → 631 | 293 | none missing | R10 (8a, opus): approved after 1 fix round | 73f60a4e, 559db83c |
+| ADR-015 | 564 → 883 | 299 | none missing | R10 (8a, opus): approved after 1 fix round | 9d548d66, 559db83c |
+| ADR-049 | 227 → 534 | 287 | none missing | R10 (8a, opus): approved after 1 fix round | 9d548d66, 559db83c |
+| ADR-014 | 451 → 769 | 298 | none missing | R10 (8b, opus): approved after 1 fix round | 362f8e08, 846a4413 |
+| ADR-024 | 2067 → 2382 | 297 | none missing | R10 (8b, opus): approved after 1 fix round; 1 optional Minor deferred to the Codex review | 362f8e08, 846a4413 |
+| ADR-023 | 1754 → 2066 | 292 | none missing | R10 (8b, opus): approved after 1 fix round | 362f8e08, 846a4413 |
+| ADR-027 | 982 → 1298 | 296 | none missing | R10 (8b, opus): approved after 1 fix round | 362f8e08, 846a4413 |
+| ADR-064 | 673 → 980 | 287 | none missing | R10 (8c, opus): approved after 1 fix round | 0b93c5bf, a7ab82de |
+| ADR-098 | 2173 → 2466 | 293 | none missing | R10 (8c, opus): approved after 1 fix round | 0b93c5bf, a7ab82de |
+| ADR-059 | 6982 → 7051 | 296 | none missing | R10 (8d, opus): approved after 1 fix round and a readability amendment; 1 optional Minor deferred to the Codex review | 50f2a5b9, a6a9d7d2, a08085f3 |
+| ADR-060 | 2629 → 2923 | 294 | none missing | R10 (8e, opus): approved after 1 fix round | c490bea1, f4c092d9 |
+| ADR-061 | 1046 → 1362 | 297 | none missing | R10 (8e, opus): approved after 1 fix round | c490bea1, f4c092d9 |
 
 Notes:
 
@@ -787,7 +787,7 @@ Notes:
   "In one change", since the record counts six pull requests, some covering several packages plus the Node floor
   (`ADR-091:34`). Gate 290, wc 294; readability clean. B4b group 8e review fix (f4c092d9): the 8e R10 review found
   "one gate … could never block one" wider than the record, which says the gate never gated a pull request
-  (`ADR-091:58`) and which ADR-060 says worked on pushes to master (`ADR-060:142`) (rule 16; controller ruling: fixed
+  (`ADR-091:58`), and the gate, ADR-060 says, worked on pushes to master (`ADR-060:142`) (rule 16; controller ruling: fixed
   in this round). It is now "could never block a pull request, a proposed change." The term is defined there at first
   use, so the ADR-104 line's repeat gloss went ("once per pull request, before it opens."). The controller's two pairs
   (`task-8e-fix1-edits.json`), applied verbatim; check-applied against 2d93020e: identical. Gate 292, wc 296, equal to
@@ -978,7 +978,7 @@ Notes:
 - PR B Task 8 (B4b), group 8a: ADR-049 (Implemented; written for the people who run Karmyq's servers and for members
   who see an error). No trim: headings demoted only; context, all four numbered decisions and every consequence
   verbatim. Plain words list the four decisions by number (the two labels and the 4xx/5xx tie from the context, the
-  request ID on every reply, the five panels, the reference number on system errors), credit ADR-015 as the record
+  request ID on every reply, the five panels, the request ID shown as a reference number when a system error reaches a web page), credit ADR-015 as the record
   it builds on (earlier, not a later change), and name ADR-074 (Accepted, 2026-06-11: decides the error body, which
   may carry the request ID, `ADR-074:63`; lists ADR-049 as related, `:117`; changes none of the four decisions). Its
   wording matches ADR-074's plain words ("request ID"). Checked, not named: ADR-006 (same date as ADR-015, earlier;
@@ -1151,11 +1151,11 @@ Notes:
   wc 289; readability clean. Fix round 1 (a7ab82de): "the record makes limits safe to switch on but does not switch
   them on" stated a present effect for a Proposed record and contradicted the section's own "we do not say it is in
   place"; it is now "the record's change would make limits safe to switch on but would not switch them on" (rule 11,
-  `ADR-098:238`; Important). "The cleanup service, which no proxy reaches, would trust none" named only one service
+  `ADR-098:239`; Important). "The cleanup service, which no proxy reaches, would trust none" named only one service
   where the decision is "in no other service" and "the rule is the topology" (`ADR-098:73-74,112`); it is now
   "Services no proxy reaches, such as the cleanup service, would trust none" (rules 16, 38; Minor). The undefined
   "the address line" became "If that file stopped passing on addresses" (rule 40, the record's "loses the header",
-  `:175`; Minor). Gate 293, wc 293; readability clean.
+  `:175-176`; Minor). Gate 293, wc 293; readability clean.
 - PR B Task 8 (B4b), group 8d: ADR-059 (Implemented; written for anyone: members see no change but are the people
   the gate protects; code or package changes cannot ship past the gate). 6982 → 7048 words: the cut (about 270
   words) is smaller than the plain section and pre-trim note added, because ruling R-36's keep-list (Context,

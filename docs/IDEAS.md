@@ -1619,4 +1619,48 @@ Batch B4a (checked against the files, 2026-12-07):
   (its schema-only dump plus the applied-migrations backfill). ADR-099 handles this for its own vocabulary
   (`ADR-099:51-52,110`). Record the consequence in ADR-087 by amendment if wanted.
 
+Batch B4b (checked against the files, 2026-12-07):
+
+- **ADR-002's title says "3-Tier"** (`ADR-002:1`), and its decision says "a 4-tier caching architecture" (`:53`). The
+  plain words say the title names three layers and the decision lists four (`:19`). A trim never changes a title;
+  fix it by amendment if wanted.
+- **ADR-024 carries two statuses.** Its Status line says Implemented, amended in Sprint 117 (`ADR-024:3`); its older
+  Status section still says "Proposed - Awaiting completion of:", last updated 2026-01-02 (`:475-485`). The plain
+  words state both (`:24`). Retire the old section by amendment.
+- **ADR-027 cites ADR-026 (Self-Hosted Docker Registry)** three times (`ADR-027:6,30,216`), but `docs/adr/` has no
+  ADR-026 file and `docs/adr/README.md` no ADR-026 entry.
+- **ADR-098's Status is Proposed** (`ADR-098:3`; `docs/adr/README.md:157`), but `docs/BUGS.md:1214` records BUG-049,
+  the defect it decides, as fixed in Sprint 131 (#257 `96ffa619`) and deployed in v11.64.0, and `ADR-059:531-533`
+  describes both rate-limit keys going through `ipKeyGenerator` (ADR-098 §1) as current code. The plain words
+  describe the record as proposed. If the deploy is confirmed, mark it Implemented by amendment.
+- **The pathspec gotcha points at the wrong section.** `docs/gotchas/git-pathspec-double-star-needs-glob-magic.md:26`
+  says the defect is "Recorded in ADR-098 §3"; ADR-098 lists it as item 5 under §4, "Both halves are gated"
+  (`ADR-098:194,214`). Fix the gotcha's pointer.
+- **Three dead links in ADR-023 and ADR-027 have moved targets.** ADR-023 links `../DEVELOPMENT_PROCESS.md` and
+  `../DEVELOPMENT_ROADMAP.md` (`ADR-023:410-411`), and ADR-027 links `../operations/SELF_HOSTED_REGISTRY.md`
+  (`ADR-027:215`); all three files now live under `docs/archive/`. They stay in the known-dead-links fixture (their
+  targets are not ADRs, ruling R-30's scope). Repoint them, and drop their fixture entries, when the records are
+  next touched.
+- **ADR-064's first follow-up is done in code, but no record says so.** `ADR-064:108-110` lists the cancel route as
+  still reading `body.user_id`; `services/request-service/src/routes/matches.ts:693-694` now reads
+  `req.user!.userId` and cites ADR-064, and `services/request-service/CONTEXT.md:3065` marks it resolved
+  (2026-10-29). The plain words say the record does not say whether either follow-up was done (`ADR-064:17`).
+  Record it by amendment.
+- **"Deployment pending" for Sprint 128 looks stale in three places:** `ADR-059:178` (the Sprint 128 amendment, kept
+  verbatim), `docs/adr/README.md:119` and `docs/BUGS.md:710` (BUG-038). Sprint 128 PR B (#221, `095fc856`,
+  2026-09-09) is on `origin/master`, and every master merge deploys; the deploy itself is UNVERIFIED. Update all
+  three once it is confirmed.
+- **ADR-060 and ADR-061 assume Karmyq deploys by direct push to master.** `ADR-060:188` defers a pull-request
+  severity gate because "Karmyq currently deploys via direct push to master" and says its poll-gate "fits the
+  current direct-push flow"; `ADR-061:60` says the Socket app "pairs naturally with the direct-push flow".
+  `CLAUDE.md:279` now forbids direct pushes to master, and no record documents the move to pull requests or which
+  checks a merge requires. ADR-060 recorded the pull-request gate as "the preferred future option"; record the
+  change by amendment.
+- **ADR-099 widens ADR-024's reset without naming it.** `ADR-024:507` says only "migration/schema/UI-catalog rows
+  and `federation.local_instance` are preserved"; `ADR-099:53,142-143` keeps the skill vocabulary through curated
+  resets and does not cite ADR-024. ADR-024's plain words name ADR-099 for it (`:26`).
+- **More evidence for the B2 entry on ADR-103's stale Status** (above): ADR-055's Sprint 142 amendment, deployed
+  2026-11-15 (`ADR-055:8`), says "Simulated nomination/ratification remains disabled" (`:51`), the containment
+  ADR-103 decides (`ADR-103:85-88`).
+
 ---
