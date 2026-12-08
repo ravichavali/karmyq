@@ -4,9 +4,30 @@
 **Date**: 2026-05-30
 **Sprint**: 75
 
----
+## In plain words
 
-## Context
+Karmyq builds on outside packages, code written by others that we install. A security advisory is a public warning, rated low, moderate, high or critical, that a package version has a flaw an attacker could use.
+
+We decided on a gate, an automatic check that must pass before any change is merged or deployed. It fails on any high or critical advisory in our packages. Flaws in packages, or found by scanning our code, must close within one week if high or critical, two weeks otherwise.
+
+An amendment dated 2026-08-10 adds exemptions: written, expiring permissions to ship while a known problem is open. Without them, an advisory with no published fix would block every change. The amendment limits each to one exact package and high advisory, never critical, with a named owner, for at most seven days. Under it, expired, malformed or no-longer-matching entries fail the gate. Accepted amendments decided on thirty days with a weekly job watching for fixes (2026-08-17), then seven without it (2026-10-10). The record says seven applies again.
+
+Why it matters: the record says the old critical-only check "let dependency debt silently reaccumulate": unfixed flaws piled up. Blocking releases stops that.
+
+What it means for you: members see no change, but the gate protects them. Code or package changes cannot ship past it.
+
+Does it still hold? The record is marked Implemented. Later records, all Implemented, change details, not gate rules:
+- [ADR-094](ADR-094-generalized-exemption-registries.md) moved checks all exemption files share into one shared checker.
+- [ADR-089](ADR-089-ts-jest-subpath-type-resolution.md) removed a test tool's version lock that a note here records; its findings contradict that note's cause.
+- [ADR-090](ADR-090-container-runtime-floor.md) moved every packaged program we build to Node 24, the runtime that executes our server code.
+
+We found no other later record that changes it.
+
+## For builders
+
+> Trimmed in Sprint 149 for readability. Full earlier text: [ADR-059 at f32086f3](https://github.com/ravichavali/karmyq/blob/f32086f356330aef0b47aa94174efcb13e92f227/docs/adr/ADR-059-dependency-security-gate.md)
+
+### Context
 
 A routine audit surfaced **31 `npm audit` vulnerabilities** (6 high, 25 moderate) across the single root `package-lock.json` (npm workspaces; no separate mobile lockfile), corresponding to ~13–25 open Dependabot alerts depending on how they dedupe. The vulnerable packages fell into three groups:
 
@@ -16,7 +37,7 @@ A routine audit surfaced **31 `npm audit` vulnerabilities** (6 high, 25 moderate
 
 The CI `security:` job had been **capped at `--audit-level=critical`** with an explicit comment that "high vulns in expo@54 are unfixable until SDK upgrade." That cap let dependency debt silently reaccumulate. This sprint's mandate: drive the count to **zero** and convert the cap into a **blocking `--audit-level=high` gate** with an SLA, so debt can never silently return.
 
-### Options Considered
+#### Options Considered
 
 1. **Expo SDK upgrade** to clear the expo-chain highs at the source — large, risky, out of scope; deferred.
 2. **`npm audit fix --force`** — rejected: it installs `next@9.3.3` (a catastrophic framework downgrade) and other breaking majors.
@@ -24,14 +45,14 @@ The CI `security:` job had been **capped at `--audit-level=critical`** with an e
 
 ---
 
-## Decision
+### Decision
 
-### 1. Remediation: overrides-at-the-leaf + one direct bump
+#### 1. Remediation: overrides-at-the-leaf + one direct bump
 
 - **`axios`** (direct) bumped `1.15.2` → `^1.16.0`.
 - **Root `overrides`** extended (keeping the pre-existing `tar`/`minimatch`/`react`/`react-dom` entries) with patched leaf versions: `@xmldom/xmldom ^0.8.13`, `node-forge >=1.4.0`, `fast-uri >=3.1.2`, `qs >=6.15.2`, `ip-address >=10.1.1`, `postcss ^8.5.10`, plus **surgical version-range overrides** for packages where the patched version is a major bump beyond the narrow vulnerable range (avoids dragging unrelated lower-major copies up): `picomatch@3.0.0 - 3.0.1`, `ws@8.0.0 - 8.20.0`, `brace-expansion@5.0.2 - 5.0.5`, and a parent-scoped `jsdom → ws` override.
 
-### 2. The blocking gate
+#### 2. The blocking gate
 
 The CI `security:` job now runs:
 
@@ -42,30 +63,30 @@ The CI `security:` job now runs:
 
 No build passes with an unaddressed **high or critical** dependency vulnerability. `--package-lock-only` keeps it fast and deterministic.
 
-### 3. The SLA (standing policy)
+#### 3. The SLA (standing policy)
 
 - No **high or critical** vulnerability (dependency or code-scanning) open longer than **1 week**.
 - No vulnerability of **any** severity open longer than **2 weeks**.
 - The gate blocks at `high`; moderates/lows are tracked to zero under the 2-week clause but do not block a hotfix.
 
-### Version
+#### Version
 
 `10.3.0` → `10.4.0` (minor — ships a behavioral CI gate).
 
 ---
 
-## Implementation Notes (hard-won)
+### Implementation Notes (hard-won)
 
 These are recorded because they cost real debugging time and will recur:
 
 1. **npm overrides do not reach `apps/*` workspace subtrees on an incremental install.** `npm install` against the existing lockfile applies overrides to the **root** workspace tree (uuid/qs/ip-address/fast-uri cleared) but leaves the expo/next/jsdom subtree leaves untouched (14 residual vulns). Only a **from-scratch lockfile regen** (`rm package-lock.json && rm -rf **/node_modules && npm install`) applies every override and reaches zero. The trade-off: a from-scratch regen **re-floats every `^`/`~` dependency** to its newest satisfying version (~302 packages changed). This was a deliberate, owner-approved decision for this sprint, not an accident.
-2. **`uuid` must be capped at `^11.1.1`, not `>=11.1.1`.** The vulnerability is fixed at exactly `11.1.1`, but `>=` resolves to `uuid@14`, which is **ESM-only for Node** (no `require` export condition) and breaks `bull`'s `require('uuid')` under Jest (`SyntaxError: Unexpected token 'export'`). `uuid@11.1.1` ships a proper CJS build. Verified: node-cron schedules fire and the full suite passes under 11.1.1.
+2. **`uuid` must be capped at `^11.1.1`, not `>=11.1.1`.** The vulnerability is fixed at exactly `11.1.1`, but `>=` resolves to `uuid@14`, which is **ESM-only for Node** (no `require` export condition) and breaks `bull`'s `require('uuid')` under Jest (`SyntaxError: Unexpected token 'export'`). `uuid@11.1.1` ships a proper CJS build.
 3. **`tar` needs an exact-version override (`"tar": "7.5.15"`), not a range.** A range override left `apps/mobile`'s `@expo/cli` copy at the vulnerable `7.5.7`; a parent-scoped nested override caused npm to *drop* tar entirely. Exact-version forces the hoisted, patched copy everywhere.
 4. **`@swc/helpers` must be pinned.** A from-scratch regen under Node 24 silently drops it, breaking `next build` with `Cannot find module '@swc/helpers/_/_interop_require_default'`. The pin forces npm to materialize the node. Its value **follows `next`'s exact `@swc/helpers` dependency**: it was 0.5.15 under next 15 and is 0.5.23 since Sprint 131 D7. Re-read it from `node_modules/next/package.json` on every next bump.
 5. **`ts-jest` is pinned to `29.4.6`.** The re-float bumped it to `29.4.11`, which changed how its inline-`tsconfig` object merges with the project tsconfig — dropping `moduleResolution: node16` and breaking `@karmyq/shared/schemas/ui` subpath resolution in `request-service` tests (TS2307).
 6. **`apps/mobile` type-check was already red on master** (pre-existing `FlatList`/`refreshControl` overload errors) and is **not** in the CI gate. The expo-internal version churn from the re-float lands in that already-broken, non-web-deployed workspace and does not regress any gated check.
 
-### 2026-07-21 advisory refresh (v11.30.1)
+#### 2026-07-21 advisory refresh (v11.30.1)
 
 New registry disclosures blocked the standing gate with seven high and one critical finding. The
 follow-up hotfix retained the leaf-override strategy and again rejected `npm audit fix --force`:
@@ -77,13 +98,13 @@ follow-up hotfix retained the leaf-override strategy and again rejected `npm aud
   `sharp@0.35.3`; because that release requires Node 20.9+, only the frontend build/runtime images
   move from Node 18 Alpine to Node 20 Alpine and declare the matching engine floor.
 
-`npm audit --audit-level=high` returns zero vulnerabilities after the lockfile refresh. The Sharp
+The Sharp
 override is intentionally compatibility-tested through the frontend production build and Docker
 build gate rather than accepting npm's suggested breaking Next.js downgrade.
 
 ---
 
-## Consequences
+### Consequences
 
 **Positive**
 
@@ -103,7 +124,7 @@ This is the **dependency** half of the standing security posture. Code scanning 
 
 ---
 
-## Alternatives Rejected
+### Alternatives Rejected
 
 - **Expo SDK 54 → 55/56 upgrade** — clears the expo-chain highs at the source but is a large, breaking change; deferred to a dedicated sprint.
 - **`npm audit fix --force`** — installs `next@9.3.3` and other breaking downgrades.
@@ -111,7 +132,7 @@ This is the **dependency** half of the standing security posture. Code scanning 
 
 ---
 
-## Amendment (Sprint 128, 2026-09-08): unavailable evidence is a failure
+### Amendment (Sprint 128, 2026-09-08): unavailable evidence is a failure
 
 BUG-038 exposed that a parsed npm error response could be treated as an empty vulnerability map.
 The audit boundary now rejects missing/malformed maps, npm error objects and inconsistent severity
@@ -125,19 +146,15 @@ cases, CLI behavior and real child-stderr containment. Sprint 75 raw-count repor
 validated acquisition boundary. This changes evidence handling, not the 30-day renewal authority
 or severity policy.
 
-The SDK-aligned update also removes the need for the two image-size exemptions. Expo 57.0.20
-uses `@expo/metro` 56.0.2, which pins Metro 0.84.5. Its installed `src/Assets.js` imports the
-internal `./lib/imageSize` parser; its manifest no longer declares `image-size`. After confirming
+The SDK-aligned update also removes the need for the two image-size exemptions. After confirming
 no remaining dependency edges, PR B removes the orphaned image-size/queue lock entries and their
-two unmatched GHSA exemptions. Live lockfile audit on September 8 reports zero high/critical
-findings with an empty registry. The approved conditional renewal was therefore not applied;
+two unmatched GHSA exemptions. The approved conditional renewal was therefore not applied;
 the existing remediation alternative resolves the deadline without extending an exception.
 
-### Release-time advisory refresh
+#### Release-time advisory refresh
 
 Later on September 8, fresh audit evidence blocked release preparation even though the previous
-CI head was green. Auditing the unchanged `ec4e4af1` lockfile in a temporary manifest snapshot
-reproduced one critical and three high vulnerable packages. The maintainer authorized remediation
+CI head was green. The maintainer authorized remediation
 in PR B. A green historical run is evidence for its measurement time, not a permanent security verdict.
 
 - Both web apps raise their Next.js minimum from 15.5.21 to 15.5.24, including matching
@@ -160,9 +177,9 @@ follows those releases' required dependency closure while retaining SDK 57 and R
 Strict install, live audit, native image processing, both web builds and the required tests must
 pass on the final tree before publication. Deployment remains pending PR review and authorization.
 
-## Amendment (Sprint 123, 2026-08-10): time-boxed exemptions
+### Amendment (Sprint 123, 2026-08-10): time-boxed exemptions
 
-### Why
+#### Why
 
 The gate as written is binary, and that is a real failure mode: **an advisory with no published fix
 blocks every PR indefinitely.** Sprint 123 hit it with `image-size` (GHSA-w3rx-r6r6-pgpr,
@@ -179,7 +196,7 @@ image**. The available responses were all bad — leave every PR blocked, drop t
 `critical`, or normalise `--no-verify`. The first two surrender the gate; the third surrenders the
 habit.
 
-### Decision
+#### Decision
 
 A finding may be exempted **only** through `security/audit-exemptions.json`, evaluated by
 `scripts/audit-exemptions.js`. **CI and the regression tier call the same evaluator against the
@@ -196,7 +213,7 @@ required-field, duplicate, and UTC-date validation into the spec-driven
 | Fails closed on malformed, expired, duplicate, or **unmatched** entries | An exemption matching nothing means upstream shipped a fix; it must be deleted, not left to rot |
 | Parent findings clear only when **every** advisory reachable through npm's `via` graph is exempted | `metro` is high solely because of `image-size`; the day it gains its own finding it blocks again |
 
-### Consequences
+#### Consequences
 
 - The gate is now **stricter in one respect**: an expired or stale exemption *fails the build*,
   where previously a permanently-unfixable advisory could only be handled by weakening the gate.
@@ -215,13 +232,13 @@ required-field, duplicate, and UTC-date validation into the spec-driven
 
 ---
 
-## Amendment (Sprint 125, 2026-08-17): renewal cadence
+### Amendment (Sprint 125, 2026-08-17): renewal cadence
 
 **Status**: Accepted · **Decision**: maintainer, 2026-08-17
 
 `MAX_EXEMPTION_DAYS` moves from **7 to 30**.
 
-### What the seven-day cap was actually buying
+#### What the seven-day cap was actually buying
 
 It was never the number that had value. The value was that a renewal *forced someone to re-measure
 upstream* — to go and check whether a fix had shipped. Sprints 123, 124 and 125 each paid that cost
@@ -229,7 +246,7 @@ by hand: `npm view`, the two GHSA pages, `npm ls`, every time, and every time th
 identical. Three cycles of a manual check that has never once changed its answer is not diligence;
 it is a ritual, and rituals get performed carelessly or skipped.
 
-### What replaces it
+#### What replaces it
 
 `.github/workflows/image-size-advisory-watch.yml` runs `scripts/check-image-size-upstream.js`
 weekly against the **live** arbiters — the npm registry, GitHub's advisory API, and this repo's own
@@ -241,7 +258,7 @@ that has only ever been observed passing.
 **The obligation did not weaken; it moved from a human's memory to a scheduled job.** The cap is
 now the backstop, not the trigger.
 
-### What did NOT change
+#### What did NOT change
 
 - `critical` is still never exemptible.
 - Exact `package` + GHSA id; no wildcards. A second advisory still blocks.
@@ -251,7 +268,7 @@ now the backstop, not the trigger.
   until now and that equality is what made them easy to conflate — they are separate rules, and
   this amendment decouples them deliberately.
 
-### The risk being accepted
+#### The risk being accepted
 
 A high-severity finding can now sit suppressed for a month rather than a week. That is a real
 widening, and it is only defensible while the weekly monitor is alive and its issues are read. **If
@@ -261,7 +278,7 @@ parked and forgotten.
 
 ---
 
-## Amendment (Sprint 132, 2026-10-01): node-forge exemption
+### Amendment (Sprint 132, 2026-10-01): node-forge exemption
 
 **Status**: Accepted · **Decision**: maintainer, 2026-10-01
 
@@ -289,7 +306,7 @@ unwatched 8-day, 30-day or malformed entry is refused, and that an unwatched 7-d
 admitted. The live entry stretched to 30 days turns the test red. **BUG-058** covers retiring or generalizing the monitor, and what
 happens to the 30-day cap meanwhile.
 
-## Amendment (Sprint 132, 2026-10-02): braces exemption
+### Amendment (Sprint 132, 2026-10-02): braces exemption
 
 **Status**: Accepted · **Decision**: maintainer, 2026-10-02
 
@@ -312,7 +329,7 @@ and no repo source imports either package, so no request input reaches a brace p
 (BUG-058). The exemption expires **2026-10-09**. Renewing it means re-checking by hand:
 `npm view braces version`, the GHSA page and `npm ls braces --all`. Tracked as **BUG-059**.
 
-## Amendment (Sprint 132 closeout, 2026-10-08): renewals and the 2026-10-08 advisory batch
+### Amendment (Sprint 132 closeout, 2026-10-08): renewals and the 2026-10-08 advisory batch
 
 **Status**: Accepted · **Decision**: maintainer, 2026-10-08
 
@@ -342,7 +359,7 @@ Seven days is still the cap for an unwatched package (BUG-058).
 - `sharp` GHSA-wq5f-xc86-pv6w (high, `<0.35.5`): 0.35.4 → 0.35.5, together with its `@img/*` platform
   packages (libvips 1.3.3 → 1.3.4). The override becomes `sharp@<0.35.5 → 0.35.5`.
 
-## Amendment (Sprint 133, 2026-10-10): cap restored to 7 days
+### Amendment (Sprint 133, 2026-10-10): cap restored to 7 days
 
 **Status**: Accepted · **Decision**: maintainer, 2026-10-08 (BUG-058 option (b))
 
@@ -373,7 +390,7 @@ unavailable" instead of being refused, and the pre-push hook went red on an unre
 now read first. Both orders fail closed; only the reason was wrong. The refusal cases run with `PATH`
 emptied so they never touch the network, which reproduced the push failure in six seconds before the fix.
 
-## Amendment (Sprint 133, 2026-10-14): renewals
+### Amendment (Sprint 133, 2026-10-14): renewals
 
 **Status**: Accepted · **Decision**: maintainer, 2026-10-14
 
@@ -386,12 +403,11 @@ Both exemptions were due to lapse on 2026-10-15 (`expires` is the first invalid 
 | `braces` | GHSA-vfj7-8cjw-p6xm | 3.0.3 (range `<= 3.0.3`) | none, not withdrawn | 2026-10-14 → 2026-10-21 |
 
 Expo has not moved: the latest `@expo/cli` (57.0.30) still depends on `node-forge ^1.3.3`. Reach is
-unchanged. `npm ls --all --omit=dev` reaches both packages only through `apps/mobile` → `expo` →
-`@expo/cli` (the Expo developer CLI), with one lock node each. Under the maintainer's 2026-10-08 rule
+unchanged. Under the maintainer's 2026-10-08 rule
 (remove an exemption once upstream ships a fix, otherwise renew it for seven days), both are renewed
 for seven days, the cap.
 
-## Amendment (Sprint 133, 2026-10-17): renewals
+### Amendment (Sprint 133, 2026-10-17): renewals
 
 **Status**: Accepted · **Decision**: maintainer, 2026-10-17
 
@@ -404,13 +420,11 @@ for either:
 | `node-forge` | GHSA-86w9-cpqp-85rv | 1.4.0 (range `<= 1.4.0`) | none, not withdrawn | 2026-10-17 → 2026-10-24 |
 | `braces` | GHSA-vfj7-8cjw-p6xm | 3.0.3 (range `<= 3.0.3`) | none, not withdrawn | 2026-10-17 → 2026-10-24 |
 
-Expo has not moved off either package. The latest `@expo/cli` (58.1.11) and
-`@expo/code-signing-certificates` (0.0.7) depend on `node-forge ^1.4.0`, and the latest `micromatch`
-(4.0.8) depends on `braces ^3.0.3`. Reach is unchanged: `npm ls --all --omit=dev` reaches both packages
+Expo has not moved off either package. Reach is unchanged: `npm ls --all --omit=dev` reaches both packages
 only through `apps/mobile` → `expo` → `@expo/cli`. Under the maintainer's 2026-10-08 rule, both are
 renewed for seven days, the cap.
 
-## Amendment (Sprint 133, 2026-10-19): renewals
+### Amendment (Sprint 133, 2026-10-19): renewals
 
 **Status**: Accepted · **Decision**: maintainer, 2026-10-19
 
@@ -424,7 +438,7 @@ lockfile's resolution; the newer upstream releases below are not installed).
 | `node-forge` | 1.4.0 | none, not withdrawn | `@expo/cli` 58.1.13, `@expo/code-signing-certificates` 0.0.7 → `^1.4.0` | 2026-10-19 → 2026-10-26 |
 | `braces` | 3.0.3 | none, not withdrawn | `micromatch` 4.0.8 → `^3.0.3` | 2026-10-19 → 2026-10-26 |
 
-## Amendment (Sprint 134, 2026-10-22): `next` critical advisory
+### Amendment (Sprint 134, 2026-10-22): `next` critical advisory
 
 **Status**: Accepted · **Decision**: fix in place, no exemption (critical is never exemptible)
 
@@ -441,7 +455,7 @@ Fix: an in-place lock splice, `next` 16.3.8 → 16.4.2, together with `@next/env
 binaries. The `apps/frontend` and `apps/landing` ranges become `^16.4.2`. `next`'s new `sharp ^0.35.5` range
 is already satisfied by the existing `sharp@<0.35.5` override, so nothing else moves.
 
-## Amendment (Sprint 134, 2026-10-26): Security PR X
+### Amendment (Sprint 134, 2026-10-26): Security PR X
 
 **Status**: Accepted · **Decision**: maintainer, 2026-10-20 (node-forge renewal, reconfirmed 2026-10-26) and
 2026-10-26 (every `zod` copy to 4.6.6)
@@ -493,7 +507,7 @@ which is evaluated on its own, so a dependent ranked below it hides nothing.
 `tests/regression/sprint-128-audit-response-contract.test.ts` holds both sides: npm's shape is accepted and
 still blocks on `undici`, and a high advisory under a moderate package is still rejected.
 
-## Amendment (Sprint 134, 2026-10-28): node-forge fixed upstream, exemption removed
+### Amendment (Sprint 134, 2026-10-28): node-forge fixed upstream, exemption removed
 
 **Status**: Accepted · **Decision**: maintainer, 2026-10-28, under the 2026-10-08 rule (delete an exemption once
 upstream ships a fix)
@@ -542,7 +556,7 @@ exemption change, and the obligation is closed. `decode-uri-component`
 GHSA-vcc3-ghjq-m6fr (moderate) stays BUG-041: alert #150 was dismissed as tolerable risk on 2026-09-14, and 0.5.1
 (2026-10-23) is still ESM-only.
 
-## Amendment (Sprint 147, 2026-12-01): cross-spawn critical; engine.io, ws, minimatch highs
+### Amendment (Sprint 147, 2026-12-01): cross-spawn critical; engine.io, ws, minimatch highs
 
 **Status**: Accepted · **Decision**: maintainer, 2026-12-01: bundle the fix as Sprint 147 Task 0, the first
 implementation commit, if the PR merges by 2026-12-07 18:56:43 PT (2026-12-08T02:56:43Z); "dependency-lane yes for
@@ -599,12 +613,6 @@ are Linux, so this reaches only local Windows development.
 
 **Proof** (2026-12-01, Windows box, CI's npm 11.19.1 and Node 24 major):
 
-- Strict `npx -y npm@11.19.1 ci` exits 0 from a `C:\` cwd, and the lock and manifest are byte-identical afterwards.
-- Lock-only `npm ls --all` problem lists match before and after (64 lines each). The targeted `npm ls` tree has the
-  same shape, and only the target versions move. On the installed tree, `npm ls --all` reports only the known
-  `color-string`, `ms` and `picomatch` entries plus the existing `@react-native/metro-config` gap.
-- npm audit drops from 1 critical, 7 high, 10 moderate and 1 low to 0, 0, 10 and 1, and
-  `node scripts/audit-exemptions.js` exits 0.
 - `tests/regression/sprint-131-d9-security-overrides.test.ts` goes red on the old lock (seven cases) and green on
   the new one. It now holds four things:
   - `engine.io` at 6.6.13 or later;
@@ -636,6 +644,5 @@ source-map output: with an input source map, `includeSources` must now be set ex
 source. That reaches only Metro's minified mobile bundles. Nothing is added or removed, and the `libc` and
 `os`/`cpu` counts are unchanged.
 
-Proof: strict `npx -y npm@11.19.1 ci` exits 0, with the lock and manifest unchanged. Lock-only `npm ls --all`
-problem lists are identical, and npm audit is **clean, 0 findings at every severity**. The d9 test fails on three
+The d9 test fails on three
 cases first: the `glob` and `node-forge` floors, and a new `terser` per-line check.

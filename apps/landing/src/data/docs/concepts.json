@@ -453,7 +453,7 @@
       "number": "059",
       "title": "ADR-059: Dependency Vulnerability Remediation + Blocking CI Security Gate",
       "status": "implemented",
-      "description": "A routine audit surfaced 31 npm audit vulnerabilities (6 high, 25 moderate) across the single root package-lock.json (npm workspaces; no separate mobile lockfile), corresponding to ~13–25 open…",
+      "description": "Karmyq builds on outside packages, code written by others that we install. A security advisory is a public warning, rated low, moderate, high or critical, that a package version has a flaw an…",
       "filename": "ADR-059-dependency-security-gate.md"
     },
     {
