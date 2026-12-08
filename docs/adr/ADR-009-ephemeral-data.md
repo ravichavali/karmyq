@@ -21,7 +21,7 @@ Why it matters: the record says this keeps storage from growing without end, pro
 What it means for you: as a member, your old requests, offers and messages would be deleted automatically. The record says a community must export anything it wants to keep before deletion.
 
 Does it still hold? Partly. The record is Accepted: decided, not marked in place. One later record changed part of it:
-- [ADR-069](ADR-069-data-retention-and-forgetting.md), Implemented, says that before it, the words of past requests and their messages were kept forever. By default, it erases the words of a completed request and its messages 180 days after completion. A community can set its own limit. Any message that step misses is erased after the platform-wide window, 180 days by default. A request that expired and was never matched is deleted after 30 days. The match and karma, the points you earn for helping, stay. It says nothing about offers, notifications or sessions.
+- [ADR-069](ADR-069-data-retention-and-forgetting.md), Implemented, says that before it, the words of past requests and their messages were kept forever. By default, it erases the words of a completed request and its messages 180 days after completion. A community can set its own limit. Any message that step misses is erased after the platform-wide window, 180 days by default. A request that expired and was never matched is deleted after 30 days. The match and karma, points for giving and getting help, stay. It says nothing about offers, notifications or sessions.
 
 ## For builders
 

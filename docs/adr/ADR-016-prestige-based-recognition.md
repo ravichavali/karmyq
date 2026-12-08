@@ -7,7 +7,7 @@
 
 ## In plain words
 
-We decided to recognise people for what they contribute, not for how many points they collect. Karma is the points you earn for helping. The record names five kinds of recognition: the Connector, the Reliable, the Teacher, the Catalyst and the Caregiver. The record plans for members to nominate each other and tell the story of what the person did. The record says recognition fades unless you keep contributing, with a six-month half-life like karma.
+We decided to recognise people for what they contribute, not for how many points they collect. Karma means points for giving and getting help. The record names five kinds of recognition: the Connector, the Reliable, the Teacher, the Catalyst and the Caregiver. The record plans for members to nominate each other and tell the story of what the person did. The record says recognition fades unless you keep contributing, with a six-month half-life like karma.
 
 Why it matters: the record says points reward collecting, while recognition from peers is harder to game. It also says high recognition brings more duty, not more privilege. You are expected to help, to mentor newcomers and to take part in governance.
 

@@ -10,7 +10,7 @@
 The record decided on one standard for setting up Karmyq's environments. An environment is one running copy of the system: development, staging for trials, or production. Under the record's six decisions:
 1. Every database would be named after its environment, with one shared owner account everywhere.
 2. Staging and production would each live in one predictable folder.
-3. Secrets, such as passwords, would sit outside the code folder, linked in and backed up separately. A service would stop with a clear error if a setting is missing, and never log a setting's value.
+3. Secrets, such as passwords, would sit outside the code folder, linked in and backed up separately. A server program would stop with a clear error if a setting is missing, and never log a setting's value.
 4. One deployment script would pull the code, install, build, link the secrets, restart and check health.
 5. An automated checklist would test each environment before a deployment.
 6. Each environment would get a guide and a runbook, a list of steps for deploying, rolling back and fixing common problems.

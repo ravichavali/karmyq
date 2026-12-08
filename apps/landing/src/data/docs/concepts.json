@@ -29,7 +29,7 @@
       "number": "004",
       "title": "ADR-004: Microservices Event-Driven Architecture",
       "status": "accepted",
-      "description": "The record decided to build Karmyq as separate services, each owning one job. When it was written, it listed nine: sign-in, communities, requests, reputation, notifications, messaging, a feed…",
+      "description": "The record decided to build Karmyq as separate services, programs on our servers that each own one job. When it was written, it listed nine: sign-in, communities, requests, reputation…",
       "filename": "ADR-004-microservices-event-driven.md"
     },
     {
@@ -61,7 +61,7 @@
       "number": "008",
       "title": "ADR-008: 3-Column Dashboard Layout (V7)",
       "status": "superseded",
-      "description": "The record described a three-column dashboard, called V7. The left column showed your profile, karma, trust score and community picker. Karma is the points you earn for helping. A trust score is a…",
+      "description": "The record described a three-column dashboard, called V7. The left column showed your profile, karma, trust score and community picker. Karma means points for giving and getting help. A trust score…",
       "filename": "ADR-008-three-column-dashboard.md"
     },
     {
@@ -85,7 +85,7 @@
       "number": "011",
       "title": "ADR-011: Reputation Decay System (Social Karma v2)",
       "status": "accepted",
-      "description": "We decided that karma, the points you earn for helping, should fade over time. The fade follows a six-month half-life. Karma you earn today counts in full. After six months it counts for half. After…",
+      "description": "We decided that karma, points for giving and getting help, should fade over time. The fade follows a six-month half-life. Karma you earn today counts in full. After six months it counts for half…",
       "filename": "ADR-011-reputation-decay.md"
     },
     {
@@ -125,7 +125,7 @@
       "number": "016",
       "title": "ADR-016: Prestige-Based Recognition System",
       "status": "accepted",
-      "description": "We decided to recognise people for what they contribute, not for how many points they collect. Karma is the points you earn for helping. The record names five kinds of recognition: the Connector…",
+      "description": "We decided to recognise people for what they contribute, not for how many points they collect. Karma means points for giving and getting help. The record names five kinds of recognition: the…",
       "filename": "ADR-016-prestige-based-recognition.md"
     },
     {
@@ -205,7 +205,7 @@
       "number": "028",
       "title": "ADR-028: NPM Workspace Package for Shared Code in Docker",
       "status": "accepted",
-      "description": "We decided how Karmyq's shared code is built and packaged for Docker, the tool that runs each service in its own container. The record would make the shared code a package that is compiled to plain…",
+      "description": "We decided how Karmyq's shared code is built and packaged for Docker. Docker is the tool that runs each service, a program on our servers, in its own container. The record would make the shared code…",
       "filename": "ADR-028-npm-workspace-docker-build.md"
     },
     {
@@ -221,7 +221,7 @@
       "number": "030",
       "title": "ADR-030: Community Configuration System (Phase 1)",
       "status": "accepted",
-      "description": "The record decided that each community would choose its own settings, such as: - a member cap, from 10 to 150 (default 150); - its own kinds of request; - how karma, the points you earn for helping…",
+      "description": "The record decided that each community would choose its own settings, such as: - a member cap, from 10 to 150 (default 150); - its own kinds of request; - how karma, points for giving and getting…",
       "filename": "ADR-030-community-configuration-system.md"
     },
     {
@@ -261,7 +261,7 @@
       "number": "035",
       "title": "ADR-035: Karma Allocation Strategy and Trust Score Abstraction",
       "status": "implemented",
-      "description": "We decided how karma is handed out. Karma is the points you earn for helping. Each finished exchange hands out one fixed pool of points, 15 by default. The pool does not grow when a request reaches…",
+      "description": "We decided how karma is handed out. Karma means points for giving and getting help. Each finished exchange hands out one fixed pool of points, 15 by default. The pool does not grow when a request…",
       "filename": "ADR-035-karma-allocation-trust-score-strategy.md"
     },
     {
@@ -789,7 +789,7 @@
       "number": "101",
       "title": "ADR-101: Per-Consumer Event Queues",
       "status": "implemented",
-      "description": "We decided that every event goes through one routing table, and each service that handles events gets its own queue. A queue is a waiting line of jobs. Before this, the record says, several services…",
+      "description": "We decided that every event goes through one routing table, and each service that handles events gets its own queue. A service is one of our server programs. A queue is a waiting line of jobs…",
       "filename": "ADR-101-per-consumer-event-queues.md"
     },
     {

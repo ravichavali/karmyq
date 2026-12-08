@@ -9,7 +9,7 @@
 
 ## In plain words
 
-We decided that every event goes through one routing table, and each service that handles events gets its own queue. A queue is a waiting line of jobs. Before this, the record says, several services shared one queue, which [ADR-004](ADR-004-microservices-event-driven.md) had set up. A worker took any waiting job, even one it could not handle, and that job then failed. In one test, 15 of 60 new-request events were lost for good.
+We decided that every event goes through one routing table, and each service that handles events gets its own queue. A service is one of our server programs. A queue is a waiting line of jobs. Before this, the record says, several services shared one queue, which [ADR-004](ADR-004-microservices-event-driven.md) had set up. A worker took any waiting job, even one it could not handle, and that job then failed. In one test, 15 of 60 new-request events were lost for good.
 
 Under the rule, every event name is sorted exactly once. One service handles it, it has a separate queue of its own outside the table, or nobody handles it. Events nobody handles are no longer queued. An event that needs two or more services gets that separate queue. One job hands a copy to each service's queue. A service refuses to start unless its handlers match its routed events exactly. A test gate fails any publish in service code that skips the table.
 

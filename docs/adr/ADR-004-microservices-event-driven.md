@@ -7,7 +7,7 @@
 
 ## In plain words
 
-The record decided to build Karmyq as separate services, each owning one job. When it was written, it listed nine: sign-in, communities, requests, reputation, notifications, messaging, a feed, cleanup and location caching. Services answer people's requests directly over ordinary web calls. Work that can wait, such as notifications and karma, goes through a queue. A queue is a waiting line of jobs that other services pick up. The record says this lets each service be deployed and scaled alone, and one crash does not bring down the others.
+The record decided to build Karmyq as separate services, programs on our servers that each own one job. When it was written, it listed nine: sign-in, communities, requests, reputation, notifications, messaging, a feed, cleanup and location caching. Services answer people's requests directly over ordinary web calls. Work that can wait, such as notifications and karma, goes through a queue. A queue is a waiting line of jobs that other services pick up. The record says this lets each service be deployed and scaled alone, and one crash does not bring down the others.
 
 It accepted the costs: more services to run and watch, harder tracing across services, and answers that become consistent a little later. It rejected one big application, services calling each other with no queue, a dedicated message broker, and serverless functions.
 

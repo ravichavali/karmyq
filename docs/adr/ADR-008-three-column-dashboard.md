@@ -7,7 +7,7 @@
 
 ## In plain words
 
-The record described a three-column dashboard, called V7. The left column showed your profile, karma, trust score and community picker. Karma is the points you earn for helping. A trust score is a person's score inside one community. [ADR-037](ADR-037-multi-signal-trust-score.md), written later, describes it. The middle column was a feed with a quick post box, milestones and requests. The right column showed community health, recent milestones and top helpers. Below 1024 pixels wide it would collapse to the middle column alone.
+The record described a three-column dashboard, called V7. The left column showed your profile, karma, trust score and community picker. Karma means points for giving and getting help. A trust score is a person's score inside one community. [ADR-037](ADR-037-multi-signal-trust-score.md), written later, describes it. The middle column was a feed with a quick post box, milestones and requests. The right column showed community health, recent milestones and top helpers. Below 1024 pixels wide it would collapse to the middle column alone.
 
 This record is superseded, which means replaced. The record says [ADR-005](ADR-005-minimalist-dashboard.md), dated the same day, replaced it. The record says user feedback preferred a minimalist, action-focused design. The three columns felt overwhelming on smaller screens and asked too much of people's attention.
 

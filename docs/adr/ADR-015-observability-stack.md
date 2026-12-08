@@ -22,7 +22,7 @@ What it means for you: the record names no change for members.
 
 Does it still hold? Yes: the record is marked Implemented, and no later record replaces any of the four tools.
 
-- An amendment dated 2026-11-09 records that five services logged every successful database query, whatever the log setting. On the demo site, this crowded out useful log lines. It decided that such a query is logged only at the debug level, for detailed notes, which is silent by default. It also decided that values sent with a query are never logged.
+- An amendment dated 2026-11-09 records that five server programs logged every successful database query, whatever the log setting. On the demo site, this crowded out useful log lines. It decided that such a query is logged only at the debug level, for detailed notes, which is silent by default. It also decided that values sent with a query are never logged.
 - [ADR-049](ADR-049-error-visibility.md), Implemented, builds on it. It adds an error dashboard, and a reference number shown when a system error reaches a web app page. It changes none of the four tools.
 
 ## For builders

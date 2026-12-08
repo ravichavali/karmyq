@@ -9,7 +9,7 @@
 
 We decided that new members would be vouched for by existing members. The record's reason: open platforms attract bad actors.
 
-The record describes growth in waves from a founding group of 5 to 7 people. To refer someone, you would need three months of membership, five finished exchanges and a prestige score above baseline. Prestige is recognition for contributions ([ADR-016](ADR-016-prestige-based-recognition.md)). You could have at most 2 to 3 active referrals. If the person you vouched for earns negative karma in their first six months, your karma would drop by 20 percent. Karma is the points you earn when your help is marked complete.
+The record describes growth in waves from a founding group of 5 to 7 people. To refer someone, you would need three months of membership, five finished exchanges and a prestige score above baseline. Prestige is recognition for contributions ([ADR-016](ADR-016-prestige-based-recognition.md)). You could have at most 2 to 3 active referrals. If the person you vouched for earns negative karma in their first six months, your karma would drop by 20 percent. Karma means points for giving and getting help.
 
 What it means for you: if you invite someone, you would stand behind them for six months. If you are invited, the record says your voucher stays private unless they share it. Any member could flag a referral. A flagged referral would need 3 existing members to vouch, and the community could reject it by majority vote.
 

@@ -1686,6 +1686,12 @@ one fix for each kind:
   decided"), but other wordings remain. The concept page
   already renders the status chip (`apps/landing/src/app/docs/concepts/[slug]/page.tsx:82-83`, classes from
   `apps/landing/src/components/docs/adrStatus.ts`); a one-line meaning beside it would give every page the same words.
+- **Define the common terms once.** About 40 plain sections say "service" (one of our server programs); Task 10
+  glossed it where the meaning rests on the word (ADR-004, 028, 101; ADR-027 already did) and said "server program"
+  or "program" for passing uses in ADR-015, 023, 049 and 064, but about 15 records still use it in passing without a
+  gloss (for example ADR-006, 010, 013, 050, 093, 099, 106). Karma, trust score, path and bond are glossed by hand on
+  every page too. A short glossary page, linked from the template's plain section or rendered as hover text, would
+  let writing rule 40 point at one definition instead of repeating it.
 - **One ADR file rule.** `listAdrFiles` (`scripts/generate-docs.ts:215-218`) selects the records the site publishes.
   The format gate now compares against it through `buildDocRoutes()`, but the same rule is copied by hand at
   `apps/landing/tests/regression/sprint-149-doc-links.test.ts:237,272` and `sprint-149-adr-split.test.ts:163`, and

@@ -6,7 +6,7 @@
 
 ## In plain words
 
-We decided how Karmyq's shared code is built and packaged for Docker, the tool that runs each service in its own container. The record would make the shared code a package that is compiled to plain JavaScript before any service installs it. The record says services had been crashing at start-up with an import error, because the wrong files were being loaded.
+We decided how Karmyq's shared code is built and packaged for Docker. Docker is the tool that runs each service, a program on our servers, in its own container. The record would make the shared code a package that is compiled to plain JavaScript before any service installs it. The record says services had been crashing at start-up with an import error, because the wrong files were being loaded.
 
 Why it matters: a service that will not start is a service members cannot use. The record would give every service the same build output and keep browser-only code out of server builds.
 

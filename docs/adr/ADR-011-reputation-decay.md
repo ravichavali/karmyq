@@ -7,7 +7,7 @@
 
 ## In plain words
 
-We decided that karma, the points you earn for helping, should fade over time. The fade follows a six-month half-life. Karma you earn today counts in full. After six months it counts for half. After a year it counts for a quarter.
+We decided that karma, points for giving and getting help, should fade over time. The fade follows a six-month half-life. Karma you earn today counts in full. After six months it counts for half. After a year it counts for a quarter.
 
 Why it matters: the record worries about early joiners ruling forever, quiet members keeping high scores, and people hoarding karma. It wants recent helpfulness to count more than old help.
 

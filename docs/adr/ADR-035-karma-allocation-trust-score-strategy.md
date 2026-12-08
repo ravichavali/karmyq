@@ -8,7 +8,7 @@
 
 ## In plain words
 
-We decided how karma is handed out. Karma is the points you earn for helping. Each finished exchange hands out one fixed pool of points, 15 by default. The pool does not grow when a request reaches several communities that you and the other person both belong to. The record says the old way paid out in every shared community, so belonging to many communities earned more than helping did. Now the pool is shared out across those communities. Each community still applies its own split between helper and requester. Rounding makes the whole-number awards add up to exactly the pool.
+We decided how karma is handed out. Karma means points for giving and getting help. Each finished exchange hands out one fixed pool of points, 15 by default. The pool does not grow when a request reaches several communities that you and the other person both belong to. The record says the old way paid out in every shared community, so belonging to many communities earned more than helping did. Now the pool is shared out across those communities. Each community still applies its own split between helper and requester. Rounding makes the whole-number awards add up to exactly the pool.
 
 We also decided to move the trust-score formula into its own module, so it can grow without touching the karma code. Its first formula used karma and feedback ratings together.
 
