@@ -120,7 +120,7 @@ Columns:
 | ADR-027 | 982 → 1298 | 296 | none missing | R10: pending | 362f8e08, 846a4413 |
 | ADR-064 | 673 → 980 | 287 | none missing | R10: pending | 0b93c5bf, a7ab82de |
 | ADR-098 | 2173 → 2466 | 293 | none missing | R10: pending | 0b93c5bf, a7ab82de |
-| ADR-059 | 6982 → 7048 | 293 | none missing | R10: pending | 50f2a5b9 |
+| ADR-059 | 6982 → 7052 | 297 | none missing | R10: pending | 50f2a5b9, a6a9d7d2 |
 
 Notes:
 
@@ -1190,4 +1190,13 @@ Notes:
   named: ADR-060 and ADR-061 (additions beside the gate; ADR-060 restates the same SLA, `ADR-060:107-110`), ADR-091
   (`:141`) and ADR-097 (`:67,80,142`), uses that change nothing; ADR-088 and ADR-029 (pre-push and tiers, no audit
   rule). Not in the plain words (cap): the 2026-09-08 amendment and the 2026-10-01 to 2026-12-01 amendments. Gate 290,
-  wc 293; readability clean. Status Implemented agrees with `docs/adr/README.md:119`.
+  wc 293; readability clean. Status Implemented agrees with `docs/adr/README.md:119`. Fix round 1 (a6a9d7d2): the
+  controller's six pairs, applied verbatim (`task-8d-fix1-edits.json`; check-applied against 8dca9b59: identical).
+  "Blocking releases stops that." was unattributed and wider than the gate, which passes moderates; it is now "The
+  record says blocking releases stops that." (rule 43, `ADR-059:38,112`; Minor). The ADR-090 line did not say which
+  detail of this record it changed; it now ends "the runtime for our server code, including web app images this
+  record put on Node 20" (rule 17, `ADR-059:98-99`; Minor). "entries" was never introduced; it is now "exemptions"
+  (rule 40; Minor). Word offsets: "Karmyq installs outside packages, code written by others."; "Accepted amendments
+  set thirty days"; "Changes cannot ship past it." (the gate's definition already says it must pass before any change
+  is merged or deployed). Gate 294, wc 297, equal to the dry run. Readability: one warn-only finding, the ADR-090
+  line at 26 words (`ADR-059:22`), left as the controller's exact text.
