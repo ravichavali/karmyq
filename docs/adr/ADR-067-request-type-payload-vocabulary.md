@@ -5,7 +5,28 @@
 **Sprint**: 86
 **Version**: 10.10.0
 
-## Context
+## In plain words
+
+We decided that a help request would carry two labels, not one. The kind (ride, service, event, borrow or generic) stays the broad label that members filter by. A new, finer label, the payload type, decides how a request's details are drawn, such as pickup and dropoff for a ride. The record says the card gave the broad kind to a drawing step that needed the finer label, so details never showed.
+
+The finer label is worked out from the request's category, which holds a mix of old skill words and newer kind words. A short list of known names is translated. Everything else gets no finer label, so its details are left out. The record avoids any database change. This list is the single place the translation happens.
+
+Why it matters: details such as pickup and dropoff finally appear on request cards in both feed views.
+
+What it means for you: if you contribute code, a new category shows no details until you add it to the list.
+
+Does it still hold? Yes: the record is Implemented. Later records:
+
+- [ADR-068](ADR-068-community-page-information-architecture.md), Implemented, cites this record as the fix to the card and changes nothing in it.
+- [ADR-072](ADR-072-dibs-scope.md), Implemented, builds a separate task-similarity key (a finer match on the task) to choose who to ask first. The key comes from the request's own details, such as the kind of service or item, or else the same category. It leaves this record's labels and list alone.
+
+[ADR-066](ADR-066-unified-feed-model.md), dated a day earlier, named the problem this record closes. We found no other later record that changes it.
+
+## For builders
+
+> Trimmed in Sprint 149 for readability. Full earlier text: [ADR-067 at f32086f3](https://github.com/ravichavali/karmyq/blob/f32086f356330aef0b47aa94174efcb13e92f227/docs/adr/ADR-067-request-type-payload-vocabulary.md)
+
+### Context
 
 [ADR-066](ADR-066-unified-feed-model.md) shipped the unified feed but left one modelling seam
 documented and untouched: `RequestCardData.request_type` was *typed* as the fine payload-subtype
@@ -31,7 +52,7 @@ So `category` is neither cleanly the enum nor cleanly the renderer's subtype. A 
 passthrough to the renderer would be **wrong** (it would feed `moving`/`generic`/`gardening`, none of
 which the renderer knows).
 
-## Decision
+### Decision
 
 Separate the two concerns into two fields, with **no database migration**:
 
@@ -51,7 +72,7 @@ Separate the two concerns into two fields, with **no database migration**:
 inline a category map. The seam fix is applied in `toRequestCardData`, so **both** the Dashboard Home
 (`view=home`) and Community (`view=community`) views light up payload detail.
 
-## Consequences
+### Consequences
 
 **Easier:**
 - Payload detail (pickup/dropoff, moving floors, tech device, etc.) finally renders on the one
@@ -66,7 +87,7 @@ inline a category map. The seam fix is applied in `toRequestCardData`, so **both
 - The longer-term cleanup — normalizing `category` itself, or a dedicated `payload_type` column — is
   still possible later; this ADR deliberately avoids a migration.
 
-## References
+### References
 - [ADR-066: Unified Feed Model](ADR-066-unified-feed-model.md) — the seam this closes
 - `services/request-service/src/services/payloadType.ts` — the canonical adapter
 - `services/request-service/tests/unit/payload-type.test.ts` — the map + unknown→undefined guard

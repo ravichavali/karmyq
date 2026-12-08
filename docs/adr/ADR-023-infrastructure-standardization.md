@@ -5,11 +5,31 @@
 **Deciders**: Development Team
 **Related**: ADR-004 (Microservices), ADR-013 (Monorepo), DEVELOPMENT_PROCESS.md
 
-## Context
+## In plain words
+
+The record decided on one standard for setting up Karmyq's environments. An environment is one running copy of the system: development, staging for trials, or production. Under the record's six decisions:
+1. Every database would be named after its environment, with one shared owner account everywhere.
+2. Staging and production would each live in one predictable folder.
+3. Secrets, such as passwords, would sit outside the code folder, linked in and backed up separately. A server program would stop with a clear error if a setting is missing, and never log a setting's value.
+4. One deployment script would pull the code, install, build, link the secrets, restart and check health.
+5. An automated checklist would test each environment before a deployment.
+6. Each environment would get a guide and a runbook, a list of steps for deploying, rolling back and fixing common problems.
+
+Why it matters: the record says a January 2026 deployment lost a file of sign-in details. A cleanup command in git, the tool that tracks our code, deleted files it did not track. Database names and folders differed between environments, which caused confusion.
+
+What it means for you: the record says the database rename and folder move need a brief outage; members would see no other change. If you deploy or run Karmyq's servers, the record plans the move in four phases: staging, then production, then development, then the scripts and checks. It also names a cost: updating every script and document that uses old paths.
+
+Does it still hold? The record is marked Accepted: decided, not marked as in place. [ADR-028](ADR-028-npm-workspace-docker-build.md), dated 2026-01-30 and also Accepted, lists it as related and changes none of its six decisions. We found no later record that changes them.
+
+## For builders
+
+> Trimmed in Sprint 149 for readability. Full earlier text: [ADR-023 at f32086f3](https://github.com/ravichavali/karmyq/blob/f32086f356330aef0b47aa94174efcb13e92f227/docs/adr/ADR-023-infrastructure-standardization.md)
+
+### Context
 
 During deployment of the simulation service to production (January 2026), we encountered several critical issues stemming from inconsistent infrastructure configuration across environments:
 
-### Current Situation
+#### Current Situation
 
 1. **Database Naming Inconsistencies**:
    - Development: `karmyq_db` (database) with `karmyq_user` (owner)
@@ -32,7 +52,7 @@ During deployment of the simulation service to production (January 2026), we enc
    - No standardized approach to environment-specific overrides
    - Configuration drift between environments
 
-### Problems Encountered
+#### Problems Encountered
 
 During simulation service deployment:
 - Lost user credentials file after running `git clean -fd` (untracked files deleted)
@@ -41,7 +61,7 @@ During simulation service deployment:
 - Manual intervention required to recreate simulated users
 - No automated validation of environment parity
 
-### Requirements
+#### Requirements
 
 1. **Predictability**: Deployments should be repeatable and consistent
 2. **Safety**: Environment-specific secrets should survive git operations
@@ -49,11 +69,11 @@ During simulation service deployment:
 4. **Automation**: Reduce manual steps in deployment process
 5. **Documentation**: Environment setup should be self-documenting
 
-## Decision
+### Decision
 
 We will standardize infrastructure configuration across all environments using these principles:
 
-### 1. Standardized Database Naming
+#### 1. Standardized Database Naming
 
 **Pattern**: `karmyq_{env}` for database, `karmyq_user` for owner (consistent across all environments)
 
@@ -66,7 +86,7 @@ We will standardize infrastructure configuration across all environments using t
 - Environment suffix makes purpose explicit
 - Follows industry standard pattern (Heroku, AWS RDS, etc.)
 
-### 2. Standardized Directory Structure
+#### 2. Standardized Directory Structure
 
 **Pattern**: `/opt/karmyq/{env}` for all deployments
 
@@ -79,7 +99,7 @@ We will standardize infrastructure configuration across all environments using t
 - Clear separation of environments on same machine (if needed)
 - Predictable paths for scripts, logs, backups
 
-### 3. Environment Configuration Management
+#### 3. Environment Configuration Management
 
 **Strategy**: Three-tier configuration system
 
@@ -119,7 +139,7 @@ We will standardize infrastructure configuration across all environments using t
         └── backup/
 ```
 
-### 4. Deployment Process Standardization
+#### 4. Deployment Process Standardization
 
 **Standardized Deployment Script** (`scripts/deploy.sh`):
 
@@ -166,7 +186,7 @@ pm2 logs simulation-service --lines 50 --nostream | grep -q "Simulation service 
 echo "Deployment to ${ENV} completed successfully"
 ```
 
-### 5. Environment Validation
+#### 5. Environment Validation
 
 **Pre-deployment Checklist** (automated in `scripts/validate-env.sh`):
 
@@ -180,7 +200,7 @@ echo "Deployment to ${ENV} completed successfully"
 - [ ] Database connection successful
 - [ ] Redis connection successful
 
-### 6. Documentation Requirements
+#### 6. Documentation Requirements
 
 Each environment must have:
 
@@ -198,9 +218,9 @@ Each environment must have:
    - Monitoring and alerts
    - Emergency contacts
 
-## Consequences
+### Consequences
 
-### Positive Consequences
+#### Positive Consequences
 
 1. **Predictable Deployments**: Same commands work across all environments
 2. **Reduced Errors**: Standardization eliminates entire classes of environment-specific bugs
@@ -210,7 +230,7 @@ Each environment must have:
 6. **Clearer Debugging**: Logs, paths, and configurations follow predictable patterns
 7. **Easier Testing**: Can validate environment parity programmatically
 
-### Negative Consequences
+#### Negative Consequences
 
 1. **Migration Effort**: Need to migrate existing production/staging to new structure
 2. **Breaking Changes**: Scripts and documentation referencing old paths must be updated
@@ -218,15 +238,15 @@ Each environment must have:
 4. **Learning Curve**: Team must learn new conventions
 5. **Tooling Updates**: CI/CD pipelines, backup scripts, monitoring configs need updates
 
-### Neutral Consequences
+#### Neutral Consequences
 
 1. **More Explicit Configuration**: What was implicit is now explicit (clearer but more verbose)
 2. **Shifted Responsibility**: Operations become more formal (good for production, potentially overkill for dev)
 3. **Different Mental Model**: From "servers have different configs" to "environments are standardized instances"
 
-## Alternatives Considered
+### Alternatives Considered
 
-### Alternative 1: Environment-Specific Branches
+#### Alternative 1: Environment-Specific Branches
 
 **Description**: Maintain separate git branches for each environment (`dev`, `staging`, `production`) with environment-specific configuration committed.
 
@@ -243,7 +263,7 @@ Each environment must have:
 
 **Why Rejected**: Secrets in git is a non-starter for production systems. Merge overhead increases operational burden significantly.
 
-### Alternative 2: Configuration Service (Vault, Consul, etc.)
+#### Alternative 2: Configuration Service (Vault, Consul, etc.)
 
 **Description**: Use external configuration management service like HashiCorp Vault or AWS Parameter Store to manage all environment configuration.
 
@@ -263,7 +283,7 @@ Each environment must have:
 
 **Why Rejected**: While technically superior, introduces operational overhead disproportionate to team size and current scale. Good future migration path as team/scale grows.
 
-### Alternative 3: Docker Secrets + Swarm
+#### Alternative 3: Docker Secrets + Swarm
 
 **Description**: Use Docker Swarm with built-in secrets management.
 
@@ -281,7 +301,7 @@ Each environment must have:
 
 **Why Rejected**: We're not using container orchestration yet. When we scale to multiple nodes, we'll likely choose Kubernetes over Swarm, making this investment wasted.
 
-### Alternative 4: Status Quo + Documentation
+#### Alternative 4: Status Quo + Documentation
 
 **Description**: Keep current environment-specific configurations but document them thoroughly.
 
@@ -298,9 +318,9 @@ Each environment must have:
 
 **Why Rejected**: Documentation alone doesn't prevent the errors we've experienced. The problems are structural and require structural solutions.
 
-## Implementation Notes
+### Implementation Notes
 
-### Migration Path
+#### Migration Path
 
 **Phase 1: Staging Environment** (Week 1)
 1. Create `/opt/karmyq/secrets/staging/` directory structure
@@ -332,7 +352,7 @@ Each environment must have:
 4. Create environment runbooks
 5. Conduct deployment drill
 
-### Files Affected
+#### Files Affected
 
 **Infrastructure**:
 - `infrastructure/docker/docker-compose.yml`
@@ -357,7 +377,7 @@ Each environment must have:
 - `README.md` (environment setup section)
 - Service READMEs (database connection info)
 
-### Rollback Strategy
+#### Rollback Strategy
 
 Each migration step has a rollback procedure:
 
@@ -366,7 +386,7 @@ Each migration step has a rollback procedure:
 3. **Secrets Migration**: Backups automated before any changes
 4. **Service Updates**: Blue-green deployment pattern (old version running until new validated)
 
-### Testing Strategy
+#### Testing Strategy
 
 Before declaring migration complete:
 
@@ -376,7 +396,7 @@ Before declaring migration complete:
 4. **Failure Testing**: Simulate failures (database down, missing secrets) and verify error handling
 5. **Deployment Testing**: Perform full deployment from scratch on test environment
 
-## References
+### References
 
 - **Incident**: Simulation service deployment January 2026 (lost credentials, database naming confusion)
 - **Related Discussions**: User feedback: "We probably shouldn't call this db Karmyq_prod and the owner karmyq_prod. This feels like a bad pattern."
@@ -390,7 +410,7 @@ Before declaring migration complete:
   - [DEVELOPMENT_PROCESS.md](../DEVELOPMENT_PROCESS.md)
   - [DEVELOPMENT_ROADMAP.md](../DEVELOPMENT_ROADMAP.md)
 
-## Connection to Development Process
+### Connection to Development Process
 
 This ADR emphasizes our **tangent management process** by documenting lessons learned:
 

@@ -5,7 +5,21 @@
 **Deciders**: Development Team
 **Related**: services/reputation-service, docs/DEVELOPMENT_ROADMAP.md
 
-## Context
+## In plain words
+
+We decided that karma, points for giving and getting help, should fade over time. The fade follows a six-month half-life. Karma you earn today counts in full. After six months it counts for half. After a year it counts for a quarter.
+
+Why it matters: the record worries about early joiners ruling forever, quiet members keeping high scores, and people hoarding karma. It wants recent helpfulness to count more than old help.
+
+What it means for you: if you are a member, you keep your place by taking part, not by living on old points. The record admits a downside. People may ask "where did my karma go?" If you are a community steward, the record says each community can switch decay on or off and change the half-life.
+
+Does it still hold? The record is marked Accepted: decided, not marked as in place. A later record, [ADR-039](ADR-039-trust-score-decay-consistency.md), is marked Implemented. It says the six-month decay was already built for karma. It extends the same idea to the other trust inputs.
+
+## For builders
+
+> Trimmed in Sprint 149 for readability. Full earlier text: [ADR-011 at f32086f3](https://github.com/ravichavali/karmyq/blob/f32086f356330aef0b47aa94174efcb13e92f227/docs/adr/ADR-011-reputation-decay.md)
+
+### Context
 
 Karma/reputation systems often suffer from:
 - Early adopters dominating forever
@@ -15,11 +29,11 @@ Karma/reputation systems often suffer from:
 
 We needed a system where **recent helpfulness matters more than past contributions**.
 
-## Decision
+### Decision
 
 **Time-based karma decay with 6-month half-life.**
 
-### Decay Formula
+#### Decay Formula
 
 ```javascript
 current_karma = base_karma * (0.5 ^ (months_since_earned / 6))
@@ -31,7 +45,7 @@ current_karma = base_karma * (0.5 ^ (months_since_earned / 6))
 - After 12 months → 25 karma
 - After 18 months → 12.5 karma
 
-### Implementation
+#### Implementation
 
 **Reputation Service (Port 3004):**
 - Calculates decayed karma on-the-fly
@@ -45,7 +59,7 @@ FROM reputation.karma_records
 WHERE user_id = $1 AND community_id = $2;
 ```
 
-### Configurable Per Community
+#### Configurable Per Community
 
 ```javascript
 {
@@ -54,9 +68,9 @@ WHERE user_id = $1 AND community_id = $2;
 }
 ```
 
-## Consequences
+### Consequences
 
-### Positive
+#### Positive
 
 - **Fair**: Recent helpers rank higher than inactive veterans
 - **Incentive**: Must keep helping to maintain score
@@ -64,28 +78,28 @@ WHERE user_id = $1 AND community_id = $2;
 - **Prevents Hoarding**: Can't "retire" on old karma
 - **Community Health**: Encourages ongoing participation
 
-### Negative
+#### Negative
 
 - **Query Complexity**: Decay calculation on every query
 - **User Confusion**: "Where did my karma go?"
 - **Migration**: Existing high-karma users will see drops
 - **Performance**: More complex SQL queries
 
-## Alternatives Considered
+### Alternatives Considered
 
-### Alternative 1: No Decay (Permanent Karma)
+#### Alternative 1: No Decay (Permanent Karma)
 
 - **Why rejected**: Creates permanent hierarchies, discourages new helpers
 
-### Alternative 2: Hard Expiration (Delete After X Months)
+#### Alternative 2: Hard Expiration (Delete After X Months)
 
 - **Why rejected**: Too harsh, loses all history
 
-### Alternative 3: Linear Decay
+#### Alternative 3: Linear Decay
 
 - **Why rejected**: Exponential decay more realistic (half-life model)
 
-## References
+### References
 
 - Reputation service: `services/reputation-service/src/services/karmaService.ts`
 - Decay preview: `services/community-service/src/routes/settings.ts`

@@ -5,7 +5,25 @@
 **Deciders**: Product team, Engineering team
 **Related**: ADR-019 (Referral Chain Trust System), ADR-020 (Trust-First Design Philosophy)
 
-## Context
+## In plain words
+
+The record would let members choose how far out in their trust network they see requests and offers. A degree is one step along a chain of people.
+
+The first phase, called immediate, would use a set limit that does not adapt. A community admin would set a default of 1 to 6 degrees; new communities would start at 3. Each member could set a personal limit of 1 to 6, and the feed would hide requests beyond it.
+
+The second phase, future and after launch, would adapt the limit. After 5 successful exchanges the app would suggest widening it by one degree, and after 2 negative experiences narrowing it by one. Nudges would be optional, monthly at most.
+
+Why: the record says large communities are noisy and distant strangers can feel unsafe.
+
+What it means for you: you would decide how far out you see. [ADR-102](ADR-102-live-membership-authorization.md) makes admin checks read current membership; the default's rule is unchanged.
+
+Does it still hold? The record is Accepted: decided, not marked in place. [ADR-022](ADR-022-multi-tier-feed-architecture.md) and [ADR-031](ADR-031-unified-trust-scored-feed.md), both Accepted, say requests from your communities always show; a degree limit applies only to those from beyond them. ADR-031 (backend marked built) also lets a request's author cap its reach. [ADR-030](ADR-030-community-configuration-system.md), Accepted, adds a community setting for the most steps a path may take: default 3, from 1 to 5. [ADR-047](ADR-047-community-evolution-engine.md), Implemented, lets three community trust settings adjust by themselves, following members' own changes (called evolution), on by default. It moves ADR-030's setting one step, only after three consecutive same-direction cycles. Neither says it is the admin default. [ADR-077](ADR-077-trust-path-platform-topology.md) decided paths are platform-wide. [ADR-085](ADR-085-invited-arrival-and-edge-lifecycle.md) builds exchange paths from current connections between active members; shared-community and invitation paths stay. These would set what a degree counts.
+
+## For builders
+
+> Trimmed in Sprint 149 for readability. Full earlier text: [ADR-021 at f32086f3](https://github.com/ravichavali/karmyq/blob/f32086f356330aef0b47aa94174efcb13e92f227/docs/adr/ADR-021-trust-path-filtering.md)
+
+### Context
 
 Karmyq's core value proposition is trust-based mutual aid through social graphs. As communities grow, users need control over how far out in their trust network they see requests and offers. Without filtering:
 
@@ -16,7 +34,7 @@ Karmyq's core value proposition is trust-based mutual aid through social graphs.
 
 Current implementation shows trust paths on feed items but doesn't filter based on degree. Every user sees all requests regardless of connection distance.
 
-### The "Dunbar Problem"
+#### The "Dunbar Problem"
 Research shows humans can maintain:
 - ~5 close relationships (1st degree)
 - ~15 good friends (2nd degree)
@@ -25,17 +43,17 @@ Research shows humans can maintain:
 
 Beyond 3 degrees, trust becomes theoretical rather than felt.
 
-### User Archetypes
+#### User Archetypes
 1. **Open Helpers**: Trust easily, want to see all requests (5-6 degrees)
 2. **Selective Helpers**: Want to help but prefer closer connections (2-3 degrees)
 3. **Cautious Helpers**: Only help people they know or are one step away (1-2 degrees)
 4. **Adaptive Helpers**: Start cautious, expand with positive experiences
 
-## Decision
+### Decision
 
 We will implement **two-phased trust path filtering**:
 
-### Phase 1: Static Configurable Filtering (Immediate)
+#### Phase 1: Static Configurable Filtering (Immediate)
 
 **Community-Level Defaults:**
 - Community admins set default trust path filter (1-6 degrees)
@@ -53,7 +71,7 @@ We will implement **two-phased trust path filtering**:
 - Trust path badge shows degree number (e.g., "2° connection")
 - Clear UI indication of current filter setting
 
-### Phase 2: Adaptive Trust Ladder (Future - Post-Launch)
+#### Phase 2: Adaptive Trust Ladder (Future - Post-Launch)
 
 **Behavioral Tracking:**
 - Track interaction outcomes (matches completed successfully, abandoned, rated)
@@ -75,9 +93,9 @@ We will implement **two-phased trust path filtering**:
 - Clear explanation of why nudge is happening
 - Opt-out in preferences (no questions asked)
 
-## Consequences
+### Consequences
 
-### Positive Consequences
+#### Positive Consequences
 
 **User Safety & Comfort:**
 - Users control their exposure to distant connections
@@ -102,7 +120,7 @@ We will implement **two-phased trust path filtering**:
 - No other mutual aid platform has trust-based filtering
 - Aligns with "trust-first" philosophy (ADR-020)
 
-### Negative Consequences
+#### Negative Consequences
 
 **Potential Silos:**
 - Communities might fragment if everyone sets low trust filters
@@ -120,7 +138,7 @@ We will implement **two-phased trust path filtering**:
 - Adaptive nudging could feel manipulative if poorly implemented
 - Users might game the system (fake positive reviews to expand reach)
 
-### Neutral Consequences
+#### Neutral Consequences
 
 **Changes Feed Behavior:**
 - Some requests that were previously visible will be hidden
@@ -129,9 +147,9 @@ We will implement **two-phased trust path filtering**:
 **Sets Precedent:**
 - Establishes pattern for other preference-based filtering (location, skills, etc.)
 
-## Alternatives Considered
+### Alternatives Considered
 
-### Alternative 1: No Filtering (Status Quo)
+#### Alternative 1: No Filtering (Status Quo)
 
 **Description:**
 - Show all requests regardless of trust path distance
@@ -151,7 +169,7 @@ We will implement **two-phased trust path filtering**:
 - Doesn't scale beyond ~100 member communities
 - User research shows desire for control
 
-### Alternative 2: Hard Cutoff at 3 Degrees (No Preferences)
+#### Alternative 2: Hard Cutoff at 3 Degrees (No Preferences)
 
 **Description:**
 - System-wide rule: only show requests up to 3 degrees
@@ -171,7 +189,7 @@ We will implement **two-phased trust path filtering**:
 - Too rigid for diverse user base
 - Doesn't allow for growth/learning
 
-### Alternative 3: Machine Learning Based Filtering
+#### Alternative 3: Machine Learning Based Filtering
 
 **Description:**
 - ML algorithm automatically determines what each user should see
@@ -193,7 +211,7 @@ We will implement **two-phased trust path filtering**:
 - Too complex for current stage
 - Privacy trade-offs unacceptable
 
-### Alternative 4: Location-Based Filtering Only
+#### Alternative 4: Location-Based Filtering Only
 
 **Description:**
 - Filter by geographic proximity instead of trust path
@@ -213,9 +231,9 @@ We will implement **two-phased trust path filtering**:
 - Geographic proximity ≠ trust
 - Limits platform to local-only use cases
 
-## Implementation Notes
+### Implementation Notes
 
-### Phase 1: Static Filtering (4-6 hours)
+#### Phase 1: Static Filtering (4-6 hours)
 
 **Database Changes:**
 ```sql
@@ -228,13 +246,6 @@ ALTER TABLE auth.user_preferences
 ADD COLUMN trust_path_filter_preference INTEGER CHECK (trust_path_filter_preference BETWEEN 1 AND 6);
 -- NULL means use community default
 ```
-
-**Files Affected:**
-- `services/community-service/src/routes/communities.ts` - GET/PATCH settings endpoint
-- `services/feed-service/src/index.ts` - Add filter to feed query
-- `apps/frontend/src/pages/profile.tsx` - User preference UI
-- `apps/frontend/src/pages/communities/[id]/settings.tsx` - Community admin UI
-- `apps/frontend/src/components/TrustPathBadge.tsx` - Show degree number
 
 **API Changes:**
 ```typescript
@@ -265,7 +276,7 @@ ADD COLUMN trust_path_filter_preference INTEGER CHECK (trust_path_filter_prefere
 - Set all user preferences to NULL (use community default)
 - Feature flag in Feed API to disable filtering
 
-### Phase 2: Adaptive Nudging (12-20 hours)
+#### Phase 2: Adaptive Nudging (12-20 hours)
 
 **Database Changes:**
 ```sql
@@ -285,11 +296,6 @@ ALTER TABLE auth.users
 ADD COLUMN trust_comfort_score JSONB DEFAULT '{"current_level": 3, "successful_exchanges": 0, "negative_exchanges": 0, "last_nudge_at": null}'::jsonb;
 ```
 
-**Files Affected:**
-- `services/reputation-service/src/jobs/calculateTrustComfort.ts` - Background job
-- `services/notification-service/src/templates/trust-nudge.ts` - Notification templates
-- `services/request-service/src/routes/matches.ts` - Track outcomes on completion
-
 **Nudge Triggers:**
 - Daily cron job calculates trust comfort scores
 - Queues nudge notifications for eligible users
@@ -304,12 +310,10 @@ ADD COLUMN trust_comfort_score JSONB DEFAULT '{"current_level": 3, "successful_e
 - Users can request deletion of their trust score data
 - Transparent in privacy policy
 
-## References
+### References
 
 - **Research**: [Dunbar's Number](https://en.wikipedia.org/wiki/Dunbar%27s_number)
 - **Research**: [Six Degrees of Separation](https://en.wikipedia.org/wiki/Six_degrees_of_separation)
 - **UX Pattern**: [Progressive Disclosure](https://www.nngroup.com/articles/progressive-disclosure/)
 - **Related ADR**: [ADR-019: Referral Chain Trust System](ADR-019-referral-chain-trust.md)
 - **Related ADR**: [ADR-020: Trust-First Design Philosophy](ADR-020-trust-first-design.md)
-- **Code**: Trust path computation in `services/social-graph-service/src/services/pathComputation.ts`
-- **UI**: Trust path badge in `apps/frontend/src/components/TrustPathBadge.tsx`

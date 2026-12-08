@@ -1,28 +1,40 @@
-# Sprint 149 — Plain-Language Decision Records — Handoff
+# Sprint 149 PR B — Plain-Language Rewrite of the Remaining 92 ADRs — Handoff
 
-**Date**: 2026-12-04
-**Outcome**: **PR A Tasks 1–14 are done.** The final whole-branch review is clean after one fix wave, and the PR is
-open as #347. **Codex's review round 1** (2026-12-04) found 4 P2 and 1 P3; all five were CONFIRMED and fixed. Codex's
-**round-2 re-review** marked four ADDRESSED. It found P2-3 incomplete and raised two new P2s, all three CONFIRMED and fixed.
-The **round-3 re-review** marked all three ADDRESSED and raised one new P2 (the gate compared only a destination
-multiset), CONFIRMED and fixed. The **round-4 re-review** (at `e78dc861`) found it ADDRESSED with no new findings, and
-the **maintainer authorized the merge** (2026-12-04). The pre-merge check then found GitHub's CI/CD Pipeline **red on
-every head since the PR opened** (never checked before; local runs were green). Four failures, all in this PR's
-tests, were fixed: see the *Task status* row 'CI fixes before merge'. **Task 15:** admin merge once CI is green on
-the head after this handoff commit; the post-merge closeout is in *Next-chat prompt*. Every execution ruling is in
-*Rulings (PR A execution)*.
-PR A execution started 2026-12-03 (maintainer answered the pending decisions, D10–D12). Spec and two plans (PR A, PR B) are committed on this branch. Codex's round-1
-review found 6 issues and its round-2 re-review confirmed all 6 resolved. Round 2 raised one new P2 (a fictional
-ADR-055 trim-audit identifier); it was fixed in `2e5f9d0b`. **Codex signed off the plan at `2e5f9d0b`** (round 3,
-2026-12-03: no remaining findings; a technical plan sign-off, not implementation validation). After sign-off,
-the acronym allowlist and two noise rules were added at the maintainer's request (Task 8 tests; spec → *Pending*).
-Sprint 148 shipped as v11.121.0.
+**Date**: 2026-12-08
+**Outcome so far**: **PR A shipped as v11.122.0** (#347, merge `f32086f3`, deploy-verified 2026-12-04). Its handoff,
+rulings and post-merge evidence are archived in
+[`archive/2026-12-04-sprint-149-pr-a-plain-language-adrs-SHIPPED-v11.122.0.md`](archive/2026-12-04-sprint-149-pr-a-plain-language-adrs-SHIPPED-v11.122.0.md).
+PR B is executing: Task 1 and Task 2 (batch B1a, 13 ADRs) are done on the branch, and B1a's non-author (Codex)
+review is answered (3 Important fixed in `6276855d`). Task 3 (batch B1b, 13 ADRs) is done on the branch, and its
+non-author (Codex) review is answered (5 Important + 4 Minors fixed in `af8b4554`). Task 4 (batch B2, 14 ADRs) is
+done on the branch, and its non-author (Codex) review, which also confirmed the `af8b4554` fixes, is answered
+(4 Important fixed in `16f1e774`, dispositions `3d7de690`). Task 5 (batch B3a, 12 ADRs) is done on the branch
+(records `52d2962a`), and its non-author (Codex) review, which also confirmed the `16f1e774` fixes, is answered
+(2 Important + 3 Minors fixed in `8811dffb` and `8f69c015`, dispositions in the ledger). Task 6 (batch B3b, 11 ADRs) is done on the
+branch (records `04764c27`), so 76 of 105 records are converted (`CONVERTED` = 75, plus ADR-107). Its non-author
+(Codex) review, which also approved the B3a fixes `8811dffb` and `8f69c015`, is answered: no Critical or Important;
+1 new Minor + 6 deferred Minors fixed in `9a295076`, dispositions in the ledger. Task 7 (batch B4a, 15 ADRs) is
+done on the branch (records `53ae5714`), so 91 of 105 records are converted (`CONVERTED` = 90, plus ADR-107). Its
+non-author (Codex) review, which also approved the B3b fixes in `9a295076`, is answered: 1 Important (ADR-030) fixed
+in `6312e318`, dispositions in the ledger; Codex approved that fix at `3c14aaf4`. Task 8 (batch B4b, 14 ADRs) is
+done on the branch (records `b22dda33`), so all 105 records are converted (`CONVERTED` = 104, plus ADR-107). Its
+non-author (Codex) review, which also approved the ADR-091 fix `f4c092d9`, is answered: no Critical or Important;
+4 Minors fixed in `f9da9c25`, dispositions in the ledger. Task 9 is done on the branch: the format gate covers every
+ADR, with `CONVERTED` retired (`e4dd521e`), and ADR-107 is Implemented (`e6b748cd`). Task 10 (the SDLC gates on the
+full branch diff) is done: `npm test` exit 0, `/simplify` fixes in `5db53669`, `/code-review medium` (no Important)
+fixes in `49c1a71d`, `/security-review` no findings, process-reviewer PASS at `bd51a725`. Every finding and disposition is in the
+ledger's Task 10 note. Task 11 is done: `bash scripts/pre-commit-check.sh` exited 0 at `2507031e` on a clean tree,
+and `3cd005fd` was pushed with hooks and opened as **PR #349** against `master`. The PR's non-author (Codex) review at
+`3cd005fd` found no Critical, Important or new Minor, approved the Task 10 fixes and the eight `/simplify`
+dismissals, and is recorded in the ledger (PR B review note). **Task 12 is in progress: release v11.123.0 is
+prepared; merge and deploy await green CI on the release head and explicit admin-override authorization.**
 
 > The handoff carries **state between sessions**. It is branch-local, so it can reserve nothing; see
 > `.claude/handoff/README.md` → *Parallel development rules* for how contended resources are allocated.
 
 **Sprint goal:** every Karmyq decision record opens in plain words anyone can read; the technical part is trimmed
-and folded behind "For builders" on karmyq.org; new records can't ship without the plain part.
+and folded behind "For builders" on karmyq.org; new records can't ship without the plain part. PR A converted 12
+ADRs plus ADR-107 (13 of 105) and shipped the tooling; PR B converts the other 92 and gates every ADR.
 
 ---
 
@@ -30,287 +42,358 @@ and folded behind "For builders" on karmyq.org; new records can't ship without t
 
 1. Read this handoff and [claude.md](../../claude.md). Confirm live state: `git status -sb`, `git fetch origin`,
    `gh pr list`, `git log --oneline origin/master -3`.
-2. **PR A is #347.** Codex's review is clean (round 4) and the maintainer authorized the merge. Check
-   `gh pr view 347 --json state,mergedAt,mergeCommit` first: if it is MERGED, start the post-merge closeout in
-   *Next-chat prompt* (deploy skill, Step 6). If it is still open, CI must be green on its head before the admin merge.
-3. Reuse **`agent/claude/sprint-149-planning`** for PR A (it carries the Sprint 148 post-merge records and the
-   planning docs). If `origin/master` moved, `git merge origin/master`; never rebase or force-push, never branch
-   off local master.
-4. Open plan: [`docs/superpowers/plans/2026-12-03-sprint-149-pr-a-plain-language-adrs.md`](../../docs/superpowers/plans/2026-12-03-sprint-149-pr-a-plain-language-adrs.md).
-   PR B ([plan](../../docs/superpowers/plans/2026-12-03-sprint-149-pr-b-adr-rewrites.md)) starts only after PR A has
-   merged and deployed, on `feature/sprint-149-adr-rewrites` from `origin/master`.
-5. Invoke `superpowers:subagent-driven-development` directly (or `superpowers:executing-plans`). There is no
-   `/execute-plan` slash command — superpowers removed it as a deprecated stub.
-6. Checkpoint: after every group of at most 3 tasks, and before starting any long-running suite or subagent
-   review, commit and update this handoff's task status (task, state, SHA, evidence) and say what you are waiting
-   on. A mid-sprint pickup reads this handoff, never `git log`.
+2. Branch: **`feature/sprint-149-adr-rewrites`**, cut from `origin/master` at `f32086f3`. If `origin/master` moved,
+   `git merge origin/master`; never rebase or force-push.
+3. Plan: [`docs/superpowers/plans/2026-12-03-sprint-149-pr-b-adr-rewrites.md`](../../docs/superpowers/plans/2026-12-03-sprint-149-pr-b-adr-rewrites.md).
+   Procedure R1–R11 lives in the PR A plan; the ledger is
+   [`2026-12-03-sprint-149-adr-rewrite-ledger.md`](../../docs/superpowers/plans/2026-12-03-sprint-149-adr-rewrite-ledger.md).
+4. Invoke `superpowers:subagent-driven-development` directly. **One chat per batch**; each batch is reviewed by the
+   non-author agent before the next starts.
+5. Checkpoint after every task: commit and update this handoff's task status (task, state, SHA, evidence).
 
-**Next unchecked task**: PR A Task 15, merge and deploy (authorized 2026-12-04; admin merge after CI is green), then
-the post-merge closeout. PR B follows the deploy.
+**Next step**: continue **Task 12** with the `deploy` skill. The maintainer asked Codex to prepare and deploy
+PR #349 and will supply admin-override authorization when required. Codex approved `3cd005fd` with no findings;
+`97294407` records that review only. This release commit changes the three root version values to **11.123.0**
+and this handoff. Strict `npm ci` passed on that release tree (Node 24.11.1, npm 10.8.2; 0 vulnerabilities).
+Use PR #349's **Validation** section to verify pre-commit, pre-push and CI evidence on the exact release head.
+Once the release head is green, ask for explicit admin-override authorization. No override has been authorized.
+After the authorized merge: deploy, live check, master CodeQL alerts, then handoff closeout.
+
+**Live state (2026-12-08, after the PR review):** `origin/master` is still `f32086f3`. **PR #349** is open against
+`master`; Codex reviewed head `3cd005fd`, and CI on it is green (CI/CD Pipeline run 48168686396, 14 jobs, 13 passed,
+Deploy to Demo skipped). The review-records head `97294407` is also green (CI/CD Pipeline 48174568959, 14 jobs:
+13 passed, Deploy to Demo skipped). On 2026-12-08, Codex re-fetched master at `f32086f3` (root version 11.122.0),
+confirmed the local tree clean at `97294407`, and found no master deploy in flight before preparing 11.123.0.
+The PR has no approving review on GitHub (`reviewDecision` REVIEW_REQUIRED), so the merge needs the maintainer's
+explicit admin-override authorization after release-head CI. PR #348 (another session's, docs-only, `docs/IDEAS.md`)
+is still open against `master`. If it merges first, `git merge origin/master` here may conflict in `docs/IDEAS.md`:
+keep both sides. `PRETRIM` is `f32086f356330aef0b47aa94174efcb13e92f227` (the PR A merge).
 
 ---
 
-## Ownership and base
-
-| Field | Value |
-|---|---|
-| **Branch** | `agent/claude/sprint-149-planning`, tracking `origin/agent/claude/sprint-149-planning`. PR A is pushed with hooks, and it is open as **[#347](https://github.com/ravichavali/karmyq/pull/347)** |
-| **Base** | `origin/master` at `d800110ce4f173b8eab0a150eed00ec63717fbe5` (fetched 2026-12-03). This is also PR A's pre-trim SHA |
-| **Active editor** | Claude: planning author and executor of PR A (execution ownership confirmed in Codex's round-1 review, 2026-12-03) |
-| **Reviewer role** | The non-author agent reviews the plan, then the PR |
-| **Owned paths** | `.claude/handoff/`, `docs/superpowers/{specs,plans}/2026-12-03-sprint-149-*`, plus every path in PR A's File Map once execution starts |
-| **Shared resources** | **v11.122.0** allocated to PR A (maintainer). **ADR-107** taken by this sprint (single-stream rule). PR B's version is not allocated. No dependency, demo-data or master operation is authorized |
-
-## Links
-
-- **Spec**: [`docs/superpowers/specs/2026-12-03-sprint-149-plain-language-adrs-design.md`](../../docs/superpowers/specs/2026-12-03-sprint-149-plain-language-adrs-design.md)
-- **PR A plan**: [`2026-12-03-sprint-149-pr-a-plain-language-adrs.md`](../../docs/superpowers/plans/2026-12-03-sprint-149-pr-a-plain-language-adrs.md) (15 tasks)
-- **PR B plan**: [`2026-12-03-sprint-149-pr-b-adr-rewrites.md`](../../docs/superpowers/plans/2026-12-03-sprint-149-pr-b-adr-rewrites.md) (12 tasks, 4 batches)
-- **Rewrite ledger** (created in PR A Task 10): `docs/superpowers/plans/2026-12-03-sprint-149-adr-rewrite-ledger.md`
-- **Sprint 148 shipped record**: [archive](archive/2026-12-03-sprint-148-invitation-codes-SHIPPED-v11.121.0.md)
-- **Initiatives and sequence**: `docs/IDEAS.md`, 2026-12-03 entries
-
-## Multi-sprint arc
-
-Approved order (`docs/IDEAS.md`, "Sequence for the 2026-12-03 initiatives"): **149 Plain-language ADRs** (this) →
-Knowledge graph A → B → C → (proposed) site review + shared tokens → karmyq.org redesign → community skins →
-belonging-graph redesign. This sprint changes two things in that entry (PR A Task 12 records them): Knowledge
-graph B no longer adds plain summaries (149 does all 104), and the muted-text contrast fix ships now.
-
-## Decisions (maintainer, 2026-12-03)
-
-| # | Decision |
-|---|---|
-| D1 | All 104 ADRs get a plain-words opening |
-| D2 | Plain opening **and** trimmed technical body |
-| D3 | karmyq.org shows plain words first; "For builders" folded |
-| D4 | Blocking shape gate for new ADRs (107+); warn-only readability check |
-| D5 | Bundled in PR A: app muted-text contrast, landing docs-page contrast, BUG-114, BUG-054 |
-| D6 | 2 PRs: PR A = mechanism + bundled fixes + 12 ADRs (054, 063, 081, 083, 082, 105, 065, 075, 076, 017, 018, 088); PR B = other 92 in 4 batches, one chat per batch, one merge |
-| D7 | BUG-114 honest minimum: rollback point recorded before CI's reset; honest failure text; false claims removed |
-| D8 | Trim keeps every decision, its numbering, constraints, amendments, rejected alternatives and status; cuts repetition, logs, CI-run lists and SQL that lives in migrations; links the full earlier text by commit |
-| D9 | `--color-text-muted` → brown-800 `#714a38`; `--color-text-subtle` → brown-700 `#8b5b3f` |
-
-| D10 | Readability check flags sentences over **25 words** (confirmed as the default) |
-| D11 | Acronym allowlist `OK/US/UK/PDF/FAQ/ASAP/ID/TBD/RSVP` **plus `ADR`**, with the emphasis and filename rules (maintainer chose to add `ADR`; spec and Task 8 updated) |
-| D12 | Plain-section length: 100–250 words target, **300** hard cap in the blocking gate (confirmed as the default) |
-
-D10–D12 were the *Pending* items, answered by the maintainer at the start of the execution chat (2026-12-03). The
-allowlist had been widened earlier that day at the maintainer's request, from a measured inventory of
-`docs/concepts/`, `docs/guides/` and the ADRs. Codex signed off the defaults (round 3); it has not seen the `ADR`
-addition or the allowlist widening (`2e5f9d0b..HEAD`); the maintainer started execution without that check.
-
-## Critical implementation notes (verbatim from the spec)
-
-1. **`ignore-scripts=true` kills every `pre*`/`post*` npm script** (`.npmrc`, ADR-061), locally and in CI. Never
-   re-add a `prebuild`; the `build` script calls `generate-docs` itself (BUG-054).
-2. **A red test in `apps/landing/tests/tdd/` fails `npm test` and the pre-push hook**: the landing jest
-   `testMatch` is `**/tests/**/*.test.ts` (`apps/landing/jest.config.js`), so it runs the tdd tier. Write it red,
-   implement, and go green before any push. The frontend runs `tests/unit` + `tests/regression` only.
-3. **Root `tests/tdd/` never promotes or blocks** (`tests/claude.md:25-30`). Gates for root scripts go straight
-   into `tests/regression/` or `tests/unit/`. Workspace tdd tests move to `regression/` with `git mv` once green.
-   Never run the promoter, which sweeps unrelated files.
-4. **`apps/landing/src/data/docs/` is gitignored but tracked.** Regenerate, then `git add -f` the changed concept
-   JSON, and restore `build.json`'s SHA/date churn. After BUG-054 the deployed site no longer depends on the
-   committed copy, but the copy stays truthful.
-5. **ADR-107's slug must be added to `ADR_GROUPS`** or the doc-context drift gate fails (`apps/claude.md:61-65`).
-6. **Decision numbers and `§N` markers never change.** Other docs cite them (at least 16: that is what a pattern search for `ADR-NNN decision|§|section…` found on 2026-12-03, e.g.
-   "ADR-106 decision 10" ×6, "ADR-103 §1/§2"). A trim may shorten an item's text, never renumber or drop it.
-7. **ADR filenames and titles never change.** They are the slug, the nav label, the README index text and the
-   citation identifier.
-8. **Demoting `##` to `###` under *For builders* is link-safe**: no tracked file links to an anchor inside an ADR
-   (0 matches on 2026-12-03). Re-run that search before PR B's final batch.
-9. **Verify the pre-trim SHA before editing**: `git diff --quiet <sha> HEAD -- <file>` must succeed. For PR A the
-   SHA is `d800110ce4f173b8eab0a150eed00ec63717fbe5`.
-10. **Record the rollback point inline in `ci.yml`, before the reset.** The host runs the old commit's files at that
-    moment; a new helper script would not exist on the first deploy after merge.
-11. **The rollback point must survive `deploy.sh`'s re-exec** (`:86-93`) as exported `DEPLOY_ROLLBACK_POINT`. The
-    merge deploy *will* re-exec, because `deploy.sh` changes in this PR and `PREVIOUS_COMMIT` now differs from
-    `COMMIT`.
-12. **BUG-114 and BUG-054 are proven live only at merge**: the deploy log's rollback-point line shows the previous
-    master SHA, and the docs BuildStamp on karmyq.org shows the merge commit's SHA.
-13. **The display gate is false-green unless CI builds first**: extend `ci.yml`'s `build-landing` step that sets
-    `REQUIRE_LANDING_BUILD=1` to run `sprint-149-adr-plain-display` too, with `--testPathPatterns` (plural).
-14. **Contrast gates resolve colours through the app's own CSS** and fail closed on anything unresolvable. Replace
-    unresolvable classes in scope; never allowlist them.
-15. **Plain words must not overstate status.** Accepted is not "in place"; a partly superseded ADR says which part
-    changed and links the successor.
-16. **License gate**: plain words that mention licensing can trip
-    `tests/regression/sprint-123-license-consistency-gate.test.ts`. Run it after any such ADR (ADR-092 in PR B).
-17. **Windows Bash tool**: code containing backslashes, regexes, `$` or apostrophes goes into files written with
-    the editor tool, never inline `node -e`, heredocs or `sed`.
-18. **Readability check, trim audit and the display test are advisory or skip locally.** Only the format gate,
-    the contrast gates, the split test, the build-script test and the rollback test block.
-19. **No `npx` for a build step that runs on every deploy.** Call the installed `tsx` binary so a missing one fails
-    closed. Prove the resolution in a scratch package; never execute a downloaded tarball.
-20. **Changing the landing `build` script breaks an existing blocking pin** (`landing-production-css.test.ts:165`,
-    `^next build\b`). Update the pin in the same task to check the `next build` segment for `--webpack`; don't
-    weaken it to a substring match on the whole script.
-21. **Markdown structure is judged by the renderer, not by regexes.** react-markdown + remark-gfm render tilde
-    fences and indented code blocks as `<pre>`, a table without outer pipes as `<table>`, and a setext underline as
-    `<h2>`; a line-regex gate misses all four (reproduced 2026-12-03). The format gate renders through
-    `apps/landing/scripts/render-markdown.mjs` (same imports and plugins as `MarkdownContent.tsx`) in a child
-    `node` process, because Jest's module loader cannot load these ESM packages.
-22. **The rollback capture must abort the reset on failure.** The remote heredoc has no `set -e`; guard the capture
-    explicitly and test the failure path.
-
 ## Task status
 
-| Plan | Task | State | SHA / evidence |
+| PR | Task | State | Evidence |
 |---|---|---|---|
-| Planning | Spec + PR A plan + PR B plan + handoff | done; reviewed and signed off (rows below) | `59582a00` |
-| Planning | Step 5b self-audit (inline; no schema, migration, dependency or security-gate task, so no reviewer subagent) | done | 5 findings fixed: 2 stale line ranges (`ci.yml` Pre-deploy, Notify), an unverified ADR-031/022 supersession claim marked UNVERIFIED, an incorrect status-drift claim (ADR-008 and 7 `**Status:**` variants parse fine) corrected; 1 design gap closed (stale rollback-point file ignored after 60 min). All cited `file:line`s re-read |
-| Planning | Codex plan review, round 1 (of `59582a00`) | 6 findings, all CONFIRMED and fixed | P1: Task 4 updates the `landing-production-css.test.ts:162-168` bundler pin (segment check, fixtures). P2: contrast scan reads every string literal (maps, ternaries, `adrStatus.ts`), with discovery proved by injection into real-file copies. P2: trim audit keys identifiers by section path and covers the forms in use (inventory: `### <n>.` ×29, `1. **` ×50, amendment ×15, alternative ×64, `§N` ×12, `### D<n>` ×1), using real-source fixtures plus a live tripwire. P2: rollback capture guarded (`\|\| { …; exit 1; }`) with failure-path tests. P2: the format gate moves to `apps/landing` and is judged by the real renderer; the reproduction also found **setext headings** slip past regexes. P3: gotcha review-date step removed (sidecar uses `verify`) |
-| Planning | Codex plan review, round 2 (of `8859c083`) | all 6 round-1 findings confirmed resolved; 1 new P2, CONFIRMED and fixed | P2: Task 8 expected `context › sprint 142 amendment … › 1`, but ADR-055's amendments hold no numbered items (`ADR-055:14-84`; its `### 1.`–`### 4.` start at `:85`). ADR-055 now covers amendment headings plus `decision › 1`–`4` only. A verified source, ADR-030 excerpt `:46-121` (`### 1.` at `:48`; a `1.` list inside `### 2. Starter Templates` at `:114,118`), plus a synthetic sibling fixture, shows two sections each numbering from 1. The live tripwire asserts only keys the real file contains. Self-found while fixing: section paths keyed on heading text would let a PR B rename of ADR-030's "Starter Templates" heading break the tripwire. A numbered or `D<n>` heading now enters the path as its identifier (`decision › 2 › 1`), with a rename case added. Spec text (New Concepts → Trim audit; Gates row) corrected to match. Codex's note that the renderer was proven only in a plain `node` child is now a Task 2 verification step (Jest on Windows, then CI's Linux run) |
-| Planning | Codex focused check, round 3 (of `2e5f9d0b`, scope `8859c083..2e5f9d0b`) | **signed off**, no findings | Task 8 uses only identifiers present in ADR-055 and ADR-030 (both match `d800110c`); the numbered-heading path rule keeps keys distinct and survives heading-text changes; the spec agrees with Task 8; Task 2 requires the renderer-under-Jest proof, which stays implementation work. Codex supports the three pending defaults |
-| Planning | Acronym allowlist check (maintainer request, after sign-off) | done | Inventory of the planned rule over `docs/concepts/` (34), `docs/guides/` (31) and the 104 ADRs. Added `ASAP`, `ID`, `TBD`, `RSVP` (on-screen labels or everyday words), plus an emphasis rule (`NOT`, `NEVER`) and a filename rule (`CLAUDE.md`) with paired positives (`API` beside `api.ts` still flagged). `ADR` is deliberately not allowed. What is still flagged is real acronyms or place names (PDX, NW6) |
-| Execution | Maintainer answers *Pending* (D10–D12) | done | 25 words and 100–250/300 confirmed; `ADR` added to the allowlist → spec *Decisions* and plan Task 8 test list updated |
-| PR A | 1 — live state + baseline + gotchas | done | Baseline at `04453a56`: `npm test` exit 0, Turbo 27/27 successful (**26 cached**, so a cache-backed baseline), 0 failed suites, tree clean afterwards (landing cached, no docs churn). Live state 2026-12-03: `origin/master` still `d800110c` (no merge needed); `gh pr list` empty; all 12 PR A ADRs match the pre-trim SHA (`git diff --quiet`); gotcha-check named 5 (ADR-059 audit evidence, demo-host scripts, landing docs generated, license gate phrases, Node 24 floor), all read. SDD pre-flight scan clean, 3 rulings (ledger under `.superpowers/sdd/`) |
-| PR A | 2 — format gate, template, ADR-107 | done; task review **Approved** (0 Critical/Important) | `55c57464`. RED: in-scope set empty before ADR-107; GREEN 25/25, re-run by the controller (exit 0). **Renderer under Jest on Windows: proven** — `renderAll` throws on non-zero `spawnSync` status, empty stdout or a missing id, and the suite ran; tilde fence and indented code → `plain section renders a <pre> (code block)`, pipeless table → `plain section renders a <table>`, setext → `<h2> headings must be exactly [In plain words, For builders], found [In plain words, A setext title, For builders]`. CI Linux run is the second host (at PR). License gate 27/27, drift gate 41/41, `next16-typecheck-scope` green, `npm test` exit 0. ADR-107 plain section 178 words. `CONVERTED` takes ids (`'ADR-083'`); plan R7 corrected to match |
-| PR A | 3 — generator split and descriptions | done; review clean after 1 fix round | `118694ef`, `cd0340ca`, `377cfb7e`. `splitAdr` exported; `main()` guarded by `require.main === module` (`npm run generate-docs` still runs it). Split test red → 10/10, including a real-file test over every ADR. **0 of 105** index descriptions are `---`, start with `>` or `**`, or run under 30 chars (was 32). Rulings: the `concepts.json` index carries `description` only, with no `plain`/`builders`, because nothing reads them there and they would double every PR B diff (41.7 KB vs 52.2 KB); 5 concept JSONs master was missing are now tracked (adr-091/095/096/097, how-karmyq-learns); descriptions skip rules, blockquote notes and wrapped metadata. Format gate 25/25, drift gate 41/41 |
-| PR A | Checkpoint 1–3 | done | `npm test` at `6157c735`: exit 0, Turbo 27/27 (24 cached; landing ran fresh, 100 tests). Generator churn outside `concepts*` restored. Deploy-path read for Task 4: `deploy.sh` runs `npm ci` at `:101` **before** sourcing `.env.demo` (`NODE_ENV=production`) at `:118-119`, and runs jest integration tests on the host (`:353`), so the root devDependency `tsx` is very likely installed there. That stays UNVERIFIED until the merge deploy's step-7 log (spec) |
-| PR A | 4 — landing build regenerates docs (BUG-054) | done; task review **Approved** | `e637551c`. **Scratch proof (Windows):** `npm run <s> --workspace=<ws>` finds the root `node_modules/.bin` shim; with the shim removed the run fails "not recognized", exit 1, and downloads nothing, so `generate-docs` is now `tsx ../../scripts/generate-docs.ts` (no fallback needed). `build` = `npm run generate-docs && next build --webpack`; `prebuild` deleted. Build-script test red (3) → 4/4. `landing-production-css` pin rewritten to `nextBuildSegment`: the old pin was red against the new script, now 16/16. Local `npm run build` exit 0, `build.json` `commitSha` = `9b550891` = HEAD. CI `build-landing` "Verify docs output" now fails unless `commitSha` = HEAD; **Linux resolution is proven only by that CI step (pending, at PR)**. `npm test` exit 0. Now-false prose for Task 12: `scripts/claude.md:54`, `scripts/generate-docs.ts:8-9`, `sprint-123-license-consistency-gate.test.ts:121` |
-| PR A | 5 — ADR page display, index copy, display gate | done; review clean after 1 fix round | `216becc1`, `b7746838`. A converted ADR page renders plain words, then a closed `<details class="adr-builders">` with the summary "For builders: the full technical record". Display gate (`tests/regression/sprint-149-adr-plain-display.test.ts`) was red against the old build ("no `<details>`"), and with `REQUIRE_LANDING_BUILD=1` it passes 24/24 alongside `landing-production-css`. It skips locally without a build and fails when the variable is set but no build exists. CI's `build-landing` CSS step now runs both with `--testPathPatterns`. Shared `adrStatus.ts` badges replace both inline maps. **Ruling T5-b:** the index intro says the plain-words rewrite is *in progress* (45 words), because PR A deploys with 13 of 105 converted; PR B's Task 9 restores the "every record" wording (added to the PR B plan). The display test points at ADR-107, so **Task 10 repoints its slug and both sentences at ADR-083**. `npm test` exit 0 (5m11s) |
-| PR A | 6 — landing docs contrast gate and fixes | done; task review **Approved** | `c4435236`. Gate `apps/landing/tests/tdd/sprint-149-docs-contrast.test.ts`: it parses the live landing `@theme`, reads every string literal through the TS parser (maps, ternaries, template parts) plus `.docs-prose` `@apply` lines, and fails closed on unresolvable classes. **RED: 154 violations** (37 unresolvable: default-palette badges, `/50` opacity); **GREEN 18/18**, re-run by the controller. Discovery proof: injections (a) map, (b) ternary, (c) className, (d) `@apply` are each reported at their copied real file. Fixture brown-500 on warmWhite = 3.21, computed from the real hex. All four `adrStatus` pairs pass. Pairing rule T6-a: a variant text class pairs with the same-variant background, else the base background, else each docs surface. **Human visual check for the PR:** DELETE and `critical` badges became solid dark orange because the palette has no red or blue; GET is teal |
-| PR A | Checkpoint 4–6 | done | `npm test` at `c4435236`: exit 0, Turbo 27/27 (5m03s, implementer's run; nothing changed since). Churn restored |
-| PR A | 7 — app muted-text tokens | done; task review **Approved** | `1d04d7b5`. D9 applied (`#714a38` / `#8b5b3f`). `apps/frontend/tests/regression/sprint-149-text-contrast.test.ts` was red (muted on cream 3.10), now green 30/30. Muted 7.22 and subtle 5.40 on cream; lowest pair subtle on border-light 4.80. Frontend unit 62 + regression 758. **Human visual check deferred to the demo site after deploy** (ruling T7-a, no local backend); muted text (7.22) now sits nearer body text (9.05) |
-| PR A | 8 — readability check and trim audit | done; task review **Approved** | `21c18257`, `58d17f1f`, `43808ba4`. `scripts/readability-check.js` (D10 at 25 words; D11 allowlist plus `ADR`, whole-token, emphasis and filename rules; the CLI always exits 0) and `scripts/adr-trim-audit.js` (section-path keys; argv-only `git show`; exits 0). `npm run docs:readability`; `feedback-loop.js` gains an advisory readability block. Unit tests were red, now 79 green across 3 suites (with `feedback-loop-skip-detect`). Fixtures are frozen from `d800110c`; the controller verified every line against the source. Live tripwire (ADR-081/103/055/030) passes 5/5. ADR-107: no readability findings (178 words, longest sentence 21). `npm test` exit 0 |
-| PR A | 9 — BUG-114 rollback point | done; task review **Approved** | `fd8150d0`, `bc1e809a`, `e5730ef9`, `05e12b84`. `ci.yml` Pre-deploy cleanup writes `~/.karmyq-deploy-rollback-point` **before** `git fetch`/`reset`, with its own `\|\| { …; exit 1; }`. `scripts/lib/deploy-rollback-point.sh` `read_rollback_point` (exported, called as a statement, stale after 60 min, validated as a commit). `deploy.sh` logs `Rollback point: <sha>`. All failure text is honest ("No automatic rollback ran…"). **Ruling T9-a:** the migration-failure path's `git checkout "$PREVIOUS_COMMIT"` was removed. It was a silent no-op while CI's reset made PREVIOUS = COMMIT, and fixing BUG-114 would have made it an undesigned automatic rollback; a static test now blocks it. Test `tests/regression/sprint-149-deploy-rollback-point.test.ts` was red 10 failed, now 13/13. It runs the **real** heredoc in an OS-temp sandbox behind safety rails (cwd and `HOME` in the sandbox, `GIT_CEILING_DIRECTORIES`, `uname` and GNU `find` asserted, real-repo HEAD/branch/status tripwire unchanged on every run). Side effects now live: the "Already at latest commit" log is accurate, and the `deploy.sh` re-exec fires on the merge deploy (critical note 11). **Task 12 owes** the `scripts/claude.md` manual re-exec edge note |
-| PR A | Checkpoint 7–9 | done | `npm test` at `e028cb8a`: exit 0, Turbo 27/27 (26 cached, 3m14s); root regression 54 suites / 1140 tests. The sandbox rollback test left the real repo's HEAD, branch and status unchanged |
-| PR A | 10 — rewrite ADR-054, 063, 081, 083 | done; R10 fidelity review clean after 1 fix round | `417a859b`, `786b9173`, `086af9f7`. Rewrite ledger `docs/superpowers/plans/2026-12-03-sprint-149-adr-rewrite-ledger.md` created. Plain words: 054 190, 063 192, 081 184, 083 205; audit none missing for all four; readability no findings. R10 caught 2 Important fidelity errors, both fixed: 054 now says it holds only **in part** (ADR-056 replaced the fixed half-life), and 063 retired **two** of three renderers. Five smaller accuracy fixes, including that ADR-083 is only Accepted, so it is not described as "now used". `CONVERTED` = 054/063/081/083. The display test now points at ADR-083 (24/24 after a build). **Task 12 owes:** `docs/adr/README.md:128` lists ADR-081 as Proposed, though it is Implemented (Ruling T10-c) |
-| PR A | 10b — relative doc links resolve on the site (**BUG-115**, added by Ruling T10-b) | done; review clean after 1 fix round | `8d99dff5`, `272488d9`, `6e9e25a8`, `f7d17d40`. **Scope expansion, for the PR body:** about 227 relative `.md` links in ADRs, guides and service docs rendered as dead hrefs on the landing site. The bug predates this sprint, but PR A's plain words must link the ADRs that amended them. `scripts/generate-docs.ts` `rewriteDocLinks` maps ADR targets to `/docs/concepts/<slug>`, guides, services and architecture to their pages, bare site slugs (11 links) to their pages, and everything else to a GitHub blob on master. Code fences and code spans are skipped. Test `apps/landing/tests/tdd/sprint-149-doc-links.test.ts` (31) renders every real source through the real renderer. Every blob target must exist, or be in the exact-set fixture `apps/landing/tests/tdd/fixtures/sprint-149-known-dead-doc-links.json`: **25 pre-existing dead source links, not fixed in PR A**, recorded in BUG-115. The built ADR-063 page links `/docs/concepts/adr-083-…`. **Trap found:** landing jest compiles to ES5, so `[...set]` is silently `[]`; this is a gotcha for Task 12. **Task 13** must move the `fixtures/` directory with the tests |
-| PR A | 11 — rewrite 8 ADRs (split by Ruling T11-a into 11a: 082, 105, 065, 075 and 11b: 076, 017, 018, 088) | done; each half's R10 fidelity review was clean after 1 fix round | **11a** `62b6ad7c`, `402cbf96`, `1e8eb8af`. R10 struck an invented "why" in ADR-082: the record never says people help more freely when nobody ranks them. It also hedged ADR-075/065, since ADR-076 is only Accepted and "decided to add" a join form rather than replacing the email step. Six smaller fixes. **11b** `46b4ac02`, `97b1429c`, `3950f2fb`. ADR-088 now says one of its two named gaps is fixed (BUG-034) and one is open (BUG-033). ADR-018's planned `split_proposals` SQL was restored **byte-identical**, because D8 cuts only SQL that lives in a migration. The new pointer is `20260527-fission.sql`. The 11b commit also carried two wording fixes for ADR-105/075. All 12 ADRs show audit none missing. ~~The whole-directory `docs:readability` reports 0 findings~~. **Corrected by
-review P3-5:** a directory argument was skipped silently, so that run checked nothing. After the fix, the 13
-converted ADRs show 0 findings in 13 files, and all of `docs/adr` 0 in 107. The audit's "none missing" was
-re-run after review P2-2 widened it to `**1. label**`: still none missing for all 12. No license wording, so that gate is n/a. The known-dead-link fixture is unchanged |
-| PR A | Checkpoint 10–11 | done | `npm test` at `3950f2fb`: exit 0, Turbo 27/27 (24 cached, 4m59s); landing 11 suites / 165, root regression 54 / 1140. HEAD unchanged; generator churn restored |
-| PR A | 12 — docs, records, version 11.122.0 | done; task review **Approved** (0 Critical/Important, 6 Minor deferred to the final review) | `7175e8c6`, `3067b877`. Changes: `README` Format section; the README index now matches each record's own Status for all 13 converted ADRs (081 and 082 → Implemented); `claude.md` *Docs feedback loop* gains the ADR-template rule; *Deployment* now reads "rollback point recorded; no automatic rollback (BUG-114)". `apps/claude.md` and `scripts/claude.md` cover the ADR shape, the build running `generate-docs`, the doc-link rule, the two new scripts, and `lib/deploy-rollback-point.sh` with its manual re-exec edge. Stale "prebuild" prose is fixed everywhere it is live (`scripts/claude.md`, `generate-docs.ts`, `apps/claude.md`, `apps/frontend/CONTEXT.md`, `BUGS.md`, the gotcha); history is left alone. New gotcha `landing-jest-compiles-to-es5-so-set-spread-is-empty`. `GITHUB_ACTIONS_SETUP.md` is honest about rollback. `BUGS.md`: BUG-054/114/115 "fixed on this branch, pending deploy proof", with proofs to collect. IDEAS updated. **v11.122.0**: the `package-lock.json` diff is exactly 2 lines. `npm test` exit 0; gotcha-check clean (16) |
-| PR A | 13 — SDLC gates | done (each gate's findings resolved or dismissed with a reason; all go in the PR body) | **Testing:** the 5 landing sprint-149 suites and their fixture moved tdd → regression (`0e3b2cff`, `git mv`); 10 suites / 158 pass. Red evidence is per task in this table, plus the review round (`41cfa469` red → `cfb2ae53`). **`/simplify`** (4 parallel reviewers; 38 findings): 13 applied in `6969f614`, behaviour-preserving, with generated docs byte-identical except 2 intended `/about/memory` → `https://karmyq.com/about/memory` lines (ADR-065: karmyq.com is the app). Shared `scripts/lib/markdown-fences.js`, one link rewrite per ADR, precomputed slug sets, shared landing render helper and `methodColors.ts`. 19 dismissed or follow-ups with reasons. **`/code-review high`** (8 findings): **CR-1 Important**: converted ADR pages dropped the metadata block *and amendment notices* (spec `:168` says they stay above the plain section). `splitAdr` now returns `meta` and the page renders it first. **CR-2 Important**: 7 index descriptions were metadata (`**Status:**` form); fixed. CR-4: one status colour map. CR-5: rollback-point wording is "the commit the host was on before this run; it may be a failed deploy". CR-6: remaining auto-rollback claims fixed (deploy skill, handoff README, an ADR-101 bracketed correction). CR-7: AGENTS.md ADR rule. CR-3 (fence-aware split) and CR-8 (anchors need `rehype-slug`, a new dependency) dismissed (Ruling T13-a). Commits `41cfa469`, `cfb2ae53`, `ad26b152`. **`/security-review`**: 0 findings at ≥ 0.8 confidence; all 5 plan focus areas checked safe. **process-reviewer**: no code defects. It found stale tracked generated copies, fixed in `2d235b90`; the same-HEAD validation and this handoff are Task 14 |
-| PR A | 14 — final review, validation, PR | final review **clean after one fix wave**; validation, push and PR below | **Final whole-branch review (opus):** Critical 0, Important 1, Minor 6. **I-1:** the BUG-115 real-file test looped with `for…of` over Sets, which runs zero times under landing jest's ES5 target. So **0 of 34 concept pages and 0 of 10 service CONTEXT files were checked**, and the floors passed on ADRs and guides alone. **Fix wave** (Ruling T14-a): `f7d0d61f` red exact-source-count tests (0 vs 34, 0 vs 10) and a reverse-scope check in the format gate (an ADR with `## In plain words` must be in scope). `9bf4c145` changed the loops to `Array.from` and swept the generator and helpers. The corrected gate found **15 more pre-existing dead links** (14 in request-service CONTEXT, 1 in social-graph-service CONTEXT), so the known-dead fixture is now **39** entries. It also corrected BUG-115 and `apps/claude.md`, and fixed `sprint-95-routes.test.ts:148,155`. `ee67d629`: the ES5 gotcha's cause (`apps/landing/tsconfig.json` `target: es5`, merged by ts-jest) and its `verify` pin on that file; `GITHUB_ACTIONS_SETUP.md:123` now says a failed integration test leaves the deploy standing; doubled parentheses in `deploy.sh:65`; 9 dated IDEAS follow-ups (M-3 CI name-based test selection among them). M-5 (BUG-115 missing from *Fixed by PR A*) is fixed in this handoff. **Re-review:** all items addressed, no new breakage. **Merge-deploy risk: low**: the host has `tsx` (its `npm ci` installs 1,710 packages; Node v20.20.2). `generate-docs.ts` was unchanged by the fix wave. **Same-HEAD validation at `5543eb19` (the tested head):**
-- `pre-commit-check`: run 1 hit the documented `build.json` churn; after restoring it, run 2 exited 0;
-- root `npm test --workspace=tests`: unit 12 / 172, regression 54 / 1141;
-- landing `npx jest tests --no-cache`: 11 / 172;
-- frontend contrast `--no-cache`: 30 / 30;
-- landing build: exit 0, with `build.json` `commitSha` = `5543eb19`;
-- `REQUIRE_LANDING_BUILD=1` display + CSS gates: 25 / 25;
-- `tsc` for landing and frontend: exit 0;
-- `bash -n`: exit 0;
-- `feedback:check` over the branch diff: advisory only.
+| PR A | 1–15 | **shipped v11.122.0** | See the archive. Deploy run 47413018980 attempt 2, 14/14; BUG-054, BUG-114 and BUG-115 deploy-verified |
+| PR B | branch + PR A post-merge records | done on this branch | `docs/BUGS.md` (BUG-054/114/115 FIXED, with deploy proofs), `docs/IDEAS.md` (CodeQL #680/#681 follow-up), handoff archived |
+| PR B | 1 — branch, base SHA, baseline | **done** 2026-12-04 | `PRETRIM` `f32086f3…` in the ledger header (PR A rows keep `d800110c`); tooling present (`adr-trim-audit.js`, `readability-check.js`, format gate with 12 `CONVERTED`, ledger); `npm test` exit 0 at `ad751c66` (27/27 Turbo tasks, 25 cached), no landing-docs churn |
+| PR B | 2 — batch B1a (ADR-037, 040, 043, 045, 011, 039, 046, 047, 016, 020, 036, 038, 044) | **done** 2026-12-04; **Codex review answered** | Task 1 `a02b9728`; group 2a `bcc22686` + ledger `622a684f`; 2b `5b6957f8` + `1fc3490c`; 2c `0cc326a2`, `cebb9033` + `6e45946d`; R10 fix `6ff3a9a0`; IDEAS `1273a452`. Codex review at `72cb523a`: 3 Important (ADR-036 public karma vs ADR-082; ADR-046 opt-in vs ADR-047's on-by-default; ADR-039 karma as a trust input vs ADR-037/043) + 3 before-merge Minors (ADR-016 Phase 1 tense; ADR-039 "still open" and 0.1 floor), all verified and fixed in `6276855d`; dispositions + IDEAS qualifications `f60df2e8`. After the fix: format gate + doc-links 89 passed, drift + trim-audit unit 71 passed, audit none missing ×4, readability clean ×4. Five Minors not before merge, by the reviewer's disposition (ledger) |
+| PR B | 3 — batch B1b (ADR-035, 096, 055, 057, 058, 056, 069, 070, 077, 078, 084, 085, 086) | **done** 2026-12-04; **Codex review answered** | Group 3a `29d024f3`, `c41cc110` + ledger `efa6a626`, R10 fix `a131863e` + `34e87fb8`; 3b `1241d573` + `61fd058b`, fix `792114dc` + `2f406286`; 3c `9076ca71`, `9ec22d8c` + `b06b009a`, fix `13008f2e` + `95a8aa76`; verdicts, summary + IDEAS `2389d225`. 7 Important found by R10 (2 + 1 + 4 raised from Minor), all fixed and re-reviewed. Controller re-verified: audit none missing ×13, readability clean ×13, ledger word counts match, `CONVERTED` = 38, format gate + doc-links 102 passed, drift + trim-audit + license gate 98 passed. `bash scripts/pre-commit-check.sh` exit 0 at `2389d225` (silent success; the first run passed `npm test` and failed only on `build.json` churn, restored). ADR-085 dead link fixed (fixture 40 → 39). Codex review at `cbccc746` (B1a fixes confirmed resolved): 5 Important (ADR-055 two amendment guarantees trimmed; ADR-058 per-member consent overstated; ADR-077 missed ADR-085's live-edge paths; ADR-084 Accepted view stated as available; ADR-056 bond inputs too narrow) + 4 before-merge Minors (ADR-057/058 name ADR-102; ADR-056 cutoff defined; ADR-069 message backstop), all verified and fixed inline in `af8b4554` (plus ADR-084 naming ADR-085, same defect); ledger dispositions `88358293`. After the fix: audit none missing ×7, readability clean ×7, all plain sections ≤ 295 words, format gate + doc-links 102 passed, drift + trim-audit + license gate 98 passed. Six Minors not before merge, by the reviewer's disposition (ledger) |
+| PR B | 4 — batch B2 (ADR-004, 010, 102, 103, 013, 003, 006, 074, 007, 099, 100, 101, 005, 008) | **done** 2026-12-04; **Codex review answered** | Three groups (4a access and identity: 003, 010, 102, 103; 4b services, events and API contracts: 004, 101, 013, 006, 074; 4c requests, skills and the dashboard: 007, 099, 100, 005, 008). 4a `e8f89948`, `5de80ed6` + ledger `b689faaf`, fix `f7df092a` + `280e0a41`; 4b `72d2cc98`, `45b8eac9` + `b0d2b7d3`, fix `a39a86e0` + `de688edd`; 4c `56f233ee`, `cd5b7195` + `b400f171`, fix `f06d32ff` + `23ca2139`, round 2 `02a6b2e6` + `6bc47913`; ADR-103 punctuation + IDEAS `8a893037`; verdicts, summary and deferred Minors `dbdbd0aa`. R10 (opus) found 14 Important (5 + 6 + 3) and 21 Minors raised to Important (7 + 8 + 6), all fixed and re-reviewed clean (4c needed two rounds). Controller re-verified at `8a893037`: ledger counts match ×14, audit none missing ×14, readability clean ×14, no code in plain words, `CONVERTED` = 52, format gate + doc-links 116 passed, drift + trim-audit + license gate 98 passed, `bash scripts/pre-commit-check.sh` exit 0 (second run; the first passed `npm test` and failed only on `build.json` churn, restored). IDEAS logs four B2 source errors, including ADR-103's stale Proposed status (`docs/BUGS.md:2733,2753` say it shipped in v11.113.0). Codex review at `bb76ec33` (B1b fixes in `af8b4554` confirmed resolved): no Critical; 4 Important (ADR-077's `af8b4554` fix overstated, since ADR-085 keeps a union of live edges across communities; ADR-007 missed ADR-032's database-driven forms and hybrid validation; ADR-007's builders trim cut the 0–100% match score, subscriptions and interest filtering, and badge thresholds; ADR-003's Alternative 3 is a single-community system, a deferred Minor raised), all verified and fixed inline in `16f1e774`, plus a controller addition of the same defect (ADR-030's community-defined request types change ADR-007). Ledger dispositions and IDEAS (ADR-032's Status says Accepted, its text and the index say deployed) in `3d7de690`. After the fix: audit none missing ×3, readability clean ×3, plain counts 259/296/294, format gate + doc-links 116 passed, drift + trim-audit + license gate 98 passed. The other deferred Minors do not block merge (the reviewer's disposition) |
+| PR B | 5 — batch B3a (ADR-019, 021, 050, 062, 106, 022, 031, 048, 032, 034, 041, 042) | **done** 2026-12-05; **Codex review answered** | Three groups (5a trust paths and communities: 019, 021, 034 \| 050, 062, 106; 5b the feed: 022, 031, 048; 5c request forms and providers: 032, 041, 042). **5a done**: `84624394`, `1d3ad9b8` + ledger `adc4f9fd`; R10 (opus) found 6 Important + 1 confirmed cannot-verify (ADR-030/047 hop setting on ADR-021's subject), all 11 Minors raised; four fix rounds (`0b8434b2`, `ea41576a` + `3a53463a`, `71c45706`; `55455e6d` + `81a2966d`; `50d4d88d` + `24b03687`; `d3d9c0ed` + `a2a3794a`), re-reviewed on opus (ruling R-23), clean after round 4. Most churn came from cuts made to fit the 300-word cap; addendum rules 29–33 now carry those lessons. **5b done**: `f1151b8a` + ledger `276a2d5b`; R10 (opus) found the builders parts faithful and 8 Important in the plain words (ADR-018's 2026-03-04 update and the ADR-034/085 path rebuilds missed; overstated defaults and display), all 13 Minors raised; three fix rounds (`0382c65a` + `201832b3`; `22625b04` + `b871930d`; `637e15d7` + `c1d23109`), the last two with controller-written replacements measured by the format gate's own word count; clean after round 3 with Minors deferred in the SDD ledger. Addendum rules 34–35 added. **5c done**: `63553a30` + ledger `eeac6776`; R10 (opus) found the builders trims faithful and 6 Important (ADR-042's status-less amendment stated as in force; ADR-102/105 missed on the provider backfill; ADR-082's "opted-in" dropped; ADR-041 "standing"/"reach" undefined and ADR-073 undated; a stray `#---` from an unrecorded cut); two fix rounds (`8c074f4e` + `d3741ec1`; `81a0368c` + `83c76eed`), clean. **Batch end** (`52d2962a`): controller re-verify at `83c76eed` (audit none missing ×12, readability clean ×11 plus one deferred warn-only, gate word counts 278–297, `CONVERTED` = 64, gates exit 0; `pre-commit-check` exit 0 after restoring `build.json`); final R10 verdict cells; *Batch B3a* source errors in `docs/IDEAS.md`. **Codex review** at `1eb71528`: the `16f1e774` B2 fixes are resolved, with no new regression. No Critical. 2 Important (ADR-021 applied ADR-085's live-connection rule to all paths, but `ADR-085:90-94` keeps the shared-community and invitation fallbacks; ADR-031 named ADR-082's hidden score but not requester trust leaving the ranking, `ADR-031:9-13`, `requests.ts:127,736`) and 3 deferred Minors ruled fix-now (ADR-031 "trust network" defined, "out of 100"; ADR-048:17 shortened), all verified and fixed inline in `8811dffb`. `8f69c015` restores ADR-031's "the record says" (rule 29). The other three deferred Minors were left by the reviewer's ruling. After the fix: audit none missing ×3, readability clean ×3, gate counts 295/300 (the cap)/294, format gate + doc-links 128 passed, drift + trim-audit + license gate 98 passed. Dispositions in the ledger |
+| PR B | 6 — batch B3b (ADR-095, 051, 072, 073, 052, 053, 033, 066, 067, 068, 079) | **done** 2026-12-05; **Codex review answered** 2026-12-06 | Three groups (ruling R-26): 6a the feed and request vocabulary (053, 066, 067, 033); 6b dibs and providers (051, 072, 073, 095); 6c community page, design system and security (068, 079, 052). **6a done**: `5ef17109` + ledger `ae613abc`; R10 (opus) found the builders faithful and 8 Important in the plain words (texture placed on Dashboard Home; principle 1 widened; ADR-053 listed as later in ADR-066 though earlier; ADR-082's ranking change half-stated; undefined terms), 11 Minors raised; two fix rounds with controller-written replacements (`1f222589` + `f53b96e5`; `6efaeb10` + `c51073f0`), clean. ADR-066's dead link fixed (fixture 39 → 38). Gate counts 292/295/267/244. **6b done**: `92c371d0` + ledger `de67611f`; R10 (opus) found the builders lossless and 9 Important (the 50 default and real scores widened to providers; ADR-085's connection rule missed in ADR-051/072; a misread ADR-099 line from the controller's own brief lead; ADR-072's status-less addendum stated as live; an earlier record listed as later; ADR-095's member condition dropped); one fix round with controller-written replacements (`280fe185` + `ea3bbfc6`), clean, plus the maintainer's point that ADR-095's plain words say it narrows ADR-041. Gate counts 294/291/274/277; the re-review's N1 (ADR-095) and an ADR-051 polish were applied by the controller in `7068d191` (gate 278/294), not re-reviewed by R10. **6c done**: `b7582ef4` + ledger `9e504262`; R10 (opus) found the builders faithful and 6 Important (ADR-079's Direction B stated as built, from the controller's own brief lead, and its status unattributed; ADR-052's unsupported refresh-token lifetime, ADR-082's members-only, five-member rule for a community's trust total missed, ADR-102 not named (rule 13), two undefined terms), 4 Minors raised; one fix round with controller-written replacements (`78bf7769` + `51bba3cd`), clean. Gate counts 295/264/293. **Batch end** (`04764c27`): controller re-verify at `7068d191` (audit none missing ×11, readability clean ×11, gate counts 244–295, `CONVERTED` = 75, dead-link fixture 38, format gate + doc-links 139 passed, drift + trim-audit + license gate 98 passed; `bash scripts/pre-commit-check.sh` exit 0 at `04764c27` with this handoff staged, third run, silent success. The first run passed `npm test` and failed only on `build.json` churn plus this handoff edited mid-run; the second refused the unstaged handoff); final R10 verdict cells; *Batch B3b* source errors in `docs/IDEAS.md`. **Codex review** at `30d3613e`: no Critical or Important. It approved `8811dffb`, `8f69c015` and both `7068d191` phrases, and approved 033, 067, 073, 079 and 095; the other six were faithful with Minors. One new Minor: five plain sections said ADR-099 excludes "asks sent to one person", but its target is a person or a community (`ADR-099:74,82`); they now say "private asks to borrow listed items". The reviewer ruled six deferred Minors fix-now (ADR-051's ADR-072 line names the neighbour/provider wording and checks; ADR-068 "the community feed"; ADR-052 "then in place", "protect accounts and personal data", "calls this acceptable", "cleanup service") and four left. All were verified with `review-response` and fixed inline in `9a295076`. After the fix: audit none missing ×6, readability clean ×6, gate counts 292–299, format gate + doc-links 139 passed, drift + trim-audit + license gate 98 passed. `bash scripts/pre-commit-check.sh` exited 0 at `9a295076`, with the ledger and this handoff staged. That was the second run; the first passed `npm test` and failed only on `build.json` churn, which was restored. Dispositions are in the ledger |
+| PR B | 7 — batch B4a (ADR-104, 097, 094, 092, 093, 091, 090, 089, 087, 071, 080, 028, 029, 030, 009) | **done** 2026-12-07; **Codex review answered** 2026-12-07 | Four groups (ruling R-31): 7a build, test and runtime toolchain (028, 029, 089, 090); 7b services, community configuration and data lifecycle (009, 030, 071, 080); 7c the database seed, verification and the Sprint 123 audit (087, 091, 092, 093); 7d exemption registries, the knowledge registry and agent process (094, 097, 104). **7a done**: `840ea732` + ledger `c47793ff`; R10 (opus) found the procedure and lead searches sound and 4 Important (ADR-089's builders rewrite dropped the jest-toolchain gate's roster check, rule 8; ADR-090's gate described wider than decision 4; ADR-029 overstated what ADR-088 fixed; ADR-028 undefined terms), 5 Minors raised; two fix rounds with controller-written pairs (`28e47bca` + `92079012`; `6b0f7e91` + `2c4a48ef`), clean. Gate counts 260/290/250/288; ADR-029's audit lists 6 File Changes ids, folded with behavior kept (R10: safe). **7b done**: the sonnet implementer stopped on the weekly model limit with uncommitted edits (ruling R-32: opus implementers while sonnet is limited); an opus takeover committed `f165f938` + ledger `57dfd373`. R10 (opus) found builders fidelity clean in all four and 1 Important (ADR-030's ADR-055 line picked one side of ADR-055's self-contradicting founder/settings rule and omitted the end of founder privilege), 7 Minors raised; three fix rounds with controller-written pairs (`41b3134f` + `5c97b627`; `e408441f` + `9265af15`, which restored an ADR-047 qualifier a controller cut had dropped against rule 29; `955fbafc` + `fceeae8e`), clean. Gate counts 288/295/262/261 (ruling R-33: a fix round may land at 295 or less). One Minor deferred: ADR-009 could name ADR-069's retirement of the older 30-day cleanup job (no room under the cap). **7c done** (opus implementer, R-32): `960e0a29` + ledger `4a585ef0`; builders parts unchanged apart from heading demotion (ADR-092's D7-D11, D13, audit 2.1-2.3, F1-F3, provenance and seven UNVERIFIED claims verified intact); license gate 27/27 after the ADR commit. R10 (opus) approved ADR-087, 091 and 093 and found 2 Important in ADR-092's plain words (the D13 sentence unattributed, rule 5; "package files" undefined, rule 40), 4 Minors raised; one fix round with controller-written pairs (`d6e69dd8` + `bfa1977e`), clean. Gate counts 289/290/290/290. **7d done** (opus): `b90056e1` + ledger `e6202c8b`; builders parts byte-identical apart from heading demotion (ADR-097 §3/§4 intact; ADR-059's Sprint 125 and 133 amendments credited, each attributed). R10 (opus; stopped once on the 5-hour usage limit and resumed) approved ADR-094 and 104 and found 1 Important (ADR-097's rule 6 said "in the project's history"; the record requires files git tracks now), 9 Minors raised; one fix round (`605779f8` + `c343625c`), clean. Gate counts 290/290/290. **Batch end**: controller re-verify on all 15 (audit none missing except ADR-029's 6 and ADR-030's 4 R10-approved folds; readability clean; gate counts 250-295; `CONVERTED` = 90; landing 154 + tests 98 incl. the license gate, exit 0; `pre-commit-check.sh` exit 0); records `53ae5714` (R10 cells, ADR-029's round-2 note, IDEAS *Batch B4a*). **Codex review** at `53f7aa31`: it approved `9a295076` and the *Batch B4a* IDEAS claims. It found no Critical and no new Minor, and approved 14 of 15 records. 1 Important: ADR-030's 7b builders trim had cut four bullets of UI behavior as "display-only", which rule 26 forbids. They are help text for complex fields, a template preview with key settings highlighted, community cards showing config previews and expandable config details (`f32086f3` lines 216, 254, 280-281). Verified with `review-response` and restored verbatim in `6312e318`. The edit-mode bullet stays cut, since `ADR-030:226` keeps both modes. The deferred ADR-009 Minor stays, by the reviewer's ruling. After the fix: plain section unchanged (gate 295), trim audit the same 4 R10-approved ids, readability clean, format gate + doc-links 154 passed, drift + trim-audit + license gate 98 passed. `bash scripts/pre-commit-check.sh` exited 0 at `6312e318`, with the ledger and this handoff staged. That was the second run; the first passed `npm test` and failed only on `build.json` churn, which was restored. `npm run feedback:check`: no updates needed. Dispositions are in the ledger |
+| PR B | 8 — batch B4b (ADR-015, 049, 001, 002, 012, 014, 023, 024, 027, 059, 060, 061, 064, 098) | **done** 2026-12-07; **Codex review answered** 2026-12-08 | Five groups (ruling R-34, amended: ADR-059 gets its own group): 8a location, real-time and observability (001, 002, 012 \| 015, 049); 8b testing, simulation, infrastructure and images (014, 024, 023, 027); 8c request identity and proxies (064, 098); 8d the dependency security gate (059); 8e code scanning and supply chain (060, 061). Pre-flight and rulings R-34 to R-37 in the SDD ledger; addendum `task-8-common-addendum.md` carries rules 1–46 (42 from the B4a non-author review, 43–46 the 7b–7d lessons). **8a done** (opus implementer, R-32): `73f60a4e`, `9d548d66` + ledger `ba371169`; builders parts verbatim (headings demoted only). R10 (opus) approved 001, 002 and 012 and found 2 Important (ADR-015's line on ADR-049's reference number wider than ADR-049, an R-25 defect; ADR-049's "no other later record" after an unchanged-it record, rule 17), 7 Minors raised; one fix round with controller-written pairs (`559db83c` + `b6e67174`), clean. Gate counts 285/293/294/294/285. **8b done** (opus implementer): `362f8e08` + ledger `5d8f451b`; builders parts verbatim (headings demoted; ADR-024's two in-body `---` rules dropped). R10 (opus) approved ADR-027 and found 5 Important (ADR-014's closing line disproved by ADR-088/061/090, rule 17; ADR-014's ADR-029 line wider than ADR-029's "every service and app"; ADR-024 missed ADR-055's deployed Sprint 142 amendment keeping simulated nomination and ratification disabled; ADR-024's undefined "weight of zero"; ADR-023's "members see no change" against its own brief-outage cost), 5 Minors raised, m-4 deferred (no room); one fix round with controller-written pairs (`846a4413` + `561f5320`), clean. Gate counts 293/294/287/294. **8c done** (opus implementer): `0b93c5bf` (with the R-35 fixture fix, 38 → 37 entries) + ledger `8e92e68e`; ADR-098 lost one repeated Context sentence, otherwise headings demoted only; §1–§4 kept. R10 (opus) approved ADR-064 and found 1 Important (ADR-098's "the record makes limits safe", a present effect for a Proposed record, rule 11), 4 Minors raised; one fix round (`a7ab82de` + `68b9e481`), clean; one ledger-note citation Minor deferred to the batch-end records commit. Gate counts 288/293. **8d done** (opus implementer; stopped once at the 5-hour usage limit and resumed): `50f2a5b9` + ledger `8dca9b59`. Light trim by R-36's keep-list (6,982 → 7,051 words with the plain words): R10 judged all 10 removed blocks evidence or separators and the depth not a defect; all 14 amendment headings and 12 Status lines verbatim; outside citations resolve. R10 approved with 3 optional Minors, raised by ruling (ADR-059's plain words are the plan's non-engineer explanation); one fix round plus a readability amendment (`a6a9d7d2`, `3983ab6d`, `a08085f3`, `a5ee51be`), clean; one optional Minor in a controller offset deferred to the Codex review. Gate count 293. **8e done** (opus
+implementer): `c490bea1` + ledger `2d93020e`; builders parts headings demoted only (ADR-060 §6, §6b, §6c and ADR-061
+§5 kept with their numbers). R10 (opus) approved ADR-060 with 3 Minors and found 1 Important in ADR-061 ("ready-made
+steps from other publishers … are pinned" was wider than §6, which leaves GitHub's own steps on tags,
+`ADR-061:78`). It also found ADR-091's plain words, a B4a record, wider than the record ("could never block one";
+`ADR-091:58`, `ADR-060:142`), fixed in the same round by ruling, since ADR-091 is in this unmerged PR. One fix round
+(`f4c092d9` + `509e99ef`), clean. Gate counts 295/291, ADR-091 292. **Batch end**: controller re-verify at
+`509e99ef` (trim audit none missing ×14; readability clean ×14; gate counts 285–295; pre-trim note ×14;
+`CONVERTED` = 104, no duplicates; dead-link fixture 37; format gate + doc-links 168 passed, drift + trim-audit +
+license gate 98 passed, exit 0); records `b22dda33` (R10 cells, three deferred ledger-note fixes, *Batch B4b* in
+`docs/IDEAS.md` with 11 items). `bash scripts/pre-commit-check.sh` exited 0 on the second run; the first passed
+`npm test` and failed only on `build.json` churn, which was restored. **Codex review** at `1b2b7037`: no Critical or
+Important. It approved `f4c092d9` and 12 of the 15 records (ADR-091 included); 024, 027 and 059 were faithful with
+four Minors, all ruled fix-now. The *Batch B4b* IDEAS claims check out, and the dead-link fixture holds 37. Verified
+with `review-response` and fixed inline in `f9da9c25`: M1, ADR-024's marker now says it confirms the target is the
+demo. Codex's exact text made a 28-word sentence, so two list items were tightened to fit 25. M2, ADR-059 says "no
+difference", not "no change". M3, ADR-027 says "An image packages a service, a program on our servers." M4, ADR-059
+says "which runs our server code", not "the runtime for". Left, by the reviewer's ruling: ADR-002:25's observation,
+ADR-059:432's measurement sentence (nonblocking), and the unnamed ADR-097/090 in ADR-060/061. The same-defect search
+found "service" undefined in 015, 023, 049 and 064. Those records are approved, the uses are incidental and ADR-015
+has no room, so they were left for Task 10's review. After the fix: gate 292/294/292, trim audit none missing ×3,
+readability clean ×3, format gate + doc-links 168 passed, drift + trim-audit + license gate 98 passed. `bash
+scripts/pre-commit-check.sh` exited 0 at `f9da9c25`, with the ledger and this handoff staged. That was the second
+run; the first passed `npm test` and failed only on `build.json` churn, which was restored. Dispositions are in the
+ledger |
+| PR B | 9 — every ADR gated; ADR-107 → Implemented | **done** 2026-12-08 (inline, no subagents) | **Gate** `e4dd521e`: the in-scope rule is every `docs/adr/ADR-NNN-slug.md`. `CONVERTED` (104 ids), the case that checked its ids and the reverse-scope case are gone (T9-3). A new case compares the in-scope set with an independent, looser live listing of `docs/adr`, by count and then identity (T9-2). Format gate + doc-links 166 passed (168, less three removed cases, plus one). **Proved it can still fail:** with ADR-001's `## In plain words` line deleted, only that record failed (1 failed, 133 passed); with a stray `docs/adr/ADR-108.md`, only the new case failed (106 against 105). Both were restored. **Anchor re-check:** two hits, both invented inputs to `rewriteDocLinks` unit cases (`sprint-149-doc-links.test.ts:37,127`). No document links to an anchor in an ADR. **Citation re-check:** every *Review focus* 3 citation resolves. The gotcha's "ADR-098 §3" pointer predates the PR and is already logged in IDEAS. **`e6b748cd`:** ADR-107 Implemented. Its plain words say the decision is in place (gate 170, readability clean); decision 6, Consequences and the implementation-status line are past tense for the retired ratchet (T9-1). `docs/adr/README.md` scope sentence and index line match. The concepts index intro is 37 words ("Every record opens in plain words…"). Regenerated JSON: 105 records, 65 implemented. **Readability:** `npm run docs:readability -- docs/adr` gives **0** advisories in 107 files; a planted 30-word sentence proved it can still flag one. Landing suite 280 passed; drift + trim-audit + license gate 98 passed; `feedback:check`'s two TODOs (README index, ADR status) done. `bash scripts/pre-commit-check.sh` exited 0 with the ledger staged. That was the second run; the first passed `npm test` and failed only on `build.json` churn, which was restored. Ledger note and rulings T9-1 to T9-3 are in the Task 9 records commit |
+| PR B | 10 — SDLC gates on the full branch diff | **done** 2026-12-08 (controller, opus subagents per R-32) | **Testing:** `npm test` exit 0 at `efe1e765` (27/27 Turbo tasks, 25 cached; landing 280 passed uncached, format gate and doc-links included; tests workspace 1143 passed; no `build.json` churn). **`/simplify`** (four reviewers) → `5db53669`: the format gate's every-ADR case now compares with `buildDocRoutes().adrs`, the generator's own listing, and drops the count assertion (mutation: a planted `docs/adr/ADR-108.md` failed it and the diff named the file); the constant renamed; one read per record. Plain words in 24 records (Accepted glossed one way, repeated facts cut, one term for ADR-047's path-length setting); IDEAS gets one upstream fix per repeated status defect. Eight dismissals written in the ledger (six findings, plus untouched wordings left and a pre-existing `spawnSync` timeout). **`/code-review medium`**: no Important, six nits → `49c1a71d` (ADR-024's list comma; "service" ruling; ADR-021/022/030 "same-direction cycles"; ADR-003/010/103 status glosses; T9-2 superseded in the ledger), plus the karma gloss in 14 records ("points for giving and getting help", `ADR-043:9`). ADR-107 marked Implemented before the merge is dismissed (plan Task 9 places the flip here; master gets it only with the merge, which deploys). **`/security-review`**: no findings (5,382 added lines scanned; the 94 concept JSON files match their sources). **process-reviewer** (once, opus, at `bd51a725`): **PASS, ready to open the PR**; its four record inaccuracies are fixed in the commit after `bd51a725` (ledger, Task 10 note). **Same-HEAD run:** `npm test` exit 0 at `bd51a725` on a clean tree (27/27 Turbo tasks, 24 cached; landing 280, tests 1143 + 177; `build.json` stamp restored). After the fixes: gate counts ≤ 295 except ADR-005 (299) and ADR-031 (300), neither raised by Task 10 (ADR-005 300 → 299); check-applied identical ×26; readability clean; format gate + doc-links 166 passed; drift + trim-audit + license gate 98 passed. Ledger: 39 rows updated, Task 10 note |
+| PR B | 11 — final verification and PR | **done** 2026-12-08; **Codex review approved** 2026-12-08 | `origin/master` unmoved (`f32086f3`), no merge. `bash scripts/pre-commit-check.sh` exit 0 at `2507031e`, first run, on a clean tree (silent success; no `build.json` churn). Gates re-run at `2507031e`: format gate + doc-links 166 passed; drift + trim-audit + license gate 98 passed; `npm run docs:readability -- docs/adr` no findings in 107 files (105 records). `3cd005fd` pushed with hooks (pre-push 27/27) and opened as **PR #349**. CI on `3cd005fd`: CI/CD Pipeline 48168686396 success, 14 jobs (13 passed, Deploy to Demo skipped); Tests, PR Contract and CodeQL passed; the scanning gate found every required analysis for the SHA and 0 open critical/high. **Codex review** at `3cd005fd`: no Critical, Important or new Minor; no Minor blocks merge. It approved the Task 10 fixes `5db53669` and `49c1a71d` (39 plain sections faithful; gate counts ≤ 295 except ADR-005 299 and ADR-031 300; readability clean), all eight `/simplify` dismissals, ADR-107 Implemented, T9-1, T9-3 and T9-2's supersession, and the bundled PR A records. Its state claims were verified with `review-response` (head, both CI runs, the scanning-gate log, PR A's deploy run attempt 2 at 14/14, both live ADR pages at 200 with the `f32086f3` stamp). Re-run at `3cd005fd`: format gate + doc-links 166, drift + trim-audit + license gate 98, readability no findings in 107 files. Nothing fixed. Ledger: PR B review note |
+| PR B | 12 — merge and deploy | **in progress; admin authorization pending** | Maintainer asked Codex to deploy and will provide the admin override when required. Root version 11.123.0 is derived from fetched master `f32086f3` (11.122.0); only the three root version values and this handoff change. Strict `npm ci` passed on the release tree (Node 24.11.1, npm 10.8.2; 0 vulnerabilities). Pre-commit, pre-push and exact-head CI evidence go in PR #349's Validation section before the override request. No merge yet. After merge: deploy, live check, master CodeQL alerts, handoff closeout |
 
-**Pushed with hooks** (251 s): unit + regression passed, Turbo 27/27 (26 cached; the root regression ran fresh). The
-TDD tier reported 4 workspaces red; that tier does not block, and this branch touches no `tdd/` file. **PR
-[#347](https://github.com/ravichavali/karmyq/pull/347) is open**; its body carries the full validation ledger. The
-only later commit is this docs-only handoff update |
-| PR A | Codex review of #347, round 1 (2026-12-04) | 5 findings (4 P2, 1 P3), all CONFIRMED and fixed; scoped re-review pending | Codex found no fidelity loss or status overstatement in the 12 ADRs, no defect in the rollback failure path, D11 as approved, and all 39 dead links pre-existing. **P2-1** (Turbo replayed stale landing passes; reproduced: ADR-083 broken, Turbo said 11 passed, the gate failed): `karmyq-landing#test` is `cache: false`, and `karmyq-landing#build` hashes the generator's root sources via `$TURBO_ROOT$`. Proof: the same break now shows `cache bypass` and 1 failed. `sprint-122-turbo-test-inputs` checks both against Turbo's dry run (red with the old `turbo.json`: 2 failed) (`0cc173d3`). **Follow-up:** uncached, the `docs-generation` test rewrote the tracked `build.json` (wall-clock `generatedAt`) on every run, so `pre-commit-check` failed twice in a row. It now generates into a scratch directory (`KARMYQ_DOCS_OUT_DIR`) and asserts the tracked copy is untouched; red 22 failed, now 22/22 (`fd94c619`). **P2-2** (the trim audit missed `**1. label**`; 12 ADRs and 52 lines use it, 063 and 018 among PR A's): pattern widened; frozen ADR-063 fixture plus a decision-3 deletion test, red 2 then 30/30; all 12 ADRs still none missing (`adf269cf`, `257c25ee`). **P2-3** (reference links split across sections; latent, since no ADR uses them today): `splitAdr` copies one-line definitions into each section that lacks them; red 2 then 17/17, rendered per section through the real renderer; tracked docs byte-identical (`aae26ef3`, `89121d5a`). **Replaced in round 2** (next row): the copy missed multi-line definitions and invented links from paragraph text. **P2-4** (hover/focus background-only states unchecked): per-state pairing; red under the old logic 2 then 20/20, including a real-file injection (f) (`1f62a367`). **P3-5** (directory arguments checked nothing): directories expand, the summary names the file count, and a run that matched nothing says "nothing checked"; red 2 then 54/54 (`fdc73bbc`, `a7023b1d`). **Same-HEAD validation at `fd94c619`:** `pre-commit-check` failed once (expected: the landing build re-ran because `generate-docs.ts` changed), then passed after restoring `build.json`; landing `tsc` exit 0; landing build plus `REQUIRE_LANDING_BUILD=1` display and CSS gates 25/25 at `a7023b1d` |
-| PR A | Codex re-review of #347, round 2 (2026-12-04, `e587604a..fa8fb03a`) | P2-1, P2-2, P2-4, P3-5 ADDRESSED; P2-3 NOT ADDRESSED plus 2 new P2s, all 3 CONFIRMED and fixed; round 3 marked all 3 ADDRESSED | Red tests `fe9888b4` (three landing suites: 11 failed, 77 passed), fix `a6e63210` (88/88). **P2-3** (multi-line definitions `[ref]:` + next-line destination were not carried) and **new P2-b** (a paragraph continuation line `[ref]: url` was copied as a real definition, turning literal `[text][ref]` into a link): the copy is removed (Ruling R2-a). `splitAdr` returns each section exactly as written. The blocking format gate renders each converted ADR whole and as the page's three sections, and fails when the link `href`/`src` multisets differ. Fixtures: one-line and multi-line definitions in another section fail ("lost [https://example.org/rec]"); a same-section definition passes; paragraph text passes and plain renders no `<a`. Real-record proof: a multi-line definition injected into ADR-107's builders, used in plain, fails the gate ("lost [https://example.org/injected-target]"), then restored. Regenerating the tracked docs changed only `build.json`, so no published page relied on the copy. **New P2-a** (`KARMYQ_DOCS_OUT_DIR=.` would be deleted recursively): `resolveOutDir` accepts only an existing directory strictly inside the real OS temp directory that neither holds nor sits inside the checkout, and throws before `main()` runs (Ruling R2-b). Tests refuse `.`, the repo root, the tracked copy, `os.tmpdir()` itself and a missing path. End to end, the generator run with a sentinel directory outside temp exits non-zero and leaves the sentinel intact; that test was red under the old code. **Validation at `a6e63210`:** `pre-commit-check` failed once (expected `build.json` churn: the generator changed), then exit 0 after restoring; landing `tsc` exit 0; `REQUIRE_LANDING_BUILD=1` display and CSS gates 25/25; `feedback:check` (branch diff) shows only the ADR-index reminder and pre-existing guide readability advisories |
-| PR A | Codex re-review of #347, round 3 (2026-12-04, `fa8fb03a..10145e5c`) | P2-3 ADDRESSED by rejection, P2-b and P2-a ADDRESSED; R2-a reasonable, R2-b and amended R1-b sound. 1 new P2, CONFIRMED and fixed; round 4 (at `e78dc861`) marked it ADDRESSED, no new findings, R2-a correction sound; the maintainer then authorized the merge | **New P2-c** (the gate sorted destinations and compared a multiset, so links that swapped destinations passed: metadata defines `[a]`→/a and `[b]`→/b, plain redefines them in reverse; the whole record links one→/a, the page one→/b). Reproduced through the real renderer: two swap fixtures (metadata then plain; plain then builders) returned no violation (red `55d83c6f`: 4 failed, including the 2 reworded lost-link fixtures). Fix `7bb2d0e8`: the gate compares every rendered `<a>` and `<img>` tag (element, destination, title, text or alt) in document order and names the first link that differs; 61/61 in the format-gate and split suites, all 13 real records pass. Real-record proof: the swap injected into ADR-107 fails the gate ("link 5 is …/a in the whole record but …/b on the page"), then restored. **Validation at `7bb2d0e8`:** `pre-commit-check` failed once (expected `build.json` churn: a landing file changed), then exit 0 after restoring; landing `tsc` exit 0; `feedback:check` (branch diff) unchanged |
-| PR A | CI fixes before merge (2026-12-04) | 4 CI failures fixed; CI on the new head to be confirmed before the merge | **Found at the merge check:** GitHub's CI/CD Pipeline failed on all 5 heads (`5543eb19` to `e78dc861`); nobody had checked it, and every local run was green. (1) **Landing doc links:** ADR-029 links `blob/master/CLAUDE.md`, but git tracks `claude.md` and GitHub is case-sensitive. Windows passed because `fs.existsSync` ignores case and this checkout holds `CLAUDE.md` on disk. The gate now checks `git ls-files` (tracked paths plus their parent directories); with it Windows reports the same single entry as CI, which is inventoried (40 entries, Ruling T10b-b) (`56f0cc09`). (2) **Rollback test:** the real-checkout tripwire read `git symbolic-ref HEAD`, which exits 128 on CI's detached checkout, so the suite failed in `beforeAll`. It now reads `git rev-parse --symbolic-full-name HEAD`. Proof on a local detached HEAD: 13/13 failed at `e78dc861`, 13/13 passed at the fix (`8ee6d504`). (3) **CodeQL #679** (`js/remote-property-injection`, high) on the frontend contrast test's token parser blocked the ADR-060 gate. The parser now fills a `Map`; 30/30, and an injected `#b48455` muted colour still fails 10 (`fff0e315`). (4) **Turbo inputs** (seen once (1)–(3) were fixed, on `cc9992b0`): the round-1 check required Turbo to hash `services/dependency-graph.md`, which is gitignored and absent from CI's checkout (the generator reads it only when present). It is now required only when the file exists: 6/6 with and without it, and dropping its `turbo.json` input with the file present fails (`029ee77d`). The Build Landing, Docker and REQUIRE_LANDING_BUILD steps were skipped on every red run, so the next green head is their first CI run |
-| PR A | 15 — merge and deploy | not started (a later chat; needs the maintainer's merge authorization) | — |
-| PR B | 1–12 | not started (after PR A deploys) | — |
+## Rulings and lessons (PR B)
 
-## Rulings (PR A execution)
+- **B1a ran as three topical groups**, each with its own implementer and its own R10 fidelity review: 2a
+  trust-score core (037, 040, 043, 045), 2b decay and evolution (011, 039, 046, 047), 2c principles, feedback,
+  carry-over and recognition (016, 020, 036, 038, 044). This matches PR A's per-group R10, keeps each review diff
+  readable, and keeps related plain words consistent. Reuse the pattern for later batches.
+- **The SDD task reviewer is the R10 fidelity reviewer** (one seat). Reviewers get a filtered diff of `docs/adr`,
+  the gate and the ledger; the regenerated JSON is left out (generator output).
+- **Implementers also run `apps/landing/tests/regression/sprint-149-doc-links.test.ts`**: a trim can break a link.
+- **Ledger SHAs:** ADR commits first, then a ledger-only commit with the real SHAs.
+- **Batch review timing:** the plan's Task 3 puts the non-author review after B1 (Tasks 2–3); the maintainer's
+  next-chat prompt asked for it after B1a. The prompt wins: Codex reviews B1a now and B1b after Task 3.
+- **Writing rules that the reviews enforced** (put these in each implementer's dispatch): say outright whether a
+  later record changed the ADR, even when none did; attribute present-tense status to the record ("The record
+  lists three open questions"); keep the limits members care about (floors, caps) when summarising decay; a SELECT
+  query is not "SQL that lives in a migration"; when a record's SQL contradicts its migration, keep the SQL and log
+  the mismatch; never fix a source error in a trim, log it in `docs/IDEAS.md`.
+- **Writing rules from the B1a non-author review** (add these to every later dispatch): a platform-wide later
+  record changes an ADR even when neither record cites the other (ADR-082's private reputation numbers change any
+  record that calls karma or scores public); a "later" record's change can be a default as well as a rule (ADR-047
+  turned ADR-046's opt-in on by default); when a record describes a model that another record replaced, date the
+  model ("when the record was written") and say what still applies. Check dates before writing "a later record":
+  ADR-037 is dated a day before ADR-039.
+- **Writing rules from the B1b non-author review** (add these to every later dispatch, with the B1a ones): a trim may
+  cut test evidence but never a guarantee about behavior (atomicity, replay changing nothing: ADR-055); a group's
+  consent is not each member's consent (ADR-058: each community votes, every member moves); a later record that
+  changes how a feature works counts even when the property the ADR names survives (ADR-085 rebuilt ADR-077's paths
+  from live bonds; the paths are still platform-wide); an Accepted record's plain words use conditional wording all
+  the way through, not only in a closing disclaimer (ADR-084); a defined term carries all of its defining record's
+  inputs (a bond builds from ADR-054's four interaction kinds) and every term used is defined (ADR-056's cutoff);
+  name ADR-102 in any record with admin or member gates, saying what it leaves unchanged (ADR-057, ADR-058); an
+  amendment can postdate a record dated after the amended record, so credit the amendment (ADR-055's Sprint 142
+  amendment, not ADR-055, made votes equal after ADR-057).
+- **The B1a review fixes were made inline by the controller** (four plain-words paragraphs; verified finding by
+  finding with `review-response`), not by a dispatched implementer. A cold-start agent cost more than the change.
+  **The B1b review fixes were made the same way** (`af8b4554`, seven records); Codex checks them in the B2 review.
+- **Trims so far are light** (most files grew because the plain section and the pre-trim note were added). D8
+  allows this; the reviewers flagged no lost decision.
+- **B1b ran as three topical groups**: 3a karma, standing and governance (035, 096 | 055, 057, 058), 3b fading and
+  forgetting (056, 069, 070), 3c connections and the graph (077, 078 | 084, 085, 086). Each group needed one fix
+  round. What R10 caught: a superseded rule stated as current (ADR-055's role-holder vote); Accepted rules in the
+  present tense (ADR-096); one word for two things across related records (ADR-070's "nearly forgotten" tier vs
+  ADR-069's "forgetting"); and claims a little wider than the record (ADR-077, 084, 085). **The reviewer graded the
+  last kind Minor; the controller raised them to Important**, because an unsupported plain-words claim is Important
+  under the lens. Do the same in later batches.
+- **Dead links (ruling R-5):** a trim may correct a dead link **target** when the right file is certain, keeping
+  the link text, and must drop that entry from `sprint-149-known-dead-doc-links.json` in the same commit. ADR-085 did
+  (40 → 39). `ADR-066:121` is next (batch B3b).
+- **Plain sections run long in B1b** (ten of 13 over the 250 target, all under the 300 cap): rule 6 (keep the
+  limits) and the later-record statements push them up. The B1a reviewer ruled word counts not a merge blocker.
+- **B2 ran as three topical groups**, 4a first so later groups could read ADR-102's new plain words: 4a access and
+  identity (003, 010 | 102, 103), 4b services, events and API contracts (004, 101, 013 | 006, 074), 4c requests,
+  skills and the dashboard (007, 099, 100 | 005, 008). **The fidelity reviewers ran on opus** (ruling R-14), because
+  B1b's sonnet reviews let 5 Important through to Codex; they found 14 Important, and the controller raised 21 Minors
+  (unsupported or wider claims, undefined terms, ledger gaps). Implementers and scoped re-reviews stayed on sonnet.
+  Keep opus for the R10 seat in later batches.
+- **Writing rules from the B2 reviews** (add these to every later dispatch, with the B1a and B1b ones):
+  - For every later record named, say what it changed or what it left alone. Never let "We found no other later
+    record" follow a list, because the list then reads as a list of changes (ADR-003, ADR-010).
+  - Find uncited later records by subject, not by citation. ADR-071 and ADR-101 changed ADR-004; ADR-099 and ADR-100
+    moved queues before ADR-101; ADR-067 renamed ADR-007's request types; ADR-066 put a feed on ADR-005's dashboard.
+  - When folding a file list into one pointer line, add no claim. Keep the scope wording; ADR-006 "was updated" had
+    contradicted the record's own migration status. Never point at a current-state source (`services/registry.json`,
+    `CLAUDE.md`, code) for a record's own list.
+  - An amendment with no status of its own inside an Implemented record gets conditional wording (ADR-100's Sprint
+    134 amendment), like an Accepted one (ADR-102's Sprint 147 amendment).
+  - No code or backticks in plain words. Name fields in words.
+  - Take a term's definition from the record that defines it, never from your own reading (trust score: ADR-037).
+  - One word for one thing applies inside a linked pair too ("details" in ADR-006 against ADR-074's `details` field).
+- **Writing rules from the B2 non-author review** (add these to every later dispatch, with the earlier ones):
+  - A fix for an overstatement can add a new one. When something "stops", say which piece stops: a bond leaving
+    one community stops counting, but paths are a union of live edges across communities, so another bond or chain
+    can still link the pair (ADR-077, from ADR-085).
+  - Search later records by subject for every process the plain words describe, not only the decision. Adding a
+    request kind was changed by ADR-032 (database-driven forms, hybrid validation). A record that cites the ADR as
+    Related can still change it: ADR-030's community-defined request types change ADR-007.
+  - A builders trim may cut a build narrative, test counts and timelines, but never the behavior inside them: score
+    ranges, thresholds, user-facing preferences (ADR-007's 0–100% match score, badge thresholds, subscriptions).
+  - Describe a rejected alternative by its description, not its heading alone (ADR-003's "No Isolation (Single
+    Tenant)" is a single-community system).
+  - Do not write "We found no other later record" unless the subject search is done; a disproved one is Important.
+- **Status mismatches stay logged, never fixed in a trim.** ADR-103 still says Proposed, though `docs/BUGS.md` says
+  its work shipped in #334. Its plain words say "proposed", and `docs/IDEAS.md` (*Batch B2*) asks for an amendment.
+- SDD workspace (git-ignored): `.superpowers/sdd/2026-12-03-sprint-149-pr-b-adr-rewrites/` holds the briefs
+  (`task-2-common-brief.md`, `task-3-common-addendum.md`, `task-4-common-addendum.md`, `task-2{a,b,c}-brief.md`,
+  `task-3{a,b,c}-brief.md`, `task-4{a,b,c}-brief.md`), the review lenses (`task-2-review-lens.md`,
+  `task-4-review-lens.md`), the reports, the fix-findings files and the SDD ledger `progress.md`. For a later batch,
+  copy `task-4-common-addendum.md` and `task-4-review-lens.md` to `task-N-…`, change their batch labels, and add the
+  B2 rules above to the addendum's numbered list. Write only new group files. **From B3b on, copy the task-5 files
+  instead** (`task-5-common-addendum.md` carries rules 1–37; `task-5-review-lens.md` cites them).
+- **B3a ran as three topical groups** (ruling R-21): 5a trust paths and communities (019, 021, 034 | 050, 062, 106),
+  5b the feed (022, 031, 048), 5c request forms and providers (032, 041, 042). Implementers on sonnet; R10 reviews
+  **and the scoped re-reviews on opus** (R-23, after 5a's sonnet-era churn). Fix rounds: 5a four, 5b three, 5c two.
+  **All three reviewers found the builders trims faithful; every finding was in the plain words.**
+- **B3a rulings:** R-15, the three B3a dead-link fixture entries stay (no certain target). R-16, ADR-106's "decision
+  10" stays verbatim; the plain words call it "the exception the record calls decision 10". R-18, ADR-032's plain words
+  follow its Status (Accepted) and attribute the deploy report; no amendment in PR B. R-20, ADR-021's 2025-01-01 Date
+  is a likely source error; never call a record "later" on that date alone. R-22, header amendment/note blockquotes
+  (ADR-031, ADR-048, ADR-041) stay above the plain words. All are logged in `docs/IDEAS.md` (*Batch B3a*) where they
+  are source questions.
+- **The 300-word cap drove most of B3a's churn.** Cuts made to fit it dropped the "why", attributions, definitions and
+  later-record statements. Addendum rules 29–35 now say what is never cut, how to cut a term (search for its
+  synonyms), that a later record keeps its own scope, that `**Updated**` lines and amendment dates decide "later"
+  (ADR-018's 2026-03-04 update changed ADR-022 and ADR-031), and that "built" is only as wide as the record says.
+- **Count words the way the gate does.** The format gate counts the rendered plain section, which runs 1–4 words
+  above `wc -w` (a link followed by "'s" or punctuation counts twice; list markers do not count). The controller's
+  scratch helper `gate-count.js` reproduced it exactly by rendering through `apps/landing/scripts/render-markdown.mjs`.
+  It now lives in the SDD workspace (`.superpowers/sdd/2026-12-03-sprint-149-pr-b-adr-rewrites/gate-count.js`,
+  git-ignored): `node <it> <repoRoot> <edits.json|-> <file>...` dry-runs exact `[old, new]` pairs (each must match
+  once) and prints the gate count and `wc -w`. Target a gate count of 290 or less at the first commit, so review
+  fixes have room.
+- **Controller-written exact replacements converge.** From 5b round 2 on, the controller wrote each fix as an exact
+  old/new pair, dry-ran it against the head for one match and the gate count, and the implementer applied it
+  verbatim. Rounds then closed in one or two passes; two of the controller's own edits still needed follow-ups (a
+  dropped blank line, a misplaced restored sentence), which the scoped re-review caught.
+- **Deferred Minors from B3a, as Codex ruled them:** fixed in `8811dffb`: ADR-031's "trust network" (now its
+  definition, "people linked beyond them"), ADR-031's no-path score ("10 or 20 out of 100"), ADR-048:17 ("New ones
+  are"), and ADR-031's "seven signals", which was raised to Important (requester trust no longer ranks requests).
+  Left: ADR-022's moving-help example, ADR-031's "admin boost" wording, ADR-031 decision 6's skill-demand bonus.
+- **Writing rules from the B3a non-author review** (addendum rules 36–37; add them to every later dispatch):
+  - A later record that changes one kind of a thing changes only that kind. ADR-085 builds **exchange** paths from
+    current connections between active members; shared-community and invitation paths stay. ADR-021 said "paths".
+  - Hiding a number and removing it as an input are different decisions. ADR-082 did both to requester trust in the
+    feed; ADR-031 stated only the hiding. Read the ADR's own amendment notice clause by clause.
+- **The B3a review fixes were made inline by the controller**, like B1a's, B1b's and B2's. Measure every
+  replacement with the gate counter before applying it. Restored lesson: rule 29 forbids cutting "the record says"
+  from an Accepted record's "why" to make room, and `8811dffb` did, so `8f69c015` restored it. ADR-031 now sits at
+  the 300-word cap; any later change there needs a cut of equal length. An ADR fix commit also carries its
+  regenerated `apps/landing/src/data/docs/concepts/adr-*.json` (as `16f1e774` did); the B3a fixes missed theirs,
+  which the next records commit synced. Restore `build.json`, which is only churn.
+- **B3b ran as three topical groups** (ruling R-26): 6a the feed and request vocabulary (053, 066, 067, 033), 6b dibs
+  and providers (051, 072, 073, 095), 6c community page, design system and security (068, 079, 052). Implementers on
+  sonnet; R10 reviews and scoped re-reviews on opus. Fix rounds: 6a two, 6b one, 6c one (B3a needed four, three and
+  two). **All three reviewers again found the builders trims faithful; every finding was in the plain words.**
+- **B3b rulings:** R-24, ADR-066's link target is certain (`ADR-031-unified-trust-scored-feed.md`), so the fixture
+  drops it (39 → 38). R-25, "keep consistent with ADR-031's and ADR-048's plain words" means no contradictory claim,
+  never copying an error. R-26, the three groups. R-27, every fix is a controller-written exact pair, dry-run with
+  `gate-count.js` before dispatch and checked byte for byte after (`check-applied.js`). The 6b re-review's two
+  phrases (ADR-095 N1, ADR-051 polish) went in as the controller's own commit `7068d191`; the Codex review checks
+  them. Source questions are logged in `docs/IDEAS.md` (*Batch B3b*).
+- **Check every brief lead against its file line before writing it into a brief.** Controller-written pairs closed
+  6b and 6c in one round each; the remaining errors were the controller's own leads. Two became Important findings
+  (6b: `ADR-099:188-189` concerns ADR-084's relationship-context contract, not dibs; 6c: ADR-079 deferred Direction
+  B's hooks, `ADR-079:57,89,139`, and never built them). The implementers caught four more and left them out
+  (ADR-072 replacing the subtitle; ADR-105's Schema Manager links under Stewardship; ADR-075 naming ADR-079; ADR-102
+  naming the pulse or the cleanup service). Write an unchecked lead as a question ("check whether…"), never as a fact.
+- **SDD workspace helpers** (git-ignored, `.superpowers/sdd/2026-12-03-sprint-149-pr-b-adr-rewrites/`):
+  - `mk-edits.js` turns a spec into exact pairs.
+  - `check-applied.js <root> <base> <edits.json>` proves HEAD equals base plus the pairs.
+  - `apply-edits.js <root> <edits.json>` applies pairs for the controller's own inline fixes.
+  - `filtered-package.sh <label> <base> <head>` writes a review diff limited to `docs/adr`, the format gate, the
+    ledger and the fixture.
 
-Decisions the executor made without the maintainer, under `superpowers:subagent-driven-development`. Each one is
-recorded with what it costs if it was wrong. The SDD ledger is git-ignored, so this is their durable copy.
+  An implementer may apply pairs by script instead of Edit; `check-applied.js` decides.
+- **Cap headroom after the B3b review fixes:** ADR-031 at gate 300, ADR-051 at 299, ADR-052 at 297, ADR-066 at
+  296, ADR-068 at 292. Any fix there needs a cut of equal length.
+- **Deferred Minors from B3b, as Codex ruled them:**
+  - Fixed in `9a295076`:
+    - 6b M1: ADR-051's ADR-072 line now says it separates neighbour and provider wording and checks.
+    - 6c M5: ADR-068 now says "the community feed".
+    - 6c M6: ADR-052 now says "All 10 services then in place".
+    - 6c M7: ADR-052's "why" says the fixes protect accounts and personal data. The prior-audit fact moved into
+      the opening sentence as "Karmyq's first security review".
+    - ADR-052 now says "calls this acceptable for a demo platform" and "cleanup service".
+  - Left:
+    - 6a M11: ADR-033's Phase 4 names no gate, so naming ADR-102 would invent one.
+    - 6b M3: the record's gloss is ambiguous, so a stronger gloss could invent meaning.
+    - 6c M9: no audience label is needed.
+    - ADR-068's Sprint 130 note is supported (`ADR-082:199,208`).
+- **Writing rule from the B3b non-author review** (add it to every later dispatch as addendum rule 38): state a later
+  record's boundary at its full width, not as a true subset. ADR-099 keeps every private borrow ask off browse
+  surfaces, whether it goes to a person or to a community; five records said "one person". Take the wording from the
+  defining record's own plain words. ADR-022:27 got this right.
+- **B4a rulings** (SDD ledger, Task 7 pre-flight): R-28, ADR-092's plain words may name the license it chose (the
+  license gate allowlists `docs/adr/ADR-09[23]-` as the records of that decision); every other B4a plain section
+  carries no licensing words. R-29, ADR-028's Dockerfile samples stay verbatim (`node:18-alpine` included);
+  `ADR-090:148-151` leaves superseding that template "to whoever next touches ADR-028", which takes an amendment, not
+  a trim (IDEAS at batch end). R-30, ADR-029's dead `CLAUDE.md` GitHub link stays (fixture stays at 38). R-31, the
+  four groups. Process records (104, 097, 091, 089, 087, 029) open by saying they are for contributors, as ADR-088
+  does. ADR-097 §3 and §4 are cited at `scripts/gotcha-registry.js:110` and
+  `tests/regression/sprint-127-gotcha-registry-gate.test.ts:109`.
+- **7a ruling on ADR-088's posttest line:** `ADR-088:39-40` says root `package.json` runs the promoter as `posttest`,
+  but npm skips pre- and post-scripts when `ignore-scripts` is set (ADR-061's `.npmrc`), so ADR-029's plain words keep
+  the record's own "run by hand for now" (`ADR-029:247-248`). The source conflict goes to `docs/IDEAS.md` at batch end.
+- **7b rulings:** R-32, implementers run on opus while sonnet is limited (resets 2026-12-10); if opus is also
+  limited, stop and tell the maintainer. R-33, a fix round may land a plain section at gate 295 or less (the hard cap
+  is 300; the 290 target binds the first ADR commit); it never lifts addendum rule 29 (qualifiers are never cut).
+  For IDEAS at batch end: `ADR-055:100` (founders hold full rights until trust matures) contradicts `:110` (read-only
+  config in that stage); ADR-037's 0.5 default vs ADR-043's 60/40; `docs/ARCHITECTURE.md:32` says 9 services.
+- **B4a lessons (7b-7d R10 findings):** a word-count cut once dropped a qualifier rule 29 protects (the controller's
+  own pair in 7b; restored in round 2). Paraphrasing a record's label can widen it ("no lasting writes"); attribute
+  the label instead. When a later record contradicts itself, state both sides, attributed. Attribute every "still
+  open/unchecked" statement to the record (rule 5). A reviewer's line pointers taken from the diff file are diff
+  lines, not file lines: re-derive them before they reach a ledger. All logged in the B4a IDEAS block or the SDD
+  ledger.
+- **Writing rule from the B4a non-author review** (add it to every later dispatch as addendum rule 42): a UI bullet
+  that says what a user sees or can do is behavior under rule 26, not "display-only". ADR-030 lost help text,
+  a template preview with key settings highlighted, config-preview cards and expandable details. Cut such a bullet
+  only when a kept line states the same behavior: the edit-mode bullet went because `ADR-030:226` keeps "read-only
+  and edit modes". The 7b R10 review accepted the implementer's "display-only" label. An R10 reviewer checks
+  each cut against rule 26 itself and never takes the ledger's reason for granted. No other ledger note uses that
+  reason. For B4b, copy `task-7-common-addendum.md` (rules 1–41) and `task-7-review-lens.md` to `task-8-…` and
+  add rule 42.
+- **B4b rulings** (SDD ledger, Task 8 pre-flight): R-34, five topical groups (amended from four so ADR-059 got its
+  own implementer and R10 seat). R-35, ADR-098's Related link now targets
+  `ADR-074-canonical-error-response-contract.md`, and its fixture entry went (38 → 37). R-36, ADR-059's keep-list:
+  Decisions 1–3 and the SLA, the exemption policy, every amendment heading verbatim, the Implementation Notes
+  numbering and the Sprint 146 notes. Its trim came out light (6,982 → 7,051 words with the plain words), and R10
+  judged all 10 removed blocks evidence or separators. R-37, B4b plain words are for anyone, except ADR-014's,
+  which are for contributors. The ADR-091 fix during B4b follows the `6312e318` precedent: a later batch may fix an
+  earlier record in this unmerged PR, and the next non-author review sees the fix.
+- **B4b lessons:** four controller brief leads were wrong (ADR-080's role in ADR-002; ADR-090 in ADR-059 read as a
+  use, not a change; where ADR-061's amendment sits; the dates of ADR-060 §6b and §6c). Each implementer caught its
+  one by checking the file line, so keep asking them to. Two controller-written texts broke a rule: an ADR-059 pair
+  made a 26-word sentence with an undefined term (amended before re-review), and an ADR-098 ledger citation was off
+  by a line (fixed in the records commit). Dry-run controller pairs for readability as well as the gate count. Two
+  implementers (8b, 8d) stopped on the 5-hour usage limit; resuming the same agent after the reset lost nothing.
+- **Deferred Minors from B4b, as Codex ruled:** ADR-002:25 (an observation on ADR-080's order of checks) left;
+  ADR-024:22 ("an explicit demo marker") and ADR-059:17 (two senses of "change") fixed in `f9da9c25`.
+- **Lesson from the B4b review:** a reviewer's exact replacement can pass the gate count and still break the 25-word
+  sentence limit. Codex measured its ADR-024 text at gate 295, but the sentence came to 28 words, since
+  `readability-check.js:92` ends a sentence only at `.`, `?` or `!`, so a colon list counts as one sentence. Run
+  `npm run docs:readability` on every applied pair, the reviewer's included, before committing.
+- **Task 9 rulings** (rewrite ledger, the Task 9 note):
+  - T9-1: ADR-107's decision 6, Consequences bullet and implementation-status line are past tense for the retired
+    ratchet. Decision 6 already said the final batch replaces the list, so no decision changed.
+  - T9-2: the live-listing case asserts identity as well as count.
+  - T9-3: the reverse-scope case went, because it can never fail once every record is in scope.
 
-| Ruling | Decision | Cost if wrong |
-|---|---|---|
-| P1 | Task 1 ran in the controller with no implementer or reviewer. It changed no files, so a reviewer would have no diff | None; the evidence is re-derivable |
-| P2 | Task 8's implementer also ran the readability check on ADR-107 (Task 2 deferred it) | One advisory run |
-| P3 | Task 2 ran the license gate on ADR-107, because `docs/adr` is scanned | One extra test run |
-| T2-a | Pre-existing drift in tracked generated copies stayed out of Tasks 2–11's commits; regenerated once in `2d235b90` | Stale copies until that commit |
-| T2-b | `CONVERTED` holds ADR ids (`'ADR-083'`), not filenames; plan R7 corrected | A one-line plan edit |
-| T3-a | Kept the 5 concept JSONs that master's committed copy lacked (adr-091/095/096/097, how-karmyq-learns) | 5 generated files to drop |
-| T3-b | The `concepts.json` index carries `description` only; `plain`/`builders`/`meta` live in each concept JSON. Nothing reads them from the index, and they would double every PR B diff | Re-add the fields |
-| T3-c | Index descriptions skip blockquotes, horizontal rules and metadata paragraphs | Amended ADRs lose the amendment hint in the index (it stays on the page) |
-| T4-a | Landing's `generate-docs` runs the root devDependency `tsx` without declaring it in `apps/landing`. It runs a root script, not a landing import, and the plan forbids dependency changes | One devDependency line in `apps/landing` later |
-| T5-a | Implementers run long suites in the foreground and leave no background waiters | None |
-| T5-b | The concepts index intro says the rewrite is *in progress*, since PR A deploys with 13 of 105 converted. **PR B Task 9 restores the "every record" wording** (already in the PR B plan) | PR B forgets to restore it |
-| T6-a | Contrast pairing: a variant text class pairs with the same-variant background, else the base background, else each docs surface. **Superseded by review P2-4:** pairing is now per state, so a state that changes only the background is checked against the text it inherits | A few re-pairings |
-| T7-a | The app muted-text screenshot is a human check on the demo after deploy (no local backend) | Muted text could read too dark until someone looks |
-| T9-a | Removed `deploy.sh`'s migration-failure `git checkout "$PREVIOUS_COMMIT"`. It was a silent no-op, and BUG-114's fix would have made it an undesigned automatic rollback. A static test blocks it | A failed migration leaves the new code checked out (today's real behaviour) |
-| T9-b | The rollback test proves the helper library ran (`set -euo pipefail` + `declare -F`), red-proven | None |
-| T9-c | The `scripts/claude.md` manual re-exec note belonged to Task 12 (done) | None |
-| T10-a | R10 fidelity review = the controller's task review by a fresh reviewer | None |
-| T10-b | **Scope expansion:** BUG-115 (relative doc links dead on the site) fixed in PR A as Task 10b. The plain sections must link the ADRs that amended them | About one task of extra scope (recorded in the PR body) |
-| T10-c | `docs/adr/README.md` ADR-081 status fixed in Task 12 | None |
-| T10-d | R10's minor findings were applied in round 1, not deferred (plan R10 says "apply verified findings") | A slightly larger round |
-| T10b-a | A bare relative target (no `/`, no extension) that names a published slug links to that site page | A bare word that matches a slug links to that page |
-| T10b-b | Dead source links are inventoried in an exact-set fixture (set equality both ways), not fixed in PR A | A 39-entry fixture |
-| T11-a | Task 11 was split into 11a (082, 105, 065, 075) and 11b (076, 017, 018, 088), each with its own R10 review | One extra dispatch and review |
-| T11a-a | Two 11a wording fixes rode with 11b's commit | None |
-| T13-a | Dismissed CR-3 (fence-aware `splitAdr`): the split and the format gate share one line rule by design. Dismissed CR-8 (`#anchor` scrolling needs `rehype-slug`, a new dependency). Both are IDEAS follow-ups | A template quoted in a fence would mis-split (the gate flags it too); anchor links land at the top of the page |
-| T14-a | One final fix wave, F1–F5. M-3 went to IDEAS; M-5 is fixed in this handoff | None |
-| R1-a | Review P2-1: `karmyq-landing#test` uncached, not given an input list. The doc-links test checks that *any* repo path a link names exists, so no list is complete, and a `$TURBO_ROOT$/**` glob made Turbo's dry run run past 3 minutes. The build keeps caching with an explicit list | Landing tests (~10 s) run on every `npm test` |
-| R1-b | Review P2-1 follow-up: the `docs-generation` test generates into a scratch directory via a new `KARMYQ_DOCS_OUT_DIR`, instead of making `pre-commit-check` tolerate churn. **Amended by R2-b:** the override is validated before anything is deleted | An operator who sets the variable on the host gets a refusal (outside temp) or a build from the committed copy; CI's `commitSha` check would catch the latter |
-| R1-c | Review P2-3: only one-line link definitions are carried across sections; footnotes (`[^x]`) are not. **Superseded by R2-a** | — |
-| R2-a | Round-2 P2-3/P2-b: copy no definitions; the blocking format gate compares the rendered links between the whole-record render and the page's per-section renders. **Corrected in round 3 (P2-c):** whole `<a>`/`<img>` tags in document order, not a destination multiset. A correct copy needs a CommonMark parse; the parsers are ESM-only (Jest cannot load them in the generator) and undeclared in landing, so it would be a dependency change. Footnotes are already blocked by the gate's h2 rule (remark-gfm renders a "Footnotes" h2) | Authors must inline a reference link used across sections, or define it in the section that uses it; the gate says so |
-| R2-b | Round-2 P2-a: `KARMYQ_DOCS_OUT_DIR` must be an existing directory strictly inside `realpath(os.tmpdir())` and clear of the checkout, checked by real path at module load, before `main()` deletes anything | A developer who points it elsewhere gets an error, not output |
+  `gate-count.js` needs an absolute repo root: with `.` it resolves the renderer from the wrong directory.
+- **Task 10 rulings** (rewrite ledger, the Task 10 note):
+  - T9-2 is superseded: the every-ADR case compares with the generator's own listing (`buildDocRoutes().adrs`, the
+    live arbiter), identity only. A hand-written looser listing was a second rule to keep in step.
+  - "service": where a plain word exists, use it ("server program", or the section's own "program"); where the
+    meaning rests on the word, gloss it at first use ("a program on our servers"). About 15 records keep passing uses;
+    IDEAS logs one upstream fix (a glossary page).
+  - Karma is "points for giving and getting help" everywhere (`ADR-043:9`, ADR-041's approved gloss). "The points
+    you earn for helping" was helper-only, and ADR-035 split the pool with the requester in the same paragraph.
+  - ADR-107 stays Implemented in this PR. If the PR is held or reverted, set it back to Accepted.
+  - A `/simplify` finding that turns out to be a fidelity defect gets verified against the defining record and fixed
+    with `/code-review`'s fixes, not dropped: `/code-review` did not rule on the karma gloss because its brief did
+    not name it. Name every routed observation in the next reviewer's brief.
+- **For the maintainer (from `/security-review`, not findings):** ADR-098's plain words now say what its builders
+  part already said at `f32086f3` (`ADR-098:222-225`): the demo runs with rate limits off, so sign-in has no limit
+  on repeated password guesses. Check whether that is still true; if limits are now on, the sentence is stale. ADR-092's
+  commit-author table (`ADR-092:116-119`) publishes contributors' email addresses; it predates this PR and is
+  unchanged.
 
-## Blockers and carry-forward
+## Carry-forward from PR A
 
-- **Decision (maintainer, 2026-12-03):** v11.121.0 was allocated before merge; BUG-113 is deferred, not fixed.
-  The admin merge of #345 was authorized and Claude ran it.
-- **Decision (maintainer, 2026-12-03):** Claude runs the post-merge actions, with the records on this branch.
-  They ride with PR A; its body says so.
-- **Decision (maintainer, 2026-12-03):** Claude may delete merged branches (done), triage BUG-112 (done) and
-  allocate the next version and ADR number while there is a single stream.
-- **Fixed by PR A (pending deploy proof): BUG-054, BUG-114, BUG-115.** Proofs for Task 15:
-  - **BUG-114:** the merge deploy's log shows `Rollback point: <previous master SHA>`.
-  - **BUG-054:** the karmyq.org docs BuildStamp shows the merge SHA.
-  - **BUG-115:** the live ADR-063 page links `/docs/concepts/adr-083-contextual-belonging-graph-rendering`, and the
-    link resolves.
-
-  BUG-115 leaves 40 pre-existing dead source links (39, plus ADR-029's `CLAUDE.md` link that only Linux CI saw), inventoried in
-  `apps/landing/tests/regression/fixtures/sprint-149-known-dead-doc-links.json` and not fixed (Ruling T10b-b). PR B's
-  rewrites shrink that list.
-- **Human visual checks after the merge deploy** (no test can prove these):
-  - **Landing badges:** DELETE and `critical` badges are solid dark orange, and GET is teal (Task 6).
-  - **App muted and subtle text** (`#714a38` / `#8b5b3f`) on the dashboard, community and profile pages
-    (Ruling T7-a).
-  - **A converted ADR page:** the metadata block comes first, then plain words, then a closed "For builders"
-    `<details>`.
-- **Open, low: BUG-112.** Exactly the three migration-009 tables lack RLS and policies on live; no impact while
-  every demo service session connects as superuser `karmyq_prod`. Redesign alongside any move off that role. See
-  `docs/BUGS.md`.
-- **Open, low: BUG-113** (member-state sign-in link) and BUG-109's untriaged severity.
-- **Found while planning, not in scope:** `ADR-066:121` links `ADR-031-feed-scoring.md`, which does not exist
-  (the file is `ADR-031-unified-trust-scored-feed.md`). PR B's R2 read of ADR-066 should fix it in the trim.
-- **Found in Task 7 review, for the community-skins sprint:** `apps/frontend/src/contexts/ThemeContext.tsx` applies a
-  community theme's `textMuted`/`textSubtle` (and other tokens) with `setProperty` at runtime and never checks contrast,
-  so a community could set a failing muted colour. The defaults are gated (Task 7); overrides are not.
-- **Not authorized:** demo-data operations (each needs its own yes), dependency work, any live RLS or role change,
-  automatic image rollback (needs its own ADR).
-
-## Verification references
-
-- Sprint 148 merge, deploy, #678 dismissal, migration and live probe: see the archive's *Post-merge evidence*.
-- **#346:** merged 2026-12-03T19:19:52Z as `d800110ce4f173b8eab0a150eed00ec63717fbe5`; changes only `docs/IDEAS.md`.
-  [CI/CD 47183801320](https://github.com/ravichavali/karmyq/actions/runs/47183801320) concluded success, 14/14 jobs.
-- After #346: 0 open critical/high CodeQL alerts on master and 0 open Dependabot alerts (observed 2026-12-03).
-- **Planning measurements (2026-12-03, all re-derivable):** 104 ADR files (numbers to 106), ~115,300 words; status
-  parse 64 Implemented / 36 Accepted / 3 Proposed / 1 Superseded; all 104 in `ADR_GROUPS`; all 104 index
-  descriptions are metadata lines; 0 anchor links into ADRs; 16 numbered-decision citations; contrast ratios in the
-  spec; repo visibility PUBLIC (`gh repo view`).
-- **Branches deleted 2026-12-03:** `agent/codex/next-product` and `claude/optimistic-goodall-qjrl1y`.
-
-⚠️ GitHub status goes stale. Re-derive PR and deploy state before trusting anything above.
+- **Read CI every round.** PR A's CI was red on every head through four review rounds because nobody read it; local
+  Windows runs were green. Before each review prompt or merge ask, read
+  `gh run list --commit <pushed head>` for the CI/CD Pipeline.
+- **Expect master-only CodeQL alerts after the merge.** #681 appeared only in master's analysis and blocked the
+  deploy until dismissed. After the merge, read
+  `gh api 'repos/ravichavali/karmyq/code-scanning/alerts?state=open&ref=refs/heads/master'`.
+- **Human visual checks after PR A's deploy** (owed by the maintainer; no test can prove these):
+  - **Landing badges:** DELETE and `critical` badges are solid dark orange, and GET is teal.
+  - **App muted and subtle text** (`#714a38` / `#8b5b3f`) on the dashboard, community and profile pages.
+  - **A converted ADR page:** the metadata block comes first, then plain words, then a closed "For builders" `<details>`.
+- **Dead source links:** 40 inventoried in `apps/landing/tests/regression/fixtures/sprint-149-known-dead-doc-links.json`.
+  PR B's rewrites should shrink it; the test requires the fixture to match exactly, so a fixed link drops its entry.
+  37 remain: B1b fixed ADR-085's link, B3b fixed ADR-066's (`5ef17109`) and B4b fixed ADR-098's (`0b93c5bf`).
+- **Open, low:** BUG-112 (migration-009 tables lack RLS), BUG-113 (member-state sign-in link), BUG-109 (untriaged).
+- **For the community-skins sprint:** `apps/frontend/src/contexts/ThemeContext.tsx` applies community colour tokens at
+  runtime without a contrast check.
+- **Not authorized:** demo-data operations, dependency work, live RLS or role changes, automatic image rollback.
 
 ## Next-chat prompt
 
-**For Claude, the post-merge closeout of PR #347 (Sprint 149 PR A):** "Read CLAUDE.md and
-`.claude/handoff/CURRENT_HANDOFF.md`. Run `git fetch origin`, `gh pr view 347 --json state,mergedAt,mergeCommit`.
-If it is not MERGED, stop and report its state and CI (the maintainer authorized the merge; an admin merge needs green
-CI on the head). If it is MERGED, invoke the `deploy` skill at Step 6:
-1. Find the CI/CD Pipeline run for the full merge SHA and judge it by conclusion **and** job count.
-2. Read the open CodeQL alerts on master.
-3. Collect the deploy proofs under *Blockers and carry-forward*: the BUG-114 `Rollback point:` line in the deploy log,
-   the BUG-054 BuildStamp, and the BUG-115 live ADR-063 → ADR-083 link. A demo-host read the classifier refuses goes
-   to the maintainer.
-4. On a new branch from `origin/master`, record the post-merge facts: BUGS 054/114/115 status, ADR-107 status if it
-   shipped, and the version. Archive this handoff (`.claude/handoff/README.md`) and start PR B's handoff. Those
-   records ride with PR B; never push docs to master.
-5. List the human visual checks for the maintainer.
-
-The four CI fixes (`56f0cc09`, `8ee6d504`, `fff0e315`, `029ee77d`) came after Codex's round-4 review at `e78dc861`; offer the
-maintainer a scoped Codex look at them, but they are test-only."
+**For the deploy continuation, Task 12 of Sprint 149 PR B:** "Read the bootstrap, then invoke `deploy` for
+**PR #349** (`feature/sprint-149-adr-rewrites`). Codex approved `3cd005fd` without findings; `97294407` records
+that approval. The release change following it prepares root version **11.123.0** against master `f32086f3`.
+Confirm the live head and base with `git fetch origin` and `gh pr view 349 --json headRefOid,baseRefOid,state`.
+Check the PR's Validation section for strict-install, pre-commit and pre-push evidence. Complete any missing
+verification and push with hooks; do not bump the version a second time unless master has advanced.
+Read the CI/CD Pipeline on the exact pushed head: require success and all 14 jobs (Deploy to Demo skipped on a PR).
+Then obtain the maintainer's explicit admin-override authorization for that head; the request to deploy did not
+authorize an override. Try the authorized merge once and never reroute a rejected merge. After merge, watch the
+master pipeline through Deploy to Demo and health checks, read master's open CodeQL alerts, and live-check three
+ADRs from different batches on karmyq.org (plain words first, closed For builders), the concepts index and its
+BuildStamp. Post-merge records ride with the next PR, never a docs-only master push. Claude owns the final sprint
+completion and archive. Not authorized: demo-data operations, dependency work, live RLS or role changes."

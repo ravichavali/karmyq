@@ -5,7 +5,21 @@
 **Deciders**: Development Team
 **Related**: ADR-011 (Reputation Decay), docs/philosophy/prestige-systems.md
 
-## Context
+## In plain words
+
+We decided to recognise people for what they contribute, not for how many points they collect. Karma means points for giving and getting help. The record names five kinds of recognition: the Connector, the Reliable, the Teacher, the Catalyst and the Caregiver. The record plans for members to nominate each other and tell the story of what the person did. The record says recognition fades unless you keep contributing, with a six-month half-life like karma.
+
+Why it matters: the record says points reward collecting, while recognition from peers is harder to game. It also says high recognition brings more duty, not more privilege. You are expected to help, to mentor newcomers and to take part in governance.
+
+What it means for you: as a member, the record's Phase 1 gives you thank-yous, appreciation posts and simple badges. Its amendment says no screen shows a badge yet. As a community steward, the record plans for recognition, together with how recently someone contributed, to weigh in community decisions.
+
+Does it still hold? The record is accepted, with a qualifier. Phase 1 was implemented in Sprint 14. Phase 2 (nominations, stories and weighted decisions) is planned and is not live. A Sprint 134 amendment says no badge was actually written until that sprint fixed a bug. It also says no notification announces a badge. We found no later record that changes it. It is related to [ADR-011](ADR-011-reputation-decay.md), which fades karma the same way.
+
+## For builders
+
+> Trimmed in Sprint 149 for readability. Full earlier text: [ADR-016 at f32086f3](https://github.com/ravichavali/karmyq/blob/f32086f356330aef0b47aa94174efcb13e92f227/docs/adr/ADR-016-prestige-based-recognition.md)
+
+### Context
 
 Traditional karma/reputation systems often create extractive dynamics (accumulation-focused) rather than generative ones (contribution-focused). We need a recognition system that:
 - Rewards ongoing contribution, not just accumulation
@@ -15,11 +29,11 @@ Traditional karma/reputation systems often create extractive dynamics (accumulat
 
 Joseph Henrich's work in "The Secret of Our Success" shows that prestige-based systems (freely conferred deference based on contribution) were crucial for human cultural evolution, unlike dominance (power through force).
 
-## Decision
+### Decision
 
 **Implement prestige-based recognition system inspired by anthropological gift economies.**
 
-### Prestige Categories
+#### Prestige Categories
 
 **The Connector**
 - Introduces people who can help each other
@@ -51,14 +65,14 @@ Joseph Henrich's work in "The Secret of Our Success" shows that prestige-based s
 - Creates inclusive, welcoming environment
 - Badge: "Heart of the Community"
 
-### Recognition Mechanics
+#### Recognition Mechanics
 
 **Peer Nomination**: Community members nominate others for prestige categories
 **Story-Based**: Recognition includes specific stories of contribution
 **Rotating Focus**: Different prestige categories highlighted seasonally
 **Temporal**: Prestige requires ongoing contribution (6-month half-life like karma)
 
-### The Humility Principle
+#### The Humility Principle
 
 High prestige comes with **greater responsibility**, not greater privilege:
 - More responsibility to help others
@@ -66,15 +80,15 @@ High prestige comes with **greater responsibility**, not greater privilege:
 - First call for community emergencies
 - Obligation to participate in governance
 
-### Prestige-Weighted Governance
+#### Prestige-Weighted Governance
 
 - Community decisions weighted by prestige + recency of contribution
 - Prevents new member manipulation while avoiding entrenched oligarchy
 - Transparent calculation visible to all members
 
-## Consequences
+### Consequences
 
-### Positive
+#### Positive
 
 - **Intrinsic Motivation**: Social recognition more powerful than points
 - **Anti-Gaming**: Story-based recognition harder to manipulate
@@ -82,45 +96,45 @@ High prestige comes with **greater responsibility**, not greater privilege:
 - **Sustainable Leadership**: Rotating prestige prevents burnout
 - **Virtuous Cycle**: Pursuing prestige benefits everyone
 
-### Negative
+#### Negative
 
 - **Popularity Contest Risk**: Could favor charismatic over genuinely helpful
 - **Exclusion Risk**: Newcomers may feel intimidated by high-prestige members
 - **Gaming Potential**: People may perform "visible help" over quiet support
 - **Implementation Complexity**: Requires cultural design, not just code
 
-## Alternatives Considered
+### Alternatives Considered
 
-### Alternative 1: Pure Karma Points
+#### Alternative 1: Pure Karma Points
 
 - **Why rejected**: Encourages accumulation, not contribution; can be gamed
 
-### Alternative 2: No Recognition System
+#### Alternative 2: No Recognition System
 
 - **Why rejected**: Lacks intrinsic motivation; doesn't reward consistent contributors
 
-### Alternative 3: Algorithmic Reputation
+#### Alternative 3: Algorithmic Reputation
 
 - **Why rejected**: Black-box calculations; doesn't tell stories; centralized
 
-## Implementation Notes
+### Implementation Notes
 
-### Phase 1: Basic Recognition (v9.0)
+#### Phase 1: Basic Recognition (v9.0)
 - Thank-you system for completed exchanges
 - Community-visible appreciation posts
 - Simple badges for consistent participation
 
-### Phase 2: Prestige Categories (v10.0)
+#### Phase 2: Prestige Categories (v10.0)
 - Peer nomination system
 - Story collection for each badge
 - Prestige-weighted governance
 
-### Phase 3: Cultural Evolution (v11.0+)
+#### Phase 3: Cultural Evolution (v11.0+)
 - Community-specific prestige norms
 - Cross-community prestige transfer
 - Recognition rituals and ceremonies
 
-### Database Schema
+#### Database Schema
 
 ```sql
 CREATE TABLE reputation.prestige_categories (
@@ -150,14 +164,14 @@ CREATE TABLE reputation.prestige_awards (
 );
 ```
 
-## References
+### References
 
 - Henrich, J. "The Secret of Our Success" (2015)
 - Potlatch systems (Pacific Northwest indigenous cultures)
 - Big Man systems (Melanesian cultures)
 - Gift economy research (Marcel Mauss, Lewis Hyde)
 
-## Amendment — Sprint 134 BUG-077: Phase 1 badges are written (2026-10-29)
+### Amendment — Sprint 134 BUG-077: Phase 1 badges are written (2026-10-29)
 
 Phase 1 was marked implemented in Sprint 14, but no badge was ever written. Migration 024 created the table with
 `CREATE TABLE IF NOT EXISTS`, and an older `reputation.badges` (2025, with `name VARCHAR(255) NOT NULL`) already

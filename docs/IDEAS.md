@@ -1464,3 +1464,238 @@ Use one description pipeline for ADRs, guides, services and concepts instead of 
 The CI `build-landing` display step selects tests by regex (`regression/(landing-production-css|sprint-149-adr-plain-display)`), so a renamed file silently stops running. `test -f` both paths, or assert the suite count. (Sprint 149 final review M-3.)
 
 ---
+
+## [2026-12-04] ci — Drop the tag strip that CodeQL flags in the ADR display test
+
+`tests/regression/sprint-149-adr-plain-display.test.ts:51` strips tags from the built `<summary>` with `replace(/<[^>]*>/g, '')`. Master's CodeQL raised #681 (`js/incomplete-multi-character-sanitization`, high) on the merge of #347, which blocked the deploy until the maintainer dismissed it ("used in tests": the text is only compared with a constant). Compare the summary's inner HTML with the exact expected text instead, so no dismissal is needed if the line is re-raised. Also judge #680 (`js/shell-command-injection-from-environment`, medium, open) at `tests/regression/sprint-149-deploy-rollback-point.test.ts:63`. Not in PR B's scope (its plan limits it to ADR files and records).
+
+---
+
+## [2026-12-04] docs — ADR source errors found by the Sprint 149 PR B rewrite (for Knowledge graph Sprint A)
+
+The rewrite never changes a fact in a record (PR B plan, critical note 21), so these stay as written. Fix each by
+amendment, or settle them in Knowledge graph Sprint A's taxonomy pass. Line numbers cited in `docs/adr/README.md` are
+as the file stood before Task 9: its `e6b748cd` merged two lines above the index, so each index line is now one
+lower-numbered (`ADR-098` was `:157`, now `:156`). Batch B1a (checked against the files, 2026-12-04):
+
+- **ADR-045** names "migration 025" with `NUMERIC(5,4)`/`NUMERIC(6,4)` columns
+  (`docs/adr/ADR-045-network-cohesion-score.md`, builders part). `025-community-links.sql` is unrelated; the columns live in
+  `infrastructure/postgres/migrations/20260311-network-cohesion-metrics.sql:9-12` as `NUMERIC(4,3)`/`NUMERIC(4,2)`.
+  The SQL block was kept, not replaced by a pointer, because the pointer would contradict it.
+- **ADR-037** says "This model has two fundamental problems" and lists three.
+- **ADR-016** shows `CREATE TABLE` SQL for `reputation.prestige_categories`, `prestige_nominations` and
+  `prestige_awards`; no migration creates them (Phase 2 is planned). Its `**Related**` line names
+  `docs/philosophy/prestige-systems.md`, which does not exist. The non-author review qualified this: the absent
+  tables fit a planned phase, so they are not necessarily an error. The missing document is a real error.
+- **ADR-016 index wording:** `docs/adr/README.md:83` says "Partially Implemented (Phase 1)"; the record's Status is
+  "Accepted (Phase 1 implemented — Sprint 14; Phase 2 planned)". The plain words follow the record. The non-author
+  review found the two broadly agree; only the wording differs. Settle it in the taxonomy pass.
+- **ADR-038**'s example query joins `community.members`; the schema is `communities.members`.
+
+Batch B1b (checked against the files, 2026-12-04):
+
+- **ADR-084**'s Sprint 129 amendment speaks of "the opaque `503 DEMO_UNAVAILABLE` this ADR specifies". At
+  `f32086f3` the record names the 503 only inside that amendment (lines 132, 141, 148); its decision text never
+  specifies it. Either add the 503 contract to the decision by amendment or point the amendment at the record that
+  does specify it.
+
+Batch B2 (checked against the files, 2026-12-04):
+
+- **ADR-103's Status is stale.** It reads "Proposed (Sprint 140 PR A; becomes Implemented when deployed)", and
+  `docs/adr/README.md:47` agrees, but `docs/BUGS.md:2733,2753` say the Sprint 140 PR A fixes shipped in #334
+  (`24bed69b`, v11.113.0). The plain words describe the record as proposed. If the deploy is confirmed, mark it
+  Implemented by amendment.
+- **ADR-003 and ADR-010 name the JWT claim `communityMemberships`** (`ADR-003:55,177`; `ADR-010:35,43,75`). The
+  claim is `communities` (`CLAUDE.md` *Authentication*; ADR-102 quotes `communities: [{ id, name, role }]` at
+  `ADR-102:29`). The builders text keeps the record's samples. The non-author review confirmed it against the token
+  payload (`services/auth-service/src/routes/auth.ts:67-71`) and puts it first, once a source correction is
+  authorized.
+- **ADR-099 says twice that it "remains Accepted until PR C deploys"** (`ADR-099:153,242`), but its Status is
+  Implemented (PR C v11.81.0). The sentences are stale PR A text.
+- **Index wording** in `docs/adr/README.md` (the plain words follow each record): `:52` titles ADR-003 "Multi-Tenant
+  RLS Database Design" against the file's "Multi-Tenant Row-Level Security (RLS) Database Design"; `:48` lists ADR-102
+  as Implemented with its Sprint 147 amendment without saying the amendment is Accepted (`ADR-102:132`); `:56` lists
+  ADR-007 as Accepted against its Status, Implemented (v9.0.0). The non-author review asks for ADR-007's index
+  status to be corrected and ADR-102's amendment status clarified; the short ADR-003 title is minor.
+- **ADR-032's Status disagrees with its own text and the index** (found answering the B2 non-author review). The
+  Status line says Accepted (`ADR-032:3`), but its Conclusion says "Phase 1 and Phase 2 deployed" (`ADR-032:647`) and
+  `docs/adr/README.md:92` lists it as Implemented. ADR-007's plain words call it accepted, following the Status line.
+  Settle it when ADR-032 is converted, by amendment if the deploy is confirmed. *(Changed 2026-12-05 by Sprint 149
+  batch B3a: ADR-032 is now converted and kept as written (ruling R-18). Its plain words follow the Status line and
+  attribute the deploy report to the record's own conclusion, now `ADR-032:554`. An amendment, if the deploy is
+  confirmed, is still owed.)*
+
+Batch B3a (checked against the files, 2026-12-05):
+
+- **ADR-021's Date line predates the records it cites.** It reads 2025-01-01 (`ADR-021:3`), yet the record cites
+  ADR-019 and ADR-020 (both dated 2025-12-29). The date is likely a typo for 2025-12-29 or later. The rewrite ordered
+  records by citation and content, never by this date alone (ruling R-20).
+- **ADR-106 numbers its decisions 1-5, but "decision 10" is cited six times outside it** (`docs/BUGS.md:2921`,
+  community-service `CONTEXT.md:8,855`, `members.ts:202`,
+  `services/community-service/tests/regression/sprint-147-direct-add-retired.test.ts:4`, `services/registry.json:192`),
+  and in the record's own Consequences bullet and Sprint 147 amendment heading. The numbering ("decision 10", "(D7)")
+  is the Sprint 144 spec's. The rewrite kept every occurrence verbatim and never invented an item 10 (ruling R-16).
+  Renumber by amendment, or add a note mapping the spec numbers.
+- **ADR-106's Sprint 147 amendment is marked Accepted** (`ADR-106:179`) though Sprint 147 shipped (v11.120.0), the
+  same pattern as ADR-102's Sprint 147 amendment (Batch B2). `docs/adr/README.md:67` reads it as done ("decision 10
+  staff direct-add retired"). The plain words describe the amendment as accepted.
+- **Index status mismatches:** `docs/adr/README.md:86` lists ADR-019 as Proposed; its Status is "Implemented (Phase 1
+  — invitation tracking and trust path integration)". `:102` lists ADR-042 as Accepted; its Status is Implemented.
+  The plain words follow each record.
+- **ADR-031 gives two default weight sets.** The community-config block and platform defaults say skill 0.40, trust
+  0.30, relevance 0.20, urgency 0.10 (`ADR-031:118-119,132,503-504`); its Phase 2 status and the Cohousing template
+  say 0.40/0.25/0.20/0.15 (`:348,359`). The builders part keeps both; ADR-048 later replaced the defaults.
+- **ADR-022's Phase 1 SQL does not match the migration that built it.** The record's SQL adds `VARCHAR(50)` columns
+  with CHECK constraints, `origin_community_id`, `invited_at` and a `default_request_scope VARCHAR(50)`
+  (`ADR-022:451-483`); `infrastructure/postgres/migrations/014_multi_tier_visibility.sql` uses an enum, a separate
+  `auth.user_feed_preferences` table, no `origin_community_id`/`invited_at`, and `default_request_scope` defaulting to
+  `'community'`, not `'trust_network'` (`014_multi_tier_visibility.sql:7,13,27,44`). The SQL was kept, not replaced by
+  a pointer, because the pointer would contradict it.
+- **Related-line mislabels (not later changes):** `ADR-096:6` calls ADR-031 "Shared Community Karma" and ADR-032
+  "Karma Allocation"; `ADR-030:445-447` lists ADR-031, ADR-032 and ADR-033 as future "User Preference Layer",
+  "Trust Computation Using Configs" and "Karma Computation Using Configs". The real titles are Unified Trust-Scored
+  Feed, Server-Driven UI (request type schemas) and Offer Fulfillment Workflow; the numbers were reused. The same
+  mislabel reaches code: `packages/shared/CONTEXT.md:164` and
+  `packages/shared/src/projections/completedMatchStanding.ts:124,192` cite ADR-032 for karma allocation (the pool
+  split with largest-remainder rounding is ADR-035's, `ADR-035:53`).
+- **ADR-066 links a file that does not exist:** `ADR-066:121` → `ADR-031-feed-scoring.md` (the record is
+  `ADR-031-unified-trust-scored-feed.md`). ADR-066 is in batch B3b; the doc-links fixture lists it, and the handoff
+  plans the target fix in its trim. *(Changed 2026-12-05 by Sprint 149 batch B3b: fixed in ADR-066's trim,
+  `5ef17109`; the link now targets `ADR-031-unified-trust-scored-feed.md` (`ADR-066:143`), and the fixture entry is
+  gone, 39 to 38.)*
+- **Possible tension, observation only:** ADR-019's privacy list keeps "your voucher's identity" private unless they
+  reveal it (`ADR-019:112-113`), while ADR-085 makes the inviter the context of the invite page, gives the invited
+  member an invitation bond to the inviter, and labels paths "Joined through…" (`ADR-085:52,57,94`). Neither cites the
+  other; the plain words state each record's own claim. Settle which holds in the taxonomy pass.
+
+Batch B3b (checked against the files, 2026-12-05):
+
+- **ADR-033's Status is Proposed, but part of it was built.** Migration
+  `infrastructure/postgres/migrations/016-match-fulfillment.sql:2` says "ADR-033 Phase 1" and adds `scheduled_at` and
+  `travel_time_minutes`; ADR-101 records `match_reminder` events from cleanup-service (`ADR-101:45`). The plain words
+  follow the Status line and say only what ADR-101 records. Mark the built phases by amendment if confirmed.
+- **ADR-095's Status is Accepted, but Sprint 125 shipped it.** The Sprint 125 archive is titled "SHIPPED v11.45.0"
+  (`.claude/handoff/archive/2026-08-19-sprint-125-provider-standing-SHIPPED-v11.45.0.md:1`), and ADR-041's Sprint 125
+  header note states the narrowing as done. The plain words describe ADR-095 as accepted, in conditional wording.
+- **ADR-095 says "three routes" where its own table lists five.** Decision 1 reads "The three routes gain
+  `authMiddleware`" (`ADR-095:62`); the table lists five public routes, the last two (reputation) found in code
+  review (`ADR-095:38-48`). The plain words say the directory would need sign-in and, per the record's review note,
+  two reputation routes too; they give no route count.
+- **ADR-072's Sprint 93 addendum calls an `exchange` edge "(community)"** (`ADR-072:141`), against ADR-051's
+  distinction between exchange and community connections (`ADR-051:49`). The builders part keeps it as written.
+- **ADR-073's Status is Accepted, but its text says "this sprint ships the community-framed provider home"**
+  (`ADR-073:94-95`). The plain words attribute the sentence ("It says the sprint ships the provider home") and use
+  conditional wording.
+- **ADR-054 plans to deprecate `social_graph.connections` "in Sprint 71"** (`ADR-054:87`); no record closes that out.
+- **ADR-041's plain words omit ADR-095's current-member condition** (a provider must be a current member to appear in
+  a community's list). Not a contradiction; add it when ADR-041 is next touched.
+
+Batch B4a (checked against the files, 2026-12-07):
+
+- **ADR-055 contradicts itself on settings in a young community.** `ADR-055:100` gives founders "full governance
+  rights until the community's trust graph matures"; `:110` makes config read-only in that same constrained stage.
+  ADR-030's plain words state both sides, attributed. Settle which one holds by amendment.
+- **ADR-037 and ADR-043 disagree on the trust-weight defaults.** `ADR-037:154,160` say "Default: 0.5" for each
+  weight (its example configs at `:156` use 0.6); the later `ADR-043:51` says "Default: 60% depth, 40% breadth".
+  ADR-030's plain words name ADR-037 only for dropping the add-up-to-1 rule.
+- **ADR-030's Status is Accepted, but its text describes a built UI.** Its own Frontend Implementation section and
+  `ADR-031:52` ("Full CRUD + templates + public browsing") describe shipped pages, and its Neutral consequence "No UI
+  Yet" contradicts that section (kept verbatim). `docs/adr/README.md:90` agrees with the Status line.
+- **ADR-009's Status is Accepted** (and `docs/adr/README.md:68`), while
+  `docs/archive/testing/PHASE_2_RESULTS.md:15,164` calls it implemented. The plain words follow the Status line.
+- **`docs/adr/README.md:79` lists ADR-029 as Accepted**; the record's Status says Implemented.
+- **ADR-088:39-40 says root `package.json` runs the TDD promoter as `posttest`** (so does `tests/claude.md`), but npm
+  skips pre- and post-scripts when `ignore-scripts` is set (ADR-061's `.npmrc`). ADR-029's plain words keep the
+  record's own "must be run manually" (`ADR-029:248`). Correct ADR-088 by amendment, or wire the promoter where it
+  runs.
+- **ADR-059:65 keeps the ts-jest 29.4.6 pin with a cause ADR-089 found to be a mis-diagnosis.** ADR-089 unpinned
+  ts-jest (`ADR-089:125`) and does not cite ADR-059.
+- **ADR-028's Dockerfile samples still say `node:18-alpine`.** `ADR-090:162-165` leaves superseding that template
+  "to whoever next touches ADR-028"; a trim may not change it (ruling R-29), so it takes an amendment.
+- **ADR-029's `CLAUDE.md` GitHub link is dead** and stays in the known-dead-links fixture (ruling R-30).
+- **ADR-013's plain words say ADR-028 "makes"** (present tense) while ADR-028 is Accepted. Not a contradiction of
+  ADR-028's own "would"; align the tense when ADR-013 is next touched.
+- **`docs/ARCHITECTURE.md:32` says "9 independent backend services"**; ADR-071, ADR-080 and `claude.md` say 10.
+- **ADR-087 never states that data a migration inserts misses a fresh install unless it is also in the seed file**
+  (its schema-only dump plus the applied-migrations backfill). ADR-099 handles this for its own vocabulary
+  (`ADR-099:51-52,110`). Record the consequence in ADR-087 by amendment if wanted.
+
+Batch B4b (checked against the files, 2026-12-07):
+
+- **ADR-002's title says "3-Tier"** (`ADR-002:1`), and its decision says "a 4-tier caching architecture" (`:53`). The
+  plain words say the title names three layers and the decision lists four (`:19`). A trim never changes a title;
+  fix it by amendment if wanted.
+- **ADR-024 carries two statuses.** Its Status line says Implemented, amended in Sprint 117 (`ADR-024:3`); its older
+  Status section still says "Proposed - Awaiting completion of:", last updated 2026-01-02 (`:475-485`). The plain
+  words state both (`:24`). Retire the old section by amendment.
+- **ADR-027 cites ADR-026 (Self-Hosted Docker Registry)** three times (`ADR-027:6,30,216`), but `docs/adr/` has no
+  ADR-026 file and `docs/adr/README.md` no ADR-026 entry.
+- **ADR-098's Status is Proposed** (`ADR-098:3`; `docs/adr/README.md:157`), but `docs/BUGS.md:1214` records BUG-049,
+  the defect it decides, as fixed in Sprint 131 (#257 `96ffa619`) and deployed in v11.64.0, and `ADR-059:531-533`
+  describes both rate-limit keys going through `ipKeyGenerator` (ADR-098 §1) as current code. The plain words
+  describe the record as proposed. If the deploy is confirmed, mark it Implemented by amendment.
+- **The pathspec gotcha points at the wrong section.** `docs/gotchas/git-pathspec-double-star-needs-glob-magic.md:26`
+  says the defect is "Recorded in ADR-098 §3"; ADR-098 lists it as item 5 under §4, "Both halves are gated"
+  (`ADR-098:194,214`). Fix the gotcha's pointer.
+- **Three dead links in ADR-023 and ADR-027 have moved targets.** ADR-023 links `../DEVELOPMENT_PROCESS.md` and
+  `../DEVELOPMENT_ROADMAP.md` (`ADR-023:410-411`), and ADR-027 links `../operations/SELF_HOSTED_REGISTRY.md`
+  (`ADR-027:215`); all three files now live under `docs/archive/`. They stay in the known-dead-links fixture (their
+  targets are not ADRs, ruling R-30's scope). Repoint them, and drop their fixture entries, when the records are
+  next touched.
+- **ADR-064's first follow-up is done in code, but no record says so.** `ADR-064:108-110` lists the cancel route as
+  still reading `body.user_id`; `services/request-service/src/routes/matches.ts:693-694` now reads
+  `req.user!.userId` and cites ADR-064, and `services/request-service/CONTEXT.md:3065` marks it resolved
+  (2026-10-29). The plain words say the record does not say whether either follow-up was done (`ADR-064:17`).
+  Record it by amendment.
+- **"Deployment pending" for Sprint 128 looks stale in three places:** `ADR-059:178` (the Sprint 128 amendment, kept
+  verbatim), `docs/adr/README.md:119` and `docs/BUGS.md:710` (BUG-038). Sprint 128 PR B (#221, `095fc856`,
+  2026-09-09) is on `origin/master`, and every master merge deploys; the deploy itself is UNVERIFIED. Update all
+  three once it is confirmed.
+- **ADR-060 and ADR-061 assume Karmyq deploys by direct push to master.** `ADR-060:188` defers a pull-request
+  severity gate because "Karmyq currently deploys via direct push to master" and says its poll-gate "fits the
+  current direct-push flow"; `ADR-061:60` says the Socket app "pairs naturally with the direct-push flow".
+  `CLAUDE.md:279` now forbids direct pushes to master, and no record documents the move to pull requests or which
+  checks a merge requires. ADR-060 recorded the pull-request gate as "the preferred future option"; record the
+  change by amendment.
+- **ADR-099 widens ADR-024's reset without naming it.** `ADR-024:507` says only "migration/schema/UI-catalog rows
+  and `federation.local_instance` are preserved"; `ADR-099:53,142-143` keeps the skill vocabulary through curated
+  resets and does not cite ADR-024. ADR-024's plain words name ADR-099 for it (`:26`).
+- **More evidence for the B2 entry on ADR-103's stale Status** (above): ADR-055's Sprint 142 amendment, deployed
+  2026-11-15 (`ADR-055:8`), says "Simulated nomination/ratification remains disabled" (`:51`), the containment
+  ADR-103 decides (`ADR-103:85-88`).
+
+---
+
+## [2026-12-08] docs — One upstream fix each for the repeated ADR status items above (Sprint 149 PR B, Task 10 `/simplify`)
+
+The entry above logs the same kinds of defect record by record. The `/simplify` altitude pass on the PR B diff named
+one fix for each kind:
+
+- **Reconcile the stale Status lines in one amendment PR.** ADR-009, 030, 032, 033, 073, 095, 098 and 103, the Sprint
+  147 amendments of ADR-102 and ADR-106, ADR-024's older Status section and ADR-059's "deployment pending" each wait
+  on a deploy check (all logged above). Writing rule 11 makes every plain section that names one of them with its
+  status use conditional wording, so the same PR rewords those records' own plain words and every plain section that
+  cites them as Accepted or Proposed.
+- **Check the index against the records.** `docs/adr/README.md` restates each status by hand, and 6 of 105 index lines
+  disagree with their record's `**Status**` line today: ADR-007, 016, 019, 029, 032 and 042 (index lines 55, 82,
+  85, 78, 91 and 101 at `efe1e765`). `tests/regression/doc-context-drift-gate.test.ts:79-86` already checks that
+  every record is linked in the index; one more case comparing each index line's status word with the record's
+  would catch all six and any new one. Candidate home: Knowledge graph Sprint A's drift checks.
+- **Explain each status once, on the page.** Plain sections gloss Accepted and Proposed by hand (writing rule 40);
+  Task 10 converged 16 of them on "Accepted: decided, not marked as in place" (ADR-098 and ADR-103: "Proposed: not
+  yet decided"), but other wordings remain. The concept page
+  already renders the status chip (`apps/landing/src/app/docs/concepts/[slug]/page.tsx:82-83`, classes from
+  `apps/landing/src/components/docs/adrStatus.ts`); a one-line meaning beside it would give every page the same words.
+- **Define the common terms once.** About 40 plain sections say "service" (one of our server programs); Task 10
+  glossed it where the meaning rests on the word (ADR-004, 028, 101; ADR-027 already did) and said "server program"
+  or "program" for passing uses in ADR-015, 023, 049 and 064, but about 15 records still use it in passing without a
+  gloss (for example ADR-006, 010, 013, 050, 093, 099, 106). Karma, trust score, path and bond are glossed by hand on
+  every page too. A short glossary page, linked from the template's plain section or rendered as hover text, would
+  let writing rule 40 point at one definition instead of repeating it.
+- **One ADR file rule.** `listAdrFiles` (`scripts/generate-docs.ts:215-218`) selects the records the site publishes.
+  The format gate now compares against it through `buildDocRoutes()`, but the same rule is copied by hand at
+  `apps/landing/tests/regression/sprint-149-doc-links.test.ts:237,272` and `sprint-149-adr-split.test.ts:163`, and
+  `tests/regression/doc-context-drift-gate.test.ts:81,89` uses a different one (`/^ADR-\d+.*\.md$/`). Export it and
+  import it.
+
+---

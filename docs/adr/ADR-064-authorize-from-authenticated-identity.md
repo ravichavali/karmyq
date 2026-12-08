@@ -4,7 +4,23 @@
 **Date**: 2026-06-02
 **Deciders**: Engineering
 
-## Context
+## In plain words
+
+We made it a standing rule: when you change something, our servers take who you are from your sign-in token, a signed pass. A user ID sent in the request could be anyone's, so under the rule it never decides who is acting. Since Sprint 81, an earlier work cycle, your live notification stream also rejects any token naming a different user from the one asked for.
+
+Sprint 83 applied the rule to three actions on a match, a helper paired with a request: accept, reject and complete. We also hide the token that the stream carries in its web address from the web server's log of requests. Sign-in works as before. The record keeps the token's one-hour lifetime, with rotation: a one-use refresh token gets you a new one. It declines a shorter one, which would disrupt long-open streams unless they could renew the token.
+
+Why it matters: before Sprint 83, any signed-in person could take those actions on someone else's match by sending a participant's ID. A forged completion could award karma, points for giving and getting help.
+
+What it means for you: as a member, nobody can accept, reject or complete your match by sending your ID. The record accepts a known cost: a leaked token stays usable for up to an hour.
+
+Does it still hold? Yes: the record is marked Implemented. It lists two follow-ups. It says cancelling a match still read the ID from the request, with the same flaw, and other server programs needed checking for it. It does not say whether either was done. [ADR-103](ADR-103-authenticated-listings-and-simulation-containment.md), Proposed, would apply this rule to the list of your own communities. It would change nothing here. We found no later record that changes it.
+
+## For builders
+
+> Trimmed in Sprint 149 for readability. Full earlier text: [ADR-064 at f32086f3](https://github.com/ravichavali/karmyq/blob/f32086f356330aef0b47aa94174efcb13e92f227/docs/adr/ADR-064-authorize-from-authenticated-identity.md)
+
+### Context
 
 A mutation's authorization decision must answer "is *this actor* allowed to do
 this?" The actor is whoever the verified JWT says it is — `req.user.userId`,
@@ -39,7 +55,7 @@ Karmyq drifted into trusting the latter in several places:
 These are the same class of mistake: **authorizing from input we received rather
 than from identity we verified.**
 
-## Decision
+### Decision
 
 **Mutation authorization reads the actor's identity from the authenticated JWT
 (`req.user.userId`), never from a client-supplied id.**
@@ -58,7 +74,7 @@ Concretely, for Sprint 83:
   locks the contract: a forged `body.user_id` never grants access, and a missing
   `body.user_id` never blocks a legitimate participant.
 
-### SSE JWT-in-URL log hardening (carry-forward)
+#### SSE JWT-in-URL log hardening (carry-forward)
 
 Because the SSE token rides in the URL as `access_token`, it would land in nginx
 access logs in cleartext. An http-scope `map` rewrites the `access_token` value to
@@ -66,7 +82,7 @@ access logs in cleartext. An http-scope `map` rewrites the `access_token` value 
 a `log_format` that uses the sanitized line. This removes the cleartext-in-logs
 exposure without changing the auth flow.
 
-### Token TTL decision
+#### Token TTL decision
 
 Access tokens are retained at **1 hour** with rotation. This balances stream/UX
 continuity against blast radius. Shortening the TTL is **not** adopted here: a
@@ -74,7 +90,7 @@ shorter TTL degrades long-lived SSE streams unless paired with a refresh-on-SSE
 story, which is out of scope. Documented as a deliberate decision, not an
 oversight.
 
-## Consequences
+### Consequences
 
 **Positive**
 - The match-action IDOR is closed; karma can no longer be awarded via a forged
@@ -89,7 +105,7 @@ oversight.
   `authMiddleware`); there is no "act on behalf of" path via body id (intended).
 - The 1h token TTL remains a known, accepted exposure window for a leaked token.
 
-## Follow-ups
+### Follow-ups
 
 - `DELETE /matches/:id` (cancel) reads `body.user_id` with the same pattern and
   should be migrated to `req.user.userId` in a future pass; it was outside this

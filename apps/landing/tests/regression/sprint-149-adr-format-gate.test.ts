@@ -1,5 +1,5 @@
 /**
- * Sprint 149 — ADR format gate (blocking for ADRs numbered >= 107 and for CONVERTED records).
+ * Sprint 149 — ADR format gate (blocking for every record in docs/adr).
  *
  * Structure is judged by the renderer that publishes the page (react-markdown + remark-gfm, exactly as
  * src/components/docs/MarkdownContent.tsx), run in a child `node` process because Jest's module loader
@@ -10,7 +10,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { renderAll } from '../helpers/render-markdown';
-import { splitAdr } from '../../../../scripts/generate-docs';
+import { buildDocRoutes, splitAdr } from '../../../../scripts/generate-docs';
 
 const LANDING_ROOT = path.resolve(__dirname, '..', '..');
 const REPO_ROOT = path.resolve(LANDING_ROOT, '..', '..');
@@ -18,12 +18,13 @@ const ADR_DIR = path.join(REPO_ROOT, 'docs', 'adr');
 const RENDER_SCRIPT = path.join(LANDING_ROOT, 'scripts', 'render-markdown.mjs');
 const MARKDOWN_CONTENT = path.join(LANDING_ROOT, 'src', 'components', 'docs', 'MarkdownContent.tsx');
 
-// Scope: ADRs numbered >= 107, plus the migration ratchet below. PR B's final batch replaces
-// this list with "every ADR" and deletes it. It is a policy list, not a mirror of live state.
-// Entries are ADR ids such as 'ADR-083'.
-const CONVERTED: string[] = ['ADR-054', 'ADR-063', 'ADR-081', 'ADR-083', 'ADR-082', 'ADR-105', 'ADR-065', 'ADR-075', 'ADR-076', 'ADR-017', 'ADR-018', 'ADR-088'];
+// Scope: every docs/adr/ADR-NNN-slug.md. Sprint 149 PR B converted the last records and retired the CONVERTED
+// migration ratchet, so no record is exempt.
+const ADR_FILE = /^ADR-\d+-.*\.md$/;
 
-const FIRST_ADR_WITH_PLAIN_SECTION = 107;
+// Records numbered below this were written before ADR-107 and trimmed in Sprint 149: they must link their full
+// earlier text by commit.
+const FIRST_UNTRIMMED_ADR = 107;
 const MAX_PLAIN_WORDS = 300;
 const EXPECTED_H2 = ['In plain words', 'For builders'];
 
@@ -55,19 +56,6 @@ function escapeRegExp(s: string): string {
 function adrNumber(file: string): number | null {
   const m = /^ADR-(\d+)-/.exec(file);
   return m ? parseInt(m[1], 10) : null;
-}
-
-function adrId(file: string): string | null {
-  const m = /^(ADR-\d+)-/.exec(file);
-  return m ? m[1] : null;
-}
-
-function inScope(file: string): boolean {
-  const n = adrNumber(file);
-  if (n === null) return false;
-  if (n >= FIRST_ADR_WITH_PLAIN_SECTION) return true;
-  const id = adrId(file);
-  return id !== null && CONVERTED.includes(id);
 }
 
 /**
@@ -142,7 +130,7 @@ function checkAdr(md: string, html: string, file: string, sectionHtml?: string):
   if (buildersLines !== 1) violations.push(`expected exactly one "## For builders" line, found ${buildersLines}`);
 
   const n = adrNumber(file);
-  if (n !== null && n < FIRST_ADR_WITH_PLAIN_SECTION) {
+  if (n !== null && n < FIRST_UNTRIMMED_ADR) {
     const builders = buildersIdx === -1 ? '' : lines.slice(buildersIdx + 1).join('\n');
     const permalink = new RegExp(
       `https://github\\.com/ravichavali/karmyq/blob/[0-9a-f]{40}/docs/adr/${escapeRegExp(file)}(?![\\w.-])`,
@@ -417,13 +405,15 @@ const fixtures: Fixture[] = [
   },
 ];
 
-const realFiles = fs
+const inScopeFiles = fs
   .readdirSync(ADR_DIR)
-  .filter((f) => /^ADR-\d+-.*\.md$/.test(f))
+  .filter((f) => ADR_FILE.test(f))
   .sort();
-const inScopeFiles = realFiles.filter(inScope);
 
 let rendered: RenderMap = {};
+// Each record's markdown as read once in beforeAll, so a record's text checks and its rendered HTML come from the
+// same read.
+const realSources: Record<string, string> = {};
 
 const SECTIONS = ['meta', 'plain', 'builders'] as const;
 
@@ -448,6 +438,7 @@ beforeAll(() => {
   }
   for (const f of inScopeFiles) {
     const md = fs.readFileSync(path.join(ADR_DIR, f), 'utf8');
+    realSources[f] = md;
     map[`real:${f}`] = md;
     addSections(map, `real:${f}`, md);
   }
@@ -491,27 +482,22 @@ describe('ADR format gate: fixtures', () => {
 });
 
 describe('ADR format gate: real records', () => {
-  it('has a non-empty in-scope set (ADR >= 107 or CONVERTED)', () => {
+  it('covers every ADR the site publishes: the in-scope set equals the generator\'s live listing', () => {
+    // The live arbiter: buildDocRoutes().adrs is the publisher's own selection (listAdrFiles in
+    // scripts/generate-docs.ts). A published record whose name escapes the scope pattern (ADR-108.md) fails here, and
+    // toEqual names it. Never compare to a literal. The length check guards an empty docs/adr, where toEqual on two
+    // empty arrays would pass and the loop below would make no cases. Array.from: landing jest compiles to ES5, where
+    // for-of over a Set runs zero times.
+    const published = Array.from(buildDocRoutes().adrs)
+      .map((base) => `${base}.md`)
+      .sort();
     expect(inScopeFiles.length).toBeGreaterThan(0);
-  });
-
-  it('every CONVERTED id names an existing record', () => {
-    for (const id of CONVERTED) {
-      expect(realFiles.some((f) => adrId(f) === id)).toBe(true);
-    }
-  });
-
-  it('reverse scope: every ADR with a "## In plain words" line is in scope (a converted-but-unlisted record would publish unchecked)', () => {
-    const unlisted = realFiles.filter((f) => {
-      const md = fs.readFileSync(path.join(ADR_DIR, f), 'utf8');
-      return md.split('\n').some((line) => line.replace(/\r$/, '') === '## In plain words') && !inScope(f);
-    });
-    expect(unlisted).toEqual([]);
+    expect(inScopeFiles).toEqual(published);
   });
 
   for (const file of inScopeFiles) {
     it(`${file} conforms`, () => {
-      const md = fs.readFileSync(path.join(ADR_DIR, file), 'utf8');
+      const md = realSources[file];
       const sections = sectionHtml(`real:${file}`);
       expect(sections).toEqual(expect.any(String)); // every in-scope record splits
       expect(checkAdr(md, rendered[`real:${file}`], file, sections)).toEqual([]);

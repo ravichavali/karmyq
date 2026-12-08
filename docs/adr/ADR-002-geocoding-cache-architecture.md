@@ -5,11 +5,34 @@
 **Deciders**: Development Team
 **Related**: ADR-001 (Natural Language Location Parsing), DEVELOPMENT_ROADMAP.md Decision Log
 
-## Context
+## In plain words
+
+The record decided how Karmyq would quickly find a place on the map when you type an address into a request. It relies on Nominatim, a public address lookup service. The record says Nominatim is slow, allows one request per second and is unreliable.
+
+So the record's design checks four layers of saved answers, in order:
+
+1. a store in your browser, filled in advance with about 38 common places, such as airports;
+2. a store in your browser of your own past searches;
+3. a shared cache, a store of past answers that all users share. The geocoding service would keep it: a small program on our servers that turns an address into a place on the map;
+4. Nominatim itself, only when no layer has the answer. The answer would then be saved in every layer.
+
+The title says three tiers, or layers; the decision lists four.
+
+Why it matters: the record wants suggestions within a tenth of a second. It targets 90% or more of lookups answered from saved answers, once 100 or more places are stored in advance. The record notes that saved answers do not expire yet.
+
+What it means for you: under this decision, places saved in your browser would appear almost at once, even offline. A first search for a new place would be slower.
+
+Does it still hold? The record is marked Accepted: decided, not marked as in place. [ADR-080](ADR-080-geocoding-cache-policy-boundary.md), Implemented, kept the geocoding service with three jobs. They are the shared cache, limiting in one place how often Karmyq calls Nominatim, and telling Nominatim which app is calling. This record names only the cache. ADR-080 keeps the same order of checks. We found no later record that changes the layers or sets an expiry for saved answers.
+
+## For builders
+
+> Trimmed in Sprint 149 for readability. Full earlier text: [ADR-002 at f32086f3](https://github.com/ravichavali/karmyq/blob/f32086f356330aef0b47aa94174efcb13e92f227/docs/adr/ADR-002-geocoding-cache-architecture.md)
+
+### Context
 
 The application requires geocoding (converting addresses to GPS coordinates) for location-based features like ride requests and event planning. We needed to decide how to handle geocoding efficiently and reliably.
 
-### Requirements
+#### Requirements
 
 - Fast autocomplete response (<100ms for good UX)
 - Minimize external API calls (rate limits and latency)
@@ -17,7 +40,7 @@ The application requires geocoding (converting addresses to GPS coordinates) for
 - Shared cache benefits all users
 - Handle common locations (airports, landmarks) efficiently
 
-### External API Constraints
+#### External API Constraints
 
 - **Nominatim API** (OpenStreetMap):
   - Latency: 500-1000ms per request
@@ -25,11 +48,11 @@ The application requires geocoding (converting addresses to GPS coordinates) for
   - Free but unreliable
   - No caching built-in
 
-## Decision
+### Decision
 
 **We will implement a 4-tier caching architecture** to minimize external API calls and maximize performance.
 
-### Architecture Layers
+#### Architecture Layers
 
 1. **Tier 1: IndexedDB Common Locations** (~5ms, instant)
    - Client-side cache for frequently used locations
@@ -52,7 +75,7 @@ The application requires geocoding (converting addresses to GPS coordinates) for
    - Only used on cache miss
    - Results cached in all tiers for future use
 
-### Cache Flow
+#### Cache Flow
 
 ```
 User types address
@@ -70,9 +93,9 @@ Cache result in all tiers
 Return to user
 ```
 
-## Consequences
+### Consequences
 
-### Positive Consequences
+#### Positive Consequences
 
 - **90%+ cache hit rate** for common locations after seed data
 - **Instant autocomplete** for cached locations (<10ms)
@@ -81,7 +104,7 @@ Return to user
 - **Shared benefit**: Backend cache helps all users
 - **Cost reduction**: Fewer API calls (future pricing consideration)
 
-### Negative Consequences
+#### Negative Consequences
 
 - **Complexity**: 4 layers to maintain and debug
 - **Storage overhead**: IndexedDB + localStorage + PostgreSQL
@@ -89,15 +112,15 @@ Return to user
 - **Initial cold start**: First query slow, subsequent fast
 - **Seed data maintenance**: Need to keep common locations updated
 
-### Neutral Consequences
+#### Neutral Consequences
 
 - **Cache invalidation**: Currently no expiration (simple but may need TTL)
 - **Storage limits**: IndexedDB has limits (~50MB typical) but sufficient
 - **Debugging harder**: Cache misses require checking multiple layers
 
-## Alternatives Considered
+### Alternatives Considered
 
-### Alternative 1: Direct API Calls Only
+#### Alternative 1: Direct API Calls Only
 
 - **Description**: Call Nominatim on every search, no caching
 - **Pros**:
@@ -111,7 +134,7 @@ Return to user
   - No offline support
 - **Why rejected**: Unacceptable UX for autocomplete
 
-### Alternative 2: Backend Cache Only
+#### Alternative 2: Backend Cache Only
 
 - **Description**: Single PostgreSQL cache, no client caching
 - **Pros**:
@@ -125,7 +148,7 @@ Return to user
   - Slower than client cache
 - **Why rejected**: Still too slow for autocomplete UX
 
-### Alternative 3: Google Maps/Mapbox API
+#### Alternative 3: Google Maps/Mapbox API
 
 - **Description**: Use commercial geocoding service
 - **Pros**:
@@ -140,7 +163,7 @@ Return to user
   - Requires payment method
 - **Why rejected**: Cost prohibitive for MVP, can switch later
 
-### Alternative 4: Client-Side Cache Only
+#### Alternative 4: Client-Side Cache Only
 
 - **Description**: IndexedDB + localStorage only, no backend cache
 - **Pros**:
@@ -154,16 +177,16 @@ Return to user
   - Higher rate limit risk
 - **Why rejected**: Misses opportunity for shared cache benefits
 
-## Implementation Notes
+### Implementation Notes
 
-### Files Affected
+#### Files Affected
 
 - `apps/frontend/src/lib/geocodingCache.ts` - IndexedDB common locations
 - `apps/frontend/src/lib/geocoding.ts` - localStorage cache + API client
 - `services/geocoding-service/index.js` - Backend cache service
 - `infrastructure/postgres/init.sql` - geocoding_cache table schema
 
-### Seed Data
+#### Seed Data
 
 Currently 38 locations pre-seeded:
 - Major US airports (SFO, LAX, JFK, ORD, etc.)
@@ -176,13 +199,13 @@ Currently 38 locations pre-seeded:
 - State capitals
 - Major landmarks
 
-### Cache Hit Rate Metrics
+#### Cache Hit Rate Metrics
 
 - **Current**: ~60% (38 seed locations)
 - **Target**: 90%+ (100+ seed locations)
 - **Measurement**: Backend logs show cache hit/miss
 
-### Database Schema
+#### Database Schema
 
 ```sql
 CREATE TABLE geocoding_cache (
@@ -192,7 +215,7 @@ CREATE TABLE geocoding_cache (
 );
 ```
 
-## References
+### References
 
 - Geocoding service: `services/geocoding-service/`
 - Client implementation: `apps/frontend/src/lib/geocoding.ts`

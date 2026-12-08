@@ -5,7 +5,25 @@
 **Sprint**: 120
 **Version**: 11.31.0
 
-## Context
+## In plain words
+
+This record is for contributors who change Karmyq's database structure or development rows.
+
+We decided that the database snapshot, a single file loaded to set up a new database, is generated and never edited by hand. A script builds it from the complete, ordered chain of migrations: files that each change the structure by one step. Structure changes enter only as migrations. Hand-picked development rows live in their own seed file, which the script adds to the snapshot. The snapshot lists every migration it already holds, so a fresh install replays none. An automatic workflow on PostgreSQL 15, our database software, runs the script and checks a second fresh database before publishing. The old check script stays as a guard against drift, the snapshot and migrations falling out of step. It compares the structure before and after replaying migrations, failing on any difference. Its checks for migrations that clash with what already exists also stay.
+
+Why it matters: the hand-kept snapshot had fallen behind the migrations. New installs did not match, and the old check could not see a new migration that applied cleanly.
+
+What it means for you: write a migration, never edit the snapshot. Then you may need to run the workflow and commit its snapshot so new installs match again. Reviewers check the generated changes as well as your migration.
+
+Does it still hold? The record is marked Implemented, and no later record changes this process.
+- [ADR-093](ADR-093-federation-schema-reserved.md) (Implemented) kept some unused tables partly because the snapshot is generated. It changes nothing here.
+- [ADR-099](ADR-099-inventories-and-directed-requests.md) (Implemented) keeps its list of known skills in both its migration and the seed file. A test keeps the two copies matching, and a check covers fresh installs. It leaves this process unchanged.
+
+## For builders
+
+> Trimmed in Sprint 149 for readability. Full earlier text: [ADR-087 at f32086f3](https://github.com/ravichavali/karmyq/blob/f32086f356330aef0b47aa94174efcb13e92f227/docs/adr/ADR-087-one-seed-path-init-sql-regeneration.md)
+
+### Context
 
 Karmyq currently has two ways to construct a database: load
 `infrastructure/postgres/init.sql`, or apply the ordered migration chain. The snapshot has been
@@ -21,7 +39,7 @@ source. Finally, a generated snapshot of the completed schema must tell `apply-m
 the migrations represented by the snapshot are already applied; otherwise a fresh installation
 immediately replays the chain against its own generated result.
 
-## Decision
+### Decision
 
 **`infrastructure/postgres/init.sql` is a generated product of the complete ordered migration
 chain, not an independently maintained schema.**
@@ -42,9 +60,9 @@ chain, not an independently maintained schema.**
   compares normalized schema-only dumps from before and after migration replay and fails on any
   difference. Existing collision checks and sentinels remain defense in depth.
 
-## Consequences
+### Consequences
 
-### Positive
+#### Positive
 
 - Local Docker, CI, and new environments begin from the same schema produced by the migration
   chain.
@@ -53,7 +71,7 @@ chain, not an independently maintained schema.**
 - Curated development data remains explicit and independently reviewable.
 - Fresh installs do not replay migrations already represented by the snapshot.
 
-### Negative / trade-offs
+#### Negative / trade-offs
 
 - Updating the migration chain may require running the regeneration workflow and committing its
   artifact before fresh-install parity is restored.
@@ -63,7 +81,7 @@ chain, not an independently maintained schema.**
 - Dump normalization is part of the determinism contract and must be maintained across PostgreSQL
   tooling changes.
 
-## Alternatives considered
+### Alternatives considered
 
 - **Continue hand-editing `init.sql` alongside migrations** — rejected because two authored schema
   sources inevitably drift and have already done so.

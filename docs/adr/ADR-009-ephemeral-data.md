@@ -5,15 +5,37 @@
 **Deciders**: Development Team
 **Related**: docs/MULTI_TENANT_GUIDE.md, services/cleanup-service
 
-## Context
+## In plain words
+
+The record, marked Accepted, decided that Karmyq would delete old data on a schedule. The cleanup service, the program that removes old data, would run at 2 every morning and delete data past its time limit. Each community could set its own limits.
+
+The record's default limits:
+- 60 days for help requests and offers of help.
+- 90 days for completed matches (a helper paired with a request) and chat messages.
+- 30 days for notifications and user sessions (records of sign-ins).
+
+A request would be marked expired 60 days after it was posted, a step that can be undone. At 90 days it would be deleted for good.
+
+Why it matters: the record says this keeps storage from growing without end, protects privacy and keeps the database fast. Its stated costs: no long-term history or study of old patterns, and no easy undo after a final delete.
+
+What it means for you: as a member, your old requests, offers and messages would be deleted automatically. The record says a community must export anything it wants to keep before deletion.
+
+Does it still hold? Partly. The record is Accepted: decided, not marked in place. One later record changed part of it:
+- [ADR-069](ADR-069-data-retention-and-forgetting.md), Implemented, says that before it, the words of past requests and their messages were kept forever. By default, it erases the words of a completed request and its messages 180 days after completion. A community can set its own limit. Any message that step misses is erased after the platform-wide window, 180 days by default. A request that expired and was never matched is deleted after 30 days. The match and karma, points for giving and getting help, stay. It says nothing about offers, notifications or sessions.
+
+## For builders
+
+> Trimmed in Sprint 149 for readability. Full earlier text: [ADR-009 at f32086f3](https://github.com/ravichavali/karmyq/blob/f32086f356330aef0b47aa94174efcb13e92f227/docs/adr/ADR-009-ephemeral-data.md)
+
+### Context
 
 Mutual aid data has a natural lifecycle. Old requests, expired offers, and ancient messages lose relevance over time. We needed to decide how to handle data retention.
 
-## Decision
+### Decision
 
 **Data fades like memory** - Configurable TTL with automatic cleanup.
 
-### Implementation
+#### Implementation
 
 **Cleanup Service (Port 3008):**
 - Runs daily at 2 AM
@@ -32,13 +54,10 @@ Mutual aid data has a natural lifecycle. Old requests, expired offers, and ancie
 }
 ```
 
-**Database Flags:**
-```sql
-ALTER TABLE requests.help_requests ADD COLUMN expired BOOLEAN DEFAULT FALSE;
-ALTER TABLE requests.help_requests ADD COLUMN expires_at TIMESTAMP;
-```
+**Database Flags:** `requests.help_requests` gets `expired BOOLEAN DEFAULT FALSE` and `expires_at TIMESTAMP`
+(added by `infrastructure/postgres/migrations/001_ephemeral_data_and_decay.sql`).
 
-### Cleanup Logic
+#### Cleanup Logic
 
 ```sql
 -- Mark as expired (reversible)
@@ -53,9 +72,9 @@ WHERE expired = TRUE
   AND created_at < NOW() - INTERVAL '90 days';
 ```
 
-## Consequences
+### Consequences
 
-### Positive
+#### Positive
 
 - **Storage Savings**: Database doesn't grow unbounded
 - **Privacy-Friendly**: Old data automatically removed
@@ -63,28 +82,28 @@ WHERE expired = TRUE
 - **Realistic**: Matches how human memory works
 - **Configurable**: Communities control their own retention
 
-### Negative
+#### Negative
 
 - **Data Loss**: No long-term history
 - **Analytics Limited**: Can't analyze old patterns
 - **Accidental Deletion**: No easy undo after hard delete
 - **Export Required**: Communities must export before deletion
 
-## Alternatives Considered
+### Alternatives Considered
 
-### Alternative 1: Keep Everything Forever
+#### Alternative 1: Keep Everything Forever
 
 - **Why rejected**: Storage costs, privacy concerns, GDPR compliance
 
-### Alternative 2: Archive to S3
+#### Alternative 2: Archive to S3
 
 - **Why rejected**: Adds complexity, most communities don't need archives
 
-### Alternative 3: Manual Deletion Only
+#### Alternative 3: Manual Deletion Only
 
 - **Why rejected**: Requires active community management, defaults to hoarding
 
-## References
+### References
 
 - Cleanup service: `services/cleanup-service/`
 - Multi-tenant guide: `docs/MULTI_TENANT_GUIDE.md`

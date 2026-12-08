@@ -4,7 +4,21 @@
 **Date:** 2026-06-11
 **Sprint:** 94
 
-## Context
+## In plain words
+
+The record decided what an error reply from our application programming interface (API) looks like. It has a success flag set to false, a human-readable message and a plain-text error code. It may also carry optional details and the usual timestamp and request ID. The error field must never hold an object. The record says this stops a page from crashing when it shows the error field directly. The web app had already been guarded against that in Sprint 93. The record says Sprint 94 changed the shared helper functions to send the new shape. It says the same of the shared middleware, which is shared code that runs before a route.
+
+The record does not claim that every route that writes its own reply, in every service, sends the new shape. It says those routes were not checked and changed one by one in Sprint 94. It lists known gaps: some of those routes leave out the error code, and the cleanup service has its own object-shaped replies. Mobile error-read tolerance is put off. The record says the web app reads both shapes during a compatibility window.
+
+What it means for you: the record asks contributors to use the shared helpers. It also asks them to move routes that write their own replies over when they touch them.
+
+Does it still hold? The record is marked Accepted: decided, not marked as in place. It supersedes the error part of [ADR-006](ADR-006-standardized-api-response.md), which still sets the success shape. We found no later record that swept the direct routes or changed this boundary. [ADR-076](ADR-076-founding-circle-intake.md) and [ADR-082](ADR-082-reputation-disclosure-boundary.md) use it. ADR-095, ADR-098 and ADR-103 list it as related. We found that none of them changes it.
+
+## For builders
+
+> Trimmed in Sprint 149 for readability. Full earlier text: [ADR-074 at f32086f3](https://github.com/ravichavali/karmyq/blob/f32086f356330aef0b47aa94174efcb13e92f227/docs/adr/ADR-074-canonical-error-response-contract.md)
+
+### Context
 
 Karmyq's root API contract specifies errors as a string code plus a human-readable message:
 
@@ -34,7 +48,7 @@ Sprint 93 exposed the practical failure mode: when a client rendered `data.error
 received an object child and threw React #31. Sprint 93 defended the web read side with a tolerant
 error display helper; Sprint 94 fixes the emit side at the shared source.
 
-## Decision
+### Decision
 
 The canonical HTTP API error envelope is:
 
@@ -63,7 +77,7 @@ Sprint 94 updates:
 - Web client comments and tests so legacy object envelopes remain tolerated, but are not described
   as the ongoing contract.
 
-## Migration Boundary
+### Migration Boundary
 
 This ADR does **not** claim that every direct route literal in every service now emits a fully
 canonical envelope. Direct route literals are not swept in Sprint 94. Known drift remains:
@@ -79,7 +93,7 @@ After Sprint 94, the enforced boundary is: shared helpers and shared middleware 
 shape. Direct service routes should migrate opportunistically when touched or in a later route-sweep
 sprint.
 
-## Consequences
+### Consequences
 
 - New shared-helper errors match the root API contract and cannot put an object in `data.error`.
 - Existing web clients can still display old object-shaped responses during the compatibility
@@ -88,7 +102,7 @@ sprint.
 - ADR-006's older object-shaped example is superseded for errors by this ADR.
 - Services with direct response literals remain a documented cleanup surface.
 
-## Alternatives Considered
+### Alternatives Considered
 
 - **Keep the object envelope and update the root contract.** Rejected because most route literals
   and the global `CLAUDE.md` contract already use the string-code shape.
@@ -97,7 +111,7 @@ sprint.
 - **Client-only tolerance.** Rejected as a workaround. Sprint 93 already did the client defense; the
   shared emitter needed to be fixed forward.
 
-## Related
+### Related
 
 - ADR-006: Standardized API Response Format
 - ADR-049: Error Visibility — `error_type` Discriminator and `X-Request-Id` Convention

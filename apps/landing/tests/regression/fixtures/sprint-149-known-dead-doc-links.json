@@ -88,18 +88,6 @@
     "target": "https://github.com/ravichavali/karmyq/blob/master/docs/adr/ADR-001-postgresql-schemas.md"
   },
   {
-    "source": "docs/adr/ADR-066-unified-feed-model.md",
-    "target": "https://github.com/ravichavali/karmyq/blob/master/docs/adr/ADR-031-feed-scoring.md"
-  },
-  {
-    "source": "docs/adr/ADR-085-invited-arrival-and-edge-lifecycle.md",
-    "target": "https://github.com/ravichavali/karmyq/blob/master/docs/adr/ADR-070-trust-edge-decay.md"
-  },
-  {
-    "source": "docs/adr/ADR-098-trusted-proxy-and-rate-limit-keys.md",
-    "target": "https://github.com/ravichavali/karmyq/blob/master/docs/adr/ADR-074-api-response-contract.md"
-  },
-  {
     "source": "services/request-service/CONTEXT.md",
     "target": "https://github.com/ravichavali/karmyq/blob/master/docs/architecture/ARCHITECTURE.md"
   },

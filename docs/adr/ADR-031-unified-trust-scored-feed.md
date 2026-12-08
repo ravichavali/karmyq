@@ -12,13 +12,37 @@
 > query time, and the feed no longer exposes the composite score or its components. Ranking uses six
 > non-reputation signals; the outward signal is the server-sorted order (a non-reversible rank).
 
+## In plain words
+
+One feed would rank requests by four signals. They are skill match, trust distance (steps along a path, a chain of people), fit with community-chosen request types, and urgency. Feed items would show the requester's karma (points for giving and getting help) and trust score (a person's score in one community). A finished match would earn karma in up to 3 shared communities. We would build [ADR-022](ADR-022-multi-tier-feed-architecture.md)'s three reach circles (your communities, people linked beyond them, the platform).
+
+Why: the record says the feed ignored trust and community settings.
+
+What it means for you: community admins would weight each signal (how much it counts).
+
+Does it still hold? Partly. The record is Accepted and marks three of four build steps done, two backend-only.
+
+- [ADR-048](ADR-048-feed-ranking-v2.md), Implemented: seven signals at first, new default weights.
+- [ADR-082](ADR-082-reputation-disclosure-boundary.md), Implemented, amended it: the requester's trust score no longer ranks requests, leaving six. No composite score (combined ranking number) or parts are returned; exact karma and trust show only to their owner.
+- [ADR-035](ADR-035-karma-allocation-trust-score-strategy.md), Implemented: one fixed karma pool, 15 by default, shared across communities; [ADR-096](ADR-096-canonical-completed-match-standing-projection.md), Accepted: still up to three.
+- [ADR-053](ADR-053-feed-design-philosophy.md), Accepted: ranking would apply only within one priority band, after admin-matched or offered-on requests, with an admin boost.
+- [ADR-046](ADR-046-trust-model-evolution.md), Implemented: starting trust for requesters with no path (this record: 10 or 20 out of 100).
+- [ADR-018](ADR-018-community-splitting-mechanics.md), Accepted, updated 2026-03-04: marks built community links that can add requests at a reduced score.
+- [ADR-034](ADR-034-multi-layer-trust-computation.md), Implemented: paths via exchanges (to 4 steps), then a shared community (1 or 2), then invitations (to 3). [ADR-085](ADR-085-invited-arrival-and-edge-lifecycle.md), Implemented: exchange paths now use current connections between active members.
+- [ADR-066](ADR-066-unified-feed-model.md), Implemented: one urgency scale. [ADR-071](ADR-071-service-consolidation-feed-service.md), Implemented: removed the separate feed program.
+- [ADR-102](ADR-102-live-membership-authorization.md) and [ADR-105](ADR-105-platform-admin-role.md), Implemented: who sets the weights is unchanged.
+
+## For builders
+
+> Trimmed in Sprint 149 for readability. Full earlier text: [ADR-031 at f32086f3](https://github.com/ravichavali/karmyq/blob/f32086f356330aef0b47aa94174efcb13e92f227/docs/adr/ADR-031-unified-trust-scored-feed.md)
+
 ---
 
-## Context
+### Context
 
 Karmyq v9.0 shipped a polymorphic request system, curated feed with match scoring, community configuration, and trust path computation. These subsystems work individually but are **not connected** — the feed doesn't consider trust distance, community configs don't influence scoring, and karma is awarded in a single community even when requests span multiple communities.
 
-### Gap Analysis: Vision vs. Implementation
+#### Gap Analysis: Vision vs. Implementation
 
 | System | What's Built | What's Missing |
 |--------|-------------|----------------|
@@ -31,7 +55,7 @@ Karmyq v9.0 shipped a polymorphic request system, curated feed with match scorin
 | **Multi-Tier Feed** | ADR-022 accepted | **Zero implementation** — no `visibility_scope`, no tier filtering |
 | **Feed Service** | Social activity feed (milestones, stories, health) | Separate from curated request feed; no integration point |
 
-### The Core Problem
+#### The Core Problem
 
 A user joins Karmyq, joins a community, adds their skills, and sees a curated feed. But:
 
@@ -45,9 +69,9 @@ These are not independent features — they form a single coherent system that t
 
 ---
 
-## Decision
+### Decision
 
-### 1. End-to-End User Journey
+#### 1. End-to-End User Journey
 
 The system should support this progression:
 
@@ -73,7 +97,7 @@ Join community → Set skills →     See curated     → Offer help →
 
 Each step is enabled by connecting existing subsystems that currently operate in isolation.
 
-### 2. Community Specialization → Feed Scoring
+#### 2. Community Specialization → Feed Scoring
 
 Community configs (ADR-030) define values that MUST influence how requests are scored in the curated feed.
 
@@ -147,7 +171,7 @@ function scoreCommunityRelevance(
 2. Pass config to a new `scoreCommunityRelevance()` function
 3. Combine with existing skill match score
 
-### 3. Trust Distance as Feed Ranking Signal
+#### 3. Trust Distance as Feed Ranking Signal
 
 Trust paths computed by social-graph-service should directly influence feed ranking.
 
@@ -174,7 +198,7 @@ Response: { distances: { [user_id: string]: { degrees: number, path: string[], s
 
 This avoids N+1 API calls for N feed items.
 
-### 4. Trust & Karma Visibility on Feed Items
+#### 4. Trust & Karma Visibility on Feed Items
 
 Currently trust badges (`TrustPathBadge.tsx`) only show on user profiles. They need to appear on every request and offer in the feed.
 
@@ -214,7 +238,7 @@ Currently trust badges (`TrustPathBadge.tsx`) only show on user profiles. They n
 - Frontend `FeedItem.tsx` renders `TrustPathBadge` (already imported)
 - Frontend adds karma display component (new, simple)
 
-### 5. Cross-Community Karma (Shared Community Model)
+#### 5. Cross-Community Karma (Shared Community Model)
 
 **Current behavior**: A single request links to multiple communities via the `requests.request_communities` junction table. When a match completes, karma is awarded in only ONE community (and the query was broken — `help_requests` has no `community_id` column).
 
@@ -260,7 +284,7 @@ for (const community_id of sharedCommunities) {
 }
 ```
 
-### 6. Skills Enhancement: Community Skill Demand
+#### 6. Skills Enhancement: Community Skill Demand
 
 The current skill system works (auth.user_skills → ServiceMatcher at 50% weight). Enhancement: communities can signal which skills they need most.
 
@@ -292,7 +316,7 @@ function applySkillDemandBonus(
 
 This is additive to the existing skill match score, not a replacement.
 
-### 7. Three-Tier Visibility (ADR-022 Implementation Path)
+#### 7. Three-Tier Visibility (ADR-022 Implementation Path)
 
 ADR-022 defines three tiers: community, trust network, platform. This ADR does NOT change that design but defines the implementation sequence.
 
@@ -305,38 +329,25 @@ ADR-022 defines three tiers: community, trust network, platform. This ADR does N
 
 ---
 
-## Phased Implementation
+### Phased Implementation
 
-### Phase 1: Cross-Community Karma
+#### Phase 1: Cross-Community Karma
 
 **Goal**: Fix karma distribution for `post_to_all_communities` requests. Use community config karma splits.
 
 **Key insight**: The schema already supports multi-community requests via `requests.request_communities` junction table (ONE request → N communities). No duplicate cleanup needed.
 
-**Files**:
-| File | Change |
-|------|--------|
-| `services/reputation-service/src/services/karmaService.ts` | Find shared communities via junction table, loop karma award with per-community config splits, cap at 3 communities |
-| `services/reputation-service/src/events/subscriber.ts` | No change (already receives match_completed) |
+**Change**: Find shared communities via the junction table, loop the karma award with per-community config splits, cap at 3 communities. The `match_completed` subscriber needs no change.
 
 **Verification**: Complete a match on a cross-community request. Check `reputation.karma_records` — should have entries in all shared communities with community-specific karma amounts.
 
-### Phase 2: Community Config → Feed Scoring ✅ IMPLEMENTED
+#### Phase 2: Community Config → Feed Scoring ✅ IMPLEMENTED
 
 **Goal**: Community specialization affects which requests rank higher. Feed scoring weights are community-configurable.
 
 **Status**: Complete. Curated feed now uses `calculateFeedScore()` with community-configurable weights. Default weights: skill=0.40, trust=0.25, community_relevance=0.20, urgency=0.15.
 
-**Files Changed**:
-| File | Change |
-|------|--------|
-| `infrastructure/postgres/migrations/013_feed_scoring_weights.sql` | Migration: adds `feed_weight_*` columns to `community_configs` with sum-to-1.0 constraint |
-| `infrastructure/postgres/init.sql` | Added feed weight columns + constraint + updated seed templates |
-| `packages/shared/src/matching/types.ts` | Added `FeedScoringWeights`, `FeedScoreInput`, `FeedScoreResult` interfaces |
-| `packages/shared/src/matching/utils.ts` | Added `calculateFeedScore()`, `scoreUrgency()`, `scoreCommunityRelevance()`, `DEFAULT_FEED_WEIGHTS` |
-| `services/request-service/src/routes/requests.ts` | Curated feed fetches community configs, calculates weighted `feedScore` per request |
-| `services/community-service/src/services/config-validator.ts` | Added feed weight validation (0-1 range, sum-to-1.0 check) |
-| `services/community-service/src/routes/config.ts` | GET/PUT config endpoints now include feed weight columns |
+**Change**: Migration `infrastructure/postgres/migrations/013_feed_scoring_weights.sql` adds `feed_weight_*` columns to `community_configs` with a sum-to-1.0 constraint. The curated feed fetches community configs and calculates a weighted `feedScore` per request. Config validation checks the 0-1 range and the sum-to-1.0. The GET/PUT config endpoints include the feed weight columns.
 
 **Scoring Formula**:
 ```
@@ -349,11 +360,9 @@ Where `W_*` come from `communities.community_configs`. Trust distance uses neutr
 - Neighborhood Cautious: skill=0.30, trust=0.35, relevance=0.20, urgency=0.15 (trust-building focus)
 - Experimental Reciprocal: skill=0.35, trust=0.20, relevance=0.30, urgency=0.15 (community-focused)
 
-**Tests**: 19 unit tests (shared/matching), 8 regression tests (config-validator), all passing.
-
 **Verification**: Create two communities — one with `enabled_request_types: ['service']` and `feed_weight_skill_match: 0.60`, one generic with defaults. Post a service request. The specialized community should rank it higher. Adjust weights via config UI and verify scoring changes.
 
-### Phase 3: Trust Distance in Feed + Trust/Karma Display ✅ IMPLEMENTED (Backend)
+#### Phase 3: Trust Distance in Feed + Trust/Karma Display ✅ IMPLEMENTED (Backend)
 
 **Goal**: Feed ranking considers trust, and users see trust/karma on every feed item.
 
@@ -368,12 +377,7 @@ Where `W_*` come from `communities.community_configs`. Trust distance uses neutr
 - 4 degrees: 25
 - null/unconnected: 10
 
-**Files Changed**:
-| File | Change |
-|------|--------|
-| `packages/shared/src/matching/utils.ts` | Added `scoreTrustDistance(degrees)` function |
-| `services/request-service/src/routes/requests.ts` | Batch trust distance query + batch karma/trust query, real trust distance in scoring, `trustDegrees`, `requesterKarma`, `requesterTrustScore` in response |
-| `packages/shared/src/matching/__tests__/feedScoring.test.ts` | 8 new tests for `scoreTrustDistance` + integration test |
+**Change**: A `scoreTrustDistance(degrees)` function converts degrees to scores. The curated feed runs a batch trust distance query and a batch karma/trust query, uses the real trust distance in scoring, and returns `trustDegrees`, `requesterKarma` and `requesterTrustScore`.
 
 **New Response Fields on Each Feed Item**:
 ```json
@@ -387,13 +391,11 @@ Where `W_*` come from `communities.community_configs`. Trust distance uses neutr
 }
 ```
 
-**Tests**: 27 unit tests (shared/matching), all passing. 72 total shared package tests, 65 request-service tests.
-
 **Frontend TODO** (separate task): Create `KarmaBadge` component, render `TrustPathBadge` + karma on `FeedItem.tsx` and `OfferItem.tsx`.
 
 **Verification**: Browse curated feed. Each item should include trust degree, karma, and trust score in the API response. Items from closer connections should rank higher (all else equal).
 
-### Phase 4: Multi-Tier Visibility (ADR-022) ✅ IMPLEMENTED (Backend)
+#### Phase 4: Multi-Tier Visibility (ADR-022) ✅ IMPLEMENTED (Backend)
 
 **Goal**: Requests can be scoped to community, trust network, or platform.
 
@@ -410,16 +412,7 @@ Where `W_*` come from `communities.community_configs`. Trust distance uses neutr
 3. Else if request scope is `platform` + user has platform enabled → `platform`
 4. Else → filtered out
 
-**Files Changed**:
-| File | Change |
-|------|--------|
-| `infrastructure/postgres/migrations/014_multi_tier_visibility.sql` | Migration: adds `visibility_scope` enum + columns to `help_requests`, `auth.user_feed_preferences` table, `default_request_scope` on `communities.communities` |
-| `infrastructure/postgres/init.sql` | Added `visibility_scope_enum`, `visibility_scope`/`visibility_max_degrees` columns on `help_requests`, `user_feed_preferences` table, `default_request_scope` on `communities`, visibility index |
-| `packages/shared/src/matching/types.ts` | Added `VisibilityScope`, `UserFeedPreferences`, `TierResolutionInput` types |
-| `packages/shared/src/matching/utils.ts` | Added `resolveSourceTier()`, `DEFAULT_FEED_PREFERENCES`, `VALID_VISIBILITY_SCOPES` |
-| `services/request-service/src/routes/requests.ts` | Request creation stores `visibility_scope`/`visibility_max_degrees`, curated feed does multi-tier query + tier-based filtering/sorting, response includes `sourceTier` and tier counts |
-| `services/auth-service/src/routes/preferences.ts` | Added `GET /preferences/feed` and `PUT /preferences/feed` endpoints for feed visibility preferences |
-| `packages/shared/src/matching/__tests__/feedScoring.test.ts` | 14 new tests for `resolveSourceTier` + constants |
+**Change**: Migration `infrastructure/postgres/migrations/014_multi_tier_visibility.sql` adds a `visibility_scope` enum and columns to `help_requests`, the `auth.user_feed_preferences` table, and `default_request_scope` on `communities.communities`. Request creation stores `visibility_scope`/`visibility_max_degrees`; the curated feed does the multi-tier query with tier-based filtering and sorting, and its response includes `sourceTier` and tier counts.
 
 **New API Response Fields on Curated Feed**:
 ```json
@@ -440,17 +433,15 @@ Where `W_*` come from `communities.community_configs`. Trust distance uses neutr
 - `GET /preferences/feed` — Read user's feed visibility preferences
 - `PUT /preferences/feed` — Update feed preferences (trust_network toggle, max_degrees, platform opt-in)
 
-**Tests**: 86 shared package tests (14 new for tier resolution), 148 request-service tests, 51 community-service tests — all passing.
-
 **Frontend TODO** (separate task): Visibility scope selector on CreateRequest form, feed preferences panel on profile/settings page, tier badges on feed items.
 
 **Verification**: Create request with `visibility_scope: 'trust_network'`. Verify it appears for users within N degrees but not for unconnected users. Create platform-scoped request, verify it appears for opt-in users.
 
 ---
 
-## Consequences
+### Consequences
 
-### Positive
+#### Positive
 
 - **Cohesive experience**: Trust, karma, skills, and community config stop being isolated features and form a unified system
 - **Community sovereignty** (ADR-030 fulfilled): Community configs actually influence scoring — communities can specialize and see results
@@ -459,14 +450,14 @@ Where `W_*` come from `communities.community_configs`. Trust distance uses neutr
 - **Duplicate request cleanup**: Cross-community requests no longer leave orphaned open copies
 - **Gradual rollout**: Phases 1-3 deliver most of the value within existing architecture; Phase 4 is a bigger lift but optional for MVP
 
-### Negative
+#### Negative
 
 - **Feed latency**: Adding trust distance lookups and community config fetches increases curated feed response time. Batch APIs and caching mitigate this.
 - **Scoring complexity**: Four-factor scoring with community-configurable weights is harder to debug than single-factor. Need scoring breakdown (including weights used) in API response. Normalization safety net prevents misconfigured weights from breaking scoring.
 - **Cross-community karma edge cases**: What if users are in 10 shared communities? Karma awarded in all 10 may feel excessive. May need a cap (e.g., max 3 communities per match).
 - **Community config dependency**: Feed now depends on community-service for configs. If community-service is down, feed scoring degrades (should fall back to neutral scoring).
 
-### Neutral
+#### Neutral
 
 - **Superseded in Sprint 91 by ADR-071**: the remaining live feed read endpoints moved into request-service under `/requests/feed/*`; the old feed-service on port 3007 was removed.
 - **Existing tests unaffected**: Current unit/regression tests don't test cross-service scoring. New integration tests needed for the connected behavior.
@@ -474,27 +465,27 @@ Where `W_*` come from `communities.community_configs`. Trust distance uses neutr
 
 ---
 
-## Alternatives Considered
+### Alternatives Considered
 
-### Alternative 1: Build Everything in Feed Service
+#### Alternative 1: Build Everything in Feed Service
 
 Move curated request feed from request-service to a separate feed service, making that service the single orchestrator.
 
 **Why rejected**: The curated feed is deeply integrated with request-service's database (request types, matching logic, type-specific schemas). Moving it would create tight coupling between service boundaries.
 
-### Alternative 2: Karma in ALL Communities (Not Just Shared)
+#### Alternative 2: Karma in ALL Communities (Not Just Shared)
 
 Award karma in every community the request was posted to, even if the helper isn't a member.
 
 **Why rejected**: Creates phantom karma — a helper gets reputation in communities they've never participated in. Violates the principle that community karma reflects community-witnessed interactions.
 
-### Alternative 3: Skip Community Config Integration, Go Straight to Multi-Tier
+#### Alternative 3: Skip Community Config Integration, Go Straight to Multi-Tier
 
 Implement ADR-022's three-tier feed without wiring community configs into scoring.
 
 **Why rejected**: Multi-tier visibility without community specialization means communities lose sovereignty. The tiers would expand reach but not quality. Community configs are the mechanism that makes wider reach safe — a service-focused community's high trust requirements protect quality when requests go to trust network tier.
 
-### Alternative 4: Real-Time Trust Scoring via WebSocket
+#### Alternative 4: Real-Time Trust Scoring via WebSocket
 
 Push trust score updates to feed items in real-time as trust paths change.
 
@@ -502,9 +493,9 @@ Push trust score updates to feed items in real-time as trust paths change.
 
 ---
 
-## Implementation Notes
+### Implementation Notes
 
-### Scoring Formula Detail
+#### Scoring Formula Detail
 
 ```typescript
 // Platform defaults — used when community has no config
@@ -583,7 +574,7 @@ function trustDegreesToScore(degrees: number | null): number {
 }
 ```
 
-### Config Templates with Feed Weights
+#### Config Templates with Feed Weights
 
 ADR-030 templates should include preset weight profiles:
 
@@ -611,7 +602,7 @@ const CONFIG_TEMPLATES = {
 };
 ```
 
-### Batch Trust Distance API
+#### Batch Trust Distance API
 
 ```typescript
 // New endpoint in social-graph-service
@@ -633,7 +624,7 @@ router.post('/trust-distances/batch', async (req, res) => {
 });
 ```
 
-### Cross-Community Karma Cap
+#### Cross-Community Karma Cap
 
 To prevent excessive karma from users in many shared communities:
 
@@ -649,7 +640,7 @@ const cappedCommunities = sharedCommunities
 
 ---
 
-## References
+### References
 
 - [ADR-011: Reputation Decay System](ADR-011-reputation-decay.md) — 6-month half-life karma decay
 - [ADR-019: Referral Chain Trust](ADR-019-referral-chain-trust.md) — Trust path mechanics

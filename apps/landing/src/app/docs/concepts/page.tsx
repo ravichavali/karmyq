@@ -18,7 +18,7 @@ export default function ConceptsPage() {
     <div>
       <h1 className="heading-2 mb-2">Concepts & Decisions</h1>
       <p className="body-large mb-8">
-        These are our decision records. Each one explains a choice we made and why. We are rewriting them so each opens in plain words anyone can follow. On a rewritten record, the full technical record is one click away, at the bottom of the page.
+        These are our decision records. Each one explains a choice we made and why. Every record opens in plain words anyone can follow. The full technical record is one click away, at the bottom of each page.
       </p>
 
       {/* Status summary */}

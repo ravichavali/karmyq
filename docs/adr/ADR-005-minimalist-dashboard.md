@@ -5,11 +5,25 @@
 **Deciders**: Development Team, User Feedback
 **Related**: DEVELOPMENT_ROADMAP.md Decision Log (Session 8e414c6e)
 
-## Context
+## In plain words
+
+The record chose a minimalist, action-focused dashboard. It calls the dashboard the main entry point after login. The main area would hold requests that match your skills, a quick box to post a request, and your own active requests. Two sidebars would sit beside them, minimized by default. One would hold your karma and trust scores. The other would hold community health and milestones. Karma means points for giving and getting help. A trust score is a person's score inside one community. [ADR-037](ADR-037-multi-signal-trust-score.md), written later, describes it. Detailed karma, member lists, skills management, leaderboards, notifications and messages would move to their own pages.
+
+Why it matters: the record says the earlier crowded dashboard overloaded people, suited phones badly and loaded slowly. It accepted the costs: less discovery, hidden stats and more clicking. It rejected a dashboard showing everything, one members customize, a feed-first one and one listing every open request.
+
+What it means for you: the record asks designers to start from small screens and put helping others first.
+
+Does it still hold? The record is marked Accepted: decided, not marked as in place. [ADR-008](ADR-008-three-column-dashboard.md), a three-column layout dated the same day, records that this record replaced it. Four later records are marked Implemented, and none cites it. [ADR-066](ADR-066-unified-feed-model.md), dated 2026-06-03, put one feed on Dashboard Home. It holds requests you can fill and decisions you owe, and the decisions rise to the top. [ADR-079](ADR-079-visual-design-system-v2.md), dated 2026-06-17, says Dashboard Home was redesigned and the standalone requests feed page redirects there. [ADR-081](ADR-081-belonging-graph-system.md) says the dashboard keeps the belonging graph as a compact card, which this record does not list. [ADR-082](ADR-082-reputation-disclosure-boundary.md) shows exact reputation numbers only to their owner, and community totals only with five or more members. We found no other later record that changes it.
+
+## For builders
+
+> Trimmed in Sprint 149 for readability. Full earlier text: [ADR-005 at f32086f3](https://github.com/ravichavali/karmyq/blob/f32086f356330aef0b47aa94174efcb13e92f227/docs/adr/ADR-005-minimalist-dashboard.md)
+
+### Context
 
 The dashboard is the main entry point after login. We needed to decide what information and actions to show on the dashboard to create an effective, engaging user experience.
 
-### Initial Approach
+#### Initial Approach
 
 Early prototypes showed extensive information:
 - All karma/reputation stats
@@ -19,7 +33,7 @@ Early prototypes showed extensive information:
 - Activity feed
 - Multiple CTAs
 
-### Problem
+#### Problem
 
 - **Information overload**: Too much on one screen
 - **Mobile unfriendly**: Cramped on small screens
@@ -27,11 +41,11 @@ Early prototypes showed extensive information:
 - **Cognitive load**: Hard to decide what to look at
 - **Performance**: Slow to load all data
 
-## Decision
+### Decision
 
 **We will adopt a minimalist, action-focused dashboard** that emphasizes helping others over self-promotion.
 
-### Core Principles
+#### Core Principles
 
 1. **Mobile-first**: Design for smallest screen, scale up
 2. **Action-oriented**: Focus on what users can DO, not stats
@@ -39,7 +53,7 @@ Early prototypes showed extensive information:
 4. **Progressive disclosure**: Info available when needed, not always visible
 5. **Clean design**: Whitespace, clear hierarchy, limited colors
 
-### Dashboard Layout
+#### Dashboard Layout
 
 **Main Content**:
 - **Matched Requests** - Help requests matching user's skills (primary focus)
@@ -60,9 +74,9 @@ Early prototypes showed extensive information:
 
 These moved to dedicated pages (Profile, Communities, Notifications).
 
-## Consequences
+### Consequences
 
-### Positive Consequences
+#### Positive Consequences
 
 - **Clarity**: Users know exactly what to do (help others or ask for help)
 - **Mobile-friendly**: Works great on phones
@@ -72,22 +86,22 @@ These moved to dedicated pages (Profile, Communities, Notifications).
 - **Scalable**: Works for users in 1 community or 20
 - **Focus on value**: Helping others is front and center
 
-### Negative Consequences
+#### Negative Consequences
 
 - **Less discovery**: Users might not know about features in other pages
 - **Stats hidden**: Power users who want to see karma have to click
 - **More navigation**: Need to go to profile for detailed info
 - **Initial confusion**: Some users expect "dashboard" to show everything
 
-### Neutral Consequences
+#### Neutral Consequences
 
 - **Design consistency**: Other pages follow same minimal approach
 - **Information architecture**: Clear separation of concerns across pages
 - **Onboarding important**: Need to teach users where things are
 
-## Alternatives Considered
+### Alternatives Considered
 
-### Alternative 1: Expansive Dashboard
+#### Alternative 1: Expansive Dashboard
 
 - **Description**: Show all info on dashboard (karma, communities, skills, feed, etc.)
 - **Pros**:
@@ -101,7 +115,7 @@ These moved to dedicated pages (Profile, Communities, Notifications).
   - Unclear what to do first
 - **Why rejected**: Too overwhelming, especially on mobile
 
-### Alternative 2: Customizable Dashboard
+#### Alternative 2: Customizable Dashboard
 
 - **Description**: Let users choose what widgets to show
 - **Pros**:
@@ -115,7 +129,7 @@ These moved to dedicated pages (Profile, Communities, Notifications).
   - More maintenance
 - **Why rejected**: Over-engineering for MVP
 
-### Alternative 3: Feed-First Dashboard
+#### Alternative 3: Feed-First Dashboard
 
 - **Description**: Make activity feed the primary focus (like Facebook)
 - **Pros**:
@@ -128,7 +142,7 @@ These moved to dedicated pages (Profile, Communities, Notifications).
   - Feed can be empty for small communities
 - **Why rejected**: Doesn't align with "mutual aid" focus
 
-### Alternative 4: Request-First Dashboard
+#### Alternative 4: Request-First Dashboard
 
 - **Description**: Show ALL open requests in all communities
 - **Pros**:
@@ -140,22 +154,16 @@ These moved to dedicated pages (Profile, Communities, Notifications).
   - Signal-to-noise ratio poor
 - **Why rejected**: Matched requests (filtered by skills) are better
 
-## Implementation Notes
+### Implementation Notes
 
-### Files Affected
+#### Files Affected
 
-- `apps/frontend/src/pages/dashboard.tsx` - Main dashboard component
-- `apps/frontend/src/components/LeftSidebar.tsx` - Karma sidebar
-- `apps/frontend/src/components/RightSidebar.tsx` - Community health sidebar
-- `apps/frontend/src/pages/profile.tsx` - Detailed stats moved here
+The record lists the main dashboard component (`apps/frontend/src/pages/dashboard.tsx`), the karma sidebar (`LeftSidebar.tsx`), the community health sidebar (`RightSidebar.tsx`) and the profile page (`apps/frontend/src/pages/profile.tsx`), where the detailed stats moved. The sidebar components are in `apps/frontend/src/components/`.
 
-### Dashboard Sections
+#### Dashboard Sections
 
 **1. Matched Requests** (Primary Focus):
-```typescript
-// Shows requests matching user's skills
-const matchedRequests = await requestService.getMatchedRequests(userId, limit);
-```
+Shows requests matching the user's skills.
 
 **2. Quick Create**:
 - Natural language textarea
@@ -168,30 +176,30 @@ const matchedRequests = await requestService.getMatchedRequests(userId, limit);
 - Status indicators (open, matched, completed)
 - Quick actions (edit, cancel)
 
-### Mobile Layout
+#### Mobile Layout
 
 - Single column on mobile (<768px)
 - Sidebars become tabs or collapse completely
 - Touch-friendly buttons (44x44px minimum)
 - Bottom navigation for primary actions
 
-### User Feedback
+#### User Feedback
 
 Previous session user feedback:
 > "Preferred compact design, not overwhelming"
 
 User validated minimalist approach during development.
 
-## Future Considerations
+### Future Considerations
 
-### Personalization
+#### Personalization
 
 Could add simple preferences without full customization:
 - Show/hide sidebars by default
 - Sort matched requests by urgency vs distance
 - Filter by request type
 
-### Smart Matching
+#### Smart Matching
 
 Improve "Matched Requests" algorithm:
 - Distance-based ranking
@@ -199,14 +207,14 @@ Improve "Matched Requests" algorithm:
 - Past interaction history
 - Trust path strength
 
-### Gamification (Careful)
+#### Gamification (Careful)
 
 Subtle gamification without becoming stats-focused:
 - Streak badges (helped X days in row)
 - First-time helper celebration
 - Keep it supportive, not competitive
 
-## References
+### References
 
 - Dashboard implementation: `apps/frontend/src/pages/dashboard.tsx`
 - Previous decision: DEVELOPMENT_ROADMAP.md Decision Log (Session 8e414c6e)

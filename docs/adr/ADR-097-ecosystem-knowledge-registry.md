@@ -6,7 +6,31 @@
 **Supersedes:** none
 **Related:** [ADR-059](ADR-059-dependency-security-gate.md), [ADR-060](ADR-060-code-scanning-gate.md), [ADR-061](ADR-061-supply-chain-and-secrets-hardening.md), [ADR-090](ADR-090-container-runtime-floor.md), [ADR-094](ADR-094-generalized-exemption-registries.md)
 
-## Context
+## In plain words
+
+This record is for contributors who learn a lasting, practical fact about working on Karmyq and want the next person to have it.
+
+We decided to keep such facts in the project's files, as gotcha entries: short notes about a trap in the work, with their evidence. The automatic checks fail when an entry stops being true. Seven rules apply:
+
+1. Each entry is a pair of files: its details and its explanation. A lone half is rejected.
+2. Each entry carries exactly one of a machine check or a review date. Renewing one needs fresh evidence, and allows at most 400 days from the last review.
+3. Checks come in four fixed kinds, and none runs a command from an entry. The project is public and takes changes from forks, copies anyone can make, so a command could run a stranger's code.
+4. Checking never uses the network, and a test enforces it.
+5. A check that cannot read its target fails, never skips.
+6. An entry names the files it covers, which every copy of the project must contain. Looking up entries also works for files not yet created.
+7. A screen checks entries for credentials, such as passwords and keys, before each commit (a saved change). Checking only after publishing would be too late.
+
+Why it matters: these facts lived in the private memory of one maintainer's coding agent. That memory does not travel with a copy of the project, between its two development machines, or to a fork. Notes nobody checks become confidently wrong.
+
+What it means for you: when you learn such a fact, add an entry. Before changing files, look up which entries apply to them.
+
+Does it still hold? The record is marked Implemented, and no later record changes it.
+
+## For builders
+
+> Trimmed in Sprint 149 for readability. Full earlier text: [ADR-097 at f32086f3](https://github.com/ravichavali/karmyq/blob/f32086f356330aef0b47aa94174efcb13e92f227/docs/adr/ADR-097-ecosystem-knowledge-registry.md)
+
+### Context
 
 Code in this repository has a mechanism for staying true: it evolves through commits, it is
 reviewed, and tests fail when it rots. Operational knowledge has none. Facts like "git hooks
@@ -26,12 +50,12 @@ sends them somewhere specific and incorrect. The repository has already paid for
 superseded instruction ("grep-verify `nav.json` after every edit") was copied into a design spec
 long after the underlying file had become generated output.
 
-## Decision
+### Decision
 
 Introduce `docs/gotchas/`, a git-tracked registry of durable, repo-scoped operational facts, with
 a validator that fails the build when an entry stops being true.
 
-### 1. Storage: JSON sidecars, one pair per entry
+#### 1. Storage: JSON sidecars, one pair per entry
 
 Each entry is `<slug>.json` (metadata) plus `<slug>.md` (prose and evidence). An orphan of either
 kind is rejected.
@@ -43,7 +67,7 @@ repository's parallel-development model. JSON parses with `JSON.parse`. **The fo
 what keeps this work dependency-independent**, able to proceed concurrently with the ADR-059
 exemption work rather than queueing behind it.
 
-### 2. Every entry carries exactly one of a machine check or a review date
+#### 2. Every entry carries exactly one of a machine check or a review date
 
 - `verify` — a declarative check the build evaluates.
 - `expires` — an ISO review date, for facts a machine cannot check.
@@ -62,7 +86,7 @@ draft tried to encode "an entry renewed N times should become a machine check". 
 *mechanizable* is not information the schema can express, and a validator asserting it would either
 block correct entries or be trivially satisfiable.
 
-### 3. Verification is declarative only — four fixed check types
+#### 3. Verification is declarative only — four fixed check types
 
 `path_exists`, `file_matches`, `file_not_matches`, `json_equals`. The validator **never executes a
 string from an entry file.**
@@ -104,7 +128,7 @@ that way deliberately — a check that claimed more than it establishes is the f
 repository keeps rediscovering. Fixtures assert both that it rejects the exponential shapes and that
 it still accepts every pattern the seed entries use.
 
-### 4. The validator is hermetic — no network I/O, directly or transitively
+#### 4. The validator is hermetic — no network I/O, directly or transitively
 
 Asserted by the gate as an **allowlist over the actual require set**, not a blocklist of known-bad
 module names. A blocklist must be extended for every spelling it does not yet know —
@@ -120,13 +144,13 @@ could not distinguish "no advisories" from "no answer" and blocked every pull re
 knowledge registry that reached the network would fail for the same reason, at the same times —
 precisely when a contributor least wants an unrelated gate blocking them.
 
-### 5. Fail closed
+#### 5. Fail closed
 
 An unreadable or absent `verify` target is a failure, never a skip. This mirrors ADR-060's refusal
 to treat an API error as "nothing found". A check that silently passes when it cannot evaluate is
 worse than no check, because it reports safety it did not establish.
 
-### 6. Scope names git-tracked paths
+#### 6. Scope names git-tracked paths
 
 `scope` anchors an entry to the paths it applies to, and every anchor must appear in `git ls-files`.
 An earlier draft scoped an entry to `.husky/`, which exists on a developer machine but is
@@ -137,7 +161,7 @@ Scope validation and scope discovery take deliberately different inputs: validat
 tracked paths, while discovery matches paths *about to change*, including files that do not exist
 yet. The moment before creating a file is exactly when its rule is most useful.
 
-### 7. Credential screening happens at pre-commit, not only in CI
+#### 7. Credential screening happens at pre-commit, not only in CI
 
 A CI rejection arrives after the content is already on a public remote, where deleting it does not
 remove it from git history. The screen reads staged **blobs from the index** rather than the working
@@ -146,7 +170,7 @@ otherwise bypass it while the commit still carried the secret. The regression ga
 check as defence in depth, since git hooks in this repository have a documented history of being
 inert.
 
-## Consequences
+### Consequences
 
 **Positive**
 
@@ -169,7 +193,7 @@ inert.
 - Opportunistic promotion of existing expiring entries, and an audit of the ~81 private memories
   for shareable content, are ongoing practice rather than tasks of this ADR.
 
-## Implementation
+### Implementation
 
 - `scripts/gotcha-registry.js` — dependency-free CommonJS validator; pure functions, no I/O beyond
   reading the files under test.

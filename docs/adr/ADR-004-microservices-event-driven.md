@@ -5,11 +5,25 @@
 **Deciders**: Development Team
 **Related**: docs/architecture/ARCHITECTURE.md, docs/architecture/DATA_FLOWS.md
 
-## Context
+## In plain words
+
+The record decided to build Karmyq as separate services, programs on our servers that each own one job. When it was written, it listed nine: sign-in, communities, requests, reputation, notifications, messaging, a feed, cleanup and location caching. Services answer people's requests directly over ordinary web calls. Work that can wait, such as notifications and karma, goes through a queue. A queue is a waiting line of jobs that other services pick up. The record says this lets each service be deployed and scaled alone, and one crash does not bring down the others.
+
+It accepted the costs: more services to run and watch, harder tracing across services, and answers that become consistent a little later. It rejected one big application, services calling each other with no queue, a dedicated message broker, and serverless functions.
+
+What it means for you: members see no change from this record alone. The record asks contributors to give each service its own domain, and to pass follow-up work, such as sending a notification, as events.
+
+Does it still hold? The record is marked Accepted: decided, not marked as in place. Later records, all marked Implemented, changed parts of it, and none of their decision texts cites it. [ADR-071](ADR-071-service-consolidation-feed-service.md), dated 2026-06-07, removed the feed service and serves the feed from the request service. Before the queue change, [ADR-099](ADR-099-inventories-and-directed-requests.md) (2026-10-01) and [ADR-100](ADR-100-skill-visibility-and-endorsements.md) (2026-10-12) moved completed-exchange and endorsement events onto their own queues. [ADR-101](ADR-101-per-consumer-event-queues.md), dated 2026-10-15, replaced the one shared queue with one queue for each service that handles events. The service list and ports below are the record's own, as of 2025-12-29. We found no other later record that changes it.
+
+## For builders
+
+> Trimmed in Sprint 149 for readability. Full earlier text: [ADR-004 at f32086f3](https://github.com/ravichavali/karmyq/blob/f32086f356330aef0b47aa94174efcb13e92f227/docs/adr/ADR-004-microservices-event-driven.md)
+
+### Context
 
 Karmyq requires multiple services handling different concerns (authentication, communities, requests, reputation, notifications, messaging, feed, etc.). We needed to decide how these services should communicate and be organized.
 
-### Requirements
+#### Requirements
 
 - **Separation of concerns**: Each service owns its domain
 - **Independent deployment**: Deploy services separately
@@ -18,11 +32,11 @@ Karmyq requires multiple services handling different concerns (authentication, c
 - **Reliability**: System should handle partial failures gracefully
 - **Scalability**: Scale services independently based on load
 
-## Decision
+### Decision
 
 **We will use a microservices architecture with event-driven communication via Redis/Bull queues**, combined with direct REST APIs for synchronous operations.
 
-### Architecture
+#### Architecture
 
 **9 Backend Services**:
 1. **Auth Service** (3001) - User authentication, sessions
@@ -35,7 +49,7 @@ Karmyq requires multiple services handling different concerns (authentication, c
 8. **Cleanup Service** (3008) - Ephemeral data cleanup
 9. **Geocoding Service** (3009) - Location caching
 
-### Communication Patterns
+#### Communication Patterns
 
 **Synchronous (REST API)**:
 - Client → Service: Direct HTTP calls
@@ -46,7 +60,7 @@ Karmyq requires multiple services handling different concerns (authentication, c
 - Queue: `karmyq-events` (Bull/Redis)
 - Used for: Notifications, karma awarding, feed updates
 
-### Event Flow Example
+#### Event Flow Example
 
 ```
 User creates request
@@ -69,9 +83,9 @@ Reputation Service:
   - Updates trust scores
 ```
 
-## Consequences
+### Consequences
 
-### Positive Consequences
+#### Positive Consequences
 
 - **Independent scaling**: Scale notification service separately from requests
 - **Service isolation**: One service crash doesn't bring down others
@@ -81,7 +95,7 @@ Reputation Service:
 - **Async benefits**: Non-blocking operations improve perceived performance
 - **Reliability**: Queue persistence survives service restarts
 
-### Negative Consequences
+#### Negative Consequences
 
 - **Operational complexity**: 9 services to monitor, deploy, debug
 - **Distributed tracing**: Harder to debug cross-service flows
@@ -90,90 +104,49 @@ Reputation Service:
 - **Docker dependencies**: Requires container orchestration
 - **Local development**: Need to run multiple services
 
-### Neutral Consequences
+#### Neutral Consequences
 
 - **Service discovery**: Currently using Docker networking (localhost:300X)
 - **No service mesh**: Simple architecture doesn't need Istio/Linkerd yet
 - **Database sharing**: All services share PostgreSQL (different schemas)
 
-## Alternatives Considered
+### Alternatives Considered
 
-### Alternative 1: Monolithic Application
+#### Alternative 1: Monolithic Application
 
 - **Description**: Single Node.js application handling all features
-- **Pros**:
-  - Simplest to develop
-  - Easiest to debug
-  - Single deployment
-  - No network overhead
-  - Better performance
-- **Cons**:
-  - Tight coupling
-  - Scale everything together
-  - Large codebase hard to navigate
-  - Technology lock-in
-  - Harder to maintain long-term
+- **Pros**: Simplest to develop; easiest to debug; single deployment; no network overhead; better performance
+- **Cons**: Tight coupling; scale everything together; large codebase hard to navigate; technology lock-in; harder to maintain long-term
 - **Why rejected**: Doesn't scale with team or features
 
-### Alternative 2: Microservices with Direct HTTP Calls
+#### Alternative 2: Microservices with Direct HTTP Calls
 
 - **Description**: Services call each other directly via HTTP (no queue)
-- **Pros**:
-  - Simpler than events
-  - Immediate consistency
-  - Easier to debug
-- **Cons**:
-  - Tight coupling (service A depends on service B being up)
-  - Cascading failures
-  - Slower (blocking calls)
-  - Harder to scale independently
+- **Pros**: Simpler than events; immediate consistency; easier to debug
+- **Cons**: Tight coupling (service A depends on service B being up); cascading failures; slower (blocking calls); harder to scale independently
 - **Why rejected**: Too fragile, doesn't handle failures well
 
-### Alternative 3: Message Broker (RabbitMQ/Kafka)
+#### Alternative 3: Message Broker (RabbitMQ/Kafka)
 
 - **Description**: Use dedicated message broker instead of Redis queues
-- **Pros**:
-  - Better message guarantees
-  - More features (routing, topics)
-  - Battle-tested at scale
-- **Cons**:
-  - Additional infrastructure
-  - More complex setup
-  - Overkill for current scale
-  - Redis already used for caching
+- **Pros**: Better message guarantees; more features (routing, topics); battle-tested at scale
+- **Cons**: Additional infrastructure; more complex setup; overkill for current scale; Redis already used for caching
 - **Why rejected**: Redis + Bull sufficient for current needs
 
-### Alternative 4: Serverless Functions
+#### Alternative 4: Serverless Functions
 
 - **Description**: Deploy each service as AWS Lambda or similar
-- **Pros**:
-  - Auto-scaling
-  - Pay per use
-  - No server management
-- **Cons**:
-  - Vendor lock-in
-  - Cold start latency
-  - More expensive at steady load
-  - Harder local development
-  - WebSocket support limited
+- **Pros**: Auto-scaling; pay per use; no server management
+- **Cons**: Vendor lock-in; cold start latency; more expensive at steady load; harder local development; WebSocket support limited
 - **Why rejected**: Want to maintain deployment flexibility
 
-## Implementation Notes
+### Implementation Notes
 
-### Files Affected
+#### Files Affected
 
-All services in `services/` directory:
-- `services/auth-service/`
-- `services/community-service/`
-- `services/request-service/`
-- `services/reputation-service/`
-- `services/notification-service/`
-- `services/messaging-service/`
-- `services/feed-service/`
-- `services/cleanup-service/`
-- `services/geocoding-service/`
+One directory per service under `services/`, one for each service listed above. Docker Compose for all services: `infrastructure/docker/docker-compose.yml`.
 
-### Shared Code
+#### Shared Code
 
 Common utilities in `packages/shared/`:
 - `packages/shared/src/middleware/` - Auth, logging, error handling
@@ -181,7 +154,7 @@ Common utilities in `packages/shared/`:
 - `packages/shared/src/schemas/` - Zod validation schemas
 - `packages/shared/src/utils/` - Helper functions
 
-### Event Publisher Pattern
+#### Event Publisher Pattern
 
 ```typescript
 import { publishEvent } from '@karmyq/shared/utils/events';
@@ -195,7 +168,7 @@ await publishEvent('request_created', {
 });
 ```
 
-### Event Listener Pattern
+#### Event Listener Pattern
 
 ```typescript
 import { EventSubscriber } from '@karmyq/shared/utils/events';
@@ -210,7 +183,7 @@ subscriber.on('request_created', async (data) => {
 subscriber.start();
 ```
 
-### Service Port Allocation
+#### Service Port Allocation
 
 - **3000**: Frontend (Next.js)
 - **3001-3009**: Backend microservices
@@ -222,21 +195,7 @@ subscriber.start();
 - **8081**: Redis Commander
 - **9090**: Prometheus
 
-### Docker Compose
-
-All services defined in `infrastructure/docker/docker-compose.yml`:
-```yaml
-services:
-  auth-service:
-    build: ../../services/auth-service
-    ports:
-      - "3001:3001"
-    depends_on:
-      - postgres
-      - redis
-```
-
-## Event Types
+### Event Types
 
 Current events published/consumed:
 
@@ -248,16 +207,16 @@ Current events published/consumed:
 - `notification_sent` - Notification delivered
 - `message_sent` - Chat message sent
 
-## Future Considerations
+### Future Considerations
 
-### Service Mesh
+#### Service Mesh
 
 If we grow to 20+ services, consider service mesh:
 - Istio or Linkerd for traffic management
 - Automatic mTLS between services
 - Advanced routing and load balancing
 
-### API Gateway
+#### API Gateway
 
 Currently frontend calls services directly. Could add:
 - Kong or Express Gateway
@@ -265,7 +224,7 @@ Currently frontend calls services directly. Could add:
 - Rate limiting
 - Authentication at gateway
 
-### Database Per Service
+#### Database Per Service
 
 Currently all services share PostgreSQL (different schemas). Could migrate to:
 - Separate database per service
@@ -273,7 +232,7 @@ Currently all services share PostgreSQL (different schemas). Could migrate to:
 - Independent scaling
 - More operational overhead
 
-## References
+### References
 
 - Architecture diagram: `docs/architecture/ARCHITECTURE.md`
 - Data flows: `docs/architecture/DATA_FLOWS.md`

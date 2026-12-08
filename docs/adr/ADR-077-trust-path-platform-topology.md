@@ -4,7 +4,21 @@
 **Date**: 2026-06-14
 **Sprint**: 98 (Trust Truth Audit)
 
-## Context
+## In plain words
+
+We decided that a chain of people who have helped each other counts wherever the help happened. Say you and a neighbor are linked through two friends. When the record was written, that link was built from completed exchanges across the whole platform, not from one community. We could not do it any other way. A request can belong to several communities at once, so a finished exchange cannot be pinned to just one.
+
+What can differ by community is the score and karma. The record says those two numbers are measured in one community's context, and every answer states whether it used one community or the whole platform. Screens label paths the same way. A missing community setting now falls back to the whole platform, and a garbled one gets a clear error instead of a crash.
+
+What it means for you: a connection you earned in one community shows up wherever someone looks at the path between you. It stops counting once it fades away and is cleaned up, or either of you leaves that community. Another community's connection, or another chain of people, can still link you. Whether you can see a request is a separate decision, and a path never opens a request you could not otherwise see.
+
+Does it still hold? Yes, with two changes. The record is marked Implemented. [ADR-082](ADR-082-reputation-disclosure-boundary.md), dated later, made exact reputation numbers visible only to their owner. So the score and karma here are no longer shown for other people. [ADR-085](ADR-085-invited-arrival-and-edge-lifecycle.md), also later, builds paths from current connections between active members, not from every completed exchange. So a past exchange alone no longer guarantees a path. Paths still cross the whole platform. [ADR-084](ADR-084-context-bound-connection-visibility.md), accepted but not yet marked in place, also keeps paths platform-wide.
+
+## For builders
+
+> Trimmed in Sprint 149 for readability. Full earlier text: [ADR-077 at f32086f3](https://github.com/ravichavali/karmyq/blob/f32086f356330aef0b47aa94174efcb13e92f227/docs/adr/ADR-077-trust-path-platform-topology.md)
+
+### Context
 
 Karmyq shows relationship "trust paths" on many surfaces (feed request cards, provider
 pages, trust cards, dibs prompts). The Sprint 98 trust-truth audit asked a question the code
@@ -24,7 +38,7 @@ Two facts forced the answer:
    (no `currentCommunityId` in the JWT) and no `X-Community-ID` header, this threw
    `invalid input syntax for type uuid: "platform"` → HTTP 500 before any path semantics ran.
 
-## Decision
+### Decision
 
 **Trust-path topology is platform-wide. Trust strength (score) and karma are community-scoped.**
 
@@ -46,7 +60,7 @@ Two facts forced the answer:
   platform-wide completed-help topology. Request visibility remains a separate request-service
   authorization decision; a platform-wide path never makes an otherwise unreachable request visible.
 
-## Consequences
+### Consequences
 
 - No path request can 500 from a missing/garbage community context.
 - The same (A, B) pair yields the same exchange topology under any community context; only the
@@ -57,7 +71,7 @@ Two facts forced the answer:
 - The reciprocal lens may label active community affiliations around either participant, but it does
   not reinterpret the platform path as belonging to one community or use community labels as edges.
 
-## Alternatives considered
+### Alternatives considered
 
 - **Community-scoped exchange topology** (the spec's "preferred"): rejected — impossible without
   a schema change (matches are many-to-many with communities), and it would erase legitimate
