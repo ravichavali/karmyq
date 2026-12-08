@@ -121,6 +121,8 @@ Columns:
 | ADR-064 | 673 → 980 | 287 | none missing | R10: pending | 0b93c5bf, a7ab82de |
 | ADR-098 | 2173 → 2466 | 293 | none missing | R10: pending | 0b93c5bf, a7ab82de |
 | ADR-059 | 6982 → 7051 | 296 | none missing | R10: pending | 50f2a5b9, a6a9d7d2, a08085f3 |
+| ADR-060 | 2629 → 2916 | 287 | none missing | R10: pending | c490bea1 |
+| ADR-061 | 1046 → 1359 | 294 | none missing | R10: pending | c490bea1 |
 
 Notes:
 
@@ -1202,3 +1204,77 @@ Notes:
   line at 26 words (`ADR-059:22`), left as the controller's exact text. Amendment (a08085f3, `task-8d-fix1b-edits.json`):
   "including web app images this record put on Node 20." became "replacing the web app's Node 20 from this record."
   (keeps "we build", drops the undefined "images"; 25 words), so gate 293, wc 296, readability clean.
+- PR B Task 8 (B4b), group 8e: ADR-060 (Implemented; written for anyone: members see no change; anyone who changes
+  Karmyq's code or the outside packages it installs is blocked by an open critical or high alert). 2629 → 2916 words.
+  Cut: the `---` between the metadata and the first heading (as ADR-059), and §2's dismissal command block
+  (`gh api -X PATCH …/alerts/{n}` with its three `dismissed_reason` values, a how-to; the three reasons stay in the
+  table's Disposition column, `ADR-060:62-73`). The sentence before that block is kept word for word; only its closing
+  colon became a period (`:75`). Nothing else cut (rule 39): Context with both starting problems and the suite
+  upgrade (386 open critical/high against a 15-alert baseline, plus 14 medium, and why, `:29-38`); §1's setting, API
+  call and asynchronous rescan, its fenced block verbatim (`# verify` and `# => …` stay at `:51,53`, inside the fence,
+  not demoted); §2's table with every class and justification, and "Fixed ≠ dismissed"; §3's YAML whole, with the
+  three design decisions (fail-open on missing analysis only, severity filtered in `jq`, scope critical + high with
+  mediums tracked, matching ADR-059); §4's three bullets; §5; §6 whole (the PR #194 two-query table, the
+  head-refs-only rule, the fix to both queries, push events unchanged, fail-open revisited with both halves); §6b with
+  its timing table and the default-setup blockquote; §6c whole (ignored `sha`, the demonstration, the long-lived
+  branch consequence and fix, API errors exit 1, fork PRs, test coverage, "Locked by test"); all three alternatives;
+  every consequence (350 fixed-host request-forgery false positives and their mitigation; the fail-open window;
+  "unfalsifiable" and ~46 sprints); Related. No UI or operator-facing behavior cut (rule 42): every pass, warn and
+  fail path of the gate stays. Headings demoted only; cited sections resolve as `#### 6.`, `#### 6b.`, `#### 6c.`
+  (`:129,146,166`; cited at `ADR-091:139` and the Sprint 122 archive handoff `:35,1059,1090`). Plain words define
+  code scanning and an alert (brief's terms), the deeper settings (more kinds of problems, more sources of untrusted
+  input, `:38,198`), the gate (ADR-059's term), a pull request and outside packages. They state: real problems fixed,
+  other alerts dismissed with a written reason ("other", not "false alarms", because §2 also dismisses as won't fix
+  and used in tests, `:58-73`; rule 16); the gate fails on any open critical or high alert (`:117`); every alert's
+  deadline, one week if high or critical, two weeks otherwise, as in ADR-059 (`:121-122`, `ADR-059:66-70`); the
+  record's quote "with nothing blocking a merge" (`:29`); no skipping from your machine, an exception is a dismissal
+  of that one alert (`:127`). The corrections have no Status line, so the paragraph is attributed (rule 20): "the
+  first dated 2026-08-05" (only §6's heading carries the date, `:129`); never blocked a pull request (`:131`); looked
+  where none are published (`:131,140`); "Under the corrections" it looks in the right place (`:142`), waits for every
+  kind of scan (§6b, `:158-160`) of the change's exact version (§6c, `:172`) and fails on lookup errors (`:176`);
+  the fail-open pass with a warning and the record's "timing gap" reason (`:115,144`). Named: ADR-091 (Implemented,
+  2026-08-05) "drew a rule from this gate's failure", in its own plain words' terms ("a check is trusted only after a
+  saved test shows it failing on a planted mistake", `ADR-091:16`; source `:58,64,86,130`); it changes nothing here.
+  Closing "we found no later record that changes it" precedes the ADR-091 line, which says it changes nothing (rule
+  17). Checked, not named: ADR-097 (`:149`, its fail-closed rule mirrors this record's refusal; a use) and ADR-059
+  (earlier, Sprint 75; its 2026-08-10 amendment cites this gate's pull-request defect, `ADR-059:226-227`; its
+  exemptions cover the dependency audit only; its Sprint 125 amendment keeps the SLA, `:267`). Subject search
+  (`CodeQL`, `code scanning`, `code-scanning`, `dismiss`, `SARIF`, `fail-open`, `fail open`, `security-extended`,
+  `Security tab`, `direct push`, `direct-push`, `branch protection`, `required check`, `required status`,
+  `security-events`, `build-images`, `log-injection`, `log injection`, `request-forgery`, `Socket`, `unfalsifiable`,
+  `seeded`) found only unrelated uses elsewhere (ADR-021 and ADR-071 feed "dismiss", ADR-096's own "fail-open",
+  WebSocket and seed-data hits). Gate 288, wc 287; readability clean. Status Implemented agrees with
+  `docs/adr/README.md:120`.
+- PR B Task 8 (B4b), group 8e: ADR-061 (Implemented; written for anyone: members see no change; contributors install
+  the git hooks themselves; whoever reviews package updates reviews each one). 1046 → 1359 words. Cut: only the `---`
+  between the metadata and the first heading (as ADR-059). Nothing else cut: every numbered decision §1 to §7 with its
+  behavior and reason (the git-hook trade-off, `hooks:install`, the doc list and the clean-build check, `:38-46`; the
+  last workflow moved to `npm ci`, `:50`; both advisory checks and their non-blocking status, `:54,58-60`; Dependabot's
+  groups, weekly schedule and "deliberately NO auto-merge" with its reason, `:64`; the 2026-09-30 amendment in full,
+  `:66-74`; the pinned actions list and reason, `:78-84`; both sub-toggles and the status note, `:88-93`), every
+  alternative, every consequence, the Backlog exactly as numbered (starts at item 4; cited as "items 4–5" in
+  `docs/superpowers/specs/2026-05-31-sprint-79-trust-graph-viz-polish-design.md:30`), Related. No UI or
+  operator-facing behavior cut (rule 42). Headings demoted only; §5 resolves as `#### 5.` (`:62`; cited at
+  `docs/GITHUB_ACTIONS_SETUP.md:171`). Plain words define outside packages (ADR-059's term), an install script
+  (brief's term), the saved package list (lockfile), the package store's signatures and a wider list of known flaws
+  (§3, §4), Dependabot (a tool that proposes updates), ready-made steps from other publishers (third-party actions)
+  and secret scanning, and gates (ADR-059's term). They state the six decisions (§3 and §4 share one line) without a
+  count the record does not make ("these safeguards"); the record says both added checks "only report until switched
+  to block" (rule 46, `:54,58,116`); "the record calls automatic merging itself a way in" (rule 43, `:64`); the
+  sub-toggles "did not stick when tried, the record says" (they were tried via the API; the record leaves the
+  settings page or an org move as the follow-up, `:88-93,117`); why, attributed: the gates in ADR-059 and ADR-060 miss
+  a harmful or hijacked package running code on a developer's machine or in our checks, and the record names worms
+  spreading through install scripts and installs that skip the saved list (`:30`). Hooks wording matches ADR-029's
+  plain words (`ADR-029:20`) and ADR-104's "git hooks, scripts git runs for you". The 2026-09-30 amendment has no
+  Status line, so it is attributed (rule 20): Dependabot "now proposes only security fixes", and "It says" upgrades
+  without an advisory happen on purpose when a feature needs them (`:66-72`). ADR-059 and ADR-060 are earlier or
+  same-day siblings (both 2026-05-30), named for context, not as later records. Closing "We found no later record that
+  changes it" (rule 17: nothing named after it). Checked, not named: ADR-090 (`:114`, relies on `ignore-scripts=true`
+  as a mitigation; `:27,39`, a Dependabot version-update PR before the amendment) and ADR-097 (`:96`, cites the risk
+  class this record closes), uses that change nothing; ADR-059's 2026-10-01 amendment (`:299`, Dependabot security
+  updates open a PR, consistent with the amendment); ADR-092 (`:121,124`, Dependabot commit counts); ADR-104 (`:48`,
+  installed hooks unchanged); ADR-029 (earlier, 2026-01-31). Subject search (`ignore-scripts`, `npm ci`,
+  `audit signatures`, `OSV`, `Dependabot`, `pinned`, `secret scanning`, `secret-scanning`, `hooks:install`,
+  `lifecycle script`, `install script`, `postinstall`, `push protection`, `auto-merge`, `provenance`, `commit SHA`,
+  `SHA-pin`, `hookspath`, `install-hooks`, `git hooks`, `pre-push hook`, `deterministic`, `secret`) found nothing
+  else that changes it. Gate 288, wc 294; readability clean. Status Implemented agrees with `docs/adr/README.md:121`.
