@@ -20,8 +20,10 @@ in `6312e318`, dispositions in the ledger; Codex approved that fix at `3c14aaf4`
 done on the branch (records `b22dda33`), so all 105 records are converted (`CONVERTED` = 104, plus ADR-107). Its
 non-author (Codex) review, which also approved the ADR-091 fix `f4c092d9`, is answered: no Critical or Important;
 4 Minors fixed in `f9da9c25`, dispositions in the ledger. Task 9 is done on the branch: the format gate covers every
-ADR, with `CONVERTED` retired (`e4dd521e`), and ADR-107 is Implemented (`e6b748cd`). **Task 10 (the SDLC gates on
-the full branch diff) is next, in a fresh Claude chat.**
+ADR, with `CONVERTED` retired (`e4dd521e`), and ADR-107 is Implemented (`e6b748cd`). Task 10 (the SDLC gates on the
+full branch diff) is done: `npm test` exit 0, `/simplify` fixes in `5db53669`, `/code-review medium` (no Important)
+fixes in `49c1a71d`, `/security-review` no findings, process-reviewer once. Every finding and disposition is in the
+ledger's Task 10 note. **Task 11 (pre-commit-check, push, open the PR, stop) is next, in a fresh Claude chat.**
 
 > The handoff carries **state between sessions**. It is branch-local, so it can reserve nothing; see
 > `.claude/handoff/README.md` → *Parallel development rules* for how contended resources are allocated.
@@ -45,15 +47,13 @@ ADRs plus ADR-107 (13 of 105) and shipped the tooling; PR B converts the other 9
    non-author agent before the next starts.
 5. Checkpoint after every task: commit and update this handoff's task status (task, state, SHA, evidence).
 
-**Next step**: **Task 10 of the plan, in a fresh Claude chat** (the prompt is at the end of this file): testing,
-`/simplify`, `/code-review medium`, `/security-review` and process-reviewer, all on the full branch diff against
-`f32086f3`. Its `/code-review` covers three things no reviewer has seen yet:
-- the ADR-024 sentence in `f9da9c25`, which departs from Codex's exact text to stay under 25 words (ledger, B4b Codex
-  note, M1);
-- the ruling on "service" left undefined in ADR-015, 023, 049 and 064 (ledger, B4b Codex note, M3);
-- Task 9's rulings T9-1 to T9-3 (ledger, the Task 9 note).
+**Next step**: **Task 11 of the plan, in a fresh Claude chat** (the prompt is at the end of this file):
+`/pre-commit-check`, reconcile this handoff, push with hooks (the first push of the branch past `72cb523a`), open the
+PR, and stop. The PR body carries every Task 10 finding and its disposition (ledger, the Task 10 note). The Task 10
+fixes (`5db53669`, `49c1a71d`) have had no non-author review yet: the PR's independent review (the `deploy` skill)
+covers them.
 
-**Live state (2026-12-08, after Task 9):** `origin/master` is still `f32086f3`; the branch is local and unpushed past
+**Live state (2026-12-08, after Task 10):** `origin/master` is still `f32086f3`; the branch is local and unpushed past
 `72cb523a`. PR #348 (another session's, docs-only, `docs/IDEAS.md`) is open against `master`. If it
 merges first, `git merge origin/master` here may conflict in `docs/IDEAS.md`: keep both sides. `PRETRIM` is
 `f32086f356330aef0b47aa94174efcb13e92f227` (the PR A merge; the records commit on this branch touches no ADR).
@@ -99,7 +99,8 @@ scripts/pre-commit-check.sh` exited 0 at `f9da9c25`, with the ledger and this ha
 run; the first passed `npm test` and failed only on `build.json` churn, which was restored. Dispositions are in the
 ledger |
 | PR B | 9 — every ADR gated; ADR-107 → Implemented | **done** 2026-12-08 (inline, no subagents) | **Gate** `e4dd521e`: the in-scope rule is every `docs/adr/ADR-NNN-slug.md`. `CONVERTED` (104 ids), the case that checked its ids and the reverse-scope case are gone (T9-3). A new case compares the in-scope set with an independent, looser live listing of `docs/adr`, by count and then identity (T9-2). Format gate + doc-links 166 passed (168, less three removed cases, plus one). **Proved it can still fail:** with ADR-001's `## In plain words` line deleted, only that record failed (1 failed, 133 passed); with a stray `docs/adr/ADR-108.md`, only the new case failed (106 against 105). Both were restored. **Anchor re-check:** two hits, both invented inputs to `rewriteDocLinks` unit cases (`sprint-149-doc-links.test.ts:37,127`). No document links to an anchor in an ADR. **Citation re-check:** every *Review focus* 3 citation resolves. The gotcha's "ADR-098 §3" pointer predates the PR and is already logged in IDEAS. **`e6b748cd`:** ADR-107 Implemented. Its plain words say the decision is in place (gate 170, readability clean); decision 6, Consequences and the implementation-status line are past tense for the retired ratchet (T9-1). `docs/adr/README.md` scope sentence and index line match. The concepts index intro is 37 words ("Every record opens in plain words…"). Regenerated JSON: 105 records, 65 implemented. **Readability:** `npm run docs:readability -- docs/adr` gives **0** advisories in 107 files; a planted 30-word sentence proved it can still flag one. Landing suite 280 passed; drift + trim-audit + license gate 98 passed; `feedback:check`'s two TODOs (README index, ADR status) done. `bash scripts/pre-commit-check.sh` exited 0 with the ledger staged. That was the second run; the first passed `npm test` and failed only on `build.json` churn, which was restored. Ledger note and rulings T9-1 to T9-3 are in the Task 9 records commit |
-| PR B | 10–12 — SDLC gates, final verification and PR, merge and deploy | not started | Version re-derived from `origin/master` at merge |
+| PR B | 10 — SDLC gates on the full branch diff | **done** 2026-12-08 (controller, opus subagents per R-32) | **Testing:** `npm test` exit 0 at `efe1e765` (27/27 Turbo tasks, 25 cached; landing 280 passed uncached, format gate and doc-links included; tests workspace 1143 passed; no `build.json` churn). **`/simplify`** (four reviewers) → `5db53669`: the format gate's every-ADR case now compares with `buildDocRoutes().adrs`, the generator's own listing, and drops the count assertion (mutation: a planted `docs/adr/ADR-108.md` failed it and the diff named the file); the constant renamed; one read per record. Plain words in 24 records (Accepted glossed one way, repeated facts cut, one term for ADR-047's path-length setting); IDEAS gets one upstream fix per repeated status defect. Six findings dismissed in writing. **`/code-review medium`**: no Important, six nits → `49c1a71d` (ADR-024's list comma; "service" ruling; ADR-021/022/030 "same-direction cycles"; ADR-003/010/103 status glosses; T9-2 superseded in the ledger), plus the karma gloss in 14 records ("points for giving and getting help", `ADR-043:9`). ADR-107 marked Implemented before the merge is dismissed (plan Task 9 places the flip here; master gets it only with the merge, which deploys). **`/security-review`**: no findings (5,382 added lines scanned; the 94 concept JSON files match their sources). **process-reviewer**: PENDING (runs on the records commit). After the fixes: gate counts ≤ 295 except ADR-005 (299) and ADR-031 (300), both unchanged by Task 10; check-applied identical ×26; readability clean; format gate + doc-links 166 passed; drift + trim-audit + license gate 98 passed. Ledger: 39 rows updated, Task 10 note |
+| PR B | 11–12 — final verification and PR, merge and deploy | not started | Version re-derived from `origin/master` at merge |
 
 ## Rulings and lessons (PR B)
 
@@ -331,6 +332,23 @@ ledger |
   - T9-3: the reverse-scope case went, because it can never fail once every record is in scope.
 
   `gate-count.js` needs an absolute repo root: with `.` it resolves the renderer from the wrong directory.
+- **Task 10 rulings** (rewrite ledger, the Task 10 note):
+  - T9-2 is superseded: the every-ADR case compares with the generator's own listing (`buildDocRoutes().adrs`, the
+    live arbiter), identity only. A hand-written looser listing was a second rule to keep in step.
+  - "service": where a plain word exists, use it ("server program", or the section's own "program"); where the
+    meaning rests on the word, gloss it at first use ("a program on our servers"). About 15 records keep passing uses;
+    IDEAS logs one upstream fix (a glossary page).
+  - Karma is "points for giving and getting help" everywhere (`ADR-043:9`, ADR-041's approved gloss). "The points
+    you earn for helping" was helper-only, and ADR-035 split the pool with the requester in the same paragraph.
+  - ADR-107 stays Implemented in this PR. If the PR is held or reverted, set it back to Accepted.
+  - A `/simplify` finding that turns out to be a fidelity defect gets verified against the defining record and fixed
+    with `/code-review`'s fixes, not dropped: `/code-review` did not rule on the karma gloss because its brief did
+    not name it. Name every routed observation in the next reviewer's brief.
+- **For the maintainer (from `/security-review`, not findings):** ADR-098's plain words now say what its builders
+  part already said at `f32086f3` (`ADR-098:222-225`): the demo runs with rate limits off, so sign-in has no limit
+  on repeated password guesses. Check whether that is still true; if limits are now on, the sentence is stale. ADR-092's
+  commit-author table (`ADR-092:116-119`) publishes contributors' email addresses; it predates this PR and is
+  unchanged.
 
 ## Carry-forward from PR A
 
@@ -354,31 +372,31 @@ ledger |
 
 ## Next-chat prompt
 
-**For Claude, Task 10 of Sprint 149 PR B (fresh chat):** "Read `CLAUDE.md`, then `.claude/handoff/CURRENT_HANDOFF.md`.
-On `feature/sprint-149-adr-rewrites` (local and unpushed past `72cb523a`; the head is the Task 9 records commit after
-`e6b748cd`), confirm live state first: `git status -sb`, `git fetch origin`, `gh pr list`,
+**For Claude, Task 11 of Sprint 149 PR B (fresh chat):** "Read `CLAUDE.md`, then `.claude/handoff/CURRENT_HANDOFF.md`.
+On `feature/sprint-149-adr-rewrites` (local and unpushed past `72cb523a`; the head is the Task 10 records commit after
+`49c1a71d`), confirm live state first: `git status -sb`, `git fetch origin`, `gh pr list`,
 `git log --oneline origin/master -3`. If `origin/master` moved past `f32086f3`, `git merge origin/master` (keep both
-sides in `docs/IDEAS.md` if PR #348 merged). Tasks 1–9 are done. Every batch's non-author review is answered, the
-format gate covers every ADR, and ADR-107 is Implemented.
+sides in `docs/IDEAS.md` if PR #348 merged), then re-run the format gate and doc-links tests. Tasks 1–10 are done:
+every batch's non-author review is answered, the format gate covers every ADR, ADR-107 is Implemented, and the four
+SDLC gates ran on the full diff (findings and dispositions in the ledger's Task 10 note).
 
-Run Task 10 of `docs/superpowers/plans/2026-12-03-sprint-149-pr-b-adr-rewrites.md` on the full branch diff against
-`f32086f3`:
-1. Testing: `npm test; echo "exit=$?"`, exit 0 recorded with the SHA; restore `build.json` churn.
-2. `/simplify`: look for repeated boilerplate across plain sections and duplicate explanations between related ADRs.
-   Apply each finding or dismiss it in writing.
-3. `/code-review medium`. This is a prose-only PR, so correctness means decision fidelity. It must also cover three
-   things no reviewer has seen yet:
-   - the ADR-024 sentence in `f9da9c25`, which departs from Codex's exact text to stay under 25 words (ledger, B4b
-     Codex note, M1);
-   - a ruling on "service" left undefined in ADR-015, 023, 049 and 064 (ledger, B4b Codex note, M3);
-   - the gate change in `e4dd521e` and Task 9's rulings T9-1 to T9-3 (ledger, the Task 9 note).
-4. `/security-review`: published content must surface no secrets, hostnames, credentials or private data, whether
-   from trims or plain words.
-5. The process-reviewer agent, once, on the full diff.
+Run Task 11 of `docs/superpowers/plans/2026-12-03-sprint-149-pr-b-adr-rewrites.md`:
+1. `/pre-commit-check` (`bash scripts/pre-commit-check.sh`) on a clean tree; record the HEAD SHA and exit. If it
+   fails only on regenerated-docs churn (`apps/landing/src/data/docs/build.json`), restore it and re-run.
+2. Reconcile this handoff with real state (Task 11 row, live state, a next-chat prompt for the PR's non-author
+   review) and commit it before pushing, so the push carries it.
+3. Push with hooks: `git push -u origin feature/sprint-149-adr-rewrites`. This is the branch's first push past
+   `72cb523a`; a push that finishes silently and instantly means no hook ran.
+4. Open the PR against `master`. The body carries: the batch list (B1a–B4b, Task 9); the ledger link; PR A's
+   post-merge records named as bundled (BUG-054/114/115 marked FIXED with deploy proofs, the PR A handoff archive,
+   the IDEAS follow-ups); the validation ledger (`npm test` and pre-commit-check with SHAs, gate counts, format gate
+   + doc-links, drift + trim-audit + license gates); every Task 10 finding with its disposition; that ADR-107 is
+   marked Implemented in this PR and lands with the deploy; the maintainer checks (ADR-098's demo rate-limit
+   sentence, PR A's owed visual checks). Say that the Task 10 fixes (`5db53669`, `49c1a71d`) have had no
+   non-author review yet. End the body with the attribution line.
+5. Stop once the PR is open. End with a next-chat prompt for the non-author (Codex) review of the PR: read-only,
+   naming the head SHA and the Task 10 fix commits to check first.
 
-Resolve every finding, or dismiss it with a written reason; all of them go in the PR body. An ADR fix is measured with
-`gate-count.js` (absolute repo root) and checked with `npm run docs:readability` before it is committed, and its
-concept JSON is regenerated (`git add -f`; restore `build.json`). Checkpoint Task 10 in this handoff and end with a
-next-chat prompt for Task 11 (pre-commit-check, push with hooks, open the PR, stop). Ruling R-32: sonnet was limited
-until 2026-12-10, so use opus subagents before that date and sonnet after. Merging stays with the maintainer. Not
-authorized: pushing before Task 11, demo-data operations, dependency work, live RLS or role changes."
+Ruling R-32: use opus subagents before 2026-12-10 and sonnet after. Merging stays with the maintainer; the version is
+re-derived from `origin/master` at merge (Task 12). Not authorized: merging, demo-data operations, dependency work,
+live RLS or role changes."

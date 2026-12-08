@@ -32,53 +32,53 @@ Columns:
 | ADR-018 | 1052 → 1244 | 213 | none missing | R10: 1 Important + 5 Minor fixed in round 1 | 46b4ac02 |
 | ADR-088 | 2172 → 2091 | 239 | none missing | R10: 1 Important + 5 Minor fixed in round 1 | 46b4ac02 |
 | ADR-037 | 2545 → 2561 | 234 | none missing | R10: approved; 0 Important, 5 Minor (2 source errors to IDEAS, 3 deferred) | bcc22686 |
-| ADR-040 | 834 → 1015 | 202 | none missing | R10: approved; 0 Important, 5 Minor (2 source errors to IDEAS, 3 deferred) | bcc22686 |
+| ADR-040 | 834 → 1008 | 195 | none missing | R10: approved; 0 Important, 5 Minor (2 source errors to IDEAS, 3 deferred). Task 10: wording fixed (/simplify 5db53669), no decision changed | bcc22686, 5db53669 |
 | ADR-043 | 695 → 926 | 216 | none missing | R10: approved; 0 Important, 5 Minor (2 source errors to IDEAS, 3 deferred) | bcc22686 |
 | ADR-045 | 886 → 1119 | 233 | none missing | R10: approved; 0 Important, 5 Minor (2 source errors to IDEAS, 3 deferred) | bcc22686 |
-| ADR-011 | 321 → 526 | 185 | none missing | R10: approved; 0 Important, 4 Minor deferred | 5b6957f8 |
+| ADR-011 | 321 → 512 | 171 | none missing | R10: approved; 0 Important, 4 Minor deferred. Task 10: wording fixed (/simplify 5db53669, /code-review 49c1a71d), no decision changed | 5b6957f8, 5db53669, 49c1a71d |
 | ADR-039 | 1450 → 1683 | 257 | none missing | R10: approved; 0 Important, 4 Minor deferred. Codex B1a: 1 Important + 2 Minor fixed (6276855d) | 5b6957f8 |
 | ADR-046 | 436 → 714 | 258 | none missing | R10: approved; 0 Important, 4 Minor deferred. Codex B1a: 1 Important fixed (6276855d) | 5b6957f8 |
-| ADR-047 | 320 → 518 | 178 | none missing | R10: approved; 0 Important, 4 Minor deferred | 5b6957f8 |
-| ADR-016 | 814 → 1083 | 249 | none missing | R10: 3 Important fixed in round 1 (6ff3a9a0); 2 Minor deferred. Codex B1a: 1 Minor fixed (6276855d) | 0cc326a2 |
+| ADR-047 | 320 → 525 | 185 | none missing | R10: approved; 0 Important, 4 Minor deferred. Task 10: wording fixed (/simplify 5db53669), no decision changed | 5b6957f8, 5db53669 |
+| ADR-016 | 814 → 1074 | 240 | none missing | R10: 3 Important fixed in round 1 (6ff3a9a0); 2 Minor deferred. Codex B1a: 1 Minor fixed (6276855d). Task 10: wording fixed (/simplify 5db53669, /code-review 49c1a71d), no decision changed | 0cc326a2, 5db53669, 49c1a71d |
 | ADR-020 | 859 → 1044 | 203 | none missing | R10: 3 Important fixed in round 1 (6ff3a9a0); 2 Minor deferred | 0cc326a2 |
-| ADR-036 | 659 → 927 | 252 | none missing | R10: 3 Important fixed in round 1 (6ff3a9a0); 2 Minor deferred. Codex B1a: 1 Important fixed (6276855d) | 0cc326a2 |
-| ADR-038 | 1369 → 1618 | 230 | none missing | R10: 3 Important fixed in round 1 (6ff3a9a0); 2 Minor deferred | 0cc326a2 |
+| ADR-036 | 659 → 927 | 252 | none missing | R10: 3 Important fixed in round 1 (6ff3a9a0); 2 Minor deferred. Codex B1a: 1 Important fixed (6276855d). Task 10: wording fixed (/code-review 49c1a71d), no decision changed | 0cc326a2, 49c1a71d |
+| ADR-038 | 1369 → 1615 | 227 | none missing | R10: 3 Important fixed in round 1 (6ff3a9a0); 2 Minor deferred. Task 10: wording fixed (/simplify 5db53669), no decision changed | 0cc326a2, 5db53669 |
 | ADR-044 | 738 → 967 | 217 | none missing | R10: 3 Important fixed in round 1 (6ff3a9a0); 2 Minor deferred | cebb9033 |
-| ADR-035 | 770 → 1017 | 227 | none missing | R10: 2 Important fixed in round 1 (a131863e); 6 Minor deferred | 29d024f3 |
+| ADR-035 | 770 → 1017 | 227 | none missing | R10: 2 Important fixed in round 1 (a131863e); 6 Minor deferred. Task 10: wording fixed (/code-review 49c1a71d), no decision changed | 29d024f3, 49c1a71d |
 | ADR-096 | 2091 → 2330 | 264 | none missing | R10: 2 Important fixed in round 1 (a131863e); 6 Minor deferred | 29d024f3 |
-| ADR-055 | 1170 → 1426 | 269 | none missing | R10: 2 Important fixed in round 1 (a131863e); 6 Minor deferred. Codex B1b: 1 Important fixed (af8b4554) | c41cc110 |
+| ADR-055 | 1170 → 1417 | 260 | none missing | R10: 2 Important fixed in round 1 (a131863e); 6 Minor deferred. Codex B1b: 1 Important fixed (af8b4554). Task 10: wording fixed (/simplify 5db53669), no decision changed | c41cc110, 5db53669 |
 | ADR-057 | 758 → 1071 | 293 | none missing | R10: 2 Important fixed in round 1 (a131863e); 6 Minor deferred. Codex B1b: 1 Minor fixed (af8b4554) | c41cc110 |
 | ADR-058 | 353 → 591 | 218 | none missing | R10: 2 Important fixed in round 1 (a131863e); 6 Minor deferred. Codex B1b: 1 Important + 1 Minor fixed (af8b4554) | c41cc110 |
 | ADR-056 | 604 → 898 | 295 | none missing | R10: 1 Important fixed in round 1 (792114dc); 5 Minor deferred. Codex B1b: 1 Important + 1 Minor fixed (af8b4554) | 1241d573 |
-| ADR-069 | 778 → 1079 | 294 | none missing | R10: 1 Important fixed in round 1 (792114dc); 5 Minor deferred. Codex B1b: 1 Minor fixed (af8b4554) | 1241d573 |
+| ADR-069 | 778 → 1079 | 294 | none missing | R10: 1 Important fixed in round 1 (792114dc); 5 Minor deferred. Codex B1b: 1 Minor fixed (af8b4554). Task 10: wording fixed (/code-review 49c1a71d), no decision changed | 1241d573, 49c1a71d |
 | ADR-070 | 441 → 747 | 293 | none missing | R10: 1 Important fixed in round 1 (792114dc); 5 Minor deferred | 1241d573 |
 | ADR-077 | 511 → 825 | 294 | none missing | R10: approved; 4 Minor raised to Important, fixed in round 1 (13008f2e); 5 Minor deferred. Codex B1b: 1 Important fixed (af8b4554). Codex B2: 1 Important fixed (16f1e774) | 9076ca71 |
-| ADR-078 | 667 → 899 | 222 | none missing | R10: approved; 4 Minor raised to Important, fixed in round 1 (13008f2e); 5 Minor deferred | 9076ca71 |
-| ADR-084 | 1237 → 1537 | 288 | none missing | R10: approved; 4 Minor raised to Important, fixed in round 1 (13008f2e); 5 Minor deferred. Codex B1b: 1 Important fixed, plus ADR-085's path change named (af8b4554) | 9ec22d8c |
+| ADR-078 | 667 → 897 | 220 | none missing | R10: approved; 4 Minor raised to Important, fixed in round 1 (13008f2e); 5 Minor deferred. Task 10: wording fixed (/simplify 5db53669), no decision changed | 9076ca71, 5db53669 |
+| ADR-084 | 1237 → 1537 | 288 | none missing | R10: approved; 4 Minor raised to Important, fixed in round 1 (13008f2e); 5 Minor deferred. Codex B1b: 1 Important fixed, plus ADR-085's path change named (af8b4554). Task 10: wording fixed (/simplify 5db53669), no decision changed | 9ec22d8c, 5db53669 |
 | ADR-085 | 955 → 1201 | 240 | none missing | R10: approved; 4 Minor raised to Important, fixed in round 1 (13008f2e); 5 Minor deferred | 9ec22d8c |
 | ADR-086 | 737 → 974 | 217 | none missing | R10: approved; 4 Minor raised to Important, fixed in round 1 (13008f2e); 5 Minor deferred | 9ec22d8c |
-| ADR-003 | 823 → 1007 | 259 | none missing | R10: approved after round 1; 3 fixes (f7df092a). Codex B2: 1 deferred Minor raised to Important, fixed (16f1e774) | e8f89948, f7df092a, 16f1e774 |
-| ADR-010 | 377 → 665 | 268 | none missing | R10: approved after round 1; 4 fixes (f7df092a) | e8f89948, f7df092a |
+| ADR-003 | 823 → 1013 | 265 | none missing | R10: approved after round 1; 3 fixes (f7df092a). Codex B2: 1 deferred Minor raised to Important, fixed (16f1e774). Task 10: wording fixed (/code-review 49c1a71d), no decision changed | e8f89948, f7df092a, 16f1e774, 49c1a71d |
+| ADR-010 | 377 → 671 | 274 | none missing | R10: approved after round 1; 4 fixes (f7df092a). Task 10: wording fixed (/code-review 49c1a71d), no decision changed | e8f89948, f7df092a, 49c1a71d |
 | ADR-102 | 1334 → 1624 | 293 | none missing | R10: approved after round 1; 4 fixes (f7df092a) | 5de80ed6, f7df092a |
-| ADR-103 | 1061 → 1337 | 278 | none missing | R10: approved after round 1; 4 fixes (f7df092a); punctuation by controller (8a893037) | 5de80ed6, f7df092a, 8a893037 |
-| ADR-004 | 1044 → 1277 | 272 | none missing | R10: approved after round 1 (a39a86e0) | 72d2cc98, a39a86e0 |
-| ADR-101 | 1511 → 1757 | 273 | none missing | R10: approved after round 1 (a39a86e0) | 72d2cc98, a39a86e0 |
-| ADR-013 | 368 → 609 | 221 | none missing | R10: approved after round 1 (a39a86e0) | 72d2cc98, a39a86e0 |
-| ADR-006 | 902 → 1066 | 269 | none missing | R10: approved after round 1 (a39a86e0) | 45b8eac9, a39a86e0 |
-| ADR-074 | 545 → 856 | 291 | none missing | R10: approved after round 1 (a39a86e0) | 45b8eac9, a39a86e0 |
+| ADR-103 | 1061 → 1338 | 279 | none missing | R10: approved after round 1; 4 fixes (f7df092a); punctuation by controller (8a893037). Task 10: wording fixed (/simplify 5db53669, /code-review 49c1a71d), no decision changed | 5de80ed6, f7df092a, 8a893037, 5db53669, 49c1a71d |
+| ADR-004 | 1044 → 1279 | 274 | none missing | R10: approved after round 1 (a39a86e0). Task 10: wording fixed (/simplify 5db53669, /code-review 49c1a71d), no decision changed | 72d2cc98, a39a86e0, 5db53669, 49c1a71d |
+| ADR-101 | 1511 → 1765 | 281 | none missing | R10: approved after round 1 (a39a86e0). Task 10: wording fixed (/code-review 49c1a71d), no decision changed | 72d2cc98, a39a86e0, 49c1a71d |
+| ADR-013 | 368 → 606 | 218 | none missing | R10: approved after round 1 (a39a86e0). Task 10: wording fixed (/simplify 5db53669), no decision changed | 72d2cc98, a39a86e0, 5db53669 |
+| ADR-006 | 902 → 1063 | 266 | none missing | R10: approved after round 1 (a39a86e0). Task 10: wording fixed (/simplify 5db53669), no decision changed | 45b8eac9, a39a86e0, 5db53669 |
+| ADR-074 | 545 → 847 | 282 | none missing | R10: approved after round 1 (a39a86e0). Task 10: wording fixed (/simplify 5db53669), no decision changed | 45b8eac9, a39a86e0, 5db53669 |
 | ADR-007 | 1824 → 1726 | 296 | none missing | R10: approved after round 2 (f06d32ff, 02a6b2e6). Codex B2: 2 Important fixed, plus ADR-030 named (16f1e774) | 56f233ee, f06d32ff, 02a6b2e6, 16f1e774 |
 | ADR-099 | 2117 → 2409 | 296 | none missing | R10: approved after round 2 (f06d32ff, 02a6b2e6) | 56f233ee, f06d32ff, 02a6b2e6 |
 | ADR-100 | 1589 → 1856 | 294 | none missing | R10: approved after round 2 (f06d32ff, 02a6b2e6) | 56f233ee, f06d32ff, 02a6b2e6 |
-| ADR-005 | 898 → 1215 | 296 | none missing | R10: approved after round 2 (f06d32ff, 02a6b2e6) | cd5b7195, f06d32ff, 02a6b2e6 |
-| ADR-008 | 184 → 427 | 223 | none missing | R10: approved after round 2 (f06d32ff, 02a6b2e6) | cd5b7195, f06d32ff, 02a6b2e6 |
-| ADR-019 | 929 → 1240 | 291 | none missing | R10 (5a, opus): approved after 4 fix rounds | 84624394, 0b8434b2, ea41576a, 55455e6d, 50d4d88d, d3d9c0ed |
-| ADR-021 | 1482 → 1727 | 292 | none missing | R10 (5a, opus): approved after 4 fix rounds. Codex B3a: 1 Important fixed (8811dffb) | 84624394, 0b8434b2, ea41576a, 55455e6d, 50d4d88d, d3d9c0ed, 8811dffb |
-| ADR-034 | 681 → 989 | 288 | none missing | R10 (5a, opus): approved after 4 fix rounds | 84624394, 0b8434b2, 55455e6d, 50d4d88d |
-| ADR-050 | 196 → 500 | 284 | none missing | R10 (5a, opus): approved after 4 fix rounds | 1d3ad9b8, 0b8434b2, 55455e6d, 50d4d88d |
+| ADR-005 | 898 → 1214 | 295 | none missing | R10: approved after round 2 (f06d32ff, 02a6b2e6). Task 10: wording fixed (/simplify 5db53669, /code-review 49c1a71d), no decision changed | cd5b7195, f06d32ff, 02a6b2e6, 5db53669, 49c1a71d |
+| ADR-008 | 184 → 427 | 223 | none missing | R10: approved after round 2 (f06d32ff, 02a6b2e6). Task 10: wording fixed (/code-review 49c1a71d), no decision changed | cd5b7195, f06d32ff, 02a6b2e6, 49c1a71d |
+| ADR-019 | 929 → 1236 | 287 | none missing | R10 (5a, opus): approved after 4 fix rounds. Task 10: wording fixed (/code-review 49c1a71d), no decision changed | 84624394, 0b8434b2, ea41576a, 55455e6d, 50d4d88d, d3d9c0ed, 49c1a71d |
+| ADR-021 | 1482 → 1725 | 290 | none missing | R10 (5a, opus): approved after 4 fix rounds. Codex B3a: 1 Important fixed (8811dffb). Task 10: wording fixed (/simplify 5db53669, /code-review 49c1a71d), no decision changed | 84624394, 0b8434b2, ea41576a, 55455e6d, 50d4d88d, d3d9c0ed, 8811dffb, 5db53669, 49c1a71d |
+| ADR-034 | 681 → 985 | 284 | none missing | R10 (5a, opus): approved after 4 fix rounds. Task 10: wording fixed (/code-review 49c1a71d), no decision changed | 84624394, 0b8434b2, 55455e6d, 50d4d88d, 49c1a71d |
+| ADR-050 | 196 → 496 | 280 | none missing | R10 (5a, opus): approved after 4 fix rounds. Task 10: wording fixed (/code-review 49c1a71d), no decision changed | 1d3ad9b8, 0b8434b2, 55455e6d, 50d4d88d, 49c1a71d |
 | ADR-062 | 1079 → 1365 | 276 | none missing | R10 (5a, opus): approved after 4 fix rounds | 1d3ad9b8, 0b8434b2, 55455e6d |
 | ADR-106 | 1774 → 2038 | 277 | none missing | R10 (5a, opus): approved after 4 fix rounds | 1d3ad9b8, 0b8434b2, 55455e6d |
-| ADR-022 | 2447 → 2767 | 294 | none missing | R10 (5b, opus): approved after 3 fix rounds; Minors deferred | f1151b8a, 0382c65a, 22625b04 |
-| ADR-031 | 3943 → 4076 | 296 | none missing | R10 (5b, opus): approved after 3 fix rounds; Minors deferred. Codex B3a: 1 Important + 2 deferred Minors fixed (8811dffb, 8f69c015) | f1151b8a, 0382c65a, 22625b04, 637e15d7, 8811dffb, 8f69c015 |
+| ADR-022 | 2447 → 2766 | 293 | none missing | R10 (5b, opus): approved after 3 fix rounds; Minors deferred. Task 10: wording fixed (/simplify 5db53669, /code-review 49c1a71d), no decision changed | f1151b8a, 0382c65a, 22625b04, 5db53669, 49c1a71d |
+| ADR-031 | 3943 → 4076 | 296 | none missing | R10 (5b, opus): approved after 3 fix rounds; Minors deferred. Codex B3a: 1 Important + 2 deferred Minors fixed (8811dffb, 8f69c015). Task 10: wording fixed (/code-review 49c1a71d), no decision changed | f1151b8a, 0382c65a, 22625b04, 637e15d7, 8811dffb, 8f69c015, 49c1a71d |
 | ADR-048 | 547 → 860 | 293 | none missing | R10 (5b, opus): approved after 3 fix rounds; Minors deferred. Codex B3a: 1 deferred Minor fixed (8811dffb) | f1151b8a, 0382c65a, 22625b04, 637e15d7, 8811dffb |
 | ADR-032 | 2753 → 2894 | 294 | none missing | R10 (5c, opus): approved after 2 fix rounds | 63553a30, 8c074f4e, 81a0368c |
 | ADR-041 | 639 → 950 | 292 | none missing | R10 (5c, opus): approved after 2 fix rounds | 63553a30, 8c074f4e, 81a0368c |
@@ -89,17 +89,17 @@ Columns:
 | ADR-033 | 784 → 1051 | 247 | none missing | R10 (6a, opus): approved after 2 fix rounds (changed in round 1 only) | 5ef17109, 1f222589 |
 | ADR-051 | 436 → 757 | 301 | none missing | R10 (6b, opus): approved after 1 fix round; re-review polish in 7068d191. Codex B3b: 1 Minor + 1 deferred Minor fixed (9a295076) | 92c371d0, 280fe185, 7068d191, 9a295076 |
 | ADR-072 | 1116 → 1429 | 293 | none missing | R10 (6b, opus): approved after 1 fix round. Codex B3b: 1 Minor fixed (9a295076) | 92c371d0, 280fe185, 9a295076 |
-| ADR-073 | 696 → 992 | 276 | none missing | R10 (6b, opus): approved after 1 fix round | 92c371d0, 280fe185 |
+| ADR-073 | 696 → 996 | 280 | none missing | R10 (6b, opus): approved after 1 fix round. Task 10: wording fixed (/simplify 5db53669), no decision changed | 92c371d0, 280fe185, 5db53669 |
 | ADR-095 | 991 → 1288 | 277 | none missing | R10 (6b, opus): approved after 1 fix round; re-review N1 in 7068d191 | 92c371d0, 280fe185, 7068d191 |
 | ADR-068 | 765 → 1074 | 291 | none missing | R10 (6c, opus): approved after 1 fix round. Codex B3b: 1 Minor + 1 deferred Minor fixed (9a295076) | b7582ef4, 78bf7769, 9a295076 |
 | ADR-079 | 1196 → 1456 | 264 | none missing | R10 (6c, opus): approved after 1 fix round | b7582ef4, 78bf7769 |
 | ADR-052 | 417 → 740 | 303 | none missing | R10 (6c, opus): approved after 1 fix round. Codex B3b: 4 deferred Minors fixed (9a295076) | b7582ef4, 78bf7769, 9a295076 |
-| ADR-028 | 758 → 1040 | 262 | none missing | R10 (7a, opus): approved after 2 fix rounds | 840ea732, 28e47bca, 6b0f7e91 |
+| ADR-028 | 758 → 1044 | 266 | none missing | R10 (7a, opus): approved after 2 fix rounds. Task 10: wording fixed (/simplify 5db53669, /code-review 49c1a71d), no decision changed | 840ea732, 28e47bca, 6b0f7e91, 5db53669, 49c1a71d |
 | ADR-029 | 1724 → 1983 | 293 | 6 missing (implementation › file changes › 1-6): the file-by-file change list, folded into one paragraph that keeps every behavior in it | R10 (7a, opus): approved after 2 fix rounds | 840ea732, 28e47bca, 6b0f7e91 |
 | ADR-089 | 1222 → 1492 | 250 | none missing | R10 (7a, opus): approved after 1 fix round | 840ea732, 28e47bca |
 | ADR-090 | 1364 → 1672 | 288 | none missing | R10 (7a, opus): approved after 2 fix rounds | 840ea732, 28e47bca, 6b0f7e91 |
-| ADR-009 | 314 → 619 | 291 | none missing | R10 (7b, opus): approved after 1 fix round | f165f938, 41b3134f |
-| ADR-030 | 2016 → 2081 | 299 | 4 missing (frontend implementation › user workflows › 1-4): the step-by-step workflows narrative, cut; each workflow's behavior and access rule survives in Pages, the Copy Configuration Modal and Access Control (Frontend) | R10 (7b, opus): approved after 2 fix rounds. Codex B4a: 1 Important fixed (6312e318, four UI-behavior bullets restored) | f165f938, 41b3134f, e408441f, 6312e318 |
+| ADR-009 | 314 → 619 | 291 | none missing | R10 (7b, opus): approved after 1 fix round. Task 10: wording fixed (/code-review 49c1a71d), no decision changed | f165f938, 41b3134f, 49c1a71d |
+| ADR-030 | 2016 → 2077 | 299 | 4 missing (frontend implementation › user workflows › 1-4): the step-by-step workflows narrative, cut; each workflow's behavior and access rule survives in Pages, the Copy Configuration Modal and Access Control (Frontend) | R10 (7b, opus): approved after 2 fix rounds. Codex B4a: 1 Important fixed (6312e318, four UI-behavior bullets restored). Task 10: wording fixed (/simplify 5db53669, /code-review 49c1a71d), no decision changed | f165f938, 41b3134f, e408441f, 6312e318, 5db53669, 49c1a71d |
 | ADR-071 | 387 → 668 | 261 | none missing | R10 (7b, opus): approved after 3 fix rounds | f165f938, 41b3134f, e408441f, 955fbafc |
 | ADR-080 | 208 → 488 | 260 | none missing | R10 (7b, opus): approved after 1 fix round | f165f938, 41b3134f |
 | ADR-087 | 622 → 933 | 291 | none missing | R10 (7c, opus): approved, no fixes | 960e0a29 |
@@ -112,14 +112,14 @@ Columns:
 | ADR-001 | 598 → 902 | 284 | none missing | R10 (8a, opus): approved after 1 fix round | 73f60a4e, 559db83c |
 | ADR-002 | 804 → 1120 | 296 | none missing | R10 (8a, opus): approved after 1 fix round; 1 observation deferred to the Codex review. Codex B4b: approved; observation left, as the reviewer ruled | 73f60a4e, 559db83c |
 | ADR-012 | 318 → 631 | 293 | none missing | R10 (8a, opus): approved after 1 fix round | 73f60a4e, 559db83c |
-| ADR-015 | 564 → 883 | 299 | none missing | R10 (8a, opus): approved after 1 fix round | 9d548d66, 559db83c |
-| ADR-049 | 227 → 534 | 287 | none missing | R10 (8a, opus): approved after 1 fix round | 9d548d66, 559db83c |
-| ADR-014 | 451 → 769 | 298 | none missing | R10 (8b, opus): approved after 1 fix round | 362f8e08, 846a4413 |
-| ADR-024 | 2067 → 2380 | 295 | none missing | R10 (8b, opus): approved after 1 fix round; 1 optional Minor deferred to the Codex review. Codex B4b: that Minor fixed (f9da9c25) | 362f8e08, 846a4413, f9da9c25 |
-| ADR-023 | 1754 → 2066 | 292 | none missing | R10 (8b, opus): approved after 1 fix round | 362f8e08, 846a4413 |
-| ADR-027 | 982 → 1298 | 296 | none missing | R10 (8b, opus): approved after 1 fix round. Codex B4b: 1 Minor fixed (f9da9c25) | 362f8e08, 846a4413, f9da9c25 |
-| ADR-064 | 673 → 980 | 287 | none missing | R10 (8c, opus): approved after 1 fix round | 0b93c5bf, a7ab82de |
-| ADR-098 | 2173 → 2466 | 293 | none missing | R10 (8c, opus): approved after 1 fix round | 0b93c5bf, a7ab82de |
+| ADR-015 | 564 → 861 | 277 | none missing | R10 (8a, opus): approved after 1 fix round. Task 10: wording fixed (/simplify 5db53669, /code-review 49c1a71d), no decision changed | 9d548d66, 559db83c, 5db53669, 49c1a71d |
+| ADR-049 | 227 → 534 | 287 | none missing | R10 (8a, opus): approved after 1 fix round. Task 10: wording fixed (/code-review 49c1a71d), no decision changed | 9d548d66, 559db83c, 49c1a71d |
+| ADR-014 | 451 → 766 | 295 | none missing | R10 (8b, opus): approved after 1 fix round. Task 10: wording fixed (/simplify 5db53669), no decision changed | 362f8e08, 846a4413, 5db53669 |
+| ADR-024 | 2067 → 2380 | 295 | none missing | R10 (8b, opus): approved after 1 fix round; 1 optional Minor deferred to the Codex review. Codex B4b: that Minor fixed (f9da9c25). Task 10: wording fixed (/code-review 49c1a71d), no decision changed | 362f8e08, 846a4413, f9da9c25, 49c1a71d |
+| ADR-023 | 1754 → 2064 | 290 | none missing | R10 (8b, opus): approved after 1 fix round. Task 10: wording fixed (/simplify 5db53669, /code-review 49c1a71d), no decision changed | 362f8e08, 846a4413, 5db53669, 49c1a71d |
+| ADR-027 | 982 → 1295 | 293 | none missing | R10 (8b, opus): approved after 1 fix round. Codex B4b: 1 Minor fixed (f9da9c25). Task 10: wording fixed (/simplify 5db53669), no decision changed | 362f8e08, 846a4413, f9da9c25, 5db53669 |
+| ADR-064 | 673 → 981 | 288 | none missing | R10 (8c, opus): approved after 1 fix round. Task 10: wording fixed (/code-review 49c1a71d), no decision changed | 0b93c5bf, a7ab82de, 49c1a71d |
+| ADR-098 | 2173 → 2465 | 292 | none missing | R10 (8c, opus): approved after 1 fix round. Task 10: wording fixed (/simplify 5db53669), no decision changed | 0b93c5bf, a7ab82de, 5db53669 |
 | ADR-059 | 6982 → 7050 | 295 | none missing | R10 (8d, opus): approved after 1 fix round and a readability amendment; 1 optional Minor deferred to the Codex review. Codex B4b: that Minor and 1 new Minor fixed (f9da9c25) | 50f2a5b9, a6a9d7d2, a08085f3, f9da9c25 |
 | ADR-060 | 2629 → 2923 | 294 | none missing | R10 (8e, opus): approved after 1 fix round | c490bea1, f4c092d9 |
 | ADR-061 | 1046 → 1362 | 297 | none missing | R10 (8e, opus): approved after 1 fix round | c490bea1, f4c092d9 |
@@ -1335,7 +1335,8 @@ Notes:
   - **Format gate** (`e4dd521e`). The in-scope rule is every `docs/adr/ADR-NNN-slug.md`. `CONVERTED` (104 ids), the
     case that checked its ids and the reverse-scope case are gone. A new case compares the in-scope set with an
     independent, looser live listing of `docs/adr` (any `adr-*.md` name, any letter case): count first, then
-    identity, never a literal. The fixtures are unchanged. Format gate + doc-links: 166 passed (168, less the three
+    identity, never a literal [Task 10, `5db53669`: now the generator's own listing, identity only]. The fixtures
+    are unchanged. Format gate + doc-links: 166 passed (168, less the three
     removed cases, plus the new one); the same 105 real records are checked.
   - **The gate can still fail.** Mutation 1: ADR-001's `## In plain words` line deleted, so 1 failed ("ADR-001 …
     conforms": the record no longer splits) and 133 passed; restored with `git checkout`. Mutation 2: a stray
@@ -1382,9 +1383,81 @@ Notes:
     past tense, not left verbatim. Decision 6 already said the final batch replaces the list with every ADR, so no
     decision changes; verbatim text would describe a list that no longer exists. Cost if wrong: Task 10's review asks
     for an amendment block instead, a small edit.
-  - **Ruling T9-2:** the new case asserts identity as well as count. A count can match while a different file is
+  - **Ruling T9-2** (superseded in Task 10 by `5db53669`: the case now compares with the generator's own listing,
+    identity only; see the Task 10 note)**:** the new case asserts identity as well as count. A count can match while a different file is
     missing, and the identity diff names the file. Cost if wrong: none; the count assertion the plan asks for runs
     first.
   - **Ruling T9-3:** the reverse-scope case is removed, not kept. With every record in scope it can never fail; the
     live-listing case now covers the same risk (a record that publishes unchecked). Cost if wrong: one case to
     restore.
+- PR B Task 10: the SDLC gates on the full branch diff against `f32086f3`, run by the controller with opus subagents
+  (ruling R-32). Fixes in `5db53669` (`/simplify`) and `49c1a71d` (`/code-review`); 39 records' rows above carry a
+  Task 10 note and the SHA.
+  - **Testing:** `npm test` exited 0 at `efe1e765` (27/27 Turbo tasks, 25 cached). The landing suite ran uncached:
+    11 suites, 280 passed, the format gate and doc-links included. The tests workspace passed 1143. No `build.json`
+    churn.
+  - **`/simplify`** (four reviewers: reuse, simplification, efficiency, altitude). Applied in `5db53669`:
+    - Format gate: the every-ADR case compares the in-scope set with `buildDocRoutes().adrs`, the generator's own
+      selection (`listAdrFiles`, `scripts/generate-docs.ts:215-218`), instead of a second hand-written,
+      case-insensitive listing. This is the live arbiter (`CLAUDE.md` discipline 5). The count assertion went:
+      `toEqual` on the sorted arrays fails on any length difference and names the file. The non-empty guard stays.
+      `FIRST_ADR_WITH_PLAIN_SECTION` became `FIRST_UNTRIMMED_ADR`; each record is read once in `beforeAll`.
+      Mutation: a planted `docs/adr/ADR-108.md` (published, outside the scope pattern) failed the case, and the diff
+      named the file (1 failed, 133 skipped); removed. Format gate + doc-links: 166 passed.
+    - Plain words, 24 records: Accepted glossed one way, "decided, not marked as in place" (004, 005, 006, 011, 013,
+      014, 023, 027, 028, 074, 078, 084; ADR-098 "Proposed: not yet decided"); facts stated twice cut (016, 038,
+      040, 055, 074, 103, 011); one term for ADR-047's path-length setting (047, 021, 022, 030); ADR-073 defines its
+      sign-in pass; ADR-015's ADR-049 line keeps the reviewed reference-number phrase and drops detail ADR-049's own
+      page carries; ADR-016, 038 and 078 close with "We found no later record that changes it."
+    - `docs/IDEAS.md`: one upstream fix for each repeated status defect, and a note that the PR B entry's README line
+      numbers predate `e6b748cd`.
+    - Dismissed, with reasons: ADR-051's personal-trust gloss is ADR-043's own definition (`ADR-043:9`), which
+      credits ADR-037, and the neighbour gloss is the right contrast in a dibs record that separates neighbour and
+      provider candidates. ADR-094's two dated amendment sentences are clearer than the 8-word-shorter merge, with no
+      cap pressure. ADR-012's "the proof that you signed in" is already plain; only ADR-073's "login token" was
+      undefined. ADR-009's ", marked Accepted," sits in the first paragraph, which the concepts index shows, and
+      carries rule 11 there. ADR-069's "This record is about forgetting." is the rule 15 scope line against ADR-056's
+      fading. ADR-106's deploy date adds what the bare status does not. Accepted wordings that already define the
+      status (020, 036, 096, 032, 009, 021, 053, 073) and flat closing sentences in untouched records were left;
+      changing approved text for wording alone was not worth the churn, and IDEAS logs the page-level fix.
+      `spawnSync` without a timeout predates this diff.
+  - **`/code-review medium`** (on the diff including `5db53669`): no Important; six nits, all fixed or dismissed.
+    - (1) ADR-024's M1 sentence (`f9da9c25`): exactly 25 words, Codex's gloss verbatim, all five safeguards of
+      `ADR-024:504-506` kept. The nit that "a completed, verified backup" could read as two list items is fixed in
+      `49c1a71d`: "a completed verified backup", the record's own words.
+    - (2) Ruling on "service" (B4b Codex note, M3): incidental uses may stay, but where a plain word exists it is
+      used. ADR-015, 023 and 064 now say "server program(s)"; ADR-049 uses its own "program" (the dashboard panel,
+      the shared logging line). Records whose meaning rests on the word gloss it at first use: ADR-004, 028 and 101
+      (ADR-027 already did; ADR-080 glosses the geocoding service). About 15 records still use it in passing; IDEAS
+      logs one upstream fix (a glossary page) for them and for the other hand-repeated glosses.
+    - (3) The gate change: sound. T9-1 (decision 6 reworded in the past tense) and T9-3 (reverse-scope case removed)
+      are confirmed. **T9-2 is superseded** by `5db53669`: the case no longer counts first, and it compares against
+      the generator's listing, not a looser hand-written one. T9-2's "cost if wrong: none" was wrong, since the count
+      assertion hid the identity diff.
+    - ADR-021, 022 and 030 said the path-length setting moves when cycles "agree", dropping the direction
+      `ADR-047:41-42` requires. Now "three consecutive same-direction cycles", the record's own words (`ADR-047:53`),
+      at equal length.
+    - ADR-103 had no Proposed gloss after `5db53669`; it now matches ADR-098. ADR-003 and ADR-010 (Accepted with no
+      gloss, noticed by `/simplify`) are glossed in the same commit.
+    - **Dismissed:** ADR-107 marked Implemented before the merge. The plan's Task 9 puts the flip in this PR
+      (plan line 187). Master receives it only with the merge, and every master merge deploys, so the site never
+      shows Implemented before the gate it describes is live. The PR body says so, and Task 12's live check confirms
+      it.
+  - **Karma gloss** (noticed by `/simplify`, not ruled on by `/code-review`, verified by the controller): "the points
+    you earn for helping" and "… when your help is marked complete" were helper-only. ADR-043 defines karma as
+    "a points currency earned by giving and receiving help" (`ADR-043:9`). ADR-035's own paragraph applies "its own
+    split between helper and requester", and `docs/concepts/what-is-karma.md:17` says both earn it. Fixed in
+    `49c1a71d` in 14 records (005, 008, 009, 011, 016, 019, 030, 031, 034, 035, 036, 050, 064, 069) with ADR-041's
+    approved gloss "points for giving and getting help", at equal length. ADR-031 stays at the 300 cap by dropping
+    "also".
+  - **`/security-review`:** no findings. 5,382 added lines were scanned (IPs, emails, keys, connection strings,
+    cloud hosts, SSH targets, tokens, role names, host:port); every hit was benign or already at base. The 94
+    changed concept JSON files match their sources. Two items were considered and not reported. ADR-098's plain
+    words say the demo runs with rate limits off, so sign-in has no limit on repeated password guesses; the builders
+    part said this at base (`ADR-098:222-225` at `f32086f3`), and the plain words attribute it to the record. Rate
+    limiting is outside the review's scope, and whether the demo still runs that way is a maintainer check (demo
+    operations are not authorized here). ADR-092's commit-author table predates this PR and is unchanged.
+  - **After the fixes:** gate counts all at most 295 except ADR-005 (299) and ADR-031 (300), both unchanged by Task
+    10, each equal to its `gate-count.js` dry run; `check-applied.js` identical ×26 for `49c1a71d`; readability
+    clean ×24 and ×26; format gate + doc-links 166 passed; drift + trim-audit + license gate 98 passed. Concept JSON
+    and `concepts.json` regenerated; `build.json` restored.
