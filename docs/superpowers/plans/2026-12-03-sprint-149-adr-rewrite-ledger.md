@@ -120,7 +120,7 @@ Columns:
 | ADR-027 | 982 → 1298 | 296 | none missing | R10: pending | 362f8e08, 846a4413 |
 | ADR-064 | 673 → 980 | 287 | none missing | R10: pending | 0b93c5bf, a7ab82de |
 | ADR-098 | 2173 → 2466 | 293 | none missing | R10: pending | 0b93c5bf, a7ab82de |
-| ADR-059 | 6982 → 7052 | 297 | none missing | R10: pending | 50f2a5b9, a6a9d7d2 |
+| ADR-059 | 6982 → 7051 | 296 | none missing | R10: pending | 50f2a5b9, a6a9d7d2, a08085f3 |
 
 Notes:
 
@@ -1199,4 +1199,6 @@ Notes:
   (rule 40; Minor). Word offsets: "Karmyq installs outside packages, code written by others."; "Accepted amendments
   set thirty days"; "Changes cannot ship past it." (the gate's definition already says it must pass before any change
   is merged or deployed). Gate 294, wc 297, equal to the dry run. Readability: one warn-only finding, the ADR-090
-  line at 26 words (`ADR-059:22`), left as the controller's exact text.
+  line at 26 words (`ADR-059:22`), left as the controller's exact text. Amendment (a08085f3, `task-8d-fix1b-edits.json`):
+  "including web app images this record put on Node 20." became "replacing the web app's Node 20 from this record."
+  (keeps "we build", drops the undefined "images"; 25 words), so gate 293, wc 296, readability clean.
