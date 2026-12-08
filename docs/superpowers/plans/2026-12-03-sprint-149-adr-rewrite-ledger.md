@@ -1330,3 +1330,61 @@ Notes:
     - trim audit: none missing ×3; readability: clean ×3;
     - format gate + doc-links: 168 passed; drift + trim-audit + license gate: 98 passed;
     - concept JSON regenerated (`concepts.json` and the three records' files; `build.json` restored).
+- PR B Task 9: every ADR is gated and ADR-107 is Implemented (`e4dd521e` the gate, `e6b748cd` ADR-107, the README,
+  the concepts index copy and the regenerated JSON). Run inline by the controller, without subagents.
+  - **Format gate** (`e4dd521e`). The in-scope rule is every `docs/adr/ADR-NNN-slug.md`. `CONVERTED` (104 ids), the
+    case that checked its ids and the reverse-scope case are gone. A new case compares the in-scope set with an
+    independent, looser live listing of `docs/adr` (any `adr-*.md` name, any letter case): count first, then
+    identity, never a literal. The fixtures are unchanged. Format gate + doc-links: 166 passed (168, less the three
+    removed cases, plus the new one); the same 105 real records are checked.
+  - **The gate can still fail.** Mutation 1: ADR-001's `## In plain words` line deleted, so 1 failed ("ADR-001 …
+    conforms": the record no longer splits) and 133 passed; restored with `git checkout`. Mutation 2: a stray
+    `docs/adr/ADR-108.md`, a name the scope pattern misses, so only the new case failed (expected 106, received 105);
+    removed. Both runs exited 1.
+  - **Anchor re-check** (the plan's pattern, run through `git grep` and through `git ls-files -z | xargs -0 grep`):
+    two hits, both inputs to `rewriteDocLinks` unit cases (`apps/landing/tests/regression/sprint-149-doc-links.test.ts:37,127`)
+    that name an invented `ADR-083-x.md`. No document links to an anchor inside an ADR, and no ADR holds an in-record
+    `](#…)` link, so the heading demotion is link-safe. PR A found the same (0 anchor links into ADRs).
+  - **Citation re-check** (*Review focus* 3). Every citation names a number or `§` that exists, with its subject:
+    - ADR-106 decision 10 ×6 (`docs/BUGS.md:2921`, `services/community-service/CONTEXT.md:8,855`, `members.ts:202`,
+      `sprint-147-direct-add-retired.test.ts:4`, `services/registry.json:192`) → `ADR-106:160,177`;
+    - ADR-103 §1, §2 and §3 (`docs/BUGS.md:2733,2753`) → `ADR-103:53,66,83`;
+    - ADR-097 §3 and §4 (`scripts/gotcha-registry.js:110`, `tests/regression/sprint-127-gotcha-registry-gate.test.ts:109`)
+      → `ADR-097:89,131`;
+    - ADR-072 §2 (`services/request-service/CONTEXT.md:3397`) → `ADR-072:75`;
+    - ADR-061 §5 (`docs/GITHUB_ACTIONS_SETUP.md:171`) → `ADR-061:62`;
+    - ADR-060 §6 (`ADR-091:58`) → `ADR-060:129`;
+    - ADR-039 §Phase 2 (`services/cleanup-service/src/jobs/reputationDecayJob.ts:14`) → `ADR-039:136`;
+    - ADR-059 rules (`ADR-094:71`: exact package plus advisory identity, high only) → the rule table `ADR-059:207-214`;
+    - ADR-098 §3 (`docs/gotchas/git-pathspec-double-star-needs-glob-magic.md:26`) → `ADR-098:167` exists, but the
+      defect the gotcha means sits in §4, item 5. ADR-098's numbering is unchanged since PRETRIM (`### 3.` at
+      `f32086f3`, now `#### 3.`), so the wrong pointer predates this PR; `docs/IDEAS.md:1636-1638` (*Batch B4b*)
+      already logs it.
+  - **ADR-107 → Implemented** (`e6b748cd`). Status line: "Implemented (Sprint 149 PR B: all 104 earlier records
+    converted; the format gate covers every ADR)". The plain words now say the decision is in place and that no later
+    record changed it (gate 178 → 170, equal to the `gate-count.js` dry run; readability clean). The Sprint line,
+    decision 6, the Consequences bullet and the implementation-status reference now use the past tense for the
+    retired ratchet. `docs/adr/README.md` matches: its scope sentence says the gate covers every record, and the
+    index line reads Implemented. The regenerated index holds 105 records: 65 implemented, 36 accepted, 3 proposed
+    and 1 superseded.
+  - **Concepts index intro** (`apps/landing/src/app/docs/concepts/page.tsx:21`). PR A's "We are rewriting them" (ruling
+    T5-b) is now "Every record opens in plain words anyone can follow. The full technical record is one click away,
+    at the bottom of each page." 37 words, no sentence over 14 words, no acronym. No other published source still
+    says the rewrite is under way.
+  - **Readability advisories:** `npm run docs:readability -- docs/adr` reports **0** findings in 107 files (105
+    records plus `README.md` and `template.md`; an ADR is checked in its plain section only). The check can still
+    fail: a 30-word sentence placed in ADR-001's plain section was flagged ("sentence has 30 words (limit 25)"),
+    then restored.
+  - **Verification:** landing suite 11 suites, 280 tests passed (format gate and doc-links included); drift +
+    trim-audit + license gate 98 passed; `npm run feedback:check` after staging listed the README index and the
+    ADR-107 status, both done. `build.json` restored.
+  - **Ruling T9-1:** ADR-107's decision 6, Consequences bullet and implementation-status line are reworded in the
+    past tense, not left verbatim. Decision 6 already said the final batch replaces the list with every ADR, so no
+    decision changes; verbatim text would describe a list that no longer exists. Cost if wrong: Task 10's review asks
+    for an amendment block instead, a small edit.
+  - **Ruling T9-2:** the new case asserts identity as well as count. A count can match while a different file is
+    missing, and the identity diff names the file. Cost if wrong: none; the count assertion the plan asks for runs
+    first.
+  - **Ruling T9-3:** the reverse-scope case is removed, not kept. With every record in scope it can never fail; the
+    live-listing case now covers the same risk (a record that publishes unchecked). Cost if wrong: one case to
+    restore.

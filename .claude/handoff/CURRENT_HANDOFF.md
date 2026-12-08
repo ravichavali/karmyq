@@ -1,6 +1,6 @@
 # Sprint 149 PR B — Plain-Language Rewrite of the Remaining 92 ADRs — Handoff
 
-**Date**: 2026-12-07
+**Date**: 2026-12-08
 **Outcome so far**: **PR A shipped as v11.122.0** (#347, merge `f32086f3`, deploy-verified 2026-12-04). Its handoff,
 rulings and post-merge evidence are archived in
 [`archive/2026-12-04-sprint-149-pr-a-plain-language-adrs-SHIPPED-v11.122.0.md`](archive/2026-12-04-sprint-149-pr-a-plain-language-adrs-SHIPPED-v11.122.0.md).
@@ -19,8 +19,9 @@ non-author (Codex) review, which also approved the B3b fixes in `9a295076`, is a
 in `6312e318`, dispositions in the ledger; Codex approved that fix at `3c14aaf4`. Task 8 (batch B4b, 14 ADRs) is
 done on the branch (records `b22dda33`), so all 105 records are converted (`CONVERTED` = 104, plus ADR-107). Its
 non-author (Codex) review, which also approved the ADR-091 fix `f4c092d9`, is answered: no Critical or Important;
-4 Minors fixed in `f9da9c25`, dispositions in the ledger. **Task 9 (every ADR gated; ADR-107 → Implemented) is
-next, in a fresh Claude chat.**
+4 Minors fixed in `f9da9c25`, dispositions in the ledger. Task 9 is done on the branch: the format gate covers every
+ADR, with `CONVERTED` retired (`e4dd521e`), and ADR-107 is Implemented (`e6b748cd`). **Task 10 (the SDLC gates on
+the full branch diff) is next, in a fresh Claude chat.**
 
 > The handoff carries **state between sessions**. It is branch-local, so it can reserve nothing; see
 > `.claude/handoff/README.md` → *Parallel development rules* for how contended resources are allocated.
@@ -44,14 +45,16 @@ ADRs plus ADR-107 (13 of 105) and shipped the tooling; PR B converts the other 9
    non-author agent before the next starts.
 5. Checkpoint after every task: commit and update this handoff's task status (task, state, SHA, evidence).
 
-**Next step**: **Task 9 of the plan, in a fresh Claude chat** (the prompt is at the end of this file): the format
-gate covers every ADR and `CONVERTED` goes; ADR-107 → Implemented; the concepts index's "every record" wording. Every
-batch's non-author review is answered. One fix after the B4b review was not seen by Codex: the ADR-024 sentence in
-`f9da9c25` departs from Codex's exact text to keep it under 25 words (ledger, B4b Codex note, M1). Task 10's
-`/code-review` on the branch diff covers it.
+**Next step**: **Task 10 of the plan, in a fresh Claude chat** (the prompt is at the end of this file): testing,
+`/simplify`, `/code-review medium`, `/security-review` and process-reviewer, all on the full branch diff against
+`f32086f3`. Its `/code-review` covers three things no reviewer has seen yet:
+- the ADR-024 sentence in `f9da9c25`, which departs from Codex's exact text to stay under 25 words (ledger, B4b Codex
+  note, M1);
+- the ruling on "service" left undefined in ADR-015, 023, 049 and 064 (ledger, B4b Codex note, M3);
+- Task 9's rulings T9-1 to T9-3 (ledger, the Task 9 note).
 
-**Live state (2026-12-08, after the B4b review was answered):** `origin/master` is still `f32086f3`; the branch is
-local and unpushed past `72cb523a`. PR #348 (another session's, docs-only, `docs/IDEAS.md`) is open against `master`. If it
+**Live state (2026-12-08, after Task 9):** `origin/master` is still `f32086f3`; the branch is local and unpushed past
+`72cb523a`. PR #348 (another session's, docs-only, `docs/IDEAS.md`) is open against `master`. If it
 merges first, `git merge origin/master` here may conflict in `docs/IDEAS.md`: keep both sides. `PRETRIM` is
 `f32086f356330aef0b47aa94174efcb13e92f227` (the PR A merge; the records commit on this branch touches no ADR).
 
@@ -95,7 +98,7 @@ readability clean ×3, format gate + doc-links 168 passed, drift + trim-audit + 
 scripts/pre-commit-check.sh` exited 0 at `f9da9c25`, with the ledger and this handoff staged. That was the second
 run; the first passed `npm test` and failed only on `build.json` churn, which was restored. Dispositions are in the
 ledger |
-| PR B | 9 — every ADR gated; ADR-107 → Implemented | not started | Also restores the concepts index's "every record" wording (PR A Ruling T5-b) |
+| PR B | 9 — every ADR gated; ADR-107 → Implemented | **done** 2026-12-08 (inline, no subagents) | **Gate** `e4dd521e`: the in-scope rule is every `docs/adr/ADR-NNN-slug.md`. `CONVERTED` (104 ids), the case that checked its ids and the reverse-scope case are gone (T9-3). A new case compares the in-scope set with an independent, looser live listing of `docs/adr`, by count and then identity (T9-2). Format gate + doc-links 166 passed (168, less three removed cases, plus one). **Proved it can still fail:** with ADR-001's `## In plain words` line deleted, only that record failed (1 failed, 133 passed); with a stray `docs/adr/ADR-108.md`, only the new case failed (106 against 105). Both were restored. **Anchor re-check:** two hits, both invented inputs to `rewriteDocLinks` unit cases (`sprint-149-doc-links.test.ts:37,127`). No document links to an anchor in an ADR. **Citation re-check:** every *Review focus* 3 citation resolves. The gotcha's "ADR-098 §3" pointer predates the PR and is already logged in IDEAS. **`e6b748cd`:** ADR-107 Implemented. Its plain words say the decision is in place (gate 170, readability clean); decision 6, Consequences and the implementation-status line are past tense for the retired ratchet (T9-1). `docs/adr/README.md` scope sentence and index line match. The concepts index intro is 37 words ("Every record opens in plain words…"). Regenerated JSON: 105 records, 65 implemented. **Readability:** `npm run docs:readability -- docs/adr` gives **0** advisories in 107 files; a planted 30-word sentence proved it can still flag one. Landing suite 280 passed; drift + trim-audit + license gate 98 passed; `feedback:check`'s two TODOs (README index, ADR status) done. `bash scripts/pre-commit-check.sh` exited 0 with the ledger staged. That was the second run; the first passed `npm test` and failed only on `build.json` churn, which was restored. Ledger note and rulings T9-1 to T9-3 are in the Task 9 records commit |
 | PR B | 10–12 — SDLC gates, final verification and PR, merge and deploy | not started | Version re-derived from `origin/master` at merge |
 
 ## Rulings and lessons (PR B)
@@ -321,6 +324,13 @@ ledger |
   sentence limit. Codex measured its ADR-024 text at gate 295, but the sentence came to 28 words, since
   `readability-check.js:92` ends a sentence only at `.`, `?` or `!`, so a colon list counts as one sentence. Run
   `npm run docs:readability` on every applied pair, the reviewer's included, before committing.
+- **Task 9 rulings** (rewrite ledger, the Task 9 note):
+  - T9-1: ADR-107's decision 6, Consequences bullet and implementation-status line are past tense for the retired
+    ratchet. Decision 6 already said the final batch replaces the list, so no decision changed.
+  - T9-2: the live-listing case asserts identity as well as count.
+  - T9-3: the reverse-scope case went, because it can never fail once every record is in scope.
+
+  `gate-count.js` needs an absolute repo root: with `.` it resolves the renderer from the wrong directory.
 
 ## Carry-forward from PR A
 
@@ -344,32 +354,31 @@ ledger |
 
 ## Next-chat prompt
 
-**For Claude, Task 9 of Sprint 149 PR B (fresh chat):** "Read `CLAUDE.md`, then `.claude/handoff/CURRENT_HANDOFF.md`.
-On `feature/sprint-149-adr-rewrites` (local and unpushed past `72cb523a`; the head is the handoff commit after
-`f9da9c25`), confirm live state first: `git status -sb`, `git fetch origin`, `gh pr list`,
+**For Claude, Task 10 of Sprint 149 PR B (fresh chat):** "Read `CLAUDE.md`, then `.claude/handoff/CURRENT_HANDOFF.md`.
+On `feature/sprint-149-adr-rewrites` (local and unpushed past `72cb523a`; the head is the Task 9 records commit after
+`e6b748cd`), confirm live state first: `git status -sb`, `git fetch origin`, `gh pr list`,
 `git log --oneline origin/master -3`. If `origin/master` moved past `f32086f3`, `git merge origin/master` (keep both
-sides in `docs/IDEAS.md` if PR #348 merged). Every batch is converted and every batch's non-author review is
-answered; the B4b review was answered in `f9da9c25`.
+sides in `docs/IDEAS.md` if PR #348 merged). Tasks 1–9 are done. Every batch's non-author review is answered, the
+format gate covers every ADR, and ADR-107 is Implemented.
 
-Run Task 9 of `docs/superpowers/plans/2026-12-03-sprint-149-pr-b-adr-rewrites.md`:
-1. In `apps/landing/tests/regression/sprint-149-adr-format-gate.test.ts`, the in-scope rule becomes every
-   `docs/adr/ADR-*.md` and `CONVERTED` goes. Keep the fixtures. Add a case asserting the in-scope count equals the
-   number of ADR files from a live `readdirSync`, never a literal. Prove the gate can still fail by deleting one
-   record's `## In plain words` heading in a scratch copy or a temporary edit, then restore it.
-2. The anchor and citation re-checks as the plan words them (*Review focus* 3).
-3. ADR-107 → **Implemented** (all 104 converted, Sprint 149 PR B), with its line in `docs/adr/README.md` to match.
-4. The concepts index intro (`apps/landing/src/app/docs/concepts/page.tsx`): replace PR A's "in progress" wording
-   (ruling T5-b) with copy saying every record opens in plain words, with the full technical record one click away
-   at the bottom of each page. At most 60 words, ADR-107 decision 3's writing rule.
-5. `npm run docs:readability -- docs/adr`: record the remaining advisory count in the ledger.
-6. Verify: format gate + doc-links (`cd apps/landing && npx jest tests/regression/sprint-149-adr-format-gate.test.ts
-   tests/regression/sprint-149-doc-links.test.ts`), the drift gate, then `npm run feedback:check` after staging.
-   Regenerate the landing docs; commit concept JSON with `git add -f` and restore `build.json`.
+Run Task 10 of `docs/superpowers/plans/2026-12-03-sprint-149-pr-b-adr-rewrites.md` on the full branch diff against
+`f32086f3`:
+1. Testing: `npm test; echo "exit=$?"`, exit 0 recorded with the SHA; restore `build.json` churn.
+2. `/simplify`: look for repeated boilerplate across plain sections and duplicate explanations between related ADRs.
+   Apply each finding or dismiss it in writing.
+3. `/code-review medium`. This is a prose-only PR, so correctness means decision fidelity. It must also cover three
+   things no reviewer has seen yet:
+   - the ADR-024 sentence in `f9da9c25`, which departs from Codex's exact text to stay under 25 words (ledger, B4b
+     Codex note, M1);
+   - a ruling on "service" left undefined in ADR-015, 023, 049 and 064 (ledger, B4b Codex note, M3);
+   - the gate change in `e4dd521e` and Task 9's rulings T9-1 to T9-3 (ledger, the Task 9 note).
+4. `/security-review`: published content must surface no secrets, hostnames, credentials or private data, whether
+   from trims or plain words.
+5. The process-reviewer agent, once, on the full diff.
 
-Task 9 is small and well specified: execute it inline, without subagents. Checkpoint it in this handoff (task status
-row, SHA, evidence) and end with a next-chat prompt. Task 10 (testing, `/simplify`, `/code-review medium`,
-`/security-review`, process-reviewer on the full diff) follows, and its `/code-review` covers the ADR-024 sentence
-in `f9da9c25` that Codex did not see. Also have it rule on "service" left undefined in ADR-015, 023, 049 and 064
-(ledger, the B4b Codex note). Ruling R-32: sonnet was limited until 2026-12-10, so use sonnet subagents after that
-and opus before. Merging stays with the maintainer. Not authorized: pushing before Task 11, demo-data operations,
-dependency work, live RLS or role changes."
+Resolve every finding, or dismiss it with a written reason; all of them go in the PR body. An ADR fix is measured with
+`gate-count.js` (absolute repo root) and checked with `npm run docs:readability` before it is committed, and its
+concept JSON is regenerated (`git add -f`; restore `build.json`). Checkpoint Task 10 in this handoff and end with a
+next-chat prompt for Task 11 (pre-commit-check, push with hooks, open the PR, stop). Ruling R-32: sonnet was limited
+until 2026-12-10, so use opus subagents before that date and sonnet after. Merging stays with the maintainer. Not
+authorized: pushing before Task 11, demo-data operations, dependency work, live RLS or role changes."
