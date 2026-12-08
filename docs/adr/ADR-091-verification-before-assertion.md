@@ -8,7 +8,7 @@
 
 This record is for contributors, people or coding agents, who write or review plans, specs, handoffs and decision records. A handoff is the note passed between work sessions.
 
-The record asks why fixing mistakes cost so much in Sprint 122, a work cycle of six package-upgrade changes. In one change, four of five review findings were claims about how something works, never checked against the source. Automated reviews and checks stayed green. Another agent's review found that one gate, an automatic check meant to block bad changes, could never block one.
+The record asks why fixing mistakes cost so much in Sprint 122, a work cycle of six package-upgrade changes. In one change, four of five review findings were claims about how something works, never checked against the source. Automated reviews and checks stayed green. Another agent's review found that one gate, an automatic check meant to block bad changes, could never block a pull request, a proposed change.
 
 We decided not to cut reviews: every round caught real defects. Instead, four rules move the same findings earlier:
 
@@ -21,7 +21,7 @@ Why it matters: watching a check pass cannot tell a working check from one that 
 
 What it means for you: follow these rules, and keep review by someone other than the author. The record lists one open question: whether these rules reduce review rounds and defects is unmeasured.
 
-Does it still hold? The record is marked Implemented. [ADR-104](ADR-104-agent-process-economy.md) (Implemented) runs one review agent once per pull request, a proposed change, before it opens. The agent only judges whether tests mean something, documents are accurate and evidence names the version tested. It sets no rule on non-author review or review rounds, and changes none of these four rules. No other later record changes them.
+Does it still hold? The record is marked Implemented. [ADR-104](ADR-104-agent-process-economy.md) (Implemented) runs one review agent once per pull request, before it opens. The agent only judges whether tests mean something, documents are accurate and evidence names the version tested. It sets no rule on non-author review or review rounds, and changes none of these four rules. No other later record changes them.
 
 ## For builders
 

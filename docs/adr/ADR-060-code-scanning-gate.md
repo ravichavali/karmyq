@@ -14,9 +14,9 @@ A gate, an automatic check that must pass before a change is merged or deployed,
 
 Why it matters: the record says alerts were piling up "with nothing blocking a merge".
 
-What it means for you: members see no change in how Karmyq works. If you change Karmyq's code or the outside packages it installs, an open critical or high alert blocks your change. You cannot skip it from your machine; an exception means dismissing that one alert with a written reason.
+What it means for you: members see no change in how Karmyq works. If you change Karmyq's code or the outside packages it installs (code written by others), an open critical or high alert blocks your change. You cannot skip it from your machine; an exception means dismissing that one alert with a written reason.
 
-Corrections in the record, the first dated 2026-08-05, say the gate had never blocked a pull request, a proposed change. It had looked for results where none are published. Under the corrections, it looks in the right place, waits for every kind of scan of the change's exact version, and fails on lookup errors. If no result arrives in time, it passes with a warning: the record calls a late scan a timing gap, not a security finding.
+Corrections in the record, the first dated 2026-08-05, say the gate had never blocked a pull request, a proposed change. On pull requests, it had looked for results where none are published. Under the corrections, it looks in the right place, waits for every kind of scan of the change's exact version, and fails on lookup errors. If no result arrives in time, it passes with a warning: the record calls a late scan a timing gap, not a security signal.
 
 Does it still hold? The record is marked Implemented, and we found no later record that changes it. [ADR-091](ADR-091-verification-before-assertion.md) (Implemented) drew a rule from this gate's failure: a check is trusted only after a saved test shows it failing on a planted mistake. It changes nothing here.
 

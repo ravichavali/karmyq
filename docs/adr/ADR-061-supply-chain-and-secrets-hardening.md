@@ -12,7 +12,7 @@ Karmyq installs outside packages, code written by others. A package can carry an
 - Our automatic checks install exactly the versions in our saved package list, failing if it is stale.
 - Two added checks verify the package store's signatures and search a wider list of known flaws. The record says both only report until switched to block.
 - Updates from Dependabot, a tool that proposes them, never merge automatically. The record calls automatic merging itself a way in.
-- Ready-made steps from other publishers in our checks are pinned to an exact, unmovable version.
+- Ready-made steps from publishers other than GitHub, which runs our checks, are pinned to an exact, unmovable version.
 - Secret scanning, which finds leaked passwords, keys and other secrets, was already on. Two extra settings for it did not stick when tried, the record says.
 
 Why it matters: [ADR-059](ADR-059-dependency-security-gate.md) and [ADR-060](ADR-060-code-scanning-gate.md) added gates, automatic checks that must pass before a change is merged or deployed. The record says they miss a harmful or hijacked package running code on a developer's machine or in our checks. It names worms, code that copies itself, spreading in real attacks through install scripts and installs that skip the saved list.
