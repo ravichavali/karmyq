@@ -120,6 +120,7 @@ Columns:
 | ADR-027 | 982 → 1298 | 296 | none missing | R10: pending | 362f8e08, 846a4413 |
 | ADR-064 | 673 → 980 | 287 | none missing | R10: pending | 0b93c5bf, a7ab82de |
 | ADR-098 | 2173 → 2466 | 293 | none missing | R10: pending | 0b93c5bf, a7ab82de |
+| ADR-059 | 6982 → 7048 | 293 | none missing | R10: pending | 50f2a5b9 |
 
 Notes:
 
@@ -1147,3 +1148,46 @@ Notes:
   "Services no proxy reaches, such as the cleanup service, would trust none" (rules 16, 38; Minor). The undefined
   "the address line" became "If that file stopped passing on addresses" (rule 40, the record's "loses the header",
   `:175`; Minor). Gate 293, wc 293; readability clean.
+- PR B Task 8 (B4b), group 8d: ADR-059 (Implemented; written for anyone: members see no change but are the people
+  the gate protects; code or package changes cannot ship past the gate). 6982 → 7048 words: the cut (about 270
+  words) is smaller than the plain section and pre-trim note added, because ruling R-36's keep-list (Context,
+  Options Considered, Decision §1 to §3, Version, Implementation Notes 1 to 6, the 2026-07-21 refresh, every
+  Consequence, Alternatives Rejected, and every amendment with its heading, Status line, decision, rules, reasons,
+  decision tables and test guarantees, both Sprint 146 notes included) covers almost all of the text. Cut, whole
+  sentences only (rule 39), all D8 evidence: Implementation Note 2's "Verified: node-cron schedules fire and the full
+  suite passes under 11.1.1" (proof); the 2026-07-21 refresh's "returns zero vulnerabilities" sentence (proof count);
+  in the Sprint 128 amendment, the two-sentence Expo/Metro/`src/Assets.js` trace (its conclusion stays in "The
+  SDK-aligned update also removes the need for the two image-size exemptions" and "After confirming no remaining
+  dependency edges, PR B removes …") and the September 8 zero-findings audit (proof); the release-time refresh's
+  `ec4e4af1` snapshot audit count (proof; the bullets keep every package, advisory and version); the 2026-10-14
+  renewal's `npm ls --all --omit=dev` trace (its conclusion "Reach is unchanged." stays); the 2026-10-17 renewal's
+  upstream-dependent versions sentence (its conclusion "Expo has not moved off either package." stays); the Sprint
+  147 Proof block's first three bullets (byte-identical strict `npm ci`, `npm ls` problem lists, audit before/after
+  counts; the `sprint-131-d9-security-overrides` bullet and its four held properties stay, rule 8); and the
+  residual commit's two Proof sentences (strict `npm ci`, `npm ls`, audit clean; "The d9 test fails on three cases
+  first …" stays). No table cut. Kept although evidence-like, because a kept sentence points to it or it holds a
+  conclusion stated nowhere else: the Sprint 123 escape-route table (remediation routes found impossible); "npm audit
+  reported 1 critical and 7 high" ("The other four highs" needs it); the `npm update` equality and `deepmerge` `dev`
+  flag sentences (the residual's "the same `deepmerge` `dev` flag" points back); the `zod` consumer run (the Sprint
+  146 note's "the consumer check above" points back); the braces and `ip-address` reach paragraphs and the `next`
+  reachability sentence. No UI or operator-facing behavior was cut (rule 42). Headings demoted only; every amendment
+  heading and Status line verbatim; Implementation Notes keep items 1 to 6 (item 4 is "ADR-059 note 4" at
+  `apps/frontend/CONTEXT.md:128`; item 5's `ts-jest` 29.4.6 pin unchanged). Outside citations still resolve
+  ("renewal cadence", "cap restored to 7 days", "braces exemption", "Security PR X", the Sprint 128 amendment, both
+  Sprint 146 notes). Metadata unchanged; only the `---` between the metadata and the first heading was dropped (as
+  ADR-091); the section rules stay. Plain words define outside packages, a security advisory with its four ratings,
+  the gate and an exemption (ADR-094's term, rule 15); state the gate and both deadlines (one week for high or
+  critical, in a package or found by scanning our code; two weeks otherwise; `ADR-059:55-70`); attribute the
+  2026-08-10 amendment (no Status line, rule 20: exact package and high advisory, never critical, a named owner, at
+  most seven days, expired, malformed or no-longer-matching entries fail, `:201-214`); credit the 2026-08-17 and
+  2026-10-10 amendments as Accepted decisions (rules 11, 14) and quote the record that seven applies again
+  (`:212,230`); and give the why in the record's words ("let dependency debt silently reaccumulate", `:38`). Named,
+  each said to change details, not gate rules: ADR-094 (shared checker for what every exemption file shares; audit
+  rules left with the audit script, `ADR-094:50-61,71-75`), ADR-089 (removed the root `ts-jest` 29.4.6 pin,
+  `ADR-089:125,147`; its measurements contradict note 5's cause, `:33-44,46-67`) and ADR-090 (every image to Node 24,
+  `ADR-090:13,44-45`, past the Node 20 web app images the 2026-07-21 refresh records, `ADR-059:98-99`). Closing line
+  "We found no other later record that changes it" (rule 17: all three named records change something). Checked, not
+  named: ADR-060 and ADR-061 (additions beside the gate; ADR-060 restates the same SLA, `ADR-060:107-110`), ADR-091
+  (`:141`) and ADR-097 (`:67,80,142`), uses that change nothing; ADR-088 and ADR-029 (pre-push and tiers, no audit
+  rule). Not in the plain words (cap): the 2026-09-08 amendment and the 2026-10-01 to 2026-12-01 amendments. Gate 290,
+  wc 293; readability clean. Status Implemented agrees with `docs/adr/README.md:119`.
