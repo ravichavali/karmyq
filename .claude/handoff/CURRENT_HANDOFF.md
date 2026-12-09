@@ -1,10 +1,10 @@
-# Sprint 150 — Knowledge graph Sprint A: approved, ready for Kimi execution
+# Sprint 150 — Knowledge graph Sprint A: Tasks 1–3 complete, Task 4 next
 
 **Date**: 2026-12-08
-**Current state**: The maintainer approved finalization on 2026-12-08. Claude accepted the 14 prior dispositions;
-Codex closed its final N1/N2 clarifications in the approved spec/plan and review ledger. No product code changed,
-no push or PR creation. Sequence and ADR-108 remain confirmed. Kimi executes next; Codex performs adversarial review.
-Execution stops at a clean, tested pre-PR checkpoint. Sprint 150 implementation has not started.
+**Current state**: Kimi committed ontology validation, safe indexed readers, and the shared binding-aware event scanner
+through `0af60158`. The maintainer's design approval and ADR-108 allocation remain in force. No push or PR creation;
+Codex's simplify/code/security/process review gates remain pending. Kimi continues with Task 4 and stops at a clean,
+tested pre-PR checkpoint.
 
 **Previous sprint**: Sprint 149 is complete. PR A shipped as v11.122.0 (#347, `f32086f3`) and PR B as v11.123.0
 (#349, `ec1942b8`). Claude declared it complete as orchestrator on 2026-12-08. Prior deployment evidence is in:
@@ -24,7 +24,7 @@ Execution stops at a clean, tested pre-PR checkpoint. Sprint 150 implementation 
 | **Branch** | `agent/codex/sprint-150-knowledge-graph-a`, local only; cut from local records tip `f38ff283` |
 | **Base** | `origin/master` at `ec1942b8`, fetched 2026-12-08; master had not moved, so no merge was needed |
 | **Carried records** | `b40c8f3e` and `f38ff283` from `agent/codex/sprint-149-deploy-records`; bundle with next product PR |
-| **Active editor** | No active edits after this committed handoff; Kimi owns the next execution session. Codex returns for review. One editor at a time |
+| **Active editor** | Kimi owns execution through the pre-PR checkpoint; Codex returns for read-only adversarial review. One editor at a time |
 | **Reviewer role** | Codex; compare implementation against both approved spec and plan, with adversarial fixtures |
 | **Owned paths** | Planning now: spec, plan, this handoff. Execution: exact File Map in plan, one editor at a time |
 | **Shared resources needed** | ADR-108 allocated under maintainer's explicit next-available authorization; collision recheck before creation. Dependency work excluded. Release version/merge slot deferred to later authorized shipping |
@@ -50,8 +50,10 @@ and provide a verifiable foundation for knowledge graph B/C.
 2. **Next action is Kimi execution.** Design approval, including final N1/N2 clarifications, is recorded from the
    maintainer's 2026-12-08 "I am okay to finalize this." Do not ask for approval again. Sequence/ADR-108 remain confirmed;
    recheck current ADR/PR state for a collision before creating its record.
-3. Kimi reads both approved artifacts and uses `superpowers:executing-plans` in the next execution chat.
-   First unchecked task is **Task 1: Confirm approved inputs and establish the red contract**. No product task is done.
+3. Kimi continues both approved artifacts with `superpowers:executing-plans`. First unchecked task is **Task 4: Extract
+   documents, schemas, public pages and demo identities**, starting with failing fixtures in
+   `tests/regression/sprint-150-kg-sources.test.ts` and `tests/regression/sprint-150-kg-graph.test.ts`, then creating
+   `tests/knowledge-graph/documents.js` (plan `:160`). Tasks 1–3 are committed through `0af60158`.
 4. After at most three tasks, and before long suites/reviews, commit progress with normal hooks and update this
    handoff with task state, SHA and evidence. Never reconstruct unrecorded work from the log.
 5. Kimi continues through implementation, docs and final checks without routine approval stops. Stop at a clean,
@@ -113,7 +115,12 @@ and provide a verifiable foundation for knowledge graph B/C.
 | Spec + plan | Approved; ready to execute | Maintainer approval 2026-12-08, with final N1/N2 clarifications; linked artifacts and A1–A8 matrix |
 | Earlier planning self-audit | Historical | Two findings fixed after `c2fad059`; its no-more-gaps assessment is superseded by Claude's review of `b32abfed` |
 | Claude review response | Planning review closed | Claude accepted 1–14; N1 queue-classification policy and N2 all-nine helper checks verified and incorporated during approved finalization; runtime evidence remains Kimi's work |
-| Product Tasks 1–12 | Not started | No product source or dependency edits |
+| Product Task 1 | Done | `2cb6d6fe`; ontology and 19 graph-validation tests |
+| Product Task 2 | Done | `4dbc7427`; safe readers/inventory, 298 direct tests + 49 landing tests |
+| Product Task 3 | Done | `0af60158`; unchanged extraction passed before upgrades, then 46 focused tests |
+| Product Task 4 | Next | Failing document/schema/page/story fixtures, then `documents.js` |
+| Product Tasks 5–12 | Pending | Graph assembly, CLI, registry reconciliation, wiring, docs, adversarial closure and final checks |
+| Codex judgment reviews | Pending | Codex owns simplify/code/security/process; author test passes do not certify them |
 | PR/ship | Not started, outside execution boundary | No Sprint 150 PR; no push, merge or deploy |
 
 ## Carry-forward
@@ -188,6 +195,16 @@ was not reused. Only validation/ownership records follow that tested tree; no re
 is claimed for later record commits or Kimi's future implementation. Final reconciliation: only PR #348 open,
 origin/master still `ec1942b8`. No push or Sprint 150 PR. Planning is finalized; first product task remains Task 1.
 
+**Sprint 150 implementation checkpoint, 2026-12-08:** live reconciliation again showed only #348 and unchanged
+origin/master `ec1942b8`. Task 1 commit `2cb6d6fe` passed `regression/sprint-150-kg-graph.test.ts` (19 tests,
+`--no-cache`). Task 2 commit `4dbc7427` passed the exact ten-file tracked-helper/source command (298 tests,
+`--no-cache`) and landing doc-link/ADR-split suites (49 tests, `--no-cache`). Task 3 commit `0af60158` first passed
+all unchanged S133 cases after extraction, then passed S133 + source suites after the AST upgrade (46 tests,
+`--no-cache`), including live internal-queue census, removed handlers, cross-service/stale/overlap/unresolved queues,
+static route parsing and self-retry versus dispatcher fanout. These are focused commit-time results, not the final
+full-suite/pre-commit evidence owed in Task 12. Windows file symlinks require unavailable privilege; tests use real
+junctions and a synthetic staged newline path with fixture-local `core.protectNTFS=false`.
+
 **Prior Sprint 149 deployment evidence (carried record, not re-verified this session):**
 
 - Deploy: [CI/CD 48191184716](https://github.com/ravichavali/karmyq/actions/runs/48191184716). Observed 2026-12-08:
@@ -199,11 +216,10 @@ origin/master still `ec1942b8`. No push or Sprint 150 PR. Planning is finalized;
 
 ## Next-chat prompt
 
-**For Kimi now:** "Read bootstrap and `.claude/handoff/CURRENT_HANDOFF.md`. First run `git status -sb`,
-reuse `agent/codex/sprint-150-knowledge-graph-a` and preserve the two Sprint 149 records commits. Design approval,
-including N1's blocking queue-classification rule and N2's nine direct consumer checks, is recorded; do not ask again.
-ADR-108 is allocated, subject to a collision check before creation. Read the linked Sprint
-150 spec/plan and use `superpowers:executing-plans` from Task 1. Keep this handoff current after at most three tasks and
-before long checks. Execute through implementation, docs and tests, then stop with a clean committed branch BEFORE PR
-creation for Codex adversarial review. Codex review gates remain pending until Codex actually runs them. No demo-data
-operations, dependency work, live RLS/role changes, release-version bump, PR creation, merge or deploy."
+**For Kimi continuing execution:** "Read bootstrap and `.claude/handoff/CURRENT_HANDOFF.md`. First run `git status -sb`,
+reuse `agent/codex/sprint-150-knowledge-graph-a` and preserve the two Sprint 149 records commits. Tasks 1–3 are committed
+through `0af60158`; do not redo them. Resume approved plan Task 4 with failing document/schema/page/story fixtures and
+`tests/knowledge-graph/documents.js`. Keep this handoff current after at most three tasks and before long checks. Execute
+through implementation, docs and tests, then stop with a clean committed branch BEFORE PR creation for Codex adversarial
+review. Codex review gates remain pending until Codex actually runs them. No demo-data operations, dependency work, live
+RLS/role changes, release-version bump, PR creation, merge or deploy."
