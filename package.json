@@ -30,6 +30,7 @@
     "feedback:check": "node scripts/feedback-loop.js",
     "docs:readability": "node scripts/readability-check.js",
     "context:generate": "node scripts/generate-service-context.js",
+    "kg": "node scripts/kg-build.js",
     "hooks:install": "sh scripts/install-hooks.sh",
     "audit": "npm audit --audit-level=high"
   },

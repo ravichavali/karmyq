@@ -28,6 +28,7 @@ yarn-error.log*
 !services/simulation-service/.env.test
 
 # Build outputs
+/docs/generated/knowledge-graph/
 dist/
 build/
 .next/
