@@ -1699,3 +1699,77 @@ one fix for each kind:
   import it.
 
 ---
+
+## [2026-12-05] architecture — Post-quantum TLS (near-term, small)
+
+Keep the server-readable model for normal chat (TLS in transit + encryption at rest), so moderation, search and notification previews keep working. The PQ path for that model is short: enable hybrid X25519+ML-KEM-768 key exchange wherever TLS terminates (needs OpenSSL >= 3.5 or a CDN/proxy that offers it), and use AES-256 for data at rest (symmetric crypto is already effectively quantum-resistant). No E2EE needed for this. UNVERIFIED: what currently terminates TLS in deploy, and whether Karmyq encrypts at rest today; audit both first.
+
+---
+
+## [2026-12-05] architecture — Emergency offline mesh over BLE + LoRa (future sprint)
+
+An opt-in "Emergency mode" that keeps communities talking when the internet and cell networks are down. Store-and-forward mesh (the Briar/Meshtastic model): phones find each other over BLE, swap message IDs, exchange the missing messages, relay them with TTL/hop limit/dedup ID, and sync to the server once connectivity returns.
+
+- **Scope v1:** offline copy of the community member list + public keys; three message types: "I need help", "I can help", "I'm safe" (with location if shared).
+- **LoRa bridge:** pair the app over BLE with community-owned Meshtastic radios (`@meshtastic/js` BLE API). Handhelds: Heltec V3/T114 ($20-35), LilyGO T-Beam/T-Echo, SenseCAP T1000-E (~$40). Backbone: solar rooftop repeaters on RAK WisBlock ($100-200). Licence-free ISM bands (915 MHz US / 868 MHz EU). ~200-byte payloads, ~1 kbps, EU duty-cycle caps. Compare MeshCore as an alternative firmware.
+- **Why E2EE here (and only here):** relays are other people's phones and radios, so hop-by-hop encryption would let every relay read messages. Mesh messages get encrypted with a community group key (members can read, outside relays can't) and signed by the sender. Synced to the server afterwards, so community moderation applies after the fact; the moderation gap is only the offline window.
+- **Constraints:** ML-KEM-768 public keys are ~1.2 KB vs a ~512-byte BLE packet, so exchange keys while online or by QR code and send only session-encrypted data over BLE/LoRa. Expo needs native modules and a dev build (no Expo Go). iOS limits: BLE background advertising is restricted, no hotspot creation, no phone-to-phone NFC. Rotate BLE temporary IDs for privacy; relay only messages signed by keys from your own communities, plus rate limits. Use a vetted protocol (Bridgefy's 2020 crypto flaws are the warning). If full E2EE is ever wanted: libsignal (PQ built in; strong copyleft licence) vs MLS/RFC 9420 via OpenMLS or mls-rs (permissive licences). Needs an ADR (number maintainer-allocated).
+
+---
+
+## [2026-12-06] ux — Emergency mesh as an opt-in, taught in stages
+
+Follow-up to the 2026-12-05 emergency mesh idea. Not every community needs it, so it is off by default and community admins turn it on per community.
+
+- **Stages, each optional:** (0) off; (1) phone-only BLE mesh, no hardware; (2) a few members carry LoRa handhelds; (3) solar rooftop repeaters as a community backbone.
+- **When to suggest it:** gently, from context only: disaster-prone regions (wildfire, hurricane, flood, earthquake) or rural areas with poor coverage. The geocoding-service may help here. Never force it.
+- **How to teach it:** a plain-language page in the landing docs; a readiness checklist for admins; practice drills (a monthly "I'm safe" check-in in test mode), because emergency features nobody has practised fail when needed.
+- **Use Karmyq to build it:** setting up a repeater or lending a radio becomes an ordinary request or offer, which is the mutual-aid model itself. Possible partners: CERT teams, local ham radio clubs, Meshtastic groups, local emergency management.
+- **Licensing:** Meshtastic firmware and apps are open source (GNU copyleft licence); MeshCore uses a permissive licence. The LoRa radio itself is closed technology owned by Semtech. Note this in the docs.
+
+---
+
+## [2026-12-06] framing — "Can we do this as a community instead of buying a service?"
+
+A standing design question for every feature and dependency: no trust escrows. Don't rely on a third party whose job is to be trusted on the community's behalf, when the community can hold the trust itself. The emergency mesh is the model case: community-owned radios and community-held keys instead of a carrier or a paid service.
+
+Already consistent: Karmyq's copyleft open-source licence (ADR-092), federation schema reserved (ADR-093), public Nominatim with self-hosting noted as a future option (geocoding-service CONTEXT), self-hosted Docker registry. Where it is honestly not possible today: mobile push has to go through Apple/Google (APNs/FCM, via Expo), app-store distribution, and TLS certificate authorities. Name these as known exceptions rather than hide them.
+
+Make it durable: a manifesto line plus an ADR (number maintainer-allocated), and a fixed question in the sprint-planning skill's design step ("which part of this depends on a bought or trusted third party, and could the community own it?").
+
+Correction to the 2026-12-05 entry: libsignal's copyleft licence is not a blocker, because it is the same licence Karmyq itself uses (ADR-092). The libsignal vs MLS choice comes down to fit (1:1 vs group), not licensing.
+
+---
+
+## [2026-12-07] framing — Community-over-service: proposals to validate at sprint planning
+
+Future idea, not decided. Validate during sprint planning before changing any other document. Builds on the 2026-12-06 framing entry. The drafts below were briefly written as files, then reverted so that IDEAS.md is the only home.
+
+- **ADR (number maintainer-allocated):** "Ask 'Can the community own this?' before buying a service." Proposed decisions:
+  1. Every design spec answers: which part depends on a bought or trusted third party, and could the community own it?
+  2. Order of preference: the community owns and runs it; then an open, self-hostable option with a hosted default; then a third-party service behind a swappable interface.
+  3. Choosing a third-party service needs a written reason in the spec.
+  4. Members or communities hold cryptographic keys, never a service on their behalf.
+  5. A public list of known exceptions with reasons: APNs/FCM push, app stores, TLS certificate authorities.
+- **Manifesto (`/principles`, `principlesContent` in `apps/landing/src/lib/landingContent.ts`), two options:**
+  - A (keeps six principles): add to "Community sovereignty": "And before Karmyq rents a service, it asks whether the community could own it instead — so no middleman ever holds your trust for you."
+  - B (a seventh principle; intro changes to "seven"): "No trust middlemen. Before we buy a service, we ask: can the community do this itself? Your keys, your messages and your connections should not depend on a company staying kind, solvent or online. Where there is no way around one today — app stores, phone notifications — we name it openly."
+- **Sprint-planning skill:** add the question to Step 2's scoping questions, plus a mandatory "Third-Party Dependencies" section in the design spec template ("None" is a valid answer).
+
+---
+
+## [2026-12-09] process — Audit the agent framework: move steps to tools
+
+Optimize the framework. Audit the skills, agents and checklists and find steps that are deterministic and could run as tools (scripts, hooks, CI checks) instead of agents spending tokens on them. Keep agents for judgment; give mechanical work to code.
+
+Candidates to check during the audit (UNVERIFIED, not yet read against the files):
+- `pre-commit-check` skill steps that are only "run X and read the output".
+- `migration-validator` agent: cross-schema FKs and missing `IF NOT EXISTS` guards look like lint rules.
+- Handoff reconciliation against `gh pr list` / `git log`: a script could produce the facts and the agent writes only the prose.
+- Sprint-planning Step 1 orientation (sprint number, recent IDEAS, handoff state): a script could print a summary.
+- PR template completeness (already partly gated by the `pr-contract` check).
+- Docs feedback loop: detect which `CONTEXT.md` / `registry.json` / landing docs a diff should have touched.
+
+Measure first: which skills and agents cost the most tokens per sprint, then convert the most expensive mechanical steps first.
+
+---
