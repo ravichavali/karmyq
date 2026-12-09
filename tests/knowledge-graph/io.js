@@ -20,6 +20,7 @@ function listSources(rootDir) {
     /^docs\/gotchas\/[^/]+\.(json|md)$/.test(p) ||
     p === 'services/registry.json' ||
     (/^services\/[^/]+\/src\/.+\.[jt]s$/.test(p) && !/\.(test|spec)\.[jt]s$/.test(p)) ||
+    /^packages\/shared\/events\/[^/]+\.[jt]s$/.test(p) ||
     /^apps\/landing\/src\/data\/docs\/.+\.json$/.test(p) ||
     /^infrastructure\/postgres\/.+\.sql$/.test(p)
   ).sort();

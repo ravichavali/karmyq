@@ -11,6 +11,7 @@ const { listSources, readSource, writeGraph } = require('../knowledge-graph/io')
 
 const { listAdrFiles } = require('../../scripts/lib/adr-files');
 const { buildDocRoutes } = require('../../scripts/generate-docs');
+const { parseRoutePolicy, scanEvents } = require('../knowledge-graph/events');
 const serviceContext = require('../../scripts/generate-service-context');
 const gotchas = require('../../scripts/gotcha-registry');
 
@@ -66,6 +67,7 @@ describe('Sprint 150 indexed source inventory', () => {
       'docs/gotchas/example.json',
       'docs/gotchas/example.md',
       'services/registry.json',
+      'packages/shared/events/routes.ts',
       'services/example/src/direct.js',
       'services/example/src/routes/nested.ts',
       'services/example/src/a file.ts',
@@ -87,6 +89,7 @@ describe('Sprint 150 indexed source inventory', () => {
       /^docs\/(adr|concepts|guides)\/[^/]+\.md$/.test(p) ||
       /^docs\/gotchas\/[^/]+\.(json|md)$/.test(p) ||
       p === 'services/registry.json' ||
+      /^packages\/shared\/events\/[^/]+\.[jt]s$/.test(p) ||
       (/^services\/[^/]+\/src\/.+\.[jt]s$/.test(p) && !/\.(test|spec)\.[jt]s$/.test(p)) ||
       /^apps\/landing\/src\/data\/docs\/.+\.json$/.test(p) ||
       /^infrastructure\/postgres\/.+\.sql$/.test(p)
@@ -275,5 +278,190 @@ describe('Sprint 150 indexed gotcha reader adapter', () => {
     expect(loaded.errors).toEqual([]);
     expect(loaded.entries).toHaveLength(1);
     expect(gotchas.validateSchema(loaded.entries[0])).toEqual([]);
+  });
+});
+
+
+describe('Sprint 150 shared binding-aware event facts', () => {
+  const dedicated = {
+    match_completed: { queue: 'karmyq-completion-dispatch', consumers: ['reputation', 'notification', 'social-graph'] },
+    skill_endorsement_changed: { queue: 'karmyq-skill-endorsement-social-graph', consumers: ['social-graph'] },
+  };
+  const policy = {
+    internalWorkQueues: [],
+    eventRoutes: { request_created: 'notification' },
+    dedicatedEvents: dedicated,
+    unconsumedEvents: ['match_accepted'],
+  };
+  const file = (path: string, text: string) => ({ path, text });
+
+  it('counts only bound transports and retains exact observation evidence', () => {
+    const facts = scanEvents([
+      file('services/request-service/src/routes/x.ts', [
+        "import { publishEvent } from '../events/publisher';",
+        "const local = { add(name: string) {}, process(name: string) {} };",
+        "local.add('not_an_event'); local.process('not_an_event');",
+        "function publishEventLocally(name: string) { return name; }",
+        "publishEventLocally('not_an_event');",
+        "await publishEvent('request_created', {});",
+        "const union: 'match_completed' | 'request_created' = 'request_created';",
+      ].join('\n')),
+      file('services/request-service/src/routes/local.ts', [
+        "function publishEvent(name: string) { return name; }",
+        "publishEvent('not_an_event');",
+      ].join('\n')),
+    ], policy);
+    expect(facts.published.map((p: any) => p.name)).toEqual(['request_created']);
+    expect(facts.subscribed).toEqual([]);
+    expect(facts.published[0].evidence).toEqual({ path: 'services/request-service/src/routes/x.ts', line: 6 });
+    expect(facts.dynamic).toEqual([]);
+    expect(facts.unclassifiedQueueSites).toEqual([]);
+  });
+
+  it('resolves an imported queue constant through a wrapper to producer and consumer facts', () => {
+    const facts = scanEvents([
+      file('services/auth-service/src/events/constants.ts', "export const ENDORSEMENT_QUEUE = 'karmyq-skill-endorsement-social-graph';"),
+      file('services/auth-service/src/events/publish.ts', [
+        "import Queue from 'bull';",
+        "import { ENDORSEMENT_QUEUE } from './constants';",
+        'let queue;',
+        'function endorsementQueue() {',
+        '  if (!queue) queue = new Queue(ENDORSEMENT_QUEUE, REDIS);',
+        '  return queue;',
+        '}',
+        "endorsementQueue().add('skill_endorsement_changed', {});",
+      ].join('\n')),
+      file('services/social-graph-service/src/events/subscriber.ts', [
+        "import Queue from 'bull';",
+        "import { ENDORSEMENT_QUEUE } from '../../../auth-service/src/events/constants';",
+        'const q = new Queue(ENDORSEMENT_QUEUE, REDIS);',
+        "q.process('skill_endorsement_changed', handler);",
+      ].join('\n')),
+    ], policy);
+    expect(facts.published.map((p: any) => [p.service, p.name, p.via])).toEqual([
+      ['auth-service', 'skill_endorsement_changed', 'direct'],
+    ]);
+    expect(facts.subscribed.map((s: any) => [s.service, s.name, s.transport])).toEqual([
+      ['social-graph-service', 'skill_endorsement_changed', 'karmyq-skill-endorsement-social-graph'],
+    ]);
+    expect(facts.unclassifiedQueueSites).toEqual([]);
+    expect(facts.classifications.find((c: any) => c.name === 'skill_endorsement_changed')).toMatchObject({
+      kind: 'dedicated', consumers: ['social-graph'],
+    });
+  });
+
+  it('resolves completion dispatcher fanout without inventing a request-service subscription', () => {
+    const facts = scanEvents([
+      file('services/request-service/src/events/completionEvents.ts', [
+        "import Queue from 'bull';",
+        "const TARGETS = ['reputation', 'notification', 'social-graph'] as const;",
+        'let dispatch;',
+        "dispatch = new Queue('karmyq-completion-dispatch', REDIS);",
+        'const targets = TARGETS.map(name => new Queue(`karmyq-completion-${name}`, REDIS));',
+        "dispatch.process('match_completed', async job => {",
+        "  await Promise.all(targets.map(queue => queue.add('match_completed', job.data)));",
+        '});',
+        "dispatch.add('match_completed', {});",
+      ].join('\n')),
+      file('services/reputation-service/src/events/subscriber.ts', [
+        "import Queue from 'bull';",
+        "const q = new Queue('karmyq-completion-reputation', REDIS);",
+        "q.process('match_completed', handler);",
+      ].join('\n')),
+    ], policy);
+    expect(facts.published.map((p: any) => p.name)).toEqual(['match_completed', 'match_completed', 'match_completed', 'match_completed']);
+    expect(facts.subscribed.map((s: any) => [s.service, s.name, s.transport])).toEqual([
+      ['reputation-service', 'match_completed', 'karmyq-completion-reputation'],
+    ]);
+    expect(facts.unclassifiedQueueSites).toEqual([]);
+    expect(facts.internalQueues).toEqual([]);
+  });
+
+  it('censuses a verified same-service unnamed internal queue without minting event facts', () => {
+    const internalWorkQueues = [{ name: 'karmyq-community-evolution', service: 'reputation-service' }];
+    const facts = scanEvents([
+      file('services/reputation-service/src/services/trust.ts', [
+        "import Queue from 'bull';",
+        'let queue;',
+        "function getQueue() { if (!queue) queue = new Queue('karmyq-community-evolution', REDIS); return queue; }",
+        'getQueue().add({ communityId }, options);',
+      ].join('\n')),
+      file('services/reputation-service/src/events/subscriber.ts', [
+        "import Queue from 'bull';",
+        "const q = new Queue('karmyq-community-evolution', REDIS);",
+        'q.process(async job => {});',
+      ].join('\n')),
+    ], { ...policy, internalWorkQueues });
+    expect(facts.published).toEqual([]);
+    expect(facts.subscribed).toEqual([]);
+    expect(facts.unclassifiedQueueSites).toEqual([]);
+    expect(facts.internalQueues).toHaveLength(1);
+    expect(facts.internalQueues[0]).toMatchObject({ name: 'karmyq-community-evolution', service: 'reputation-service' });
+    expect(facts.internalQueues[0].producers).toHaveLength(1);
+    expect(facts.internalQueues[0].consumers).toHaveLength(1);
+  });
+
+  it.each([
+    ['cross-service producer', [
+      "import Queue from 'bull';",
+      "const q = new Queue('karmyq-community-evolution', REDIS);",
+      'q.add({ communityId });',
+    ].join('\n'), 'services/auth-service/src/x.ts'],
+    ['unresolved handler', [
+      "import Queue from 'bull';",
+      "const q = new Queue('karmyq-unreviewed', REDIS);",
+      'q.process(handler);',
+    ].join('\n'), 'services/reputation-service/src/x.ts'],
+  ])('rejects a %s as UNCLASSIFIED_QUEUE_SITE', (_label, text, path) => {
+    const facts = scanEvents([file(path, text)], {
+      ...policy,
+      internalWorkQueues: [{ name: 'karmyq-community-evolution', service: 'reputation-service' }],
+    });
+    expect(facts.unclassifiedQueueSites.length).toBeGreaterThan(0);
+    expect(facts.unclassifiedQueueSites.every((s: any) => s.code === 'UNCLASSIFIED_QUEUE_SITE')).toBe(true);
+  });
+
+  it('rejects stale and event-transport-overlapping internal declarations', () => {
+    const stale = scanEvents([], {
+      ...policy,
+      internalWorkQueues: [{ name: 'karmyq-stale', service: 'reputation-service' }],
+    });
+    expect(stale.internalQueueViolations.join('\n')).toContain('stale');
+    const overlap = scanEvents([
+      file('services/request-service/src/events/directed.ts', [
+        "import Queue from 'bull';",
+        "const q = new Queue('karmyq-directed-notifications', REDIS);",
+        "q.add('match_completed', {}); q.process('match_completed', handler);",
+      ].join('\n')),
+    ], {
+      ...policy,
+      internalWorkQueues: [{ name: 'karmyq-directed-notifications', service: 'request-service' }],
+    });
+    expect(overlap.internalQueueViolations.join('\n')).toContain('event transport');
+    expect(overlap.subscribed).toHaveLength(1);
+  });
+
+  it('does not mistake a same-queue retry for dispatcher fanout', () => {
+    const facts = scanEvents([
+      file('services/notification-service/src/events/subscriber.ts', [
+        "import Queue from 'bull';",
+        "const q = new Queue('karmyq-completion-notification', REDIS);",
+        "q.process('match_completed', async job => { await q.add('match_completed', job.data); });",
+      ].join('\n')),
+    ], policy);
+    expect(facts.subscribed.map((s: any) => s.name)).toEqual(['match_completed']);
+  });
+
+  it('parses shared route declarations statically instead of importing them', () => {
+    const routes = parseRoutePolicy([file('packages/shared/events/routes.ts', [
+      "export const EVENT_ROUTES = Object.freeze({ request_created: 'notification' } as const);",
+      "export const DEDICATED_EVENTS = Object.freeze({ match_completed: { queue: 'karmyq-completion-dispatch', consumers: ['reputation', 'notification'] } });",
+      "export const UNCONSUMED_EVENTS = new Set(['match_accepted']);",
+    ].join('\n'))]);
+    expect(routes).toEqual({
+      eventRoutes: { request_created: 'notification' },
+      dedicatedEvents: { match_completed: { queue: 'karmyq-completion-dispatch', consumers: ['reputation', 'notification'] } },
+      unconsumedEvents: ['match_accepted'],
+    });
   });
 });

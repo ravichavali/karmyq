@@ -6,70 +6,51 @@
  */
 import { DEDICATED_EVENTS, EVENT_CONSUMERS, EVENT_ROUTES, UNCONSUMED_EVENTS, eventsFor } from '@karmyq/shared';
 import type { EventConsumer } from '@karmyq/shared';
-import * as ts from 'typescript';
-import { read, tracked } from './helpers/workspaces';
+import { read, ROOT } from './helpers/workspaces';
+
+const { scanEvents } = require('../knowledge-graph/events');
+const { listSources, readSource } = require('../knowledge-graph/io');
+const { parseOntology } = require('../knowledge-graph/build');
 
 type SourceFile = { path: string; text: string };
-const INTERCEPTOR = 'services/request-service/src/events/publisher.ts';
 // A service's publisher module forwards its callers' names to the shared publisher (request-service also intercepts the
 // dedicated ones). Its callers' literal names are scanned, so a dynamic name is allowed there and nowhere else.
 const PUBLISHER_MODULE = /^services\/[^/]+\/src\/events\/publisher\.ts$/;
 
-// Tracked files only (the shared live arbiter); `**` needs :(glob) magic or git silently drops src/index.ts.
 const loadServiceSources = (): SourceFile[] =>
-  tracked(':(glob)services/*/src/**/*.ts').filter((p) => !p.includes('/__tests__/')).map((path) => ({ path, text: read(path) }));
-const serviceOf = (path: string) => path.split('/')[1];
-const matches = (text: string, re: RegExp) => [...text.matchAll(re)].map((m) => m[1]);
+  listSources(ROOT)
+    .filter((p: string) => /^services\/[^/]+\/src\/.+\.[jt]s$/.test(p) || /^packages\/shared\/events\/.+\.[jt]s$/.test(p))
+    .map((path: string) => ({ path, text: readSource(ROOT, path) }));
+const ontology = parseOntology(read('docs/ontology.yaml'));
 const hasOwn = (o: object, key: string) => Object.prototype.hasOwnProperty.call(o, key); // 'constructor' in {} is true
 // The events routed to a service; [] for a service that is not an EVENT_CONSUMERS entry.
 const routedFor = (service: string): string[] => {
   const consumer = service.replace(/-service$/, '');
   return (EVENT_CONSUMERS as readonly string[]).includes(consumer) ? eventsFor(consumer as EventConsumer) : [];
 };
+type Scan = {
+  published: Array<{ service: string; path: string; name: string; via: string }>;
+  dynamic: string[];
+  queueNameLiterals: string[];
+  foreignConsumerQueues: Array<{ consumer: string; path: string }>;
+  registered: Record<string, string[]>;
+  intercepted: Set<string>;
+  subscribed: Array<{ service: string; name: string; transport: string }>;
+  unclassifiedQueueSites: Array<{ path: string; line: number; operation: string }>;
+  internalQueueViolations: string[];
+  internalQueues: Array<{ name: string; service: string; constructors: Array<{ path: string; line: number }> }>;
+};
+type Policy = { internalWorkQueues: Array<{ name: string; service: string }> };
+const scan = (files: SourceFile[], policy: Policy = ontology): Scan => scanEvents(files, {
+  internalWorkQueues: policy.internalWorkQueues,
+  eventRoutes: EVENT_ROUTES,
+  dedicatedEvents: DEDICATED_EVENTS,
+  unconsumedEvents: Array.from(UNCONSUMED_EVENTS),
+});
 
-// A string or template literal in code (comments are not literals) that starts with a karmyq-events queue name.
-// Consumers get their queue name from consumerQueueName, so a hard-coded one reopens a retired queue or bypasses the router.
-function hardCodesQueueName(path: string, text: string): boolean {
-  if (!text.includes('karmyq-events')) return false;
-  let hit = false;
-  const visit = (n: ts.Node): void => {
-    if ((ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n)) && n.text.startsWith('karmyq-events')) hit = true;
-    else if (ts.isTemplateExpression(n) && n.head.text.startsWith('karmyq-events')) hit = true;
-    else ts.forEachChild(n, visit);
-  };
-  visit(ts.createSourceFile(path, text, ts.ScriptTarget.Latest, false));
-  return hit;
-}
-
-function scan(files: SourceFile[]) {
-  const published: Array<{ service: string; path: string; name: string; via: 'router' | 'direct' }> = [];
-  const dynamic: string[] = [];
-  const queueNameLiterals: string[] = [];
-  const foreignConsumerQueues: Array<{ consumer: string; path: string }> = [];
-  const registered: Record<string, string[]> = {};
-  const intercepted = new Set<string>();
-  for (const f of files) {
-    for (const name of matches(f.text, /\bpublishEvent\(\s*['"]([^'"]+)['"]/g)) published.push({ service: serviceOf(f.path), path: f.path, name, via: 'router' });
-    if (/from 'bull'/.test(f.text)) {
-      for (const name of matches(f.text, /\.add\(\s*['"]([^'"]+)['"]/g)) published.push({ service: serviceOf(f.path), path: f.path, name, via: 'direct' });
-    }
-    if (/\bpublishEvent\(\s*(?!['"])[^\s)]/.test(f.text.replace(/function publishEvent\(/g, ''))) dynamic.push(f.path);
-    if (hardCodesQueueName(f.path, f.text)) queueNameLiterals.push(f.path);
-    // One queue per consumer, one consumer per queue: only the consumer's own service may open or start its queue.
-    for (const consumer of matches(f.text, /\b(?:consumerQueueName|startConsumerQueue)\(\s*['"]([^'"]+)['"]/g)) {
-      if (`${consumer}-service` !== serviceOf(f.path)) foreignConsumerQueues.push({ consumer, path: f.path });
-    }
-    const regs = matches(f.text, /\bregister\(\s*['"]([^'"]+)['"]/g);
-    if (regs.length) (registered[serviceOf(f.path)] ??= []).push(...regs);
-    if (f.path === INTERCEPTOR) for (const name of matches(f.text, /type === ['"]([^'"]+)['"]/g)) intercepted.add(name);
-  }
-  for (const regs of Object.values(registered)) regs.sort();
-  return { published, dynamic, queueNameLiterals, foreignConsumerQueues, registered, intercepted };
-}
-
-function violations(files: SourceFile[], registry: any): string[] {
+function violations(files: SourceFile[], registry: any, policy: Policy = ontology): string[] {
   const out: string[] = [];
-  const s = scan(files);
+  const s = scan(files, policy);
   for (const p of s.published) {
     const dedicated = hasOwn(DEDICATED_EVENTS, p.name);
     if (p.via === 'direct' && !dedicated) out.push(`direct queue add of non-dedicated ${p.name} in ${p.path}`);
@@ -77,6 +58,8 @@ function violations(files: SourceFile[], registry: any): string[] {
       if (!(dedicated && p.service === 'request-service' && s.intercepted.has(p.name))) out.push(`unclassified ${p.name} in ${p.path}`);
     }
   }
+  for (const site of s.unclassifiedQueueSites) out.push(`UNCLASSIFIED_QUEUE_SITE ${site.operation} in ${site.path}:${site.line}`);
+  for (const violation of s.internalQueueViolations) out.push(`UNCLASSIFIED_QUEUE_SITE ${violation}`);
   for (const name of s.intercepted) if (!hasOwn(DEDICATED_EVENTS, name)) out.push(`interceptor routes non-dedicated ${name}`);
   for (const path of s.dynamic) if (!PUBLISHER_MODULE.test(path)) out.push(`dynamic publishEvent name in ${path}`);
   for (const path of s.queueNameLiterals) out.push(`hard-coded karmyq-events queue name in ${path}`);
@@ -87,13 +70,25 @@ function violations(files: SourceFile[], registry: any): string[] {
     const want = JSON.stringify(routedFor(service));
     if (got !== want) out.push(`${service} registers ${got}, routes say ${want}`);
   }
+  for (const [name, definition] of Object.entries<any>(DEDICATED_EVENTS)) {
+    for (const consumer of definition.consumers) {
+      const service = `${consumer}-service`;
+      if (!s.subscribed.some(sub => sub.service === service && sub.name === name)) {
+        out.push(`missing observed dedicated consumer ${name} in ${service}`);
+      }
+    }
+  }
+  for (const sub of s.subscribed) {
+    if (hasOwn(DEDICATED_EVENTS, sub.name)) {
+      const consumer = sub.service.replace(/-service$/, '');
+      if (!DEDICATED_EVENTS[sub.name].consumers.includes(consumer)) {
+        out.push(`undisclosed dedicated consumer ${sub.name} in ${sub.service}`);
+      }
+    }
+  }
   for (const [service, def] of Object.entries<any>(registry.services)) {
     const pubs = [...new Set(s.published.filter((p) => p.service === service).map((p) => p.name))].sort();
-    const consumer = service.replace(/-service$/, '');
-    const subs = [
-      ...routedFor(service),
-      ...Object.entries(DEDICATED_EVENTS).filter(([, d]) => d.consumers.includes(consumer)).map(([n]) => n),
-    ].sort();
+    const subs = [...new Set(s.subscribed.filter(sub => sub.service === service).map(sub => sub.name))].sort();
     const want = { publishes: pubs, subscribes: subs };
     const have = { publishes: [...(def.events?.publishes ?? [])].sort(), subscribes: [...(def.events?.subscribes ?? [])].sort() };
     if (JSON.stringify(want) !== JSON.stringify(have)) out.push(`registry ${service}.events ${JSON.stringify(have)} != source ${JSON.stringify(want)}`);
@@ -114,16 +109,23 @@ describe('Sprint 133 PR Q: event routing gate (ADR-101)', () => {
     expect(new Set(s.published.map((p) => p.service)).size).toBeGreaterThanOrEqual(5);
     expect(s.published.length).toBeGreaterThanOrEqual(40); // 46 sites on 2026-10-15; a floor, not a count, so new publishes don't break it
     expect([...s.intercepted].sort()).toEqual(['directed_request_created', 'match_completed']);
+    expect(s.internalQueues).toHaveLength(1);
+    expect(s.internalQueues[0]).toMatchObject({ name: 'karmyq-community-evolution', service: 'reputation-service' });
+    expect(s.internalQueues[0].constructors.map((e: any) => e.path).sort()).toEqual([
+      'services/reputation-service/src/events/subscriber.ts',
+      'services/reputation-service/src/services/trustEvolutionService.ts',
+    ]);
+    expect(s.subscribed.some(sub => sub.service === 'request-service' && sub.name === 'match_completed')).toBe(false);
   });
 
   describe('negative fixtures: each rule can fail', () => {
     const withFile = (f: SourceFile) => [...live, f];
     it('flags an unclassified publish', () => {
-      expect(violations(withFile({ path: 'services/request-service/src/x.ts', text: "await publishEvent('not_a_real_event', {})" }), registry))
+      expect(violations(withFile({ path: 'services/request-service/src/x.ts', text: "import { publishEvent } from '../events/publisher';\nawait publishEvent('not_a_real_event', {})" }), registry))
         .toContain('unclassified not_a_real_event in services/request-service/src/x.ts');
     });
     it('flags an inherited object key as unclassified', () => {
-      expect(violations(withFile({ path: 'services/request-service/src/x.ts', text: "await publishEvent('constructor', {})" }), registry))
+      expect(violations(withFile({ path: 'services/request-service/src/x.ts', text: "import { publishEvent } from '../events/publisher';\nawait publishEvent('constructor', {})" }), registry))
         .toContain('unclassified constructor in services/request-service/src/x.ts');
     });
     it('flags a new karmyq-events user', () => {
@@ -154,25 +156,25 @@ describe('Sprint 133 PR Q: event routing gate (ADR-101)', () => {
     });
     it("flags a service that opens another consumer's queue, by name or by starting it", () => {
       const files = [
-        { path: 'services/reputation-service/src/q6.ts', text: "new Queue(consumerQueueName('notification'), REDIS_URL).process('request_created', h);" },
-        { path: 'services/reputation-service/src/q7.ts', text: "startConsumerQueue('notification', handlers, REDIS_URL);" },
+        { path: 'services/reputation-service/src/q6.ts', text: "import Queue from 'bull';\nimport { consumerQueueName } from '@karmyq/shared';\nconst q = new Queue(consumerQueueName('notification'), REDIS_URL);\nq.process('request_created', h);" },
+        { path: 'services/reputation-service/src/q7.ts', text: "import { startConsumerQueue } from '@karmyq/shared';\nstartConsumerQueue('notification', handlers, REDIS_URL);" },
       ];
       const flagged = violations([...live, ...files], registry).filter((v) => v.includes('consumer queue opened in'));
       expect(flagged).toEqual(files.map((f) => `notification consumer queue opened in ${f.path}`));
     });
     it("judges a consumer's registrations across all of its files", () => {
-      const extra = { path: 'services/notification-service/src/events/more.ts', text: "register('typo_event', h);" };
+      const extra = { path: 'services/notification-service/src/events/more.ts', text: "const handlers = {};\nconst register = (name, handler) => { handlers[name] = handler; };\nregister('typo_event', h);" };
       const drift = violations([...live, extra], registry).find((v) => v.startsWith('notification-service registers ['));
       expect(drift).toBeDefined();
       expect(JSON.parse(drift!.split(' registers ')[1].split(', routes say ')[0])).toEqual([...eventsFor('notification'), 'typo_event'].sort());
     });
     it('flags routed handlers registered by a service that is not an event consumer', () => {
       const path = 'services/reputation-service/src/events/subscriber.ts';
-      const planted = live.map((f) => f.path === path ? { ...f, text: `${f.text}\nregister('interaction_feedback_submitted', handler);` } : f);
+      const planted = live.map((f) => f.path === path ? { ...f, text: `${f.text}\nconst handlers = {};\nconst register = (name, handler) => { handlers[name] = handler; };\nregister('interaction_feedback_submitted', handler);` } : f);
       expect(violations(planted, registry)).toContain('reputation-service registers ["interaction_feedback_submitted"], routes say []');
     });
     it('flags a direct add of a routed event', () => {
-      expect(violations(withFile({ path: 'services/cleanup-service/src/y.ts', text: "import Queue from 'bull';\nq.add('dibs_expired', {})" }), registry))
+      expect(violations(withFile({ path: 'services/cleanup-service/src/y.ts', text: "import Queue from 'bull';\nconst q = new Queue('karmyq-test', REDIS);\nq.add('dibs_expired', {})" }), registry))
         .toContain('direct queue add of non-dedicated dibs_expired in services/cleanup-service/src/y.ts');
     });
     it('flags a consumer whose registrations drift from the routes', () => {
@@ -186,10 +188,40 @@ describe('Sprint 133 PR Q: event routing gate (ADR-101)', () => {
       expect(violations(live, stale).some((v) => v.startsWith('registry notification-service.events'))).toBe(true);
     });
     it('flags a dynamic event name', () => {
-      expect(violations(withFile({ path: 'services/community-service/src/z.ts', text: 'await publishEvent(name, {})' }), registry))
+      expect(violations(withFile({ path: 'services/community-service/src/z.ts', text: "import { publishEvent } from '../events/publisher';\nawait publishEvent(name, {})" }), registry))
         .toContain('dynamic publishEvent name in services/community-service/src/z.ts');
-      expect(violations(withFile({ path: 'services/community-service/src/events/publisher.ts', text: 'return shared.publishEvent(type, payload)' }), registry)
+      expect(violations(withFile({ path: 'services/community-service/src/events/publisher.ts', text: "import { createPublisher } from '@karmyq/shared';\nconst shared = createPublisher('request-service');\nreturn shared.publishEvent(type, payload)" }), registry)
         .filter((v) => v.startsWith('dynamic'))).toEqual([]);
+    });
+    it('flags an unresolved Bull constructor and unnamed handler', () => {
+      const text = "import Queue from 'bull';\nconst q = new Queue('karmyq-unreviewed', REDIS);\nq.process(handler);";
+      const found = violations(withFile({ path: 'services/reputation-service/src/unreviewed.ts', text }), registry)
+        .filter(v => v.startsWith('UNCLASSIFIED_QUEUE_SITE') && v.includes('unreviewed.ts'));
+      expect(found).toEqual(expect.arrayContaining([
+        'UNCLASSIFIED_QUEUE_SITE constructor in services/reputation-service/src/unreviewed.ts:2',
+        'UNCLASSIFIED_QUEUE_SITE process in services/reputation-service/src/unreviewed.ts:3',
+      ]));
+    });
+    it('flags a second-service producer on a declared internal queue', () => {
+      const text = "import Queue from 'bull';\nconst q = new Queue('karmyq-community-evolution', REDIS);\nq.add({ communityId });";
+      expect(violations(withFile({ path: 'services/auth-service/src/evolution.ts', text }), registry).join('\n'))
+        .toContain('UNCLASSIFIED_QUEUE_SITE internal queue karmyq-community-evolution has cross-service sites');
+    });
+    it('flags stale and event-transport-overlapping internal declarations', () => {
+      const stale = { internalWorkQueues: [...ontology.internalWorkQueues, { name: 'karmyq-stale', service: 'reputation-service' }] };
+      expect(violations(live, registry, stale).join('\n')).toContain('stale internal queue karmyq-stale');
+      const overlap = { internalWorkQueues: [...ontology.internalWorkQueues, { name: 'karmyq-completion-dispatch', service: 'request-service' }] };
+      expect(violations(live, registry, overlap).join('\n')).toContain('internal queue karmyq-completion-dispatch overlaps event transport');
+    });
+    it('flags a removed completion handler even when registry subscriptions are edited to hide it', () => {
+      const path = 'services/notification-service/src/events/subscriber.ts';
+      const removed = live.map(f => f.path === path
+        ? { ...f, text: f.text.replace("completionQueue.process('match_completed', handleCompletion);", '') }
+        : f);
+      const stale = JSON.parse(JSON.stringify(registry));
+      stale.services['notification-service'].events.subscribes = stale.services['notification-service'].events.subscribes
+        .filter((name: string) => name !== 'match_completed');
+      expect(violations(removed, stale)).toContain('missing observed dedicated consumer match_completed in notification-service');
     });
   });
 });
