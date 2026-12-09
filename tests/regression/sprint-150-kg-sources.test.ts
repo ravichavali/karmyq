@@ -1,5 +1,5 @@
 import { execFileSync } from 'child_process';
-import { mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'fs';
+import { mkdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'fs';
 import { dirname, join } from 'path';
 import { ROOT, scratchDirs, tracked, trackedAt } from './helpers/workspaces';
 
@@ -13,6 +13,7 @@ const { listAdrFiles } = require('../../scripts/lib/adr-files');
 const { buildDocRoutes } = require('../../scripts/generate-docs');
 const { parseRoutePolicy, scanEvents } = require('../knowledge-graph/events');
 const { normalizeAdrStatus, parseAdrIndex, scanDocuments } = require('../knowledge-graph/documents');
+const { buildGraph, collectInputs } = require('../knowledge-graph/build');
 const serviceContext = require('../../scripts/generate-service-context');
 const gotchas = require('../../scripts/gotcha-registry');
 
@@ -43,6 +44,18 @@ function stageVirtual(root: string, relativePath: string): void {
     cwd: root, input: 'newline path fixture\n', encoding: 'utf8',
   }).trim();
   execFileSync('git', ['update-index', '--add', '--cacheinfo', '100644', hash, relativePath], { cwd: root });
+}
+
+function minimalGraphRepository(lineEnding = '\n'): string {
+  const root = repository();
+  const ontology = readFileSync(join(ROOT, 'docs/ontology.yaml'), 'utf8').replace(/\r\n?/g, '\n').replace(/\n/g, lineEnding);
+  const registry = JSON.stringify({ services: {
+    'one-service': { path: 'services/one-service', dependencies: { services: [] }, apis: { provides: [] }, database_schemas: [] },
+  } }, null, 2).replace(/\n/g, lineEnding);
+  put(root, 'docs/ontology.yaml', ontology);
+  put(root, 'services/registry.json', registry);
+  stage(root, 'docs/ontology.yaml', 'services/registry.json');
+  return root;
 }
 
 function broadInventory(root: string): string[] {
@@ -674,5 +687,58 @@ describe('Sprint 150 document, schema, page and story extraction', () => {
     expect(result.edges.find((e: any) => e.type === 'depends-on').evidence).toEqual([
       { path: 'services/registry.json', line: 6 },
     ]);
+  });
+});
+
+describe('Sprint 150 safe graph collection', () => {
+  it('keeps ADR disk/index differences advisory while omitting absent graph facts', () => {
+    const root = minimalGraphRepository();
+    put(root, 'docs/adr/ADR-001-present.md', '# ADR-001: Present\n\n**Status**: Accepted\n');
+    put(root, 'docs/adr/ADR-002-index.md', '# ADR-002: Index only\n\n**Status**: Accepted\n');
+    stage(root, 'docs/adr/ADR-001-present.md', 'docs/adr/ADR-002-index.md');
+    rmSync(join(root, 'docs/adr/ADR-002-index.md'));
+    put(root, 'docs/adr/ADR-003-disk.md', '# ADR-003: Disk only\n');
+    const graph = buildGraph(collectInputs(root));
+    expect(graph.diagnostics).toEqual(expect.arrayContaining([
+      expect.objectContaining({ code: 'ADR_DISK_ONLY', evidence: [{ path: 'docs/adr/ADR-003-disk.md', line: 1 }] }),
+      expect.objectContaining({ code: 'ADR_INDEX_ONLY', evidence: [{ path: 'docs/adr/ADR-002-index.md', line: 1 }] }),
+    ]));
+    expect(graph.nodes.filter((node: any) => node.type === 'ADR').map((node: any) => node.id)).toEqual(['adr:001']);
+    expect(graph.coverage.find((item: any) => item.family === 'adrs').complete).toBe(false);
+  });
+
+  it('produces identical graph bytes for LF and CRLF source repositories', () => {
+    const lf = buildGraph(collectInputs(minimalGraphRepository('\n')));
+    const crlf = buildGraph(collectInputs(minimalGraphRepository('\r\n')));
+    expect(JSON.stringify(crlf, null, 2)).toBe(JSON.stringify(lf, null, 2));
+  });
+
+  it('rejects malformed gotcha JSON without exposing parser details or source contents', () => {
+    const root = minimalGraphRepository();
+    put(root, 'docs/gotchas/bad.json', '{ "secret": "DO_NOT_DISCLOSE", broken }\n');
+    stage(root, 'docs/gotchas/bad.json');
+    expect(() => collectInputs(root)).toThrow(/^KG_GOTCHA_JSON_INVALID docs\/gotchas\/bad.json:1$/);
+    try {
+      collectInputs(root);
+    } catch (error) {
+      expect(String(error)).not.toContain('DO_NOT_DISCLOSE');
+      expect(String(error)).not.toContain('broken');
+    }
+  });
+
+  it('preflights a real gotcha-directory junction before the reused loader can read it', () => {
+    const root = minimalGraphRepository();
+    put(root, 'docs/gotchas/escape.json', '{"title":"indexed","owner":"tests","created":"2026-12-08","scope":["docs/"],"expires":"2027-12-08"}');
+    stage(root, 'docs/gotchas/escape.json');
+    const outside = scratch.make('kg-gotcha-outside-');
+    put(outside, 'escape.json', '{"title":"DO_NOT_DISCLOSE","owner":"outside","created":"2026-12-08","scope":["docs/"],"expires":"2027-12-08"}');
+    renameSync(join(root, 'docs/gotchas'), join(root, 'docs/gotchas-original'));
+    link(outside, join(root, 'docs/gotchas'), 'junction');
+    expect(() => collectInputs(root)).toThrow(/UNSAFE_SOURCE_PATH/);
+    try {
+      collectInputs(root);
+    } catch (error) {
+      expect(String(error)).not.toContain('DO_NOT_DISCLOSE');
+    }
   });
 });

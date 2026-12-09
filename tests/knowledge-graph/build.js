@@ -1,6 +1,14 @@
 'use strict';
 
+const fs = require('fs');
+const path = require('path');
 const { parseDocument } = require('yaml');
+const { listSources, readSource } = require('./io');
+const { scanEvents } = require('./events');
+const { scanDocuments } = require('./documents');
+const { loadRegistry: loadServiceRegistry } = require('../../scripts/generate-service-context');
+const { loadRegistry: loadGotchas } = require('../../scripts/gotcha-registry');
+const { buildDocRoutes } = require('../../scripts/generate-docs');
 
 const NODE_TYPES = [
   'Service',
@@ -200,8 +208,292 @@ function parseOntology(text) {
   return value;
 }
 
+function compareText(a, b) {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+function compareEvidence(a, b) {
+  return compareText(a.path, b.path) || a.line - b.line;
+}
+
+function uniqueEvidence(items) {
+  const byIdentity = new Map();
+  for (const item of items) {
+    if (!item || typeof item.path !== 'string' || !Number.isInteger(item.line) || item.line < 1 ||
+      item.path.includes('\0') || item.path.includes('\\') || item.path.startsWith('/') ||
+      pathIsAbsolute(item.path) || item.path.split('/').includes('..')) {
+      const error = new Error('KG_GRAPH_EVIDENCE_INVALID');
+      error.code = 'KG_GRAPH_EVIDENCE_INVALID';
+      throw error;
+    }
+    byIdentity.set(`${item.path}\0${item.line}`, { path: item.path, line: item.line });
+  }
+  return Array.from(byIdentity.values()).sort(compareEvidence);
+}
+
+function pathIsAbsolute(value) {
+  return /^(?:[a-z]:[\/]|\/)/i.test(value);
+}
+
+function canonical(value) {
+  if (Array.isArray(value)) return value.map(canonical);
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(Object.keys(value).sort().map(key => [key, canonical(value[key])]));
+  }
+  return value;
+}
+
+function warning(code, message, evidence = []) {
+  return { code, severity: 'warning', message, evidence: uniqueEvidence(evidence) };
+}
+
+function buildGraph(inputs) {
+  if (!inputs || !inputs.ontology || !inputs.documents || !inputs.eventFacts) {
+    throw new TypeError('buildGraph requires ontology, documents, and eventFacts');
+  }
+  const ontology = inputs.ontology;
+  const validationErrors = validateOntology(ontology);
+  if (validationErrors.length) throw new OntologyInputError(`Ontology validation failed: ${validationErrors.join('; ')}`);
+  const documents = inputs.documents;
+  const facts = inputs.eventFacts;
+  const diagnostics = [...(documents.diagnostics || [])];
+  const observations = [
+    ...(facts.published || []).map(item => ({ ...item, operation: 'publishes' })),
+    ...(facts.subscribed || []).map(item => ({ ...item, operation: 'subscribes' })),
+  ];
+  const classifications = new Map((facts.classifications || []).map(item => [item.name, item]));
+  const observationsByName = new Map();
+  for (const observation of observations) {
+    const group = observationsByName.get(observation.name) || [];
+    group.push(observation);
+    observationsByName.set(observation.name, group);
+  }
+  const eventNodes = Array.from(observationsByName.entries()).map(([name, group]) => {
+    const classification = classifications.get(name);
+    if (!classification) {
+      diagnostics.push(warning('EVENT_CLASSIFICATION_MISSING', `Observed event ${name} has no static route classification`, group.map(item => item.evidence)));
+    }
+    return {
+      id: `event:${name}`,
+      type: 'Event',
+      label: name,
+      attributes: {
+        name,
+        classification: classification ? classification.kind : 'unclassified',
+        consumers: classification ? [...classification.consumers].sort() : [],
+      },
+      evidence: group.map(item => item.evidence),
+    };
+  });
+
+  const candidateNodes = [...(documents.nodes || []), ...eventNodes]
+    .map(node => ({ ...node, attributes: canonical(node.attributes || {}) }))
+    .sort((a, b) => compareText(a.id, b.id) || compareText(JSON.stringify(canonical(a)), JSON.stringify(canonical(b))));
+  const nodeGroups = new Map();
+  for (const node of candidateNodes) {
+    const group = nodeGroups.get(node.id) || [];
+    group.push(node);
+    nodeGroups.set(node.id, group);
+  }
+  const nodes = [];
+  for (const [id, group] of nodeGroups) {
+    const first = group[0];
+    if (!ontology.nodeTypes.includes(first.type)) {
+      diagnostics.push(warning('GRAPH_NODE_TYPE_INVALID', `Graph node ${id} has unsupported type ${first.type}`, first.evidence));
+      continue;
+    }
+    if (group.some(node => node.type !== first.type || node.label !== first.label || JSON.stringify(node.attributes) !== JSON.stringify(first.attributes))) {
+      diagnostics.push(warning('GRAPH_ID_CONFLICT', `Incompatible observations share graph identity ${id}`, group.flatMap(node => node.evidence)));
+    }
+    nodes.push({ ...first, evidence: uniqueEvidence(group.flatMap(node => node.evidence)) });
+  }
+  const nodeById = new Map(nodes.map(node => [node.id, node]));
+  const pattern = new RegExp(ontology.vocabularies.eventNamePattern);
+  for (const node of nodes) {
+    if (node.type === 'Event' && !pattern.test(node.attributes.name) && !ontology.vocabularies.legacyEventNames.includes(node.attributes.name)) {
+      diagnostics.push(warning('EVENT_NAME_INVALID', `Event name ${node.attributes.name} is outside the controlled vocabulary`, node.evidence));
+    }
+    if (node.type === 'ADR' && node.attributes.status === 'unknown') {
+      diagnostics.push(warning('ADR_STATUS_UNKNOWN', `ADR ${node.attributes.number || node.id} has an unknown or missing header status`, node.evidence));
+    }
+    if (node.type === 'Bug' && node.attributes.severity === 'unknown') {
+      diagnostics.push(warning('BUG_SEVERITY_UNKNOWN', `${node.id} has no normalized severity`, node.evidence));
+    }
+    if (node.type === 'Bug' && node.attributes.area === 'unknown') {
+      diagnostics.push(warning('BUG_AREA_UNKNOWN', `${node.id} has no normalized area`, node.evidence));
+    }
+  }
+
+  const candidateEdges = [...(documents.edges || [])];
+  const observationEdges = new Map();
+  for (const observation of observations) {
+    const key = `${observation.service}\0${observation.operation}\0${observation.name}`;
+    const group = observationEdges.get(key) || [];
+    group.push(observation.evidence);
+    observationEdges.set(key, group);
+  }
+  for (const [key, evidence] of observationEdges) {
+    const [service, type, name] = key.split('\0');
+    candidateEdges.push({ from: `service:${service}`, type, to: `event:${name}`, evidence });
+  }
+  const edgeGroups = new Map();
+  for (const edge of candidateEdges) {
+    const key = `${edge.from}\0${edge.type}\0${edge.to}`;
+    const group = edgeGroups.get(key) || [];
+    group.push(edge);
+    edgeGroups.set(key, group);
+  }
+  const edges = [];
+  for (const [key, group] of edgeGroups) {
+    const edge = group[0];
+    const rule = ontology.edgeTypes[edge.type];
+    if (!rule || !nodeById.has(edge.from) || !nodeById.has(edge.to) ||
+      !rule.from.includes(nodeById.get(edge.from).type) || !rule.to.includes(nodeById.get(edge.to).type)) {
+      diagnostics.push(warning('GRAPH_EDGE_TARGET_MISSING', `Unresolved or invalid graph edge ${edge.from} ${edge.type} ${edge.to}`, group.flatMap(item => item.evidence)));
+      continue;
+    }
+    edges.push({ from: edge.from, type: edge.type, to: edge.to, evidence: uniqueEvidence(group.flatMap(item => item.evidence)) });
+  }
+
+  for (const filePath of facts.dynamic || []) {
+    diagnostics.push(warning('EVENT_NAME_DYNAMIC', `Dynamic event publication requires manual review in ${filePath}`, [{ path: filePath, line: 1 }]));
+  }
+  for (const site of facts.unclassifiedQueueSites || []) {
+    diagnostics.push(warning('UNCLASSIFIED_QUEUE_SITE', `Unresolved Bull queue site ${site.queue || 'dynamic'} (${site.operation || 'unknown'})`, [{ path: site.path, line: site.line }]));
+  }
+  for (const message of facts.internalQueueViolations || []) {
+    diagnostics.push(warning('INTERNAL_QUEUE_INVALID', message, [{ path: 'docs/ontology.yaml', line: 1 }]));
+  }
+  for (const site of facts.foreignConsumerQueues || []) {
+    diagnostics.push(warning('EVENT_CONSUMER_FOREIGN', `Consumer ${site.consumer} is used outside its owning service`, [site.evidence]));
+  }
+
+  const eventFiles = inputs.eventFiles || observations.map(item => item.evidence.path);
+  const eventsComplete = (facts.dynamic || []).length === 0 && (facts.unclassifiedQueueSites || []).length === 0 &&
+    (facts.internalQueueViolations || []).length === 0 && eventNodes.every(node => node.attributes.classification !== 'unclassified');
+  const coverageGroups = new Map();
+  const allCoverage = [...(documents.coverage || []), {
+    family: 'events', files: eventFiles, records: eventNodes.length, complete: eventsComplete,
+  }];
+  for (const entry of allCoverage) {
+    const existing = coverageGroups.get(entry.family);
+    if (existing) {
+      existing.files = Array.from(new Set([...existing.files, ...entry.files])).sort();
+      existing.records = Math.max(existing.records, entry.records);
+      existing.complete = existing.complete && entry.complete;
+    } else {
+      coverageGroups.set(entry.family, {
+        family: entry.family,
+        files: Array.from(new Set(entry.files)).sort(),
+        records: entry.records,
+        complete: Boolean(entry.complete),
+      });
+    }
+  }
+
+  const diagnosticMap = new Map();
+  for (const item of diagnostics) {
+    const normalized = {
+      code: item.code,
+      severity: 'warning',
+      message: item.message,
+      evidence: uniqueEvidence(item.evidence || []),
+    };
+    const key = `${normalized.code}\0${normalized.message}\0${normalized.evidence.map(item => `${item.path}:${item.line}`).join('\0')}`;
+    diagnosticMap.set(key, normalized);
+  }
+  return {
+    formatVersion: 1,
+    nodes: nodes.sort((a, b) => compareText(a.id, b.id)),
+    edges: edges.sort((a, b) => compareText(a.from, b.from) || compareText(a.type, b.type) || compareText(a.to, b.to)),
+    diagnostics: Array.from(diagnosticMap.values()).sort((a, b) => compareText(a.code, b.code) ||
+      compareEvidence(a.evidence[0] || { path: '', line: 0 }, b.evidence[0] || { path: '', line: 0 }) || compareText(a.message, b.message)),
+    coverage: Array.from(coverageGroups.values()).sort((a, b) => compareText(a.family, b.family)),
+  };
+}
+
+function isAbsentAdr(rootDir, relativePath) {
+  if (!/^docs\/adr\/ADR-[^/]+\.md$/.test(relativePath)) return false;
+  const target = path.resolve(rootDir, ...relativePath.split('/'));
+  try {
+    fs.lstatSync(target);
+    return false;
+  } catch (error) {
+    if (error.code !== 'ENOENT') return false;
+  }
+  let parent = path.dirname(target);
+  try {
+    while (!fs.existsSync(parent)) {
+      const next = path.dirname(parent);
+      if (next === parent) return false;
+      parent = next;
+    }
+    const relative = path.relative(fs.realpathSync.native(rootDir), fs.realpathSync.native(parent));
+    return relative === '' || (!relative.startsWith('..') && !path.isAbsolute(relative));
+  } catch {
+    return false;
+  }
+}
+
+function collectInputs(rootDir, { docRoutes } = {}) {
+  const paths = listSources(rootDir);
+  const files = paths.map(relativePath => {
+    try {
+      return { path: relativePath, text: readSource(rootDir, relativePath) };
+    } catch (error) {
+      if (error.code === 'SOURCE_READ_ERROR' && isAbsentAdr(rootDir, relativePath)) return { path: relativePath, text: '' };
+      throw error;
+    }
+  });
+  const fileMap = new Map(files.map(file => [file.path, file.text]));
+  const ontologyText = fileMap.get('docs/ontology.yaml');
+  if (ontologyText === undefined) {
+    const error = new Error('KG_ONTOLOGY_MISSING docs/ontology.yaml');
+    error.code = 'KG_ONTOLOGY_MISSING';
+    throw error;
+  }
+  const ontology = parseOntology(ontologyText);
+  let registry;
+  try {
+    registry = loadServiceRegistry(rootDir, { readSource });
+  } catch (cause) {
+    if (cause && cause.code) throw cause;
+    const text = fileMap.get('services/registry.json') || '';
+    const match = cause && /position (\d+)/.exec(cause.message);
+    const line = match ? text.slice(0, Number(match[1])).replace(/\r\n?/g, '\n').split('\n').length : 1;
+    const error = new Error(`KG_REGISTRY_JSON_INVALID services/registry.json:${line}`);
+    error.code = 'KG_REGISTRY_JSON_INVALID';
+    throw error;
+  }
+  const gotchas = loadGotchas(rootDir, { paths, readSource });
+  if (gotchas.errors.length) {
+    const message = gotchas.errors[0];
+    const error = new Error(message.startsWith('KG_GOTCHA_JSON_INVALID') ? message : `KG_GOTCHA_INPUT_INVALID ${gotchas.errors[0].split(':')[0]}`);
+    error.code = message.startsWith('KG_GOTCHA_JSON_INVALID') ? 'KG_GOTCHA_JSON_INVALID' : 'KG_GOTCHA_INPUT_INVALID';
+    throw error;
+  }
+  const routes = docRoutes || buildDocRoutes(rootDir);
+  const documents = scanDocuments({ rootDir, files, registry, gotchas, docRoutes: routes });
+  const eventFiles = files.filter(file => /^packages\/shared\/events\/[^/]+\.[jt]s$/.test(file.path) ||
+    (/^services\/[^/]+\/src\/.+\.[jt]s$/.test(file.path) && !/\.(test|spec)\.[jt]s$/.test(file.path)));
+  const eventFacts = scanEvents(eventFiles, ontology);
+  return {
+    ontology,
+    registry,
+    paths,
+    files,
+    gotchas,
+    docRoutes: routes,
+    documents,
+    eventFacts,
+    eventFiles: eventFiles.map(file => file.path),
+  };
+}
+
 module.exports = {
   OntologyInputError,
+  buildGraph,
+  collectInputs,
   parseOntology,
   validateOntology,
 };
