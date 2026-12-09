@@ -1522,3 +1522,19 @@ Future idea, not decided. Validate during sprint planning before changing any ot
 - **Sprint-planning skill:** add the question to Step 2's scoping questions, plus a mandatory "Third-Party Dependencies" section in the design spec template ("None" is a valid answer).
 
 ---
+
+## [2026-12-09] process — Audit the agent framework: move steps to tools
+
+Optimize the framework. Audit the skills, agents and checklists and find steps that are deterministic and could run as tools (scripts, hooks, CI checks) instead of agents spending tokens on them. Keep agents for judgment; give mechanical work to code.
+
+Candidates to check during the audit (UNVERIFIED, not yet read against the files):
+- `pre-commit-check` skill steps that are only "run X and read the output".
+- `migration-validator` agent: cross-schema FKs and missing `IF NOT EXISTS` guards look like lint rules.
+- Handoff reconciliation against `gh pr list` / `git log`: a script could produce the facts and the agent writes only the prose.
+- Sprint-planning Step 1 orientation (sprint number, recent IDEAS, handoff state): a script could print a summary.
+- PR template completeness (already partly gated by the `pr-contract` check).
+- Docs feedback loop: detect which `CONTEXT.md` / `registry.json` / landing docs a diff should have touched.
+
+Measure first: which skills and agents cost the most tokens per sprint, then convert the most expensive mechanical steps first.
+
+---
