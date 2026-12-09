@@ -1,10 +1,11 @@
-# Sprint 150 — Knowledge graph Sprint A: Tasks 1–3 complete, Task 4 next
+# Sprint 150 — Knowledge graph Sprint A: Tasks 1–6 complete, Task 7 next
 
-**Date**: 2026-12-08
-**Current state**: Kimi committed ontology validation, safe indexed readers, and the shared binding-aware event scanner
-through `0af60158`. The maintainer's design approval and ADR-108 allocation remain in force. No push or PR creation;
-Codex's simplify/code/security/process review gates remain pending. Kimi continues with Task 4 and stops at a clean,
-tested pre-PR checkpoint.
+**Date**: 2026-12-09
+**Current state**: Kimi committed ontology validation, safe indexed readers, the shared binding-aware event scanner,
+document/schema/page/story extraction, deterministic graph assembly, and the real CLI through `0809d4aa`. The
+maintainer's design approval and ADR-108 allocation remain in force. No push or PR creation; Codex's
+simplify/code/security/process review gates remain pending. Kimi continues with Task 7 and stops at a clean, tested
+pre-PR checkpoint.
 
 **Previous sprint**: Sprint 149 is complete. PR A shipped as v11.122.0 (#347, `f32086f3`) and PR B as v11.123.0
 (#349, `ec1942b8`). Claude declared it complete as orchestrator on 2026-12-08. Prior deployment evidence is in:
@@ -50,10 +51,9 @@ and provide a verifiable foundation for knowledge graph B/C.
 2. **Next action is Kimi execution.** Design approval, including final N1/N2 clarifications, is recorded from the
    maintainer's 2026-12-08 "I am okay to finalize this." Do not ask for approval again. Sequence/ADR-108 remain confirmed;
    recheck current ADR/PR state for a collision before creating its record.
-3. Kimi continues both approved artifacts with `superpowers:executing-plans`. First unchecked task is **Task 4: Extract
-   documents, schemas, public pages and demo identities**, starting with failing fixtures in
-   `tests/regression/sprint-150-kg-sources.test.ts` and `tests/regression/sprint-150-kg-graph.test.ts`, then creating
-   `tests/knowledge-graph/documents.js` (plan `:160`). Tasks 1–3 are committed through `0af60158`.
+3. Kimi continues both approved artifacts with `superpowers:executing-plans`. First unchecked task is **Task 7:
+   Reconcile the proposal defects and ADR index**, starting with the red notification subscriber retirement test in
+   `services/notification-service/tests/tdd/` (plan `:195`). Tasks 1–6 are committed through `0809d4aa`.
 4. After at most three tasks, and before long suites/reviews, commit progress with normal hooks and update this
    handoff with task state, SHA and evidence. Never reconstruct unrecorded work from the log.
 5. Kimi continues through implementation, docs and final checks without routine approval stops. Stop at a clean,
@@ -118,8 +118,10 @@ and provide a verifiable foundation for knowledge graph B/C.
 | Product Task 1 | Done | `2cb6d6fe`; ontology and 19 graph-validation tests |
 | Product Task 2 | Done | `4dbc7427`; safe readers/inventory, 298 direct tests + 49 landing tests |
 | Product Task 3 | Done | `0af60158`; unchanged extraction passed before upgrades, then 46 focused tests |
-| Product Task 4 | Next | Failing document/schema/page/story fixtures, then `documents.js` |
-| Product Tasks 5–12 | Pending | Graph assembly, CLI, registry reconciliation, wiring, docs, adversarial closure and final checks |
+| Product Task 4 | Done | `ebf09c13`; document/schema/page/story extraction, 55 direct source + graph tests |
+| Product Task 5 | Done | `a365ab8f`; deterministic graph and advisory comparisons, 65 direct source + graph tests plus live structural smoke |
+| Product Task 6 | Done | `0809d4aa`; real CLI and output/exit contracts, 78 direct CLI + source + graph tests and byte-identical real builds |
+| Product Tasks 7–12 | Pending | Registry reconciliation, wiring, docs, adversarial closure and final checks |
 | Codex judgment reviews | Pending | Codex owns simplify/code/security/process; author test passes do not certify them |
 | PR/ship | Not started, outside execution boundary | No Sprint 150 PR; no push, merge or deploy |
 
@@ -205,6 +207,21 @@ static route parsing and self-retry versus dispatcher fanout. These are focused 
 full-suite/pre-commit evidence owed in Task 12. Windows file symlinks require unavailable privilege; tests use real
 junctions and a synthetic staged newline path with fixture-local `core.protectNTFS=false`.
 
+**Sprint 150 Tasks 4–6 checkpoint, 2026-12-09:** Task 4 `ebf09c13` passed the direct source + graph suites (55
+tests, `--no-cache`), including strict ADR references/index/header parsing, generated-output freshness, static schema
+ownership and non-executing demo extraction. Task 5 `a365ab8f` passed those suites (65 tests, `--no-cache`) and live
+structural smoke with independently enumerated ADR identities, no dangling edges, intentional `match_accepted` drop,
+and preserved non-ASCII demo descriptions. Task 6 `0809d4aa` passed all three direct CLI/source/graph suites (78 tests,
+`--no-cache`), `npm run kg -- check`, and two real `npm run kg -- build` runs with identical graph SHA-256
+`1d4b945d2e84636da7d2f3aedf10640658b0b75fbcebd9ed855647406151de18`; graph output was ignored and no tracked file
+changed between builds. The real check then reported 793 nodes, 586 edges, 261 warnings and 8/9 complete families;
+only event coverage was incomplete because dynamic publications remain in cleanup-service and request-service. These
+are focused results, not final full-suite evidence. Real-process adversarial cases cover exit 0/1/2, unsupported argv,
+custom YAML tags, malformed JSON, a containing-directory junction, both ADR presence differences, invocation from
+another cwd, and percent/comma/colon/CR/LF/workflow-command injection through a synthetic staged filename. A missing
+fixture copy of `scripts/lib/exemption-registry.js` was diagnosed with temporary fixture-only stack output, fixed, and
+the disclosure instrumentation removed before the green runs.
+
 **Prior Sprint 149 deployment evidence (carried record, not re-verified this session):**
 
 - Deploy: [CI/CD 48191184716](https://github.com/ravichavali/karmyq/actions/runs/48191184716). Observed 2026-12-08:
@@ -217,9 +234,10 @@ junctions and a synthetic staged newline path with fixture-local `core.protectNT
 ## Next-chat prompt
 
 **For Kimi continuing execution:** "Read bootstrap and `.claude/handoff/CURRENT_HANDOFF.md`. First run `git status -sb`,
-reuse `agent/codex/sprint-150-knowledge-graph-a` and preserve the two Sprint 149 records commits. Tasks 1–3 are committed
-through `0af60158`; do not redo them. Resume approved plan Task 4 with failing document/schema/page/story fixtures and
-`tests/knowledge-graph/documents.js`. Keep this handoff current after at most three tasks and before long checks. Execute
-through implementation, docs and tests, then stop with a clean committed branch BEFORE PR creation for Codex adversarial
-review. Codex review gates remain pending until Codex actually runs them. No demo-data operations, dependency work, live
-RLS/role changes, release-version bump, PR creation, merge or deploy."
+reuse `agent/codex/sprint-150-knowledge-graph-a` and preserve the two Sprint 149 records commits. Tasks 1–6 are committed
+through `0809d4aa`; do not redo them. Resume approved plan Task 7 with the red notification subscriber retirement test in
+that service's `tests/tdd/`, then reconcile the registry, simulation metadata/README sections and five safe ADR index
+entries while leaving ADR-032 visibly warned. Keep this handoff current after at most three tasks and before long checks.
+Execute through implementation, docs and tests, then stop with a clean committed branch BEFORE PR creation for Codex
+adversarial review. Codex review gates remain pending until Codex actually runs them. No demo-data operations, dependency
+work, live RLS/role changes, release-version bump, PR creation, merge or deploy."
