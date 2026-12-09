@@ -12,6 +12,7 @@ const { listSources, readSource, writeGraph } = require('../knowledge-graph/io')
 const { listAdrFiles } = require('../../scripts/lib/adr-files');
 const { buildDocRoutes } = require('../../scripts/generate-docs');
 const { parseRoutePolicy, scanEvents } = require('../knowledge-graph/events');
+const { normalizeAdrStatus, parseAdrIndex, scanDocuments } = require('../knowledge-graph/documents');
 const serviceContext = require('../../scripts/generate-service-context');
 const gotchas = require('../../scripts/gotcha-registry');
 
@@ -463,5 +464,215 @@ describe('Sprint 150 shared binding-aware event facts', () => {
       dedicatedEvents: { match_completed: { queue: 'karmyq-completion-dispatch', consumers: ['reputation', 'notification'] } },
       unconsumedEvents: ['match_accepted'],
     });
+  });
+});
+
+
+describe('Sprint 150 document, schema, page and story extraction', () => {
+  const source = (path: string, text: string) => ({ path, text });
+  const ids = (result: any, type?: string) => result.nodes
+    .filter((node: any) => !type || node.type === type)
+    .map((node: any) => node.id);
+  const validGotcha = {
+    slug: 'safe', jsonPath: 'docs/gotchas/safe.json', bodyPath: 'docs/gotchas/safe.md',
+    data: { title: 'Safe', owner: 'tests', created: '2026-12-08', scope: ['docs/guides/'], expires: '2027-12-08' },
+    body: '# Safe\n',
+  };
+  const emptyRegistry = { services: {} };
+
+  it('normalizes only canonical header statuses and preserves qualifiers', () => {
+    expect(normalizeAdrStatus('✅ **Accepted** — phase 1 of 2')).toEqual({
+      base: 'accepted', detail: 'phase 1 of 2', raw: '✅ **Accepted** — phase 1 of 2',
+    });
+    expect(normalizeAdrStatus('**Partially Implemented** (phase 2 pending)')).toMatchObject({ base: 'implemented' });
+    expect(normalizeAdrStatus('something-new')).toMatchObject({ base: 'unknown', raw: 'something-new' });
+    const parsed = parseAdrIndex('- [ADR-032: UI](ADR-032-ui.md) — **Implemented** (phases 1/2)\n');
+    expect(parsed.get('032')).toMatchObject({ path: 'ADR-032-ui.md', status: 'Implemented', line: 1 });
+  });
+
+  it('uses header status, not a later amendment, and retains a visible ADR-032-style index mismatch', () => {
+    const root = repository();
+    const adr = [
+      '# ADR-032: Server UI', '', '**Status**: Accepted', '**Date**: 2026-01-01', '',
+      '## In plain words', '', 'Accepted means accepted.', '',
+      '## For builders', '', '### Amendment', '', '**Status**: Implemented after later deployment.',
+    ].join('\n');
+    put(root, 'docs/adr/ADR-032-server-ui.md', adr);
+    const result = scanDocuments({
+      rootDir: root,
+      files: [source('docs/adr/ADR-032-server-ui.md', adr), source('docs/adr/README.md', '- [ADR-032: Server UI](ADR-032-server-ui.md) — Implemented\n')],
+      registry: emptyRegistry,
+      gotchas: { entries: [], errors: [] },
+      docRoutes: buildDocRoutes(root),
+    });
+    expect(result.nodes.find((n: any) => n.id === 'adr:032').attributes).toMatchObject({
+      status: 'accepted', statusRaw: 'Accepted',
+    });
+    expect(result.diagnostics).toEqual(expect.arrayContaining([
+      expect.objectContaining({ code: 'ADR_STATUS_INDEX_MISMATCH', evidence: [{ path: 'docs/adr/ADR-032-server-ui.md', line: 3 }] }),
+    ]));
+    expect(result.nodes.find((n: any) => n.id === 'adr:032').attributes.status).not.toBe('implemented');
+  });
+
+  it('distinguishes UNKNOWN, GET and POST endpoint identities and preserves shared schema owners', () => {
+    const root = repository();
+    put(root, 'infrastructure/postgres/migrations/001.sql', 'CREATE SCHEMA shared;\nCREATE TABLE shared.items (id int);\n');
+    const registry = { services: {
+      'one-service': {
+        path: 'services/one-service', database_schemas: ['shared'], dependencies: { services: ['two-service'] },
+        apis: { provides: ['/thing', 'GET /thing', { method: 'POST', path: '/thing', description: 'create' }] },
+      },
+      'two-service': { path: 'services/two-service', database_schemas: ['shared', 'all'] },
+    } };
+    const result = scanDocuments({
+      rootDir: root,
+      files: [source('infrastructure/postgres/migrations/001.sql', 'CREATE SCHEMA shared;\nCREATE TABLE shared.items (id int);\n')],
+      registry, gotchas: { entries: [], errors: [] }, docRoutes: buildDocRoutes(root),
+    });
+    expect(ids(result, 'Endpoint')).toEqual([
+      'endpoint:one-service:GET:/thing',
+      'endpoint:one-service:POST:/thing',
+      'endpoint:one-service:UNKNOWN:/thing',
+    ]);
+    expect(result.nodes.filter((n: any) => n.type === 'Endpoint').map((n: any) => n.attributes.method)).toEqual(['GET', 'POST', null]);
+    expect(result.diagnostics.filter((d: any) => d.code === 'ENDPOINT_METHOD_UNKNOWN')).toHaveLength(1);
+    expect(ids(result, 'Schema')).toEqual(['schema:shared']);
+    expect(result.edges.filter((e: any) => e.type === 'owns').map((e: any) => e.from)).toEqual(['service:one-service', 'service:two-service']);
+    expect(result.edges).toContainEqual(expect.objectContaining({ from: 'service:one-service', type: 'depends-on', to: 'service:two-service' }));
+  });
+
+  it('reports duplicate, missing, case-wrong, fragment-wrong and label-wrong ADR references without dangling edges', () => {
+    const root = repository();
+    const docs: Record<string, string> = {
+      'ADR-001-one.md': '# ADR-001: One\n\n**Status**: Accepted\n**Related**: ADR-002, ADR-999, [ADR-002](adr-002-two.md)\n',
+      'ADR-002-two.md': '# ADR-002: Correct title\n\n**Status**: Accepted\n',
+      'ADR-002-duplicate.md': '# ADR-002: Duplicate\n\n**Status**: Accepted\n',
+      'ADR-003-three.md': '# ADR-003: Three\n\n**Status**: Accepted\n**Related**: [ADR-002: Wrong label](ADR-002-two.md#absent-fragment)\n',
+    };
+    for (const [name, text] of Object.entries(docs)) put(root, `docs/adr/${name}`, text);
+    const files = Object.entries(docs).map(([name, text]) => source(`docs/adr/${name}`, text));
+    const result = scanDocuments({ rootDir: root, files, registry: emptyRegistry,
+      gotchas: { entries: [], errors: [] }, docRoutes: buildDocRoutes(root) });
+    expect(result.diagnostics.map((d: any) => d.code)).toEqual(expect.arrayContaining([
+      'ADR_NUMBER_DUPLICATE', 'ADR_RELATED_TARGET_MISSING', 'ADR_RELATED_FRAGMENT_MISSING', 'ADR_RELATED_LABEL_MISMATCH',
+    ]));
+    expect(result.edges.filter((e: any) => e.type === 'related-to')).toEqual([]);
+    const missing = result.diagnostics.find((d: any) => d.code === 'ADR_RELATED_TARGET_MISSING');
+    expect(missing.evidence[0]).toEqual({ path: 'docs/adr/ADR-001-one.md', line: 4 });
+  });
+
+  it('keeps indexed graph facts separate from disk routes and reports missing or stale secondary output', () => {
+    const root = repository();
+    const one = '# ADR-001: One\n\n**Status**: Accepted\n';
+    const two = '# ADR-002: Two\n\n**Status**: Accepted\n';
+    put(root, 'docs/adr/ADR-001-one.md', one);
+    put(root, 'docs/adr/ADR-003-disk.md', '# ADR-003: Disk\n');
+    const files = [
+      source('docs/adr/ADR-001-one.md', one),
+      source('docs/adr/ADR-002-index.md', two),
+      source('apps/landing/src/data/docs/concepts/adr-001-one.json', '{"slug":"adr-001-one","content":"stale"}'),
+    ];
+    const result = scanDocuments({ rootDir: root, files, registry: emptyRegistry,
+      gotchas: { entries: [], errors: [] }, docRoutes: buildDocRoutes(root) });
+    expect(result.sourceDifferences).toEqual({ diskOnly: ['ADR-003-disk.md'], indexOnly: ['ADR-002-index.md'] });
+    expect(ids(result, 'ADR')).toEqual(['adr:001']);
+    expect(result.diagnostics.map((d: any) => d.code)).toEqual(expect.arrayContaining([
+      'ADR_DISK_ONLY', 'ADR_INDEX_ONLY', 'PUBLIC_OUTPUT_STALE', 'PUBLIC_OUTPUT_MISSING',
+    ]));
+    expect(ids(result, 'PublicPage')).toEqual(['page:/docs/concepts/adr-001-one']);
+    expect(result.coverage.find((c: any) => c.family === 'publicPages').complete).toBe(false);
+  });
+
+  it('extracts gotchas, explicit bug fix evidence, pages and static stories without executing or linking semantics', () => {
+    const root = repository();
+    put(root, 'docs/concepts/trust.md', '# Trust\n');
+    put(root, 'docs/adr/ADR-093-federation-schema-reserved.md', '# ADR-093: Federation reserved\n\n**Status**: Implemented\n');
+    const bugs = [
+      '## BUG-001 · [2026-12-08] · fixed · **HIGH** · **security**',
+      '',
+      '**Area:** auth',
+      '**Fixed:** shipped in [PR #347](https://github.com/ravichavali/karmyq/pull/347).',
+      '',
+      '## BUG-002 · [2026-12-08] · open',
+      'A severity is not stated.',
+    ].join('\n');
+    const manifest = [
+      "throw new Error('EXECUTABLE_SENTINEL');",
+      'const CURATED_EXPECTATIONS = [',
+      "  { key: 'reciprocal.maria-helper', description: 'Maria and Elena see a reciprocal ≤2-degree path.', kind: 'reciprocal-topology', subjects: ['person.maria'] },",
+      "  { key: 'onehop.maria', description: 'Maria shows ≥4 one-hop neighbors.', kind: 'one-hop-floor', value: 4 },",
+      '];',
+      'export const CURATED_DEMO_MANIFEST = { expectedBehaviors: CURATED_EXPECTATIONS };',
+      "const fixturePerson = { email: 'maria@example.invalid', id: '00000000-0000-0000-0000-000000000000' };",
+    ].join('\n');
+    const files = [
+      source('docs/BUGS.md', bugs),
+      source('docs/concepts/trust.md', '# Trust\n'),
+      source('docs/adr/ADR-093-federation-schema-reserved.md', '# ADR-093: Federation reserved\n\n**Status**: Implemented\n'),
+      source('infrastructure/postgres/init.sql', 'CREATE SCHEMA federation;\n'),
+      source('services/simulation-service/src/fixtures/curatedDemo/manifest.ts', manifest),
+    ];
+    const result = scanDocuments({ rootDir: root, files, registry: emptyRegistry,
+      gotchas: { entries: [validGotcha], errors: [] }, docRoutes: buildDocRoutes(root) });
+    expect(ids(result)).toEqual(expect.arrayContaining([
+      'bug:BUG-001', 'bug:BUG-002', 'pr:347', 'gotcha:safe', 'path:docs/guides/',
+      'concept:trust', 'page:/docs/concepts/trust', 'schema:federation',
+      'demo-story:reciprocal.maria-helper', 'demo-story:onehop.maria',
+    ]));
+    expect(result.nodes.find((n: any) => n.id === 'bug:BUG-001').attributes).toMatchObject({
+      severity: 'high', area: 'auth', rawSeverity: 'HIGH',
+    });
+    expect(result.nodes.find((n: any) => n.id === 'bug:BUG-002').attributes).toMatchObject({ severity: 'unknown', area: 'unknown' });
+    expect(result.nodes.find((n: any) => n.id === 'schema:federation').attributes.reserved).toBe(true);
+    expect(result.nodes.find((n: any) => n.id === 'demo-story:reciprocal.maria-helper').attributes).toEqual({
+      kind: 'reciprocal-topology', description: 'Maria and Elena see a reciprocal ≤2-degree path.',
+    });
+    expect(result.edges).toContainEqual(expect.objectContaining({ from: 'bug:BUG-001', type: 'fixed-by', to: 'pr:347' }));
+    expect(result.edges).toContainEqual(expect.objectContaining({ from: 'gotcha:safe', type: 'scoped-to', to: 'path:docs/guides/' }));
+    expect(result.edges).toContainEqual(expect.objectContaining({ from: 'page:/docs/concepts/trust', type: 'describes', to: 'concept:trust' }));
+    expect(result.edges.filter((e: any) => e.type === 'demonstrates')).toEqual([]);
+    expect(JSON.stringify(result)).not.toContain('EXECUTABLE_SENTINEL');
+    expect(JSON.stringify(result.nodes.filter((n: any) => n.type === 'DemoStory'))).not.toContain('subjects');
+    expect(JSON.stringify(result.nodes.filter((n: any) => n.type === 'DemoStory'))).not.toContain('maria@example.invalid');
+  });
+
+  it('accepts both ADR metadata colon spellings without requiring a plain-words section', () => {
+    const root = repository();
+    const text = '# ADR-001: Legacy\n\n**Status:** ✅ **Implemented** (v1)\n';
+    put(root, 'docs/adr/ADR-001-legacy.md', text);
+    const result = scanDocuments({ rootDir: root, files: [source('docs/adr/ADR-001-legacy.md', text)],
+      registry: emptyRegistry, gotchas: { entries: [], errors: [] }, docRoutes: buildDocRoutes(root) });
+    expect(result.nodes.find((n: any) => n.id === 'adr:001').attributes).toMatchObject({
+      status: 'implemented', statusRaw: '✅ **Implemented** (v1)', statusDetail: '(v1)',
+    });
+  });
+
+  it('points supersedes from the replacing ADR to the superseded ADR', () => {
+    const root = repository();
+    const oldText = '# ADR-008: Old\n\n**Status**: Superseded by ADR-005\n';
+    const newText = '# ADR-005: Replacement\n\n**Status**: Accepted\n';
+    put(root, 'docs/adr/ADR-008-old.md', oldText);
+    put(root, 'docs/adr/ADR-005-replacement.md', newText);
+    const result = scanDocuments({ rootDir: root, files: [
+      source('docs/adr/ADR-008-old.md', oldText), source('docs/adr/ADR-005-replacement.md', newText),
+    ], registry: emptyRegistry, gotchas: { entries: [], errors: [] }, docRoutes: buildDocRoutes(root) });
+    expect(result.edges.filter((e: any) => e.type === 'supersedes')).toEqual([
+      expect.objectContaining({ from: 'adr:005', to: 'adr:008' }),
+    ]);
+  });
+
+  it('uses the dependency declaration line rather than the target service declaration as evidence', () => {
+    const root = repository();
+    const registryText = [
+      '{', '  "services": {', '    "two-service": { "dependencies": { "services": [] } },',
+      '    "one-service": {', '      "dependencies": { "services": [', '        "two-service"', '      ] } }',
+      '  }', '}',
+    ].join('\n');
+    const result = scanDocuments({ rootDir: root,
+      files: [source('services/registry.json', registryText)], registry: JSON.parse(registryText),
+      gotchas: { entries: [], errors: [] }, docRoutes: buildDocRoutes(root) });
+    expect(result.edges.find((e: any) => e.type === 'depends-on').evidence).toEqual([
+      { path: 'services/registry.json', line: 6 },
+    ]);
   });
 });
