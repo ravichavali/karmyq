@@ -1713,7 +1713,7 @@ An opt-in "Emergency mode" that keeps communities talking when the internet and 
 - **Scope v1:** offline copy of the community member list + public keys; three message types: "I need help", "I can help", "I'm safe" (with location if shared).
 - **LoRa bridge:** pair the app over BLE with community-owned Meshtastic radios (`@meshtastic/js` BLE API). Handhelds: Heltec V3/T114 ($20-35), LilyGO T-Beam/T-Echo, SenseCAP T1000-E (~$40). Backbone: solar rooftop repeaters on RAK WisBlock ($100-200). Licence-free ISM bands (915 MHz US / 868 MHz EU). ~200-byte payloads, ~1 kbps, EU duty-cycle caps. Compare MeshCore as an alternative firmware.
 - **Why E2EE here (and only here):** relays are other people's phones and radios, so hop-by-hop encryption would let every relay read messages. Mesh messages get encrypted with a community group key (members can read, outside relays can't) and signed by the sender. Synced to the server afterwards, so community moderation applies after the fact; the moderation gap is only the offline window.
-- **Constraints:** ML-KEM-768 public keys are ~1.2 KB vs a ~512-byte BLE packet, so exchange keys while online or by QR code and send only session-encrypted data over BLE/LoRa. Expo needs native modules and a dev build (no Expo Go). iOS limits: BLE background advertising is restricted, no hotspot creation, no phone-to-phone NFC. Rotate BLE temporary IDs for privacy; relay only messages signed by keys from your own communities, plus rate limits. Use a vetted protocol (Bridgefy's 2020 crypto flaws are the warning). If full E2EE is ever wanted: libsignal (PQ built in, but AGPL) vs MLS/RFC 9420 via OpenMLS or mls-rs (permissive licences). Needs an ADR (number maintainer-allocated).
+- **Constraints:** ML-KEM-768 public keys are ~1.2 KB vs a ~512-byte BLE packet, so exchange keys while online or by QR code and send only session-encrypted data over BLE/LoRa. Expo needs native modules and a dev build (no Expo Go). iOS limits: BLE background advertising is restricted, no hotspot creation, no phone-to-phone NFC. Rotate BLE temporary IDs for privacy; relay only messages signed by keys from your own communities, plus rate limits. Use a vetted protocol (Bridgefy's 2020 crypto flaws are the warning). If full E2EE is ever wanted: libsignal (PQ built in; strong copyleft licence) vs MLS/RFC 9420 via OpenMLS or mls-rs (permissive licences). Needs an ADR (number maintainer-allocated).
 
 ---
 
@@ -1725,7 +1725,7 @@ Follow-up to the 2026-12-05 emergency mesh idea. Not every community needs it, s
 - **When to suggest it:** gently, from context only: disaster-prone regions (wildfire, hurricane, flood, earthquake) or rural areas with poor coverage. The geocoding-service may help here. Never force it.
 - **How to teach it:** a plain-language page in the landing docs; a readiness checklist for admins; practice drills (a monthly "I'm safe" check-in in test mode), because emergency features nobody has practised fail when needed.
 - **Use Karmyq to build it:** setting up a repeater or lending a radio becomes an ordinary request or offer, which is the mutual-aid model itself. Possible partners: CERT teams, local ham radio clubs, Meshtastic groups, local emergency management.
-- **Licensing:** Meshtastic firmware and apps are open source (GPL-3.0); MeshCore is MIT. The LoRa radio itself is proprietary (Semtech). Note this in the docs.
+- **Licensing:** Meshtastic firmware and apps are open source (GNU copyleft licence); MeshCore uses a permissive licence. The LoRa radio itself is closed technology owned by Semtech. Note this in the docs.
 
 ---
 
@@ -1733,11 +1733,11 @@ Follow-up to the 2026-12-05 emergency mesh idea. Not every community needs it, s
 
 A standing design question for every feature and dependency: no trust escrows. Don't rely on a third party whose job is to be trusted on the community's behalf, when the community can hold the trust itself. The emergency mesh is the model case: community-owned radios and community-held keys instead of a carrier or a paid service.
 
-Already consistent: AGPL-3.0-or-later (ADR-092), federation schema reserved (ADR-093), public Nominatim with self-hosting noted as a future option (geocoding-service CONTEXT), self-hosted Docker registry. Where it is honestly not possible today: mobile push has to go through Apple/Google (APNs/FCM, via Expo), app-store distribution, and TLS certificate authorities. Name these as known exceptions rather than hide them.
+Already consistent: Karmyq's copyleft open-source licence (ADR-092), federation schema reserved (ADR-093), public Nominatim with self-hosting noted as a future option (geocoding-service CONTEXT), self-hosted Docker registry. Where it is honestly not possible today: mobile push has to go through Apple/Google (APNs/FCM, via Expo), app-store distribution, and TLS certificate authorities. Name these as known exceptions rather than hide them.
 
 Make it durable: a manifesto line plus an ADR (number maintainer-allocated), and a fixed question in the sprint-planning skill's design step ("which part of this depends on a bought or trusted third party, and could the community own it?").
 
-Correction to the 2026-12-05 entry: libsignal's AGPL licence is not a blocker, because Karmyq is itself AGPL-3.0-or-later. The libsignal vs MLS choice comes down to fit (1:1 vs group), not licensing.
+Correction to the 2026-12-05 entry: libsignal's copyleft licence is not a blocker, because it is the same licence Karmyq itself uses (ADR-092). The libsignal vs MLS choice comes down to fit (1:1 vs group), not licensing.
 
 ---
 
