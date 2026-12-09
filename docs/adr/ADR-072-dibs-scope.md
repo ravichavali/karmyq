@@ -4,7 +4,30 @@
 **Date:** 2026-06-08
 **Sprint:** 92
 
-## Context
+## In plain words
+
+Dibs ([ADR-051](ADR-051-explore-exploit-dibs.md)) lets a requester privately give one trusted person first right to help before a request goes public. The record says it was designed for service providers. The record found that every request type triggered it, so a neighbour (an ordinary community member) was called a provider and the ask was refused. It made three decisions:
+
+- Keep a first ask for neighbours and providers, with wording for each. The record rejected making it provider-only.
+- The server decides who to ask and why, and sends the reason and your history with them. One earlier similar completed task adds 40 points, more than all unrelated exchanges together (about 35 at most). A Sprint 93 addendum has no status of its own. It says a connected neighbour with no completed exchange would get a reason that does not claim you worked together.
+- Rating opens only when both people have marked the help done. A one-sided done never prompts.
+
+Why it matters: the record says members marked help done and then could not rate it.
+
+What it means for you: you may be shown one person to ask first. The reason may read "You've worked with Maya on something similar before — ask them first?".
+
+Does it still hold? The record is Implemented. Later records:
+
+- [ADR-073](ADR-073-provider-community-linkup.md), Accepted, calls the addendum's reason an extension. It changes no rule here.
+- [ADR-099](ADR-099-inventories-and-directed-requests.md), Implemented: dibs cannot act on private asks to borrow listed items.
+- [ADR-085](ADR-085-invited-arrival-and-edge-lifecycle.md), Implemented: any screen that says two people are connected must use the current connections the network picture shows. It does not name dibs.
+- [ADR-082](ADR-082-reputation-disclosure-boundary.md), Implemented, hides others' exact reputation numbers. It does not mention dibs; the history here is your past exchanges with that person, not a score.
+
+## For builders
+
+> Trimmed in Sprint 149 for readability. Full earlier text: [ADR-072 at f32086f3](https://github.com/ravichavali/karmyq/blob/f32086f356330aef0b47aa94174efcb13e92f227/docs/adr/ADR-072-dibs-scope.md)
+
+### Context
 
 "Dibs" (ADR-051) lets a requester privately give one trusted person first right of refusal before a
 request goes public. It was designed in the **service-provider** layer (ADR-041's two-layer model):
@@ -26,9 +49,9 @@ A second, related inconsistency surfaced in the same help-loop (BUG-005): the co
 transition was implemented twice. The Dashboard `DecisionBand` "mark done" silently dropped the row
 and never unlocked rating; the `CommitmentsTab` showed the rating prompt even on a one-sided done.
 
-## Decision
+### Decision
 
-### 1. Dibs scope: Option A (reframe), not Option B (disable)
+#### 1. Dibs scope: Option A (reframe), not Option B (disable)
 
 We keep a first-ask for **both** facets, with facet-appropriate framing — we do **not** restrict the
 mechanic to providers.
@@ -49,7 +72,7 @@ useful trust gesture) and preserves the existing mutual-aid candidate scoring ra
 it. The visible cost is more surface area (a discriminator threaded through candidate selection, the
 submit validation, and the prompt copy) — acceptable for the product value.
 
-### 2. Dibs candidate is server-side relationship routing, not a UI hint
+#### 2. Dibs candidate is server-side relationship routing, not a UI hint
 
 The first-ask exists to **strengthen existing bonds** — route similar future asks toward someone
 the requester has successfully worked with before. So the candidate endpoint owns the relationship
@@ -92,7 +115,7 @@ judgment; the client renders it, it does not recompute it.
   / generic) and for legacy rows whose `category` holds skill tokens. Candidate routing,
   `POST /dibs` validation, and `relationshipContext.similarCategory` all compare on this one key.
 
-### 3. One completion → rating source of truth
+#### 3. One completion → rating source of truth
 
 The rating prompt fires on exactly one signal — the `completeMatch` transition to
 `fully_completed` (two-phase completion) — from **both** surfaces. A shared
@@ -100,7 +123,7 @@ The rating prompt fires on exactly one signal — the `completeMatch` transition
 implementations. A one-sided "done" never prompts for a rating; the Dashboard `DecisionBand` now
 unlocks rating in place on full completion instead of dropping the row.
 
-## Consequences
+### Consequences
 
 - A neighbour can be given a first-ask with honest, neighbour-framed copy; the provider dibs flow is
   unchanged.
@@ -112,7 +135,7 @@ unlocks rating in place on full completion instead of dropping the row.
 - "Dibs" remains provider-vocabulary; the neighbour equivalent is surfaced as a **first ask**. If we
   later unify the vocabulary entirely, that is a follow-up, not a regression of this decision.
 
-## Addendum (Sprint 93, 2026-06-10): `community_connection` reason
+### Addendum (Sprint 93, 2026-06-10): `community_connection` reason
 
 The reason union gained a fourth value, `community_connection`. A neighbour is admitted to the
 mutual-aid dibs pool either with ≥1 prior interaction **or** via an `exchange` (community) trust
@@ -125,7 +148,7 @@ zero-history neighbour and the honest copy "You're connected with {name} in your
 re-labels the existing case only (GET/POST symmetry preserved). Reason union:
 `prior_similar_success | trusted_neighbor | provider_match | community_connection`.
 
-## Related
+### Related
 
 - ADR-073: Provider↔Community Link-Up (the community-as-trust-boundary decision this reason serves)
 - ADR-051: Explore/Exploit Dibs (the candidate scoring this builds on)

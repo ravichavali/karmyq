@@ -8,7 +8,21 @@ the "no database lookup per request" consequence no longer hold for authorizatio
 **Deciders**: Development Team
 **Related**: docs/MULTI_TENANT_GUIDE.md, ADR-003 (Multi-Tenant RLS)
 
-## Context
+## In plain words
+
+When you sign in, the app gives you a token, a signed digital pass that proves who you are. The record decided to put every community you belong to, and your role in each, inside that one token. One login then works across all your communities, and, the record said, a service could read your role from the pass without a database lookup. The record rejected a session stored on the server, a separate token for each community, and a heavier outside sign-in standard.
+
+Why it matters: one account can belong to many communities, with a different role in each. You might be an admin in one and a member in another.
+
+What it means for you: when the record was written, a role change needed a new token, so you had to sign out and in. It also names a risk. A stolen token would open all your communities.
+
+Does it still hold? The record is marked Accepted: decided, not marked as in place. [ADR-102](ADR-102-live-membership-authorization.md), dated later and Implemented, changed how it is used. Access decisions now re-check your current membership live, and the token's list is only a hint. The record's own amendment note says its Authorization Pattern and its "no database lookup" benefit no longer hold for those decisions. So a role change takes effect on your next request. ADR-102 also says the token keeps only your 15 most recently joined communities. [ADR-105](ADR-105-platform-admin-role.md), also Implemented, leaves the token's list unchanged. It makes platform admin a separate granted role, so an admin role in your token never makes you a platform admin. We found no other later record that changes this one.
+
+## For builders
+
+> Trimmed in Sprint 149 for readability. Full earlier text: [ADR-010 at f32086f3](https://github.com/ravichavali/karmyq/blob/f32086f356330aef0b47aa94174efcb13e92f227/docs/adr/ADR-010-jwt-multi-community-auth.md)
+
+### Context
 
 Users need to belong to multiple communities with a single account. We needed an authentication system that supports:
 - Single sign-on across all communities
@@ -16,11 +30,11 @@ Users need to belong to multiple communities with a single account. We needed an
 - Efficient authorization checks
 - Stateless authentication
 
-## Decision
+### Decision
 
 **Single JWT token with `communityMemberships` array containing all communities and roles.**
 
-### JWT Structure
+#### JWT Structure
 
 ```json
 {
@@ -43,7 +57,7 @@ Users need to belong to multiple communities with a single account. We needed an
 }
 ```
 
-### Middleware Chain
+#### Middleware Chain
 
 ```typescript
 app.use(authenticateToken)          // Verify JWT, extract user
@@ -51,7 +65,7 @@ app.use(extractCommunityContext)    // Set req.communityId from header/query
 app.use(requireRole('member'))      // Check user has role in community
 ```
 
-### Authorization Pattern
+#### Authorization Pattern
 
 ```typescript
 // Extract community from X-Community-ID header or query param
@@ -69,9 +83,9 @@ if (membership.role !== 'admin') {
 }
 ```
 
-## Consequences
+### Consequences
 
-### Positive
+#### Positive
 
 - **Single Login**: User logs in once, access all communities
 - **Stateless**: No session storage needed (JWT is self-contained)
@@ -79,28 +93,28 @@ if (membership.role !== 'admin') {
 - **Role Flexibility**: Different roles in different communities
 - **Scalable**: Works with any number of communities
 
-### Negative
+#### Negative
 
 - **Token Size**: Large for users in many communities (100+ bytes per community)
 - **Role Changes**: Require new token (logout/login)
 - **Token Refresh**: Must handle expiration gracefully
 - **Security**: Compromised token = access to all communities
 
-## Alternatives Considered
+### Alternatives Considered
 
-### Alternative 1: Session-Based Auth
+#### Alternative 1: Session-Based Auth
 
 - **Why rejected**: Requires database lookup per request, doesn't scale
 
-### Alternative 2: Separate Token Per Community
+#### Alternative 2: Separate Token Per Community
 
 - **Why rejected**: Users must switch tokens, poor UX
 
-### Alternative 3: OAuth with Scopes
+#### Alternative 3: OAuth with Scopes
 
 - **Why rejected**: Overcomplicated for our use case
 
-## References
+### References
 
 - Auth service: `services/auth-service/src/routes/auth.ts`
 - Middleware: `packages/shared/src/middleware/auth.ts`

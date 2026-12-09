@@ -5,25 +5,41 @@
 **Deciders**: Development Team
 **Related**: DEVELOPMENT_ROADMAP.md Decision Log (2025-12-29)
 
-## Context
+## In plain words
+
+The record decided how you would name a place when you create a ride or event request. At first, you had to type an at sign (@) to see suggested places. The record says people do not type that naturally, and it had to be taught. It broke the flow of writing, and it is more common in tools for programmers than in everyday apps.
+
+So the record chose to read your own words. A parser, code that scans what you type, would look for set patterns: "from" and "to" for a ride, and "at" for an event. It would also try to spot an address typed directly. When it finds a place, it would look that place up on the map automatically. It would track where you are typing, so a suggestion would not replace the wrong text. The at sign would still work, as a fallback and for experienced users.
+
+Why it matters: you could describe what you need in an ordinary sentence, with no special rules to learn. The record also names costs, including these two. Common words such as "from", "to" and "at" might trigger by mistake. The parser would run on every key you press.
+
+What it means for you: if you are a member, under this decision you would type places in plain words.
+
+Does it still hold? The record is marked Accepted: decided, not marked as in place. We found no later record that changes how you type a place. [ADR-080](ADR-080-geocoding-cache-policy-boundary.md), Implemented, kept the geocoding service, a small program on our servers that turns an address into a place on the map. It is about looking places up, and it leaves the reading of your words alone.
+
+## For builders
+
+> Trimmed in Sprint 149 for readability. Full earlier text: [ADR-001 at f32086f3](https://github.com/ravichavali/karmyq/blob/f32086f356330aef0b47aa94174efcb13e92f227/docs/adr/ADR-001-natural-language-location-parsing.md)
+
+### Context
 
 Users need to input location information when creating ride requests and event requests. We needed to decide how users would specify locations (origin/destination for rides, venue for events).
 
-### Initial Approach
+#### Initial Approach
 
 The initial implementation used `@` symbols as triggers for autocomplete:
 - Users would type `@` to trigger location autocomplete
 - This required users to learn a special syntax
 - Not intuitive for new users
 
-### Problem
+#### Problem
 
 - Users don't naturally type `@` when expressing locations
 - Extra training required to teach users the syntax
 - Breaks the natural flow of describing what they need
 - More common in developer tools than consumer apps
 
-## Decision
+### Decision
 
 **We will use natural language parsing to detect location inputs** instead of requiring special symbols.
 
@@ -38,9 +54,9 @@ Implementation:
 - Position tracking prevents unwanted text replacement
 - `@` symbols still work as a fallback/power-user feature
 
-## Consequences
+### Consequences
 
-### Positive Consequences
+#### Positive Consequences
 
 - **Better UX**: Users can type naturally: "Need a ride from SFO to SJC tomorrow"
 - **No training required**: Intuitive interface works how users expect
@@ -48,21 +64,21 @@ Implementation:
 - **More accessible**: Lower barrier to entry for non-technical users
 - **Natural language friendly**: Aligns with conversational interface patterns
 
-### Negative Consequences
+#### Negative Consequences
 
 - **Parser complexity**: Need to maintain regex patterns for location detection
 - **False positives possible**: Common words ("from", "to", "at") might trigger in wrong contexts
 - **Debugging harder**: Natural language is less predictable than explicit syntax
 - **Performance overhead**: Parser runs on every keystroke
 
-### Neutral Consequences
+#### Neutral Consequences
 
 - **Dual interface**: Both natural language and `@` symbols supported
 - **Parser maintenance**: Patterns need periodic review and improvement
 
-## Alternatives Considered
+### Alternatives Considered
 
-### Alternative 1: `@` Symbol Triggers Only
+#### Alternative 1: `@` Symbol Triggers Only
 
 - **Description**: Require users to type `@location` to trigger geocoding
 - **Pros**:
@@ -75,7 +91,7 @@ Implementation:
   - Breaks natural flow
 - **Why rejected**: Poor UX for non-technical users
 
-### Alternative 2: Separate Location Fields
+#### Alternative 2: Separate Location Fields
 
 - **Description**: Dedicated form fields for origin/destination instead of natural language input
 - **Pros**:
@@ -89,7 +105,7 @@ Implementation:
   - Harder on mobile
 - **Why rejected**: We wanted a conversational, mobile-friendly interface
 
-### Alternative 3: AI/LLM-Based Parsing
+#### Alternative 3: AI/LLM-Based Parsing
 
 - **Description**: Use GPT or similar LLM to extract location information
 - **Pros**:
@@ -103,15 +119,15 @@ Implementation:
   - Overkill for structured data
 - **Why rejected**: Too expensive and slow for real-time autocomplete
 
-## Implementation Notes
+### Implementation Notes
 
-### Files Affected
+#### Files Affected
 
 - `apps/frontend/src/lib/requestParser.ts` - Parser implementation
 - `apps/frontend/src/pages/dashboard.tsx:328-365` - Integration in dashboard
 - `apps/frontend/src/lib/geocoding.ts` - Geocoding service integration
 
-### Key Patterns Detected
+#### Key Patterns Detected
 
 ```typescript
 // Ride requests
@@ -122,7 +138,7 @@ Implementation:
 /at\s+([^,]+)/i
 ```
 
-### Position Tracking
+#### Position Tracking
 
 The parser tracks cursor position to prevent unwanted text replacement:
 ```typescript
@@ -130,7 +146,7 @@ setAutocompleteTriggerPosition(index)
 // Ensures replacements happen at the right location
 ```
 
-## References
+### References
 
 - Initial implementation: T-005 (Natural language parser debugging)
 - Geocoding integration: T-006 (LocationPicker geocoding integration)

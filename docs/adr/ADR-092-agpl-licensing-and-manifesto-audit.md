@@ -8,7 +8,25 @@
 [ADR-091](ADR-091-verification-before-assertion.md) ·
 [ADR-093](ADR-093-federation-schema-reserved.md) · Sprint 123
 
-## Context
+## In plain words
+
+We decided to license Karmyq under AGPL-3.0-or-later: the Affero General Public License (AGPL), version 3 or any later version. The copyright line goes in the project's readme, not the license file. A test checks that sixteen written statements agree with twenty files describing the code's parts.
+
+Why it matters: our public manifesto promises that if someone runs Karmyq, their changes stay open too. An audit of its claims against the code found this one untrue. Files claimed MIT (a permissive license), the AGPL, or "Internal use only", and with no license file, no rights had been granted. A permissive license lets a company run a changed Karmyq as a service without publishing its changes; the AGPL does not.
+
+Two more claims failed the audit. The manifesto says you earn standing, trust built in a community, before offering paid work. Yet anyone signed in could register as a paid provider at once, which [ADR-041](ADR-041-two-layer-mutual-aid-services.md) made deliberate. A community's three provider listing settings shipped but were not enforced. The record also notes a public provider directory without sign-in, allowed by [ADR-082](ADR-082-reputation-disclosure-boundary.md)'s exception for public provider ratings. The record lists seven unchecked claims, not to be cited either way until checked.
+
+What it means for you: [our explainer](../concepts/open-source-and-agpl.md) says you may run, read, change and share Karmyq. Run a changed copy as a service, and you must offer its users your changed source under the same license.
+
+Does it still hold? The record is marked Implemented, and no later record changes the license.
+- [ADR-093](ADR-093-federation-schema-reserved.md) (Implemented, same day) records the audit's finding of unused database tables.
+- [ADR-095](ADR-095-authenticated-provider-directory-and-reach-gated-standing.md) (Accepted) would make the directory need sign-in, and give each community its own list of member providers, filtered by those three settings. Registering would stay open.
+
+## For builders
+
+> Trimmed in Sprint 149 for readability. Full earlier text: [ADR-092 at f32086f3](https://github.com/ravichavali/karmyq/blob/f32086f356330aef0b47aa94174efcb13e92f227/docs/adr/ADR-092-agpl-licensing-and-manifesto-audit.md)
+
+### Context
 
 Karmyq's public manifesto at karmyq.org makes a specific promise: *"Every line of code is public.
 Fork it, improve it, make it yours. The infrastructure for cooperation should belong to everyone —
@@ -18,7 +36,7 @@ Sprint 123 was preceded by an audit that read every load-bearing manifesto claim
 The audit's headline finding was that **this particular claim was not true**, and not in the mild
 way the phrase usually means.
 
-### F1 — The repository made contradictory license claims, and had no license at all
+#### F1 — The repository made contradictory license claims, and had no license at all
 
 | Where | Claimed |
 |---|---|
@@ -48,7 +66,7 @@ Two of the fourteen sites deserve separate mention, because of *how* they were f
   neither. It was found only by reading the three READMEs that were believed to have no License
   section at all. A search is only as complete as its vocabulary.
 
-### The manifesto audit, in full
+#### The manifesto audit, in full
 
 **2.1 — Nine claims that hold** (each traced to `file:line`):
 
@@ -89,7 +107,7 @@ directory ranked `trust_score DESC` exists (`providers.ts:27,62`) — permitted 
 surface in the system and *"It is not a marketplace"* does not acknowledge it; collectives, dibs,
 activity scheduling and feedback are all shipped and absent from the public story.
 
-### Provenance — a maintainer attestation
+#### Provenance — a maintainer attestation
 
 `git log --all` at `751e019f` (2026-08-07):
 
@@ -110,7 +128,7 @@ cannot prove which email addresses belong to one person; the maintainer can, and
 Naming the source of the fact is accuracy, not hedging. It is also sufficient: with no third-party
 contribution, no consent is required and relicensing is unproblematic.
 
-### Observables, stated at observed strength
+#### Observables, stated at observed strength
 
 `forkCount: 0`, `stargazerCount: 0`, `watchers: 0` (verified 2026-08-07).
 
@@ -120,7 +138,7 @@ stars or watchers were observed on 2026-08-07; clones and downloads are not obse
 deliberately claims nothing stronger — the earlier draft's "no third party has ever received the
 code" was unsupportable.
 
-## Decision
+### Decision
 
 **Karmyq is licensed AGPL-3.0-or-later.**
 
@@ -133,7 +151,7 @@ code" was unsupportable.
 | D11 | **Sole authorship**, per the attestation above — no consent needed, relicensing unproblematic | |
 | D13 | The 7 UNVERIFIED audit claims are recorded here as follow-up, not checked this sprint | |
 
-### Why AGPL and not MIT
+#### Why AGPL and not MIT
 
 Network copyleft is the *only* mechanism that makes the manifesto's own sentence true. MIT permits
 a company to run a modified Karmyq as a hosted service and never publish the modifications —
@@ -145,7 +163,7 @@ keeps it. Choosing MIT would have meant editing the manifesto to say less.
 down every rightsholder — cheap now, and D11 means there is exactly one rightsholder to track down
 today anyway.
 
-### The durable output is the gate, not the LICENSE file
+#### The durable output is the gate, not the LICENSE file
 
 The `LICENSE` file was fifteen minutes of work. What prevents recurrence is
 `tests/regression/sprint-123-license-consistency-gate.test.ts`, which reads all sixteen prose claim
@@ -158,9 +176,9 @@ the sixteen extractors is separately proven able to return `MIT` and `null` — 
 one extractor, not a gate — and the gate was **observed red** on a real on-disk flip before being
 trusted.
 
-## Consequences
+### Consequences
 
-### Positive
+#### Positive
 
 - The manifesto's central claim about the commons becomes true rather than aspirational.
 - One license statement, in sixteen places plus twenty manifests, machine-enforced to agree.
@@ -169,7 +187,7 @@ trusted.
 - Contributors are told the truth by `CONTRIBUTING.md` at the moment they contribute.
 - The audit is recorded once instead of being re-derived in three months.
 
-### Negative
+#### Negative
 
 - AGPL deters some commercial adopters. That is the intended trade: the point of network copyleft
   is that the commons is not a free input to a closed service.
@@ -179,45 +197,45 @@ trusted.
   section turns the gate red. This is **by design** — a null extraction is a failure, not a skip —
   but it means rewording is a two-file change.
 
-### Neutral
+#### Neutral
 
 - `LICENSE` carries no project notice; the copyright line lives in `README.md`, per GNU's
   `gpl-howto` (attach notices to the program, not to the license text).
 - `.gitattributes` pins `LICENSE` to `eol=lf` so `core.autocrlf=true` cannot check it out with CRLF.
 - A `.mailmap` now collapses the five maintainer identities. It changes no history, only display.
 
-## Alternatives Considered
+### Alternatives Considered
 
-### MIT — keep the README, edit the manifesto
+#### MIT — keep the README, edit the manifesto
 
 Simplest, maximal adoption, and the README/CONTRIBUTING claims would have needed no change.
 **Rejected:** it resolves the contradiction by making the public promise smaller. The manifesto is
 the spine of the project (arc-design D1); the code should meet it, not the reverse.
 
-### AGPL-3.0-only rather than `-or-later`
+#### AGPL-3.0-only rather than `-or-later`
 
 Pins the exact license text forever, with no automatic adoption of a future version.
 **Not chosen:** the FSF recommends `-or-later`, and with a single rightsholder the migration cost
 `-only` protects against is not a cost worth carrying.
 
-### Append the copyright notice to `LICENSE`
+#### Append the copyright notice to `LICENSE`
 
 The obvious-looking placement. **Rejected:** GitHub's license detection is similarity-based, a
 modified `LICENSE` can defeat it, and `licenseInfo != null` is a Definition-of-Done item for this
 sprint. GNU's `gpl-howto` puts notices on the program anyway.
 
-### `"private": true` on the ten service manifests instead of a license field
+#### `"private": true` on the ten service manifests instead of a license field
 
 Offered during planning and **not chosen** — recorded here so it is visibly a decision rather than
 an oversight. All twenty manifests are first-party Karmyq code in a public AGPL repository; a scope
 defined as "npm workspaces only" would have left `scripts/`, `tests/e2e/`, `tests/load/` and
 `tests/performance/` silent for no reason a reader could infer.
 
-### A gate that checks the `LICENSE` file exists
+#### A gate that checks the `LICENSE` file exists
 
 **Rejected explicitly.** It is the failure mode, not the fix. See *The durable output* above.
 
-## Implementation Notes
+### Implementation Notes
 
 - `LICENSE` — canonical GNU AGPL v3 fetched from `https://www.gnu.org/licenses/agpl-3.0.txt`
   (662 lines, 34,523 bytes, sha256 `0d96a4ff…`), byte-exact, nothing appended. The gate asserts the
@@ -232,7 +250,7 @@ defined as "npm workspaces only" would have left `scripts/`, `tests/e2e/`, `test
   weaker shape this repo keeps getting caught by.
 - `services/registry.json` unchanged; no endpoint, schema, event or migration in this sprint.
 
-### Follow-up: the 7 UNVERIFIED claims (D13)
+#### Follow-up: the 7 UNVERIFIED claims (D13)
 
 Surfaced by the audit, **not** traced to source. Neither holding nor failing — do not cite them
 either way until read.
@@ -251,7 +269,7 @@ either way until read.
 simulation service is currently running on the demo server, and whether `reset:demo`'s real
 (non-dry-run) path restores a known baseline. Both belong to Sprints 125–126.
 
-## References
+### References
 
 - GNU AGPL v3 — <https://www.gnu.org/licenses/agpl-3.0.txt>
 - GNU "How to use GNU licenses for your own software" — <https://www.gnu.org/licenses/gpl-howto.html>

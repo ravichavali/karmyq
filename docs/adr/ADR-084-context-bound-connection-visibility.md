@@ -5,7 +5,25 @@
 **Deciders**: Karmyq maintainer
 **Related**: ADR-070, ADR-077, ADR-082, ADR-083
 
-## Context
+## In plain words
+
+We decided that you may see how two specific people are connected only while you are deciding whether to help. There are three such moments. You are about to offer on a reachable open request, you are reviewing a match, or you are reviewing a provider's offer.
+
+In the record's design, the view would show both people, the shortest chain of past help between them, and a limited number of named neighbors. It would also show a rough history band: forming, growing (at least two completed exchanges) or established (at least four). The record says the view never shows exact reputation, karma, counts or dates. It says the view does not appear on profiles, in search or on the Network page. It says that if the view fails to load, you can still offer, accept, decline and withdraw.
+
+Why it matters: a named connection can build confidence in helping a stranger. Open person search would turn that into a way to browse people.
+
+Two amendments followed. The Sprint 117 amendment (2026-07-02) says the demo should start from a fixed, truthful history, with the live story checked through ordinary APIs. The Sprint 129 amendment (2026-09-13) says the demo sign-in's refusal stays identical to the caller, but the server now logs the real reason.
+
+What it means for you: under this design, you would see this only in those help moments, and only the coarse history bands.
+
+Does it still hold? The record is marked Accepted: decided, not marked as in place. [ADR-082](ADR-082-reputation-disclosure-boundary.md), dated earlier, keeps exact numbers private, and this record follows it. [ADR-077](ADR-077-trust-path-platform-topology.md) still keeps the path platform-wide. [ADR-085](ADR-085-invited-arrival-and-edge-lifecycle.md), dated later, builds paths from current connections between active members. [ADR-102](ADR-102-live-membership-authorization.md), dated later, re-checks current membership for access decisions.
+
+## For builders
+
+> Trimmed in Sprint 149 for readability. Full earlier text: [ADR-084 at f32086f3](https://github.com/ravichavali/karmyq/blob/f32086f356330aef0b47aa94174efcb13e92f227/docs/adr/ADR-084-context-bound-connection-visibility.md)
+
+### Context
 
 Karmyq asks people to help someone they may not know directly. A generic network explorer explains a
 member's own surroundings, but it does not answer the decision-time question: **how are this specific
@@ -17,7 +35,7 @@ Named connections can increase confidence, but unrestricted person search would 
 into a browsing and surveillance surface. Exact interaction counts or trust weights would also
 violate ADR-082's reputation boundary.
 
-## Decision
+### Decision
 
 Expose a reciprocal relationship context only within an authenticated, concrete help workflow:
 
@@ -54,54 +72,52 @@ cluster inference, or D3 dependency. The server summary remains normal text bene
 Graph failure is non-blocking. Context reads fail closed and may return a retryable unavailable state,
 but existing offer, accept, decline, and withdraw actions remain independent.
 
-## Consequences
+### Consequences
 
-### Positive Consequences
+#### Positive Consequences
 
 - Trust support appears at the moment of helping and is reciprocal for requester and helper.
 - Named topology is useful without creating a general-purpose people browser.
 - Deterministic geometry makes sparse or rich data visibly honest and testable.
 - Providers remain ordinary people in the network while their opted-in service role stays legible.
 
-### Negative Consequences
+#### Negative Consequences
 
 - Named neighbors and the ≥2/≥4 history floors reveal more than an identity-only contract.
 - Sparse simulated topology will produce a sparse lens; demo rehearsal must select truthful stories
   with different path/overlap shapes rather than rewriting trust edges.
 - Request-service gains an internal runtime dependency on social-graph-service and a shared secret.
 
-### Neutral Consequences
+#### Neutral Consequences
 
 - Platform-wide path topology remains governed by ADR-077; request reachability is still separate.
 - Community names describe affiliation but do not create inferred clusters or community-scoped paths.
 - The full Network page remains unchanged until contextual-lens evidence justifies another redesign.
 
-## Alternatives Considered
+### Alternatives Considered
 
-### Re-style the existing network graph
+#### Re-style the existing network graph
 
 Rejected because color, brightness, and layout polish cannot create variation absent from the data or
 explain two specific people's surrounding networks.
 
-### Public member search with relationship previews
+#### Public member search with relationship previews
 
 Rejected because the product need is decision-time confidence, not open-ended social browsing.
 
-### Show exact interaction count or trust weight
+#### Show exact interaction count or trust weight
 
 Rejected under ADR-082. Coarse documented floors provide a narrower history signal.
 
-## Implementation Notes
+### Implementation Notes
 
-- Shared schema: `packages/shared/src/schemas/relationshipContext.ts`
-- Internal projection: `services/social-graph-service/src/services/relationshipContextService.ts`
-- Public authorization: `services/request-service/src/routes/relationshipContext.ts`
-- Deterministic renderer: `apps/frontend/src/components/relationships/RelationshipLens.tsx`
+- Shared schema: `packages/shared/src/schemas/relationshipContext.ts`; the renderer is
+  `apps/frontend/src/components/relationships/RelationshipLens.tsx`.
 - No database migration is required.
 
 ---
 
-## Sprint 117 amendment (2026-07-02): curated historical floor, not additive rehearsal
+### Sprint 117 amendment (2026-07-02): curated historical floor, not additive rehearsal
 
 Earlier demo runs reached the required relationship contrast by *additive rehearsal* — repeatedly
 discovering candidate helpers and layering new exchanges until the floor happened to be met. That was
@@ -127,7 +143,7 @@ making the demo that demonstrates it reproducible and self-verifying.
 
 ---
 
-## Sprint 129 amendment (2026-09-13): opacity binds the response, not the log
+### Sprint 129 amendment (2026-09-13): opacity binds the response, not the log
 
 The opaque `503 DEMO_UNAVAILABLE` this ADR specifies had been applied to the **operator** as well as
 the caller, and that cost a multi-day outage.

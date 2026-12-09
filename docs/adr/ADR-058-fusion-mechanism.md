@@ -4,11 +4,25 @@
 **Date**: 2026-05-27
 **Deciders**: Ravi Chavali
 
-## Context
+## In plain words
+
+We decided how two communities can merge into one. The record calls this fusion. It is the reverse of splitting a community, and both sides must agree at every step.
+
+One admin proposes the merge. The admin of the other community accepts or rejects it. The two admins can talk it over. Then each community votes on its own. Each vote is weighted by trust. Each community needs at least 60% of its members to vote, and at least 60% of the weighted votes to be yes. If both pass, either admin runs the merge. The result is a new community with all members, and with the trust and karma from both originals. The two originals stay on record as merged. Trust between members carries over at 70% of its weight.
+
+What it means for you: if your community is asked to merge, you get a vote. Neither community merges unless its own vote passes. If both pass, every active member moves to the new community, including members who voted no. If you are an admin, you can propose or accept, but your community's members decide.
+
+Does it still hold? The record is marked Implemented. [ADR-102](ADR-102-live-membership-authorization.md), dated later, checks admin and member rights against current membership. It leaves the vote rules unchanged. No other later record changes it.
+
+## For builders
+
+> Trimmed in Sprint 149 for readability. Full earlier text: [ADR-058 at f32086f3](https://github.com/ravichavali/karmyq/blob/f32086f356330aef0b47aa94174efcb13e92f227/docs/adr/ADR-058-fusion-mechanism.md)
+
+### Context
 
 Fission (ADR-057) allows a community to split into two. Fusion is the symmetric inverse — two communities voluntarily merge into one. Both mechanisms complete the community lifecycle toolkit in the v10.0 Trust Network arc.
 
-## Decision
+### Decision
 
 Fusion is bilateral and consensual at every step:
 
@@ -25,11 +39,11 @@ On execution:
 - Original communities receive `status='merged'`.
 - Two `fusion_origin` community_links are created: (merged↔A) and (merged↔B).
 
-## Trust Carry Factor (0.70)
+### Trust Carry Factor (0.70)
 
 Fission uses 0.40 — low, because the split severs relationships. Fusion uses 0.70 — higher, because the merge is consensual and the member base is actively choosing to come together. Trust history should be preserved with high fidelity.
 
-## Database Schema
+### Database Schema
 
 Two new tables in the `communities` schema:
 
@@ -38,7 +52,7 @@ Two new tables in the `communities` schema:
 
 The `community_links.link_type` CHECK constraint is extended to include `'fusion_origin'`.
 
-## Rationale
+### Rationale
 
 - Bilateral consent ensures no community is absorbed against its will.
 - Parallel votes preserve each community's democratic sovereignty.

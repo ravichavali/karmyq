@@ -5,7 +5,24 @@
 **Sprint**: 104 (research) → implemented in 105
 **Version**: 11.13.0
 
-## Context
+## In plain words
+
+We decided to finish the warm look the app already had. We also lock it into shared design settings, which the record calls tokens. Then pages cannot drift apart. A review scored four areas of the app from 1 to 5 and found the look about 60% adopted. The community page scored 4.4. The request feed and request pages scored 2.1. The maintainer chose "A-plus". Direction A, making every page match the best one, was the scope. Direction B, a faint paper texture and leaf motif, was designed as switched-off hooks. The record deferred those hooks because nothing used them yet. The record parks Direction C, a bolder look. Eight principles guide the work. Principles 1 to 7 shipped in Sprint 105. The record defers the eighth, calm motion plus optional texture.
+
+Why it matters: the record says the app was half-converted, and the seam showed.
+
+What it means for you: pages share one content width, one card style and consistent corners. The standalone request feed page redirects to Dashboard Home, and each request opens on one request page. The record says Sprint 121 changed how colors are stored, not the colors, and each community's own colors still apply.
+
+Does it still hold? The record is Implemented. Later records:
+
+- [ADR-107](ADR-107-plain-language-decision-records.md), accepted, would require in-app text and its background to reach a 4.5 to 1 contrast ratio (how clearly text stands out). It would make contrast checks for the app blocking. It does not name this record.
+- [ADR-081](ADR-081-belonging-graph-system.md), Implemented, says its network explorer page must adopt this warm look. It changes nothing here.
+
+## For builders
+
+> Trimmed in Sprint 149 for readability. Full earlier text: [ADR-079 at f32086f3](https://github.com/ravichavali/karmyq/blob/f32086f356330aef0b47aa94174efcb13e92f227/docs/adr/ADR-079-visual-design-system-v2.md)
+
+### Context
 
 Sprint 88 shipped a "warm commons" design system — the `.kq-*` shell (`karmyq-shell.css`), Fraunces +
 Hanken Grotesk type, relationship-led `RequestCard`, finite "caught up" states, one quiet
@@ -30,10 +47,9 @@ two card/elevation languages (border-vs-shadow), three corner radii, two match-s
 row is a missing or under-used token.
 
 The problem is therefore not "the app is cold" (S87's finding) but **"the app is half-converted, and
-the seam shows."** The facelift is finishing the system we already chose and hardening it into tokens
-so it cannot drift again — not inventing a new aesthetic.
+the seam shows."** The facelift finishes the system we already chose; it does not invent a new aesthetic.
 
-## Decision
+### Decision
 
 **Adopt and implement Visual Design System v2: (1) complete adoption of the warm `.kq-*` system across
 the live frontend clusters and (2) harden the drift axes into named tokens. The maintainer chose
@@ -57,14 +73,14 @@ Rationale: S104's strongest finding is that the app is *half-converted* (Request
 4.4 is real drift), not that it needs new personality. Direction A fixes exactly that and keeps the
 approved aesthetic intact; the failure mode to avoid is letting "facelift" become "new costume."
 
-### Design principles (the rubric)
+#### Design principles (the rubric)
 
 P1 one reading column · P2 border-not-shadow elevation · P3 one radius per role · P4 smooth Fraunces
 ramp · P5 color = meaning, from tokens only · P6 quiet density (match-% always a whisper) · P7 warm
 finite states everywhere · P8 calm motion + an optional whisper of paper texture. P1–P7 shipped in
 Sprint 105; **P8 remains the single creative dial** and is deferred until a real surface consumes it.
 
-### Token-system implications
+#### Token-system implications
 
 New/clarified tokens in `globals.css :root` + `karmyq-shell.css`:
 `--measure` (one content width), `--radius-card`, `kq-headline-sm`, one canonical card primitive
@@ -93,7 +109,7 @@ not a valid color. Consequences worth knowing:
   v4 can only `@apply` a registered utility. Custom utilities emit before the built-ins, so utility
   precedence is unchanged from v3.
 
-### Implementation notes (Sprint 105)
+#### Implementation notes (Sprint 105)
 
 S105 shipped the foundation first, then converged the request/detail/offers/match cluster, Profile and
 global chrome, Dashboard Home, and a light Community polish. The standalone `/requests` feed route was
@@ -101,15 +117,14 @@ retired deliberately and redirects to Dashboard Home, leaving `/requests/[id]` a
 detail route. Dashboard Home now keeps the primary caught-up state finite and adds a quieter secondary
 path to browse communities for established members with an empty primary queue.
 
-## Consequences
+### Consequences
 
 **Positive:**
 - One coherent design language across the app; the cross-cluster drift closes and is tokenized so it
   cannot silently recur.
 - The two weak clusters (Request feed 2.1, Profile/chrome 2.9) rise to parity with the community page.
 - A genuine facelift from convergence alone ("make the app look like its best page"), without
-  re-opening the approved aesthetic — with the texture/motif personality held in reserve until a
-  live surface consumes it.
+  re-opening the approved aesthetic.
 - An accessibility pass (contrast, focus, not-color-only) folds into the migration cheaply, since
   every surface is touched once.
 
@@ -123,7 +138,7 @@ path to browse communities for established members with an empty primary queue.
 - Version drift is reconciled in the S105 release target: `11.13.0`.
 - Texture/motif hooks remain deferred rather than shipping unused CSS.
 
-## Related
+### Related
 
 - [ADR-053: Feed Design Philosophy](ADR-053-feed-design-philosophy.md) — the work-surface-not-scroll
   principles the fossil feed currently violates.

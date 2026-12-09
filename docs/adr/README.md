@@ -24,8 +24,7 @@ first use, no unexplained acronym, speak to the reader. `node scripts/readabilit
 **Trim rule** (ADR-107 decision 4): converting an older record keeps every decision and its number, every constraint,
 amendment and rejected alternative, and the status. It cuts repetition, logs, CI-run lists and SQL that lives in
 migrations, and links the full earlier text by commit. A trim never changes a decision. Check one with
-`node scripts/adr-trim-audit.js --before <sha> <file>` (advisory). A blocking format gate covers record 107 and up and
-every record on its `CONVERTED` list.
+`node scripts/adr-trim-audit.js --before <sha> <file>` (advisory). A blocking format gate covers every record.
 
 ## Status Lifecycle
 
@@ -42,7 +41,7 @@ When code implementing an ADR is deployed, update the status from `Accepted` →
 ## Index
 
 ### Core Architecture
-- [ADR-107: Plain-Language Decision Records](ADR-107-plain-language-decision-records.md) — Accepted
+- [ADR-107: Plain-Language Decision Records](ADR-107-plain-language-decision-records.md) — **Implemented** (Sprint 149: PR A v11.122.0 built the gate and converted 12 records; PR B converted the other 92, and the gate covers every ADR)
 - [ADR-105: Platform Admin Is a Granted Role, Separate from Community Admin](ADR-105-platform-admin-role.md) — Implemented
 - [ADR-103: Listings Trust the Authenticated Caller, "All" Is an Explicit Status, and a Security Fix Must Not Switch On Dormant Simulation](ADR-103-authenticated-listings-and-simulation-containment.md) — Proposed
 - [ADR-102: Authorization Re-derives the Role from Live Membership](ADR-102-live-membership-authorization.md) — Implemented (Sprint 147 amendment: invitation generation reads locked live membership, BUG-109)

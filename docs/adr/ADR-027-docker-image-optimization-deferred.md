@@ -5,11 +5,31 @@
 **Deciders**: Development Team
 **Related**: ADR-026 (Self-Hosted Docker Registry)
 
-## Context
+## In plain words
+
+The record decided to put off making Karmyq's images smaller. An image packages a service, a program on our servers. It calls this intentional technical debt, work left for later, not an oversight.
+
+When the record was written, the images totaled about 5 gigabytes. The record says a multi-stage build could cut that to about 1.7 gigabytes, 66% less. One stage builds the code, and a final stage keeps only what the service needs to run.
+
+Why it matters: the record says our own image store, a self-hosted registry, has no storage limit, unlike the free 500-megabyte tier of GitHub's store. It says a first upload would take about 15 minutes instead of about 5, and later uploads reuse unchanged parts. Rewriting every server build file would take work and could break working builds.
+
+What it means for you: members see no change. For contributors who build images, the record would start the work on any of four triggers. They are storage concerns, such as registry disk use above 70%, slow transfers, a wider push on build times, or a need for professional polish.
+
+Does it still hold? The record is marked Accepted: decided, not marked as in place.
+- [ADR-028](ADR-028-npm-workspace-docker-build.md) (Accepted), written to stop services crashing at start-up, would build each service written in TypeScript, a typed form of JavaScript, in two stages. The final stage would keep only compiled code and the packages needed to run it. It would make the kind of build this record put off, without mentioning this record or sizes.
+- [ADR-090](ADR-090-container-runtime-floor.md) (Implemented) made Node 24, the runtime that executes our server code, the version every image must use. It left this record's Node 18 samples as written.
+
+We found no other later record that changes it.
+
+## For builders
+
+> Trimmed in Sprint 149 for readability. Full earlier text: [ADR-027 at f32086f3](https://github.com/ravichavali/karmyq/blob/f32086f356330aef0b47aa94174efcb13e92f227/docs/adr/ADR-027-docker-image-optimization-deferred.md)
+
+### Context
 
 During implementation of the self-hosted Docker registry (ADR-026), we discovered that our Docker images are significantly larger than optimal:
 
-### Current Image Sizes
+#### Current Image Sizes
 
 | Service | Size | Status |
 |---------|------|--------|
@@ -26,7 +46,7 @@ During implementation of the self-hosted Docker registry (ADR-026), we discovere
 | Social Graph Service | 497MB | ❌ Unoptimized |
 | **Total** | **~5GB** | ❌ Could be ~1.7GB (66% reduction) |
 
-### Root Causes of Large Images
+#### Root Causes of Large Images
 
 1. **Build Tools Retained** (281MB per service)
    - Python3, make, g++ installed for bcrypt compilation
@@ -46,7 +66,7 @@ During implementation of the self-hosted Docker registry (ADR-026), we discovere
    - Dockerfile pattern: Install → Copy Everything → Run Dev
    - Missing production optimization
 
-### Optimization Potential
+#### Optimization Potential
 
 With proper multi-stage builds:
 ```dockerfile
@@ -73,11 +93,11 @@ CMD ["node", "dist/index.js"]
 - Per service: 480MB → 150MB (~330MB saved)
 - Total: 5GB → 1.7GB (~3.3GB / 66% reduction)
 
-## Decision
+### Decision
 
 **We will defer Docker image optimization** and document it as technical debt for future work.
 
-### Why Defer?
+#### Why Defer?
 
 1. **Self-Hosted Registry Solves Immediate Problem**
    - No storage limits (vs 500MB GHCR free tier)
@@ -101,7 +121,7 @@ CMD ["node", "dist/index.js"]
    - Services run correctly
    - Deployment pipeline functional
 
-### When to Optimize?
+#### When to Optimize?
 
 Trigger optimization when any of these conditions occur:
 
@@ -123,30 +143,30 @@ Trigger optimization when any of these conditions occur:
    - For investor demos
    - Production readiness audit
 
-## Consequences
+### Consequences
 
-### Positive
+#### Positive
 - ✅ Focus on feature development, not infrastructure optimization
 - ✅ Self-hosted registry deployed faster (no optimization delays)
 - ✅ No risk of breaking builds with Dockerfile changes
 - ✅ Technical debt documented for future planning
 
-### Negative
+#### Negative
 - ❌ Larger storage footprint (5GB vs 1.7GB per version)
 - ❌ Slower first-time pushes/pulls (~15 mins vs ~5 mins)
 - ❌ Less professional image sizes
 - ❌ Technical debt accumulates if not addressed
 
-### Neutral
+#### Neutral
 - 📦 Storage cost: $0 either way (self-hosted)
 - 📦 Subsequent operations: Fast with layer caching regardless
 - 📦 Runtime performance: Unaffected by image size
 
-## Implementation Plan (Future)
+### Implementation Plan (Future)
 
 When optimization is triggered, follow this approach:
 
-### Phase 1: Create Optimized Dockerfile Template
+#### Phase 1: Create Optimized Dockerfile Template
 ```dockerfile
 # Multi-stage production Dockerfile template
 FROM node:18-alpine AS builder
@@ -167,30 +187,30 @@ EXPOSE ${PORT}
 CMD ["node", "dist/index.js"]
 ```
 
-### Phase 2: Optimize Services in Batches
+#### Phase 2: Optimize Services in Batches
 1. Start with smallest service (geocoding-service, 209MB)
 2. Test thoroughly before proceeding
 3. Roll out to remaining services
 4. Update documentation
 
-### Phase 3: Measure Impact
+#### Phase 3: Measure Impact
 - Before/after size comparison
 - Push/pull speed comparison
 - Storage savings calculation
 - Document in ADR amendment
 
-## Alternatives Considered
+### Alternatives Considered
 
-### Alternative 1: Optimize Immediately
+#### Alternative 1: Optimize Immediately
 **Rejected**: Delays registry deployment, adds risk, limited immediate benefit.
 
-### Alternative 2: Optimize Only Problem Services
+#### Alternative 2: Optimize Only Problem Services
 **Rejected**: Inconsistent Dockerfiles, technical debt remains for most services.
 
-### Alternative 3: Never Optimize
+#### Alternative 3: Never Optimize
 **Rejected**: Technical debt would accumulate indefinitely, professional polish lacking.
 
-## References
+### References
 
 - [Self-Hosted Registry Documentation](../operations/SELF_HOSTED_REGISTRY.md)
 - ADR-026: Self-Hosted Docker Registry
@@ -198,7 +218,7 @@ CMD ["node", "dist/index.js"]
 - [Frontend Dockerfile](../../apps/frontend/Dockerfile) - Example of optimized build
 - Current backend Dockerfiles: `services/*/Dockerfile` (all need optimization)
 
-## Metrics to Track
+### Metrics to Track
 
 When optimization is implemented, measure:
 - Image size reduction (target: 66%)
@@ -206,7 +226,7 @@ When optimization is implemented, measure:
 - Pull time improvement (target: 50%)
 - Storage savings over time (GB saved × # of versions)
 
-## Notes
+### Notes
 
 - Frontend already uses multi-stage builds (213MB, well optimized)
 - Backend services all use same unoptimized pattern

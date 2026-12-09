@@ -4,13 +4,29 @@
 **Date**: 2026-10-12
 **Sprint**: 133 — PR A (visibility and discovery); PR B (endorsements)
 
-## Context
+## In plain words
+
+The record decided that your skills are shared by default with people who currently share an active community with you. You can turn that off, and you can always see your own skills. Only skill tags are shared, not interests, needs or email. Directory search within a community matches a whole skill name or a known synonym and returns up to 50 members.
+
+It also lets you vouch for someone's skill, if you finished an exchange with them, in either direction, and can see the skill. You cannot vouch for your own. A vouch, also called an endorsement, is one of four things that build the bond between two members in a community ([ADR-054](ADR-054-trust-graph-architecture.md)). The others are help, thanks and shared events. Five vouches from one person count once.
+
+Why it matters: you can find who can help, and each owner controls what is shared.
+
+What it means for you: opting out hides your skills from others at once, as does leaving a community or becoming pending (not yet active). Vouches already given stay. [ADR-102](ADR-102-live-membership-authorization.md) makes live checks the platform rule and changes nothing here. [ADR-082](ADR-082-reputation-disclosure-boundary.md) hides exact karma and trust scores from others, and does not mention skills or vouches.
+
+Does it still hold? The record is marked Implemented. Its Sprint 134 amendment, dated 2026-10-28, decided that a finished request's page would be a place to vouch and rate. It would list at most 20 partners. A requester would see every completed helper, and a helper only the requester. It would show only whether you rated, keeping ratings private as in [ADR-036](ADR-036-private-feedback-model.md) (accepted). [ADR-101](ADR-101-per-consumer-event-queues.md), dated 2026-10-15, records that vouch events moved to their own queue before it, and leaves that queue as it is. We found no other later record that changes it.
+
+## For builders
+
+> Trimmed in Sprint 149 for readability. Full earlier text: [ADR-100 at f32086f3](https://github.com/ravichavali/karmyq/blob/f32086f356330aef0b47aa94174efcb13e92f227/docs/adr/ADR-100-skill-visibility-and-endorsements.md)
+
+### Context
 
 Sprint 132 established skill tags as the single skill store. Caller-owned profile tags
 serve the editor and feed matching; members also need to find someone with a skill in
 their community. A cross-user read needs an explicit audience and a consistent opt-out.
 
-## Decision
+### Decision
 
 Skills are shared by default with people who currently share at least one active community
 membership with their owner. The owner can turn sharing off using
@@ -40,7 +56,7 @@ so an image rollback does not need the legacy table. Historical migration tests 
 the old table transactionally. `GET /requests/matched/for-user` and its unused frontend
 wrapper are retired; the curated feed continues using skill tags.
 
-## Endorsements (PR B)
+### Endorsements (PR B)
 
 **Eligibility.** A member may vouch for a skill tag of someone they share a **completed** match with,
 in either direction, and whose skill they can currently see (`skillVisibleToSql`). Both conditions
@@ -72,9 +88,7 @@ pair's cached trust paths in the same transaction, so a retry can never commit t
 path (`upsertTrustEdge`), run in one transaction holding
 `pg_advisory_xact_lock(hashtextextended('trust-pair:' || a || ':' || b, 0))` on the normalized pair
 (`withPairLock`, `trustEdgeDb.ts`). `raw_weight` is computed inside the `UPDATE` from the row's current
-count columns, never from a value read earlier. A real-Postgres test proves a stale reconcile released
-after a withdrawal's reconcile ends at 0, and a negative control proves the same interleaving without
-the lock ends at 1.
+count columns, never from a value read earlier.
 
 **Transport.** BUG-060 is confirmed: Bull 4.16.5 hands any waiting job to any worker and fails a job
 whose name that worker never registered (`bull/lib/queue.js:1203-1208`, `:1246`). Live, 15 of 60
@@ -99,7 +113,7 @@ with a projected weight) is normalized to the formula on its first endorsement c
 (`fissionService.ts`). Because reconcile derives counts from match communities, the pair's next
 endorsement change sets that inherited copy to 0.
 
-## Consequences
+### Consequences
 
 Members can discover community skills while sharing remains under the owner's control.
 Leaving a shared community or becoming pending removes cross-user access immediately.
@@ -109,7 +123,7 @@ for access that does not outlive membership.
 Skills remain useful for private feed matching when sharing is off. This setting applies
 to skill discovery, rather than changing request matching or the profile editor.
 
-## Alternatives considered
+### Alternatives considered
 
 - Public skill profiles: would disclose skills beyond the mutual-aid community audience.
 - JWT-only membership checks: would preserve access after a member leaves.
@@ -121,7 +135,7 @@ to skill discovery, rather than changing request matching or the profile editor.
 - A transactional outbox: closes the lost-enqueue gap but adds a relay; deferred while a backfill exists.
 - Vouching by any co-member: would let people vouch for skills they never saw used.
 
-## Amendment — Sprint 134 PR B: vouching from a completed exchange (2026-10-28)
+### Amendment — Sprint 134 PR B: vouching from a completed exchange (2026-10-28)
 
 **Context.** Both participants of a completed exchange get the `match_completed` notification, which links to
 `/requests/:id`. That page exposed no completed partner, so the main way people return to a finished exchange
@@ -151,5 +165,4 @@ led to a page with nothing to do. Vouching was reachable only from the Helping-t
 
 **Consequences.** One scalar subquery per detail read, bounded by the request's completed matches.
 Several completed matches can exist on one ask (BUG-074, separate fix): the panel rates per match and
-vouches once per distinct partner. Proven by `tests/integration/sprint-134-pr-b-viewer-partners.integration.test.ts`
-(the exposure matrix, the rating round trip and `can_endorse`/`POST` agreement, against real SQL in CI).
+vouches once per distinct partner.

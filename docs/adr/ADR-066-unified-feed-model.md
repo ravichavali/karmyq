@@ -5,7 +5,30 @@
 **Sprint**: 85
 **Version**: 10.9.0
 
-## Context
+## In plain words
+
+We decided that every feed would share one list format, drawn in two views: Dashboard Home and the community feed. Items are requests you can fill, decisions you owe, and activity or story cards, which the record calls texture. The server puts decisions first, then requests, then texture. The record also set one urgency scale, one request lifecycle, and one 0 to 100 match score.
+
+Why it matters: the record says three overlapping feeds showed the same request differently and kept decisions you owe in a separate tab.
+
+What it means for you: what you owe comes first. The record binds four limits. The feed is designed to forget: it keeps no permanent public ledger of what members did. A bond (a connection between two members, built from help, endorsements, thanks and shared events) counts less as it goes unused. Match reasons (why a request suits you) explain a connection, not a scoreboard. Communities set their own weights.
+
+Does it still hold? Yes: the record is Implemented. Later records, all Implemented:
+
+- [ADR-067](ADR-067-request-type-payload-vocabulary.md): made request cards show details for categories it knows.
+- [ADR-068](ADR-068-community-page-information-architecture.md): community Home shows this feed.
+- [ADR-071](ADR-071-service-consolidation-feed-service.md): removed the separate feed service; this record already used the request service.
+- [ADR-072](ADR-072-dibs-scope.md): the decisions list gains the other person and community. Rating opens after both sides finish.
+- [ADR-079](ADR-079-visual-design-system-v2.md): the standalone request feed page redirects to Dashboard Home.
+- [ADR-099](ADR-099-inventories-and-directed-requests.md): private asks to borrow listed items stay out of the feed.
+- [ADR-082](ADR-082-reputation-disclosure-boundary.md): only you see your exact reputation numbers. The requester's trust score (their score in one community) no longer ranks requests or is a weight communities set. The four limits stand.
+- [ADR-069](ADR-069-data-retention-and-forgetting.md): adds erasing the text of past exchanges and leaves the feed unchanged. [ADR-085](ADR-085-invited-arrival-and-edge-lifecycle.md) leaves the bond decay alone.
+
+## For builders
+
+> Trimmed in Sprint 149 for readability. Full earlier text: [ADR-066 at f32086f3](https://github.com/ravichavali/karmyq/blob/f32086f356330aef0b47aa94174efcb13e92f227/docs/adr/ADR-066-unified-feed-model.md)
+
+### Context
 
 Karmyq's feed surfaces grew by accretion: three overlapping implementations of "a list of
 requests a member can act on" (`BrowseFeed`, community `BrowseTab`, the unmounted `Feed/Feed.tsx`),
@@ -20,9 +43,9 @@ proposed collapsing them into **one feed model rendered in two views**, ordered 
 altitude** (the decisions a member owes rise to the top), against the platform's actual job:
 *connect a member who needs help with a member who can give it.*
 
-## Decision
+### Decision
 
-### One model, two views
+#### One model, two views
 A single `UnifiedFeedItem` union is the wire contract for every feed surface:
 
 ```ts
@@ -36,19 +59,19 @@ type UnifiedFeedItem =
 Sprint 85 populates `request` and `decision` for **Dashboard Home**. Community Feed view, the
 `activity`/`story` texture layer, and retirement of the legacy feed components are **Sprint 86**.
 
-### Source of truth: `request-service`, `view=home`
+#### Source of truth: `request-service`, `view=home`
 The union is served from the existing `GET /requests/curated?view=home` in **request-service**
 (not the Feed service) — it already owns ranking, community config, and the live dashboard wiring.
 `view` absent returns the legacy request array (back-compat for existing callers).
 
-### Server-side action altitude
+#### Server-side action altitude
 `priority` is computed server-side; the client renders in array order. Decisions you owe
 (`>= 2000`) rank above requests you can fill (`1000–1100`), which rank above texture. Within the
 decision band, a response a counterparty is waiting on (accept/decline) ranks above the member's
 own housekeeping (withdraw / mark-done). This replaces the client-only
 `CommitmentsTab.sortByActionPriority` — there is now one ordering, owned by the server.
 
-### Vocabulary reconciliation (the canonical card depends on it)
+#### Vocabulary reconciliation (the canonical card depends on it)
 - **Urgency** — one scale `urgent | high | medium | low` (`critical → urgent`, `normal → medium`).
   A DB CHECK enforces it; every producer (request creation, admin triage, the request wizard, the
   community triage UI) was reconciled in the same change so nothing writes a rejected value, and
@@ -66,13 +89,12 @@ own housekeeping (withdraw / mark-done). This replaces the client-only
   is already canonical. The payload subtypes (transportation/moving_help/childcare/…) are a
   **separate `payload` concept** and were not migrated or conflated.
 
-### Withdraw-Offer verify-lock
+#### Withdraw-Offer verify-lock
 The decision band's "Withdraw Offer" (responder) wires to `PUT /matches/:id/reject`, which already
 allows **both** participants (Sprint 62). S85 verify-locked this — a regression test proves the
-responder can withdraw and that the request **reopens** when no proposed matches remain — and a
-clean rebuild purged a stale guard string that lived only in `dist/`.
+responder can withdraw and that the request **reopens** when no proposed matches remain.
 
-## Manifesto Alignment (binding constraints)
+### Manifesto Alignment (binding constraints)
 
 These are not aspirations — they constrain the implementation and any future change to the feed:
 
@@ -93,7 +115,7 @@ These are not aspirations — they constrain the implementation and any future c
    weights, enabled types, and trust parameters. We do **not** describe these as separate
    per-community "instances" — it is one platform whose ranking is locally configurable.
 
-## Consequences
+### Consequences
 
 **Easier:**
 - One canonical `RequestCard` and one `DecisionBand`, used everywhere — fix once, fixed everywhere.
@@ -114,10 +136,10 @@ These are not aspirations — they constrain the implementation and any future c
   `category` column via `categoryToPayloadType()`) now drives `RequestPayloadRenderer`, so payload detail
   finally renders on canonical cards.
 
-## References
+### References
 - [ADR-067: request_type vs payload_type Vocabulary](ADR-067-request-type-payload-vocabulary.md) — closes the S85 seam
 - [Sprint 84 direction doc](../design/sprint-84-unified-feed/README.md)
 - [ADR-011: Reputation Decay](ADR-011-reputation-decay.md)
-- [ADR-031: Unified Trust-Scored Feed](ADR-031-feed-scoring.md) (where present)
+- [ADR-031: Unified Trust-Scored Feed](ADR-031-unified-trust-scored-feed.md) (where present)
 - `infrastructure/postgres/migrations/20260603-feed-vocab-reconciliation.sql`
 - `infrastructure/postgres/migrations/20260526-interaction-halflife.sql`

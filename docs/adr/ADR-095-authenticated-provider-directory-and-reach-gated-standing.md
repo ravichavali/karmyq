@@ -7,15 +7,29 @@
 
 ---
 
-## Context
+## In plain words
 
-Migration `022-provider-profiles.sql` added three columns to `communities.community_configs`:
+The record decided two things about service providers. It is only Accepted, so this describes what it would do.
 
-```sql
-provider_services_enabled          BOOLEAN  DEFAULT FALSE,
-provider_min_personal_trust_score  INTEGER  DEFAULT 0,
-provider_services_list             TEXT[]   DEFAULT '{}'
-```
+- The provider directory would need sign-in, narrowing [ADR-041](ADR-041-two-layer-mutual-aid-services.md)'s "publicly visible" directory without replacing that record. It would stay global, so you could still find providers outside your communities. Registering as a provider would stay open to anyone, as ADR-041 sets. This record's review note says two reputation routes would also need sign-in; one gave out reviewers' real names.
+- Each community would get its own list of providers who are its current members, filtered by three community settings. They are a listing switch (off by default), a minimum personal trust score (default 0) and the allowed kinds of service (empty means all). Personal trust score measures how much a community can rely on you as a neighbour. A provider with no score there would count as 0, so any minimum above 0 would leave them out. Only current members could see the list. It would be ordered by the separate provider trust score ([ADR-042](ADR-042-provider-trust-score.md)), which rates how reliable you are as a service provider.
+
+Why it matters: the record says stewards could switch provider services on and nothing changed, and anyone online could list every provider without an account.
+
+What it means for you: a community steward's settings would take effect for that community's list.
+
+Does it still hold? The record is Accepted. Later records:
+
+- [ADR-096](ADR-096-canonical-completed-match-standing-projection.md), Accepted, is credited in the record's resolved note. It would store a starting score of 0, matching the missing-score rule here, which it leaves unchanged.
+- [ADR-102](ADR-102-live-membership-authorization.md), Implemented, re-checks current membership, as this record does. It leaves that check unchanged.
+
+## For builders
+
+> Trimmed in Sprint 149 for readability. Full earlier text: [ADR-095 at f32086f3](https://github.com/ravichavali/karmyq/blob/f32086f356330aef0b47aa94174efcb13e92f227/docs/adr/ADR-095-authenticated-provider-directory-and-reach-gated-standing.md)
+
+### Context
+
+Migration `022-provider-profiles.sql` (`infrastructure/postgres/migrations/022-provider-profiles.sql`) added three columns to `communities.community_configs`: `provider_services_enabled` (BOOLEAN, default FALSE), `provider_min_personal_trust_score` (INTEGER, default 0) and `provider_services_list` (TEXT[], default empty).
 
 The admin UI wrote all three. **No service ever read any of them.** A steward could switch on
 "provider services", set a standing floor, and nothing whatsoever changed — the platform-wide
@@ -41,9 +55,9 @@ ADR-041 described the directory as "publicly visible". In practice that meant an
 internet could enumerate every provider profile on the platform — display name, bio, location
 notes, pricing, and the owner's `user_id` — with no account.
 
-## Decision
+### Decision
 
-### 1. The directory requires authentication; it stays global
+#### 1. The directory requires authentication; it stays global
 
 The three routes gain `authMiddleware`. This **narrows** ADR-041's "publicly visible" to "visible
 to any authenticated user" — it does **not** community-gate the directory. Cross-community
@@ -56,7 +70,7 @@ frontend calls them authenticated. The change breaks no caller.
 The now-dead `decodeOptionalViewer` helper is deleted rather than left in place. Dead auth-adjacent
 code is the kind that gets re-wired by accident.
 
-### 2. Standing gates REACH, not registration
+#### 2. Standing gates REACH, not registration
 
 A new `GET /providers/community/:communityId` applies the three-condition reach gate:
 
@@ -71,7 +85,7 @@ provider profile and appear in the global directory. What a community controls i
 provider is surfaced to *its* members. Registration and reach are different questions, and
 conflating them would have made community config a platform-wide gate on who may earn a living.
 
-### 3. Unknown standing fails closed at 0
+#### 3. Unknown standing fails closed at 0
 
 The trust-floor condition is `COALESCE(ts.score, 0) >= c.provider_min_personal_trust_score` over a
 `LEFT JOIN`. A provider with no trust row in a community scores **0**, per ADR-037. Any floor above
@@ -89,7 +103,7 @@ floor: the live karma writer had been raising `42703` on every completed match s
 `reputation.trust_scores` held **zero rows** platform-wide. The gate was correct; there was no
 standing for it to admit.
 
-## Consequences
+### Consequences
 
 - **The three columns finally do something.** All three are enforced together — leaving one inert
   would have recreated the exact situation this ADR closes.

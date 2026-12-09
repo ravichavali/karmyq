@@ -8,7 +8,23 @@
 [ADR-064](ADR-064-authorize-from-authenticated-identity.md) (identity from the verified JWT, never the body),
 [ADR-082](ADR-082-reputation-disclosure-boundary.md) (live membership for disclosure), BUG-065, BUG-069, BUG-071
 
-## Context
+## In plain words
+
+We decided that the app checks your current role in the database whenever it decides what you may do or see in a community. It does the same before you use a platform-wide tool. The sign-in token no longer decides this. The token is the signed pass you get at sign-in. Its list of communities and roles is now only a hint. It may pick a default community, but it never decides access.
+
+Why it matters: the token lasts an hour. The record says a demoted or removed admin kept admin powers until it expired. The token also keeps only your 15 most recently joined communities, so an admin of a 16th was wrongly refused.
+
+What it means for you: a role change takes effect on your next request. The web app still reads the token to choose controls, so a demoted admin may see one for up to an hour. Using it is refused.
+
+Does it still hold? The main decision is marked Implemented. It amended [ADR-010](ADR-010-jwt-multi-community-auth.md). The record covers three platform-wide tools: the request-type list, the trust questions and a job that recalculates provider trust scores. They were open to admins of any community, and anyone who creates a community is its admin, so every user could use them. The record called that inherited, not endorsed. [ADR-105](ADR-105-platform-admin-role.md), dated later, gates all three on a separately granted platform admin role. We found no other later record that changes this one.
+
+One amendment, dated 2026-12-01, is accepted but not marked in place. It would make creating an invitation code require your current active membership in the chosen community. The record says codes could before be made for any community. After Sprint 145 they admitted nobody. The remaining problem was a wrong sent count.
+
+## For builders
+
+> Trimmed in Sprint 149 for readability. Full earlier text: [ADR-102 at f32086f3](https://github.com/ravichavali/karmyq/blob/f32086f356330aef0b47aa94174efcb13e92f227/docs/adr/ADR-102-live-membership-authorization.md)
+
+### Context
 
 ADR-010 put the caller's communities and roles in the JWT (`communities: [{ id, name, role }]`) so a gate could
 authorize "with no database lookup per request". The claim is written at login and refresh
@@ -31,7 +47,7 @@ Two more findings shaped the decision:
 - Once checks move to SQL, a malformed community id would reach Postgres and fail with `22P02` (a 500). Today
   the claim check answers 403 for it.
 
-## Decision
+### Decision
 
 **An authorization or visibility decision reads the caller's role from `communities.members`.** The live role
 is the `role` on the caller's row with `status = 'active'`; one row exists per `(community_id, user_id)`. The JWT
@@ -72,12 +88,9 @@ the shared middleware with the TypeScript AST. It fails on:
 - any service reading the shared tenant middleware's claim-derived `communityRole`, or using
   `adminOnlyMiddleware`.
 
-`tests/integration/sprint-134-pr-k-live-admin-role.integration.test.ts` drives all 31 routes against real SQL, with a
-demoted admin, a removed admin and a live admin whose token claims nothing.
+### Consequences
 
-## Consequences
-
-### Positive
+#### Positive
 
 - A role change takes effect on the caller's **next request**, not when the token expires.
 - Admins of communities beyond the 15-entry claim are no longer refused.
@@ -85,36 +98,36 @@ demoted admin, a removed admin and a live admin whose token claims nothing.
   read the result.
 - The static gate makes this class (BUG-065, BUG-069) fail at push time instead of in review.
 
-### Negative
+#### Negative
 
 - One indexed lookup per gated request (`idx_members_user_id`, `idx_members_community_id`). ADR-010's
   "fast authorization: no database lookup per request" no longer holds for authorization.
 - A database outage now fails gated routes closed (500) instead of answering from the claim.
 
-### Neutral
+#### Neutral
 
 - The frontend still reads the claim to decide which controls to show. A demoted admin may see a control for up
   to an hour; using it is refused with a 403.
 - `packages/shared/middleware/tenant.ts` still copies the claim's role onto `req.communityRole`. The gate proves
   that no service reads it.
 
-## Alternatives Considered
+### Alternatives Considered
 
-### Shorter token lifetime or a revocation list
+#### Shorter token lifetime or a revocation list
 Either one narrows or closes the window, but every service would still trust the snapshot between checks. It also
 does nothing for the 15-entry truncation. Rejected.
 
-### One helper in `packages/shared`
+#### One helper in `packages/shared`
 A single implementation, but the shared package does not own a database pool. Each service would pass its own, so
 every caller changes anyway. It would also couple every service to a shared-package release for a
 four-line query. Rejected in favour of one small module per service with an identical contract, held
 together by the static gate.
 
-### Re-issue the token on every role change
+#### Re-issue the token on every role change
 The auth service cannot push a new token to a client that is not making requests, and the old token stays valid
 until it expires. Rejected.
 
-## Amendment (Sprint 147, 2026-12-01): invitation generation reads locked live membership (BUG-109)
+### Amendment (Sprint 147, 2026-12-01): invitation generation reads locked live membership (BUG-109)
 
 **Status**: Accepted · **Decision**: maintainer approved the Sprint 147 design on 2026-12-01
 

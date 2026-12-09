@@ -5,9 +5,26 @@
 **Implemented**: 2026-03-17 (Sprint 28)
 **Related**: ADR-041 (Two-Layer Model), ADR-037 (Personal Trust Score)
 
----
+## In plain words
 
-## Context
+We decided that a service provider's trust score is a whole number from 0 to 100. Star ratings count for 60 percent, with one to five stars stretched onto 0 to 100. Completion rate, how many accepted jobs get finished, counts for 30 percent. Response rate, how often a provider replies within 24 hours, counts for 10 percent. The record says response rate is not yet tracked, so it counts as 0. A new provider with no reviews and no finished jobs starts at 0.
+
+Why it matters: the record says a provider who accepts jobs and does not finish them harms trust more than one with middling ratings. So completion weighs 30 percent. It allows one review per match per reviewer.
+
+What it means for you: if you hire a provider, the score is a quick signal. If you are a provider, under the Sprint 139 amendment a cancelled match would lower your completion rate.
+
+Does it still hold? The record is marked Implemented. Its Sprint 139 amendment, dated 2026-11-09, has no status of its own. It decided that completion rate would be finished jobs divided by finished plus cancelled ones. A nightly 03:30 refresh would show a cancellation after the next successful run. Later records:
+
+- [ADR-043](ADR-043-three-score-model.md), marked Implemented, keeps this score separate from karma and personal trust.
+- [ADR-082](ADR-082-reputation-disclosure-boundary.md), marked Implemented, keeps opted-in public provider ratings as an exception to hiding exact numbers. It does not withdraw this score.
+- [ADR-095](ADR-095-authenticated-provider-directory-and-reach-gated-standing.md), marked Accepted, would end open access to the provider directory and, per its review note, this score's route. The record's "public" would then mean signed-in users.
+- [ADR-105](ADR-105-platform-admin-role.md), marked Implemented, lets only a platform admin, a separately granted role, recalculate all scores on demand. [ADR-102](ADR-102-live-membership-authorization.md) records it was open to any community's admin.
+
+## For builders
+
+> Trimmed in Sprint 149 for readability. Full earlier text: [ADR-042 at f32086f3](https://github.com/ravichavali/karmyq/blob/f32086f356330aef0b47aa94174efcb13e92f227/docs/adr/ADR-042-provider-trust-score.md)
+
+### Context
 
 Layer 2 providers (ADR-041) need a trust signal that is:
 - Visible to anyone considering hiring the provider
@@ -18,7 +35,7 @@ Star ratings are the established pattern for service providers. Completion recor
 
 ---
 
-## Decision
+### Decision
 
 Provider trust score uses a **three-component weighted formula**:
 
@@ -39,7 +56,7 @@ Score is an integer 0–100, cached in `reputation.provider_trust_scores`.
 
 ---
 
-## Weight Rationale
+### Weight Rationale
 
 | Component | Weight | Rationale |
 |-----------|--------|-----------|
@@ -51,7 +68,7 @@ Completion rate is weighted heavily (30%) because a provider who accepts matches
 
 ---
 
-## Separation from ADR-037
+### Separation from ADR-037
 
 | | Personal Trust (ADR-037) | Provider Trust (ADR-042) |
 |-|--------------------------|--------------------------|
@@ -63,7 +80,7 @@ Completion rate is weighted heavily (30%) because a provider who accepts matches
 
 ---
 
-## Score Update Triggers
+### Score Update Triggers
 
 Score is recalculated on two events (and, since Sprint 139, by a nightly sweep — see the amendment):
 1. **Review submitted** — `POST /reputation/provider-reviews` calls `recalculateProviderTrustScore()` immediately after storing the review
@@ -71,16 +88,16 @@ Score is recalculated on two events (and, since Sprint 139, by a nightly sweep �
 
 Both paths share the same `providerTrustService.ts` implementation to guarantee formula consistency.
 
-### Cold-start behavior
+#### Cold-start behavior
 A new provider with no reviews and no matches has `trust_score = 0`. As they complete matches (even with no reviews), `completion_rate` rises and the score reflects that — e.g. 100% completion with no reviews yields `0*0.6 + 100*0.3 + 0*0.1 = 30`. Once reviews arrive, avg_stars contributes the majority (60%) of the score.
 
-### Backfill
+#### Backfill
 One-time recalculation for all existing providers is available at:
 `POST /reputation/provider-trust/recalculate` (admin-only). Safe to run multiple times (idempotent).
 
 ---
 
-## Review Constraints
+### Review Constraints
 
 - One review per match per reviewer (enforced by UNIQUE constraint on `match_id, reviewer_id`)
 - Reviews are tied to `match_id` where possible to verify the reviewer actually used the service
@@ -88,7 +105,7 @@ One-time recalculation for all existing providers is available at:
 
 ---
 
-## Consequences
+### Consequences
 
 **Positive**
 - Simple, interpretable formula
@@ -100,13 +117,12 @@ One-time recalculation for all existing providers is available at:
 - response_rate not yet tracked (defaults to 0); wiring match response events is deferred to post-arc
 - Provider could game stars by self-reviewing through alt accounts; mitigated by `UNIQUE (match_id, reviewer_id)` requiring a real completed match to review
 
-### Implementation notes (Sprint 28)
+#### Implementation notes (Sprint 28)
 - Single source of truth: `services/reputation-service/src/services/providerTrustService.ts`
-- `recalculateProviderTrustScore`: reads from `provider_reviews` + `provider_trust_scores`, writes updated row
-- `updateProviderCompletionRate`: called on `match_completed` event, updates completion_rate then calls recalculate
+- `recalculateProviderTrustScore` reads `provider_reviews` + `provider_trust_scores` and writes the updated row; `updateProviderCompletionRate` runs on the `match_completed` event, then recalculates.
 - Simulation submits provider reviews after the requester marks a match done (`complete-match-workflow.ts`)
 
-## Amendment — Sprint 139 BUG-080: the completion-rate denominator, and a nightly refresh (2026-11-09)
+### Amendment — Sprint 139 BUG-080: the completion-rate denominator, and a nightly refresh (2026-11-09)
 
 **The denominator was wrong.** Both recalculation paths computed completed / `status IN ('accepted', 'completed')`.
 The live match lifecycle is proposed → matched → completed | cancelled; no route writes `accepted` (only the curated
