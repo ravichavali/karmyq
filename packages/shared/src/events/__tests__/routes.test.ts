@@ -22,7 +22,7 @@ describe('event routing table (ADR-101)', () => {
     expect([...EVENT_CONSUMERS]).toEqual(['notification']);
     expect(eventsFor('notification')).toEqual([
       'dibs_accepted', 'dibs_declined', 'dibs_expired', 'dibs_submitted', 'fusion_vote_started',
-      'join_request_created', 'karma_awarded', 'match_created', 'match_reminder', 'offer_accepted',
+      'join_request_created', 'match_created', 'match_reminder', 'offer_accepted',
       'offer_declined', 'offer_submitted', 'preferred_provider_selected', 'provider_review_received',
       'provider_went_on_duty', 'request_created', 'split_vote_started',
     ]);

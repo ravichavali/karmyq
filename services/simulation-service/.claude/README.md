@@ -14,9 +14,15 @@
 ## Service Dependencies
 
 ### This Service Depends On
-- all
+- auth-service
+- community-service
+- request-service
+- reputation-service
+- messaging-service
+- social-graph-service
 
 ### Infrastructure Dependencies
+- postgres
 
 
 ### Services That Depend On This

@@ -14,13 +14,15 @@ borrow your {item}”, linked to `/requests/:id`. No `communities.members` fan-o
 are disabled for this template. Borrow creation never emits `request_created`. Provider-on-duty
 request discovery excludes directed asks. Existing notification caller ownership from PR S remains.
 
+**Sprint 150 (ADR-101 amendment).** The dormant `karma_awarded` consumer and route are retired. No service published that event; the notification template and shared notification types remain available, but a template is not a subscription. The milestone-notification code that existed only inside that dormant handler is removed with it. No publisher or replacement milestone feature is added.
+
 **Sprint 134 PR L (ADR-101 amendment).** The legacy `karmyq-events` queue is gone: the subscriber no longer opens it, and
 `startConsumerQueue` no longer takes a drain queue. The maintainer's drain check (2026-10-20) found it empty. Routed events
 arrive only on `karmyq-events-notification`, and `match_completed` only on `karmyq-completion-notification`. The unused
 `export default eventQueue` is removed. Notification is now the only `EVENT_CONSUMERS` entry.
 
-**Sprint 133 PR Q (ADR-101, BUG-060, BUG-066).** Every routed handler (the 17 events `eventsFor('notification')`
-returns) is registered on **`karmyq-events-notification`**, a queue no other service attaches to, via
+**Sprint 133 PR Q (ADR-101, BUG-060, BUG-066).** Every routed handler (now the 16 events `eventsFor('notification')`
+returns after Sprint 150) is registered on **`karmyq-events-notification`**, a queue no other service attaches to, via
 `startConsumerQueue`. The service refuses to start if that set differs from the routing table. The same handlers stayed
 on `karmyq-events` for one release to drain jobs published before the deploy; Sprint 134 PR L removed them (above). The
 `offer_submitted`, `offer_accepted`, `offer_declined` and `provider_went_on_duty` push handlers now read
@@ -113,7 +115,7 @@ The service uses template-based notifications for consistency:
 |------|-------------|-----------|
 | `match_created` | Someone offered to help with your request | Requester |
 | `match_completed` | Help exchange was completed | Both requester and helper |
-| `karma_awarded` | You earned karma points | User who earned karma |
+| `karma_awarded` | Template retained without an event subscription; no service publishes this event | User who earned karma |
 | `new_request` | New help request in your community | Community members |
 | `request_cancelled` | A request you matched with was cancelled | Matched helper |
 | `community_activity` | Activity in your community | Community members |
@@ -420,7 +422,6 @@ The notification service listens to events from other services and creates appro
 
 **match_completed** - Help exchange completed
 - Notifies both requester and helper
-- Triggers karma notification (if listening)
 - Copy (Sprint 134 PR B): title "Exchange completed", body `Your exchange for "<title>" is complete. Rate it
   and vouch for skills you saw.`, CTA "Rate & vouch" (also `NotificationItem.tsx`), linking to `/requests/:id`,
   whose completed-exchange panel offers the private rating and the vouch. Already-stored notifications keep
@@ -512,7 +513,6 @@ export function generateNotification(type: NotificationType, data: any) {
 ### Events Consumed
 - `match_created` - Create notification for requester
 - `match_completed` - Create notifications for both parties
-- `karma_awarded` - Notify user of karma points (future)
 - `norm_proposed` - Notify community members (future)
 - `norm_established` - Notify community members (future)
 - `preferred_provider_selected` - Notify provider of pre-selection (Sprint 29)

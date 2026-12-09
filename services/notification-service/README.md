@@ -40,7 +40,7 @@ Service health check
 
 - `match_created` - New match found
 - `match_completed` - Help completed
-- `karma_awarded` - Karma points earned
+- `karma_awarded` - Karma points earned (template only; no event subscription)
 - `new_request` - New request in community
 - `new_offer` - New offer in community
 - `request_response` - Someone responded to request
@@ -77,7 +77,11 @@ Service health check
 
 ### Listens To
 
-- All event types from other services
+- Sixteen routed events through `karmyq-events-notification`, exactly matching `eventsFor('notification')`
+- `match_completed` through `karmyq-completion-notification`
+- `directed_request_created` through `karmyq-directed-notifications`
+
+The dormant `karma_awarded` route and handler were retired in Sprint 150 because nothing published the event. Its template remains supported; a template alone does not create a subscription.
 
 ### Publishes
 

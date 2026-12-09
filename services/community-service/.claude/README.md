@@ -1,7 +1,7 @@
 # community-service - Local Context
 
 > **⚠️ CRITICAL**: When working in this directory, follow these steps EXACTLY.
-> This is a critical service - impacts 3 other service(s).
+> This is a critical service - impacts 4 other service(s).
 
 ## Quick Facts
 
@@ -25,9 +25,10 @@
 - request-service (critical)
 - messaging-service (critical)
 - social-graph-service (critical)
+- simulation-service (optional)
 
 
-**⚠️ IMPACT**: If this service fails, 3 service(s) will be affected!
+**⚠️ IMPACT**: If this service fails, 4 service(s) will be affected!
 
 
 ---
@@ -312,4 +313,4 @@ community-service/
 **Last Updated**: 2026-10-21
 **Service Owner**: core
 **Criticality**: critical
-**Impact Radius**: 3 dependent service(s)
+**Impact Radius**: 4 dependent service(s)

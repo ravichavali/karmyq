@@ -15,7 +15,6 @@ export const EVENT_ROUTES: Readonly<Record<string, EventConsumer>> = Object.free
   dibs_submitted: 'notification',
   fusion_vote_started: 'notification',
   join_request_created: 'notification',
-  karma_awarded: 'notification',
   match_created: 'notification',
   match_reminder: 'notification',
   offer_accepted: 'notification',

@@ -1,6 +1,6 @@
 # ADR-101: Per-Consumer Event Queues
 
-**Status**: Implemented (Sprint 133 PR Q v11.88.0 `36a9972f`, deployed 2026-10-16, CI/CD 38948723833); amended Sprint 134 PR L (legacy handlers removed, reputation no longer a consumer)
+**Status**: Implemented (Sprint 133 PR Q v11.88.0 `36a9972f`, deployed 2026-10-16, CI/CD 38948723833); amended Sprint 134 PR L (legacy handlers removed, reputation no longer a consumer) and Sprint 150 (dormant karma consumer retired)
 **Date**: 2026-10-15
 **Sprint**: 133 — PR Q (BUG-060, HIGH)
 **Deciders**: Maintainer (ADR number allocated, BUG-066 and unconsumed-event policy decided 2026-10-15); Claude (implementation)
@@ -15,7 +15,7 @@ Under the rule, every event name is sorted exactly once. One service handles it,
 
 What it means for you: the record says routed events are no longer lost to the wrong service. Contributors must add every new event to the table, or the gate fails.
 
-Does it still hold? The record is marked Implemented and was amended in Sprint 134, on 2026-10-22. The amendment, not the original decision, removed the old shared-queue handlers. It also made the notification service the only service the table routes events to. Reputation stopped being one and keeps its own separate queues. The record names [ADR-099](ADR-099-inventories-and-directed-requests.md) and [ADR-100](ADR-100-skill-visibility-and-endorsements.md) as related. It ties them to the completion, directed-notification and endorsement queues, and it leaves those queues as they are. We found no other later record that changes it.
+Does it still hold? The record is marked Implemented and was amended in Sprint 134, on 2026-10-22. The amendment, not the original decision, removed the old shared-queue handlers. It also made the notification service the only service the table routes events to. Reputation stopped being one and keeps its own separate queues. Sprint 150 later retired the unpublished `karma_awarded` route and dormant notification handler, leaving sixteen routed notification events; its template and type remain without transport. The record names [ADR-099](ADR-099-inventories-and-directed-requests.md) and [ADR-100](ADR-100-skill-visibility-and-endorsements.md) as related. It ties them to the completion, directed-notification and endorsement queues, and it leaves those queues as they are. We found no other later record that changes it.
 
 ## For builders
 
@@ -177,3 +177,14 @@ container lists a `karmyq-events` or `karmyq-events-reputation` worker, and `wai
 `paused` are 0 on both. A nonzero count is a stranded job, and what happens to it is the maintainer's call. The
 keys left in Redis (including the parked failed jobs this ADR chose not to redrive) are inert; deleting them is a
 separate demo operation that needs its own authorization.
+
+
+### Amendment (Sprint 150, 2026-12-09): dormant karma consumer retired
+
+`karma_awarded` had a notification route and handler, but no publisher anywhere in indexed service source. The route,
+handler and registry subscription are removed together. The notification template, shared notification types and other
+transports are unchanged; template support alone is not evidence of an event subscription. The old handler's milestone
+fan-out was unreachable for the same reason and is removed with it, without adding a publisher or replacement milestone
+feature. `match_accepted` remains intentionally unconsumed: a template does not justify inventing a consumer. Notification
+now registers exactly sixteen routed handlers, while the dedicated completion and directed-notification registrations
+remain unchanged. The source scanner and blocking registry comparison continue to enforce this contract.

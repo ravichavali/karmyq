@@ -52,7 +52,7 @@ When code implementing an ADR is deployed, update the status from `Accepted` →
 - [ADR-004: Microservices Event-Driven Architecture](ADR-004-microservices-event-driven.md) — Accepted
 - [ADR-006: Standardized API Response Format](ADR-006-standardized-api-response.md) — Accepted
 - [ADR-074: Canonical Error Response Contract](ADR-074-canonical-error-response-contract.md) — **Accepted**
-- [ADR-007: Polymorphic Request System ("Everything App")](ADR-007-polymorphic-request-system.md) — Accepted
+- [ADR-007: Polymorphic Request System ("Everything App")](ADR-007-polymorphic-request-system.md) — Implemented (v9.0.0 - 2026-02-05)
 - [ADR-010: JWT-Based Multi-Community Authentication](ADR-010-jwt-multi-community-auth.md) — Accepted
 - [ADR-013: Monorepo with Turborepo](ADR-013-monorepo-turborepo.md) — Accepted
 
@@ -75,14 +75,14 @@ When code implementing an ADR is deployed, update the status from `Accepted` →
 - [ADR-024: Synthetic User Simulation for Demo Environment](ADR-024-synthetic-user-simulation.md) — **Implemented** (Sprint 117: hybrid deterministic baseline + guarded reset)
 - [ADR-027: Docker Image Size Optimization (Deferred Technical Debt)](ADR-027-docker-image-optimization-deferred.md) — Accepted
 - [ADR-028: NPM Workspace Docker Build Pattern](ADR-028-npm-workspace-docker-build.md) — Accepted
-- [ADR-029: TDD Test Framework](ADR-029-tdd-test-framework.md) — Accepted
+- [ADR-029: TDD Test Framework](ADR-029-tdd-test-framework.md) — Implemented
 - [ADR-104: Agent Process Economy — Mechanical Checks Are Scripts, Judgment Runs Once per PR, and Context and Model Fit the Task](ADR-104-agent-process-economy.md) — Implemented
 
 ### Social Architecture
-- [ADR-016: Prestige-Based Recognition System](ADR-016-prestige-based-recognition.md) — **Partially Implemented** (Phase 1)
+- [ADR-016: Prestige-Based Recognition System](ADR-016-prestige-based-recognition.md) — Accepted (Phase 1 implemented — Sprint 14; Phase 2 planned)
 - [ADR-017: Cohort-Based Community Layers](ADR-017-cohort-based-community-layers.md) — Accepted
 - [ADR-018: Community Splitting Mechanics](ADR-018-community-splitting-mechanics.md) — Accepted (Phase 1 implemented Sprint 15)
-- [ADR-019: Referral Chain Trust System](ADR-019-referral-chain-trust.md) — Proposed
+- [ADR-019: Referral Chain Trust System](ADR-019-referral-chain-trust.md) — Implemented (Phase 1 — invitation tracking and trust path integration)
 - [ADR-020: Trust-First Design Philosophy](ADR-020-trust-first-design.md) — Accepted
 - [ADR-021: Configurable Trust Path Filtering & Adaptive Trust Preferences](ADR-021-trust-path-filtering.md) — Accepted
 - [ADR-022: Multi-Tier Feed Architecture (Explore-Exploit Balance)](ADR-022-multi-tier-feed-architecture.md) — Accepted
@@ -98,7 +98,7 @@ When code implementing an ADR is deployed, update the status from `Accepted` →
 - [ADR-039: Trust Score Decay Consistency — Time-Weighted Signals](ADR-039-trust-score-decay-consistency.md) — **Implemented**
 - [ADR-040: Community Trust Score — Bonding/Bridging Social Capital at the Community Level](ADR-040-community-trust-score.md) — **Implemented**
 - [ADR-041: Two-Layer Mutual Aid + Professional Services](ADR-041-two-layer-mutual-aid-services.md) — Accepted
-- [ADR-042: Provider Trust Score](ADR-042-provider-trust-score.md) — Accepted
+- [ADR-042: Provider Trust Score](ADR-042-provider-trust-score.md) — Implemented
 - [ADR-043: Three-Score Model — Karma, Personal Trust, and Provider Trust](ADR-043-three-score-model.md) — **Implemented**
 - [ADR-044: Community Trust Model Questionnaire](ADR-044-community-trust-questionnaire.md) — **Implemented**
 - [ADR-045: Network Cohesion Score — Graph Topology Metrics for Community Health](ADR-045-network-cohesion-score.md) — **Implemented**

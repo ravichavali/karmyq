@@ -1,7 +1,7 @@
 # social-graph-service - Local Context
 
 > **⚠️ CRITICAL**: When working in this directory, follow these steps EXACTLY.
-> This is a critical service; request-service consumes its internal context projection fail-soft.
+> This is a critical service - impacts 2 other service(s); request-service consumes its internal context projection fail-soft.
 
 ## Quick Facts
 
@@ -23,6 +23,9 @@
 
 ### Services That Depend On This
 - request-service (internal reciprocal relationship-context projection; non-blocking read)
+- simulation-service (optional)
+
+**⚠️ IMPACT**: If this service fails, 2 service(s) will be affected!
 
 
 
@@ -308,4 +311,4 @@ social-graph-service/
 **Last Updated**: 2026-03-03
 **Service Owner**: core
 **Criticality**: critical
-**Impact Radius**: 0 dependent service(s)
+**Impact Radius**: 2 dependent service(s)

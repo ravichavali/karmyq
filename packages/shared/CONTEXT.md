@@ -137,6 +137,8 @@ Root exports from `events/routes.ts` and `events/consumer.ts`:
   `constructor` or `toString` is unclassified.
 - Sprint 134 PR L (BUG-068): `interaction_feedback_submitted` is retired, so `EVENT_CONSUMERS` is `['notification']`;
   reputation consumes only its dedicated queues.
+- Sprint 150: the unpublished `karma_awarded` route and its dormant notification handler are retired. Notification now
+  has sixteen routed events. The template and notification type remain; they do not constitute an event subscription.
 - Types: `EventHandler`, `EventConsumer`.
 
 Each consumer queue is opened lazily on the first publish to it (`initEventPublisher` only records `REDIS_URL`).
