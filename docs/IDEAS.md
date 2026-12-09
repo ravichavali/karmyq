@@ -1322,6 +1322,9 @@ merged and deployed:
 1. **Plain-language ADRs.** New `docs/adr/template.md` (plain words first, "For builders" after), the accessibility
    writing rule for all published content, website shows the plain part by default. Rewrite first the ADRs the graph
    redesign will revisit (ADR-054, ADR-063, ADR-081, ADR-083) and the most-read public ones.
+   *(Changed 2026-12-08 by the Sprint 149 closeout: done. Sprint 149 shipped it as v11.122.0 (#347) and v11.123.0
+   (#349), and it converted all 105 records, not only this first group. Sprint 2 is next; plan it in a fresh chat
+   with `/sprint-planning`.)*
 2. **Knowledge graph Sprint A.** Vocabularies, ontology, graph build, warn-only drift checks, and the three registry
    fixes.
 3. **Knowledge graph Sprint B.** The `kg impact` query, `describes:` links on public pages, ADR tags. The same pass over
@@ -1407,6 +1410,9 @@ Proposed (not yet confirmed) update to the five-sprint order above:
 Open questions:
 - Is the muted-text contrast fix (a few lines in `globals.css`, site-wide accessibility) too important to wait for
   sprint 5?
+  *(Changed 2026-12-08 by the Sprint 149 closeout: answered, it did not wait. Sprint 149 PR A changed the app's muted
+  and subtle text colours in v11.122.0 (`apps/frontend/src/styles/globals.css:37-38`). Sprint 1 is done; the rest of
+  this proposed order is still unconfirmed.)*
 - Do sprints 5 and 6 merge into one?
 
 ---
