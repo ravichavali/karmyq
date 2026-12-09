@@ -1,8 +1,9 @@
 # Sprint 150 — Knowledge graph Sprint A: planning draft, not yet approved
 
 **Date**: 2026-12-08
-**Current state**: Codex has drafted Sprint 150's spec and implementation plan. No product code changed, no push or
-PR creation. Maintainer design approval is pending; sequence confirmed and ADR-108 allocated on 2026-12-08.
+**Current state**: Codex has revised Sprint 150's draft against Claude's 14 review findings; each has a verified
+disposition in the linked review ledger. No product code changed, no push or PR creation. Maintainer design approval
+is pending; sequence confirmed and ADR-108 allocated on 2026-12-08.
 Kimi will execute after approval; Codex performs adversarial review. Execution stops before PR creation.
 
 **Previous sprint**: Sprint 149 is complete. PR A shipped as v11.122.0 (#347, `f32086f3`) and PR B as v11.123.0
@@ -46,7 +47,7 @@ and provide a verifiable foundation for knowledge graph B/C.
 1. Read this handoff and [claude.md](../../claude.md). First check `git status -sb`; then reconcile `git fetch origin`,
    `gh pr list`, `git log --oneline origin/master -3`. Reuse `agent/codex/sprint-150-knowledge-graph-a`; do not create
    a second branch or lose the carried records.
-2. **Next action is maintainer design review of the draft spec/plan.** The maintainer confirmed A → B → C and the
+2. **Next action is maintainer design review of the revised spec/plan and numbered 1–14 dispositions.** The maintainer confirmed A → B → C and the
    extension at [`docs/IDEAS.md:1395`](../../docs/IDEAS.md#L1395). The maintainer authorized the next available ADR
    number; ADR-108 is available after checking the current records and #348's files. Design approval is still pending.
 3. After approval, Kimi reads both artifacts and invokes `superpowers:executing-plans` in the next execution chat.
@@ -66,28 +67,36 @@ and provide a verifiable foundation for knowledge graph B/C.
   at 107; open #348 changes only IDEAS. No authority to combine the site review and redesign sprints was given.
 - **Maintainer instruction (2026-12-08):** Codex planning/review, Kimi execution; adversarial review must verify the
   implementation meets the plan. During execution stop before PR creation, ready for review.
-- **Proposed implementation:** root Node/tsx launcher, parser modules in existing tests workspace (declared
-  TypeScript/YAML); static source scanning; no dependency changes. New semantic findings warn; operational failures
-  and existing blocking gates retain their failure status.
+- **Revised implementation:** in-process root tsx registration, parsers in existing tests workspace, one scanner
+  extracted from S133 and one existing tracked-file helper extended for NUL/root support. S133 alone retains the
+  blocking registry-event comparison; new semantic checks warn, with escaped CI annotations.
 - **Proposed registry dispositions:** retire unpublished karma consumer consistently, document intentional
   `match_accepted` drop instead of adding a consumer based on template existence, replace simulation dependency
   wildcard with source-verified direct consumers. See spec for evidence and approval boundary.
 - **Historical ADR inputs:** detect/source-index discrepancies in A; do not infer deployment or promote statuses.
-  Glossary/public status explanation are B candidates. Full input disposition is in the spec.
+  Five safe index corrections; ADR-032 header/index stay unchanged with a visible warning pending evidence-backed
+  amendment. Glossary/public status explanation are B candidates. Full input disposition is in the spec.
+- **Review decisions:** no all-services README generation; manually edit seven dependency/consumer sections. Ignored
+  analysis reports are local outputs only. Cite simulation's gateway routes and postgres client, leaving its unused
+  dashboard method unchanged. Permit fictional names in demo descriptions, exclude subjects/person objects/emails/UUIDs.
+  Indexed ADR sources govern graph facts; disk-only/index-only differences warn explicitly. Codex manually owns
+  simplify/code/security/process judgment; Kimi owns implementation/testing and marks Codex gates pending at transfer.
 - **No pending work for #347/#349.** Preserve their closeout records; neither may be merged or deployed again.
 
 ## Critical Implementation Notes
 
 1. Codex plans and performs adversarial review; Kimi executes. Kimi stops before PR creation with a clean committed branch and evidence ledger; no merge or deploy is authorized.
 2. No demo-data operations, dependency edits, live RLS or role changes. Parsing fixture source is read-only; never import or run the demo manifest, seed/reset/verify scripts or service modules.
-3. Keep parsers in the tests workspace, which declares typescript and yaml; the root Node launcher uses argv without a shell. No package-lock.json changes or new dependencies. Root package.json changes are limited to the kg command, with release version deferred to authorized shipping.
+3. Keep parsers in the tests workspace; root registers its declared tsx in-process and calls cli.main. Share S133's scanner and the existing tracked-file helper; no second event comparison or git lister. No dependency/lockfile edits; root manifest changes only add kg, with release version deferred.
 4. New semantic drift findings warn and exit 0. Operational extraction errors exit 1; bad arguments exit 2. Existing blocking gates remain blocking. Never equate incomplete extraction with no drift.
 5. Every edge needs source file/line evidence. Preserve unresolved declarations as diagnostics; never infer historical deployment, governance policy, semantic page/story links or SQL role ownership.
-6. One ADR selector serves generator, graph and affected tests. Parse only the ADR header for canonical status, preserving phase/amendment detail. The maintainer allocates the new ADR number before its file is created.
+6. One ADR selector serves generator, graph and tests; indexed sources govern graph facts, disk-only/index-only ADRs warn. Canonical header status preserves phase detail; correct five safe index entries and defer ADR-032 unchanged with a warning. ADR-108 is maintainer-allocated; recheck for collisions.
 7. Inventory indexed files with NUL-delimited git argv, including direct src children and JavaScript. Stage new source inputs before CLI checks. Reject symlink escapes and .git reads; graph output is ignored and separate from input discovery.
 8. Root graph tests cover repo-wide invariants and start directly in tests/regression per tests/claude.md. Service tests start in that service's tests/tdd, then move only the new green tests to regression explicitly; npm lifecycle promotion is disabled by ignore-scripts=true.
 9. All three registry problems need written dispositions backed by current source; templates do not prove subscriptions and intentional drops do not require new consumers. Retire only the unpublished karma consumer, never introduce a new karma publication.
 10. Preserve the two Sprint 149 records commits on this branch. No worktrees, rebase, force-push, direct master push or separate records PR. PR 348 overlaps IDEAS; cross-agent conflicts require maintainer reassignment.
+11. Never regenerate all service READMEs. Edit simulation dependency sections and the six reverse-consumer sections/counts by hand; preserve custom content. Analysis reports are ignored local outputs. Add postgres metadata only; do not connect to live infrastructure.
+12. Allow fictional names in expectation keys/descriptions; exclude subjects, fixture-person/community objects, emails and UUIDs. Reject YAML parse warnings/unsupported tags. Codex owns all three judgment review gates and manually follows their documented rubrics; Kimi owns execution/testing.
 
 ## Task and review state
 
@@ -95,7 +104,8 @@ and provide a verifiable foundation for knowledge graph B/C.
 |---|---|---|
 | Branch preparation | Done | Fetch succeeded 2026-12-08; master `ec1942b8`; records branch was ahead 2/behind 0; new branch cut from `f38ff283` |
 | Spec + plan | Draft | Linked artifacts, A1–A8 acceptance matrix and adversarial cases; awaiting maintainer approval |
-| Planning self-audit | Done; design approval pending | Self-audit at draft `c2fad059`: 2 fresh-context Codex findings confirmed/fixed (unknown endpoint methods; loader safe-read bypass). Re-review found no material remaining gaps. Linked planning-review records evidence; no product behavior tested |
+| Earlier planning self-audit | Historical | Two findings fixed after `c2fad059`; its no-more-gaps assessment is superseded by Claude's review of `b32abfed` |
+| Claude review response | Revised draft; design approval pending | Findings 1–14 verified/disposed; follow-up Codex pass also fixed scanner-fixture binding, observed dedicated subscriptions and early-test sequencing. Linked ledger records scope/evidence; no product behavior implemented |
 | Product Tasks 1–12 | Not started | No product source or dependency edits |
 | PR/ship | Not started, outside execution boundary | No Sprint 150 PR; no push, merge or deploy |
 
@@ -146,6 +156,18 @@ review/handoff documentation changes; it is not reusable exact-HEAD full-suite e
 dependency declarations or lockfile changed. `git diff --check` passed, and the critical notes match byte-for-byte
 after trimming across spec, plan and handoff. Normal git pre-commit feedback hook ran for the draft commit.
 
+**Review-response evidence, parent `b32abfed`:** installed yaml 2.9.1 parseDocument accepted the custom-tag toy
+value with TAG_RESOLVE_FAILED in warnings and no errors; duplicate keys produced DUPLICATE_KEY. Installed tsx
+4.23.13 register() loaded the TS workspace helper and main-guarded docs generator in-process and returned an
+unregister function, without generating files. Git confirmed both analysis reports ignored/untracked. Source searches
+verified all 14 dispositions, including the unused getDashboard method and ADR-032's unresolved conflict. These are
+read-only probes of existing mechanisms, not tests of the future graph implementation.
+
+Final staged verification for this review-response commit uses `bash scripts/pre-commit-check.sh` at parent
+`b32abfed` with the four planning/handoff files staged. Its result will be recorded in the review ledger after
+the check returns; no full-suite pass is asserted here before running it. No prior same-HEAD full-suite evidence
+is being reused. Final live reconciliation again showed only #348 and unchanged origin/master `ec1942b8`.
+
 **Prior Sprint 149 deployment evidence (carried record, not re-verified this session):**
 
 - Deploy: [CI/CD 48191184716](https://github.com/ravichavali/karmyq/actions/runs/48191184716). Observed 2026-12-08:
@@ -157,8 +179,8 @@ after trimming across spec, plan and handoff. Normal git pre-commit feedback hoo
 
 ## Next-chat prompt
 
-**For the maintainer now:** Review and approve/correct the linked Sprint 150 design and plan. Sequence and ADR-108
-allocation are already confirmed; they do not need to be requested again.
+**For the maintainer now:** Review the revised Sprint 150 spec/plan and the numbered 1–14 Claude-review dispositions
+in the planning-review ledger. Approve/correct the revised design; sequence and ADR-108 allocation remain confirmed.
 
 **For Kimi after approval:** "Read bootstrap and `.claude/handoff/CURRENT_HANDOFF.md`. First run `git status -sb`,
 reuse `agent/codex/sprint-150-knowledge-graph-a` and preserve the two Sprint 149 records commits. Verify the maintainer's

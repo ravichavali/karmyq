@@ -39,3 +39,217 @@
 The same fresh-context Codex reviewer re-read both corrections and reported R1/R2 closed in the planning contract,
 with no material remaining gaps. Focused existing documentation gates passed 68/68 cases across two suites with
 `--no-cache`; this validates current repo documentation invariants, not the unimplemented graph's behavior.
+
+## Claude review of b32abfed — findings 1–14
+
+The maintainer supplied Claude's read-only review in this chat. Its findings supersede the earlier review's
+"no material remaining gaps" assessment. Codex verified each item before editing; only this review record, spec,
+plan and handoff change. The revised design remains unapproved. Checkmarks below mean source verification and
+planning disposition are complete, **not** that Kimi has implemented or tested the future behavior.
+
+### 1 — Shared event scanner
+
+> There would be two event scanners for the same facts.
+
+- [x] **CONFIRMED.** `tests/regression/sprint-133-pr-q-event-routes.test.ts:46` defines its scan; `:70` consumes it,
+  and `:90`–`:99` compares each registry service's event sets with source-derived sets. The old Task 3 introduced a
+  separate scanner and Task 5 repeated this comparison. The old "investigate disagreement" instruction accepted
+  an unnecessary second account of the same facts.
+- **Fix:** extract S133's source-fact helpers/scan into `tests/knowledge-graph/events.js`, initially intact, then
+  upgrade that shared implementation for AST/evidence/dedicated transport coverage. Both clients use its facts.
+  Keep S133's existing validators, blocking registry comparison and negative cases. Remove the advisory graph
+  registry-event comparison entirely. File Map, Interfaces, Tasks 3/5/7/10 and A4 now agree.
+- **Symptom proof:** contract inspection finds one scanner and one registry comparison. Task 3 requires unchanged
+  S133 fail cases plus graph-projection parity; Kimi must supply runtime proof during implementation.
+
+### 2 — All-services README overwrite
+
+> Regenerating the simulation README would overwrite hand-written context in other services.
+
+- [x] **CONFIRMED.** `scripts/generate-service-context.js:342`–`:386` has no single-service mode; it iterates registry
+  services and writes each non-deprecated README. `services/geocoding-service/.claude/README.md:4`–`:5` and `:27`
+  contain custom application-consumer context absent from its template. Auth's latest README commit is Sprint 91
+  (`git log -1 -- services/auth-service/.claude/README.md`: `df9027c1`).
+- **Fix:** forbid the all-services run. Manually edit simulation's dependency sections plus reverse-consumer lists
+  and derived counts in auth/community/request/reputation/messaging/social-graph READMEs. Those six exact paths
+  are now in File Map. Preserve every unrelated/custom section; no new generator mode is needed.
+- **Symptom proof:** Task 7 requires a seven-README scoped diff and prohibits the destructive generator invocation.
+  No README was regenerated in this planning revision.
+
+### 3 — ADR-032's unresolved status
+
+> The ADR-032 index fix would copy a stale status into the public index.
+
+- [x] **CONFIRMED as an unresolved-evidence conflict.** `docs/adr/ADR-032-server-driven-ui-dynamic-schemas.md:3` says
+  Accepted, `:554` reports phases 1/2 deployed, and `docs/adr/README.md:91` says Implemented. `docs/IDEAS.md:1680`
+  explicitly puts 032 in the group awaiting deploy evidence. This review does not independently prove deployment.
+- **Fix:** correct only 007/016/019/029/042. Leave ADR-032 header and index unchanged until a verified amendment or
+  explicit maintainer decision; preserve a visible advisory mismatch, without suppressing or allowlisting it.
+- **Symptom proof:** spec A6, taxonomy and Tasks 4/7 now name five corrections and ADR-032 deferral. Task 4 requires
+  the exact conflicting-status fixture; runtime proof remains for Kimi.
+
+### 4 — Fictional names versus excluded subject data
+
+> The demo-story rule contradicts itself.
+
+- [x] **CONFIRMED.** `services/simulation-service/src/fixtures/curatedDemo/manifest.ts:501`–`:513` includes fictional
+  names in keys/descriptions and a separate `subjects` array. "No people" was too broad alongside required descriptions.
+- **Fix:** permit fictional persona/community names in key/kind/description. Exclude subjects, person/community
+  fixture objects, emails and UUIDs. Keep static AST extraction without importing/compiling the manifest.
+- **Symptom proof:** Task 4 now pins `onehop.maria` and the exact Maria/Elena description as positive cases alongside
+  excluded fields and the unexecuted-sentinel case. No fixture was executed in this review.
+
+### 5 — Disk and index source authority
+
+> The ADR file list has two sources of truth.
+
+- [x] **CONFIRMED.** `scripts/generate-docs.ts:215`–`:217` enumerates disk; `:17` fixes ROOT and `:227`–`:246`
+  builds routes from that disk root. `tests/regression/helpers/workspaces.ts:44`–`:48` inventories indexed paths.
+  "Stage inputs first" did not define what the checker does when the sets differ.
+- **Fix:** retain one filename-selection rule with explicit disk/index candidate modes. Indexed paths govern graph
+  facts; disk routes are publisher observations. Emit ADR_DISK_ONLY for disk-only files, ADR_INDEX_ONLY for indexed
+  files missing on disk; omit missing parsed nodes/statuses and mark ADR coverage incomplete. Presence differences
+  warn/exit 0; present unreadable/unsafe/malformed inputs remain fatal. Add optional root consistently to
+  buildDocRoutes and its root-sensitive helpers, preserving default generator behavior.
+- **Symptom proof:** Tasks 2/4 require both presence cases and a fixture root outside the checkout. No silent
+  authority switch or dummy status is allowed; runtime evidence remains pending implementation.
+
+### 6 — Ignored analysis reports in the PR File Map
+
+> Two files in the file map can't be changed.
+
+- [x] **CONFIRMED for PR deliverables.** `git ls-files -- services/dependency-graph.md services/impact-analysis.md`
+  returns nothing; `git check-ignore -v` points to `.gitignore:142`–`:143`. The files can change locally, but should
+  not have been listed as tracked PR modifications.
+- **Fix:** remove them from the PR File Map; retain optional local regeneration/inspection, explicitly forbidding
+  force-add. Spec and Task 7 distinguish those outputs from authored changes.
+- **Symptom proof:** git inventory/ignore checks reproduced the stated tracking status; no reports were staged.
+
+### 7 — Existing tracked-file helper
+
+> `listSources` duplicates an existing helper.
+
+- [x] **CONFIRMED.** `tests/regression/helpers/workspaces.ts:44`–`:48` already wraps git argv enumeration, but uses
+  newline splitting and a fixed ROOT. Reimplementing that subprocess in io.js would duplicate discovery.
+- **Fix:** add trackedAt(rootDir,...pathspecs), use `git ls-files -z`, preserve tracked(...pathspecs) as a delegating
+  wrapper. listSources filters that one inventory. Add spaces/newlines/direct-src and explicit-root cases.
+- **Symptom proof:** File Map, Interfaces and Task 2 now prescribe one subprocess implementation and backward
+  compatibility. Existing caller regression evidence must be supplied when Kimi changes the helper.
+
+### 8 — YAML warnings are not exceptions
+
+> Unknown YAML tags pass silently.
+
+- [x] **CONFIRMED.** Live installed yaml 2.9.1 probe: parseDocument('a: !custom x') yields `{a:'x'}`, zero errors
+  and warning TAG_RESOLVE_FAILED. Duplicate-key input produces DUPLICATE_KEY. Thus "parse throws" is insufficient.
+- **Fix:** inspect parseDocument errors and warnings before conversion; reject unsupported explicit tags and all
+  parse warnings as input errors. Task 1 includes `!custom` and CLI exit-1 assertions.
+- **Symptom proof:** the installed-parser probe reproduced both warning-only custom-tag acceptance and duplicate
+  key error. Checker rejection is a future Kimi test, not a claimed implementation pass.
+
+### 9 — Gateway ownership, unused dashboard and PostgreSQL
+
+> The simulation dependency set is right, but the evidence isn't.
+
+- [x] **CONFIRMED.** Default gateway is `services/simulation-service/src/config/default.json:38`, used by
+  `src/index.ts:24`. nginx assigns auth/community/request/reputation/messaging/social-graph at
+  `infrastructure/nginx/nginx.conf:154`, `:172`, `:178`, `:220`, `:258`, `:311`; matches/offers/providers/collectives
+  also route to request-service (`:184`, `:190`, `:208`, `:214`). Full simulation search finds getDashboard only at
+  `src/api-client.ts:307`; nginx has no /api/feed location. PostgreSQL is direct at `src/db-user-loader.ts:19`,
+  initialized by `src/simulator.ts:21`, while registry infrastructure is empty at `services/registry.json:1198`.
+- **Fix:** cite call paths together with routing owners; remove /feed/dashboard as evidence and leave that unused
+  method unchanged. Add the missing postgres registry infrastructure metadata and manual README description.
+- **Symptom proof:** read-only searches reproduce all three points. No service/DB calls, demo operations or code
+  changes were performed. Task 7 requires source-inventory and metadata diff evidence from Kimi.
+
+### 10 — Architecture documentation missed
+
+> `docs/ARCHITECTURE.md` is missing from the file map.
+
+- [x] **CONFIRMED.** `docs/ARCHITECTURE.md:152` calls karma_awarded published, and `:331`–`:337` describes an active
+  reputation→notification event. These would become stale/misleading after retirement.
+- **Fix:** add that exact authored document to File Map and Task 9 for focused retirement/actual transport wording.
+- **Symptom proof:** all karma_awarded occurrences in the architecture source are located; editing them and
+  regenerated publication checks are Kimi's future work, not performed here.
+
+### 11 — In-process launcher
+
+> The launcher doesn't need a child process.
+
+- [x] **CONFIRMED; proposed simplification adopted.** Installed tsx 4.23.13 exports register() from tsx/cjs/api
+  (`node_modules/tsx/dist/cjs/api/index.d.cts:20`). A live in-process registration loaded both the TS tracked-file
+  helper and main-guarded docs generator; register returned an unregister function.
+- **Fix:** register in root launcher, call cli.main(argv, location-derived root), set process.exitCode and release
+  the loader after synchronous main. Remove subprocess/signal forwarding, retaining real CLI 0/1/2 and argv/cwd tests.
+- **Symptom proof:** installed API/import probe succeeded with no generated writes. No new launcher code exists yet.
+
+### 12 — CI warning visibility
+
+> Advisory output in CI is effectively invisible.
+
+- [x] **PARTIAL.** "Effectively invisible" is a usability judgment, not a measured PR result. The old plan only
+  specified plain log diagnostics, while `.github/workflows/ci.yml:105` already uses ::warning annotations.
+- **Fix:** adopt GitHub warning annotations in GITHUB_ACTIONS mode alongside summary output. Escape message and
+  property control characters; test that a crafted diagnostic cannot inject a workflow command. Status remains 0
+  for advisory findings and deterministic graph bytes are unchanged.
+- **Symptom proof:** Tasks 6/8 explicitly require annotation bytes, escaping and status tests. Actual GitHub display
+  will require a later authorized push/CI run; none is claimed in this local planning revision.
+
+### 13 — Advisory versus blocking ADR status check
+
+> The index/header check could block.
+
+- [x] **PARTIAL; deliberate advisory choice retained.** `docs/IDEAS.md:1685`–`:1689` proposes adding a case to the
+  existing blocking drift gate, but does not mandate promoting all A checks. `docs/IDEAS.md:1176` puts promotion in C.
+  Finding 3 leaves a genuine status-evidence conflict, so this revision cannot first eliminate all six mismatches.
+- **Fix:** explicitly keep the header/index check advisory in A, leave ADR-032 visible and revisit blocking only
+  after evidence-backed amendments resolve remaining findings. No suppression/allowlist is added.
+- **Symptom proof:** spec advisory contract and Task 7 now give the reason; runtime warning/exit fixtures remain
+  mandatory. This policy is part of the revised draft awaiting maintainer approval.
+
+### 14 — Review ownership and tool equivalents
+
+> The review gates have no clear owners or equivalents.
+
+- [x] **PARTIAL.** Code/security were assigned to Codex, but simplify lacked an owner and command equivalents were
+  missing. ADR-104 (`docs/adr/ADR-104-agent-process-economy.md:130`) describes absent automatic agent/frontmatter
+  routing; it does not prevent manually reading `.claude/agents/process-reviewer.md` and following its rubric.
+- **Fix:** Kimi owns implementation/testing; Codex owns simplify/code/security/process judgment, manually. Task 11
+  defines each gate's scope and written output; Task 12 requires explicit reading of process-reviewer's five checks
+  and four-row output. Direct bash pre-commit verification replaces an assumed slash command. Kimi records review
+  gates pending at the single clean tested pre-PR transfer; Codex does not co-edit product code.
+- **Symptom proof:** owners, direct procedures and acceptance evidence now exist in Tasks 11/12 and spec. No review
+  gate is marked as executed on unimplemented product behavior.
+
+## Revision validation and remaining confidence
+
+All 14 review items have source-backed dispositions above. No product/dependency/test implementation, push or PR
+is authorized by this revision. The most important remaining uncertainty is implementation behavior: shared scanner
+parity, path/loader boundaries, YAML rejection, ADR presence diagnostics and CI annotations still need the planned
+red/green and adversarial tests. Historical deployment truth for ADR-032 remains unverified and deferred.
+
+### Follow-up Codex adversarial pass on the revised contract
+
+The fresh-context Codex reviewer checked the revised 1–14 dispositions read-only and identified three further
+implementation traps. They are confirmed and corrected in the planning text:
+
+- **Binding-aware extraction versus synthetic legacy fixtures.** S133's snippets use bare publishEvent/register
+  or an undeclared q receiver (`tests/regression/sprint-133-pr-q-event-routes.test.ts:122`, `:164`, `:175`). Requiring
+  every literal snippet unchanged while demanding bound receivers was contradictory. Task 3 now preserves the
+  initial extraction baseline, then allows only binding-setup normalization while retaining each threat scenario
+  and exact violation expectation. This does not permit deleting a protection.
+- **Declared versus observed dedicated subscriptions.** S133 currently derives subscriptions from declarations
+  at `:93`–`:96`; removing `completionQueue.process` from notification `subscriber.ts:114` can escape that check.
+  Task 3 explicitly switches the single retained comparison to shared observed subscriber facts and separately
+  validates declared dedicated consumer identities, including a removed-handler case with matching registry edits.
+  The graph still has no independent event comparison.
+- **Tests scheduled before their interfaces exist.** Earlier Tasks 1/2 demanded CLI/collectInputs outcomes before
+  their Tasks 5/6 implementations. Early tasks now prove validation/reader/inventory unit boundaries only;
+  collection and graph-projection parity assertions belong to Task 5, actual CLI/security/exit cases to Task 6.
+  Each earlier commit must have its own implemented regression cases green, without premature scaffolding.
+
+The reviewer found no additional material contradictions beyond those three; runtime verification still belongs
+to Kimi execution after maintainer approval.
+
+Final closure review: the same read-only Codex reviewer re-read all three corrections and reported them closed,
+with no remaining contradiction in those corrections. This is planning review, not runtime proof.
