@@ -1,11 +1,11 @@
-# Sprint 150 — Knowledge graph Sprint A: author implementation complete, final verification next
+# Sprint 150 — Knowledge graph Sprint A: clean pre-PR checkpoint, Codex review next
 
 **Date**: 2026-12-09
-**Current state**: Kimi committed graph implementation through `fb24c38e`, including the Task 10 temporary-repository
-adversarial sequence. The Task 11 author self-audit found and fixed two dynamic-handler classification gaps, with 102
-focused tests passing under `--no-cache`; this checkpoint records that fix. The maintainer's design approval and ADR-108
-allocation remain in force. No push or PR creation; Codex's simplify/code/security/process review gates remain pending.
-Kimi continues with Task 12 final verification and stops at a clean, tested pre-PR checkpoint.
+**Current state**: Kimi completed implementation and the Task 11 author self-audit through `2cc5041a`. Four focused
+suites passed 102 tests with `--no-cache`; affected type/syntax checks passed; and the final clean-HEAD
+`bash scripts/pre-commit-check.sh` retry exited 0 after restoration of generated `build.json` noise. The final
+record-only handoff HEAD is verified by a post-commit `npm test`, with its SHA/result in the execution ledger named
+below. No push or PR creation; Codex's simplify/code/security/process review gates remain pending and are the next action.
 
 **Previous sprint**: Sprint 149 is complete. PR A shipped as v11.122.0 (#347, `f32086f3`) and PR B as v11.123.0
 (#349, `ec1942b8`). Claude declared it complete as orchestrator on 2026-12-08. Prior deployment evidence is in:
@@ -25,7 +25,7 @@ Kimi continues with Task 12 final verification and stops at a clean, tested pre-
 | **Branch** | `agent/codex/sprint-150-knowledge-graph-a`, local only; cut from local records tip `f38ff283` |
 | **Base** | `origin/master` at `ec1942b8`, fetched 2026-12-08; master had not moved, so no merge was needed |
 | **Carried records** | `b40c8f3e` and `f38ff283` from `agent/codex/sprint-149-deploy-records`; bundle with next product PR |
-| **Active editor** | Kimi owns execution through the pre-PR checkpoint; Codex returns for read-only adversarial review. One editor at a time |
+| **Active editor** | None at transfer. Codex is read-only reviewer; Kimi resumes only for verified review findings. One editor at a time |
 | **Reviewer role** | Codex; compare implementation against both approved spec and plan, with adversarial fixtures |
 | **Owned paths** | Planning now: spec, plan, this handoff. Execution: exact File Map in plan, one editor at a time |
 | **Shared resources needed** | ADR-108 allocated under maintainer's explicit next-available authorization; collision recheck before creation. Dependency work excluded. Release version/merge slot deferred to later authorized shipping |
@@ -48,17 +48,16 @@ and provide a verifiable foundation for knowledge graph B/C.
 1. Read this handoff and [claude.md](../../claude.md). First check `git status -sb`; then reconcile `git fetch origin`,
    `gh pr list`, `git log --oneline origin/master -3`. Reuse `agent/codex/sprint-150-knowledge-graph-a`; do not create
    a second branch or lose the carried records.
-2. **Next action is Kimi execution.** Design approval, including final N1/N2 clarifications, is recorded from the
-   maintainer's 2026-12-08 "I am okay to finalize this." Do not ask for approval again. Sequence/ADR-108 remain confirmed;
-   recheck current ADR/PR state for a collision before creating its record.
-3. Kimi continues both approved artifacts with `superpowers:executing-plans`. Next task is **Task 12: Final verification,
-   clean handoff and stop before PR** (plan `:251`). Tasks 1–10 are committed through `fb24c38e`; Task 11's author
-   self-audit scanner fix and evidence ledger are in this checkpoint. Codex's four judgment gates remain pending.
-4. After at most three tasks, and before long suites/reviews, commit progress with normal hooks and update this
-   handoff with task state, SHA and evidence. Never reconstruct unrecorded work from the log.
-5. Kimi continues through implementation, docs and final checks without routine approval stops. Stop at a clean,
-   committed, tested **pre-PR** checkpoint for Codex adversarial review. Do not run `gh pr create`, merge or deploy.
-   If Codex review gates have not run, mark them pending; a test pass does not stand in for review.
+2. **Next action is Codex read-only adversarial review.** Review the current clean HEAD against the approved spec/plan
+   and the full `origin/master...HEAD` diff, including carried records. Do not edit product files or open a PR.
+3. Manually perform the simplify, code and security rubrics in plan Task 11, then read `.claude/agents/process-reviewer.md`
+   and perform its five checks/four-row output once. Reproduce dangerous inputs and Review Focus failures as needed.
+   Kimi's self-audit and test passes do not certify these gates.
+4. Focused and clean-HEAD pre-commit evidence names `2cc5041a`; the final record-only HEAD's post-commit `npm test`
+   result is in `.superpowers/sdd/2026-12-08-sprint-150-knowledge-graph-a/progress.md`. Check current `git rev-parse HEAD`
+   and clean status rather than assuming a SHA from this document.
+5. Report findings with acceptance ID, evidence, reproducer and expectation. Return real findings to Kimi for fixes and
+   affected reruns. Do not run `gh pr create`, merge or deploy until every review gap is resolved and later authorized.
 
 ## Blockers and decisions
 
@@ -125,9 +124,9 @@ and provide a verifiable foundation for knowledge graph B/C.
 | Product Task 8 | Done | `ebb68ecb`; real pre-commit subprocess and parsed CI wiring, 46 direct tests with `--no-cache` |
 | Product Task 9 | Done | `625fbcbd`; ADR-108, public/contributor docs, generated ADR route/nav; 184 landing + 41 root documentation tests with `--no-cache` |
 | Product Task 10 | Done | `fb24c38e`; complete temporary-repository advisory/fatal/restored sequence, 100 focused root tests and real graph build |
-| Product Task 11 | Author self-audit done; Codex gates pending | Two dynamic-handler gaps fixed; four direct suites, 102 tests with `--no-cache`; no Codex judgment claimed |
-| Product Task 12 | Next | Type/syntax checks, one final pre-commit run, exact-HEAD full suite, reconciled handoff and local PR draft |
-| Codex judgment reviews | Pending | Codex owns simplify/code/security/process, including the explicit process-reviewer rubric; author test passes do not certify them |
+| Product Task 11 | Author self-audit done; Codex gates pending | `2cc5041a`; two dynamic-handler gaps fixed; four direct suites, 102 tests with `--no-cache`; no Codex judgment claimed |
+| Product Task 12 | Kimi verification/handoff done | Type/syntax checks and clean-HEAD pre-commit passed at `2cc5041a`; final post-commit `npm test` evidence is in the execution ledger; local PR draft below |
+| Codex judgment reviews | **Next; all pending** | Codex owns simplify/code/security/process, including the explicit process-reviewer rubric; author test passes do not certify them |
 | PR/ship | Not started, outside execution boundary | No Sprint 150 PR; no push, merge or deploy |
 
 ## Carry-forward
@@ -257,7 +256,30 @@ npm exec --workspace=tests -- jest --runTestsByPath regression/sprint-133-pr-q-e
 ```
 
 exited 0 with 4 suites and **102 tests**. This is author self-audit evidence, not Codex simplify/code/security/process
-approval. Task 12 still owes affected type/syntax checks, one final pre-commit run and exact-HEAD full-suite evidence.
+approval.
+
+**Sprint 150 Task 12 verification, 2026-12-09:** at clean implementation HEAD
+`2cc5041a118d3cfd54501afa93f0245b8c73b233`, all three affected TypeScript commands exited 0:
+
+```bash
+npm run type-check --workspace=@karmyq/shared
+npm exec --workspace=karmyq-notification-service -- tsc --noEmit
+npm exec --workspace=karmyq-landing -- tsc --noEmit
+```
+
+Landing has no `type-check` script, so its declared compiler was invoked directly. `node --check` passed for every
+changed JavaScript module and `bash -n scripts/pre-commit-check.sh` passed. The first final
+`bash scripts/pre-commit-check.sh` run passed `npm test` but correctly rejected generated
+`apps/landing/src/data/docs/build.json` churn. Only that file was restored from the script-supplied pre-test index tree
+`9e8f90c55ba92cddc02bb452024347992fcd42af`; the permitted single retry exited **0** with a clean tree. Graph output
+remained 794 nodes, 595 edges, 255 advisory warnings and 8/9 complete families. Default Turbo/Jest caching applied;
+the retry could reuse the successful landing build, and this local result is not CI evidence. The four focused graph
+suites above used cold Jest `--no-cache` and independently cover the changed scanner.
+
+The final handoff/PR-draft commit is record-only. Its exact HEAD and post-commit `npm test` result are recorded in
+`.superpowers/sdd/2026-12-08-sprint-150-knowledge-graph-a/progress.md`; this document deliberately does not claim its
+own commit SHA. Final live reconciliation on 2026-12-09 found `origin/master` unchanged at `ec1942b8`, only open PR
+#348, and that PR still changes only `docs/IDEAS.md`. Root version remains 11.123.0; dependencies/lockfile are unchanged.
 
 **Prior Sprint 149 deployment evidence (carried record, not re-verified this session):**
 
@@ -268,12 +290,63 @@ approval. Task 12 still owes affected type/syntax checks, one final pre-commit r
   `ec1942b8` (read-only fetches, 2026-12-08 PT).
 - Version: root `package.json` 11.123.0 at `ec1942b8`.
 
+## Local PR draft — do not open before Codex review
+
+Copy this body only after all review findings are resolved and PR creation is separately authorized.
+
+```markdown
+## Summary
+
+Add a deterministic, evidence-backed repository knowledge graph with typed static extractors, `build`/`check` CLI commands, and advisory CI/pre-commit diagnostics. Share one event scanner and ADR selector, retire the dormant `karma_awarded` transport, reconcile simulation dependencies and five safe ADR index statuses, and publish ADR-108 plus contributor/public documentation. The branch also carries the two approved Sprint 149 deployment-record commits.
+
+## Validation
+
+| Claim | Commit | Command | Outcome | Cache | Limitation |
+|---|---|---|---|---|---|
+| Graph, CLI, source and S133 adversarial behavior | `2cc5041a` | `npm exec --workspace=tests -- jest --runTestsByPath regression/sprint-133-pr-q-event-routes.test.ts regression/sprint-150-kg-sources.test.ts regression/sprint-150-kg-graph.test.ts regression/sprint-150-kg-cli.test.ts --runInBand --no-cache` | Exit 0; 4 suites, 102 tests | Cold Jest (`--no-cache`) | Focused, not the full suite; dynamic cleanup/request publication names remain unresolved |
+| Affected static types and syntax | `2cc5041a` | `npm run type-check --workspace=@karmyq/shared`; `npm exec --workspace=karmyq-notification-service -- tsc --noEmit`; `npm exec --workspace=karmyq-landing -- tsc --noEmit`; `node --check` on changed JS; `bash -n scripts/pre-commit-check.sh` | All exited 0 | n/a | Does not replace behavioral tests or prove unrelated workspaces |
+| Full unit + regression and final wiring | `2cc5041a` | `bash scripts/pre-commit-check.sh` | Retry exited 0 with clean tree after restoring only generated `build.json` churn from the supplied snapshot | Default Turbo/Jest; successful landing build reusable on retry | Local, not CI; semantic graph warnings intentionally exit 0 |
+| Advisory graph inspection | `2cc5041a` | `npm run kg -- check` | Exit 0; 794 nodes, 595 edges, 255 warnings, 8/9 families complete | Direct, uncached | Static extraction is incomplete for dynamic events; warnings are not repaired facts or deployment evidence |
+| Final record-only handoff HEAD | Current HEAD; see execution ledger | `npm test` | Exit 0 and clean tree recorded in `.superpowers/sdd/2026-12-08-sprint-150-knowledge-graph-a/progress.md` | Default Turbo/Jest | Local full suite; focused cold evidence above remains necessary for cache-sensitive graph behavior |
+
+**Changes after the tested commit:** Only the Task 12 handoff/PR-draft record commit follows `2cc5041a`; no product, test, dependency or lockfile changes. Its exact-HEAD result is in the ledger row above.
+
+## Docs updated
+
+- [x] Service `CONTEXT.md`
+- [x] `services/registry.json` (endpoints/events)
+- [x] ADR created/updated (ADR-108; ADR-101 retirement amendment)
+- [x] `apps/landing/` docs site (guide/concept/ADR/service JSON + nav.json)
+- [ ] N/A — no behavior/doc change
+
+## Quality gates
+
+- [x] Tests pass (unit + regression)
+- [ ] `/simplify` run on the diff — **Pending Codex**
+- [ ] `/code-review` run on the diff — **Pending Codex**
+- [ ] `/security-review` run on the diff — **Pending Codex**
+
+## Security dismissals
+
+None
+
+## Follow-ups / known issues
+
+Codex simplify/code/security review and the explicit process-reviewer rubric remain pending before PR creation. The graph intentionally reports 255 advisory warnings, including historical bug taxonomy gaps, bare endpoint methods, ADR-032's unresolved header/index mismatch, a missing ADR-026 relation and one endpoint identity conflict. Cleanup-service/request-service dynamic event publication sites remain unresolved, so event coverage is incomplete. B/C queries, semantic inference, demo links/metrics and blocking semantic drift are out of scope. Open PR #348 also changes `docs/IDEAS.md`; whichever merges second must resolve that overlap through maintainer routing.
+
+## Lane
+
+codex
+```
+
 ## Next-chat prompt
 
-**For Kimi continuing execution:** "Read bootstrap and `.claude/handoff/CURRENT_HANDOFF.md`. First run `git status -sb`,
-reuse `agent/codex/sprint-150-knowledge-graph-a` and preserve the two Sprint 149 records commits. Tasks 1–10 are committed
-through `fb24c38e`; do not redo them. Task 11's author self-audit is complete with two dynamic-handler fixes and 102
-focused tests, but Codex judgment gates remain pending. Execute Task 12: affected type/syntax checks, one final pre-commit
-run, exact-HEAD full unit/regression evidence, live handoff reconciliation and a complete local PR draft. Stop with a clean
-committed branch BEFORE PR creation for Codex adversarial review. No demo-data operations, dependency work, live RLS/role
-changes, release-version bump, PR creation, merge or deploy."
+**For Codex read-only adversarial review:** "Read bootstrap and `.claude/handoff/CURRENT_HANDOFF.md`. First run
+`git status -sb` and `git rev-parse HEAD`; reuse `agent/codex/sprint-150-knowledge-graph-a` and preserve the carried
+Sprint 149 records. Review the current clean HEAD read-only against the approved Sprint 150 spec and plan, using the full
+`origin/master...HEAD` diff. Manually perform the simplify, code and security review rubrics, including adversarial
+reproducers; then read `.claude/agents/process-reviewer.md` and perform its five checks/four-row output once. Confirm the
+102-test focused evidence at `2cc5041a` and the final post-commit exact-HEAD `npm test` result in the execution ledger.
+Do not edit product files, push, open a PR, merge or deploy. Report findings with acceptance ID, source evidence,
+reproducer and expectation; Kimi owns fixes and affected reruns. All Codex judgment gates remain pending until you
+actually complete them."
