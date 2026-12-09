@@ -24,7 +24,7 @@ Execution stops at a clean, tested pre-PR checkpoint. Sprint 150 implementation 
 | **Branch** | `agent/codex/sprint-150-knowledge-graph-a`, local only; cut from local records tip `f38ff283` |
 | **Base** | `origin/master` at `ec1942b8`, fetched 2026-12-08; master had not moved, so no merge was needed |
 | **Carried records** | `b40c8f3e` and `f38ff283` from `agent/codex/sprint-149-deploy-records`; bundle with next product PR |
-| **Active editor** | Codex finalizes this approved planning record; Kimi takes execution ownership at the clean committed handoff. One editor at a time |
+| **Active editor** | No active edits after this committed handoff; Kimi owns the next execution session. Codex returns for review. One editor at a time |
 | **Reviewer role** | Codex; compare implementation against both approved spec and plan, with adversarial fixtures |
 | **Owned paths** | Planning now: spec, plan, this handoff. Execution: exact File Map in plan, one editor at a time |
 | **Shared resources needed** | ADR-108 allocated under maintainer's explicit next-available authorization; collision recheck before creation. Dependency work excluded. Release version/merge slot deferred to later authorized shipping |
@@ -181,8 +181,12 @@ clean after the planning commit. No push or Sprint 150 PR.
 
 **Approved finalization, parent `3994617c`:** source verification closed Claude's N1/N2 clarifications; all nine
 current tracked-helper call sites and actual queue forms are listed in the review ledger. The maintainer approved
-finalization in this chat. A fresh staged `bash scripts/pre-commit-check.sh` run is required for these finalization
-changes; earlier staged-tree evidence is not reused. Its returned result will be recorded after verification.
+finalization in this chat. Fresh staged `bash scripts/pre-commit-check.sh` exited **0**, including required unit +
+regression suites, with default Turbo/Jest caches. Tested tree `2f856274a14c44a0053d366c2c2166f23c894373` was committed
+unchanged as **`08bec491`**; its normal documentation hook passed and tree was clean afterward. Earlier evidence
+was not reused. Only validation/ownership records follow that tested tree; no reusable clean exact-HEAD test result
+is claimed for later record commits or Kimi's future implementation. Final reconciliation: only PR #348 open,
+origin/master still `ec1942b8`. No push or Sprint 150 PR. Planning is finalized; first product task remains Task 1.
 
 **Prior Sprint 149 deployment evidence (carried record, not re-verified this session):**
 

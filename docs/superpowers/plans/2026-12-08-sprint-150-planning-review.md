@@ -333,3 +333,15 @@ Design/spec/plan are finalized and approved, including the explicit new S133 blo
 the extended sequence remain confirmed. No product implementation, dependency work, live data/role changes, push,
 PR creation, merge or deploy occurred. Next owner is Kimi on the existing branch, starting Task 1 with git status -sb;
 Codex performs the later adversarial pre-PR review. ADR-032's historical deployment remains unverified and deferred.
+
+### Approved-finalization verification
+
+`bash scripts/pre-commit-check.sh` exited **0** at parent `3994617c`, with the four finalization files staged;
+required unit + regression suites passed. Default Turbo/Jest caches were enabled; the quiet wrapper gives no
+per-task cache counts. Tested staged tree `2f856274a14c44a0053d366c2c2166f23c894373` is exactly the committed tree of
+**`08bec491`**. Its normal pre-commit feedback hook passed; git status was clean afterward. This tests the current
+repository invariants with finalized planning text, not the future scanner/classification/helper implementation.
+
+Subsequent changes only record this evidence and execution ownership in this ledger/handoff. Staged-tree evidence
+is not claimed as reusable clean exact-HEAD evidence for record commits or future product work. Final live PR/log
+check still showed only #348 and master `ec1942b8`. No push, PR creation or deployment.
