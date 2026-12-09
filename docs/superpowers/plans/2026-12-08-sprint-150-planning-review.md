@@ -253,3 +253,15 @@ to Kimi execution after maintainer approval.
 
 Final closure review: the same read-only Codex reviewer re-read all three corrections and reported them closed,
 with no remaining contradiction in those corrections. This is planning review, not runtime proof.
+
+### Final validation ledger for the review response
+
+| Claim | Commit / snapshot | Command | Outcome | Cache | Limitation |
+|---|---|---|---|---|---|
+| Required final pre-commit, unit + regression | Parent b32abfed, staged tree 198149a8e18d4f6ce0a940d840236691a1d9e04c; committed unchanged as a187617c | bash scripts/pre-commit-check.sh | Exit 0 | Default Turbo/Jest caches enabled; quiet wrapper omits per-task cache counts | Staged-tree result is not reusable clean exact-HEAD evidence; proves no future graph behavior |
+| Tested tree committed without content change | a187617c | git rev-parse HEAD^{tree}; git status --short | Tree equals tested index; clean | n/a | Validation records added afterward to handoff/this ledger only |
+| Normal documentation hook retained | a187617c | git commit | Exit 0; feedback hook reported no context updates needed | n/a | Advisory feedback is not product correctness review |
+| Live state reconciled | a187617c, 2026-12-08 observation | gh pr list; git log --oneline origin/master -3 | Only PR 348; master ec1942b8 | n/a | No push, CI run, PR creation or deploy for Sprint 150 |
+
+**Changes after the tested tree:** validation-record text in this ledger and CURRENT_HANDOFF only. Design approval
+remains pending; no exact-HEAD full-suite reuse is claimed for later commits or Kimi execution.

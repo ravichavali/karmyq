@@ -163,10 +163,14 @@ unregister function, without generating files. Git confirmed both analysis repor
 verified all 14 dispositions, including the unused getDashboard method and ADR-032's unresolved conflict. These are
 read-only probes of existing mechanisms, not tests of the future graph implementation.
 
-Final staged verification for this review-response commit uses `bash scripts/pre-commit-check.sh` at parent
-`b32abfed` with the four planning/handoff files staged. Its result will be recorded in the review ledger after
-the check returns; no full-suite pass is asserted here before running it. No prior same-HEAD full-suite evidence
-is being reused. Final live reconciliation again showed only #348 and unchanged origin/master `ec1942b8`.
+Final staged verification: `bash scripts/pre-commit-check.sh` exited **0**, including required unit + regression
+suites, at parent `b32abfed` with the four planning/handoff files staged. Tested index tree
+`198149a8e18d4f6ce0a940d840236691a1d9e04c` is exactly the committed tree of **`a187617c`**; normal pre-commit feedback
+hook passed at commit. Default Turbo/Jest caches were enabled; the quiet wrapper does not expose per-task cache
+counts. This is staged-tree evidence, **not** reusable clean exact-HEAD evidence. Subsequent changes only record
+validation in this handoff/review ledger; no product/test/dependency implementation changed. See review ledger for
+limitations. Final live reconciliation again showed only #348 and unchanged origin/master `ec1942b8`; tree was
+clean after the planning commit. No push or Sprint 150 PR.
 
 **Prior Sprint 149 deployment evidence (carried record, not re-verified this session):**
 
