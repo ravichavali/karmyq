@@ -118,7 +118,12 @@ function prepareContext(file, filePaths, exportedConstants) {
     constantExpressions: new Map(),
     arrays: new Map(),
     queueVars: new Map(),
+    arrayVars: new Set(),
     functionReturns: new Map(),
+    // Bull evidence: the file can construct or receive a queue, so every add/process in it must resolve.
+    bullEvidence: false,
+    factoryBindings: new Set(),
+    unsupportedBull: [],
     records: [],
   };
 
@@ -126,9 +131,15 @@ function prepareContext(file, filePaths, exportedConstants) {
     if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
       const specifier = node.moduleSpecifier.text;
       const clause = node.importClause;
+      if (specifier === 'bull') context.bullEvidence = true;
       if (specifier === 'bull' && clause) {
         if (clause.name) context.bullBindings.add(clause.name.text);
         if (clause.namedBindings && ts.isNamespaceImport(clause.namedBindings)) context.bullBindings.add(clause.namedBindings.name.text);
+        if (clause.namedBindings && ts.isNamedImports(clause.namedBindings)) {
+          for (const element of clause.namedBindings.elements) {
+            if ((element.propertyName || element.name).text === 'default') context.bullBindings.add(element.name.text);
+          }
+        }
       }
       if (clause && clause.namedBindings && ts.isNamedImports(clause.namedBindings)) {
         for (const element of clause.namedBindings.elements) {
@@ -136,6 +147,10 @@ function prepareContext(file, filePaths, exportedConstants) {
           const local = element.name.text;
           if (imported === 'publishEvent' && /(?:^|\/)publisher$/.test(specifier)) context.publishBindings.add(local);
           if (imported === 'createPublisher' && specifier === '@karmyq/shared') context.sharedPublisherBindings.add(local);
+          if (imported === 'startConsumerQueue' && specifier === '@karmyq/shared') {
+            context.factoryBindings.add(local);
+            context.bullEvidence = true;
+          }
           if ((imported === 'consumerQueueName' && (specifier === '@karmyq/shared' || /(?:^|\/)routes$/.test(specifier))) ||
             (imported === 'startConsumerQueue' && specifier === '@karmyq/shared')) {
             context.sharedConsumerBindings.add(local);
@@ -166,6 +181,15 @@ function prepareContext(file, filePaths, exportedConstants) {
       }
     }
     if (ts.isFunctionDeclaration(node) && node.name && node.name.text === 'register') context.registerBindings.add(node.name.text);
+    // require('bull'), import('bull'), `import x = require('bull')` and re-exports bind Bull where it cannot be followed.
+    const bullModule = expression => expression && ts.isStringLiteral(expression) && expression.text === 'bull';
+    if ((ts.isCallExpression(node) && bullModule(node.arguments[0]) &&
+      ((ts.isIdentifier(node.expression) && node.expression.text === 'require') || node.expression.kind === ts.SyntaxKind.ImportKeyword)) ||
+      (ts.isExportDeclaration(node) && bullModule(node.moduleSpecifier)) ||
+      (ts.isImportEqualsDeclaration(node) && ts.isExternalModuleReference(node.moduleReference) && bullModule(node.moduleReference.expression))) {
+      context.bullEvidence = true;
+      context.unsupportedBull.push(node);
+    }
     ts.forEachChild(node, visit);
   };
   visit(source);
@@ -290,15 +314,31 @@ function templateBindings(node, context) {
   return null;
 }
 
+// Climbs through wrappers that leave the value unchanged: parentheses, `as`, `satisfies`, `!`.
+function climb(node) {
+  let current = node;
+  while (current.parent && (ts.isParenthesizedExpression(current.parent) || ts.isAsExpression(current.parent) ||
+    ts.isSatisfiesExpression(current.parent) || ts.isNonNullExpression(current.parent))) current = current.parent;
+  return current;
+}
+
+// The identifier an expression is bound to by `const x = e` or `x = e`, if any.
+function boundName(expression) {
+  const parent = expression.parent;
+  if (ts.isVariableDeclaration(parent) && parent.initializer === expression && ts.isIdentifier(parent.name)) return parent.name.text;
+  if (ts.isBinaryExpression(parent) && parent.operatorToken.kind === ts.SyntaxKind.EqualsToken && parent.right === expression &&
+    ts.isIdentifier(parent.left)) return parent.left.text;
+  return null;
+}
+
+// `array` marks a queue held inside a call result (e.g. `NAMES.map(n => new Queue(n))`), not bound directly.
 function assignedQueueVariable(node) {
-  if (ts.isVariableDeclaration(node.parent) && ts.isIdentifier(node.parent.name)) return node.parent.name.text;
-  if (ts.isBinaryExpression(node.parent) && node.parent.operatorToken.kind === ts.SyntaxKind.EqualsToken && ts.isIdentifier(node.parent.left)) {
-    return node.parent.left.text;
-  }
+  const direct = boundName(climb(node));
+  if (direct) return { name: direct, array: false };
   let current = node.parent;
   while (current && !ts.isVariableDeclaration(current)) current = current.parent;
   if (current && ts.isIdentifier(current.name) && current.initializer && ts.isCallExpression(unwrap(current.initializer))) {
-    return current.name.text;
+    return { name: current.name.text, array: true };
   }
   return null;
 }
@@ -324,7 +364,9 @@ function collectQueues(context) {
 
   const visit = node => {
     if (ts.isNewExpression(node) && ts.isIdentifier(node.expression) && context.bullBindings.has(node.expression.text)) {
-      const variable = assignedQueueVariable(node);
+      const assigned = assignedQueueVariable(node);
+      const variable = assigned && assigned.name;
+      if (assigned && assigned.array) context.arrayVars.add(variable);
       const binding = templateBindings(node, context);
       if (binding) {
         for (const value of binding.values) {
@@ -374,12 +416,32 @@ function receiverMapBinding(call, context) {
   return { parameter: callback.parameters[0].name.text, records };
 }
 
+// `for (const x of q)` or `for (const x of [q, ...queues])`: every element must be a known queue, else null.
+function forOfRecords(statement, context) {
+  const list = statement.initializer;
+  if (!ts.isVariableDeclarationList(list) || list.declarations.length !== 1 || !ts.isIdentifier(list.declarations[0].name)) return null;
+  const iterable = unwrap(statement.expression);
+  const elements = ts.isArrayLiteralExpression(iterable) ? iterable.elements : [iterable];
+  const records = [];
+  for (const element of elements) {
+    const item = ts.isSpreadElement(element) ? unwrap(element.expression) : unwrap(element);
+    const found = ts.isIdentifier(item) ? context.queueVars.get(item.text) || [] : [];
+    if (!found.length) return null;
+    records.push(...found);
+  }
+  return { name: list.declarations[0].name.text, records };
+}
+
 function recordsForOperation(call, context) {
   const property = call.expression;
   const direct = queueRecordsForReceiver(property.expression, context);
   if (direct.length) return direct;
   let current = call.parent;
   while (current) {
+    if (ts.isForOfStatement(current) && ts.isIdentifier(property.expression)) {
+      const loop = forOfRecords(current, context);
+      if (loop && loop.name === property.expression.text) return loop.records;
+    }
     if ((ts.isArrowFunction(current) || ts.isFunctionExpression(current)) && current.parameters.length === 1 &&
       ts.isIdentifier(current.parameters[0].name) && ts.isIdentifier(property.expression) &&
       current.parameters[0].name.text === property.expression.text && current.parent && ts.isCallExpression(current.parent)) {
@@ -408,6 +470,185 @@ function fanoutTargets(callback, eventName, context, processingRecord) {
   return Array.from(targets);
 }
 
+const NAMED_DECLARATIONS = [ts.isVariableDeclaration, ts.isParameter, ts.isFunctionDeclaration, ts.isFunctionExpression,
+  ts.isClassDeclaration, ts.isClassExpression, ts.isMethodDeclaration, ts.isPropertyDeclaration, ts.isBindingElement,
+  ts.isImportClause, ts.isNamespaceImport, ts.isImportEqualsDeclaration, ts.isPropertyAssignment, ts.isPropertySignature,
+  ts.isMethodSignature, ts.isEnumMember, ts.isGetAccessorDeclaration, ts.isSetAccessorDeclaration];
+
+// A value reference, not a declared name, member name, import, assignment target or type position.
+function isReference(node) {
+  const parent = node.parent;
+  if (!parent || ts.isImportSpecifier(parent)) return false;
+  if (ts.isPropertyAccessExpression(parent) && parent.name === node) return false;
+  if (NAMED_DECLARATIONS.some(test => test(parent)) && parent.name === node) return false;
+  if (ts.isBinaryExpression(parent) && parent.operatorToken.kind === ts.SyntaxKind.EqualsToken && parent.left === node) return false;
+  let current = parent;
+  while (ts.isQualifiedName(current)) current = current.parent;
+  return !ts.isTypeReferenceNode(current) && !ts.isTypeQueryNode(current);
+}
+
+// True when every in-file declaration of the receiver is a non-Bull `new X()` or an array/object literal. A queue can
+// reach such a variable only through a position collectEscapes already reports, so its add/process is not a queue's.
+function provablyNotQueue(receiver, context) {
+  const expression = unwrap(receiver);
+  if (!ts.isIdentifier(expression)) return false;
+  const declarations = [];
+  const visit = node => {
+    if ((ts.isImportSpecifier(node) || NAMED_DECLARATIONS.some(test => test(node))) && node.name &&
+      ts.isIdentifier(node.name) && node.name.text === expression.text) declarations.push(node);
+    ts.forEachChild(node, visit);
+  };
+  visit(context.source);
+  return declarations.length > 0 && declarations.every(node => {
+    const value = ts.isVariableDeclaration(node) && node.initializer && unwrap(node.initializer);
+    return Boolean(value && (ts.isArrayLiteralExpression(value) || ts.isObjectLiteralExpression(value) ||
+      (ts.isNewExpression(value) && ts.isIdentifier(value.expression) && !context.bullBindings.has(value.expression.text))));
+  });
+}
+
+const isExported = node => Boolean(ts.canHaveModifiers(node) &&
+  (ts.getModifiers(node) || []).some(modifier => modifier.kind === ts.SyntaxKind.ExportKeyword));
+const singleParamCallback = fn => Boolean(fn && (ts.isArrowFunction(fn) || ts.isFunctionExpression(fn)) &&
+  fn.parameters.length === 1 && ts.isIdentifier(fn.parameters[0].name));
+
+// Closed world for Bull values (N1): a queue may only be constructed, bound, returned, tested, iterated or used as
+// a receiver where every operation stays visible to this scanner. Any other position is an `escape` site, so an
+// alias, argument, export or container can never hide an operation from S133.
+function collectEscapes(context) {
+  const { source, queueVars, arrayVars, functionReturns, bullBindings, factoryBindings } = context;
+  const exported = new Set();
+  for (const statement of source.statements) {
+    if (!isExported(statement)) continue;
+    if (ts.isVariableStatement(statement)) {
+      for (const declaration of statement.declarationList.declarations) if (ts.isIdentifier(declaration.name)) exported.add(declaration.name.text);
+    } else if (statement.name && ts.isIdentifier(statement.name)) exported.add(statement.name.text);
+  }
+  const getters = new Set(Array.from(functionReturns).filter(([, returned]) => queueVars.has(returned)).map(([name]) => name));
+  const sites = context.unsupportedBull.slice();
+  const memberOf = expression => ts.isPropertyAccessExpression(expression.parent) && expression.parent.expression === expression
+    ? expression.parent : null;
+  const calledAs = expression => ts.isCallExpression(expression.parent) && expression.parent.expression === expression
+    ? climb(expression.parent) : null;
+  const truthiness = expression => (ts.isPrefixUnaryExpression(expression.parent) &&
+    expression.parent.operator === ts.SyntaxKind.ExclamationToken) ||
+    (ts.isIfStatement(expression.parent) && expression.parent.expression === expression);
+  const forOfIterable = expression => {
+    let current = expression;
+    if (ts.isSpreadElement(current.parent)) current = current.parent;
+    if (ts.isArrayLiteralExpression(current.parent)) current = climb(current.parent);
+    return ts.isForOfStatement(current.parent) && current.parent.expression === current && Boolean(forOfRecords(current.parent, context));
+  };
+  const returnsFromGetter = expression => {
+    let fn = expression.parent;
+    while (fn && !ts.isFunctionLike(fn)) fn = fn.parent;
+    return Boolean(fn && ts.isFunctionDeclaration(fn) && fn.name && getters.has(fn.name.text) &&
+      (!isExported(fn) || (context.file.path === CONSUMER_ADAPTER && fn.name.text === 'startConsumerQueue')));
+  };
+  // A Map that only caches queues: every use is its declaration, `m.set(k, queue)`, or `queue = m.get(k)`.
+  const cacheOnly = name => {
+    if (exported.has(name)) return false;
+    let safe = true;
+    const visit = node => {
+      if (ts.isIdentifier(node) && node.text === name && isReference(node)) {
+        const member = memberOf(node);
+        const call = member && member.parent;
+        const writes = member && member.name.text === 'set' && ts.isCallExpression(call) && call.arguments[1] &&
+          ts.isIdentifier(unwrap(call.arguments[1])) && queueVars.has(unwrap(call.arguments[1]).text);
+        const reads = member && member.name.text === 'get' && ts.isCallExpression(call) && queueVars.has(boundName(climb(call)));
+        if (!writes && !reads) safe = false;
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(source);
+    return safe;
+  };
+  const cacheWrite = expression => {
+    const call = expression.parent;
+    return ts.isCallExpression(call) && call.arguments[1] === expression && ts.isPropertyAccessExpression(call.expression) &&
+      call.expression.name.text === 'set' && ts.isIdentifier(call.expression.expression) && cacheOnly(call.expression.expression.text);
+  };
+  const queueUse = (expression, name) => {
+    const member = memberOf(expression);
+    if (member) {
+      if (!arrayVars.has(name)) return true;
+      return member.name.text === 'map' && ts.isCallExpression(member.parent) && member.parent.expression === member &&
+        singleParamCallback(member.parent.arguments[0]);
+    }
+    if (truthiness(expression) || forOfIterable(expression)) return true;
+    if (ts.isReturnStatement(expression.parent)) return returnsFromGetter(expression);
+    return cacheWrite(expression);
+  };
+  const constructionUse = node => {
+    const expression = climb(node);
+    const name = boundName(expression);
+    if (name) return !exported.has(name);
+    if (ts.isExpressionStatement(expression.parent)) return true;
+    let fn = null;
+    if (ts.isArrowFunction(expression.parent) && expression.parent.body === expression) fn = expression.parent;
+    else if (ts.isReturnStatement(expression.parent)) {
+      fn = expression.parent;
+      while (fn && !ts.isFunctionLike(fn)) fn = fn.parent;
+    }
+    if (!fn || !(ts.isArrowFunction(fn) || ts.isFunctionExpression(fn))) return false;
+    const call = fn.parent;
+    if (!ts.isCallExpression(call) || call.arguments[0] !== fn || !ts.isPropertyAccessExpression(call.expression) ||
+      call.expression.name.text !== 'map') return false;
+    const arrayName = boundName(climb(call));
+    return Boolean(arrayName && !exported.has(arrayName));
+  };
+
+  // Loop variables and `.map` callback parameters bound to queues are tracked within their own bodies.
+  const scoped = [];
+  const findScopes = node => {
+    if (ts.isForOfStatement(node)) {
+      const loop = forOfRecords(node, context);
+      if (loop) scoped.push({ name: loop.name, scope: node.statement });
+    }
+    if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && node.expression.name.text === 'map' &&
+      ts.isIdentifier(node.expression.expression) && arrayVars.has(node.expression.expression.text) &&
+      singleParamCallback(node.arguments[0])) {
+      scoped.push({ name: node.arguments[0].parameters[0].name.text, scope: node.arguments[0].body });
+    }
+    ts.forEachChild(node, findScopes);
+  };
+  findScopes(source);
+  const within = (node, scope) => {
+    for (let current = node; current; current = current.parent) if (current === scope) return true;
+    return false;
+  };
+
+  const visit = node => {
+    if (ts.isNewExpression(node) && ts.isIdentifier(node.expression) && bullBindings.has(node.expression.text) &&
+      !constructionUse(node)) sites.push(node);
+    if (ts.isIdentifier(node) && isReference(node)) {
+      const name = node.text;
+      const expression = climb(node);
+      const loopBound = scoped.some(item => item.name === name && within(node, item.scope));
+      let allowed = true;
+      if (bullBindings.has(name)) {
+        allowed = ts.isNewExpression(node.parent) && node.parent.expression === node;
+      } else if (factoryBindings.has(name)) {
+        const call = calledAs(expression);
+        allowed = Boolean(call && ts.isExpressionStatement(call.parent));
+      } else if (getters.has(name)) {
+        const call = calledAs(expression);
+        allowed = Boolean(call && (memberOf(call) || ts.isExpressionStatement(call.parent)));
+      } else if (loopBound) {
+        allowed = Boolean(memberOf(expression)) || truthiness(expression);
+      } else if (queueVars.has(name)) {
+        allowed = queueUse(expression, name);
+      }
+      if (!allowed) sites.push(node);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return sites.map(node => ({
+    code: 'UNCLASSIFIED_QUEUE_SITE', service: serviceOf(context.file.path), queue: null, operation: 'escape',
+    ...evidence(source, node),
+  }));
+}
+
 function scanEvents(files, policy = {}) {
   const parsed = parseRoutePolicy(files);
   const eventRoutes = policy.eventRoutes || parsed.eventRoutes;
@@ -430,7 +671,7 @@ function scanEvents(files, policy = {}) {
   const dynamic = [];
   const queueNameLiterals = [];
   const foreignConsumerQueues = [];
-  const unclassifiedQueueSites = [];
+  const unclassifiedQueueSites = contexts.flatMap(collectEscapes);
   const registered = {};
   const intercepted = new Set();
 
@@ -472,6 +713,10 @@ function scanEvents(files, policy = {}) {
           const operation = callee.name.text;
           const records = recordsForOperation(call, context);
           const name = call.arguments[0] && staticString(call.arguments[0], context);
+          // In a file that can hold a queue, an add/process that resolves to no queue is never silently skipped.
+          if (!records.length && context.bullEvidence && !provablyNotQueue(callee.expression, context)) {
+            unclassifiedQueueSites.push({ code: 'UNCLASSIFIED_QUEUE_SITE', service, queue: null, operation: 'escape', ...at });
+          }
           for (const record of records) {
             const safeAdapter = !name && ((operation === 'process' && isConsumerAdapterEvent(call, context)) ||
               (operation === 'add' && isPublisherAdapterEvent(call, context)));
@@ -483,10 +728,8 @@ function scanEvents(files, policy = {}) {
                 const targets = fanoutTargets(call.arguments[1], name, context, record);
                 if (targets.length) {
                   record.dispatcher = true;
-                  for (const target of targets) {
-                    target.eventTransport = true;
-                    knownTransports.add(target.name);
-                  }
+                  // Only a resolved target name is transport evidence; an unresolved target stays unclassified.
+                  for (const target of targets) if (target.name) knownTransports.add(target.name);
                 } else subscribed.push({ service, name, transport: record.name, path: filePath, evidence: at });
               }
             }

@@ -648,14 +648,32 @@ describe('Sprint 150 document, schema, page and story extraction', () => {
       // Standard strings end at the quote after a backslash; only E'' strings honour backslash escapes.
       "SELECT 'C:\\'; CREATE SCHEMA after_backslash;",
       "SELECT E'it\\'s; CREATE SCHEMA e_escaped';",
+      // Quoted identifier text is a name, not SQL; a declaration may span lines; unquoted names fold to lower case.
+      'SELECT 1 AS "CREATE SCHEMA phantom";',
+      'CREATE SCHEMA',
+      '  split_name;',
+      'CREATE SCHEMA IF NOT EXISTS',
+      '  another;',
+      'CREATE TABLE',
+      '  another . items (id int);',
+      'CREATE SCHEMA Mixed_Case;',
     ].join('\n');
     put(root, 'infrastructure/postgres/migrations/001.sql', sql);
     const result = scanDocuments({ rootDir: root, files: [source('infrastructure/postgres/migrations/001.sql', sql)],
       registry: emptyRegistry, gotchas: { entries: [], errors: [] }, docRoutes: buildDocRoutes(root) });
-    expect(ids(result, 'Schema')).toEqual(['schema:after_backslash', 'schema:quoted--schema', 'schema:real']);
+    expect(ids(result, 'Schema')).toEqual([
+      'schema:after_backslash', 'schema:another', 'schema:mixed_case', 'schema:quoted--schema', 'schema:real', 'schema:split_name',
+    ]);
     expect(result.nodes.find((n: any) => n.id === 'schema:real').evidence).toEqual([
       { path: 'infrastructure/postgres/migrations/001.sql', line: 8 },
       { path: 'infrastructure/postgres/migrations/001.sql', line: 9 },
+    ]);
+    expect(result.nodes.find((n: any) => n.id === 'schema:split_name').evidence).toEqual([
+      { path: 'infrastructure/postgres/migrations/001.sql', line: 16 },
+    ]);
+    expect(result.nodes.find((n: any) => n.id === 'schema:another').evidence).toEqual([
+      { path: 'infrastructure/postgres/migrations/001.sql', line: 18 },
+      { path: 'infrastructure/postgres/migrations/001.sql', line: 20 },
     ]);
   });
 
@@ -805,15 +823,21 @@ describe('Sprint 150 document, schema, page and story extraction', () => {
     const bugs = [
       '## BUG-001 open', 'PR #123 discusses a possible fix; it is not fixed.', '',
       '## BUG-002 open', '**Fixed:** shipped in [PR #347](https://github.com/ravichavali/karmyq/pull/347).', '',
-      '## BUG-003 open', 'Fix: PR #348',
+      '## BUG-003 open', 'Fix: PR #348', '',
+      // Proposal and discussion labels are not declarations: BUGS.md writes landed fixes as Fix/Fixed + ':' or '('.
+      '## BUG-004 open', '**Fix options:** PR #123 proposes one approach; no fix has landed.', '',
+      '## BUG-005 open', 'Fix direction: PR #124 sketches it.', '',
+      '## BUG-006 open', 'Fix by adding an index (PR #125 tries it).', '',
+      '## BUG-007 fixed', '- **Fix (Sprint 146, bundled on PR #349).** Landed.', '',
+      '## BUG-008 fixed', 'Fixed by PR #350.',
     ].join('\n');
     put(root, 'docs/BUGS.md', bugs);
     const result = scanDocuments({ rootDir: root, files: [source('docs/BUGS.md', bugs)],
       registry: emptyRegistry, gotchas: { entries: [], errors: [] }, docRoutes: buildDocRoutes(root) });
     expect(result.edges.filter((e: any) => e.type === 'fixed-by').map((e: any) => [e.from, e.to])).toEqual([
-      ['bug:BUG-002', 'pr:347'], ['bug:BUG-003', 'pr:348'],
+      ['bug:BUG-002', 'pr:347'], ['bug:BUG-003', 'pr:348'], ['bug:BUG-007', 'pr:349'], ['bug:BUG-008', 'pr:350'],
     ]);
-    expect(ids(result, 'PR')).toEqual(['pr:347', 'pr:348']);
+    expect(ids(result, 'PR')).toEqual(['pr:347', 'pr:348', 'pr:349', 'pr:350']);
   });
 
   it('marks unresolved demo extraction and absent source families incomplete with named gaps', () => {

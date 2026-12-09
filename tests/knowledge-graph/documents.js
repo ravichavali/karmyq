@@ -62,91 +62,92 @@ function providesEvidence(source, serviceName, index) {
   return target ? at(source.fileName, source.getLineAndCharacterOfPosition(target.getStart(source)).line + 1) : null;
 }
 
-function maskSql(text) {
-  const output = text.split('');
-  let state = 'normal';
-  let blockDepth = 0;
-  let dollarTag = '';
-  let backslashEscapes = false;
-  const blank = index => {
-    if (text[index] !== '\n' && text[index] !== '\r') output[index] = ' ';
+const SQL_WORD = /[A-Za-z_][A-Za-z0-9_$]*/y;
+const SQL_DOLLAR = /\$(?:[A-Za-z_][A-Za-z0-9_]*)?\$/y;
+
+// PostgreSQL lexing under standard_conforming_strings: comments, string constants and dollar-quoted bodies are
+// skipped, and a double-quoted identifier is one name token whose text is never read as SQL. Tokens carry lines.
+function sqlTokens(text) {
+  const tokens = [];
+  let index = 0;
+  let line = 1;
+  const skipTo = end => {
+    for (; index < end; index += 1) if (text[index] === '\n') line += 1;
   };
-  for (let index = 0; index < text.length; index += 1) {
+  const quoteEnd = (start, quote, backslashEscapes) => {
+    let cursor = start + 1;
+    while (cursor < text.length) {
+      if (backslashEscapes && text[cursor] === '\\') cursor += 2;
+      else if (text[cursor] === quote && text[cursor + 1] === quote) cursor += 2;
+      else if (text[cursor] === quote) return cursor + 1;
+      else cursor += 1;
+    }
+    return text.length;
+  };
+  while (index < text.length) {
     const char = text[index];
-    const next = text[index + 1];
-    if (state === 'line-comment') {
-      if (char === '\n' || char === '\r') state = 'normal';
-      else blank(index);
-      continue;
-    }
-    if (state === 'block-comment') {
-      if (char === '/' && next === '*') {
-        blank(index);
-        blank(index + 1);
-        index += 1;
-        blockDepth += 1;
-      } else if (char === '*' && next === '/') {
-        blank(index);
-        blank(index + 1);
-        index += 1;
-        blockDepth -= 1;
-        if (blockDepth === 0) state = 'normal';
-      } else blank(index);
-      continue;
-    }
-    if (state === 'single-quote') {
-      blank(index);
-      if (char === "'" && next === "'") {
-        blank(index + 1);
-        index += 1;
-      } else if (char === "'") state = 'normal';
-      else if (backslashEscapes && char === '\\' && index + 1 < text.length) {
-        blank(index + 1);
-        index += 1;
+    let match = null;
+    SQL_WORD.lastIndex = index;
+    SQL_DOLLAR.lastIndex = index;
+    if (text.startsWith('--', index)) {
+      const end = text.indexOf('\n', index);
+      skipTo(end < 0 ? text.length : end);
+    } else if (text.startsWith('/*', index)) {
+      let depth = 0;
+      let cursor = index;
+      while (cursor < text.length) {
+        if (text.startsWith('/*', cursor)) {
+          depth += 1;
+          cursor += 2;
+        } else if (text.startsWith('*/', cursor)) {
+          depth -= 1;
+          cursor += 2;
+          if (depth === 0) break;
+        } else cursor += 1;
       }
-      continue;
-    }
-    if (state === 'dollar-quote') {
-      if (text.startsWith(dollarTag, index)) {
-        for (let offset = 0; offset < dollarTag.length; offset += 1) blank(index + offset);
-        index += dollarTag.length - 1;
-        state = 'normal';
-      } else blank(index);
-      continue;
-    }
-    if (state === 'double-quote') {
-      if (char === '"' && next === '"') index += 1;
-      else if (char === '"') state = 'normal';
-      continue;
-    }
-    if (char === '-' && next === '-') {
-      blank(index);
-      blank(index + 1);
-      index += 1;
-      state = 'line-comment';
-    } else if (char === '/' && next === '*') {
-      blank(index);
-      blank(index + 1);
-      index += 1;
-      blockDepth = 1;
-      state = 'block-comment';
+      skipTo(cursor);
     } else if (char === "'") {
-      blank(index);
-      // standard_conforming_strings: only an E'' string (E not ending an identifier) treats backslash as an escape.
-      backslashEscapes = /[Ee]/.test(text[index - 1] || '') && !/[A-Za-z0-9_$]/.test(text[index - 2] || '');
-      state = 'single-quote';
-    } else if (char === '"') state = 'double-quote';
-    else if (char === '$') {
-      const match = /^\$(?:[A-Za-z_][A-Za-z0-9_]*)?\$/.exec(text.slice(index));
-      if (match) {
-        dollarTag = match[0];
-        for (let offset = 0; offset < dollarTag.length; offset += 1) blank(index + offset);
-        index += dollarTag.length - 1;
-        state = 'dollar-quote';
+      skipTo(quoteEnd(index, "'", false));
+    } else if (char === '"') {
+      const end = quoteEnd(index, '"', false);
+      tokens.push({ kind: 'name', quoted: true, value: text.slice(index + 1, end - 1).replace(/""/g, '"'), line });
+      skipTo(end);
+    } else if (char === '$' && (match = SQL_DOLLAR.exec(text))) {
+      const end = text.indexOf(match[0], index + match[0].length);
+      skipTo(end < 0 ? text.length : end + match[0].length);
+    } else if ((match = SQL_WORD.exec(text))) {
+      // Only an E'' string treats backslash as an escape.
+      if (/^[Ee]$/.test(match[0]) && text[index + 1] === "'") skipTo(quoteEnd(index + 1, "'", true));
+      else {
+        tokens.push({ kind: 'name', quoted: false, value: match[0], line });
+        skipTo(index + match[0].length);
       }
+    } else {
+      if (!/\s/.test(char)) tokens.push({ kind: 'punct', value: char, line });
+      skipTo(index + 1);
     }
   }
-  return output.join('');
+  return tokens;
+}
+
+// CREATE SCHEMA [IF NOT EXISTS] name, and the schema in CREATE TABLE [IF NOT EXISTS] schema.table, across lines.
+// Unquoted names fold to lower case as PostgreSQL does; the evidence line is the declared name's.
+function sqlSchemaDeclarations(text) {
+  const tokens = sqlTokens(text);
+  const word = (token, value) => Boolean(token && token.kind === 'name' && !token.quoted && token.value.toUpperCase() === value);
+  const schemaName = token => token && token.kind === 'name' && (token.quoted || !['IF', 'AUTHORIZATION'].includes(token.value.toUpperCase()))
+    ? { name: token.quoted ? token.value : token.value.toLowerCase(), line: token.line } : null;
+  const found = [];
+  for (let index = 0; index < tokens.length; index += 1) {
+    const table = word(tokens[index + 1], 'TABLE');
+    if (!word(tokens[index], 'CREATE') || !(table || word(tokens[index + 1], 'SCHEMA'))) continue;
+    let cursor = index + 2;
+    if (word(tokens[cursor], 'IF') && word(tokens[cursor + 1], 'NOT') && word(tokens[cursor + 2], 'EXISTS')) cursor += 3;
+    const declared = schemaName(tokens[cursor]);
+    const qualified = Boolean(tokens[cursor + 1] && tokens[cursor + 1].kind === 'punct' && tokens[cursor + 1].value === '.');
+    if (declared && (!table || qualified)) found.push(declared);
+  }
+  return found;
 }
 
 function inputError(code, filePath, line = 1) {
@@ -462,14 +463,7 @@ function scanDocuments({ rootDir, files, registry, gotchas, docRoutes }) {
   };
   for (const file of fileMap.values()) {
     if (!/^infrastructure\/postgres\/.+\.sql$/s.test(file.path)) continue;
-    sourceLines(maskSql(file.text)).forEach((line, index) => {
-      for (const match of line.matchAll(/\bCREATE\s+SCHEMA\s+(?:IF\s+NOT\s+EXISTS\s+)?(?:"([^"]+)"|([A-Za-z_][\w$]*))/gi)) {
-        addSchemaEvidence(match[1] || match[2], at(file.path, index + 1));
-      }
-      for (const match of line.matchAll(/\bCREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?(?:"([^"]+)"|([A-Za-z_][\w$]*))\s*\./gi)) {
-        addSchemaEvidence(match[1] || match[2], at(file.path, index + 1));
-      }
-    });
+    for (const declared of sqlSchemaDeclarations(file.text)) addSchemaEvidence(declared.name, at(file.path, declared.line));
   }
   for (const [name, config] of Object.entries(registry.services)) {
     if (config.database_schemas !== undefined && (!Array.isArray(config.database_schemas) ||
@@ -514,7 +508,9 @@ function scanDocuments({ rootDir, files, registry, gotchas, docRoutes }) {
       const candidates = [{ text: heading.line, line: heading.index + 1 },
         ...body.map((text, index) => ({ text, line: heading.index + index + 2 }))];
       for (const candidate of candidates) {
-        if (!/^\s*(?:[-*]\s+)?(?:\*\*fix(?:ed)?\b|fix(?:ed)?\s*(?::|\bby\b))/i.test(candidate.text)) continue;
+        // BUGS.md declares a landed fix as `**Fixed:`, `**Fixed (Sprint …`, `**Fix (…` or `Fixed by`; proposal labels such
+        // as `Fix options`, `Fix direction` or an imperative `Fix by …` are discussion, not evidence.
+        if (!/^\s*(?:[-*]\s+)?(?:\*\*)?(?:fix(?:ed)?(?=\s*(?::|\(|\*\*))|fixed\s+by\b)/i.test(candidate.text)) continue;
         for (const pr of candidate.text.matchAll(/(?:\/pull\/|\bPR\s*#)(\d+)\b/gi)) {
           const item = at(bugFile.path, candidate.line);
           addNode(`pr:${pr[1]}`, 'PR', `PR #${pr[1]}`, { number: Number(pr[1]) }, item);

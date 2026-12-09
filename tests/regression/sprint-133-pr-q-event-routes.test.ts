@@ -9,7 +9,7 @@ import type { EventConsumer } from '@karmyq/shared';
 import { read, ROOT } from './helpers/workspaces';
 
 const { scanEvents } = require('../knowledge-graph/events');
-const { listSources, readSource } = require('../knowledge-graph/io');
+const { isEventSource, listSources, readSource } = require('../knowledge-graph/io');
 const { parseOntology } = require('../knowledge-graph/build');
 
 type SourceFile = { path: string; text: string };
@@ -17,10 +17,10 @@ type SourceFile = { path: string; text: string };
 // dedicated ones). Its callers' literal names are scanned, so a dynamic name is allowed there and nowhere else.
 const PUBLISHER_MODULE = /^services\/[^/]+\/src\/events\/publisher\.ts$/;
 
+// The graph's own predicate, so this gate scans exactly the sources the graph does (including newline paths).
+const eventSourcePaths = (paths: string[]): string[] => paths.filter((p: string) => isEventSource(p));
 const loadServiceSources = (): SourceFile[] =>
-  listSources(ROOT)
-    .filter((p: string) => /^services\/[^/]+\/src\/.+\.[jt]s$/.test(p) || /^packages\/shared\/events\/.+\.[jt]s$/.test(p))
-    .map((path: string) => ({ path, text: readSource(ROOT, path) }));
+  eventSourcePaths(listSources(ROOT)).map((path: string) => ({ path, text: readSource(ROOT, path) }));
 const ontology = parseOntology(read('docs/ontology.yaml'));
 const hasOwn = (o: object, key: string) => Object.prototype.hasOwnProperty.call(o, key); // 'constructor' in {} is true
 // The events routed to a service; [] for a service that is not an EVENT_CONSUMERS entry.
@@ -224,6 +224,63 @@ describe('Sprint 133 PR Q: event routing gate (ADR-101)', () => {
         expect(violations(withFile({ path: 'services/notification-service/src/review-probe.ts', text }), registry).join('\n'))
           .toContain(`UNCLASSIFIED_QUEUE_SITE ${operation} in services/notification-service/src/review-probe.ts`);
       }
+    });
+    it('flags every queue reference the scanner cannot follow, instead of losing its operations', () => {
+      const queue = "import Queue from 'bull';\nconst q = new Queue('karmyq-completion-notification', REDIS);\n";
+      const cases: Array<[string, string, number]> = [
+        ['alias', `${queue}const alias = q;\nalias.process(eventName, handler);`, 3],
+        ['argument', `${queue}register(q);`, 3],
+        ['object property', `${queue}export const queues = { q };`, 3],
+        ['exported binding', "import Queue from 'bull';\nexport const q = new Queue('karmyq-completion-notification', REDIS);", 2],
+        ['exported getter', `${queue}export function getQueue() { return q; }`, 3],
+        ['stored getter result', `${queue}function getQueue() { return q; }\nconst held = getQueue();\nheld.process(eventName, handler);`, 4],
+        ['array iteration helper', "import Queue from 'bull';\nconst NAMES = ['notification'];\nconst all = NAMES.map(name => new Queue(`karmyq-completion-${name}`, REDIS));\nall.forEach(item => item.process(eventName, handler));", 4],
+        ['imported factory result', "import { startConsumerQueue } from '@karmyq/shared';\nstartConsumerQueue('notification', handlers, REDIS).process(eventName, handler);", 2],
+      ];
+      for (const [label, text, line] of cases) {
+        expect([label, violations(withFile({ path: 'services/notification-service/src/escape-probe.ts', text }), registry)])
+          .toEqual([label, expect.arrayContaining([`UNCLASSIFIED_QUEUE_SITE escape in services/notification-service/src/escape-probe.ts:${line}`])]);
+      }
+    });
+    it('attributes operations through a for-of over queues instead of treating the loop as an escape', () => {
+      const text = "import Queue from 'bull';\nconst q = new Queue('karmyq-completion-notification', REDIS);\nfor (const each of [q]) each.process(eventName, handler);";
+      const found = violations(withFile({ path: 'services/notification-service/src/loop-probe.ts', text }), registry)
+        .filter(v => v.includes('loop-probe.ts'));
+      expect(found).toEqual(['UNCLASSIFIED_QUEUE_SITE process in services/notification-service/src/loop-probe.ts:3']);
+    });
+    it('never trusts an unresolved dispatcher fanout target as a transport', () => {
+      const text = [
+        "import Queue from 'bull';",
+        "const dispatch = new Queue('karmyq-completion-dispatch', REDIS);",
+        'const target = new Queue(queueName, REDIS);',
+        "dispatch.process('match_completed', job => target.add('match_completed', job.data));",
+      ].join('\n');
+      expect(violations(withFile({ path: 'services/request-service/src/fanout-probe.ts', text }), registry)).toEqual(expect.arrayContaining([
+        'UNCLASSIFIED_QUEUE_SITE constructor in services/request-service/src/fanout-probe.ts:3',
+        'UNCLASSIFIED_QUEUE_SITE add in services/request-service/src/fanout-probe.ts:4',
+      ]));
+    });
+    it('selects newline-named service sources through the shared predicate', () => {
+      const path = 'services/notification-service/src/a\nfile.ts';
+      expect(eventSourcePaths([path, 'services/notification-service/src/a.test.ts', 'docs/BUGS.md'])).toEqual([path]);
+      const text = "import Queue from 'bull';\nconst q = new Queue('karmyq-completion-notification', REDIS);\nq.process(eventName, handler);";
+      expect(violations(withFile({ path, text }), registry)).toContain(`UNCLASSIFIED_QUEUE_SITE process in ${path}:3`);
+    });
+    it('does not mistake a local Set, Map or array for a queue in a file that imports Bull', () => {
+      const text = [
+        "import Queue from 'bull';",
+        'const seen = new Set<string>();',
+        'seen.add(eventName);',
+        'const pending: string[] = [];',
+        'pending.push(eventName);',
+        'const byName = new Map();',
+        'byName.set(eventName, 1);',
+      ].join('\n');
+      expect(violations(withFile({ path: 'services/notification-service/src/set-probe.ts', text }), registry)
+        .filter(v => v.includes('set-probe.ts'))).toEqual([]);
+      const shadowed = "import Queue from 'bull';\nconst seen = new Set<string>();\nfunction f(seen: any) { seen.add(eventName); }";
+      expect(violations(withFile({ path: 'services/notification-service/src/set-probe.ts', text: shadowed }), registry))
+        .toContain('UNCLASSIFIED_QUEUE_SITE escape in services/notification-service/src/set-probe.ts:3');
     });
     it('flags a second-service producer on a declared internal queue', () => {
       const text = "import Queue from 'bull';\nconst q = new Queue('karmyq-community-evolution', REDIS);\nq.add({ communityId });";

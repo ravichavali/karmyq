@@ -105,3 +105,8 @@ Every event is routed in one of three ways:
 **Never attach two services' workers to one Bull queue.** Bull fails a job whose name the taking
 worker never registered (BUG-060). `tests/regression/sprint-133-pr-q-event-routes.test.ts` gates
 this and holds the `services/registry.json` events to the source.
+
+The gate also fails any Bull queue its scanner cannot follow (`UNCLASSIFIED_QUEUE_SITE … escape`). Keep a
+queue in a non-exported local and call `.add`/`.process` on it directly. Aliasing it, passing it as an
+argument, exporting it or storing it in an object hides its operations; use `startConsumerQueue` or
+`publishEvent` instead.
