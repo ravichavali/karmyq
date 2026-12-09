@@ -202,6 +202,17 @@ describe('Sprint 133 PR Q: event routing gate (ADR-101)', () => {
         'UNCLASSIFIED_QUEUE_SITE process in services/reputation-service/src/unreviewed.ts:3',
       ]));
     });
+    it('flags a dynamic handler name even on a resolved routed queue', () => {
+      const text = "import Queue from 'bull';\nimport { consumerQueueName } from '@karmyq/shared';\nconst q = new Queue(consumerQueueName('notification'), REDIS);\nq.process(eventName, handler);";
+      expect(violations(withFile({ path: 'services/notification-service/src/unresolved-handler.ts', text }), registry))
+        .toContain('UNCLASSIFIED_QUEUE_SITE process in services/notification-service/src/unresolved-handler.ts:4');
+    });
+    it('does not exempt unrelated dynamic handlers in the shared consumer adapter', () => {
+      const path = 'packages/shared/events/consumer.ts';
+      const planted = live.map(f => f.path === path ? { ...f, text: `${f.text}const other = new Queue(consumerQueueName('notification'), redisUrl);\nother.process(unvalidatedName, handler);` } : f);
+      expect(violations(planted, registry).join('\n'))
+        .toContain('UNCLASSIFIED_QUEUE_SITE process in packages/shared/events/consumer.ts:31');
+    });
     it('flags a second-service producer on a declared internal queue', () => {
       const text = "import Queue from 'bull';\nconst q = new Queue('karmyq-community-evolution', REDIS);\nq.add({ communityId });";
       expect(violations(withFile({ path: 'services/auth-service/src/evolution.ts', text }), registry).join('\n'))

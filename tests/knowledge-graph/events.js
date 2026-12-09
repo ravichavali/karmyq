@@ -4,6 +4,7 @@ const path = require('path');
 const ts = require('typescript');
 
 const INTERCEPTOR = 'services/request-service/src/events/publisher.ts';
+const CONSUMER_ADAPTER = 'packages/shared/events/consumer.ts';
 const serviceOf = filePath => filePath.split('/')[1];
 const hasOwn = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
 
@@ -96,6 +97,7 @@ function prepareContext(file, filePaths, exportedConstants) {
     publishBindings: new Set(),
     sharedPublisherBindings: new Set(),
     sharedConsumerBindings: new Set(),
+    eventsForBindings: new Set(),
     publisherReceivers: new Set(),
     registerBindings: new Set(),
     constants: new Map(),
@@ -123,6 +125,9 @@ function prepareContext(file, filePaths, exportedConstants) {
           if ((imported === 'consumerQueueName' && (specifier === '@karmyq/shared' || /(?:^|\/)routes$/.test(specifier))) ||
             (imported === 'startConsumerQueue' && specifier === '@karmyq/shared')) {
             context.sharedConsumerBindings.add(local);
+          }
+          if (imported === 'eventsFor' && (specifier === '@karmyq/shared' || /(?:^|\/)routes$/.test(specifier))) {
+            context.eventsForBindings.add(local);
           }
           if (/^[A-Z][A-Z0-9_]*$/.test(imported)) {
             const resolved = resolveModule(file.path, specifier, filePaths);
@@ -210,6 +215,25 @@ function isRoutedExpression(expression, context, seen = new Set()) {
   if (ts.isIdentifier(initial) && context.constantExpressions.has(initial.text) && !seen.has(initial.text)) {
     seen.add(initial.text);
     return isRoutedExpression(context.constantExpressions.get(initial.text), context, seen);
+  }
+  return false;
+}
+
+function isConsumerAdapterEvent(call, context) {
+  if (context.file.path !== CONSUMER_ADAPTER || !call.arguments[0]) return false;
+  const event = unwrap(call.arguments[0]);
+  if (!ts.isIdentifier(event)) return false;
+  let current = call.parent;
+  while (current && !ts.isFunctionLike(current)) {
+    if (ts.isForOfStatement(current) && ts.isVariableDeclarationList(current.initializer) &&
+      current.initializer.declarations.length === 1 && ts.isIdentifier(current.initializer.declarations[0].name) &&
+      current.initializer.declarations[0].name.text === event.text && ts.isIdentifier(current.expression)) {
+      const expression = context.constantExpressions.get(current.expression.text);
+      const initial = expression && unwrap(expression);
+      return Boolean(initial && ts.isCallExpression(initial) && ts.isIdentifier(initial.expression) &&
+        context.eventsForBindings.has(initial.expression.text));
+    }
+    current = current.parent;
   }
   return false;
 }
@@ -362,6 +386,7 @@ function scanEvents(files, policy = {}) {
   const dynamic = [];
   const queueNameLiterals = [];
   const foreignConsumerQueues = [];
+  const unclassifiedQueueSites = [];
   const registered = {};
   const intercepted = new Set();
 
@@ -416,6 +441,11 @@ function scanEvents(files, policy = {}) {
               }
             } else if (operation === 'process' && record.dynamicRouted) {
               record.eventTransport = true;
+              if (!isConsumerAdapterEvent(call, context)) {
+                unclassifiedQueueSites.push({
+                  code: 'UNCLASSIFIED_QUEUE_SITE', service, queue: record.name, operation, ...at,
+                });
+              }
             }
           }
         }
@@ -432,7 +462,6 @@ function scanEvents(files, policy = {}) {
   const records = contexts.flatMap(context => context.records);
   const internalQueues = [];
   const internalQueueViolations = [];
-  const unclassifiedQueueSites = [];
   const declarations = new Set();
   for (const declaration of internalWorkQueues) {
     declarations.add(`${declaration.service}\0${declaration.name}`);
