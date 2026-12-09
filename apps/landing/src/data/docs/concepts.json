@@ -839,6 +839,14 @@
       "status": "implemented",
       "description": "From now on, every decision record we write opens with a short section in plain words. It says what we decided, why it matters to people, what it means for you, and whether the decision still holds…",
       "filename": "ADR-107-plain-language-decision-records.md"
+    },
+    {
+      "slug": "adr-108-repository-knowledge-graph",
+      "number": "108",
+      "title": "ADR-108: Repository Knowledge Graph",
+      "status": "accepted",
+      "description": "We decided to build a map of facts already written in the repository. It connects services, events, decisions, known problems, lessons, public pages and demonstration stories. Every connection…",
+      "filename": "ADR-108-repository-knowledge-graph.md"
     }
   ]
 }

@@ -149,14 +149,14 @@ Karmyq is a **multi-tenant SaaS mutual aid platform** where community members he
 - Calculate trust scores (0-100)
 - Award badges and bonuses
 - **Consumes**: `match_completed` (to award karma)
-- **Publishes**: `karma_awarded`
+- **Does not publish**: the dormant `karma_awarded` event route was retired in Sprint 150; no publisher is added
 
 #### Notification Service (3005)
 - Store notifications in database
 - Real-time delivery via Server-Sent Events (SSE)
 - User notification preferences
 - Mark read/unread
-- **Consumes**: All events (creates notifications)
+- **Consumes**: routed events with notification handlers, plus dedicated completion and directed-request jobs
 - **SSE is authenticated** via a short-lived JWT passed as a query param (EventSource can't set headers); nginx scrubs the token from access logs (Sprint 83). Token TTL 1h. SSE auth tests are in the regression tier.
 
 #### Messaging Service (3006)
@@ -328,22 +328,16 @@ counter retry effects remain documented in ADR-099.
 }
 ```
 
-#### 2. karma_awarded
-**Published by**: reputation-service
-**Consumed by**: notification-service
+#### 2. Completion delivery after karma_awarded retirement
+**Published by**: request-service's completion dispatcher
+**Consumed by**: reputation-service, notification-service and social-graph-service on their dedicated completion queues
 
-```typescript
-{
-  type: 'karma_awarded',
-  payload: {
-    user_id: 'uuid',
-    community_id: 'uuid',
-    points: 25,
-    reason: 'helped_with_request',
-    details: { ... }
-  }
-}
-```
+`match_completed` is the completion transport. Reputation awards karma while handling it; it does not publish
+`karma_awarded`. Notification's old routed `karma_awarded` handler and shared route were retired in Sprint 150
+because no publisher existed. Notification templates and type support with that name remain available outside
+this retired transport. The separate `directed_request_created` queue still resolves a delayed job's live audience.
+
+See [ADR-101](adr/ADR-101-per-consumer-event-queues.md) for per-consumer queues and the retirement amendment.
 
 #### 3. request_created
 **Published by**: request-service

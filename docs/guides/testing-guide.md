@@ -2,7 +2,8 @@
 
 **Audience:** developers working in this repo.
 **Related:** [ADR-029: TDD Test Framework](../adr/ADR-029-tdd-test-framework.md),
-[ADR-088: Test-Tier Truthfulness](../adr/ADR-088-test-tier-truthfulness.md).
+[ADR-088: Test-Tier Truthfulness](../adr/ADR-088-test-tier-truthfulness.md),
+[ADR-108: Repository Knowledge Graph](../adr/ADR-108-repository-knowledge-graph.md).
 
 ---
 
@@ -59,6 +60,49 @@ moved to `tests/regression/`.
   Expect a nonzero status while WIP suites are red; that's a warning, not a blocked push.
 - **`npm run feedback:check` — NEVER blocks.** It's an advisory to-do list for the diff (see
   CLAUDE.md's Pre-Merge Checklist), not a test run.
+- **`npm run kg -- check` — semantic drift warns; operational failure blocks.** It runs in final pre-commit
+  verification and backend CI before `npm test`. Its regression tests block if the implementation or wiring breaks.
+
+## Repository knowledge graph checks
+
+The graph is a static, local inventory of facts already declared in the repository. It is not a product
+relationship graph or a live deployment report. Every node and relationship has file-and-line evidence.
+
+```bash
+# Write only the ignored docs/generated/knowledge-graph/graph.json artifact.
+npm run kg -- build
+
+# Compute and print the same graph and warnings without writing the artifact.
+npm run kg -- check
+```
+
+Both commands print per-family record/file counts and completeness. New source inputs must be staged before a
+real-repository check because indexed Git files are authoritative. A fixture or an old branch can therefore
+have different coverage from an untracked working-tree file.
+
+`check` has three distinct outcomes:
+
+| Exit | Meaning | What to do |
+|---|---|---|
+| 0 | Extraction succeeded. There may be semantic warnings and incomplete families. | Read each warning and coverage line; do not equate exit 0 with no drift. |
+| 1 | A required source could not be read or parsed, Git enumeration failed, or a path was unsafe. | Fix the operational problem. No success summary or graph artifact is produced. |
+| 2 | The command or arguments are unsupported. | Use exactly `build` or `check`; there is no `impact` command in Sprint A. |
+
+For example, `WARNING SERVICE_DEPENDENCY_UNKNOWN example-service declares invalid service dependency
+missing-service` means the registry contains a dependency name with no matching service entry. The warning
+leaves the unresolved declaration visible; it does not create a fake service or a relationship. Similarly,
+`ADR_STATUS_INDEX_MISMATCH` reports a header/index difference without choosing which historical claim is true.
+
+The final pre-commit script invokes `node scripts/kg-build.js check` once after rejecting an unclean tree and
+before its mandatory `npm test`. Backend CI invokes the same command after `npm ci`. In GitHub Actions it also
+emits escaped warning annotations. Semantic warnings still exit 0; neither path uses `continue-on-error` or a
+shell error-suppression fallback. The Sprint 133 event-route test remains the separate **blocking**
+registry-event comparison, using the same scanner as graph extraction.
+
+Limitations matter: source is parsed, never executed; dynamic event names can remain unresolved; missing or
+stale generated public JSON warns; a bare endpoint method stays unknown; and missing families are incomplete,
+not clean. Impact queries, inferred public/demo semantics, live demo verification and blanket blocking drift
+checks belong to later B/C work, not this command.
 
 ## Scoping with `--testPathPatterns`: use `(unit|regression)/`, not a positional argument
 

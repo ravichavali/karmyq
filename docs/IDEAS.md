@@ -1720,3 +1720,33 @@ this file, checked 2026-12-08. Design approval is separate from this sequence/nu
 operations, dependency work, live RLS or role changes are authorized.
 
 ---
+
+## [2026-12-09] architecture — Knowledge graph A input dispositions on the review branch
+
+The approved Sprint 150 [design spec](superpowers/specs/2026-12-08-sprint-150-knowledge-graph-a-design.md)
+contains the authoritative disposition table. This entry records what its execution branch does with the
+2026-12-04 and 2026-12-08 inputs above. It does not rewrite those historical findings or authorize unrelated
+ADR amendments. Independent Codex review, PR creation and deployment remain pending.
+
+- **Header/index discrepancies and duplicated ADR selectors:** one shared selector now serves the generator,
+  graph and tests. ADR-007, 016, 019, 029 and 042 index entries mirror their canonical headers, with phase
+  qualifiers preserved. ADR-032 remains unchanged and produces a visible advisory mismatch. Disk-only and
+  index-only ADRs produce separate warnings.
+- **Missing Related documents, ADR-026, labels and moved targets:** explicit Related references are checked
+  against indexed ADR identities and local fragments. ADR-026 remains a real unresolved warning. The existing
+  whole-document link gate still owns ordinary Markdown links; unrelated history is not silently corrected.
+- **Deployment claims, stale Accepted/Proposed statuses and deployment-pending prose:** raw status and phase
+  text remain evidence, not proof of deployment. No status is promoted from Git ancestry, generated output or
+  prose. Evidence-backed amendments remain separately scoped maintainer work.
+- **Numerical, schema and JWT samples, governance/privacy/default contradictions, ADR-106 numbering, stale
+  templates and source pointers:** deferred. Static extraction does not settle factual or policy disputes.
+  No live database, RLS, role or demo operation is part of this work.
+- **Common public status meanings, glossary/hover definitions, ADR tags and semantic public links:** deferred
+  to Knowledge graph B. A only publishes the evidence model and page-to-own-source links.
+- **ADR-066 link:** the earlier Sprint 149 fix remains intact. Sprint A does not claim a second fix.
+- **Three registry defects:** the unpublished `karma_awarded` consumer route/handler is retired without
+  removing independent template/type support; `match_accepted` remains intentionally unconsumed; simulation
+  names its six observed service dependencies and PostgreSQL instead of a service wildcard.
+- **Graph scope delivered for review:** deterministic local `build` and non-writing `check`, evidence-backed
+  relationships, coverage reporting, escaped CI annotations and advisory drift in final pre-commit/CI.
+  Operational failures remain blocking. Impact queries and inferred semantic links are explicitly not in A.

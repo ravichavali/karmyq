@@ -862,6 +862,7 @@ const ADR_GROUPS: Array<{ label: string; slugs: string[] }> = [
   {
     label: '— Infrastructure —',
     slugs: [
+      'adr-108-repository-knowledge-graph',
       'adr-104-agent-process-economy',
       'adr-097-ecosystem-knowledge-registry',
       'adr-094-generalized-exemption-registries',

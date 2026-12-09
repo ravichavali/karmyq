@@ -592,6 +592,10 @@
           "divider": true
         },
         {
+          "label": "Repository Knowledge Graph",
+          "href": "/docs/concepts/adr-108-repository-knowledge-graph"
+        },
+        {
           "label": "Agent Process Economy — Mechanical Checks Are Scripts, Judgment Runs Once per PR",
           "href": "/docs/concepts/adr-104-agent-process-economy"
         },
