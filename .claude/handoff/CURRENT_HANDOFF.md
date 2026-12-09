@@ -1,11 +1,12 @@
-# Sprint 150 — Knowledge graph Sprint A: clean pre-PR checkpoint, Codex review next
+# Sprint 150 — Knowledge graph Sprint A: review round 1 fixed, Codex re-review next
 
 **Date**: 2026-12-09
-**Current state**: Kimi completed implementation and the Task 11 author self-audit through `2cc5041a`. Four focused
-suites passed 102 tests with `--no-cache`; affected type/syntax checks passed; and the final clean-HEAD
-`bash scripts/pre-commit-check.sh` retry exited 0 after restoration of generated `build.json` noise. The final
-record-only handoff HEAD is verified by a post-commit `npm test`, with its SHA/result in the execution ledger named
-below. No push or PR creation; Codex's simplify/code/security/process review gates remain pending and are the next action.
+**Current state**: Codex's read-only review of `baff47b5` returned **ten findings** (F1 P1, F2–F10 P2). Kimi drafted
+fixes for all ten but stopped without committing, testing or recording them. At the maintainer's request Claude
+took over as editor: verified each draft against its finding, proved all 11 new or changed tests red on the reviewed
+code, fixed three residual gaps of the same classes, and committed **`e8ca66a6`**. Its staged tree passed
+`bash scripts/pre-commit-check.sh` (exit 0). Dispositions are in *Review round 1* below. No push or PR. Next action is
+**Codex re-review** of `baff47b5..e8ca66a6` and the four judgment gates on the full branch diff.
 
 **Previous sprint**: Sprint 149 is complete. PR A shipped as v11.122.0 (#347, `f32086f3`) and PR B as v11.123.0
 (#349, `ec1942b8`). Claude declared it complete as orchestrator on 2026-12-08. Prior deployment evidence is in:
@@ -23,9 +24,9 @@ below. No push or PR creation; Codex's simplify/code/security/process review gat
 | Field | Value |
 |---|---|
 | **Branch** | `agent/codex/sprint-150-knowledge-graph-a`, local only; cut from local records tip `f38ff283` |
-| **Base** | `origin/master` at `ec1942b8`, fetched 2026-12-08; master had not moved, so no merge was needed |
+| **Base** | Merge base `ec1942b8`. `origin/master` moved on 2026-12-09 to `6813b67e` (#348 merged, `docs/IDEAS.md` only); `git merge-tree` confirms an IDEAS-only conflict, resolved by a merge commit at PR time, never a rebase |
 | **Carried records** | `b40c8f3e` and `f38ff283` from `agent/codex/sprint-149-deploy-records`; bundle with next product PR |
-| **Active editor** | None at transfer. Codex is read-only reviewer; Kimi resumes only for verified review findings. One editor at a time |
+| **Active editor** | None at transfer. Claude edited round-1 fixes (maintainer request, 2026-12-09) in place of Kimi; Codex is read-only reviewer. One editor at a time |
 | **Reviewer role** | Codex; compare implementation against both approved spec and plan, with adversarial fixtures |
 | **Owned paths** | Planning now: spec, plan, this handoff. Execution: exact File Map in plan, one editor at a time |
 | **Shared resources needed** | ADR-108 allocated under maintainer's explicit next-available authorization; collision recheck before creation. Dependency work excluded. Release version/merge slot deferred to later authorized shipping |
@@ -38,7 +39,7 @@ and provide a verifiable foundation for knowledge graph B/C.
 - [Design spec](../../docs/superpowers/specs/2026-12-08-sprint-150-knowledge-graph-a-design.md)
 - [Implementation plan](../../docs/superpowers/plans/2026-12-08-sprint-150-knowledge-graph-a.md)
 - [Planning adversarial review and dispositions](../../docs/superpowers/plans/2026-12-08-sprint-150-planning-review.md)
-- PR: none for Sprint 150. Only #348 was open at the 2026-12-08 live PR reconciliation.
+- PR: none for Sprint 150. `gh pr list` returned no open PRs on 2026-12-09; #348 has merged.
 - Arc: A taxonomy/build/checks → B queries/public semantic links → C demo links/generated sections/metrics.
   Maintainer confirmed the later extension: site review/shared tokens → site redesign → community skins → belonging
   redesign. Keep site review/redesign separate; their possible combination was not approved.
@@ -48,16 +49,18 @@ and provide a verifiable foundation for knowledge graph B/C.
 1. Read this handoff and [claude.md](../../claude.md). First check `git status -sb`; then reconcile `git fetch origin`,
    `gh pr list`, `git log --oneline origin/master -3`. Reuse `agent/codex/sprint-150-knowledge-graph-a`; do not create
    a second branch or lose the carried records.
-2. **Next action is Codex read-only adversarial review.** Review the current clean HEAD against the approved spec/plan
-   and the full `origin/master...HEAD` diff, including carried records. Do not edit product files or open a PR.
-3. Manually perform the simplify, code and security rubrics in plan Task 11, then read `.claude/agents/process-reviewer.md`
-   and perform its five checks/four-row output once. Reproduce dangerous inputs and Review Focus failures as needed.
-   Kimi's self-audit and test passes do not certify these gates.
-4. Focused and clean-HEAD pre-commit evidence names `2cc5041a`; the final record-only HEAD's post-commit `npm test`
-   result is in `.superpowers/sdd/2026-12-08-sprint-150-knowledge-graph-a/progress.md`. Check current `git rev-parse HEAD`
-   and clean status rather than assuming a SHA from this document.
-5. Report findings with acceptance ID, evidence, reproducer and expectation. Return real findings to Kimi for fixes and
-   affected reruns. Do not run `gh pr create`, merge or deploy until every review gap is resolved and later authorized.
+2. **Next action is Codex read-only re-review (round 2).** Re-run each round-1 reproducer against `e8ca66a6`, check
+   the dispositions table below, and review `baff47b5..e8ca66a6` plus the full `origin/master...HEAD` diff. Do not
+   edit product files or open a PR.
+3. Manually perform the simplify, code and security rubrics in plan Task 11 again on the changed code, then read
+   `.claude/agents/process-reviewer.md` and perform its five checks/four-row output once. Author test passes do not
+   certify these gates.
+4. Fix evidence names `e8ca66a6` (tested tree `c0058765` = committed tree). The record-only handoff HEAD after it is
+   verified by a post-commit `npm test` recorded in `.superpowers/sdd/2026-12-08-sprint-150-knowledge-graph-a/progress.md`.
+   Check current `git rev-parse HEAD` and clean status rather than assuming a SHA from this document.
+5. Report findings with acceptance ID, evidence, reproducer and expectation. The maintainer routes fixes to an editor.
+   Do not run `gh pr create`, merge or deploy until every review gap is resolved and later authorized; before the PR,
+   merge `origin/master` (IDEAS conflict) with a merge commit.
 
 ## Blockers and decisions
 
@@ -126,13 +129,37 @@ and provide a verifiable foundation for knowledge graph B/C.
 | Product Task 10 | Done | `fb24c38e`; complete temporary-repository advisory/fatal/restored sequence, 100 focused root tests and real graph build |
 | Product Task 11 | Author self-audit done; Codex gates pending | `2cc5041a`; two dynamic-handler gaps fixed; four direct suites, 102 tests with `--no-cache`; no Codex judgment claimed |
 | Product Task 12 | Kimi verification/handoff done | Type/syntax checks and clean-HEAD pre-commit passed at `2cc5041a`; final post-commit `npm test` evidence is in the execution ledger; local PR draft below |
-| Codex judgment reviews | **Next; all pending** | Codex owns simplify/code/security/process, including the explicit process-reviewer rubric; author test passes do not certify them |
+| Codex review round 1 | Done; **FAIL, 10 findings** | Read-only review of `baff47b5` (2026-12-09): simplify/code/security complete; process-reviewer 1 PASS / 3 FAIL; A2/A3/A4/A6 needed fixes, A8 unsatisfied |
+| Round 1 fixes | Done | `e8ca66a6`; Kimi's drafts verified + three residual gaps closed by Claude; 11 tests red on reviewed code; dispositions below |
+| Codex re-review (round 2) | **Next** | Codex owns simplify/code/security/process on the changed code; author test passes do not certify them |
 | PR/ship | Not started, outside execution boundary | No Sprint 150 PR; no push, merge or deploy |
+
+## Review round 1 dispositions
+
+All ten findings were **CONFIRMED**: each new test fails on the reviewed `baff47b5` production code and passes at
+`e8ca66a6`. *Residual* marks a same-class gap Claude found after Kimi's draft.
+
+| # | Finding (acceptance) | Fix | Symptom proof |
+|---|---|---|---|
+| F1 | Unclassified Bull sites escape S133 (A3/A4, N1) | `events.js`: transport identity only from `routes.ts` + finite dispatcher fanout; every operation classified independently. Dynamic add/process on a transport is allowed only in the shared consumer/publisher adapters (`publishEvent`, guarded by `hasOwn(EVENT_ROUTES, …)`) | S133 case flags all four reproducers; live S133 still passes. Overlap fixture moved to a routed queue, and a new assertion keeps the old unrouted case blocked (3 sites + census violation) |
+| F2 | Newline paths disappear (A2) | `s` flag on path predicates; test asserts explicit identities. *Residual:* `build.js` had a copied event-file filter without the flag, so both now share `isEventSource` from `io.js` | Inventory and event-source selection both keep `services/example/src/a\nfile.ts` |
+| F3 | Provenance misses the declaration (A3) | Gotcha scope/see_also cite their array values. *Residual:* endpoints still used first-text-match, so they now cite `apis.provides[i]` from the parsed registry | Live audit: endpoint mismatches 22 → 0 of 206 (trust-evolution GET → `registry.json:800`); 0 of 56 gotcha edges cite line 1; GRAPH_ID_CONFLICT now names both 427 and 462; dependencies 0/16, schemas 0/11 already exact |
+| F4 | SQL comments/strings mint schemas (A2/A3) | `maskSql` blanks comments, quoted literals and dollar bodies. *Residual:* backslash escapes only in `E''` strings (standard_conforming_strings) | `schema:if` gone; live schemas 15; fixture covers both backslash cases |
+| F5 | Missing families report complete (A2/A3) | `DEMO_STORY_UNRESOLVED`, `BUG_/SCHEMA_/DEMO_SOURCE_MISSING`; those families `complete:false` | Fixture shows named gaps; live repo unchanged at 8/9 (events only) |
+| F6 | Event syntax errors accepted (A4) | `parseSource` throws sanitized `KG_EVENT_SOURCE_INVALID path:line` | Real CLI: exit 1, no summary/artifact, no source text |
+| F7 | Gotcha schema bypassed (A2/A4) | Existing pure `validateSchema` runs in `collectInputs`; `KG_GOTCHA_SCHEMA_INVALID` | Real CLI: exit 1, no validator detail or content |
+| F8 | Amendments become ADR status (A3/A6) | Header ends at the first `##`; `ADR_STATUS_HEADER_MISSING` | Fixture: status `unknown` + diagnostic |
+| F9 | PR discussion becomes fix evidence (A3) | `fixed-by` needs an explicit Fix/Fixed declaration line | Live BUGS.md keeps all 3 edges; 0 lost against the old predicate |
+| F10 | `.git` alias bypasses read boundary (A4/security) | `readSource` refuses any real target with a `.git` segment | Real junction fixture throws `UNSAFE_SOURCE_PATH` without contents |
+
+No doc change was needed: the testing guide already promised exit 1 on unparsable input, incomplete missing families
+and per-line evidence; the code now meets it. `feedback:check`: no context updates needed.
 
 ## Carry-forward
 
-- **PR #348 is open** (`docs(ideas)`, branch `ccr-a26c300a-nwrdit`, last updated 2026-12-07). It changes only
-  `docs/IDEAS.md`, as does this branch. Whichever merges second resolves the conflict.
+- **PR #348 merged** to master as `6813b67e` (2026-12-09; `docs/IDEAS.md` only). This branch also changes IDEAS, and
+  `git merge-tree --write-tree origin/master HEAD` reports a content conflict in that one file. Resolve it with a
+  merge commit from `origin/master` before the PR, and keep both sides' entries.
 - **CodeQL on master:** one open alert, medium [#680](https://github.com/ravichavali/karmyq/security/code-scanning/680)
   at `tests/regression/sprint-149-deploy-rollback-point.test.ts:63`, observed on 2026-12-08. Its follow-up is the
   IDEAS entry at [`docs/IDEAS.md:1474`](../../docs/IDEAS.md#L1474). After every merge, read
@@ -281,6 +308,26 @@ The final handoff/PR-draft commit is record-only. Its exact HEAD and post-commit
 own commit SHA. Final live reconciliation on 2026-12-09 found `origin/master` unchanged at `ec1942b8`, only open PR
 #348, and that PR still changes only `docs/IDEAS.md`. Root version remains 11.123.0; dependencies/lockfile are unchanged.
 
+**Sprint 150 review round 1 fixes, 2026-12-09 (Claude):** Codex's findings were recovered from its local review
+session, since none had been written to the repo. Kimi's uncommitted drafts (seven files, last edited 12:48 PT) were
+backed up as a patch before any test run. With those drafts, the four focused suites passed 112 tests cold. Stashing
+only the four `tests/knowledge-graph/*.js` files reproduced the reviewed production code: 3 suites failed, 11 tests
+red, one per finding plus the rewritten F2 inventory assertion. The drafts were then restored byte-identical. The
+residual F2/F3/F4 gaps were each shown red first (F3: `POST /shared` cited line 7, not 9; F4: `after_backslash`
+hidden). The final command, at the staged tree later committed as `e8ca66a6`:
+
+```bash
+npm exec --workspace=tests -- jest --runTestsByPath regression/sprint-133-pr-q-event-routes.test.ts regression/sprint-150-kg-sources.test.ts regression/sprint-150-kg-graph.test.ts regression/sprint-150-kg-cli.test.ts --runInBand --no-cache
+```
+
+exited 0 with 4 suites and **112 tests**. `node --check` passed for all graph modules. Two real `npm run kg -- build`
+runs gave identical SHA-256 `c2e833ed586c1824da574b506d56d3b7742150f226a9312c7b653f57039cf96c`: 793 nodes, 595 edges,
+255 warnings, 8/9 families (events incomplete, as before). The graph output is ignored, and no tracked file changed.
+`bash scripts/pre-commit-check.sh` on the staged tree exited **0**. It runs `npm test` and confirmed the index and
+tree were unchanged afterwards (`scripts/pre-commit-check.sh:106-129`). Its quiet wrapper does not expose Turbo task
+or cache counts, and default caches applied. Tested index tree `c005876553f42dc3fcd1d05496e198d71d50b898` equals the
+committed tree of **`e8ca66a6`**, and the commit hook reported no context updates. This is local evidence, not CI.
+
 **Prior Sprint 149 deployment evidence (carried record, not re-verified this session):**
 
 - Deploy: [CI/CD 48191184716](https://github.com/ravichavali/karmyq/actions/runs/48191184716). Observed 2026-12-08:
@@ -303,13 +350,13 @@ Add a deterministic, evidence-backed repository knowledge graph with typed stati
 
 | Claim | Commit | Command | Outcome | Cache | Limitation |
 |---|---|---|---|---|---|
-| Graph, CLI, source and S133 adversarial behavior | `2cc5041a` | `npm exec --workspace=tests -- jest --runTestsByPath regression/sprint-133-pr-q-event-routes.test.ts regression/sprint-150-kg-sources.test.ts regression/sprint-150-kg-graph.test.ts regression/sprint-150-kg-cli.test.ts --runInBand --no-cache` | Exit 0; 4 suites, 102 tests | Cold Jest (`--no-cache`) | Focused, not the full suite; dynamic cleanup/request publication names remain unresolved |
-| Affected static types and syntax | `2cc5041a` | `npm run type-check --workspace=@karmyq/shared`; `npm exec --workspace=karmyq-notification-service -- tsc --noEmit`; `npm exec --workspace=karmyq-landing -- tsc --noEmit`; `node --check` on changed JS; `bash -n scripts/pre-commit-check.sh` | All exited 0 | n/a | Does not replace behavioral tests or prove unrelated workspaces |
-| Full unit + regression and final wiring | `2cc5041a` | `bash scripts/pre-commit-check.sh` | Retry exited 0 with clean tree after restoring only generated `build.json` churn from the supplied snapshot | Default Turbo/Jest; successful landing build reusable on retry | Local, not CI; semantic graph warnings intentionally exit 0 |
-| Advisory graph inspection | `2cc5041a` | `npm run kg -- check` | Exit 0; 794 nodes, 595 edges, 255 warnings, 8/9 families complete | Direct, uncached | Static extraction is incomplete for dynamic events; warnings are not repaired facts or deployment evidence |
-| Final record-only handoff HEAD | Current HEAD; see execution ledger | `npm test` | Exit 0 and clean tree recorded in `.superpowers/sdd/2026-12-08-sprint-150-knowledge-graph-a/progress.md` | Default Turbo/Jest | Local full suite; focused cold evidence above remains necessary for cache-sensitive graph behavior |
+| Graph, CLI, source and S133 adversarial behavior, incl. review round 1 | `e8ca66a6` | `npm exec --workspace=tests -- jest --runTestsByPath regression/sprint-133-pr-q-event-routes.test.ts regression/sprint-150-kg-sources.test.ts regression/sprint-150-kg-graph.test.ts regression/sprint-150-kg-cli.test.ts --runInBand --no-cache` | Exit 0; 4 suites, 112 tests; the 11 new/changed tests fail on `baff47b5` production code | Cold Jest (`--no-cache`) | Focused, not the full suite; dynamic cleanup/request publication names remain unresolved |
+| Affected static types and syntax | `2cc5041a` (types); `e8ca66a6` (`node --check`) | `npm run type-check --workspace=@karmyq/shared`; `npm exec --workspace=karmyq-notification-service -- tsc --noEmit`; `npm exec --workspace=karmyq-landing -- tsc --noEmit`; `node --check` on graph JS; `bash -n scripts/pre-commit-check.sh` | All exited 0 | n/a | Round 1 changed only `tests/` files, so the three TypeScript checks predate it and were not rerun; ts-jest compiled the changed suites |
+| Full unit + regression and final wiring | `e8ca66a6` (staged tree `c0058765`) | `bash scripts/pre-commit-check.sh` | Exit 0; index and tree unchanged after `npm test` | Default Turbo/Jest; counts not exposed | Local, not CI; semantic graph warnings intentionally exit 0 |
+| Advisory graph inspection | `e8ca66a6` | `npm run kg -- build` (twice) | Exit 0; 793 nodes, 595 edges, 255 warnings, 8/9 families; identical SHA-256 | Direct, uncached | Static extraction is incomplete for dynamic events; warnings are not repaired facts or deployment evidence |
+| Final record-only handoff HEAD | Current HEAD; see execution ledger | `npm test` | Result recorded in `.superpowers/sdd/2026-12-08-sprint-150-knowledge-graph-a/progress.md` | Default Turbo/Jest | Local full suite; focused cold evidence above remains necessary for cache-sensitive graph behavior |
 
-**Changes after the tested commit:** Only the Task 12 handoff/PR-draft record commit follows `2cc5041a`; no product, test, dependency or lockfile changes. Its exact-HEAD result is in the ledger row above.
+**Changes after the tested commit:** Only the round-1 handoff record commit follows `e8ca66a6`; no product, test, dependency or lockfile changes. Its exact-HEAD result is in the ledger row above.
 
 ## Docs updated
 
@@ -332,7 +379,7 @@ None
 
 ## Follow-ups / known issues
 
-Codex simplify/code/security review and the explicit process-reviewer rubric remain pending before PR creation. The graph intentionally reports 255 advisory warnings, including historical bug taxonomy gaps, bare endpoint methods, ADR-032's unresolved header/index mismatch, a missing ADR-026 relation and one endpoint identity conflict. Cleanup-service/request-service dynamic event publication sites remain unresolved, so event coverage is incomplete. B/C queries, semantic inference, demo links/metrics and blocking semantic drift are out of scope. Open PR #348 also changes `docs/IDEAS.md`; whichever merges second must resolve that overlap through maintainer routing.
+Codex review round 1 (10 findings) is fixed in `e8ca66a6`; Codex re-review of the simplify/code/security gates and the explicit process-reviewer rubric remain pending before PR creation. The graph intentionally reports 255 advisory warnings, including historical bug taxonomy gaps, bare endpoint methods, ADR-032's unresolved header/index mismatch, a missing ADR-026 relation and one endpoint identity conflict (`GET /requests/:id`, registry lines 427 and 462). Cleanup-service/request-service dynamic event publication sites remain unresolved, so event coverage is incomplete. B/C queries, semantic inference, demo links/metrics and blocking semantic drift are out of scope. #348 merged first; this branch's merge commit from `origin/master` resolves the `docs/IDEAS.md` conflict.
 
 ## Lane
 
@@ -341,12 +388,15 @@ codex
 
 ## Next-chat prompt
 
-**For Codex read-only adversarial review:** "Read bootstrap and `.claude/handoff/CURRENT_HANDOFF.md`. First run
+**For Codex read-only re-review (round 2):** "Read bootstrap and `.claude/handoff/CURRENT_HANDOFF.md`. First run
 `git status -sb` and `git rev-parse HEAD`; reuse `agent/codex/sprint-150-knowledge-graph-a` and preserve the carried
-Sprint 149 records. Review the current clean HEAD read-only against the approved Sprint 150 spec and plan, using the full
-`origin/master...HEAD` diff. Manually perform the simplify, code and security review rubrics, including adversarial
-reproducers; then read `.claude/agents/process-reviewer.md` and perform its five checks/four-row output once. Confirm the
-102-test focused evidence at `2cc5041a` and the final post-commit exact-HEAD `npm test` result in the execution ledger.
-Do not edit product files, push, open a PR, merge or deploy. Report findings with acceptance ID, source evidence,
-reproducer and expectation; Kimi owns fixes and affected reruns. All Codex judgment gates remain pending until you
-actually complete them."
+Sprint 149 records. Your round-1 review of `baff47b5` returned F1–F10. They are fixed in `e8ca66a6`, and the handoff's
+*Review round 1 dispositions* table records each fix and its proof, including three residual gaps Claude found (F2
+copied filter in `build.js`, F3 object-form endpoint evidence, F4 backslash handling). Re-run your round-1 reproducers
+against the current HEAD, review `baff47b5..e8ca66a6` read-only against the approved spec and plan, and re-check the
+full `origin/master...HEAD` diff for anything the fixes disturbed. Manually perform the simplify, code and security
+rubrics on the changed code, then read `.claude/agents/process-reviewer.md` and perform its five checks/four-row output
+once. Confirm the 112-test cold focused evidence and pre-commit result at `e8ca66a6`, and the post-commit exact-HEAD
+`npm test` result in the execution ledger. Do not edit files, push, open a PR, merge or deploy. Report findings with
+acceptance ID, evidence, reproducer and expectation; the maintainer routes fixes to an editor. All judgment gates stay
+pending until you actually complete them."
