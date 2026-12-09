@@ -15,6 +15,8 @@ import * as os from 'os';
 import * as path from 'path';
 import { execSync } from 'child_process';
 
+const { listAdrFiles: selectAdrFiles } = require('./lib/adr-files');
+
 const ROOT = path.resolve(__dirname, '..');
 const DEFAULT_OUT_DIR = path.join(ROOT, 'apps', 'landing', 'src', 'data', 'docs');
 
@@ -212,33 +214,33 @@ const ADR_DIR = path.join(ROOT, 'docs', 'adr');
 const CONCEPTS_DIR = path.join(ROOT, 'docs', 'concepts');
 
 /** Decision-record files (`ADR-*.md`), sorted: the one rule generateConcepts and buildDocRoutes share. */
-function listAdrFiles(): string[] {
-  if (!fs.existsSync(ADR_DIR)) return [];
-  return fs.readdirSync(ADR_DIR).filter(f => f.startsWith('ADR-') && f.endsWith('.md')).sort();
+function listAdrFiles(rootDir = ROOT): string[] {
+  return selectAdrFiles(rootDir);
 }
 
 /** Platform concept pages (`docs/concepts/*.md`), unsorted: shared by generateConceptPages and buildDocRoutes. */
-function listConceptFiles(): string[] {
-  if (!fs.existsSync(CONCEPTS_DIR)) return [];
-  return fs.readdirSync(CONCEPTS_DIR).filter(f => f.endsWith('.md'));
+function listConceptFiles(rootDir = ROOT): string[] {
+  const dir = path.join(rootDir, 'docs', 'concepts');
+  if (!fs.existsSync(dir)) return [];
+  return fs.readdirSync(dir).filter(f => f.endsWith('.md'));
 }
 
 /** Build the routes the generator publishes, from the same sources and rules the generators use. */
-export function buildDocRoutes(): DocRoutes {
+export function buildDocRoutes(rootDir = ROOT): DocRoutes {
   const base = (f: string) => f.replace(/\.md$/, '');
 
-  const adrs = new Set(listAdrFiles().map(base));
-  const concepts = new Set(listConceptFiles().map(base));
+  const adrs = new Set(listAdrFiles(rootDir).map(base));
+  const concepts = new Set(listConceptFiles(rootDir).map(base));
   const guides: Record<string, string> = {};
   for (const fileBase of GUIDE_ORDER) {
-    if (fs.existsSync(path.join(ROOT, 'docs', 'guides', `${fileBase}.md`))) {
+    if (fs.existsSync(path.join(rootDir, 'docs', 'guides', `${fileBase}.md`))) {
       guides[fileBase] = GUIDE_SLUGS[fileBase] || fileBase;
     }
   }
   const services = new Set<string>();
-  const registry = JSON.parse(readFile(path.join(ROOT, 'services', 'registry.json')) || '{}');
+  const registry = JSON.parse(readFile(path.join(rootDir, 'services', 'registry.json')) || '{}');
   for (const [name, config] of Object.entries<any>(registry.services || {})) {
-    if (config.path && fs.existsSync(path.join(ROOT, config.path, 'CONTEXT.md')) && config.path === `services/${name}`) {
+    if (config.path && fs.existsSync(path.join(rootDir, config.path, 'CONTEXT.md')) && config.path === `services/${name}`) {
       services.add(name);
     }
   }

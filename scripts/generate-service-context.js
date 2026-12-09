@@ -8,10 +8,14 @@
 const fs = require('fs');
 const path = require('path');
 
-const REGISTRY_PATH = path.join(__dirname, '../services/registry.json');
+const repositoryRoot = path.join(__dirname, '..');
 
-function loadRegistry() {
-  return JSON.parse(fs.readFileSync(REGISTRY_PATH, 'utf8'));
+function loadRegistry(rootDir = repositoryRoot, { readSource } = {}) {
+  const relativePath = 'services/registry.json';
+  const text = readSource
+    ? readSource(rootDir, relativePath)
+    : fs.readFileSync(path.join(rootDir, relativePath), 'utf8');
+  return JSON.parse(text);
 }
 
 function findConsumers(serviceName, registry) {
@@ -383,4 +387,6 @@ function main() {
   console.log('4. Add context validation to pre-commit hook');
 }
 
-main();
+if (require.main === module) main();
+
+module.exports = { loadRegistry, generateServiceContext, main };

@@ -2,6 +2,8 @@ import { existsSync, readFileSync, readdirSync } from 'fs';
 import { join } from 'path';
 import { tracked } from './helpers/workspaces';
 
+const { listAdrFiles } = require('../../scripts/lib/adr-files');
+
 /**
  * Doc / context drift gate.
  *
@@ -77,8 +79,7 @@ describe('doc/context drift gate', () => {
   });
 
   it('every docs/adr/ADR-*.md is linked in the docs/adr/README.md index', () => {
-    const adrDir = join(ROOT, 'docs', 'adr');
-    const adrFiles = readdirSync(adrDir).filter((f) => /^ADR-\d+.*\.md$/.test(f));
+    const adrFiles: string[] = listAdrFiles(ROOT);
     const index = read('docs/adr/README.md');
 
     const missing = adrFiles.filter((f) => !index.includes(`](${f})`));
@@ -86,7 +87,7 @@ describe('doc/context drift gate', () => {
   });
 
   it('no two ADRs share a number (parallel lanes can both mint the next one)', () => {
-    const adrFiles = readdirSync(join(ROOT, 'docs', 'adr')).filter((f) => /^ADR-\d+.*\.md$/.test(f));
+    const adrFiles: string[] = listAdrFiles(ROOT);
     expect(duplicateAdrNumbers(adrFiles)).toEqual([]);
   });
 
