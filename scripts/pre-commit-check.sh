@@ -96,6 +96,8 @@ if dirty_tree; then
   exit 1
 fi
 
+node scripts/kg-build.js check
+
 # The checks above read this index. Snapshot it so npm cannot stage changes past them unseen.
 index_tree=$(git write-tree) || { printf 'FAIL: git write-tree failed.\n'; exit 1; }
 

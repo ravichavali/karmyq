@@ -4,6 +4,7 @@ import {
   symlinkSync, writeFileSync,
 } from 'fs';
 import { delimiter, dirname, join } from 'path';
+import { parse as parseYaml } from 'yaml';
 import { ROOT, scratchDirs } from './helpers/workspaces';
 
 const scratch = scratchDirs();
@@ -89,6 +90,23 @@ describe('Sprint 150 real knowledge graph CLI', () => {
     expect(result.stdout).toContain('Knowledge graph:');
     expect(result.stdout).toContain('ENDPOINT_METHOD_UNKNOWN');
     expect(result.stdout).toMatch(/demoStories: .*incomplete/);
+    expect(files(root)).toEqual(before);
+    expect(existsSync(join(root, 'docs/generated/knowledge-graph/graph.json'))).toBe(false);
+  });
+
+  it('reports a named unknown service dependency without writing an artifact', () => {
+    const root = fixture();
+    put(root, 'services/registry.json', JSON.stringify({ services: {
+      'one-service': {
+        path: 'services/one-service', dependencies: { services: ['missing-service'] },
+        apis: { provides: ['/bare'] }, database_schemas: [],
+      },
+    } }, null, 2));
+    stage(root, 'services/registry.json');
+    const before = files(root);
+    const result = run(root, ['check']);
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain('SERVICE_DEPENDENCY_UNKNOWN one-service declares invalid service dependency missing-service');
     expect(files(root)).toEqual(before);
     expect(existsSync(join(root, 'docs/generated/knowledge-graph/graph.json'))).toBe(false);
   });
@@ -194,6 +212,23 @@ describe('Sprint 150 real knowledge graph CLI', () => {
 });
 
 describe('Sprint 150 root CLI wiring', () => {
+  it('runs an unmasked graph check in backend CI between installation and tests', () => {
+    const workflow = parseYaml(readFileSync(join(ROOT, '.github/workflows/ci.yml'), 'utf8'));
+    const steps = workflow.jobs['test-backend'].steps;
+    const graphStep = steps.find((step: { run?: string }) => step.run === 'node scripts/kg-build.js check');
+    expect(graphStep).toEqual({
+      name: 'Check repository knowledge graph',
+      run: 'node scripts/kg-build.js check',
+    });
+    const graphIndex = steps.indexOf(graphStep);
+    const installIndex = steps.findIndex((step: { run?: string }) => step.run === 'npm ci');
+    const testIndex = steps.findIndex((step: { run?: string }) => step.run === 'npm test');
+    expect(installIndex).toBeGreaterThanOrEqual(0);
+    expect(graphIndex).toBe(installIndex + 1);
+    expect(testIndex).toBe(graphIndex + 1);
+    expect(graphStep).not.toHaveProperty('continue-on-error');
+  });
+
   it('changes only the kg script and fixed ignore rule, never dependencies or the lockfile', () => {
     const current = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
     const base = JSON.parse(execFileSync('git', ['show', 'origin/master:package.json'], { cwd: ROOT, encoding: 'utf8' }));
