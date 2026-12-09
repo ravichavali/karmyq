@@ -196,6 +196,55 @@ describe('Sprint 150 real knowledge graph CLI', () => {
     expect(result.stdout).toMatch(/adrs: .*incomplete/);
   });
 
+  it('walks valid, advisory-drift, fatal-input and restored states through the real CLI', () => {
+    const root = fixture();
+    const registry = readFileSync(join(root, 'services/registry.json'), 'utf8');
+    const ontology = readFileSync(join(root, 'docs/ontology.yaml'), 'utf8');
+    const baseline = run(root, ['check']);
+    expect(baseline.status).toBe(0);
+    expect(baseline.stdout).not.toMatch(/ADR_RELATED_TARGET_MISSING|ADR_STATUS_INDEX_MISMATCH|SERVICE_DEPENDENCY_UNKNOWN|ADR_DISK_ONLY|ADR_INDEX_ONLY/);
+
+    put(root, 'services/registry.json', JSON.stringify({ services: {
+      'one-service': {
+        path: 'services/one-service', dependencies: { services: ['missing-service'] },
+        apis: { provides: ['/bare'] }, database_schemas: [],
+      },
+    } }, null, 2));
+    put(root, 'docs/adr/README.md', '- [ADR-009: Wrong status](ADR-009-present.md) — **Implemented**\n');
+    put(root, 'docs/adr/ADR-009-present.md', '# ADR-009: Present\n\n**Status**: Accepted\n**Related**: [Missing](ADR-999-missing.md)\n');
+    put(root, 'docs/adr/ADR-002-index.md', '# ADR-002: Index only\n\n**Status**: Accepted\n');
+    stage(root, 'services/registry.json', 'docs/adr/README.md', 'docs/adr/ADR-009-present.md', 'docs/adr/ADR-002-index.md');
+    rmSync(join(root, 'docs/adr/ADR-002-index.md'));
+    put(root, 'docs/adr/ADR-003-disk.md', '# ADR-003: Disk only\n');
+    const drift = run(root, ['check']);
+    expect(drift.status).toBe(0);
+    for (const code of [
+      'ADR_RELATED_TARGET_MISSING', 'ADR_STATUS_INDEX_MISMATCH', 'SERVICE_DEPENDENCY_UNKNOWN',
+      'ADR_DISK_ONLY', 'ADR_INDEX_ONLY',
+    ]) expect(drift.stdout).toContain(`WARNING ${code}`);
+    expect(existsSync(join(root, 'docs/generated/knowledge-graph/graph.json'))).toBe(false);
+
+    put(root, 'docs/ontology.yaml', 'formatVersion: !custom DO_NOT_DISCLOSE\n');
+    stage(root, 'docs/ontology.yaml');
+    const fatal = run(root, ['check']);
+    expect(fatal.status).toBe(1);
+    expect(fatal.stderr).toContain('TAG_RESOLVE_FAILED');
+    expect(fatal.stderr).not.toContain('DO_NOT_DISCLOSE');
+
+    put(root, 'docs/ontology.yaml', ontology);
+    put(root, 'services/registry.json', registry);
+    rmSync(join(root, 'docs/adr/README.md'));
+    rmSync(join(root, 'docs/adr/ADR-009-present.md'));
+    rmSync(join(root, 'docs/adr/ADR-003-disk.md'));
+    stage(root, 'docs/ontology.yaml', 'services/registry.json', 'docs/adr/README.md',
+      'docs/adr/ADR-009-present.md', 'docs/adr/ADR-002-index.md');
+    const restored = run(root, ['check']);
+    expect(restored.status).toBe(0);
+    expect(restored.stdout).toBe(baseline.stdout);
+    expect(restored.stderr).toBe(baseline.stderr);
+    expect(existsSync(join(root, 'docs/generated/knowledge-graph/graph.json'))).toBe(false);
+  });
+
   it('escapes real GitHub annotation data and properties without command injection', () => {
     const root = fixture();
     const weirdPath = 'docs/adr/ADR-004-x%,:\r\n::error.md';

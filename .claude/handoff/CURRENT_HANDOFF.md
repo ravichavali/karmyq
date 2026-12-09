@@ -1,8 +1,8 @@
-# Sprint 150 — Knowledge graph Sprint A: Tasks 1–9 complete, Task 10 next
+# Sprint 150 — Knowledge graph Sprint A: Tasks 1–9 complete, Task 10 in progress
 
 **Date**: 2026-12-09
 **Current state**: Kimi committed graph implementation and registry reconciliation through `4b0e30c7`, CI/pre-commit
-wiring as `ebb68ecb`, and has staged the allocated ADR-108/public documentation checkpoint. The maintainer's design
+wiring as `ebb68ecb`, and the allocated ADR-108/public documentation checkpoint as `625fbcbd`. The maintainer's design
 approval and ADR-108 allocation remain in force. No push or PR creation; Codex's simplify/code/security/process review
 gates remain pending. Kimi continues with Task 10 and stops at a clean, tested pre-PR checkpoint.
 
@@ -52,7 +52,8 @@ and provide a verifiable foundation for knowledge graph B/C.
    recheck current ADR/PR state for a collision before creating its record.
 3. Kimi continues both approved artifacts with `superpowers:executing-plans`. First unchecked task is **Task 10:
    Close context feedback and end-to-end regression coverage** (plan `:229`). Tasks 1–8 are committed through
-   `ebb68ecb`; Task 9 documentation/generated output is staged for its checkpoint commit.
+   `ebb68ecb`; Task 9 documentation/generated output is committed as `625fbcbd`. Task 10 context and end-to-end
+   coverage are in progress.
 4. After at most three tasks, and before long suites/reviews, commit progress with normal hooks and update this
    handoff with task state, SHA and evidence. Never reconstruct unrecorded work from the log.
 5. Kimi continues through implementation, docs and final checks without routine approval stops. Stop at a clean,
@@ -122,7 +123,7 @@ and provide a verifiable foundation for knowledge graph B/C.
 | Product Task 6 | Done | `0809d4aa`; real CLI and output/exit contracts, 78 direct CLI + source + graph tests and byte-identical real builds |
 | Product Task 7 | Done | `4b0e30c7`; retired dormant karma transport, reconciled six simulation dependencies and five ADR index entries; 122 notification + 20 shared + 84 focused root tests |
 | Product Task 8 | Done | `ebb68ecb`; real pre-commit subprocess and parsed CI wiring, 46 direct tests with `--no-cache` |
-| Product Task 9 | Staged checkpoint | ADR-108, public/contributor docs, generated ADR route/nav; 184 landing + 41 root documentation tests with `--no-cache` |
+| Product Task 9 | Done | `625fbcbd`; ADR-108, public/contributor docs, generated ADR route/nav; 184 landing + 41 root documentation tests with `--no-cache` |
 | Product Tasks 10–12 | Pending | Context/end-to-end closure, adversarial evidence and final checks |
 | Codex judgment reviews | Pending | Codex owns simplify/code/security/process; author test passes do not certify them |
 | PR/ship | Not started, outside execution boundary | No Sprint 150 PR; no push, merge or deploy |

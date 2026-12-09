@@ -9,6 +9,7 @@ script — prefer those**, since they carry the right arguments and working dire
 |---|---|---|
 | `npm test` → `posttest` | `promote-tdd-tests.js` | Moves passing `tests/tdd/*` into `regression/` — **`services/*` and `apps/*` only**, not root `tests/`. ⚠️ Wired as `posttest`, but `ignore-scripts=true` stopped it running on npm 10.8.2 (see `git-hooks/` below); run it by hand |
 | `npm run feedback:check` | `feedback-loop.js` | Advisory docs to-do list for the staged diff |
+| `npm run kg -- build` / `npm run kg -- check` | `kg-build.js` | Builds the ignored repository graph, or checks it without writing. See below for parser ownership and exits |
 | `npm run docs:readability` | `readability-check.js` | Warn-only writing check (sentences over 25 words, unexplained acronyms) for `docs/adr/*` plain sections, `docs/concepts/*` and `docs/guides/*`; takes files or directories (a directory is expanded), prints how many files it checked and says "nothing checked" rather than "no findings" when no path matched; always exits 0; `feedback-loop.js` shows its findings. Sibling `adr-trim-audit.js --before <sha> <file>` lists decision identifiers a trimmed ADR lost (always exits 0) |
 | `npm run analyze:services` | `analyze-services.js` | Regenerates the dependency graph + impact analysis |
 | `npm run context:generate` | `generate-service-context.js` | Generates a service's `CONTEXT.md` |
@@ -52,6 +53,15 @@ or finding output is evaluated. A critical finding cannot be exempted. Retry una
 remove an unmatched exemption only after a valid report establishes that it no longer matches.
 `tests/regression/sprint-128-audit-response-contract.test.ts` covers the boundary and actual CLI.
 
+`kg-build.js` is the root knowledge-graph launcher. It registers root-declared `tsx/cjs/api`, calls the
+main-guarded `tests/knowledge-graph/cli.js`, and releases the loader after synchronous completion. The tests
+workspace owns the implementation and its declared TypeScript/YAML parsers; no undeclared root parser import is
+allowed. `build` writes only ignored `docs/generated/knowledge-graph/graph.json`; `check` writes nothing. Both
+print family counts and completeness. Semantic drift exits 0, operational input/inventory/path failures exit 1,
+and unsupported arguments exit 2. GitHub Actions output uses escaped warning annotations. The tool reads indexed
+source statically: no service/demo imports, gotcha execution, database, Docker, Redis or network. Backend CI and
+final pre-commit call `node scripts/kg-build.js check` without error suppression. See ADR-108.
+
 `generate-docs.ts` (build-time landing-docs generator — the landing `build` runs it, so `npm test` can leave
 `apps/landing/src/data/docs/` dirty whenever Turbo re-runs `karmyq-landing#build`; revert timestamp/HEAD-sha
 churn before committing. `KARMYQ_DOCS_OUT_DIR` redirects its output; only the landing `docs-generation` test
@@ -82,13 +92,14 @@ the script was a landmine with no remaining use.
 intermediate plan commit. It compares the index to `git merge-base origin/master HEAD`
 (NUL-delimited paths), covering earlier branch commits too and failing closed if the base is
 unavailable. It requires service CONTEXT updates for `src/` changes and tracked tests for new
-TS/TSX source, by matching basename or a quoted module-path import in indexed test content, then runs
-`npm test` with direct exit-status capture. It refuses unstaged tracked changes and untracked
-files before the run (npm would test files the commit omits), and fails a passing run that left
+TS/TSX source, by matching basename or a quoted module-path import in indexed test content. It refuses
+unstaged tracked changes and untracked files, then invokes `node scripts/kg-build.js check` directly once.
+Graph warnings exit 0 and remain visible; an operational graph failure preserves its nonzero status and stops
+before npm. The script then runs `npm test` with direct exit-status capture. It fails a passing run that left
 the tree changed (e.g. regenerated landing docs) or changed the index (a `git write-tree` snapshot
 taken before npm), listing the paths and a `git restore --source=<snapshot>` recovery command
-(restoring from HEAD would discard work staged before the run). Success is
-silent; failures show at most 25 matching diagnostics plus the final 15 log lines. It does not
+(restoring from HEAD would discard work staged before the run). With no graph warnings, success is
+silent; failures show at most 25 matching npm diagnostics plus the final 15 log lines. It does not
 run `feedback:check`; the installed git pre-commit hook owns that. Regression fixtures in
 `tests/regression/pre-commit-check.test.ts` inject each violation in disposable Git repos.
 

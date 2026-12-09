@@ -55,6 +55,26 @@ singular form is gone. And never pass a bare positional pattern to select a tier
 as a substring match against the full path, so `jest unit` also matches
 `services/community-service/...` because "comm**unit**y" contains "unit". Use the tier scripts.
 
+### Repository knowledge graph implementation
+
+`tests/knowledge-graph/` owns the graph parser and builder because this workspace already declares `typescript`
+and `yaml`. Root `scripts/kg-build.js` registers the root-declared `tsx/cjs/api` loader in process, requires the
+main-guarded `cli.js`, and unregisters after synchronous completion. Root scripts must not import those parsers
+through hoisting. `events.js` is also the single scanner used by the blocking Sprint 133 registry-event gate;
+the graph projects its facts rather than making a second comparison.
+
+The three root suites are `regression/sprint-150-kg-graph.test.ts`, `sprint-150-kg-sources.test.ts` and
+`sprint-150-kg-cli.test.ts`. They are repo-wide invariants, so they start directly in `regression/`. The CLI
+suite copies the minimal trusted tool modules into disposable Git repositories. It stages fixture inputs
+because the indexed inventory is authoritative; it never imports service/demo modules, runs gotcha commands,
+or needs a database, Docker, Redis or network. External fixture logs live outside those repositories so the
+real clean-tree checks still apply.
+
+Run `npm run kg -- check` for a non-writing check and `npm run kg -- build` for the fixed ignored graph artifact.
+Semantic warnings exit 0; malformed/unreadable required input, failed Git inventory and unsafe paths exit 1;
+unsupported arguments exit 2. New source files must be staged before real-repository checks. A passing check
+can still report incomplete families and semantic drift.
+
 **Never trust a suspiciously-green Turbo run after a delete/rename.** Turbo misses cross-workspace
 test inputs — a `regression/*` test that reads `apps/landing` caches a stale pass while CI fails.
 Re-run the file directly (above) or `--force`.
