@@ -35,6 +35,7 @@ and provide a verifiable foundation for knowledge graph B/C.
 
 - [Design spec](../../docs/superpowers/specs/2026-12-08-sprint-150-knowledge-graph-a-design.md)
 - [Implementation plan](../../docs/superpowers/plans/2026-12-08-sprint-150-knowledge-graph-a.md)
+- [Planning adversarial review and dispositions](../../docs/superpowers/plans/2026-12-08-sprint-150-planning-review.md)
 - PR: none for Sprint 150. Only #348 was open at the 2026-12-08 live PR reconciliation.
 - Arc: A taxonomy/build/checks → B queries/public semantic links → C demo links/generated sections/metrics.
   Maintainer confirmed the later extension: site review/shared tokens → site redesign → community skins → belonging
@@ -94,7 +95,7 @@ and provide a verifiable foundation for knowledge graph B/C.
 |---|---|---|
 | Branch preparation | Done | Fetch succeeded 2026-12-08; master `ec1942b8`; records branch was ahead 2/behind 0; new branch cut from `f38ff283` |
 | Spec + plan | Draft | Linked artifacts, A1–A8 acceptance matrix and adversarial cases; awaiting maintainer approval |
-| Planning self-audit | In progress | Source/citation checks; fresh-context Codex builder/adversarial reviewer dispatched read-only |
+| Planning self-audit | Done; design approval pending | Self-audit at draft `c2fad059`: 2 fresh-context Codex findings confirmed/fixed (unknown endpoint methods; loader safe-read bypass). Re-review found no material remaining gaps. Linked planning-review records evidence; no product behavior tested |
 | Product Tasks 1–12 | Not started | No product source or dependency edits |
 | PR/ship | Not started, outside execution boundary | No Sprint 150 PR; no push, merge or deploy |
 
@@ -133,6 +134,17 @@ and provide a verifiable foundation for knowledge graph B/C.
 `git log --oneline origin/master -3` returned `ec1942b8`, `f32086f3`, `d800110c`. Windows host verified with Git's
 `uname.exe -s` (`MSYS_NT-10.0-26300`). No merge was needed before branching. Initial sandbox restrictions were
 resolved with approved elevated fetch/PR reads/branch operations. Product tests have not been run for the planning draft.
+
+Final live reconciliation again showed only #348 and unchanged master `ec1942b8`. `gh pr view 348 --json files`
+confirmed it changes only `docs/IDEAS.md`. ADR record inventory's highest number is 107, so ADR-108 follows the
+maintainer's next-available allocation. The root manifest still reads 11.123.0.
+
+Focused planning validation: `npm exec --workspace=tests -- jest --runTestsByPath
+regression/doc-context-drift-gate.test.ts regression/sprint-123-license-consistency-gate.test.ts --runInBand --no-cache`
+exited 0: 2 suites, 68 tests. This ran on draft parent `c2fad059` plus uncommitted planning corrections, before final
+review/handoff documentation changes; it is not reusable exact-HEAD full-suite evidence. No product code, tests,
+dependency declarations or lockfile changed. `git diff --check` passed, and the critical notes match byte-for-byte
+after trimming across spec, plan and handoff. Normal git pre-commit feedback hook ran for the draft commit.
 
 **Prior Sprint 149 deployment evidence (carried record, not re-verified this session):**
 

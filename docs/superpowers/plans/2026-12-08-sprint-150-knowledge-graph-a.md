@@ -43,6 +43,7 @@ ADR-108 is allocated under the maintainer's explicit next-available-number autho
 | File | Change |
 |---|---|
 | `scripts/generate-service-context.js` | Export registry loader with optional root and guard main; preserve CLI output |
+| `scripts/gotcha-registry.js` | Backward-compatible optional indexed safe-reader mode; default callers retain existing behavior |
 | `scripts/generate-docs.ts` | Use shared ADR selector; retain public route builder and current grouping policy; register allocated ADR |
 | `tests/regression/doc-context-drift-gate.test.ts` | Reuse selector; keep existing blocking gate semantics |
 | `apps/landing/tests/regression/sprint-149-doc-links.test.ts` | Replace duplicated ADR file filtering only |
@@ -85,7 +86,8 @@ CommonJS exports below use JSDoc types matching the spec's exact graph shape. No
 | Module | Interface |
 |---|---|
 | `scripts/lib/adr-files.js` | `listAdrFiles(rootDir): string[]` — sorted basenames, preserving existing `ADR-*.md` selection |
-| `scripts/generate-service-context.js` | `loadRegistry(rootDir = repositoryRoot): object` — parse actual registry; guard main, no writes on require |
+| `scripts/generate-service-context.js` | `loadRegistry(rootDir = repositoryRoot, {readSource} = {}): object` — graph injects its safe reader; guard main, no writes on require |
+| `scripts/gotcha-registry.js` | `loadRegistry(rootDir, {paths,readSource}?)` — optional mode restricts sidecars to indexed paths and routes every read through supplied reader; graph-mode parse errors sanitized, default API unchanged |
 | `io.js` | `listSources(rootDir): string[]`; `readSource(rootDir, relativePath): string`; `writeGraph(rootDir, graph): void` — fixed ignored artifact target |
 | `events.js` | `scanEvents(files: {path,text}[]): {published, subscribed, classifications, diagnostics, coverage}` — records carry service/name/transport/evidence; no AST evaluation |
 | `documents.js` | `scanDocuments({rootDir,files,registry,gotchas,docRoutes}): {nodes,edges,diagnostics,coverage}`; `normalizeAdrStatus(raw): {base,detail,raw}`; `parseAdrIndex(text)` |
@@ -104,9 +106,9 @@ CommonJS exports below use JSDoc types matching the spec's exact graph shape. No
 
 ## Task 1: Confirm approved inputs and establish the red contract
 
-**Files:** spec, this plan, handoff; create `tests/regression/sprint-150-kg-graph.test.ts` and `docs/ontology.yaml` after approval.
+**Files:** spec, this plan, handoff; create `tests/regression/sprint-150-kg-graph.test.ts`, `tests/knowledge-graph/build.js` validation foundation and `docs/ontology.yaml` after approval.
 
-- [ ] Read bootstrap/handoff; require a clean tree on the existing Sprint 150 branch. Record maintainer design approval, sequence decision and allocated ADR number. Do not reopen the later extension if the maintainer leaves it proposed. No product implementation while those inputs are pending.
+- [ ] Read bootstrap/handoff; require a clean tree on the existing Sprint 150 branch. Record maintainer design approval; preserve the already-confirmed extended sequence and ADR-108 allocation. Recheck the ADR number for collisions without treating that read as a new allocation. No product implementation while design approval is pending.
 - [ ] Read `tests/claude.md`, `scripts/claude.md`, affected service local context and matching gotchas. Search all proposed new paths. Confirm parser declarations in tests/package.json and root tsx; no dependency lane is transferred.
 - [ ] Write ontology tests before implementation: exact five ADR base statuses; event naming rule plus the two dotted exceptions; severity/area unknown values; allowed edge endpoints; reject duplicate YAML keys, unknown type, invalid version, malformed shape. Run red because build module/validation is absent.
 - [ ] Create ontology version 1 and implement only the validation foundation needed for these tests. Record proposed vocabulary choices as approved only if the maintainer actually approved the spec. Commit with normal hooks.
@@ -117,9 +119,10 @@ CommonJS exports below use JSDoc types matching the spec's exact graph shape. No
 **Files:** create `scripts/lib/adr-files.js`, `tests/knowledge-graph/io.js`, `tests/regression/sprint-150-kg-sources.test.ts`; modify reader/generator and three selector-using gates from File Map.
 
 - [ ] Write failing cases for import-safe registry reader (requiring it writes nothing), identical old/new ADR selection and safe source reads. `listAdrFiles(root)` preserves the generator's broad prefix/suffix rule; numeric validation is a separate diagnostic, not a narrower inventory.
-- [ ] Extract the existing JSON loader to its exported optional-root interface and guard `main()`. Use the shared selector in generator and affected gates. Reuse gotcha loading/validation, not a shadow implementation.
+- [ ] Extract the existing JSON loader to its exported optional-root/safe-reader interface and guard `main()`. Use the shared selector in generator and affected gates. Add the optional indexed safe-reader mode to gotcha loading; default caller behavior stays unchanged. In graph mode JSON and indexed Markdown bodies are read through readSource, unindexed bodies are not opened, and syntax errors contain only a stable code/path/line. Keep IO outside JSON parsing's catch so typed containment/read failures propagate. Reuse gotcha validation, not a shadow implementation.
 - [ ] Implement `listSources` via git argv/NUL paths. Compare the entire returned inventory with an independent broad git enumeration filtered by source family, not a count floor. Include `services/auth-service/src/index.ts`, a synthetic `.js` direct child, paths with spaces and a staged new source; exclude generated graph, node_modules, dist and tests.
 - [ ] `readSource` validates normalized relative paths, refuses `.git`/absolute/parent traversal and realpath escapes before opening. For `writeGraph`, validate directory ancestors before creating them; reject a graph output symlink. No recursive deletion or arbitrary `--out` option.
+- [ ] Preflight fixed source directories and discovered paths before any existing loader or buildDocRoutes adapter runs. Add gotcha-directory, JSON-sidecar and Markdown-body outside-root symlink fixtures through collectInputs and actual CLI, asserting exit 1 and no content disclosure; malformed gotcha JSON likewise exits 1 without parser excerpts. Registry-loader and docs-route-builder paths must not bypass preflight.
 - [ ] **Verification:** direct source suite plus existing doc-context and landing doc-link/split suites. Known-bad outside-root/symlink cases must fail without returning file contents; Windows symlink cases need a functioning junction or an explicit platform limitation, never a silently skipped security claim. Commit and checkpoint.
 
 ## Task 3: Extract events without executing application code
@@ -138,6 +141,7 @@ CommonJS exports below use JSDoc types matching the spec's exact graph shape. No
 
 - [ ] Write failing fixtures: emoji/emphasis Status lines, header Accepted plus later Implemented amendment, phase qualifiers, unknown statuses; bare/Markdown Related ADR references, duplicate ADR numbers, absent/case-wrong/fragment-wrong target, and wrong label with valid identity. Assert exact diagnostics and original evidence lines.
 - [ ] Implement header-only canonical status and index parsing; never use the first status-looking word anywhere in the body. Retain raw detail. Use selector inventory to resolve number uniqueness and tracked path case. Resolve Markdown heading fragments locally without network access.
+- [ ] Parse registry endpoint objects, method-prefixed strings and bare strings. Fixture `["/thing", "GET /thing", {method:"POST",path:"/thing"}]` yields distinct UNKNOWN/GET/POST endpoint IDs, `null`/GET/POST method attributes and exactly one ENDPOINT_METHOD_UNKNOWN diagnostic. Retain raw declaration; never invent a method or merge these nodes.
 - [ ] Load gotchas with existing API; bugs with explicit raw/normalized labels and fix evidence; schemas from static migration declarations plus registry service ownership. A shared schema can have multiple explicit owners, `all` remains wildcard metadata, and SQL role ownership is never inferred.
 - [ ] Production docRoutes come from `buildDocRoutes()` via the root-declared tsx loader; fixture build inputs supply fixture routes. Read actual source concepts/guides; generated JSON is secondary and its absence/staleness warns. Do not generate docs during extraction or copy the generator's route lists.
 - [ ] AST-extract only expectation keys/kinds/descriptions from the manifest's actual expectedBehaviors array reference. Fixture includes executable top-level code that would create a sentinel if imported: sentinel stays absent. Assert no people/emails/UUIDs/subjects in output, no inferred demonstrates edges, and all expectation identities present.
@@ -214,7 +218,7 @@ CommonJS exports below use JSDoc types matching the spec's exact graph shape. No
   **Verification:** no unresolved correctness finding; no silently weakened acceptance criterion; all A1–A8 mapped to actual behavior/tests.
 - [ ] **/security-review:** Codex checks static-only extraction, symlink/path boundaries, output confinement, no shell interpolation, sanitized diagnostics, no manifest execution and no dependency/live-data operations.
   **Verification:** dangerous-input cases demonstrably fail; real findings fixed, false positives justified in writing. Do not dismiss CodeQL alerts without maintainer authorization.
-- [ ] Review the full diff against origin/master, including carried records. If Codex review happens after Kimi's execution handoff, these review steps remain pending in that handoff; Kimi must not mark them passed merely because tests pass. Remain before PR creation throughout this loop.
+- [ ] Review the full diff against origin/master, including carried records. Kimi records Codex-only gates pending and continues to Task 12 final checks/PR draft, without an intermediate approval stop. At that single clean tested pre-PR checkpoint, transfer editing ownership to Codex for review. Review findings go back to Kimi for fixes and the affected verification steps; Kimi must not mark Codex gates passed merely because tests pass. Remain before PR creation throughout this loop.
 
 ## Task 12: Final verification, clean handoff and stop before PR
 
