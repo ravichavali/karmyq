@@ -157,6 +157,20 @@ describe('Sprint 150 real knowledge graph CLI', () => {
     expect(existsSync(join(root, 'docs/generated/knowledge-graph/graph.json'))).toBe(false);
   });
 
+  it('rejects malformed event source without a success summary, artifact, or source disclosure', () => {
+    const root = fixture();
+    put(root, 'services/one-service/src/broken.ts', 'const broken = ; // DO_NOT_DISCLOSE\n');
+    stage(root, 'services/one-service/src/broken.ts');
+    const before = files(root);
+    const result = run(root, ['build']);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('KG_EVENT_SOURCE_INVALID services/one-service/src/broken.ts:1');
+    expect(result.stderr).not.toContain('DO_NOT_DISCLOSE');
+    expect(result.stdout).not.toContain('Knowledge graph:');
+    expect(files(root)).toEqual(before);
+    expect(existsSync(join(root, 'docs/generated/knowledge-graph/graph.json'))).toBe(false);
+  });
+
   it('rejects malformed gotcha JSON without exposing contents', () => {
     const root = fixture();
     put(root, 'docs/gotchas/bad.json', '{ "secret": "DO_NOT_DISCLOSE", broken }\n');
@@ -166,6 +180,20 @@ describe('Sprint 150 real knowledge graph CLI', () => {
     expect(result.stderr).toContain('KG_GOTCHA_JSON_INVALID docs/gotchas/bad.json:1');
     expect(result.stderr).not.toContain('DO_NOT_DISCLOSE');
     expect(result.stderr).not.toContain('broken');
+  });
+
+  it('rejects gotcha schema violations without executing checks or exposing validation details', () => {
+    const root = fixture();
+    put(root, 'docs/gotchas/bad.json', '{"scope":["docs/"],"secret":"DO_NOT_DISCLOSE"}\n');
+    stage(root, 'docs/gotchas/bad.json');
+    const before = files(root);
+    const result = run(root, ['check']);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('KG_GOTCHA_SCHEMA_INVALID docs/gotchas/bad.json:1');
+    expect(result.stderr).not.toContain('DO_NOT_DISCLOSE');
+    expect(result.stderr).not.toContain('missing required field');
+    expect(result.stdout).not.toContain('Knowledge graph:');
+    expect(files(root)).toEqual(before);
   });
 
   it('rejects a real gotcha-directory junction through the actual launcher without disclosure', () => {

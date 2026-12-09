@@ -3,11 +3,11 @@
 const fs = require('fs');
 const path = require('path');
 const { parseDocument } = require('yaml');
-const { listSources, readSource } = require('./io');
+const { isEventSource, listSources, readSource } = require('./io');
 const { scanEvents } = require('./events');
 const { scanDocuments } = require('./documents');
 const { loadRegistry: loadServiceRegistry } = require('../../scripts/generate-service-context');
-const { loadRegistry: loadGotchas } = require('../../scripts/gotcha-registry');
+const { loadRegistry: loadGotchas, validateSchema: validateGotchaSchema } = require('../../scripts/gotcha-registry');
 const { buildDocRoutes } = require('../../scripts/generate-docs');
 
 const NODE_TYPES = [
@@ -472,10 +472,16 @@ function collectInputs(rootDir, { docRoutes } = {}) {
     error.code = message.startsWith('KG_GOTCHA_JSON_INVALID') ? 'KG_GOTCHA_JSON_INVALID' : 'KG_GOTCHA_INPUT_INVALID';
     throw error;
   }
+  for (const entry of gotchas.entries) {
+    if (validateGotchaSchema(entry).length) {
+      const error = new Error(`KG_GOTCHA_SCHEMA_INVALID ${entry.jsonPath}:1`);
+      error.code = 'KG_GOTCHA_SCHEMA_INVALID';
+      throw error;
+    }
+  }
   const routes = docRoutes || buildDocRoutes(rootDir);
   const documents = scanDocuments({ rootDir, files, registry, gotchas, docRoutes: routes });
-  const eventFiles = files.filter(file => /^packages\/shared\/events\/[^/]+\.[jt]s$/.test(file.path) ||
-    (/^services\/[^/]+\/src\/.+\.[jt]s$/.test(file.path) && !/\.(test|spec)\.[jt]s$/.test(file.path)));
+  const eventFiles = files.filter(file => isEventSource(file.path));
   const eventFacts = scanEvents(eventFiles, ontology);
   return {
     ontology,

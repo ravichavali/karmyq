@@ -3,7 +3,8 @@ import { mkdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync
 import { dirname, join } from 'path';
 import { ROOT, scratchDirs, tracked, trackedAt } from './helpers/workspaces';
 
-const { listSources, readSource, writeGraph } = require('../knowledge-graph/io') as {
+const { isEventSource, listSources, readSource, writeGraph } = require('../knowledge-graph/io') as {
+  isEventSource(relativePath: string): boolean;
   listSources(rootDir: string): string[];
   readSource(rootDir: string, relativePath: string): string;
   writeGraph(rootDir: string, graph: unknown): void;
@@ -97,19 +98,33 @@ describe('Sprint 150 indexed source inventory', () => {
     stage(root, ...paths);
     stageVirtual(root, 'services/example/src/a\nfile.ts');
 
-    const expected = broadInventory(root).filter(p =>
-      p === 'docs/ontology.yaml' ||
-      p === 'docs/BUGS.md' ||
-      /^docs\/(adr|concepts|guides)\/[^/]+\.md$/.test(p) ||
-      /^docs\/gotchas\/[^/]+\.(json|md)$/.test(p) ||
-      p === 'services/registry.json' ||
-      /^packages\/shared\/events\/[^/]+\.[jt]s$/.test(p) ||
-      (/^services\/[^/]+\/src\/.+\.[jt]s$/.test(p) && !/\.(test|spec)\.[jt]s$/.test(p)) ||
-      /^apps\/landing\/src\/data\/docs\/.+\.json$/.test(p) ||
-      /^infrastructure\/postgres\/.+\.sql$/.test(p)
-    );
+    const expected = [
+      'apps/landing/src/data/docs/concepts.json',
+      'docs/BUGS.md',
+      'docs/adr/ADR-not-numeric.md',
+      'docs/concepts/trust.md',
+      'docs/gotchas/example.json',
+      'docs/gotchas/example.md',
+      'docs/guides/guide.md',
+      'docs/ontology.yaml',
+      'infrastructure/postgres/migrations/001.sql',
+      'packages/shared/events/routes.ts',
+      'services/example/src/a file.ts',
+      'services/example/src/a\nfile.ts',
+      'services/example/src/direct.js',
+      'services/example/src/routes/nested.ts',
+      'services/registry.json',
+    ].sort();
 
     expect(listSources(root)).toEqual(expected);
+    // The event scanner selects from the same predicate, so a newline identity is scanned, not just listed.
+    expect(expected.filter(isEventSource)).toEqual([
+      'packages/shared/events/routes.ts',
+      'services/example/src/a\nfile.ts',
+      'services/example/src/a file.ts',
+      'services/example/src/direct.js',
+      'services/example/src/routes/nested.ts',
+    ]);
     expect(trackedAt(root, 'services/example/src')).toEqual(broadInventory(root).filter(p => p.startsWith('services/example/src/')));
     expect(tracked('services/registry.json')).toEqual(['services/registry.json']);
     expect(ROOT).not.toBe(root);
@@ -187,6 +202,20 @@ describe('Sprint 150 safe reads and writes', () => {
       readSource(root, 'docs/linked/escape.md');
     } catch (error: any) {
       expect(error.message).not.toContain(secret);
+    }
+  });
+
+  it('rejects a real contained junction into Git metadata without returning its contents', () => {
+    const root = repository();
+    const metadata = readFileSync(join(root, '.git', 'HEAD'), 'utf8');
+    mkdirSync(join(root, 'docs'), { recursive: true });
+    link(join(root, '.git'), join(root, 'docs', 'linked-git'), 'junction');
+    expect(metadata).not.toBe('');
+    expect(() => readSource(root, 'docs/linked-git/HEAD')).toThrow(expect.objectContaining({ code: 'UNSAFE_SOURCE_PATH' }));
+    try {
+      readSource(root, 'docs/linked-git/HEAD');
+    } catch (error: any) {
+      expect(error.message).not.toContain(metadata.trim());
     }
   });
 
@@ -444,6 +473,20 @@ describe('Sprint 150 shared binding-aware event facts', () => {
     const overlap = scanEvents([
       file('services/request-service/src/events/directed.ts', [
         "import Queue from 'bull';",
+        "const q = new Queue('karmyq-completion-dispatch', REDIS);",
+        "q.add('match_completed', {}); q.process('match_completed', handler);",
+      ].join('\n')),
+    ], {
+      ...policy,
+      internalWorkQueues: [{ name: 'karmyq-completion-dispatch', service: 'request-service' }],
+    });
+    expect(overlap.internalQueueViolations.join('\n')).toContain('event transport');
+    expect(overlap.subscribed).toHaveLength(1);
+
+    // A named event job on an internal queue that routes.ts does not name is not a transport, but stays blocked.
+    const unrouted = scanEvents([
+      file('services/request-service/src/events/directed.ts', [
+        "import Queue from 'bull';",
         "const q = new Queue('karmyq-directed-notifications', REDIS);",
         "q.add('match_completed', {}); q.process('match_completed', handler);",
       ].join('\n')),
@@ -451,8 +494,12 @@ describe('Sprint 150 shared binding-aware event facts', () => {
       ...policy,
       internalWorkQueues: [{ name: 'karmyq-directed-notifications', service: 'request-service' }],
     });
-    expect(overlap.internalQueueViolations.join('\n')).toContain('event transport');
-    expect(overlap.subscribed).toHaveLength(1);
+    expect(unrouted.internalQueues).toEqual([]);
+    expect(unrouted.internalQueueViolations).toEqual([
+      'internal queue karmyq-directed-notifications lacks same-service producer/consumer census',
+    ]);
+    expect(unrouted.unclassifiedQueueSites.map((s: any) => `${s.operation}:${s.line}`).sort())
+      .toEqual(['add:3', 'constructor:2', 'process:3']);
   });
 
   it('does not mistake a same-queue retry for dispatcher fanout', () => {
@@ -464,6 +511,20 @@ describe('Sprint 150 shared binding-aware event facts', () => {
       ].join('\n')),
     ], policy);
     expect(facts.subscribed.map((s: any) => s.name)).toEqual(['match_completed']);
+  });
+
+  it('rejects malformed event source with a sanitized path and line', () => {
+    const malformed = file('services/notification-service/src/broken.ts', 'const broken = ; // DO_NOT_DISCLOSE');
+    let thrown: any;
+    try {
+      scanEvents([malformed], policy);
+    } catch (error) {
+      thrown = error;
+    }
+    expect(thrown).toBeDefined();
+    expect(thrown.code).toBe('KG_EVENT_SOURCE_INVALID');
+    expect(thrown.message).toBe('KG_EVENT_SOURCE_INVALID services/notification-service/src/broken.ts:1');
+    expect(thrown.message).not.toContain('DO_NOT_DISCLOSE');
   });
 
   it('parses shared route declarations statically instead of importing them', () => {
@@ -527,6 +588,20 @@ describe('Sprint 150 document, schema, page and story extraction', () => {
     expect(result.nodes.find((n: any) => n.id === 'adr:032').attributes.status).not.toBe('implemented');
   });
 
+  it('keeps a missing header status unknown when an amendment declares one later', () => {
+    const root = repository();
+    const text = [
+      '# ADR-044: Header boundary', '', '## Later amendment', '', '**Status**: Implemented',
+    ].join('\n');
+    put(root, 'docs/adr/ADR-044-header-boundary.md', text);
+    const result = scanDocuments({ rootDir: root, files: [source('docs/adr/ADR-044-header-boundary.md', text)],
+      registry: emptyRegistry, gotchas: { entries: [], errors: [] }, docRoutes: buildDocRoutes(root) });
+    expect(result.nodes.find((n: any) => n.id === 'adr:044').attributes).toMatchObject({ status: 'unknown', statusRaw: '' });
+    expect(result.diagnostics).toContainEqual(expect.objectContaining({
+      code: 'ADR_STATUS_HEADER_MISSING', evidence: [{ path: 'docs/adr/ADR-044-header-boundary.md', line: 1 }],
+    }));
+  });
+
   it('distinguishes UNKNOWN, GET and POST endpoint identities and preserves shared schema owners', () => {
     const root = repository();
     put(root, 'infrastructure/postgres/migrations/001.sql', 'CREATE SCHEMA shared;\nCREATE TABLE shared.items (id int);\n');
@@ -537,9 +612,11 @@ describe('Sprint 150 document, schema, page and story extraction', () => {
       },
       'two-service': { path: 'services/two-service', database_schemas: ['shared', 'all'] },
     } };
+    const registryText = JSON.stringify(registry, null, 2);
+    put(root, 'services/registry.json', registryText);
     const result = scanDocuments({
       rootDir: root,
-      files: [source('infrastructure/postgres/migrations/001.sql', 'CREATE SCHEMA shared;\nCREATE TABLE shared.items (id int);\n')],
+      files: [source('services/registry.json', registryText), source('infrastructure/postgres/migrations/001.sql', 'CREATE SCHEMA shared;\nCREATE TABLE shared.items (id int);\n')],
       registry, gotchas: { entries: [], errors: [] }, docRoutes: buildDocRoutes(root),
     });
     expect(ids(result, 'Endpoint')).toEqual([
@@ -552,6 +629,78 @@ describe('Sprint 150 document, schema, page and story extraction', () => {
     expect(ids(result, 'Schema')).toEqual(['schema:shared']);
     expect(result.edges.filter((e: any) => e.type === 'owns').map((e: any) => e.from)).toEqual(['service:one-service', 'service:two-service']);
     expect(result.edges).toContainEqual(expect.objectContaining({ from: 'service:one-service', type: 'depends-on', to: 'service:two-service' }));
+  });
+
+  it('extracts schemas only from executable SQL and preserves declaration evidence', () => {
+    const root = repository();
+    const sql = [
+      '-- CREATE SCHEMA line_comment;',
+      '/* CREATE SCHEMA block_comment;',
+      '   CREATE TABLE block_comment.items (id int); */',
+      "SELECT 'CREATE SCHEMA single_quoted';",
+      "SELECT 'escaped '' quote; CREATE SCHEMA escaped_string';",
+      'SELECT $$CREATE SCHEMA dollar_quoted$$;',
+      'SELECT $tag$ CREATE TABLE tagged.items (id int); $tag$;',
+      'CREATE SCHEMA real;',
+      'CREATE TABLE real.items (id int);',
+      'CREATE SCHEMA "quoted--schema";',
+      'CREATE TABLE "quoted--schema"."items" (id int);',
+      // Standard strings end at the quote after a backslash; only E'' strings honour backslash escapes.
+      "SELECT 'C:\\'; CREATE SCHEMA after_backslash;",
+      "SELECT E'it\\'s; CREATE SCHEMA e_escaped';",
+    ].join('\n');
+    put(root, 'infrastructure/postgres/migrations/001.sql', sql);
+    const result = scanDocuments({ rootDir: root, files: [source('infrastructure/postgres/migrations/001.sql', sql)],
+      registry: emptyRegistry, gotchas: { entries: [], errors: [] }, docRoutes: buildDocRoutes(root) });
+    expect(ids(result, 'Schema')).toEqual(['schema:after_backslash', 'schema:quoted--schema', 'schema:real']);
+    expect(result.nodes.find((n: any) => n.id === 'schema:real').evidence).toEqual([
+      { path: 'infrastructure/postgres/migrations/001.sql', line: 8 },
+      { path: 'infrastructure/postgres/migrations/001.sql', line: 9 },
+    ]);
+  });
+
+  it('cites exact endpoint and gotcha value declarations rather than header fallbacks', () => {
+    const root = repository();
+    const registryText = [
+      '{', '  "services": {', '    "one-service": {', '      "apis": { "provides": [',
+      '        "GET /thing",',
+      '        { "method": "GET",', '          "path": "/shared" },',
+      '        { "method": "POST",', '          "path": "/shared" }',
+      '      ] }', '    }', '  }', '}',
+    ].join('\n');
+    const safeText = [
+      '{', '  "title": "Safe",', '  "owner": "tests",', '  "created": "2026-12-08",',
+      '  "expires": "2027-12-08",', '  "scope": [', '    "docs/guides/"', '  ],',
+      '  "see_also": [', '    "other"', '  ]', '}',
+    ].join('\n');
+    const otherText = safeText.replace('Safe', 'Other').replace('"docs/guides/"', '"docs/concepts/"').replace('"other"', '"safe"');
+    const safe = { ...validGotcha, data: { ...validGotcha.data, see_also: ['other'] } };
+    const other = { ...validGotcha, slug: 'other', jsonPath: 'docs/gotchas/other.json', bodyPath: 'docs/gotchas/other.md',
+      data: { ...validGotcha.data, title: 'Other', scope: ['docs/concepts/'], see_also: ['safe'] } };
+    put(root, 'services/registry.json', registryText);
+    put(root, 'docs/gotchas/safe.json', safeText);
+    put(root, 'docs/gotchas/other.json', otherText);
+    const result = scanDocuments({
+      rootDir: root,
+      files: [source('services/registry.json', registryText), source('docs/gotchas/safe.json', safeText), source('docs/gotchas/other.json', otherText)],
+      registry: JSON.parse(registryText), gotchas: { entries: [safe, other], errors: [] }, docRoutes: buildDocRoutes(root),
+    });
+    expect(result.nodes.find((n: any) => n.id === 'endpoint:one-service:GET:/thing').evidence).toEqual([
+      { path: 'services/registry.json', line: 5 },
+    ]);
+    // Object declarations sharing a path each cite their own element, not the first textual match.
+    expect(result.nodes.find((n: any) => n.id === 'endpoint:one-service:GET:/shared').evidence).toEqual([
+      { path: 'services/registry.json', line: 7 },
+    ]);
+    expect(result.nodes.find((n: any) => n.id === 'endpoint:one-service:POST:/shared').evidence).toEqual([
+      { path: 'services/registry.json', line: 9 },
+    ]);
+    expect(result.edges.find((e: any) => e.type === 'scoped-to' && e.to === 'path:docs/guides/').evidence).toEqual([
+      { path: 'docs/gotchas/safe.json', line: 7 },
+    ]);
+    expect(result.edges.find((e: any) => e.type === 'see-also' && e.from === 'gotcha:safe').evidence).toEqual([
+      { path: 'docs/gotchas/safe.json', line: 10 },
+    ]);
   });
 
   it('reports duplicate, missing, case-wrong, fragment-wrong and label-wrong ADR references without dangling edges', () => {
@@ -599,6 +748,7 @@ describe('Sprint 150 document, schema, page and story extraction', () => {
   it('extracts gotchas, explicit bug fix evidence, pages and static stories without executing or linking semantics', () => {
     const root = repository();
     put(root, 'docs/concepts/trust.md', '# Trust\n');
+    put(root, 'docs/gotchas/safe.json', JSON.stringify(validGotcha.data, null, 2));
     put(root, 'docs/adr/ADR-093-federation-schema-reserved.md', '# ADR-093: Federation reserved\n\n**Status**: Implemented\n');
     const bugs = [
       '## BUG-001 · [2026-12-08] · fixed · **HIGH** · **security**',
@@ -621,6 +771,7 @@ describe('Sprint 150 document, schema, page and story extraction', () => {
     const files = [
       source('docs/BUGS.md', bugs),
       source('docs/concepts/trust.md', '# Trust\n'),
+      source('docs/gotchas/safe.json', JSON.stringify(validGotcha.data, null, 2)),
       source('docs/adr/ADR-093-federation-schema-reserved.md', '# ADR-093: Federation reserved\n\n**Status**: Implemented\n'),
       source('infrastructure/postgres/init.sql', 'CREATE SCHEMA federation;\n'),
       source('services/simulation-service/src/fixtures/curatedDemo/manifest.ts', manifest),
@@ -647,6 +798,48 @@ describe('Sprint 150 document, schema, page and story extraction', () => {
     expect(JSON.stringify(result)).not.toContain('EXECUTABLE_SENTINEL');
     expect(JSON.stringify(result.nodes.filter((n: any) => n.type === 'DemoStory'))).not.toContain('subjects');
     expect(JSON.stringify(result.nodes.filter((n: any) => n.type === 'DemoStory'))).not.toContain('maria@example.invalid');
+  });
+
+  it('requires explicit bug fix declarations instead of fix-related PR discussion', () => {
+    const root = repository();
+    const bugs = [
+      '## BUG-001 open', 'PR #123 discusses a possible fix; it is not fixed.', '',
+      '## BUG-002 open', '**Fixed:** shipped in [PR #347](https://github.com/ravichavali/karmyq/pull/347).', '',
+      '## BUG-003 open', 'Fix: PR #348',
+    ].join('\n');
+    put(root, 'docs/BUGS.md', bugs);
+    const result = scanDocuments({ rootDir: root, files: [source('docs/BUGS.md', bugs)],
+      registry: emptyRegistry, gotchas: { entries: [], errors: [] }, docRoutes: buildDocRoutes(root) });
+    expect(result.edges.filter((e: any) => e.type === 'fixed-by').map((e: any) => [e.from, e.to])).toEqual([
+      ['bug:BUG-002', 'pr:347'], ['bug:BUG-003', 'pr:348'],
+    ]);
+    expect(ids(result, 'PR')).toEqual(['pr:347', 'pr:348']);
+  });
+
+  it('marks unresolved demo extraction and absent source families incomplete with named gaps', () => {
+    const root = repository();
+    const manifestPath = 'services/simulation-service/src/fixtures/curatedDemo/manifest.ts';
+    const manifest = [
+      'const CURATED_EXPECTATIONS = loadExpectations();',
+      'export const CURATED_DEMO_MANIFEST = { expectedBehaviors: CURATED_EXPECTATIONS };',
+    ].join('\n');
+    put(root, manifestPath, manifest);
+    const unresolved = scanDocuments({ rootDir: root, files: [source(manifestPath, manifest)],
+      registry: emptyRegistry, gotchas: { entries: [], errors: [] }, docRoutes: buildDocRoutes(root) });
+    expect(unresolved.coverage.filter((c: any) => ['bugs', 'schemas', 'demoStories'].includes(c.family))).toEqual([
+      expect.objectContaining({ family: 'bugs', complete: false }),
+      expect.objectContaining({ family: 'schemas', complete: false }),
+      expect.objectContaining({ family: 'demoStories', complete: false, records: 0 }),
+    ]);
+    expect(unresolved.diagnostics).toEqual(expect.arrayContaining([
+      expect.objectContaining({ code: 'BUG_SOURCE_MISSING' }),
+      expect.objectContaining({ code: 'SCHEMA_SOURCE_MISSING' }),
+      expect.objectContaining({ code: 'DEMO_STORY_UNRESOLVED', evidence: [{ path: manifestPath, line: 1 }] }),
+    ]));
+    const absent = scanDocuments({ rootDir: root, files: [], registry: emptyRegistry,
+      gotchas: { entries: [], errors: [] }, docRoutes: buildDocRoutes(root) });
+    expect(absent.coverage.find((c: any) => c.family === 'demoStories')).toMatchObject({ complete: false, files: [] });
+    expect(absent.diagnostics).toContainEqual(expect.objectContaining({ code: 'DEMO_SOURCE_MISSING' }));
   });
 
   it('accepts both ADR metadata colon spellings without requiring a plain-words section', () => {

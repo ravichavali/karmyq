@@ -22,6 +22,133 @@ const uniqueEvidence = items => Array.from(new Map(items.map(item => [evidenceKe
 const sourceLines = text => text.replace(/\r\n?/g, '\n').split('\n');
 const at = (filePath, line = 1) => ({ path: filePath, line });
 
+function jsonArrayValueEvidence(file, name, value) {
+  if (!file) return null;
+  const source = ts.parseJsonText(file.path, file.text);
+  let result = null;
+  const visit = node => {
+    if (ts.isPropertyAssignment(node) && (ts.isIdentifier(node.name) || ts.isStringLiteral(node.name)) &&
+      node.name.text === name && ts.isArrayLiteralExpression(node.initializer)) {
+      for (const element of node.initializer.elements) {
+        if (ts.isStringLiteral(element) && element.text === value && !result) {
+          result = at(file.path, source.getLineAndCharacterOfPosition(element.getStart(source)).line + 1);
+        }
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return result;
+}
+
+// Last duplicate key wins, as in JSON.parse, so evidence names the value the graph actually used.
+function jsonProperty(object, key) {
+  if (!object || !ts.isObjectLiteralExpression(object)) return undefined;
+  let value;
+  for (const property of object.properties) {
+    if (ts.isPropertyAssignment(property) && (ts.isIdentifier(property.name) || ts.isStringLiteral(property.name)) &&
+      property.name.text === key) value = property.initializer;
+  }
+  return value;
+}
+
+// Cites services.<name>.apis.provides[index] itself: a string declaration, or an object's "path".
+function providesEvidence(source, serviceName, index) {
+  if (!source || !source.statements[0]) return null;
+  const services = jsonProperty(source.statements[0].expression, 'services');
+  const provides = jsonProperty(jsonProperty(jsonProperty(services, serviceName), 'apis'), 'provides');
+  const element = provides && ts.isArrayLiteralExpression(provides) ? provides.elements[index] : undefined;
+  const target = element && ts.isObjectLiteralExpression(element) ? jsonProperty(element, 'path') : element;
+  return target ? at(source.fileName, source.getLineAndCharacterOfPosition(target.getStart(source)).line + 1) : null;
+}
+
+function maskSql(text) {
+  const output = text.split('');
+  let state = 'normal';
+  let blockDepth = 0;
+  let dollarTag = '';
+  let backslashEscapes = false;
+  const blank = index => {
+    if (text[index] !== '\n' && text[index] !== '\r') output[index] = ' ';
+  };
+  for (let index = 0; index < text.length; index += 1) {
+    const char = text[index];
+    const next = text[index + 1];
+    if (state === 'line-comment') {
+      if (char === '\n' || char === '\r') state = 'normal';
+      else blank(index);
+      continue;
+    }
+    if (state === 'block-comment') {
+      if (char === '/' && next === '*') {
+        blank(index);
+        blank(index + 1);
+        index += 1;
+        blockDepth += 1;
+      } else if (char === '*' && next === '/') {
+        blank(index);
+        blank(index + 1);
+        index += 1;
+        blockDepth -= 1;
+        if (blockDepth === 0) state = 'normal';
+      } else blank(index);
+      continue;
+    }
+    if (state === 'single-quote') {
+      blank(index);
+      if (char === "'" && next === "'") {
+        blank(index + 1);
+        index += 1;
+      } else if (char === "'") state = 'normal';
+      else if (backslashEscapes && char === '\\' && index + 1 < text.length) {
+        blank(index + 1);
+        index += 1;
+      }
+      continue;
+    }
+    if (state === 'dollar-quote') {
+      if (text.startsWith(dollarTag, index)) {
+        for (let offset = 0; offset < dollarTag.length; offset += 1) blank(index + offset);
+        index += dollarTag.length - 1;
+        state = 'normal';
+      } else blank(index);
+      continue;
+    }
+    if (state === 'double-quote') {
+      if (char === '"' && next === '"') index += 1;
+      else if (char === '"') state = 'normal';
+      continue;
+    }
+    if (char === '-' && next === '-') {
+      blank(index);
+      blank(index + 1);
+      index += 1;
+      state = 'line-comment';
+    } else if (char === '/' && next === '*') {
+      blank(index);
+      blank(index + 1);
+      index += 1;
+      blockDepth = 1;
+      state = 'block-comment';
+    } else if (char === "'") {
+      blank(index);
+      // standard_conforming_strings: only an E'' string (E not ending an identifier) treats backslash as an escape.
+      backslashEscapes = /[Ee]/.test(text[index - 1] || '') && !/[A-Za-z0-9_$]/.test(text[index - 2] || '');
+      state = 'single-quote';
+    } else if (char === '"') state = 'double-quote';
+    else if (char === '$') {
+      const match = /^\$(?:[A-Za-z_][A-Za-z0-9_]*)?\$/.exec(text.slice(index));
+      if (match) {
+        dollarTag = match[0];
+        for (let offset = 0; offset < dollarTag.length; offset += 1) blank(index + offset);
+        index += dollarTag.length - 1;
+        state = 'dollar-quote';
+      }
+    }
+  }
+  return output.join('');
+}
+
 function inputError(code, filePath, line = 1) {
   const error = new Error(`${code} ${filePath}:${line}`);
   error.code = code;
@@ -121,6 +248,7 @@ function scanDocuments({ rootDir, files, registry, gotchas, docRoutes }) {
   const fileMap = new Map(files.map(file => [file.path, { ...file, text: file.text.replace(/\r\n?/g, '\n') }]));
   const registryFile = fileMap.get('services/registry.json');
   const registryLines = registryFile ? sourceLines(registryFile.text) : [];
+  const registrySource = registryFile ? ts.parseJsonText(registryFile.path, registryFile.text) : null;
   const serviceEvidenceFor = name => {
     const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const index = registryLines.findIndex(line => new RegExp(`^\\s*"${escaped}"\\s*:`).test(line));
@@ -173,13 +301,13 @@ function scanDocuments({ rootDir, files, registry, gotchas, docRoutes }) {
     const lines = sourceLines(file.text);
     const number = numberMatch[1].padStart(3, '0');
     const title = extractTitle(lines, name.replace(/\.md$/i, ''));
-    const plainWordsIndex = lines.findIndex(line => /^##\s+In plain words\s*$/i.test(line));
-    const headerLines = plainWordsIndex < 0 ? lines : lines.slice(0, plainWordsIndex);
+    const firstSectionIndex = lines.findIndex(line => /^##\s+/.test(line));
+    const headerLines = firstSectionIndex < 0 ? lines : lines.slice(0, firstSectionIndex);
     const statusIndex = headerLines.findIndex(line => /^\s*\*\*Status:?\*\*\s*:?/i.test(line));
     const statusLine = statusIndex < 0 ? 1 : statusIndex + 1;
     const statusRaw = statusIndex < 0 ? '' : lines[statusIndex].replace(/^\s*\*\*Status:?\*\*\s*:?\s*/i, '').trim();
     const status = normalizeAdrStatus(statusRaw);
-    adrRecords.push({ name, filePath, number, lines, title, status, statusRaw, statusLine });
+    adrRecords.push({ name, filePath, number, lines, title, status, statusRaw, statusLine, statusDeclared: statusIndex >= 0 });
   }
 
   const adrsByNumber = new Map();
@@ -206,6 +334,9 @@ function scanDocuments({ rootDir, files, registry, gotchas, docRoutes }) {
       statusRaw: record.statusRaw,
       statusDetail: record.status.detail,
     }, [at(record.filePath, record.title.line), at(record.filePath, record.statusLine)]);
+    if (!record.statusDeclared) {
+      diagnostics.push(diagnostic('ADR_STATUS_HEADER_MISSING', `ADR-${record.number} has no status in its header`, [at(record.filePath, record.title.line)]));
+    }
     const indexed = adrIndex.get(record.number);
     if (indexed && indexed.base !== record.status.base) {
       diagnostics.push(diagnostic('ADR_STATUS_INDEX_MISMATCH',
@@ -297,7 +428,7 @@ function scanDocuments({ rootDir, files, registry, gotchas, docRoutes }) {
     }
     const declarations = config.apis && config.apis.provides !== undefined ? config.apis.provides : [];
     if (!Array.isArray(declarations)) throw inputError('KG_REGISTRY_INVALID', 'services/registry.json');
-    for (const declaration of declarations) {
+    for (const [index, declaration] of declarations.entries()) {
       let method = null;
       let endpointPath;
       if (typeof declaration === 'string') {
@@ -312,7 +443,8 @@ function scanDocuments({ rootDir, files, registry, gotchas, docRoutes }) {
       }
       if (typeof endpointPath !== 'string' || !endpointPath.startsWith('/') || endpointPath.includes('\0') ||
         (method !== null && !METHODS.has(method))) throw inputError('KG_REGISTRY_INVALID', 'services/registry.json');
-      const endpointEvidence = registryEvidence(JSON.stringify(endpointPath), serviceEvidence.line, name);
+      const endpointEvidence = providesEvidence(registrySource, name, index);
+      if (!endpointEvidence) throw inputError('KG_REGISTRY_INVALID', 'services/registry.json');
       const id = `endpoint:${name}:${method || 'UNKNOWN'}:${endpointPath}`;
       addNode(id, 'Endpoint', `${method || 'UNKNOWN'} ${endpointPath}`, {
         service: name, method, path: endpointPath, raw: declaration,
@@ -329,8 +461,8 @@ function scanDocuments({ rootDir, files, registry, gotchas, docRoutes }) {
     schemaEvidence.set(name, entries);
   };
   for (const file of fileMap.values()) {
-    if (!/^infrastructure\/postgres\/.+\.sql$/.test(file.path)) continue;
-    sourceLines(file.text).forEach((line, index) => {
+    if (!/^infrastructure\/postgres\/.+\.sql$/s.test(file.path)) continue;
+    sourceLines(maskSql(file.text)).forEach((line, index) => {
       for (const match of line.matchAll(/\bCREATE\s+SCHEMA\s+(?:IF\s+NOT\s+EXISTS\s+)?(?:"([^"]+)"|([A-Za-z_][\w$]*))/gi)) {
         addSchemaEvidence(match[1] || match[2], at(file.path, index + 1));
       }
@@ -382,7 +514,7 @@ function scanDocuments({ rootDir, files, registry, gotchas, docRoutes }) {
       const candidates = [{ text: heading.line, line: heading.index + 1 },
         ...body.map((text, index) => ({ text, line: heading.index + index + 2 }))];
       for (const candidate of candidates) {
-        if (!/\bfix(?:ed|es)?\b/i.test(candidate.text)) continue;
+        if (!/^\s*(?:[-*]\s+)?(?:\*\*fix(?:ed)?\b|fix(?:ed)?\s*(?::|\bby\b))/i.test(candidate.text)) continue;
         for (const pr of candidate.text.matchAll(/(?:\/pull\/|\bPR\s*#)(\d+)\b/gi)) {
           const item = at(bugFile.path, candidate.line);
           addNode(`pr:${pr[1]}`, 'PR', `PR #${pr[1]}`, { number: Number(pr[1]) }, item);
@@ -406,13 +538,18 @@ function scanDocuments({ rootDir, files, registry, gotchas, docRoutes }) {
     }, item);
     const scopes = entry.data.scope === undefined ? [] : entry.data.scope;
     if (!Array.isArray(scopes) || scopes.some(scope => typeof scope !== 'string')) throw inputError('KG_GOTCHA_INVALID', entry.jsonPath);
+    const gotchaFile = fileMap.get(entry.jsonPath);
     for (const scope of scopes) {
-      addNode(`path:${scope}`, 'Path', scope, { path: scope }, item);
-      addEdge(`gotcha:${entry.slug}`, 'scoped-to', `path:${scope}`, item);
+      const scopeEvidence = jsonArrayValueEvidence(gotchaFile, 'scope', scope);
+      if (!scopeEvidence) throw inputError('KG_GOTCHA_INVALID', entry.jsonPath);
+      addNode(`path:${scope}`, 'Path', scope, { path: scope }, scopeEvidence);
+      addEdge(`gotcha:${entry.slug}`, 'scoped-to', `path:${scope}`, scopeEvidence);
     }
     for (const slug of entry.data.see_also || []) {
-      if (gotchaSlugs.has(slug)) addEdge(`gotcha:${entry.slug}`, 'see-also', `gotcha:${slug}`, item);
-      else diagnostics.push(diagnostic('GOTCHA_REFERENCE_MISSING', `${entry.slug} refers to absent gotcha ${slug}`, [item]));
+      const referenceEvidence = jsonArrayValueEvidence(gotchaFile, 'see_also', slug);
+      if (!referenceEvidence) throw inputError('KG_GOTCHA_INVALID', entry.jsonPath);
+      if (gotchaSlugs.has(slug)) addEdge(`gotcha:${entry.slug}`, 'see-also', `gotcha:${slug}`, referenceEvidence);
+      else diagnostics.push(diagnostic('GOTCHA_REFERENCE_MISSING', `${entry.slug} refers to absent gotcha ${slug}`, [referenceEvidence]));
     }
   }
 
@@ -474,6 +611,7 @@ function scanDocuments({ rootDir, files, registry, gotchas, docRoutes }) {
       throw inputError('KG_DEMO_MANIFEST_INVALID', manifest.path, line);
     }
     let expectations = null;
+    let expectationDeclaration = null;
     let referenced = false;
     const unwrap = expression => ts.isAsExpression(expression) || ts.isSatisfiesExpression(expression) || ts.isParenthesizedExpression(expression)
       ? expression.expression : expression;
@@ -483,7 +621,10 @@ function scanDocuments({ rootDir, files, registry, gotchas, docRoutes }) {
       for (const declaration of statement.declarationList.declarations) {
         if (!ts.isIdentifier(declaration.name) || !declaration.initializer) continue;
         const initial = unwrap(declaration.initializer);
-        if (declaration.name.text === 'CURATED_EXPECTATIONS' && ts.isArrayLiteralExpression(initial)) expectations = initial;
+        if (declaration.name.text === 'CURATED_EXPECTATIONS') {
+          expectationDeclaration = declaration;
+          if (ts.isArrayLiteralExpression(initial)) expectations = initial;
+        }
         if (declaration.name.text === 'CURATED_DEMO_MANIFEST' && ts.isObjectLiteralExpression(initial)) {
           for (const property of initial.properties) {
             if (ts.isPropertyAssignment(property) && propertyName(property.name) === 'expectedBehaviors' &&
@@ -516,8 +657,19 @@ function scanDocuments({ rootDir, files, registry, gotchas, docRoutes }) {
         addNode(`demo-story:${values.key}`, 'DemoStory', values.key, { kind: values.kind, description: values.description }, item);
         demoStoryCount += 1;
       }
+    } else {
+      demoStoriesComplete = false;
+      const position = expectationDeclaration ? expectationDeclaration.getStart(source) : 0;
+      diagnostics.push(diagnostic('DEMO_STORY_UNRESOLVED',
+        'Curated demo expectations are not a referenced static array',
+        [at(manifest.path, source.getLineAndCharacterOfPosition(position).line + 1)]));
     }
   }
+
+  const schemaFiles = Array.from(fileMap.keys()).filter(file => /^infrastructure\/postgres\/.+\.sql$/s.test(file));
+  if (!bugFile) diagnostics.push(diagnostic('BUG_SOURCE_MISSING', 'Bug source family is absent from the indexed inputs', [at('docs/BUGS.md')]));
+  if (!schemaFiles.length) diagnostics.push(diagnostic('SCHEMA_SOURCE_MISSING', 'SQL source family is absent from the indexed inputs', [at('infrastructure/postgres')]));
+  if (!manifest) diagnostics.push(diagnostic('DEMO_SOURCE_MISSING', 'Curated demo manifest is absent from the indexed inputs', [at('services/simulation-service/src/fixtures/curatedDemo/manifest.ts')]));
 
   const nodeMap = new Map();
   for (const node of nodes) {
@@ -554,9 +706,9 @@ function scanDocuments({ rootDir, files, registry, gotchas, docRoutes }) {
       coverage('endpoints', registryFile ? [registryFile.path] : [], sortedNodes.filter(node => node.type === 'Endpoint').length),
       coverage('adrs', adrRecords.map(record => record.filePath), sortedNodes.filter(node => node.type === 'ADR').length,
         sourceDifferences.diskOnly.length === 0 && sourceDifferences.indexOnly.length === 0 && !Array.from(adrsByNumber.values()).some(group => group.length > 1)),
-      coverage('bugs', bugFile ? [bugFile.path] : [], bugCount),
+      coverage('bugs', bugFile ? [bugFile.path] : [], bugCount, Boolean(bugFile)),
       coverage('gotchas', gotchaEntries.map(entry => entry.jsonPath), gotchaEntries.length, !gotchas || !gotchas.errors || gotchas.errors.length === 0),
-      coverage('schemas', Array.from(fileMap.keys()).filter(file => /^infrastructure\/postgres\/.+\.sql$/.test(file)), schemaEvidence.size),
+      coverage('schemas', schemaFiles, schemaEvidence.size, schemaFiles.length > 0),
       coverage('publicPages', pageSources, sortedNodes.filter(node => node.type === 'PublicPage').length, publicPagesComplete),
       coverage('demoStories', manifest ? [manifest.path] : [], demoStoryCount, demoStoriesComplete && Boolean(manifest)),
     ],

@@ -5,11 +5,25 @@ const ts = require('typescript');
 
 const INTERCEPTOR = 'services/request-service/src/events/publisher.ts';
 const CONSUMER_ADAPTER = 'packages/shared/events/consumer.ts';
+const PUBLISHER_ADAPTER = 'packages/shared/events/publisher.ts';
 const serviceOf = filePath => filePath.split('/')[1];
 const hasOwn = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
 
 function evidence(source, node) {
   return { path: source.fileName, line: source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1 };
+}
+
+function parseSource(file) {
+  const source = ts.createSourceFile(file.path, file.text, ts.ScriptTarget.Latest, true,
+    file.path.endsWith('x') ? ts.ScriptKind.TSX : undefined);
+  if (source.parseDiagnostics && source.parseDiagnostics.length) {
+    const first = source.parseDiagnostics[0];
+    const line = source.getLineAndCharacterOfPosition(first.start || 0).line + 1;
+    const error = new Error(`KG_EVENT_SOURCE_INVALID ${file.path}:${line}`);
+    error.code = 'KG_EVENT_SOURCE_INVALID';
+    throw error;
+  }
+  return source;
 }
 
 function unwrap(expression) {
@@ -37,7 +51,7 @@ function parseRoutePolicy(files) {
   const result = { eventRoutes: {}, dedicatedEvents: {}, unconsumedEvents: [] };
   const file = files.find(f => f.path === 'packages/shared/events/routes.ts');
   if (!file) return result;
-  const source = ts.createSourceFile(file.path, file.text, ts.ScriptTarget.Latest, true);
+  const source = parseSource(file);
   const visit = node => {
     if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer) {
       const name = node.name.text;
@@ -89,7 +103,7 @@ function resolveModule(fromPath, specifier, filePaths) {
 }
 
 function prepareContext(file, filePaths, exportedConstants) {
-  const source = ts.createSourceFile(file.path, file.text, ts.ScriptTarget.Latest, true, file.path.endsWith('x') ? ts.ScriptKind.TSX : undefined);
+  const source = parseSource(file);
   const context = {
     file,
     source,
@@ -168,7 +182,7 @@ function prepareContext(file, filePaths, exportedConstants) {
 function exportedStringConstants(files) {
   const result = new Map();
   for (const file of files) {
-    const source = ts.createSourceFile(file.path, file.text, ts.ScriptTarget.Latest, true);
+    const source = parseSource(file);
     const constants = new Map();
     const visit = node => {
       if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer) {
@@ -236,6 +250,29 @@ function isConsumerAdapterEvent(call, context) {
     current = current.parent;
   }
   return false;
+}
+
+function isPublisherAdapterEvent(call, context) {
+  if (context.file.path !== PUBLISHER_ADAPTER || !call.arguments[0]) return false;
+  const event = unwrap(call.arguments[0]);
+  const receiver = unwrap(call.expression.expression);
+  if (!ts.isIdentifier(event) || !ts.isCallExpression(receiver) || !ts.isIdentifier(receiver.expression) ||
+    receiver.expression.text !== 'queueFor' || !receiver.arguments[0] || !ts.isIdentifier(receiver.arguments[0])) return false;
+  const consumer = context.constantExpressions.get(receiver.arguments[0].text);
+  if (!consumer) return false;
+  let guarded = false;
+  const checkGuard = node => {
+    if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === 'hasOwn' &&
+      node.arguments.length === 2 && ts.isIdentifier(node.arguments[0]) && node.arguments[0].text === 'EVENT_ROUTES' &&
+      ts.isIdentifier(node.arguments[1]) && node.arguments[1].text === event.text) guarded = true;
+    ts.forEachChild(node, checkGuard);
+  };
+  checkGuard(consumer);
+  if (!guarded) return false;
+  let current = call.parent;
+  while (current && !ts.isFunctionLike(current)) current = current.parent;
+  return Boolean(current && ts.isFunctionDeclaration(current) && current.name && current.name.text === 'publishEvent' &&
+    current.parameters.length > 0 && ts.isIdentifier(current.parameters[0].name) && current.parameters[0].name.text === event.text);
 }
 
 function templateBindings(node, context) {
@@ -354,20 +391,21 @@ function recordsForOperation(call, context) {
   return [];
 }
 
-function callContainsFanout(callback, eventName, context, processingRecord) {
-  if (!callback) return false;
-  let found = false;
+function fanoutTargets(callback, eventName, context, processingRecord) {
+  if (!callback) return [];
+  const targets = new Set();
   const visit = node => {
     if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && node.expression.name.text === 'add' &&
       node.arguments[0] && (ts.isStringLiteral(node.arguments[0]) || ts.isNoSubstitutionTemplateLiteral(node.arguments[0])) &&
       node.arguments[0].text === eventName) {
-      const targets = recordsForOperation(node, context);
-      if (targets.some(record => record !== processingRecord)) found = true;
+      for (const record of recordsForOperation(node, context)) {
+        if (record !== processingRecord) targets.add(record);
+      }
     }
     ts.forEachChild(node, visit);
   };
   visit(callback);
-  return found;
+  return Array.from(targets);
 }
 
 function scanEvents(files, policy = {}) {
@@ -380,6 +418,12 @@ function scanEvents(files, policy = {}) {
   const exported = exportedStringConstants(files);
   const contexts = files.map(file => prepareContext(file, filePaths, exported));
   for (const context of contexts) collectQueues(context);
+  const records = contexts.flatMap(context => context.records);
+  // Transport identity comes from routes.ts (plus finite dispatcher fanout found below), never from a job name.
+  const knownTransports = new Set([
+    ...Object.values(eventRoutes).map(consumer => `karmyq-events-${consumer}`),
+    ...Object.values(dedicatedEvents).map(definition => definition.queue),
+  ]);
 
   const published = [];
   const subscribed = [];
@@ -429,22 +473,21 @@ function scanEvents(files, policy = {}) {
           const records = recordsForOperation(call, context);
           const name = call.arguments[0] && staticString(call.arguments[0], context);
           for (const record of records) {
-            record.operations.push({ operation, name, evidence: at });
+            const safeAdapter = !name && ((operation === 'process' && isConsumerAdapterEvent(call, context)) ||
+              (operation === 'add' && isPublisherAdapterEvent(call, context)));
+            record.operations.push({ operation, name, evidence: at, safeAdapter });
             if (name) {
-              record.eventTransport = true;
               if (operation === 'add') {
                 published.push({ service, path: filePath, name, via: 'direct', transport: record.name, evidence: at });
               } else {
-                const dispatcher = callContainsFanout(call.arguments[1], name, context, record);
-                if (dispatcher) record.dispatcher = true;
-                else subscribed.push({ service, name, transport: record.name, path: filePath, evidence: at });
-              }
-            } else if (operation === 'process' && record.dynamicRouted) {
-              record.eventTransport = true;
-              if (!isConsumerAdapterEvent(call, context)) {
-                unclassifiedQueueSites.push({
-                  code: 'UNCLASSIFIED_QUEUE_SITE', service, queue: record.name, operation, ...at,
-                });
+                const targets = fanoutTargets(call.arguments[1], name, context, record);
+                if (targets.length) {
+                  record.dispatcher = true;
+                  for (const target of targets) {
+                    target.eventTransport = true;
+                    knownTransports.add(target.name);
+                  }
+                } else subscribed.push({ service, name, transport: record.name, path: filePath, evidence: at });
               }
             }
           }
@@ -459,7 +502,18 @@ function scanEvents(files, policy = {}) {
     if (hardcoded && filePath !== 'packages/shared/events/routes.ts') queueNameLiterals.push(filePath);
   }
 
-  const records = contexts.flatMap(context => context.records);
+  for (const record of records) {
+    record.eventTransport = record.eventTransport || record.dynamicRouted || knownTransports.has(record.name);
+    for (const operation of record.operations) {
+      if ((operation.name && !record.eventTransport) || (!operation.name && record.eventTransport && !operation.safeAdapter)) {
+        unclassifiedQueueSites.push({
+          code: 'UNCLASSIFIED_QUEUE_SITE', service: record.service, queue: record.name,
+          operation: operation.operation, ...operation.evidence,
+        });
+      }
+    }
+  }
+
   const internalQueues = [];
   const internalQueueViolations = [];
   const declarations = new Set();

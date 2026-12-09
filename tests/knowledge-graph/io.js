@@ -12,6 +12,12 @@ function inputError(code, relativePath) {
   return error;
 }
 
+// The `s` flag lets `.` match a newline: a Git path may contain one, and must keep its identity.
+function isEventSource(p) {
+  return (/^services\/[^/]+\/src\/.+\.[jt]s$/s.test(p) && !/\.(test|spec)\.[jt]s$/s.test(p)) ||
+    /^packages\/shared\/events\/[^/]+\.[jt]s$/s.test(p);
+}
+
 function listSources(rootDir) {
   return trackedAt(rootDir).filter(p =>
     p === 'docs/ontology.yaml' ||
@@ -19,10 +25,9 @@ function listSources(rootDir) {
     /^docs\/(adr|concepts|guides)\/[^/]+\.md$/.test(p) ||
     /^docs\/gotchas\/[^/]+\.(json|md)$/.test(p) ||
     p === 'services/registry.json' ||
-    (/^services\/[^/]+\/src\/.+\.[jt]s$/.test(p) && !/\.(test|spec)\.[jt]s$/.test(p)) ||
-    /^packages\/shared\/events\/[^/]+\.[jt]s$/.test(p) ||
-    /^apps\/landing\/src\/data\/docs\/.+\.json$/.test(p) ||
-    /^infrastructure\/postgres\/.+\.sql$/.test(p)
+    isEventSource(p) ||
+    /^apps\/landing\/src\/data\/docs\/.+\.json$/s.test(p) ||
+    /^infrastructure\/postgres\/.+\.sql$/s.test(p)
   ).sort();
 }
 
@@ -59,7 +64,10 @@ function readSource(rootDir, relativePath) {
   } catch {
     throw inputError('SOURCE_READ_ERROR', normalized);
   }
-  if (!contained(realRoot, realTarget)) throw inputError('UNSAFE_SOURCE_PATH', normalized);
+  const realRelative = path.relative(realRoot, realTarget);
+  if (!contained(realRoot, realTarget) || realRelative.split(path.sep).some(segment => segment.toLowerCase() === '.git')) {
+    throw inputError('UNSAFE_SOURCE_PATH', normalized);
+  }
   try {
     return fs.readFileSync(realTarget, 'utf8');
   } catch {
@@ -103,4 +111,4 @@ function writeGraph(rootDir, graph) {
   }
 }
 
-module.exports = { GRAPH_PATH, listSources, readSource, writeGraph };
+module.exports = { GRAPH_PATH, isEventSource, listSources, readSource, writeGraph };

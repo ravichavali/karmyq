@@ -213,6 +213,18 @@ describe('Sprint 133 PR Q: event routing gate (ADR-101)', () => {
       expect(violations(planted, registry).join('\n'))
         .toContain('UNCLASSIFIED_QUEUE_SITE process in packages/shared/events/consumer.ts:31');
     });
+    it('validates queue identity and every dynamic operation independently', () => {
+      const cases = [
+        { operation: 'process', text: "import Queue from 'bull';\nconst q = new Queue('karmyq-completion-notification', REDIS);\nq.process('match_completed', handler);\nq.process(eventName, handler);" },
+        { operation: 'add', text: "import Queue from 'bull';\nconst q = new Queue('karmyq-completion-notification', REDIS);\nq.process('match_completed', handler);\nq.add(eventName, payload);" },
+        { operation: 'process', text: "import Queue from 'bull';\nconst q = new Queue(queueName, REDIS);\nq.process('match_completed', handler);" },
+        { operation: 'process', text: "import Queue from 'bull';\nconst q = new Queue('completely-unreviewed-queue', REDIS);\nq.process('match_completed', handler);" },
+      ];
+      for (const { operation, text } of cases) {
+        expect(violations(withFile({ path: 'services/notification-service/src/review-probe.ts', text }), registry).join('\n'))
+          .toContain(`UNCLASSIFIED_QUEUE_SITE ${operation} in services/notification-service/src/review-probe.ts`);
+      }
+    });
     it('flags a second-service producer on a declared internal queue', () => {
       const text = "import Queue from 'bull';\nconst q = new Queue('karmyq-community-evolution', REDIS);\nq.add({ communityId });";
       expect(violations(withFile({ path: 'services/auth-service/src/evolution.ts', text }), registry).join('\n'))
