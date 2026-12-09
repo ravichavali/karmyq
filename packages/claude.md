@@ -109,4 +109,5 @@ this and holds the `services/registry.json` events to the source.
 The gate also fails any Bull queue its scanner cannot follow (`UNCLASSIFIED_QUEUE_SITE … escape`). Keep a
 queue in a non-exported local and call `.add`/`.process` on it directly. Aliasing it, passing it as an
 argument, exporting it or storing it in an object hides its operations; use `startConsumerQueue` or
-`publishEvent` instead.
+`publishEvent` instead. Other members (`on`, `getJob`, …) must be on the reviewed lists in
+`tests/knowledge-graph/events.js`; `addBulk` and computed access such as `job.queue['add']` are refused.

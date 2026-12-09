@@ -43,6 +43,13 @@ function unwrap(expression) {
   }
 }
 
+// unwrap, plus non-null assertions: the value is unchanged.
+function stripValue(expression) {
+  let current = unwrap(expression);
+  while (ts.isNonNullExpression(current)) current = unwrap(current.expression);
+  return current;
+}
+
 function propertyName(node) {
   return ts.isIdentifier(node) || ts.isStringLiteral(node) ? node.text : null;
 }
@@ -395,13 +402,13 @@ function collectQueues(context) {
   returns(context.source);
 }
 
-function queueRecordsForReceiver(receiver, context) {
+function queueRecordsForReceiver(expression, context) {
+  const receiver = stripValue(expression);
   if (ts.isIdentifier(receiver)) return context.queueVars.get(receiver.text) || [];
   if (ts.isCallExpression(receiver) && ts.isIdentifier(receiver.expression)) {
     const returned = context.functionReturns.get(receiver.expression.text);
     return returned ? context.queueVars.get(returned) || [] : [];
   }
-  if ((ts.isArrowFunction(receiver) || ts.isFunctionExpression(receiver))) return [];
   return [];
 }
 
@@ -433,18 +440,18 @@ function forOfRecords(statement, context) {
 }
 
 function recordsForOperation(call, context) {
-  const property = call.expression;
-  const direct = queueRecordsForReceiver(property.expression, context);
+  const receiver = stripValue(call.expression.expression);
+  const direct = queueRecordsForReceiver(receiver, context);
   if (direct.length) return direct;
   let current = call.parent;
   while (current) {
-    if (ts.isForOfStatement(current) && ts.isIdentifier(property.expression)) {
+    if (ts.isForOfStatement(current) && ts.isIdentifier(receiver)) {
       const loop = forOfRecords(current, context);
-      if (loop && loop.name === property.expression.text) return loop.records;
+      if (loop && loop.name === receiver.text) return loop.records;
     }
     if ((ts.isArrowFunction(current) || ts.isFunctionExpression(current)) && current.parameters.length === 1 &&
-      ts.isIdentifier(current.parameters[0].name) && ts.isIdentifier(property.expression) &&
-      current.parameters[0].name.text === property.expression.text && current.parent && ts.isCallExpression(current.parent)) {
+      ts.isIdentifier(current.parameters[0].name) && ts.isIdentifier(receiver) &&
+      current.parameters[0].name.text === receiver.text && current.parent && ts.isCallExpression(current.parent)) {
       const binding = receiverMapBinding(current.parent, context);
       if (binding) return binding.records;
     }
@@ -487,33 +494,154 @@ function isReference(node) {
   return !ts.isTypeReferenceNode(current) && !ts.isTypeQueryNode(current);
 }
 
-// True when every in-file declaration of the receiver is a non-Bull `new X()` or an array/object literal. A queue can
-// reach such a variable only through a position collectEscapes already reports, so its add/process is not a queue's.
-function provablyNotQueue(receiver, context) {
-  const expression = unwrap(receiver);
-  if (!ts.isIdentifier(expression)) return false;
-  const declarations = [];
+// Operations S133 extracts, and every Bull member that can enqueue or attach a handler.
+const EXTRACTED_OPERATIONS = new Set(['add', 'process']);
+const QUEUE_OPERATIONS = new Set(['add', 'addBulk', 'process']);
+// Queue members that can neither enqueue nor attach a handler. Those returning the queue itself must be discarded.
+// Any other member of a known queue is an escape until it is reviewed into one of these lists.
+const QUEUE_RETURNING_MEMBERS = new Set(['isReady', 'off', 'on', 'once', 'removeAllListeners', 'removeListener']);
+const QUEUE_DATA_MEMBERS = new Set(['close', 'count', 'getJob', 'getJobCounts', 'getJobs', 'pause', 'resume']);
+// Declarations that bind a name in a scope (member names are not bindings).
+const BINDING_DECLARATIONS = [ts.isVariableDeclaration, ts.isParameter, ts.isFunctionDeclaration, ts.isFunctionExpression,
+  ts.isClassDeclaration, ts.isClassExpression, ts.isBindingElement, ts.isImportClause, ts.isNamespaceImport,
+  ts.isImportEqualsDeclaration, ts.isImportSpecifier, ts.isEnumDeclaration];
+const VALUE_ASSIGNMENTS = new Set([ts.SyntaxKind.EqualsToken, ts.SyntaxKind.QuestionQuestionEqualsToken,
+  ts.SyntaxKind.BarBarEqualsToken, ts.SyntaxKind.AmpersandAmpersandEqualsToken]);
+const REFLECTIVE_OBJECT_WRITES = new Set(['assign', 'defineProperties', 'defineProperty', 'setPrototypeOf']);
+
+const hasModifier = (node, kind) => Boolean(ts.canHaveModifiers(node) &&
+  (ts.getModifiers(node) || []).some(modifier => modifier.kind === kind));
+const isExported = node => hasModifier(node, ts.SyntaxKind.ExportKeyword);
+const isAssignment = node => ts.isBinaryExpression(node) && node.operatorToken.kind >= ts.SyntaxKind.FirstAssignment &&
+  node.operatorToken.kind <= ts.SyntaxKind.LastAssignment;
+
+function declarationsOf(name, source) {
+  const found = [];
   const visit = node => {
-    if ((ts.isImportSpecifier(node) || NAMED_DECLARATIONS.some(test => test(node))) && node.name &&
-      ts.isIdentifier(node.name) && node.name.text === expression.text) declarations.push(node);
+    if (BINDING_DECLARATIONS.some(test => test(node)) && node.name && ts.isIdentifier(node.name) && node.name.text === name) {
+      found.push(node);
+    }
     ts.forEachChild(node, visit);
   };
-  visit(context.source);
-  return declarations.length > 0 && declarations.every(node => {
-    const value = ts.isVariableDeclaration(node) && node.initializer && unwrap(node.initializer);
-    return Boolean(value && (ts.isArrayLiteralExpression(value) || ts.isObjectLiteralExpression(value) ||
-      (ts.isNewExpression(value) && ts.isIdentifier(value.expression) && !context.bullBindings.has(value.expression.text))));
-  });
+  visit(source);
+  return found;
 }
 
-const isExported = node => Boolean(ts.canHaveModifiers(node) &&
-  (ts.getModifiers(node) || []).some(modifier => modifier.kind === ts.SyntaxKind.ExportKeyword));
+// The values written to every node `matches` selects: the assigned expression, or null for a destructuring or loop
+// write whose value cannot be followed. Compound arithmetic assignments write numbers or strings and are skipped.
+function writesTo(source, matches) {
+  const values = [];
+  const visit = node => {
+    if (matches(node)) {
+      const target = climb(node);
+      let current = target;
+      while (ts.isArrayLiteralExpression(current.parent) || ts.isObjectLiteralExpression(current.parent) ||
+        ts.isSpreadElement(current.parent) || ts.isSpreadAssignment(current.parent) || ts.isParenthesizedExpression(current.parent) ||
+        (ts.isPropertyAssignment(current.parent) && current.parent.initializer === current) ||
+        (ts.isShorthandPropertyAssignment(current.parent) && current.parent.name === current)) current = current.parent;
+      const parent = current.parent;
+      if (isAssignment(parent) && parent.left === current) {
+        if (current !== target) values.push(null);
+        else if (VALUE_ASSIGNMENTS.has(parent.operatorToken.kind)) values.push(parent.right);
+      } else if ((ts.isForOfStatement(parent) || ts.isForInStatement(parent)) && parent.initializer === current) values.push(null);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return values;
+}
+
+// A computed key's string value, or null when it is not a resolved string (an unresolved import stays dynamic).
+function literalKey(expression, context) {
+  const key = staticString(expression, context);
+  return typeof key === 'string' ? key : null;
+}
+
+function hasReflectiveWrite(source) {
+  let found = false;
+  const visit = node => {
+    if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && ts.isIdentifier(node.expression.expression) &&
+      (node.expression.expression.text === 'Reflect' ||
+        (node.expression.expression.text === 'Object' && REFLECTIVE_OBJECT_WRITES.has(node.expression.name.text)))) found = true;
+    if (!found) ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return found;
+}
+
+// True when a value can be shown never to be a Bull queue: a literal, a non-Bull `new X()`, or a variable or class field
+// whose every declaration and write is itself provable. A queue can only enter such a place through a position
+// collectEscapes already reports. `seen` makes the proof a greatest fixpoint over mutually assigned names.
+function provablyNotQueue(expression, context, seen = new Set()) {
+  const value = stripValue(expression);
+  if (ts.isArrayLiteralExpression(value) || ts.isObjectLiteralExpression(value) || ts.isStringLiteralLike(value) ||
+    ts.isTemplateExpression(value) || ts.isNumericLiteral(value) || ts.isRegularExpressionLiteral(value)) return true;
+  if (ts.isNewExpression(value)) return ts.isIdentifier(value.expression) && !context.bullBindings.has(value.expression.text);
+  if (ts.isIdentifier(value)) return provableVariable(value.text, context, seen);
+  if (value.kind === ts.SyntaxKind.ThisKeyword) return Boolean(instanceClassOf(value));
+  if (ts.isPropertyAccessExpression(value) && value.expression.kind === ts.SyntaxKind.ThisKeyword) {
+    return provableField(value, context, seen);
+  }
+  return false;
+}
+
+// The class whose instance `this` is at `node`: an instance member of a class without `extends`, reached through arrow
+// functions only (`this` changes meaning at any other function boundary). A subclass of Bull is already an escape.
+function instanceClassOf(node) {
+  let member = node.parent;
+  while (member && !(member.parent && ts.isClassLike(member.parent) && ts.isClassElement(member))) {
+    if ((ts.isFunctionLike(member) && !ts.isArrowFunction(member)) || ts.isSourceFile(member)) return null;
+    member = member.parent;
+  }
+  if (!member || ts.isClassStaticBlockDeclaration(member) || hasModifier(member, ts.SyntaxKind.StaticKeyword)) return null;
+  const owner = member.parent;
+  return (owner.heritageClauses || []).some(clause => clause.token === ts.SyntaxKind.ExtendsKeyword) ? null : owner;
+}
+
+// Every binding of the name is a plain `let`/`const`/`var` with a provable initializer (or none), and every write is provable.
+function provableVariable(name, context, seen) {
+  const key = `variable:${name}`;
+  if (seen.has(key)) return true;
+  seen.add(key);
+  const declarations = declarationsOf(name, context.source);
+  return declarations.length > 0 && declarations.every(node => ts.isVariableDeclaration(node) && (node.initializer
+    ? provablyNotQueue(node.initializer, context, seen)
+    : ts.isVariableDeclarationList(node.parent) && ts.isVariableStatement(node.parent.parent))) &&
+    writesTo(context.source, node => ts.isIdentifier(node) && node.text === name)
+      .every(written => written !== null && provablyNotQueue(written, context, seen));
+}
+
+// `this.x` on an instance of a class (instanceClassOf) where every member named x is a field with a provable initializer
+// (or none) and every write anywhere in the file to a member named x is provable.
+function provableField(access, context, seen) {
+  const name = access.name.text;
+  const owner = instanceClassOf(access.expression);
+  if (!owner) return false;
+  const key = `field:${owner.pos}:${name}`;
+  if (seen.has(key)) return true;
+  seen.add(key);
+  if (owner.members.some(element => element.name && ts.isComputedPropertyName(element.name))) return false;
+  const parameterProperty = owner.members.some(element => ts.isConstructorDeclaration(element) &&
+    element.parameters.some(parameter => ts.isIdentifier(parameter.name) && parameter.name.text === name &&
+      (ts.getModifiers(parameter) || []).length > 0));
+  const named = owner.members.filter(element => element.name && element.name.text === name);
+  if (parameterProperty || !named.length || !named.every(element => ts.isPropertyDeclaration(element) &&
+    !hasModifier(element, ts.SyntaxKind.StaticKeyword) &&
+    (!element.initializer || provablyNotQueue(element.initializer, context, seen)))) return false;
+  if (hasReflectiveWrite(context.source)) return false;
+  const writes = writesTo(context.source, node => (ts.isPropertyAccessExpression(node) && node.name.text === name) ||
+    (ts.isElementAccessExpression(node) && !ts.isNumericLiteral(stripValue(node.argumentExpression)) &&
+      [name, null].includes(literalKey(node.argumentExpression, context))));
+  return writes.every(written => written !== null && provablyNotQueue(written, context, seen));
+}
 const singleParamCallback = fn => Boolean(fn && (ts.isArrowFunction(fn) || ts.isFunctionExpression(fn)) &&
   fn.parameters.length === 1 && ts.isIdentifier(fn.parameters[0].name));
 
 // Closed world for Bull values (N1): a queue may only be constructed, bound, returned, tested, iterated or used as
-// a receiver where every operation stays visible to this scanner. Any other position is an `escape` site, so an
-// alias, argument, export or container can never hide an operation from S133.
+// the receiver of a reviewed member, where every operation stays visible to this scanner. Any other position is an
+// `escape` site, so an alias, argument, export, container or unextracted member can never hide an operation from S133.
+// In a file that can hold a queue, every access that can reach an operation (`.add`, `['add']`, `{ add }`, an invoked
+// dynamic key) must resolve to a known queue or a receiver provably not a queue.
 function collectEscapes(context) {
   const { source, queueVars, arrayVars, functionReturns, bullBindings, factoryBindings } = context;
   const exported = new Set();
@@ -532,6 +660,19 @@ function collectEscapes(context) {
   const truthiness = expression => (ts.isPrefixUnaryExpression(expression.parent) &&
     expression.parent.operator === ts.SyntaxKind.ExclamationToken) ||
     (ts.isIfStatement(expression.parent) && expression.parent.expression === expression);
+  const discarded = call => {
+    let use = climb(call);
+    if (ts.isAwaitExpression(use.parent) || ts.isVoidExpression(use.parent)) use = climb(use.parent);
+    return ts.isExpressionStatement(use.parent);
+  };
+  // A member of a known queue: an extracted operation or reviewed member, called directly; a member that returns the
+  // queue only when its result is discarded. Anything else (`addBulk`, `client`, a stored method) escapes.
+  const memberAllowed = member => {
+    const name = member.name.text;
+    const call = ts.isCallExpression(member.parent) && member.parent.expression === member ? member.parent : null;
+    if (!call) return false;
+    return EXTRACTED_OPERATIONS.has(name) || QUEUE_DATA_MEMBERS.has(name) || (QUEUE_RETURNING_MEMBERS.has(name) && discarded(call));
+  };
   const forOfIterable = expression => {
     let current = expression;
     if (ts.isSpreadElement(current.parent)) current = current.parent;
@@ -544,9 +685,15 @@ function collectEscapes(context) {
     return Boolean(fn && ts.isFunctionDeclaration(fn) && fn.name && getters.has(fn.name.text) &&
       (!isExported(fn) || (context.file.path === CONSUMER_ADAPTER && fn.name.text === 'startConsumerQueue')));
   };
-  // A Map that only caches queues: every use is its declaration, `m.set(k, queue)`, or `queue = m.get(k)`.
+  // A Map that only caches queues: its one binding is a non-exported `const m = new Map()` over the global Map, and every
+  // use is `m.set(k, queue)` or `queue = m.get(k)`. A lookalike with its own `set` (an object, an import) is not a cache.
   const cacheOnly = name => {
-    if (exported.has(name)) return false;
+    const declarations = declarationsOf(name, source);
+    const declaration = declarations.length === 1 ? declarations[0] : null;
+    const value = declaration && ts.isVariableDeclaration(declaration) && declaration.initializer && stripValue(declaration.initializer);
+    if (exported.has(name) || !value || !(ts.getCombinedNodeFlags(declaration) & ts.NodeFlags.Const) ||
+      !ts.isNewExpression(value) || !ts.isIdentifier(value.expression) || value.expression.text !== 'Map' ||
+      declarationsOf('Map', source).length) return false;
     let safe = true;
     const visit = node => {
       if (ts.isIdentifier(node) && node.text === name && isReference(node)) {
@@ -570,7 +717,7 @@ function collectEscapes(context) {
   const queueUse = (expression, name) => {
     const member = memberOf(expression);
     if (member) {
-      if (!arrayVars.has(name)) return true;
+      if (!arrayVars.has(name)) return memberAllowed(member);
       return member.name.text === 'map' && ts.isCallExpression(member.parent) && member.parent.expression === member &&
         singleParamCallback(member.parent.arguments[0]);
     }
@@ -616,10 +763,52 @@ function collectEscapes(context) {
     for (let current = node; current; current = current.parent) if (current === scope) return true;
     return false;
   };
+  // A receiver the identifier rules below already police: a known queue, loop/map variable or getter call.
+  const knownQueue = receiver => {
+    const value = stripValue(receiver);
+    if (ts.isIdentifier(value)) return queueVars.has(value.text) || scoped.some(item => item.name === value.text && within(value, item.scope));
+    return ts.isCallExpression(value) && ts.isIdentifier(value.expression) && getters.has(value.expression.text);
+  };
+  const invoked = node => {
+    const use = climb(node);
+    return (ts.isCallExpression(use.parent) && use.parent.expression === use) ||
+      (ts.isPropertyAccessExpression(use.parent) && use.parent.expression === use && ['apply', 'bind', 'call'].includes(use.parent.name.text));
+  };
+  // In a file that can hold a queue, every way of reaching a queue operation names its receiver: `.add`, `['add']` or a
+  // constant key, an invoked member with a dynamic key, or a destructured `{ add }` (receiver null when unfollowable).
+  const operationAccess = node => {
+    if (ts.isPropertyAccessExpression(node)) return QUEUE_OPERATIONS.has(node.name.text) ? { receiver: node.expression } : null;
+    if (ts.isElementAccessExpression(node)) {
+      const key = literalKey(node.argumentExpression, context);
+      if (key !== null) return QUEUE_OPERATIONS.has(key) ? { receiver: node.expression } : null;
+      return !ts.isNumericLiteral(stripValue(node.argumentExpression)) && invoked(node) ? { receiver: node.expression } : null;
+    }
+    if (ts.isBindingElement(node) && ts.isObjectBindingPattern(node.parent)) {
+      const key = node.propertyName || node.name;
+      const named = ts.isComputedPropertyName(key) ? literalKey(key.expression, context) : ts.isIdentifier(key) || ts.isStringLiteral(key) ? key.text : null;
+      if (named !== null && !QUEUE_OPERATIONS.has(named)) return null;
+      const owner = node.parent.parent;
+      return { receiver: ts.isVariableDeclaration(owner) && owner.name === node.parent && owner.initializer || null };
+    }
+    return null;
+  };
+  // An extracted call resolves when S133 attributes it to queue records; any other access on a known queue is policed
+  // by the identifier rules. Otherwise only a receiver provably not a queue is safe.
+  const operationSafe = (node, receiver) => {
+    if (!receiver) return false;
+    const call = ts.isPropertyAccessExpression(node) && EXTRACTED_OPERATIONS.has(node.name.text) && ts.isCallExpression(node.parent) &&
+      node.parent.expression === node ? node.parent : null;
+    if (call ? recordsForOperation(call, context).length > 0 : knownQueue(receiver)) return true;
+    return provablyNotQueue(receiver, context);
+  };
 
   const visit = node => {
     if (ts.isNewExpression(node) && ts.isIdentifier(node.expression) && bullBindings.has(node.expression.text) &&
       !constructionUse(node)) sites.push(node);
+    if (context.bullEvidence) {
+      const access = operationAccess(node);
+      if (access && !operationSafe(node, access.receiver)) sites.push(node);
+    }
     if (ts.isIdentifier(node) && isReference(node)) {
       const name = node.text;
       const expression = climb(node);
@@ -632,9 +821,9 @@ function collectEscapes(context) {
         allowed = Boolean(call && ts.isExpressionStatement(call.parent));
       } else if (getters.has(name)) {
         const call = calledAs(expression);
-        allowed = Boolean(call && (memberOf(call) || ts.isExpressionStatement(call.parent)));
+        allowed = Boolean(call && ((memberOf(call) && memberAllowed(memberOf(call))) || ts.isExpressionStatement(call.parent)));
       } else if (loopBound) {
-        allowed = Boolean(memberOf(expression)) || truthiness(expression);
+        allowed = Boolean(memberOf(expression) && memberAllowed(memberOf(expression))) || truthiness(expression);
       } else if (queueVars.has(name)) {
         allowed = queueUse(expression, name);
       }
@@ -713,10 +902,6 @@ function scanEvents(files, policy = {}) {
           const operation = callee.name.text;
           const records = recordsForOperation(call, context);
           const name = call.arguments[0] && staticString(call.arguments[0], context);
-          // In a file that can hold a queue, an add/process that resolves to no queue is never silently skipped.
-          if (!records.length && context.bullEvidence && !provablyNotQueue(callee.expression, context)) {
-            unclassifiedQueueSites.push({ code: 'UNCLASSIFIED_QUEUE_SITE', service, queue: null, operation: 'escape', ...at });
-          }
           for (const record of records) {
             const safeAdapter = !name && ((operation === 'process' && isConsumerAdapterEvent(call, context)) ||
               (operation === 'add' && isPublisherAdapterEvent(call, context)));

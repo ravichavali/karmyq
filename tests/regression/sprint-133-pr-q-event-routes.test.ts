@@ -281,6 +281,51 @@ describe('Sprint 133 PR Q: event routing gate (ADR-101)', () => {
       const shadowed = "import Queue from 'bull';\nconst seen = new Set<string>();\nfunction f(seen: any) { seen.add(eventName); }";
       expect(violations(withFile({ path: 'services/notification-service/src/set-probe.ts', text: shadowed }), registry))
         .toContain('UNCLASSIFIED_QUEUE_SITE escape in services/notification-service/src/set-probe.ts:3');
+      const direct = [
+        "import Queue from 'bull';",
+        "new Set<string>().add('value');",
+        'class Tracker {',
+        '  private cache = new Set<string>();',
+        '  note(name: string) { this.cache.add(name); }',
+        '}',
+        "class Bag { items: string[] = []; add(x: string) { this.items.push(x); } fill() { this.add('a'); } }",
+      ].join('\n');
+      expect(violations(withFile({ path: 'services/notification-service/src/set-probe.ts', text: direct }), registry)
+        .filter(v => v.includes('set-probe.ts'))).toEqual([]);
+      const rewritten = [
+        "import Queue from 'bull';",
+        'class Tracker {',
+        '  private cache: any = new Set<string>();',
+        '  hold(job: any) { this.cache = job.queue; }',
+        "  note() { this.cache.add('not_a_real_event'); }",
+        '}',
+        'let pending: any = new Set<string>();',
+        'export function swap(job: any) { pending = job.queue; }',
+        "pending.add('not_a_real_event');",
+      ].join('\n');
+      expect(violations(withFile({ path: 'services/notification-service/src/set-probe.ts', text: rewritten }), registry)
+        .filter(v => v.includes('set-probe.ts'))).toEqual([
+        'UNCLASSIFIED_QUEUE_SITE escape in services/notification-service/src/set-probe.ts:5',
+        'UNCLASSIFIED_QUEUE_SITE escape in services/notification-service/src/set-probe.ts:9',
+      ]);
+    });
+    it('rejects queue channels outside the closed world: lookalike caches, unextracted members and computed access', () => {
+      const queue = "import Queue from 'bull';\nconst q = new Queue('karmyq-completion-notification', REDIS);\n";
+      const cases: Array<[string, string, number]> = [
+        ['object with a set method', `${queue}import { capture } from './capturer';\nconst cache = { set: capture };\ncache.set('queue', q);`, 5],
+        ['imported cache', `${queue}import { cache } from './cache';\ncache.set('queue', q);`, 4],
+        ['addBulk', `${queue}q.addBulk([{ name: 'not_a_real_event', data: {} }]);`, 3],
+        ['listener result kept', `${queue}const same = q.on('error', handler);\nsame.add('not_a_real_event', {});`, 3],
+        ['computed add on a job queue', `${queue}q.process('match_completed',\n  job => job.queue['add']('not_a_real_event', {}));`, 4],
+        ['constant-keyed add', `${queue}const method = 'add';\nq.process('match_completed', job => job.queue[method]('not_a_real_event', {}));`, 4],
+        ['dynamically keyed call', `${queue}q.process('match_completed', job => job.queue[pick()]('not_a_real_event', {}));`, 3],
+        ['method reference', `${queue}q.process('match_completed', job => job.queue.add.call(job.queue, 'not_a_real_event', {}));`, 3],
+        ['destructured method', `${queue}q.process('match_completed', ({ queue: { add } }: any) => add('not_a_real_event', {}));`, 3],
+      ];
+      for (const [label, text, line] of cases) {
+        expect([label, violations(withFile({ path: 'services/notification-service/src/channel-probe.ts', text }), registry)])
+          .toEqual([label, expect.arrayContaining([`UNCLASSIFIED_QUEUE_SITE escape in services/notification-service/src/channel-probe.ts:${line}`])]);
+      }
     });
     it('flags a second-service producer on a declared internal queue', () => {
       const text = "import Queue from 'bull';\nconst q = new Queue('karmyq-community-evolution', REDIS);\nq.add({ communityId });";
