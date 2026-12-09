@@ -1,6 +1,7 @@
 # Sprint 150 planning adversarial review
 
 **Date:** 2026-12-08
+**Current status:** Approved for Kimi execution by the maintainer, including final N1/N2 clarifications. Earlier pending-approval statements below describe historical review snapshots and are superseded by the finalization entry.
 **Reviewer:** fresh-context Codex, read-only; planner remains sole editor of planning artifacts
 **Snapshot:** planning draft committed as `c2fad059` (the two reviewed contract gaps are unchanged in that snapshot)
 **Scope:** spec/plan versus actual source and IDEAS inputs; no product implementation or runtime test claim
@@ -265,3 +266,70 @@ with no remaining contradiction in those corrections. This is planning review, n
 
 **Changes after the tested tree:** validation-record text in this ledger and CURRENT_HANDOFF only. Design approval
 remains pending; no exact-HEAD full-suite reuse is claimed for later commits or Kimi execution.
+
+## Final Claude re-review and maintainer approval — 2026-12-08
+
+Claude re-reviewed implementation-plan commit a187617c and records commit 3994617c, accepting/closing all 14 prior
+dispositions and asking for two last clarifications. The maintainer supplied that review and explicitly approved
+finalization: **"I am okay to finalize this."** Codex closes the requested clarifications below as part of that
+approval; no further design approval is pending. Kimi executes, Codex reviews, and execution stops before PR creation.
+
+### N1 — Queue classification and deliberate blocking-rule change
+
+> S133, a blocking gate, gains a rule but has no policy for queues it can't classify.
+
+**CONFIRMED.** The prior shared-scanner contract required observed subscribers but did not settle unknown Bull
+handler classification or the internal-work/event distinction. Current queue-site inventory shows:
+
+- Internal community evolution: constructor and unnamed add in reputation `trustEvolutionService.ts:20`, `:152`;
+  constructor/unnamed handler in reputation `events/subscriber.ts:36`, `:37`. Full production service/shared search
+  finds those queue-name declarations only in reputation-service. No live queue or Redis inspection was performed.
+- Endorsement queue: auth `endorsementEvents.ts:10`, `:18` and social-graph `events/subscriber.ts:15`, `:16`.
+  **Qualifier:** the current ENDORSEMENT_QUEUE declarations are local exported constants, not imported constants.
+  The plan requires both those actual forms and a synthetic imported-constant case.
+- Completion dispatcher: request `completionEvents.ts:3`, `:19`–`:24`, `:35` declares three finite fanout targets
+  and a dispatcher produced/consumed in request-service. Same-service locality alone must not exclude this known event.
+
+**Fix:** the approved spec plainly adds a blocking S133 rule for UNCLASSIFIED_QUEUE_SITE. Known event transports
+take precedence. Only reviewed internalWorkQueues intent, validated against all observed producers/consumers in its
+one owner service and no event role, excludes a queue from event facts. Both clients read one ontology policy and
+scanner. Unknown identities/shapes, cross-service/stale/conflicting internal declarations fail S133; unrelated
+non-Bull methods are excluded by bindings. Graph may render the same coverage finding as advisory while S133 blocks.
+
+**Symptom proof:** source inventory verifies the real cases, and Task 3 now fixes the policy and required positive/
+negative cases explicitly. Actual classification/failure behavior remains a Kimi red/green obligation; no product
+scanner code was changed or claimed tested during finalization.
+
+### N2 — Complete direct helper-consumer checks
+
+> Task 2's checks leave out seven of the nine gates the helper change touches.
+
+**CONFIRMED coverage gap; count qualifier:** the prior Task 2 explicitly named only the doc-context consumer plus
+landing suites, so eight current consumers were omitted, rather than seven. The requested all-nine verification
+is correct. Live tracked() call-site search finds exactly these current regression consumers:
+
+| Gate | Actual call site |
+|---|---|
+| doc-context-drift-gate.test.ts | tests/regression/doc-context-drift-gate.test.ts:427 |
+| sprint-123-license-consistency-gate.test.ts | tests/regression/sprint-123-license-consistency-gate.test.ts:232 |
+| sprint-127-gotcha-registry-gate.test.ts | tests/regression/sprint-127-gotcha-registry-gate.test.ts:45 |
+| sprint-131-dotenv-quiet.test.ts | tests/regression/sprint-131-dotenv-quiet.test.ts:61 |
+| sprint-131-rate-limit-trust-proxy.test.ts | tests/regression/sprint-131-rate-limit-trust-proxy.test.ts:42 |
+| sprint-131-workspace-declarations.test.ts | tests/regression/sprint-131-workspace-declarations.test.ts:109 |
+| sprint-133-pr-q-event-routes.test.ts | tests/regression/sprint-133-pr-q-event-routes.test.ts:20 |
+| sprint-134-pr-k-claim-gate.test.ts | tests/regression/sprint-134-pr-k-claim-gate.test.ts:92 |
+| sprint-136-test-stack-crons-gate.test.ts | tests/regression/sprint-136-test-stack-crons-gate.test.ts:171 |
+
+**Fix:** Task 2 includes an exact direct --runTestsByPath command for all nine plus its new source suite, retains
+landing checks, and requires consumer rediscovery/identity verification before committing the helper change.
+The eventual Task 12 full suite remains required; it no longer substitutes for these immediate checks.
+
+**Symptom proof:** the complete current caller list was searched/read before being copied into the plan. The
+helper itself remains unchanged; Kimi must run the direct cases after its future edit, with no Turbo cache.
+
+### Approval and next owner
+
+Design/spec/plan are finalized and approved, including the explicit new S133 blocking policy above. ADR-108 and
+the extended sequence remain confirmed. No product implementation, dependency work, live data/role changes, push,
+PR creation, merge or deploy occurred. Next owner is Kimi on the existing branch, starting Task 1 with git status -sb;
+Codex performs the later adversarial pre-PR review. ADR-032's historical deployment remains unverified and deferred.

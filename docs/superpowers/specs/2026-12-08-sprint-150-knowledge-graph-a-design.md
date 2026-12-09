@@ -1,7 +1,7 @@
 # Sprint 150: Knowledge graph Sprint A — Design Spec
 
 **Date**: 2026-12-08
-**Status**: Draft for maintainer design review; sequence confirmed and ADR-108 allocated
+**Status**: Approved by maintainer 2026-12-08, including the final N1/N2 clarifications below; ready for Kimi execution
 **Version**: base v11.123.0; derive the release version from origin/master when authorized to ship
 **Sprint Branch**: `agent/codex/sprint-150-knowledge-graph-a`
 **Roles**: Codex plans and reviews; Kimi executes. Execution ends before PR creation, ready for Codex review.
@@ -31,7 +31,7 @@ An explicit source declaration supports each edge; an unresolved or ambiguous de
 
 A root script importing hoisted parsers would violate the dependency contract. Adding parser dependencies is excluded by the maintainer. A new handwritten TypeScript/YAML parser would add a second language implementation and weaker source discovery. A graph database, RDF/OWL and MCP server add infrastructure that Sprint A does not need.
 
-These are planning proposals until the maintainer approves this document. No product implementation is authorized by the draft alone.
+The maintainer approved finalization on 2026-12-08 ("I am okay to finalize this"), following Claude's re-review. That approval covers this design with N1's explicit blocking-scanner rule and N2's complete helper-consumer verification. Kimi may execute the plan; Codex remains the reviewer. PR creation, merge/deploy and excluded operations remain outside this approval.
 
 ## Acceptance contract
 
@@ -84,11 +84,13 @@ Edge types: `depends-on` Service→Service; `publishes`/`subscribes` Service→E
 
 Extend `tracked()` in `tests/regression/helpers/workspaces.ts:44` with one shared NUL-delimited, root-parameterized implementation; preserve existing callers. `listSources(rootDir)` filters that inventory, never runs a second git file lister. New inputs are staged before real-repo checks. Fixture APIs accept a root and explicit inventory; CLI root is derived from its own location. Never walk `.git`, node_modules or arbitrary output. Validate realpath containment and reject symlink escapes without echoing contents or credentials. Generated JSON is read-only input; graph output is separate and excluded from discovery.
 
+After modifying that shared helper, run **all nine current blocking consumers directly before the Task 2 commit**, in addition to the new source and landing suites. Inventory their call sites at execution time so a new consumer cannot be omitted; the current exact file list and command are in Task 2. Do not wait for Task 12 to discover a helper regression.
+
 Use the shared filename selector in both modes: graph ADRs come from indexed paths, while the generator retains its existing disk behavior. `ADR_DISK_ONLY` identifies an untracked/on-disk ADR excluded from graph facts; `ADR_INDEX_ONLY` identifies an indexed ADR absent on disk, omitted from parsed nodes with ADR coverage marked incomplete. These presence mismatches warn and exit 0 rather than silently changing authority. A present but unreadable, unsafe or malformed source remains operational exit 1. Do not fabricate a status for an absent file. `buildDocRoutes(rootDir = ROOT)` and its directory helpers use the supplied root consistently; graph compares its disk ADR routes with indexed ADR eligibility before minting public-page links. Test both differences without requiring staging as a hidden correctness precondition.
 
 Preflight fixed source directories and discovered file paths before invoking reused readers, including docs/ADRs/gotchas and registry paths used by the docs route builder. Extend the registry and gotcha loaders compatibly to accept the graph's indexed inventory/safe-read callback; do not let a reused helper bypass containment. A gotcha directory, JSON sidecar or Markdown body symlink pointing outside the fixture root must fail through the real collection/CLI path without disclosing its contents. Loader read failures propagate as operational failures; JSON syntax diagnostics in graph mode name only a code/path/line, never the parser exception text or input excerpt.
 
-## Taxonomy decisions proposed for approval
+## Approved taxonomy decisions
 
 - New event names use `lower_snake_case` (`^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$`). Keep the two existing `community.config.created`/`community.config.updated` wire names as explicit legacy exceptions with evidence, not global dotted-name permission. Do not rename runtime events in this sprint.
 - ADR base statuses: `proposed`, `accepted`, `implemented`, `superseded`, `deprecated`. Normalize case, emphasis, leading emoji and trailing qualifiers; retain raw text and phase/amendment qualifiers. `partially implemented` is a legacy alias only where present. Correct index entries 007, 016, 019, 029 and 042 to their headers, preserving phase explanations. **Defer ADR-032:** its header is Accepted but its conclusion reports phases 1/2 deployed (`ADR-032:3`, `:554`; `docs/IDEAS.md:1680`). Leave both header and index unchanged until an evidence-backed amendment or explicit maintainer decision; retain the visible mismatch warning without a suppression entry.
@@ -103,11 +105,30 @@ Preflight fixed source directories and discovered file paths before invoking reu
 
 S133 alone performs the **blocking** registry-event comparison and routing checks using the shared scanner. Do not duplicate it as an advisory graph check; source-reader coverage diagnostics are not a second registry comparison. Retain and strengthen existing fail cases when upgrading the scanner.
 
+### Approved S133 classification policy (N1)
+
+**This sprint deliberately adds a blocking rule:** every Bull-bound publisher/handler candidate must resolve to a known event transport or a verified same-service work queue. Unresolved queue identity, handler shape or transport classification produces `UNCLASSIFIED_QUEUE_SITE` in shared facts and fails S133; it is never silently skipped. The graph can display the same located coverage diagnostic as advisory, but the final verification/CI still runs S133 and blocks. Unrelated non-Bull methods are excluded by binding evidence, not by guessing from `.add`/`.process` spelling.
+
+Known event transports take precedence over locality. In particular `karmyq-completion-dispatch` is an event dispatcher even though its publisher and dispatcher handler both live in request-service. Resolve named literal constants (and equivalent imported constants) and finite templates without executing source:
+
+- `ENDORSEMENT_QUEUE = 'karmyq-skill-endorsement-social-graph'` is currently declared locally in both auth and social-graph (`services/auth-service/src/events/endorsementEvents.ts:10`, `services/social-graph-service/src/events/subscriber.ts:15`), used at `:18`/`:16`; do not misdescribe the current declarations as imports. Test an imported-constant fixture too.
+- `TARGETS = ['reputation','notification','social-graph']` and the queue template in `services/request-service/src/events/completionEvents.ts:3`, `:20` resolve to exactly three completion target queues. Fanout is transport evidence, not extra application publication; dispatch itself remains a known event transport.
+
+A queue with all observed producers and consumers in one service, **and no event-transport role**, is internal work rather than an inter-service event. Declare reviewed internal intent in ontology `internalWorkQueues: [{name, service}]`, and have the shared scanner verify the complete producer/consumer census against it. Neither name alone nor same-service coincidence is an exclusion. Unknown, stale, conflicting or cross-service declarations fail S133; a new unclassified queue needs a reviewed declaration or transport adapter, not silent skipping. Both S133 and the graph use this one ontology policy and the same scanner facts.
+
+Current source-backed internal queue inventory:
+
+| Queue | Owner | Producer | Consumer | Treatment |
+|---|---|---|---|---|
+| `karmyq-community-evolution` | reputation-service | `services/reputation-service/src/services/trustEvolutionService.ts:20` constructor, `:152` unnamed add | `services/reputation-service/src/events/subscriber.ts:36` constructor, `:37` unnamed handler | Internal work; exclude from Event nodes/edges and registry event subscriptions, retain census evidence in shared internal-queue facts |
+
+The current inventory follows a complete service/shared queue-site search, not a blanket queue-name exemption. Tests must show this real internal pattern is accepted without event facts; the known dispatcher/constants/fanout resolve; an unresolved Bull handler fails S133; and a producer added in another service invalidates the internal declaration.
+
 When `GITHUB_ACTIONS=true`, emit each graph diagnostic as a GitHub `::warning file=…,line=…::` annotation in addition to the summary. Escape percent/CR/LF in message data and percent/CR/LF/colon/comma in annotation properties; normalize relative filenames and keep diagnostics single-line. Annotation bytes are presentation only and do not alter graph bytes or exit codes. Test warning text/path characters that could otherwise inject another workflow command.
 
 Semantic findings return 0; invalid invocation returns 2; unreadable/malformed required input, failed git inventory, parser failure or unsafe path returns 1 and no success banner. Partial extraction must identify `complete:false`; syntax failures cannot masquerade as complete. Real CLI tests prove all three exits. Existing gates retain blocking status and every original protected invariant (`tests/regression/sprint-133-pr-q-event-routes.test.ts:70`; `.github/workflows/ci.yml:36`); shared-scanner improvements strengthen actual-handler coverage without relaxing rules. Graph tests enforce implementation/wiring, not a zero-warning live repository. No broad continue-on-error or error swallowing hides operational failures.
 
-## Three registry problems: evidence and proposed resolution
+## Three registry problems: evidence and approved resolution
 
 1. **Unpublished karma_awarded.** Current handler exists (`services/notification-service/src/events/subscriber.ts:117`), route exists (`packages/shared/events/routes.ts:18`), and notification CONTEXT calls it future (`:515`). Retire that dead registration, its route key and registry subscription together. Keep notification templates/type support used independently of event transport. Amend ADR-101 to record retirement; update shared/notification/reputation descriptions that imply an active publisher. Do not create a new karma publisher or milestone behavior. The existing routed-consumer set test must still pass with every remaining handler.
 2. **Published events without consumers.** `match_accepted` is deliberately in `UNCONSUMED_EVENTS` (`packages/shared/events/routes.ts:47`); its template at `services/notification-service/src/templates/notificationTemplates.ts:67` is not a subscription. Reconcile all registry event sets to actual observations, document intentional drops and correct the stale proposal premise. Do not add notifications or consumers just to eliminate a warning. Preserve dedicated transport distinctions.
@@ -150,6 +171,7 @@ Inputs are `docs/IDEAS.md:1480` and `:1675`, not blanket authorization to rewrit
 10. Preserve the two Sprint 149 records commits on this branch. No worktrees, rebase, force-push, direct master push or separate records PR. PR 348 overlaps IDEAS; cross-agent conflicts require maintainer reassignment.
 11. Never regenerate all service READMEs. Edit simulation dependency sections and the six reverse-consumer sections/counts by hand; preserve custom content. Analysis reports are ignored local outputs. Add postgres metadata only; do not connect to live infrastructure.
 12. Allow fictional names in expectation keys/descriptions; exclude subjects, fixture-person/community objects, emails and UUIDs. Reject YAML parse warnings/unsupported tags. Codex owns all three judgment review gates and manually follows their documented rubrics; Kimi owns execution/testing.
+13. S133 gains an approved blocking rule for unclassified Bull queue sites. Known event transports win over locality; only declared, census-verified same-service work queues are excluded. Resolve endorsement constants and finite completion fanout. Run all nine tracked-helper consumer gates directly in Task 2 before its commit.
 
 ## Review protocol
 

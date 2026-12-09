@@ -1,10 +1,10 @@
-# Sprint 150 — Knowledge graph Sprint A: planning draft, not yet approved
+# Sprint 150 — Knowledge graph Sprint A: approved, ready for Kimi execution
 
 **Date**: 2026-12-08
-**Current state**: Codex has revised Sprint 150's draft against Claude's 14 review findings; each has a verified
-disposition in the linked review ledger. No product code changed, no push or PR creation. Maintainer design approval
-is pending; sequence confirmed and ADR-108 allocated on 2026-12-08.
-Kimi will execute after approval; Codex performs adversarial review. Execution stops before PR creation.
+**Current state**: The maintainer approved finalization on 2026-12-08. Claude accepted the 14 prior dispositions;
+Codex closed its final N1/N2 clarifications in the approved spec/plan and review ledger. No product code changed,
+no push or PR creation. Sequence and ADR-108 remain confirmed. Kimi executes next; Codex performs adversarial review.
+Execution stops at a clean, tested pre-PR checkpoint. Sprint 150 implementation has not started.
 
 **Previous sprint**: Sprint 149 is complete. PR A shipped as v11.122.0 (#347, `f32086f3`) and PR B as v11.123.0
 (#349, `ec1942b8`). Claude declared it complete as orchestrator on 2026-12-08. Prior deployment evidence is in:
@@ -24,7 +24,7 @@ Kimi will execute after approval; Codex performs adversarial review. Execution s
 | **Branch** | `agent/codex/sprint-150-knowledge-graph-a`, local only; cut from local records tip `f38ff283` |
 | **Base** | `origin/master` at `ec1942b8`, fetched 2026-12-08; master had not moved, so no merge was needed |
 | **Carried records** | `b40c8f3e` and `f38ff283` from `agent/codex/sprint-149-deploy-records`; bundle with next product PR |
-| **Active editor** | Codex owns planning files in this session; Kimi takes execution ownership only after clean committed handoff and approval |
+| **Active editor** | Codex finalizes this approved planning record; Kimi takes execution ownership at the clean committed handoff. One editor at a time |
 | **Reviewer role** | Codex; compare implementation against both approved spec and plan, with adversarial fixtures |
 | **Owned paths** | Planning now: spec, plan, this handoff. Execution: exact File Map in plan, one editor at a time |
 | **Shared resources needed** | ADR-108 allocated under maintainer's explicit next-available authorization; collision recheck before creation. Dependency work excluded. Release version/merge slot deferred to later authorized shipping |
@@ -47,10 +47,10 @@ and provide a verifiable foundation for knowledge graph B/C.
 1. Read this handoff and [claude.md](../../claude.md). First check `git status -sb`; then reconcile `git fetch origin`,
    `gh pr list`, `git log --oneline origin/master -3`. Reuse `agent/codex/sprint-150-knowledge-graph-a`; do not create
    a second branch or lose the carried records.
-2. **Next action is maintainer design review of the revised spec/plan and numbered 1–14 dispositions.** The maintainer confirmed A → B → C and the
-   extension at [`docs/IDEAS.md:1395`](../../docs/IDEAS.md#L1395). The maintainer authorized the next available ADR
-   number; ADR-108 is available after checking the current records and #348's files. Design approval is still pending.
-3. After approval, Kimi reads both artifacts and invokes `superpowers:executing-plans` in the next execution chat.
+2. **Next action is Kimi execution.** Design approval, including final N1/N2 clarifications, is recorded from the
+   maintainer's 2026-12-08 "I am okay to finalize this." Do not ask for approval again. Sequence/ADR-108 remain confirmed;
+   recheck current ADR/PR state for a collision before creating its record.
+3. Kimi reads both approved artifacts and uses `superpowers:executing-plans` in the next execution chat.
    First unchecked task is **Task 1: Confirm approved inputs and establish the red contract**. No product task is done.
 4. After at most three tasks, and before long suites/reviews, commit progress with normal hooks and update this
    handoff with task state, SHA and evidence. Never reconstruct unrecorded work from the log.
@@ -60,8 +60,14 @@ and provide a verifiable foundation for knowledge graph B/C.
 
 ## Blockers and decisions
 
-- **Pending:** maintainer design review/approval of the planning draft. This is not permission to change dependencies
-  or operate demo data.
+- **Approved (2026-12-08):** maintainer finalized the design/plan with Claude's last N1/N2 clarifications. Kimi is
+  authorized to execute through the clean tested pre-PR checkpoint; no additional design confirmation is pending.
+- **N1:** S133 deliberately gains a blocking rule for unclassified Bull queue sites. Known event transports take
+  precedence; exclude only declared and census-verified same-service internal work queues. Current internal case is
+  karmyq-community-evolution in reputation-service; constants and finite completion templates must resolve. The
+  dispatcher remains an event despite same-service endpoints. Exact policy/evidence are in the spec/review ledger.
+- **N2:** Task 2 must run all nine current tracked-helper consumer gates directly before its commit, plus new-source
+  and landing checks, with a fresh caller inventory. Waiting for Task 12 is insufficient.
 - **Confirmed (2026-12-08):** A → B → C plus site review/shared tokens → redesign → skins → belonging redesign.
   ADR-108 allocated under the maintainer's "next available number is fine" authorization. Source record inventory ends
   at 107; open #348 changes only IDEAS. No authority to combine the site review and redesign sprints was given.
@@ -70,7 +76,7 @@ and provide a verifiable foundation for knowledge graph B/C.
 - **Revised implementation:** in-process root tsx registration, parsers in existing tests workspace, one scanner
   extracted from S133 and one existing tracked-file helper extended for NUL/root support. S133 alone retains the
   blocking registry-event comparison; new semantic checks warn, with escaped CI annotations.
-- **Proposed registry dispositions:** retire unpublished karma consumer consistently, document intentional
+- **Approved registry dispositions:** retire unpublished karma consumer consistently, document intentional
   `match_accepted` drop instead of adding a consumer based on template existence, replace simulation dependency
   wildcard with source-verified direct consumers. See spec for evidence and approval boundary.
 - **Historical ADR inputs:** detect/source-index discrepancies in A; do not infer deployment or promote statuses.
@@ -97,15 +103,16 @@ and provide a verifiable foundation for knowledge graph B/C.
 10. Preserve the two Sprint 149 records commits on this branch. No worktrees, rebase, force-push, direct master push or separate records PR. PR 348 overlaps IDEAS; cross-agent conflicts require maintainer reassignment.
 11. Never regenerate all service READMEs. Edit simulation dependency sections and the six reverse-consumer sections/counts by hand; preserve custom content. Analysis reports are ignored local outputs. Add postgres metadata only; do not connect to live infrastructure.
 12. Allow fictional names in expectation keys/descriptions; exclude subjects, fixture-person/community objects, emails and UUIDs. Reject YAML parse warnings/unsupported tags. Codex owns all three judgment review gates and manually follows their documented rubrics; Kimi owns execution/testing.
+13. S133 gains an approved blocking rule for unclassified Bull queue sites. Known event transports win over locality; only declared, census-verified same-service work queues are excluded. Resolve endorsement constants and finite completion fanout. Run all nine tracked-helper consumer gates directly in Task 2 before its commit.
 
 ## Task and review state
 
 | Work | State | Evidence |
 |---|---|---|
 | Branch preparation | Done | Fetch succeeded 2026-12-08; master `ec1942b8`; records branch was ahead 2/behind 0; new branch cut from `f38ff283` |
-| Spec + plan | Draft | Linked artifacts, A1–A8 acceptance matrix and adversarial cases; awaiting maintainer approval |
+| Spec + plan | Approved; ready to execute | Maintainer approval 2026-12-08, with final N1/N2 clarifications; linked artifacts and A1–A8 matrix |
 | Earlier planning self-audit | Historical | Two findings fixed after `c2fad059`; its no-more-gaps assessment is superseded by Claude's review of `b32abfed` |
-| Claude review response | Revised draft; design approval pending | Findings 1–14 verified/disposed; follow-up Codex pass also fixed scanner-fixture binding, observed dedicated subscriptions and early-test sequencing. Linked ledger records scope/evidence; no product behavior implemented |
+| Claude review response | Planning review closed | Claude accepted 1–14; N1 queue-classification policy and N2 all-nine helper checks verified and incorporated during approved finalization; runtime evidence remains Kimi's work |
 | Product Tasks 1–12 | Not started | No product source or dependency edits |
 | PR/ship | Not started, outside execution boundary | No Sprint 150 PR; no push, merge or deploy |
 
@@ -172,6 +179,11 @@ validation in this handoff/review ledger; no product/test/dependency implementat
 limitations. Final live reconciliation again showed only #348 and unchanged origin/master `ec1942b8`; tree was
 clean after the planning commit. No push or Sprint 150 PR.
 
+**Approved finalization, parent `3994617c`:** source verification closed Claude's N1/N2 clarifications; all nine
+current tracked-helper call sites and actual queue forms are listed in the review ledger. The maintainer approved
+finalization in this chat. A fresh staged `bash scripts/pre-commit-check.sh` run is required for these finalization
+changes; earlier staged-tree evidence is not reused. Its returned result will be recorded after verification.
+
 **Prior Sprint 149 deployment evidence (carried record, not re-verified this session):**
 
 - Deploy: [CI/CD 48191184716](https://github.com/ravichavali/karmyq/actions/runs/48191184716). Observed 2026-12-08:
@@ -183,12 +195,10 @@ clean after the planning commit. No push or Sprint 150 PR.
 
 ## Next-chat prompt
 
-**For the maintainer now:** Review the revised Sprint 150 spec/plan and the numbered 1–14 Claude-review dispositions
-in the planning-review ledger. Approve/correct the revised design; sequence and ADR-108 allocation remain confirmed.
-
-**For Kimi after approval:** "Read bootstrap and `.claude/handoff/CURRENT_HANDOFF.md`. First run `git status -sb`,
-reuse `agent/codex/sprint-150-knowledge-graph-a` and preserve the two Sprint 149 records commits. Verify the maintainer's
-design approval and allocated ADR number are recorded; if absent, those inputs remain pending. Read the linked Sprint
+**For Kimi now:** "Read bootstrap and `.claude/handoff/CURRENT_HANDOFF.md`. First run `git status -sb`,
+reuse `agent/codex/sprint-150-knowledge-graph-a` and preserve the two Sprint 149 records commits. Design approval,
+including N1's blocking queue-classification rule and N2's nine direct consumer checks, is recorded; do not ask again.
+ADR-108 is allocated, subject to a collision check before creation. Read the linked Sprint
 150 spec/plan and use `superpowers:executing-plans` from Task 1. Keep this handoff current after at most three tasks and
 before long checks. Execute through implementation, docs and tests, then stop with a clean committed branch BEFORE PR
 creation for Codex adversarial review. Codex review gates remain pending until Codex actually runs them. No demo-data

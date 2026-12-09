@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use `superpowers:executing-plans` task by task. **Maintainer override:** Kimi executes; Codex plans and reviews. Do not substitute Claude/sonnet implementers or let Codex implement product code. Steps use checkboxes. Execution ends **before PR creation**, with a clean committed branch ready for Codex adversarial review.
 
-**Status:** Draft; maintainer design approval pending. Sequence confirmed and ADR-108 allocated under the maintainer's next-available-number authorization on 2026-12-08. Do not begin product implementation until design approval is recorded in the handoff.
+**Status:** Approved for Kimi execution by the maintainer on 2026-12-08, including final N1/N2 clarifications. Sequence and ADR-108 allocation remain confirmed. Codex reviews; execution stops before PR creation.
 
 **Goal:** Generate an evidence-backed local repo graph and advisory drift report, reconcile the three proposal defects, and leave a verifiable foundation for knowledge graph B/C.
 
@@ -22,7 +22,7 @@
 
 | File | Responsibility |
 |---|---|
-| `docs/ontology.yaml` | Versioned types, edge endpoints and vocabularies; no executable configuration |
+| `docs/ontology.yaml` | Versioned types, edge endpoints, vocabularies and reviewed internal-work-queue intent; no executable configuration |
 | `scripts/kg-build.js` | In-process tsx registration, argv-to-main call and process.exitCode |
 | `scripts/lib/adr-files.js` | One filename rule with explicit disk/index modes, shared by generator, graph and gates |
 | `tests/knowledge-graph/io.js` | Filtering of existing tracked-file helper, safe reads, evidence/output boundary |
@@ -85,6 +85,7 @@ ADR-108 is allocated under the maintainer's explicit next-available-number autho
 10. Preserve the two Sprint 149 records commits on this branch. No worktrees, rebase, force-push, direct master push or separate records PR. PR 348 overlaps IDEAS; cross-agent conflicts require maintainer reassignment.
 11. Never regenerate all service READMEs. Edit simulation dependency sections and the six reverse-consumer sections/counts by hand; preserve custom content. Analysis reports are ignored local outputs. Add postgres metadata only; do not connect to live infrastructure.
 12. Allow fictional names in expectation keys/descriptions; exclude subjects, fixture-person/community objects, emails and UUIDs. Reject YAML parse warnings/unsupported tags. Codex owns all three judgment review gates and manually follows their documented rubrics; Kimi owns execution/testing.
+13. S133 gains an approved blocking rule for unclassified Bull queue sites. Known event transports win over locality; only declared, census-verified same-service work queues are excluded. Resolve endorsement constants and finite completion fanout. Run all nine tracked-helper consumer gates directly in Task 2 before its commit.
 
 ## Interfaces
 
@@ -97,13 +98,15 @@ CommonJS exports below use JSDoc types matching the spec's exact graph shape. No
 | `scripts/generate-service-context.js` | `loadRegistry(rootDir = repositoryRoot, {readSource} = {}): object` — graph injects its safe reader; guard main, no writes on require |
 | `scripts/gotcha-registry.js` | `loadRegistry(rootDir, {paths,readSource}?)` — optional mode restricts sidecars to indexed paths and routes every read through supplied reader; graph-mode parse errors sanitized, default API unchanged |
 | `io.js` | `listSources(rootDir): string[]`; `readSource(rootDir, relativePath): string`; `writeGraph(rootDir, graph): void` — fixed ignored artifact target |
-| `events.js` | `scanEvents(files: {path,text}[]): EventFacts` — extracted S133 scan, retaining published.path/via, dynamic, queueNameLiterals, foreignConsumerQueues, registered and intercepted for its validators; add subscribed/classifications/evidence/coverage for graph projection |
+| `events.js` | `scanEvents(files: {path,text}[], policy: {internalWorkQueues: {name,service}[]}): EventFacts` — extracted S133 scan, retaining legacy validator fields; add observed subscriptions, classifications/evidence/coverage, internalQueues census and unclassifiedQueueSites |
 | `scripts/generate-docs.ts` | `buildDocRoutes(rootDir = ROOT): DocRoutes` — use supplied root consistently in helper discovery; retain default generator behavior |
 | `documents.js` | `scanDocuments({rootDir,files,registry,gotchas,docRoutes}): {nodes,edges,diagnostics,coverage}`; `normalizeAdrStatus(raw): {base,detail,raw}`; `parseAdrIndex(text)` |
 | `build.js` | Task 1: `parseOntology(text): object` (typed sanitized input error), `validateOntology(value): string[]`; Task 5: `buildGraph(inputs): Graph`, `collectInputs(rootDir, {docRoutes}): Inputs` — fixtures supply routes, production uses actual builder |
 | `cli.js` | `main(argv, {rootDir,stdout,stderr}): number` — functions return status; only entrypoint sets process exitCode |
 
 `scanEvents` observations retain S133's legacy fields and add `{service,name,transport,evidence}`; classifications have `{name,kind:'routed'|'dedicated'|'dropped',consumers:string[],evidence}`. Both clients consume the same EventFacts; graph conversion only maps IDs/merges evidence, never reparses event text. S133 alone compares registry event sets. Dynamic sites retain legacy blocking-policy data and graph coverage diagnostics, not invented names. `Inputs` carries ontology, registry, indexed sources, loaded gotchas, source-set differences and docRoutes; raw text never appears in Graph. Fatal errors become CLI exit 1; known disk/index absence differences remain explicit advisory diagnostics.
+
+The policy comes from the same validated ontology in both clients; no second internal-queue list. `internalQueues` records resolved name, owner and all producer/consumer evidence. `unclassifiedQueueSites` records UNCLASSIFIED_QUEUE_SITE plus source evidence; S133 fails if nonempty, while graph exposes located advisory/coverage diagnostics. Validate internal declarations against the actual census and known transport roles, not a name-only allowlist. The unchanged-extraction baseline precedes this deliberate blocking-rule addition.
 
 ## Review Focus
 
@@ -117,10 +120,11 @@ CommonJS exports below use JSDoc types matching the spec's exact graph shape. No
 
 **Files:** spec, this plan, handoff; create `tests/regression/sprint-150-kg-graph.test.ts`, `tests/knowledge-graph/build.js` validation foundation and `docs/ontology.yaml` after approval.
 
-- [ ] Read bootstrap/handoff; require a clean tree on the existing Sprint 150 branch. Record maintainer design approval; preserve the already-confirmed extended sequence and ADR-108 allocation. Recheck the ADR number for collisions without treating that read as a new allocation. No product implementation while design approval is pending.
+- [ ] Read bootstrap/handoff; require a clean tree on the existing Sprint 150 branch. Confirm the recorded 2026-12-08 design approval, including N1's new blocking classification rule and N2's direct helper-consumer checks; do not ask for approval again. Preserve the confirmed sequence/ADR-108 allocation and recheck for ADR collisions.
 - [ ] Read `tests/claude.md`, `scripts/claude.md`, affected service local context and matching gotchas. Search all proposed new paths. Confirm parser declarations in tests/package.json and root tsx; no dependency lane is transferred.
 - [ ] Write ontology tests before implementation: exact five ADR base statuses; event naming rule plus two dotted exceptions; severity/area unknowns; allowed edges; duplicate YAML keys, `a: !custom x`, unsupported tags, invalid version/type/shape. Unit-assert parseOntology throws a typed sanitized input error for TAG_RESOLVE_FAILED before conversion; **real CLI exit-1 proof waits for Task 6**. Run red because validation is absent; implement only this validation foundation.
-- [ ] Create ontology version 1 and implement only the validation foundation needed for these tests. Record proposed vocabulary choices as approved only if the maintainer actually approved the spec. Commit with normal hooks.
+- [ ] Create ontology version 1 and implement only the validation foundation needed for these tests. Use the vocabulary choices approved in the spec; do not reopen them or silently change them. Commit with normal hooks.
+- [ ] Include internalWorkQueues intent for karmyq-community-evolution owned by reputation-service. Validate array/object shapes, unique queue names and service strings; complete live-census/no-transport-role checks belong to Task 3. No executable declaration or broad prefix exemption is allowed.
 - [ ] **Verification:** `npm exec --workspace=tests -- jest --runTestsByPath regression/sprint-150-kg-graph.test.ts --runInBand --no-cache` — red recorded before code, then ontology cases green. Do not add a live zero-warning assertion.
 
 ## Task 2: Reuse readers and prove complete, safe inventory
@@ -132,7 +136,13 @@ CommonJS exports below use JSDoc types matching the spec's exact graph shape. No
 - [ ] Extend the existing tracked helper with `trackedAt(rootDir,...pathspecs)` and git argv/NUL splitting; keep `tracked(...)` backward-compatible. `listSources` only filters its output. Compare full identities against independent broad git enumeration, not a count floor. Include direct src children, a synthetic `.js`, spaces/newlines and staged new sources; exclude graph output, node_modules, dist and tests.
 - [ ] `readSource` validates normalized relative paths, refuses `.git`/absolute/parent traversal and realpath escapes before opening. For `writeGraph`, validate directory ancestors before creating them; reject a graph output symlink. No recursive deletion or arbitrary `--out` option.
 - [ ] Unit-test existing-reader adapters and safe-path preflight on gotcha-directory, JSON-sidecar and Markdown-body symlinks/malformed JSON, asserting sanitized rejection without contents. **Collection tests wait for Task 5; actual CLI/exit tests wait for Task 6.** collectInputs must eventually preflight all paths before registry/gotcha/docs-route readers; do not create premature CLI scaffolding or leave this task's regression suite red.
-- [ ] **Verification:** direct source suite plus existing doc-context and landing doc-link/split suites. Known-bad outside-root/symlink cases must fail without returning file contents; Windows symlink cases need a functioning junction or an explicit platform limitation, never a silently skipped security claim. Commit and checkpoint.
+- [ ] **Verification before this task's commit:** run the new source suite, landing doc-link/split suites and **all nine existing tracked-helper consumer gates directly**, with no Turbo cache. Rediscover callers with `rg -l '\btracked(?:At)?\(' tests/regression --glob '*.test.ts'`; include any added caller. Check the reported test-file identities against discovery, not just a count. The current nine plus new source suite run as:
+
+```bash
+npm exec --workspace=tests -- jest --runTestsByPath regression/doc-context-drift-gate.test.ts regression/sprint-123-license-consistency-gate.test.ts regression/sprint-127-gotcha-registry-gate.test.ts regression/sprint-131-dotenv-quiet.test.ts regression/sprint-131-rate-limit-trust-proxy.test.ts regression/sprint-131-workspace-declarations.test.ts regression/sprint-133-pr-q-event-routes.test.ts regression/sprint-134-pr-k-claim-gate.test.ts regression/sprint-136-test-stack-crons-gate.test.ts regression/sprint-150-kg-sources.test.ts --runInBand --no-cache
+```
+
+- [ ] Known-bad path/symlink cases reject without returning contents; on Windows use a working junction or explicitly record an unproven platform boundary. Do not silently skip a security claim. Commit/checkpoint only after all direct consumer checks above pass; Task 12's full suite remains required later.
 
 ## Task 3: Share and improve S133's existing event scanner
 
@@ -141,8 +151,11 @@ CommonJS exports below use JSDoc types matching the spec's exact graph shape. No
 - [ ] First move S133's scan/source-fact helpers intact into events.js and import scanEvents in its gate. Record all unchanged cases passing before AST upgrades. Then add failing binding-aware fixtures. Some legacy synthetic snippets use bare APIs or undeclared q receivers (`S133:122`, `:164`, `:175`): add their intended imports/queue declarations when upgrading, preserving every threat scenario and exact violation expectation. Never delete/weaken a case just to satisfy the new parser. Comments/logs/template dictionaries/type unions yield zero facts; no independent graph scanner is created.
 - [ ] Read actual `packages/shared/events/routes.ts`, consumer/publisher modules, request completion dispatcher and all service event call sites. Build the adapter grammar from those files. Bind imports/receiver variables; do not count an unrelated `.add`/`.process` or local same-named function as transport.
 - [ ] Upgrade that shared scanner for source/line provenance and route/dedicated/drop facts. Resolve unnamed `.process(handler)` through queue identity; distinguish dispatcher fanout from application publication. Cover endorsement/directed-outbox paths and preserve consumer identities. Extend S133's source inventory to the same shared helper/filter and relevant TS/JS/shared-route inputs, rather than leaving separate coverage rules.
+- [ ] Implement the spec's **approved new blocking classification rule**: known event transport first, then a declared internal queue with an independently verified same-service producer/consumer census. Every other Bull-bound unresolved constructor/add/handler candidate yields UNCLASSIFIED_QUEUE_SITE and makes S133 fail; unrelated non-Bull methods are ignored only with binding evidence. Both clients read the validated ontology policy. Do not silently skip an unrecognized shape or turn the S133 violation into a warning-only result.
+- [ ] Positive cases must cover the real local ENDORSEMENT_QUEUE constants (auth events:10/social subscriber:15), an imported-constant fixture, and completion TARGETS/template fanout (completionEvents.ts:3,:20). Resolve exactly reputation/notification/social-graph targets without executing code. Keep karmyq-completion-dispatch classified as event transport despite its same-service publisher/dispatcher handler.
+- [ ] Prove the internal queue exclusion on karmyq-community-evolution: reputation trustEvolutionService.ts:20/:152 constructor/unnamed add and reputation subscriber.ts:36/:37 constructor/unnamed handler. It contributes internalQueues census evidence, no Event/subscription fact. Add a second-service producer, stale declaration, event-transport overlap and unresolved handler fixture; each must fail S133. Search all indexed queue sites to verify current internal inventory instead of trusting this example alone.
 - [ ] Dynamic/unrecognized sites retain blocking-policy data and graph coverage diagnostics. Change S133's wanted subscriptions from inferred route/dedicated lists to **EventFacts.subscribed** and check declared dedicated consumer identities against actual handler observations, while keeping routed-registration protections. A removed completionQueue.process must violate the gate even if registry subscriptions are also edited to hide it. Forwarding adapters resolve caller observations. Unit-test shared facts and S133 violations now; **graph-edge projection parity is Task 5**, after buildGraph exists. No graph registry comparison or duplicate traversal.
-- [ ] **Verification:** direct source suite plus S133 before/after extraction/upgrades. Every legacy threat scenario retains its violation; only synthetic binding setup may change. New alias/comment/dedicated and removed-handler-with-edited-registry cases use the same scanner. Independently inventory live sites/unresolved coverage. Commit with focused evidence.
+- [ ] **Verification:** direct source suite plus S133 before/after extraction/upgrades. Every legacy threat scenario retains its violation; only binding setup may change. New aliases/constants/templates, verified internal-work queue, unknown Bull handler, cross-service/stale/overlapping internal declaration and removed-handler cases use the same scanner. Known valid live queue forms must pass and each blocking negative fixture must demonstrably fail. Record unresolved inventory; fix supported live forms rather than skipping them. Commit with focused evidence.
 
 ## Task 4: Extract documents, schemas, public pages and demo identities
 
