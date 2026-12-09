@@ -1,9 +1,12 @@
-# Between sprints — Sprint 149 shipped; next is Knowledge graph Sprint A (to be planned)
+# Sprint 150 — Knowledge graph Sprint A: planning draft, not yet approved
 
 **Date**: 2026-12-08
-**Outcome**: **Sprint 149 is complete; no sprint is in flight.** PR A shipped as v11.122.0 (#347, `f32086f3`) and
-PR B as v11.123.0 (#349, `ec1942b8`). Both deploys are verified. Claude declared the sprint complete as orchestrator
-on 2026-12-08, after re-reading the deploy run, master and the live site. The evidence is in the archive:
+**Current state**: Codex has drafted Sprint 150's spec and implementation plan. No product code changed, no push or
+PR creation. Maintainer design approval is pending; sequence confirmed and ADR-108 allocated on 2026-12-08.
+Kimi will execute after approval; Codex performs adversarial review. Execution stops before PR creation.
+
+**Previous sprint**: Sprint 149 is complete. PR A shipped as v11.122.0 (#347, `f32086f3`) and PR B as v11.123.0
+(#349, `ec1942b8`). Claude declared it complete as orchestrator on 2026-12-08. Prior deployment evidence is in:
 [`archive/2026-12-08-sprint-149-pr-b-adr-rewrites-SHIPPED-v11.123.0.md`](archive/2026-12-08-sprint-149-pr-b-adr-rewrites-SHIPPED-v11.123.0.md)
 (*Sprint 149 closeout*, plus *Task 12 deployment evidence*). PR A's record is
 [`archive/2026-12-04-sprint-149-pr-a-plain-language-adrs-SHIPPED-v11.122.0.md`](archive/2026-12-04-sprint-149-pr-a-plain-language-adrs-SHIPPED-v11.122.0.md).
@@ -17,40 +20,83 @@ on 2026-12-08, after re-reading the deploy run, master and the live site. The ev
 
 | Field | Value |
 |---|---|
-| **Branch** | `agent/codex/sprint-149-deploy-records`, **local only, never pushed**. It holds Codex's deploy record and Claude's closeout (this handoff, the archive, the `docs/IDEAS.md` sequence notes) |
-| **Base** | `origin/master` at `ec1942b8` (fetched 2026-12-08) |
-| **Active editor** | none; the next sprint's planning chat takes over |
-| **Reviewer role** | not applicable until the next sprint |
-| **Owned paths** | `.claude/handoff/`, `docs/IDEAS.md` (records only) |
-| **Shared resources needed** | none now. The next sprint's ADR number, version bump and merge slot each need the maintainer's allocation |
+| **Branch** | `agent/codex/sprint-150-knowledge-graph-a`, local only; cut from local records tip `f38ff283` |
+| **Base** | `origin/master` at `ec1942b8`, fetched 2026-12-08; master had not moved, so no merge was needed |
+| **Carried records** | `b40c8f3e` and `f38ff283` from `agent/codex/sprint-149-deploy-records`; bundle with next product PR |
+| **Active editor** | Codex owns planning files in this session; Kimi takes execution ownership only after clean committed handoff and approval |
+| **Reviewer role** | Codex; compare implementation against both approved spec and plan, with adversarial fixtures |
+| **Owned paths** | Planning now: spec, plan, this handoff. Execution: exact File Map in plan, one editor at a time |
+| **Shared resources needed** | ADR-108 allocated under maintainer's explicit next-available authorization; collision recheck before creation. Dependency work excluded. Release version/merge slot deferred to later authorized shipping |
+
+## Goal and artifacts
+
+Generate a local evidence-backed repo graph with advisory drift checks, reconcile three registry proposal defects,
+and provide a verifiable foundation for knowledge graph B/C.
+
+- [Design spec](../../docs/superpowers/specs/2026-12-08-sprint-150-knowledge-graph-a-design.md)
+- [Implementation plan](../../docs/superpowers/plans/2026-12-08-sprint-150-knowledge-graph-a.md)
+- PR: none for Sprint 150. Only #348 was open at the 2026-12-08 live PR reconciliation.
+- Arc: A taxonomy/build/checks → B queries/public semantic links → C demo links/generated sections/metrics.
+  Maintainer confirmed the later extension: site review/shared tokens → site redesign → community skins → belonging
+  redesign. Keep site review/redesign separate; their possible combination was not approved.
 
 ## Quick Start
 
-1. Read this handoff and [claude.md](../../claude.md). Confirm live state: `git status -sb`, `git fetch origin`,
-   `gh pr list`, `git log --oneline origin/master -3`.
-2. **Carry these records into the next product PR.** They are commits on the local branch above, and they exist only on
-   the Windows box. Start the next sprint's branch from its tip, merging first if master moved:
-   `git switch agent/codex/sprint-149-deploy-records`, then `git merge origin/master` (never rebase), then
-   `git switch -c <next-sprint-branch>`. Never push these records to master on their own: every master push deploys.
-3. **Next sprint, by the maintainer-approved order** ([`docs/IDEAS.md:1317`](../../docs/IDEAS.md#L1317)): sprint 2,
-   **Knowledge graph Sprint A** (taxonomy, ontology, graph build, warn-only drift checks, three registry fixes;
-   [`docs/IDEAS.md:1147`](../../docs/IDEAS.md#L1147)). Plan it in a fresh chat with `/sprint-planning`. Its inputs
-   include the ADR source errors that Sprint 149 logged for it ([`docs/IDEAS.md:1480`](../../docs/IDEAS.md#L1480)) and
-   one upstream fix for each repeated status item ([`docs/IDEAS.md:1675`](../../docs/IDEAS.md#L1675)).
-4. Before planning, confirm the order with the maintainer. The extended order at
-   [`docs/IDEAS.md:1395`](../../docs/IDEAS.md#L1395) (site review, karmyq.org redesign and community skins before
-   the belonging-graph redesign) is still **proposed, not confirmed**, and so is merging its sprints 5 and 6.
-
-**Next step**: plan **Knowledge graph Sprint A** with `/sprint-planning` in a fresh chat, on a branch cut from the
-local records branch (step 2).
+1. Read this handoff and [claude.md](../../claude.md). First check `git status -sb`; then reconcile `git fetch origin`,
+   `gh pr list`, `git log --oneline origin/master -3`. Reuse `agent/codex/sprint-150-knowledge-graph-a`; do not create
+   a second branch or lose the carried records.
+2. **Next action is maintainer design review of the draft spec/plan.** The maintainer confirmed A → B → C and the
+   extension at [`docs/IDEAS.md:1395`](../../docs/IDEAS.md#L1395). The maintainer authorized the next available ADR
+   number; ADR-108 is available after checking the current records and #348's files. Design approval is still pending.
+3. After approval, Kimi reads both artifacts and invokes `superpowers:executing-plans` in the next execution chat.
+   First unchecked task is **Task 1: Confirm approved inputs and establish the red contract**. No product task is done.
+4. After at most three tasks, and before long suites/reviews, commit progress with normal hooks and update this
+   handoff with task state, SHA and evidence. Never reconstruct unrecorded work from the log.
+5. Kimi continues through implementation, docs and final checks without routine approval stops. Stop at a clean,
+   committed, tested **pre-PR** checkpoint for Codex adversarial review. Do not run `gh pr create`, merge or deploy.
+   If Codex review gates have not run, mark them pending; a test pass does not stand in for review.
 
 ## Blockers and decisions
 
-- **No blocker.** Nothing is pending for #347 or #349. Neither may be merged or deployed again.
-- **Decision (2026-12-08):** Sprint 149 is complete. ADR-107 is Implemented (record and README index, shipped in #349).
-  `docs/BUGS.md` has no pending Sprint 149 entry: BUG-054, BUG-114 and BUG-115 were deploy-verified on 2026-12-04.
-- **Decision:** the post-merge records ride with the next product PR, never a docs-only master push (`CLAUDE.md` →
-  *Merge, Deploy & Security-Gate Discipline*).
+- **Pending:** maintainer design review/approval of the planning draft. This is not permission to change dependencies
+  or operate demo data.
+- **Confirmed (2026-12-08):** A → B → C plus site review/shared tokens → redesign → skins → belonging redesign.
+  ADR-108 allocated under the maintainer's "next available number is fine" authorization. Source record inventory ends
+  at 107; open #348 changes only IDEAS. No authority to combine the site review and redesign sprints was given.
+- **Maintainer instruction (2026-12-08):** Codex planning/review, Kimi execution; adversarial review must verify the
+  implementation meets the plan. During execution stop before PR creation, ready for review.
+- **Proposed implementation:** root Node/tsx launcher, parser modules in existing tests workspace (declared
+  TypeScript/YAML); static source scanning; no dependency changes. New semantic findings warn; operational failures
+  and existing blocking gates retain their failure status.
+- **Proposed registry dispositions:** retire unpublished karma consumer consistently, document intentional
+  `match_accepted` drop instead of adding a consumer based on template existence, replace simulation dependency
+  wildcard with source-verified direct consumers. See spec for evidence and approval boundary.
+- **Historical ADR inputs:** detect/source-index discrepancies in A; do not infer deployment or promote statuses.
+  Glossary/public status explanation are B candidates. Full input disposition is in the spec.
+- **No pending work for #347/#349.** Preserve their closeout records; neither may be merged or deployed again.
+
+## Critical Implementation Notes
+
+1. Codex plans and performs adversarial review; Kimi executes. Kimi stops before PR creation with a clean committed branch and evidence ledger; no merge or deploy is authorized.
+2. No demo-data operations, dependency edits, live RLS or role changes. Parsing fixture source is read-only; never import or run the demo manifest, seed/reset/verify scripts or service modules.
+3. Keep parsers in the tests workspace, which declares typescript and yaml; the root Node launcher uses argv without a shell. No package-lock.json changes or new dependencies. Root package.json changes are limited to the kg command, with release version deferred to authorized shipping.
+4. New semantic drift findings warn and exit 0. Operational extraction errors exit 1; bad arguments exit 2. Existing blocking gates remain blocking. Never equate incomplete extraction with no drift.
+5. Every edge needs source file/line evidence. Preserve unresolved declarations as diagnostics; never infer historical deployment, governance policy, semantic page/story links or SQL role ownership.
+6. One ADR selector serves generator, graph and affected tests. Parse only the ADR header for canonical status, preserving phase/amendment detail. The maintainer allocates the new ADR number before its file is created.
+7. Inventory indexed files with NUL-delimited git argv, including direct src children and JavaScript. Stage new source inputs before CLI checks. Reject symlink escapes and .git reads; graph output is ignored and separate from input discovery.
+8. Root graph tests cover repo-wide invariants and start directly in tests/regression per tests/claude.md. Service tests start in that service's tests/tdd, then move only the new green tests to regression explicitly; npm lifecycle promotion is disabled by ignore-scripts=true.
+9. All three registry problems need written dispositions backed by current source; templates do not prove subscriptions and intentional drops do not require new consumers. Retire only the unpublished karma consumer, never introduce a new karma publication.
+10. Preserve the two Sprint 149 records commits on this branch. No worktrees, rebase, force-push, direct master push or separate records PR. PR 348 overlaps IDEAS; cross-agent conflicts require maintainer reassignment.
+
+## Task and review state
+
+| Work | State | Evidence |
+|---|---|---|
+| Branch preparation | Done | Fetch succeeded 2026-12-08; master `ec1942b8`; records branch was ahead 2/behind 0; new branch cut from `f38ff283` |
+| Spec + plan | Draft | Linked artifacts, A1–A8 acceptance matrix and adversarial cases; awaiting maintainer approval |
+| Planning self-audit | In progress | Source/citation checks; fresh-context Codex builder/adversarial reviewer dispatched read-only |
+| Product Tasks 1–12 | Not started | No product source or dependency edits |
+| PR/ship | Not started, outside execution boundary | No Sprint 150 PR; no push, merge or deploy |
 
 ## Carry-forward
 
@@ -83,6 +129,13 @@ local records branch (step 2).
 
 ## Verification references
 
+**Sprint 150 planning, 2026-12-08:** `git fetch origin` succeeded; `gh pr list` returned only #348;
+`git log --oneline origin/master -3` returned `ec1942b8`, `f32086f3`, `d800110c`. Windows host verified with Git's
+`uname.exe -s` (`MSYS_NT-10.0-26300`). No merge was needed before branching. Initial sandbox restrictions were
+resolved with approved elevated fetch/PR reads/branch operations. Product tests have not been run for the planning draft.
+
+**Prior Sprint 149 deployment evidence (carried record, not re-verified this session):**
+
 - Deploy: [CI/CD 48191184716](https://github.com/ravichavali/karmyq/actions/runs/48191184716). Observed 2026-12-08:
   success, 14/14 jobs, attempt 1, on `ec1942b87fd3bcc1278ef2e6367c5f2e54368c47`. Deploy job 147924281422 logged
   nine services healthy.
@@ -92,10 +145,13 @@ local records branch (step 2).
 
 ## Next-chat prompt
 
-**For Claude, planning the next sprint:** "Read the bootstrap and `.claude/handoff/CURRENT_HANDOFF.md`. Sprint 149
-is complete (v11.123.0) and nothing is in flight. Run `git fetch origin`, `gh pr list` and
-`git log --oneline origin/master -3`. Then switch to local branch `agent/codex/sprint-149-deploy-records`, run
-`git merge origin/master` if master moved, and cut the new sprint branch from it, so its records ride with the
-next product PR. Confirm the sequence with the maintainer (`docs/IDEAS.md:1317`, and the unconfirmed extension at
-`:1395`). Then invoke `/sprint-planning` for **Knowledge graph Sprint A** (`docs/IDEAS.md:1147`; inputs at `:1480`
-and `:1675`). Not authorized: demo-data operations, dependency work, live RLS or role changes."
+**For the maintainer now:** Review and approve/correct the linked Sprint 150 design and plan. Sequence and ADR-108
+allocation are already confirmed; they do not need to be requested again.
+
+**For Kimi after approval:** "Read bootstrap and `.claude/handoff/CURRENT_HANDOFF.md`. First run `git status -sb`,
+reuse `agent/codex/sprint-150-knowledge-graph-a` and preserve the two Sprint 149 records commits. Verify the maintainer's
+design approval and allocated ADR number are recorded; if absent, those inputs remain pending. Read the linked Sprint
+150 spec/plan and use `superpowers:executing-plans` from Task 1. Keep this handoff current after at most three tasks and
+before long checks. Execute through implementation, docs and tests, then stop with a clean committed branch BEFORE PR
+creation for Codex adversarial review. Codex review gates remain pending until Codex actually runs them. No demo-data
+operations, dependency work, live RLS/role changes, release-version bump, PR creation, merge or deploy."

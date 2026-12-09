@@ -1705,3 +1705,18 @@ one fix for each kind:
   import it.
 
 ---
+
+## [2026-12-08] architecture — Knowledge graph arc and extended initiative sequence confirmed
+
+The maintainer confirmed **Knowledge graph A → B → C**, then the extension proposed in the 2026-12-03 sequence entry:
+**site review + shared design tokens → karmyq.org redesign → community skins → belonging-graph redesign**. This
+confirmation supersedes that entry's "not yet confirmed" label. The possible combination of site review and redesign
+remains undecided; plan them separately.
+
+Sprint 150 is Knowledge graph A. Codex plans and performs adversarial review; Kimi executes, stopping with a clean,
+tested branch **before PR creation** for Codex review. The maintainer authorized the next available architectural ADR
+number; ADR-108 is available in the current record inventory (ADR-107 is the highest), and open PR #348 changes only
+this file, checked 2026-12-08. Design approval is separate from this sequence/number confirmation. No demo-data
+operations, dependency work, live RLS or role changes are authorized.
+
+---
