@@ -489,14 +489,16 @@ function unresolvedPublishForm(node, context) {
   }
   if (ts.isBindingElement(node) && node.propertyName && propertyName(node.propertyName) === PUBLISH_NAME &&
     !(ts.isIdentifier(node.name) && node.name.text === PUBLISH_NAME)) return 'alias';
-  // A recognized binding or receiver member used as a value (stored, passed, re-exported) is called unseen elsewhere.
+  // A recognized binding, or any `.publishEvent` / `['publishEvent']` member, used as a value (stored, passed,
+  // re-exported) is called unseen elsewhere: `const emit = pub.publishEvent` hides `emit(...)` from every check above.
   if (!node.parent) return null;
-  const callee = ts.isCallExpression(node.parent) && node.parent.expression === node;
-  if (ts.isIdentifier(node) && !callee && !ts.isImportSpecifier(node.parent) && boundTo(context.publishBindings, node)) {
+  const outer = climb(node);
+  const callee = Boolean(outer.parent) && ts.isCallExpression(outer.parent) && outer.parent.expression === outer;
+  if (callee) return null;
+  if (ts.isIdentifier(node) && !ts.isImportSpecifier(node.parent) && boundTo(context.publishBindings, node)) return 'value';
+  if ((ts.isPropertyAccessExpression(node) || ts.isElementAccessExpression(node)) && memberName(node) === PUBLISH_NAME) {
     return 'value';
   }
-  if (ts.isPropertyAccessExpression(node) && !callee && node.name.text === PUBLISH_NAME &&
-    boundTo(context.publisherReceivers, node.expression)) return 'value';
   return null;
 }
 

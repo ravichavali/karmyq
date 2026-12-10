@@ -156,6 +156,13 @@ describe('Sprint 133 PR Q: event routing gate (ADR-101)', () => {
         expect(unresolved(path, "import { createPublisher } from '@karmyq/shared';\nconst shared = createPublisher('request-service');\n['not_a_real_event'].forEach(shared.publishEvent);"))
           .toEqual([`unresolved publishEvent value in ${path}:3`]);
       });
+      it.each([
+        ['a namespace member', "import * as pub from '../events/publisher';\nconst emit = pub.publishEvent;\nemit('not_a_real_event', {});", 2],
+        ['a require member', "const emit = require('../events/publisher').publishEvent;\nemit('not_a_real_event', {});", 1],
+        ['a computed namespace member', "import * as pub from '../events/publisher';\nconst emit = pub['publishEvent'];\nemit('not_a_real_event', {});", 2],
+      ])('flags %s read as a value before the alias is called', (_label, text, line) => {
+        expect(unresolved(path, text)).toEqual([`unresolved publishEvent value in ${path}:${line}`]);
+      });
       it('still resolves the recognized forms, including a renamed named import from the publisher', () => {
         expect(unresolved(path, "import { publishEvent as emit } from '../events/publisher';\nawait emit('not_a_real_event', {});"))
           .toEqual([`unclassified not_a_real_event in ${path}`]);
@@ -163,7 +170,7 @@ describe('Sprint 133 PR Q: event routing gate (ADR-101)', () => {
           .toEqual([`unclassified not_a_real_event in ${path}`]);
       });
       it('ignores unrelated members and names', () => {
-        expect(unresolved(path, "await bus.publish('not_a_real_event', {});\nawait bus.publishEvents(['not_a_real_event']);\nawait publishEventLater('not_a_real_event');"))
+        expect(unresolved(path, "await bus.publish('not_a_real_event', {});\nawait bus.publishEvents(['not_a_real_event']);\nawait publishEventLater('not_a_real_event');\nconst many = bus.publishEvents;"))
           .toEqual([]);
       });
     });
