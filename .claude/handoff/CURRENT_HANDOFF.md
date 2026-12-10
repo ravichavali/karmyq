@@ -1,16 +1,15 @@
-# Sprint 150 — Knowledge graph Sprint A: review round 6 fixed, Codex re-review next
+# Sprint 150 — Knowledge graph Sprint A: Codex round 7 found no code issue; A8 recorded, Codex confirmation next
 
-**Date**: 2026-12-09
-**Current state**: Codex's review rounds 1–5 (ten, five, four, two and two findings) are fixed in `e8ca66a6`,
-`656c8ae2`, `0c727f48`, `9a6a62cf` and `746efa23`. Its round-6 re-review of `a1d58f7d` failed with **one P1 finding**:
-- R6-1: literal receivers (`{ __proto__: job.queue }`, or `[]` after `Object.setPrototypeOf(Array.prototype, …)`) were
-  proven not to be queues before any prototype or opacity check.
+**Date**: 2026-12-10
+**Current state**: Codex's review rounds 1–6 (ten, five, four, two, two and one findings) are fixed in `e8ca66a6`,
+`656c8ae2`, `0c727f48`, `9a6a62cf`, `746efa23` and `549e4e80`. Its round-7 re-review of `13682f5c` found R6-1 fixed and
+**no new code finding**. Its simplify, code and security rubrics found nothing further. The process-reviewer passed
+three of its four rows. The fourth failed on one gap:
+- A8: this handoff did not yet record round 7. Codex reviews read-only, so it could not record its own round.
 
-Claude, still the editor, confirmed it. All seven cases of the new S133 test fail individually on the reviewed code.
-The fix commit is **`549e4e80`**: a literal is proven only while built-ins are trusted, and that trust is now one
-verdict for every scanned file, because built-in prototypes are shared by the whole process. Its staged tree passed
-`bash scripts/pre-commit-check.sh` (exit 0). Dispositions are in *Review round 6* below. No push or PR. Next action is
-**Codex round-7 re-review** of `a1d58f7d..549e4e80` and the four judgment gates on the full branch diff.
+Claude, still the editor, confirmed A8. This record-only commit records round 7 (*Review round 7* below); no product,
+test, dependency or lockfile file changed. No push or PR. Next action is a **narrow Codex read-only confirmation of
+A8**. After it passes, PR preparation needs the maintainer's explicit authorization.
 
 **Previous sprint**: Sprint 149 is complete. PR A shipped as v11.122.0 (#347, `f32086f3`) and PR B as v11.123.0
 (#349, `ec1942b8`). Claude declared it complete as orchestrator on 2026-12-08. Prior deployment evidence is in:
@@ -30,7 +29,7 @@ verdict for every scanned file, because built-in prototypes are shared by the wh
 | **Branch** | `agent/codex/sprint-150-knowledge-graph-a`, local only; cut from local records tip `f38ff283` |
 | **Base** | Merge base `ec1942b8`. `origin/master` moved on 2026-12-09 to `6813b67e` (#348 merged, `docs/IDEAS.md` only); `git merge-tree` confirms an IDEAS-only conflict, resolved by a merge commit at PR time, never a rebase |
 | **Carried records** | `b40c8f3e` and `f38ff283` from `agent/codex/sprint-149-deploy-records`; bundle with next product PR |
-| **Active editor** | None at transfer. Claude edited the round-1 to round-6 fixes (maintainer request, 2026-12-09) in place of Kimi; Codex is read-only reviewer. One editor at a time |
+| **Active editor** | None at transfer. Claude edited the round-1 to round-6 fixes and the round-7 record (maintainer request, 2026-12-09) in place of Kimi; Codex is read-only reviewer. One editor at a time |
 | **Reviewer role** | Codex; compare implementation against both approved spec and plan, with adversarial fixtures |
 | **Owned paths** | Planning now: spec, plan, this handoff. Execution: exact File Map in plan, one editor at a time |
 | **Shared resources needed** | ADR-108 allocated under maintainer's explicit next-available authorization; collision recheck before creation. Dependency work excluded. Release version/merge slot deferred to later authorized shipping |
@@ -53,18 +52,21 @@ and provide a verifiable foundation for knowledge graph B/C.
 1. Read this handoff and [claude.md](../../claude.md). First check `git status -sb`; then reconcile `git fetch origin`,
    `gh pr list`, `git log --oneline origin/master -3`. Reuse `agent/codex/sprint-150-knowledge-graph-a`; do not create
    a second branch or lose the carried records.
-2. **Next action is Codex read-only re-review (round 7).** Re-run each round-1 to round-6 reproducer against
-   `549e4e80`, check the dispositions tables below, and review `a1d58f7d..549e4e80` plus the full
-   `origin/master...HEAD` diff. Do not edit product files or open a PR.
-3. Manually perform the simplify, code and security rubrics in plan Task 11 again on the changed code, then read
-   `.claude/agents/process-reviewer.md` and perform its five checks/four-row output once. Author test passes do not
-   certify these gates.
-4. Fix evidence names `549e4e80` (tested tree `40478420` = committed tree). The record-only handoff HEAD after it is
-   verified by a post-commit `npm test` recorded in `.superpowers/sdd/2026-12-08-sprint-150-knowledge-graph-a/progress.md`.
-   Check current `git rev-parse HEAD` and clean status rather than assuming a SHA from this document.
+2. **Next action is Codex's read-only A8 confirmation (round 8).** Check that `git diff 13682f5c..HEAD` touches only
+   this handoff and that it records round 7 accurately: *Current state*, the task table, *Review round 7*, the PR
+   draft's gates, ledger and follow-ups, and the next-chat prompt. Check that the execution ledger holds an exact-HEAD
+   `npm test` for the record HEAD. No product or test file changed after round 7, so the reproducers and the
+   simplify/code/security rubrics need no re-run. Do not edit files or open a PR.
+3. **After A8 passes, PR preparation needs the maintainer's explicit authorization.** Merge `origin/master` with a
+   merge commit and keep both sides of the `docs/IDEAS.md` conflict. Re-derive the version bump from `origin/master`,
+   refresh the PR draft's ledger at the final head, then `gh pr create` with the body below. Merge and deploy are
+   separate authorizations.
+4. Fix evidence names `549e4e80` (tested tree `40478420` = committed tree). The record-only commits after it
+   (`13682f5c` and the round-7 record) are each verified by a post-commit `npm test` recorded in
+   `.superpowers/sdd/2026-12-08-sprint-150-knowledge-graph-a/progress.md`. Check current `git rev-parse HEAD` and
+   clean status rather than assuming a SHA from this document.
 5. Report findings with acceptance ID, evidence, reproducer and expectation. The maintainer routes fixes to an editor.
-   Do not run `gh pr create`, merge or deploy until every review gap is resolved and later authorized; before the PR,
-   merge `origin/master` (IDEAS conflict) with a merge commit.
+   Do not run `gh pr create`, merge or deploy until every review gap is resolved and later authorized.
 
 ## Blockers and decisions
 
@@ -145,8 +147,10 @@ and provide a verifiable foundation for knowledge graph B/C.
 | Round 5 fixes | Done | `746efa23`; both confirmed, all 7 cases of the new S133 test red on reviewed code, 26-case probe plus register check; same-class gaps (rebound or mixed-return getters, rebound `register`, rewritten built-ins); dispositions below |
 | Codex re-review (round 6) | Done; **FAIL, 1 P1 finding** | Read-only review of `a1d58f7d` (2026-12-09): round-5 reproducers pass; 120 focused tests, 33 additional checks and the graph hash reproduced; exact-HEAD `npm test` evidence (1251 tests) reused; R6-1 literal receivers bypass the prototype/opacity checks; process-reviewer: coverage and gates/ledger/handoff FAIL |
 | Round 6 fixes | Done | `549e4e80`; confirmed, all 7 cases of the new S133 test red on reviewed code; same-class cross-file prototype swap closed by one program-wide tamper verdict; earlier probes byte-identical; dispositions below |
-| Codex re-review (round 7) | **Next** | Codex owns simplify/code/security/process on the changed code; author test passes do not certify them |
-| PR/ship | Not started, outside execution boundary | No Sprint 150 PR; no push, merge or deploy |
+| Codex re-review (round 7) | Done; **no code finding; process 3 PASS / 1 FAIL (A8)** | Read-only review of `13682f5c` (2026-12-10): R6-1 fixed; round-1 to round-6 reproducers pass in the cold four-suite run (121 tests) and S133 alone (31/31); simplify/code/security no further finding; process-reviewer: coverage, docs and same-HEAD evidence PASS, gates/ledger/handoff FAIL (A8: handoff lag only) |
+| A8 record | Done | Record-only commit after `13682f5c`, changing only this handoff; disposition below |
+| Codex A8 confirmation (round 8) | **Next** | Read-only check of the handoff diff since `13682f5c`; no reproducer or rubric re-run owed |
+| PR/ship | Not started; needs maintainer authorization after A8 passes | No Sprint 150 PR; no push, merge or deploy |
 
 ## Review round 1 dispositions
 
@@ -289,6 +293,32 @@ runs eight more full scans. Docs: `packages/claude.md` → *Event routing* says 
 so once any scanned file rewrites one or swaps a prototype, no file keeps the proofs, literals included. The declared
 model boundary is unchanged. A prototype reached only through a runtime-computed key (for example `Object[k](…)` with `k`
 built at run time) is reflection. Code outside the scanned event sources, such as dependencies, is not read.
+
+## Review round 7 dispositions
+
+Codex's read-only re-review of `13682f5c` (2026-12-10, pasted into Claude's chat) found R6-1 fixed and **no new code
+finding** in `a1d58f7d..549e4e80`. It re-ran the round-1 to round-6 reproducers in the cold four-suite command (4 suites,
+121 tests, exit 0) and S133 separately (31/31). It confirmed that `scanEvents` computes one tamper verdict across the
+scanned files before collecting queues (`tests/knowledge-graph/events.js:1081-1083`). The literal and built-in
+constructor proofs, `Array` `map` expansion, queue arrays and `for…of` attribution read that verdict; `unwrapFrozen`
+stays per-file. It found no counterexample inside the declared boundary. Its simplify, code and security rubrics found
+nothing further.
+
+| Process-reviewer check | Codex result | Disposition |
+|---|---|---|
+| Meaningful coverage and tiers | PASS | — |
+| CONTEXT, registry and docs accuracy | PASS | — |
+| Same-HEAD test evidence | PASS | Execution ledger: `npm test` exit 0 at `13682f5c`, status clean before and after |
+| Four gates, ledger and handoff | FAIL (A8) | Confirmed; fixed by this record |
+
+| # | Finding (acceptance) | Verdict | Evidence | Fix |
+|---|---|---|---|---|
+| A8 | "The checked-in handoff does not yet record this round-7 review or its disposition." (A8) | **CONFIRMED** | At `13682f5c` the task table listed round 7 as **Next** (line 148). *Current state* and Quick Start step 2 named round 7 as the next action (lines 12–13, 56). The PR draft's three gates read *Pending Codex* (lines 564–566) | This record-only commit records round 7 in *Current state*, Quick Start, the task table, this section, the PR draft's gates, ledger and follow-ups, and the next-chat prompt. Only this handoff changes |
+
+Codex's state claims were checked against the live repo before recording: HEAD `13682f5c` with a clean
+untracked-inclusive status, no remote branch and no open PR, `origin/master` `6813b67e` after `git fetch`, and the
+ledger's exact-HEAD `npm test` at `13682f5c`. The 121-test and 31/31 counts are Codex's runs. They match this branch's
+round-6 results, and no product or test file changed after `549e4e80`, so Claude did not re-run them.
 
 ## Carry-forward
 
@@ -520,6 +550,13 @@ nodes, 595 edges, 255 warnings, 8/9 families). `npm run feedback:check` on the s
 **`549e4e80`**. Remote state after `git fetch`: `origin/master` `6813b67e`, no open PRs, `docs/IDEAS.md` the only
 merge-tree conflict. Local evidence, not CI.
 
+**Sprint 150 review round 7 record, 2026-12-10 (Claude):** Codex's round-7 review was pasted into the chat. Its one
+finding, A8, is a handoff gap, so this commit changes only this handoff. `git diff --stat 549e4e80..13682f5c` shows
+only this handoff too, so the product and test tree Codex reviewed is the tree tested at `549e4e80`. Remote state after
+`git fetch`: `origin/master` `6813b67e`, no open PRs, and `git merge-tree --write-tree origin/master HEAD` still
+conflicts in `docs/IDEAS.md` only. The record HEAD's exact-HEAD `npm test` is in the execution ledger. Local evidence,
+not CI.
+
 **Prior Sprint 149 deployment evidence (carried record, not re-verified this session):**
 
 - Deploy: [CI/CD 48191184716](https://github.com/ravichavali/karmyq/actions/runs/48191184716). Observed 2026-12-08:
@@ -542,13 +579,13 @@ Add a deterministic, evidence-backed repository knowledge graph with typed stati
 
 | Claim | Commit | Command | Outcome | Cache | Limitation |
 |---|---|---|---|---|---|
-| Graph, CLI, source and S133 adversarial behavior, incl. review rounds 1–6 | `549e4e80` | `npm exec --workspace=tests -- jest --runTestsByPath regression/sprint-133-pr-q-event-routes.test.ts regression/sprint-150-kg-sources.test.ts regression/sprint-150-kg-graph.test.ts regression/sprint-150-kg-cli.test.ts --runInBand --no-cache` | Exit 0; 4 suites, 121 tests. These tests fail on the reviewed production code: the 11 round-1 tests on `baff47b5`, the 6 round-2 tests on `418280bb`, the 2 round-3 tests on `3d6a7da7`, the 2 round-4 tests on `2a87a52c`, all 7 cases of the round-5 test on `69b7cd01` and all 7 cases of the round-6 test on `a1d58f7d` | Cold Jest (`--no-cache`) | Focused, not the full suite. Dynamic cleanup/request publication names remain unresolved. S133's closed-world model has a declared boundary: runtime-computed keys stored before use, reflection, Bull objects handled only in another file, and code outside the scanned event sources |
+| Graph, CLI, source and S133 adversarial behavior, incl. review rounds 1–6 | `549e4e80` | `npm exec --workspace=tests -- jest --runTestsByPath regression/sprint-133-pr-q-event-routes.test.ts regression/sprint-150-kg-sources.test.ts regression/sprint-150-kg-graph.test.ts regression/sprint-150-kg-cli.test.ts --runInBand --no-cache` | Exit 0; 4 suites, 121 tests. These tests fail on the reviewed production code: the 11 round-1 tests on `baff47b5`, the 6 round-2 tests on `418280bb`, the 2 round-3 tests on `3d6a7da7`, the 2 round-4 tests on `2a87a52c`, all 7 cases of the round-5 test on `69b7cd01` and all 7 cases of the round-6 test on `a1d58f7d`. Codex re-ran it read-only at `13682f5c` in round 7, which has the same product and test files: same result, and S133 alone 31/31 | Cold Jest (`--no-cache`) | Focused, not the full suite. Dynamic cleanup/request publication names remain unresolved. S133's closed-world model has a declared boundary: runtime-computed keys stored before use, reflection, Bull objects handled only in another file, and code outside the scanned event sources |
 | Affected static types and syntax | `2cc5041a` (types); `549e4e80` (`node --check`) | `npm run type-check --workspace=@karmyq/shared`; `npm exec --workspace=karmyq-notification-service -- tsc --noEmit`; `npm exec --workspace=karmyq-landing -- tsc --noEmit`; `node --check` on graph JS; `bash -n scripts/pre-commit-check.sh` | All exited 0 | n/a | Rounds 1–6 changed only `tests/` files and `packages/claude.md`, so the three TypeScript checks predate them and were not rerun; ts-jest compiled the changed suites |
 | Full unit + regression and final wiring | `549e4e80` (staged tree `40478420`) | `bash scripts/pre-commit-check.sh` | Exit 0; index and tree unchanged after `npm test` | Default Turbo/Jest; counts not exposed | Local, not CI; semantic graph warnings intentionally exit 0 |
 | Advisory graph inspection | `549e4e80` | `npm run kg -- build` (twice) | Exit 0; 793 nodes, 595 edges, 255 warnings, 8/9 families; identical SHA-256, unchanged since `e8ca66a6` | Direct, uncached | Static extraction is incomplete for dynamic events; warnings are not repaired facts or deployment evidence |
 | Final record-only handoff HEAD | Current HEAD; see execution ledger | `npm test` | Result recorded in `.superpowers/sdd/2026-12-08-sprint-150-knowledge-graph-a/progress.md` | Default Turbo/Jest | Local full suite; focused cold evidence above remains necessary for cache-sensitive graph behavior |
 
-**Changes after the tested commit:** Only the round-6 handoff record commit follows `549e4e80`; no product, test, dependency or lockfile changes. Its exact-HEAD result is in the ledger row above.
+**Changes after the tested commit:** Only the round-6 and round-7 handoff record commits follow `549e4e80`; no product, test, dependency or lockfile changes. Each record HEAD's exact-HEAD result is in the ledger row above.
 
 ## Docs updated
 
@@ -561,9 +598,9 @@ Add a deterministic, evidence-backed repository knowledge graph with typed stati
 ## Quality gates
 
 - [x] Tests pass (unit + regression)
-- [ ] `/simplify` run on the diff — **Pending Codex**
-- [ ] `/code-review` run on the diff — **Pending Codex**
-- [ ] `/security-review` run on the diff — **Pending Codex**
+- [x] `/simplify` run on the diff — Codex, manual rubric (plan Task 11): full diff in round 1, each fix range re-checked through round 7 at `13682f5c`; no open finding
+- [x] `/code-review` run on the diff — Codex, same scope; round 7 found R6-1 fixed and no new code finding
+- [x] `/security-review` run on the diff — Codex, same scope; no open finding
 
 ## Security dismissals
 
@@ -571,7 +608,7 @@ None
 
 ## Follow-ups / known issues
 
-Codex review round 1 (10 findings) is fixed in `e8ca66a6`, round 2 (5 findings) in `656c8ae2`, round 3 (4 findings) in `0c727f48`, round 4 (2 findings) in `9a6a62cf`, round 5 (2 findings) in `746efa23` and round 6 (1 finding) in `549e4e80`; Codex re-review of the simplify/code/security gates and the explicit process-reviewer rubric remain pending before PR creation. S133 now refuses Bull queues its scanner cannot follow (closed world over queue values, reviewed queue members and every spelled operation access; names resolve by lexical binding with parameter scopes apart from body `var`s; only syntax is seen through, never a call; only a literal or a local built-in, while no scanned file can rewrite a built-in or swap a prototype, or an ES `#private` field, proves a receiver is not a queue; documented in `packages/claude.md`). Outside that model by declaration: a member selected by a runtime-computed key that is stored or passed before it is invoked (including a computed `'__proto__'` write), reflection, Bull objects handled only in another file (e.g. `job.queue` inside an imported handler), and code outside the scanned event sources. The CLI suite's 30-second child-process timeout tripped once under full Turbo load on 2026-12-09 and passed standalone and on rerun; raising it is a separate test-reliability follow-up. The graph intentionally reports 255 advisory warnings, including historical bug taxonomy gaps, bare endpoint methods, ADR-032's unresolved header/index mismatch, a missing ADR-026 relation and one endpoint identity conflict (`GET /requests/:id`, registry lines 427 and 462). Cleanup-service/request-service dynamic event publication sites remain unresolved, so event coverage is incomplete. B/C queries, semantic inference, demo links/metrics and blocking semantic drift are out of scope. #348 merged first; this branch's merge commit from `origin/master` resolves the `docs/IDEAS.md` conflict.
+Codex review round 1 (10 findings) is fixed in `e8ca66a6`, round 2 (5 findings) in `656c8ae2`, round 3 (4 findings) in `0c727f48`, round 4 (2 findings) in `9a6a62cf`, round 5 (2 findings) in `746efa23` and round 6 (1 finding) in `549e4e80`. Codex's round-7 re-review of `13682f5c` found no new code finding, and its simplify/code/security rubrics found nothing further. The process-reviewer's one failed row (A8: the handoff did not yet record round 7) is fixed by a record-only handoff commit. S133 now refuses Bull queues its scanner cannot follow (closed world over queue values, reviewed queue members and every spelled operation access; names resolve by lexical binding with parameter scopes apart from body `var`s; only syntax is seen through, never a call; only a literal or a local built-in, while no scanned file can rewrite a built-in or swap a prototype, or an ES `#private` field, proves a receiver is not a queue; documented in `packages/claude.md`). Outside that model by declaration: a member selected by a runtime-computed key that is stored or passed before it is invoked (including a computed `'__proto__'` write), reflection, Bull objects handled only in another file (e.g. `job.queue` inside an imported handler), and code outside the scanned event sources. The CLI suite's 30-second child-process timeout tripped once under full Turbo load on 2026-12-09 and passed standalone and on rerun; raising it is a separate test-reliability follow-up. The graph intentionally reports 255 advisory warnings, including historical bug taxonomy gaps, bare endpoint methods, ADR-032's unresolved header/index mismatch, a missing ADR-026 relation and one endpoint identity conflict (`GET /requests/:id`, registry lines 427 and 462). Cleanup-service/request-service dynamic event publication sites remain unresolved, so event coverage is incomplete. B/C queries, semantic inference, demo links/metrics and blocking semantic drift are out of scope. #348 merged first; this branch's merge commit from `origin/master` resolves the `docs/IDEAS.md` conflict.
 
 ## Lane
 
@@ -580,34 +617,20 @@ codex
 
 ## Next-chat prompt
 
-**For Codex read-only re-review (round 7):** "Read bootstrap and `.claude/handoff/CURRENT_HANDOFF.md`.
+**For Codex read-only A8 confirmation (round 8):** "Read bootstrap and `.claude/handoff/CURRENT_HANDOFF.md`.
 - **Start.** Run `git status -sb` and `git rev-parse HEAD`. Reuse `agent/codex/sprint-150-knowledge-graph-a` and
   preserve the carried Sprint 149 records.
-- **What changed.** Your round-6 review of `a1d58f7d` returned R6-1. It is fixed in `549e4e80`, and *Review round 6
-  dispositions* records the fix, a same-class cross-file residual and their proof.
-- **Probe these in `tests/knowledge-graph/events.js` from both sides:**
-  - the literal branch of `provablyNotQueue`, now gated on `builtinsUntrusted`;
-  - `programTamper`, the one verdict `scanEvents` records for every file it scans, and the four proofs that read it
-    (built-in constructors and literals, `Array` `map` expansion, queue arrays, `for…of`);
-  - `unwrapFrozen`, which stays per-file because only the route policy uses it;
-  - whether a clean literal or `new Set()` receiver is still provable where no file touches a built-in.
-- **Already probed in rounds 5–6, still in scope:** syntax-only `unwrap`, body-block `var` scope, `writeTarget`,
-  `builtinsTampered`, the getter and `register` rebinding rules, lexical resolution, the const-only tables, the
-  queue-variable write rule, `opaqueFile` and `provablePrivateField`.
-- **Intended changes, not regressions.** The round-3 `this`/public-field exemptions are withdrawn on purpose, and
-  Bull and `startConsumerQueue` stay matched by name because over-matching only adds escapes.
-- **Declared model boundary**, unchanged: runtime-computed keys stored or passed before invocation (including a
-  computed `'__proto__'` key), reflection (including a prototype reached through `Object[k]` with a run-time `k`), Bull
-  objects handled only in another file, and code outside the scanned event sources. Report it as a defect only if you
-  can show a shape inside it.
-- **Review.** Re-run your round-1 to round-6 reproducers against the current HEAD. Review `a1d58f7d..549e4e80`
-  read-only against the approved spec and plan, and re-check the full `origin/master...HEAD` diff for anything the
-  fixes disturbed.
-- **Gates.** Manually perform the simplify, code and security rubrics on the changed code. Then read
-  `.claude/agents/process-reviewer.md` and perform its five checks/four-row output once.
-- **Evidence to confirm.** The 121-test cold focused run and the pre-commit result at `549e4e80`, and the post-commit
-  exact-HEAD `npm test` result in the execution ledger.
+- **What changed.** Your round-7 review of `13682f5c` found no new code finding and failed one process-reviewer row,
+  A8: the handoff did not yet record round 7. A record-only commit after `13682f5c` records it; see *Review round 7
+  dispositions*.
+- **Check.** `git diff --stat 13682f5c..HEAD` touches only `.claude/handoff/CURRENT_HANDOFF.md`. The handoff states
+  your round-7 results accurately in *Current state*, the task table, *Review round 7 dispositions*, the PR draft's
+  gates, ledger and follow-ups, and the Quick Start. The execution ledger
+  (`.superpowers/sdd/2026-12-08-sprint-150-knowledge-graph-a/progress.md`) holds an exact-HEAD `npm test` exit 0 for
+  the current HEAD with clean status.
+- **Not owed.** No product or test file changed after `549e4e80`, so the round-1 to round-6 reproducers and the
+  simplify/code/security rubrics need no re-run. Re-run the process-reviewer's four-row output only for the handoff.
 
-Do not edit files, push, open a PR, merge or deploy. Report findings with acceptance ID, evidence, reproducer and
-expectation; the maintainer routes fixes to an editor. All judgment gates stay pending until you actually complete
-them."
+Do not edit files, push, open a PR, merge or deploy. Report PASS or each finding with acceptance ID, evidence and
+expectation; the maintainer routes fixes to an editor. After a PASS, PR preparation (merge commit from
+`origin/master`, version bump, `gh pr create`) still needs the maintainer's explicit authorization."
