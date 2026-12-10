@@ -1,16 +1,16 @@
-# Sprint 150 — Knowledge graph Sprint A: review round 4 fixed, Codex re-review next
+# Sprint 150 — Knowledge graph Sprint A: review round 5 fixed, Codex re-review next
 
 **Date**: 2026-12-09
-**Current state**: Codex's review rounds 1–3 (ten, five and four findings) are fixed in `e8ca66a6`, `656c8ae2` and
-`0c727f48`. Its round-4 re-review of `2a87a52c` failed with **two P1 findings**:
-- R4-1: name resolution ignored reassignment and shadowing.
-- R4-2: a constructor's spelling and lexical `this` were treated as proof that a value is not a queue.
+**Current state**: Codex's review rounds 1–4 (ten, five, four and two findings) are fixed in `e8ca66a6`, `656c8ae2`,
+`0c727f48` and `9a6a62cf`. Its round-5 re-review of `69b7cd01` failed with **two P1 findings**:
+- R5-1: `unwrap` saw through any `.freeze(…)` or `Object(…)` call.
+- R5-2: a function body's `var`s were visible to its parameter initializers.
 
-Claude, still the editor, confirmed both and proved the Codex reproducers red on the reviewed code. The fix commit is
-**`9a6a62cf`**: the scanner now resolves names by lexical binding and proves non-queue identity only from evidence.
-Its staged tree passed `bash scripts/pre-commit-check.sh` (exit 0). Dispositions are in *Review round 4* below. No
-push or PR. Next action is **Codex round-5 re-review** of `2a87a52c..9a6a62cf` and the four judgment gates on the full
-branch diff.
+Claude, still the editor, confirmed both. All seven cases of the new S133 test fail individually on the reviewed code.
+The fix commit is **`746efa23`**: only syntax is seen through, and body `var`s are scoped apart from parameters. The
+same commit makes calls and built-ins prove nothing without evidence. Its staged tree passed `bash
+scripts/pre-commit-check.sh` (exit 0). Dispositions are in *Review round 5* below. No push or PR. Next action is
+**Codex round-6 re-review** of `69b7cd01..746efa23` and the four judgment gates on the full branch diff.
 
 **Previous sprint**: Sprint 149 is complete. PR A shipped as v11.122.0 (#347, `f32086f3`) and PR B as v11.123.0
 (#349, `ec1942b8`). Claude declared it complete as orchestrator on 2026-12-08. Prior deployment evidence is in:
@@ -30,7 +30,7 @@ branch diff.
 | **Branch** | `agent/codex/sprint-150-knowledge-graph-a`, local only; cut from local records tip `f38ff283` |
 | **Base** | Merge base `ec1942b8`. `origin/master` moved on 2026-12-09 to `6813b67e` (#348 merged, `docs/IDEAS.md` only); `git merge-tree` confirms an IDEAS-only conflict, resolved by a merge commit at PR time, never a rebase |
 | **Carried records** | `b40c8f3e` and `f38ff283` from `agent/codex/sprint-149-deploy-records`; bundle with next product PR |
-| **Active editor** | None at transfer. Claude edited the round-1 to round-4 fixes (maintainer request, 2026-12-09) in place of Kimi; Codex is read-only reviewer. One editor at a time |
+| **Active editor** | None at transfer. Claude edited the round-1 to round-5 fixes (maintainer request, 2026-12-09) in place of Kimi; Codex is read-only reviewer. One editor at a time |
 | **Reviewer role** | Codex; compare implementation against both approved spec and plan, with adversarial fixtures |
 | **Owned paths** | Planning now: spec, plan, this handoff. Execution: exact File Map in plan, one editor at a time |
 | **Shared resources needed** | ADR-108 allocated under maintainer's explicit next-available authorization; collision recheck before creation. Dependency work excluded. Release version/merge slot deferred to later authorized shipping |
@@ -53,13 +53,13 @@ and provide a verifiable foundation for knowledge graph B/C.
 1. Read this handoff and [claude.md](../../claude.md). First check `git status -sb`; then reconcile `git fetch origin`,
    `gh pr list`, `git log --oneline origin/master -3`. Reuse `agent/codex/sprint-150-knowledge-graph-a`; do not create
    a second branch or lose the carried records.
-2. **Next action is Codex read-only re-review (round 5).** Re-run each round-1 to round-4 reproducer against
-   `9a6a62cf`, check the dispositions tables below, and review `2a87a52c..9a6a62cf` plus the full
+2. **Next action is Codex read-only re-review (round 6).** Re-run each round-1 to round-5 reproducer against
+   `746efa23`, check the dispositions tables below, and review `69b7cd01..746efa23` plus the full
    `origin/master...HEAD` diff. Do not edit product files or open a PR.
 3. Manually perform the simplify, code and security rubrics in plan Task 11 again on the changed code, then read
    `.claude/agents/process-reviewer.md` and perform its five checks/four-row output once. Author test passes do not
    certify these gates.
-4. Fix evidence names `9a6a62cf` (tested tree `1037807f` = committed tree). The record-only handoff HEAD after it is
+4. Fix evidence names `746efa23` (tested tree `ca41677a` = committed tree). The record-only handoff HEAD after it is
    verified by a post-commit `npm test` recorded in `.superpowers/sdd/2026-12-08-sprint-150-knowledge-graph-a/progress.md`.
    Check current `git rev-parse HEAD` and clean status rather than assuming a SHA from this document.
 5. Report findings with acceptance ID, evidence, reproducer and expectation. The maintainer routes fixes to an editor.
@@ -141,7 +141,9 @@ and provide a verifiable foundation for knowledge graph B/C.
 | Round 3 fixes | Done | `0c727f48`; all four confirmed, red on reviewed code (2 S133 tests + 45-case probe), plus same-class `this.add` false positive; dispositions below |
 | Codex re-review (round 4) | Done; **FAIL, 2 P1 findings** | Read-only review of `2a87a52c` (2026-12-09): 118 focused tests and the graph hash reproduced; R4-1 key resolution, R4-2 non-queue identity proof; simplify/security no further finding; process-reviewer: coverage and ledger/handoff FAIL |
 | Round 4 fixes | Done | `9a6a62cf`; both confirmed, Codex reproducers red on reviewed code (2 S133 tests + 60-case probe), plus same-class gaps (queue-variable writes, `.map` parameter writes, prototype swaps, global rebinding); dispositions below |
-| Codex re-review (round 5) | **Next** | Codex owns simplify/code/security/process on the changed code; author test passes do not certify them |
+| Codex re-review (round 5) | Done; **FAIL, 2 P1 findings** | Read-only review of `69b7cd01` (2026-12-09): round-4 reproducers pass; 119 focused tests and the graph hash reproduced; 19 extra scope/write/built-in/private-field checks as expected; R5-1 call unwrapping, R5-2 default-parameter scope; simplify/security no further finding; process-reviewer: coverage and gates/ledger/handoff FAIL |
+| Round 5 fixes | Done | `746efa23`; both confirmed, all 7 cases of the new S133 test red on reviewed code, 26-case probe plus register check; same-class gaps (rebound or mixed-return getters, rebound `register`, rewritten built-ins); dispositions below |
+| Codex re-review (round 6) | **Next** | Codex owns simplify/code/security/process on the changed code; author test passes do not certify them |
 | PR/ship | Not started, outside execution boundary | No Sprint 150 PR; no push, merge or deploy |
 
 ## Review round 1 dispositions
@@ -233,6 +235,32 @@ field; never `this` or a public field). **Declared model boundary**, unchanged f
 runtime-computed key that is stored or passed before invocation, reflection, and Bull objects handled only in another
 file. A runtime-computed `'__proto__'` key (for example `o[k] = v`) is a runtime-computed key and falls inside that
 boundary; the literal spellings are refused.
+
+## Review round 5 dispositions
+
+Both findings were **CONFIRMED** against `tests/knowledge-graph/events.js` at `69b7cd01`.
+
+**Red evidence.** The new S133 test was written before any fix. It evaluates all seven cases before asserting, so a
+failure lists every case that misses. With the `69b7cd01` scanner swapped in, the test listed all seven, and the
+other 29 S133 tests passed. The new scanner was backed up and restored; its SHA-256 prefix `69d498bab963ac97`
+matched before and after.
+
+A scratch harness then ran 26 shapes (18 must flag, 8 must stay clean) plus a check that a rebound `register` yields no
+subscription. The `69b7cd01` scanner failed 15 of them; `746efa23` passes all. In that harness the queue is not a known
+transport, so every named operation is flagged. The S133 test, run against the live sources, is therefore the
+authority for the name-fabrication cases. The round-2 to round-4 probes give the same results as at round 4.
+
+| # | Finding (acceptance) | Fix | Symptom proof |
+|---|---|---|---|
+| R5-1 | Unwrapping arbitrary calls invents receiver identity (A3/A4, N1) | `unwrap` is syntax-only: parentheses, `as`, `satisfies`, plus `!` in `stripValue`. It sees through no call. The route-policy parser alone reads `Object.freeze(x)` (`unwrapFrozen`), and only when the file declares no `Object` and cannot rewrite built-ins | Codex's `wrapper.freeze(new Set())` and a shadowed `Object(…)` report `escape :6` (were `[]`). `q.process(wrapper.freeze('match_completed'), …)` reports `process :4`, so the name is no longer fabricated. `routes.ts` still parses: live S133 passes |
+| R5-2 | Body `var`s were visible to default parameters (A3/A4, N1) | A function body's hoisted `var`s live on the body block, not the function scope, so parameter initializers resolve outward. A body `var` named like a parameter is ambiguous (it starts with the parameter's value), so it proves nothing | Codex's `send(result = q.add('not_a_real_event', {}))` reports `direct queue add of non-dedicated not_a_real_event` (was `[]`), as does the arrow form. `function f(s) { var s; s.add(…) }` stays an escape |
+| R5 *residual* | Calls whose identity was assumed | A getter must never be rebound, and every return in it must give the one queue binding or nothing. A `register` function declaration counts only if it is never rebound | A rebound getter or one with a second `return job.queue` reports an escape (was attributed to the queue). A rebound `register` yields no subscription (was `not_a_real_event`) |
+| R5 *residual* | Built-in behaviour trusted without evidence | Built-in constructor proofs, `Array` `map` name expansion, queue arrays and `for…of` attribution require that the file cannot rewrite a relied-on built-in. A file can if it writes or deletes a member reached through `Array`, `Map`, `Set`, `Object` and the like, or through `.prototype` or `.constructor`. It also can if it lets one of those values escape: stored, passed or returned. `getPrototypeOf` makes a file opaque | Rewriting `Array.prototype.map` (directly, through an alias or through `.constructor`), the array iterator or `Set.prototype.add`, deleting `Map.prototype.get`, passing `Object` out and `getPrototypeOf` all report escapes. A `hasOwnProperty` read through `Object.prototype`, `e.constructor.name`, `extends Error`, `instanceof` and `typeof` stay clean |
+
+Live S133 passes, and the live graph is byte-identical (SHA-256 `c2e833ed…cf96c`). One live scan takes about 10%
+longer (≈706 ms vs ≈616 ms warm, 294 files). The S133 suite went from 48 s to 60 s, mostly because the new test runs
+seven more full scans. Docs: `packages/claude.md` → *Event routing* says only syntax is seen through, never a call, and
+that a file rewriting a built-in loses its proofs. The declared model boundary is unchanged.
 
 ## Carry-forward
 
@@ -442,6 +470,17 @@ index tree `1037807f6609589a3b63666fdcf881a13322a9c4` was the same before and af
 of **`9a6a62cf`**. Remote state on 2026-12-09 after `git fetch`: `origin/master` is still `6813b67e`, `gh pr list`
 shows no open PRs, and `git merge-tree` conflicts in `docs/IDEAS.md` only. Local evidence, not CI.
 
+**Sprint 150 review round 5 fixes, 2026-12-09 (Claude):** Codex's round-5 review was pasted into the chat. The new
+S133 test was written first and failed on the unfixed scanner. The per-case swapped-scanner run and the 26-shape harness
+are recorded in *Review round 5*. The same four-suite cold command, on the staged tree later committed as `746efa23`,
+exited 0 with 4 suites and **120 tests**; S133 alone is 30/30, including the live-source check. `node --check`
+passed. Two real `npm run kg -- build` runs exited 0 with the unchanged SHA-256 `c2e833ed…cf96c` (793 nodes, 595
+edges, 255 warnings, 8/9 families). `npm run feedback:check` on the staged diff reported no context updates.
+`bash scripts/pre-commit-check.sh` on the staged tree exited **0**. The index tree
+`ca41677a0d854e8377ee2e87b476d581cfab7990` was the same before and after, and it equals the committed tree of
+**`746efa23`**. Remote state after `git fetch`: `origin/master` `6813b67e`, no open PRs, `docs/IDEAS.md` the only
+merge-tree conflict. Local evidence, not CI.
+
 **Prior Sprint 149 deployment evidence (carried record, not re-verified this session):**
 
 - Deploy: [CI/CD 48191184716](https://github.com/ravichavali/karmyq/actions/runs/48191184716). Observed 2026-12-08:
@@ -464,13 +503,13 @@ Add a deterministic, evidence-backed repository knowledge graph with typed stati
 
 | Claim | Commit | Command | Outcome | Cache | Limitation |
 |---|---|---|---|---|---|
-| Graph, CLI, source and S133 adversarial behavior, incl. review rounds 1–4 | `9a6a62cf` | `npm exec --workspace=tests -- jest --runTestsByPath regression/sprint-133-pr-q-event-routes.test.ts regression/sprint-150-kg-sources.test.ts regression/sprint-150-kg-graph.test.ts regression/sprint-150-kg-cli.test.ts --runInBand --no-cache` | Exit 0; 4 suites, 119 tests. These tests fail on the reviewed production code: the 11 round-1 tests on `baff47b5`, the 6 round-2 tests on `418280bb`, the 2 round-3 tests on `3d6a7da7` and the 2 round-4 tests on `2a87a52c` | Cold Jest (`--no-cache`) | Focused, not the full suite. Dynamic cleanup/request publication names remain unresolved. S133's closed-world model has a declared boundary: runtime-computed keys stored before use, reflection, and Bull objects handled only in another file |
-| Affected static types and syntax | `2cc5041a` (types); `9a6a62cf` (`node --check`) | `npm run type-check --workspace=@karmyq/shared`; `npm exec --workspace=karmyq-notification-service -- tsc --noEmit`; `npm exec --workspace=karmyq-landing -- tsc --noEmit`; `node --check` on graph JS; `bash -n scripts/pre-commit-check.sh` | All exited 0 | n/a | Rounds 1–4 changed only `tests/` files and `packages/claude.md`, so the three TypeScript checks predate them and were not rerun; ts-jest compiled the changed suites |
-| Full unit + regression and final wiring | `9a6a62cf` (staged tree `1037807f`) | `bash scripts/pre-commit-check.sh` | Exit 0; index and tree unchanged after `npm test` | Default Turbo/Jest; counts not exposed | Local, not CI; semantic graph warnings intentionally exit 0 |
-| Advisory graph inspection | `9a6a62cf` | `npm run kg -- build` (twice) | Exit 0; 793 nodes, 595 edges, 255 warnings, 8/9 families; identical SHA-256, unchanged since `e8ca66a6` | Direct, uncached | Static extraction is incomplete for dynamic events; warnings are not repaired facts or deployment evidence |
+| Graph, CLI, source and S133 adversarial behavior, incl. review rounds 1–5 | `746efa23` | `npm exec --workspace=tests -- jest --runTestsByPath regression/sprint-133-pr-q-event-routes.test.ts regression/sprint-150-kg-sources.test.ts regression/sprint-150-kg-graph.test.ts regression/sprint-150-kg-cli.test.ts --runInBand --no-cache` | Exit 0; 4 suites, 120 tests. These tests fail on the reviewed production code: the 11 round-1 tests on `baff47b5`, the 6 round-2 tests on `418280bb`, the 2 round-3 tests on `3d6a7da7`, the 2 round-4 tests on `2a87a52c` and all 7 cases of the round-5 test on `69b7cd01` | Cold Jest (`--no-cache`) | Focused, not the full suite. Dynamic cleanup/request publication names remain unresolved. S133's closed-world model has a declared boundary: runtime-computed keys stored before use, reflection, and Bull objects handled only in another file |
+| Affected static types and syntax | `2cc5041a` (types); `746efa23` (`node --check`) | `npm run type-check --workspace=@karmyq/shared`; `npm exec --workspace=karmyq-notification-service -- tsc --noEmit`; `npm exec --workspace=karmyq-landing -- tsc --noEmit`; `node --check` on graph JS; `bash -n scripts/pre-commit-check.sh` | All exited 0 | n/a | Rounds 1–5 changed only `tests/` files and `packages/claude.md`, so the three TypeScript checks predate them and were not rerun; ts-jest compiled the changed suites |
+| Full unit + regression and final wiring | `746efa23` (staged tree `ca41677a`) | `bash scripts/pre-commit-check.sh` | Exit 0; index and tree unchanged after `npm test` | Default Turbo/Jest; counts not exposed | Local, not CI; semantic graph warnings intentionally exit 0 |
+| Advisory graph inspection | `746efa23` | `npm run kg -- build` (twice) | Exit 0; 793 nodes, 595 edges, 255 warnings, 8/9 families; identical SHA-256, unchanged since `e8ca66a6` | Direct, uncached | Static extraction is incomplete for dynamic events; warnings are not repaired facts or deployment evidence |
 | Final record-only handoff HEAD | Current HEAD; see execution ledger | `npm test` | Result recorded in `.superpowers/sdd/2026-12-08-sprint-150-knowledge-graph-a/progress.md` | Default Turbo/Jest | Local full suite; focused cold evidence above remains necessary for cache-sensitive graph behavior |
 
-**Changes after the tested commit:** Only the round-4 handoff record commit follows `9a6a62cf`; no product, test, dependency or lockfile changes. Its exact-HEAD result is in the ledger row above.
+**Changes after the tested commit:** Only the round-5 handoff record commit follows `746efa23`; no product, test, dependency or lockfile changes. Its exact-HEAD result is in the ledger row above.
 
 ## Docs updated
 
@@ -493,7 +532,7 @@ None
 
 ## Follow-ups / known issues
 
-Codex review round 1 (10 findings) is fixed in `e8ca66a6`, round 2 (5 findings) in `656c8ae2`, round 3 (4 findings) in `0c727f48` and round 4 (2 findings) in `9a6a62cf`; Codex re-review of the simplify/code/security gates and the explicit process-reviewer rubric remain pending before PR creation. S133 now refuses Bull queues its scanner cannot follow (closed world over queue values, reviewed queue members and every spelled operation access; names resolve by lexical binding, and only a local built-in or an ES `#private` field proves a receiver is not a queue; documented in `packages/claude.md`). Outside that model by declaration: a member selected by a runtime-computed key that is stored or passed before it is invoked (including a computed `'__proto__'` write), reflection, and Bull objects handled only in another file (e.g. `job.queue` inside an imported handler). The CLI suite's 30-second child-process timeout tripped once under full Turbo load on 2026-12-09 and passed standalone and on rerun; raising it is a separate test-reliability follow-up. The graph intentionally reports 255 advisory warnings, including historical bug taxonomy gaps, bare endpoint methods, ADR-032's unresolved header/index mismatch, a missing ADR-026 relation and one endpoint identity conflict (`GET /requests/:id`, registry lines 427 and 462). Cleanup-service/request-service dynamic event publication sites remain unresolved, so event coverage is incomplete. B/C queries, semantic inference, demo links/metrics and blocking semantic drift are out of scope. #348 merged first; this branch's merge commit from `origin/master` resolves the `docs/IDEAS.md` conflict.
+Codex review round 1 (10 findings) is fixed in `e8ca66a6`, round 2 (5 findings) in `656c8ae2`, round 3 (4 findings) in `0c727f48`, round 4 (2 findings) in `9a6a62cf` and round 5 (2 findings) in `746efa23`; Codex re-review of the simplify/code/security gates and the explicit process-reviewer rubric remain pending before PR creation. S133 now refuses Bull queues its scanner cannot follow (closed world over queue values, reviewed queue members and every spelled operation access; names resolve by lexical binding with parameter scopes apart from body `var`s; only syntax is seen through, never a call; only a local built-in in a file that cannot rewrite built-ins, or an ES `#private` field, proves a receiver is not a queue; documented in `packages/claude.md`). Outside that model by declaration: a member selected by a runtime-computed key that is stored or passed before it is invoked (including a computed `'__proto__'` write), reflection, and Bull objects handled only in another file (e.g. `job.queue` inside an imported handler). The CLI suite's 30-second child-process timeout tripped once under full Turbo load on 2026-12-09 and passed standalone and on rerun; raising it is a separate test-reliability follow-up. The graph intentionally reports 255 advisory warnings, including historical bug taxonomy gaps, bare endpoint methods, ADR-032's unresolved header/index mismatch, a missing ADR-026 relation and one endpoint identity conflict (`GET /requests/:id`, registry lines 427 and 462). Cleanup-service/request-service dynamic event publication sites remain unresolved, so event coverage is incomplete. B/C queries, semantic inference, demo links/metrics and blocking semantic drift are out of scope. #348 merged first; this branch's merge commit from `origin/master` resolves the `docs/IDEAS.md` conflict.
 
 ## Lane
 
@@ -502,29 +541,32 @@ codex
 
 ## Next-chat prompt
 
-**For Codex read-only re-review (round 5):** "Read bootstrap and `.claude/handoff/CURRENT_HANDOFF.md`.
+**For Codex read-only re-review (round 6):** "Read bootstrap and `.claude/handoff/CURRENT_HANDOFF.md`.
 - **Start.** Run `git status -sb` and `git rev-parse HEAD`. Reuse `agent/codex/sprint-150-knowledge-graph-a` and
   preserve the carried Sprint 149 records.
-- **What changed.** Your round-4 review of `2a87a52c` returned R4-1 and R4-2. Both are fixed in `9a6a62cf`, and
-  *Review round 4 dispositions* records each fix and its proof.
+- **What changed.** Your round-5 review of `69b7cd01` returned R5-1 and R5-2. Both are fixed in `746efa23`, and
+  *Review round 5 dispositions* records each fix and its proof.
 - **Probe these in `tests/knowledge-graph/events.js` from both sides:**
-  - lexical resolution (`bindingOf`/`scopeDeclarations`): block, function, module, loop and catch scopes, hoisted
-    `var`, overloads, duplicates;
-  - the const-only constant tables;
-  - the queue-variable write rule;
-  - `builtinConstructor` with `opaqueFile` (global handles, `with`, `__proto__`/`setPrototypeOf`);
-  - `provablePrivateField`'s brand-check argument.
+  - syntax-only `unwrap`, and `unwrapFrozen`, which only the route policy uses;
+  - the body-block `var` scope and its parameter-name ambiguity in `scopeDeclarations`;
+  - `writeTarget`;
+  - `builtinsTampered`: member writes or deletes through relied-on built-ins, `.prototype`/`.constructor`, and
+    escapes of those values;
+  - its gates on built-in constructors, `Array` `map` expansion, queue arrays and `for…of`;
+  - the getter and `register` rebinding rules.
+- **Already probed in round 5, still in scope:** lexical resolution, the const-only tables, the queue-variable write
+  rule, `opaqueFile` and `provablePrivateField`.
 - **Intended changes, not regressions.** The round-3 `this`/public-field exemptions are withdrawn on purpose, and
   Bull and `startConsumerQueue` stay matched by name because over-matching only adds escapes.
 - **Declared model boundary**, unchanged: runtime-computed keys stored or passed before invocation (including a
   computed `'__proto__'` key), reflection, and Bull objects handled only in another file. Report it as a defect only if
   you can show a shape inside it.
-- **Review.** Re-run your round-1 to round-4 reproducers against the current HEAD. Review `2a87a52c..9a6a62cf`
+- **Review.** Re-run your round-1 to round-5 reproducers against the current HEAD. Review `69b7cd01..746efa23`
   read-only against the approved spec and plan, and re-check the full `origin/master...HEAD` diff for anything the
   fixes disturbed.
 - **Gates.** Manually perform the simplify, code and security rubrics on the changed code. Then read
   `.claude/agents/process-reviewer.md` and perform its five checks/four-row output once.
-- **Evidence to confirm.** The 119-test cold focused run and the pre-commit result at `9a6a62cf`, and the post-commit
+- **Evidence to confirm.** The 120-test cold focused run and the pre-commit result at `746efa23`, and the post-commit
   exact-HEAD `npm test` result in the execution ledger.
 
 Do not edit files, push, open a PR, merge or deploy. Report findings with acceptance ID, evidence, reproducer and
