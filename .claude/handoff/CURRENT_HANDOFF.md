@@ -1,4 +1,4 @@
-# Sprint 150 — Knowledge graph Sprint A: PR open (v11.124.0), Codex review of the PR head next
+# Sprint 150 — Knowledge graph Sprint A: PR #350 open (v11.124.0), round 8 fixed, Codex round 9 next
 
 **Date**: 2026-12-10
 **Current state**: Codex's review rounds 1–6 (ten, five, four, two, two and one findings) are fixed in `e8ca66a6`,
@@ -12,10 +12,15 @@ maintainer told Claude to open the PR, so the separate A8 confirmation folds int
 Claude merged `origin/master` (`d7988404`, `docs/IDEAS.md` both sides kept) and bumped the version to **11.124.0**
 (`34c6b7f8`). The final-head cold focused run then caught **PR-1**: the root CLI wiring test pinned version,
 dependencies and lockfile to `origin/master`, which fails every version bump and cannot run in CI's shallow PR
-checkout. `296b48fd` fixes it (*PR preparation finding* below). Claude then pushed the branch and opened the Sprint 150
-PR (`gh pr list --head agent/codex/sprint-150-knowledge-graph-a`). Its body on GitHub is the evidence ledger of record.
-Next action is **Codex's read-only review of the PR head**, then the maintainer's explicit merge authorization. Merge
-and deploy are not authorized.
+checkout. `296b48fd` fixes it (*PR preparation finding* below). Claude then pushed the branch and opened
+**PR #350**. Its body on GitHub is the evidence ledger of record.
+
+Codex's round-8 review of `22c8a0c2` confirmed A8, the merge and the bump, and failed on two findings. **R8-1:** CI
+run 48644485084 failed one test, because the `escape.md` gotcha case never reached the Markdown read. **R8-2:** the
+PR-1 import check missed a double-quoted `require("yaml")`. Both are fixed in `37b08a0c` (*Review round 8* below). A
+gotcha entry for the `origin/master` lesson is drafted and **awaits the maintainer's approval**; it is not committed.
+Next action is **Codex's read-only round-9 review** of the new head, including its CI run. Then the maintainer's
+explicit merge authorization is needed. Merge and deploy are not authorized.
 
 **Previous sprint**: Sprint 149 is complete. PR A shipped as v11.122.0 (#347, `f32086f3`) and PR B as v11.123.0
 (#349, `ec1942b8`). Claude declared it complete as orchestrator on 2026-12-08. Prior deployment evidence is in:
@@ -48,8 +53,8 @@ and provide a verifiable foundation for knowledge graph B/C.
 - [Design spec](../../docs/superpowers/specs/2026-12-08-sprint-150-knowledge-graph-a-design.md)
 - [Implementation plan](../../docs/superpowers/plans/2026-12-08-sprint-150-knowledge-graph-a.md)
 - [Planning adversarial review and dispositions](../../docs/superpowers/plans/2026-12-08-sprint-150-planning-review.md)
-- PR: opened 2026-12-10 from this branch; find it with `gh pr list --head agent/codex/sprint-150-knowledge-graph-a`.
-  #348 merged earlier and is merged into this branch.
+- PR: [#350](https://github.com/ravichavali/karmyq/pull/350), opened 2026-12-10 from this branch. #348 merged
+  earlier and is merged into this branch.
 - Arc: A taxonomy/build/checks → B queries/public semantic links → C demo links/generated sections/metrics.
   Maintainer confirmed the later extension: site review/shared tokens → site redesign → community skins → belonging
   redesign. Keep site review/redesign separate; their possible combination was not approved.
@@ -59,17 +64,17 @@ and provide a verifiable foundation for knowledge graph B/C.
 1. Read this handoff and [claude.md](../../claude.md). First check `git status -sb`; then reconcile `git fetch origin`,
    `gh pr list`, `git log --oneline origin/master -3`. Reuse `agent/codex/sprint-150-knowledge-graph-a`; do not create
    a second branch or lose the carried records.
-2. **Next action is Codex's read-only review of the PR head (round 8).** It covers five things since `13682f5c`:
-   A8 (the round-7 record in `422aef38`), the merge resolution in `d7988404`, the version bump in `34c6b7f8`, the
-   PR-1 test fix in `296b48fd`, and the PR body's evidence ledger, which replaces the local draft. No product file
-   changed after `549e4e80`, and the only test change is `296b48fd`. So the round-1 to round-6 reproducers need no
-   re-run, and the simplify/code/security rubrics apply to `296b48fd` alone unless the review finds a reason. Read the
-   PR's CI on its exact head (`gh run list --commit <full head SHA>`) as part of the review.
+2. **Next action is Codex's read-only round-9 review of PR #350's head.** It covers `37b08a0c` (R8-1 and R8-2),
+   the record commit after it, and the PR body's refreshed ledger. Round 8 already passed A8, the merge and the
+   bump. No product file changed after `549e4e80`; the test changes since are `296b48fd` and `37b08a0c`. So the
+   round-1 to round-6 reproducers need no re-run, and the simplify/code/security rubrics apply to those two commits.
+   Read CI on the exact head (`gh run list --commit <full head SHA>`, then conclusion and job count): the `escape.md`
+   case runs only on Linux, so CI is its evidence.
 3. **After the review passes, merge needs the maintainer's explicit authorization**, and so does any `--admin`
    override. Re-derive the version from `origin/master` first; if master moved, update with a merge commit.
 4. Fix evidence names `549e4e80` (tested tree `40478420` = committed tree). Later commits are records, the merge,
-   the version bump and the PR-1 test fix; the final head's cold focused run and exact-HEAD `npm test` are in the PR
-   body and in
+   the version bump and the PR-1 and round-8 test fixes; the final head's cold focused run and exact-HEAD `npm test`
+   are in the PR body and in
    `.superpowers/sdd/2026-12-08-sprint-150-knowledge-graph-a/progress.md`. Check current `git rev-parse HEAD` and
    clean status rather than assuming a SHA from this document.
 5. Report findings with acceptance ID, evidence, reproducer and expectation. The maintainer routes fixes to an editor.
@@ -107,6 +112,9 @@ and provide a verifiable foundation for knowledge graph B/C.
 - **No pending work for #347/#349.** Preserve their closeout records; neither may be merged or deployed again.
 - **Maintainer instruction (2026-12-10):** "Open the PR." This authorized PR preparation and creation after round 7.
   The separate A8 confirmation folds into Codex's review of the PR head. Merge and deploy stay unauthorized.
+- **Pending maintainer decision:** whether to add the drafted gotcha
+  `ci-pull-request-checkouts-have-no-origin-master` (Codex round 8 recommends it). If approved, it rides with the
+  next commit on this branch; it is not in the tree.
 
 ## Critical Implementation Notes
 
@@ -160,8 +168,11 @@ and provide a verifiable foundation for knowledge graph B/C.
 | A8 record | Done | Record-only commit after `13682f5c`, changing only this handoff; disposition below |
 | PR preparation | Done (maintainer: "Open the PR", 2026-12-10) | Merge `d7988404` (IDEAS both sides), version 11.124.0 `34c6b7f8`, PR-1 fix `296b48fd`, this handoff, push, PR opened; evidence in the PR body |
 | PR-1: wiring test pinned to `origin/master` | Fixed | `296b48fd`; red on the bump at `105259fc`; four injected violations red, passes with `origin/master` deleted; disposition below |
-| Codex review of the PR head (round 8) | **Next** | Read-only: A8, merge resolution, version bump, PR-body ledger and CI on the exact head; A8's separate confirmation is folded in here |
-| Merge/deploy | Not authorized | Needs the maintainer's explicit merge authorization after round 8 |
+| Codex review of the PR head (round 8) | Done; **FAIL, 2 findings** | Read-only review of `22c8a0c2` (2026-12-10): A8, the IDEAS merge and the bump pass; CI run 48644485084 failed 1 of 1252 (R8-1); PR-1's import check false-green on `require("yaml")` (R8-2); zero open CodeQL alerts; process-reviewer: coverage and gates/ledger/handoff FAIL, docs and same-HEAD evidence PASS |
+| Round 8 fixes | Done | `37b08a0c`; both confirmed and reproduced on `22c8a0c2`; dispositions below |
+| Codex re-review (round 9) | **Next** | Read-only: `37b08a0c`, the record after it, the refreshed PR ledger and CI on the exact head |
+| Gotcha entry (`origin/master` lesson) | Drafted; awaits maintainer approval | `learned` skill: propose, never commit unasked. Validated with `node scripts/gotcha-check.js` (17 entries clean), then removed from the tree |
+| Merge/deploy | Not authorized | Needs the maintainer's explicit merge authorization after round 9 |
 
 ## Review round 1 dispositions
 
@@ -344,6 +355,20 @@ dependencies or the lockfile* (expected version `11.123.0`, received `11.124.0`)
 That CI's own checkout lacks the ref is **UNVERIFIED** until the PR's first CI run. The shallow-clone check
 reproduces the documented default; the CI run is the real evidence. Codex's seven rounds did not catch PR-1,
 because the version never moved and the branch never reached CI.
+
+## Review round 8 dispositions
+
+Codex's read-only review of PR #350 at `22c8a0c2` (2026-12-10, pasted into Claude's chat) found A8, the IDEAS merge
+(+53/−0 and +76/−0) and the three-line bump correct, and zero open CodeQL alerts on the PR head and merge refs. It
+failed on two findings, both **CONFIRMED** and reproduced on `22c8a0c2` before any fix.
+
+| # | Finding (acceptance) | Verdict | Evidence | Fix | Proof it is gone |
+|---|---|---|---|---|---|
+| R8-1 | The `escape.md` gotcha case fails in CI (A8) | **CONFIRMED, wider than reported** | [CI run 48644485084](https://github.com/ravichavali/karmyq/actions/runs/48644485084) on `22c8a0c2`: failure, 8 jobs (3 success, 1 failure, 4 skipped); backend 1 of 1252 failed with `SOURCE_READ_ERROR: docs/gotchas/escape.json`. On Linux only the body was linked, so the sidecar read failed first (`scripts/gotcha-registry.js` reads `<slug>.json`, then `<slug>.md`). On Windows the directory junction made the sidecar escape first, so the case passed even with a loader that reads bodies without the safe reader (reproduced: 1 passed). The case never reached the Markdown read on either platform | `37b08a0c`: separate cases. `escape.json` asserts the exact error `UNSAFE_SOURCE_PATH: docs/gotchas/escape.json` and that it was the only read. `escape.md` reads a contained sidecar, then asserts `UNSAFE_SOURCE_PATH: docs/gotchas/escape.md` after exactly those two reads. Only a file symlink isolates the body read, and Windows refuses file symlinks here (`EPERM`), so `escape.md` is skipped on Windows with that reason and runs in Linux CI | Windows: 4 passed, `escape.md` pending (skipped). A loader reading the sidecar without the safe reader turns `escape.json` red. **The `escape.md` case is proven by CI on the new head only**: WSL here has no Node, and no Linux run of an injected unsafe body read was made |
+| R8-2 | PR-1's import check passes an undeclared double-quoted `require("yaml")` (A8) | **CONFIRMED** | The regex at `sprint-150-kg-cli.test.ts:319` (`22c8a0c2`) matched only `require('…')`; with `require("yaml")` injected the test passed | `37b08a0c`: the launcher is parsed with TypeScript. Its loads must be exactly `path`, `tsx/cjs/api` and `../tests/knowledge-graph/cli`, in order, and root must declare `tsx`. Any quote style, `import`/`export … from` and `import()` are named. A non-literal specifier, or a `require`, `eval` or `Function` reference other than a direct one-literal `require(…)`, is `<dynamic>` | Eight injected spellings each fail: double-quoted, backtick, aliased `require`, `module.require`, concatenated, `import("yaml")`, `createRequire` (adds `module`) and `eval`. A comment naming `require("yaml")` stays green |
+
+Codex's process note also recommends a gotcha for the `origin/master` lesson. The `learned` skill requires proposing
+an entry before committing one, so the draft waits for the maintainer (*Blockers and decisions*).
 
 ## Carry-forward
 
@@ -605,35 +630,30 @@ Local evidence, not CI.
 
 ## PR body
 
-The Sprint 150 PR's body on GitHub replaced the local draft that stood here. It holds the summary, the evidence
-ledger at the final head, the docs and quality-gate checklists, and the follow-ups. Read it with
-`gh pr view <N> --json body`; update it there, not here.
+PR #350's body on GitHub replaced the local draft that stood here. It holds the summary, the evidence ledger at the
+final head, the docs and quality-gate checklists, and the follow-ups. Read it with `gh pr view 350 --json body`;
+update it there, not here.
 
 ## Next-chat prompt
 
-**For Codex read-only review of the PR head (round 8):** "Read bootstrap and `.claude/handoff/CURRENT_HANDOFF.md`.
-- **Start.** Run `git fetch origin`, `git status -sb` and `git rev-parse HEAD`, and find the PR with
-  `gh pr list --head agent/codex/sprint-150-knowledge-graph-a`. Check that the local HEAD equals the PR head. Reuse
-  the branch and preserve the carried Sprint 149 records.
-- **What changed since your round 7 (`13682f5c`).** `422aef38` records round 7 (your A8). `d7988404` merges
-  `origin/master` `6813b67e`; the `docs/IDEAS.md` conflict keeps both sides verbatim in date order. `34c6b7f8` bumps
-  the root version to 11.124.0 (three lines). The bump exposed PR-1, fixed in `296b48fd`: the root CLI wiring test no
-  longer compares against `origin/master`. Handoff commits record the PR state. The PR body replaces the local draft
-  as the evidence ledger.
+**For Codex read-only re-review (round 9) of PR #350:** "Read bootstrap and `.claude/handoff/CURRENT_HANDOFF.md`.
+- **Start.** Run `git fetch origin`, `git status -sb` and `git rev-parse HEAD`, and check that the local HEAD equals
+  PR #350's head. Reuse `agent/codex/sprint-150-knowledge-graph-a` and preserve the carried Sprint 149 records.
+- **What changed since your round 8 (`22c8a0c2`).** `37b08a0c` fixes R8-1 and R8-2; *Review round 8 dispositions*
+  records both, with their reproduction and proof. A record commit follows it. The PR body's ledger is refreshed.
 - **Check.**
-  - A8: the handoff records round 7 accurately (*Current state*, task table, *Review round 7 dispositions*).
-  - PR-1 (`296b48fd`, *PR preparation finding*): the replacement assertions are durable and can fail. Nothing the
-    old test proved for this branch is lost; that proof now lives in the PR ledger. Apply the simplify, code and
-    security rubrics to this change.
-  - The merge: `git diff origin/master HEAD -- docs/IDEAS.md` and `git diff 422aef38 HEAD -- docs/IDEAS.md` only add
-    lines, and no entry from either side is lost or altered.
-  - The bump: only the three root version lines change, and 11.124.0 follows `origin/master`'s 11.123.0.
-  - The PR body: every claim has a ledger row naming the commit it ran on, and the rows hold for the final head.
-  - CI on the exact PR head: `gh run list --commit <full head SHA>`, then `gh run view <id> --json conclusion,jobs`
-    (conclusion and job count), and the open CodeQL alerts on the PR ref.
-- **Not owed.** No product file changed after `549e4e80`, and the only test change is `296b48fd`, so the round-1 to
-  round-6 reproducers need no re-run unless you find a reason. Run the process-reviewer's four-row output once on
-  the full PR.
+  - R8-1: the `escape.json` case asserts the exact error and the only read. The `escape.md` case reads a contained
+    sidecar, then asserts the body read throws `UNSAFE_SOURCE_PATH` naming `escape.md`. It is skipped on Windows,
+    where file symlinks need privilege, and must **pass in Linux CI** on the head. Confirm in the CI log that it ran
+    and passed, not skipped.
+  - R8-2: the TypeScript parse names every load of `scripts/kg-build.js` from its syntax. Try spellings the editor
+    did not; a comment must not count.
+  - Apply the simplify, code and security rubrics to `296b48fd` and `37b08a0c`.
+  - The PR body: every claim has a ledger row naming the commit it ran on, and the rows hold for the head.
+  - CI on the exact head: `gh run list --commit <full head SHA>`, then `gh run view <id> --json conclusion,jobs`
+    (conclusion and job count), and the open CodeQL alerts on the PR refs.
+- **Not owed.** No product file changed after `549e4e80`, so the round-1 to round-6 reproducers need no re-run
+  unless you find a reason. Run the process-reviewer's four-row output once on the full PR.
 
 Do not edit files, push, merge or deploy. Report PASS or each finding with acceptance ID, evidence, reproducer and
 expectation; the maintainer routes fixes to an editor. Merge needs the maintainer's explicit authorization."
