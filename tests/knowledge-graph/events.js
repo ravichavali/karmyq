@@ -333,7 +333,7 @@ function templateBindings(node, context) {
       call.expression.name.text !== 'map' || !ts.isIdentifier(call.expression.expression)) continue;
     const array = bindingOf(call.expression.expression);
     const parameter = current.parameters[0];
-    if (!context.arrays.has(array) || builtinsTampered(context.source) || isWritten(current, identifierFor(parameter)) ||
+    if (!context.arrays.has(array) || builtinsUntrusted(context.source) || isWritten(current, identifierFor(parameter)) ||
       !referencesTo(array, context.source).every(reference => {
         const member = reference.parent;
         return ts.isPropertyAccessExpression(member) && member.expression === reference && member.name.text === 'map' &&
@@ -487,7 +487,7 @@ function queueBinding(node) {
   if (!fn || !(ts.isArrowFunction(fn) || ts.isFunctionExpression(fn))) return null;
   const call = fn.parent;
   if (!ts.isCallExpression(call) || call.arguments[0] !== fn || !ts.isPropertyAccessExpression(call.expression) ||
-    call.expression.name.text !== 'map' || builtinsTampered(call.getSourceFile())) return null;
+    call.expression.name.text !== 'map' || builtinsUntrusted(call.getSourceFile())) return null;
   const array = heldBy(call);
   return array ? { declaration: array, array: true, value: climb(call) } : null;
 }
@@ -647,8 +647,8 @@ function forOfRecords(statement, context) {
     if (!found.length) return null;
     records.push(...found);
   }
-  // Iteration runs Array's iterator, so it holds only these queues if the file cannot rewrite it.
-  return builtinsTampered(context.source) ? null : { declaration: list.declarations[0], records };
+  // Iteration runs Array's iterator, so it holds only these queues if no file can rewrite it.
+  return builtinsUntrusted(context.source) ? null : { declaration: list.declarations[0], records };
 }
 
 function recordsForOperation(call, context) {
@@ -819,10 +819,14 @@ function builtinsTampered(source) {
   tamperCache.set(source, tampered);
   return tampered;
 }
+// Built-ins and their prototypes are shared by every module in a process, so a proof relying on them holds only while
+// no file can rewrite them. scanEvents records that verdict for each file it scans; any other file stands alone.
+const programTamper = new WeakMap();
+const builtinsUntrusted = source => programTamper.has(source) ? programTamper.get(source) : builtinsTampered(source);
 
 // `X` in `new X()` is a built-in the file neither declares nor rewrites (`X = …`, `….X = …`, its prototype).
 function builtinConstructor(callee, context) {
-  return ts.isIdentifier(callee) && BUILTIN_CONSTRUCTORS.has(callee.text) && !builtinsTampered(context.source) &&
+  return ts.isIdentifier(callee) && BUILTIN_CONSTRUCTORS.has(callee.text) && !builtinsUntrusted(context.source) &&
     !declarationsOf(callee.text, context.source).length &&
     !isWritten(context.source, node => (ts.isIdentifier(node) && node.text === callee.text) ||
       (ts.isPropertyAccessExpression(node) && node.name.text === callee.text));
@@ -832,11 +836,14 @@ function builtinConstructor(callee, context) {
 // ES private field whose every write is itself provable. A queue can only enter such a place through a position
 // collectEscapes already reports. `seen` makes the proof a greatest fixpoint over mutually assigned bindings.
 // Nothing else proves identity: any other constructor can return an arbitrary object, `call`/`apply` rebind `this`,
-// and any object can stand in for a public field.
+// and any object can stand in for a public field. A literal inherits from a built-in prototype (or names its own, as
+// `{ __proto__: … }`), so it is proven only on the same terms as a built-in construction.
 function provablyNotQueue(expression, context, seen = new Set()) {
   const value = stripValue(expression);
   if (ts.isArrayLiteralExpression(value) || ts.isObjectLiteralExpression(value) || ts.isStringLiteralLike(value) ||
-    ts.isTemplateExpression(value) || ts.isNumericLiteral(value) || ts.isRegularExpressionLiteral(value)) return true;
+    ts.isTemplateExpression(value) || ts.isNumericLiteral(value) || ts.isRegularExpressionLiteral(value)) {
+    return !builtinsUntrusted(context.source);
+  }
   if (ts.isNewExpression(value)) return builtinConstructor(value.expression, context);
   if (ts.isIdentifier(value)) return provableVariable(value, context, seen);
   if (ts.isPropertyAccessExpression(value) && ts.isPrivateIdentifier(value.name)) return provablePrivateField(value, context, seen);
@@ -1071,6 +1078,8 @@ function scanEvents(files, policy = {}) {
   const filePaths = new Set(files.map(file => file.path));
   const exported = exportedStringConstants(files);
   const contexts = files.map(file => prepareContext(file, filePaths, exported));
+  const tamperedAnywhere = contexts.some(context => builtinsTampered(context.source));
+  for (const context of contexts) programTamper.set(context.source, tamperedAnywhere);
   for (const context of contexts) collectQueues(context);
   const records = contexts.flatMap(context => context.records);
   // Transport identity comes from routes.ts (plus finite dispatcher fanout found below), never from a job name.

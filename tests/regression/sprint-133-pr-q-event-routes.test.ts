@@ -350,6 +350,30 @@ describe('Sprint 133 PR Q: event routing gate (ADR-101)', () => {
         .map(([label]) => label);
       expect(missed).toEqual([]);
     });
+    it('grants literal receivers no proof once any scanned file can swap or rewrite a prototype', () => {
+      const path = 'services/notification-service/src/r6-probe.ts';
+      const queue = "import Queue from 'bull';\nconst q = new Queue('karmyq-completion-notification', REDIS);\n";
+      const at = (operation: string, line: number) => `UNCLASSIFIED_QUEUE_SITE ${operation} in ${path}:${line}`;
+      // Another module in the same process: built-in prototypes are shared, so its swap reaches this file's literals.
+      const plant = { path: 'services/notification-service/src/r6-plant.ts',
+        text: 'export function plant(job: any) {\n  Object.setPrototypeOf(Array.prototype, job.queue);\n}' };
+      const cases: Array<[string, string, string, SourceFile[]]> = [
+        ['prototype key in an object literal', `${queue}q.process('match_completed', job => {\n  ({ __proto__: job.queue }).add('not_a_real_event', {});\n});`, at('escape', 4), []],
+        ['array prototype swapped', `${queue}q.process('match_completed', job => {\n  Object.setPrototypeOf(Array.prototype, job.queue);\n  [].add('not_a_real_event', {});\n});`, at('escape', 5), []],
+        ['quoted prototype key', `${queue}q.process('match_completed', job => {\n  ({ '__proto__': job.queue } as any).add('not_a_real_event', {});\n});`, at('escape', 4), []],
+        ['regular expression prototype swapped', `${queue}q.process('match_completed', job => {\n  Object.setPrototypeOf(RegExp.prototype, job.queue);\n  (/x/ as any).add('not_a_real_event', {});\n});`, at('escape', 5), []],
+        ['string prototype written', `${queue}import { forward } from './forward';\n(String.prototype as any).add = forward;\n('note' as any).add('not_a_real_event', {});`, at('escape', 5), []],
+        ['number variable after its prototype escapes', `${queue}import { forward } from './forward';\nObject.assign(Number.prototype, { add: forward });\nconst count = 5;\n(count as any).add('not_a_real_event', {});`, at('escape', 6), []],
+        ['prototype swapped in another file', `${queue}[].add('not_a_real_event', {});`, at('escape', 3), [plant]],
+      ];
+      // Every case is evaluated before asserting, so a failure names each case that misses.
+      const missed = cases.filter(([, text, expected, others]) =>
+        !violations([...withFile({ path, text }), ...others], registry).includes(expected)).map(([label]) => label);
+      expect(missed).toEqual([]);
+      // Where no scanned file can touch a prototype, literal and built-in receivers stay provable.
+      const control = `${queue}const seen = new Set<string>();\nseen.add('match_completed');\n({ add: (_name: string) => undefined }).add('not_a_real_event');\nconst label = 'note';\n(label as any).add('not_a_real_event');`;
+      expect(violations(withFile({ path, text: control }), registry).filter(v => v.includes(path))).toEqual([]);
+    });
     it('rejects queue channels outside the closed world: lookalike caches, unextracted members and computed access', () => {
       const queue = "import Queue from 'bull';\nconst q = new Queue('karmyq-completion-notification', REDIS);\n";
       const cases: Array<[string, string, number]> = [

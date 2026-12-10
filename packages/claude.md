@@ -116,4 +116,5 @@ constant, and a queue variable may only be assigned a construction or `null`. In
 `.add`/`.process` on anything but a queue needs a provable receiver: a local `const s = new Set()` or an ES
 `#private` field. `this` and public class fields never qualify, because `call` can rebind them.
 Only syntax (parentheses, `as`, `satisfies`, `!`) is seen through, never a call: a value from any function,
-however it is spelled, is unknown. A file that rewrites a built-in, or its prototype, loses these proofs.
+however it is spelled, is unknown. Built-ins are shared by the whole process: once any scanned file rewrites one,
+or swaps a prototype (`__proto__`, `setPrototypeOf`), no file keeps these proofs, literals (`[]`, `{}`, `'x'`) included.
