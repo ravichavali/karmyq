@@ -1,4 +1,4 @@
-# Sprint 150 — Knowledge graph Sprint A: PR #350 open (v11.124.0), round 8 fixed, Codex round 9 next
+# Sprint 150 — Knowledge graph Sprint A: PR #350 open (v11.124.0), round 9 fixed, Codex round 10 next
 
 **Date**: 2026-12-10
 **Current state**: Codex's review rounds 1–6 (ten, five, four, two, two and one findings) are fixed in `e8ca66a6`,
@@ -17,10 +17,15 @@ checkout. `296b48fd` fixes it (*PR preparation finding* below). Claude then push
 
 Codex's round-8 review of `22c8a0c2` confirmed A8, the merge and the bump, and failed on two findings. **R8-1:** CI
 run 48644485084 failed one test, because the `escape.md` gotcha case never reached the Markdown read. **R8-2:** the
-PR-1 import check missed a double-quoted `require("yaml")`. Both are fixed in `37b08a0c` (*Review round 8* below). A
-gotcha entry for the `origin/master` lesson is drafted and **awaits the maintainer's approval**; it is not committed.
-Next action is **Codex's read-only round-9 review** of the new head, including its CI run. Then the maintainer's
-explicit merge authorization is needed. Merge and deploy are not authorized.
+PR-1 import check missed a double-quoted `require("yaml")`. Both are fixed in `37b08a0c` (*Review round 8* below),
+and CI run 48653725897 passed on `6a3ee53f`, with `escape.md` run on Linux.
+
+Codex's round-9 review of `6a3ee53f` confirmed R8-1 and failed on one finding. **R9-1:** the launcher check missed
+`module['require']('yaml')`. `db46c3f6` fixes the whole class by pinning the launcher's vocabulary (*Review round 9*
+below). In reply to Claude's proposal, the maintainer relayed Codex's "yes, commit the drafted gotcha", so
+`700c4895` adds `docs/gotchas/ci-pull-request-checkouts-have-no-origin-master`. Next action is **Codex's read-only
+round-10 review** of the new head, including its CI run. Then the maintainer's explicit merge authorization is
+needed. Merge and deploy are not authorized.
 
 **Previous sprint**: Sprint 149 is complete. PR A shipped as v11.122.0 (#347, `f32086f3`) and PR B as v11.123.0
 (#349, `ec1942b8`). Claude declared it complete as orchestrator on 2026-12-08. Prior deployment evidence is in:
@@ -64,16 +69,16 @@ and provide a verifiable foundation for knowledge graph B/C.
 1. Read this handoff and [claude.md](../../claude.md). First check `git status -sb`; then reconcile `git fetch origin`,
    `gh pr list`, `git log --oneline origin/master -3`. Reuse `agent/codex/sprint-150-knowledge-graph-a`; do not create
    a second branch or lose the carried records.
-2. **Next action is Codex's read-only round-9 review of PR #350's head.** It covers `37b08a0c` (R8-1 and R8-2),
-   the record commit after it, and the PR body's refreshed ledger. Round 8 already passed A8, the merge and the
-   bump. No product file changed after `549e4e80`; the test changes since are `296b48fd` and `37b08a0c`. So the
-   round-1 to round-6 reproducers need no re-run, and the simplify/code/security rubrics apply to those two commits.
+2. **Next action is Codex's read-only round-10 review of PR #350's head.** It covers `db46c3f6` (R9-1), `700c4895`
+   (the gotcha), the record commit after them, and the PR body's refreshed ledger. Round 9 already passed `296b48fd`
+   and `37b08a0c`. No product file changed after `549e4e80`. So the round-1 to round-6 reproducers need no re-run,
+   and the simplify/code/security rubrics apply to `db46c3f6` and `700c4895`.
    Read CI on the exact head (`gh run list --commit <full head SHA>`, then conclusion and job count): the `escape.md`
    case runs only on Linux, so CI is its evidence.
 3. **After the review passes, merge needs the maintainer's explicit authorization**, and so does any `--admin`
    override. Re-derive the version from `origin/master` first; if master moved, update with a merge commit.
 4. Fix evidence names `549e4e80` (tested tree `40478420` = committed tree). Later commits are records, the merge,
-   the version bump and the PR-1 and round-8 test fixes; the final head's cold focused run and exact-HEAD `npm test`
+   the version bump, the PR-1, round-8 and round-9 test fixes and the gotcha; the final head's cold focused run and exact-HEAD `npm test`
    are in the PR body and in
    `.superpowers/sdd/2026-12-08-sprint-150-knowledge-graph-a/progress.md`. Check current `git rev-parse HEAD` and
    clean status rather than assuming a SHA from this document.
@@ -112,9 +117,8 @@ and provide a verifiable foundation for knowledge graph B/C.
 - **No pending work for #347/#349.** Preserve their closeout records; neither may be merged or deployed again.
 - **Maintainer instruction (2026-12-10):** "Open the PR." This authorized PR preparation and creation after round 7.
   The separate A8 confirmation folds into Codex's review of the PR head. Merge and deploy stay unauthorized.
-- **Pending maintainer decision:** whether to add the drafted gotcha
-  `ci-pull-request-checkouts-have-no-origin-master` (Codex round 8 recommends it). If approved, it rides with the
-  next commit on this branch; it is not in the tree.
+- **Gotcha approved (2026-12-10):** Claude proposed `ci-pull-request-checkouts-have-no-origin-master`, and the
+  maintainer replied with Codex's round-9 "yes, commit the drafted gotcha to this PR". Committed in `700c4895`.
 
 ## Critical Implementation Notes
 
@@ -170,9 +174,11 @@ and provide a verifiable foundation for knowledge graph B/C.
 | PR-1: wiring test pinned to `origin/master` | Fixed | `296b48fd`; red on the bump at `105259fc`; four injected violations red, passes with `origin/master` deleted; disposition below |
 | Codex review of the PR head (round 8) | Done; **FAIL, 2 findings** | Read-only review of `22c8a0c2` (2026-12-10): A8, the IDEAS merge and the bump pass; CI run 48644485084 failed 1 of 1252 (R8-1); PR-1's import check false-green on `require("yaml")` (R8-2); zero open CodeQL alerts; process-reviewer: coverage and gates/ledger/handoff FAIL, docs and same-HEAD evidence PASS |
 | Round 8 fixes | Done | `37b08a0c`; both confirmed and reproduced on `22c8a0c2`; dispositions below |
-| Codex re-review (round 9) | **Next** | Read-only: `37b08a0c`, the record after it, the refreshed PR ledger and CI on the exact head |
-| Gotcha entry (`origin/master` lesson) | Drafted; awaits maintainer approval | `learned` skill: propose, never commit unasked. Validated with `node scripts/gotcha-check.js` (17 entries clean), then removed from the tree |
-| Merge/deploy | Not authorized | Needs the maintainer's explicit merge authorization after round 9 |
+| Codex re-review (round 9) | Done; **FAIL, 1 finding** | Read-only review of `6a3ee53f` (2026-12-10): CI run 48653725897 passed, `escape.md` ran and passed on Linux; R8-1 confirmed fixed; R9-1 launcher check misses `module['require']('yaml')`; zero open CodeQL alerts; process-reviewer: coverage and gates FAIL, docs and same-HEAD evidence PASS |
+| Round 9 fix | Done | `db46c3f6`; R9-1 plus `module.constructor._load` and the `Function` constructor reproduced on `6a3ee53f`; disposition below |
+| Gotcha entry (`origin/master` lesson) | Committed | `700c4895`, after the maintainer's approval; `node scripts/gotcha-check.js` clean (17 entries) |
+| Codex re-review (round 10) | **Next** | Read-only: `db46c3f6`, `700c4895`, the record after them, the refreshed PR ledger and CI on the exact head |
+| Merge/deploy | Not authorized | Needs the maintainer's explicit merge authorization after round 10 |
 
 ## Review round 1 dispositions
 
@@ -368,7 +374,20 @@ failed on two findings, both **CONFIRMED** and reproduced on `22c8a0c2` before a
 | R8-2 | PR-1's import check passes an undeclared double-quoted `require("yaml")` (A8) | **CONFIRMED** | The regex at `sprint-150-kg-cli.test.ts:319` (`22c8a0c2`) matched only `require('…')`; with `require("yaml")` injected the test passed | `37b08a0c`: the launcher is parsed with TypeScript. Its loads must be exactly `path`, `tsx/cjs/api` and `../tests/knowledge-graph/cli`, in order, and root must declare `tsx`. Any quote style, `import`/`export … from` and `import()` are named. A non-literal specifier, or a `require`, `eval` or `Function` reference other than a direct one-literal `require(…)`, is `<dynamic>` | Eight injected spellings each fail: double-quoted, backtick, aliased `require`, `module.require`, concatenated, `import("yaml")`, `createRequire` (adds `module`) and `eval`. A comment naming `require("yaml")` stays green |
 
 Codex's process note also recommends a gotcha for the `origin/master` lesson. The `learned` skill requires proposing
-an entry before committing one, so the draft waits for the maintainer (*Blockers and decisions*).
+an entry before committing one, so the draft waited for the maintainer, who approved it in round 9.
+
+## Review round 9 dispositions
+
+Codex's read-only review of PR #350 at `6a3ee53f` (2026-12-10, pasted into Claude's chat) found CI run 48653725897
+green, with `escape.md` run and passed on Linux, and R8-1 fixed. It found zero open CodeQL alerts and no simplify or
+runtime security finding in `296b48fd` and `37b08a0c`. It failed on one finding.
+
+| # | Finding (acceptance) | Verdict | Evidence | Fix | Proof it is gone |
+|---|---|---|---|---|---|
+| R9-1 | The launcher check misses `module['require']('yaml')` (A8) | **CONFIRMED, same class wider** | The visitor flagged identifiers named `require`, `eval` or `Function`; in `module['require']` the name is a string. Reproduced on `6a3ee53f`: the wiring test passed with that line added, and also with `module.constructor._load('yaml', module)` and `({}).constructor.constructor('return process')()` (both functions in Node). No list of forbidden names covers every route to a loader | `db46c3f6`: the test pins the launcher's whole vocabulary, each identifier and each JSON-quoted string, plus markers for template and regex literals (14 identifiers, 6 strings). Any new route names something new. The module-specifier list stays for reuse of approved names. The `eval`/`Function` blacklist is gone, covered by the vocabulary | 15 injected changes each fail: round 8's eight spellings, `module['require']`, `module.constructor._load`, the `Function` constructor, `Reflect.get(module, 'require')`, and three reuses of approved names (`require('..')`, `require(process.argv[2])`, `main = require`). The reuses fail on the specifier list (`..`, `<dynamic>`), the rest on the vocabulary. A comment and a blank line stay green |
+
+The pin makes any launcher edit update the test in the same review. For a 16-line launcher whose job is to load
+exactly three modules, that is the intended cost.
 
 ## Carry-forward
 
@@ -636,22 +655,22 @@ update it there, not here.
 
 ## Next-chat prompt
 
-**For Codex read-only re-review (round 9) of PR #350:** "Read bootstrap and `.claude/handoff/CURRENT_HANDOFF.md`.
+**For Codex read-only re-review (round 10) of PR #350:** "Read bootstrap and `.claude/handoff/CURRENT_HANDOFF.md`.
 - **Start.** Run `git fetch origin`, `git status -sb` and `git rev-parse HEAD`, and check that the local HEAD equals
   PR #350's head. Reuse `agent/codex/sprint-150-knowledge-graph-a` and preserve the carried Sprint 149 records.
-- **What changed since your round 8 (`22c8a0c2`).** `37b08a0c` fixes R8-1 and R8-2; *Review round 8 dispositions*
-  records both, with their reproduction and proof. A record commit follows it. The PR body's ledger is refreshed.
+- **What changed since your round 9 (`6a3ee53f`).** `db46c3f6` fixes R9-1 by pinning the launcher's whole vocabulary
+  (identifiers and JSON-quoted strings) beside the module-specifier list; *Review round 9 dispositions* records the
+  reproduction and proof. `700c4895` adds the approved gotcha `ci-pull-request-checkouts-have-no-origin-master`. A
+  record commit follows. The PR body's ledger is refreshed.
 - **Check.**
-  - R8-1: the `escape.json` case asserts the exact error and the only read. The `escape.md` case reads a contained
-    sidecar, then asserts the body read throws `UNSAFE_SOURCE_PATH` naming `escape.md`. It is skipped on Windows,
-    where file symlinks need privilege, and must **pass in Linux CI** on the head. Confirm in the CI log that it ran
-    and passed, not skipped.
-  - R8-2: the TypeScript parse names every load of `scripts/kg-build.js` from its syntax. Try spellings the editor
-    did not; a comment must not count.
-  - Apply the simplify, code and security rubrics to `296b48fd` and `37b08a0c`.
+  - R9-1: try loads the editor did not, including ones that reuse only the 20 approved names and strings. A comment
+    or whitespace change must stay green.
+  - The gotcha: accurate against `.github/workflows/ci.yml` and the PR-1 history, valid under
+    `node scripts/gotcha-check.js`, and its `verify` watches the premise it claims to.
+  - Apply the simplify, code and security rubrics to `db46c3f6` and `700c4895`.
   - The PR body: every claim has a ledger row naming the commit it ran on, and the rows hold for the head.
   - CI on the exact head: `gh run list --commit <full head SHA>`, then `gh run view <id> --json conclusion,jobs`
-    (conclusion and job count), and the open CodeQL alerts on the PR refs.
+    (conclusion and job count), that `escape.md` ran and passed on Linux, and the open CodeQL alerts on the PR refs.
 - **Not owed.** No product file changed after `549e4e80`, so the round-1 to round-6 reproducers need no re-run
   unless you find a reason. Run the process-reviewer's four-row output once on the full PR.
 
