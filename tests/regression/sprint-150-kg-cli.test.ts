@@ -3,6 +3,7 @@ import {
   copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync,
   symlinkSync, writeFileSync,
 } from 'fs';
+import { builtinModules } from 'module';
 import { delimiter, dirname, join } from 'path';
 import { parse as parseYaml } from 'yaml';
 import { ROOT, scratchDirs } from './helpers/workspaces';
@@ -306,14 +307,19 @@ describe('Sprint 150 root CLI wiring', () => {
     expect(graphStep).not.toHaveProperty('continue-on-error');
   });
 
-  it('changes only the kg script and fixed ignore rule, never dependencies or the lockfile', () => {
+  // Durable wiring only. "Sprint 150 changes no dependency or lockfile" is a branch claim, proven in its PR's
+  // evidence ledger: a permanent comparison against origin/master fails every later version bump or dependency PR,
+  // and CI's shallow pull-request checkout has no origin/master to read.
+  it('wires the kg script and fixed ignore rule, and the launcher imports only root-declared packages', () => {
     const current = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
-    const base = JSON.parse(execFileSync('git', ['show', 'origin/master:package.json'], { cwd: ROOT, encoding: 'utf8' }));
     expect(current.scripts.kg).toBe('node scripts/kg-build.js');
-    expect(current.version).toBe(base.version);
-    for (const key of ['dependencies', 'devDependencies', 'overrides']) expect(current[key]).toEqual(base[key]);
-    expect(execFileSync('git', ['diff', 'origin/master', '--', 'package-lock.json'], { cwd: ROOT, encoding: 'utf8' })).toBe('');
     const ignore = readFileSync(join(ROOT, '.gitignore'), 'utf8').split(/\r?\n/);
     expect(ignore.filter(line => line === '/docs/generated/knowledge-graph/')).toHaveLength(1);
+    const launcher = readFileSync(join(ROOT, 'scripts/kg-build.js'), 'utf8');
+    const packageImports = [...launcher.matchAll(/require\('([^']+)'\)/g)]
+      .map(match => match[1])
+      .filter(specifier => !specifier.startsWith('.') && !builtinModules.includes(specifier.replace(/^node:/, '')));
+    expect(packageImports).toEqual(['tsx/cjs/api']);
+    expect({ ...current.dependencies, ...current.devDependencies }).toHaveProperty('tsx');
   });
 });
