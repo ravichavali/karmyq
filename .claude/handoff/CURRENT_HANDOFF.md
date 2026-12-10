@@ -1,4 +1,4 @@
-# Sprint 150 — Knowledge graph Sprint A: Codex round 7 found no code issue; A8 recorded, Codex confirmation next
+# Sprint 150 — Knowledge graph Sprint A: PR open (v11.124.0), Codex review of the PR head next
 
 **Date**: 2026-12-10
 **Current state**: Codex's review rounds 1–6 (ten, five, four, two, two and one findings) are fixed in `e8ca66a6`,
@@ -7,9 +7,12 @@
 three of its four rows. The fourth failed on one gap:
 - A8: this handoff did not yet record round 7. Codex reviews read-only, so it could not record its own round.
 
-Claude, still the editor, confirmed A8. This record-only commit records round 7 (*Review round 7* below); no product,
-test, dependency or lockfile file changed. No push or PR. Next action is a **narrow Codex read-only confirmation of
-A8**. After it passes, PR preparation needs the maintainer's explicit authorization.
+Claude, still the editor, confirmed A8 and recorded round 7 in `422aef38` (*Review round 7* below). On 2026-12-10 the
+maintainer told Claude to open the PR, so the separate A8 confirmation folds into Codex's review of the PR head.
+Claude merged `origin/master` (`d7988404`, `docs/IDEAS.md` both sides kept), bumped the version to **11.124.0**
+(`34c6b7f8`), pushed the branch and opened the Sprint 150 PR (`gh pr list --head agent/codex/sprint-150-knowledge-graph-a`).
+Its body on GitHub is the evidence ledger of record. Next action is **Codex's read-only review of the PR head**, then
+the maintainer's explicit merge authorization. Merge and deploy are not authorized.
 
 **Previous sprint**: Sprint 149 is complete. PR A shipped as v11.122.0 (#347, `f32086f3`) and PR B as v11.123.0
 (#349, `ec1942b8`). Claude declared it complete as orchestrator on 2026-12-08. Prior deployment evidence is in:
@@ -26,13 +29,13 @@ A8**. After it passes, PR preparation needs the maintainer's explicit authorizat
 
 | Field | Value |
 |---|---|
-| **Branch** | `agent/codex/sprint-150-knowledge-graph-a`, local only; cut from local records tip `f38ff283` |
-| **Base** | Merge base `ec1942b8`. `origin/master` moved on 2026-12-09 to `6813b67e` (#348 merged, `docs/IDEAS.md` only); `git merge-tree` confirms an IDEAS-only conflict, resolved by a merge commit at PR time, never a rebase |
+| **Branch** | `agent/codex/sprint-150-knowledge-graph-a`, pushed 2026-12-10; cut from local records tip `f38ff283` |
+| **Base** | `origin/master` `6813b67e` (#348, `docs/IDEAS.md` only), merged in by merge commit `d7988404`; the IDEAS conflict keeps both sides verbatim in date order. If master moves before merge, update with another merge commit, never a rebase |
 | **Carried records** | `b40c8f3e` and `f38ff283` from `agent/codex/sprint-149-deploy-records`; bundle with next product PR |
 | **Active editor** | None at transfer. Claude edited the round-1 to round-6 fixes and the round-7 record (maintainer request, 2026-12-09) in place of Kimi; Codex is read-only reviewer. One editor at a time |
 | **Reviewer role** | Codex; compare implementation against both approved spec and plan, with adversarial fixtures |
 | **Owned paths** | Planning now: spec, plan, this handoff. Execution: exact File Map in plan, one editor at a time |
-| **Shared resources needed** | ADR-108 allocated under maintainer's explicit next-available authorization; collision recheck before creation. Dependency work excluded. Release version/merge slot deferred to later authorized shipping |
+| **Shared resources needed** | ADR-108 allocated under maintainer's explicit next-available authorization; collision recheck before creation. Dependency work excluded. Version 11.124.0 re-derived from `origin/master` (11.123.0) at PR time; re-derive again if master moves before merge. Merge slot needs the maintainer's authorization |
 
 ## Goal and artifacts
 
@@ -42,7 +45,8 @@ and provide a verifiable foundation for knowledge graph B/C.
 - [Design spec](../../docs/superpowers/specs/2026-12-08-sprint-150-knowledge-graph-a-design.md)
 - [Implementation plan](../../docs/superpowers/plans/2026-12-08-sprint-150-knowledge-graph-a.md)
 - [Planning adversarial review and dispositions](../../docs/superpowers/plans/2026-12-08-sprint-150-planning-review.md)
-- PR: none for Sprint 150. `gh pr list` returned no open PRs on 2026-12-09; #348 has merged.
+- PR: opened 2026-12-10 from this branch; find it with `gh pr list --head agent/codex/sprint-150-knowledge-graph-a`.
+  #348 merged earlier and is merged into this branch.
 - Arc: A taxonomy/build/checks → B queries/public semantic links → C demo links/generated sections/metrics.
   Maintainer confirmed the later extension: site review/shared tokens → site redesign → community skins → belonging
   redesign. Keep site review/redesign separate; their possible combination was not approved.
@@ -52,21 +56,19 @@ and provide a verifiable foundation for knowledge graph B/C.
 1. Read this handoff and [claude.md](../../claude.md). First check `git status -sb`; then reconcile `git fetch origin`,
    `gh pr list`, `git log --oneline origin/master -3`. Reuse `agent/codex/sprint-150-knowledge-graph-a`; do not create
    a second branch or lose the carried records.
-2. **Next action is Codex's read-only A8 confirmation (round 8).** Check that `git diff 13682f5c..HEAD` touches only
-   this handoff and that it records round 7 accurately: *Current state*, the task table, *Review round 7*, the PR
-   draft's gates, ledger and follow-ups, and the next-chat prompt. Check that the execution ledger holds an exact-HEAD
-   `npm test` for the record HEAD. No product or test file changed after round 7, so the reproducers and the
-   simplify/code/security rubrics need no re-run. Do not edit files or open a PR.
-3. **After A8 passes, PR preparation needs the maintainer's explicit authorization.** Merge `origin/master` with a
-   merge commit and keep both sides of the `docs/IDEAS.md` conflict. Re-derive the version bump from `origin/master`,
-   refresh the PR draft's ledger at the final head, then `gh pr create` with the body below. Merge and deploy are
-   separate authorizations.
-4. Fix evidence names `549e4e80` (tested tree `40478420` = committed tree). The record-only commits after it
-   (`13682f5c` and the round-7 record) are each verified by a post-commit `npm test` recorded in
+2. **Next action is Codex's read-only review of the PR head (round 8).** It covers four things since `13682f5c`:
+   A8 (the round-7 record in `422aef38`), the merge resolution in `d7988404`, the version bump in `34c6b7f8`, and the
+   PR body's evidence ledger, which replaces the local draft. No product or test file changed after `549e4e80`, so
+   the round-1 to round-6 reproducers and the simplify/code/security rubrics need no re-run unless the review finds
+   a reason. Read the PR's CI on its exact head (`gh run list --commit <full head SHA>`) as part of the review.
+3. **After the review passes, merge needs the maintainer's explicit authorization**, and so does any `--admin`
+   override. Re-derive the version from `origin/master` first; if master moved, update with a merge commit.
+4. Fix evidence names `549e4e80` (tested tree `40478420` = committed tree). Later commits are records, the merge and
+   the version bump; the final head's cold focused run and exact-HEAD `npm test` are in the PR body and in
    `.superpowers/sdd/2026-12-08-sprint-150-knowledge-graph-a/progress.md`. Check current `git rev-parse HEAD` and
    clean status rather than assuming a SHA from this document.
 5. Report findings with acceptance ID, evidence, reproducer and expectation. The maintainer routes fixes to an editor.
-   Do not run `gh pr create`, merge or deploy until every review gap is resolved and later authorized.
+   Do not merge or deploy.
 
 ## Blockers and decisions
 
@@ -98,6 +100,8 @@ and provide a verifiable foundation for knowledge graph B/C.
   Indexed ADR sources govern graph facts; disk-only/index-only differences warn explicitly. Codex manually owns
   simplify/code/security/process judgment; Kimi owns implementation/testing and marks Codex gates pending at transfer.
 - **No pending work for #347/#349.** Preserve their closeout records; neither may be merged or deployed again.
+- **Maintainer instruction (2026-12-10):** "Open the PR." This authorized PR preparation and creation after round 7.
+  The separate A8 confirmation folds into Codex's review of the PR head. Merge and deploy stay unauthorized.
 
 ## Critical Implementation Notes
 
@@ -149,8 +153,9 @@ and provide a verifiable foundation for knowledge graph B/C.
 | Round 6 fixes | Done | `549e4e80`; confirmed, all 7 cases of the new S133 test red on reviewed code; same-class cross-file prototype swap closed by one program-wide tamper verdict; earlier probes byte-identical; dispositions below |
 | Codex re-review (round 7) | Done; **no code finding; process 3 PASS / 1 FAIL (A8)** | Read-only review of `13682f5c` (2026-12-10): R6-1 fixed; round-1 to round-6 reproducers pass in the cold four-suite run (121 tests) and S133 alone (31/31); simplify/code/security no further finding; process-reviewer: coverage, docs and same-HEAD evidence PASS, gates/ledger/handoff FAIL (A8: handoff lag only) |
 | A8 record | Done | Record-only commit after `13682f5c`, changing only this handoff; disposition below |
-| Codex A8 confirmation (round 8) | **Next** | Read-only check of the handoff diff since `13682f5c`; no reproducer or rubric re-run owed |
-| PR/ship | Not started; needs maintainer authorization after A8 passes | No Sprint 150 PR; no push, merge or deploy |
+| PR preparation | Done (maintainer: "Open the PR", 2026-12-10) | Merge `d7988404` (IDEAS both sides), version 11.124.0 `34c6b7f8`, this handoff, push, PR opened; evidence in the PR body |
+| Codex review of the PR head (round 8) | **Next** | Read-only: A8, merge resolution, version bump, PR-body ledger and CI on the exact head; A8's separate confirmation is folded in here |
+| Merge/deploy | Not authorized | Needs the maintainer's explicit merge authorization after round 8 |
 
 ## Review round 1 dispositions
 
@@ -309,11 +314,11 @@ nothing further.
 | Meaningful coverage and tiers | PASS | — |
 | CONTEXT, registry and docs accuracy | PASS | — |
 | Same-HEAD test evidence | PASS | Execution ledger: `npm test` exit 0 at `13682f5c`, status clean before and after |
-| Four gates, ledger and handoff | FAIL (A8) | Confirmed; fixed by this record |
+| Four gates, ledger and handoff | FAIL (A8) | Confirmed; fixed by `422aef38` |
 
 | # | Finding (acceptance) | Verdict | Evidence | Fix |
 |---|---|---|---|---|
-| A8 | "The checked-in handoff does not yet record this round-7 review or its disposition." (A8) | **CONFIRMED** | At `13682f5c` the task table listed round 7 as **Next** (line 148). *Current state* and Quick Start step 2 named round 7 as the next action (lines 12–13, 56). The PR draft's three gates read *Pending Codex* (lines 564–566) | This record-only commit records round 7 in *Current state*, Quick Start, the task table, this section, the PR draft's gates, ledger and follow-ups, and the next-chat prompt. Only this handoff changes |
+| A8 | "The checked-in handoff does not yet record this round-7 review or its disposition." (A8) | **CONFIRMED** | At `13682f5c` the task table listed round 7 as **Next** (line 148). *Current state* and Quick Start step 2 named round 7 as the next action (lines 12–13, 56). The PR draft's three gates read *Pending Codex* (lines 564–566) | Record-only `422aef38` records round 7 in *Current state*, Quick Start, the task table, this section, the then-local PR draft's gates, ledger and follow-ups (now carried by the PR body), and the next-chat prompt. Only this handoff changes |
 
 Codex's state claims were checked against the live repo before recording: HEAD `13682f5c` with a clean
 untracked-inclusive status, no remote branch and no open PR, `origin/master` `6813b67e` after `git fetch`, and the
@@ -322,9 +327,8 @@ round-6 results, and no product or test file changed after `549e4e80`, so Claude
 
 ## Carry-forward
 
-- **PR #348 merged** to master as `6813b67e` (2026-12-09; `docs/IDEAS.md` only). This branch also changes IDEAS, and
-  `git merge-tree --write-tree origin/master HEAD` reports a content conflict in that one file. Resolve it with a
-  merge commit from `origin/master` before the PR, and keep both sides' entries.
+- **PR #348 merged** to master as `6813b67e` (2026-12-09; `docs/IDEAS.md` only). Its IDEAS conflict with this branch
+  is resolved in merge commit `d7988404`, keeping both sides' entries verbatim.
 - **CodeQL on master:** one open alert, medium [#680](https://github.com/ravichavali/karmyq/security/code-scanning/680)
   at `tests/regression/sprint-149-deploy-rollback-point.test.ts:63`, observed on 2026-12-08. Its follow-up is the
   IDEAS entry at [`docs/IDEAS.md:1474`](../../docs/IDEAS.md#L1474). After every merge, read
@@ -551,11 +555,22 @@ nodes, 595 edges, 255 warnings, 8/9 families). `npm run feedback:check` on the s
 merge-tree conflict. Local evidence, not CI.
 
 **Sprint 150 review round 7 record, 2026-12-10 (Claude):** Codex's round-7 review was pasted into the chat. Its one
-finding, A8, is a handoff gap, so this commit changes only this handoff. `git diff --stat 549e4e80..13682f5c` shows
+finding, A8, is a handoff gap, so `422aef38` changes only this handoff. `git diff --stat 549e4e80..13682f5c` shows
 only this handoff too, so the product and test tree Codex reviewed is the tree tested at `549e4e80`. Remote state after
 `git fetch`: `origin/master` `6813b67e`, no open PRs, and `git merge-tree --write-tree origin/master HEAD` still
 conflicts in `docs/IDEAS.md` only. The record HEAD's exact-HEAD `npm test` is in the execution ledger. Local evidence,
 not CI.
+
+**Sprint 150 PR preparation, 2026-12-10 (Claude, maintainer-authorized):** after `git fetch`, `origin/master` was
+`6813b67e` and no PR was open. `git diff --stat ec1942b8 origin/master` showed only `docs/IDEAS.md`. Merge commit
+`d7988404` keeps both sides of its one conflict verbatim, in date order: master's 2026-12-05 to 12-07 entries, this
+branch's 12-08 and 12-09 entries, then master's 12-09 process entry. Against `origin/master` the file only gains
+lines (+53/−0), and against `422aef38` likewise (+76/−0). Entry headings: base 109, master 115, branch 111, merged
+117 (= 109 + 6 + 2). `34c6b7f8` bumps the root version 11.123.0 → 11.124.0 in `package.json` and both root entries of
+`package-lock.json`, three lines in all; `npm ci --dry-run` exited 0. Two `npm run kg -- build` runs at `34c6b7f8`
+gave the unchanged SHA-256 `c2e833ed…cf96c`; the graph reads neither IDEAS nor the version.
+`security/audit-exemptions.json` holds no exemptions. The final head's cold focused run and exact-HEAD `npm test` are
+in the PR body and the execution ledger. Local evidence, not CI.
 
 **Prior Sprint 149 deployment evidence (carried record, not re-verified this session):**
 
@@ -566,71 +581,33 @@ not CI.
   `ec1942b8` (read-only fetches, 2026-12-08 PT).
 - Version: root `package.json` 11.123.0 at `ec1942b8`.
 
-## Local PR draft — do not open before Codex review
+## PR body
 
-Copy this body only after all review findings are resolved and PR creation is separately authorized.
-
-```markdown
-## Summary
-
-Add a deterministic, evidence-backed repository knowledge graph with typed static extractors, `build`/`check` CLI commands, and advisory CI/pre-commit diagnostics. Share one event scanner and ADR selector, retire the dormant `karma_awarded` transport, reconcile simulation dependencies and five safe ADR index statuses, and publish ADR-108 plus contributor/public documentation. The branch also carries the two approved Sprint 149 deployment-record commits.
-
-## Validation
-
-| Claim | Commit | Command | Outcome | Cache | Limitation |
-|---|---|---|---|---|---|
-| Graph, CLI, source and S133 adversarial behavior, incl. review rounds 1–6 | `549e4e80` | `npm exec --workspace=tests -- jest --runTestsByPath regression/sprint-133-pr-q-event-routes.test.ts regression/sprint-150-kg-sources.test.ts regression/sprint-150-kg-graph.test.ts regression/sprint-150-kg-cli.test.ts --runInBand --no-cache` | Exit 0; 4 suites, 121 tests. These tests fail on the reviewed production code: the 11 round-1 tests on `baff47b5`, the 6 round-2 tests on `418280bb`, the 2 round-3 tests on `3d6a7da7`, the 2 round-4 tests on `2a87a52c`, all 7 cases of the round-5 test on `69b7cd01` and all 7 cases of the round-6 test on `a1d58f7d`. Codex re-ran it read-only at `13682f5c` in round 7, which has the same product and test files: same result, and S133 alone 31/31 | Cold Jest (`--no-cache`) | Focused, not the full suite. Dynamic cleanup/request publication names remain unresolved. S133's closed-world model has a declared boundary: runtime-computed keys stored before use, reflection, Bull objects handled only in another file, and code outside the scanned event sources |
-| Affected static types and syntax | `2cc5041a` (types); `549e4e80` (`node --check`) | `npm run type-check --workspace=@karmyq/shared`; `npm exec --workspace=karmyq-notification-service -- tsc --noEmit`; `npm exec --workspace=karmyq-landing -- tsc --noEmit`; `node --check` on graph JS; `bash -n scripts/pre-commit-check.sh` | All exited 0 | n/a | Rounds 1–6 changed only `tests/` files and `packages/claude.md`, so the three TypeScript checks predate them and were not rerun; ts-jest compiled the changed suites |
-| Full unit + regression and final wiring | `549e4e80` (staged tree `40478420`) | `bash scripts/pre-commit-check.sh` | Exit 0; index and tree unchanged after `npm test` | Default Turbo/Jest; counts not exposed | Local, not CI; semantic graph warnings intentionally exit 0 |
-| Advisory graph inspection | `549e4e80` | `npm run kg -- build` (twice) | Exit 0; 793 nodes, 595 edges, 255 warnings, 8/9 families; identical SHA-256, unchanged since `e8ca66a6` | Direct, uncached | Static extraction is incomplete for dynamic events; warnings are not repaired facts or deployment evidence |
-| Final record-only handoff HEAD | Current HEAD; see execution ledger | `npm test` | Result recorded in `.superpowers/sdd/2026-12-08-sprint-150-knowledge-graph-a/progress.md` | Default Turbo/Jest | Local full suite; focused cold evidence above remains necessary for cache-sensitive graph behavior |
-
-**Changes after the tested commit:** Only the round-6 and round-7 handoff record commits follow `549e4e80`; no product, test, dependency or lockfile changes. Each record HEAD's exact-HEAD result is in the ledger row above.
-
-## Docs updated
-
-- [x] Service `CONTEXT.md`
-- [x] `services/registry.json` (endpoints/events)
-- [x] ADR created/updated (ADR-108; ADR-101 retirement amendment)
-- [x] `apps/landing/` docs site (guide/concept/ADR/service JSON + nav.json)
-- [ ] N/A — no behavior/doc change
-
-## Quality gates
-
-- [x] Tests pass (unit + regression)
-- [x] `/simplify` run on the diff — Codex, manual rubric (plan Task 11): full diff in round 1, each fix range re-checked through round 7 at `13682f5c`; no open finding
-- [x] `/code-review` run on the diff — Codex, same scope; round 7 found R6-1 fixed and no new code finding
-- [x] `/security-review` run on the diff — Codex, same scope; no open finding
-
-## Security dismissals
-
-None
-
-## Follow-ups / known issues
-
-Codex review round 1 (10 findings) is fixed in `e8ca66a6`, round 2 (5 findings) in `656c8ae2`, round 3 (4 findings) in `0c727f48`, round 4 (2 findings) in `9a6a62cf`, round 5 (2 findings) in `746efa23` and round 6 (1 finding) in `549e4e80`. Codex's round-7 re-review of `13682f5c` found no new code finding, and its simplify/code/security rubrics found nothing further. The process-reviewer's one failed row (A8: the handoff did not yet record round 7) is fixed by a record-only handoff commit. S133 now refuses Bull queues its scanner cannot follow (closed world over queue values, reviewed queue members and every spelled operation access; names resolve by lexical binding with parameter scopes apart from body `var`s; only syntax is seen through, never a call; only a literal or a local built-in, while no scanned file can rewrite a built-in or swap a prototype, or an ES `#private` field, proves a receiver is not a queue; documented in `packages/claude.md`). Outside that model by declaration: a member selected by a runtime-computed key that is stored or passed before it is invoked (including a computed `'__proto__'` write), reflection, Bull objects handled only in another file (e.g. `job.queue` inside an imported handler), and code outside the scanned event sources. The CLI suite's 30-second child-process timeout tripped once under full Turbo load on 2026-12-09 and passed standalone and on rerun; raising it is a separate test-reliability follow-up. The graph intentionally reports 255 advisory warnings, including historical bug taxonomy gaps, bare endpoint methods, ADR-032's unresolved header/index mismatch, a missing ADR-026 relation and one endpoint identity conflict (`GET /requests/:id`, registry lines 427 and 462). Cleanup-service/request-service dynamic event publication sites remain unresolved, so event coverage is incomplete. B/C queries, semantic inference, demo links/metrics and blocking semantic drift are out of scope. #348 merged first; this branch's merge commit from `origin/master` resolves the `docs/IDEAS.md` conflict.
-
-## Lane
-
-codex
-```
+The Sprint 150 PR's body on GitHub replaced the local draft that stood here. It holds the summary, the evidence
+ledger at the final head, the docs and quality-gate checklists, and the follow-ups. Read it with
+`gh pr view <N> --json body`; update it there, not here.
 
 ## Next-chat prompt
 
-**For Codex read-only A8 confirmation (round 8):** "Read bootstrap and `.claude/handoff/CURRENT_HANDOFF.md`.
-- **Start.** Run `git status -sb` and `git rev-parse HEAD`. Reuse `agent/codex/sprint-150-knowledge-graph-a` and
-  preserve the carried Sprint 149 records.
-- **What changed.** Your round-7 review of `13682f5c` found no new code finding and failed one process-reviewer row,
-  A8: the handoff did not yet record round 7. A record-only commit after `13682f5c` records it; see *Review round 7
-  dispositions*.
-- **Check.** `git diff --stat 13682f5c..HEAD` touches only `.claude/handoff/CURRENT_HANDOFF.md`. The handoff states
-  your round-7 results accurately in *Current state*, the task table, *Review round 7 dispositions*, the PR draft's
-  gates, ledger and follow-ups, and the Quick Start. The execution ledger
-  (`.superpowers/sdd/2026-12-08-sprint-150-knowledge-graph-a/progress.md`) holds an exact-HEAD `npm test` exit 0 for
-  the current HEAD with clean status.
+**For Codex read-only review of the PR head (round 8):** "Read bootstrap and `.claude/handoff/CURRENT_HANDOFF.md`.
+- **Start.** Run `git fetch origin`, `git status -sb` and `git rev-parse HEAD`, and find the PR with
+  `gh pr list --head agent/codex/sprint-150-knowledge-graph-a`. Check that the local HEAD equals the PR head. Reuse
+  the branch and preserve the carried Sprint 149 records.
+- **What changed since your round 7 (`13682f5c`).** `422aef38` records round 7 (your A8). `d7988404` merges
+  `origin/master` `6813b67e`; the `docs/IDEAS.md` conflict keeps both sides verbatim in date order. `34c6b7f8` bumps
+  the root version to 11.124.0 (three lines). A handoff commit records the PR state. The PR body replaces the local
+  draft as the evidence ledger.
+- **Check.**
+  - A8: the handoff records round 7 accurately (*Current state*, task table, *Review round 7 dispositions*).
+  - The merge: `git diff origin/master HEAD -- docs/IDEAS.md` and `git diff 422aef38 HEAD -- docs/IDEAS.md` only add
+    lines, and no entry from either side is lost or altered.
+  - The bump: only the three root version lines change, and 11.124.0 follows `origin/master`'s 11.123.0.
+  - The PR body: every claim has a ledger row naming the commit it ran on, and the rows hold for the final head.
+  - CI on the exact PR head: `gh run list --commit <full head SHA>`, then `gh run view <id> --json conclusion,jobs`
+    (conclusion and job count), and the open CodeQL alerts on the PR ref.
 - **Not owed.** No product or test file changed after `549e4e80`, so the round-1 to round-6 reproducers and the
-  simplify/code/security rubrics need no re-run. Re-run the process-reviewer's four-row output only for the handoff.
+  simplify/code/security rubrics need no re-run unless you find a reason. Run the process-reviewer's four-row output
+  once on the full PR.
 
-Do not edit files, push, open a PR, merge or deploy. Report PASS or each finding with acceptance ID, evidence and
-expectation; the maintainer routes fixes to an editor. After a PASS, PR preparation (merge commit from
-`origin/master`, version bump, `gh pr create`) still needs the maintainer's explicit authorization."
+Do not edit files, push, merge or deploy. Report PASS or each finding with acceptance ID, evidence, reproducer and
+expectation; the maintainer routes fixes to an editor. Merge needs the maintainer's explicit authorization."
