@@ -111,3 +111,7 @@ queue in a non-exported local and call `.add`/`.process` on it directly. Aliasin
 argument, exporting it or storing it in an object hides its operations; use `startConsumerQueue` or
 `publishEvent` instead. Other members (`on`, `getJob`, …) must be on the reviewed lists in
 `tests/knowledge-graph/events.js`; `addBulk` and computed access such as `job.queue['add']` are refused.
+The scanner resolves names by lexical binding. A shadowing parameter is not the queue, a `let` is not a
+constant, and a queue variable may only be assigned a construction or `null`. In a file that imports Bull,
+`.add`/`.process` on anything but a queue needs a provable receiver: a local `const s = new Set()` or an ES
+`#private` field. `this` and public class fields never qualify, because `call` can rebind them.

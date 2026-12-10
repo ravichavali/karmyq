@@ -114,10 +114,14 @@ function prepareContext(file, filePaths, exportedConstants) {
   const context = {
     file,
     source,
+    // Bull and the queue factory are matched by name: over-matching them only adds escape sites. Every other table is
+    // keyed by declaration, and a use reads it only through its own binding (bindingOf).
     bullBindings: new Set(),
+    factoryBindings: new Set(),
     publishBindings: new Set(),
     sharedPublisherBindings: new Set(),
-    sharedConsumerBindings: new Set(),
+    queueNameBindings: new Set(),
+    consumerFactoryBindings: new Set(),
     eventsForBindings: new Set(),
     publisherReceivers: new Set(),
     registerBindings: new Set(),
@@ -126,13 +130,16 @@ function prepareContext(file, filePaths, exportedConstants) {
     arrays: new Map(),
     queueVars: new Map(),
     arrayVars: new Set(),
+    loopVars: new Map(),
+    // Expressions whose value a queue variable may hold: a Bull construction, or the array a `.map` builds from them.
+    queueValues: new Set(),
     functionReturns: new Map(),
     // Bull evidence: the file can construct or receive a queue, so every add/process in it must resolve.
     bullEvidence: false,
-    factoryBindings: new Set(),
     unsupportedBull: [],
     records: [],
   };
+  const constDeclarations = [];
 
   const visit = node => {
     if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
@@ -152,42 +159,36 @@ function prepareContext(file, filePaths, exportedConstants) {
         for (const element of clause.namedBindings.elements) {
           const imported = element.propertyName ? element.propertyName.text : element.name.text;
           const local = element.name.text;
-          if (imported === 'publishEvent' && /(?:^|\/)publisher$/.test(specifier)) context.publishBindings.add(local);
-          if (imported === 'createPublisher' && specifier === '@karmyq/shared') context.sharedPublisherBindings.add(local);
+          const routes = specifier === '@karmyq/shared' || /(?:^|\/)routes$/.test(specifier);
+          if (imported === 'publishEvent' && /(?:^|\/)publisher$/.test(specifier)) context.publishBindings.add(element);
+          if (imported === 'createPublisher' && specifier === '@karmyq/shared') context.sharedPublisherBindings.add(element);
           if (imported === 'startConsumerQueue' && specifier === '@karmyq/shared') {
             context.factoryBindings.add(local);
+            context.consumerFactoryBindings.add(element);
             context.bullEvidence = true;
           }
-          if ((imported === 'consumerQueueName' && (specifier === '@karmyq/shared' || /(?:^|\/)routes$/.test(specifier))) ||
-            (imported === 'startConsumerQueue' && specifier === '@karmyq/shared')) {
-            context.sharedConsumerBindings.add(local);
-          }
-          if (imported === 'eventsFor' && (specifier === '@karmyq/shared' || /(?:^|\/)routes$/.test(specifier))) {
-            context.eventsForBindings.add(local);
-          }
+          if (imported === 'consumerQueueName' && routes) context.queueNameBindings.add(element);
+          if (imported === 'eventsFor' && routes) context.eventsForBindings.add(element);
           if (/^[A-Z][A-Z0-9_]*$/.test(imported)) {
             const resolved = resolveModule(file.path, specifier, filePaths);
-            if (resolved) context.constants.set(local, { module: resolved, name: imported });
+            if (resolved) context.constants.set(element, { module: resolved, name: imported });
           }
         }
       }
     }
-    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name)) {
-      const name = node.name.text;
-      if (node.initializer) {
-        context.constantExpressions.set(name, node.initializer);
-        const initial = unwrap(node.initializer);
-        if (ts.isStringLiteral(initial) || ts.isNoSubstitutionTemplateLiteral(initial)) context.constants.set(name, initial.text);
-        if (ts.isArrayLiteralExpression(initial) && initial.elements.every(element => ts.isStringLiteral(unwrap(element)))) {
-          context.arrays.set(name, initial.elements.map(element => unwrap(element).text));
-        }
-        if (ts.isCallExpression(initial) && ts.isIdentifier(initial.expression) && context.sharedPublisherBindings.has(initial.expression.text)) {
-          context.publisherReceivers.add(name);
-        }
-        if ((ts.isArrowFunction(initial) || ts.isFunctionExpression(initial)) && name === 'register') context.registerBindings.add(name);
+    // Constant tables hold only `const` bindings, keyed by declaration: a `let` can be reassigned and a name can be
+    // shadowed, so a use resolves its own binding (bindingOf) before it may read a value here.
+    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer &&
+      (ts.getCombinedNodeFlags(node) & ts.NodeFlags.Const)) {
+      constDeclarations.push(node);
+      context.constantExpressions.set(node, node.initializer);
+      const initial = unwrap(node.initializer);
+      if (ts.isStringLiteral(initial) || ts.isNoSubstitutionTemplateLiteral(initial)) context.constants.set(node, initial.text);
+      if (ts.isArrayLiteralExpression(initial) && initial.elements.every(element => ts.isStringLiteral(unwrap(element)))) {
+        context.arrays.set(node, initial.elements.map(element => unwrap(element).text));
       }
     }
-    if (ts.isFunctionDeclaration(node) && node.name && node.name.text === 'register') context.registerBindings.add(node.name.text);
+    if (ts.isFunctionDeclaration(node) && node.name && node.name.text === 'register') context.registerBindings.add(node);
     // require('bull'), import('bull'), `import x = require('bull')` and re-exports bind Bull where it cannot be followed.
     const bullModule = expression => expression && ts.isStringLiteral(expression) && expression.text === 'bull';
     if ((ts.isCallExpression(node) && bullModule(node.arguments[0]) &&
@@ -201,11 +202,17 @@ function prepareContext(file, filePaths, exportedConstants) {
   };
   visit(source);
 
-  for (const [name, target] of Array.from(context.constants.entries())) {
-    if (typeof target !== 'string') {
-      const constants = exportedConstants.get(target.module);
-      if (constants && constants.has(target.name)) context.constants.set(name, constants.get(target.name));
-    }
+  // After the walk, so an import placed below its use still counts.
+  for (const node of constDeclarations) {
+    const initial = unwrap(node.initializer);
+    if (ts.isCallExpression(initial) && boundTo(context.sharedPublisherBindings, initial.expression)) context.publisherReceivers.add(node);
+    if ((ts.isArrowFunction(initial) || ts.isFunctionExpression(initial)) && node.name.text === 'register') context.registerBindings.add(node);
+  }
+  for (const [declaration, target] of Array.from(context.constants.entries())) {
+    if (typeof target === 'string') continue;
+    const constants = exportedConstants.get(target.module);
+    if (constants && constants.has(target.name)) context.constants.set(declaration, constants.get(target.name));
+    else context.constants.delete(declaration);
   }
   return context;
 }
@@ -215,26 +222,29 @@ function exportedStringConstants(files) {
   for (const file of files) {
     const source = parseSource(file);
     const constants = new Map();
-    const visit = node => {
-      if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer) {
-        const initial = unwrap(node.initializer);
-        if (ts.isStringLiteral(initial) || ts.isNoSubstitutionTemplateLiteral(initial)) constants.set(node.name.text, initial.text);
+    // Only module-level `const` strings: a nested declaration is not the module's binding and a `let` can be reassigned.
+    for (const statement of source.statements) {
+      if (!ts.isVariableStatement(statement) || !(statement.declarationList.flags & ts.NodeFlags.Const)) continue;
+      for (const node of statement.declarationList.declarations) {
+        const initial = ts.isIdentifier(node.name) && node.initializer && unwrap(node.initializer);
+        if (initial && (ts.isStringLiteral(initial) || ts.isNoSubstitutionTemplateLiteral(initial))) constants.set(node.name.text, initial.text);
       }
-      ts.forEachChild(node, visit);
-    };
-    visit(source);
+    }
     result.set(file.path, constants);
   }
   return result;
 }
 
-function staticString(expression, context, bindings = {}) {
+// `bindings` maps a declaration (a `.map` callback parameter) to the value it holds for one expansion.
+function staticString(expression, context, bindings = new Map()) {
   if (!expression) return null;
   const initial = unwrap(expression);
   if (ts.isStringLiteral(initial) || ts.isNoSubstitutionTemplateLiteral(initial)) return initial.text;
   if (ts.isIdentifier(initial)) {
-    if (hasOwn(bindings, initial.text)) return bindings[initial.text];
-    return context.constants.get(initial.text) || null;
+    const declaration = bindingOf(initial);
+    if (bindings.has(declaration)) return bindings.get(declaration);
+    const value = declaration && context.constants.get(declaration);
+    return typeof value === 'string' ? value : null;
   }
   if (ts.isTemplateExpression(initial)) {
     let text = initial.head.text;
@@ -245,7 +255,7 @@ function staticString(expression, context, bindings = {}) {
     }
     return text;
   }
-  if (ts.isCallExpression(initial) && ts.isIdentifier(initial.expression) && context.sharedConsumerBindings.has(initial.expression.text) && initial.expression.text !== 'startConsumerQueue') {
+  if (ts.isCallExpression(initial) && boundTo(context.queueNameBindings, initial.expression)) {
     const consumer = initial.arguments[0] && staticString(initial.arguments[0], context, bindings);
     return consumer ? `karmyq-events-${consumer}` : null;
   }
@@ -255,68 +265,72 @@ function staticString(expression, context, bindings = {}) {
 function isRoutedExpression(expression, context, seen = new Set()) {
   if (!expression) return false;
   const initial = unwrap(expression);
-  if (ts.isCallExpression(initial) && ts.isIdentifier(initial.expression) &&
-    initial.expression.text === 'consumerQueueName' && context.sharedConsumerBindings.has(initial.expression.text)) return true;
-  if (ts.isIdentifier(initial) && context.constantExpressions.has(initial.text) && !seen.has(initial.text)) {
-    seen.add(initial.text);
-    return isRoutedExpression(context.constantExpressions.get(initial.text), context, seen);
+  if (ts.isCallExpression(initial) && boundTo(context.queueNameBindings, initial.expression)) return true;
+  const declaration = ts.isIdentifier(initial) ? bindingOf(initial) : null;
+  if (declaration && context.constantExpressions.has(declaration) && !seen.has(declaration)) {
+    seen.add(declaration);
+    return isRoutedExpression(context.constantExpressions.get(declaration), context, seen);
   }
   return false;
 }
 
+// The consumer adapter's `for (const event of expected) queue.process(event, …)`, where `expected` is a const
+// `eventsFor(…)` result: each name is routed even though none is static.
 function isConsumerAdapterEvent(call, context) {
   if (context.file.path !== CONSUMER_ADAPTER || !call.arguments[0]) return false;
   const event = unwrap(call.arguments[0]);
-  if (!ts.isIdentifier(event)) return false;
-  let current = call.parent;
-  while (current && !ts.isFunctionLike(current)) {
-    if (ts.isForOfStatement(current) && ts.isVariableDeclarationList(current.initializer) &&
-      current.initializer.declarations.length === 1 && ts.isIdentifier(current.initializer.declarations[0].name) &&
-      current.initializer.declarations[0].name.text === event.text && ts.isIdentifier(current.expression)) {
-      const expression = context.constantExpressions.get(current.expression.text);
-      const initial = expression && unwrap(expression);
-      return Boolean(initial && ts.isCallExpression(initial) && ts.isIdentifier(initial.expression) &&
-        context.eventsForBindings.has(initial.expression.text));
-    }
-    current = current.parent;
-  }
-  return false;
+  const declaration = ts.isIdentifier(event) ? bindingOf(event) : null;
+  const list = declaration && ts.isVariableDeclaration(declaration) ? declaration.parent : null;
+  const loop = list && ts.isVariableDeclarationList(list) && (list.flags & ts.NodeFlags.Const) && list.declarations.length === 1
+    ? list.parent : null;
+  if (!loop || !ts.isForOfStatement(loop) || !ts.isIdentifier(loop.expression)) return false;
+  const expression = context.constantExpressions.get(bindingOf(loop.expression));
+  const initial = expression && unwrap(expression);
+  return Boolean(initial && ts.isCallExpression(initial) && boundTo(context.eventsForBindings, initial.expression));
 }
 
+// The publisher adapter's `queueFor(consumer).add(eventType, …)` inside `publishEvent(eventType, …)`, where the const
+// `consumer` is guarded by `hasOwn(EVENT_ROUTES, eventType)` and `eventType` is never rewritten.
 function isPublisherAdapterEvent(call, context) {
   if (context.file.path !== PUBLISHER_ADAPTER || !call.arguments[0]) return false;
   const event = unwrap(call.arguments[0]);
   const receiver = unwrap(call.expression.expression);
   if (!ts.isIdentifier(event) || !ts.isCallExpression(receiver) || !ts.isIdentifier(receiver.expression) ||
     receiver.expression.text !== 'queueFor' || !receiver.arguments[0] || !ts.isIdentifier(receiver.arguments[0])) return false;
-  const consumer = context.constantExpressions.get(receiver.arguments[0].text);
+  const parameter = bindingOf(event);
+  const fn = parameter && ts.isParameter(parameter) ? parameter.parent : null;
+  if (!fn || !ts.isFunctionDeclaration(fn) || !fn.name || fn.name.text !== 'publishEvent' || fn.parameters[0] !== parameter ||
+    enclosingFunction(call) !== fn || isWritten(fn, identifierFor(parameter))) return false;
+  const consumer = context.constantExpressions.get(bindingOf(receiver.arguments[0]));
   if (!consumer) return false;
   let guarded = false;
   const checkGuard = node => {
     if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === 'hasOwn' &&
-      node.arguments.length === 2 && ts.isIdentifier(node.arguments[0]) && node.arguments[0].text === 'EVENT_ROUTES' &&
-      ts.isIdentifier(node.arguments[1]) && node.arguments[1].text === event.text) guarded = true;
+      node.arguments.length === 2 && ts.isIdentifier(node.arguments[0]) && importedName(bindingOf(node.arguments[0])) === 'EVENT_ROUTES' &&
+      ts.isIdentifier(node.arguments[1]) && bindingOf(node.arguments[1]) === parameter) guarded = true;
     ts.forEachChild(node, checkGuard);
   };
   checkGuard(consumer);
-  if (!guarded) return false;
-  let current = call.parent;
-  while (current && !ts.isFunctionLike(current)) current = current.parent;
-  return Boolean(current && ts.isFunctionDeclaration(current) && current.name && current.name.text === 'publishEvent' &&
-    current.parameters.length > 0 && ts.isIdentifier(current.parameters[0].name) && current.parameters[0].name.text === event.text);
+  return guarded;
 }
 
+// A queue name built in a single-parameter `.map` over a const string array the file only ever maps:
+// `NAMES.map(name => new Queue(`prefix-${name}`))` expands to one name per element.
 function templateBindings(node, context) {
-  let current = node.parent;
-  while (current) {
-    if ((ts.isArrowFunction(current) || ts.isFunctionExpression(current)) && current.parameters.length === 1 &&
-      ts.isIdentifier(current.parameters[0].name) && current.parent && ts.isCallExpression(current.parent) &&
-      ts.isPropertyAccessExpression(current.parent.expression) && current.parent.expression.name.text === 'map' &&
-      ts.isIdentifier(current.parent.expression.expression)) {
-      const sourceName = current.parent.expression.expression.text;
-      if (context.arrays.has(sourceName)) return { parameter: current.parameters[0].name.text, values: context.arrays.get(sourceName) };
-    }
-    current = current.parent;
+  for (let current = node.parent; current; current = current.parent) {
+    if (!(ts.isArrowFunction(current) || ts.isFunctionExpression(current)) || !singleParamCallback(current)) continue;
+    const call = current.parent;
+    if (!call || !ts.isCallExpression(call) || call.arguments[0] !== current || !ts.isPropertyAccessExpression(call.expression) ||
+      call.expression.name.text !== 'map' || !ts.isIdentifier(call.expression.expression)) continue;
+    const array = bindingOf(call.expression.expression);
+    const parameter = current.parameters[0];
+    if (!context.arrays.has(array) || isWritten(current, identifierFor(parameter)) ||
+      !referencesTo(array, context.source).every(reference => {
+        const member = reference.parent;
+        return ts.isPropertyAccessExpression(member) && member.expression === reference && member.name.text === 'map' &&
+          ts.isCallExpression(member.parent) && member.parent.expression === member;
+      })) return null;
+    return { parameter, values: context.arrays.get(array) };
   }
   return null;
 }
@@ -329,29 +343,170 @@ function climb(node) {
   return current;
 }
 
-// The identifier an expression is bound to by `const x = e` or `x = e`, if any.
-function boundName(expression) {
-  const parent = expression.parent;
-  if (ts.isVariableDeclaration(parent) && parent.initializer === expression && ts.isIdentifier(parent.name)) return parent.name.text;
-  if (ts.isBinaryExpression(parent) && parent.operatorToken.kind === ts.SyntaxKind.EqualsToken && parent.right === expression &&
-    ts.isIdentifier(parent.left)) return parent.left.text;
-  return null;
+// Every identifier a binding name introduces, with the node that declares it (a pattern element declares its own).
+function boundNames(name, declaration, found) {
+  if (ts.isIdentifier(name)) found.push({ name: name.text, declaration });
+  else if (ts.isObjectBindingPattern(name) || ts.isArrayBindingPattern(name)) {
+    for (const element of name.elements) if (ts.isBindingElement(element)) boundNames(element.name, element, found);
+  }
 }
 
-// `array` marks a queue held inside a call result (e.g. `NAMES.map(n => new Queue(n))`), not bound directly.
-function assignedQueueVariable(node) {
-  const direct = boundName(climb(node));
-  if (direct) return { name: direct, array: false };
+// `var` declarations hoisted to a function or module scope; nested functions and classes keep their own.
+function hoistedVars(body, found) {
+  const visit = node => {
+    if (ts.isFunctionLike(node) || ts.isClassLike(node)) return;
+    if (ts.isVariableDeclarationList(node) && !(node.flags & ts.NodeFlags.BlockScoped)) {
+      for (const declaration of node.declarations) boundNames(declaration.name, declaration, found);
+    }
+    ts.forEachChild(node, visit);
+  };
+  ts.forEachChild(body, visit);
+}
+
+const scopeCache = new WeakMap();
+// The bindings a node introduces as a scope: block-scoped declarations, functions, classes and imports in a block or
+// module; parameters, a function expression's own name and hoisted `var`s in a function; loop and catch variables.
+function scopeDeclarations(scope) {
+  if (scopeCache.has(scope)) return scopeCache.get(scope);
+  const found = [];
+  const statements = ts.isSourceFile(scope) || ts.isBlock(scope) || ts.isModuleBlock(scope) ? scope.statements
+    : ts.isCaseBlock(scope) ? scope.clauses.flatMap(clause => clause.statements) : [];
+  for (const statement of statements) {
+    if (ts.isVariableStatement(statement) && (statement.declarationList.flags & ts.NodeFlags.BlockScoped)) {
+      for (const declaration of statement.declarationList.declarations) boundNames(declaration.name, declaration, found);
+    } else if (ts.isFunctionDeclaration(statement)) {
+      // An overload signature has no body and binds nothing at run time.
+      if (statement.name && statement.body) found.push({ name: statement.name.text, declaration: statement });
+    } else if ((ts.isClassDeclaration(statement) || ts.isEnumDeclaration(statement) ||
+      (ts.isModuleDeclaration(statement) && ts.isIdentifier(statement.name))) && statement.name) {
+      found.push({ name: statement.name.text, declaration: statement });
+    } else if (ts.isImportDeclaration(statement) && statement.importClause) {
+      const clause = statement.importClause;
+      if (clause.name) found.push({ name: clause.name.text, declaration: clause });
+      if (clause.namedBindings && ts.isNamespaceImport(clause.namedBindings)) {
+        found.push({ name: clause.namedBindings.name.text, declaration: clause.namedBindings });
+      }
+      if (clause.namedBindings && ts.isNamedImports(clause.namedBindings)) {
+        for (const element of clause.namedBindings.elements) found.push({ name: element.name.text, declaration: element });
+      }
+    } else if (ts.isImportEqualsDeclaration(statement)) found.push({ name: statement.name.text, declaration: statement });
+  }
+  if (ts.isSourceFile(scope)) hoistedVars(scope, found);
+  if (ts.isFunctionLike(scope)) {
+    for (const parameter of scope.parameters) boundNames(parameter.name, parameter, found);
+    if (ts.isFunctionExpression(scope) && scope.name) found.push({ name: scope.name.text, declaration: scope });
+    if (scope.body) hoistedVars(scope.body, found);
+  }
+  if (ts.isClassStaticBlockDeclaration(scope)) hoistedVars(scope.body, found);
+  if ((ts.isForStatement(scope) || ts.isForInStatement(scope) || ts.isForOfStatement(scope)) && scope.initializer &&
+    ts.isVariableDeclarationList(scope.initializer) && (scope.initializer.flags & ts.NodeFlags.BlockScoped)) {
+    for (const declaration of scope.initializer.declarations) boundNames(declaration.name, declaration, found);
+  }
+  if (ts.isCatchClause(scope) && scope.variableDeclaration) {
+    boundNames(scope.variableDeclaration.name, scope.variableDeclaration, found);
+  }
+  if (ts.isClassExpression(scope) && scope.name) found.push({ name: scope.name.text, declaration: scope });
+  scopeCache.set(scope, found);
+  return found;
+}
+
+const bindingCache = new WeakMap();
+// The declaration a reference binds to, resolved lexically from its innermost scope outwards. Null for a global, and for
+// a name declared twice in one scope: a name proves nothing about a value unless its binding is known.
+function bindingOf(identifier) {
+  if (bindingCache.has(identifier)) return bindingCache.get(identifier);
+  let binding = null;
+  for (let scope = identifier.parent; scope; scope = scope.parent) {
+    const found = scopeDeclarations(scope).filter(item => item.name === identifier.text);
+    if (found.length) {
+      binding = found.length === 1 ? found[0].declaration : null;
+      break;
+    }
+  }
+  bindingCache.set(identifier, binding);
+  return binding;
+}
+
+const boundTo = (declarations, node) => Boolean(node && ts.isIdentifier(node) && declarations.has(bindingOf(node)));
+// Selects every identifier that refers to the declaration (by name first, then by binding).
+const identifierFor = declaration => node => ts.isIdentifier(node) && ts.isIdentifier(declaration.name) &&
+  node.text === declaration.name.text && node !== declaration.name && bindingOf(node) === declaration;
+const importedName = declaration => declaration && ts.isImportSpecifier(declaration)
+  ? (declaration.propertyName || declaration.name).text : null;
+
+function enclosingFunction(node) {
   let current = node.parent;
-  while (current && !ts.isVariableDeclaration(current)) current = current.parent;
-  if (current && ts.isIdentifier(current.name) && current.initializer && ts.isCallExpression(unwrap(current.initializer))) {
-    return { name: current.name.text, array: true };
+  while (current && !ts.isFunctionLike(current)) current = current.parent;
+  return current;
+}
+
+// A `let`/`const`/`var` statement's own identifier binding: not a parameter, catch or loop variable, or pattern element.
+const plainVariable = declaration => Boolean(declaration && ts.isVariableDeclaration(declaration) &&
+  ts.isIdentifier(declaration.name) && ts.isVariableDeclarationList(declaration.parent) && ts.isVariableStatement(declaration.parent.parent));
+
+// The plain variable an expression's value is stored in and nowhere else: `const x = e`, or `x = e` as a statement.
+function heldBy(expression) {
+  const outer = climb(expression);
+  const parent = outer.parent;
+  if (ts.isVariableDeclaration(parent) && parent.initializer === outer) return plainVariable(parent) ? parent : null;
+  if (ts.isBinaryExpression(parent) && parent.operatorToken.kind === ts.SyntaxKind.EqualsToken && parent.right === outer &&
+    ts.isIdentifier(parent.left) && ts.isExpressionStatement(climb(parent).parent)) {
+    const declaration = bindingOf(parent.left);
+    return plainVariable(declaration) ? declaration : null;
   }
   return null;
 }
 
+// Where a `new Queue()` is held: a plain variable, or (array) the variable holding the array a `.map` callback returns
+// it into (`const queues = NAMES.map(name => new Queue(name))`). `value` is the expression that variable is assigned.
+function queueBinding(node) {
+  const expression = climb(node);
+  const direct = heldBy(expression);
+  if (direct) return { declaration: direct, array: false, value: expression };
+  const parent = expression.parent;
+  let fn = null;
+  if (ts.isArrowFunction(parent) && parent.body === expression) fn = parent;
+  else if (ts.isReturnStatement(parent)) fn = enclosingFunction(parent);
+  if (!fn || !(ts.isArrowFunction(fn) || ts.isFunctionExpression(fn))) return null;
+  const call = fn.parent;
+  if (!ts.isCallExpression(call) || call.arguments[0] !== fn || !ts.isPropertyAccessExpression(call.expression) ||
+    call.expression.name.text !== 'map') return null;
+  const array = heldBy(call);
+  return array ? { declaration: array, array: true, value: climb(call) } : null;
+}
+
+// Every identifier in the file that refers to the declaration.
+function referencesTo(declaration, source) {
+  const matches = identifierFor(declaration);
+  const found = [];
+  const visit = node => {
+    if (matches(node)) found.push(node);
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return found;
+}
+
+// Whether any node `matches` selects is written: assigned by any operator, destructured into, looped over or updated.
+function isWritten(root, matches) {
+  if (writesTo(root, matches).length) return true;
+  let written = false;
+  const visit = node => {
+    if (matches(node)) {
+      const target = climb(node);
+      const parent = target.parent;
+      if ((isAssignment(parent) && parent.left === target) ||
+        ((ts.isPrefixUnaryExpression(parent) || ts.isPostfixUnaryExpression(parent)) &&
+          (parent.operator === ts.SyntaxKind.PlusPlusToken || parent.operator === ts.SyntaxKind.MinusMinusToken))) written = true;
+    }
+    if (!written) ts.forEachChild(node, visit);
+  };
+  visit(root);
+  return written;
+}
+
 function collectQueues(context) {
-  const addRecord = (variable, name, node, dynamicRouted = false) => {
+  const addRecord = (declaration, name, node, dynamicRouted = false) => {
     const record = {
       name,
       service: serviceOf(context.file.path),
@@ -362,102 +517,97 @@ function collectQueues(context) {
       operations: [],
     };
     context.records.push(record);
-    if (variable) {
-      const existing = context.queueVars.get(variable) || [];
+    if (declaration) {
+      const existing = context.queueVars.get(declaration) || [];
       existing.push(record);
-      context.queueVars.set(variable, existing);
+      context.queueVars.set(declaration, existing);
     }
   };
 
   const visit = node => {
     if (ts.isNewExpression(node) && ts.isIdentifier(node.expression) && context.bullBindings.has(node.expression.text)) {
-      const assigned = assignedQueueVariable(node);
-      const variable = assigned && assigned.name;
-      if (assigned && assigned.array) context.arrayVars.add(variable);
+      const held = queueBinding(node);
+      const declaration = held && held.declaration;
+      if (held) context.queueValues.add(held.value);
+      if (held && held.array) context.arrayVars.add(declaration);
       const binding = templateBindings(node, context);
       if (binding) {
         for (const value of binding.values) {
-          addRecord(variable, staticString(node.arguments[0], context, { [binding.parameter]: value }), node);
+          addRecord(declaration, staticString(node.arguments[0], context, new Map([[binding.parameter, value]])), node);
         }
       } else {
-        addRecord(variable, staticString(node.arguments[0], context), node, isRoutedExpression(node.arguments[0], context));
+        addRecord(declaration, staticString(node.arguments[0], context), node, isRoutedExpression(node.arguments[0], context));
       }
     }
     ts.forEachChild(node, visit);
   };
   visit(context.source);
 
+  // A function declaration whose every `return <identifier>` (nested functions aside) returns the same binding.
   const returns = node => {
-    if ((ts.isFunctionDeclaration(node) || ts.isMethodDeclaration(node)) && node.name && ts.isIdentifier(node.name) && node.body) {
+    if (ts.isFunctionDeclaration(node) && node.body) {
       const returned = new Set();
       const find = child => {
-        if (ts.isReturnStatement(child) && child.expression && ts.isIdentifier(child.expression)) returned.add(child.expression.text);
+        if (ts.isFunctionLike(child) || ts.isClassLike(child)) return;
+        const value = ts.isReturnStatement(child) && child.expression ? stripValue(child.expression) : null;
+        if (value && ts.isIdentifier(value)) returned.add(bindingOf(value));
         ts.forEachChild(child, find);
       };
-      find(node.body);
-      if (returned.size === 1) context.functionReturns.set(node.name.text, Array.from(returned)[0]);
+      ts.forEachChild(node.body, find);
+      if (returned.size === 1 && !returned.has(null)) context.functionReturns.set(node, Array.from(returned)[0]);
     }
     ts.forEachChild(node, returns);
   };
   returns(context.source);
+
+  // Loop variables over known queues, and single-parameter `.map` callbacks over queue arrays, hold queues too.
+  const loops = node => {
+    if (ts.isForOfStatement(node)) {
+      const loop = forOfRecords(node, context);
+      if (loop) context.loopVars.set(loop.declaration, loop.records);
+    }
+    if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && node.expression.name.text === 'map' &&
+      ts.isIdentifier(node.expression.expression) && singleParamCallback(node.arguments[0])) {
+      const array = bindingOf(node.expression.expression);
+      if (context.arrayVars.has(array)) context.loopVars.set(node.arguments[0].parameters[0], context.queueVars.get(array));
+    }
+    ts.forEachChild(node, loops);
+  };
+  loops(context.source);
 }
 
 function queueRecordsForReceiver(expression, context) {
   const receiver = stripValue(expression);
-  if (ts.isIdentifier(receiver)) return context.queueVars.get(receiver.text) || [];
+  if (ts.isIdentifier(receiver)) {
+    const declaration = bindingOf(receiver);
+    return context.queueVars.get(declaration) || context.loopVars.get(declaration) || [];
+  }
   if (ts.isCallExpression(receiver) && ts.isIdentifier(receiver.expression)) {
-    const returned = context.functionReturns.get(receiver.expression.text);
+    const returned = context.functionReturns.get(bindingOf(receiver.expression));
     return returned ? context.queueVars.get(returned) || [] : [];
   }
   return [];
 }
 
-function receiverMapBinding(call, context) {
-  if (!ts.isPropertyAccessExpression(call.expression) || call.expression.name.text !== 'map') return null;
-  const receiver = call.expression.expression;
-  if (!ts.isIdentifier(receiver)) return null;
-  const records = context.queueVars.get(receiver.text);
-  const callback = call.arguments[0];
-  if (!records || !callback || (!ts.isArrowFunction(callback) && !ts.isFunctionExpression(callback)) || callback.parameters.length !== 1 ||
-    !ts.isIdentifier(callback.parameters[0].name)) return null;
-  return { parameter: callback.parameters[0].name.text, records };
-}
-
 // `for (const x of q)` or `for (const x of [q, ...queues])`: every element must be a known queue, else null.
 function forOfRecords(statement, context) {
   const list = statement.initializer;
-  if (!ts.isVariableDeclarationList(list) || list.declarations.length !== 1 || !ts.isIdentifier(list.declarations[0].name)) return null;
+  if (!ts.isVariableDeclarationList(list) || !(list.flags & ts.NodeFlags.Const) || list.declarations.length !== 1 ||
+    !ts.isIdentifier(list.declarations[0].name)) return null;
   const iterable = unwrap(statement.expression);
   const elements = ts.isArrayLiteralExpression(iterable) ? iterable.elements : [iterable];
   const records = [];
   for (const element of elements) {
     const item = ts.isSpreadElement(element) ? unwrap(element.expression) : unwrap(element);
-    const found = ts.isIdentifier(item) ? context.queueVars.get(item.text) || [] : [];
+    const found = ts.isIdentifier(item) ? context.queueVars.get(bindingOf(item)) || [] : [];
     if (!found.length) return null;
     records.push(...found);
   }
-  return { name: list.declarations[0].name.text, records };
+  return { declaration: list.declarations[0], records };
 }
 
 function recordsForOperation(call, context) {
-  const receiver = stripValue(call.expression.expression);
-  const direct = queueRecordsForReceiver(receiver, context);
-  if (direct.length) return direct;
-  let current = call.parent;
-  while (current) {
-    if (ts.isForOfStatement(current) && ts.isIdentifier(receiver)) {
-      const loop = forOfRecords(current, context);
-      if (loop && loop.name === receiver.text) return loop.records;
-    }
-    if ((ts.isArrowFunction(current) || ts.isFunctionExpression(current)) && current.parameters.length === 1 &&
-      ts.isIdentifier(current.parameters[0].name) && ts.isIdentifier(receiver) &&
-      current.parameters[0].name.text === receiver.text && current.parent && ts.isCallExpression(current.parent)) {
-      const binding = receiverMapBinding(current.parent, context);
-      if (binding) return binding.records;
-    }
-    current = current.parent;
-  }
-  return [];
+  return queueRecordsForReceiver(call.expression.expression, context);
 }
 
 function fanoutTargets(callback, eventName, context, processingRecord) {
@@ -504,10 +654,16 @@ const QUEUE_DATA_MEMBERS = new Set(['close', 'count', 'getJob', 'getJobCounts', 
 // Declarations that bind a name in a scope (member names are not bindings).
 const BINDING_DECLARATIONS = [ts.isVariableDeclaration, ts.isParameter, ts.isFunctionDeclaration, ts.isFunctionExpression,
   ts.isClassDeclaration, ts.isClassExpression, ts.isBindingElement, ts.isImportClause, ts.isNamespaceImport,
-  ts.isImportEqualsDeclaration, ts.isImportSpecifier, ts.isEnumDeclaration];
+  ts.isImportEqualsDeclaration, ts.isImportSpecifier, ts.isEnumDeclaration, ts.isModuleDeclaration];
 const VALUE_ASSIGNMENTS = new Set([ts.SyntaxKind.EqualsToken, ts.SyntaxKind.QuestionQuestionEqualsToken,
   ts.SyntaxKind.BarBarEqualsToken, ts.SyntaxKind.AmpersandAmpersandEqualsToken]);
-const REFLECTIVE_OBJECT_WRITES = new Set(['assign', 'defineProperties', 'defineProperty', 'setPrototypeOf']);
+// Built-in constructors whose instances are never Bull queues, provided the file leaves the global binding alone.
+const BUILTIN_CONSTRUCTORS = new Set(['Array', 'Date', 'Error', 'Map', 'RegExp', 'Set', 'URL', 'URLSearchParams', 'WeakMap',
+  'WeakSet']);
+// Unbound names that reach the global object or run code this scanner cannot read.
+const GLOBAL_HANDLES = new Set(['Function', 'Reflect', 'eval', 'global', 'globalThis', 'self', 'window']);
+// Names that swap an object's prototype, so a provable value could inherit a queue's methods.
+const PROTOTYPE_WRITERS = new Set(['__proto__', 'setPrototypeOf']);
 
 const hasModifier = (node, kind) => Boolean(ts.canHaveModifiers(node) &&
   (ts.getModifiers(node) || []).some(modifier => modifier.kind === kind));
@@ -527,10 +683,11 @@ function declarationsOf(name, source) {
   return found;
 }
 
-// The values written to every node `matches` selects: the assigned expression, or null for a destructuring or loop
-// write whose value cannot be followed. Compound arithmetic assignments write numbers or strings and are skipped.
+// Every write to a node `matches` selects, as { target, value }: value is the assigned expression, or null for a
+// destructuring or loop write whose value cannot be followed. Compound arithmetic assignments write numbers or strings
+// and are skipped.
 function writesTo(source, matches) {
-  const values = [];
+  const writes = [];
   const visit = node => {
     if (matches(node)) {
       const target = climb(node);
@@ -541,14 +698,16 @@ function writesTo(source, matches) {
         (ts.isShorthandPropertyAssignment(current.parent) && current.parent.name === current)) current = current.parent;
       const parent = current.parent;
       if (isAssignment(parent) && parent.left === current) {
-        if (current !== target) values.push(null);
-        else if (VALUE_ASSIGNMENTS.has(parent.operatorToken.kind)) values.push(parent.right);
-      } else if ((ts.isForOfStatement(parent) || ts.isForInStatement(parent)) && parent.initializer === current) values.push(null);
+        if (current !== target) writes.push({ target: node, value: null });
+        else if (VALUE_ASSIGNMENTS.has(parent.operatorToken.kind)) writes.push({ target: node, value: parent.right });
+      } else if ((ts.isForOfStatement(parent) || ts.isForInStatement(parent)) && parent.initializer === current) {
+        writes.push({ target: node, value: null });
+      }
     }
     ts.forEachChild(node, visit);
   };
   visit(source);
-  return values;
+  return writes;
 }
 
 // A computed key's string value, or null when it is not a resolved string (an unresolved import stays dynamic).
@@ -557,101 +716,96 @@ function literalKey(expression, context) {
   return typeof key === 'string' ? key : null;
 }
 
-function hasReflectiveWrite(source) {
-  let found = false;
-  const visit = node => {
-    if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && ts.isIdentifier(node.expression.expression) &&
-      (node.expression.expression.text === 'Reflect' ||
-        (node.expression.expression.text === 'Object' && REFLECTIVE_OBJECT_WRITES.has(node.expression.name.text)))) found = true;
-    if (!found) ts.forEachChild(node, visit);
-  };
-  visit(source);
-  return found;
+// A file whose values the proofs below cannot trust: it can reach the global object or run unread code (`eval`,
+// `Function`, `globalThis`, `Reflect`, …), rebinds names at run time (`with`), or can swap a prototype.
+function opaqueFile(context) {
+  if (context.opaque === undefined) {
+    let opaque = false;
+    const visit = node => {
+      if (ts.isWithStatement(node) ||
+        (ts.isIdentifier(node) && GLOBAL_HANDLES.has(node.text) && isReference(node) && !bindingOf(node)) ||
+        ((ts.isIdentifier(node) || ts.isStringLiteralLike(node)) && PROTOTYPE_WRITERS.has(node.text))) opaque = true;
+      if (!opaque) ts.forEachChild(node, visit);
+    };
+    visit(context.source);
+    context.opaque = opaque;
+  }
+  return context.opaque;
 }
 
-// True when a value can be shown never to be a Bull queue: a literal, a non-Bull `new X()`, or a variable or class field
-// whose every declaration and write is itself provable. A queue can only enter such a place through a position
-// collectEscapes already reports. `seen` makes the proof a greatest fixpoint over mutually assigned names.
+// `X` in `new X()` is a built-in the file neither declares nor overwrites (`X = …`, `….X = …`).
+function builtinConstructor(callee, context) {
+  return ts.isIdentifier(callee) && BUILTIN_CONSTRUCTORS.has(callee.text) && !opaqueFile(context) &&
+    !declarationsOf(callee.text, context.source).length &&
+    !writesTo(context.source, node => (ts.isIdentifier(node) && node.text === callee.text) ||
+      (ts.isPropertyAccessExpression(node) && node.name.text === callee.text)).length;
+}
+
+// True when a value can be shown never to be a Bull queue: a literal, a built-in construction, or a plain variable or
+// ES private field whose every write is itself provable. A queue can only enter such a place through a position
+// collectEscapes already reports. `seen` makes the proof a greatest fixpoint over mutually assigned bindings.
+// Nothing else proves identity: any other constructor can return an arbitrary object, `call`/`apply` rebind `this`,
+// and any object can stand in for a public field.
 function provablyNotQueue(expression, context, seen = new Set()) {
   const value = stripValue(expression);
   if (ts.isArrayLiteralExpression(value) || ts.isObjectLiteralExpression(value) || ts.isStringLiteralLike(value) ||
     ts.isTemplateExpression(value) || ts.isNumericLiteral(value) || ts.isRegularExpressionLiteral(value)) return true;
-  if (ts.isNewExpression(value)) return ts.isIdentifier(value.expression) && !context.bullBindings.has(value.expression.text);
-  if (ts.isIdentifier(value)) return provableVariable(value.text, context, seen);
-  if (value.kind === ts.SyntaxKind.ThisKeyword) return Boolean(instanceClassOf(value));
-  if (ts.isPropertyAccessExpression(value) && value.expression.kind === ts.SyntaxKind.ThisKeyword) {
-    return provableField(value, context, seen);
-  }
+  if (ts.isNewExpression(value)) return builtinConstructor(value.expression, context);
+  if (ts.isIdentifier(value)) return provableVariable(value, context, seen);
+  if (ts.isPropertyAccessExpression(value) && ts.isPrivateIdentifier(value.name)) return provablePrivateField(value, context, seen);
   return false;
 }
 
-// The class whose instance `this` is at `node`: an instance member of a class without `extends`, reached through arrow
-// functions only (`this` changes meaning at any other function boundary). A subclass of Bull is already an escape.
-function instanceClassOf(node) {
-  let member = node.parent;
-  while (member && !(member.parent && ts.isClassLike(member.parent) && ts.isClassElement(member))) {
-    if ((ts.isFunctionLike(member) && !ts.isArrowFunction(member)) || ts.isSourceFile(member)) return null;
-    member = member.parent;
-  }
-  if (!member || ts.isClassStaticBlockDeclaration(member) || hasModifier(member, ts.SyntaxKind.StaticKeyword)) return null;
-  const owner = member.parent;
-  return (owner.heritageClauses || []).some(clause => clause.token === ts.SyntaxKind.ExtendsKeyword) ? null : owner;
+// The reference binds to one plain variable whose initializer (if any) and every value written to it are provable.
+function provableVariable(identifier, context, seen) {
+  const declaration = bindingOf(identifier);
+  if (!plainVariable(declaration) || opaqueFile(context)) return false;
+  if (seen.has(declaration)) return true;
+  seen.add(declaration);
+  return (!declaration.initializer || provablyNotQueue(declaration.initializer, context, seen)) &&
+    writesTo(context.source, identifierFor(declaration)).every(({ value }) => value !== null && provablyNotQueue(value, context, seen));
 }
 
-// Every binding of the name is a plain `let`/`const`/`var` with a provable initializer (or none), and every write is provable.
-function provableVariable(name, context, seen) {
-  const key = `variable:${name}`;
-  if (seen.has(key)) return true;
-  seen.add(key);
-  const declarations = declarationsOf(name, context.source);
-  return declarations.length > 0 && declarations.every(node => ts.isVariableDeclaration(node) && (node.initializer
-    ? provablyNotQueue(node.initializer, context, seen)
-    : ts.isVariableDeclarationList(node.parent) && ts.isVariableStatement(node.parent.parent))) &&
-    writesTo(context.source, node => ts.isIdentifier(node) && node.text === name)
-      .every(written => written !== null && provablyNotQueue(written, context, seen));
-}
-
-// `this.x` on an instance of a class (instanceClassOf) where every member named x is a field with a provable initializer
-// (or none) and every write anywhere in the file to a member named x is provable.
-function provableField(access, context, seen) {
+// `R.#x`: the brand check pins the value to field #x of the innermost enclosing class that declares it, whatever R is,
+// and no computed key, reflection or code outside that class can reach it. The member must be one undecorated field
+// (not an accessor or method) whose initializer (if any) and every `.#x = v` write in the file are provable.
+function provablePrivateField(access, context, seen) {
   const name = access.name.text;
-  const owner = instanceClassOf(access.expression);
-  if (!owner) return false;
-  const key = `field:${owner.pos}:${name}`;
-  if (seen.has(key)) return true;
-  seen.add(key);
-  if (owner.members.some(element => element.name && ts.isComputedPropertyName(element.name))) return false;
-  const parameterProperty = owner.members.some(element => ts.isConstructorDeclaration(element) &&
-    element.parameters.some(parameter => ts.isIdentifier(parameter.name) && parameter.name.text === name &&
-      (ts.getModifiers(parameter) || []).length > 0));
-  const named = owner.members.filter(element => element.name && element.name.text === name);
-  if (parameterProperty || !named.length || !named.every(element => ts.isPropertyDeclaration(element) &&
-    !hasModifier(element, ts.SyntaxKind.StaticKeyword) &&
-    (!element.initializer || provablyNotQueue(element.initializer, context, seen)))) return false;
-  if (hasReflectiveWrite(context.source)) return false;
-  const writes = writesTo(context.source, node => (ts.isPropertyAccessExpression(node) && node.name.text === name) ||
-    (ts.isElementAccessExpression(node) && !ts.isNumericLiteral(stripValue(node.argumentExpression)) &&
-      [name, null].includes(literalKey(node.argumentExpression, context))));
-  return writes.every(written => written !== null && provablyNotQueue(written, context, seen));
+  const named = owner => owner.members.filter(member => member.name && ts.isPrivateIdentifier(member.name) && member.name.text === name);
+  let owner = access.parent;
+  while (owner && !(ts.isClassLike(owner) && named(owner).length)) owner = owner.parent;
+  if (!owner || opaqueFile(context)) return false;
+  const members = named(owner);
+  const field = members.length === 1 && ts.isPropertyDeclaration(members[0]) && !(ts.getDecorators(members[0]) || []).length
+    ? members[0] : null;
+  if (!field) return false;
+  if (seen.has(field)) return true;
+  seen.add(field);
+  return (!field.initializer || provablyNotQueue(field.initializer, context, seen)) &&
+    writesTo(context.source, node => ts.isPropertyAccessExpression(node) && ts.isPrivateIdentifier(node.name) && node.name.text === name)
+      .every(({ value }) => value !== null && provablyNotQueue(value, context, seen));
 }
+
 const singleParamCallback = fn => Boolean(fn && (ts.isArrowFunction(fn) || ts.isFunctionExpression(fn)) &&
   fn.parameters.length === 1 && ts.isIdentifier(fn.parameters[0].name));
 
 // Closed world for Bull values (N1): a queue may only be constructed, bound, returned, tested, iterated or used as
 // the receiver of a reviewed member, where every operation stays visible to this scanner. Any other position is an
 // `escape` site, so an alias, argument, export, container or unextracted member can never hide an operation from S133.
-// In a file that can hold a queue, every access that can reach an operation (`.add`, `['add']`, `{ add }`, an invoked
-// dynamic key) must resolve to a known queue or a receiver provably not a queue.
+// Queue variables are bindings, not names: a shadowing parameter is not the queue, and a write that is not a queue
+// construction or cache read is itself an escape. In a file that can hold a queue, every access that can reach an
+// operation (`.add`, `['add']`, `{ add }`, an invoked dynamic key) must resolve to a known queue or a receiver
+// provably not a queue.
 function collectEscapes(context) {
-  const { source, queueVars, arrayVars, functionReturns, bullBindings, factoryBindings } = context;
+  const { source, queueVars, arrayVars, loopVars, queueValues, functionReturns, bullBindings, factoryBindings } = context;
   const exported = new Set();
   for (const statement of source.statements) {
     if (!isExported(statement)) continue;
-    if (ts.isVariableStatement(statement)) {
-      for (const declaration of statement.declarationList.declarations) if (ts.isIdentifier(declaration.name)) exported.add(declaration.name.text);
-    } else if (statement.name && ts.isIdentifier(statement.name)) exported.add(statement.name.text);
+    if (ts.isVariableStatement(statement)) for (const declaration of statement.declarationList.declarations) exported.add(declaration);
+    else exported.add(statement);
   }
-  const getters = new Set(Array.from(functionReturns).filter(([, returned]) => queueVars.has(returned)).map(([name]) => name));
+  const getters = new Set(Array.from(functionReturns).filter(([, returned]) => queueVars.has(returned)).map(([fn]) => fn));
+  const tracked = new Set([...queueVars.keys(), ...loopVars.keys(), ...getters].map(declaration => declaration.name.text));
   const sites = context.unsupportedBull.slice();
   const memberOf = expression => ts.isPropertyAccessExpression(expression.parent) && expression.parent.expression === expression
     ? expression.parent : null;
@@ -680,44 +834,40 @@ function collectEscapes(context) {
     return ts.isForOfStatement(current.parent) && current.parent.expression === current && Boolean(forOfRecords(current.parent, context));
   };
   const returnsFromGetter = expression => {
-    let fn = expression.parent;
-    while (fn && !ts.isFunctionLike(fn)) fn = fn.parent;
-    return Boolean(fn && ts.isFunctionDeclaration(fn) && fn.name && getters.has(fn.name.text) &&
+    const fn = enclosingFunction(expression);
+    return Boolean(fn && getters.has(fn) &&
       (!isExported(fn) || (context.file.path === CONSUMER_ADAPTER && fn.name.text === 'startConsumerQueue')));
   };
-  // A Map that only caches queues: its one binding is a non-exported `const m = new Map()` over the global Map, and every
-  // use is `m.set(k, queue)` or `queue = m.get(k)`. A lookalike with its own `set` (an object, an import) is not a cache.
-  const cacheOnly = name => {
-    const declarations = declarationsOf(name, source);
-    const declaration = declarations.length === 1 ? declarations[0] : null;
-    const value = declaration && ts.isVariableDeclaration(declaration) && declaration.initializer && stripValue(declaration.initializer);
-    if (exported.has(name) || !value || !(ts.getCombinedNodeFlags(declaration) & ts.NodeFlags.Const) ||
-      !ts.isNewExpression(value) || !ts.isIdentifier(value.expression) || value.expression.text !== 'Map' ||
-      declarationsOf('Map', source).length) return false;
-    let safe = true;
-    const visit = node => {
-      if (ts.isIdentifier(node) && node.text === name && isReference(node)) {
-        const member = memberOf(node);
-        const call = member && member.parent;
-        const writes = member && member.name.text === 'set' && ts.isCallExpression(call) && call.arguments[1] &&
-          ts.isIdentifier(unwrap(call.arguments[1])) && queueVars.has(unwrap(call.arguments[1]).text);
-        const reads = member && member.name.text === 'get' && ts.isCallExpression(call) && queueVars.has(boundName(climb(call)));
-        if (!writes && !reads) safe = false;
-      }
-      ts.forEachChild(node, visit);
-    };
-    visit(source);
-    return safe;
+  // A Map that only caches queues: a non-exported `const m = new Map()` over the built-in Map, used only as a discarded
+  // `m.set(k, queue)` or as `m.get(k)` held by a queue variable. A lookalike with its own `set` is not a cache.
+  const caches = new Map();
+  const cacheOnly = declaration => {
+    if (!caches.has(declaration)) {
+      const value = plainVariable(declaration) && declaration.initializer && stripValue(declaration.initializer);
+      const queueBound = node => queueVars.has(node) && !arrayVars.has(node);
+      caches.set(declaration, Boolean(value && !exported.has(declaration) && (declaration.parent.flags & ts.NodeFlags.Const) &&
+        ts.isNewExpression(value) && ts.isIdentifier(value.expression) && value.expression.text === 'Map' &&
+        builtinConstructor(value.expression, context) &&
+        referencesTo(declaration, source).every(reference => {
+          const member = memberOf(reference);
+          const call = member && ts.isCallExpression(member.parent) && member.parent.expression === member ? member.parent : null;
+          if (!call) return false;
+          if (member.name.text === 'get') return queueBound(heldBy(call));
+          const stored = member.name.text === 'set' && call.arguments[1] && stripValue(call.arguments[1]);
+          return Boolean(stored && ts.isIdentifier(stored) && queueBound(bindingOf(stored)) && discarded(call));
+        })));
+    }
+    return caches.get(declaration);
   };
-  const cacheWrite = expression => {
-    const call = expression.parent;
-    return ts.isCallExpression(call) && call.arguments[1] === expression && ts.isPropertyAccessExpression(call.expression) &&
-      call.expression.name.text === 'set' && ts.isIdentifier(call.expression.expression) && cacheOnly(call.expression.expression.text);
-  };
-  const queueUse = (expression, name) => {
+  const cacheMember = (call, name) => ts.isCallExpression(call) && ts.isPropertyAccessExpression(call.expression) &&
+    call.expression.name.text === name && ts.isIdentifier(call.expression.expression) && cacheOnly(bindingOf(call.expression.expression));
+  const cacheRead = value => cacheMember(stripValue(value), 'get');
+  const cacheWrite = expression => expression.parent.arguments && expression.parent.arguments[1] === expression &&
+    cacheMember(expression.parent, 'set');
+  const queueUse = (expression, declaration) => {
     const member = memberOf(expression);
     if (member) {
-      if (!arrayVars.has(name)) return memberAllowed(member);
+      if (!arrayVars.has(declaration)) return memberAllowed(member);
       return member.name.text === 'map' && ts.isCallExpression(member.parent) && member.parent.expression === member &&
         singleParamCallback(member.parent.arguments[0]);
     }
@@ -726,48 +876,38 @@ function collectEscapes(context) {
     return cacheWrite(expression);
   };
   const constructionUse = node => {
-    const expression = climb(node);
-    const name = boundName(expression);
-    if (name) return !exported.has(name);
-    if (ts.isExpressionStatement(expression.parent)) return true;
-    let fn = null;
-    if (ts.isArrowFunction(expression.parent) && expression.parent.body === expression) fn = expression.parent;
-    else if (ts.isReturnStatement(expression.parent)) {
-      fn = expression.parent;
-      while (fn && !ts.isFunctionLike(fn)) fn = fn.parent;
-    }
-    if (!fn || !(ts.isArrowFunction(fn) || ts.isFunctionExpression(fn))) return false;
-    const call = fn.parent;
-    if (!ts.isCallExpression(call) || call.arguments[0] !== fn || !ts.isPropertyAccessExpression(call.expression) ||
-      call.expression.name.text !== 'map') return false;
-    const arrayName = boundName(climb(call));
-    return Boolean(arrayName && !exported.has(arrayName));
+    const held = queueBinding(node);
+    if (held) return !exported.has(held.declaration);
+    return ts.isExpressionStatement(climb(node).parent);
   };
-
-  // Loop variables and `.map` callback parameters bound to queues are tracked within their own bodies.
-  const scoped = [];
-  const findScopes = node => {
-    if (ts.isForOfStatement(node)) {
-      const loop = forOfRecords(node, context);
-      if (loop) scoped.push({ name: loop.name, scope: node.statement });
-    }
-    if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && node.expression.name.text === 'map' &&
-      ts.isIdentifier(node.expression.expression) && arrayVars.has(node.expression.expression.text) &&
-      singleParamCallback(node.arguments[0])) {
-      scoped.push({ name: node.arguments[0].parameters[0].name.text, scope: node.arguments[0].body });
-    }
-    ts.forEachChild(node, findScopes);
+  // A queue variable holds only what it was bound to: a construction (or the array built from them), a cache read, or
+  // nothing (`null`, `undefined`). Any other write (`q = job.queue`, a destructuring or loop write) would make its
+  // operations another value's.
+  const nothing = value => {
+    const stripped = stripValue(value);
+    return stripped.kind === ts.SyntaxKind.NullKeyword ||
+      (ts.isIdentifier(stripped) && stripped.text === 'undefined' && !declarationsOf('undefined', source).length);
   };
-  findScopes(source);
-  const within = (node, scope) => {
-    for (let current = node; current; current = current.parent) if (current === scope) return true;
-    return false;
-  };
-  // A receiver the identifier rules below already police: a known queue, loop/map variable or getter call.
+  for (const declaration of queueVars.keys()) {
+    const writes = writesTo(source, identifierFor(declaration));
+    if (declaration.initializer) writes.push({ target: declaration.initializer, value: declaration.initializer });
+    for (const { target, value } of writes) {
+      if (!value || !(queueValues.has(value) || nothing(value) || (!arrayVars.has(declaration) && cacheRead(value)))) sites.push(target);
+    }
+  }
+  // A `.map` callback parameter over a queue array holds one element; rewriting it would retarget its operations.
+  // (A `for (const …)` loop variable cannot be rewritten.)
+  for (const declaration of loopVars.keys()) {
+    if (ts.isParameter(declaration)) for (const { target } of writesTo(source, identifierFor(declaration))) sites.push(target);
+  }
+  // A receiver the identifier rules below already police: a known queue, loop or map variable, or getter call.
   const knownQueue = receiver => {
     const value = stripValue(receiver);
-    if (ts.isIdentifier(value)) return queueVars.has(value.text) || scoped.some(item => item.name === value.text && within(value, item.scope));
-    return ts.isCallExpression(value) && ts.isIdentifier(value.expression) && getters.has(value.expression.text);
+    if (ts.isIdentifier(value)) {
+      const declaration = bindingOf(value);
+      return queueVars.has(declaration) || loopVars.has(declaration);
+    }
+    return ts.isCallExpression(value) && ts.isIdentifier(value.expression) && getters.has(bindingOf(value.expression));
   };
   const invoked = node => {
     const use = climb(node);
@@ -810,22 +950,23 @@ function collectEscapes(context) {
       if (access && !operationSafe(node, access.receiver)) sites.push(node);
     }
     if (ts.isIdentifier(node) && isReference(node)) {
-      const name = node.text;
       const expression = climb(node);
-      const loopBound = scoped.some(item => item.name === name && within(node, item.scope));
       let allowed = true;
-      if (bullBindings.has(name)) {
+      if (bullBindings.has(node.text)) {
         allowed = ts.isNewExpression(node.parent) && node.parent.expression === node;
-      } else if (factoryBindings.has(name)) {
+      } else if (factoryBindings.has(node.text)) {
         const call = calledAs(expression);
         allowed = Boolean(call && ts.isExpressionStatement(call.parent));
-      } else if (getters.has(name)) {
-        const call = calledAs(expression);
-        allowed = Boolean(call && ((memberOf(call) && memberAllowed(memberOf(call))) || ts.isExpressionStatement(call.parent)));
-      } else if (loopBound) {
-        allowed = Boolean(memberOf(expression) && memberAllowed(memberOf(expression))) || truthiness(expression);
-      } else if (queueVars.has(name)) {
-        allowed = queueUse(expression, name);
+      } else if (tracked.has(node.text)) {
+        const declaration = bindingOf(node);
+        if (getters.has(declaration)) {
+          const call = calledAs(expression);
+          allowed = Boolean(call && ((memberOf(call) && memberAllowed(memberOf(call))) || ts.isExpressionStatement(call.parent)));
+        } else if (loopVars.has(declaration)) {
+          allowed = Boolean(memberOf(expression) && memberAllowed(memberOf(expression))) || truthiness(expression);
+        } else if (queueVars.has(declaration)) {
+          allowed = queueUse(expression, declaration);
+        }
       }
       if (!allowed) sites.push(node);
     }
@@ -876,22 +1017,22 @@ function scanEvents(files, policy = {}) {
         const call = node;
         const callee = call.expression;
         const at = evidence(context.source, call);
-        if (ts.isIdentifier(callee) && context.publishBindings.has(callee.text)) {
+        if (boundTo(context.publishBindings, callee)) {
           const name = call.arguments[0] && staticString(call.arguments[0], context);
           if (name) published.push({ service, path: filePath, name, via: 'router', transport: null, evidence: at });
           else dynamic.push(filePath);
         }
         if (ts.isPropertyAccessExpression(callee) && callee.name.text === 'publishEvent' &&
-          ts.isIdentifier(callee.expression) && context.publisherReceivers.has(callee.expression.text)) {
+          boundTo(context.publisherReceivers, callee.expression)) {
           const name = call.arguments[0] && staticString(call.arguments[0], context);
           if (name) published.push({ service, path: filePath, name, via: 'router', transport: null, evidence: at });
           else dynamic.push(filePath);
         }
-        if (ts.isIdentifier(callee) && context.sharedConsumerBindings.has(callee.text)) {
+        if (boundTo(context.queueNameBindings, callee) || boundTo(context.consumerFactoryBindings, callee)) {
           const consumer = call.arguments[0] && staticString(call.arguments[0], context);
           if (consumer && `${consumer}-service` !== service) foreignConsumerQueues.push({ consumer, path: filePath, evidence: at });
         }
-        if (ts.isIdentifier(callee) && context.registerBindings.has(callee.text)) {
+        if (boundTo(context.registerBindings, callee)) {
           const name = call.arguments[0] && staticString(call.arguments[0], context);
           if (name) {
             (registered[service] ??= []).push(name);

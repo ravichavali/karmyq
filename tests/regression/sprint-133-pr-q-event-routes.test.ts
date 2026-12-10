@@ -285,29 +285,52 @@ describe('Sprint 133 PR Q: event routing gate (ADR-101)', () => {
         "import Queue from 'bull';",
         "new Set<string>().add('value');",
         'class Tracker {',
-        '  private cache = new Set<string>();',
-        '  note(name: string) { this.cache.add(name); }',
+        '  #cache = new Set<string>();',
+        '  note(name: string) { this.#cache.add(name); }',
+        '  copy(other: Tracker, name: string) { other.#cache.add(name); }',
         '}',
-        "class Bag { items: string[] = []; add(x: string) { this.items.push(x); } fill() { this.add('a'); } }",
       ].join('\n');
       expect(violations(withFile({ path: 'services/notification-service/src/set-probe.ts', text: direct }), registry)
         .filter(v => v.includes('set-probe.ts'))).toEqual([]);
-      const rewritten = [
+      // Lexical class membership does not fix the receiver (`call`, prototype extraction), so a public field or own
+      // method on `this` is never certified; an ES private field is, because its brand check pins the value.
+      const uncertified = [
         "import Queue from 'bull';",
         'class Tracker {',
-        '  private cache: any = new Set<string>();',
-        '  hold(job: any) { this.cache = job.queue; }',
-        "  note() { this.cache.add('not_a_real_event'); }",
+        '  #cache: any = new Set<string>();',
+        '  hold(job: any) { this.#cache = job.queue; }',
+        "  note() { this.#cache.add('not_a_real_event'); }",
         '}',
         'let pending: any = new Set<string>();',
         'export function swap(job: any) { pending = job.queue; }',
         "pending.add('not_a_real_event');",
+        "class Bag { items: string[] = []; add(x: string) { this.items.push(x); } fill() { this.add('a'); } }",
+        "class Plain { cache = new Set<string>(); note() { this.cache.add('a'); } }",
       ].join('\n');
-      expect(violations(withFile({ path: 'services/notification-service/src/set-probe.ts', text: rewritten }), registry)
-        .filter(v => v.includes('set-probe.ts'))).toEqual([
-        'UNCLASSIFIED_QUEUE_SITE escape in services/notification-service/src/set-probe.ts:5',
-        'UNCLASSIFIED_QUEUE_SITE escape in services/notification-service/src/set-probe.ts:9',
-      ]);
+      expect(violations(withFile({ path: 'services/notification-service/src/set-probe.ts', text: uncertified }), registry)
+        .filter(v => v.includes('set-probe.ts'))).toEqual([5, 9, 10, 11]
+        .map(line => `UNCLASSIFIED_QUEUE_SITE escape in services/notification-service/src/set-probe.ts:${line}`));
+    });
+    it('resolves names only from a sole const binding and certifies no receiver by constructor spelling or lexical this', () => {
+      const queue = "import Queue from 'bull';\nconst q = new Queue('karmyq-completion-notification', REDIS);\n";
+      const at = (operation: string, line: number) =>
+        `UNCLASSIFIED_QUEUE_SITE ${operation} in services/notification-service/src/r4-probe.ts:${line}`;
+      const cases: Array<[string, string, string]> = [
+        ['reassigned key', `${queue}let method = 'count';\nmethod = 'add';\nq.process('match_completed',\n  job => job.queue[method]('not_a_real_event', {}));`, at('escape', 6)],
+        ['shadowed key', `${queue}const method = 'count';\nfunction send(target: any, method: string) { target[method]('not_a_real_event', {}); }\nq.process('match_completed', job => send(job.queue, 'add'));`, at('escape', 4)],
+        ['reassigned event name', `${queue}let eventName = 'match_completed';\neventName = 'not_a_real_event';\nq.process(eventName, handler);`, at('process', 5)],
+        ['constructor returning the queue', `${queue}q.process('match_completed', job => {\n  class QueueView {\n    constructor() { return job.queue; }\n  }\n  const hidden: any = new QueueView();\n  hidden.add('not_a_real_event', {});\n});`, at('escape', 8)],
+        ['rebound method', `${queue}class Sender {\n  send(this: any) { this.add('not_a_real_event', {}); }\n}\nq.process('match_completed',\n  job => Sender.prototype.send.call(job.queue));`, at('escape', 4)],
+        ['rebound public field', `${queue}class Tracker { cache: any = new Set(); note() { this.cache.add('not_a_real_event', {}); } }\nq.process('match_completed', job => Tracker.prototype.note.call({ cache: job.queue }));`, at('escape', 3)],
+        ['parameter shadowing the queue', `${queue}function send(q: any) { q.add('not_a_real_event', {}); }`, at('escape', 3)],
+        ['queue variable rewritten', "import Queue from 'bull';\nlet q: any = new Queue('karmyq-completion-notification', REDIS);\nq.process('match_completed', job => { q = job.queue; });", at('escape', 3)],
+        ['prototype swapped', `${queue}q.process('match_completed', job => {\n  const s: any = new Set();\n  Object.setPrototypeOf(s, job.queue);\n  s.add('not_a_real_event', {});\n});`, at('escape', 6)],
+        ['built-in rebound globally', `${queue}q.process('match_completed', job => {\n  (globalThis as any).Set = function () { return job.queue; };\n  const s: any = new Set();\n  s.add('not_a_real_event', {});\n});`, at('escape', 6)],
+      ];
+      for (const [label, text, expected] of cases) {
+        expect([label, violations(withFile({ path: 'services/notification-service/src/r4-probe.ts', text }), registry)])
+          .toEqual([label, expect.arrayContaining([expected])]);
+      }
     });
     it('rejects queue channels outside the closed world: lookalike caches, unextracted members and computed access', () => {
       const queue = "import Queue from 'bull';\nconst q = new Queue('karmyq-completion-notification', REDIS);\n";
