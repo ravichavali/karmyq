@@ -94,8 +94,9 @@ intermediate plan commit. It compares the index to `git merge-base origin/master
 unavailable. It requires service CONTEXT updates for `src/` changes and tracked tests for new
 TS/TSX source, by matching basename or a quoted module-path import in indexed test content. It refuses
 unstaged tracked changes and untracked files, then invokes `node scripts/kg-build.js check` directly once.
-Graph warnings exit 0 and remain visible; an operational graph failure preserves its nonzero status and stops
-before npm. The script then runs `npm test` with direct exit-status capture. It fails a passing run that left
+Its output is captured: graph warnings exit 0 and print nothing here (ADR-104: silent on success; run
+`npm run kg -- check` to read them), while an operational graph failure replays the captured output, preserves
+its nonzero status and stops before npm. The script then runs `npm test` with direct exit-status capture. It fails a passing run that left
 the tree changed (e.g. regenerated landing docs) or changed the index (a `git write-tree` snapshot
 taken before npm), listing the paths and a `git restore --source=<snapshot>` recovery command
 (restoring from HEAD would discard work staged before the run). With no graph warnings, success is

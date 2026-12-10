@@ -451,6 +451,55 @@ const identifierFor = declaration => node => ts.isIdentifier(node) && ts.isIdent
 const importedName = declaration => declaration && ts.isImportSpecifier(declaration)
   ? (declaration.propertyName || declaration.name).text : null;
 
+// The router publish entry point is recognized in exactly two spellings: a named `publishEvent` import from a
+// `…/publisher` module, and `.publishEvent` on a const `createPublisher(…)` result from '@karmyq/shared'. Any other
+// route to a function of that name (namespace import, `require`, a re-exporting barrel, an alias, destructuring,
+// computed access, or passing the function as a value) would publish unseen, so it is reported, never skipped.
+// Only the exact name `publishEvent` is considered: `publish`, `publishEvents` and other members are unrelated.
+const PUBLISH_NAME = 'publishEvent';
+
+function memberName(node) {
+  if (ts.isPropertyAccessExpression(node)) return node.name.text;
+  if (ts.isElementAccessExpression(node) && ts.isStringLiteralLike(node.argumentExpression)) return node.argumentExpression.text;
+  return null;
+}
+
+function calleeName(callee) {
+  const target = stripValue(callee);
+  return ts.isIdentifier(target) ? target.text : memberName(target);
+}
+
+function isRecognizedPublishCall(call, context) {
+  const callee = call.expression;
+  return boundTo(context.publishBindings, callee) ||
+    (ts.isPropertyAccessExpression(callee) && callee.name.text === PUBLISH_NAME &&
+      boundTo(context.publisherReceivers, callee.expression));
+}
+
+// Returns the form of an unrecognized route to `publishEvent` at `node`, or null.
+function unresolvedPublishForm(node, context) {
+  if (ts.isCallExpression(node)) {
+    if (isRecognizedPublishCall(node, context) || calleeName(node.expression) !== PUBLISH_NAME) return null;
+    return ts.isIdentifier(stripValue(node.expression)) ? 'call' : 'member call';
+  }
+  // A renamed binding hides every later call from the name check above.
+  if ((ts.isImportSpecifier(node) || ts.isExportSpecifier(node)) && node.propertyName &&
+    node.propertyName.text === PUBLISH_NAME && node.name.text !== PUBLISH_NAME) {
+    return ts.isImportSpecifier(node) && context.publishBindings.has(node) ? null : 'alias';
+  }
+  if (ts.isBindingElement(node) && node.propertyName && propertyName(node.propertyName) === PUBLISH_NAME &&
+    !(ts.isIdentifier(node.name) && node.name.text === PUBLISH_NAME)) return 'alias';
+  // A recognized binding or receiver member used as a value (stored, passed, re-exported) is called unseen elsewhere.
+  if (!node.parent) return null;
+  const callee = ts.isCallExpression(node.parent) && node.parent.expression === node;
+  if (ts.isIdentifier(node) && !callee && !ts.isImportSpecifier(node.parent) && boundTo(context.publishBindings, node)) {
+    return 'value';
+  }
+  if (ts.isPropertyAccessExpression(node) && !callee && node.name.text === PUBLISH_NAME &&
+    boundTo(context.publisherReceivers, node.expression)) return 'value';
+  return null;
+}
+
 function enclosingFunction(node) {
   let current = node.parent;
   while (current && !ts.isFunctionLike(current)) current = current.parent;
@@ -1096,12 +1145,15 @@ function scanEvents(files, policy = {}) {
   const unclassifiedQueueSites = contexts.flatMap(collectEscapes);
   const registered = {};
   const intercepted = new Set();
+  const unresolvedPublishes = [];
 
   for (const context of contexts) {
     const filePath = context.file.path;
     const service = serviceOf(filePath);
     let hardcoded = false;
     const visit = node => {
+      const publishForm = unresolvedPublishForm(node, context);
+      if (publishForm) unresolvedPublishes.push({ path: filePath, form: publishForm, ...evidence(context.source, node) });
       if ((ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) && node.text.startsWith('karmyq-events')) hardcoded = true;
       if (ts.isTemplateExpression(node) && node.head.text.startsWith('karmyq-events')) hardcoded = true;
 
@@ -1109,13 +1161,7 @@ function scanEvents(files, policy = {}) {
         const call = node;
         const callee = call.expression;
         const at = evidence(context.source, call);
-        if (boundTo(context.publishBindings, callee)) {
-          const name = call.arguments[0] && staticString(call.arguments[0], context);
-          if (name) published.push({ service, path: filePath, name, via: 'router', transport: null, evidence: at });
-          else dynamic.push(filePath);
-        }
-        if (ts.isPropertyAccessExpression(callee) && callee.name.text === 'publishEvent' &&
-          boundTo(context.publisherReceivers, callee.expression)) {
+        if (isRecognizedPublishCall(call, context)) {
           const name = call.arguments[0] && staticString(call.arguments[0], context);
           if (name) published.push({ service, path: filePath, name, via: 'router', transport: null, evidence: at });
           else dynamic.push(filePath);
@@ -1268,6 +1314,9 @@ function scanEvents(files, policy = {}) {
     foreignConsumerQueues,
     registered,
     intercepted,
+    unresolvedPublishes: Array.from(new Map(unresolvedPublishes.map(site => [
+      [site.path, site.line, site.form].join('\0'), site,
+    ])).values()),
     internalQueues,
     internalQueueViolations,
     unclassifiedQueueSites: uniqueSites,

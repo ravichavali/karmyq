@@ -340,12 +340,23 @@ describe('Sprint 150 deterministic graph assembly', () => {
     input.eventFacts.published[0].name = 'Bad.Name';
     input.eventFacts.dynamic = ['services/a/src/dynamic.ts'];
     input.eventFacts.unclassifiedQueueSites = [{ code: 'UNCLASSIFIED_QUEUE_SITE', path: 'services/a/src/q.ts', line: 7, queue: 'unknown' }];
+    input.eventFacts.unresolvedPublishes = [{ path: 'services/a/src/p.ts', line: 3, form: 'member call' }];
     const graph: any = buildGraph(input);
     expect(graph.diagnostics.map((d: any) => d.code)).toEqual(expect.arrayContaining([
       'ADR_STATUS_UNKNOWN', 'BUG_AREA_UNKNOWN', 'BUG_SEVERITY_UNKNOWN', 'EVENT_NAME_DYNAMIC',
-      'EVENT_NAME_INVALID', 'UNCLASSIFIED_QUEUE_SITE',
+      'EVENT_NAME_INVALID', 'EVENT_PUBLISH_UNRESOLVED', 'UNCLASSIFIED_QUEUE_SITE',
     ]));
+    expect(graph.diagnostics.find((d: any) => d.code === 'EVENT_PUBLISH_UNRESOLVED').evidence).toEqual([ev('services/a/src/p.ts', 3)]);
     expect(graph.coverage.find((c: any) => c.family === 'events').complete).toBe(false);
+  });
+
+  test('an unresolved publishEvent alone leaves event coverage incomplete', () => {
+    const input: any = compactInputs();
+    const complete: any = buildGraph(compactInputs());
+    input.eventFacts.unresolvedPublishes = [{ path: 'services/a/src/p.ts', line: 3, form: 'call' }];
+    const graph: any = buildGraph(input);
+    expect(graph.coverage.find((c: any) => c.family === 'events').complete).toBe(false);
+    expect(complete.coverage.find((c: any) => c.family === 'events').complete).toBe(true);
   });
 
   test('live collection preserves independently enumerated ADR identities and structural integrity', () => {

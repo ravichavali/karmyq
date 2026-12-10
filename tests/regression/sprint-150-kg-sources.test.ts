@@ -385,6 +385,9 @@ describe('Sprint 150 shared binding-aware event facts', () => {
     expect(facts.published[0].evidence).toEqual({ path: 'services/request-service/src/routes/x.ts', line: 6 });
     expect(facts.dynamic).toEqual([]);
     expect(facts.unclassifiedQueueSites).toEqual([]);
+    // A local function that shares the router's name is not a publication, but it is not proven unrelated either:
+    // it is reported for review. A differently named function (publishEventLocally) is not.
+    expect(facts.unresolvedPublishes).toEqual([{ path: 'services/request-service/src/routes/local.ts', line: 2, form: 'call' }]);
   });
 
   it('resolves an imported queue constant through a wrapper to producer and consumer facts', () => {

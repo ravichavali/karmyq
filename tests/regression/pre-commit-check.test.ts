@@ -49,23 +49,31 @@ function fixture(testBody = "console.log('successful test output');") {
   return { cwd, git, put, run, context, kgLog };
 }
 
-it('runs the knowledge graph check once and preserves semantic warnings before npm tests', () => {
+// ADR-104: the script is silent on success, so graph warnings are captured, not printed. They stay readable through
+// `npm run kg -- check`; a graph failure replays everything the check wrote, stdout and stderr alike.
+it('runs the knowledge graph check once, silently, before npm tests when it passes with warnings', () => {
   const f = fixture("require('fs').appendFileSync(process.env.KG_FIXTURE_NPM_LOG, 'ran\\n');");
   const r = f.run({
     KG_FIXTURE_STDOUT: 'WARNING SERVICE_DEPENDENCY_UNKNOWN one -> two',
+    KG_FIXTURE_STDERR: 'kg stderr on success',
     KG_FIXTURE_NPM_LOG: `${f.kgLog}.npm`,
   });
-  expect(r.status).toBe(0);
-  expect(r.output).toContain('WARNING SERVICE_DEPENDENCY_UNKNOWN one -> two');
+  expect(r).toEqual({ status: 0, output: '' });
   expect(readFileSync(`${f.kgLog}.npm`, 'utf8')).toBe('ran\n');
   expect(readFileSync(f.kgLog, 'utf8')).toBe('check\n');
 });
 
-it('preserves a knowledge graph operational failure without running npm tests', () => {
+it('replays the captured knowledge graph output and keeps its status on failure, without running npm tests', () => {
   const f = fixture();
-  const r = f.run({ KG_FIXTURE_STATUS: '7', KG_FIXTURE_STDERR: 'KG_OPERATIONAL_ERROR' });
+  const r = f.run({
+    KG_FIXTURE_STATUS: '7',
+    KG_FIXTURE_STDOUT: 'WARNING SERVICE_DEPENDENCY_UNKNOWN one -> two',
+    KG_FIXTURE_STDERR: 'Knowledge graph failed: KG_OPERATIONAL_ERROR',
+  });
   expect(r.status).toBe(7);
-  expect(r.output).toContain('KG_OPERATIONAL_ERROR');
+  expect(r.output).toContain('FAIL: knowledge graph check exited 7.');
+  expect(r.output).toContain('WARNING SERVICE_DEPENDENCY_UNKNOWN one -> two');
+  expect(r.output).toContain('Knowledge graph failed: KG_OPERATIONAL_ERROR');
   expect(r.output).not.toContain('successful test output');
   expect(readFileSync(f.kgLog, 'utf8')).toBe('check\n');
 });

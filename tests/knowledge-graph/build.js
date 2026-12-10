@@ -358,6 +358,9 @@ function buildGraph(inputs) {
   for (const filePath of facts.dynamic || []) {
     diagnostics.push(warning('EVENT_NAME_DYNAMIC', `Dynamic event publication requires manual review in ${filePath}`, [{ path: filePath, line: 1 }]));
   }
+  for (const site of facts.unresolvedPublishes || []) {
+    diagnostics.push(warning('EVENT_PUBLISH_UNRESOLVED', `publishEvent reached by an unrecognized ${site.form} requires manual review`, [{ path: site.path, line: site.line }]));
+  }
   for (const site of facts.unclassifiedQueueSites || []) {
     diagnostics.push(warning('UNCLASSIFIED_QUEUE_SITE', `Unresolved Bull queue site ${site.queue || 'dynamic'} (${site.operation || 'unknown'})`, [{ path: site.path, line: site.line }]));
   }
@@ -370,6 +373,7 @@ function buildGraph(inputs) {
 
   const eventFiles = inputs.eventFiles || observations.map(item => item.evidence.path);
   const eventsComplete = (facts.dynamic || []).length === 0 && (facts.unclassifiedQueueSites || []).length === 0 &&
+    (facts.unresolvedPublishes || []).length === 0 &&
     (facts.internalQueueViolations || []).length === 0 && eventNodes.every(node => node.attributes.classification !== 'unclassified');
   const coverageGroups = new Map();
   const allCoverage = [...(documents.coverage || []), {

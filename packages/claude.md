@@ -106,6 +106,11 @@ Every event is routed in one of three ways:
 worker never registered (BUG-060). `tests/regression/sprint-133-pr-q-event-routes.test.ts` gates
 this and holds the `services/registry.json` events to the source.
 
+Publish through `import { publishEvent } from '../events/publisher'` or `.publishEvent` on a const
+`createPublisher(…)` result. The gate fails any other route to a `publishEvent` (namespace import, `require`, a
+barrel re-export, an alias, destructuring or passing it as a value) as `unresolved publishEvent …`, because the
+scanner could not see the event name it publishes.
+
 The gate also fails any Bull queue its scanner cannot follow (`UNCLASSIFIED_QUEUE_SITE … escape`). Keep a
 queue in a non-exported local and call `.add`/`.process` on it directly. Aliasing it, passing it as an
 argument, exporting it or storing it in an object hides its operations; use `startConsumerQueue` or

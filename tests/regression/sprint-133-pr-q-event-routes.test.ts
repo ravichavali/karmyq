@@ -32,6 +32,7 @@ type Scan = {
   published: Array<{ service: string; path: string; name: string; via: string }>;
   dynamic: string[];
   queueNameLiterals: string[];
+  unresolvedPublishes: Array<{ path: string; line: number; form: string }>;
   foreignConsumerQueues: Array<{ consumer: string; path: string }>;
   registered: Record<string, string[]>;
   intercepted: Set<string>;
@@ -62,6 +63,8 @@ function violations(files: SourceFile[], registry: any, policy: Policy = ontolog
   for (const violation of s.internalQueueViolations) out.push(`UNCLASSIFIED_QUEUE_SITE ${violation}`);
   for (const name of s.intercepted) if (!hasOwn(DEDICATED_EVENTS, name)) out.push(`interceptor routes non-dedicated ${name}`);
   for (const path of s.dynamic) if (!PUBLISHER_MODULE.test(path)) out.push(`dynamic publishEvent name in ${path}`);
+  // Fail closed: a publishEvent the scanner cannot attribute to the router could publish an unclassified name unseen.
+  for (const site of s.unresolvedPublishes) out.push(`unresolved publishEvent ${site.form} in ${site.path}:${site.line}`);
   for (const path of s.queueNameLiterals) out.push(`hard-coded karmyq-events queue name in ${path}`);
   for (const { consumer, path } of s.foreignConsumerQueues) out.push(`${consumer} consumer queue opened in ${path}`);
   // Every consumer registers exactly its routes, and a service that is not a consumer registers nothing.
@@ -116,6 +119,7 @@ describe('Sprint 133 PR Q: event routing gate (ADR-101)', () => {
       'services/reputation-service/src/services/trustEvolutionService.ts',
     ]);
     expect(s.subscribed.some(sub => sub.service === 'request-service' && sub.name === 'match_completed')).toBe(false);
+    expect(s.unresolvedPublishes).toEqual([]);
   });
 
   describe('negative fixtures: each rule can fail', () => {
@@ -123,6 +127,45 @@ describe('Sprint 133 PR Q: event routing gate (ADR-101)', () => {
     it('flags an unclassified publish', () => {
       expect(violations(withFile({ path: 'services/request-service/src/x.ts', text: "import { publishEvent } from '../events/publisher';\nawait publishEvent('not_a_real_event', {})" }), registry))
         .toContain('unclassified not_a_real_event in services/request-service/src/x.ts');
+    });
+    describe('publishEvent reached any way but the named publisher import or a createPublisher receiver', () => {
+      const unresolved = (path: string, text: string) =>
+        violations(withFile({ path, text }), registry).filter((v) => v.startsWith('unresolved publishEvent') || v.startsWith('unclassified '));
+      const path = 'services/request-service/src/x.ts';
+      it.each([
+        ['a namespace import', "import * as events from '../events/publisher';\nawait events.publishEvent('not_a_real_event', {});", 'member call', 2],
+        ['computed access on a namespace import', "import * as events from '../events/publisher';\nawait events['publishEvent']('not_a_real_event', {});", 'member call', 2],
+        ['a destructured require', "const { publishEvent } = require('../events/publisher');\nawait publishEvent('not_a_real_event', {});", 'call', 2],
+        ['a direct require', "await require('../events/publisher').publishEvent('not_a_real_event', {});", 'member call', 1],
+        ['an import through a re-exporting barrel', "import { publishEvent } from '../events';\nawait publishEvent('not_a_real_event', {});", 'call', 2],
+        ['a destructured createPublisher outside a publisher module', "import { createPublisher } from '@karmyq/shared';\nconst { publishEvent } = createPublisher('request-service');\nawait publishEvent('not_a_real_event', {});", 'call', 3],
+      ])('flags %s instead of skipping it', (_label, text, form, line) => {
+        expect(unresolved(path, text)).toEqual([`unresolved publishEvent ${form} in ${path}:${line}`]);
+      });
+      it('flags renaming in a re-export, an import from a barrel, or destructuring', () => {
+        expect(unresolved('services/request-service/src/events/index.ts', "export { publishEvent as emit } from './publisher';"))
+          .toEqual(['unresolved publishEvent alias in services/request-service/src/events/index.ts:1']);
+        expect(unresolved(path, "import { publishEvent as emit } from '../events';\nawait emit('not_a_real_event', {});"))
+          .toEqual([`unresolved publishEvent alias in ${path}:1`]);
+        expect(unresolved(path, "const { publishEvent: emit } = require('../events/publisher');\nawait emit('not_a_real_event', {});"))
+          .toEqual([`unresolved publishEvent alias in ${path}:1`]);
+      });
+      it('flags a recognized publishEvent stored or passed as a value', () => {
+        expect(unresolved(path, "import { publishEvent } from '../events/publisher';\nconst emit = publishEvent;\nawait emit('not_a_real_event', {});"))
+          .toEqual([`unresolved publishEvent value in ${path}:2`]);
+        expect(unresolved(path, "import { createPublisher } from '@karmyq/shared';\nconst shared = createPublisher('request-service');\n['not_a_real_event'].forEach(shared.publishEvent);"))
+          .toEqual([`unresolved publishEvent value in ${path}:3`]);
+      });
+      it('still resolves the recognized forms, including a renamed named import from the publisher', () => {
+        expect(unresolved(path, "import { publishEvent as emit } from '../events/publisher';\nawait emit('not_a_real_event', {});"))
+          .toEqual([`unclassified not_a_real_event in ${path}`]);
+        expect(unresolved(path, "import { createPublisher } from '@karmyq/shared';\nconst shared = createPublisher('request-service');\nawait shared.publishEvent('not_a_real_event', {});"))
+          .toEqual([`unclassified not_a_real_event in ${path}`]);
+      });
+      it('ignores unrelated members and names', () => {
+        expect(unresolved(path, "await bus.publish('not_a_real_event', {});\nawait bus.publishEvents(['not_a_real_event']);\nawait publishEventLater('not_a_real_event');"))
+          .toEqual([]);
+      });
     });
     it('flags an inherited object key as unclassified', () => {
       expect(violations(withFile({ path: 'services/request-service/src/x.ts', text: "import { publishEvent } from '../events/publisher';\nawait publishEvent('constructor', {})" }), registry))

@@ -96,7 +96,17 @@ if dirty_tree; then
   exit 1
 fi
 
-node scripts/kg-build.js check
+# ADR-104: silent on success. Graph warnings stay in `npm run kg -- check`; a graph failure replays the
+# captured output and keeps the check's own exit status.
+set +e
+node scripts/kg-build.js check > "$check_tmp/kg-output" 2>&1
+kg_status=$?
+set -e
+if [[ "$kg_status" != 0 ]]; then
+  printf 'FAIL: knowledge graph check exited %s.\n' "$kg_status"
+  cat "$check_tmp/kg-output"
+  exit "$kg_status"
+fi
 
 # The checks above read this index. Snapshot it so npm cannot stage changes past them unseen.
 index_tree=$(git write-tree) || { printf 'FAIL: git write-tree failed.\n'; exit 1; }
