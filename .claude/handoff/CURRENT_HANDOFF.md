@@ -9,10 +9,13 @@ three of its four rows. The fourth failed on one gap:
 
 Claude, still the editor, confirmed A8 and recorded round 7 in `422aef38` (*Review round 7* below). On 2026-12-10 the
 maintainer told Claude to open the PR, so the separate A8 confirmation folds into Codex's review of the PR head.
-Claude merged `origin/master` (`d7988404`, `docs/IDEAS.md` both sides kept), bumped the version to **11.124.0**
-(`34c6b7f8`), pushed the branch and opened the Sprint 150 PR (`gh pr list --head agent/codex/sprint-150-knowledge-graph-a`).
-Its body on GitHub is the evidence ledger of record. Next action is **Codex's read-only review of the PR head**, then
-the maintainer's explicit merge authorization. Merge and deploy are not authorized.
+Claude merged `origin/master` (`d7988404`, `docs/IDEAS.md` both sides kept) and bumped the version to **11.124.0**
+(`34c6b7f8`). The final-head cold focused run then caught **PR-1**: the root CLI wiring test pinned version,
+dependencies and lockfile to `origin/master`, which fails every version bump and cannot run in CI's shallow PR
+checkout. `296b48fd` fixes it (*PR preparation finding* below). Claude then pushed the branch and opened the Sprint 150
+PR (`gh pr list --head agent/codex/sprint-150-knowledge-graph-a`). Its body on GitHub is the evidence ledger of record.
+Next action is **Codex's read-only review of the PR head**, then the maintainer's explicit merge authorization. Merge
+and deploy are not authorized.
 
 **Previous sprint**: Sprint 149 is complete. PR A shipped as v11.122.0 (#347, `f32086f3`) and PR B as v11.123.0
 (#349, `ec1942b8`). Claude declared it complete as orchestrator on 2026-12-08. Prior deployment evidence is in:
@@ -56,15 +59,17 @@ and provide a verifiable foundation for knowledge graph B/C.
 1. Read this handoff and [claude.md](../../claude.md). First check `git status -sb`; then reconcile `git fetch origin`,
    `gh pr list`, `git log --oneline origin/master -3`. Reuse `agent/codex/sprint-150-knowledge-graph-a`; do not create
    a second branch or lose the carried records.
-2. **Next action is Codex's read-only review of the PR head (round 8).** It covers four things since `13682f5c`:
-   A8 (the round-7 record in `422aef38`), the merge resolution in `d7988404`, the version bump in `34c6b7f8`, and the
-   PR body's evidence ledger, which replaces the local draft. No product or test file changed after `549e4e80`, so
-   the round-1 to round-6 reproducers and the simplify/code/security rubrics need no re-run unless the review finds
-   a reason. Read the PR's CI on its exact head (`gh run list --commit <full head SHA>`) as part of the review.
+2. **Next action is Codex's read-only review of the PR head (round 8).** It covers five things since `13682f5c`:
+   A8 (the round-7 record in `422aef38`), the merge resolution in `d7988404`, the version bump in `34c6b7f8`, the
+   PR-1 test fix in `296b48fd`, and the PR body's evidence ledger, which replaces the local draft. No product file
+   changed after `549e4e80`, and the only test change is `296b48fd`. So the round-1 to round-6 reproducers need no
+   re-run, and the simplify/code/security rubrics apply to `296b48fd` alone unless the review finds a reason. Read the
+   PR's CI on its exact head (`gh run list --commit <full head SHA>`) as part of the review.
 3. **After the review passes, merge needs the maintainer's explicit authorization**, and so does any `--admin`
    override. Re-derive the version from `origin/master` first; if master moved, update with a merge commit.
-4. Fix evidence names `549e4e80` (tested tree `40478420` = committed tree). Later commits are records, the merge and
-   the version bump; the final head's cold focused run and exact-HEAD `npm test` are in the PR body and in
+4. Fix evidence names `549e4e80` (tested tree `40478420` = committed tree). Later commits are records, the merge,
+   the version bump and the PR-1 test fix; the final head's cold focused run and exact-HEAD `npm test` are in the PR
+   body and in
    `.superpowers/sdd/2026-12-08-sprint-150-knowledge-graph-a/progress.md`. Check current `git rev-parse HEAD` and
    clean status rather than assuming a SHA from this document.
 5. Report findings with acceptance ID, evidence, reproducer and expectation. The maintainer routes fixes to an editor.
@@ -153,7 +158,8 @@ and provide a verifiable foundation for knowledge graph B/C.
 | Round 6 fixes | Done | `549e4e80`; confirmed, all 7 cases of the new S133 test red on reviewed code; same-class cross-file prototype swap closed by one program-wide tamper verdict; earlier probes byte-identical; dispositions below |
 | Codex re-review (round 7) | Done; **no code finding; process 3 PASS / 1 FAIL (A8)** | Read-only review of `13682f5c` (2026-12-10): R6-1 fixed; round-1 to round-6 reproducers pass in the cold four-suite run (121 tests) and S133 alone (31/31); simplify/code/security no further finding; process-reviewer: coverage, docs and same-HEAD evidence PASS, gates/ledger/handoff FAIL (A8: handoff lag only) |
 | A8 record | Done | Record-only commit after `13682f5c`, changing only this handoff; disposition below |
-| PR preparation | Done (maintainer: "Open the PR", 2026-12-10) | Merge `d7988404` (IDEAS both sides), version 11.124.0 `34c6b7f8`, this handoff, push, PR opened; evidence in the PR body |
+| PR preparation | Done (maintainer: "Open the PR", 2026-12-10) | Merge `d7988404` (IDEAS both sides), version 11.124.0 `34c6b7f8`, PR-1 fix `296b48fd`, this handoff, push, PR opened; evidence in the PR body |
+| PR-1: wiring test pinned to `origin/master` | Fixed | `296b48fd`; red on the bump at `105259fc`; four injected violations red, passes with `origin/master` deleted; disposition below |
 | Codex review of the PR head (round 8) | **Next** | Read-only: A8, merge resolution, version bump, PR-body ledger and CI on the exact head; A8's separate confirmation is folded in here |
 | Merge/deploy | Not authorized | Needs the maintainer's explicit merge authorization after round 8 |
 
@@ -324,6 +330,20 @@ Codex's state claims were checked against the live repo before recording: HEAD `
 untracked-inclusive status, no remote branch and no open PR, `origin/master` `6813b67e` after `git fetch`, and the
 ledger's exact-HEAD `npm test` at `13682f5c`. The 121-test and 31/31 counts are Codex's runs. They match this branch's
 round-6 results, and no product or test file changed after `549e4e80`, so Claude did not re-run them.
+
+## PR preparation finding
+
+Claude's cold four-suite run at `105259fc`, after the bump and before any push, failed one test:
+`sprint-150-kg-cli.test.ts` › *Sprint 150 root CLI wiring* › *changes only the kg script and fixed ignore rule, never
+dependencies or the lockfile* (expected version `11.123.0`, received `11.124.0`).
+
+| # | Finding | Verdict | Evidence | Fix | Proof it is gone |
+|---|---|---|---|---|---|
+| PR-1 | The wiring test compared the working tree with `origin/master`: version, `dependencies`, `devDependencies`, `overrides` and an empty lockfile diff | **CONFIRMED** | The test read `git show origin/master:package.json` and `git diff origin/master -- package-lock.json` (`sprint-150-kg-cli.test.ts:311-315` at `105259fc`). As a permanent regression test it fails every later version bump or dependency PR. CI's test checkouts are `actions/checkout@v7` defaults, and the only `git fetch` is in the deploy job (`.github/workflows/ci.yml:458`). A PR-style shallow clone (one fetched merge ref, detached) has no `origin/master`: `git show origin/master:package.json` exits 128. The branch had never been pushed, so CI had never run it | `296b48fd`: the test now asserts durable wiring only. It checks the `kg` script, the single ignore rule, and that the launcher's only package import is `tsx/cjs/api`, declared by root (`scripts/claude.md`: no undeclared root parser import). The branch-only claim moves to the PR ledger | The cold four-suite run passes at the final head. Four injected violations each fail on their own assertion: a changed `kg` script, a duplicated ignore line, an added `require('yaml')` in the launcher, and `tsx` removed from root `devDependencies`. With `refs/remotes/origin/master` deleted, the test passes. The ref was restored to `6813b67e`, and the tree is clean. Branch evidence against `origin/master`: the lockfile changes only its two root version lines. `package.json` changes only `version` and `scripts.kg`, with dependencies, devDependencies, overrides, workspaces and engines equal |
+
+That CI's own checkout lacks the ref is **UNVERIFIED** until the PR's first CI run. The shallow-clone check
+reproduces the documented default; the CI run is the real evidence. Codex's seven rounds did not catch PR-1,
+because the version never moved and the branch never reached CI.
 
 ## Carry-forward
 
@@ -569,8 +589,10 @@ lines (+53/−0), and against `422aef38` likewise (+76/−0). Entry headings: ba
 117 (= 109 + 6 + 2). `34c6b7f8` bumps the root version 11.123.0 → 11.124.0 in `package.json` and both root entries of
 `package-lock.json`, three lines in all; `npm ci --dry-run` exited 0. Two `npm run kg -- build` runs at `34c6b7f8`
 gave the unchanged SHA-256 `c2e833ed…cf96c`; the graph reads neither IDEAS nor the version.
-`security/audit-exemptions.json` holds no exemptions. The final head's cold focused run and exact-HEAD `npm test` are
-in the PR body and the execution ledger. Local evidence, not CI.
+`security/audit-exemptions.json` holds no exemptions. The cold four-suite run at `105259fc` then failed one test
+(PR-1, *PR preparation finding*); `296b48fd` fixes it, with the injected-violation and missing-ref proofs recorded
+there. The final head's cold focused run and exact-HEAD `npm test` are in the PR body and the execution ledger.
+Local evidence, not CI.
 
 **Prior Sprint 149 deployment evidence (carried record, not re-verified this session):**
 
@@ -595,19 +617,23 @@ ledger at the final head, the docs and quality-gate checklists, and the follow-u
   the branch and preserve the carried Sprint 149 records.
 - **What changed since your round 7 (`13682f5c`).** `422aef38` records round 7 (your A8). `d7988404` merges
   `origin/master` `6813b67e`; the `docs/IDEAS.md` conflict keeps both sides verbatim in date order. `34c6b7f8` bumps
-  the root version to 11.124.0 (three lines). A handoff commit records the PR state. The PR body replaces the local
-  draft as the evidence ledger.
+  the root version to 11.124.0 (three lines). The bump exposed PR-1, fixed in `296b48fd`: the root CLI wiring test no
+  longer compares against `origin/master`. Handoff commits record the PR state. The PR body replaces the local draft
+  as the evidence ledger.
 - **Check.**
   - A8: the handoff records round 7 accurately (*Current state*, task table, *Review round 7 dispositions*).
+  - PR-1 (`296b48fd`, *PR preparation finding*): the replacement assertions are durable and can fail. Nothing the
+    old test proved for this branch is lost; that proof now lives in the PR ledger. Apply the simplify, code and
+    security rubrics to this change.
   - The merge: `git diff origin/master HEAD -- docs/IDEAS.md` and `git diff 422aef38 HEAD -- docs/IDEAS.md` only add
     lines, and no entry from either side is lost or altered.
   - The bump: only the three root version lines change, and 11.124.0 follows `origin/master`'s 11.123.0.
   - The PR body: every claim has a ledger row naming the commit it ran on, and the rows hold for the final head.
   - CI on the exact PR head: `gh run list --commit <full head SHA>`, then `gh run view <id> --json conclusion,jobs`
     (conclusion and job count), and the open CodeQL alerts on the PR ref.
-- **Not owed.** No product or test file changed after `549e4e80`, so the round-1 to round-6 reproducers and the
-  simplify/code/security rubrics need no re-run unless you find a reason. Run the process-reviewer's four-row output
-  once on the full PR.
+- **Not owed.** No product file changed after `549e4e80`, and the only test change is `296b48fd`, so the round-1 to
+  round-6 reproducers need no re-run unless you find a reason. Run the process-reviewer's four-row output once on
+  the full PR.
 
 Do not edit files, push, merge or deploy. Report PASS or each finding with acceptance ID, evidence, reproducer and
 expectation; the maintainer routes fixes to an editor. Merge needs the maintainer's explicit authorization."
