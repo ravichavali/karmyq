@@ -307,13 +307,16 @@ describe('Sprint 150 root CLI wiring', () => {
     expect(graphStep).not.toHaveProperty('continue-on-error');
   });
 
+  function parseScript(fileName: string, text: string): ts.SourceFile {
+    return ts.createSourceFile(fileName, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
+  }
+
   /**
-   * Every module a JavaScript source loads, in source order, from its syntax rather than its spelling: any quote
-   * style, `import`/`export … from` and `import()`. A load the parser cannot name is '<dynamic>': a non-literal
-   * specifier, or any `require`, `eval` or `Function` reference other than a direct one-literal `require(…)` call.
+   * Every module a script loads, in source order, from its syntax rather than its spelling: any quote style,
+   * `import`/`export … from` and `import()`. '<dynamic>' marks a load that names no module: a non-literal
+   * specifier, or a `require` reference other than a direct one-literal `require(…)` call.
    */
-  function moduleSpecifiers(fileName: string, text: string): string[] {
-    const source = ts.createSourceFile(fileName, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
+  function moduleSpecifiers(source: ts.SourceFile): string[] {
     const named = (node: ts.Node | undefined): string => (node && ts.isStringLiteralLike(node) ? node.text : '<dynamic>');
     const found: string[] = [];
     const visit = (node: ts.Node): void => {
@@ -321,16 +324,34 @@ describe('Sprint 150 root CLI wiring', () => {
         found.push(named(node.moduleSpecifier));
       } else if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
         found.push(node.arguments.length === 1 ? named(node.arguments[0]) : '<dynamic>');
-      } else if (ts.isIdentifier(node) && ['require', 'eval', 'Function'].includes(node.text)) {
+      } else if (ts.isIdentifier(node) && node.text === 'require') {
         const call = node.parent;
-        const direct = node.text === 'require' && ts.isCallExpression(call) && call.expression === node
-          && call.arguments.length === 1;
-        found.push(direct ? named((call as ts.CallExpression).arguments[0]) : '<dynamic>');
+        const direct = ts.isCallExpression(call) && call.expression === node && call.arguments.length === 1;
+        found.push(direct ? named(call.arguments[0]) : '<dynamic>');
       }
       ts.forEachChild(node, visit);
     };
     visit(source);
     return found;
+  }
+
+  /**
+   * Everything a script names, sorted: each identifier, each string JSON-quoted (so a string never passes as an
+   * identifier), and '<template>' or '<regex>' for those literals. No list of forbidden names can cover every way
+   * to reach a loader (`module['require']`, `module.constructor._load`, the `Function` constructor), but each one
+   * names something new, so pinning this closed set fails on all of them.
+   */
+  function vocabulary(source: ts.SourceFile): string[] {
+    const names = new Set<string>();
+    const visit = (node: ts.Node): void => {
+      if (ts.isIdentifier(node) || ts.isPrivateIdentifier(node)) names.add(node.text);
+      else if (ts.isStringLiteralLike(node)) names.add(JSON.stringify(node.text));
+      else if (ts.isTemplateExpression(node)) names.add('<template>');
+      else if (ts.isRegularExpressionLiteral(node)) names.add('<regex>');
+      ts.forEachChild(node, visit);
+    };
+    visit(source);
+    return [...names].sort();
   }
 
   // Durable wiring only. "Sprint 150 changes no dependency or lockfile" is a branch claim, proven in its PR's
@@ -341,8 +362,14 @@ describe('Sprint 150 root CLI wiring', () => {
     expect(current.scripts.kg).toBe('node scripts/kg-build.js');
     const ignore = readFileSync(join(ROOT, '.gitignore'), 'utf8').split(/\r?\n/);
     expect(ignore.filter(line => line === '/docs/generated/knowledge-graph/')).toHaveLength(1);
-    const launcher = readFileSync(join(ROOT, 'scripts/kg-build.js'), 'utf8');
-    expect(moduleSpecifiers('kg-build.js', launcher)).toEqual(['path', 'tsx/cjs/api', '../tests/knowledge-graph/cli']);
+    const launcher = parseScript('kg-build.js', readFileSync(join(ROOT, 'scripts/kg-build.js'), 'utf8'));
+    expect(moduleSpecifiers(launcher)).toEqual(['path', 'tsx/cjs/api', '../tests/knowledge-graph/cli']);
+    // A deliberate launcher change updates this list in the same review.
+    expect(vocabulary(launcher)).toEqual([
+      '".."', '"../tests/knowledge-graph/cli"', '"Knowledge graph failed: KG_OPERATIONAL_ERROR\\n"', '"path"',
+      '"tsx/cjs/api"', '"use strict"', '__dirname', 'argv', 'exitCode', 'main', 'path', 'process', 'register',
+      'require', 'resolve', 'rootDir', 'slice', 'stderr', 'unregister', 'write',
+    ]);
     expect({ ...current.dependencies, ...current.devDependencies }).toHaveProperty('tsx');
   });
 });
