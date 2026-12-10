@@ -115,3 +115,5 @@ The scanner resolves names by lexical binding. A shadowing parameter is not the 
 constant, and a queue variable may only be assigned a construction or `null`. In a file that imports Bull,
 `.add`/`.process` on anything but a queue needs a provable receiver: a local `const s = new Set()` or an ES
 `#private` field. `this` and public class fields never qualify, because `call` can rebind them.
+Only syntax (parentheses, `as`, `satisfies`, `!`) is seen through, never a call: a value from any function,
+however it is spelled, is unknown. A file that rewrites a built-in, or its prototype, loses these proofs.

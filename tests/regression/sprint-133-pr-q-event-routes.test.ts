@@ -332,6 +332,24 @@ describe('Sprint 133 PR Q: event routing gate (ADR-101)', () => {
           .toEqual([label, expect.arrayContaining([expected])]);
       }
     });
+    it('sees through syntax only, never a call, and keeps parameter initializers out of the body scope', () => {
+      const path = 'services/notification-service/src/r5-probe.ts';
+      const queue = "import Queue from 'bull';\nconst q = new Queue('karmyq-completion-notification', REDIS);\n";
+      const at = (operation: string, line: number) => `UNCLASSIFIED_QUEUE_SITE ${operation} in ${path}:${line}`;
+      const cases: Array<[string, string, string]> = [
+        ['freeze lookalike', `${queue}q.process('match_completed', job => {\n  const wrapper = { freeze: (_value: any) => job.queue };\n  const hidden: any = wrapper.freeze(new Set());\n  hidden.add('not_a_real_event', {});\n});`, at('escape', 6)],
+        ['shadowed Object', `${queue}q.process('match_completed', job => {\n  const Object = (_value: any) => job.queue;\n  const hidden: any = Object(new Set());\n  hidden.add('not_a_real_event', {});\n});`, at('escape', 6)],
+        ['event name from a call', `${queue}const wrapper = { freeze: (_name: string) => 'not_a_real_event' };\nq.process(wrapper.freeze('match_completed'), handler);`, at('process', 4)],
+        ['body var in a parameter initializer', `${queue}function send(result = q.add('not_a_real_event', {})) {\n  var q = new Set();\n}\nsend();`, `direct queue add of non-dedicated not_a_real_event in ${path}`],
+        ['getter rebound', `${queue}function current() { return q; }\nexport function swap(job: any) { (current as any) = () => job.queue; }\ncurrent().add('not_a_real_event', {});`, at('escape', 5)],
+        ['getter with another return', `${queue}function current(job?: any) { if (job) return job.queue; return q; }\ncurrent().add('match_completed', {});`, at('escape', 4)],
+        ['built-in method rewritten', `${queue}const N = ['karmyq-completion-notification'];\n(Array.prototype as any).map = function () { return [holder]; };\nconst qs = N.map(name => new Queue(name, REDIS));`, at('escape', 5)],
+      ];
+      // Every case is evaluated before asserting, so a failure names each case that misses.
+      const missed = cases.filter(([, text, expected]) => !violations(withFile({ path, text }), registry).includes(expected))
+        .map(([label]) => label);
+      expect(missed).toEqual([]);
+    });
     it('rejects queue channels outside the closed world: lookalike caches, unextracted members and computed access', () => {
       const queue = "import Queue from 'bull';\nconst q = new Queue('karmyq-completion-notification', REDIS);\n";
       const cases: Array<[string, string, number]> = [

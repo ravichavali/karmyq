@@ -26,21 +26,25 @@ function parseSource(file) {
   return source;
 }
 
+// Syntax that leaves a value unchanged: parentheses, `as`, `satisfies`. A call is never seen through here: any callee,
+// however it is spelled, can return something else.
 function unwrap(expression) {
   let current = expression;
-  for (;;) {
-    if (ts.isParenthesizedExpression(current) || ts.isAsExpression(current) || ts.isSatisfiesExpression(current)) {
-      current = current.expression;
-    } else if (ts.isCallExpression(current) && ts.isPropertyAccessExpression(current.expression) === false &&
-      ts.isIdentifier(current.expression) && current.expression.text === 'Object' && current.arguments.length === 1) {
-      current = current.arguments[0];
-    } else if (ts.isCallExpression(current) && ts.isPropertyAccessExpression(current.expression) &&
-      current.expression.name.text === 'freeze' && current.arguments.length === 1) {
-      current = current.arguments[0];
-    } else {
-      return current;
-    }
+  while (ts.isParenthesizedExpression(current) || ts.isAsExpression(current) || ts.isSatisfiesExpression(current)) {
+    current = current.expression;
   }
+  return current;
+}
+
+// unwrap, plus `Object.freeze(x)` where `Object` is provably the built-in: the file declares no `Object` and cannot
+// rewrite built-ins. Used only for the route policy's frozen tables.
+function unwrapFrozen(expression) {
+  let current = unwrap(expression);
+  while (ts.isCallExpression(current) && current.arguments.length === 1 && ts.isPropertyAccessExpression(current.expression) &&
+    current.expression.name.text === 'freeze' && ts.isIdentifier(current.expression.expression) &&
+    current.expression.expression.text === 'Object' && !declarationsOf('Object', current.getSourceFile()).length &&
+    !builtinsTampered(current.getSourceFile())) current = unwrap(current.arguments[0]);
+  return current;
 }
 
 // unwrap, plus non-null assertions: the value is unchanged.
@@ -62,7 +66,7 @@ function parseRoutePolicy(files) {
   const visit = node => {
     if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer) {
       const name = node.name.text;
-      const initial = unwrap(node.initializer);
+      const initial = unwrapFrozen(node.initializer);
       if (name === 'EVENT_ROUTES' && ts.isObjectLiteralExpression(initial)) {
         for (const property of initial.properties) {
           if (ts.isPropertyAssignment(property) && ts.isStringLiteral(property.initializer)) {
@@ -140,6 +144,7 @@ function prepareContext(file, filePaths, exportedConstants) {
     records: [],
   };
   const constDeclarations = [];
+  const registerFunctions = [];
 
   const visit = node => {
     if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
@@ -188,7 +193,9 @@ function prepareContext(file, filePaths, exportedConstants) {
         context.arrays.set(node, initial.elements.map(element => unwrap(element).text));
       }
     }
-    if (ts.isFunctionDeclaration(node) && node.name && node.name.text === 'register') context.registerBindings.add(node);
+    if (ts.isFunctionDeclaration(node) && node.name && node.name.text === 'register' && node.body) {
+      registerFunctions.push(node);
+    }
     // require('bull'), import('bull'), `import x = require('bull')` and re-exports bind Bull where it cannot be followed.
     const bullModule = expression => expression && ts.isStringLiteral(expression) && expression.text === 'bull';
     if ((ts.isCallExpression(node) && bullModule(node.arguments[0]) &&
@@ -208,6 +215,8 @@ function prepareContext(file, filePaths, exportedConstants) {
     if (ts.isCallExpression(initial) && boundTo(context.sharedPublisherBindings, initial.expression)) context.publisherReceivers.add(node);
     if ((ts.isArrowFunction(initial) || ts.isFunctionExpression(initial)) && node.name.text === 'register') context.registerBindings.add(node);
   }
+  // A function declaration can be rebound; only one that never is identifies its calls.
+  for (const node of registerFunctions) if (!isWritten(source, identifierFor(node))) context.registerBindings.add(node);
   for (const [declaration, target] of Array.from(context.constants.entries())) {
     if (typeof target === 'string') continue;
     const constants = exportedConstants.get(target.module);
@@ -324,7 +333,7 @@ function templateBindings(node, context) {
       call.expression.name.text !== 'map' || !ts.isIdentifier(call.expression.expression)) continue;
     const array = bindingOf(call.expression.expression);
     const parameter = current.parameters[0];
-    if (!context.arrays.has(array) || isWritten(current, identifierFor(parameter)) ||
+    if (!context.arrays.has(array) || builtinsTampered(context.source) || isWritten(current, identifierFor(parameter)) ||
       !referencesTo(array, context.source).every(reference => {
         const member = reference.parent;
         return ts.isPropertyAccessExpression(member) && member.expression === reference && member.name.text === 'map' &&
@@ -395,7 +404,15 @@ function scopeDeclarations(scope) {
   if (ts.isFunctionLike(scope)) {
     for (const parameter of scope.parameters) boundNames(parameter.name, parameter, found);
     if (ts.isFunctionExpression(scope) && scope.name) found.push({ name: scope.name.text, declaration: scope });
-    if (scope.body) hoistedVars(scope.body, found);
+  }
+  // A function body's hoisted `var`s live on the body block: parameter initializers cannot see them. A body `var` named
+  // like a parameter starts with the parameter's value, so that name is ambiguous in the body.
+  if (ts.isBlock(scope) && scope.parent && ts.isFunctionLike(scope.parent) && scope.parent.body === scope) {
+    const vars = [];
+    const parameters = [];
+    hoistedVars(scope, vars);
+    for (const parameter of scope.parent.parameters) boundNames(parameter.name, parameter, parameters);
+    for (const item of vars) found.push(item, ...parameters.filter(parameter => parameter.name === item.name));
   }
   if (ts.isClassStaticBlockDeclaration(scope)) hoistedVars(scope.body, found);
   if ((ts.isForStatement(scope) || ts.isForInStatement(scope) || ts.isForOfStatement(scope)) && scope.initializer &&
@@ -470,7 +487,7 @@ function queueBinding(node) {
   if (!fn || !(ts.isArrowFunction(fn) || ts.isFunctionExpression(fn))) return null;
   const call = fn.parent;
   if (!ts.isCallExpression(call) || call.arguments[0] !== fn || !ts.isPropertyAccessExpression(call.expression) ||
-    call.expression.name.text !== 'map') return null;
+    call.expression.name.text !== 'map' || builtinsTampered(call.getSourceFile())) return null;
   const array = heldBy(call);
   return array ? { declaration: array, array: true, value: climb(call) } : null;
 }
@@ -487,18 +504,42 @@ function referencesTo(declaration, source) {
   return found;
 }
 
-// Whether any node `matches` selects is written: assigned by any operator, destructured into, looped over or updated.
+// Climbs from a node to the outermost destructuring position that contains it (itself when it is not in one).
+function destructuringRoot(node) {
+  let current = climb(node);
+  while (ts.isArrayLiteralExpression(current.parent) || ts.isObjectLiteralExpression(current.parent) ||
+    ts.isSpreadElement(current.parent) || ts.isSpreadAssignment(current.parent) || ts.isParenthesizedExpression(current.parent) ||
+    (ts.isPropertyAssignment(current.parent) && current.parent.initializer === current) ||
+    (ts.isShorthandPropertyAssignment(current.parent) && current.parent.name === current)) current = current.parent;
+  return current;
+}
+
+// Whether a node is written: assigned by any operator (directly or inside a destructuring pattern), looped over,
+// updated (`++`/`--`) or deleted.
+function writeTarget(node) {
+  const target = climb(node);
+  const outer = destructuringRoot(node);
+  const parent = outer.parent;
+  if ((isAssignment(parent) && parent.left === outer) ||
+    ((ts.isForOfStatement(parent) || ts.isForInStatement(parent)) && parent.initializer === outer)) return true;
+  const own = target.parent;
+  return outer === target && (ts.isDeleteExpression(own) ||
+    ((ts.isPrefixUnaryExpression(own) || ts.isPostfixUnaryExpression(own)) &&
+      (own.operator === ts.SyntaxKind.PlusPlusToken || own.operator === ts.SyntaxKind.MinusMinusToken)));
+}
+
+// `null` or the global `undefined`: a value with no members, so no operation can be reached through it.
+const isNothing = (value, source) => {
+  const stripped = stripValue(value);
+  return stripped.kind === ts.SyntaxKind.NullKeyword ||
+    (ts.isIdentifier(stripped) && stripped.text === 'undefined' && !declarationsOf('undefined', source).length);
+};
+
+// Whether any node `matches` selects is written.
 function isWritten(root, matches) {
-  if (writesTo(root, matches).length) return true;
   let written = false;
   const visit = node => {
-    if (matches(node)) {
-      const target = climb(node);
-      const parent = target.parent;
-      if ((isAssignment(parent) && parent.left === target) ||
-        ((ts.isPrefixUnaryExpression(parent) || ts.isPostfixUnaryExpression(parent)) &&
-          (parent.operator === ts.SyntaxKind.PlusPlusToken || parent.operator === ts.SyntaxKind.MinusMinusToken))) written = true;
-    }
+    if (matches(node) && writeTarget(node)) written = true;
     if (!written) ts.forEachChild(node, visit);
   };
   visit(root);
@@ -543,14 +584,17 @@ function collectQueues(context) {
   };
   visit(context.source);
 
-  // A function declaration whose every `return <identifier>` (nested functions aside) returns the same binding.
+  // A function declaration that is never rebound and whose every return (nested functions aside) gives one binding,
+  // or nothing (`return;`, `null`, `undefined`). Any other return makes its call results unknown.
   const returns = node => {
-    if (ts.isFunctionDeclaration(node) && node.body) {
+    if (ts.isFunctionDeclaration(node) && node.name && node.body && !isWritten(context.source, identifierFor(node))) {
       const returned = new Set();
       const find = child => {
         if (ts.isFunctionLike(child) || ts.isClassLike(child)) return;
-        const value = ts.isReturnStatement(child) && child.expression ? stripValue(child.expression) : null;
-        if (value && ts.isIdentifier(value)) returned.add(bindingOf(value));
+        if (ts.isReturnStatement(child) && child.expression && !isNothing(child.expression, context.source)) {
+          const value = stripValue(child.expression);
+          returned.add(ts.isIdentifier(value) ? bindingOf(value) : null);
+        }
         ts.forEachChild(child, find);
       };
       ts.forEachChild(node.body, find);
@@ -603,7 +647,8 @@ function forOfRecords(statement, context) {
     if (!found.length) return null;
     records.push(...found);
   }
-  return { declaration: list.declarations[0], records };
+  // Iteration runs Array's iterator, so it holds only these queues if the file cannot rewrite it.
+  return builtinsTampered(context.source) ? null : { declaration: list.declarations[0], records };
 }
 
 function recordsForOperation(call, context) {
@@ -662,8 +707,12 @@ const BUILTIN_CONSTRUCTORS = new Set(['Array', 'Date', 'Error', 'Map', 'RegExp',
   'WeakSet']);
 // Unbound names that reach the global object or run code this scanner cannot read.
 const GLOBAL_HANDLES = new Set(['Function', 'Reflect', 'eval', 'global', 'globalThis', 'self', 'window']);
-// Names that swap an object's prototype, so a provable value could inherit a queue's methods.
-const PROTOTYPE_WRITERS = new Set(['__proto__', 'setPrototypeOf']);
+// Names that swap or expose an object's prototype, so a provable value could inherit a queue's methods.
+const PROTOTYPE_HANDLES = new Set(['__proto__', 'getPrototypeOf', 'setPrototypeOf']);
+// Built-ins whose behaviour proofs rely on (constructors, Object.freeze, Array map and iteration), and the members
+// through which their shared behaviour is reached.
+const RELIED_BUILTINS = new Set([...BUILTIN_CONSTRUCTORS, 'Object']);
+const SHARED_MEMBERS = new Set(['constructor', 'prototype']);
 
 const hasModifier = (node, kind) => Boolean(ts.canHaveModifiers(node) &&
   (ts.getModifiers(node) || []).some(modifier => modifier.kind === kind));
@@ -691,11 +740,7 @@ function writesTo(source, matches) {
   const visit = node => {
     if (matches(node)) {
       const target = climb(node);
-      let current = target;
-      while (ts.isArrayLiteralExpression(current.parent) || ts.isObjectLiteralExpression(current.parent) ||
-        ts.isSpreadElement(current.parent) || ts.isSpreadAssignment(current.parent) || ts.isParenthesizedExpression(current.parent) ||
-        (ts.isPropertyAssignment(current.parent) && current.parent.initializer === current) ||
-        (ts.isShorthandPropertyAssignment(current.parent) && current.parent.name === current)) current = current.parent;
+      const current = destructuringRoot(node);
       const parent = current.parent;
       if (isAssignment(parent) && parent.left === current) {
         if (current !== target) writes.push({ target: node, value: null });
@@ -718,27 +763,69 @@ function literalKey(expression, context) {
 
 // A file whose values the proofs below cannot trust: it can reach the global object or run unread code (`eval`,
 // `Function`, `globalThis`, `Reflect`, …), rebinds names at run time (`with`), or can swap a prototype.
-function opaqueFile(context) {
-  if (context.opaque === undefined) {
+const opaqueCache = new WeakMap();
+function opaqueSource(source) {
+  if (!opaqueCache.has(source)) {
     let opaque = false;
     const visit = node => {
       if (ts.isWithStatement(node) ||
         (ts.isIdentifier(node) && GLOBAL_HANDLES.has(node.text) && isReference(node) && !bindingOf(node)) ||
-        ((ts.isIdentifier(node) || ts.isStringLiteralLike(node)) && PROTOTYPE_WRITERS.has(node.text))) opaque = true;
+        ((ts.isIdentifier(node) || ts.isStringLiteralLike(node)) && PROTOTYPE_HANDLES.has(node.text))) opaque = true;
       if (!opaque) ts.forEachChild(node, visit);
     };
-    visit(context.source);
-    context.opaque = opaque;
+    visit(source);
+    opaqueCache.set(source, opaque);
   }
-  return context.opaque;
+  return opaqueCache.get(source);
+}
+const opaqueFile = context => opaqueSource(context.source);
+
+const memberKey = node => ts.isPropertyAccessExpression(node) ? node.name.text
+  : ts.isElementAccessExpression(node) && ts.isStringLiteralLike(unwrap(node.argumentExpression)) ? unwrap(node.argumentExpression).text
+    : null;
+const tamperCache = new WeakMap();
+// Whether the file can change a built-in a proof relies on (RELIED_BUILTINS, their prototypes, Array map and iteration).
+// It can if it is opaque, writes or deletes a member reached through such a global or a `.prototype`/`.constructor`
+// member, or lets one of those values escape (stored, passed, returned) where the write would happen out of sight.
+function builtinsTampered(source) {
+  if (tamperCache.has(source)) return tamperCache.get(source);
+  const reachesBuiltin = expression => {
+    for (let current = stripValue(expression); ;) {
+      if (ts.isIdentifier(current)) return RELIED_BUILTINS.has(current.text);
+      if (ts.isPropertyAccessExpression(current) || ts.isElementAccessExpression(current)) {
+        if (SHARED_MEMBERS.has(memberKey(current))) return true;
+        current = stripValue(current.expression);
+      } else if (ts.isCallExpression(current)) current = stripValue(current.expression);
+      else return false;
+    }
+  };
+  // Used only as a member receiver, a callee or `new` target, an `instanceof` operand, a `typeof` operand or a base class.
+  const escapes = node => {
+    const value = climb(node);
+    const parent = value.parent;
+    return !(((ts.isPropertyAccessExpression(parent) || ts.isElementAccessExpression(parent)) && parent.expression === value) ||
+      ((ts.isCallExpression(parent) || ts.isNewExpression(parent)) && parent.expression === value) ||
+      (ts.isBinaryExpression(parent) && parent.operatorToken.kind === ts.SyntaxKind.InstanceOfKeyword && parent.right === value) ||
+      ts.isTypeOfExpression(parent) || (ts.isExpressionWithTypeArguments(parent) && ts.isHeritageClause(parent.parent)));
+  };
+  let tampered = opaqueSource(source);
+  const visit = node => {
+    if ((ts.isPropertyAccessExpression(node) || ts.isElementAccessExpression(node)) &&
+      ((writeTarget(node) && reachesBuiltin(node.expression)) || (SHARED_MEMBERS.has(memberKey(node)) && escapes(node)))) tampered = true;
+    if (ts.isIdentifier(node) && RELIED_BUILTINS.has(node.text) && isReference(node) && escapes(node)) tampered = true;
+    if (!tampered) ts.forEachChild(node, visit);
+  };
+  visit(source);
+  tamperCache.set(source, tampered);
+  return tampered;
 }
 
-// `X` in `new X()` is a built-in the file neither declares nor overwrites (`X = …`, `….X = …`).
+// `X` in `new X()` is a built-in the file neither declares nor rewrites (`X = …`, `….X = …`, its prototype).
 function builtinConstructor(callee, context) {
-  return ts.isIdentifier(callee) && BUILTIN_CONSTRUCTORS.has(callee.text) && !opaqueFile(context) &&
+  return ts.isIdentifier(callee) && BUILTIN_CONSTRUCTORS.has(callee.text) && !builtinsTampered(context.source) &&
     !declarationsOf(callee.text, context.source).length &&
-    !writesTo(context.source, node => (ts.isIdentifier(node) && node.text === callee.text) ||
-      (ts.isPropertyAccessExpression(node) && node.name.text === callee.text)).length;
+    !isWritten(context.source, node => (ts.isIdentifier(node) && node.text === callee.text) ||
+      (ts.isPropertyAccessExpression(node) && node.name.text === callee.text));
 }
 
 // True when a value can be shown never to be a Bull queue: a literal, a built-in construction, or a plain variable or
@@ -883,16 +970,12 @@ function collectEscapes(context) {
   // A queue variable holds only what it was bound to: a construction (or the array built from them), a cache read, or
   // nothing (`null`, `undefined`). Any other write (`q = job.queue`, a destructuring or loop write) would make its
   // operations another value's.
-  const nothing = value => {
-    const stripped = stripValue(value);
-    return stripped.kind === ts.SyntaxKind.NullKeyword ||
-      (ts.isIdentifier(stripped) && stripped.text === 'undefined' && !declarationsOf('undefined', source).length);
-  };
   for (const declaration of queueVars.keys()) {
     const writes = writesTo(source, identifierFor(declaration));
     if (declaration.initializer) writes.push({ target: declaration.initializer, value: declaration.initializer });
     for (const { target, value } of writes) {
-      if (!value || !(queueValues.has(value) || nothing(value) || (!arrayVars.has(declaration) && cacheRead(value)))) sites.push(target);
+      if (!value || !(queueValues.has(value) || isNothing(value, source) ||
+        (!arrayVars.has(declaration) && cacheRead(value)))) sites.push(target);
     }
   }
   // A `.map` callback parameter over a queue array holds one element; rewriting it would retarget its operations.
