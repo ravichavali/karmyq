@@ -286,32 +286,58 @@ describe('Sprint 150 indexed gotcha reader adapter', () => {
     expect(result.errors[0]).not.toContain('Unexpected');
   });
 
-  it.each(['escape.json', 'escape.md'])('rejects an %s link escape through the real adapter (Windows uses a containing-directory junction because file symlinks need privilege)', name => {
+  /** Loads the escape pair through the real safe reader, recording each path the loader asks it to read. */
+  function loadEscapePair(root: string): { error: any; reads: string[] } {
+    const reads: string[] = [];
+    try {
+      gotchas.loadRegistry(root, {
+        paths: ['docs/gotchas/escape.json', 'docs/gotchas/escape.md'],
+        readSource: (rootDir: string, p: string) => {
+          reads.push(p);
+          return readSource(rootDir, p);
+        },
+      });
+    } catch (error) {
+      return { error, reads };
+    }
+    return { error: undefined, reads };
+  }
+
+  it('rejects an escape.json link escape through the real adapter (Windows uses a containing-directory junction because file symlinks need privilege)', () => {
     const root = repository();
     const outside = scratch.make('kg-gotcha-outside-');
-    const secret = `sidecar-body-secret-${name}`;
-    writeFileSync(join(outside, name), secret);
-    if (name.endsWith('.md')) {
-      writeFileSync(join(outside, 'escape.json'), JSON.stringify({
-        title: 'Example', owner: 'tests', created: '2026-12-08', scope: ['docs/'], expires: '2027-12-08',
-      }));
-    }
+    const secret = 'sidecar-body-secret-escape.json';
+    writeFileSync(join(outside, 'escape.json'), secret);
     mkdirSync(join(root, 'docs'), { recursive: true });
     if (process.platform === 'win32') {
       link(outside, join(root, 'docs', 'gotchas'), 'junction');
     } else {
       mkdirSync(join(root, 'docs', 'gotchas'), { recursive: true });
-      link(join(outside, name), join(root, 'docs', 'gotchas', name), 'file');
+      link(join(outside, 'escape.json'), join(root, 'docs', 'gotchas', 'escape.json'), 'file');
     }
-    const paths = ['docs/gotchas/escape.json', 'docs/gotchas/escape.md'];
-    expect(() => gotchas.loadRegistry(root, { paths, readSource })).toThrow(
-      expect.objectContaining({ code: 'UNSAFE_SOURCE_PATH' })
-    );
-    try {
-      gotchas.loadRegistry(root, { paths, readSource });
-    } catch (error: any) {
-      expect(error.message).not.toContain(secret);
-    }
+    const { error, reads } = loadEscapePair(root);
+    expect(error).toMatchObject({ code: 'UNSAFE_SOURCE_PATH', message: 'UNSAFE_SOURCE_PATH: docs/gotchas/escape.json' });
+    expect(error.message).not.toContain(secret);
+    expect(reads).toEqual(['docs/gotchas/escape.json']);
+  });
+
+  // Only a file symlink isolates the body read: the loader pairs docs/gotchas/<slug>.json with <slug>.md in the same
+  // directory, so a directory junction makes the contained sidecar escape first and the body is never read. Windows
+  // refuses file symlinks without privilege (EPERM), so this case runs where they work, including Linux CI.
+  const itWithFileSymlinks = process.platform === 'win32' ? it.skip : it;
+  itWithFileSymlinks('rejects an escape.md link escape after reading the contained sidecar', () => {
+    const root = repository();
+    const outside = scratch.make('kg-gotcha-outside-');
+    const secret = 'sidecar-body-secret-escape.md';
+    writeFileSync(join(outside, 'escape.md'), secret);
+    put(root, 'docs/gotchas/escape.json', JSON.stringify({
+      title: 'Example', owner: 'tests', created: '2026-12-08', scope: ['docs/'], expires: '2027-12-08',
+    }));
+    link(join(outside, 'escape.md'), join(root, 'docs', 'gotchas', 'escape.md'), 'file');
+    const { error, reads } = loadEscapePair(root);
+    expect(error).toMatchObject({ code: 'UNSAFE_SOURCE_PATH', message: 'UNSAFE_SOURCE_PATH: docs/gotchas/escape.md' });
+    expect(error.message).not.toContain(secret);
+    expect(reads).toEqual(['docs/gotchas/escape.json', 'docs/gotchas/escape.md']);
   });
 
   it('keeps the legacy disk loader and validation behavior available', () => {

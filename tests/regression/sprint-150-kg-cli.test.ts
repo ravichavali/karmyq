@@ -3,8 +3,8 @@ import {
   copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync,
   symlinkSync, writeFileSync,
 } from 'fs';
-import { builtinModules } from 'module';
 import { delimiter, dirname, join } from 'path';
+import * as ts from 'typescript';
 import { parse as parseYaml } from 'yaml';
 import { ROOT, scratchDirs } from './helpers/workspaces';
 
@@ -307,19 +307,42 @@ describe('Sprint 150 root CLI wiring', () => {
     expect(graphStep).not.toHaveProperty('continue-on-error');
   });
 
+  /**
+   * Every module a JavaScript source loads, in source order, from its syntax rather than its spelling: any quote
+   * style, `import`/`export … from` and `import()`. A load the parser cannot name is '<dynamic>': a non-literal
+   * specifier, or any `require`, `eval` or `Function` reference other than a direct one-literal `require(…)` call.
+   */
+  function moduleSpecifiers(fileName: string, text: string): string[] {
+    const source = ts.createSourceFile(fileName, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
+    const named = (node: ts.Node | undefined): string => (node && ts.isStringLiteralLike(node) ? node.text : '<dynamic>');
+    const found: string[] = [];
+    const visit = (node: ts.Node): void => {
+      if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) && node.moduleSpecifier) {
+        found.push(named(node.moduleSpecifier));
+      } else if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
+        found.push(node.arguments.length === 1 ? named(node.arguments[0]) : '<dynamic>');
+      } else if (ts.isIdentifier(node) && ['require', 'eval', 'Function'].includes(node.text)) {
+        const call = node.parent;
+        const direct = node.text === 'require' && ts.isCallExpression(call) && call.expression === node
+          && call.arguments.length === 1;
+        found.push(direct ? named((call as ts.CallExpression).arguments[0]) : '<dynamic>');
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(source);
+    return found;
+  }
+
   // Durable wiring only. "Sprint 150 changes no dependency or lockfile" is a branch claim, proven in its PR's
   // evidence ledger: a permanent comparison against origin/master fails every later version bump or dependency PR,
   // and CI's shallow pull-request checkout has no origin/master to read.
-  it('wires the kg script and fixed ignore rule, and the launcher imports only root-declared packages', () => {
+  it('wires the kg script and fixed ignore rule, and the launcher loads only path, root-declared tsx and the tests CLI', () => {
     const current = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
     expect(current.scripts.kg).toBe('node scripts/kg-build.js');
     const ignore = readFileSync(join(ROOT, '.gitignore'), 'utf8').split(/\r?\n/);
     expect(ignore.filter(line => line === '/docs/generated/knowledge-graph/')).toHaveLength(1);
     const launcher = readFileSync(join(ROOT, 'scripts/kg-build.js'), 'utf8');
-    const packageImports = [...launcher.matchAll(/require\('([^']+)'\)/g)]
-      .map(match => match[1])
-      .filter(specifier => !specifier.startsWith('.') && !builtinModules.includes(specifier.replace(/^node:/, '')));
-    expect(packageImports).toEqual(['tsx/cjs/api']);
+    expect(moduleSpecifiers('kg-build.js', launcher)).toEqual(['path', 'tsx/cjs/api', '../tests/knowledge-graph/cli']);
     expect({ ...current.dependencies, ...current.devDependencies }).toHaveProperty('tsx');
   });
 });
