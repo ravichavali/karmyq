@@ -42,6 +42,13 @@ const adr = (number: number, group: string, order: string, base = CONVERTED) => 
 });
 const codes = (problems: Problem[]) => problems.map(problem => `${problem.code} ${problem.path ?? '-'}:${problem.line ?? '-'} ${problem.field ?? '-'}`);
 
+// Insert `lines` right after the first `marker` (the first line break, or the first blank line). A deliberate single
+// insertion, written with indexOf so it does not read as an incomplete global replace.
+function insertAfter(text: string, marker: string, lines: string): string {
+  const at = text.indexOf(marker) + marker.length;
+  return `${text.slice(0, at)}${lines}${text.slice(at)}`;
+}
+
 describe('Sprint 151 B5: nav-groups.json', () => {
   it('reads keys, labels and order', () => {
     expect(parseNavGroups(groupsText(GROUPS))).toEqual({ groups: GROUPS.groups, problems: [] });
@@ -84,11 +91,11 @@ describe('Sprint 151 B5: the two navigation lines', () => {
 
   it.each([
     ['both lines missing', CONVERTED, ['nav group', 'nav order']],
-    ['the order line missing', CONVERTED.replace('\n', '\n**Nav group**: foundation\n'), ['nav order']],
-    ['the group line missing', CONVERTED.replace('\n', '\n**Nav order**: 30\n'), ['nav group']],
-    ['the lines below a blank line', CONVERTED.replace('\n\n', '\n\n**Nav group**: foundation\n**Nav order**: 30\n'), ['nav group', 'nav order']],
+    ['the order line missing', insertAfter(CONVERTED, '\n', '**Nav group**: foundation\n'), ['nav order']],
+    ['the group line missing', insertAfter(CONVERTED, '\n', '**Nav order**: 30\n'), ['nav group']],
+    ['the lines below a blank line', insertAfter(CONVERTED, '\n\n', '**Nav group**: foundation\n**Nav order**: 30\n'), ['nav group', 'nav order']],
     // The order line is read where it stands (line 2, with no group line above it); the group line is not.
-    ['the lines in the wrong order', CONVERTED.replace('\n', '\n**Nav order**: 30\n**Nav group**: foundation\n'), ['nav group']],
+    ['the lines in the wrong order', insertAfter(CONVERTED, '\n', '**Nav order**: 30\n**Nav group**: foundation\n'), ['nav group']],
     ['no H1 on the first line', `\n${withNav(CONVERTED, 'foundation', '30')}`, ['nav group', 'nav order']],
   ])('names a missing line: %s', (_label, text, fields) => {
     const result = readAdrNav(text);
@@ -124,8 +131,8 @@ describe('Sprint 151 B5: stripAdrNavLines', () => {
   });
 
   it('removes each navigation line under the H1, even when only one is present', () => {
-    expect(stripAdrNavLines(CONVERTED.replace('\n', '\n**Nav group**: foundation\n'))).toBe(CONVERTED);
-    expect(stripAdrNavLines(CONVERTED.replace('\n', '\n**Nav order**: 30\n'))).toBe(CONVERTED);
+    expect(stripAdrNavLines(insertAfter(CONVERTED, '\n', '**Nav group**: foundation\n'))).toBe(CONVERTED);
+    expect(stripAdrNavLines(insertAfter(CONVERTED, '\n', '**Nav order**: 30\n'))).toBe(CONVERTED);
   });
 
   it('keeps a one-line file without a final newline', () => {
