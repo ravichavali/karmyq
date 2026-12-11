@@ -4,7 +4,7 @@
       "slug": "adr-001-natural-language-location-parsing",
       "number": "001",
       "title": "ADR-001: Natural Language Parsing for Location Input",
-      "status": "accepted",
+      "status": "superseded",
       "description": "The record decided how you would name a place when you create a ride or event request. At first, you had to type an at sign (@) to see suggested places. The record says people do not type that…",
       "filename": "ADR-001-natural-language-location-parsing.md"
     },
@@ -12,8 +12,8 @@
       "slug": "adr-002-geocoding-cache-architecture",
       "number": "002",
       "title": "ADR-002: 3-Tier Geocoding Cache Architecture",
-      "status": "accepted",
-      "description": "The record decided how Karmyq would quickly find a place on the map when you type an address into a request. It relies on Nominatim, a public address lookup service. The record says Nominatim is…",
+      "status": "implemented",
+      "description": "The record decided how Karmyq would quickly find a place on the map when you type an address into a request. It relies on Nominatim, a public address lookup service.",
       "filename": "ADR-002-geocoding-cache-architecture.md"
     },
     {
@@ -28,7 +28,7 @@
       "slug": "adr-004-microservices-event-driven",
       "number": "004",
       "title": "ADR-004: Microservices Event-Driven Architecture",
-      "status": "accepted",
+      "status": "implemented",
       "description": "The record decided to build Karmyq as separate services, programs on our servers that each own one job. When it was written, it listed nine: sign-in, communities, requests, reputation…",
       "filename": "ADR-004-microservices-event-driven.md"
     },
@@ -36,7 +36,7 @@
       "slug": "adr-005-minimalist-dashboard",
       "number": "005",
       "title": "ADR-005: Minimalist Dashboard Design",
-      "status": "accepted",
+      "status": "superseded",
       "description": "The record chose a minimalist, action-focused dashboard. It calls the dashboard the main entry point after login. The main area would hold requests that match your skills, a quick box to post a…",
       "filename": "ADR-005-minimalist-dashboard.md"
     },
@@ -68,15 +68,15 @@
       "slug": "adr-009-ephemeral-data",
       "number": "009",
       "title": "ADR-009: Ephemeral Data Design",
-      "status": "accepted",
-      "description": "The record, marked Accepted, decided that Karmyq would delete old data on a schedule. The cleanup service, the program that removes old data, would run at 2 every morning and delete data past its…",
+      "status": "implemented",
+      "description": "The record decided that Karmyq would delete old data on a schedule. The cleanup service, the program that removes old data, would run at 2 every morning and delete data past its time limit. Each…",
       "filename": "ADR-009-ephemeral-data.md"
     },
     {
       "slug": "adr-010-jwt-multi-community-auth",
       "number": "010",
       "title": "ADR-010: JWT-Based Multi-Community Authentication",
-      "status": "accepted",
+      "status": "implemented",
       "description": "When you sign in, the app gives you a token, a signed digital pass that proves who you are. The record decided to put every community you belong to, and your role in each, inside that one token. One…",
       "filename": "ADR-010-jwt-multi-community-auth.md"
     },
@@ -84,7 +84,7 @@
       "slug": "adr-011-reputation-decay",
       "number": "011",
       "title": "ADR-011: Reputation Decay System (Social Karma v2)",
-      "status": "accepted",
+      "status": "implemented",
       "description": "We decided that karma, points for giving and getting help, should fade over time. The fade follows a six-month half-life. Karma you earn today counts in full. After six months it counts for half…",
       "filename": "ADR-011-reputation-decay.md"
     },
@@ -92,7 +92,7 @@
       "slug": "adr-012-realtime-communication",
       "number": "012",
       "title": "ADR-012: Real-Time Communication Stack (WebSocket + SSE)",
-      "status": "accepted",
+      "status": "implemented",
       "description": "The record decided how live updates would reach you, in two kinds. Chat goes both ways: you send messages and receive them as they arrive. Notifications go one way: our servers tell you that…",
       "filename": "ADR-012-realtime-communication.md"
     },
@@ -100,7 +100,7 @@
       "slug": "adr-013-monorepo-turborepo",
       "number": "013",
       "title": "ADR-013: Monorepo with Turborepo",
-      "status": "accepted",
+      "status": "implemented",
       "description": "The record decided to keep all of Karmyq's code in one repository, called a monorepo, and to use a build tool named Turborepo. The repository holds the web app, the mobile app, the services and one…",
       "filename": "ADR-013-monorepo-turborepo.md"
     },
@@ -164,7 +164,7 @@
       "slug": "adr-021-trust-path-filtering",
       "number": "021",
       "title": "ADR-021: Configurable Trust Path Filtering & Adaptive Trust Preferences",
-      "status": "accepted",
+      "status": "superseded",
       "description": "The record would let members choose how far out in their trust network they see requests and offers. A degree is one step along a chain of people.",
       "filename": "ADR-021-trust-path-filtering.md"
     },
@@ -172,7 +172,7 @@
       "slug": "adr-022-multi-tier-feed-architecture",
       "number": "022",
       "title": "ADR-022: Multi-Tier Feed Architecture (Explore-Exploit Balance)",
-      "status": "accepted",
+      "status": "implemented",
       "description": "We would let a request reach three circles, meaning how far it travels. First, your communities, where requests always show. Second, your trust network: people beyond your communities, linked by a…",
       "filename": "ADR-022-multi-tier-feed-architecture.md"
     },
@@ -180,7 +180,7 @@
       "slug": "adr-023-infrastructure-standardization",
       "number": "023",
       "title": "ADR-023: Infrastructure Standardization and Environment Management",
-      "status": "accepted",
+      "status": "deprecated",
       "description": "The record decided on one standard for setting up Karmyq's environments. An environment is one running copy of the system: development, staging for trials, or production. Under the record's six…",
       "filename": "ADR-023-infrastructure-standardization.md"
     },
@@ -196,7 +196,7 @@
       "slug": "adr-027-docker-image-optimization-deferred",
       "number": "027",
       "title": "ADR-027: Docker Image Size Optimization (Deferred Technical Debt)",
-      "status": "accepted",
+      "status": "superseded",
       "description": "The record decided to put off making Karmyq's images smaller. An image packages a service, a program on our servers. It calls this intentional technical debt, work left for later, not an oversight.",
       "filename": "ADR-027-docker-image-optimization-deferred.md"
     },
@@ -204,7 +204,7 @@
       "slug": "adr-028-npm-workspace-docker-build",
       "number": "028",
       "title": "ADR-028: NPM Workspace Package for Shared Code in Docker",
-      "status": "accepted",
+      "status": "implemented",
       "description": "We decided how Karmyq's shared code is built and packaged for Docker. Docker is the tool that runs each service, a program on our servers, in its own container. The record would make the shared code…",
       "filename": "ADR-028-npm-workspace-docker-build.md"
     },
@@ -220,7 +220,7 @@
       "slug": "adr-030-community-configuration-system",
       "number": "030",
       "title": "ADR-030: Community Configuration System (Phase 1)",
-      "status": "accepted",
+      "status": "implemented",
       "description": "The record decided that each community would choose its own settings, such as: - a member cap, from 10 to 150 (default 150); - its own kinds of request; - how karma, points for giving and getting…",
       "filename": "ADR-030-community-configuration-system.md"
     },
@@ -228,7 +228,7 @@
       "slug": "adr-031-unified-trust-scored-feed",
       "number": "031",
       "title": "ADR-031: Unified Trust-Scored Feed & Community Specialization",
-      "status": "accepted",
+      "status": "implemented",
       "description": "One feed would rank requests by four signals. They are skill match, trust distance (steps along a path, a chain of people), fit with community-chosen request types, and urgency. Feed items would…",
       "filename": "ADR-031-unified-trust-scored-feed.md"
     },
@@ -236,7 +236,7 @@
       "slug": "adr-032-server-driven-ui-dynamic-schemas",
       "number": "032",
       "title": "ADR-032: Server-Driven UI - Database-Driven Request Type Schemas",
-      "status": "accepted",
+      "status": "implemented",
       "description": "The record decided that the forms for kinds of request would be stored in the database, not written in code. It says adding a kind, such as dog walking, took weeks: code changes to the server, the…",
       "filename": "ADR-032-server-driven-ui-dynamic-schemas.md"
     },
@@ -268,7 +268,7 @@
       "slug": "adr-036-private-feedback-model",
       "number": "036",
       "title": "ADR-036: Private Feedback Model — Trust Without Rating Economies",
-      "status": "accepted",
+      "status": "implemented",
       "description": "We decided that feedback ratings stay private. After a finished exchange you can give a rating of one to five stars. The rating feeds the trust score, which shapes what appears in your feed and how…",
       "filename": "ADR-036-private-feedback-model.md"
     },
@@ -308,7 +308,7 @@
       "slug": "adr-041-two-layer-mutual-aid-services",
       "number": "041",
       "title": "ADR-041: Two-Layer Mutual Aid + Professional Services",
-      "status": "accepted",
+      "status": "implemented",
       "description": "The record decided that Karmyq would have two layers. Layer 1 is mutual aid, a gift economy. Members earn karma, points for giving and getting help, inside their communities. Layer 2 is professional…",
       "filename": "ADR-041-two-layer-mutual-aid-services.md"
     },
@@ -404,7 +404,7 @@
       "slug": "adr-053-feed-design-philosophy",
       "number": "053",
       "title": "ADR-053: Feed Design Philosophy",
-      "status": "accepted",
+      "status": "implemented",
       "description": "The record decided that feeds would be work surfaces, not scroll surfaces. When it was written, these were the community Browse feed and the dashboard Active tab. The Browse feed would exist for one…",
       "filename": "ADR-053-feed-design-philosophy.md"
     },
@@ -564,7 +564,7 @@
       "slug": "adr-073-provider-community-linkup",
       "number": "073",
       "title": "ADR-073: Provider↔Community Link-Up",
-      "status": "accepted",
+      "status": "implemented",
       "description": "The record decided that the community is the trust boundary, and every provider screen should say so. It would use a provider's own community memberships, with no new database table. It sets three…",
       "filename": "ADR-073-provider-community-linkup.md"
     },
@@ -572,7 +572,7 @@
       "slug": "adr-074-canonical-error-response-contract",
       "number": "074",
       "title": "ADR-074: Canonical Error Response Contract",
-      "status": "accepted",
+      "status": "implemented",
       "description": "The record decided what an error reply from our application programming interface (API) looks like. It has a success flag set to false, a human-readable message and a plain-text error code. It may…",
       "filename": "ADR-074-canonical-error-response-contract.md"
     },
@@ -580,7 +580,7 @@
       "slug": "adr-075-karmyq-org-multi-route-relaunch",
       "number": "075",
       "title": "ADR-075: karmyq.org Multi-Route Relaunch",
-      "status": "accepted",
+      "status": "implemented",
       "description": "We decided to split the karmyq.org website into five pages, each with one job. Before, everything sat on one long page. The story, the principles, how it works, the research and the invitation all…",
       "filename": "ADR-075-karmyq-org-multi-route-relaunch.md"
     },
@@ -588,7 +588,7 @@
       "slug": "adr-076-founding-circle-intake",
       "number": "076",
       "title": "ADR-076: Founding-Circle Backend Intake",
-      "status": "accepted",
+      "status": "implemented",
       "description": "We decided to save join requests from karmyq.org in a list we own. Until now, the join form opened the visitor's own email program. A note only reached us if that program worked and the visitor…",
       "filename": "ADR-076-founding-circle-intake.md"
     },
@@ -604,7 +604,7 @@
       "slug": "adr-078-community-connection-reconciliation",
       "number": "078",
       "title": "ADR-078: Community Connection Reconciliation from `request_communities`",
-      "status": "accepted",
+      "status": "implemented",
       "description": "We decided how a finished exchange turns into a connection between two neighbors. The community page counts completed exchanges. The \"How we're connected\" view draws relationships. They should…",
       "filename": "ADR-078-community-connection-reconciliation.md"
     },
@@ -644,7 +644,7 @@
       "slug": "adr-083-contextual-belonging-graph-rendering",
       "number": "083",
       "title": "ADR-083: Contextual Belonging Graph Rendering (Earned Structure)",
-      "status": "accepted",
+      "status": "implemented",
       "description": "We decided that the pictures of how people are connected should show only what we actually know. They should not invent patterns.",
       "filename": "ADR-083-contextual-belonging-graph-rendering.md"
     },
@@ -652,7 +652,7 @@
       "slug": "adr-084-context-bound-connection-visibility",
       "number": "084",
       "title": "ADR-084: Context-Bound Connection Visibility",
-      "status": "accepted",
+      "status": "implemented",
       "description": "We decided that you may see how two specific people are connected only while you are deciding whether to help. There are three such moments. You are about to offer on a reachable open request, you…",
       "filename": "ADR-084-context-bound-connection-visibility.md"
     },
@@ -740,15 +740,15 @@
       "slug": "adr-095-authenticated-provider-directory-and-reach-gated-standing",
       "number": "095",
       "title": "ADR-095: Authenticated Provider Directory and Reach-Gated Standing",
-      "status": "accepted",
-      "description": "The record decided two things about service providers. It is only Accepted, so this describes what it would do.",
+      "status": "implemented",
+      "description": "The record decided two things about service providers. It is marked Implemented.",
       "filename": "ADR-095-authenticated-provider-directory-and-reach-gated-standing.md"
     },
     {
       "slug": "adr-096-canonical-completed-match-standing-projection",
       "number": "096",
       "title": "ADR-096: Canonical Completed-Match Standing Projection",
-      "status": "accepted",
+      "status": "implemented",
       "description": "We decided that your standing should come from one set of rules and one record. Standing means the karma and trust score built from finished exchanges. The record says three code paths each claimed…",
       "filename": "ADR-096-canonical-completed-match-standing-projection.md"
     },
@@ -764,7 +764,7 @@
       "slug": "adr-098-trusted-proxy-and-rate-limit-keys",
       "number": "098",
       "title": "ADR-098: Trusted Proxy Hop and Rate Limit Key Derivation",
-      "status": "proposed",
+      "status": "implemented",
       "description": "The record proposes how rate limits, caps on each caller's requests in a set time, would tell callers apart.",
       "filename": "ADR-098-trusted-proxy-and-rate-limit-keys.md"
     },
@@ -804,7 +804,7 @@
       "slug": "adr-103-authenticated-listings-and-simulation-containment",
       "number": "103",
       "title": "ADR-103: Listings Trust the Authenticated Caller, \"All\" Is an Explicit Status, and a Security Fix Must Not Switch On Dormant Simulation",
-      "status": "proposed",
+      "status": "implemented",
       "description": "The record proposes three rules. First, the list of your own communities would take your identity from your signed-in token and ignore any user ID the app sends. The record says that before this, a…",
       "filename": "ADR-103-authenticated-listings-and-simulation-containment.md"
     },
@@ -844,7 +844,7 @@
       "slug": "adr-108-repository-knowledge-graph",
       "number": "108",
       "title": "ADR-108: Repository Knowledge Graph",
-      "status": "accepted",
+      "status": "implemented",
       "description": "We decided to build a map of facts already written in the repository. It connects services, events, decisions, known problems, lessons, public pages and demonstration stories. Every connection…",
       "filename": "ADR-108-repository-knowledge-graph.md"
     },
@@ -852,7 +852,7 @@
       "slug": "adr-109-knowledge-graph-impact-and-page-freshness",
       "number": "109",
       "title": "ADR-109: Knowledge Graph Impact and Page Freshness",
-      "status": "accepted",
+      "status": "implemented",
       "description": "We decided to let the repository map from ADR-108 answer one question: what else might this change touch? You give it files or map entries. It lists the services, events, decisions, pages and…",
       "filename": "ADR-109-knowledge-graph-impact-and-page-freshness.md"
     }

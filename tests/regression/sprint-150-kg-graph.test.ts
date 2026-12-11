@@ -371,10 +371,9 @@ describe('Sprint 150 deterministic graph assembly', () => {
       expect(ids.has(item.from)).toBe(true);
       expect(ids.has(item.to)).toBe(true);
     }
-    expect(graph.diagnostics).toEqual(expect.arrayContaining([
-      // Line 5 since Sprint 151 B5 added the two navigation lines under every H1 (was line 3).
-      expect.objectContaining({ code: 'ADR_STATUS_INDEX_MISMATCH', evidence: [ev('docs/adr/ADR-032-server-driven-ui-dynamic-schemas.md', 5)] }),
-    ]));
+    // Sprint 152 PR A reconciled every ADR Status line with its README row, so the live record has no mismatch left
+    // (it was ADR-032's until then). The detector itself stays covered by sprint-150-kg-sources on synthetic input.
+    expect(graph.diagnostics.filter((d: any) => d.code === 'ADR_STATUS_INDEX_MISMATCH')).toEqual([]);
     expect(graph.nodes.find((n: any) => n.id === 'event:match_accepted').attributes.classification).toBe('dropped');
     expect(graph.nodes.find((n: any) => n.id === 'demo-story:onehop.maria').attributes.description).toContain('≥4');
   });

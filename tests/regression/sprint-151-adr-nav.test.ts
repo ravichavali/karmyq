@@ -262,7 +262,7 @@ describe('Sprint 151 B5: published ADR pages', () => {
   }, 60000);
   afterAll(() => fs.rmSync(outDir, { recursive: true, force: true }));
 
-  it('writes every existing ADR byte for byte as ee0840f4 did, except ADR-108', () => {
+  it('writes every existing ADR byte for byte as the committed baseline records, except ADR-108', () => {
     const differing = Object.entries(JSON_BASELINE.files as Record<string, string>)
       .filter(([name, hash]) => !fs.existsSync(generated(name)) || sha(generated(name)) !== hash)
       .map(([name]) => name);
