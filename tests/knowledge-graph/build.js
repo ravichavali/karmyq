@@ -3,7 +3,7 @@
 const fs = require('fs');
 const path = require('path');
 const { parseDocument } = require('yaml');
-const { isEventSource, listSources, readSource, trackedSources } = require('./io');
+const { isEventSource, isScannerInput, listSources, readSource, trackedSources } = require('./io');
 const { attach, fsType, kgError } = require('./errors');
 const { scanEvents } = require('./events');
 const { scanDocuments } = require('./documents');
@@ -41,6 +41,7 @@ const EDGE_TYPES = {
   'see-also': { from: ['Gotcha'], to: ['Gotcha'] },
   'realized-by': { from: ['Concept'], to: ['Endpoint'] },
   describes: { from: ['PublicPage'], to: ['Concept', 'ADR'] },
+  'realized-in': { from: ['ADR'], to: ['Path'] },
   demonstrates: { from: ['DemoStory'], to: ['Concept', 'ADR'] },
 };
 
@@ -469,7 +470,11 @@ function docRoutesFor(rootDir, tracked) {
 
 function collectInputs(rootDir, { docRoutes } = {}) {
   const tracked = trackedSources(rootDir);
-  const paths = listSources(rootDir, tracked);
+  const discovered = listSources(rootDir, tracked);
+  // Sprint 152 B1a: product files and resolution config feed only the symbol scanner, so they never become a node and
+  // are not graph sources for `kg impact` (they keep its "not a graph source" line unless a scope reaches them).
+  const paths = discovered.filter(p => !isScannerInput(p));
+  const scannerPaths = discovered.filter(isScannerInput);
   const files = paths.map(relativePath => {
     try {
       return { path: relativePath, text: readSource(rootDir, relativePath) };
@@ -522,6 +527,7 @@ function collectInputs(rootDir, { docRoutes } = {}) {
     registry,
     tracked,
     paths,
+    scannerPaths,
     files,
     gotchas,
     docRoutes: routes,

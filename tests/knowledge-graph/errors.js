@@ -33,7 +33,7 @@ const TYPES = new Set([
   'path.UNSAFE', 'path.UNSAFE_OUTPUT',
   'git.LS_FILES',
   'schema.REGISTRY', 'schema.GOTCHA', 'schema.PUBLIC_OUTPUT', 'schema.DEMO_MANIFEST', 'schema.DESCRIBES',
-  'schema.ADR_NAV',
+  'schema.ADR_NAV', 'schema.REALIZES', 'schema.DEMONSTRATES',
   'graph.EVIDENCE',
   'input.MISSING', 'input.ARGUMENT',
   'loader.MODULE_NOT_FOUND', 'loader.REQUIRE',
