@@ -26,7 +26,7 @@ Sprint A follow-ups those features depend on.
 
 - [Design spec](../../docs/superpowers/specs/2026-12-10-sprint-151-knowledge-graph-b-design.md)
 - [Implementation plan](../../docs/superpowers/plans/2026-12-10-sprint-151-knowledge-graph-b.md)
-- Previous sprint record: [Sprint 150 handoff, archived at merge](archive/2026-12-10-sprint-150-knowledge-graph-a-MERGED-v11.124.0.md)
+- Previous sprint record: [Sprint 150 handoff, archived as shipped](archive/2026-12-10-sprint-150-knowledge-graph-a-SHIPPED-v11.124.0.md)
   (its last state predates the merge; PR #350 merged as `ee0840f4` on 2026-12-10)
 - Arc: A (Sprint 150) → **B (this sprint)** → C, then site review + tokens → karmyq.org redesign → community skins →
   belonging-graph redesign (`docs/IDEAS.md:1767`).
@@ -47,7 +47,7 @@ Sprint A follow-ups those features depend on.
    update this handoff's task table (task, state, SHA, evidence) and say what you are waiting on. A mid-sprint pickup
    reads this handoff, never `git log`.
 
-**Next unchecked task**: plan Task 1 (baseline and preconditions).
+**Next unchecked task**: plan Task 2 (H1 honest operational errors).
 
 ## Blockers and decisions
 
@@ -121,7 +121,8 @@ Sprint A follow-ups those features depend on.
 | Round-6 fixes | Done | Revision 8, the commit after `a030d1a4` |
 | Codex planning review round 7 | Done: R6-1..R6-5 confirmed, no new findings | Reviewed `47cfec2f`; relayed 2026-12-10 19:55 PT |
 | Maintainer approval to execute | Done | 2026-12-10 19:55 PT: implement, stop after adversarial review and PR creation |
-| Execution Tasks 1–16 | **Next** (Task 1) | — |
+| Task 1: baseline and preconditions | Done | See *Execution ledger* → Task 1 |
+| Execution Tasks 2–16 | **In progress** (Task 2) | — |
 
 ## Carry-forward
 
@@ -147,3 +148,26 @@ Sprint A follow-ups those features depend on.
 - karmyq.org/docs read 2026-12-11 00:18 UTC showed `6813b67e`, 105 ADRs (pre-#350); after the deploy job finished it
   showed `ee0840f4`, 106 ADRs, ADR-108 listed.
 - No tests were run for this planning commit: documentation only.
+
+## Execution ledger
+
+### Task 1 — baseline and preconditions (2026-12-11, cloud session, Node 22.23.5, npm 10.9.9)
+
+- Base: branch head `2ffa7bcf`; `origin/master` still `ee0840f4` (fetched 2026-12-11 ~04:00 UTC); open PRs: none.
+- ADR-109 free: highest tracked ADR on master and this branch is ADR-108; no open PR; no branch name claims it.
+- Sprint 150 closeout written and the archive renamed `MERGED` → `SHIPPED`
+  (`archive/2026-12-10-sprint-150-knowledge-graph-a-SHIPPED-v11.124.0.md`): CI/CD 48679812325, 14/14 jobs success,
+  nine services healthy. CodeQL alerts API returned 403 to this session: **UNVERIFIED**.
+- `npm ci` (maintainer's yes, 2026-12-11 03:57 UTC): 1,710 packages, exit 0. This session runs Node 22.23.5; the repo
+  declares `engines.node >=24` (warning only, no engine-strict).
+- `npm run kg -- check`: exit 0; 794 nodes, 597 edges, 255 warnings (115 BUG_AREA_UNKNOWN, 94 BUG_SEVERITY_UNKNOWN,
+  41 ENDPOINT_METHOD_UNKNOWN, 2 EVENT_NAME_DYNAMIC, 1 each ADR_RELATED_TARGET_MISSING, ADR_STATUS_INDEX_MISMATCH,
+  GRAPH_ID_CONFLICT). Coverage: adrs 106, bugs 115, demoStories 14, endpoints 206, events 39 (incomplete), gotchas 17,
+  publicPages 168, schemas 15, services 10; 8/9 families complete.
+- `npm run kg -- build`: exit 0; graph SHA-256 `207a72b7692b70bd64be28fb27f6ac057b29c371cff8d6c8214d546e0777062b`.
+- ADR navigation baseline committed: `tests/fixtures/sprint-151/adr-nav-baseline.json`, extracted from `ee0840f4`'s
+  `ADR_GROUPS` with the TypeScript parser (Foundation 19, Trust & Reputation 31, Community & Scale 7,
+  Requests & Matching 18, Infrastructure 31; 106 slugs).
+- H2 baseline: `npm test` exit 0 in 247 s (Turbo, cold cache); `regression/sprint-150-kg-cli.test.ts` passed in
+  24.5 s, no timeouts. Root `@karmyq/tests` suite: 1,266 tests passed.
+

@@ -1,4 +1,9 @@
-# Sprint 150 — Knowledge graph Sprint A: PR #350 open (v11.124.0), round 9 fixed, Codex round 10 next
+# Sprint 150 — Knowledge graph Sprint A — SHIPPED v11.124.0
+
+**Archived**: 2026-12-11 by Claude, at the start of Sprint 151 execution. **Outcome**: **Sprint 150 is complete.**
+PR #350 merged as `ee0840f4` (v11.124.0) and deployed. *Sprint 150 closeout* at the end of this file is the final record,
+and it supersedes the pending text in the snapshot below ("Codex round 10 next", *Next-chat prompt*). The snapshot's
+original title was: Sprint 150 — Knowledge graph Sprint A: PR #350 open (v11.124.0), round 9 fixed, Codex round 10 next.
 
 **Date**: 2026-12-10
 **Current state**: Codex's review rounds 1–6 (ten, five, four, two, two and one findings) are fixed in `e8ca66a6`,
@@ -676,3 +681,23 @@ update it there, not here.
 
 Do not edit files, push, merge or deploy. Report PASS or each finding with acceptance ID, evidence, reproducer and
 expectation; the maintainer routes fixes to an editor. Merge needs the maintainer's explicit authorization."
+
+## Sprint 150 closeout (2026-12-11, Claude, Sprint 151 execution)
+
+- **Merge.** PR [#350](https://github.com/ravichavali/karmyq/pull/350) merged 2026-12-11T00:14:36Z as
+  `ee0840f45d711323b22cb5b6bcf35fb7f4f966fc`; root `package.json` on master says 11.124.0. `origin/master` was still
+  `ee0840f4` when Sprint 151 execution started (fetched 2026-12-11 04:00 UTC), and no PR was open.
+- **Deploy run re-read.** [CI/CD 48679812325](https://github.com/ravichavali/karmyq/actions/runs/48679812325), push to
+  master at `ee0840f4`: conclusion **success**, **14 jobs, all 14 success** (Lint & Type Check, unit + regression,
+  Security Audit, Code Scanning Gate, Build Landing Page, Integration Tests, seven image builds, Deploy to Demo),
+  finished 2026-12-11T00:33:15Z.
+- **Deploy log** (job 149633528067): `Rollback point: 6813b67e`, `All migrations already applied`, nine
+  `<service> is healthy` lines (auth, community, request, reputation, notification, messaging, cleanup, geocoding,
+  social-graph) and `All services healthy`. No server or data operation was run.
+- **Live site.** During Sprint 151 planning (2026-12-11 after 00:33 UTC), karmyq.org/docs showed
+  "ee0840f4 · Updated Dec 11, 2026 · 106 ADRs" with ADR-108 under Infrastructure. Not re-fetched at archive time.
+- **CodeQL on master: UNVERIFIED.** The code-scanning alerts API returned 403 to this cloud session; alert #680
+  (carried from Sprint 149) was not re-read. The maintainer can read it with
+  `gh api 'repos/ravichavali/karmyq/code-scanning/alerts?state=open&ref=refs/heads/master'`.
+- **Records.** The four Sprint A follow-ups (H1–H6 in Sprint 151's spec) and Knowledge graph Sprint B ride in
+  Sprint 151's one PR on `feature/sprint-151-knowledge-graph-b`, with this archive; there is no docs-only push.
