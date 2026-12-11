@@ -3,8 +3,9 @@
 **Date**: 2026-12-11
 **Outcome so far**: scope decisions D1–D4 approved by the maintainer; spec, plan and this handoff at revision 11, with
 all Codex findings from rounds 1 to 8 accepted and fixed.
-**Current state**: plan approved by the maintainer on 2026-12-11 after Codex round 8; PR A is being built on this branch. PR B follows after PR A. O1 is settled: the audit and all four findings go in
-the repository.
+**Current state**: PR A is open as #352 (https://github.com/ravichavali/karmyq/pull/352); Codex review next. Merge and
+deploy wait for the maintainer. PR B starts from master after PR A merges. Final verification evidence for the PR
+head is in the PR description's *Validation ledger*.
 
 > The handoff carries **state between sessions**. It is branch-local, so it can reserve nothing; see
 > `.claude/handoff/README.md` → *Parallel development rules* for how contended resources are allocated.
@@ -155,7 +156,7 @@ Copied verbatim from the spec (sprint-planning skill; Codex R6-5).
 | Planning review practice made durable | Done: `sprint-planning` Step 5c, `AGENTS.md` standing rule, `claude.md` Session Workflow line | Maintainer, 2026-12-11 18:07 UTC; spec *Process change after round 7* |
 | Codex planning review round 8 (final, P1-only, against `c75fa7a`) | Done: FAIL, 3 P1s, all accepted and fixed in revision 11 | Spec *Planning review*, round 8 table |
 | Plan approval | Approved for build: "If these are not big issues, let's move forward with implementation. But track these." | Maintainer, 2026-12-11 18:58 UTC, planning thread |
-| PR A Tasks A1–A10 | In progress: see *Execution ledger* | — |
+| PR A Tasks A1–A10 | Done: PR #352 open, Codex review next | PR description *Validation ledger*; *Execution ledger* below |
 | PR B Tasks B1–B15 | Not started; after PR A merges | — |
 
 ### Self-audit (Step 5b), revision 1
