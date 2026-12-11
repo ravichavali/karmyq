@@ -5,7 +5,7 @@ import { ROOT } from './helpers/workspaces';
 import { scratchDirs } from './helpers/workspaces';
 
 /* eslint-disable @typescript-eslint/no-var-requires */
-const { main } = require('../knowledge-graph/cli');
+const { ANNOTATION_CAP, formatAnnotation, groupedAnnotations, main, printGraph } = require('../knowledge-graph/cli');
 const { formatOperationalError, kgError } = require('../knowledge-graph/errors');
 const { jsonErrorLine } = require('../../scripts/lib/json-error-line');
 /* eslint-enable @typescript-eslint/no-var-requires */
@@ -269,3 +269,80 @@ function execUntracked(): string[] {
   }).split('\0').filter(Boolean);
 }
 
+
+describe('Sprint 151 H4: annotations are grouped by code and capped per step', () => {
+  // GitHub shows at most 10 warning annotations per step and 50 per job: actions/toolkit docs/problem-matchers.md,
+  // "Limitations" (read 2026-12-11). GitHub's own Actions limits page names no annotation limit.
+  type Diagnostic = { code: string; message: string; evidence: { path: string; line: number }[] };
+  const diagnostic = (code: string, n: number): Diagnostic =>
+    ({ code, message: `message ${n}`, evidence: [{ path: `docs/${code.toLowerCase()}/${n}.md`, line: n }] });
+  // `count` diagnostics of each code; code C<i> gets 20 - i, so the order by count is C00, C01, ….
+  const many = (codes: number): Diagnostic[] => Array.from({ length: codes }, (_unused, i) => {
+    const code = `C${String(i).padStart(2, '0')}`;
+    return Array.from({ length: 20 - i }, (_x, n) => diagnostic(code, n + 1));
+  }).flat();
+  const graphOf = (diagnostics: Diagnostic[]) => ({ nodes: [], edges: [], coverage: [], diagnostics });
+  const print = (diagnostics: Diagnostic[], githubActions: boolean) => {
+    const out = sink();
+    printGraph(graphOf(diagnostics), out.stream, githubActions);
+    return out.text().split('\n').filter(Boolean);
+  };
+
+  it('caps at GitHub\'s 10 warnings per step', () => {
+    expect(ANNOTATION_CAP).toBe(10);
+  });
+
+  it('prints exactly the cap with more codes than the cap: cap - 1 groups and one summary', () => {
+    const lines = groupedAnnotations(many(12));
+    expect(lines).toHaveLength(ANNOTATION_CAP);
+    expect(lines.slice(0, 9)).toEqual(Array.from({ length: 9 }, (_unused, i) => {
+      const code = `C0${i}`;
+      return `::warning file=docs/${code.toLowerCase()}/1.md,line=1::${code} (${20 - i} warnings; first: message 1)`;
+    }));
+    // C09, C10, C11: 11 + 10 + 9 diagnostics.
+    expect(lines[9]).toBe('::warning::3 more warning codes (30 warnings) are in the step log');
+  });
+
+  it('prints one annotation per code, and no summary, at or under the cap', () => {
+    expect(groupedAnnotations(many(10))).toHaveLength(10);
+    expect(groupedAnnotations(many(10)).some((line: string) => line.includes('more warning codes'))).toBe(false);
+    expect(groupedAnnotations([diagnostic('ONLY', 4)]))
+      .toEqual(['::warning file=docs/only/4.md,line=4::ONLY (1 warning; first: message 4)']);
+    expect(groupedAnnotations([])).toEqual([]);
+  });
+
+  it('orders groups by count, then by code, and keeps each code\'s first diagnostic', () => {
+    const lines = groupedAnnotations([diagnostic('B', 5), diagnostic('A', 7), diagnostic('B', 2), diagnostic('A', 1), diagnostic('C', 3), diagnostic('C', 9), diagnostic('C', 4)]);
+    expect(lines).toEqual([
+      '::warning file=docs/c/3.md,line=3::C (3 warnings; first: message 3)',
+      '::warning file=docs/a/7.md,line=7::A (2 warnings; first: message 7)',
+      '::warning file=docs/b/5.md,line=5::B (2 warnings; first: message 5)',
+    ]);
+  });
+
+  it('still prints every diagnostic in the plain log, and annotations only under GitHub Actions', () => {
+    const diagnostics = many(12);
+    const plain = print(diagnostics, false);
+    const ci = print(diagnostics, true);
+    const warnings = plain.filter(line => line.startsWith('WARNING '));
+    expect(warnings).toHaveLength(diagnostics.length);
+    expect(plain.some(line => line.startsWith('::'))).toBe(false);
+    expect(ci.filter(line => !line.startsWith('::warning'))).toEqual(plain);
+    expect(ci.filter(line => line.startsWith('::warning'))).toEqual(groupedAnnotations(diagnostics));
+    // Annotations come after the whole log, so the log reads the same with or without them.
+    expect(ci.slice(plain.length)).toEqual(groupedAnnotations(diagnostics));
+  });
+
+  it('escapes the grouped message and location as single diagnostics are escaped', () => {
+    const item = { code: 'WEIRD', message: '50% done\r\n::error::x', evidence: [{ path: 'docs/a%,:\r\n::error.md', line: 2 }] };
+    const [line] = groupedAnnotations([item]);
+    expect(line).toBe(formatAnnotation({ ...item, message: `(1 warning; first: ${item.message})` }));
+    expect(line).toBe('::warning file=docs/a%25%2C%3A%0D%0A%3A%3Aerror.md,line=2::WEIRD (1 warning; first: 50%25 done%0D%0A%3A%3Aerror%3A%3Ax)');
+    expect(line.split('\n')).toHaveLength(1);
+  });
+
+  it('prints an evidence-less code without a location', () => {
+    expect(groupedAnnotations([{ code: 'BARE', message: 'no file', evidence: [] }]))
+      .toEqual(['::warning::BARE (1 warning; first: no file)']);
+  });
+});

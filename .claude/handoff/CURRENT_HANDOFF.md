@@ -47,7 +47,7 @@ Sprint A follow-ups those features depend on.
    update this handoff's task table (task, state, SHA, evidence) and say what you are waiting on. A mid-sprint pickup
    reads this handoff, never `git log`.
 
-**Next unchecked task**: plan Task 5 (H4 grouped annotations, H6 parenthesized callee).
+**Next unchecked task**: plan Task 6 (describes and ADR nav contracts on fixtures).
 
 ## Blockers and decisions
 
@@ -124,7 +124,8 @@ Sprint A follow-ups those features depend on.
 | Task 1: baseline and preconditions | Done | See *Execution ledger* → Task 1 |
 | Tasks 2–3: H1 operational errors, H2 stable CLI tests | Done | Ledger below |
 | Task 4: H3 tracked doc routes, H5 plain-JS helpers | Done | Ledger below |
-| Execution Tasks 5–16 | **In progress** (Task 5) | — |
+| Task 5 (H4, H6) | Done | — |
+| Execution Tasks 6–16 | **In progress** (Task 6) | — |
 
 ## Carry-forward
 
@@ -192,3 +193,12 @@ Sprint A follow-ups those features depend on.
 - **tsx decision**: the launcher's local `require` closure is now plain JavaScript only (tested), and `node -e "require('./tests/knowledge-graph/cli')…"` runs `check` with exit 0 and no loader. The launcher no longer registers tsx. `tsx` stays a root devDependency (the landing `generate-docs` script uses it); no dependency change. The scratch CLI fixture now copies exactly the launcher's require closure (no `.ts` files), and a test pins that equality.
 - **Turbo**: `karmyq-landing#build` now hashes `scripts/lib/**`; the Sprint 122 input gate derives `generate-docs.ts`'s local require closure and requires each file to be hashed (the closure already included `scripts/lib/adr-files.js`, which was not hashed before).
 - **Evidence**: hardening + Sprint 150 CLI/sources 95/95; Sprint 122 turbo gate + Sprint 127 gotcha gate 112/112; landing generator suites 213/213. Generator output into a scratch directory is byte-equal before and after H5 apart from `build.json` `generatedAt`. Graph SHA-256 after H3 and after H5: unchanged, `207a72b7…062b` (a clean checkout has no untracked docs, so tracked and disk routes agree).
+
+### Task 5 — H4 grouped annotations, H6 parenthesized callee (2026-12-11)
+
+- **Annotation limit source**: actions/toolkit `docs/problem-matchers.md`, "Limitations": 10 warning, 10 error and 10 notice annotations per step, 50 per job (read 2026-12-11). GitHub's own Actions limits page names no annotation limit; a GitHub community discussion (orgs/community #68471) cites the same 10-per-step, 50-per-job figures and calls them undocumented.
+- **H4**: `tests/knowledge-graph/cli.js` prints every `WARNING` line first, then (only under `GITHUB_ACTIONS=true`) one annotation per code with its count and first diagnostic, most frequent first, ties by code. With more codes than `ANNOTATION_CAP` (10), it prints 9 groups and one `::warning::N more warning codes (M warnings) are in the step log` line, so a step never exceeds 10. Escaping reuses `formatAnnotation`. The in-process both-environments helper now treats `::warning::` (no location) as an annotation too, and asserts at most 10 per run.
+- **H4 red, then green**: 7 H4 tests fail against the old CLI and pass now. Live `GITHUB_ACTIONS=true kg check`: exit 0, 255 `WARNING` lines, 7 grouped annotations (was 255).
+- **H6**: `isRecognizedPublishCall` strips parentheses, `as`, `satisfies` and `!` from the callee and the receiver, as `calleeName` already did. Tests in the Sprint 133 gate: a recognized receiver or named import called through parentheses, nested parentheses, `!`, `as` or a parenthesized receiver resolves; parenthesized namespace, require, destructured-require and unknown-receiver forms still fail as unresolved; comma and conditional callees still fail as `value`. Red on the old recognizer (`(shared.publishEvent)(…)` was `unresolved member call`).
+- **Fixture note**: a fixture with no import is parsed as a script, where `await (x)(…)` calls a function named `await`; the parenthesized fail-closed fixtures therefore omit `await`.
+- **Evidence**: Sprint 133 gate 55/55; hardening + Sprint 150 CLI 55/55. Graph SHA-256 after H6: unchanged, `207a72b7…062b`. No tracked service or package source wraps a `publishEvent` callee, so no edge changes.

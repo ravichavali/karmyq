@@ -19,6 +19,31 @@ function formatAnnotation(item) {
   return `::warning${location}::${escapeData(`${item.code} ${item.message}`)}`;
 }
 
+// Sprint 151 H4: GitHub shows at most 10 warning annotations per step (actions/toolkit docs/problem-matchers.md,
+// "Limitations"; GitHub's own limits page names none). One annotation per diagnostic code, with its count and first
+// diagnostic, most frequent first; past the cap, the last annotation counts what the log holds beyond it.
+const ANNOTATION_CAP = 10;
+
+function groupedAnnotations(diagnostics, cap = ANNOTATION_CAP) {
+  const groups = new Map();
+  for (const item of diagnostics) {
+    if (!groups.has(item.code)) groups.set(item.code, { first: item, count: 0 });
+    groups.get(item.code).count += 1;
+  }
+  const ordered = [...groups.entries()]
+    .sort(([a, x], [b, y]) => y.count - x.count || (a < b ? -1 : a > b ? 1 : 0));
+  const shown = ordered.length > cap ? ordered.slice(0, cap - 1) : ordered;
+  const lines = shown.map(([code, { first, count }]) => formatAnnotation({
+    ...first, code, message: `(${count} warning${count === 1 ? '' : 's'}; first: ${first.message})`,
+  }));
+  if (ordered.length > cap) {
+    const rest = ordered.slice(cap - 1);
+    const warnings = rest.reduce((sum, [, group]) => sum + group.count, 0);
+    lines.push(`::warning::${escapeData(`${rest.length} more warning codes (${warnings} warnings) are in the step log`)}`);
+  }
+  return lines;
+}
+
 function singleLine(value) {
   return String(value).replace(/\r/g, '\\r').replace(/\n/g, '\\n').replace(/::/g, '%3A%3A');
 }
@@ -34,7 +59,9 @@ function printGraph(graph, stdout, githubActions) {
     const first = item.evidence[0];
     const location = first ? ` (${singleLine(first.path)}:${first.line})` : '';
     stdout.write(`WARNING ${item.code} ${singleLine(item.message)}${location}\n`);
-    if (githubActions) stdout.write(`${formatAnnotation(item)}\n`);
+  }
+  if (githubActions) {
+    for (const line of groupedAnnotations(graph.diagnostics)) stdout.write(`${line}\n`);
   }
 }
 
@@ -62,4 +89,4 @@ function main(argv, {
   }
 }
 
-module.exports = { escapeData, escapeProperty, formatAnnotation, main, printGraph };
+module.exports = { ANNOTATION_CAP, escapeData, escapeProperty, formatAnnotation, groupedAnnotations, main, printGraph };

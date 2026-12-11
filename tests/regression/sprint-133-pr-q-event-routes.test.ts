@@ -169,6 +169,36 @@ describe('Sprint 133 PR Q: event routing gate (ADR-101)', () => {
         expect(unresolved(path, "import { createPublisher } from '@karmyq/shared';\nconst shared = createPublisher('request-service');\nawait shared.publishEvent('not_a_real_event', {});"))
           .toEqual([`unclassified not_a_real_event in ${path}`]);
       });
+      // Sprint 151 H6: wrappers that leave the callee's value unchanged do not hide a recognized call.
+      it.each([
+        ['parentheses', '(shared.publishEvent)'],
+        ['nested parentheses', '((shared.publishEvent))'],
+        ['a non-null assertion', 'shared.publishEvent!'],
+        ['`as`', '(shared.publishEvent as typeof shared.publishEvent)'],
+        ['a parenthesized receiver', '(shared).publishEvent'],
+      ])('resolves a recognized receiver call wrapped in %s', (_label, callee) => {
+        expect(unresolved(path, `import { createPublisher } from '@karmyq/shared';\nconst shared = createPublisher('request-service');\nawait ${callee}('not_a_real_event', {});`))
+          .toEqual([`unclassified not_a_real_event in ${path}`]);
+      });
+      it('resolves a recognized named import called through parentheses', () => {
+        expect(unresolved(path, "import { publishEvent } from '../events/publisher';\nawait (publishEvent)('not_a_real_event', {});"))
+          .toEqual([`unclassified not_a_real_event in ${path}`]);
+      });
+      it.each([
+        ['a namespace member', "import * as events from '../events/publisher';\nawait (events.publishEvent)('not_a_real_event', {});", 'member call', 2],
+        ['a require member', "(require('../events/publisher').publishEvent)('not_a_real_event', {});", 'member call', 1],
+        ['a destructured require', "const { publishEvent } = require('../events/publisher');\n(publishEvent)('not_a_real_event', {});", 'call', 2],
+        ['an unknown receiver', "(bus.publishEvent)('not_a_real_event', {});", 'member call', 1],
+        // No `await` without an import: TypeScript parses such a file as a script, where `await (x)(…)` calls `await`.
+      ])('still flags %s when parenthesized', (_label, text, form, line) => {
+        expect(unresolved(path, text)).toEqual([`unresolved publishEvent ${form} in ${path}:${line}`]);
+      });
+      it('still flags a comma or conditional callee, which can change the value', () => {
+        expect(unresolved(path, "import { createPublisher } from '@karmyq/shared';\nconst shared = createPublisher('request-service');\nawait (0, shared.publishEvent)('not_a_real_event', {});"))
+          .toEqual([`unresolved publishEvent value in ${path}:3`]);
+        expect(unresolved(path, "import { createPublisher } from '@karmyq/shared';\nconst shared = createPublisher('request-service');\nawait (ok ? shared.publishEvent : noop)('not_a_real_event', {});"))
+          .toEqual([`unresolved publishEvent value in ${path}:3`]);
+      });
       it('ignores unrelated members and names', () => {
         expect(unresolved(path, "await bus.publish('not_a_real_event', {});\nawait bus.publishEvents(['not_a_real_event']);\nawait publishEventLater('not_a_real_event');\nconst many = bus.publishEvents;"))
           .toEqual([]);

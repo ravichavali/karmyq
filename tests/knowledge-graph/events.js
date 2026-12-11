@@ -468,11 +468,13 @@ function calleeName(callee) {
   return ts.isIdentifier(target) ? target.text : memberName(target);
 }
 
+// Parentheses, `as`, `satisfies` and `!` leave the callee's value unchanged, so `(pub.publishEvent)(…)` is the same
+// call as `pub.publishEvent(…)`. Anything else around the callee (a comma, a call, a conditional) still is not.
 function isRecognizedPublishCall(call, context) {
-  const callee = call.expression;
+  const callee = stripValue(call.expression);
   return boundTo(context.publishBindings, callee) ||
     (ts.isPropertyAccessExpression(callee) && callee.name.text === PUBLISH_NAME &&
-      boundTo(context.publisherReceivers, callee.expression));
+      boundTo(context.publisherReceivers, stripValue(callee.expression)));
 }
 
 // Returns the form of an unrecognized route to `publishEvent` at `node`, or null.

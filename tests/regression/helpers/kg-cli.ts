@@ -115,7 +115,12 @@ export function runKgBothEnvironments(root: string, args: string[]): KgResult {
   expect(plain.stdout).not.toMatch(/^::/m);
   expect(ci.status).toBe(plain.status);
   expect(ci.stderr).toBe(plain.stderr);
-  expect(ci.stdout.split('\n').filter(line => !line.startsWith('::warning ')).join('\n')).toBe(plain.stdout);
+  // `::warning file=…::` or, with no location (an evidence-less diagnostic, the H4 summary line), `::warning::`.
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  const { ANNOTATION_CAP } = require('../../knowledge-graph/cli');
+  const annotation = /^::warning[ :]/;
+  expect(ci.stdout.split('\n').filter(line => annotation.test(line)).length).toBeLessThanOrEqual(ANNOTATION_CAP);
+  expect(ci.stdout.split('\n').filter(line => !annotation.test(line)).join('\n')).toBe(plain.stdout);
   return plain;
 }
 
