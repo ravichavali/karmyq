@@ -3,7 +3,7 @@
 **Date**: 2026-12-11
 **Status**: Scope decisions D1–D4 approved by the maintainer on 2026-12-11 (listed under *Decisions*). Proposals P1–P4
 are design choices made in planning, not maintainer decisions; Codex's planning review and the maintainer's plan
-approval settle them. Revision 6, after Codex's planning review rounds 1 to 4 and the O1 answer (dispositions under *Planning review*).
+approval settle them. Revision 7, after Codex's planning review rounds 1 to 5 and the O1 answer (dispositions under *Planning review*).
 **O1 settled**: the audit report and all four D2 findings, ADR-003 and ADR-019 included, are recorded in this public
 repository (the maintainer answered "Put them in the repo" on 2026-12-11 15:30 UTC; see *Question O1*).
 **Version**: PR A v11.125.0 → v11.125.1; PR B → v11.126.0 (re-derive both from `origin/master` at PR time)
@@ -324,7 +324,7 @@ None. No package or lockfile change except the two version lines in each PR.
 
 | # | Given | Then |
 |---|---|---|
-| AC1 | PR A merged | `kg check` reports 0 `ADR_STATUS_INDEX_MISMATCH` caused by A3, the ADR-107 format gate passes on every changed ADR, and `sprint-151-adr-nav.test.ts` passes with only the fixture data changed (A3a) |
+| AC1 | PR A merged | `kg check` reports 0 `ADR_STATUS_INDEX_MISMATCH` caused by A3, the ADR-107 format gate passes on every changed ADR, `sprint-151-adr-nav.test.ts` passes with only the fixture data changed (A3a), and `sprint-152-adr-record.test.ts` passes: every reconciled ADR has its intended status and each D2 finding has a Bug node with a known severity and area (Codex R5-1, R5-2) |
 | AC2 | ADR-001 marked Superseded in PR A and, because its code survives (B7), given a link file in PR B naming `apps/frontend/src/lib/requestParser.ts` and `parseRequestDescription` | `kg check` warns `ADR_SYMBOL_UNREFERENCED` for it |
 | AC3 | A fixture link file naming a function that the file does not declare | `ADR_SYMBOL_MISSING`; the same fixture with the declaration and one product file importing it gives neither warning (paired positive) |
 | AC3a | Symbol reference fixtures (Codex R1-7, R2-2 to R2-5) | **Unreferenced**: a same-named function in an unrelated module is imported; a runtime symbol imported only with `import type`; the only use is inside its own file; ADR-001's shape alongside an unrelated computed `import(x)` with no static prefix (warning kept, plus one coverage note). **Referenced** (no warning): a relative path; the frontend `@/` alias; the mobile `@/services/...` alias from `apps/mobile/app/`; a mobile `@/shared/...` import; `@karmyq/shared/utils/logger` and `@karmyq/shared/schemas/ui` (both path shapes); bare `@karmyq/shared`; a barrel `export *`; `import * as ns` + `ns.name`; an interface imported only with `import type`. **Silenced** with a coverage note: `` import(`./dir/${x}`) `` for a symbol declared under `./dir/` only, while a symbol in a sibling directory keeps its warning; `` import(`@karmyq/shared/schemas/${x}`) `` for a symbol in a file that a `schemas/…` `typesVersions` key maps to, while a symbol in `utils/logger.ts` keeps its warning. **Not silenced** (Codex R3-2): an unmapped static `@karmyq/shared/<subpath>` import alongside an unrelated `packages/shared` symbol that no one imports: warning kept, one coverage note. **Export specifiers** (Codex R3-3): `export { x as name }` of a runtime `x`, imported as `name` with `import type` only: warning kept; the same with a value import: no warning; a link file naming a name that its file only re-exports with `export type { name } from`: `ADR_SYMBOL_MISSING`, evidence naming the declaring module |
@@ -378,8 +378,8 @@ None. No package or lockfile change except the two version lines in each PR.
 1. Claude implements; Codex reviews. Each PR stops at a clean, tested branch and an open PR. No merge or deploy
    without the maintainer's explicit word. PR B starts only after PR A has merged and master CI/CD has passed.
 2. PR A changes documentation and generated landing JSON only, plus the test-data update in A3a (hashes, one
-   description sentence, one array, one test title). No code, test logic, migration, dependency, RLS, role or demo data
-   change. ADR-003's fix is to its words, not to the database.
+   description sentence, one array, one test title) and one new regression test, `sprint-152-adr-record.test.ts`
+   (Codex R5-1). No product code, existing test logic, migration, dependency, RLS, role or demo data change. ADR-003's fix is to its words, not to the database.
 3. Every A3 status change cites evidence (commit, PR, version or replacing ADR) that the implementer re-reads at
    `origin/master`; an audit line is a lead, not proof. If the evidence does not hold, leave that ADR unchanged and
    record why in the ledger.
@@ -415,7 +415,10 @@ None. No package or lockfile change except the two version lines in each PR.
     and the TDD integration test, plus the version bump, which must come before the gates so the reviews see it (Codex
     R2-8) (A7, B12). Neither PR changes a service, a route or the registry, so CONTEXT.md and `registry.json` do not
     apply; N-2 records that with `git diff --name-only origin/master...HEAD` showing no `services/*/CONTEXT.md` or
-    `registry.json` path. PR A changes no code, so it has no TDD integration test; A7 says so. PR B's integration test
+    `registry.json` path. PR A's integration test is `tests/regression/sprint-152-adr-record.test.ts`, which builds
+    the live graph in process (`buildGraph(collectInputs(ROOT))`, as `sprint-151-adr-nav.test.ts:202` imports them) and
+    asserts each reconciled ADR's status and each finding's Bug node; it is written failing before the A3 and A5 edits
+    and run whole in A7 (Codex R5-1, R5-2). PR B's integration test
     is `tests/regression/sprint-152-integration.test.ts`, written failing in B4 and extended, failing first, in B5 and
     B8; B12 runs it whole. SDLC gates (`/simplify`, `/code-review`, `/security-review`,
     process-reviewer) are task N-1 (A8, B13); final verification is task N and the only place `pre-commit-check` runs
@@ -489,6 +492,19 @@ resolved, finished by the round-4 fixes below.
 | R4-3 | P2. N-2 named no TDD integration test, and A6 only checked ADR and landing work done earlier | Accepted. PR A: landing regeneration, page-hash fixture and guard move to A6 (N-3); A7 records that a documentation-only PR has no integration test. PR B: `sprint-152-integration.test.ts`, written failing in B4, extended in B5 and B8, run whole in B12 |
 | R4-4 | P2. A5 may extend an existing bug entry while A7 required four new Bug nodes | Accepted. A5 and A7 require a verified Bug node per finding, new or extended, mapped in the ledger |
 | R4-5 | P3. `typesVersions` does have a wildcard key (`"*"`) | Accepted. Reworded: `typesVersions["*"]` has no wildcard subpath key |
+
+### Round 5 (Codex, against `fc07695`): FAIL, 5 findings (P2/P3), all accepted
+
+Earlier status per Codex: R4-1, R4-2, R4-5, R3-2, R3-5, R2-4, R2-6 and R1-7 resolved; R4-3, R4-4 and R3-4 partly
+resolved, finished by the round-5 fixes below.
+
+| # | Finding | Disposition |
+|---|---|---|
+| R5-1 | P2. A7 waived PR A's TDD integration test, which the skill does not allow; PR A changes graph-visible statuses and Bug records | Accepted. New `sprint-152-adr-record.test.ts`: status rows written failing before each A3 edit, Bug rows before A5; run whole in A7. Critical note 2 amended |
+| R5-2 | P2. `kg check` prints counts and warnings, not Bug ids (`tests/knowledge-graph/cli.js:74-88`), so it cannot verify the mapping | Accepted. The PR A test asserts each mapped `bug:<id>` node and its severity and area |
+| R5-3 | P2. `kg-cli.ts` scratch repos hold only the graph modules, so B8 cannot run `feedback:check` there; adding them to `TOOL_MODULES` breaks the closure test | Accepted. The B8 and integration fixtures copy the feedback entry point and its dependencies separately, as `sprint-151-kg-describes.test.ts:446-462` does |
+| R5-4 | P2. The A3a guard compared committed page names, and bytes only for ADR-109 | Accepted. Every changed committed ADR page is compared byte for byte with its scratch-generated page |
+| R5-5 | P3. A3's Files line still listed generated landing JSON | Accepted. Removed; A6 owns it |
 
 Separately from Codex, O1 (public vs private recording) was raised and settled: the maintainer answered "Put them in the repo" on 2026-12-11 15:30 UTC. Revision 3 restores A2 and
 the full A5.
