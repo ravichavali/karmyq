@@ -47,7 +47,7 @@ Sprint A follow-ups those features depend on.
    update this handoff's task table (task, state, SHA, evidence) and say what you are waiting on. A mid-sprint pickup
    reads this handoff, never `git log`.
 
-**Next unchecked task**: plan Task 14 (full test suite, `/simplify`, `/code-review`, `/security-review`, adversarial self-review; fix findings).
+**Next unchecked task**: none for Claude. The PR is open for Codex's independent review; merge and deploy wait for the maintainer's explicit word (plan Task 16, second step).
 
 ## Blockers and decisions
 
@@ -133,7 +133,9 @@ Sprint A follow-ups those features depend on.
 | Task 11 (B2 agent wiring) | Done | — |
 | Task 12 (guides, concept page, ADR-109 finish) | Done | — |
 | Task 13 (module and test notes, IDEAS) | Done | — |
-| Execution Tasks 14–16 | **In progress** (Task 14) | — |
+| Task 14 (SDLC quality gates) | Done | `e81d166` review fixes |
+| Task 15 (final verification) | Done | `e81d166` |
+| Task 16 (version, PR) | PR open; **merge and deploy not authorized** | — |
 
 ## Carry-forward
 
@@ -301,4 +303,24 @@ Sprint A follow-ups those features depend on.
 - `scripts/claude.md`: `impact`, `adrs`, `--as-of`; the H1 failure line; `scripts/lib/` helper ownership; `deriveAdrGroups` and `buildAdrPage`; `feedback:check` sees only the staged diff, branch-wide stale pages come from `process-reviewer`.
 - `tests/claude.md`: `errors.js`, `impact.js`, `adrs.js`, `cli.js` ownership; `TOOL_MODULES`; the four Sprint 151 suites; fixture sidecars and `nav-groups.json`; the ADR JSON baseline fixture.
 - `docs/IDEAS.md`: dated 2026-12-11 notes on the KG sequence item and the Sprint B section; new 2026-12-11 entry closing H1–H6 on this branch and listing what is deferred (landing sidecars, `governs`/`realized-by`/`demonstrates` producers, MCP, ADR-032 amendment, dynamic publications, agent-framework audit). Review, PR merge and deployment remain pending.
+
+### Task 14 — SDLC quality gates (2026-12-11)
+
+- **Testing:** `npm test` at clean `e81d166` (status empty before and after): exit 0, Turbo 27/27 tasks, 5m41s; `@karmyq/tests` 177 unit and 1513 regression, landing and tests forced (`cache bypass`), landing build a cache miss, 25 workspace test tasks replayed from cache (inputs unchanged on this branch). Limitation: run in a cloud container with a local `redis-server` started first. Without Redis the first attempt (at `671482b`) finished every unit suite (177 passed) but Jest never exited, because a reputation-service unit import keeps an ioredis client retrying; that run was stopped and is not evidence.
+- **Code review and security review:** the `/code-review`, `/simplify` and `/security-review` skills fork into this session's start folder, which is not the repository, so they could not run here. The review was done directly on the branch diff, with the plan's attention areas: H1 disclosure (`errors.js` formatter, every producer), target normalization (absolute, `..`, NUL, empty, prefix-only), `--stdin`/`-z` splitting, sidecar paths and parsing, annotation escaping. Two findings, fixed with failing-first tests in `e81d166`:
+  1. An unknown `describes:` key name was printed by `feedback:check` as the field: input text (D7), and a key holding a newline could forge a line. Now named only when it looks like a field name (`[a-z][a-z0-9_]{0,31}`), otherwise `unknown-key`.
+  2. `feedback:check`'s describes report printed tracked sidecar and changed-file paths raw; a path with a newline could forge a report line. Now escaped like the graph's `oneLine`.
+- **Simplify:** the graph modules' four copies of the control-character escape (`errors.js`, `impact.js`, `adrs.js`, `cli.js`) are one exported `oneLine` in `errors.js`; `feedback-loop.js` keeps its own because `scripts/` does not require `tests/`. Graph suites 327/327 after.
+- **Step 5b self-audit:** every plan task's verification is recorded above. Justified, not changed: the sprint-149 ADR format gate reads ADR source with the two navigation lines, which it already accepts; the published page strips them, and `sprint-151-adr-nav` checks the page.
+
+### Task 15 — final verification (2026-12-11)
+
+- Type checks at `e81d166`: `npm exec --workspace=karmyq-landing -- tsc --noEmit` exit 0; `scripts/generate-docs.ts` with `tsc --noEmit` exit 0; `tests/tsconfig.json` has 67 errors, all in `e2e/` files this branch does not touch (none in a changed file). The root has no `type-check` script. `node --check` passes for every changed JavaScript module.
+- `bash scripts/pre-commit-check.sh` at `e81d166`: exit 0, silent, tree clean after (no generated-doc churn).
+- process-reviewer checklist on the full branch diff: one `kg impact --stdin -z` run, exit 0, 170 targets, 253 nodes (all 107 ADRs through their new lines; 17 concepts; 120 public pages; 8 gotchas by scope; `schema:federation` through ADR-093). Only `how-karmyq-learns` declares a changed ADR (108, 109) and was updated in Task 12; no `DESCRIBES_TARGET_UNKNOWN`. No `services/*/src` file changed, so no service CONTEXT applies. Same-HEAD evidence as above. Result: PASS, ready to open the PR.
+
+### Task 16 — version and PR (2026-12-11)
+
+- `origin/master` still `ee0840f4` (v11.124.0), so 11.125.0: `package.json` line 3 and `package-lock.json` lines 3 and 9 only.
+- PR opened against `master`; no merge, no deploy, no review comments. Next: Codex's independent review of the PR head.
 
