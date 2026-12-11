@@ -305,6 +305,11 @@ implementation-level text, each round reviewed that new text, and no round could
    classify). Record each round in the spec's planning-review table: finding, verdict, fix.
 4. **Keep spec, plan and handoff in sync** in the same commit: the handoff's critical notes are
    copied verbatim from the spec (Step 5), so a fix to one is a fix to all three.
+5. **Commit and push before every round.** The reviewer reads git, not your working tree: the
+   other agent may be on another machine, or share this tree and need it clean (`AGENTS.md` →
+   Topology). Commit and push the first draft before round 1 and each revision before it is
+   resubmitted, and name the head SHA in the review prompt. Step 6 is the final commit once the
+   review passes.
 
 **Rules for the reviewer, carried in the review prompt:**
 
@@ -343,6 +348,9 @@ review: 3 rounds, PASS at `<sha>`, 2 P2 notes carried into the build".
 ---
 
 ## Step 6: Commit
+
+The final commit after the Step 5c review passes; each review round already committed and pushed
+its own revision (Step 5c, rule 5).
 
 ```bash
 git add docs/superpowers/specs/ docs/superpowers/plans/ .claude/handoff/CURRENT_HANDOFF.md

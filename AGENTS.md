@@ -70,8 +70,9 @@ read by Claude Code only; other agents ignore it.
   Codex). Rounds 1–2 are full reviews with P1/P2/P3 severities. From round 3 the reviewer returns
   **PASS unless it finds a P1** (the plan would build the wrong thing, break an existing test or
   gate, or skip a required process step); P2/P3 go under the PASS as notes handled during the
-  build. A P1 in round 4 goes to the maintainer instead of a round 5. The author sweeps the whole
-  plan for the same class of problem before each resubmission; test-level detail is reviewed in
+  build. A P1 in round 4 goes to the maintainer instead of a round 5. The author commits and pushes
+  each revision before it goes to review, and sweeps the whole plan for the same class of problem
+  before each resubmission; test-level detail is reviewed in
   the PR, against code.
 - **Solo dev, no git worktrees.** Feature branches only.
 - **Two hosts — check with `uname -s` before applying any host workaround.** Windows/PowerShell

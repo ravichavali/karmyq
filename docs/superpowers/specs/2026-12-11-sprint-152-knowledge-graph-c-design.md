@@ -3,7 +3,7 @@
 **Date**: 2026-12-11
 **Status**: Scope decisions D1–D4 approved by the maintainer on 2026-12-11 (listed under *Decisions*). Proposals P1–P4
 are design choices made in planning, not maintainer decisions; Codex's planning review and the maintainer's plan
-approval settle them. Revision 10, after Codex's planning review rounds 1 to 7 and the O1 answer (dispositions under *Planning review*).
+approval settle them. Revision 11, after Codex's planning review rounds 1 to 8 and the O1 answer (dispositions under *Planning review*).
 **O1 settled**: the audit report and all four D2 findings, ADR-003 and ADR-019 included, are recorded in this public
 repository (the maintainer answered "Put them in the repo" on 2026-12-11 15:30 UTC; see *Question O1*).
 **Version**: PR A v11.125.0 → v11.125.1; PR B → v11.126.0 (re-derive both from `origin/master` at PR time)
@@ -128,8 +128,9 @@ code, file, line and an allow-listed type, never message text or source excerpts
 - **A5 BUGS.md entries** (D2, O1: public) for ADR-003, ADR-019, ADR-011/044 and ADR-058. Numbers: next free at
   execution time (BUG-116 onward on `a39ae1f`; recheck). Each entry: the record's claim, the code's behavior with `file:line`, why it may matter, "status: open, logged by Sprint
   152, not scheduled", and severity proposed by Claude for the maintainer to confirm. Before writing each, search
-  BUGS.md for an existing entry on the same behavior and extend it instead of duplicating (BUG-055 already notes the
-  owner-role bypass in passing, `docs/BUGS.md:1505`).
+  BUGS.md for an existing entry on the same behavior. Only an open entry may be extended; a finding related to a fixed
+  entry gets a new open entry that links it (Codex R7-3, R8-2). BUG-055 is fixed (`docs/BUGS.md:1498`) and notes the
+  owner-role bypass in passing (`docs/BUGS.md:1505`), so the ADR-003 finding gets a new open entry linking BUG-055.
 - **A6 IDEAS.md entry** (2026-12-11): the Sprint 152 decisions; ADR-033 left for the maintainer; the audit's
   substantive amendments (its "PR 2" list) and the other section-2 rows (009, 033, 035, 038, 039, 045, 054, 055, 056)
   as open items; the dead code the audit surfaced (`requestParser.ts`, `ExtractedDataChips.tsx`, `LeftSidebar.tsx`,
@@ -539,3 +540,14 @@ maintainer's request (2026-12-11, "make these durable across agents, llms, sprin
 `.claude/skills/sprint-planning/SKILL.md` Step 5c, with a pointer in `AGENTS.md` and `claude.md`: author sweeps for the
 same class of problem before each round, design-level plans, P1-only stop rule from round 3, maintainer decision after a
 round-4 P1. Round 8 is the final planning round and runs under that rule; its P2/P3 notes go into the build.
+
+### Round 8 (Codex, against `c75fa7a`): FAIL, 3 P1s, all accepted
+
+The maintainer approved the build on 2026-12-11 ("If these are not big issues, let's move forward with implementation.
+But track these."). The three were fixed in revision 11 before PR A's build started; no round 9.
+
+| # | Finding | Disposition |
+|---|---|---|
+| R8-1 | P1. A3 put ADR-003 in its verified ledger but named A4's later re-verification as the evidence | Accepted. A3 verifies ADR-003's current Status and that the decision is in force (`init.sql` policies), cited; A4 still re-verifies the isolation claims it amends |
+| R8-2 | P1. Spec A5 still said to extend an existing entry and pointed at BUG-055, which is fixed | Accepted. Spec A5: only an open entry may be extended; the ADR-003 finding gets a new open entry linking BUG-055. Swept: plan A5 and the handoff already said this |
+| R8-3 | P1. Step 5c sent artifacts to review before Step 6 committed them | Accepted. Step 5c rule 5: commit and push before round 1 and before each resubmission, name the SHA; Step 6 is the final commit. `AGENTS.md` bullet says the same |

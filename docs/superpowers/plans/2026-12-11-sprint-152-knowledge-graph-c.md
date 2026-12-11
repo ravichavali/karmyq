@@ -10,7 +10,7 @@
 > **Sprint tag: `no-deploy`.** Both PR plans omit task N+1 (Merge + Deploy) from the sprint-planning skill's table
 > (Codex R3-4): each ends at opening its PR. When the maintainer authorizes a merge, it follows the `/deploy` skill.
 
-**Status:** Revision 10, after Codex's planning review rounds 1 to 7 (all findings accepted; spec, *Planning review*) and the Step 5c review-loop practice
+**Status:** Revision 11, after Codex's planning review rounds 1 to 8 (all findings accepted; spec, *Planning review*) and the Step 5c review-loop practice. Approved for build by the maintainer on 2026-12-11
 and the O1 answer. Scope decisions D1–D4 approved by the maintainer on 2026-12-11; proposals P1–P4 pending. **O1
 settled:** the maintainer answered "Put them in the repo" on 2026-12-11 15:30 UTC: the audit is committed (Task A2) and all four findings go in BUGS.md (Task A5).
 
@@ -183,7 +183,9 @@ ls docs/adr | grep -c '^ADR-110' ; echo "expect 0"
 - [ ] For each ADR in the audit's section 4 list (except ADR-033) plus ADR-108 and ADR-109, re-read the evidence at
       `origin/master` (`git log --oneline -S` / `git show --stat <sha>`, the shipping PR, BUGS.md, deploy runs) and
       record one ledger row: ADR, old status, intended full Status line, evidence, verified yes/no. Add a row for
-      ADR-003 too: Status stays Accepted, amended in A4, evidence the A4 re-verification (Codex R7-1).
+      ADR-003 too, verified here in A3 (Codex R7-1, R8-1): its current Status line at `origin/master`, and evidence
+      that the decision is still in force (the RLS policies it describes exist in `infrastructure/postgres/init.sql`,
+      cited `file:line`). Intended Status stays Accepted. A4 separately re-verifies the isolation claims it amends.
 - [ ] Failing test second (Codex R5-1, R6-3): create `sprint-152-adr-record.test.ts` with the status table (ADR,
       intended `statusRaw`, intended `status`) for exactly the ledger's verified rows (ADR-003's included).
       Check the table's ADR ids equal the verified ledger ids; run it and record that the rows for changed ADRs fail.
