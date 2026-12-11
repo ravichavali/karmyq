@@ -289,7 +289,7 @@ key file or line still holds.
 Plain words: each reconciled ADR's own status sentence now states the new status. ADR-002, 009, 010, 011, 013, 022,
 030, 031, 032, 073 and 075 carry the sentence pointing to IDEAS.md for the claims that no longer match. 40 sentences
 in other ADRs that named a reconciled ADR as Accepted or Proposed were reworded to the new status. Ten plain-words
-sections were trimmed to stay under the 300-word cap; `readability-check.js docs/adr` reports no findings.
+sections were trimmed to stay under the 300-word cap (ADR-022, 030 and 031 again in A8, after the landing format gate measured 307, 302 and 310 words); `readability-check.js docs/adr` reports no findings.
 
 ### A4 ADR-003 and module notes (re-verified at `a39ae1f`)
 

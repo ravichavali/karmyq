@@ -23,7 +23,7 @@ Does it still hold? The record is marked Implemented in the backend. Parts of th
 - [ADR-003](ADR-003-multi-tenant-rls.md), Accepted: its database separation would be relaxed here for feed reads, paths and platform requests, not writes, sensitive data or community management.
 - [ADR-031](ADR-031-unified-trust-scored-feed.md), Implemented in the backend.
 - [ADR-018](ADR-018-community-splitting-mechanics.md), Accepted: marks built an admin-agreed community link that can add the other's requests to your feed at a reduced score.
-- [ADR-030](ADR-030-community-configuration-system.md), Implemented: community limit on path length, default 3, from 1 to 5. [ADR-047](ADR-047-community-evolution-engine.md), Implemented: the limit moves one step, only after three consecutive same-direction cycles; on by default.
+- [ADR-030](ADR-030-community-configuration-system.md), Implemented: community limit on path length, default 3, from 1 to 5.
 - [ADR-034](ADR-034-multi-layer-trust-computation.md), Implemented: paths via exchanges (to 4 steps), then a shared community (1 or 2), then invitations (to 3).
 - [ADR-085](ADR-085-invited-arrival-and-edge-lifecycle.md), Implemented: exchange paths now use current connections between active members; shared-community and invitation paths stay.
 - [ADR-071](ADR-071-service-consolidation-feed-service.md), Implemented: removed the separate feed program; the requests program serves the feed.
