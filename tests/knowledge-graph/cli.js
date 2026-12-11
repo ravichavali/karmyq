@@ -4,9 +4,10 @@ const fs = require('fs');
 const path = require('path');
 const { isOverdue, parseAsOf } = require('../../scripts/lib/describes');
 const { buildGraph, collectInputs } = require('./build');
+const { adrReport, renderAdrReport } = require('./adrs');
 const { formatOperationalError, fsType, kgError } = require('./errors');
 const { TargetError, impactOf, parseTargets, renderImpact, splitStdin } = require('./impact');
-const { GRAPH_PATH, writeGraph } = require('./io');
+const { GRAPH_PATH, trackedSources, writeGraph } = require('./io');
 
 function escapeData(value) {
   return String(value).replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A').replace(/::/g, '%3A%3A');
@@ -91,6 +92,7 @@ function printGraph(graph, stdout, githubActions, asOf = null) {
 const USAGE = [
   'Usage: node scripts/kg-build.js <build|check> [--as-of YYYY-MM-DD]',
   '       node scripts/kg-build.js impact [--json] [--stdin [-z]] [--] <target>...',
+  '       node scripts/kg-build.js adrs [--json]',
 ].join('\n');
 
 // `<build|check>` with at most one `--as-of YYYY-MM-DD`. Returns the as-of date, or null for any other invocation.
@@ -158,7 +160,23 @@ function runImpact(args, { rootDir, stdout, stderr, collect, readStdin }) {
   }
 }
 
-// `env`, `collect` and `readStdin` are injectable so tests can run the CLI in-process (Sprint 151 H2).
+// Sprint 151 B6: ADR numbers from tracked filenames only; no graph build. `listTracked` is injectable for tests.
+function runAdrs(args, { rootDir, stdout, stderr, listTracked }) {
+  if (!(args.length === 0 || (args.length === 1 && args[0] === '--json'))) {
+    stderr.write(`${USAGE}\n`);
+    return 2;
+  }
+  try {
+    const report = adrReport(listTracked(rootDir));
+    stdout.write(args.length ? `${JSON.stringify(report, null, 2)}\n` : renderAdrReport(report));
+    return 0;
+  } catch (error) {
+    stderr.write(`Knowledge graph failed: ${formatOperationalError(error)}\n`);
+    return 1;
+  }
+}
+
+// `env`, `collect`, `readStdin` and `listTracked` are injectable so tests can run the CLI in-process (Sprint 151 H2).
 function main(argv, {
   rootDir = path.resolve(__dirname, '..', '..'),
   stdout = process.stdout,
@@ -166,7 +184,9 @@ function main(argv, {
   env = process.env,
   collect = collectInputs,
   readStdin = () => fs.readFileSync(0, 'utf8'),
+  listTracked = trackedSources,
 } = {}) {
+  if (Array.isArray(argv) && argv[0] === 'adrs') return runAdrs(argv.slice(1), { rootDir, stdout, stderr, listTracked });
   if (Array.isArray(argv) && argv[0] === 'impact') return runImpact(argv.slice(1), { rootDir, stdout, stderr, collect, readStdin });
   const asOf = parseGraphArgs(argv);
   if (!asOf) {

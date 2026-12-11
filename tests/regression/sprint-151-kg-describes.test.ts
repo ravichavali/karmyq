@@ -315,3 +315,143 @@ describe('Sprint 151 B3: sidecars in the graph', () => {
     });
   });
 });
+
+describe('Sprint 151 B4: feedback:check stale-page warning and describes reviews', () => {
+  /* eslint-disable @typescript-eslint/no-var-requires */
+  const feedback = require('../../scripts/feedback-loop');
+  const { execFileSync } = require('child_process');
+  const fs = require('fs');
+  const pathModule = require('path');
+  const { put, stage } = require('./helpers/kg-cli');
+  const { scratchDirs } = require('./helpers/workspaces');
+  /* eslint-enable @typescript-eslint/no-var-requires */
+
+  const scratch = scratchDirs();
+  afterAll(() => scratch.cleanup());
+
+  const TRUST = 'docs/concepts/trust-score.describes.json';
+  const BAD = 'docs/concepts/broken.describes.json';
+  const SECRET = 'do-not-print-this-text';
+  const files: Record<string, string> = {
+    [TRUST]: text(VALID),
+    [BAD]: `{ "describes": ["${SECRET}"\n`,
+    'docs/concepts/untracked.describes.json': text({ ...VALID, describes: ['adr:099'] }),
+  };
+  const read = (file: string) => {
+    if (!(file in files)) throw new Error(`unexpected read of ${file}`);
+    return files[file];
+  };
+  const tracked = [TRUST, BAD, 'docs/concepts/trust-score.md', 'docs/adr/ADR-054-trust.md'];
+  const sidecars = () => feedback.readSidecars(tracked, read);
+
+  it.each([
+    ['docs/adr/ADR-054-trust.md', 'adr:054'], ['docs/adr/ADR-9-short.md', 'adr:009'],
+    ['docs/concepts/trust-score.md', 'concept:trust-score'], ['docs/guides/profile-guide.md', 'concept:profile-guide'],
+    ['docs/adr/README.md', null], [TRUST, null], ['docs/concepts/nested/x.md', null], ['services/a/src/x.ts', null],
+  ])('maps %s to %s', (file, id) => {
+    expect(feedback.describedNodeId(file)).toBe(id);
+  });
+
+  it('reads only the tracked sidecars it is given', () => {
+    expect(sidecars().map((entry: { path: string }) => entry.path)).toEqual([BAD, TRUST]);
+  });
+
+  it('warns for each page whose declared target changed, from a supplied change set', () => {
+    const result = feedback.detectStaleDescribedPages(['docs/adr/ADR-054-trust.md', 'docs/concepts/trust-score.md', 'README.md'], [], sidecars());
+    expect(result.stale).toEqual([
+      { page: 'docs/concepts/trust-score.md', sidecar: TRUST, target: 'adr:054', file: 'docs/adr/ADR-054-trust.md', deleted: false },
+      { page: 'docs/concepts/trust-score.md', sidecar: TRUST, target: 'concept:trust-score', file: 'docs/concepts/trust-score.md', deleted: false },
+    ]);
+    expect(feedback.detectStaleDescribedPages(['README.md'], [], sidecars()).stale).toEqual([]);
+  });
+
+  it('keeps staged deletions for this section: deleting a declared ADR warns for the declaring page', () => {
+    const result = feedback.detectStaleDescribedPages([], ['docs/adr/ADR-054-trust.md'], sidecars());
+    expect(result.stale).toEqual([
+      { page: 'docs/concepts/trust-score.md', sidecar: TRUST, target: 'adr:054', file: 'docs/adr/ADR-054-trust.md', deleted: true },
+    ]);
+    expect(feedback.generateDescribesReport(result)).toContain('describes adr:054, whose source docs/adr/ADR-054-trust.md is deleted');
+  });
+
+  it('reports a malformed sidecar as a warning only, without its text', () => {
+    const result = feedback.detectStaleDescribedPages(['docs/adr/ADR-054-trust.md'], [], sidecars());
+    expect(result.unreadable).toEqual([{ sidecar: BAD, code: 'KG_DESCRIBES_JSON_INVALID', line: 2, field: null }]);
+    const report = feedback.generateDescribesReport(result);
+    expect(report).toContain(`${BAD}:2  KG_DESCRIBES_JSON_INVALID`);
+    expect(report).not.toContain(SECRET);
+  });
+
+  it('prints the as-of date on every run, and the overdue pages the day after review_by', () => {
+    const asOf = (value: string) => parseAsOf(value);
+    expect(feedback.generateReviewReport(sidecars(), asOf('2027-06-01'))).toBe('📅 Describes reviews as of 2027-06-01: 0 overdue\n');
+    expect(feedback.generateReviewReport(sidecars(), asOf('2027-06-02'))).toBe(
+      '📅 Describes reviews as of 2027-06-02: 1 overdue\n' +
+      `  docs/concepts/trust-score.md was due for review by 2027-06-01 (${TRUST})\n`);
+  });
+
+  function runMain(argv: string[], changes: { status: string; path: string }[]) {
+    const out: string[] = [];
+    const err: string[] = [];
+    const status = feedback.main(argv, {
+      log: (line: string) => out.push(line), error: (line: string) => err.push(line),
+      changes: () => changes, tracked: () => tracked, readFile: read, now: new Date('2026-12-11T12:00:00Z'),
+    });
+    return { status, stdout: out.join('\n'), stderr: err.join('\n') };
+  }
+
+  it('with nothing staged, still prints the date used and the overdue page; the default date is today in UTC', () => {
+    const late = runMain(['--as-of', '2027-06-02'], []);
+    expect(late.status).toBe(0);
+    expect(late.stdout).toContain('No staged changes detected');
+    expect(late.stdout).toContain('Describes reviews as of 2027-06-02: 1 overdue');
+    expect(late.stdout).toContain('docs/concepts/trust-score.md was due for review by 2027-06-01');
+    expect(late.stdout).not.toContain('May Be Stale');
+    expect(runMain([], []).stdout).toContain('Describes reviews as of 2026-12-11: 0 overdue');
+  });
+
+  it('keeps the CONTEXT checks dropping deletions while the stale section uses them', () => {
+    const result = runMain([], [{ status: 'D', path: 'docs/adr/ADR-054-trust.md' }, { status: 'D', path: 'services/a-service/src/routes/x.ts' }]);
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain('docs/concepts/trust-score.md describes adr:054, whose source docs/adr/ADR-054-trust.md is deleted');
+    expect(result.stdout).not.toContain('API Changes Detected');
+    expect(feedback.getChangedFiles([{ status: 'D', path: 'a.ts' }, { status: 'M', path: 'b.ts' }, { status: 'R100', path: 'c.ts' }])).toEqual(['b.ts', 'c.ts']);
+  });
+
+  it.each([[['--as-of']], [['--as-of', '2027-02-30']], [['--as-of', '2027-06-01', 'extra']], [['--other']]])('refuses %j with exit 2', argv => {
+    const result = runMain(argv, []);
+    expect(result.status).toBe(2);
+    expect(result.stderr).toMatch(/^Usage: /);
+    expect(result.stdout).toBe('');
+  });
+
+  const MODULES = [
+    'scripts/feedback-loop.js', 'scripts/readability-check.js', 'scripts/lib/markdown-fences.js', 'scripts/lib/describes.js',
+    'scripts/lib/exemption-registry.js', 'scripts/lib/json-error-line.js', 'scripts/lib/tracked-files.js',
+  ];
+  const ROOT = pathModule.resolve(__dirname, '..', '..');
+  function repository(): string {
+    const root = scratch.make('feedback-');
+    execFileSync('git', ['init', '--quiet'], { cwd: root });
+    for (const file of MODULES) put(root, file, fs.readFileSync(pathModule.join(ROOT, file), 'utf8'));
+    put(root, TRUST, text(VALID));
+    put(root, 'docs/concepts/trust-score.md', '# Trust score\n');
+    put(root, 'docs/adr/ADR-054-trust.md', '# ADR-054: Trust\n');
+    stage(root, ...MODULES, TRUST, 'docs/concepts/trust-score.md', 'docs/adr/ADR-054-trust.md');
+    execFileSync('git', ['-c', 'user.name=fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '--quiet', '--no-verify', '-m', 'fixture'], { cwd: root });
+    return root;
+  }
+  const cli = (root: string, args: string[]) => execFileSync(process.execPath, ['scripts/feedback-loop.js', ...args], { cwd: root, encoding: 'utf8', timeout: 30000 });
+
+  it('the CLI, with nothing staged, prints the date used and the overdue page', () => {
+    const output = cli(repository(), ['--as-of', '2027-06-02']);
+    expect(output).toContain('No staged changes detected');
+    expect(output).toContain('Describes reviews as of 2027-06-02: 1 overdue');
+    expect(output).toContain(`docs/concepts/trust-score.md was due for review by 2027-06-01 (${TRUST})`);
+  }, 40000);
+
+  it('the CLI reads staged deletions from the staged diff for the stale section', () => {
+    const root = repository();
+    execFileSync('git', ['rm', '--quiet', 'docs/adr/ADR-054-trust.md'], { cwd: root });
+    expect(cli(root, ['--as-of', '2027-01-01'])).toContain('describes adr:054, whose source docs/adr/ADR-054-trust.md is deleted');
+  }, 40000);
+});

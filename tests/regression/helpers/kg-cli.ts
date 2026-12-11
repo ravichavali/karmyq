@@ -27,6 +27,7 @@ export const TOOL_MODULES = [
   'tests/knowledge-graph/events.js',
   'tests/knowledge-graph/documents.js',
   'tests/knowledge-graph/impact.js',
+  'tests/knowledge-graph/adrs.js',
 ];
 
 /** Child timeout for one CLI run; every Jest test that spawns the CLI must allow more than this. */

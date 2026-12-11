@@ -8,7 +8,9 @@
 
 const fs = require('fs');
 const path = require('path');
-const { execSync } = require('child_process');
+const { execFileSync, execSync } = require('child_process');
+const { isOverdue, isSidecarPath, pagePathFor, parseAsOf, parseDescribes } = require('./lib/describes');
+const { trackedAt } = require('./lib/tracked-files');
 
 const REGISTRY_PATH = path.join(__dirname, '../services/registry.json');
 
@@ -74,21 +76,115 @@ function detectReadability(changedFiles, readFile) {
   return hits;
 }
 
-function getChangedFiles() {
+// Every staged change as { status, path }, deletions included (renames put the new path last). The CONTEXT checks
+// below drop deletions; the describes stale-page section keeps them (Sprint 151 B4, spec "Deletions").
+function getStagedChanges() {
   try {
-    // --name-status so we can drop deletions: a removed route/schema/package file
-    // (e.g. decommissioning a service) is not a live change needing a CONTEXT/registry update.
-    const output = execSync('git diff --cached --name-status', { encoding: 'utf8' });
-    return output
-      .trim()
-      .split('\n')
-      .filter(Boolean)
-      .map(line => line.split('\t'))
-      .filter(([status]) => status && status[0] !== 'D')
-      .map(parts => parts[parts.length - 1]); // path (renames put the new path last)
+    const output = execFileSync('git', ['diff', '--cached', '--name-status', '-z'], { encoding: 'utf8' });
+    const fields = output.split('\0');
+    const changes = [];
+    for (let i = 0; i < fields.length && fields[i];) {
+      const status = fields[i];
+      const count = /^[RC]/.test(status) ? 2 : 1;
+      const paths = fields.slice(i + 1, i + 1 + count);
+      changes.push({ status, path: paths[paths.length - 1] });
+      i += 1 + count;
+    }
+    return changes;
   } catch (error) {
     return [];
   }
+}
+
+function getChangedFiles(changes = getStagedChanges()) {
+  // A removed route/schema/package file (e.g. decommissioning a service) is not a live change needing a
+  // CONTEXT/registry update.
+  return changes.filter(change => change.status[0] !== 'D').map(change => change.path);
+}
+
+// Sprint 151 B3/B4: `docs/concepts/<slug>.describes.json` sidecars, read with the dependency-free reader (no graph
+// build, so the hook stays fast). A malformed sidecar is a warning here; `kg check` is where it fails.
+function readSidecars(trackedFiles, readFile) {
+  const read = readFile || ((f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'));
+  return trackedFiles.filter(isSidecarPath).sort().map(file => {
+    try {
+      const { sidecar, problems } = parseDescribes(read(file));
+      return { path: file, sidecar, problems };
+    } catch {
+      return { path: file, sidecar: null, problems: [{ code: 'KG_DESCRIBES_UNREADABLE', line: null, field: null }] };
+    }
+  });
+}
+
+// The node ID a changed source file stands for: an ADR by its number, a concept page or guide by its slug.
+function describedNodeId(file) {
+  const adr = /^docs\/adr\/ADR-(\d+)-[^/]*\.md$/.exec(file);
+  if (adr) return `adr:${adr[1].padStart(3, '0')}`;
+  const concept = /^docs\/(?:concepts|guides)\/([^/]+)\.md$/.exec(file);
+  return concept ? `concept:${concept[1]}` : null;
+}
+
+// Pages whose declared targets' source files are in the change set: advisory only. `changedFiles` and `deletedFiles`
+// are arguments so tests supply them; the CLI passes the staged diff.
+function detectStaleDescribedPages(changedFiles, deletedFiles, sidecars) {
+  const changed = new Map();
+  for (const [files, deleted] of [[changedFiles, false], [deletedFiles, true]]) {
+    for (const file of files) {
+      const id = describedNodeId(file);
+      if (id && !changed.has(id)) changed.set(id, { file, deleted });
+    }
+  }
+  const stale = [];
+  const unreadable = [];
+  for (const entry of sidecars) {
+    if (!entry.sidecar) {
+      const problem = entry.problems[0] || {};
+      unreadable.push({ sidecar: entry.path, code: problem.code, line: problem.line, field: problem.field });
+      continue;
+    }
+    for (const target of entry.sidecar.describes) {
+      const hit = changed.get(target);
+      if (hit) stale.push({ page: pagePathFor(entry.path), sidecar: entry.path, target, file: hit.file, deleted: hit.deleted });
+    }
+  }
+  return { stale, unreadable };
+}
+
+function overdueDescribedPages(sidecars, asOf) {
+  return sidecars.filter(entry => entry.sidecar && isOverdue(entry.sidecar, asOf.date))
+    .map(entry => ({ page: pagePathFor(entry.path), sidecar: entry.path, reviewBy: entry.sidecar.review_by }));
+}
+
+function unreadableLine(item) {
+  const where = item.line ? `:${item.line}` : '';
+  const field = item.field ? ` (${item.field})` : '';
+  return `  ${item.sidecar}${where}  ${item.code}${field}\n`;
+}
+
+function generateDescribesReport({ stale, unreadable }) {
+  if (!stale.length && !unreadable.length) return '';
+  let report = '';
+  if (stale.length) {
+    report += '📄 Concept Pages That May Be Stale (advisory):\n';
+    for (const item of stale) {
+      report += `  ${item.page} describes ${item.target}, whose source ${item.file} ${item.deleted ? 'is deleted' : 'changed'}\n`;
+    }
+    report += '  ✅ TODO: reread each page; update it, or its sidecar\'s targets, checked and review_by dates.\n\n';
+  }
+  if (unreadable.length) {
+    report += '⚠️  Describes Sidecars That Do Not Parse (advisory here; kg check fails on them):\n';
+    for (const item of unreadable) report += unreadableLine(item);
+    report += '\n';
+  }
+  return report;
+}
+
+// Printed on every run, staged changes or not, with the date used (spec B3).
+function generateReviewReport(sidecars, asOf) {
+  const overdue = overdueDescribedPages(sidecars, asOf);
+  let report = `📅 Describes reviews as of ${asOf.text}: ${overdue.length} overdue\n`;
+  for (const item of overdue) report += `  ${item.page} was due for review by ${item.reviewBy} (${item.sidecar})\n`;
+  return report;
 }
 
 function analyzeChanges(changedFiles) {
@@ -417,26 +513,56 @@ function generateFeedbackReport(updates) {
   return report;
 }
 
-function main() {
-  const changedFiles = getChangedFiles();
+const USAGE = 'Usage: node scripts/feedback-loop.js [--as-of YYYY-MM-DD]';
 
-  if (changedFiles.length === 0) {
-    console.log('ℹ️  No staged changes detected');
-    return;
+function trackedFiles() {
+  try {
+    return trackedAt(path.join(__dirname, '..'));
+  } catch {
+    return [];
   }
+}
 
-  const updates = analyzeChanges(changedFiles);
-  const report = generateFeedbackReport(updates);
+// Injectable so tests can run it in-process; the CLI uses the staged diff and the tracked list.
+function main(argv = process.argv.slice(2), {
+  log = (text) => console.log(text),
+  error = (text) => console.error(text),
+  changes = getStagedChanges,
+  tracked = trackedFiles,
+  readFile,
+  now = new Date(),
+} = {}) {
+  let asOf = null;
+  if (argv.length === 0) asOf = parseAsOf(undefined, now);
+  else if (argv.length === 2 && argv[0] === '--as-of') asOf = parseAsOf(argv[1], now);
+  if (!asOf) {
+    error(USAGE);
+    return 2;
+  }
+  const staged = changes();
+  const changedFiles = getChangedFiles(staged);
+  const deletedFiles = staged.filter(change => change.status[0] === 'D').map(change => change.path);
+  const sidecars = readSidecars(tracked(), readFile);
 
-  if (report) {
-    console.log(report);
+  if (staged.length === 0) {
+    log('ℹ️  No staged changes detected');
   } else {
-    console.log('✅ No context updates needed for these changes');
+    const report = changedFiles.length ? generateFeedbackReport(analyzeChanges(changedFiles)) : null;
+    const describes = generateDescribesReport(detectStaleDescribedPages(changedFiles, deletedFiles, sidecars));
+    if (report) log(report);
+    if (describes) log(describes);
+    if (!report && !describes) log('✅ No context updates needed for these changes');
   }
+  log(generateReviewReport(sidecars, asOf));
+  return 0;
 }
 
 if (require.main === module) {
-  main();
+  process.exitCode = main();
 }
 
-module.exports = { analyzeChanges, generateFeedbackReport, detectSkippedTests, detectReadability };
+module.exports = {
+  analyzeChanges, generateFeedbackReport, detectSkippedTests, detectReadability,
+  describedNodeId, detectStaleDescribedPages, generateDescribesReport, generateReviewReport, getChangedFiles,
+  main, overdueDescribedPages, readSidecars,
+};

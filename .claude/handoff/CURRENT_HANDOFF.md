@@ -47,7 +47,7 @@ Sprint A follow-ups those features depend on.
    update this handoff's task table (task, state, SHA, evidence) and say what you are waiting on. A mid-sprint pickup
    reads this handoff, never `git log`.
 
-**Next unchecked task**: plan Task 9 (B6 `kg adrs`, B4 stale-page warning).
+**Next unchecked task**: plan Task 10 (B5 ADR navigation from metadata, ADR-109 first draft).
 
 ## Blockers and decisions
 
@@ -128,7 +128,8 @@ Sprint A follow-ups those features depend on.
 | Task 6 (describes and nav contracts) | Done | — |
 | Task 7 (B3 sidecars in the graph) | Done | — |
 | Task 8 (B1 `kg impact`) | Done | — |
-| Execution Tasks 9–16 | **In progress** (Task 9) | — |
+| Task 9 (B6 `kg adrs`, B4 stale pages) | Done | — |
+| Execution Tasks 10–16 | **In progress** (Task 10) | — |
 
 ## Carry-forward
 
@@ -255,3 +256,11 @@ Sprint A follow-ups those features depend on.
   - `infrastructure/postgres/migrations/20261106-matches-offer-id-index.sql`: coverage `graph source, no evidence here`; no services, schemas or events. The plan expected it empty, but the contract's scope rule applies to every path, so the two gotchas scoped to the migrations directory are listed (`database-roles-bypass-rls-so-rls-is-not-an-isolation-proof`, `migration-appliers-disagree-on-transaction-wrapping`).
   - `service:request-service`: 29 nodes: services 5, events 21, schemas 3, everything else 0 (Codex measured 259 nodes and nine services with unrestricted traversal).
   - Also: `path:docs/concepts/` resolves directly with no walk; `docs/gotchas/` expands to 34 targets; `adr:` alone exits 2.
+
+### Task 9 — B6 `kg adrs` and B4 stale-page warning (2026-12-11)
+
+- **Red first**: B6 with `tests/knowledge-graph/adrs.js` absent (`Cannot find module './adrs'`); B4 against the old `scripts/feedback-loop.js` (21 failed, 52 passed).
+- **B6** (`tests/knowledge-graph/adrs.js`, `kg adrs [--json]`): reads tracked `docs/adr/ADR-*.md` filenames through `listAdrFiles` with the tracked list, no graph build. Every tracked number is occupied; gaps run from 1 to the highest; duplicates list each file; an `ADR-*.md` with no number is listed separately; the caveat says open branches are not visible and the maintainer allocates. A failed `git ls-files` is `KG_SOURCE_LIST_FAILED -:- (git.LS_FILES)`, exit 1. **Live**: `ADR numbers in use: 106 (001–024, 027–108)`, `Highest: 108`, `Gaps: 025, 026`, `Duplicates: none` (B-A9: 108 before ADR-109).
+- **B4** (`scripts/feedback-loop.js`): `getStagedChanges` reads `git diff --cached --name-status -z` (every status, deletions included; `-z`, so a path Git would quote arrives as is); `getChangedFiles` keeps dropping deletions for the CONTEXT checks. `readSidecars` reads the tracked sidecars with the dependency-free reader (no graph build); a malformed one is a warning naming code, line or field, never its text. `detectStaleDescribedPages(changed, deleted, sidecars)` maps `docs/adr/ADR-NNN-*.md` to `adr:NNN` and `docs/{concepts,guides}/<slug>.md` to `concept:<slug>`, and lists each page declaring a changed or deleted target. `main(argv, injectables)` takes `[--as-of YYYY-MM-DD]` (exit 2 with usage otherwise), runs the stale section only when something is staged, and prints `📅 Describes reviews as of <date>: <n> overdue` and each overdue page on every run, last, so the hook's `tail -15` keeps it. The hook calls it with no arguments, so it never sees exit 2.
+- **Tests**: B6 in `sprint-151-kg-impact.test.ts` (tracked filenames only; a shared number occupied, never a gap; render; empty set; CLI on a fixture whose graph drops the duplicate, plus an untracked ADR-009 not counted; exit 2 and exit 1). B4 in `sprint-151-kg-describes.test.ts` (node-ID mapping; tracked sidecars only; supplied non-empty change set; staged deletion warns for the declaring page; malformed sidecar a warning without its text; review boundary 06-01 vs 06-02; `main` with nothing staged prints the date and the overdue page, default today UTC; CONTEXT checks still drop deletions; usage exit 2; two real CLI runs in a committed fixture repository, one with nothing staged and one with a staged `git rm`).
+- **Evidence**: impact 66/66, describes 73/73; with hardening, adr-nav, Sprint 150 CLI/sources/graph, Sprint 133, Sprint 127 gate, Sprint 123 hooks, feedback-loop skip detection and Sprint 149 readability: 530/530. `adrs.js` added to `TOOL_MODULES` (H5 closure test green). Live `npm run feedback:check`: `No staged changes detected` then `Describes reviews as of 2026-12-11: 0 overdue`; with `--as-of 2027-06-12`, all 13 seeded pages overdue.

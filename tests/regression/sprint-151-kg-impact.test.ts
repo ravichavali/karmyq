@@ -37,7 +37,7 @@ function capture() {
   return { stream: { write: (chunk: string) => { text += chunk; return true; } }, read: () => text };
 }
 
-function run(root: string, args: string[], { stdin = '', collect }: { stdin?: string | (() => string); collect?: unknown } = {}) {
+function run(root: string, args: string[], { stdin = '', collect, listTracked }: { stdin?: string | (() => string); collect?: unknown; listTracked?: unknown } = {}) {
   const stdout = capture();
   const stderr = capture();
   let builds = 0;
@@ -48,6 +48,7 @@ function run(root: string, args: string[], { stdin = '', collect }: { stdin?: st
   const status = main(args, {
     rootDir: root, env: {}, stdout: stdout.stream, stderr: stderr.stream, collect: counting,
     readStdin: typeof stdin === 'function' ? stdin : () => stdin,
+    ...(listTracked ? { listTracked } : {}),
   });
   return { status, stdout: stdout.read(), stderr: stderr.read(), builds };
 }
@@ -545,5 +546,64 @@ describe('Sprint 151 B1: the impact command', () => {
     const before = execFileSync('git', ['status', '--porcelain', '--untracked-files=all'], { cwd: root, encoding: 'utf8' });
     expect(run(root, ['impact', 'docs/concepts/']).status).toBe(0);
     expect(execFileSync('git', ['status', '--porcelain', '--untracked-files=all'], { cwd: root, encoding: 'utf8' })).toBe(before);
+  });
+});
+
+describe('Sprint 151 B6: the ADR number report', () => {
+  /* eslint-disable @typescript-eslint/no-var-requires */
+  const { CAVEAT, adrReport, renderAdrReport } = require('../knowledge-graph/adrs');
+  /* eslint-enable @typescript-eslint/no-var-requires */
+
+  const TRACKED = [
+    'docs/adr/ADR-001-a.md', 'docs/adr/ADR-002-b.md', 'docs/adr/ADR-002-c.md', 'docs/adr/ADR-005-d.md',
+    'docs/adr/README.md', 'docs/adr/nav-groups.json', 'docs/adr/sub/ADR-003-x.md', 'docs/guides/ADR-004-y.md',
+  ];
+
+  it('reads tracked filenames: a shared number is occupied, never a gap, and listed with both files', () => {
+    expect(adrReport(TRACKED)).toEqual({
+      numbers: [1, 2, 5], highest: 5, gaps: [3, 4],
+      duplicates: [{ number: 2, files: ['docs/adr/ADR-002-b.md', 'docs/adr/ADR-002-c.md'] }],
+      unnumbered: [], caveat: CAVEAT,
+    });
+    expect(CAVEAT).toMatch(/open branch/);
+    expect(renderAdrReport(adrReport(TRACKED))).toBe([
+      'ADR numbers in use: 3 (001–002, 005)',
+      'Highest: 005',
+      'Gaps: 003, 004',
+      'Duplicates: 1',
+      '  ADR-002: docs/adr/ADR-002-b.md, docs/adr/ADR-002-c.md',
+      CAVEAT, '',
+    ].join('\n'));
+  });
+
+  it('reports an empty set plainly', () => {
+    expect(renderAdrReport(adrReport([]))).toBe(['ADR numbers in use: 0', 'Highest: none', 'Gaps: none', 'Duplicates: none', CAVEAT, ''].join('\n'));
+  });
+
+  it('the CLI reads the tracked list and never the graph, which drops duplicate numbers', () => {
+    const root = repo({ duplicateAdr: true });
+    put(root, 'docs/adr/ADR-009-untracked.md', '# ADR-009: Not staged\n');
+    const result = run(root, ['adrs']);
+    expect(result.status).toBe(0);
+    expect(result.builds).toBe(0);
+    expect(result.stdout).toContain('ADR numbers in use: 2 (001–002)');
+    expect(result.stdout).toContain('ADR-002: docs/adr/ADR-002-again.md, docs/adr/ADR-002-new.md');
+    expect(result.stdout).not.toContain('009');
+    expect(JSON.parse(run(root, ['adrs', '--json']).stdout).duplicates).toEqual([
+      { number: 2, files: ['docs/adr/ADR-002-again.md', 'docs/adr/ADR-002-new.md'] },
+    ]);
+  });
+
+  it.each([[['adrs', 'extra']], [['adrs', '--json', '--json']]])('refuses %j with exit 2', args => {
+    const result = run(repo(), args);
+    expect(result.status).toBe(2);
+    expect(result.stderr).toMatch(/^Usage: /);
+  });
+
+  it('exits 1 in the H1 format when the tracked list fails', () => {
+    const failing = () => { throw Object.assign(new Error('secret-detail'), { code: 'KG_SOURCE_LIST_FAILED', type: 'git.LS_FILES' }); };
+    const result = run(repo(), ['adrs'], { listTracked: failing });
+    expect(result.status).toBe(1);
+    expect(result.stderr).toBe('Knowledge graph failed: KG_SOURCE_LIST_FAILED -:- (git.LS_FILES)\n');
   });
 });
