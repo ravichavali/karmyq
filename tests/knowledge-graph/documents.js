@@ -4,6 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const ts = require('typescript');
 const { listAdrFiles } = require('../../scripts/lib/adr-files');
+const { isSidecarPath, pagePathFor, parseDescribes } = require('../../scripts/lib/describes');
 const { rewriteDocLinks } = require('../../scripts/lib/doc-links');
 const { kgError } = require('./errors');
 
@@ -558,10 +559,10 @@ function scanDocuments({ rootDir, files, registry, gotchas, docRoutes }) {
 
   const pageSources = [];
   let publicPagesComplete = sourceDifferences.diskOnly.length === 0 && sourceDifferences.indexOnly.length === 0;
-  const addPublicPage = (source, route, outputPath, targetId, expectedSlug) => {
+  const addPublicPage = (source, route, outputPath, targetId, expectedSlug, extra = {}) => {
     pageSources.push(source.path);
     const item = at(source.path);
-    addNode(`page:${route}`, 'PublicPage', route, { route, source: source.path }, item);
+    addNode(`page:${route}`, 'PublicPage', route, { route, source: source.path, ...extra }, item);
     addEdge(`page:${route}`, 'describes', targetId, item);
     const generated = fileMap.get(outputPath);
     if (!generated) {
@@ -590,6 +591,19 @@ function scanDocuments({ rootDir, files, registry, gotchas, docRoutes }) {
     addPublicPage(fileMap.get(record.filePath), `/docs/concepts/${routeSlug}`,
       `apps/landing/src/data/docs/concepts/${routeSlug}.json`, `adr:${record.number}`, routeSlug);
   }
+  // Sprint 151 B3: `docs/concepts/<slug>.describes.json` sidecars. A malformed tracked sidecar is an input error, like
+  // malformed gotcha JSON. `checked` and `review_by` are page attributes; overdue is computed outside the graph.
+  const sidecars = Array.from(fileMap.values()).filter(file => isSidecarPath(file.path))
+    .sort((a, b) => compareText(a.path, b.path))
+    .map(file => {
+      const { sidecar, problems } = parseDescribes(file.text);
+      if (problems.length) {
+        const [first] = problems;
+        throw kgError(first.code, { path: file.path, line: first.line, type: first.type, message: `${first.code}: ${file.path}` });
+      }
+      return { file, sidecar, pagePath: pagePathFor(file.path) };
+    });
+  const sidecarByPage = new Map(sidecars.map(entry => [entry.pagePath, entry]));
   const conceptFiles = Array.from(fileMap.values()).filter(file => /^docs\/(concepts|guides)\/[^/]+\.md$/.test(file.path));
   for (const file of conceptFiles) {
     const match = /^docs\/(concepts|guides)\/([^/]+)\.md$/.exec(file.path);
@@ -600,7 +614,9 @@ function scanDocuments({ rootDir, files, registry, gotchas, docRoutes }) {
     const conceptId = `concept:${sourceSlug}`;
     addNode(conceptId, 'Concept', sourceSlug, { source: file.path, kind: match[1] === 'guides' ? 'guide' : 'concept' }, at(file.path));
     const family = isGuide ? 'guides' : 'concepts';
-    addPublicPage(file, `/docs/${family}/${routeSlug}`, `apps/landing/src/data/docs/${family}/${routeSlug}.json`, conceptId, routeSlug);
+    const declared = isGuide ? null : sidecarByPage.get(file.path);
+    addPublicPage(file, `/docs/${family}/${routeSlug}`, `apps/landing/src/data/docs/${family}/${routeSlug}.json`, conceptId, routeSlug,
+      declared ? { checked: declared.sidecar.checked, review_by: declared.sidecar.review_by } : {});
   }
 
   let demoStoryCount = 0;
@@ -685,6 +701,29 @@ function scanDocuments({ rootDir, files, registry, gotchas, docRoutes }) {
     if (existing) existing.evidence = uniqueEvidence([...existing.evidence, ...node.evidence]);
     else nodeMap.set(key, node);
   }
+  // Sidecar targets are checked against the merged nodes: only an ADR or Concept that exists gets an edge.
+  let describesComplete = true;
+  for (const { file, sidecar, pagePath } of sidecars) {
+    const pageId = `page:/docs/concepts/${/^docs\/concepts\/([^/]+)\.md$/.exec(pagePath)[1]}`;
+    const pageNode = nodeMap.get(pageId);
+    if (!pageNode || pageNode.attributes.source !== pagePath) {
+      describesComplete = false;
+      diagnostics.push(diagnostic('DESCRIBES_PAGE_MISSING',
+        `${file.path} declares targets for ${pagePath}, which is not a published concept page`, [at(file.path)]));
+      continue;
+    }
+    for (const target of sidecar.describes) {
+      const evidence = jsonArrayValueEvidence(file, 'describes', target) || at(file.path);
+      const node = nodeMap.get(target);
+      if (!node || !['ADR', 'Concept'].includes(node.type)) {
+        describesComplete = false;
+        diagnostics.push(diagnostic('DESCRIBES_TARGET_UNKNOWN', `${pageNode.label} declares ${target}, which names no graph node`, [evidence]));
+        continue;
+      }
+      addEdge(pageId, 'describes', target, evidence);
+    }
+  }
+
   const edgeMap = new Map();
   const nodeIds = new Set(Array.from(nodeMap.keys()));
   for (const edge of edges) {
@@ -713,6 +752,7 @@ function scanDocuments({ rootDir, files, registry, gotchas, docRoutes }) {
       coverage('gotchas', gotchaEntries.map(entry => entry.jsonPath), gotchaEntries.length, !gotchas || !gotchas.errors || gotchas.errors.length === 0),
       coverage('schemas', schemaFiles, schemaEvidence.size, schemaFiles.length > 0),
       coverage('publicPages', pageSources, sortedNodes.filter(node => node.type === 'PublicPage').length, publicPagesComplete),
+      coverage('describes', sidecars.map(entry => entry.file.path), sidecars.length, describesComplete),
       coverage('demoStories', manifest ? [manifest.path] : [], demoStoryCount, demoStoriesComplete && Boolean(manifest)),
     ],
   };

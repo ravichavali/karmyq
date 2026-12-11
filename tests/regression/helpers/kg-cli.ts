@@ -14,6 +14,7 @@ export const TOOL_MODULES = [
   'scripts/generate-service-context.js',
   'scripts/gotcha-registry.js',
   'scripts/lib/adr-files.js',
+  'scripts/lib/describes.js',
   'scripts/lib/doc-links.js',
   'scripts/lib/doc-routes.js',
   'scripts/lib/exemption-registry.js',

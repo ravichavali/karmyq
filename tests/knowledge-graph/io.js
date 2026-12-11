@@ -2,6 +2,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { isSidecarPath } = require('../../scripts/lib/describes');
 const { trackedAt } = require('../../scripts/lib/tracked-files');
 const { fsType, kgError } = require('./errors');
 
@@ -32,6 +33,7 @@ function listSources(rootDir, tracked = trackedSources(rootDir)) {
     p === 'docs/ontology.yaml' ||
     p === 'docs/BUGS.md' ||
     /^docs\/(adr|concepts|guides)\/[^/]+\.md$/.test(p) ||
+    isSidecarPath(p) ||
     /^docs\/gotchas\/[^/]+\.(json|md)$/.test(p) ||
     p === 'services/registry.json' ||
     isEventSource(p) ||

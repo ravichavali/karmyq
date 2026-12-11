@@ -1,6 +1,7 @@
 'use strict';
 
 const path = require('path');
+const { isOverdue, parseAsOf } = require('../../scripts/lib/describes');
 const { buildGraph, collectInputs } = require('./build');
 const { formatOperationalError } = require('./errors');
 const { GRAPH_PATH, writeGraph } = require('./io');
@@ -48,21 +49,51 @@ function singleLine(value) {
   return String(value).replace(/\r/g, '\\r').replace(/\n/g, '\\n').replace(/::/g, '%3A%3A');
 }
 
-function printGraph(graph, stdout, githubActions) {
+// Sprint 151 B3: overdue `describes` reviews, against an explicit as-of date. Never part of graph.json, so the graph
+// stays independent of the calendar; a warning, never a failure.
+function overdueReviews(graph, asOf) {
+  return graph.nodes
+    .filter(node => node.type === 'PublicPage' && typeof node.attributes.review_by === 'string' && isOverdue(node.attributes, asOf))
+    .map(node => ({
+      code: 'DESCRIBES_REVIEW_OVERDUE',
+      message: `${node.label} was due for review by ${node.attributes.review_by}`,
+      evidence: [{ path: node.attributes.source.replace(/\.md$/, '.describes.json'), line: 1 }],
+    }));
+}
+
+function printWarning(item, stdout) {
+  const first = item.evidence[0];
+  const location = first ? ` (${singleLine(first.path)}:${first.line})` : '';
+  stdout.write(`WARNING ${item.code} ${singleLine(item.message)}${location}\n`);
+}
+
+// `asOf` is `{ date, text }` from parseAsOf; without it (unit tests of the log format) no review section prints.
+function printGraph(graph, stdout, githubActions, asOf = null) {
   stdout.write(`Knowledge graph: ${graph.nodes.length} nodes, ${graph.edges.length} edges, ${graph.diagnostics.length} warnings\n`);
   for (const item of graph.coverage) {
     stdout.write(`${item.family}: ${item.records} records, ${item.files.length} files, ${item.complete ? 'complete' : 'incomplete'}\n`);
   }
   const complete = graph.coverage.filter(item => item.complete).length;
   stdout.write(`Completeness: ${complete}/${graph.coverage.length} families complete\n`);
-  for (const item of graph.diagnostics) {
-    const first = item.evidence[0];
-    const location = first ? ` (${singleLine(first.path)}:${first.line})` : '';
-    stdout.write(`WARNING ${item.code} ${singleLine(item.message)}${location}\n`);
+  for (const item of graph.diagnostics) printWarning(item, stdout);
+  const overdue = asOf ? overdueReviews(graph, asOf.date) : [];
+  if (asOf) {
+    stdout.write(`Describes reviews as of ${asOf.text}: ${overdue.length} overdue\n`);
+    for (const item of overdue) printWarning(item, stdout);
   }
   if (githubActions) {
-    for (const line of groupedAnnotations(graph.diagnostics)) stdout.write(`${line}\n`);
+    for (const line of groupedAnnotations([...graph.diagnostics, ...overdue])) stdout.write(`${line}\n`);
   }
+}
+
+const USAGE = 'Usage: node scripts/kg-build.js <build|check> [--as-of YYYY-MM-DD]';
+
+// `<build|check>` with at most one `--as-of YYYY-MM-DD`. Returns the as-of date, or null for any other invocation.
+function parseGraphArgs(argv) {
+  if (!Array.isArray(argv) || !['build', 'check'].includes(argv[0])) return null;
+  if (argv.length === 1) return parseAsOf(undefined);
+  if (argv.length === 3 && argv[1] === '--as-of') return parseAsOf(argv[2]);
+  return null;
 }
 
 // `env` and `collect` are injectable so tests can run the CLI in-process (Sprint 151 H2).
@@ -73,14 +104,15 @@ function main(argv, {
   env = process.env,
   collect = collectInputs,
 } = {}) {
-  if (!Array.isArray(argv) || argv.length !== 1 || !['build', 'check'].includes(argv[0])) {
-    stderr.write('Usage: node scripts/kg-build.js <build|check>\n');
+  const asOf = parseGraphArgs(argv);
+  if (!asOf) {
+    stderr.write(`${USAGE}\n`);
     return 2;
   }
   try {
     const graph = buildGraph(collect(rootDir));
     if (argv[0] === 'build') writeGraph(rootDir, graph);
-    printGraph(graph, stdout, env.GITHUB_ACTIONS === 'true');
+    printGraph(graph, stdout, env.GITHUB_ACTIONS === 'true', asOf);
     if (argv[0] === 'build') stdout.write(`Wrote ${GRAPH_PATH}\n`);
     return 0;
   } catch (error) {
@@ -89,4 +121,6 @@ function main(argv, {
   }
 }
 
-module.exports = { ANNOTATION_CAP, escapeData, escapeProperty, formatAnnotation, groupedAnnotations, main, printGraph };
+module.exports = {
+  ANNOTATION_CAP, USAGE, escapeData, escapeProperty, formatAnnotation, groupedAnnotations, main, overdueReviews, printGraph,
+};

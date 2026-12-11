@@ -135,3 +135,183 @@ describe('Sprint 151 D6: the review window is 6 calendar months, clamped to mont
     expect(parseAsOf('tomorrow')).toBeNull();
   });
 });
+
+describe('Sprint 151 B3: sidecars in the graph', () => {
+  /* eslint-disable @typescript-eslint/no-var-requires */
+  const { listSources } = require('../knowledge-graph/io');
+  const { buildGraph, collectInputs } = require('../knowledge-graph/build');
+  const { main } = require('../knowledge-graph/cli');
+  const { kgFixture, put, stage } = require('./helpers/kg-cli');
+  const { scratchDirs } = require('./helpers/workspaces');
+  const fs = require('fs');
+  const pathModule = require('path');
+  /* eslint-enable @typescript-eslint/no-var-requires */
+
+  const scratch = scratchDirs();
+  afterAll(() => scratch.cleanup());
+
+  const SIDECAR = 'docs/concepts/trust-score.describes.json';
+  const SIDECAR_TEXT = text({ describes: ['adr:054', 'concept:reputation'], owner: 'ravichavali', checked: '2026-12-01', review_by: '2027-06-01' });
+
+  // A concept page whose generated output is current, so the fixture has no unrelated PUBLIC_OUTPUT warnings.
+  function page(root: string, sourcePath: string, outputPath: string, slug: string, body: string) {
+    put(root, sourcePath, body);
+    put(root, outputPath, JSON.stringify({ slug, title: slug, content: body }, null, 2));
+    stage(root, sourcePath, outputPath);
+  }
+
+  function fixture(sidecar: string | null = SIDECAR_TEXT, { tracked = true } = {}): string {
+    const root = kgFixture(scratch.make);
+    page(root, 'docs/concepts/trust-score.md', 'apps/landing/src/data/docs/concepts/trust-score.json', 'trust-score', '# Trust score\n\nPlain words.\n');
+    page(root, 'docs/concepts/reputation.md', 'apps/landing/src/data/docs/concepts/reputation.json', 'reputation', '# Reputation\n\nMore words.\n');
+    page(root, 'docs/adr/ADR-054-trust.md', 'apps/landing/src/data/docs/concepts/adr-054-trust.json', 'adr-054-trust', '# ADR-054: Trust\n\n**Status**: Accepted\n');
+    if (sidecar !== null) {
+      put(root, SIDECAR, sidecar);
+      if (tracked) stage(root, SIDECAR);
+    }
+    return root;
+  }
+
+  const graphOf = (root: string) => buildGraph(collectInputs(root));
+  const sidecarEdges = (graph: { edges: { from: string; type: string; to: string; evidence: { path: string }[] }[] }) =>
+    graph.edges.filter(edge => edge.type === 'describes' && edge.evidence.some(item => item.path.endsWith('.describes.json')));
+
+  function run(root: string, args: string[]) {
+    let stdout = '';
+    let stderr = '';
+    const status = main(args, {
+      rootDir: root, env: {},
+      stdout: { write: (chunk: string) => { stdout += chunk; return true; } },
+      stderr: { write: (chunk: string) => { stderr += chunk; return true; } },
+    });
+    return { status, stdout, stderr };
+  }
+
+  it('lists exactly the tracked docs/concepts/*.describes.json files as sources', () => {
+    expect(listSources('.', [
+      SIDECAR, 'docs/concepts/trust-score.md', 'docs/concepts/trust-score.json', 'docs/concepts/nested/x.describes.json',
+      'docs/guides/testing-guide.describes.json', 'docs/adr/ADR-054.describes.json', 'docs/concepts/.describes.json',
+    ])).toEqual(['docs/concepts/trust-score.describes.json', 'docs/concepts/trust-score.md']);
+  });
+
+  it('adds describes edges from the page, evidenced at each target in the sidecar', () => {
+    expect(sidecarEdges(graphOf(fixture()))).toEqual([
+      { from: 'page:/docs/concepts/trust-score', type: 'describes', to: 'adr:054', evidence: [{ path: SIDECAR, line: 3 }] },
+      { from: 'page:/docs/concepts/trust-score', type: 'describes', to: 'concept:reputation', evidence: [{ path: SIDECAR, line: 4 }] },
+    ]);
+  });
+
+  it('stores checked and review_by as page attributes, and nothing date-dependent', () => {
+    const graph = graphOf(fixture());
+    const node = graph.nodes.find((n: { id: string }) => n.id === 'page:/docs/concepts/trust-score');
+    expect(node.attributes).toEqual({ route: '/docs/concepts/trust-score', source: 'docs/concepts/trust-score.md', checked: '2026-12-01', review_by: '2027-06-01' });
+    expect(graph.nodes.find((n: { id: string }) => n.id === 'page:/docs/concepts/reputation').attributes)
+      .toEqual({ route: '/docs/concepts/reputation', source: 'docs/concepts/reputation.md' });
+    expect(graph.diagnostics.filter((d: { code: string }) => d.code.startsWith('DESCRIBES'))).toEqual([]);
+  });
+
+  it('ignores an untracked sidecar', () => {
+    const graph = graphOf(fixture(SIDECAR_TEXT, { tracked: false }));
+    expect(sidecarEdges(graph)).toEqual([]);
+    expect(graph.coverage.find((c: { family: string }) => c.family === 'describes')).toEqual({ family: 'describes', files: [], records: 0, complete: true });
+  });
+
+  it('reports coverage for the describes family', () => {
+    expect(graphOf(fixture()).coverage.find((c: { family: string }) => c.family === 'describes'))
+      .toEqual({ family: 'describes', files: [SIDECAR], records: 1, complete: true });
+  });
+
+  it('names an unknown target with the page and the target, and marks the family incomplete', () => {
+    const graph = graphOf(fixture(text({ describes: ['adr:054', 'adr:999'], owner: 'o', checked: '2026-12-01', review_by: '2027-06-01' })));
+    expect(graph.diagnostics.filter((d: { code: string }) => d.code.startsWith('DESCRIBES'))).toEqual([{
+      code: 'DESCRIBES_TARGET_UNKNOWN',
+      message: '/docs/concepts/trust-score declares adr:999, which names no graph node',
+      evidence: [{ path: SIDECAR, line: 4 }],
+      severity: 'warning',
+    }]);
+    expect(sidecarEdges(graph).map(edge => edge.to)).toEqual(['adr:054']);
+    expect(graph.coverage.find((c: { family: string }) => c.family === 'describes').complete).toBe(false);
+  });
+
+  it('names a sidecar whose page has no node', () => {
+    const root = fixture(null);
+    put(root, 'docs/concepts/orphan.describes.json', SIDECAR_TEXT);
+    stage(root, 'docs/concepts/orphan.describes.json');
+    const graph = graphOf(root);
+    expect(graph.diagnostics.filter((d: { code: string }) => d.code.startsWith('DESCRIBES'))).toEqual([{
+      code: 'DESCRIBES_PAGE_MISSING',
+      message: 'docs/concepts/orphan.describes.json declares targets for docs/concepts/orphan.md, which is not a published concept page',
+      evidence: [{ path: 'docs/concepts/orphan.describes.json', line: 1 }],
+      severity: 'warning',
+    }]);
+    expect(sidecarEdges(graph)).toEqual([]);
+  });
+
+  it.each([
+    ['malformed JSON', '{\n  "describes": [,\n  "owner": "DO_NOT_DISCLOSE"\n}\n',
+      'KG_DESCRIBES_JSON_INVALID docs/concepts/trust-score.describes.json:2 (json.SYNTAX)'],
+    ['an invalid field', text({ describes: ['service:x'], owner: 'DO_NOT_DISCLOSE', checked: '2026-12-01', review_by: '2027-06-01' }),
+      'KG_DESCRIBES_INVALID docs/concepts/trust-score.describes.json:- (schema.DESCRIBES)'],
+  ])('fails kg check with exit 1 on a tracked sidecar with %s', (_label, body, line) => {
+    const result = run(fixture(body), ['check']);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toBe(`Knowledge graph failed: ${line}\n`);
+    expect(`${result.stdout}${result.stderr}`).not.toContain('DO_NOT_DISCLOSE');
+  });
+
+  it('reads a sidecar only through the source containment check', () => {
+    const root = fixture(null);
+    const outside = scratch.make('kg-outside-');
+    fs.writeFileSync(pathModule.join(outside, 'secret.json'), SIDECAR_TEXT);
+    fs.symlinkSync(pathModule.join(outside, 'secret.json'), pathModule.join(root, SIDECAR));
+    stage(root, SIDECAR);
+    const result = run(root, ['check']);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toBe(`Knowledge graph failed: UNSAFE_SOURCE_PATH ${SIDECAR}:- (path.UNSAFE)\n`);
+  });
+
+  describe('--as-of', () => {
+    const OVERDUE = `WARNING DESCRIBES_REVIEW_OVERDUE /docs/concepts/trust-score was due for review by 2027-06-01 (${SIDECAR}:1)`;
+
+    it('writes identical graph bytes for two as-of dates', () => {
+      const root = fixture();
+      const graphPath = pathModule.join(root, 'docs/generated/knowledge-graph/graph.json');
+      expect(run(root, ['build', '--as-of', '2026-12-11']).status).toBe(0);
+      const first = fs.readFileSync(graphPath);
+      expect(run(root, ['build', '--as-of', '2027-12-11']).status).toBe(0);
+      expect(fs.readFileSync(graphPath).equals(first)).toBe(true);
+      expect(first.toString()).not.toContain('2027-12-11');
+    });
+
+    it.each([
+      ['2027-05-31', false],
+      ['2027-06-01', false],
+      ['2027-06-02', true],
+    ])('on %s reports overdue: %s, and prints the date used', (asOf, overdue) => {
+      const result = run(fixture(), ['check', '--as-of', asOf]);
+      expect(result.status).toBe(0);
+      expect(result.stdout).toContain(`Describes reviews as of ${asOf}: ${overdue ? 1 : 0} overdue\n`);
+      expect(result.stdout.includes(OVERDUE)).toBe(overdue);
+    });
+
+    it('defaults to today in UTC and prints it', () => {
+      const before = new Date().toISOString().slice(0, 10);
+      const { stdout } = run(fixture(), ['check']);
+      const after = new Date().toISOString().slice(0, 10);
+      expect([before, after]).toContain(/Describes reviews as of (\d{4}-\d{2}-\d{2}): \d+ overdue\n/.exec(stdout)?.[1]);
+    });
+
+    it.each([
+      [['check', '--as-of']],
+      [['check', '--as-of', '2027-02-30']],
+      [['check', '--as-of', 'tomorrow']],
+      [['check', '--as-of', '2027-06-01', '--as-of', '2027-06-02']],
+      [['check', '--when', '2027-06-01']],
+    ])('exits 2 with usage for %j', args => {
+      const result = run(fixture(null), args);
+      expect(result.status).toBe(2);
+      expect(result.stderr).toMatch(/^Usage: /);
+      expect(result.stdout).toBe('');
+    });
+  });
+});

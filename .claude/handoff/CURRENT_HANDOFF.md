@@ -47,7 +47,7 @@ Sprint A follow-ups those features depend on.
    update this handoff's task table (task, state, SHA, evidence) and say what you are waiting on. A mid-sprint pickup
    reads this handoff, never `git log`.
 
-**Next unchecked task**: plan Task 7 (B3 sidecars in the graph).
+**Next unchecked task**: plan Task 8 (B1 `kg impact`).
 
 ## Blockers and decisions
 
@@ -126,7 +126,8 @@ Sprint A follow-ups those features depend on.
 | Task 4: H3 tracked doc routes, H5 plain-JS helpers | Done | Ledger below |
 | Task 5 (H4, H6) | Done | — |
 | Task 6 (describes and nav contracts) | Done | — |
-| Execution Tasks 7–16 | **In progress** (Task 7) | — |
+| Task 7 (B3 sidecars in the graph) | Done | — |
+| Execution Tasks 8–16 | **In progress** (Task 8) | — |
 
 ## Carry-forward
 
@@ -210,3 +211,26 @@ Sprint A follow-ups those features depend on.
 - **`scripts/lib/describes.js`** (requires only `./exemption-registry` and `./json-error-line`, both dependency-free): `parseDescribes` returns `{ sidecar, problems }`; each problem is `{ code, type, line, field }` (`KG_DESCRIBES_JSON_INVALID`/`json.SYNTAX` with the line of the first syntax error, or `KG_DESCRIBES_INVALID`/`schema.DESCRIBES` naming the field), never input text. Targets must match `adr:NNN` or `concept:<slug>` (the ontology's PublicPage → ADR, Concept); whether a target names a node is the graph's check (Task 7). `review_by` must be on or after `checked` and at most 6 calendar months after it, clamped to month end in UTC (`2026-08-31` → `2027-02-28`; `2027-08-31` → `2028-02-29`). `isOverdue` is true only after `review_by`. `parseAsOf` parses `--as-of` as UTC and defaults to today in UTC.
 - **`scripts/lib/adr-nav.js`**: `parseNavGroups` (array order is group order; keys lower-case kebab and unique; labels non-empty and unique; no other fields), `readAdrNav` (group on line 2, order directly after it or on line 2 when the group line is missing; order a positive integer without a leading zero), `stripAdrNavLines` (removes up to two navigation lines directly under the H1 with their line endings; CRLF and LF byte-exact; ADR-024-style `**Tags**:` and lines elsewhere untouched), `validateAdrNav` (`ADR_NAV_MISSING`, `ADR_NAV_ORDER_INVALID`, `ADR_NAV_GROUP_UNKNOWN`, `ADR_NAV_ORDER_DUPLICATE`, in path order) and `deriveAdrNavigation` (throws on any problem; groups in file order, ADRs by numeric nav order, empty groups left out).
 - **Evidence**: `sprint-151-kg-describes` 32/32 and `sprint-151-adr-nav` 39/39, on fixtures only. The live ADRs gain their lines in Task 10.
+
+### Task 7 — B3 sidecars in the graph (2026-12-11)
+
+- **Red first**: 15 of the new graph and `--as-of` tests failed before the change (`/tmp`-logged run: 15 failed, 37 passed).
+- **Sources**: `listSources` adds exactly tracked `docs/concepts/<slug>.describes.json` (`isSidecarPath`; no nested, guide, ADR or dot-file sidecars). Reads go through `readSource`'s containment; a symlinked sidecar that escapes the root is `UNSAFE_SOURCE_PATH … (path.UNSAFE)`.
+- **Graph**: `scanDocuments` parses each sidecar; a malformed one is exit 1 (`KG_DESCRIBES_JSON_INVALID <path>:<line> (json.SYNTAX)` or `KG_DESCRIBES_INVALID <path>:- (schema.DESCRIBES)`, no input text). Each target that names an existing ADR or Concept node becomes `page → describes → target`, evidenced at the target's line in the sidecar. Otherwise `DESCRIBES_TARGET_UNKNOWN` (page and target named); a sidecar with no published concept page is `DESCRIBES_PAGE_MISSING`. Either marks the new `describes` coverage family incomplete. `checked` and `review_by` are PublicPage attributes; nothing in `graph.json` depends on the date.
+- **CLI**: `build|check [--as-of YYYY-MM-DD]` (default: today in UTC; one flag at most; anything else exits 2 with usage). After the graph warnings it prints `Describes reviews as of <date>: <n> overdue` and one `WARNING DESCRIBES_REVIEW_OVERDUE` per page whose `review_by` is before the date. Overdue items join the grouped annotations. Never a failure.
+- **Seeded sidecars** (13; owner `ravichavali`, checked 2026-12-11, review by 2027-06-11), each target cited by the explicit link already in the page (relative `.md` links and published-route links, resolved through the graph's own page → source `describes` edges; no link left unresolved; the page's own node excluded). The other 21 concept pages stay undeclared.
+  - community-and-provider-two-facets.md: adr:072 (line 37)
+  - community-home.md: adr:078 (line 21)
+  - community-identity.md: adr:062 (line 22)
+  - community-scale.md: adr:017 (line 4); adr:018 (line 4)
+  - governance.md: adr:055 (line 54)
+  - how-karmyq-learns.md: adr:108 (line 111)
+  - inventories.md: concept:sharing-your-things-guide (line 40)
+  - skill-endorsements.md: adr:100 (line 61); concept:profile-guide (line 15, 60); concept:trust-and-karma (line 59)
+  - time-boxed-exemptions.md: adr:094 (line 63)
+  - trust-and-karma.md: adr:043 (line 72); concept:neighborhood-service-layer (line 71); concept:skill-endorsements (line 39)
+  - unified-feed.md: adr:066 (line 42); adr:067 (line 36, 42); concept:dashboard-home (line 42)
+  - ux-design-principles.md: adr:079 (line 75)
+  - what-is-karma.md: concept:neighborhood-service-layer (line 79); concept:trust-and-karma (line 79)
+- **Landing**: `npm run generate-docs` with the sidecars staged changes no generated file because of them (only two pre-existing environment differences: `architecture.json` `dependencyGraph`, from the untracked `services/dependency-graph.md`, and ADR-022's committed CRLF content; both restored). Landing doc gates (docs-generation, sprint-149 doc-links, adr-format-gate, adr-split, build-regenerates-docs): 217/217.
+- **Evidence**: describes 52/52; with adr-nav, hardening, Sprint 150 CLI/sources/graph, Sprint 133 and Sprint 122: 280/280; Sprint 127 gotcha gate 106/106. Live `kg check`: exit 0, 794 nodes, 618 edges (was 597: the 21 seeded targets), `describes: 13 records, 13 files, complete`, 0 overdue as of 2026-12-11. `build --as-of 2026-12-11` and `--as-of 2028-01-01` write identical bytes (13 overdue on the later date). Graph SHA-256 after Task 7: `e8e2cdfa…a01a1` (the 21 edges, 13 page attributes and the `describes` coverage entry).
