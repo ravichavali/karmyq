@@ -7,8 +7,10 @@
 > model on every dispatch; SDD's fix-loop escalation still applies.
 > **Maintainer roles (2026-12-11):** Claude implements; Codex reviews. Each PR stops at a clean, tested branch and an
 > open PR. No merge or deploy without the maintainer's explicit word.
+> **Sprint tag: `no-deploy`.** Both PR plans omit task N+1 (Merge + Deploy) from the sprint-planning skill's table
+> (Codex R3-4): each ends at opening its PR. When the maintainer authorizes a merge, it follows the `/deploy` skill.
 
-**Status:** Revision 4, after Codex's planning review rounds 1 and 2 (all findings accepted; spec, *Planning review*)
+**Status:** Revision 5, after Codex's planning review rounds 1 to 3 (all findings accepted; spec, *Planning review*)
 and the O1 answer. Scope decisions D1–D4 approved by the maintainer on 2026-12-11; proposals P1–P4 pending. **O1
 settled:** the maintainer answered "Put them in the repo" on 2026-12-11 15:30 UTC: the audit is committed (Task A2) and all four findings go in BUGS.md (Task A5).
 
@@ -76,7 +78,7 @@ public).
 | `tests/knowledge-graph/documents.js` | Read link files and demo links; edges; warnings; coverage |
 | `tests/knowledge-graph/impact.js` | `realized-in` resolution; walk rows; `EDGE_STARTS`; `KNOWN_LIMITS` |
 | `tests/knowledge-graph/cli.js` | `demos` subcommand; `check --verbose`; usage |
-| `tests/knowledge-graph/errors.js` | New codes and types in the allow-list |
+| `tests/knowledge-graph/errors.js` | Two new error types in `TYPES` (`schema.REALIZES`, `schema.DEMONSTRATES`); codes need no list, `CODE_PATTERN` (`:9`) accepts them (Codex R3-5) |
 | `scripts/feedback-loop.js` | ADR link warnings and overdue list |
 | `.claude/agents/process-reviewer.md`, `claude.md`, `AGENTS.md` | Wiring text (B8) |
 | `docs/adr/ADR-109-…md`, `docs/adr/README.md`, `docs/adr/template.md`, `docs/adr/nav-groups.json` (if a group list needs it) | Docs |
@@ -119,10 +121,13 @@ public).
 16. Root graph tests start in `tests/regression/` per `tests/claude.md`; there is no service or app code change.
 17. In a cloud session, `npm ci` needs the maintainer's yes first, and `npm test` needs a local `redis-server`
     (Sprint 151 ledger).
-18. Task order follows `.claude/skills/sprint-planning/SKILL.md:185-199`: version bump, then SDLC gates (task N-1), then
-    final verification (task N, the only `pre-commit-check` run), then opening the PR, where this sprint stops. The
-    handoff is reconciled after the PR opens in its own commit, and final verification is re-run on that head (Codex
-    R1-5, R2-8, R2-9).
+18. Task order follows the table at `.claude/skills/sprint-planning/SKILL.md:185-199` (Codex R3-4; spec critical note
+    18): docs, ADR and module notes are task N-3 (A6, B11); the integration test, CONTEXT.md/registry check (not
+    applicable: no service changes) and the version bump are task N-2 (A7, B12); SDLC gates are N-1 (A8, B13); final
+    verification is N, the only `pre-commit-check` run (A9, B14); N+1 is omitted (`no-deploy`) and each PR stops at
+    opening it (A10, B15). After the PR opens, one handoff commit records PR state only; final verification is re-run
+    on that pushed head, and its evidence goes in the PR description's *Validation ledger*, not in another commit
+    (Codex R1-5, R2-8, R2-9, R3-1).
 19. O1 is settled as public: the audit report and all four BUGS.md entries are committed in PR A. The source copy of
     the audit is the maintainer's project file `karmyq/adr-audit-2026-12-11.md`.
 
@@ -223,15 +228,23 @@ npm run test:regression --workspace=@karmyq/tests -- sprint-151-adr-nav > /tmp/a
 - [ ] `npm run kg -- check`: the new bugs appear as Bug nodes with a known severity and area (no new
       `BUG_SEVERITY_UNKNOWN` / `BUG_AREA_UNKNOWN` from these entries).
 
-## Task A6: IDEAS.md entry
+## Task A6: IDEAS.md entry and documentation check (PR A, task N-3)
 
 **Files:** Modify: `docs/IDEAS.md`
 
 - [ ] Add `## [2026-12-11] architecture — Sprint 152 scope and the ADR audit's open items` (spec A6 list), and a dated
       note under the Sprint C section saying which of its items moved where.
+- [ ] The ADR work of task N-3 is A3 and A4. Re-run `cd apps/landing && npm run generate-docs` once more and confirm
+      that, after restoring environment-only churn (critical note 5), `git status --short` shows no landing JSON the
+      branch has not already committed. No user guide changes: PR A changes no behavior (record this in the ledger).
 
-## Task A7: Version (PR A)
+## Task A7: Integration check and version (PR A, task N-2)
 
+- [ ] CONTEXT.md and `registry.json` do not apply: `git diff --name-only origin/master...HEAD | grep -E
+      '(^services/.*/CONTEXT\.md|registry\.json)$'` prints nothing (record in the ledger).
+- [ ] Integration test: `npm run kg -- check` on the branch (no new `ADR_STATUS_INDEX_MISMATCH`; the four new Bug
+      nodes present) and the ADR regression suites (`sprint-151-adr-nav`, `sprint-149-adr-plain-display`,
+      `sprint-122-adr-060-code-scanning-gate`), logs saved (critical note 15).
 - [ ] Re-derive the version from `origin/master` (patch bump for documentation): `package.json` line 3 and
       `package-lock.json` lines 3 and 9 only. Commit. It comes before the gates so they review it (Codex R2-8).
 
@@ -252,13 +265,19 @@ npm run test:regression --workspace=@karmyq/tests -- sprint-151-adr-nav > /tmp/a
       silent; tree clean afterwards.
 - [ ] AC1 recorded in the ledger with the run that shows it.
 
-## Task A10: Open PR A and reconcile the handoff (Codex R2-9)
+## Task A10: Open PR A and reconcile the handoff (in place of task N+1, omitted: `no-deploy`; Codex R2-9, R3-1)
 
-- [ ] Push and open PR A against `master` using the repository PR template.
-- [ ] Reconcile the handoff with the real state (`claude.md:319-325`): PR number, state "open, Codex review next", the
-      verified SHA. Commit only `.claude/handoff/CURRENT_HANDOFF.md`.
-- [ ] Re-run Task A9's checks on that head (`git diff --name-only <A9 SHA>..HEAD` lists only the handoff), record the
-      fresh evidence, push. Stop. Codex reviews; merge and deploy wait for the maintainer.
+- [ ] Push and open PR A against `master` using the repository PR template. Its description has a *Validation ledger*
+      section.
+- [ ] Reconcile the handoff with the real state (`claude.md:319-325`): PR number, state "open, Codex review next", and
+      that final verification evidence for the PR head is in the PR description's *Validation ledger*. It records PR
+      state only, no command results, so it needs no later update. Commit only `.claude/handoff/CURRENT_HANDOFF.md`
+      and push.
+- [ ] Re-run Task A9's checks on that pushed head (`git diff --name-only <A9 SHA>..HEAD` lists only the handoff;
+      `git rev-parse HEAD` equals the PR's head SHA from `gh api repos/ravichavali/karmyq/pulls/<n>`). Record SHA,
+      commands, exit statuses and cache state in the PR description's *Validation ledger*, edited with
+      `gh api -X PATCH repos/ravichavali/karmyq/pulls/<n> -F body=@<file>`. No further commit. Stop. Codex reviews;
+      merge and deploy wait for the maintainer.
 
 ---
 
@@ -278,8 +297,9 @@ npm run test:regression --workspace=@karmyq/tests -- sprint-151-adr-nav > /tmp/a
 `tests/regression/sprint-152-inputs.test.ts`
 
 - [ ] Failing tests first: the ontology validator accepts `realized-in` ADR → Path and rejects it from any other type;
-      the error allow-list contains `schema.REALIZES`, `schema.DEMONSTRATES` and the new codes; the vocabulary pin test
-      lists them.
+      `errors.js` `TYPES` contains `schema.REALIZES` and `schema.DEMONSTRATES` (Codex R3-5). Codes are not listed:
+      `CODE_PATTERN` (`errors.js:9`) accepts any well-formed code, so each new warning code is tested in the task that
+      produces it (B4, B6, B7, B8), by its exact D7 line.
 - [ ] Add the edge to `docs/ontology.yaml` and to the built-in edge table in `build.js` (beside `describes`,
       `build.js:43`).
 - [ ] Input discovery only (spec B1a, Codex R1-2, R2-6). Failing tests first in `sprint-152-inputs.test.ts`:
@@ -290,12 +310,13 @@ npm run test:regression --workspace=@karmyq/tests -- sprint-151-adr-nav > /tmp/a
       `*.spec.*`, `node_modules/`, `dist/`, mobile config files at the app root (`babel.config.js` and the like), an
       untracked link file and a `.realizes.json` outside `docs/adr/`. Then extend `listSources`. Routing these classes
       into readers and the scanner is tested in Task B4, where they exist.
-- [ ] `TOOL_MODULES` (Codex R1-3, R2-6): from this task on, each new module (`scripts/lib/realizes.js`,
+- [ ] `TOOL_MODULES` (Codex R1-3, R2-6, R3-5): from this task on, each new module (`scripts/lib/realizes.js`,
       `scripts/lib/demonstrates.js`, `tests/knowledge-graph/symbols.js`, `status-merge.js`, `demos.js`) is added to
-      `tests/regression/helpers/kg-cli.ts` `TOOL_MODULES` in the same commit that creates it, before its first fixture
-      test runs. A pin test walks the relative (`./`, `../`) `require` calls reachable from
-      `tests/knowledge-graph/cli.js` and asserts each resolved repository file is in the list; Node built-ins and
-      installed packages are not part of the pin.
+      `tests/regression/helpers/kg-cli.ts` `TOOL_MODULES` in the same commit that first `require`s it, before its first
+      fixture test runs. No new pin test: the existing closure test
+      (`tests/regression/sprint-151-kg-hardening.test.ts:209-234`) walks relative `require` calls from
+      `scripts/kg-build.js` and asserts the reached set equals `TOOL_MODULES`, so a module that is required but not
+      listed, or listed but never required, fails it. Run it in every task that adds a module.
 
 ## Task B3: Link-file readers (TDD)
 
@@ -321,8 +342,12 @@ Test: `sprint-152-realizes.test.ts`, `sprint-152-symbols.test.ts`, `sprint-152-i
       reader through `collectInputs` (`build.js:470-475`); a malformed staged one fails `kg build` with the D7 line; a
       staged product file and the resolution config reach the symbol scanner and never become nodes. All reads go
       through `readSource`.
-- [ ] Symbol scan tests (spec P1, AC3/AC3a; Codex R1-7, R2-2 to R2-5): declared forms (function, class, enum,
-      interface, type, const, `export { x as name }`); not declared when only nested. **Runtime symbols** are
+- [ ] Symbol scan tests (spec P1, AC3/AC3a; Codex R1-7, R2-2 to R2-5, R3-3): declared forms (function, class, enum,
+      interface, type, const); not declared when only nested. Export specifiers: `export { x as name }` makes `name` an
+      alias with `x`'s declaration and class (a runtime `x` aliased as `name` and imported only with `import type`:
+      warning kept; with a value import: none); a name only re-exported with `export { name } from` or
+      `export type { name } from` (the `packages/shared/index.ts:15` shape) is `ADR_SYMBOL_MISSING`, evidence naming
+      the declaring module. **Runtime symbols** are
       referenced only by a resolved value import from the declaring module; **type symbols** (interface, type alias)
       also by `import type` / `import { type X }`. Resolution cases, each paired with a non-match: relative path with
       extension and `index` probing; frontend `@/*`; mobile `@/services/...` from `apps/mobile/app/` and mobile
@@ -331,10 +356,12 @@ Test: `sprint-152-realizes.test.ts`, `sprint-152-symbols.test.ts`, `sprint-152-i
       `typesVersions`; bare `@karmyq/shared`; a barrel `export *` and `export { name } from` chain; `import * as ns`
       with `ns.name`; a default import of a default export. **Not referenced**: a same-named function in an unrelated
       module that is imported; a runtime symbol imported only as a type; use only inside the declaring file; imports
-      from `tests/`, `__tests__`, `*.test.*`, Markdown or a root script. **Unresolved** (Codex R2-4):
-      `` import(`./dir/${x}`) `` silences the warning for a symbol under `./dir/` and not for one elsewhere; an unmapped
-      `@karmyq/shared/<x>` silences only symbols under `packages/shared/`; `import(x)` with no static prefix and an
-      unknown external package silence nothing and add one coverage note each. The ADR-001 shape (declared at
+      from `tests/`, `__tests__`, `*.test.*`, Markdown or a root script. **Unresolved** (Codex R2-4, R3-2):
+      `` import(`./dir/${x}`) `` silences the warning for a symbol under `./dir/` and not for one in a sibling
+      directory; `` import(`@karmyq/shared/schemas/${x}`) `` silences only symbols in files that a `schemas/…`
+      `typesVersions` key maps to, and not one in `packages/shared/utils/logger.ts`; a static unmapped
+      `@karmyq/shared/<x>`, `import(x)` with no static prefix and an unknown external package silence nothing (an
+      unrelated, unimported `packages/shared` symbol keeps its warning) and add one coverage note each. The ADR-001 shape (declared at
       `requestParser.ts:74`, called only from `apps/frontend/test-parser.js:15`, plus an unrelated `import(x)` in another
       product file) gives `ADR_SYMBOL_UNREFERENCED`; adding one product file with a value import removes it.
 - [ ] `kg check --verbose` (Codex R2-7): failing tests first for `parseGraphArgs` (`tests/knowledge-graph/cli.js:98-104`)
@@ -365,7 +392,10 @@ Test: `sprint-152-status-merge.test.ts`
 - [ ] Failing tests first with fixture Git repos (AC8, Codex R1-8): an ordinary merge commit whose subject names the
       ADR, 15 days → `ADR_STATUS_SHIP_LEAD`; a squash-merge subject `… ADR-NNN … (#NNN)` → same; 13 days → none;
       Implemented → none; a subject naming the ADR's Sprint number with `(#NNN)` → lead; the same without a PR number →
-      none; an unrelated commit naming only the same Sprint without a PR number → none; two matching subjects → one lead
+      none; sprint numbers (spec B5, Codex R3-6): an ADR whose line reads `110 (research) → 111 (implementation)` with
+      a subject naming Sprint 111 and `(#NNN)` → a `sprint-pr` lead naming 111, and with Sprint 110 → one naming 110;
+      `104 (research) → implemented in 105` gives 104 and 105; a subject naming only `BUG-110` or `ADR-110` → none;
+      an ADR with no `**Sprint**:` line → no `sprint-pr` rule; an unrelated commit naming only the same Sprint without a PR number → none; two matching subjects → one lead
       listing both short SHAs; a commit reachable only through a merge's second parent → ignored; shallow clone →
       one coverage-gap line and exit 0; Git failure → coverage gap, no Git stderr passed through (reuse
       `scripts/lib/tracked-files.js`'s captured-stderr pattern).
@@ -429,7 +459,7 @@ npm run kg -- demos > /tmp/kg-demos.log 2>&1; echo "exit $?"
 - [ ] Bootstrap step 5 in `claude.md` and `AGENTS.md`: one sentence, same meaning.
 - [ ] `git diff --quiet origin/master -- scripts/service-context-hook.js` exit 0 (AC13).
 
-## Task B11: ADR-110, guides and concept page
+## Task B11: ADR-110, guides, concept page, module notes and IDEAS (PR B, task N-3; Codex R3-4)
 
 **Files:** Create: `docs/adr/ADR-110-adr-and-demo-links-to-code.md`; Modify: ADR-109, `docs/adr/README.md`,
 `docs/adr/template.md`, `docs/guides/testing-guide.md`, `docs/concepts/how-karmyq-learns.md` and its sidecar,
@@ -441,18 +471,22 @@ npm run kg -- demos > /tmp/kg-demos.log 2>&1; echo "exit $?"
       for exactly that one change. ADR-110 gets its own link file.
 - [ ] ADR-109 decision 9: one pointer sentence to ADR-110; nothing else changes.
 - [ ] Testing guide, template and concept page per the spec's doc list. Regenerate landing docs (critical note 5).
-
-## Task B12: Module notes and IDEAS
-
-- [ ] `scripts/claude.md`, `tests/claude.md`: new modules, readers, suites, fixtures, the `demos` command.
+- [ ] Module notes (merged from revision 4's B12): `scripts/claude.md`, `tests/claude.md`: new modules, readers,
+      suites, fixtures, the `demos` command.
 - [ ] `docs/IDEAS.md`: dated note in the Sprint C section; seeding findings from B9.
 
-## Task B13: Version (PR B)
+## Task B12: Integration test and version (PR B, task N-2)
 
+- [ ] CONTEXT.md and `registry.json` do not apply: no service, route or registry change. `git diff --name-only
+      origin/master...HEAD | grep -E '(^services/.*/CONTEXT\.md|registry\.json)$'` prints nothing (record it).
+- [ ] Integration test on the live branch with the seeded link files staged: `npm run kg -- build` twice (AC12),
+      `kg check` (AC2's warning present, no input errors), `kg impact` on a seeded declared path (AC4) and on a governed
+      service (AC5), `kg demos` (AC10), and `npm run feedback:check` with a staged change to a declared path (AC6).
+      Logs saved (critical note 15); results in the ledger.
 - [ ] Re-derive the version from `origin/master` (minor bump): version lines only. Commit. It comes before the gates so
       they review it (Codex R2-8).
 
-## Task B14: SDLC quality gates (PR B, task N-1)
+## Task B13: SDLC quality gates (PR B, task N-1)
 
 - [ ] Testing: `npm test` green at the clean, version-bumped head (record SHA, command, exit, cache state; Redis note).
 - [ ] `/simplify` on the PR B diff (verification: findings applied or justified in the ledger).
@@ -461,16 +495,18 @@ npm run kg -- demos > /tmp/kg-demos.log 2>&1; echo "exit $?"
       the three skills cannot run in this session, apply its rubric by hand and record each finding.
 - [ ] process-reviewer once on the full branch diff.
 
-## Task B15: Final verification (PR B, task N)
+## Task B14: Final verification (PR B, task N)
 
 - [ ] `npm test` green (record SHA, command, exit, cache state; Redis note); type checks as in Sprint 151 Task 15;
       `bash scripts/pre-commit-check.sh` exit 0, silent, tree clean after.
 - [ ] AC2–AC13 (with AC3a, AC3b, AC7a) each mapped to a passing test or a recorded live run in the ledger.
 
-## Task B16: Open PR B and reconcile the handoff (Codex R2-9)
+## Task B15: Open PR B and reconcile the handoff (in place of task N+1, omitted: `no-deploy`; Codex R2-9, R3-1)
 
-- [ ] Push and open PR B against `master` using the repository PR template.
-- [ ] Reconcile the handoff with the real state (`claude.md:319-325`) and commit only the handoff.
-- [ ] Re-run Task B15's checks on that head (`git diff --name-only <B15 SHA>..HEAD` lists only the handoff), record
-      the fresh evidence, push. Stop. Codex reviews; merge and deploy wait for the maintainer's explicit word. Merge and
-      deploy, when authorized, follow the `/deploy` skill.
+- [ ] Push and open PR B against `master` using the repository PR template, with a *Validation ledger* section.
+- [ ] Reconcile the handoff with the real state (`claude.md:319-325`): PR state only, pointing to the PR description
+      for the head's verification evidence. Commit only the handoff and push.
+- [ ] Re-run Task B14's checks on that pushed head (`git diff --name-only <B14 SHA>..HEAD` lists only the handoff;
+      `git rev-parse HEAD` equals the PR head SHA). Record the evidence in the PR description's *Validation ledger*
+      with `gh api -X PATCH repos/ravichavali/karmyq/pulls/<n> -F body=@<file>`. No further commit. Stop. Codex reviews;
+      merge and deploy wait for the maintainer's explicit word, and follow the `/deploy` skill when authorized.
