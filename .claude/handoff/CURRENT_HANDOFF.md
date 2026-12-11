@@ -47,7 +47,7 @@ Sprint A follow-ups those features depend on.
    update this handoff's task table (task, state, SHA, evidence) and say what you are waiting on. A mid-sprint pickup
    reads this handoff, never `git log`.
 
-**Next unchecked task**: plan Task 8 (B1 `kg impact`).
+**Next unchecked task**: plan Task 9 (B6 `kg adrs`, B4 stale-page warning).
 
 ## Blockers and decisions
 
@@ -127,7 +127,8 @@ Sprint A follow-ups those features depend on.
 | Task 5 (H4, H6) | Done | — |
 | Task 6 (describes and nav contracts) | Done | — |
 | Task 7 (B3 sidecars in the graph) | Done | — |
-| Execution Tasks 8–16 | **In progress** (Task 8) | — |
+| Task 8 (B1 `kg impact`) | Done | — |
+| Execution Tasks 9–16 | **In progress** (Task 9) | — |
 
 ## Carry-forward
 
@@ -234,3 +235,23 @@ Sprint A follow-ups those features depend on.
   - what-is-karma.md: concept:neighborhood-service-layer (line 79); concept:trust-and-karma (line 79)
 - **Landing**: `npm run generate-docs` with the sidecars staged changes no generated file because of them (only two pre-existing environment differences: `architecture.json` `dependencyGraph`, from the untracked `services/dependency-graph.md`, and ADR-022's committed CRLF content; both restored). Landing doc gates (docs-generation, sprint-149 doc-links, adr-format-gate, adr-split, build-regenerates-docs): 217/217.
 - **Evidence**: describes 52/52; with adr-nav, hardening, Sprint 150 CLI/sources/graph, Sprint 133 and Sprint 122: 280/280; Sprint 127 gotcha gate 106/106. Live `kg check`: exit 0, 794 nodes, 618 edges (was 597: the 21 seeded targets), `describes: 13 records, 13 files, complete`, 0 overdue as of 2026-12-11. `build --as-of 2026-12-11` and `--as-of 2028-01-01` write identical bytes (13 overdue on the later date). Graph SHA-256 after Task 7: `e8e2cdfa…a01a1` (the 21 edges, 13 page attributes and the `describes` coverage entry).
+
+### Task 8 — B1 `kg impact` (2026-12-11)
+
+- **Red first**: with `tests/knowledge-graph/impact.js` absent, the new suite failed to load (`Cannot find module '../knowledge-graph/impact'`). Two of my own test expectations were then wrong and fixed: `git rm` of a staged fixture file needs `-f`, and walk routes sort by their first hop's `from` (`service:a-service` before `service:c-service`), as the spec's signature rule says.
+- **Code**: `tests/knowledge-graph/impact.js` holds the walk table (`WALKS`), the edge-evidence start table (`EDGE_STARTS`) and the node-evidence start types, each one constant. `impactOf(graph, targets, { tracked, sources })` is pure; `renderImpact` is the text form. `cli.js` routes `impact [--json] [--stdin [-z]] [--] <target>...`: targets are validated before any build (exit 2 with usage and the reason, control characters escaped), one `collectInputs` + `buildGraph` per run, no writes. `collectInputs` now also returns `tracked` (the one `git ls-files` list it already reads), so impact needs no second listing. A stdin read failure is `KG_IMPACT_STDIN_FAILED -:- (fs.<code>)`, exit 1.
+- **Choices inside the contract** (not behavior, safety or scope changes):
+  - A trailing-`/` directory becomes one target per tracked file beneath it; with none tracked it stays one untracked target (owner and scope only).
+  - `--stdin` and positional targets together, `-z` without `--stdin`, a repeated or unknown option: exit 2. `--` ends options, so a path may start with `-`.
+  - `governs`, `realized-by` and `demonstrates` have no row in the edge-evidence table, so a file evidencing one starts nothing (none is produced today).
+  - A gotcha's `.md` resolves to its paired gotcha as `node-evidence`, with the paired JSON's node evidence.
+  - A file under `packages/shared/events/` gets the event-definition note and resolves no Event. The spec's example calls `packages/shared/events/publisher.ts` "not a graph source", but `isEventSource` lists `packages/shared/events/*.ts`, so live it reads `graph source, no evidence here` plus the note. The rule (outside `listSources` = not a graph source) is unchanged; only that example is off.
+- **Tests** (`sprint-151-kg-impact.test.ts`, 58): every exit-table row (prefix alone, absolute, `C:\`, `..` escape, NUL, empty, no targets; missing node exit 0 `no such node`; untracked exit 0); stdin newline vs `-z` (a tracked fixture path containing a newline); the walk table on a synthetic graph with every `EDGE_TYPES` entry (the observed (start type, hop sequence) set equals the table exactly; co-publisher, dependency and governs never walked); the edge-evidence start table per edge type, both `describes` cases; fixture-repo resolution (subscriber not co-publisher by `service:` and by file; `event:` lists both publishers; event definition note; superseded ADR start; page source starts at its concept without walking its sidecar; sidecar starts at the page; BUGS.md and `bug:` fill `fixingPrs` with the `fixed-by` evidence; whole-segment owner; gotcha scope and `.md` pairing; unrelated nodes absent; resolved nodes in their groups; directory expansion; untracked owner-only); deleted declared ADR lists `DESCRIBES_TARGET_UNKNOWN` in coverage; duplicate ADR number makes `adrs` an incomplete family; output (stored hop edges, replay ends at the node, route sort, twelve groups in order, counts first, `adr:002 ← describes ← page:…`, identical `--json` bytes, one build per run, no repository writes; H1 exit 1 without the error message).
+- **Evidence**: impact 58/58; with hardening, describes, adr-nav, Sprint 150 CLI/sources/graph, Sprint 133 and Sprint 127 gate: 438/438 (the H5 closure test includes `impact.js`, added to `TOOL_MODULES`). `tests` type-check: 67 errors before and after, none in the changed files.
+- **Live smoke** (all exit 0, about 1.4 s each):
+  - `services/request-service/src/routes/dibs.ts`: 31 nodes (services 5, events 21, schemas 3, gotchas 2). Resolved: four `dibs_*` events (direct, not starts), `gotcha:dotenv-config-must-pass-quiet` (scope), `service:request-service` (edge-evidence, owner). `service:notification-service` via `service:request-service → publishes → event:dibs_expired ← subscribes ← service:notification-service`. `service:cleanup-service` is not listed at all.
+  - `docs/adr/ADR-008-three-column-dashboard.md`: 4 nodes. `adr:008` (edge-evidence, node-evidence; start); `adr:005` via `adr:008 ← supersedes ← adr:005` and `adr:008 → related-to → adr:005`; its page (direct); `gotcha:license-gate-flags-claim-phrases-in-any-tracked-file` (scope).
+  - `infrastructure/postgres/migrations/20261003-inventory-schema.sql`: 4 nodes. `schema:inventory` (node-evidence, start), then `service:request-service` via `schema:inventory ← owns ← service:request-service`; two migration gotchas by scope.
+  - `infrastructure/postgres/migrations/20261106-matches-offer-id-index.sql`: coverage `graph source, no evidence here`; no services, schemas or events. The plan expected it empty, but the contract's scope rule applies to every path, so the two gotchas scoped to the migrations directory are listed (`database-roles-bypass-rls-so-rls-is-not-an-isolation-proof`, `migration-appliers-disagree-on-transaction-wrapping`).
+  - `service:request-service`: 29 nodes: services 5, events 21, schemas 3, everything else 0 (Codex measured 259 nodes and nine services with unrestricted traversal).
+  - Also: `path:docs/concepts/` resolves directly with no walk; `docs/gotchas/` expands to 34 targets; `adr:` alone exits 2.

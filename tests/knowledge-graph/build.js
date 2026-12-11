@@ -520,6 +520,7 @@ function collectInputs(rootDir, { docRoutes } = {}) {
   return {
     ontology,
     registry,
+    tracked,
     paths,
     files,
     gotchas,

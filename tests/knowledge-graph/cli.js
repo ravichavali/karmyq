@@ -1,9 +1,11 @@
 'use strict';
 
+const fs = require('fs');
 const path = require('path');
 const { isOverdue, parseAsOf } = require('../../scripts/lib/describes');
 const { buildGraph, collectInputs } = require('./build');
-const { formatOperationalError } = require('./errors');
+const { formatOperationalError, fsType, kgError } = require('./errors');
+const { TargetError, impactOf, parseTargets, renderImpact, splitStdin } = require('./impact');
 const { GRAPH_PATH, writeGraph } = require('./io');
 
 function escapeData(value) {
@@ -86,7 +88,10 @@ function printGraph(graph, stdout, githubActions, asOf = null) {
   }
 }
 
-const USAGE = 'Usage: node scripts/kg-build.js <build|check> [--as-of YYYY-MM-DD]';
+const USAGE = [
+  'Usage: node scripts/kg-build.js <build|check> [--as-of YYYY-MM-DD]',
+  '       node scripts/kg-build.js impact [--json] [--stdin [-z]] [--] <target>...',
+].join('\n');
 
 // `<build|check>` with at most one `--as-of YYYY-MM-DD`. Returns the as-of date, or null for any other invocation.
 function parseGraphArgs(argv) {
@@ -96,14 +101,73 @@ function parseGraphArgs(argv) {
   return null;
 }
 
-// `env` and `collect` are injectable so tests can run the CLI in-process (Sprint 151 H2).
+// `impact [--json] [--stdin [-z]] [--] <target>...`. Targets come from the arguments or from stdin, never both; `-z`
+// only with `--stdin`. After `--`, every argument is a target (a path may start with `-`). Null for anything else.
+function parseImpactArgs(args) {
+  const options = { json: false, stdin: false, nul: false, targets: [] };
+  let positional = false;
+  for (const arg of args) {
+    if (!positional && arg === '--') positional = true;
+    else if (!positional && ['--json', '--stdin', '-z'].includes(arg)) {
+      const key = { '--json': 'json', '--stdin': 'stdin', '-z': 'nul' }[arg];
+      if (options[key]) return null;
+      options[key] = true;
+    } else if (!positional && arg.startsWith('-')) return null;
+    else options.targets.push(arg);
+  }
+  if (options.nul && !options.stdin) return null;
+  if (options.stdin && options.targets.length) return null;
+  return options;
+}
+
+function usageError(stderr, reason) {
+  stderr.write(`${USAGE}\n`);
+  if (reason) stderr.write(`kg impact: ${singleLine(reason).replace(/[\u0000-\u001f\u007f]/g, ch => `\\x${ch.charCodeAt(0).toString(16).padStart(2, '0')}`)}\n`);
+  return 2;
+}
+
+// Sprint 151 B1: one in-memory graph build, no writes. Exit 2 for a refused invocation or target, before any build.
+function runImpact(args, { rootDir, stdout, stderr, collect, readStdin }) {
+  const options = parseImpactArgs(args);
+  if (!options) return usageError(stderr);
+  let targets = options.targets;
+  if (options.stdin) {
+    let text;
+    try {
+      text = readStdin();
+    } catch (cause) {
+      stderr.write(`Knowledge graph failed: ${formatOperationalError(kgError('KG_IMPACT_STDIN_FAILED', { type: fsType(cause) }))}\n`);
+      return 1;
+    }
+    targets = splitStdin(String(text), options.nul);
+  }
+  try {
+    parseTargets(targets);
+  } catch (error) {
+    if (error instanceof TargetError) return usageError(stderr, error.message);
+    throw error;
+  }
+  try {
+    const inputs = collect(rootDir);
+    const result = impactOf(buildGraph(inputs), targets, { tracked: inputs.tracked, sources: inputs.paths });
+    stdout.write(options.json ? `${JSON.stringify(result, null, 2)}\n` : renderImpact(result));
+    return 0;
+  } catch (error) {
+    stderr.write(`Knowledge graph failed: ${formatOperationalError(error)}\n`);
+    return 1;
+  }
+}
+
+// `env`, `collect` and `readStdin` are injectable so tests can run the CLI in-process (Sprint 151 H2).
 function main(argv, {
   rootDir = path.resolve(__dirname, '..', '..'),
   stdout = process.stdout,
   stderr = process.stderr,
   env = process.env,
   collect = collectInputs,
+  readStdin = () => fs.readFileSync(0, 'utf8'),
 } = {}) {
+  if (Array.isArray(argv) && argv[0] === 'impact') return runImpact(argv.slice(1), { rootDir, stdout, stderr, collect, readStdin });
   const asOf = parseGraphArgs(argv);
   if (!asOf) {
     stderr.write(`${USAGE}\n`);
