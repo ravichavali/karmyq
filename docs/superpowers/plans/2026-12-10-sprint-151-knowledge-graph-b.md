@@ -9,7 +9,8 @@
 > with a clean, tested branch unless the maintainer says otherwise.
 
 **Status:** Draft, revision 2. Scope and decisions D1–D7 approved by the maintainer on 2026-12-10. Codex's planning
-review round 1 (R1-1..R1-13, at `d04f0ef0`) is addressed here; the spec's *Planning review* table maps each finding.
+review rounds 1 (R1-1..R1-13, at `d04f0ef0`) and 2 (R2-1..R2-5, at `c0d8b3aa`) are addressed here; the spec's
+*Planning review* tables map each finding.
 Not approved for execution until Codex confirms the fixes and the maintainer confirms.
 
 **Goal:** Make the Sprint A graph answer impact questions for agents and flag possibly stale public pages, after fixing
@@ -52,7 +53,7 @@ document scanner; `feedback:check` reads sidecars through a small dependency-fre
 |------|--------|
 | `scripts/kg-build.js` | Loader vs CLI failure codes (H1); tsx registration kept or removed on evidence (H5) |
 | `tests/knowledge-graph/cli.js` | H1 error format, H4 grouped annotations, `impact`/`adrs` commands and argument parsing |
-| `tests/knowledge-graph/io.js`, `documents.js`, `build.js`, `events.js` | H1 structured fields at throw sites (`io.js` `inputError`, `build.js` `OntologyInputError`, others found by search); H5 imports; H3 inventory routes; H6 parens; sidecar patterns in `listSources`; PublicPage nodes for the three hand-written routes; tags as sources |
+| `tests/knowledge-graph/io.js`, `documents.js`, `build.js`, `events.js` | H1 structured fields at throw sites (`io.js` `inputError`, `build.js` `OntologyInputError`, others found by search); H5 imports; H3 inventory routes; H6 parens; sidecar patterns and the three exact `page.tsx` paths in `listSources`; PublicPage nodes for the three hand-written routes; tags as sources |
 | `tests/regression/helpers/workspaces.ts` | Re-export `scripts/lib/tracked-files.js`; existing callers unchanged |
 | `scripts/generate-docs.ts` | Re-export `rewriteDocLinks`; injectable lister for `buildDocRoutes` (H3); `ADR_GROUPS` derived from tags (B5) |
 | `tests/regression/sprint-150-kg-cli.test.ts` | In-process exit-class tests; named subprocess set with explicit timeouts (H2); launcher vocabulary test updated if H5 changes the launcher |
@@ -60,7 +61,7 @@ document scanner; `feedback:check` reads sidecars through a small dependency-fre
 | `docs/ontology.yaml` | ADR tag vocabulary with group labels and order (B5); sidecar contract notes |
 | `docs/adr/ADR-*.md` (only those in `ADR_GROUPS`) | Add a `**Tags**:` line (current group) and a `**Nav order**:` line (current position ×10) each |
 | `docs/adr/README.md`, `docs/adr/ADR-108-*.md` | ADR-109 index entry; pointer in ADR-108 *Later boundaries* |
-| `scripts/feedback-loop.js` | Advisory stale-page section (B4), taking its change set as an argument; `--as-of` for overdue reviews |
+| `scripts/feedback-loop.js` | Advisory stale-page section (B4), taking its change set as an argument; overdue-review section with `--as-of` that runs even when nothing is staged |
 | `claude.md`, `AGENTS.md`, `.claude/agents/process-reviewer.md` | `kg impact` in bootstrap step 5 and review step 3 (B2, D5) |
 | `docs/guides/testing-guide.md`, `docs/concepts/how-karmyq-learns.md` | Commands, error format, sidecars, B limits |
 | `scripts/claude.md`, `tests/claude.md` | Module ownership and test placement |
@@ -83,7 +84,7 @@ document scanner; `feedback:check` reads sidecars through a small dependency-fre
 6. `describes:` targets are limited to the ontology's existing endpoints (PublicPage → Concept, ADR). Widening them is an ontology change that needs its own decision.
 7. `review_by` is at most 6 months after `checked` (D6). Overdue is a warning, never a failure.
 8. `feedback:check` stays advisory and must not build the full graph.
-9. B5 must reproduce today's ADR navigation byte for byte, using `**Tags**:` plus `**Nav order**:`. Do not tag ADRs outside `ADR_GROUPS`.
+9. B5 must reproduce today's ADR navigation byte for byte, using `**Tags**:` plus `**Nav order**:`. Do not tag ADRs outside `ADR_GROUPS`, ADR-109 included.
 10. No dependency, demo-data, live database, RLS or role changes. `package.json` changes only scripts and version; `package-lock.json` changes only its two root version lines, at PR time.
 11. ADR-109 is maintainer-allocated; recheck for a collision before creating it.
 12. Root graph tests start in `tests/regression/` per `tests/claude.md`; service or app tests start in that workspace's `tests/tdd/`.
@@ -188,9 +189,12 @@ npm test > /tmp/npm-test-run1.log 2>&1; echo "npm test exit=$?"; tail -20 /tmp/n
 - [ ] Failing tests on a fixture repo: node-ID target, path target (evidence file, owning service directory, gotcha
   glob), unknown path (exit 0, empty, coverage printed), malformed node ID (exit 2), operational failure (exit 1),
   deterministic text and `--json` bytes, event consumers reached through Service → Event → Service with both hops
-  and each hop's edge evidence in `path`, an existing but unrelated node never listed, and coverage stating
-  `governs: no producer`.
-- [ ] Implement. No writes. ADRs appear only through `related-to`, `supersedes` and `describes` edges.
+  and each hop's edge evidence in `path`, an existing but unrelated node never listed, coverage stating
+  `governs: no producer`, an ADR source path that reports its declaring page through the incoming `describes` edge
+  with that edge's evidence, and a sidecar-only path that resolves to its page and the page's targets (endpoints of
+  edges evidenced in the file).
+- [ ] Implement. No writes. Traverse edges in both directions. ADRs appear only through `related-to`, `supersedes`
+  and `describes` edges.
 - [ ] Live smoke on three paths (a service source file, an ADR, a migration); paste outputs into the ledger.
 
 ## Task 8: B6 ADR number report
@@ -203,7 +207,8 @@ npm test > /tmp/npm-test-run1.log 2>&1; echo "npm test exit=$?"; tail -20 /tmp/n
 
 **Files:** Modify `tests/knowledge-graph/io.js`, `tests/knowledge-graph/documents.js`, `tests/knowledge-graph/cli.js`, `scripts/feedback-loop.js`, `tests/regression/sprint-151-kg-describes.test.ts`. Create sidecar files.
 
-- [ ] Failing tests: `listSources` includes tracked sidecars only (an untracked sidecar is ignored); reads go through
+- [ ] Failing tests: `listSources` includes tracked sidecars and the three exact `page.tsx` paths only (an untracked
+  sidecar is ignored; an absent or untracked `page.tsx` produces no node); reads go through
   `sourcePath` containment; each of `/how-it-works`, `/principles`, `/research` gets a PublicPage node evidenced by
   its tracked `page.tsx`; sidecar `describes` edges carry evidence; an unknown target is a named warning; a sidecar
   for a page with no node is a warning; malformed tracked sidecars (bad JSON, unknown key, bad date) are exit 1 in
@@ -212,6 +217,8 @@ npm test > /tmp/npm-test-run1.log 2>&1; echo "npm test exit=$?"; tail -20 /tmp/n
   overdue only after `review_by` and prints the date used.
 - [ ] `feedback:check`'s stale-page function takes the changed-file list as an argument; tests supply a non-empty
   set. The CLI path still uses the staged diff and does not build the graph.
+- [ ] Failing CLI test with **nothing staged**: `feedback:check --as-of <date>` still prints the date used and the
+  overdue page (today `main()` returns early at `feedback-loop.js:421-426`); stale-page warnings stay staged-only.
 - [ ] Confirm the landing build and the doc-link gates ignore the new JSON sidecars (run them; record the result).
 - [ ] Seed sidecars only where a page already links an ADR or concept explicitly; cite the link as evidence in the PR.
   Leave other pages undeclared and let coverage report the count.
@@ -240,7 +247,8 @@ npm test > /tmp/npm-test-run1.log 2>&1; echo "npm test exit=$?"; tail -20 /tmp/n
 
 **Files:** `docs/guides/testing-guide.md`, `docs/concepts/how-karmyq-learns.md` (+ sidecar), `docs/adr/ADR-109-*.md`, `docs/adr/README.md`, `docs/adr/ADR-108-*.md`, `apps/landing/src/data/docs/`.
 
-- [ ] ADR-109 from the template, plain words first, with its tag; index entry; ADR-108 pointer only.
+- [ ] ADR-109 from the template, plain words first; index entry; ADR-108 pointer only. No `**Tags**:` or
+  `**Nav order**:` line (R2-4); re-run the Task 10 navigation test after adding it to prove `nav.json` is unchanged.
 - [ ] Regenerate landing docs from source; never hand-edit generated JSON; stage new ignored pages as `apps/claude.md` requires.
 
 ## Task 13: CONTEXT, claude.md files, IDEAS

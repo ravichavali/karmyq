@@ -1,7 +1,7 @@
 # Sprint 151: Knowledge graph Sprint B — Design Spec
 
 **Date**: 2026-12-10
-**Status**: Scope and policy decisions D1–D7 approved by the maintainer on 2026-12-10 (listed under *Decisions*). Codex's planning review round 1 (13 findings, R1-1..R1-13) is addressed in this revision; see *Planning review* at the end. Not approved for execution until Codex confirms the fixes and the maintainer confirms.
+**Status**: Scope and policy decisions D1–D7 approved by the maintainer on 2026-12-10 (listed under *Decisions*). Codex's planning reviews round 1 (R1-1..R1-13) and round 2 (R2-1..R2-5) are addressed in this revision; see *Planning review* at the end. Not approved for execution until Codex confirms the fixes and the maintainer confirms.
 **Version**: v11.124.0 → v11.125.0 (re-derive from `origin/master` at PR time)
 **Sprint Branch**: `feature/sprint-151-knowledge-graph-b`, cut from `origin/master` `ee0840f4` (#350)
 **Roles**: Claude plans and executes; Codex reviews (planning review, then adversarial PR review). Maintainer decision, 2026-12-10.
@@ -81,9 +81,9 @@ Not decided, proposed below for Codex to challenge: the sidecar format for `desc
 
 | ID | Item | Contract summary |
 |---|---|---|
-| B1 | `npm run kg -- impact <target> [--json]` | Target is a node ID (`adr:108`, `service:request-service`, …) or a repo-relative path. A path resolves to nodes whose evidence is in that file, the service that owns its directory, and gotcha `scoped-to` globs that match it. Output groups: services, ADRs, gotchas, events published/subscribed with their other consumers, schemas, bugs, public pages, plus a coverage line. **ADRs come only from edges the graph has** (`related-to`, `supersedes`, and `describes` from pages). Sprint A produces no `governs` edge (`git grep governs` finds only the ontology and the edge-type table at `build.js:35`), so B1 does not promise "governing ADRs" for a service, and the coverage line says `governs: no producer`. No demo-story group: Sprint A produces no `demonstrates` edge either. Every result carries its relationship path from the target, with each hop's edge evidence (P2). Deterministic order; every item has evidence. Exit 0 for any valid target, including one with no relations (it says so, with coverage); 2 for bad arguments or malformed node IDs; 1 for operational failure (H1 rules). No writes |
+| B1 | `npm run kg -- impact <target> [--json]` | Target is a node ID (`adr:108`, `service:request-service`, …) or a repo-relative path. A path resolves to (a) nodes whose evidence is in that file, (b) both endpoints of every edge whose evidence is in that file, so a sidecar-only change resolves to its page and the page's `describes` targets, (c) the service that owns its directory, and (d) gotcha `scoped-to` globs that match it. From the resolved nodes, traversal follows edges in **both** directions: an ADR or concept source change reaches the pages that declare it through their incoming `describes` edges, with each edge's evidence. Output groups: services, ADRs, gotchas, events published/subscribed with their other consumers, schemas, bugs, public pages, plus a coverage line. **ADRs come only from edges the graph has** (`related-to`, `supersedes`, and `describes` from pages). Sprint A produces no `governs` edge (`git grep governs` finds only the ontology and the edge-type table at `build.js:35`), so B1 does not promise "governing ADRs" for a service, and the coverage line says `governs: no producer`. No demo-story group: Sprint A produces no `demonstrates` edge either. Every result carries its relationship path from the target, with each hop's edge evidence (P2). Deterministic order; every item has evidence. Exit 0 for any valid target, including one with no relations (it says so, with coverage); 2 for bad arguments or malformed node IDs; 1 for operational failure (H1 rules). No writes |
 | B2 | Agent wiring (D5) | `claude.md` Session Bootstrap step 5 and `AGENTS.md` tell agents to run `kg impact` for the paths they will touch. `.claude/agents/process-reviewer.md` step 3 runs it over `git diff --name-only origin/master...HEAD` and checks that CONTEXT files, the ADRs the graph links and the described public pages were considered. That run is the branch-wide stale-page check (B4). Which ADRs *govern* a change stays a reviewer judgment until a `governs` producer exists. Hook untouched |
-| B3 | `describes:` declarations | P1 below. Validated against the ontology's `describes` endpoints (`docs/ontology.yaml:52-54`: PublicPage → Concept, ADR). `review_by` at most 6 months after `checked` (D6). Unknown targets are named warnings in the graph. **Overdue is not a graph diagnostic:** the graph stores `checked` and `review_by` as PublicPage attributes, so `graph.json` bytes stay independent of the calendar (ADR-108 decision 1). `kg check` and `feedback:check` compute overdue against `--as-of YYYY-MM-DD`, defaulting to the current UTC date and always printing the date used |
+| B3 | `describes:` declarations | P1 below. Validated against the ontology's `describes` endpoints (`docs/ontology.yaml:52-54`: PublicPage → Concept, ADR). `review_by` at most 6 months after `checked` (D6). Unknown targets are named warnings in the graph. **Overdue is not a graph diagnostic:** the graph stores `checked` and `review_by` as PublicPage attributes, so `graph.json` bytes stay independent of the calendar (ADR-108 decision 1). `kg check` and `feedback:check` compute overdue against `--as-of YYYY-MM-DD`, defaulting to the current UTC date and always printing the date used. `feedback:check` reports overdue reviews on every run, **including when nothing is staged** (today `main()` returns early at `scripts/feedback-loop.js:421-426`); only the stale-page section depends on the staged diff |
 | B4 | Stale-page warning | `feedback:check` (`scripts/feedback-loop.js`) reports, advisory only, each page whose declared targets' source files are in the change set. Reads sidecars with a small dependency-free reader, not a full graph build, so the pre-commit hook stays fast. Its change set is the staged diff (`getChangedFiles`, `:77-88`), so it warns per commit and says nothing about a committed branch; the stale-page logic takes the file list as an argument so tests supply a non-empty set. Branch-wide detection is B2's `kg impact` run in process-reviewer |
 | B5 | ADR tags | Each ADR listed in `ADR_GROUPS` gains a `**Tags**:` line and a `**Nav order**:` line (the generator already treats `**Key**:` paragraphs as metadata, `scripts/generate-docs.ts:303`). The order line is needed because groups are hand-curated, not numeric: Foundation runs ADR-107, ADR-004, ADR-010 (`:766-789`), and the menu loop keeps that order (`:914-925`). Ontology gains a tag vocabulary with group labels and group order. `ADR_GROUPS` (`:766-898`, 5 groups) is derived by group order, then nav order. Generated navigation must be identical to today's, with **no** listed changes |
 | B6 | ADR number report | `npm run kg -- adrs` prints numbers in use, the highest, and gaps, and states that open branches are not visible. Allocation stays with the maintainer |
@@ -96,12 +96,15 @@ Not decided, proposed below for Codex to challenge: the sidecar format for `desc
   Why not a header in the page: concept Markdown is published as-is by `generateConceptPages`, and the three
   hand-written landing pages are `.tsx`. Sidecars need no render change and follow a proven pattern. Codex's round 1
   accepted JSON on condition of this wiring:
-  - **Inventory:** `io.js` `listSources` (`:21-31`) gains exactly the two sidecar patterns, and reads go through the
-    same `sourcePath` containment checks. Untracked sidecars are ignored.
+  - **Inventory:** `io.js` `listSources` (`:21-31`) gains exactly the two sidecar patterns and the three exact paths
+    `apps/landing/src/app/{how-it-works,principles,research}/page.tsx` (today it lists none of them, and `build.js:443`
+    hands the scanner only what `listSources` returns). Reads go through the same `sourcePath` containment checks.
+    Untracked or absent sidecars and pages are ignored and produce no node.
   - **Page identity:** today PublicPage nodes exist only for generated ADR, concept and guide routes
     (`documents.js:579-597`). Add evidenced PublicPage nodes for `/how-it-works`, `/principles` and `/research`, each
     evidenced by its tracked `apps/landing/src/app/<route>/page.tsx`. A sidecar whose page has no node is a warning.
-  - **Tests:** one per hand-written route, plus malformed tracked sidecars (bad JSON, unknown keys, bad dates).
+  - **Tests:** one per hand-written route; an absent or untracked `page.tsx` produces no node; malformed tracked
+    sidecars (bad JSON, unknown keys, bad dates).
   - The landing build and doc-link gates must ignore the new JSON files; Task 9 checks this.
 - **P2 — impact output:** human text by default, `--json` emitting `{ target, resolved: Node[], groups: {…}, coverage }`.
   Each group entry is `{ node, path }`, where `path` lists every hop from a resolved target node to that node as
@@ -133,9 +136,9 @@ decided in the plan's Task 6 with a test. `graph.json` stays date-independent: n
 | B-A2 | H2: CLI suite stable under load | In-process exit-class tests; named subprocess set with explicit timeouts; `npm test` run via Turbo twice with timings recorded |
 | B-A3 | H3/H5/H6 behave as described without changing A's graph bytes, except where a test names the intended difference | H3 red case: a tracked page linking an untracked ADR fails before H3 and passes after. Graph SHA-256 before/after recorded; diff explained |
 | B-A4 | H4: annotations grouped and capped; full list in the log | Test with more **distinct codes** than the cap asserts the exact annotation count, and that every diagnostic is still in the plain log; injection-escape tests from A still pass |
-| B-A5 | B1 contract: resolution rules, groups, per-hop edge evidence, coverage (incl. `governs: no producer`), exit classes, determinism | Fixture repo, including an existing unrelated node that must not appear, plus live-repo smoke on three named paths (a service file, an ADR, a migration) |
+| B-A5 | B1 contract: resolution rules, groups, per-hop edge evidence, coverage (incl. `governs: no producer`), exit classes, determinism | Fixture repo, including an existing unrelated node that must not appear, an ADR source change that reports its declaring page through the incoming `describes` edge with that edge's evidence, and a sidecar-only change that resolves to its page and targets; plus live-repo smoke on three named paths (a service file, an ADR, a migration) |
 | B-A6 | B2 wiring present and accurate | Bootstrap and process-reviewer text; process-reviewer dry run on this branch |
-| B-A7 | B3/B4: sidecar inventory and schema, page nodes for hand-written routes, endpoint validation, 6-month rule, `--as-of` overdue, stale warning advisory only | Red cases: unknown target, overdue at a fixed `--as-of` (and not overdue a day earlier), review window over 6 months, malformed tracked JSON (exit 1 in `kg`, warning only in `feedback:check`), untracked sidecar ignored; graph bytes identical for two `--as-of` dates; stale-page test with a supplied non-empty change set |
+| B-A7 | B3/B4: sidecar inventory and schema, page nodes for hand-written routes, endpoint validation, 6-month rule, `--as-of` overdue, stale warning advisory only | Red cases: absent or untracked `page.tsx` produces no node, unknown target, overdue at a fixed `--as-of` (and not overdue a day earlier), `feedback:check --as-of` with nothing staged still prints the date and the overdue page, review window over 6 months, malformed tracked JSON (exit 1 in `kg`, warning only in `feedback:check`), untracked sidecar ignored; graph bytes identical for two `--as-of` dates; stale-page test with a supplied non-empty change set |
 | B-A8 | B5: navigation identical, no listed changes | Before/after generated `nav.json` byte-equal; recorded in the ledger |
 | B-A9 | B6 report correct | Fixture with gaps; live run names 108 as highest before ADR-109 is added |
 | B-A10 | Docs, ADR-109, four quality gates, process-reviewer, clean handoff | Ledger rows naming tested commits |
@@ -161,7 +164,9 @@ decided in the plan's Task 6 with a test. `graph.json` stays date-independent: n
 
 - `docs/guides/testing-guide.md`: `kg impact`, `kg adrs`, exit meanings, error format (H1), `describes:` sidecars.
 - `docs/concepts/how-karmyq-learns.md`: what B adds, its limits, and what C still owns. Add its own sidecar.
-- `docs/adr/ADR-109-*.md` from `docs/adr/template.md`, plain words first; index entry; tag line. Amend ADR-108's
+- `docs/adr/ADR-109-*.md` from `docs/adr/template.md`, plain words first; index entry. **No `**Tags**:` or `**Nav order**:`
+  line** (R2-4): it stays outside `ADR_GROUPS`, like every ADR not grouped today, so navigation stays byte-equal.
+  Adding it to the menu is a later, deliberate navigation change for the maintainer. Amend ADR-108's
   *Later boundaries* with a pointer, without changing its decision.
 - `scripts/claude.md`, `tests/claude.md`, `claude.md`, `AGENTS.md`, `.claude/agents/process-reviewer.md`.
 - Regenerate landing docs from source; never hand-edit generated JSON.
@@ -179,7 +184,7 @@ decided in the plan's Task 6 with a test. `graph.json` stays date-independent: n
 6. `describes:` targets are limited to the ontology's existing endpoints (PublicPage → Concept, ADR). Widening them is an ontology change that needs its own decision.
 7. `review_by` is at most 6 months after `checked` (D6). Overdue is a warning, never a failure.
 8. `feedback:check` stays advisory and must not build the full graph.
-9. B5 must reproduce today's ADR navigation byte for byte, using `**Tags**:` plus `**Nav order**:`. Do not tag ADRs outside `ADR_GROUPS`.
+9. B5 must reproduce today's ADR navigation byte for byte, using `**Tags**:` plus `**Nav order**:`. Do not tag ADRs outside `ADR_GROUPS`, ADR-109 included.
 10. No dependency, demo-data, live database, RLS or role changes. `package.json` changes only scripts and version; `package-lock.json` changes only its two root version lines, at PR time.
 11. ADR-109 is maintainer-allocated; recheck for a collision before creating it.
 12. Root graph tests start in `tests/regression/` per `tests/claude.md`; service or app tests start in that workspace's `tests/tdd/`.
@@ -208,3 +213,13 @@ decided in the plan's Task 6 with a test. `graph.json` stays date-independent: n
 | R1-11 | Lockfile scope contradicted the File Map | Explicit version-line exception in note 10 and out of scope |
 | R1-12 | Overdue warnings would make graph bytes date-dependent | Overdue moved out of the graph to `--as-of` in `kg check` and `feedback:check` |
 | R1-13 | Cap test could miss an uncapped implementation | Test uses more distinct codes than the cap and asserts the exact count |
+
+### Codex round 2 — `c0d8b3aa`, R1-6/R1-8/R1-10/R1-12 partial, 5 findings, all accepted
+
+| ID | Finding | Resolution |
+|---|---|---|
+| R2-1 | The three `page.tsx` files are not in the input inventory | `listSources` gains their exact paths; absent or untracked page produces no node |
+| R2-2 | No incoming-edge traversal for pages | B1 traverses both directions; test: an ADR change reports its declaring page with edge evidence |
+| R2-3 | A sidecar-only change resolved to nothing | Paths also resolve to both endpoints of edges evidenced in the file; sidecar-only fixture |
+| R2-4 | ADR-109's tag would change navigation | ADR-109 gets no tag or nav order this sprint |
+| R2-5 | `feedback:check` exits before overdue checks when nothing is staged | Overdue section runs every time and prints the date; CLI test with nothing staged |
