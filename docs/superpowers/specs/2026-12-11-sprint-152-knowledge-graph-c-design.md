@@ -3,7 +3,7 @@
 **Date**: 2026-12-11
 **Status**: Scope decisions D1–D4 approved by the maintainer on 2026-12-11 (listed under *Decisions*). Proposals P1–P4
 are design choices made in planning, not maintainer decisions; Codex's planning review and the maintainer's plan
-approval settle them. Revision 7, after Codex's planning review rounds 1 to 5 and the O1 answer (dispositions under *Planning review*).
+approval settle them. Revision 8, after Codex's planning review rounds 1 to 6 and the O1 answer (dispositions under *Planning review*).
 **O1 settled**: the audit report and all four D2 findings, ADR-003 and ADR-019 included, are recorded in this public
 repository (the maintainer answered "Put them in the repo" on 2026-12-11 15:30 UTC; see *Question O1*).
 **Version**: PR A v11.125.0 → v11.125.1; PR B → v11.126.0 (re-derive both from `origin/master` at PR time)
@@ -417,7 +417,8 @@ None. No package or lockfile change except the two version lines in each PR.
     apply; N-2 records that with `git diff --name-only origin/master...HEAD` showing no `services/*/CONTEXT.md` or
     `registry.json` path. PR A's integration test is `tests/regression/sprint-152-adr-record.test.ts`, which builds
     the live graph in process (`buildGraph(collectInputs(ROOT))`, as `sprint-151-adr-nav.test.ts:202` imports them) and
-    asserts each reconciled ADR's status and each finding's Bug node; it is written failing before the A3 and A5 edits
+    asserts each reconciled ADR's full Status line (`statusRaw`, so phase qualifiers and superseding targets count) and
+    each finding's Bug node and its BUGS.md section; it is written failing before the A3 and A5 edits
     and run whole in A7 (Codex R5-1, R5-2). PR B's integration test
     is `tests/regression/sprint-152-integration.test.ts`, written failing in B4 and extended, failing first, in B5 and
     B8; B12 runs it whole. SDLC gates (`/simplify`, `/code-review`, `/security-review`,
@@ -505,6 +506,18 @@ resolved, finished by the round-5 fixes below.
 | R5-3 | P2. `kg-cli.ts` scratch repos hold only the graph modules, so B8 cannot run `feedback:check` there; adding them to `TOOL_MODULES` breaks the closure test | Accepted. The B8 and integration fixtures copy the feedback entry point and its dependencies separately, as `sprint-151-kg-describes.test.ts:446-462` does |
 | R5-4 | P2. The A3a guard compared committed page names, and bytes only for ADR-109 | Accepted. Every changed committed ADR page is compared byte for byte with its scratch-generated page |
 | R5-5 | P3. A3's Files line still listed generated landing JSON | Accepted. Removed; A6 owns it |
+
+### Round 6 (Codex, against `2d23846`): FAIL, 5 findings (P2), all accepted
+
+Earlier status per Codex: R5-2 to R5-5 resolved; R5-1, R4-3, R4-4 and R3-4 partly resolved, finished below.
+
+| # | Finding | Disposition |
+|---|---|---|
+| R6-1 | P2. An extended BUG entry's node may pass before the edit, so the test cannot show the finding was recorded | Accepted. Each bug row also asserts that the mapped `## BUG-NNN` section names the finding's ADR and "Sprint 152"; written failing first for new and extended entries alike |
+| R6-2 | P2. The normalized `status` drops phase qualifiers and superseding targets | Accepted. Status rows assert the intended `statusRaw` (full Status line) as well as `status` (`tests/knowledge-graph/documents.js:364-369`) |
+| R6-3 | P2. A3 wrote the test from verified evidence before verifying it | Accepted. A3 verifies and records evidence first, then writes the failing table and checks its ids against the ledger's verified rows |
+| R6-4 | P2. `realizes.js` needs `scopeMatches` from `scripts/gotcha-registry.js`, which B3 did not permit and the feedback copy list omitted | Accepted. B3 permits it (it requires only `scripts/lib/exemption-registry.js` and has no side effect on load, `scripts/gotcha-registry.js:422`, `:575-583`); the feedback helper copies it; the closure check enforces the list |
+| R6-5 | P2. Plan critical note 18 still called PR A's integration test not applicable; the handoff's notes were not the spec's verbatim | Accepted. Plan note 18 synchronized; the handoff's critical notes are now copied verbatim from the spec |
 
 Separately from Codex, O1 (public vs private recording) was raised and settled: the maintainer answered "Put them in the repo" on 2026-12-11 15:30 UTC. Revision 3 restores A2 and
 the full A5.

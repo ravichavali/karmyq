@@ -1,9 +1,9 @@
-# Sprint 152 — Knowledge graph C (re-scoped): planning, Codex rounds 1 to 5 addressed
+# Sprint 152 — Knowledge graph C (re-scoped): planning, Codex rounds 1 to 6 addressed
 
 **Date**: 2026-12-11
-**Outcome so far**: scope decisions D1–D4 approved by the maintainer; spec, plan and this handoff at revision 7, with
-all Codex findings from rounds 1 to 5 accepted and fixed.
-**Current state**: waiting on Codex's planning review round 6. O1 is settled: the audit and all four findings go in
+**Outcome so far**: scope decisions D1–D4 approved by the maintainer; spec, plan and this handoff at revision 8, with
+all Codex findings from rounds 1 to 6 accepted and fixed.
+**Current state**: waiting on Codex's planning review round 7. O1 is settled: the audit and all four findings go in
 the repository. Execution starts only after the maintainer approves the plan.
 
 > The handoff carries **state between sessions**. It is branch-local, so it can reserve nothing; see
@@ -50,7 +50,7 @@ concepts it covers so the graph warns when they drift apart.
    subagent review, commit and update this handoff's task status (task, state, SHA, evidence) and
    say what you are waiting on. A mid-sprint pickup reads this handoff, never `git log`.
 
-**Next action**: none for Claude until Codex's round-6 review arrives. Then verify each finding at `a39ae1f`, fix,
+**Next action**: none for Claude until Codex's round-7 review arrives. Then verify each finding at `a39ae1f`, fix,
 record it in the spec's *Planning review*, push. Execution (Task A1) waits for the maintainer's approval of the plan;
 
 ## Blockers and decisions
@@ -79,11 +79,13 @@ record it in the spec's *Planning review*, push. Execution (Task A1) waits for t
 
 ## Critical Implementation Notes
 
+Copied verbatim from the spec (sprint-planning skill; Codex R6-5).
+
 1. Claude implements; Codex reviews. Each PR stops at a clean, tested branch and an open PR. No merge or deploy
    without the maintainer's explicit word. PR B starts only after PR A has merged and master CI/CD has passed.
 2. PR A changes documentation and generated landing JSON only, plus the test-data update in A3a (hashes, one
-   description sentence, one array, one test title). No code, test logic, migration, dependency, RLS, role or demo data
-   change. ADR-003's fix is to its words, not to the database.
+   description sentence, one array, one test title) and one new regression test, `sprint-152-adr-record.test.ts`
+   (Codex R5-1). No product code, existing test logic, migration, dependency, RLS, role or demo data change. ADR-003's fix is to its words, not to the database.
 3. Every A3 status change cites evidence (commit, PR, version or replacing ADR) that the implementer re-reads at
    `origin/master`; an audit line is a lead, not proof. If the evidence does not hold, leave that ADR unchanged and
    record why in the ledger.
@@ -112,14 +114,26 @@ record it in the spec's *Planning review*, push. Execution (Task A1) waits for t
 16. Root graph tests start in `tests/regression/` per `tests/claude.md`; there is no service or app code change.
 17. In a cloud session, `npm ci` needs the maintainer's yes first, and `npm test` needs a local `redis-server`
     (Sprint 151 ledger).
-18. Task order follows the table at `.claude/skills/sprint-planning/SKILL.md:185-199` (Codex R3-4, R4-3): closing docs
-    work N-3 (A6: landing pages, page-hash fixture and guard, IDEAS; B11: ADR-110, guides, module notes, IDEAS);
-    TDD integration test (PR A's `sprint-152-adr-record.test.ts`, written failing in A3 and A5; PR B's
-    `sprint-152-integration.test.ts`, written failing in B4 and extended in B5 and B8), CONTEXT.md/registry (not applicable) and version N-2 (A7, B12); SDLC gates
-    N-1 (A8, B13); final verification N, the only `pre-commit-check` run (A9, B14). Both plans are tagged `no-deploy`:
-    N+1 is omitted and each PR stops at opening it (A10, B15). The handoff commit after the PR opens records PR state
-    only; final verification is re-run on that pushed head and its evidence goes in the PR description's *Validation
-    ledger*, never another commit (Codex R1-5, R2-8, R2-9, R3-1).
+18. Task order follows the sprint-planning skill's table (`.claude/skills/sprint-planning/SKILL.md:185-199`; Codex
+    R3-4, R4-3). Task N-3 is the closing docs work: in PR A, regenerating the landing pages for every changed ADR, the
+    page-hash fixture and its guard, and the IDEAS entry (A6; A3 and A4 edit the ADR text, which is PR A's core work);
+    in PR B, ADR-110, guides, the concept page, module notes and IDEAS (B11). Task N-2 is CONTEXT.md, `registry.json`
+    and the TDD integration test, plus the version bump, which must come before the gates so the reviews see it (Codex
+    R2-8) (A7, B12). Neither PR changes a service, a route or the registry, so CONTEXT.md and `registry.json` do not
+    apply; N-2 records that with `git diff --name-only origin/master...HEAD` showing no `services/*/CONTEXT.md` or
+    `registry.json` path. PR A's integration test is `tests/regression/sprint-152-adr-record.test.ts`, which builds
+    the live graph in process (`buildGraph(collectInputs(ROOT))`, as `sprint-151-adr-nav.test.ts:202` imports them) and
+    asserts each reconciled ADR's full Status line (`statusRaw`, so phase qualifiers and superseding targets count) and
+    each finding's Bug node and its BUGS.md section; it is written failing before the A3 and A5 edits
+    and run whole in A7 (Codex R5-1, R5-2). PR B's integration test
+    is `tests/regression/sprint-152-integration.test.ts`, written failing in B4 and extended, failing first, in B5 and
+    B8; B12 runs it whole. SDLC gates (`/simplify`, `/code-review`, `/security-review`,
+    process-reviewer) are task N-1 (A8, B13); final verification is task N and the only place `pre-commit-check` runs
+    (Codex R1-5) (A9, B14). Both plans are tagged `no-deploy`, so task N+1 (Merge + Deploy) is omitted: each PR stops
+    at opening the PR (A10, B15). Merge and deploy, when the maintainer authorizes them, follow the `/deploy` skill.
+    After the PR opens, the handoff is reconciled (`claude.md:319-325`) in one commit that records PR state only, and
+    final verification is re-run on that pushed head. Its evidence goes in the PR description's *Validation ledger*,
+    edited after the run, never in another commit, so the verified SHA stays the PR head (Codex R2-9, R3-1).
 19. O1 is settled as public: the audit report and all four BUGS.md entries are committed in PR A.
 
 ## Task and review state
@@ -136,7 +150,8 @@ record it in the spec's *Planning review*, push. Execution (Task A1) waits for t
 | Codex planning review round 3 (against `c701646`) | Done: FAIL, 6 findings, all accepted and fixed in revision 5 | Spec *Planning review*, round 3 table |
 | Codex planning review round 4 (against `e93596e`) | Done: FAIL, 5 findings, all accepted and fixed in revision 6 | Spec *Planning review*, round 4 table |
 | Codex planning review round 5 (against `fc07695`) | Done: FAIL, 5 findings, all accepted and fixed in revision 7 | Spec *Planning review*, round 5 table |
-| Codex planning review round 6 | Next | — |
+| Codex planning review round 6 (against `2d23846`) | Done: FAIL, 5 findings, all accepted and fixed in revision 8 | Spec *Planning review*, round 6 table |
+| Codex planning review round 7 | Next | — |
 | Maintainer approval to execute | Waiting | — |
 | PR A Tasks A1–A10 | Not started | — |
 | PR B Tasks B1–B15 | Not started; after PR A merges | — |
@@ -183,6 +198,8 @@ record it in the spec's *Planning review*, push. Execution (Task A1) waits for t
   `tests/regression/sprint-151-kg-describes.test.ts:446-462` (separate feedback module list and copied CLI),
   `tests/knowledge-graph/documents.js:364-369` and `:536-539` (`adr:<n>` `status`; `bug:<id>` `severity`, `area`),
   `tests/regression/sprint-151-adr-nav.test.ts:202` (`buildGraph`, `collectInputs` imported in process).
+- Revision 8 re-opened at `a39ae1f`: `scripts/gotcha-registry.js:422` (only local require: `lib/exemption-registry`) and
+  `:575-583` (exports `scopeMatches`, no side effect on load), `tests/knowledge-graph/documents.js:364-369` (`statusRaw`).
 
 ## Carry-forward
 

@@ -10,7 +10,7 @@
 > **Sprint tag: `no-deploy`.** Both PR plans omit task N+1 (Merge + Deploy) from the sprint-planning skill's table
 > (Codex R3-4): each ends at opening its PR. When the maintainer authorizes a merge, it follows the `/deploy` skill.
 
-**Status:** Revision 7, after Codex's planning review rounds 1 to 5 (all findings accepted; spec, *Planning review*)
+**Status:** Revision 8, after Codex's planning review rounds 1 to 6 (all findings accepted; spec, *Planning review*)
 and the O1 answer. Scope decisions D1–D4 approved by the maintainer on 2026-12-11; proposals P1–P4 pending. **O1
 settled:** the maintainer answered "Put them in the repo" on 2026-12-11 15:30 UTC: the audit is committed (Task A2) and all four findings go in BUGS.md (Task A5).
 
@@ -55,8 +55,9 @@ public).
 New test in PR A: `tests/regression/sprint-152-adr-record.test.ts`, the TDD integration test (Codex R5-1, R5-2).
 It builds the live graph in process (`buildGraph(collectInputs(ROOT))` from `tests/knowledge-graph/build.js`, as
 `sprint-151-adr-nav.test.ts:202` does) and asserts, from two tables in the test: each reconciled ADR's `adr:<n>` node
-has the intended `status` and no `ADR_STATUS_INDEX_MISMATCH` names it; each D2 finding maps to a `bug:<id>` node whose
-`severity` and `area` are not `unknown`.
+has the intended full Status line as `statusRaw` and the intended `status` (Codex R6-2), and no
+`ADR_STATUS_INDEX_MISMATCH` names it; each D2 finding maps to a `bug:<id>` node whose `severity` and `area` are not
+`unknown`, and whose `## BUG-NNN` section in `docs/BUGS.md` names the finding's ADR and "Sprint 152" (Codex R6-1).
 
 ### PR B — new files to create
 
@@ -131,8 +132,9 @@ has the intended `status` and no `ADR_STATUS_INDEX_MISMATCH` names it; each D2 f
     (Sprint 151 ledger).
 18. Task order follows the table at `.claude/skills/sprint-planning/SKILL.md:185-199` (Codex R3-4; spec critical note
     18; Codex R4-3): the closing docs work is task N-3 (A6: landing pages, page-hash fixture and guard, IDEAS; B11:
-    ADR-110, guides, concept page, module notes, IDEAS); the TDD integration test (not applicable to PR A; PR B's
-    `sprint-152-integration.test.ts`, written failing in B4), CONTEXT.md/registry check (not applicable: no service
+    ADR-110, guides, concept page, module notes, IDEAS); the TDD integration test (PR A's
+    `sprint-152-adr-record.test.ts`, written failing in A3 and A5; PR B's `sprint-152-integration.test.ts`, written
+    failing in B4; Codex R6-5), CONTEXT.md/registry check (not applicable: no service
     changes) and the version bump are task N-2 (A7, B12); SDLC gates are N-1 (A8, B13); final
     verification is N, the only `pre-commit-check` run (A9, B14); N+1 is omitted (`no-deploy`) and each PR stops at
     opening it (A10, B15). After the PR opens, one handoff commit records PR state only; final verification is re-run
@@ -175,12 +177,13 @@ ls docs/adr | grep -c '^ADR-110' ; echo "expect 0"
 **Files:** Modify: the listed `docs/adr/ADR-*.md`, `docs/adr/README.md`; Create:
 `tests/regression/sprint-152-adr-record.test.ts` (Codex R5-5: landing JSON belongs to A6)
 
-- [ ] Failing test first (Codex R5-1): create `sprint-152-adr-record.test.ts` with the status table (ADR, intended
-      status) for every ADR whose evidence the ledger marks verified, plus ADR-003 (stays Accepted); run it and record
-      that the rows for changed ADRs fail. An ADR whose evidence does not hold stays out of the table and unchanged.
 - [ ] For each ADR in the audit's section 4 list (except ADR-033) plus ADR-108 and ADR-109, re-read the evidence at
       `origin/master` (`git log --oneline -S` / `git show --stat <sha>`, the shipping PR, BUGS.md, deploy runs) and
-      record one ledger row: ADR, old status, new status, evidence, verified yes/no.
+      record one ledger row: ADR, old status, intended full Status line, evidence, verified yes/no.
+- [ ] Failing test second (Codex R5-1, R6-3): create `sprint-152-adr-record.test.ts` with the status table (ADR,
+      intended `statusRaw`, intended `status`) for exactly the ledger's verified rows, plus ADR-003 (stays Accepted).
+      Check the table's ADR ids equal the verified ledger ids; run it and record that the rows for changed ADRs fail.
+      An ADR whose evidence does not hold stays out of the table and unchanged.
 - [ ] Edit the Status line and the README row together; keep a phase qualifier the audit gives; add an
       `**Amended**: 2026-12-11 (Sprint 152): status reconciled; evidence <citation>` line where the ADR has none for it.
 - [ ] Edit only plain-words sentences that state the status (template line 27). Where the audit marked another claim
@@ -227,8 +230,9 @@ Expected: `kg check` exit 0 and no new `ADR_STATUS_INDEX_MISMATCH` (ADR-032's ex
 
 - [ ] For ADR-003, ADR-019, ADR-011/044 and ADR-058 (O1: public): search BUGS.md for an entry on the same behavior;
       decide per finding whether to extend it or add a new entry with the next free number, and add the finding → BUG
-      id row to the bug table in `sprint-152-adr-record.test.ts` first; run it and record that each new row fails
-      (an extended entry's row may already pass its node check; its severity and area rows are checked after the edit).
+      id row to the bug table in `sprint-152-adr-record.test.ts` first. Each row asserts the node, its known severity
+      and area, and that the `## BUG-NNN` section names the finding's ADR and "Sprint 152" (Codex R6-1); run it and
+      record that every row fails, extended entries included (their section check fails before the edit).
       Then edit BUGS.md. Each states the record's claim, the code's behavior with
       `file:line` re-verified at `origin/master`, the impact, "open, logged by Sprint 152, not scheduled", and a
       proposed severity marked "proposed, maintainer to confirm".
@@ -352,7 +356,10 @@ npm run test:regression --workspace=@karmyq/tests -- sprint-151-adr-nav > /tmp/a
       backslash paths, a symbol outside `paths`, a duplicate entry, `review_by` past six months and month-end clamping,
       unknown key reported as `unknown-key` with no key text, invalid JSON with a line number and no parser text.
 - [ ] Implement both readers with no dependency beyond `scripts/lib/describes.js` (`addMonthsClamped`,
-      `latestReviewBy`, `parseAsOf`, `isOverdue`) and `scripts/lib/json-error-line.js`.
+      `latestReviewBy`, `parseAsOf`, `isOverdue`), `scripts/lib/json-error-line.js` and, for path matching,
+      `scopeMatches` from `scripts/gotcha-registry.js` (Codex R6-4). That module requires only
+      `scripts/lib/exemption-registry.js` and does nothing on load (`scripts/gotcha-registry.js:422`, `:575-583`);
+      all three are already in `TOOL_MODULES`.
 
 ## Task B4: Link files in the graph (TDD)
 
@@ -465,7 +472,7 @@ Create: `tests/knowledge-graph/demos.js`; Test: `sprint-152-demonstrates.test.ts
       its dependencies separately, as `sprint-151-kg-describes.test.ts:446-462` does (`scripts/feedback-loop.js`,
       `scripts/readability-check.js`, `scripts/lib/markdown-fences.js`, `scripts/lib/describes.js`,
       `scripts/lib/exemption-registry.js`, `scripts/lib/json-error-line.js`, `scripts/lib/tracked-files.js`) plus
-      `scripts/lib/realizes.js`, and run the copied `scripts/feedback-loop.js`. Move that list into a shared helper
+      `scripts/lib/realizes.js` and `scripts/gotcha-registry.js` (Codex R6-4), and run the copied `scripts/feedback-loop.js`. Move that list into a shared helper
       (`tests/regression/helpers/feedback-cli.ts`) so both suites use one list; a test checks it against the relative
       `require` closure of `scripts/feedback-loop.js`.
 - [ ] Implement next to `detectStaleDescribedPages` (`scripts/feedback-loop.js:129`).
