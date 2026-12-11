@@ -1,9 +1,9 @@
-# Sprint 152 — Knowledge graph C (re-scoped): planning, Codex rounds 1 to 3 addressed
+# Sprint 152 — Knowledge graph C (re-scoped): planning, Codex rounds 1 to 4 addressed
 
 **Date**: 2026-12-11
-**Outcome so far**: scope decisions D1–D4 approved by the maintainer; spec, plan and this handoff at revision 5, with
-all Codex findings from rounds 1 to 3 accepted and fixed.
-**Current state**: waiting on Codex's planning review round 4. O1 is settled: the audit and all four findings go in
+**Outcome so far**: scope decisions D1–D4 approved by the maintainer; spec, plan and this handoff at revision 6, with
+all Codex findings from rounds 1 to 4 accepted and fixed.
+**Current state**: waiting on Codex's planning review round 5. O1 is settled: the audit and all four findings go in
 the repository. Execution starts only after the maintainer approves the plan.
 
 > The handoff carries **state between sessions**. It is branch-local, so it can reserve nothing; see
@@ -50,7 +50,7 @@ concepts it covers so the graph warns when they drift apart.
    subagent review, commit and update this handoff's task status (task, state, SHA, evidence) and
    say what you are waiting on. A mid-sprint pickup reads this handoff, never `git log`.
 
-**Next action**: none for Claude until Codex's round-4 review arrives. Then verify each finding at `a39ae1f`, fix,
+**Next action**: none for Claude until Codex's round-5 review arrives. Then verify each finding at `a39ae1f`, fix,
 record it in the spec's *Planning review*, push. Execution (Task A1) waits for the maintainer's approval of the plan;
 
 ## Blockers and decisions
@@ -112,8 +112,10 @@ record it in the spec's *Planning review*, push. Execution (Task A1) waits for t
 16. Root graph tests start in `tests/regression/` per `tests/claude.md`; there is no service or app code change.
 17. In a cloud session, `npm ci` needs the maintainer's yes first, and `npm test` needs a local `redis-server`
     (Sprint 151 ledger).
-18. Task order follows the table at `.claude/skills/sprint-planning/SKILL.md:185-199` (Codex R3-4): docs, ADR and module
-    notes N-3 (A6, B11); integration check, CONTEXT.md/registry (not applicable) and version N-2 (A7, B12); SDLC gates
+18. Task order follows the table at `.claude/skills/sprint-planning/SKILL.md:185-199` (Codex R3-4, R4-3): closing docs
+    work N-3 (A6: landing pages, page-hash fixture and guard, IDEAS; B11: ADR-110, guides, module notes, IDEAS);
+    TDD integration test (not applicable to documentation-only PR A; PR B's `sprint-152-integration.test.ts`, written
+    failing in B4 and extended in B5 and B8), CONTEXT.md/registry (not applicable) and version N-2 (A7, B12); SDLC gates
     N-1 (A8, B13); final verification N, the only `pre-commit-check` run (A9, B14). Both plans are tagged `no-deploy`:
     N+1 is omitted and each PR stops at opening it (A10, B15). The handoff commit after the PR opens records PR state
     only; final verification is re-run on that pushed head and its evidence goes in the PR description's *Validation
@@ -132,7 +134,8 @@ record it in the spec's *Planning review*, push. Execution (Task A1) waits for t
 | O1 public vs private record | Settled: public | Maintainer, 2026-12-11 15:30 UTC, planning thread |
 | Codex planning review round 2 (against `4f6cf91`) | Done: FAIL, 11 findings, all accepted and fixed in revision 4 | Spec *Planning review*, round 2 table |
 | Codex planning review round 3 (against `c701646`) | Done: FAIL, 6 findings, all accepted and fixed in revision 5 | Spec *Planning review*, round 3 table |
-| Codex planning review round 4 | Next | — |
+| Codex planning review round 4 (against `e93596e`) | Done: FAIL, 5 findings, all accepted and fixed in revision 6 | Spec *Planning review*, round 4 table |
+| Codex planning review round 5 | Next | — |
 | Maintainer approval to execute | Waiting | — |
 | PR A Tasks A1–A10 | Not started | — |
 | PR B Tasks B1–B15 | Not started; after PR A merges | — |
@@ -171,6 +174,9 @@ record it in the spec's *Planning review*, push. Execution (Task A1) waits for t
   `typesVersions` (19 keys, no wildcard; four `schemas/…` keys), the `**Sprint**:` lines of every ADR (ADR-079, ADR-081
   and ADR-082 use arrows), the `no-deploy` tag form in the Sprint 84, 104 and 110 plans. No product file has a computed
   `import()` or `require`.
+- Revision 6 re-opened at `a39ae1f`: `tests/knowledge-graph/cli.js:67-70` (`printWarning`, warning format),
+  `tests/knowledge-graph/errors.js:96-98` (`formatOperationalError`, D7), `packages/shared/package.json` top-level
+  `typesVersions` key `"*"`.
 
 ## Carry-forward
 

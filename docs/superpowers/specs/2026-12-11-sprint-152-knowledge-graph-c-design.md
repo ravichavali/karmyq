@@ -3,7 +3,7 @@
 **Date**: 2026-12-11
 **Status**: Scope decisions D1–D4 approved by the maintainer on 2026-12-11 (listed under *Decisions*). Proposals P1–P4
 are design choices made in planning, not maintainer decisions; Codex's planning review and the maintainer's plan
-approval settle them. Revision 5, after Codex's planning review rounds 1 to 3 and the O1 answer (dispositions under *Planning review*).
+approval settle them. Revision 6, after Codex's planning review rounds 1 to 4 and the O1 answer (dispositions under *Planning review*).
 **O1 settled**: the audit report and all four D2 findings, ADR-003 and ADR-019 included, are recorded in this public
 repository (the maintainer answered "Put them in the repo" on 2026-12-11 15:30 UTC; see *Question O1*).
 **Version**: PR A v11.125.0 → v11.125.1; PR B → v11.126.0 (re-derive both from `origin/master` at PR time)
@@ -94,6 +94,7 @@ code, file, line and an allow-listed type, never message text or source excerpts
     unless the Status says Implemented"). See P3 for ADRs whose other claims the audit found stale;
   - regenerate the ADR's landing page JSON and `concepts.json` / `nav.json` from source;
   - update the Sprint 151 page-hash fixture (Codex R1-1, below).
+  The last two steps run once, in plan Task A6 (task N-3), after A3 and A4 have changed every ADR (Codex R4-3).
 - **A3a Page-hash fixture** (Codex R1-1). `tests/regression/sprint-151-adr-nav.test.ts:265-272` asserts every ADR page
   JSON equals its hash in `tests/fixtures/sprint-151/adr-json-baseline.json` except ADR-108, so any ADR text change in
   A3/A4 fails it. PR A updates the fixture's data, not the test's logic: for exactly the ADRs PR A changes, the hash is
@@ -101,7 +102,7 @@ code, file, line and an allow-listed type, never message text or source excerpts
   uses), the `description` gains one sentence naming the Sprint 152 amendments and the commit they were generated at,
   and a new `amendedBySprint152` array lists those file names. The test's assertions, its 106-file count and its
   ADR-108 exception stay as they are; its title changes from "as ee0840f4 did" to "as the committed baseline records"
-  because the baseline is no longer only ee0840f4's. Guard (Codex R2-1), run once after A4 so ADR-003 is included:
+  because the baseline is no longer only ee0840f4's. Guard (Codex R2-1), run once in Task A6, after A4, so ADR-003 is included:
   the set of fixture entries whose hash changed equals the set of changed
   `apps/landing/src/data/docs/concepts/adr-*.json` files **that have an entry in the baseline** (ADR-001 to ADR-108).
   ADR-109 has no baseline entry and the 106-file count stays, so ADR-109 is checked separately: its committed page
@@ -248,7 +249,7 @@ An unresolved specifier (Codex R2-4, R3-2) silences `ADR_SYMBOL_UNREFERENCED` on
 resolves to a repository directory, and only symbols declared in files under that directory are silenced
 (`` import(`./locales/${x}`) `` bounds to that `locales/` directory). A `@karmyq/shared/` prefix bounds to the files
 that the `typesVersions` keys starting with it map to, and to nothing else (`` import(`@karmyq/shared/schemas/${x}`) ``
-bounds to the four `schemas/…` entries on `a39ae1f`; `typesVersions` has no wildcard key). A prefix that resolves to no
+bounds to the four `schemas/…` entries on `a39ae1f`; `typesVersions["*"]` has no wildcard subpath key, Codex R4-5). A prefix that resolves to no
 directory and matches no key bounds nothing. No product file has a computed `import()` or `require` on `a39ae1f`, so
 today the rule only matters for fixtures and future code. A static specifier never
 silences anything: an unmapped static `@karmyq/shared/<subpath>`, a static leading part that resolves to no directory,
@@ -276,8 +277,10 @@ evidence (`EDGE_STARTS['realized-in'] = 'from'`, `EDGE_STARTS.governs = 'from'`)
 
 ### Proposals (planning choices, not maintainer decisions)
 
-- **P1 Symbol rules** as written in the B1 contract: top-level declarations only; a reference is a resolved value
-  import from the declaring module in product code; unresolvable specifiers silence the warning; parsing with the
+- **P1 Symbol rules** as written in the B1 contract: top-level declarations only; a reference is a resolved import
+  from the declaring module in product code (a value import for a runtime symbol; value or type for a type symbol); an
+  unresolved *computed* specifier silences the warning only for symbols inside its bound, while an unresolved static
+  specifier silences nothing and adds a coverage note (Codex R2-4, R3-2, R4-1); parsing with the
   TypeScript parser already used by `tests/knowledge-graph/documents.js:5`.
 - **P2 Status lead evidence and grace.** A first-parent commit on `HEAD` whose subject names `ADR-NNN`, or the ADR's
   own Sprint number together with a PR number (36 ADRs carry a `**Sprint**:` line today); the grace is 14 days. A
@@ -406,11 +409,15 @@ None. No package or lockfile change except the two version lines in each PR.
 17. In a cloud session, `npm ci` needs the maintainer's yes first, and `npm test` needs a local `redis-server`
     (Sprint 151 ledger).
 18. Task order follows the sprint-planning skill's table (`.claude/skills/sprint-planning/SKILL.md:185-199`; Codex
-    R3-4). In each PR: user guides, landing docs, ADR and module notes are task N-3 (A6, B11); task N-2 is CONTEXT.md,
-    `registry.json` and the integration test, plus the version bump, which must come before the gates so the reviews
-    see it (Codex R2-8) (A7, B12). Neither PR changes a service, a route or the registry, so CONTEXT.md and
-    `registry.json` do not apply; N-2 records that with `git diff --name-only origin/master...HEAD` showing no
-    `services/*/CONTEXT.md` or `registry.json` path. SDLC gates (`/simplify`, `/code-review`, `/security-review`,
+    R3-4, R4-3). Task N-3 is the closing docs work: in PR A, regenerating the landing pages for every changed ADR, the
+    page-hash fixture and its guard, and the IDEAS entry (A6; A3 and A4 edit the ADR text, which is PR A's core work);
+    in PR B, ADR-110, guides, the concept page, module notes and IDEAS (B11). Task N-2 is CONTEXT.md, `registry.json`
+    and the TDD integration test, plus the version bump, which must come before the gates so the reviews see it (Codex
+    R2-8) (A7, B12). Neither PR changes a service, a route or the registry, so CONTEXT.md and `registry.json` do not
+    apply; N-2 records that with `git diff --name-only origin/master...HEAD` showing no `services/*/CONTEXT.md` or
+    `registry.json` path. PR A changes no code, so it has no TDD integration test; A7 says so. PR B's integration test
+    is `tests/regression/sprint-152-integration.test.ts`, written failing in B4 and extended, failing first, in B5 and
+    B8; B12 runs it whole. SDLC gates (`/simplify`, `/code-review`, `/security-review`,
     process-reviewer) are task N-1 (A8, B13); final verification is task N and the only place `pre-commit-check` runs
     (Codex R1-5) (A9, B14). Both plans are tagged `no-deploy`, so task N+1 (Merge + Deploy) is omitted: each PR stops
     at opening the PR (A10, B15). Merge and deploy, when the maintainer authorizes them, follow the `/deploy` skill.
@@ -469,6 +476,19 @@ round-3 fixes below finish them.
 | R3-4 | P2. Task positions did not match the skill's N-3/N-2/N+1 table, and no `no-deploy` tag omitted N+1 | Accepted. Docs, ADR and module notes are N-3 (A6, and B11 with the old B12 merged in); N-2 is the integration test and version bump, with CONTEXT.md and the registry recorded as not applicable; both plans tagged `no-deploy`; PR B tasks renumbered B12–B15 |
 | R3-5 | P2. `errors.js` accepts codes by pattern, so a code allow-list test cannot exist, and a new pin test duplicates `sprint-151-kg-hardening.test.ts:209-230` | Accepted. B2 tests only the two new error types in `TYPES`; warning codes are tested where B4 and B7 produce them; the existing closure test is extended, no new pin test |
 | R3-6 | P3. Which of an ADR's sprint numbers counts for `sprint-pr` was undefined | Accepted. Integers standing alone or after an arrow on the `**Sprint**:` line, ignoring `BUG-`/`ADR-`/PR numbers and dates; AC8 case with ADR-081's shape |
+
+### Round 4 (Codex, against `e93596e`): FAIL, 5 findings, all accepted
+
+Earlier status per Codex: R3-1, R3-3, R3-6, R2-9 and R1-5 resolved; R3-2, R3-4, R3-5, R2-4, R2-6 and R1-7 partly
+resolved, finished by the round-4 fixes below.
+
+| # | Finding | Disposition |
+|---|---|---|
+| R4-1 | P2. The P1 summary still said unresolvable specifiers silence the warning | Accepted. P1 summary restates the bounded rule: only a computed specifier silences, inside its bound |
+| R4-2 | P2. B2 said warning codes are tested by their D7 line, but warnings print `WARNING <CODE> <message> (<path>:<line>)` (`tests/knowledge-graph/cli.js:67-70`) | Accepted. Warnings are asserted in the warning format; D7 is asserted only for input errors |
+| R4-3 | P2. N-2 named no TDD integration test, and A6 only checked ADR and landing work done earlier | Accepted. PR A: landing regeneration, page-hash fixture and guard move to A6 (N-3); A7 records that a documentation-only PR has no integration test. PR B: `sprint-152-integration.test.ts`, written failing in B4, extended in B5 and B8, run whole in B12 |
+| R4-4 | P2. A5 may extend an existing bug entry while A7 required four new Bug nodes | Accepted. A5 and A7 require a verified Bug node per finding, new or extended, mapped in the ledger |
+| R4-5 | P3. `typesVersions` does have a wildcard key (`"*"`) | Accepted. Reworded: `typesVersions["*"]` has no wildcard subpath key |
 
 Separately from Codex, O1 (public vs private recording) was raised and settled: the maintainer answered "Put them in the repo" on 2026-12-11 15:30 UTC. Revision 3 restores A2 and
 the full A5.

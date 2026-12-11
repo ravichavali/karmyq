@@ -10,7 +10,7 @@
 > **Sprint tag: `no-deploy`.** Both PR plans omit task N+1 (Merge + Deploy) from the sprint-planning skill's table
 > (Codex R3-4): each ends at opening its PR. When the maintainer authorizes a merge, it follows the `/deploy` skill.
 
-**Status:** Revision 5, after Codex's planning review rounds 1 to 3 (all findings accepted; spec, *Planning review*)
+**Status:** Revision 6, after Codex's planning review rounds 1 to 4 (all findings accepted; spec, *Planning review*)
 and the O1 answer. Scope decisions D1–D4 approved by the maintainer on 2026-12-11; proposals P1–P4 pending. **O1
 settled:** the maintainer answered "Put them in the repo" on 2026-12-11 15:30 UTC: the audit is committed (Task A2) and all four findings go in BUGS.md (Task A5).
 
@@ -64,6 +64,7 @@ public).
 | `docs/adr/ADR-*.realizes.json` | Seeded link files (Task B9) |
 | `docs/demo/curated-stories.demonstrates.json` | Demo links (Task B9) |
 | `docs/adr/ADR-110-adr-and-demo-links-to-code.md` | ADR-110 |
+| `tests/regression/sprint-152-integration.test.ts` | End-to-end TDD integration test in a scratch repo (Codex R4-3): written failing in B4, extended in B5 and B8, run whole at N-2 (B12) |
 | `tests/regression/sprint-152-inputs.test.ts`, `sprint-152-realizes.test.ts`, `sprint-152-symbols.test.ts`, `sprint-152-status-merge.test.ts`, `sprint-152-demonstrates.test.ts`, `sprint-152-impact-governs.test.ts`, `sprint-152-feedback-realizes.test.ts` | TDD suites |
 | `tests/regression/fixtures/sprint-152/…` | Fixture repos and link files |
 
@@ -122,8 +123,10 @@ public).
 17. In a cloud session, `npm ci` needs the maintainer's yes first, and `npm test` needs a local `redis-server`
     (Sprint 151 ledger).
 18. Task order follows the table at `.claude/skills/sprint-planning/SKILL.md:185-199` (Codex R3-4; spec critical note
-    18): docs, ADR and module notes are task N-3 (A6, B11); the integration test, CONTEXT.md/registry check (not
-    applicable: no service changes) and the version bump are task N-2 (A7, B12); SDLC gates are N-1 (A8, B13); final
+    18; Codex R4-3): the closing docs work is task N-3 (A6: landing pages, page-hash fixture and guard, IDEAS; B11:
+    ADR-110, guides, concept page, module notes, IDEAS); the TDD integration test (not applicable to PR A; PR B's
+    `sprint-152-integration.test.ts`, written failing in B4), CONTEXT.md/registry check (not applicable: no service
+    changes) and the version bump are task N-2 (A7, B12); SDLC gates are N-1 (A8, B13); final
     verification is N, the only `pre-commit-check` run (A9, B14); N+1 is omitted (`no-deploy`) and each PR stops at
     opening it (A10, B15). After the PR opens, one handoff commit records PR state only; final verification is re-run
     on that pushed head, and its evidence goes in the PR description's *Validation ledger*, not in another commit
@@ -174,16 +177,12 @@ ls docs/adr | grep -c '^ADR-110' ; echo "expect 0"
 - [ ] Superseded ADRs (001, 005, 021, 027): `Superseded by <ADR or commit>` exactly in the form the graph's
       `normalizeAdrStatus` reads (`tests/knowledge-graph/documents.js:176-186`), so a `supersedes` edge forms where an
       ADR is named.
-- [ ] Regenerate landing docs (critical note 5).
-- [ ] Page-hash fixture (spec A3a, Codex R1-1): generate the pages into a scratch `KARMYQ_DOCS_OUT_DIR` exactly as
-      `sprint-151-adr-nav.test.ts:256-262` does; for each `adr-*.json` this PR changes, replace its hash in
-      `tests/fixtures/sprint-151/adr-json-baseline.json` with the new page's SHA-256 and add its name to a new sorted
-      `amendedBySprint152` array; add one sentence to `description`; change the test title "as ee0840f4 did" to "as the
-      committed baseline records". The guard runs at the end of Task A4 (Codex R2-1).
+- [ ] Landing pages and the page-hash fixture are not touched here: Task A6 (task N-3) regenerates them once for every
+      ADR that A3 and A4 change (Codex R4-3). Until then `sprint-151-adr-nav` is expected to fail on the changed
+      hashes, so it is not run in this task.
 
 ```bash
 npm run kg -- check > /tmp/kg-a3.log 2>&1; echo "exit $?"; grep -c ADR_STATUS_INDEX_MISMATCH /tmp/kg-a3.log
-npm run test:regression --workspace=@karmyq/tests -- sprint-151-adr-nav > /tmp/adr-nav.log 2>&1; echo "exit $?"
 npm test --workspace=karmyq-landing -- sprint-149-adr > /tmp/adr-gates.log 2>&1; echo "exit $?"
 npm run test:unit --workspace=@karmyq/tests -- sprint-149-readability-check > /tmp/readability.log 2>&1; echo "exit $?"
 ```
@@ -207,15 +206,8 @@ Expected: `kg check` exit 0 and no new `ADR_STATUS_INDEX_MISMATCH` (ADR-032's ex
       snippets show the original design, not current code. Re-check the line numbers at `origin/master` first.
 - [ ] `grep -n 'communityMemberships\|security guarantee' docs/adr/ADR-003-multi-tenant-rls.md`: every remaining hit
       sits inside a sentence or note that says it is historical.
-- [ ] Regenerate ADR-003's page JSON and update its fixture hash (A3a).
-- [ ] A3a guard (Codex R2-1), now that A3 and A4 are both done: the fixture keys whose hash changed equal the changed
-      `apps/landing/src/data/docs/concepts/adr-*.json` names **that have a baseline entry** (ADR-001 to ADR-108); the
-      fixture still has 106 entries; ADR-109's committed page JSON is byte-identical to the scratch-generated page
-      (`cmp`); the test's assertions are byte-identical to `origin/master` apart from the title.
-
-```bash
-npm run test:regression --workspace=@karmyq/tests -- sprint-151-adr-nav > /tmp/adr-nav-a4.log 2>&1; echo "exit $?"
-```
+- [ ] Run the Sprint 149 ADR format and readability suites (the A3 commands) on ADR-003. Its page JSON and fixture hash
+      are updated in Task A6 with the others.
 
 ## Task A5: BUGS.md entries (D2)
 
@@ -225,25 +217,42 @@ npm run test:regression --workspace=@karmyq/tests -- sprint-151-adr-nav > /tmp/a
       extend it if found, else add a new entry with the next free number. Each states the record's claim, the code's behavior with
       `file:line` re-verified at `origin/master`, the impact, "open, logged by Sprint 152, not scheduled", and a
       proposed severity marked "proposed, maintainer to confirm".
-- [ ] `npm run kg -- check`: the new bugs appear as Bug nodes with a known severity and area (no new
+- [ ] `npm run kg -- check`: each of the four findings has a Bug node, new or extended, with a known severity and
+      area; record in the ledger which BUG id each finding maps to (Codex R4-4) (no new
       `BUG_SEVERITY_UNKNOWN` / `BUG_AREA_UNKNOWN` from these entries).
 
-## Task A6: IDEAS.md entry and documentation check (PR A, task N-3)
+## Task A6: Landing pages, page-hash fixture and IDEAS (PR A, task N-3; Codex R4-3)
 
-**Files:** Modify: `docs/IDEAS.md`
+**Files:** Modify: generated landing JSON for the changed ADRs, `tests/fixtures/sprint-151/adr-json-baseline.json`,
+`tests/regression/sprint-151-adr-nav.test.ts` (title only), `docs/IDEAS.md`
 
+- [ ] Regenerate landing docs once for every ADR that A3 and A4 changed (critical note 5); commit only their JSON plus
+      `concepts.json` / `nav.json` if they change.
+- [ ] Page-hash fixture (spec A3a, Codex R1-1): generate the pages into a scratch `KARMYQ_DOCS_OUT_DIR` exactly as
+      `sprint-151-adr-nav.test.ts:256-262` does; for each `adr-*.json` this PR changes, replace its hash in
+      `tests/fixtures/sprint-151/adr-json-baseline.json` with the new page's SHA-256 and add its name to a new sorted
+      `amendedBySprint152` array; add one sentence to `description`; change the test title "as ee0840f4 did" to "as the
+      committed baseline records".
+- [ ] A3a guard (Codex R2-1): the fixture keys whose hash changed equal the changed
+      `apps/landing/src/data/docs/concepts/adr-*.json` names **that have a baseline entry** (ADR-001 to ADR-108); the
+      fixture still has 106 entries; ADR-109's committed page JSON is byte-identical to the scratch-generated page
+      (`cmp`); the test's assertions are byte-identical to `origin/master` apart from the title.
 - [ ] Add `## [2026-12-11] architecture — Sprint 152 scope and the ADR audit's open items` (spec A6 list), and a dated
       note under the Sprint C section saying which of its items moved where.
-- [ ] The ADR work of task N-3 is A3 and A4. Re-run `cd apps/landing && npm run generate-docs` once more and confirm
-      that, after restoring environment-only churn (critical note 5), `git status --short` shows no landing JSON the
-      branch has not already committed. No user guide changes: PR A changes no behavior (record this in the ledger).
+- [ ] No user guide changes: PR A changes no behavior (record this in the ledger).
+
+```bash
+npm run test:regression --workspace=@karmyq/tests -- sprint-151-adr-nav > /tmp/adr-nav-a6.log 2>&1; echo "exit $?"
+```
 
 ## Task A7: Integration check and version (PR A, task N-2)
 
 - [ ] CONTEXT.md and `registry.json` do not apply: `git diff --name-only origin/master...HEAD | grep -E
       '(^services/.*/CONTEXT\.md|registry\.json)$'` prints nothing (record in the ledger).
-- [ ] Integration test: `npm run kg -- check` on the branch (no new `ADR_STATUS_INDEX_MISMATCH`; the four new Bug
-      nodes present) and the ADR regression suites (`sprint-151-adr-nav`, `sprint-149-adr-plain-display`,
+- [ ] TDD integration test: not applicable. PR A changes no code, so there is no behavior to write a failing test
+      against; A6's fixture change is test data only. Record this in the ledger (Codex R4-3).
+- [ ] Whole-branch check: `npm run kg -- check` (no new `ADR_STATUS_INDEX_MISMATCH`; a Bug node for each of the four
+      findings, new or extended, as mapped in A5; Codex R4-4) and the ADR regression suites (`sprint-151-adr-nav`, `sprint-149-adr-plain-display`,
       `sprint-122-adr-060-code-scanning-gate`), logs saved (critical note 15).
 - [ ] Re-derive the version from `origin/master` (patch bump for documentation): `package.json` line 3 and
       `package-lock.json` lines 3 and 9 only. Commit. It comes before the gates so they review it (Codex R2-8).
@@ -298,8 +307,10 @@ npm run test:regression --workspace=@karmyq/tests -- sprint-151-adr-nav > /tmp/a
 
 - [ ] Failing tests first: the ontology validator accepts `realized-in` ADR → Path and rejects it from any other type;
       `errors.js` `TYPES` contains `schema.REALIZES` and `schema.DEMONSTRATES` (Codex R3-5). Codes are not listed:
-      `CODE_PATTERN` (`errors.js:9`) accepts any well-formed code, so each new warning code is tested in the task that
-      produces it (B4, B6, B7, B8), by its exact D7 line.
+      `CODE_PATTERN` (`errors.js:9`) accepts any well-formed code. Each new warning code is tested in the task that
+      produces it (B4, B6, B7, B8) by its exact warning line, `WARNING <CODE> <message> (<path>:<line>)`
+      (`tests/knowledge-graph/cli.js:67-70`); D7 lines (`errors.js:96-98`) are asserted only for input errors such as
+      `KG_REALIZES_INVALID` (Codex R4-2).
 - [ ] Add the edge to `docs/ontology.yaml` and to the built-in edge table in `build.js` (beside `describes`,
       `build.js:43`).
 - [ ] Input discovery only (spec B1a, Codex R1-2, R2-6). Failing tests first in `sprint-152-inputs.test.ts`:
@@ -338,6 +349,10 @@ Test: `sprint-152-realizes.test.ts`, `sprint-152-symbols.test.ts`, `sprint-152-i
 - [ ] Failing tests first (fixture repos): `realized-in` and `governs` edges with link-file line evidence; Path nodes
       shared with gotcha scopes (no `GRAPH_ID_CONFLICT`); `ADR_REALIZES_PATH_UNKNOWN`; `REALIZES_TARGET_UNKNOWN`;
       `KG_REALIZES_ORPHAN`; coverage line `realizes: N ADRs`.
+- [ ] Integration test, failing first (Codex R4-3): create `tests/regression/sprint-152-integration.test.ts`. In a
+      scratch repo (`kg-cli.ts`) with an ADR, its staged link file naming a path and a symbol, a service it governs and
+      a product file importing the symbol: `kg build` gives the `realized-in` and `governs` edges; deleting the import
+      gives `ADR_SYMBOL_UNREFERENCED` in warning format. B5 and B8 each add their case to this file, failing first.
 - [ ] Routing (moved from B2, Codex R2-6; AC3b): in a scratch repo (`kg-cli.ts`), a staged link file reaches the link
       reader through `collectInputs` (`build.js:470-475`); a malformed staged one fails `kg build` with the D7 line; a
       staged product file and the resolution config reach the symbol scanner and never become nodes. All reads go
@@ -379,7 +394,8 @@ Test: `sprint-152-realizes.test.ts`, `sprint-152-symbols.test.ts`, `sprint-152-i
 - [ ] Failing tests first: a path inside a `realized-in` scope resolves to the ADR with via `realizes` and the link
       file's evidence (AC4); the ADR's `governs` targets are listed with per-hop direction and evidence; `service:<x>`
       lists governing ADRs (AC5); the link file itself resolves to its ADR; no chaining beyond one row; a Path or
-      DemoStory is never a start.
+      DemoStory is never a start. Add the integration case to `sprint-152-integration.test.ts`, failing first:
+      `kg impact` on the scratch repo's declared path lists the ADR and its governed service.
 - [ ] Implement: resolution beside gotcha scopes (`impact.js:229-241`); walk rows and `EDGE_STARTS` per the B1
       contract; replace the first `KNOWN_LIMITS` line with the precise remaining limit ("ADRs without a link file are
       not shown as governing anything").
@@ -427,7 +443,9 @@ Create: `tests/knowledge-graph/demos.js`; Test: `sprint-152-demonstrates.test.ts
       directory; and a file beside an exact-file entry) prints none (AC6); a deletion is reported as deleted; a link
       file with `review_by` before `--as-of` is listed as overdue and one due on `--as-of` is not (AC7); paths are
       escaped like the describes report (Sprint 151 Task 14 fix); run through the `feedback:check` CLI entry point with
-      link files staged, `buildGraph` is never called and no `graph.json` is written (AC7a).
+      link files staged, `buildGraph` is never called and no `graph.json` is written (AC7a). Add the integration case
+      to `sprint-152-integration.test.ts`, failing first: in the same scratch repo, `feedback:check` with a staged
+      change to the declared path prints the ADR line and exits 0.
 - [ ] Implement next to `detectStaleDescribedPages` (`scripts/feedback-loop.js:129`).
 
 ## Task B9: Seed link files
@@ -479,7 +497,9 @@ npm run kg -- demos > /tmp/kg-demos.log 2>&1; echo "exit $?"
 
 - [ ] CONTEXT.md and `registry.json` do not apply: no service, route or registry change. `git diff --name-only
       origin/master...HEAD | grep -E '(^services/.*/CONTEXT\.md|registry\.json)$'` prints nothing (record it).
-- [ ] Integration test on the live branch with the seeded link files staged: `npm run kg -- build` twice (AC12),
+- [ ] TDD integration test: run `sprint-152-integration.test.ts` whole (written failing in B4, extended in B5 and B8;
+      Codex R4-3), log saved.
+- [ ] Live-branch check with the seeded link files staged: `npm run kg -- build` twice (AC12),
       `kg check` (AC2's warning present, no input errors), `kg impact` on a seeded declared path (AC4) and on a governed
       service (AC5), `kg demos` (AC10), and `npm run feedback:check` with a staged change to a declared path (AC6).
       Logs saved (critical note 15); results in the ledger.
