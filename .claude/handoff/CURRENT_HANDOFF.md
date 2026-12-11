@@ -501,3 +501,19 @@ old head); the rerun confirmed `HEAD` was `073d428c`.
   node from a service", the page-source case, the known-limit line); each now asserts the governs route by signature.
 - Step 5e sweep for the old rule "no `governs` producer": `.claude/agents/process-reviewer.md:29` and `claude.md:27`
   (B10), `docs/guides/testing-guide.md:120` and ADR-109 decision 9 (B11, amendment). Everything else is archive.
+
+### B6 ADR status lead in `kg check`
+
+- `tests/knowledge-graph/status-merge.js`: `sprintNumbers` (the `**Sprint**:` header line only), `readFirstParentLog`
+  (shallow clone or any Git failure is a coverage gap; Git stderr captured), `statusLeads` (Proposed or Accepted ADRs;
+  `adr-id` rule, else `sprint-pr` rule; more than 14 days before `--as-of`; one lead per ADR listing every matching
+  short SHA). Joined `TOOL_MODULES`.
+- `cli.js`: `check` only prints `ADR status leads as of D: N lead(s)` or `...: coverage gap, <reason>`, then the leads
+  as warnings; leads join the grouped annotations. `build` never computes them, so graph.json is unchanged (pinned).
+- `sprint-152-status-merge.test.ts`: 27 tests over fixture repos (merge and squash subjects, 13/14/15 days, closed
+  statuses, sprint-pr wording, research sprint, BUG/ADR/other-sprint subjects, no Sprint line, two SHAs, second-parent
+  commit, shallow clone, no-commit repo, graph.json independence, no verdict words). Mutating `--first-parent` or the
+  grace comparison fails 2 tests.
+- Live: 3 leads as of 2026-12-11 (ADR-006, ADR-016, ADR-017, all `adr-id`), because PR A reconciled most statuses. CI
+  checks out shallow, so CI prints the coverage gap by design (spec B5); ci.yml unchanged.
+- kg suites (150, 151, 152): 567 passed.

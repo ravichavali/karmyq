@@ -8,6 +8,7 @@ const { adrReport, renderAdrReport } = require('./adrs');
 const { formatOperationalError, fsType, kgError, oneLine } = require('./errors');
 const { TargetError, impactOf, parseTargets, renderImpact, splitStdin } = require('./impact');
 const { GRAPH_PATH, trackedSources, writeGraph } = require('./io');
+const { readFirstParentLog, statusLeads } = require('./status-merge');
 
 function escapeData(value) {
   return String(value).replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A').replace(/::/g, '%3A%3A');
@@ -70,8 +71,26 @@ function printWarning(item, stdout) {
   stdout.write(`WARNING ${item.code} ${singleLine(item.message)}${location}\n`);
 }
 
+// Sprint 152 B6: ADR status leads for `kg check` only, read from HEAD's first-parent history. Returns `{ gap, leads }`.
+// The ADR texts are read from the working tree for the open ADRs alone; an unreadable one simply has no sprint numbers.
+function adrStatusLeads(graph, rootDir, asOf, readHistory = readFirstParentLog) {
+  const history = readHistory(rootDir);
+  if (history.gap) return { gap: history.gap, leads: [] };
+  const texts = new Map();
+  for (const node of graph.nodes) {
+    if (node.type !== 'ADR' || !['proposed', 'accepted'].includes(node.attributes.status)) continue;
+    try {
+      texts.set(node.attributes.path, fs.readFileSync(path.join(rootDir, ...node.attributes.path.split('/')), 'utf8'));
+    } catch {
+      texts.set(node.attributes.path, '');
+    }
+  }
+  return statusLeads(graph, texts, history, asOf.date);
+}
+
 // `asOf` is `{ date, text }` from parseAsOf; without it (unit tests of the log format) no review section prints.
-function printGraph(graph, stdout, githubActions, asOf = null) {
+// `status` is adrStatusLeads' result, for `kg check`; without it no status-lead section prints.
+function printGraph(graph, stdout, githubActions, asOf = null, status = null) {
   stdout.write(`Knowledge graph: ${graph.nodes.length} nodes, ${graph.edges.length} edges, ${graph.diagnostics.length} warnings\n`);
   for (const item of graph.coverage) {
     stdout.write(`${item.family}: ${item.records} records, ${item.files.length} files, ${item.complete ? 'complete' : 'incomplete'}\n`);
@@ -84,8 +103,14 @@ function printGraph(graph, stdout, githubActions, asOf = null) {
     stdout.write(`Describes reviews as of ${asOf.text}: ${overdue.length} overdue\n`);
     for (const item of overdue) printWarning(item, stdout);
   }
+  const leads = status && asOf ? status.leads : [];
+  if (status && asOf) {
+    if (status.gap) stdout.write(`ADR status leads as of ${asOf.text}: coverage gap, ${status.gap}\n`);
+    else stdout.write(`ADR status leads as of ${asOf.text}: ${leads.length} lead${leads.length === 1 ? '' : 's'}\n`);
+    for (const item of leads) printWarning(item, stdout);
+  }
   if (githubActions) {
-    for (const line of groupedAnnotations([...graph.diagnostics, ...overdue])) stdout.write(`${line}\n`);
+    for (const line of groupedAnnotations([...graph.diagnostics, ...overdue, ...leads])) stdout.write(`${line}\n`);
   }
 }
 
@@ -221,7 +246,8 @@ function main(argv, {
     const inputs = collect(rootDir);
     const graph = buildGraph(inputs);
     if (argv[0] === 'build') writeGraph(rootDir, graph);
-    printGraph(graph, stdout, env.GITHUB_ACTIONS === 'true', parsed.asOf);
+    const status = argv[0] === 'check' ? adrStatusLeads(graph, rootDir, parsed.asOf) : null;
+    printGraph(graph, stdout, env.GITHUB_ACTIONS === 'true', parsed.asOf, status);
     printSymbolScan(inputs.symbolScan, stdout, parsed.verbose);
     if (argv[0] === 'build') stdout.write(`Wrote ${GRAPH_PATH}\n`);
     return 0;
@@ -232,6 +258,6 @@ function main(argv, {
 }
 
 module.exports = {
-  ANNOTATION_CAP, USAGE, escapeData, escapeProperty, formatAnnotation, groupedAnnotations, main, overdueReviews, parseGraphArgs,
+  ANNOTATION_CAP, USAGE, adrStatusLeads, escapeData, escapeProperty, formatAnnotation, groupedAnnotations, main, overdueReviews, parseGraphArgs,
   printGraph,
 };
