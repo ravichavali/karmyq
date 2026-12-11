@@ -1,9 +1,10 @@
-# Sprint 152 — Knowledge graph C (re-scoped): planning, before Codex's planning review
+# Sprint 152 — Knowledge graph C (re-scoped): planning, Codex round 1 addressed
 
 **Date**: 2026-12-11
-**Outcome so far**: scope decisions D1–D4 approved by the maintainer; spec, plan and this handoff written (revision 1).
-**Current state**: waiting on Codex's planning review of this branch. Execution starts only after the maintainer
-approves the plan.
+**Outcome so far**: scope decisions D1–D4 approved by the maintainer; spec, plan and this handoff at revision 2, with
+all nine Codex round-1 findings accepted and fixed.
+**Current state**: waiting on Codex's planning review round 2, and on the maintainer's answer to O1 (public or private
+record for the audit and the ADR-003 / ADR-019 findings). Execution starts only after the maintainer approves the plan.
 
 > The handoff carries **state between sessions**. It is branch-local, so it can reserve nothing; see
 > `.claude/handoff/README.md` → *Parallel development rules* for how contended resources are allocated.
@@ -29,8 +30,8 @@ concepts it covers so the graph warns when they drift apart.
 - [Design spec](../../docs/superpowers/specs/2026-12-11-sprint-152-knowledge-graph-c-design.md)
 - [Implementation plan](../../docs/superpowers/plans/2026-12-11-sprint-152-knowledge-graph-c.md)
 - Previous sprint record: [Sprint 151 handoff, archived as shipped](archive/2026-12-10-sprint-151-knowledge-graph-b-SHIPPED-v11.125.0.md)
-- Evidence source: the ADR accuracy audit of 2026-12-11 (checked against `ee0840f4`), committed by PR A Task A2 as
-  `docs/superpowers/research/2026-12-11-adr-accuracy-audit.md` unless the maintainer declines proposal P5.
+- Evidence source: the ADR accuracy audit of 2026-12-11 (checked against `ee0840f4`). It stays in the maintainer's
+  project files, not this repository, unless the maintainer chooses otherwise under O1 (Task A2 is held).
 - Arc: A (Sprint 150) → B (Sprint 151) → **C, re-scoped (this sprint)**, then site review + tokens → karmyq.org
   redesign → community skins → belonging-graph redesign (`docs/IDEAS.md:1776`); an ADR-003 security sprint is to be
   placed by the maintainer (D2).
@@ -49,8 +50,9 @@ concepts it covers so the graph warns when they drift apart.
    subagent review, commit and update this handoff's task status (task, state, SHA, evidence) and
    say what you are waiting on. A mid-sprint pickup reads this handoff, never `git log`.
 
-**Next action**: none for Claude until Codex's planning review arrives. Then verify each finding at `a39ae1f`, fix,
-record it in the spec's *Planning review*, push. Execution (Task A1) waits for the maintainer's approval of the plan.
+**Next action**: none for Claude until Codex's round-2 review arrives. Then verify each finding at `a39ae1f`, fix,
+record it in the spec's *Planning review*, push. Execution (Task A1) waits for the maintainer's approval of the plan;
+Task A2 and the ADR-003 / ADR-019 part of A5 also wait for O1.
 
 ## Blockers and decisions
 
@@ -60,14 +62,19 @@ record it in the spec's *Planning review*, push. Execution (Task A1) waits for t
   session; Task A1 records it.
 - **Maintainer decisions, 2026-12-11 (Claude Duet planning thread):**
   - D1 sprint shape: Knowledge graph C re-scoped around the ADR audit (ADR and demo links to code, status fixes first).
-  - D2 possible code bugs: log ADR-003, ADR-019, ADR-011/044 and ADR-058 in BUGS.md; fix none; ADR-003 RLS gets its
-    own security sprint.
+  - D2 possible code bugs: record the ADR-003, ADR-019, ADR-011/044 and ADR-058 findings; fix none; ADR-003 RLS gets
+    its own security sprint.
   - D3 two PRs: PR A documentation only; PR B the graph work after PR A merges.
   - D4 new ADR-110.
   - Roles: Claude plans and implements; Codex reviews.
-- **Proposals (not maintainer-approved):** P1 symbol rules; P2 status-vs-merge evidence and 14-day grace; P3 one
-  caution sentence instead of rewrites for stale Implemented ADRs; P4 one demo link file; P5 committing the audit
-  report (it names the ADR-019 privacy behavior publicly). ADR-110 placed first in Infrastructure, above ADR-109.
+- **Open, O1 (asked 2026-12-11):** keep the audit out of this public repository and record ADR-003 and ADR-019
+  privately (for example a security advisory draft the maintainer files) instead of in BUGS.md? Until answered: the
+  audit is not committed, BUGS.md gets only the two karma-decay entries, and ADR-003's rewrite stays at what BUG-055 and
+  the RLS gotcha already make public. The first planning commit (`3c69efe`) named the ADR-019 behavior in one D2 line;
+  revision 2 rewords it, but the earlier commit stays in the branch history.
+- **Proposals (not maintainer-approved):** P1 symbol rules (resolved value imports); P2 status lead evidence and
+  14-day grace; P3 one caution sentence, linking IDEAS.md, instead of rewrites for stale Implemented ADRs; P4 one demo
+  link file. P5 withdrawn in favour of O1. ADR-110 placed first in Infrastructure, above ADR-109.
 - **Left for the maintainer, not in this sprint:** ADR-033 (finish or retire the offer workflow); the audit's
   substantive amendments; every section-2 code fix; dead-code deletion; shared metric definitions.
 - **Not authorized:** code, dependency or lockfile changes in PR A; dependency changes in PR B (version lines aside);
@@ -78,8 +85,9 @@ record it in the spec's *Planning review*, push. Execution (Task A1) waits for t
 
 1. Claude implements; Codex reviews. Each PR stops at a clean, tested branch and an open PR. No merge or deploy
    without the maintainer's explicit word. PR B starts only after PR A has merged and master CI/CD has passed.
-2. PR A changes documentation and generated landing JSON only. No code, test, migration, dependency, RLS, role or demo
-   data change. ADR-003's fix is to its words, not to the database.
+2. PR A changes documentation and generated landing JSON only, plus the test-data update in A3a (hashes, one
+   description sentence, one array, one test title). No code, test logic, migration, dependency, RLS, role or demo data
+   change. ADR-003's fix is to its words, not to the database.
 3. Every A3 status change cites evidence (commit, PR, version or replacing ADR) that the implementer re-reads at
    `origin/master`; an audit line is a lead, not proof. If the evidence does not hold, leave that ADR unchanged and
    record why in the ledger.
@@ -93,7 +101,7 @@ record it in the spec's *Planning review*, push. Execution (Task A1) waits for t
    six-month schedule; the graph never derives `governs`, `realized-in` or `demonstrates` from names or prose.
 8. Every new check is advisory: a warning in `kg check`, a line in `feedback:check`, never a failure. Only malformed
    link files are input errors (exit 1), as malformed `describes` sidecars are.
-9. `graph.json` never depends on the date or on Git history. Overdue reviews and `ADR_STATUS_BEHIND_MERGE` are computed
+9. `graph.json` never depends on the date or on Git history. Overdue reviews and `ADR_STATUS_SHIP_LEAD` are computed
    by `kg check` against a printed `--as-of`, outside the graph.
 10. Error output follows ADR-109 D7: `<CODE> <path>:<line> (<type>)`, types from the allow-list in
     `tests/knowledge-graph/errors.js`, never message text, key names or source excerpts.
@@ -108,6 +116,10 @@ record it in the spec's *Planning review*, push. Execution (Task A1) waits for t
 16. Root graph tests start in `tests/regression/` per `tests/claude.md`; there is no service or app code change.
 17. In a cloud session, `npm ci` needs the maintainer's yes first, and `npm test` needs a local `redis-server`
     (Sprint 151 ledger).
+18. Task order follows `.claude/skills/sprint-planning/SKILL.md:193-199`: SDLC gates, then the version bump, then final
+    verification as the last task. `pre-commit-check` runs only in final verification (Codex R1-5).
+19. Nothing from O1's open part is committed until the maintainer answers: not the audit report, not BUGS.md entries for
+    ADR-003 or ADR-019.
 
 ## Task and review state
 
@@ -117,9 +129,11 @@ record it in the spec's *Planning review*, push. Execution (Task A1) waits for t
 | Sprint 151 closeout archive | Done | This branch's first commit |
 | Spec + plan + handoff, revision 1 | Done | This branch's first commit |
 | Step 5b self-audit | Done by hand (no schema, migration, dependency or security-gate task, so no subagent pass): see *Self-audit* below | — |
-| Codex planning review round 1 | Next | — |
+| Codex planning review round 1 | Done: FAIL, 9 findings, all accepted and fixed in revision 2 | Spec *Planning review*, round 1 table |
+| O1 public vs private record | Waiting on the maintainer | Asked 2026-12-11 |
+| Codex planning review round 2 | Next | — |
 | Maintainer approval to execute | Waiting | — |
-| PR A Tasks A1–A8 | Not started | — |
+| PR A Tasks A1–A9 (A2 held for O1) | Not started | — |
 | PR B Tasks B1–B15 | Not started; after PR A merges | — |
 
 ### Self-audit (Step 5b), revision 1
@@ -132,11 +146,17 @@ record it in the spec's *Planning review*, push. Execution (Task A1) waits for t
 - Config: no new test tier outside `tests/regression/` and the existing landing and `@karmyq/tests` suites, which CI
   runs. No lifecycle script relied on (`ignore-scripts=true`).
 - Ordering: PR B depends on PR A's statuses (superseded ADRs for `DEMONSTRATES_TARGET_SUPERSEDED`; clean baseline for
-  `ADR_STATUS_BEHIND_MERGE`), so PR B is cut after PR A merges. B2 (ontology) precedes B4; B3 readers precede B4 and B8;
-  B9 seeding follows every check it exercises.
+  `ADR_STATUS_SHIP_LEAD`), so PR B is cut after PR A merges. B2 (ontology, input discovery, `TOOL_MODULES`) precedes
+  every fixture test; B3 readers precede B4 and B8; B9 seeding follows every check it exercises. Gates, version, then
+  final verification close each PR (revision 2).
 - Fail-closed: each new warning has a red case and a paired positive in its task (AC2, AC3, AC8, AC9).
 - Claim scope: "every ADR" in B9 is enumerated from `ls docs/adr` at the branch head, and each ADR without a link file
-  is listed with a reason. Policy choices are marked P1–P5, pending.
+  is listed with a reason. Policy choices are marked P1–P4, pending; O1 is open with the maintainer.
+- Revision 2 re-opened at `a39ae1f`: `tests/knowledge-graph/io.js:31-46` and `:69` (`readSource`), `build.js:470-475`,
+  `tests/regression/helpers/kg-cli.ts:13-33` and `:77-82`, `tests/regression/sprint-151-adr-nav.test.ts:220`,
+  `:256-262` and `:265-272`, `docs/adr/ADR-003-multi-tenant-rls.md:57`, `:160`, `:179`, `claude.md:147`,
+  `.github/workflows/ci.yml:24`, `.claude/skills/sprint-planning/SKILL.md:193-199`, `tests/package.json:37`
+  (`test:regression`).
 
 ## Carry-forward
 

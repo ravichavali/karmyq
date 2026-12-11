@@ -1,9 +1,12 @@
 # Sprint 152: Knowledge graph C — ADR and demo links to code — Design Spec
 
 **Date**: 2026-12-11
-**Status**: Scope decisions D1–D4 approved by the maintainer on 2026-12-11 (listed under *Decisions*). Proposals P1–P5
+**Status**: Scope decisions D1–D4 approved by the maintainer on 2026-12-11 (listed under *Decisions*). Proposals P1–P4
 are design choices made in planning, not maintainer decisions; Codex's planning review and the maintainer's plan
-approval settle them. Revision 1, before Codex's planning review.
+approval settle them. Revision 2, after Codex's planning review round 1 (dispositions under *Planning review*).
+**Open**: whether the audit report and the two privacy- and security-relevant findings (ADR-003, ADR-019) are
+recorded in this public repository or privately. Asked of the maintainer on 2026-12-11; see *Open question O1*. Until
+answered, nothing in this plan commits the audit report or BUGS.md entries for those two.
 **Version**: PR A v11.125.0 → v11.125.1; PR B → v11.126.0 (re-derive both from `origin/master` at PR time)
 **Sprint Branches**: PR A `feature/sprint-152-knowledge-graph-c` (this branch, cut from `origin/master` `a39ae1f`, #351);
 PR B `feature/sprint-152-knowledge-graph-c-links`, cut from `origin/master` only after PR A merges
@@ -14,8 +17,7 @@ decision, 2026-12-11.
 
 ## Overview
 
-The ADR accuracy audit of 2026-12-11 (committed with this sprint as
-`docs/superpowers/research/2026-12-11-adr-accuracy-audit.md`) checked all 106 ADRs against the code at `ee0840f4`.
+The ADR accuracy audit of 2026-12-11 (kept outside the repository for now; see O1) checked all 106 ADRs against the code at `ee0840f4`.
 61 have at least one claim that no longer matches the code, 10 more are doubtful, and 34 have a wrong Status line.
 ADR-001 is the clearest case: its parser has had no caller since the Sprint 35 request wizard (`1841fd76`, 2026-03-22),
 and nothing noticed for nine months. None of the existing checks could have: the plain-language rewrite read other
@@ -24,8 +26,8 @@ for the edges that would link an ADR to the code it governs.
 
 This sprint closes that gap in two pull requests. **PR A** (documentation only) puts the record straight where no
 judgment is needed: the Sprint 151 closeout, the 34 Status lines plus ADR-108 and ADR-109 (now deployed), the ADR-003
-text and the two module notes that wrongly say row-level security isolates tenants, and BUGS.md entries for the four
-findings that may be code bugs. **PR B** gives each ADR an explicit, reviewed link file naming the files, functions and
+text and the two module notes that wrongly say row-level security isolates tenants, and records for the four
+findings that may be code bugs (where each is recorded is O1). **PR B** gives each ADR an explicit, reviewed link file naming the files, functions and
 services it covers, and gives curated demo stories explicit links to the concepts and ADRs they show. From those links
 the graph can warn when a change touches code an ADR describes, when a function an ADR names disappears or loses
 its callers, when an ADR still says Accepted well after its work merged, and which concepts no demo story shows.
@@ -61,7 +63,7 @@ that order by the maintainer.
 | # | Decision | Answer |
 |---|---|---|
 | D1 | Sprint shape | **Knowledge graph C re-scoped around the ADR audit**: ADR and demo links to code, status fixes first. Not the original Sprint C list, and not an ADR-fixes-only sprint |
-| D2 | Possible code bugs (audit section 2) | **Log, don't fix.** BUGS.md entries for ADR-003 (row-level security not isolating), ADR-019 (inviter shown to every member), ADR-011/044 (per-community decay setting ignored) and ADR-058 (merge resets decay). No code fix this sprint. ADR-003 gets its own security sprint later |
+| D2 | Possible code bugs (audit section 2) | **Log, don't fix.** Record the four findings for ADR-003 (row-level security), ADR-019 (a possible privacy finding), ADR-011/044 (per-community decay setting ignored) and ADR-058 (merge resets decay). No code fix this sprint. ADR-003 gets its own security sprint later. Where the ADR-003 and ADR-019 records live is open (O1) |
 | D3 | PR shape | **Two PRs.** PR A documentation only; PR B the graph work, cut from master after PR A merges |
 | D4 | ADR | **New ADR-110** for the ADR link files, demo links and status check, rather than amending ADR-109. Maintainer-allocated; recheck for a collision before creating it |
 
@@ -78,9 +80,10 @@ code, file, line and an allow-listed type, never message text or source excerpts
 - **A1 Sprint 151 closeout.** Archive the Sprint 151 handoff as
   `.claude/handoff/archive/2026-12-10-sprint-151-knowledge-graph-b-SHIPPED-v11.125.0.md` with a closeout header
   (merge `a39ae1f`, CI/CD 48801928499, deploy). *Done in the planning commit.* Task A1 adds the live-site read.
-- **A2 Audit record.** Commit the audit report as `docs/superpowers/research/2026-12-11-adr-accuracy-audit.md`,
-  unchanged except a header line naming the commit it was checked against. It is the evidence source for A3 and for
-  PR B's link files.
+- **A2 Audit record — OPEN (O1).** Default until the maintainer answers: the audit report is **not** committed. It
+  stays in the maintainer's project files and is the implementer's lead list for A3 and PR B's link files; every lead
+  is re-checked at `origin/master` anyway (critical note 3). If the maintainer chooses to commit it, it goes to
+  `docs/superpowers/research/2026-12-11-adr-accuracy-audit.md` with a header naming the commit it was checked against.
 - **A3 Status reconciliation.** For each ADR in the audit's section 4 list, plus ADR-108 and ADR-109:
   - change the `**Status**:` line, and the matching row in `docs/adr/README.md`, to the value in the list
     (Implemented, Superseded by …, or Deprecated), keeping an existing phase qualifier where the audit gives one
@@ -89,22 +92,43 @@ code, file, line and an allow-listed type, never message text or source excerpts
     the commit, PR or version that shipped it (Superseded: the replacing ADR or commit);
   - update only the plain-words sentences that state the status (ADR-107 template rule: "Do not say a change is in place
     unless the Status says Implemented"). See P3 for ADRs whose other claims the audit found stale;
-  - regenerate the ADR's landing page JSON and `concepts.json` / `nav.json` from source.
+  - regenerate the ADR's landing page JSON and `concepts.json` / `nav.json` from source;
+  - update the Sprint 151 page-hash fixture (Codex R1-1, below).
+- **A3a Page-hash fixture** (Codex R1-1). `tests/regression/sprint-151-adr-nav.test.ts:265-272` asserts every ADR page
+  JSON equals its hash in `tests/fixtures/sprint-151/adr-json-baseline.json` except ADR-108, so any ADR text change in
+  A3/A4 fails it. PR A updates the fixture's data, not the test's logic: for exactly the ADRs PR A changes, the hash is
+  replaced with the hash of the newly generated page (generated with the same `KARMYQ_DOCS_OUT_DIR` scratch run the test
+  uses), the `description` gains one sentence naming the Sprint 152 amendments and the commit they were generated at,
+  and a new `amendedBySprint152` array lists those file names. The test's assertions, its 106-file count and its
+  ADR-108 exception stay as they are; its title changes from "as ee0840f4 did" to "as the committed baseline records"
+  because the baseline is no longer only ee0840f4's. Guard: the set of fixture entries whose hash changed equals the set
+  of `apps/landing/src/data/docs/concepts/adr-*.json` files PR A changes, checked in Task A3 before commit. This is the
+  only test file PR A touches. The menu test at `:220` is unaffected: A3 and A4 change no `Nav group` or `Nav order`
+  line.
   ADR-033 is **not** changed: finishing or retiring the offer workflow is a separate maintainer decision (audit
   section 4, "your call"), recorded in IDEAS.md.
-- **A4 ADR-003 honesty fix.** ADR-003, `claude.md:164-165` and `infrastructure/claude.md:76-77` say a query that skips
-  `setDbContext` sees nothing. Services connect as the table owner, there is no `FORCE ROW LEVEL SECURITY`, and
+- **A4 ADR-003 honesty fix** (the public wording depends on O1; the default below states only what BUG-055 and the
+  existing gotcha already make public). ADR-003, `claude.md:164-165` and `infrastructure/claude.md:76-77` say a query
+  that skips `setDbContext` sees nothing. Services connect as the table owner, there is no `FORCE ROW LEVEL SECURITY`, and
   `dbContextMiddleware` sets transaction-local settings outside a transaction
   (`packages/shared/middleware/dbContext.ts:32-37`), so such a query sees **every** community's rows. Rewrite those
   passages to say tenant isolation is enforced by application `WHERE` clauses today, that the policies exist but are not
   an isolation layer, and point to the new BUGS.md entry and the existing gotcha
-  `docs/gotchas/database-roles-bypass-rls-so-rls-is-not-an-isolation-proof.json`. ADR-003's Status stays Accepted with
-  an `**Amended**:` line. No code, migration, role or RLS change.
-- **A5 BUGS.md entries** (D2), next free numbers at execution time (BUG-116 to BUG-119 on `a39ae1f`; recheck). Each
-  entry: the record's claim, the code's behavior with `file:line`, why it may matter, "status: open, logged by Sprint
+  `docs/gotchas/database-roles-bypass-rls-so-rls-is-not-an-isolation-proof.json`. In ADR-003 itself the fix also covers
+  (Codex R1-4): the rejected-alternative reason at `docs/adr/ADR-003-multi-tenant-rls.md:160` ("RLS provides security
+  guarantee"), which is rewritten to say the policies were meant as the guarantee but do not provide one today; and the
+  builder examples at `:57` (`extractFromToken(req.user.communityMemberships)`) and `:179` (a JWT with
+  `communityMemberships`), which get an inline note that the field is `communities` today (`claude.md:147`) and that the
+  snippets show the original design, not current code. A builder copying the examples must not be led to a field that
+  does not exist or to a guarantee that does not hold. ADR-003's Status stays Accepted with an `**Amended**:` line. No
+  code, migration, role or RLS change.
+- **A5 BUGS.md entries** (D2). **ADR-011/044 and ADR-058** (the two karma-decay findings) go in BUGS.md as planned.
+  **ADR-003 and ADR-019 are OPEN (O1)**: by default they are not written to BUGS.md; if the maintainer chooses private
+  recording, the implementer drafts the text for a private record (for example a GitHub security advisory draft) and
+  the maintainer files it, since filing is theirs. Numbers: next free at execution time (BUG-116 onward on `a39ae1f`;
+  recheck). Each entry: the record's claim, the code's behavior with `file:line`, why it may matter, "status: open, logged by Sprint
   152, not scheduled", and severity proposed by Claude for the maintainer to confirm. Before writing each, search
-  BUGS.md for an existing entry on the same behavior and extend it instead of duplicating (BUG-055 already notes the
-  owner-role bypass in passing, `docs/BUGS.md:1505`).
+  BUGS.md for an existing entry on the same behavior and extend it instead of duplicating.
 - **A6 IDEAS.md entry** (2026-12-11): the Sprint 152 decisions; ADR-033 left for the maintainer; the audit's
   substantive amendments (its "PR 2" list) and the other section-2 rows (009, 033, 035, 038, 039, 045, 054, 055, 056)
   as open items; the dead code the audit surfaced (`requestParser.ts`, `ExtractedDataChips.tsx`, `LeftSidebar.tsx`,
@@ -115,10 +139,20 @@ code, file, line and an allow-listed type, never message text or source excerpts
 - **B1 ADR link files** (`docs/adr/ADR-NNN-<slug>.realizes.json`): per ADR, the tracked files or directory prefixes the
   decision lives in, the functions it names, and the services or concepts it governs. Read by a dependency-free reader
   shared with `feedback:check`. Contract below.
+- **B1a Input discovery** (Codex R1-2, R1-3). Today `tests/knowledge-graph/io.js:31-46` `listSources` excludes link
+  files and product source files, and `build.js:470-475` `collectInputs` reads only that list, so a link file or a
+  symbol's file would never reach the graph. `listSources` gains three tracked-file classes, each read with the existing
+  safe reader (`readSource`, `io.js:69`: path checks, tracked files only): `docs/adr/*.realizes.json`, `docs/demo/curated-stories.demonstrates.json`,
+  and product source files for the symbol scanner (`.ts`/`.tsx`/`.js`/`.jsx` under `apps/*/src/`, `services/*/src/`
+  and `packages/`, excluding `**/tests/**`, `**/__tests__/**`, `*.test.*`, `*.spec.*`, `node_modules/` and `dist/`).
+  `collectInputs` passes link and demo files to their readers and product files to the symbol scanner only; product
+  files never become nodes. `tests/regression/helpers/kg-cli.ts` `TOOL_MODULES` (`:13-33`), which copies the graph
+  modules into scratch repositories (`:77-82`), gains every new module before any fixture test uses it.
 - **B2 Graph edges.** A new ontology edge `realized-in` (ADR → Path) and the first producer for the existing `governs`
   edge (ADR → Service | Concept). Checks: `ADR_REALIZES_PATH_UNKNOWN` (a declared path matches no tracked file),
-  `ADR_SYMBOL_MISSING` (a declared function is not declared in its file), `ADR_SYMBOL_UNREFERENCED` (no other tracked
-  source file references it; the ADR-001 case), `REALIZES_TARGET_UNKNOWN` (a `governs` id names no node). All warnings.
+  `ADR_SYMBOL_MISSING` (a declared function is not declared in its file), `ADR_SYMBOL_UNREFERENCED` (no product file
+  imports it from its declaring module; the ADR-001 case; P1), `REALIZES_TARGET_UNKNOWN` (a `governs` id names no node).
+  All warnings.
 - **B3 Impact.** `kg impact <path>` resolves a path inside a `realized-in` scope to that ADR, the same way gotcha scopes
   resolve today (`tests/knowledge-graph/impact.js:229-241`). The walk table gains `governs`: from an ADR forward, from a
   Service or Concept backward. ADR-109 decision 9's first boundary is replaced; the per-edge-type start table and
@@ -126,18 +160,24 @@ code, file, line and an allow-listed type, never message text or source excerpts
 - **B4 Advisory warnings in `feedback:check`.** A staged change that touches a declared path or the file of a declared
   function prints "ADR-NNN describes this code; check it still holds", and link files past `review_by` are listed as
   overdue, exactly as ADR-109 does for concept pages.
-- **B5 Status-vs-merge check** (P2). `kg check` warns `ADR_STATUS_BEHIND_MERGE` when an ADR is Proposed or Accepted and
-  a commit on `HEAD`'s first-parent history whose subject names the ADR (`ADR-NNN`) or the ADR's own `**Sprint**:`
-  number is older than 14 days at `--as-of`. Computed outside `graph.json` like overdue reviews, from `git log`; a
-  shallow or unreadable history is a coverage gap, not a failure.
+- **B5 Status lead** (P2, Codex R1-8). `kg check` prints `ADR_STATUS_SHIP_LEAD` when an ADR is Proposed or Accepted and
+  a commit on `HEAD`'s first-parent history whose subject names the ADR (`ADR-NNN`), or names the ADR's own
+  `**Sprint**:` number *and* carries a PR number `(#NNN)`, is older than 14 days at `--as-of`. It is a lead, not a
+  finding: the text is "a commit subject names ADR-NNN N days ago; check whether it shipped", and it lists every
+  matching subject's short SHA. Computed outside `graph.json` like overdue reviews, from `git log`. CI's checkout is
+  shallow (`.github/workflows/ci.yml:24`, no `fetch-depth`), so in CI the check prints one coverage-gap line by design
+  and is meant for local and agent runs; `ci.yml` is not changed.
 - **B6 Demo links** (`docs/demo/curated-stories.demonstrates.json`, P4): a map from each curated demo expectation key to
   the concepts and ADRs it shows. Produces the existing `demonstrates` edge (DemoStory → Concept | ADR). Checks:
   `DEMONSTRATES_STORY_UNKNOWN` (key not in the manifest), `DEMONSTRATES_TARGET_UNKNOWN`, `DEMONSTRATES_TARGET_SUPERSEDED`
   (an ADR whose Status is Superseded or Deprecated). New report `npm run kg -- demos [--json]`: stories with no link,
   and concept pages no story demonstrates. Impact gains `demonstrates` backward from ADR and Concept.
-- **B7 Seeding.** Link files for every ADR whose decision lives in code, seeded from the audit appendix's file
-  citations and each re-checked live; ADRs that govern only process or philosophy get none and are listed in the
-  handoff with the reason. Demo links for every curated expectation. Every warning the seeded files produce is
+- **B7 Seeding.** Link files for every ADR whose decision still has code behind it, seeded from the audit's file
+  citations (a lead list, wherever O1 puts the audit) and each re-checked live. Eligibility is decided by surviving
+  code and decision, not by Status (Codex R1-6): a Superseded or Deprecated ADR whose code is still in the tree gets a
+  link file so the graph can say the code is stale (ADR-001 is the required case, AC2); one whose code is gone gets
+  none. ADRs that govern only process or philosophy get none. Every ADR without a link file is listed in the handoff
+  with the reason. Demo links for every curated expectation. Every warning the seeded files produce is
   dispositioned in the ledger: a real finding stays a warning and goes to IDEAS.md; a seeding mistake is fixed.
 - **B8 Agent wiring.** `process-reviewer` step 3 adds: for each ADR the branch-wide `kg impact` reaches through a
   `realized-in` scope, is it still accurate? If not, amend or supersede it in the same PR. The session bootstrap text
@@ -166,14 +206,21 @@ whose ADR file is not tracked is `KG_REALIZES_ORPHAN`, also an input error.
 
 **Symbol rules (P1).** A symbol is *declared* when the TypeScript parser finds, at the top level of `path`, a function,
 class, enum, interface or type declaration, or a `const`/`let`/`var` binding, with that name (exported or not), or an
-`export { name }` / `export { x as name }` specifier. It is *referenced* when any other tracked file under
-`apps/*/src/`, `services/*/src/` or `packages/` (excluding `**/tests/**`, `**/__tests__/**` and `*.test.*` /
-`*.spec.*` files) contains that name as an identifier (import specifier, call, property name or JSX tag), found with the
-same parser. A reference from a test, a Markdown file or a script outside those roots does not count. These rules are
-advisory and conservative: a dynamic or string-keyed call is missed and reported as unreferenced, and the warning says
-"no static reference found", never "dead". ADR-001's `parseRequestDescription` (`apps/frontend/src/lib/requestParser.ts`)
-is the acceptance case: declared, unreferenced (its only other mentions are in `apps/frontend/test-parser.js` and
-Markdown).
+`export { name }` / `export { x as name }` specifier. It is *referenced* (Codex R1-7) when another product file (B1a's set) has a **value** import of that name
+from the declaring module: `import { name }`, `import { name as x }`, `import * as ns` followed by `ns.name`, a default
+import when the symbol is the default export, or `export { name } from` / `export * from` re-export chains that lead to
+the declaring module. `import type` and `export type` do not count. Specifiers are resolved, sorted and
+deterministically, through relative paths (with the usual extension and `index` probing), each app's `tsconfig.json`
+`paths` aliases (`apps/frontend` `@/*` → `./src/*`, `apps/mobile` `@/*` → `./*`) and workspace package names
+(`@karmyq/shared/...` → `packages/shared/...`). A reference inside the declaring file itself does not count. A
+same-named identifier in an unrelated module does not count. A specifier the resolver cannot resolve (a dynamic
+`import()`, `require` of a computed string, an unknown package) counts as *possibly* referenced for every symbol of
+every module it could name: no warning, and one `coverage` note naming the unresolved file, so the check only ever errs
+toward silence. A reference from a test, a Markdown file or a script outside B1a's roots does not count. The scan cost
+(files parsed, milliseconds) is printed in `kg check --verbose` and recorded in the ledger (549 candidate files on
+`a39ae1f`, Codex R1). The warning says "no static import found", never "dead". ADR-001's `parseRequestDescription` (`apps/frontend/src/lib/requestParser.ts`)
+is the acceptance case: declared, used only inside its own file (`requestParser.ts:74`), and not imported by any
+product file (its other mentions are in `apps/frontend/test-parser.js` and Markdown).
 
 **Edges.** For each `paths` entry: a `Path` node (as gotcha scopes create today) and `ADR realized-in Path`, evidenced at
 the entry's line in the link file. For each `governs` id that names a node: `ADR governs <target>`, evidenced the same
@@ -189,22 +236,34 @@ evidence (`EDGE_STARTS['realized-in'] = 'from'`, `EDGE_STARTS.governs = 'from'`)
 
 ### Proposals (planning choices, not maintainer decisions)
 
-- **P1 Symbol rules** as written in the B1 contract: top-level declarations only, references only from product code
-  roots, identifiers found by the TypeScript parser already used by `tests/knowledge-graph/documents.js:5`.
-- **P2 Status-vs-merge evidence and grace.** "Merged" means a first-parent commit on `HEAD` whose subject names
-  `ADR-NNN` or the ADR's own Sprint number (36 ADRs carry a `**Sprint**:` line today); the grace period is 14 days.
-  The template defines Implemented as "shipped and deployed"; deploys leave no evidence in the repository, so the
-  warning says "merged N days ago", not "deployed". The maintainer can change the grace or drop the Sprint-number rule.
+- **P1 Symbol rules** as written in the B1 contract: top-level declarations only; a reference is a resolved value
+  import from the declaring module in product code; unresolvable specifiers silence the warning; parsing with the
+  TypeScript parser already used by `tests/knowledge-graph/documents.js:5`.
+- **P2 Status lead evidence and grace.** A first-parent commit on `HEAD` whose subject names `ADR-NNN`, or the ADR's
+  own Sprint number together with a PR number (36 ADRs carry a `**Sprint**:` line today); the grace is 14 days. A
+  subject match is weak evidence (an unrelated commit in the same Sprint can match), so the output is a lead to check,
+  never "behind" or "should be Implemented". Deploys leave no evidence in the repository, so it never says "deployed".
+  The maintainer can change the grace or drop the Sprint-number rule.
 - **P3 Wording for ADRs marked Implemented whose other claims are stale.** PR A changes only the status sentences.
   Where the audit marked one of that ADR's other claims stale, the plain-words section gets one sentence: "Parts of
-  this record no longer match the code; the 2026-12-11 audit lists them." linking the research file. Substantive
+  this record no longer match the code; they are listed for review in IDEAS.md." linking the A6 entry, which exists
+  whatever O1 decides. Substantive
   rewrites stay with the audit's PR 2.
 - **P4 One demo link file**, not a field in `services/simulation-service/src/fixtures/curatedDemo/manifest.ts`, so no
   runtime or simulation code changes.
-- **P5 Committing the audit** to `docs/superpowers/research/` as A2's evidence. It names security-relevant behavior
-  (ADR-003, ADR-019) in the public repository; the same facts are already public in BUGS.md (BUG-055) and the RLS
-  gotcha for ADR-003, but ADR-019's is new. The maintainer may prefer to keep the report out and commit only the
-  BUGS.md entries.
+- **P5 (withdrawn; now O1).** Committing the audit is no longer proposed by default.
+
+### Open question O1 (asked of the maintainer, 2026-12-11)
+
+Should the audit report stay out of this public repository, with the ADR-003 and ADR-019 findings recorded privately
+(for example a GitHub security advisory draft the maintainer files) instead of in BUGS.md? Only the two karma-decay
+findings (ADR-011/044, ADR-058) would go in BUGS.md. Facts that bear on it: the ADR-003 weakness is already public in
+`docs/BUGS.md:1505` (BUG-055's note on the owner-role bypass) and in the gotcha
+`docs/gotchas/database-roles-bypass-rls-so-rls-is-not-an-isolation-proof.json`, so A4's correction of ADR-003's wording
+adds no new fact as long as it stays at that level; the ADR-019 finding is not public anywhere except one line of the
+first planning commit (`3c69efe`, D2 row), which this revision rewords. Until answered: A2 is not done, A5 writes only
+the two karma-decay entries, A4 stays at the already-public level, and nothing else changes. Either answer leaves PR B
+unchanged.
 
 ---
 
@@ -223,14 +282,17 @@ None. No package or lockfile change except the two version lines in each PR.
 
 | # | Given | Then |
 |---|---|---|
-| AC1 | PR A merged | `kg check` reports 0 `ADR_STATUS_INDEX_MISMATCH` caused by A3 and the ADR-107 format gate passes on every changed ADR |
-| AC2 | ADR-001 marked Superseded in PR A and given a link file in PR B naming `apps/frontend/src/lib/requestParser.ts` and `parseRequestDescription` | `kg check` warns `ADR_SYMBOL_UNREFERENCED` for it |
-| AC3 | A fixture link file naming a function that the file does not declare | `ADR_SYMBOL_MISSING`; the same fixture with the declaration and one product-code reference gives neither warning (paired positive) |
+| AC1 | PR A merged | `kg check` reports 0 `ADR_STATUS_INDEX_MISMATCH` caused by A3, the ADR-107 format gate passes on every changed ADR, and `sprint-151-adr-nav.test.ts` passes with only the fixture data changed (A3a) |
+| AC2 | ADR-001 marked Superseded in PR A and, because its code survives (B7), given a link file in PR B naming `apps/frontend/src/lib/requestParser.ts` and `parseRequestDescription` | `kg check` warns `ADR_SYMBOL_UNREFERENCED` for it |
+| AC3 | A fixture link file naming a function that the file does not declare | `ADR_SYMBOL_MISSING`; the same fixture with the declaration and one product file importing it gives neither warning (paired positive) |
+| AC3a | Symbol reference fixtures (Codex R1-7) | unreferenced: a same-named function in an unrelated module is imported; the symbol is imported only with `import type`; the only use is inside its own file. Referenced (no warning): imported through a relative path, a tsconfig `@/` alias, a `@karmyq/shared/...` package path, a barrel `export *`, and `import * as ns` + `ns.name`. Silenced with a coverage note: a dynamic `import()` of a computed string |
+| AC3b | Input discovery (Codex R1-2) | a staged link file, demo link file and product file are read by `kg build` / `kg check` in a scratch repo; a malformed staged link file fails the build; an untracked one is ignored |
 | AC4 | A path inside an ADR's `realized-in` scope | `kg impact <path>` lists that ADR with the link file's line as evidence, and the services it `governs` |
 | AC5 | `kg impact service:<name>` for a service some link file governs | the ADR is listed under governing records via `governs R` |
-| AC6 | A staged change to a declared path | `feedback:check` prints the ADR warning and exits 0 |
-| AC7 | A link file with `review_by` before `--as-of` | listed as overdue by `kg check` and `feedback:check`; never a failure |
-| AC8 | An Accepted ADR with a first-parent subject naming it 15 days before `--as-of` | `ADR_STATUS_BEHIND_MERGE`; 13 days: none; an Implemented ADR: none; a shallow fixture repo: a coverage gap line and exit 0 |
+| AC6 | A staged change to a declared path; a staged change to a sibling path outside it (Codex R1-9) | the first prints the ADR warning and exits 0; the second prints none |
+| AC7 | A link file with `review_by` before `--as-of`; one with `review_by` equal to `--as-of` (Codex R1-9) | the first is listed as overdue by `kg check` and `feedback:check`, never a failure; the second is not overdue |
+| AC7a | `feedback:check` run through its CLI entry point with link files staged (Codex R1-9) | it never builds the graph: `buildGraph` is not called and no `graph.json` is written |
+| AC8 | Fixture repos for the status lead (Codex R1-8) | an Accepted ADR named in an ordinary merge-commit subject 15 days before `--as-of`: `ADR_STATUS_SHIP_LEAD`; a squash-merge subject: same; 13 days: none; an Implemented ADR: none; a Sprint-number subject without `(#NNN)`: none; two matching subjects: one lead listing both SHAs; a shallow clone: one coverage-gap line, exit 0 |
 | AC9 | A demo link naming an unknown key, an unknown target or a superseded ADR | the matching `DEMONSTRATES_*` warning |
 | AC10 | `kg demos` on the live repo | lists every curated story with its targets and every concept page with no story; exit 0 |
 | AC11 | Malformed link file, unknown key, orphan link file | build exits 1 with the D7 line and no input text |
@@ -243,7 +305,7 @@ None. No package or lockfile change except the two version lines in each PR.
 
 | Item | Where it goes |
 |---|---|
-| Any code fix for the audit's section 2 (ADR-003 RLS, 019, 011/044, 058, 045, 056, 035, 015/024, 032, 055, 009) | BUGS.md entries for the four in D2; IDEAS.md for the rest. ADR-003 gets its own security sprint |
+| Any code fix for the audit's section 2 (ADR-003 RLS, 019, 011/044, 058, 045, 056, 035, 015/024, 032, 055, 009) | Records for the four in D2 (where, per O1); IDEAS.md for the rest. ADR-003 gets its own security sprint |
 | Substantive ADR amendments (audit "PR 2") and ADR-033's fate | IDEAS.md, for the maintainer |
 | Deleting the dead code the audit found | IDEAS.md |
 | Shared metric definitions (karma, trust, member count) | After the decay decisions (011/044, 056, 058, 035); IDEAS.md |
@@ -273,8 +335,9 @@ None. No package or lockfile change except the two version lines in each PR.
 
 1. Claude implements; Codex reviews. Each PR stops at a clean, tested branch and an open PR. No merge or deploy
    without the maintainer's explicit word. PR B starts only after PR A has merged and master CI/CD has passed.
-2. PR A changes documentation and generated landing JSON only. No code, test, migration, dependency, RLS, role or demo
-   data change. ADR-003's fix is to its words, not to the database.
+2. PR A changes documentation and generated landing JSON only, plus the test-data update in A3a (hashes, one
+   description sentence, one array, one test title). No code, test logic, migration, dependency, RLS, role or demo data
+   change. ADR-003's fix is to its words, not to the database.
 3. Every A3 status change cites evidence (commit, PR, version or replacing ADR) that the implementer re-reads at
    `origin/master`; an audit line is a lead, not proof. If the evidence does not hold, leave that ADR unchanged and
    record why in the ledger.
@@ -288,7 +351,7 @@ None. No package or lockfile change except the two version lines in each PR.
    six-month schedule; the graph never derives `governs`, `realized-in` or `demonstrates` from names or prose.
 8. Every new check is advisory: a warning in `kg check`, a line in `feedback:check`, never a failure. Only malformed
    link files are input errors (exit 1), as malformed `describes` sidecars are.
-9. `graph.json` never depends on the date or on Git history. Overdue reviews and `ADR_STATUS_BEHIND_MERGE` are computed
+9. `graph.json` never depends on the date or on Git history. Overdue reviews and `ADR_STATUS_SHIP_LEAD` are computed
    by `kg check` against a printed `--as-of`, outside the graph.
 10. Error output follows ADR-109 D7: `<CODE> <path>:<line> (<type>)`, types from the allow-list in
     `tests/knowledge-graph/errors.js`, never message text, key names or source excerpts.
@@ -303,9 +366,30 @@ None. No package or lockfile change except the two version lines in each PR.
 16. Root graph tests start in `tests/regression/` per `tests/claude.md`; there is no service or app code change.
 17. In a cloud session, `npm ci` needs the maintainer's yes first, and `npm test` needs a local `redis-server`
     (Sprint 151 ledger).
+18. Task order follows the sprint-planning skill (`.claude/skills/sprint-planning/SKILL.md:193-199`): SDLC gates
+    (`/simplify`, `/code-review`, `/security-review`) as task N-1, the version bump after the gates, and final
+    verification as the last task, so the tested tree is the tree that ships. `pre-commit-check` runs only in final
+    verification (Codex R1-5).
+19. Nothing from O1's open part is committed until the maintainer answers: not the audit report, not BUGS.md entries for
+    ADR-003 or ADR-019.
 
 ---
 
 ## Planning review
 
-Not yet reviewed. Codex's findings and their dispositions will be recorded here by round.
+### Round 1 (Codex, against `3c69efe`): FAIL, 9 findings, all accepted
+
+| # | Finding | Disposition |
+|---|---|---|
+| R1-1 | P1. A3 changes ADR text, so `sprint-151-adr-nav.test.ts:265-272` (page hashes vs the ee0840f4 baseline) fails | Accepted. A3a: PR A updates the fixture's hashes for exactly the changed ADRs, adds `amendedBySprint152`, retitles the test; no assertion change. Critical note 2 amended |
+| R1-2 | P1. `io.js:31-46` `listSources` excludes link files and product sources, so nothing reaches the graph | Accepted. B1a adds three tracked-file classes read with the safe reader; AC3b |
+| R1-3 | P1. `kg-cli.ts` `TOOL_MODULES` would not copy the new modules into scratch repos | Accepted. B1a; plan file map and task order |
+| R1-4 | P1. ADR-003 `:160` still claims a security guarantee; `:57` and `:179` show `communityMemberships` | Accepted. A4 covers all three |
+| R1-5 | P1. Version bump came after final verification; `pre-commit-check` ran in the gates task | Accepted. Plan tasks reordered (gates, version, final); critical note 18 |
+| R1-6 | P1. B7 skipped Superseded ADRs, contradicting AC2 for ADR-001 | Accepted. Eligibility by surviving code, not Status; AC2 reworded |
+| R1-7 | P2. References were not tied to the declaring module | Accepted. P1 rewritten: resolved value imports, aliases, packages, barrels; unresolvable silences; AC3a |
+| R1-8 | P2. Subject match is weak; no fixtures for merge shapes; CI is shallow | Accepted. Renamed `ADR_STATUS_SHIP_LEAD`, worded as a lead, PR number required for Sprint-number matches, AC8 fixtures, CI coverage gap by design |
+| R1-9 | P2. No paired non-match path, no due-today boundary, no no-build test through the entry point | Accepted. AC6, AC7, AC7a |
+
+Separately from Codex, the coordinator raised O1 (public vs private recording); A2 and the ADR-003/ADR-019 parts of A5
+are held open.
