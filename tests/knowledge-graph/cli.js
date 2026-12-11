@@ -84,20 +84,12 @@ function printWarning(item, stdout) {
 }
 
 // Sprint 152 B6: ADR status leads for `kg check` only, read from HEAD's first-parent history. Returns `{ gap, leads }`.
-// The ADR texts are read from the working tree for the open ADRs alone; an unreadable one simply has no sprint numbers.
-function adrStatusLeads(graph, rootDir, asOf, readHistory = readFirstParentLog) {
+// The ADR texts are the ones the graph build already read through its contained reader (`inputs.files`), so no second
+// read of the working tree; an ADR with no text simply has no sprint numbers.
+function adrStatusLeads(graph, files, rootDir, asOf, readHistory = readFirstParentLog) {
   const history = readHistory(rootDir);
   if (history.gap) return { gap: history.gap, leads: [] };
-  const texts = new Map();
-  for (const node of graph.nodes) {
-    if (node.type !== 'ADR' || !['proposed', 'accepted'].includes(node.attributes.status)) continue;
-    try {
-      texts.set(node.attributes.path, fs.readFileSync(path.join(rootDir, ...node.attributes.path.split('/')), 'utf8'));
-    } catch {
-      texts.set(node.attributes.path, '');
-    }
-  }
-  return statusLeads(graph, texts, history, asOf.date);
+  return statusLeads(graph, new Map(files.map(file => [file.path, file.text])), history, asOf.date);
 }
 
 // `asOf` is `{ date, text }` from parseAsOf; without it (unit tests of the log format) no review section prints.
@@ -279,7 +271,7 @@ function main(argv, {
     const inputs = collect(rootDir);
     const graph = buildGraph(inputs);
     if (argv[0] === 'build') writeGraph(rootDir, graph);
-    const status = argv[0] === 'check' ? adrStatusLeads(graph, rootDir, parsed.asOf) : null;
+    const status = argv[0] === 'check' ? adrStatusLeads(graph, inputs.files, rootDir, parsed.asOf) : null;
     printGraph(graph, stdout, env.GITHUB_ACTIONS === 'true', parsed.asOf, status);
     printSymbolScan(inputs.symbolScan, stdout, parsed.verbose);
     if (argv[0] === 'build') stdout.write(`Wrote ${GRAPH_PATH}\n`);
