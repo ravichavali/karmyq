@@ -47,7 +47,7 @@ Sprint A follow-ups those features depend on.
    update this handoff's task table (task, state, SHA, evidence) and say what you are waiting on. A mid-sprint pickup
    reads this handoff, never `git log`.
 
-**Next unchecked task**: plan Task 11 (B2 agent wiring in claude.md, AGENTS.md and process-reviewer; hook unchanged).
+**Next unchecked task**: plan Task 12 (guides, how-karmyq-learns and its sidecar, finish ADR-109, ADR-108 pointer, regenerate landing docs).
 
 ## Blockers and decisions
 
@@ -130,7 +130,8 @@ Sprint A follow-ups those features depend on.
 | Task 8 (B1 `kg impact`) | Done | — |
 | Task 9 (B6 `kg adrs`, B4 stale pages) | Done | — |
 | Task 10 (B5 ADR navigation from metadata) | Done | — |
-| Execution Tasks 11–16 | **In progress** (Task 11) | — |
+| Task 11 (B2 agent wiring) | Done | — |
+| Execution Tasks 12–16 | **In progress** (Task 12) | — |
 
 ## Carry-forward
 
@@ -277,4 +278,11 @@ Sprint A follow-ups those features depend on.
 - **Regenerated output committed**: `concepts.json`, `nav.json` (ADR-109 first under Infrastructure) and the new `adr-109` page (force-added: the directory is gitignored, as in #350). `architecture.json`, `build.json` and `adr-022` restored (environment-only differences). Every other committed ADR page is unchanged.
 - **Tests**: `sprint-151-adr-nav.test.ts` 60/60 (live menu equals baseline plus ADR-109 first, above ADR-108; teeth: Foundation is not in number order; every ADR in exactly one group; lines on 2–3 of every ADR; ADR-024 Tags on its page; byte-equality; no field of any ADR page contains `Nav group` or `Nav order`; synthetic unconverted ADR keeps `meta: null`; graph freshness, stale output, evidence line, pre-B5 tree accepted, seven exit-1 cases in the H1 grammar). `sprint-150-kg-graph` live ADR-032 status evidence updated from line 3 to line 5 (the intended shift). Wide run (Sprint 151, Sprint 150 KG, 133, 127, 123, 122, feedback-loop, Sprint 149 units, doc/context drift gate): 800/800. Landing suites (including the ADR format gate on all 107 records): 282/282.
 - **Graph**: live `kg check` exit 0, 255 warnings (unchanged), no `PUBLIC_OUTPUT_*` or `ADR_NAV` findings. SHA-256 `5e71a944ff478197943840a56a3180bfc4bf0f5666f0bae55d22a371d98a6730` (was `e8e2cdfa…a01a1`). Difference, checked field by field against a build of the previous commit: 2 new nodes (`adr:109`, its page), 4 new edges (`adr:109` related-to 104, 107, 108; page describes `adr:109`), 181 evidence entries moved down exactly two lines within ADR files, `adrs` and `publicPages` coverage +1 file each; diagnostics identical; nothing else.
+
+### Task 11 — B2 agent wiring (2026-12-11)
+
+- `claude.md` Session Bootstrap step 5 and `AGENTS.md` (new step 5, pointing at the same section): after local context, **one** `npm run kg -- impact <path>...` for the paths you will touch; advisory; governing ADRs stay the agent's judgment.
+- `.claude/agents/process-reviewer.md` step 3: one branch-wide run of `git diff -z --name-only origin/master...HEAD | npm run kg -- impact --stdin -z`; check CONTEXT files, linked ADRs, reported public pages and any `DESCRIBES_TARGET_UNKNOWN` page; the branch-wide stale-page check, since `feedback:check` sees only staged files; no `governs` producer, so governing ADRs stay the reviewer's judgment.
+- D5: `git diff --quiet origin/master -- scripts/service-context-hook.js` exit 0 (hook unchanged).
+- **Dry run on this branch** (HEAD `6e81c60`): exit 0; 160 changed paths, `Impact: 160 targets, 253 nodes` (adrs 107, publicPages 120, concepts 17, gotchas 8, schemas 1); 35 targets `not a graph source`. The drift gate's playbook scan (no direct-to-master push recipe) still passes.
 

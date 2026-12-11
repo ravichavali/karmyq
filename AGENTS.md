@@ -15,6 +15,9 @@ read this file.
    + matching memory files (advisory; maintainer-machine-local, may be absent elsewhere; verify
    anything named still exists).
 4. **[`services/registry.json`](services/registry.json)** — services, ports, endpoints, events.
+5. **Local context** for the area you'll touch (`CLAUDE.md` → *Context Follows Directory Scope*), then **one**
+   run of `npm run kg -- impact <path>...` for the paths you will touch: what recorded evidence connects to them,
+   with coverage and gaps. Advisory; which ADRs govern a change stays your judgment.
 
 Then summarize (sprint, branch, blockers, recommended first action) BEFORE coding. New sprint =
 fresh chat; same-PR follow-ups stay in the current one (cadence table in `CLAUDE.md`).

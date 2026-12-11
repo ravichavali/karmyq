@@ -16,6 +16,17 @@ Review once per PR, before opening it. Mechanical branch-base-to-index checks be
 3. Check that changed services' CONTEXT/docs accurately describe the behavior, and the applicable
    registry, guides, landing docs and ADR updates exist. Explain N/A cases. Do not try to infer
    whether a README was read; the PreToolUse service reminder supplies that context when editing.
+   Run the knowledge graph **once** for the whole branch (NUL-delimited, because a Git path may
+   contain a newline; one graph build, not one per file):
+
+   ```bash
+   git diff -z --name-only origin/master...HEAD | npm run kg -- impact --stdin -z
+   ```
+
+   Check that the CONTEXT files, the ADRs it links and the public pages it reports were considered,
+   including any page under a `DESCRIBES_TARGET_UNKNOWN` note. This is the branch-wide stale-page
+   check; `feedback:check` sees only staged files. Which ADRs *govern* the change remains your
+   judgment: the graph has no `governs` producer, so it never presents an ADR as governing.
 4. Inspect validation evidence: reuse a passing full unit + regression result (`npm test`, the
    normal pre-push runner, or equivalent complete CI jobs) only when it names the
    current `git rev-parse HEAD`, has exit status 0, records command/cache/limitations, and was run

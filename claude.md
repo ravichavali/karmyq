@@ -19,7 +19,12 @@
 3. **Persistent memory** — `MEMORY.md` index + any matching memory file (advisory; verify
    anything it names still exists).
 4. **[`services/registry.json`](services/registry.json)** — services, ports, endpoints, events.
-5. **Local context** for the area you'll touch (see next section).
+5. **Local context** for the area you'll touch (see next section), then **one** run of
+   `npm run kg -- impact <path>...` for the paths you will touch. It lists the services, events,
+   ADRs, public pages and gotchas that recorded evidence connects to them, with every route's
+   proof, per-path coverage and the graph's gaps ([ADR-109](docs/adr/ADR-109-knowledge-graph-impact-and-page-freshness.md)).
+   It is advisory: which ADRs *govern* a change stays your judgment, because the graph has no
+   `governs` producer.
 
 **Then summarize before coding:** active sprint, branch, blockers, recommended first action.
 
