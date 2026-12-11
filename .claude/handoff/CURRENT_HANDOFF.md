@@ -605,3 +605,18 @@ old head); the rerun confirmed `HEAD` was `073d428c`.
 - `kg check`: exit 0, 977 nodes, 958 edges, 255 warnings (same as after B9); realizes 98 records complete. Suites:
   kg 150/151/152 590 passed; adr-plain-display, adr-nav, adr-record 147 passed; landing docs-generation and sprint-149
   239 passed.
+
+### B12 integration and version
+
+- CONTEXT.md and `registry.json`: `git diff --name-only origin/master...HEAD | grep -E '(^services/.*/CONTEXT\.md|registry\.json)$'`
+  printed nothing (exit 1). No service, route or registry change.
+- `sprint-152-integration.test.ts` whole: exit 0, 20 passed (log saved outside the repository).
+- Live branch, every link file staged: `kg build` twice, both exit 0, `graph.json` byte-identical (AC12). `kg check`
+  exit 0, no input error, 977 nodes, 958 edges, 255 warnings, `ADR_SYMBOL_UNREFERENCED` for ADR-001 present (AC2).
+  `kg impact apps/frontend/src/lib/geocodingCache.ts`: `adr:002 via realizes`, then `adr:002 → governs →
+  service:geocoding-service` (AC4). `kg impact service:geocoding-service`: `← governs ← adr:002` and `adr:080` (AC5).
+  `kg demos`: exit 0, 14 stories, 0 with no link, 23 concept pages undemonstrated (AC10). `feedback:check` with a
+  staged one-line probe in `geocodingCache.ts`: exit 0, "ADR-002 describes this code; check it still holds" (AC6);
+  probe removed, tree clean after.
+- Version re-derived from `origin/master` `fa225e56` (11.125.1): minor bump to 11.126.0 (`package.json:3`,
+  `package-lock.json:3,9`).
