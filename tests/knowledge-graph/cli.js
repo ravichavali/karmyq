@@ -90,17 +90,41 @@ function printGraph(graph, stdout, githubActions, asOf = null) {
 }
 
 const USAGE = [
-  'Usage: node scripts/kg-build.js <build|check> [--as-of YYYY-MM-DD]',
+  'Usage: node scripts/kg-build.js build [--as-of YYYY-MM-DD]',
+  '       node scripts/kg-build.js check [--as-of YYYY-MM-DD] [--verbose]',
   '       node scripts/kg-build.js impact [--json] [--stdin [-z]] [--] <target>...',
   '       node scripts/kg-build.js adrs [--json]',
 ].join('\n');
 
-// `<build|check>` with at most one `--as-of YYYY-MM-DD`. Returns the as-of date, or null for any other invocation.
+// `<build|check>` with at most one `--as-of YYYY-MM-DD`; `check` also takes `--verbose` once, in either order (Sprint
+// 152 B4). Returns `{ asOf, verbose }`, or null for any other invocation.
 function parseGraphArgs(argv) {
   if (!Array.isArray(argv) || !['build', 'check'].includes(argv[0])) return null;
-  if (argv.length === 1) return parseAsOf(undefined);
-  if (argv.length === 3 && argv[1] === '--as-of') return parseAsOf(argv[2]);
-  return null;
+  let asOfText;
+  let verbose = false;
+  for (let index = 1; index < argv.length; index += 1) {
+    if (argv[index] === '--verbose' && argv[0] === 'check' && !verbose) verbose = true;
+    else if (argv[index] === '--as-of' && asOfText === undefined && index + 1 < argv.length) asOfText = argv[++index];
+    else return null;
+  }
+  const asOf = parseAsOf(asOfText);
+  return asOf ? { asOf, verbose } : null;
+}
+
+// Sprint 152 B4: the symbol scan's coverage notes as a count; under `--verbose`, its cost and each note. Nothing when
+// no link file names a symbol and the flag is off, so a tree without symbols prints what it printed before.
+function printSymbolScan(scan, stdout, verbose) {
+  const notes = scan ? scan.notes : [];
+  if (notes.length) {
+    stdout.write(`realizes: ${notes.length} coverage note${notes.length === 1 ? '' : 's'} (kg check --verbose lists ${notes.length === 1 ? 'it' : 'them'})\n`);
+  }
+  if (!verbose) return;
+  if (!scan || scan.stats.files === 0) {
+    stdout.write('Symbol scan: no link file names a symbol\n');
+    return;
+  }
+  stdout.write(`Symbol scan: ${scan.stats.files} files parsed in ${scan.stats.ms} ms\n`);
+  for (const note of notes) stdout.write(`  coverage note: ${note.kind} ${singleLine(note.path)}\n`);
 }
 
 // `impact [--json] [--stdin [-z]] [--] <target>...`. Targets come from the arguments or from stdin, never both; `-z`
@@ -188,15 +212,17 @@ function main(argv, {
 } = {}) {
   if (Array.isArray(argv) && argv[0] === 'adrs') return runAdrs(argv.slice(1), { rootDir, stdout, stderr, listTracked });
   if (Array.isArray(argv) && argv[0] === 'impact') return runImpact(argv.slice(1), { rootDir, stdout, stderr, collect, readStdin });
-  const asOf = parseGraphArgs(argv);
-  if (!asOf) {
+  const parsed = parseGraphArgs(argv);
+  if (!parsed) {
     stderr.write(`${USAGE}\n`);
     return 2;
   }
   try {
-    const graph = buildGraph(collect(rootDir));
+    const inputs = collect(rootDir);
+    const graph = buildGraph(inputs);
     if (argv[0] === 'build') writeGraph(rootDir, graph);
-    printGraph(graph, stdout, env.GITHUB_ACTIONS === 'true', asOf);
+    printGraph(graph, stdout, env.GITHUB_ACTIONS === 'true', parsed.asOf);
+    printSymbolScan(inputs.symbolScan, stdout, parsed.verbose);
     if (argv[0] === 'build') stdout.write(`Wrote ${GRAPH_PATH}\n`);
     return 0;
   } catch (error) {
@@ -206,5 +232,6 @@ function main(argv, {
 }
 
 module.exports = {
-  ANNOTATION_CAP, USAGE, escapeData, escapeProperty, formatAnnotation, groupedAnnotations, main, overdueReviews, printGraph,
+  ANNOTATION_CAP, USAGE, escapeData, escapeProperty, formatAnnotation, groupedAnnotations, main, overdueReviews, parseGraphArgs,
+  printGraph,
 };

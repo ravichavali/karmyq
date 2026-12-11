@@ -86,3 +86,70 @@ describe('Sprint 152 B1a input discovery', () => {
     expect(live.some((p: string) => /(^|\/)(tests|__tests__)\//.test(p) || /\.(test|spec)\./.test(p))).toBe(false);
   });
 });
+
+// Task B4 routing (moved from B2, Codex R2-6; AC3b): in a scratch repository, tracked link files reach the link reader,
+// tracked product files and resolution config reach the symbol scanner, and neither kind becomes a node.
+describe('Sprint 152 B4 input routing', () => {
+  /* eslint-disable @typescript-eslint/no-var-requires */
+  const { buildGraph, collectInputs } = require('../knowledge-graph/build');
+  const { kgFixture, put, stage } = require('./helpers/kg-cli');
+  const { scratchDirs } = require('./helpers/workspaces');
+  /* eslint-enable @typescript-eslint/no-var-requires */
+  const scratch = scratchDirs();
+  afterAll(() => scratch.cleanup());
+
+  const PARSER = 'apps/frontend/src/lib/requestParser.ts';
+  const PAGE = 'apps/frontend/src/app/page.tsx';
+  const TSCONFIG = 'apps/frontend/tsconfig.json';
+  const LINK = 'docs/adr/ADR-001-request-parser.realizes.json';
+
+  function fixture({ stagePage = true, stageConfig = true } = {}): string {
+    const root = kgFixture(scratch.make);
+    const files: Record<string, string> = {
+      'docs/adr/ADR-001-request-parser.md': '# ADR-001: Request parser\n\n**Status**: Accepted\n',
+      [LINK]: JSON.stringify({
+        paths: ['apps/frontend/src/lib/'], symbols: [{ path: PARSER, name: 'parseRequestDescription' }],
+        owner: 'ravichavali', checked: '2026-12-11', review_by: '2027-06-11',
+      }, null, 2),
+      [PARSER]: 'export function parseRequestDescription(text: string) { return text; }\n',
+      [PAGE]: "import { parseRequestDescription } from '@/lib/requestParser';\nexport default parseRequestDescription;\n",
+      [TSCONFIG]: JSON.stringify({ compilerOptions: { paths: { '@/*': ['./src/*'] } } }),
+    };
+    for (const [path, body] of Object.entries(files)) put(root, path, body);
+    stage(root, ...Object.keys(files).filter(path => (stagePage || path !== PAGE) && (stageConfig || path !== TSCONFIG)));
+    return root;
+  }
+  const unreferenced = (root: string) => buildGraph(collectInputs(root)).diagnostics
+    .filter((item: { code: string }) => item.code === 'ADR_SYMBOL_UNREFERENCED').length;
+
+  test('a staged importer and the staged app tsconfig reach the scanner: no warning', () => {
+    expect(unreferenced(fixture())).toBe(0);
+  });
+
+  test('an untracked importer is never read', () => {
+    expect(unreferenced(fixture({ stagePage: false }))).toBe(1);
+  });
+
+  test('an untracked tsconfig is never read, so the @/ alias does not resolve', () => {
+    expect(unreferenced(fixture({ stageConfig: false }))).toBe(1);
+  });
+
+  test('scanner inputs are not graph sources or nodes; the link file is a graph source', () => {
+    const inputs = collectInputs(fixture());
+    expect(inputs.paths).toContain(LINK);
+    expect(inputs.paths).not.toContain(PARSER);
+    expect(inputs.scannerPaths).toEqual([TSCONFIG, PAGE, PARSER].sort());
+    const graph = buildGraph(inputs);
+    expect(graph.nodes.some((node: { evidence: { path: string }[] }) => node.evidence.some(item => [PARSER, PAGE, TSCONFIG].includes(item.path))))
+      .toBe(false);
+  });
+
+  test('a tree with no symbols reads no scanner input', () => {
+    const root = fixture();
+    put(root, LINK, JSON.stringify({ paths: ['apps/frontend/src/lib/'], owner: 'o', checked: '2026-12-11', review_by: '2027-06-11' }));
+    stage(root, LINK);
+    // A tracked product file missing from disk would fail the build if it were read.
+    require('fs').rmSync(require('path').join(root, PARSER));
+    expect(collectInputs(root).symbolScan.stats).toEqual({ files: 0, ms: 0 });
+  });
+});

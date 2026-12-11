@@ -7,6 +7,8 @@ const { listAdrFiles } = require('../../scripts/lib/adr-files');
 const { NAV_GROUPS_PATH, parseNavGroups, stripAdrNavLines, validateAdrNav } = require('../../scripts/lib/adr-nav');
 const { isSidecarPath, pagePathFor, parseDescribes } = require('../../scripts/lib/describes');
 const { rewriteDocLinks } = require('../../scripts/lib/doc-links');
+const { adrPathFor, isRealizesPath, parseRealizes } = require('../../scripts/lib/realizes');
+const { scopeMatches } = require('../../scripts/gotcha-registry');
 const { kgError } = require('./errors');
 
 const ADR_STATUSES = ['proposed', 'accepted', 'implemented', 'superseded', 'deprecated'];
@@ -269,7 +271,7 @@ function validateNavigation(fileMap, adrRecords) {
   if (first) throw kgError(`KG_${first.code}`, { path: first.path, line: first.line, type: first.type });
 }
 
-function scanDocuments({ rootDir, files, registry, gotchas, docRoutes }) {
+function scanDocuments({ rootDir, files, registry, gotchas, docRoutes, tracked }) {
   if (!registry || typeof registry !== 'object' || Array.isArray(registry) ||
     !registry.services || typeof registry.services !== 'object' || Array.isArray(registry.services)) {
     throw inputError('KG_REGISTRY_INVALID', 'services/registry.json');
@@ -360,13 +362,37 @@ function scanDocuments({ rootDir, files, registry, gotchas, docRoutes }) {
   const adrIndex = indexFile ? parseAdrIndex(indexFile.text) : new Map();
   const adrByPath = new Map(adrRecords.map(record => [record.filePath, record]));
   const uniqueAdrRecords = adrRecords.filter(record => adrsByNumber.get(record.number).length === 1);
+  // Sprint 152 B4 (ADR-110): `docs/adr/<ADR file stem>.realizes.json` link files. A malformed tracked link file, or one
+  // whose ADR file is not tracked, is an input error, like a malformed describes sidecar.
+  const links = Array.from(fileMap.values()).filter(file => isRealizesPath(file.path))
+    .sort((a, b) => compareText(a.path, b.path))
+    .map(file => {
+      if (!fileMap.has(adrPathFor(file.path))) {
+        throw kgError('KG_REALIZES_ORPHAN', { path: file.path, line: 1, type: 'schema.REALIZES', message: `KG_REALIZES_ORPHAN: ${file.path}` });
+      }
+      const { link, problems } = parseRealizes(file.text);
+      if (problems.length) {
+        const [first] = problems;
+        throw kgError(first.code, { path: file.path, line: first.line, type: first.type, message: `${first.code}: ${file.path}` });
+      }
+      return { file, link, record: adrByPath.get(adrPathFor(file.path)) || null };
+    });
+  const linkByAdr = new Map(links.filter(entry => entry.record).map(entry => [entry.record.filePath, entry]));
   for (const record of uniqueAdrRecords) {
+    const linked = linkByAdr.get(record.filePath);
     addNode(`adr:${record.number}`, 'ADR', record.title.title, {
       number: record.number,
       path: record.filePath,
       status: record.status.base,
       statusRaw: record.statusRaw,
       statusDetail: record.status.detail,
+      ...(linked ? { realizes: {
+        source: linked.file.path,
+        owner: linked.link.owner,
+        checked: linked.link.checked,
+        review_by: linked.link.review_by,
+        symbols: linked.link.symbols.map(symbol => ({ path: symbol.path, name: symbol.name })),
+      } } : {}),
     }, [at(record.filePath, record.title.line), at(record.filePath, record.statusLine)]);
     if (!record.statusDeclared) {
       diagnostics.push(diagnostic('ADR_STATUS_HEADER_MISSING', `ADR-${record.number} has no status in its header`, [at(record.filePath, record.title.line)]));
@@ -717,6 +743,31 @@ function scanDocuments({ rootDir, files, registry, gotchas, docRoutes }) {
   if (!schemaFiles.length) diagnostics.push(diagnostic('SCHEMA_SOURCE_MISSING', 'SQL source family is absent from the indexed inputs', [at('infrastructure/postgres')]));
   if (!manifest) diagnostics.push(diagnostic('DEMO_SOURCE_MISSING', 'Curated demo manifest is absent from the indexed inputs', [at('services/simulation-service/src/fixtures/curatedDemo/manifest.ts')]));
 
+  // Link-file paths: a Path node (as gotcha scopes create) and `ADR realized-in Path`, evidenced at the entry's line.
+  // An entry that matches no tracked file keeps its edge and warns, so the record stays visible while it is wrong.
+  const trackedPaths = Array.isArray(tracked) ? tracked : Array.from(fileMap.keys());
+  let realizesComplete = true;
+  const realizes = [];
+  for (const { file, link, record } of links) {
+    if (!record || adrsByNumber.get(record.number).length !== 1) continue;
+    const adrId = `adr:${record.number}`;
+    for (const entry of link.paths) {
+      const evidence = at(file.path, entry.line);
+      addNode(`path:${entry.value}`, 'Path', entry.value, { path: entry.value }, evidence);
+      addEdge(adrId, 'realized-in', `path:${entry.value}`, evidence);
+      if (!trackedPaths.some(candidate => scopeMatches(entry.value, candidate))) {
+        realizesComplete = false;
+        diagnostics.push(diagnostic('ADR_REALIZES_PATH_UNKNOWN', `ADR-${record.number} declares ${entry.value}, which matches no tracked file`, [evidence]));
+      }
+    }
+    realizes.push({
+      adr: adrId,
+      label: `ADR-${record.number}`,
+      source: file.path,
+      symbols: link.symbols.map(symbol => ({ path: symbol.path, name: symbol.name, line: symbol.line })),
+    });
+  }
+
   const nodeMap = new Map();
   for (const node of nodes) {
     const key = node.id;
@@ -751,6 +802,22 @@ function scanDocuments({ rootDir, files, registry, gotchas, docRoutes }) {
     }
   }
 
+  // `governs` targets are checked against the merged nodes, like sidecar targets: only a Service or Concept that exists
+  // gets an edge.
+  for (const { file, link, record } of links) {
+    if (!record || !nodeMap.has(`adr:${record.number}`)) continue;
+    for (const entry of link.governs) {
+      const evidence = at(file.path, entry.line);
+      const node = nodeMap.get(entry.value);
+      if (!node || !['Service', 'Concept'].includes(node.type)) {
+        realizesComplete = false;
+        diagnostics.push(diagnostic('REALIZES_TARGET_UNKNOWN', `ADR-${record.number} governs ${entry.value}, which names no graph node`, [evidence]));
+        continue;
+      }
+      addEdge(`adr:${record.number}`, 'governs', entry.value, evidence);
+    }
+  }
+
   const edgeMap = new Map();
   const nodeIds = new Set(Array.from(nodeMap.keys()));
   for (const edge of edges) {
@@ -770,6 +837,7 @@ function scanDocuments({ rootDir, files, registry, gotchas, docRoutes }) {
     edges: sortedEdges,
     diagnostics: sortedDiagnostics,
     sourceDifferences,
+    realizes,
     coverage: [
       coverage('services', registryFile ? [registryFile.path] : [], Object.keys(registry.services).length),
       coverage('endpoints', registryFile ? [registryFile.path] : [], sortedNodes.filter(node => node.type === 'Endpoint').length),
@@ -780,6 +848,7 @@ function scanDocuments({ rootDir, files, registry, gotchas, docRoutes }) {
       coverage('schemas', schemaFiles, schemaEvidence.size, schemaFiles.length > 0),
       coverage('publicPages', pageSources, sortedNodes.filter(node => node.type === 'PublicPage').length, publicPagesComplete),
       coverage('describes', sidecars.map(entry => entry.file.path), sidecars.length, describesComplete),
+      coverage('realizes', links.map(entry => entry.file.path), links.length, realizesComplete),
       coverage('demoStories', manifest ? [manifest.path] : [], demoStoryCount, demoStoriesComplete && Boolean(manifest)),
     ],
   };

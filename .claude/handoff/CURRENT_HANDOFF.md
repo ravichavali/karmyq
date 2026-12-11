@@ -469,3 +469,25 @@ old head); the rerun confirmed `HEAD` was `073d428c`.
   and a line in both review prompt templates asking the reviewer to check the sweep.
 - Sweep of this change: every place that describes the review loops (`git grep "Step 5c\|Step 5d\|review loop"`
   outside archives). The handoff's Quick Start still described PR A's review and was rewritten for PR B.
+
+### B4 link files in the graph and the symbol scan
+
+- `documents.js` reads tracked link files (malformed or orphan: input error, D7 line), stores the link record on the
+  ADR node (`realizes: { source, owner, checked, review_by, symbols }`, only when a link file exists), adds
+  `realized-in` Path edges (shared Path nodes with gotcha scopes) and `governs` edges checked against merged nodes,
+  and a `realizes` coverage family. Warnings: `ADR_REALIZES_PATH_UNKNOWN`, `REALIZES_TARGET_UNKNOWN`.
+- `tests/knowledge-graph/symbols.js` (new, P1): reads product files and the resolution config only when a link file
+  names a symbol; `ADR_SYMBOL_MISSING`, `ADR_SYMBOL_UNREFERENCED`. Coverage notes are not in `graph.json`: `kg check`
+  prints their count, and `kg check --verbose` prints the scan cost and lists them.
+- `TOOL_MODULES` gained `scripts/lib/realizes.js` and `tests/knowledge-graph/symbols.js` (closure test passes).
+  `demonstrates.js` joins in B7, when the graph first requires it.
+- Live tree: `graph.json` changes only by the new empty `realizes` coverage entry (with it removed, the bytes hash to
+  the B1 baseline `a2485db…`); new hash `50869ce19b446c4f9000202e41058b5c253cf3c494fa7f7a1e7178bcd957aa7c`.
+  Completeness reads 10/11 (was 9/10).
+- Scan cost, measured by naming ADR-001's symbol against the live tree: 571 product files parsed in 413 ms (the spec's
+  549 on `a39ae1f` predates the mobile directories). Result: `ADR_SYMBOL_UNREFERENCED` for `parseRequestDescription`,
+  the spec's acceptance case. Coverage notes: 357, all `external-package` (a file importing a package outside the
+  workspace, as the spec words it); no unresolved or computed specifier in product code. Build note for review: that
+  count is large and says little, since an outside package cannot hide a workspace import.
+- Tests: `sprint-152-symbols` (45), graph block in `sprint-152-realizes`, routing block in `sprint-152-inputs`,
+  `sprint-152-integration` (edges, determinism, `--verbose` parsing and output). Kg suites 150-152: 531 passed.

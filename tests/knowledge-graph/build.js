@@ -3,7 +3,8 @@
 const fs = require('fs');
 const path = require('path');
 const { parseDocument } = require('yaml');
-const { isEventSource, isScannerInput, listSources, readSource, trackedSources } = require('./io');
+const { isEventSource, isProductSource, isResolutionConfig, isScannerInput, listSources, readSource, trackedSources } = require('./io');
+const { scanSymbols } = require('./symbols');
 const { attach, fsType, kgError } = require('./errors');
 const { scanEvents } = require('./events');
 const { scanDocuments } = require('./documents');
@@ -272,7 +273,7 @@ function buildGraph(inputs) {
   if (validationErrors.length) throw new OntologyInputError(`Ontology validation failed: ${validationErrors.join('; ')}`);
   const documents = inputs.documents;
   const facts = inputs.eventFacts;
-  const diagnostics = [...(documents.diagnostics || [])];
+  const diagnostics = [...(documents.diagnostics || []), ...((inputs.symbolScan && inputs.symbolScan.diagnostics) || [])];
   const observations = [
     ...(facts.published || []).map(item => ({ ...item, operation: 'publishes' })),
     ...(facts.subscribed || []).map(item => ({ ...item, operation: 'subscribes' })),
@@ -468,6 +469,23 @@ function docRoutesFor(rootDir, tracked) {
   }
 }
 
+// Sprint 152 B4 (ADR-110, P1): the symbols that link files name, checked against product code. Product files are read
+// only when some link file names a symbol, so a tree without symbols parses nothing. Service sources are already graph
+// files (event sources); the other product files and the resolution config are read here, through readSource.
+function scanLinkedSymbols(rootDir, { documents, files, scannerPaths, tracked }) {
+  const symbols = (documents.realizes || []).flatMap(record => record.symbols.map(symbol => ({
+    adr: record.label, path: symbol.path, name: symbol.name, evidence: { path: record.source, line: symbol.line },
+  })));
+  if (!symbols.length) return scanSymbols({ symbols });
+  const scanned = scannerPaths.map(relativePath => ({ path: relativePath, text: readSource(rootDir, relativePath) }));
+  return scanSymbols({
+    symbols,
+    productFiles: [...files, ...scanned].filter(file => isProductSource(file.path)),
+    configFiles: scanned.filter(file => isResolutionConfig(file.path)),
+    tracked,
+  });
+}
+
 function collectInputs(rootDir, { docRoutes } = {}) {
   const tracked = trackedSources(rootDir);
   const discovered = listSources(rootDir, tracked);
@@ -519,7 +537,8 @@ function collectInputs(rootDir, { docRoutes } = {}) {
     }
   }
   const routes = docRoutes || docRoutesFor(rootDir, tracked);
-  const documents = scanDocuments({ rootDir, files, registry, gotchas, docRoutes: routes });
+  const documents = scanDocuments({ rootDir, files, registry, gotchas, docRoutes: routes, tracked });
+  const symbolScan = scanLinkedSymbols(rootDir, { documents, files, scannerPaths, tracked });
   const eventFiles = files.filter(file => isEventSource(file.path));
   const eventFacts = scanEvents(eventFiles, ontology);
   return {
@@ -528,6 +547,7 @@ function collectInputs(rootDir, { docRoutes } = {}) {
     tracked,
     paths,
     scannerPaths,
+    symbolScan,
     files,
     gotchas,
     docRoutes: routes,
