@@ -8,10 +8,10 @@
 > **Maintainer roles (2026-12-10):** Claude executes; Codex reviews. Execution stops before PR creation
 > with a clean, tested branch unless the maintainer says otherwise.
 
-**Status:** Draft, revision 8. Scope and decisions D1–D9 approved by the maintainer on 2026-12-10 (D8: ADR-109 first
+**Status:** Approved, revision 8. Scope and decisions D1–D9 approved by the maintainer on 2026-12-10 (D8: ADR-109 first
 in the Infrastructure menu; D9: landing pages out of Sprint B). Codex's planning rounds 1–5 (`d04f0ef0`, `c0d8b3aa`,
-`fa91f06c`, `98c501df`, `3b7ca706`), round 6 (`a030d1a4`) and the Step 5b self-audit at `c6caa6ee` (S5-1..S5-29) are addressed here; the spec's *Planning review* tables map each finding. Not approved for execution
-until Codex confirms the fixes and the maintainer confirms.
+`fa91f06c`, `98c501df`, `3b7ca706`), round 6 (`a030d1a4`) and the Step 5b self-audit at `c6caa6ee` (S5-1..S5-29) are addressed here; the spec's *Planning review* tables map each finding. Codex's round 7 confirmed revision 8 with no new
+findings; the maintainer approved execution on 2026-12-10, stopping after the adversarial review and PR creation.
 
 **Goal:** Make the Sprint A graph answer impact questions for agents and flag possibly stale public pages, after fixing
 the Sprint A follow-ups those features depend on.
