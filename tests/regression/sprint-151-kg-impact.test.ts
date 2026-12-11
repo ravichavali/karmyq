@@ -10,7 +10,7 @@ const { execFileSync } = require('child_process');
 const { buildGraph, collectInputs } = require('../knowledge-graph/build');
 const { GROUPS, impactOf, parseTargets, renderImpact, splitStdin } = require('../knowledge-graph/impact');
 const { main } = require('../knowledge-graph/cli');
-const { kgFixture, put, stage } = require('./helpers/kg-cli');
+const { NEWLINE_FILE_NAMES, itWhen, kgFixture, put, stage } = require('./helpers/kg-cli');
 const { scratchDirs } = require('./helpers/workspaces');
 /* eslint-enable @typescript-eslint/no-var-requires */
 
@@ -242,7 +242,8 @@ function repo({ duplicateAdr = false } = {}): string {
     'docs/gotchas/g-two.json': text({ title: 'Two', owner: 'ravichavali', created: '2026-12-01', expires: '2027-03-01', scope: ['services/a-service/src/pub.ts'] }),
     'docs/gotchas/g-two.md': '# Two\n\nWords.\n',
     'docs/concepts/overview.describes.json': text({ describes: ['adr:002', 'concept:trust'], owner: 'ravichavali', checked: '2026-12-01', review_by: '2027-06-01' }),
-    'docs/notes/a\nb.md': 'A newline in the name.\n',
+    // Windows refuses a newline in a file name; see NEWLINE_FILE_NAMES.
+    ...(NEWLINE_FILE_NAMES ? { 'docs/notes/a\nb.md': 'A newline in the name.\n' } : {}),
   };
   for (const [file, body] of Object.entries(files)) put(root, file, body);
   stage(root, 'services/registry.json', ...Object.keys(files));
@@ -275,7 +276,7 @@ describe('Sprint 151 B1: resolution on a fixture repository', () => {
       'page:/docs/concepts/overview describes concept:trust', 'page:/docs/concepts/overview describes concept:overview',
       'bug:BUG-001 fixed-by pr:12', 'gotcha:g-one see-also gotcha:g-two', 'gotcha:g-one scoped-to path:docs/concepts/',
     ]));
-    expect(inputs.tracked).toContain('docs/notes/a\nb.md');
+    expect(inputs.tracked.includes('docs/notes/a\nb.md')).toBe(NEWLINE_FILE_NAMES);
   });
 
   it.each([['service:a-service'], ['services/a-service/src/pub.ts']])('%s reaches the subscriber and never the co-publisher', target => {
@@ -467,9 +468,29 @@ describe('Sprint 151 B1: output', () => {
     const lines = output.split('\n');
     expect(lines[0]).toMatch(/^Impact: 1 target, \d+ nodes$/);
     expect(lines.slice(1, 13).map(line => line.split(':')[0])).toEqual(GROUP_ORDER);
-    expect(output).toContain('adr:002 ← describes ← page:/docs/concepts/overview');
-    expect(output).toContain('adr:002 → supersedes → adr:001');
+    expect(output).toContain('adr:002 ← describes ← page:/docs/concepts/overview (docs/concepts/overview.describes.json:');
+    expect(output).toContain('adr:002 → supersedes → adr:001 (docs/adr/ADR-001-old.md:3)');
     expect(output).toContain('known limit: governs, realized-by and demonstrates edges have no producer');
+  });
+
+  it('prints the stored file and line evidence after every hop of every walk (B1: every route carries evidence)', () => {
+    const inputs = collectInputs(root);
+    const result: Result = impactOf(buildGraph(inputs), ['service:a-service', 'adr:002'], { tracked: inputs.tracked, sources: inputs.paths });
+    const output: string = renderImpact(result);
+    const walks = Object.values(result.groups).flat()
+      .flatMap((entry: Entry) => entry.routes.filter((route): route is Extract<Route, { kind: 'walk' }> => route.kind === 'walk'));
+    expect(walks.length).toBeGreaterThan(0);
+    for (const route of walks) {
+      let line = `    ${route.start}`;
+      for (const hop of route.path) {
+        const arrow = hop.direction === 'forward' ? ` → ${hop.edge.type} → ${hop.edge.to}` : ` ← ${hop.edge.type} ← ${hop.edge.from}`;
+        const proof = hop.edge.evidence.map(item => `${item.path}:${item.line}`).join(', ');
+        expect(proof).not.toBe('');
+        line += `${arrow} (${proof})`;
+      }
+      expect(output.split('\n')).toContain(line);
+    }
+    expect(output).toMatch(/service:a-service → publishes → event:request_created \(services\/a-service\/src\/pub\.ts:\d+\) ← subscribes ← service:c-service \(/);
   });
 
   it('writes identical --json bytes on two runs, and builds the graph once per run', () => {
@@ -498,6 +519,26 @@ describe('Sprint 151 B1: the impact command', () => {
     expect(result.builds).toBe(0);
   });
 
+  it.each([
+    [['impact', '../secret_token'], 'target 1: path escapes the repository'],
+    [['impact', 'adr:002', '/secret_token/x.md'], 'target 2: absolute path'],
+    [['impact', 'C:\\secret_token'], 'target 1: absolute path'],
+    [['impact', 'secret_token/..'], 'target 1: empty path'],
+    [['impact', 'event:'], 'target 1: node ID prefix with nothing after it'],
+  ])('refuses %j with a fixed reason that never echoes the target', (args, reason) => {
+    const result = run(root, args);
+    expect(result.status).toBe(2);
+    expect(result.stderr.trimEnd().split('\n').pop()).toBe(`kg impact: ${reason}`);
+    expect(result.stderr).not.toContain('secret_token');
+  });
+
+  it('refuses a stdin target without echoing it', () => {
+    const result = run(root, ['impact', '--stdin'], { stdin: 'adr:002\nsecret_token\0x\n' });
+    expect(result.status).toBe(2);
+    expect(result.stderr.trimEnd().split('\n').pop()).toBe('kg impact: target 2: NUL inside a target');
+    expect(result.stderr).not.toContain('secret_token');
+  });
+
   it('refuses a NUL inside a target from newline stdin, and empty stdin, with exit 2', () => {
     expect(run(root, ['impact', '--stdin'], { stdin: 'adr:002\0x\n' }).status).toBe(2);
     expect(run(root, ['impact', '--stdin'], { stdin: '\n' }).status).toBe(2);
@@ -516,7 +557,7 @@ describe('Sprint 151 B1: the impact command', () => {
     expect(stdin.stdout).toBe(args.stdout);
   });
 
-  it('keeps a path containing a newline with --stdin -z', () => {
+  itWhen(NEWLINE_FILE_NAMES)('keeps a path containing a newline with --stdin -z', () => {
     const result = run(root, ['impact', '--json', '--stdin', '-z'], { stdin: 'docs/notes/a\nb.md\0' });
     expect(result.status).toBe(0);
     expect(JSON.parse(result.stdout).targets).toEqual([{ target: 'docs/notes/a\nb.md', kind: 'path', resolved: [], coverage: ['not a graph source'] }]);

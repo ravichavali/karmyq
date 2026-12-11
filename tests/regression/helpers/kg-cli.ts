@@ -1,5 +1,6 @@
 import { execFileSync, spawnSync } from 'child_process';
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'fs';
+import { tmpdir } from 'os';
 import { delimiter, dirname, join } from 'path';
 import { ROOT } from './workspaces';
 
@@ -30,6 +31,29 @@ export const TOOL_MODULES = [
   'tests/knowledge-graph/impact.js',
   'tests/knowledge-graph/adrs.js',
 ];
+
+/**
+ * Host capabilities that a few fixtures need, decided once per run (Codex round 1, finding 4). Windows refuses a
+ * newline in a file name, and creates a file symlink only with the symlink privilege (Developer Mode or an elevated
+ * shell). A test that needs one runs where the host allows it and is reported as skipped, under its own name, where it
+ * does not; Linux CI runs every one. A directory link needs no privilege: use `symlinkSync(target, path, 'junction')`,
+ * which Windows makes as a junction and every other platform ignores.
+ */
+export const NEWLINE_FILE_NAMES = process.platform !== 'win32';
+export const FILE_SYMLINKS = (() => {
+  const dir = mkdtempSync(join(tmpdir(), 'kg-symlink-probe-'));
+  try {
+    writeFileSync(join(dir, 'target'), '');
+    symlinkSync(join(dir, 'target'), join(dir, 'link'));
+    return true;
+  } catch {
+    return false;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+})();
+/** `it` where `supported`, else `it.skip`: the platform handling is explicit in the test's own line. */
+export const itWhen = (supported: boolean): jest.It => (supported ? it : it.skip);
 
 /** Child timeout for one CLI run; every Jest test that spawns the CLI must allow more than this. */
 export const CLI_TIMEOUT_MS = 30000;

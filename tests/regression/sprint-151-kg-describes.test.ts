@@ -6,6 +6,8 @@ export {}; // a module, so its top-level names do not collide with other suites'
 
 /* eslint-disable @typescript-eslint/no-var-requires */
 const describes = require('../../scripts/lib/describes');
+const { generateDescribesReport } = require('../../scripts/feedback-loop');
+const { FILE_SYMLINKS, itWhen } = require('./helpers/kg-cli');
 /* eslint-enable @typescript-eslint/no-var-requires */
 
 const {
@@ -51,18 +53,20 @@ describe('Sprint 151 B3: the describes sidecar reader', () => {
 
   it('rejects unknown keys and missing keys by name', () => {
     expect(parseDescribes(text({ ...VALID, governs: ['adr:054'] })).problems)
-      .toEqual([{ code: 'KG_DESCRIBES_INVALID', type: 'schema.DESCRIBES', line: null, field: 'governs' }]);
+      .toEqual([{ code: 'KG_DESCRIBES_INVALID', type: 'schema.DESCRIBES', line: null, field: 'unknown-key' }]);
     const { owner: _owner, ...noOwner } = VALID;
     expect(parseDescribes(text(noOwner)).problems)
       .toEqual([{ code: 'KG_DESCRIBES_INVALID', type: 'schema.DESCRIBES', line: null, field: 'owner' }]);
     expect(parseDescribes(text({ ...VALID, owner: '' })).problems.map((p: { field: string }) => p.field)).toEqual(['owner']);
   });
 
-  it('never echoes an unknown key that does not look like a field name', () => {
-    const planted = 'SECRET-token\nforged line';
+  it.each([['an ordinary key name', 'secret_token'], ['an unusual key', 'SECRET-token\nforged line']])('never echoes an unknown key: %s', (_label, planted) => {
     const { problems } = parseDescribes(text({ ...VALID, [planted]: true }));
     expect(problems).toEqual([{ code: 'KG_DESCRIBES_INVALID', type: 'schema.DESCRIBES', line: null, field: 'unknown-key' }]);
-    expect(JSON.stringify(problems)).not.toContain('SECRET');
+    expect(JSON.stringify(problems).toLowerCase()).not.toContain('secret');
+    const report = generateDescribesReport({ stale: [], unreadable: [{ sidecar: 'docs/concepts/x.describes.json', code: problems[0].code, line: null, field: problems[0].field }] });
+    expect(report).toContain('KG_DESCRIBES_INVALID (unknown-key)');
+    expect(report.toLowerCase()).not.toContain('secret');
   });
 
   it.each([
@@ -91,7 +95,7 @@ describe('Sprint 151 B3: the describes sidecar reader', () => {
 
   it('reports every problem, in key order', () => {
     expect(parseDescribes(text({ describes: [], owner: 1, checked: 'x', review_by: 'y', extra: true })).problems
-      .map((p: { field: string }) => p.field)).toEqual(['describes', 'owner', 'checked', 'review_by', 'extra']);
+      .map((p: { field: string }) => p.field)).toEqual(['describes', 'owner', 'checked', 'review_by', 'unknown-key']);
   });
 });
 
@@ -266,7 +270,8 @@ describe('Sprint 151 B3: sidecars in the graph', () => {
     expect(`${result.stdout}${result.stderr}`).not.toContain('DO_NOT_DISCLOSE');
   });
 
-  it('reads a sidecar only through the source containment check', () => {
+  // A file symlink needs the symlink privilege on Windows; see FILE_SYMLINKS.
+  itWhen(FILE_SYMLINKS)('reads a sidecar only through the source containment check', () => {
     const root = fixture(null);
     const outside = scratch.make('kg-outside-');
     fs.writeFileSync(pathModule.join(outside, 'secret.json'), SIDECAR_TEXT);

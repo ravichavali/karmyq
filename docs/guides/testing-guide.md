@@ -112,7 +112,8 @@ A path starts from the nodes its own evidence names. Those are the service that 
 and anything defined or evidenced in it. A graph id (`service:`, `event:`, `adr:`, `concept:`, `page:`, `gotcha:`,
 `bug:`, `pr:`, `schema:`, `endpoint:`, `path:`, `demo-story:`) starts from that node. From there the query follows
 only a fixed table of stored edges. One example: a service reaches the services that subscribe to events it
-publishes, but never another publisher of the same event. Every route lists each hop's edge, direction and evidence.
+publishes, but never another publisher of the same event. Every route lists each hop's edge, direction and evidence,
+in the text output as well as in `--json`.
 
 Each target prints its coverage: `not tracked`, `not a graph source`, `graph source, no evidence here`, or the nodes
 it resolved to. The `Gaps` section lists incomplete source families and known limits. An empty group is not proof
@@ -123,7 +124,7 @@ reviewer's judgment.
 |---|---|
 | 0 | The query ran; read the coverage and gaps with the results. |
 | 1 | An operational failure, in the one-line form above, or stdin could not be read. |
-| 2 | Bad options or targets: no target, an empty or absolute one, `..` outside the repository, or `--stdin` with targets. |
+| 2 | Bad options or targets: no target, an empty or absolute one, `..` outside the repository, or `--stdin` with targets. The reason names the target's position, never its text. |
 
 ### Decision record numbers: `kg adrs`
 

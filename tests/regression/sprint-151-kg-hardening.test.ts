@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'fs';
 import { dirname, join, relative, sep } from 'path';
-import { TOOL_MODULES, kgFixture, put, stage, subprocessIt } from './helpers/kg-cli';
+import { FILE_SYMLINKS, TOOL_MODULES, itWhen, kgFixture, put, stage, subprocessIt } from './helpers/kg-cli';
 import { ROOT } from './helpers/workspaces';
 import { scratchDirs } from './helpers/workspaces';
 
@@ -85,7 +85,8 @@ describe('Sprint 151 H1: operational errors name code, path, line and an allow-l
     expectFailure(check(root), 'KG_EVENT_SOURCE_INVALID services/one-service/src/broken.ts:2 (typescript.PARSE)');
   });
 
-  it('reports a tracked link that escapes the repository as an unsafe path, without its target', () => {
+  // A file symlink needs the symlink privilege on Windows; see FILE_SYMLINKS.
+  itWhen(FILE_SYMLINKS)('reports a tracked link that escapes the repository as an unsafe path, without its target', () => {
     const root = kgFixture(scratch.make);
     const outside = scratch.make('kg-h1-outside-');
     writeFileSync(join(outside, 'leak.md'), `# ${SECRET}\n`);
@@ -109,7 +110,7 @@ describe('Sprint 151 H1: operational errors name code, path, line and an allow-l
     const root = kgFixture(scratch.make);
     const outside = scratch.make('kg-h1-output-');
     mkdirSync(join(root, 'docs/generated'), { recursive: true });
-    symlinkSync(outside, join(root, 'docs/generated/knowledge-graph'));
+    symlinkSync(outside, join(root, 'docs/generated/knowledge-graph'), 'junction'); // a junction on Windows, no privilege needed
     const stdout = sink();
     const stderr = sink();
     const status = main(['build'], { rootDir: root, stdout: stdout.stream, stderr: stderr.stream, env: {} });

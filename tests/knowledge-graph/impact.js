@@ -110,36 +110,43 @@ function uniqueEvidence(items) {
   return [...byKey.values()].sort(compareEvidence);
 }
 
-class TargetError extends Error {}
+// A refused target. The message is a fixed reason and the target's 1-based position, never the target text: a target
+// can hold anything a caller piped in, and exit 2 prints this message.
+class TargetError extends Error {
+  constructor(position, reason) {
+    super(position === null ? reason : `target ${position}: ${reason}`);
+  }
+}
 
 // A path target, normalized like io.js `sourcePath`: a leading `./` stripped and backslashes made `/`. Absolute paths
 // and `..` escapes are refused (exit 2); a trailing `/` is kept, since it asks for the tracked files beneath it.
-function normalizePathTarget(raw) {
+function normalizePathTarget(raw, position) {
   const slashed = raw.replace(/\\/g, '/');
   if (path.posix.isAbsolute(slashed) || path.win32.isAbsolute(raw) || /^[a-z]:/i.test(slashed)) {
-    throw new TargetError(`absolute path: ${raw}`);
+    throw new TargetError(position, 'absolute path');
   }
   const normalized = path.posix.normalize(slashed).replace(/^(?:\.\/)+/, '');
-  if (normalized === '..' || normalized.startsWith('../')) throw new TargetError(`path escapes the repository: ${raw}`);
-  if (normalized === '' || normalized === '.' || normalized === './') throw new TargetError(`empty path: ${raw}`);
+  if (normalized === '..' || normalized.startsWith('../')) throw new TargetError(position, 'path escapes the repository');
+  if (normalized === '' || normalized === '.' || normalized === './') throw new TargetError(position, 'empty path');
   return normalized;
 }
 
 // Classify raw targets. Throws TargetError for anything the exit table sends to exit 2.
 function parseTargets(rawTargets) {
-  if (!rawTargets.length) throw new TargetError('no targets');
+  if (!rawTargets.length) throw new TargetError(null, 'no targets');
   const seen = new Set();
   const targets = [];
-  for (const raw of rawTargets) {
-    if (typeof raw !== 'string' || raw === '') throw new TargetError('empty target');
-    if (raw.includes('\0')) throw new TargetError('NUL inside a target');
+  for (const [index, raw] of rawTargets.entries()) {
+    const position = index + 1;
+    if (typeof raw !== 'string' || raw === '') throw new TargetError(position, 'empty target');
+    if (raw.includes('\0')) throw new TargetError(position, 'NUL inside a target');
     const group = GROUPS.find(item => raw.startsWith(item.prefix));
     let target;
     if (group) {
-      if (raw.length === group.prefix.length) throw new TargetError(`node ID prefix with nothing after it: ${raw}`);
+      if (raw.length === group.prefix.length) throw new TargetError(position, 'node ID prefix with nothing after it');
       target = { kind: 'node', value: raw };
     } else {
-      const value = normalizePathTarget(raw);
+      const value = normalizePathTarget(raw, position);
       target = { kind: value.endsWith('/') ? 'directory' : 'path', value };
     }
     const key = `${target.kind}\0${target.value}`;
@@ -377,16 +384,19 @@ function impactOf(graph, rawTargets, { tracked = [], sources = [] } = {}) {
   };
 }
 
-function renderWalk(route) {
-  let text = route.start;
-  for (const hop of route.path) {
-    text += hop.direction === F ? ` → ${hop.edge.type} → ${hop.edge.to}` : ` ← ${hop.edge.type} ← ${hop.edge.from}`;
-  }
-  return text;
-}
-
 function renderEvidence(evidence) {
   return evidence.length ? ` (${evidence.map(item => `${oneLine(item.path)}:${item.line}`).join(', ')})` : '';
+}
+
+// Each hop is followed by its stored edge's file and line evidence, as in the JSON route (B1: every route carries
+// evidence), so the text output never states a relationship without its proof.
+function renderWalk(route) {
+  let text = oneLine(route.start);
+  for (const hop of route.path) {
+    text += hop.direction === F ? ` → ${hop.edge.type} → ${oneLine(hop.edge.to)}` : ` ← ${hop.edge.type} ← ${oneLine(hop.edge.from)}`;
+    text += renderEvidence(hop.edge.evidence);
+  }
+  return text;
 }
 
 // Text output: a count per group first, then each target with its coverage, then the entries, then the gaps.
@@ -411,7 +421,7 @@ function renderImpact(result) {
       for (const route of entry.routes) {
         lines.push(route.kind === 'direct'
           ? `    ${oneLine(route.target)} via ${route.via}${renderEvidence(route.evidence)}`
-          : `    ${oneLine(renderWalk(route))}`);
+          : `    ${renderWalk(route)}`);
       }
     }
   }
