@@ -5,6 +5,7 @@ const path = require('path');
 const { isOverdue, parseAsOf } = require('../../scripts/lib/describes');
 const { buildGraph, collectInputs } = require('./build');
 const { adrReport, renderAdrReport } = require('./adrs');
+const { demoReport, renderDemoReport } = require('./demos');
 const { formatOperationalError, fsType, kgError, oneLine } = require('./errors');
 const { TargetError, impactOf, parseTargets, renderImpact, splitStdin } = require('./impact');
 const { GRAPH_PATH, trackedSources, writeGraph } = require('./io');
@@ -119,6 +120,7 @@ const USAGE = [
   '       node scripts/kg-build.js check [--as-of YYYY-MM-DD] [--verbose]',
   '       node scripts/kg-build.js impact [--json] [--stdin [-z]] [--] <target>...',
   '       node scripts/kg-build.js adrs [--json]',
+  '       node scripts/kg-build.js demos [--json]',
 ].join('\n');
 
 // `<build|check>` with at most one `--as-of YYYY-MM-DD`; `check` also takes `--verbose` once, in either order (Sprint
@@ -225,6 +227,22 @@ function runAdrs(args, { rootDir, stdout, stderr, listTracked }) {
   }
 }
 
+// Sprint 152 B7: the demo link report, from a built graph.
+function runDemos(args, { rootDir, stdout, stderr, collect }) {
+  if (!(args.length === 0 || (args.length === 1 && args[0] === '--json'))) {
+    stderr.write(`${USAGE}\n`);
+    return 2;
+  }
+  try {
+    const report = demoReport(buildGraph(collect(rootDir)));
+    stdout.write(args.length ? `${JSON.stringify(report, null, 2)}\n` : renderDemoReport(report));
+    return 0;
+  } catch (error) {
+    stderr.write(`Knowledge graph failed: ${formatOperationalError(error)}\n`);
+    return 1;
+  }
+}
+
 // `env`, `collect`, `readStdin` and `listTracked` are injectable so tests can run the CLI in-process (Sprint 151 H2).
 function main(argv, {
   rootDir = path.resolve(__dirname, '..', '..'),
@@ -236,6 +254,7 @@ function main(argv, {
   listTracked = trackedSources,
 } = {}) {
   if (Array.isArray(argv) && argv[0] === 'adrs') return runAdrs(argv.slice(1), { rootDir, stdout, stderr, listTracked });
+  if (Array.isArray(argv) && argv[0] === 'demos') return runDemos(argv.slice(1), { rootDir, stdout, stderr, collect });
   if (Array.isArray(argv) && argv[0] === 'impact') return runImpact(argv.slice(1), { rootDir, stdout, stderr, collect, readStdin });
   const parsed = parseGraphArgs(argv);
   if (!parsed) {

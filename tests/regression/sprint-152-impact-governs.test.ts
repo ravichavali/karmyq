@@ -119,7 +119,10 @@ describe('Sprint 152 B5 impact through realized-in and governs', () => {
   });
 
   test('the known limit names the remaining gap precisely', () => {
-    expect(KNOWN_LIMITS[0]).toBe('ADRs without a link file are not shown as governing anything');
+    expect(KNOWN_LIMITS.slice(0, 2)).toEqual([
+      'ADRs without a link file are not shown as governing anything',
+      'demo stories missing from the demo link file are not shown as demonstrating anything',
+    ]);
     expect(impact([PARSER]).gaps.knownLimits).toContain('ADRs without a link file are not shown as governing anything');
   });
 });

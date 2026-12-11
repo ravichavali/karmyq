@@ -517,3 +517,17 @@ old head); the rerun confirmed `HEAD` was `073d428c`.
 - Live: 3 leads as of 2026-12-11 (ADR-006, ADR-016, ADR-017, all `adr-id`), because PR A reconciled most statuses. CI
   checks out shallow, so CI prints the coverage gap by design (spec B5); ci.yml unchanged.
 - kg suites (150, 151, 152): 567 passed.
+
+### B7 demo links and `kg demos`
+
+- `documents.js`: reads `docs/demo/curated-stories.demonstrates.json` (malformed when tracked is an input error with the
+  D7 line). Against the merged nodes: `DEMONSTRATES_STORY_UNKNOWN` (key names no curated story; no edges),
+  `DEMONSTRATES_TARGET_UNKNOWN` (no ADR or Concept; no edge), `DEMONSTRATES_TARGET_SUPERSEDED` (Superseded or Deprecated
+  ADR; the edge is kept so the stale link stays visible). New coverage family `demonstrates`.
+- `demos.js` (new) and `cli.js`: `kg demos [--json]` lists every story with its targets (sorted), concept pages (kind
+  concept, not guides) no story demonstrates, and a count of DEMONSTRATES_* warnings. Exit 0; other arguments exit 2.
+- `impact.js`: rows `ADR: demonstrates R`, `Concept: demonstrates R`; `EDGE_STARTS.demonstrates = 'to'`; new known limit
+  "demo stories missing from the demo link file are not shown as demonstrating anything". Sprint 151 pins (walk
+  signature list, edge-start table, synthetic-graph comment) and the B5 known-limit pin updated on purpose.
+- `demos.js` and `scripts/lib/demonstrates.js` joined `TOOL_MODULES`. Live: 14 stories, all unlinked until B9 seeds the
+  file; 34 concept pages undemonstrated; completeness now 11/12. kg suites: 575 passed.

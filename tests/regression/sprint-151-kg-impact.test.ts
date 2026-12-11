@@ -54,8 +54,8 @@ function run(root: string, args: string[], { stdin = '', collect, listTracked }:
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// Synthetic graph: at least one edge of every EDGE_TYPES entry (build.js), including realized-by and demonstrates,
-// which no producer emits (Sprint 152 B5 added realized-in and governs producers and rows). Every edge carries its own evidence file, so a file names one edge.
+// Synthetic graph: at least one edge of every EDGE_TYPES entry (build.js), including realized-by, which no producer
+// emits (Sprint 152 B5 added realized-in and governs producers and rows; B7 added the demonstrates producer and rows). Every edge carries its own evidence file, so a file names one edge.
 // ---------------------------------------------------------------------------------------------------------------
 
 const NODE_TYPES: Record<string, string> = {
@@ -144,8 +144,9 @@ describe('Sprint 151 B1: the walk table and the edge-evidence start table', () =
       for (const key of GROUP_ORDER) for (const item of result.groups[key]) for (const route of walks(item)) seen.add(signatureOf(route));
     }
     expect([...seen].sort()).toEqual([
-      'ADR: describes reverse', 'ADR: governs forward', 'ADR: related-to forward', 'ADR: related-to reverse', 'ADR: supersedes forward',
-      'ADR: supersedes reverse', 'Bug: fixed-by forward', 'Concept: describes reverse', 'Concept: governs reverse', 'Endpoint: provides reverse',
+      'ADR: demonstrates reverse', 'ADR: describes reverse', 'ADR: governs forward', 'ADR: related-to forward', 'ADR: related-to reverse',
+      'ADR: supersedes forward', 'ADR: supersedes reverse', 'Bug: fixed-by forward', 'Concept: demonstrates reverse',
+      'Concept: describes reverse', 'Concept: governs reverse', 'Endpoint: provides reverse',
       'Event: publishes reverse', 'Event: subscribes reverse', 'Gotcha: see-also forward', 'PublicPage: describes forward',
       'Schema: owns reverse', 'Service: depends-on reverse', 'Service: governs reverse', 'Service: owns forward', 'Service: publishes forward',
       'Service: publishes forward / subscribes reverse', 'Service: subscribes forward',
@@ -176,7 +177,7 @@ describe('Sprint 151 B1: the walk table and the edge-evidence start table', () =
     const expected: Record<string, 'from' | 'to' | null> = {
       'depends-on': 'from', provides: 'from', owns: 'from', 'related-to': 'from', 'fixed-by': 'from', 'scoped-to': 'from',
       'see-also': 'from', publishes: 'from', subscribes: 'from', supersedes: 'to', governs: 'from', 'realized-in': 'from', 'realized-by': null,
-      demonstrates: null,
+      demonstrates: 'to',
     };
     for (const edge of edges) {
       const file = edge.evidence[0].path;

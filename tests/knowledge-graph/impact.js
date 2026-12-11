@@ -45,10 +45,11 @@ const WALKS = {
   ADR: [
     [step('describes', R)],
     [step('governs', F)], // Sprint 152 B5: what its link file says it governs
+    [step('demonstrates', R)], // Sprint 152 B7: the curated demo stories that show it
     [step('related-to', F)], [step('related-to', R)],
     [step('supersedes', F)], [step('supersedes', R)],
   ],
-  Concept: [[step('describes', R)], [step('governs', R)]],
+  Concept: [[step('describes', R)], [step('governs', R)], [step('demonstrates', R)]],
   PublicPage: [[step('describes', F)]], // a start only through its node ID or a sidecar's edge evidence
   Gotcha: [[step('see-also', F)]],
   Bug: [[step('fixed-by', F)]],
@@ -56,8 +57,9 @@ const WALKS = {
 
 // The edge-evidence start table: for an edge evidenced in a file, which endpoint becomes a start. `describes` depends
 // on where its evidence is: a sidecar declares it from the page, and a generated page's source markdown evidences the
-// page's own ADR or concept. Sprint 152 B5: a link file evidences `realized-in` and `governs` from its ADR.
-// `realized-by` and `demonstrates` have no producer and no row.
+// page's own ADR or concept. Sprint 152 B5: a link file evidences `realized-in` and `governs` from its ADR. Sprint 152
+// B7: the demo link file evidences `demonstrates` at its target, because a DemoStory is never a start.
+// `realized-by` has no producer and no row.
 const EDGE_STARTS = {
   'depends-on': 'from',
   provides: 'from',
@@ -72,6 +74,7 @@ const EDGE_STARTS = {
   describes: { sidecar: 'from', markdown: 'to' },
   'realized-in': 'from',
   governs: 'from',
+  demonstrates: 'to',
 };
 
 // Node types that are starts when their own evidence cites the file. Event, PR, PublicPage, Path and DemoStory nodes
@@ -80,6 +83,7 @@ const NODE_EVIDENCE_STARTS = new Set(['ADR', 'Concept', 'Service', 'Schema', 'En
 
 const KNOWN_LIMITS = [
   'ADRs without a link file are not shown as governing anything',
+  'demo stories missing from the demo link file are not shown as demonstrating anything',
   'dynamic event publications in cleanup-service and request-service are not resolved to events',
   'cleanup-service declares database_schemas ["all"] and has no owns edges',
 ];

@@ -7,6 +7,7 @@ const { listAdrFiles } = require('../../scripts/lib/adr-files');
 const { NAV_GROUPS_PATH, parseNavGroups, stripAdrNavLines, validateAdrNav } = require('../../scripts/lib/adr-nav');
 const { isSidecarPath, pagePathFor, parseDescribes } = require('../../scripts/lib/describes');
 const { rewriteDocLinks } = require('../../scripts/lib/doc-links');
+const { DEMONSTRATES_PATH, parseDemonstrates } = require('../../scripts/lib/demonstrates');
 const { adrPathFor, isRealizesPath, parseRealizes } = require('../../scripts/lib/realizes');
 const { scopeMatches } = require('../../scripts/gotcha-registry');
 const { kgError } = require('./errors');
@@ -378,6 +379,17 @@ function scanDocuments({ rootDir, files, registry, gotchas, docRoutes, tracked }
       return { file, link, record: adrByPath.get(adrPathFor(file.path)) || null };
     });
   const linkByAdr = new Map(links.filter(entry => entry.record).map(entry => [entry.record.filePath, entry]));
+  // Sprint 152 B7 (ADR-110, P4): the demo link file. Malformed when tracked is an input error, like a link file.
+  const demoFile = fileMap.get(DEMONSTRATES_PATH) || null;
+  let demoLinks = null;
+  if (demoFile) {
+    const { links: parsed, problems } = parseDemonstrates(demoFile.text);
+    if (problems.length) {
+      const [first] = problems;
+      throw kgError(first.code, { path: demoFile.path, line: first.line, type: first.type, message: `${first.code}: ${demoFile.path}` });
+    }
+    demoLinks = parsed;
+  }
   for (const record of uniqueAdrRecords) {
     const linked = linkByAdr.get(record.filePath);
     addNode(`adr:${record.number}`, 'ADR', record.title.title, {
@@ -818,6 +830,34 @@ function scanDocuments({ rootDir, files, registry, gotchas, docRoutes, tracked }
     }
   }
 
+  // Demo links are checked against the merged nodes: a key must name a curated story, and a target an ADR or Concept.
+  // A Superseded or Deprecated ADR keeps its edge and warns, so the stale link stays visible until someone fixes it.
+  let demonstratesComplete = true;
+  for (const story of demoLinks ? demoLinks.stories : []) {
+    const storyId = `demo-story:${story.key}`;
+    if (!nodeMap.has(storyId) || nodeMap.get(storyId).type !== 'DemoStory') {
+      demonstratesComplete = false;
+      diagnostics.push(diagnostic('DEMONSTRATES_STORY_UNKNOWN',
+        `The demo link file names ${story.key}, which is not a curated demo story`, [at(demoFile.path, story.line)]));
+      continue;
+    }
+    for (const target of story.targets) {
+      const evidence = at(demoFile.path, target.line);
+      const node = nodeMap.get(target.value);
+      if (!node || !['ADR', 'Concept'].includes(node.type)) {
+        demonstratesComplete = false;
+        diagnostics.push(diagnostic('DEMONSTRATES_TARGET_UNKNOWN', `${story.key} demonstrates ${target.value}, which names no graph node`, [evidence]));
+        continue;
+      }
+      if (node.type === 'ADR' && ['superseded', 'deprecated'].includes(node.attributes.status)) {
+        demonstratesComplete = false;
+        const status = node.attributes.status === 'superseded' ? 'Superseded' : 'Deprecated';
+        diagnostics.push(diagnostic('DEMONSTRATES_TARGET_SUPERSEDED', `${story.key} demonstrates ADR-${node.attributes.number}, which is ${status}`, [evidence]));
+      }
+      addEdge(storyId, 'demonstrates', target.value, evidence);
+    }
+  }
+
   const edgeMap = new Map();
   const nodeIds = new Set(Array.from(nodeMap.keys()));
   for (const edge of edges) {
@@ -850,6 +890,7 @@ function scanDocuments({ rootDir, files, registry, gotchas, docRoutes, tracked }
       coverage('describes', sidecars.map(entry => entry.file.path), sidecars.length, describesComplete),
       coverage('realizes', links.map(entry => entry.file.path), links.length, realizesComplete),
       coverage('demoStories', manifest ? [manifest.path] : [], demoStoryCount, demoStoriesComplete && Boolean(manifest)),
+      coverage('demonstrates', demoFile ? [demoFile.path] : [], demoLinks ? demoLinks.stories.length : 0, demonstratesComplete),
     ],
   };
 }
