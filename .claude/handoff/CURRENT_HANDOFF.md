@@ -1,4 +1,4 @@
-# Sprint 152 — Knowledge graph C (re-scoped): PR A in build
+# Sprint 152 — Knowledge graph C (re-scoped): PR A open as #352
 
 **Date**: 2026-12-11
 **Outcome so far**: scope decisions D1–D4 approved by the maintainer; spec, plan and this handoff at revision 11, with
