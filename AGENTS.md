@@ -17,7 +17,8 @@ read this file.
 4. **[`services/registry.json`](services/registry.json)** — services, ports, endpoints, events.
 5. **Local context** for the area you'll touch (`CLAUDE.md` → *Context Follows Directory Scope*), then **one**
    run of `npm run kg -- impact <path>...` for the paths you will touch: what recorded evidence connects to them,
-   with coverage and gaps. Advisory; which ADRs govern a change stays your judgment.
+   with coverage and gaps. Advisory; it names governing ADRs only where an ADR link file declares them (ADR-110),
+   and for the rest which ADRs govern a change stays your judgment.
 
 Then summarize (sprint, branch, blockers, recommended first action) BEFORE coding. New sprint =
 fresh chat; same-PR follow-ups stay in the current one (cadence table in `CLAUDE.md`).

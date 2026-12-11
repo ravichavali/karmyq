@@ -573,3 +573,13 @@ old head); the rerun confirmed `HEAD` was `073d428c`.
   `ADR_SYMBOL_UNREFERENCED` for ADR-001's `parseRequestDescription` (AC2): a real finding, already in IDEAS.md as dead
   code from the audit, so no new IDEAS line. No `ADR_REALIZES_PATH_UNKNOWN`, `REALIZES_TARGET_UNKNOWN` or
   `DEMONSTRATES_*` warning. `realizes` and `demonstrates` families complete. kg suites: 590 passed.
+
+### B10 agent wiring
+
+- `.claude/agents/process-reviewer.md` step 3: governing ADRs are shown where a link file declares them; for each ADR
+  reached `via realizes`, ask whether it still holds, and amend or supersede it in the same PR.
+- `claude.md` and `AGENTS.md` bootstrap step 5: impact names governing ADRs only where a link file declares them.
+- Step 5e sweep of the old rule ("no `governs` producer"): these three fixed here; `docs/guides/testing-guide.md:120`
+  and ADR-109 decision 9 in B11; `docs/IDEAS.md:1169` is a dated log entry and stays as history.
+- `git diff --quiet origin/master -- scripts/service-context-hook.js`: exit 0 (AC13). Drift-gate, pre-commit and hook
+  suites: 83 passed.
