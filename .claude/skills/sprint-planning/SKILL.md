@@ -285,7 +285,146 @@ the handoff.
 
 ---
 
+## Step 5c: Cross-agent planning review loop
+
+The spec, plan and handoff go to a second agent (usually Codex; any LLM can play the role) for
+review before the build starts. This loop is a standing practice for every sprint, every agent
+and every machine. It exists because Sprint 152 took eight planning rounds: each fix added new
+implementation-level text, each round reviewed that new text, and no round could ever say "done".
+
+**Rules for the author (the planning agent):**
+
+1. **Plan at design level.** The plan names each task's goal, files, acceptance criteria and the
+   red case each new test or gate fails on. It does not script every test case or assertion. Test
+   details are judged against real code in the PR review, not against prose in the plan.
+2. **Sweep before every resubmission.** For each finding, search the whole spec, plan and handoff
+   for the same class of problem (every sibling citation, every other task with the same
+   ordering, every other place the same rule is stated) and fix them all in one pass. A narrow
+   fix invites the same finding next round, one line over.
+3. **Verify each finding first** with the `review-response` skill (quote, verify against the repo,
+   classify). Record each round in the spec's planning-review table: finding, verdict, fix.
+4. **Keep spec, plan and handoff in sync** in the same commit: the handoff's critical notes are
+   copied verbatim from the spec (Step 5), so a fix to one is a fix to all three.
+5. **Commit and push before every round.** The reviewer reads git, not your working tree: the
+   other agent may be on another machine, or share this tree and need it clean (`AGENTS.md` →
+   Topology). Commit and push the first draft before round 1 and each revision before it is
+   resubmitted, and name the head SHA in the review prompt. Step 6 is the final commit once the
+   review passes.
+
+**Rules for the reviewer, carried in the review prompt:**
+
+- **Rounds 1 and 2 are full reviews.** Report every finding with a severity:
+  - P1: the plan would make the implementer build the wrong thing, break an existing test or gate,
+    or skip a required process step (task order, gates, docs, handoff).
+  - P2/P3: anything smaller (wording, a stale line number, a test detail).
+- **From round 3 on, a P1-only stop rule.** The reviewer returns PASS unless it finds a P1. P2/P3
+  items are listed as notes under the PASS. The author carries them into the build as handoff
+  notes and fixes them during implementation; they do not start another planning round.
+- **Hard cap:** if round 4 still has a P1, stop and bring the maintainer the open P1s with a
+  recommendation instead of starting round 5. Repeated P1s mean the design needs a decision,
+  not another edit.
+- **Code is reviewed in the PR.** The same reviewer reviews each PR's diff against the code; that
+  is where test-level findings belong.
+
+**Review prompt template** (fill in the angle brackets; keep it a self-contained paste):
+
+```text
+Review round <N> of the Sprint <NN> plan for <repo>, branch <branch> at <sha>.
+Read: <spec path>, <plan path>, .claude/handoff/CURRENT_HANDOFF.md, and the sprint process in
+.claude/skills/sprint-planning/SKILL.md (Steps 4, 5, 5b, 5c).
+Earlier findings and their fixes are in the spec's planning-review table; do not re-raise a
+fixed finding unless the fix is wrong.
+Severity: P1 = the plan would make the implementer build the wrong thing, break an existing test
+or gate, or skip a required process step. P2/P3 = anything smaller.
+<Rounds 1-2:> Report every finding with its severity, file:line evidence and a suggested fix.
+<Round 3+:> Return PASS unless you find a P1. List P2/P3 items as notes under the PASS; they are
+handled during the build. For a FAIL, list only the P1s, each with file:line evidence.
+End with one line: PASS or FAIL, and the count of P1s.
+```
+
+Record the round count and the final verdict in the handoff's self-audit line, e.g. "planning
+review: 3 rounds, PASS at `<sha>`, 2 P2 notes carried into the build".
+
+---
+
+## Step 5d: Cross-agent PR review loop
+
+Each PR the plan opens goes to the same second agent for review of the diff against the code. The
+loop has the same aim as Step 5c: one review, one fix, one confirming pass. Sprint 152 PR A is the
+reason it is written down: its first PR review found three real problems, and the maintainer asked
+that every later review say plainly what blocks a merge and what is a nitpick.
+
+**Rules for the author (the implementing agent):**
+
+1. **Verify each finding first** (`review-response`: quote, verify against the code at the PR head
+   or base, classify). A finding that does not hold gets a reply with the evidence, not a change.
+2. **Sweep the whole PR before pushing a fix.** For each finding, search every file the PR touches,
+   and the docs that make the same claim, for the same class of problem. Fix them all in one push.
+3. **Re-run on the pushed head.** Re-run the gates the fix touches, then final verification
+   (`npm test -- --force`, `pre-commit-check`) on the pushed head, and update the PR description's
+   *Validation ledger* so every row names that head.
+4. **Record each round** in the handoff's *PR review* section: finding, verified or not, fix, and
+   the sweep's extra fixes. Update the handoff's Quick Start whenever the PR's state changes.
+5. **Name the head SHA in the prompt.** Commit and push before each round, as in Step 5c rule 5.
+
+**Rules for the reviewer, carried in the review prompt:**
+
+- **Round 1 is a full review, done once.** Read the whole diff and report every P1 in that round;
+  holding one back costs a round. Before reporting a P1, search the PR for the same problem and list
+  every instance in that one finding.
+- **What blocks a merge (P1):**
+  - a record the PR adds or edits (ADR, bug entry, module note, guide, handoff) states something
+    false about the code that a reader would act on;
+  - a code change behaves wrongly, or a test, gate or CI check is broken or passes for the wrong
+    reason;
+  - a required process step is missing or wrong (handoff state, *Validation ledger* rows, version
+    bump, regenerated pages, docs feedback loop);
+  - a change outside the PR's authorized scope, or a secret or private detail in the diff.
+- **What is a note, not a FAIL (P2/P3):** wording or style when the text is accurate; a citation a
+  few lines off when the code it points to is unambiguous; a problem that is also on master in a
+  file the PR does not touch or claim to fix (name it as a follow-up); ideas for more tests or
+  another structure; disagreement with a settled maintainer decision or a proposed bug severity;
+  historical text that records what was true at the time (planning-review tables, archived
+  handoffs, dated ledger rows).
+- **From round 2 on, a P1-only stop rule.** The reviewer returns PASS unless it finds a P1 and does
+  not re-raise a fixed finding unless the fix is wrong. P2/P3 items go under the PASS as notes; the
+  author fixes them in the same PR when cheap, or lists them as follow-ups, without another round.
+- **Hard cap:** if round 3 still has a P1, stop and bring the maintainer the open P1s with a
+  recommendation instead of starting round 4.
+- **A PASS is not a merge.** Merge and deploy still wait for the maintainer's explicit word.
+
+**PR review prompt template** (fill in the angle brackets; keep it a self-contained paste):
+
+```text
+Review round <N> of <repo> PR #<n> (Sprint <NN> PR <X>), branch <branch> at <sha>. Read-only: make no
+changes and post no PR comments. Base: <base sha>. Diff: git diff <base>...<sha>.
+What this PR may change: <scope from the plan>. Settled maintainer decisions: <list or spec path>.
+<Round 2+:> Round <N-1> findings and their fixes are in the handoff's PR review section and the PR
+description; do not re-raise them unless the fix is wrong.
+Read the whole diff once and report every P1 this round. Check claims against the code, not other
+prose. Before reporting a P1, search the PR for the same problem and list every instance in it.
+P1 (blocks the merge): a record that states something false about the code; a code change that
+behaves wrongly; a broken test, gate or CI check, or one that passes for the wrong reason; a missing
+or wrong process step (handoff, Validation ledger, version, regenerated pages, docs); a change
+outside the PR's scope; a secret or private detail.
+Note, not a FAIL: accurate wording you would phrase differently; a citation a few lines off; a
+problem also on master in a file the PR does not touch; more-test or restructure ideas; disagreement
+with a settled decision or a proposed severity; historical text dated before a later fix.
+<Round 1:> Report every finding with its severity, file:line evidence and the smallest fix.
+<Round 2+:> Return PASS unless you find a P1; list notes under the PASS. For a FAIL, list only the
+P1s, each with file:line at the head, the contradicting code or output, and the smallest fix.
+End with one line: PASS or FAIL: <n> P1, then Notes: <n>.
+```
+
+Record the round count and the final verdict in the handoff and the PR description, e.g. "PR
+review: 2 rounds, PASS at `<sha>`, 3 notes (2 fixed, 1 follow-up)".
+
+---
+
 ## Step 6: Commit
+
+The final commit after the Step 5c review passes; each review round already committed and pushed
+its own revision (Step 5c, rule 5).
 
 ```bash
 git add docs/superpowers/specs/ docs/superpowers/plans/ .claude/handoff/CURRENT_HANDOFF.md
@@ -304,5 +443,8 @@ git commit -m "docs: Sprint NN spec + plan — ready to execute"
 | Handoff Quick Start doesn't name the execution skill | Next conversation won't know how to start — name `superpowers:subagent-driven-development`, never the removed `/execute-plan` |
 | Sprint number guessed instead of read from git | Always `git log --oneline -5` first |
 | Sending a draft to review without the Step 5b self-audit | Cross-agent rounds then spend themselves on mechanical defects (stale citations, contradictory migration steps); run 5b first |
+| Fixing a review finding in one place, then sending the next round | Sweep the whole spec/plan/handoff for the same class of problem first (Step 5c); otherwise the next round finds its sibling |
+| Review prompt with no stop rule after round 2 | From round 3 the prompt says PASS unless P1; P2/P3 become build notes (Step 5c) |
+| PR review prompt that does not say what blocks a merge | Name the P1 classes and the notes in the prompt; from round 2 the reviewer returns PASS unless P1 (Step 5d) |
 | Setting `evolution_enabled` defaults to `false` (opt-in) when it should be `true` (opt-out) | See `docs/IDEAS.md` [2026-03-20] — evolution defaults are opt-out |
 | Treating docs as optional ("no ADR this sprint") | User guides MUST be updated every sprint — even without an ADR, update affected guides and concept pages in `apps/landing/` |

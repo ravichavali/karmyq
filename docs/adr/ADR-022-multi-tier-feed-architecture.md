@@ -3,7 +3,8 @@
 **Nav order**: 10
 
 **Date**: 2025-12-30
-**Status**: Accepted
+**Status**: Implemented (backend, `160ca2e1`, 2026-02-12)
+**Amended**: 2026-12-11 (Sprint 152): status reconciled with the code; evidence in the status line and in `docs/superpowers/research/2026-12-11-adr-accuracy-audit.md`
 **Deciders**: Product team, Engineering team
 **Related**: ADR-003 (Multi-Tenant RLS), ADR-019 (Referral Chain Trust), ADR-021 (Trust Path Filtering)
 
@@ -17,15 +18,15 @@ Why it matters: the record says paths mean little where everyone knows everyone,
 
 What it means for you: members would see trust-network requests by default, up to 3 steps, and platform-wide ones only if they opt in. Community admins could set a default reach and encourage or discourage platform use.
 
-Does it still hold? The record is Accepted, not marked in place.
+Does it still hold? The record is marked Implemented in the backend. Parts of this record no longer match the code; they are listed for review in [IDEAS.md](../IDEAS.md).
 
 - [ADR-003](ADR-003-multi-tenant-rls.md), Accepted: its database separation would be relaxed here for feed reads, paths and platform requests, not writes, sensitive data or community management.
-- [ADR-031](ADR-031-unified-trust-scored-feed.md), Accepted: backend marked built.
-- [ADR-018](ADR-018-community-splitting-mechanics.md), Accepted, updated 2026-03-04: marks built an admin-agreed community link that can add the other's requests to your feed at a reduced score.
-- [ADR-030](ADR-030-community-configuration-system.md), Accepted: community limit on path length, default 3, from 1 to 5. [ADR-047](ADR-047-community-evolution-engine.md), Implemented: the limit moves one step, only after three consecutive same-direction cycles; on by default.
+- [ADR-031](ADR-031-unified-trust-scored-feed.md), Implemented in the backend.
+- [ADR-018](ADR-018-community-splitting-mechanics.md), Accepted: marks built an admin-agreed community link that can add the other's requests to your feed at a reduced score.
+- [ADR-030](ADR-030-community-configuration-system.md), Implemented: community limit on path length, default 3, from 1 to 5.
 - [ADR-034](ADR-034-multi-layer-trust-computation.md), Implemented: paths via exchanges (to 4 steps), then a shared community (1 or 2), then invitations (to 3).
 - [ADR-085](ADR-085-invited-arrival-and-edge-lifecycle.md), Implemented: exchange paths now use current connections between active members; shared-community and invitation paths stay.
-- [ADR-071](ADR-071-service-consolidation-feed-service.md), Implemented: removed the separate feed program; the program handling requests now serves the feed.
+- [ADR-071](ADR-071-service-consolidation-feed-service.md), Implemented: removed the separate feed program; the requests program serves the feed.
 - [ADR-099](ADR-099-inventories-and-directed-requests.md), Implemented: keeps a borrow ask aimed at one item's owner off the feed.
 - [ADR-102](ADR-102-live-membership-authorization.md), Implemented: re-checks current membership; circles unchanged.
 

@@ -26,7 +26,7 @@ What it means for you: demo visitors see that starting point plus newer simulate
 Does it still hold? The record is marked Implemented, amendment included. Its older status section still says Proposed. The record does not mark its four planned phases as built.
 - [ADR-062](ADR-062-community-identity-idempotent-creation.md) (Implemented) made the simulation skip creating a community once it finds 50, fixing a limit that never worked. It also explicitly bars the simulation from acting as the accounts automated tests use.
 - [ADR-099](ADR-099-inventories-and-directed-requests.md) (Implemented) says the reset also keeps the list of recognized skills, which this record's short list does not name.
-- [ADR-103](ADR-103-authenticated-listings-and-simulation-containment.md) (Proposed) would switch off two simulated actions: nominations for community roles and the votes that confirm them.
+- [ADR-103](ADR-103-authenticated-listings-and-simulation-containment.md) (Implemented) switches off two simulated actions: nominations for community roles and the votes that confirm them.
 - [ADR-055](ADR-055-trust-governance-architecture.md)'s later Sprint 142 amendment, marked deployed, records that both remain disabled.
 
 We found no other later record that changes it.

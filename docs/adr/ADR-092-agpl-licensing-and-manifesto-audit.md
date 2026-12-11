@@ -22,7 +22,7 @@ What it means for you: [our explainer](../concepts/open-source-and-agpl.md) says
 
 Does it still hold? The record is marked Implemented, and no later record changes the license.
 - [ADR-093](ADR-093-federation-schema-reserved.md) (Implemented, same day) records the audit's finding of unused database tables.
-- [ADR-095](ADR-095-authenticated-provider-directory-and-reach-gated-standing.md) (Accepted) would make the directory need sign-in, and give each community its own list of member providers, filtered by those three settings. Registering would stay open.
+- [ADR-095](ADR-095-authenticated-provider-directory-and-reach-gated-standing.md) (Implemented) makes the directory need sign-in, and gives each community its own list of member providers, filtered by those three settings. Registering would stay open.
 
 ## For builders
 

@@ -161,8 +161,11 @@ module (`getLiveRole`/`isLiveAdmin`, `(communityId, userId)`, always `await`ed;
 13 live schemas + **`federation`**, which is reserved — no service uses it; don't build on it
 ([ADR-093](docs/adr/ADR-093-federation-schema-reserved.md)). Names where the obvious guess is wrong:
 the schema is **`communities`** (plural), **`communities.members`** (not `memberships`),
-**`requests.help_offers`** (not `offers`). RLS is on — a query that skips `setDbContext` sees
-nothing rather than erroring. Schema table: [infrastructure/claude.md](infrastructure/claude.md).
+**`requests.help_offers`** (not `offers`). **RLS policies exist but do not isolate communities**: services
+connect as a role that bypasses them, so a query without a `community_id` filter sees every community's rows. A query
+of one community's data must filter by community in its SQL; deliberate cross-community reads (sign-in, feed, cleanup)
+are listed in [ARCHITECTURE.md](docs/ARCHITECTURE.md) (BUG-116, [gotcha](docs/gotchas/database-roles-bypass-rls-so-rls-is-not-an-isolation-proof.md)).
+Schema table: [infrastructure/claude.md](infrastructure/claude.md).
 
 ### API Response Contract (ADR-074)
 Success: `{ "success": true, "data": T, "message": "optional" }`.
@@ -329,5 +332,9 @@ check, what the handoff names as next, and any authorization still pending. It m
 `CURRENT_HANDOFF.md`'s Quick Start; if the two differ, fix the handoff first. When the artifact
 is not yet reviewed, the next step is a **review by the other agent**, not execution: write that
 prompt for the reviewer (what to review, head SHA, what changed, read-only), labelled by audience.
+A plan review follows `sprint-planning` → **Step 5c**: sweep for the same class of problem before
+each round, and from round 3 the reviewer prompt carries the P1-only stop rule.
+A PR review follows **Step 5d**: one full first round, then PASS unless a P1; the prompt names what
+blocks a merge and what is a note.
 If another agent's commits run ahead of the handoff, report the gap and wait for that agent to
 reconcile it — never reconstruct its progress from `git log`.

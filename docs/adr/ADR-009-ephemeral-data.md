@@ -3,13 +3,14 @@
 **Nav order**: 170
 
 **Date**: 2025-12-29
-**Status**: Accepted
+**Status**: Implemented (partial: expiry and deletion since `62424be7`, v5.1.0; match and session limits not built; amended by ADR-069)
+**Amended**: 2026-12-11 (Sprint 152): status reconciled with the code; evidence in the status line and in `docs/superpowers/research/2026-12-11-adr-accuracy-audit.md`
 **Deciders**: Development Team
 **Related**: docs/MULTI_TENANT_GUIDE.md, services/cleanup-service
 
 ## In plain words
 
-The record, marked Accepted, decided that Karmyq would delete old data on a schedule. The cleanup service, the program that removes old data, would run at 2 every morning and delete data past its time limit. Each community could set its own limits.
+The record decided that Karmyq would delete old data on a schedule. The cleanup service, the program that removes old data, would run at 2 every morning and delete data past its time limit. Each community could set its own limits.
 
 The record's default limits:
 - 60 days for help requests and offers of help.
@@ -18,12 +19,12 @@ The record's default limits:
 
 A request would be marked expired 60 days after it was posted, a step that can be undone. At 90 days it would be deleted for good.
 
-Why it matters: the record says this keeps storage from growing without end, protects privacy and keeps the database fast. Its stated costs: no long-term history or study of old patterns, and no easy undo after a final delete.
+Why it matters: the record says this keeps storage from growing without end, protects privacy and keeps the database fast.
 
 What it means for you: as a member, your old requests, offers and messages would be deleted automatically. The record says a community must export anything it wants to keep before deletion.
 
-Does it still hold? Partly. The record is Accepted: decided, not marked in place. One later record changed part of it:
-- [ADR-069](ADR-069-data-retention-and-forgetting.md), Implemented, says that before it, the words of past requests and their messages were kept forever. By default, it erases the words of a completed request and its messages 180 days after completion. A community can set its own limit. Any message that step misses is erased after the platform-wide window, 180 days by default. A request that expired and was never matched is deleted after 30 days. The match and karma, points for giving and getting help, stay. It says nothing about offers, notifications or sessions.
+Does it still hold? Partly. The record is marked Implemented in part: data expires and is deleted on a schedule, but the limits on matches and sessions were never built. Parts of this record no longer match the code; they are listed for review in [IDEAS.md](../IDEAS.md). One later record changed part of it:
+- [ADR-069](ADR-069-data-retention-and-forgetting.md), Implemented, says that before it, the words of past requests and their messages were kept forever. By default, it erases the words of a completed request and its messages 180 days after completion. A community can set its own limit. A request that expired and was never matched is deleted after 30 days. The match and karma, points for giving and getting help, stay. It says nothing about offers, notifications or sessions.
 
 ## For builders
 

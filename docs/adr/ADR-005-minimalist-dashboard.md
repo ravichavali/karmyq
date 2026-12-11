@@ -3,7 +3,8 @@
 **Nav order**: 180
 
 **Date**: 2025-12-29
-**Status**: Accepted
+**Status**: Superseded by ADR-066 (dashboard redesigned in Sprint 34, `50879c89`, and Sprint 35, `1841fd76`)
+**Amended**: 2026-12-11 (Sprint 152): status reconciled with the code; evidence in the status line and in `docs/superpowers/research/2026-12-11-adr-accuracy-audit.md`
 **Deciders**: Development Team, User Feedback
 **Related**: DEVELOPMENT_ROADMAP.md Decision Log (Session 8e414c6e)
 
@@ -15,7 +16,7 @@ Why it matters: the record says the earlier crowded dashboard overloaded people,
 
 What it means for you: the record asks designers to start from small screens and put helping others first.
 
-Does it still hold? The record is marked Accepted: decided, not marked as in place. [ADR-008](ADR-008-three-column-dashboard.md), a three-column layout dated the same day, records that this record replaced it. Four later records are marked Implemented, and none cites it. [ADR-066](ADR-066-unified-feed-model.md), dated 2026-06-03, put one feed on Dashboard Home. It holds requests you can fill and decisions you owe, and the decisions rise to the top. [ADR-079](ADR-079-visual-design-system-v2.md), dated 2026-06-17, says Dashboard Home was redesigned and the standalone requests feed page redirects there. [ADR-081](ADR-081-belonging-graph-system.md) says the dashboard keeps the belonging graph as a compact card, which this record does not list. [ADR-082](ADR-082-reputation-disclosure-boundary.md) shows exact reputation numbers only to their owner, and community totals only with five or more members. We found no other later record that changes it.
+Does it still hold? No. The record is marked Superseded by [ADR-066](ADR-066-unified-feed-model.md): the dashboard was redesigned in Sprints 34 and 35. [ADR-008](ADR-008-three-column-dashboard.md), a three-column layout dated the same day, records that this record replaced it. [ADR-066](ADR-066-unified-feed-model.md), dated 2026-06-03, put one feed on Dashboard Home. It holds requests you can fill and decisions you owe, and the decisions rise to the top. [ADR-079](ADR-079-visual-design-system-v2.md), dated 2026-06-17, says Dashboard Home was redesigned and the standalone requests feed page redirects there. [ADR-081](ADR-081-belonging-graph-system.md) says the dashboard keeps the belonging graph as a compact card, which this record does not list. [ADR-082](ADR-082-reputation-disclosure-boundary.md) shows exact reputation numbers only to their owner, and community totals only with five or more members. We found no other later record that changes it.
 
 ## For builders
 

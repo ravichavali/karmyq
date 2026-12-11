@@ -2,7 +2,8 @@
 **Nav group**: infrastructure
 **Nav order**: 10
 
-**Status**: Accepted
+**Status**: Implemented (Sprint 150, #350 `ee0840f`, v11.124.0, deployed 2026-12-11, CI/CD 48679812325)
+**Amended**: 2026-12-11 (Sprint 152): status reconciled with the code; evidence in the status line and in `docs/superpowers/research/2026-12-11-adr-accuracy-audit.md`
 **Date**: 2026-12-09
 **Sprint**: 150 (Knowledge graph A)
 **Deciders**: Maintainer (scope and sequence); Codex (planning and adversarial review); Kimi (implementation)
@@ -18,7 +19,7 @@ You can build the map locally or run its checks. A missing method, broken refere
 
 This first part does not answer impact questions, invent links between ideas, check the live demonstration or turn warnings into blocking failures. Those are separate later decisions.
 
-The decision is current, but it is not marked as in place. The implementation is on the Sprint 150 branch and awaits independent review and deployment. Later work may extend the map without changing its evidence rule.
+The decision is current and marked Implemented. It was deployed in Sprint 150. Later work may extend the map without changing its evidence rule.
 
 ## For builders
 

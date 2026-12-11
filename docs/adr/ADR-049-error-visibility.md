@@ -22,7 +22,7 @@ Why it matters: operators can search every error reply by its label without addi
 
 What it means for you: if you are a member and a page shows a reference number after an error, include it in your report.
 
-Does it still hold? Yes: the record is marked Implemented. [ADR-074](ADR-074-canonical-error-response-contract.md), Accepted, decided what an error reply's body looks like, which may carry the request ID. It lists this record as related and leaves its four changes alone. We found no later record that changes it.
+Does it still hold? Yes: the record is marked Implemented. [ADR-074](ADR-074-canonical-error-response-contract.md), Implemented, decided what an error reply's body looks like, which may carry the request ID. It lists this record as related and leaves its four changes alone. We found no later record that changes it.
 
 ## For builders
 

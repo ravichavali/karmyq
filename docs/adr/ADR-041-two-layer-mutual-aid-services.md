@@ -2,7 +2,8 @@
 **Nav group**: requests-matching
 **Nav order**: 60
 
-**Status**: Accepted
+**Status**: Implemented (`89d2cbe2`, 2026-02-27)
+**Amended**: 2026-12-11 (Sprint 152): status reconciled with the code; evidence in the status line and in `docs/superpowers/research/2026-12-11-adr-accuracy-audit.md`
 **Date**: 2026-02-27
 **Supersedes**: —
 **Related**: ADR-042 (Provider Trust Score), ADR-095 (Authenticated Provider Directory and Reach-Gated Standing)
@@ -24,10 +25,10 @@ Why it matters: the record says mixing the layers would corrupt both. Karma woul
 
 What it means for you: you could find a provider without joining a community, or register as one yourself.
 
-Does it still hold? The record is marked Accepted and narrowed by [ADR-095](ADR-095-authenticated-provider-directory-and-reach-gated-standing.md), not superseded. Its Sprint 125 note says ADR-095 changes "publicly visible" to visible to any signed-in user, and registering stays open to anyone. ADR-095 is itself only Accepted. It would make a community's listing switch, minimum personal trust score and allowed kinds of service decide which providers its own list shows. An unknown score would count as 0. Other records:
+Does it still hold? The record is marked Implemented and narrowed by [ADR-095](ADR-095-authenticated-provider-directory-and-reach-gated-standing.md), not superseded. Its Sprint 125 note says ADR-095 changes "publicly visible" to visible to any signed-in user, and registering stays open to anyone. ADR-095 is marked Implemented. It makes a community's listing switch, minimum personal trust score and allowed kinds of service decide which providers its own list shows. An unknown score counts as 0. Other records:
 
 - [ADR-092](ADR-092-agpl-licensing-and-manifesto-audit.md), marked Implemented, records that the community listing settings shipped but were not enforced, and that open registration was deliberate.
-- [ADR-073](ADR-073-provider-community-linkup.md), marked Accepted, would list providers you share a community with first.
+- [ADR-073](ADR-073-provider-community-linkup.md), marked Implemented, lists providers you share a community with first.
 - [ADR-082](ADR-082-reputation-disclosure-boundary.md), marked Implemented, keeps opted-in public provider ratings as an exception to hiding exact numbers.
 
 ## For builders

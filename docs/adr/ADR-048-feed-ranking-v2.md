@@ -26,7 +26,7 @@ Does it still hold? Partly. The record is Implemented and extends ADR-031's weig
 
 - [ADR-082](ADR-082-reputation-disclosure-boundary.md), Implemented, amended it: requester trust removed (its weight is no longer admins' to set). The other six total 100 percent. No composite score (combined ranking number) or parts are returned. Logging is unchanged and internal.
 - [ADR-066](ADR-066-unified-feed-model.md), Implemented: prior interaction now reads the current, decaying strength of your bond. A long-unused bond counts near zero, not a fixed score. It also set one urgency scale.
-- [ADR-053](ADR-053-feed-design-philosophy.md), Accepted: this ranking would apply only within one priority band, after admin-matched or offered-on requests, plus a community admin boost.
+- [ADR-053](ADR-053-feed-design-philosophy.md), Implemented: this ranking would apply only within one priority band, after admin-matched or offered-on requests, plus a community admin boost.
 - [ADR-085](ADR-085-invited-arrival-and-edge-lifecycle.md), Implemented: exchange paths now use current bonds between active members.
 - [ADR-102](ADR-102-live-membership-authorization.md) and [ADR-105](ADR-105-platform-admin-role.md), Implemented: who sets the weights is unchanged.
 

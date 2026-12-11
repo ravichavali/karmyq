@@ -3,7 +3,8 @@
 **Nav order**: 110
 
 **Date**: 2025-12-29
-**Status**: Accepted
+**Status**: Implemented (`62424be7`, v5.1.0: a fixed six-month half-life; the per-community setting is not read)
+**Amended**: 2026-12-11 (Sprint 152): status reconciled with the code; evidence in the status line and in `docs/superpowers/research/2026-12-11-adr-accuracy-audit.md`
 **Deciders**: Development Team
 **Related**: services/reputation-service, docs/DEVELOPMENT_ROADMAP.md
 
@@ -15,7 +16,7 @@ Why it matters: the record worries about early joiners ruling forever, quiet mem
 
 What it means for you: if you are a member, you keep your place by taking part, not by living on old points. The record admits a downside. People may ask "where did my karma go?" If you are a community steward, the record says each community can switch decay on or off and change the half-life.
 
-Does it still hold? The record is marked Accepted: decided, not marked as in place. A later record, [ADR-039](ADR-039-trust-score-decay-consistency.md), is marked Implemented. It says the six-month decay was already built for karma. It extends the same idea to the other trust inputs.
+Does it still hold? The record is marked Implemented, with a fixed six-month half-life. A community's own decay setting is stored but not used; our bug list records this as BUG-118 in [BUGS.md](../BUGS.md). Parts of this record no longer match the code; they are listed for review in [IDEAS.md](../IDEAS.md). A later record, [ADR-039](ADR-039-trust-score-decay-consistency.md), is marked Implemented. It says the six-month decay was already built for karma. It extends the same idea to the other trust inputs.
 
 ## For builders
 

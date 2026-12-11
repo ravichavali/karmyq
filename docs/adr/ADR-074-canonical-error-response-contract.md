@@ -2,7 +2,8 @@
 **Nav group**: foundation
 **Nav order**: 130
 
-**Status:** Accepted
+**Status:** Implemented (partial: shared helpers and middleware, Sprint 94, `4d3e7f20`; the direct-route sweep stays out of scope)
+**Amended**: 2026-12-11 (Sprint 152): status reconciled with the code; evidence in the status line and in `docs/superpowers/research/2026-12-11-adr-accuracy-audit.md`
 **Date:** 2026-06-11
 **Sprint:** 94
 
@@ -14,7 +15,7 @@ The record does not claim that every route that writes its own reply, in every s
 
 What it means for you: the record asks contributors to use the shared helpers. It also asks them to move routes that write their own replies over when they touch them.
 
-Does it still hold? The record is marked Accepted: decided, not marked as in place. It supersedes the error part of [ADR-006](ADR-006-standardized-api-response.md), which still sets the success shape. We found no later record that swept the direct routes or changed this boundary. [ADR-076](ADR-076-founding-circle-intake.md) and [ADR-082](ADR-082-reputation-disclosure-boundary.md) use it. ADR-095, ADR-098 and ADR-103 list it as related. We found that none of them changes it.
+Does it still hold? The record is marked Implemented for the shared helpers and middleware. It supersedes the error part of [ADR-006](ADR-006-standardized-api-response.md), which still sets the success shape. We found no later record that swept the direct routes or changed this boundary. [ADR-076](ADR-076-founding-circle-intake.md) and [ADR-082](ADR-082-reputation-disclosure-boundary.md) use it. ADR-095, ADR-098 and ADR-103 list it as related. We found that none of them changes it.
 
 ## For builders
 

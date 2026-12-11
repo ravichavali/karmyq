@@ -2,7 +2,8 @@
 **Nav group**: infrastructure
 **Nav order**: 310
 
-**Status:** Proposed
+**Status:** Implemented (Sprint 131, #257 `96ffa619`, v11.64.0)
+**Amended**: 2026-12-11 (Sprint 152): status reconciled with the code; evidence in the status line and in `docs/superpowers/research/2026-12-11-adr-accuracy-audit.md`
 **Date:** 2026-09-22
 **Deciders:** ravichavali
 **Supersedes:** none
@@ -20,7 +21,7 @@ Why it matters: the record says the old code put all those requests into one sha
 
 What it means for you: the record's change would make limits safe to switch on but would not switch them on. It says the demo site runs with them off, so sign-in there has no limit on repeated password guesses. Once on, people sharing one internet address, such as a home or office, would share a count. Only six limits in one service, which run after the sign-in check, would count each person instead. If you run our servers, the record warns that anything put in front of our proxy would make this unsafe.
 
-Does it still hold? The record is marked Proposed: not yet decided, not marked as in place. Our bug list records the shared-count fix as deployed in version 11.64.0. We found no later record that changes it.
+Does it still hold? The record is marked Implemented: our bug list records the shared-count fix as deployed in version 11.64.0. We found no later record that changes it.
 
 ## For builders
 

@@ -30,7 +30,7 @@ Karmyq is a **multi-tenant SaaS mutual aid platform** where community members he
 ### Key Characteristics
 
 - **Microservices Architecture** - 9 independent backend services (feed folded into request-service, Sprint 91 / ADR-071)
-- **Multi-Tenant SaaS** - Row-Level Security (RLS) for data isolation
+- **Multi-Tenant SaaS** - one shared database; community data is kept apart by `community_id` filters in application code (RLS policies exist but do not isolate today, BUG-116)
 - **Event-Driven** - Asynchronous communication via Redis/Bull queues
 - **Ephemeral Data** - Configurable TTL for requests and reputation decay
 - **Monorepo** - Turborepo for unified development experience
@@ -38,7 +38,7 @@ Karmyq is a **multi-tenant SaaS mutual aid platform** where community members he
 ### Design Principles
 
 1. **Service Independence** - Each service can be developed, tested, and deployed independently
-2. **Data Isolation** - Community data strictly isolated at database level (RLS)
+2. **Data Isolation** - Community data kept apart by application code; the RLS policies meant to isolate it at the database level are bypassed today (ADR-003, BUG-116)
 3. **Loose Coupling** - Services communicate via REST APIs and events
 4. **Eventual Consistency** - Accept temporary inconsistency for better scalability
 5. **Fail Gracefully** - Services degrade gracefully when dependencies unavailable
@@ -87,7 +87,7 @@ Karmyq is a **multi-tenant SaaS mutual aid platform** where community members he
      ┌──────────▼──────────┐
      │   PostgreSQL 15     │
      │   (7 schemas)       │
-     │   Row-Level Security│
+     │   RLS (bypassed)    │
      └─────────────────────┘
 ```
 
@@ -182,53 +182,74 @@ Karmyq is a **multi-tenant SaaS mutual aid platform** where community members he
 
 ## Multi-Tenancy
 
+> Corrected in Sprint 152 (ADR-003 amended; BUG-116 in `docs/BUGS.md`). Earlier versions of this section said RLS
+> filters every query automatically. It does not: community isolation is the job of application code today.
+
 ### Design
 
-Karmyq uses **database-level multi-tenancy** with PostgreSQL Row-Level Security (RLS).
+All communities share one PostgreSQL database. [ADR-003](adr/ADR-003-multi-tenant-rls.md) chose Row-Level Security
+(RLS) as the guard that keeps communities apart, but that guard is not in force. Services connect as a role that
+bypasses RLS, and no table has `FORCE ROW LEVEL SECURITY`. **A query meant to touch one community's data must filter
+by community in its own SQL, and a route that serves private or member-only data must check the caller's membership
+itself.** A missing filter or check leaks data; nothing in the database stops it. Some community reads are open to any
+signed-in user, member or not: the community's details (`GET /communities/:id`), its norms and its active member list,
+all mounted behind `optionalTenantMiddleware`. One known leak sits in those open reads: the member list includes who
+invited each member (BUG-117). Deliberate cross-community reads are listed under *Cross-Community Work* below. The
+[RLS gotcha](gotchas/database-roles-bypass-rls-so-rls-is-not-an-isolation-proof.md) explains why tests run under the
+same role cannot prove isolation.
 
-### Key Concept: community_id
+### Key Concept: community scoping
 
-Every data table has a `community_id` column:
-```sql
-CREATE TABLE requests.help_requests (
-    id UUID PRIMARY KEY,
-    community_id UUID NOT NULL REFERENCES community.communities(id),
-    requester_id UUID NOT NULL,
-    title TEXT NOT NULL,
-    -- ... other fields
-);
-```
+Most community-scoped tables carry a `community_id` column (for example `reputation.karma_records`,
+`communities.members`). A help request does not: `requests.help_requests` has no `community_id`, and a request is
+linked to its communities through the junction table `requests.request_communities (request_id, community_id)`, with
+`directed_to_community_id` for a request aimed at one community (`infrastructure/postgres/init.sql`). Queries scope
+requests by joining that table.
 
 ### Row-Level Security (RLS)
 
-RLS policies enforce data isolation at the database level:
+`init.sql` enables RLS on 24 tables and defines 26 policies, keyed to the session settings
+`app.current_user_id` and `app.current_community_id`. A real policy:
 
 ```sql
--- Enable RLS on table
-ALTER TABLE requests.help_requests ENABLE ROW LEVEL SECURITY;
-
--- Create policy
-CREATE POLICY community_isolation
-ON requests.help_requests
-USING (community_id = current_setting('app.current_community_id')::uuid);
+CREATE POLICY community_isolation ON reputation.karma_records
+USING (community_id = current_setting('app.current_community_id', true)::uuid);
 ```
 
-### Middleware Chain
+None of these policies filter application traffic today, for two reasons:
 
-Every authenticated request goes through:
+1. **The role bypasses RLS.** Services connect as the database's bootstrap superuser, and superusers bypass RLS.
+2. **The session setting does not reach the queries.** `dbContextMiddleware` calls `set_config(..., true)` through
+   its own `pool.query`, outside any transaction (`packages/shared/middleware/dbContext.ts`). The setting ends with
+   that statement, and the route's later queries run on other pooled connections without it.
+
+Making RLS a real guard (a role subject to RLS, `FORCE ROW LEVEL SECURITY`, context set on the checked-out client
+inside a transaction) is a separate decision for the maintainer (BUG-116).
+
+### How a Route Is Scoped
+
+A community-scoped route is mounted like this (`services/*/src/index.ts`):
 
 ```typescript
-app.use(authMiddleware);           // 1. Verify JWT, extract userId
-app.use(tenantMiddleware);          // 2. Extract community_id from JWT
-app.use(dbContextMiddleware(pool)); // 3. Set session variable
+app.use('/communities',
+  authMiddleware,            // 1. Verify the JWT; sets req.user (userId, email, communities claim)
+  optionalTenantMiddleware,  // 2. Or tenantMiddleware: find the community id and check it against the claim
+  dbContextMiddleware(pool), // 3. Calls set_config for RLS; has no effect on later queries (see above)
+  membersRouter
+);
 ```
 
-The `dbContextMiddleware` sets the session variable:
-```typescript
-await pool.query('SET LOCAL app.current_community_id = $1', [communityId]);
-```
+- `tenantMiddleware` (`packages/shared/middleware/tenant.ts`) reads the community id from the `X-Community-ID`
+  header, the `community_id` query or body field, or a `:communityId`/`:id` route parameter. It answers 400 when
+  there is none and 403 when the JWT's `communities` claim lacks it.
+- `optionalTenantMiddleware` sets the same context when it can, and otherwise lets the request through, members and
+  non-members alike. A route behind it that serves private or member-only data needs its own membership check; the
+  open reads above (details, norms, active member list) have none.
+- The claim is a login-time snapshot. Any role or membership decision reads `communities.members` live
+  (`getLiveRole`; [ADR-102](adr/ADR-102-live-membership-authorization.md)).
 
-Now all queries automatically filter by this community!
+Nothing in this chain filters a query. A route that needs isolation does it in its own SQL, for example
+`WHERE community_id = $1` together with a live membership check.
 
 ### Multi-Community Users
 
@@ -246,25 +267,22 @@ always 403s):
 }
 ```
 
-The frontend sends `X-Community-Context` header to specify which community:
+A route that uses `tenantMiddleware` takes the community from the `X-Community-ID` header (or the query, body or
+route parameter above):
 ```
-X-Community-Context: uuid1
+X-Community-ID: uuid1
 ```
 
-### Special Services
+### Cross-Community Work
 
-#### Feed View Layer & Cleanup Service
-These operate across all communities:
-- **Feed** (request-service `/requests/feed`): Read-only cross-schema queries, no RLS needed
-- **Cleanup Service**: Writes with RLS disabled (after authorization)
-
-```typescript
-// Cleanup service disables RLS for admin operations
-await query('BEGIN');
-await query('SET LOCAL row_security = off');
-// ... admin queries
-await query('COMMIT');
-```
+Some code reads or writes across communities on purpose, under the same bypassing role:
+- **Feed** (request-service `/requests/feed`): cross-community reads through the trust network
+  ([ADR-022](adr/ADR-022-multi-tier-feed-architecture.md)).
+- **Cleanup service**: scheduled expiry and decay jobs over every community.
+- **Auth**: sign-in loads the user's memberships in every community to build the `communities` claim
+  (`services/auth-service/src/routes/auth.ts`, `getUserCommunities`).
+- **Community stats** (`services/community-service/src/routes/stats.ts`) issues `SET LOCAL row_security = off`
+  through `query()`; like `dbContextMiddleware`, it has no effect on its later queries, and none is needed today.
 
 See [TR-002: Multi-Tenancy](../requirements/technical/TR-002-multi-tenancy.md) for details.
 
@@ -466,7 +484,9 @@ feed.activities (id, user_id, community_id, type, data, created_at, ...)
 2. **Timestamps**: `created_at`, `updated_at` (auto-managed)
 3. **Foreign Keys**: `requester_id`, `responder_id` (not `user_id`, `helper_id`)
 4. **Schema Prefixes**: Always use `requests.help_requests`, not just `help_requests`
-5. **RLS on All Tables**: Except feed service read-only tables
+5. **Filter by community in SQL**: RLS policies exist on 24 tables but are bypassed today (BUG-116), so a query
+   meant to touch one community's data needs its own `community_id` filter or join, and a private or member-only
+   route a membership check (open reads and cross-community work: see *Multi-Tenancy*; a known leak: BUG-117)
 
 ### Indexes
 
@@ -501,45 +521,38 @@ See [DATA_MODEL.md](DATA_MODEL.md) for complete schema documentation with ERD di
 
 ### Middleware Chain
 
+A shortened view of the shared middleware in `packages/shared/middleware/` (Sprint 152: earlier versions of this
+example used an `X-Community-Context` header and a `requireRole` middleware that do not exist):
+
 ```typescript
-// 1. Authenticate - Verify JWT
-export const authMiddleware = (req, res, next) => {
-  const token = req.headers.authorization?.replace('Bearer ', '');
-  const decoded = jwt.verify(token, JWT_SECRET);
-  req.user = decoded;
-  next();
-};
+// 1. authMiddleware (auth.ts): verify the Bearer JWT, set req.user; 401 without a valid token
 
-// 2. Extract Community Context
-export const tenantMiddleware = (req, res, next) => {
-  const communityId = req.headers['x-community-context'];
-  const membership = (req.user.communities ?? []).find(
-    m => m.id === communityId
-  );
-  req.communityId = communityId;
-  req.role = membership?.role;
-  next();
-};
+// 2. tenantMiddleware (tenant.ts): find the community id and check it against the JWT claim
+const communityId =
+  req.headers['x-community-id'] ||    // X-Community-ID header
+  req.query.community_id ||
+  req.body?.community_id ||
+  req.params?.communityId ||
+  req.params?.id;
+if (!communityId) return sendError(res, 'BAD_REQUEST', '...', 400);
+const userCommunity = req.user.communities.find(c => c.id === communityId);
+if (!userCommunity) return sendForbidden(res, 'You do not have access to this community');
+req.communityId = communityId;
+req.communityRole = userCommunity.role;   // the claim's copy: never use it to authorize
+// optionalTenantMiddleware sets the same fields when it can, and otherwise calls next() for anyone signed in
 
-// 3. Set Database Context
-export const dbContextMiddleware = (pool) => async (req, res, next) => {
-  if (req.communityId) {
-    await pool.query(
-      'SET LOCAL app.current_community_id = $1',
-      [req.communityId]
-    );
-  }
-  next();
-};
+// 3. dbContextMiddleware(pool) (dbContext.ts): sets RLS settings that no later query sees
+await pool.query(
+  `SELECT set_config('app.current_user_id', $1, true), set_config('app.current_community_id', $2, true)`,
+  [req.user.userId, req.communityId]
+);  // runs outside a transaction on one pooled connection, so the setting ends with this statement (BUG-116)
+```
 
-// 4. Require Role: from the LIVE row, never req.role (ADR-102)
-export const requireRole = (roles) => async (req, res, next) => {
-  const role = await getLiveRole(req.communityId, req.user.userId); // the service's liveRole module
-  if (!roles.includes(role)) {
-    return res.status(403).json({ error: 'Forbidden' });
-  }
-  next();
-};
+There is no role middleware. A route that needs a role reads it live inside the handler:
+
+```typescript
+const role = await getLiveRole(communityId, req.user.userId); // the service's liveRole module (ADR-102)
+if (role !== 'admin') return res.status(403).json({ success: false, error: 'Forbidden' });
 ```
 
 > ⚠️ **The `communities` claim is a hint, not an authorization input** ([ADR-102](adr/ADR-102-live-membership-authorization.md)).
@@ -566,7 +579,7 @@ app.get('/profile',
   getProfileHandler
 );
 
-// Community-scoped endpoint
+// Community-scoped endpoint: the handler's SQL still filters by community
 app.get('/requests',
   authMiddleware,
   tenantMiddleware,
@@ -574,12 +587,11 @@ app.get('/requests',
   getRequestsHandler
 );
 
-// Admin-only endpoint
+// Admin-only endpoint: the handler checks getLiveRole itself (no role middleware)
 app.post('/community/settings',
   authMiddleware,
   tenantMiddleware,
   dbContextMiddleware(pool),
-  requireRole(['admin']),
   updateSettingsHandler
 );
 ```
@@ -922,16 +934,18 @@ See [operations/logging-and-monitoring.md](../operations/logging-and-monitoring.
 
 ### Why Row-Level Security?
 
-**Pros**:
-- Database-level enforcement (cannot be bypassed)
-- No application-level filtering needed
-- Automatic isolation
+> This was ADR-003's reasoning. It does not describe the system today: services bypass RLS, so isolation depends on
+> each query and route that needs it filtering by community in application code (BUG-116).
+
+**Pros** (as designed):
+- Database-level enforcement
+- A missing application filter would not leak data
 - Audit trail
 
 **Cons** (accepted trade-offs):
 - Complex queries harder to debug
 - Stats queries may need RLS disabled
-- Testing requires proper setup
+- Testing requires proper setup, under a role that RLS applies to
 
 ### Why Events over REST?
 
@@ -999,7 +1013,7 @@ See [operations/logging-and-monitoring.md](../operations/logging-and-monitoring.
 - ✅ JWT authentication on all services
 - ✅ Password hashing (bcrypt, 10 rounds)
 - ✅ SQL injection prevention (parameterized queries)
-- ✅ Row-Level Security (RLS)
+- ⚠️ Row-Level Security policies are defined but bypassed; isolation relies on application SQL (BUG-116)
 - ✅ Rate limiting (all endpoints)
 - ✅ CORS configuration
 - ✅ Environment variables for secrets
@@ -1021,12 +1035,11 @@ See [operations/logging-and-monitoring.md](../operations/logging-and-monitoring.
 - ✅ Database connection pooling (max 20 connections per service)
 - ✅ Redis caching for event queue
 - ✅ Indexes on all foreign keys and lookup fields
-- ✅ Efficient RLS policies
 
 ### Performance Considerations
 
 - **Password Hashing**: bcrypt is CPU-intensive (consider worker threads)
-- **RLS Overhead**: Adds ~5-10ms per query (acceptable for security)
+- **RLS Overhead**: none today, since services bypass RLS; ADR-003 expected about 5-10ms per query if enforced
 - **No Application Caching**: All queries hit database (consider Redis cache)
 
 ---

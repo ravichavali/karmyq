@@ -3,6 +3,7 @@
 **Nav order**: 200
 
 **Status**: Implemented
+**Amended**: 2026-12-11 (Sprint 152): plain words now name the open bug BUG-119 in `docs/BUGS.md`; the decision is unchanged
 **Date**: 2026-05-27
 **Deciders**: Ravi Chavali
 
@@ -14,7 +15,7 @@ One admin proposes the merge. The admin of the other community accepts or reject
 
 What it means for you: if your community is asked to merge, you get a vote. Neither community merges unless its own vote passes. If both pass, every active member moves to the new community, including members who voted no. If you are an admin, you can propose or accept, but your community's members decide.
 
-Does it still hold? The record is marked Implemented. [ADR-102](ADR-102-live-membership-authorization.md), dated later, checks admin and member rights against current membership. It leaves the vote rules unchanged. No other later record changes it.
+Does it still hold? The record is marked Implemented. One part does not hold: the next interaction recomputes a carried bond and drops its 70% weight. Our bug list records this as BUG-119 in [BUGS.md](../BUGS.md). [ADR-102](ADR-102-live-membership-authorization.md), dated later, checks admin and member rights against current membership. It leaves the vote rules unchanged. No other later record changes it.
 
 ## For builders
 

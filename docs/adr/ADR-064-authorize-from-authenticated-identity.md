@@ -16,7 +16,7 @@ Why it matters: before Sprint 83, any signed-in person could take those actions 
 
 What it means for you: as a member, nobody can accept, reject or complete your match by sending your ID. The record accepts a known cost: a leaked token stays usable for up to an hour.
 
-Does it still hold? Yes: the record is marked Implemented. It lists two follow-ups. It says cancelling a match still read the ID from the request, with the same flaw, and other server programs needed checking for it. It does not say whether either was done. [ADR-103](ADR-103-authenticated-listings-and-simulation-containment.md), Proposed, would apply this rule to the list of your own communities. It would change nothing here. We found no later record that changes it.
+Does it still hold? Yes: the record is marked Implemented. It lists two follow-ups. It says cancelling a match still read the ID from the request, with the same flaw, and other server programs needed checking for it. It does not say whether either was done. [ADR-103](ADR-103-authenticated-listings-and-simulation-containment.md), Implemented, applies this rule to the list of your own communities. It would change nothing here. We found no later record that changes it.
 
 ## For builders
 

@@ -3,6 +3,7 @@
 **Nav order**: 70
 
 **Status**: Implemented
+**Amended**: 2026-12-11 (Sprint 152): plain words now name the open bug BUG-118 in `docs/BUGS.md`; the decision is unchanged
 
 ## In plain words
 
@@ -12,7 +13,7 @@ Each answer maps to a set of settings. Founders can still edit every setting aft
 
 What it means for you: if you start a community, you choose by culture, not by coefficient. If you are a member, your community's rules for joining, trust and memory of past help may come from these answers.
 
-Does it still hold? The record is marked Implemented. No later record changes it. It says it changes only the frontend. One part of the original idea is not built yet. That part is suggestions based on how a community actually behaves. The record says it needs backend analytics. It relates to [ADR-030](ADR-030-community-configuration-system.md), [ADR-037](ADR-037-multi-signal-trust-score.md) and [ADR-040](ADR-040-community-trust-score.md).
+Does it still hold? The record is marked Implemented. No later record changes it. It says it changes only the frontend. The half-life that the memory question sets for karma and trust is stored but not used; our bug list records this as BUG-118 in [BUGS.md](../BUGS.md). One part of the original idea is not built yet. That part is suggestions based on how a community actually behaves. The record says it needs backend analytics. It relates to [ADR-030](ADR-030-community-configuration-system.md), [ADR-037](ADR-037-multi-signal-trust-score.md) and [ADR-040](ADR-040-community-trust-score.md).
 
 ## For builders
 

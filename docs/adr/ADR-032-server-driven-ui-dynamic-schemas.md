@@ -2,7 +2,8 @@
 **Nav group**: requests-matching
 **Nav order**: 40
 
-**Status**: Accepted
+**Status**: Implemented (partial: Phases 1 and 2, `483ae889` and `e15ef5fc`; Phases 3 and 4 not built)
+**Amended**: 2026-12-11 (Sprint 152): status reconciled with the code; evidence in the status line and in `docs/superpowers/research/2026-12-11-adr-accuracy-audit.md`
 **Date**: 2026-02-15
 **Context**: Roadmap Phase 2 - Server-Driven UI / Dynamic Forms
 **Implementer**: Claude Code (Claude 4.5)
@@ -18,7 +19,7 @@ Why it matters: the record says an admin could add a kind in under five minutes,
 
 What it means for you: a member would meet new request forms without updating the app.
 
-Does it still hold? The record's Status is Accepted: decided, not marked as in place. Its conclusion reports phases 1 and 2 (database, admin pages) deployed and phases 3 and 4 (mobile forms; validation and A/B testing) to do. Later records:
+Does it still hold? Partly. The record is marked Implemented for phases 1 and 2 (database, admin pages). Phases 3 and 4 were not built. Parts of this record no longer match the code; they are listed for review in [IDEAS.md](../IDEAS.md). Later records:
 
 - [ADR-105](ADR-105-platform-admin-role.md), marked Implemented, changed who may edit the list of kinds. This record let a role on the sign-in token, or any community admin, manage it. ADR-105 limits the nine admin routes to a separately granted platform admin. It removes community admins' two links to the Schema Manager, the page where kinds are edited. The list stays shared by every community.
 - [ADR-102](ADR-102-live-membership-authorization.md), marked Implemented, made admin checks read current membership, not the token. It left the list open to an admin of any community until ADR-105.

@@ -3,13 +3,14 @@
 **Nav order**: 210
 
 **Date**: 2025-12-29
-**Status**: Accepted
+**Status**: Implemented (in place before this record was written; amended by ADR-080)
+**Amended**: 2026-12-11 (Sprint 152): status reconciled with the code; evidence in the status line and in `docs/superpowers/research/2026-12-11-adr-accuracy-audit.md`
 **Deciders**: Development Team
 **Related**: ADR-001 (Natural Language Location Parsing), DEVELOPMENT_ROADMAP.md Decision Log
 
 ## In plain words
 
-The record decided how Karmyq would quickly find a place on the map when you type an address into a request. It relies on Nominatim, a public address lookup service. The record says Nominatim is slow, allows one request per second and is unreliable.
+The record decided how Karmyq would quickly find a place on the map when you type an address into a request. It relies on Nominatim, a public address lookup service.
 
 So the record's design checks four layers of saved answers, in order:
 
@@ -18,13 +19,11 @@ So the record's design checks four layers of saved answers, in order:
 3. a shared cache, a store of past answers that all users share. The geocoding service would keep it: a small program on our servers that turns an address into a place on the map;
 4. Nominatim itself, only when no layer has the answer. The answer would then be saved in every layer.
 
-The title says three tiers, or layers; the decision lists four.
-
 Why it matters: the record wants suggestions within a tenth of a second. It targets 90% or more of lookups answered from saved answers, once 100 or more places are stored in advance. The record notes that saved answers do not expire yet.
 
 What it means for you: under this decision, places saved in your browser would appear almost at once, even offline. A first search for a new place would be slower.
 
-Does it still hold? The record is marked Accepted: decided, not marked as in place. [ADR-080](ADR-080-geocoding-cache-policy-boundary.md), Implemented, kept the geocoding service with three jobs. They are the shared cache, limiting in one place how often Karmyq calls Nominatim, and telling Nominatim which app is calling. This record names only the cache. ADR-080 keeps the same order of checks. We found no later record that changes the layers or sets an expiry for saved answers.
+Does it still hold? The record is marked Implemented: the cache was in place before the record was written. Parts of this record no longer match the code; they are listed for review in [IDEAS.md](../IDEAS.md). [ADR-080](ADR-080-geocoding-cache-policy-boundary.md), Implemented, kept the geocoding service with three jobs. They are the shared cache, limiting in one place how often Karmyq calls Nominatim, and telling Nominatim which app is calling. ADR-080 keeps the same order of checks. We found no later record that changes the layers or sets an expiry for saved answers.
 
 ## For builders
 

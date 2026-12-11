@@ -15,7 +15,7 @@ This record is superseded, which means replaced. The record says [ADR-005](ADR-0
 
 What it means for you: nothing from this record. It is kept as history. The record lists four lessons. Crowded screens have limits. Starting from phones beats starting from desktops. Action beats stats. Showing less at first beats showing everything.
 
-Does it still hold? No. ADR-005 is itself only accepted, so it does not prove what the dashboard shows today. Two later records are marked Implemented. [ADR-079](ADR-079-visual-design-system-v2.md), dated 2026-06-17, says Dashboard Home was redesigned. [ADR-082](ADR-082-reputation-disclosure-boundary.md) shows exact reputation numbers only to their owner and removed the member leaderboard. Neither cites this record. We found no other later record that changes it.
+Does it still hold? No. ADR-005 is itself now marked Superseded by [ADR-066](ADR-066-unified-feed-model.md). Two later records are marked Implemented. [ADR-079](ADR-079-visual-design-system-v2.md), dated 2026-06-17, says Dashboard Home was redesigned. [ADR-082](ADR-082-reputation-disclosure-boundary.md) shows exact reputation numbers only to their owner and removed the member leaderboard. Neither cites this record. We found no other later record that changes it.
 
 ## For builders
 

@@ -3,7 +3,8 @@
 **Nav order**: 20
 
 **Date**: 2026-02-25
-**Status**: Accepted
+**Status**: Implemented (`ba634616`, 2026-02-25)
+**Amended**: 2026-12-11 (Sprint 152): status reconciled with the code; evidence in the status line and in `docs/superpowers/research/2026-12-11-adr-accuracy-audit.md`
 **Deciders**: Development Team
 
 ## In plain words
@@ -14,7 +15,7 @@ Why it matters: the record says public ratings make people chase the score. One 
 
 What it means for you: rate honestly. Nobody sees what you chose. You also cannot see why your feed shifts. The record admits this is less transparent and harder to debug. The record kept your karma, points for giving and getting help, public on your profile. It also kept the trust path badge, which shows whether someone is a direct connection, a second-degree connection or in your community. A later record, [ADR-082](ADR-082-reputation-disclosure-boundary.md), made your exact reputation numbers, karma included, visible only to you. It still lets Karmyq show how people are connected.
 
-Does it still hold? The record is accepted. That means it is decided, not marked as in place. A later record, [ADR-037](ADR-037-multi-signal-trust-score.md), changed how the trust score is worked out. It still uses ratings, and it says the score is not shown as a number. [ADR-082](ADR-082-reputation-disclosure-boundary.md) ended the public karma, as described above. [ADR-100](ADR-100-skill-visibility-and-endorsements.md) also cites this record to keep ratings private.
+Does it still hold? The record is marked Implemented: ratings are private today. A later record, [ADR-037](ADR-037-multi-signal-trust-score.md), changed how the trust score is worked out. It still uses ratings, and it says the score is not shown as a number. [ADR-082](ADR-082-reputation-disclosure-boundary.md) ended the public karma, as described above. [ADR-100](ADR-100-skill-visibility-and-endorsements.md) also cites this record to keep ratings private.
 
 ## For builders
 

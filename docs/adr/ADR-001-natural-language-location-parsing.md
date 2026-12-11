@@ -3,7 +3,8 @@
 **Nav order**: 200
 
 **Date**: 2025-12-29
-**Status**: Accepted
+**Status**: Superseded by ADR-032 (Sprint 35 request wizard, `1841fd76`; the free-text location parser is no longer used)
+**Amended**: 2026-12-11 (Sprint 152): status reconciled with the code; evidence in the status line and in `docs/superpowers/research/2026-12-11-adr-accuracy-audit.md`
 **Deciders**: Development Team
 **Related**: DEVELOPMENT_ROADMAP.md Decision Log (2025-12-29)
 
@@ -17,7 +18,7 @@ Why it matters: you could describe what you need in an ordinary sentence, with n
 
 What it means for you: if you are a member, under this decision you would type places in plain words.
 
-Does it still hold? The record is marked Accepted: decided, not marked as in place. We found no later record that changes how you type a place. [ADR-080](ADR-080-geocoding-cache-policy-boundary.md), Implemented, kept the geocoding service, a small program on our servers that turns an address into a place on the map. It is about looking places up, and it leaves the reading of your words alone.
+Does it still hold? No. The record is marked Superseded by [ADR-032](ADR-032-server-driven-ui-dynamic-schemas.md). Since Sprint 35 you create a request in a step-by-step wizard, and the code that read places from your words is no longer used. [ADR-080](ADR-080-geocoding-cache-policy-boundary.md), Implemented, kept the geocoding service, a small program on our servers that turns an address into a place on the map. It is about looking places up, and it leaves the reading of your words alone.
 
 ## For builders
 

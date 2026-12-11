@@ -2,7 +2,8 @@
 **Nav group**: requests-matching
 **Nav order**: 130
 
-**Status**: Accepted
+**Status**: Implemented (Sprint 64, `b637e7dc`, v9.40.0; amended by ADR-066)
+**Amended**: 2026-12-11 (Sprint 152): status reconciled with the code; evidence in the status line and in `docs/superpowers/research/2026-12-11-adr-accuracy-audit.md`
 **Date**: 2026-05-25
 **Deciders**: Karmyq core team
 
@@ -16,7 +17,7 @@ Why it matters: the record says feed screens are tempting to build with social m
 
 What it means for you: a community admin or moderator could boost one request for 48 hours, shown with a "Community Pick" badge.
 
-Does it still hold? The record is Accepted: decided, not marked as in place. Later records:
+Does it still hold? The record is marked Implemented. Later records:
 
 - [ADR-066](ADR-066-unified-feed-model.md), Implemented, puts decisions you owe above requests you can fill, with activity and story cards in the community view. It renamed critical urgency to urgent.
 - [ADR-068](ADR-068-community-page-information-architecture.md), Implemented: community Home shows the feed. [ADR-079](ADR-079-visual-design-system-v2.md), Implemented, retired the standalone request feed page, which it says broke these principles.

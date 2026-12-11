@@ -2,7 +2,8 @@
 **Nav group**: trust-reputation
 **Nav order**: 280
 
-**Status**: Accepted
+**Status**: Implemented (Sprint 115, `e7880f00`, v11.22.0)
+**Amended**: 2026-12-11 (Sprint 152): status reconciled with the code; evidence in the status line and in `docs/superpowers/research/2026-12-11-adr-accuracy-audit.md`
 **Date**: 2026-06-27 (Accepted) → (Implemented on deploy validation)
 **Sprint**: 115
 **Version**: 11.22.0
@@ -21,7 +22,7 @@ The community view also picks members fairly, by name and not by trust score. If
 
 What it means for you: you can read the picture directly, without being misled by the layout.
 
-Does it still hold? This decision is accepted. It has not yet been marked as in place. It changes part of [ADR-063](ADR-063-canonical-trust-metric-and-unified-graph.md) and [ADR-081](ADR-081-belonging-graph-system.md): the choice of one drawing style for everything.
+Does it still hold? This decision is marked Implemented. It changes part of [ADR-063](ADR-063-canonical-trust-metric-and-unified-graph.md) and [ADR-081](ADR-081-belonging-graph-system.md): the choice of one drawing style for everything.
 
 ## For builders
 

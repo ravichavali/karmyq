@@ -3,7 +3,8 @@
 **Nav order**: 20
 
 **Date**: 2025-12-29
-**Status**: Accepted
+**Status**: Implemented (amended by ADR-071 and ADR-101)
+**Amended**: 2026-12-11 (Sprint 152): status reconciled with the code; evidence in the status line and in `docs/superpowers/research/2026-12-11-adr-accuracy-audit.md`
 **Deciders**: Development Team
 **Related**: docs/architecture/ARCHITECTURE.md, docs/architecture/DATA_FLOWS.md
 
@@ -15,7 +16,7 @@ It accepted the costs: more services to run and watch, harder tracing across ser
 
 What it means for you: members see no change from this record alone. The record asks contributors to give each service its own domain, and to pass follow-up work, such as sending a notification, as events.
 
-Does it still hold? The record is marked Accepted: decided, not marked as in place. Later records, all marked Implemented, changed parts of it, and none of their decision texts cites it. [ADR-071](ADR-071-service-consolidation-feed-service.md), dated 2026-06-07, removed the feed service and serves the feed from the request service. Before the queue change, [ADR-099](ADR-099-inventories-and-directed-requests.md) (2026-10-01) and [ADR-100](ADR-100-skill-visibility-and-endorsements.md) (2026-10-12) moved completed-exchange and endorsement events onto their own queues. [ADR-101](ADR-101-per-consumer-event-queues.md), dated 2026-10-15, replaced the one shared queue with one queue for each service that handles events. The service list and ports below are the record's own, as of 2025-12-29. We found no other later record that changes it.
+Does it still hold? The record is marked Implemented: the services and the queues run today. Later records, all marked Implemented, changed parts of it, and none of their decision texts cites it. [ADR-071](ADR-071-service-consolidation-feed-service.md), dated 2026-06-07, removed the feed service and serves the feed from the request service. Before the queue change, [ADR-099](ADR-099-inventories-and-directed-requests.md) (2026-10-01) and [ADR-100](ADR-100-skill-visibility-and-endorsements.md) (2026-10-12) moved completed-exchange and endorsement events onto their own queues. [ADR-101](ADR-101-per-consumer-event-queues.md), dated 2026-10-15, replaced the one shared queue with one queue for each service that handles events. The service list and ports below are the record's own, as of 2025-12-29. We found no other later record that changes it.
 
 ## For builders
 

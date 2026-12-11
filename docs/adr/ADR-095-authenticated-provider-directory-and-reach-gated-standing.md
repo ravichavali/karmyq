@@ -2,7 +2,8 @@
 **Nav group**: requests-matching
 **Nav order**: 80
 
-**Status**: Accepted
+**Status**: Implemented (Sprint 125, `f1197a17`)
+**Amended**: 2026-12-11 (Sprint 152): status reconciled with the code; evidence in the status line and in `docs/superpowers/research/2026-12-11-adr-accuracy-audit.md`
 **Date**: 2026-08-17
 **Supersedes**: —
 **Related**: ADR-041 (Two-Layer Mutual Aid + Professional Services), ADR-037 (Trust Scores), ADR-042 (Provider Trust Score), ADR-074 (API Response Contract)
@@ -11,7 +12,7 @@
 
 ## In plain words
 
-The record decided two things about service providers. It is only Accepted, so this describes what it would do.
+The record decided two things about service providers. It is marked Implemented.
 
 - The provider directory would need sign-in, narrowing [ADR-041](ADR-041-two-layer-mutual-aid-services.md)'s "publicly visible" directory without replacing that record. It would stay global, so you could still find providers outside your communities. Registering as a provider would stay open to anyone, as ADR-041 sets. This record's review note says two reputation routes would also need sign-in; one gave out reviewers' real names.
 - Each community would get its own list of providers who are its current members, filtered by three community settings. They are a listing switch (off by default), a minimum personal trust score (default 0) and the allowed kinds of service (empty means all). Personal trust score measures how much a community can rely on you as a neighbour. A provider with no score there would count as 0, so any minimum above 0 would leave them out. Only current members could see the list. It would be ordered by the separate provider trust score ([ADR-042](ADR-042-provider-trust-score.md)), which rates how reliable you are as a service provider.
@@ -20,9 +21,9 @@ Why it matters: the record says stewards could switch provider services on and n
 
 What it means for you: a community steward's settings would take effect for that community's list.
 
-Does it still hold? The record is Accepted. Later records:
+Does it still hold? The record is marked Implemented. Later records:
 
-- [ADR-096](ADR-096-canonical-completed-match-standing-projection.md), Accepted, is credited in the record's resolved note. It would store a starting score of 0, matching the missing-score rule here, which it leaves unchanged.
+- [ADR-096](ADR-096-canonical-completed-match-standing-projection.md), Implemented, is credited in the record's resolved note. It stores a starting score of 0, matching the missing-score rule here, which it leaves unchanged.
 - [ADR-102](ADR-102-live-membership-authorization.md), Implemented, re-checks current membership, as this record does. It leaves that check unchanged.
 
 ## For builders

@@ -16,7 +16,7 @@ Why it matters: the record says direct browser calls would weaken four things. T
 
 What it means for you: the record names no change for members. For contributors, Karmyq keeps 10 server programs. The geocoding service is no longer a near-term removal candidate, and it must carry tests and docs like any production service. The address provider can be swapped on the server without browser code knowing which provider it is.
 
-Does it still hold? Yes: the record is Implemented, and no later record changes it. [ADR-098](ADR-098-trusted-proxy-and-rate-limit-keys.md), Proposed, would change how the service's own limits on incoming requests tell callers apart. It does not mention the limit on calls out to Nominatim.
+Does it still hold? Yes: the record is Implemented, and no later record changes it. [ADR-098](ADR-098-trusted-proxy-and-rate-limit-keys.md), Implemented, changed how the service's own limits on incoming requests tell callers apart. It does not mention the limit on calls out to Nominatim.
 
 ## For builders
 

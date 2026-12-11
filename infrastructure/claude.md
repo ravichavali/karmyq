@@ -73,8 +73,10 @@ Core tables: `auth.users`, `auth.sessions`, `auth.refresh_tokens` · `communitie
 `social_graph.trust_edges`, `social_graph.connections`, `social_graph.interaction_weights` ·
 `messaging.conversations`, `messaging.messages`.
 
-**RLS is on** — 26 policies. Tenant isolation is enforced in the database, so a query that
-bypasses `dbContextMiddleware` (`setDbContext`) will silently see nothing rather than error.
+**RLS policies exist (26) but are not an isolation layer.** Services connect as a role that bypasses RLS, there is no
+`FORCE ROW LEVEL SECURITY`, and `dbContextMiddleware` sets its context outside a transaction. A query without a
+`community_id` filter sees every community's rows, so isolation is the SQL `WHERE` clause (BUG-116 in
+`docs/BUGS.md`; gotcha `docs/gotchas/database-roles-bypass-rls-so-rls-is-not-an-isolation-proof.md`).
 
 ---
 

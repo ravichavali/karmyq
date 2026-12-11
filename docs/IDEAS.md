@@ -1183,6 +1183,10 @@ concept page, not a header, and the landing pages are deferred (D9). ADR groupin
 
 Limit: the graph flags a page or demo story that may be stale; a person still judges whether the wording is correct.
 
+> 2026-12-11 (Sprint 152): demo and ADR links to code moved into Sprint 152 PR B (ADR-110). Generated `CONTEXT.md` and
+> landing sections, release-note diffs, shared metric definitions, the demo-verifier prompt and promoting checks to
+> blocking stay here; see the 2026-12-11 Sprint 152 entry.
+
 ---
 
 ## [2026-12-03] ux — Network graphs as "analog metrics": redesign for polish and meaning
@@ -1854,4 +1858,37 @@ Sprint 151 ([design](superpowers/specs/2026-12-10-sprint-151-knowledge-graph-b-d
   `realized-by` and `demonstrates` producers, which need an explicit per-ADR or per-story declaration (a Sprint C
   candidate for the maintainer); serving the graph over MCP; the ADR-032 amendment; resolving the dynamic event
   publications in cleanup-service and request-service; and the agent-framework audit above.
+
+---
+
+## [2026-12-11] architecture — Sprint 152 scope and the ADR audit's open items
+
+Sprint 152 ([design](superpowers/specs/2026-12-11-sprint-152-knowledge-graph-c-design.md)) re-scopes knowledge graph C
+around the 2026-12-11 ADR accuracy audit
+([audit](superpowers/research/2026-12-11-adr-accuracy-audit.md)). Maintainer decisions D1 to D4, 2026-12-11.
+
+- **Done in PR A (documentation only):** 35 ADR Status lines and README rows reconciled with the code, each with an
+  `**Amended**` line and commit evidence; ADR-003, `claude.md`, `infrastructure/claude.md`, `docs/ARCHITECTURE.md` and
+  `tests/README.md` no longer say the database isolates communities; BUG-116 (ADR-003), BUG-117 (ADR-019), BUG-118
+  (ADR-011 and ADR-044) and BUG-119 (ADR-058) logged as open, not scheduled, and each of those ADRs' plain words names
+  its bug. PR B adds ADR link files and checks (ADR-110).
+- **Your call, not started:** ADR-033 (offer fulfillment workflow): finish it or retire the record.
+- **Substantive amendments (audit "PR 2"), where the code looks right and the record wrong:** ADR-001, 002, 005, 007,
+  014, 017, 018, 034, 048, 057, 064, 065, 068, 081, 085. The ADRs marked "Parts of this record no longer match the
+  code" (002, 009, 010, 011, 013, 022, 030, 031, 032, 073, 075) point here.
+- **Other audit section 2 rows, each "amend the record" or "fix the code":** ADR-009 (expiry timings; match and session
+  limits never built), ADR-033, ADR-035 (karma pool does not sum to the pool), ADR-038, ADR-039, ADR-045 (cohesion's
+  "active members" and density above 1), ADR-054, ADR-055 (founder group, role rotation and the trust bar never built),
+  ADR-056 (30 days is a time constant, not a half-life).
+- **Security sprint for ADR-003 (D2):** make row-level security a real guard (a role subject to RLS,
+  `FORCE ROW LEVEL SECURITY`, context set inside the transaction), or amend the record to application filtering.
+  The gotcha `docs/gotchas/database-roles-bypass-rls-so-rls-is-not-an-isolation-proof.md` still quotes the old
+  `claude.md` wording; update it with that sprint.
+- **Isolation tests that can fail (with the ADR-003 security sprint):** `tests/integration/tenant-isolation.test.ts`
+  accepts HTTP 200 for cross-community reads and a wrong `X-Community-ID`, and `tests/integration/rls-policies.test.ts`
+  reads `relrowsecurity` without asserting it and accepts zero or more rows. Make them assert the denial, and test RLS
+  under a role it applies to. `tests/README.md` describes what they check today (Sprint 152 PR A).
+- **Dead code the audit found, a deletion candidate:** `requestParser.ts`, `ExtractedDataChips.tsx`, `LeftSidebar.tsx`,
+  `RightSidebar.tsx`, `MilestonePost.tsx` and the five per-type request forms.
+- **Shared metric definitions** wait for the decay decisions (ADR-011/044, 056, 058, 035).
 

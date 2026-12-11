@@ -20,7 +20,7 @@ What it means for you: you may be shown one person to ask first. The reason may 
 
 Does it still hold? The record is Implemented. Later records:
 
-- [ADR-073](ADR-073-provider-community-linkup.md), Accepted, calls the addendum's reason an extension. It changes no rule here.
+- [ADR-073](ADR-073-provider-community-linkup.md), Implemented, calls the addendum's reason an extension. It changes no rule here.
 - [ADR-099](ADR-099-inventories-and-directed-requests.md), Implemented: dibs cannot act on private asks to borrow listed items.
 - [ADR-085](ADR-085-invited-arrival-and-edge-lifecycle.md), Implemented: any screen that says two people are connected must use the current connections the network picture shows. It does not name dibs.
 - [ADR-082](ADR-082-reputation-disclosure-boundary.md), Implemented, hides others' exact reputation numbers. It does not mention dibs; the history here is your past exchanges with that person, not a score.
