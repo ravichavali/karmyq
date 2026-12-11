@@ -1,7 +1,7 @@
-# Sprint 151 — Knowledge graph Sprint B: Step 5b self-audit fixed, Codex round 5 next
+# Sprint 151 — Knowledge graph Sprint B: Codex round 5 fixed, round-6 confirmation next
 
 **Date**: 2026-12-10
-**Outcome**: in progress (planning). Codex rounds 1–4 (`d04f0ef0`, `c0d8b3aa`, `fa91f06c`, `98c501df`) found 13 + 5 + 2 + 2 issues, all fixed. After round 4 the maintainer asked for the skill's Step 5b fresh-context self-audit; it found 16 must-fix and 13 minor issues at `c6caa6ee` (S5-1..S5-29), all fixed in revision 6, which rewrites B1 as one contract. Two decisions are pending the maintainer: D8 (ADR-109 in the menu) and D9 (landing pages out of Sprint B).
+**Outcome**: in progress (planning). Codex rounds 1–5 (`d04f0ef0`, `c0d8b3aa`, `fa91f06c`, `98c501df`, `3b7ca706`) found 13 + 5 + 2 + 2 + 8 issues; the Step 5b self-audit at `c6caa6ee` found 29 (S5-1..S5-29). All are fixed in revision 7. D8 and D9 were decided by the maintainer on 2026-12-10.
 
 > The handoff carries **state between sessions**. It is branch-local, so it can reserve nothing; see
 > `.claude/handoff/README.md` → *Parallel development rules* for how contended resources are allocated.
@@ -36,17 +36,16 @@ Sprint A follow-ups those features depend on.
 1. Read this handoff and [claude.md](../../claude.md). Confirm live state: `git fetch origin`, `gh pr list`,
    `git log --oneline origin/master -3`, `git status -sb`.
 2. Reuse `feature/sprint-151-knowledge-graph-b`. If `origin/master` moved, merge it in (no rebase, no force-push).
-3. **Next action: Codex's read-only round-5 planning review of revision 6.** Review the spec's rewritten *B1 contract*
-   as a whole (it replaces the round-3/4 *Impact resolution rules* and *Impact walk rules*) and confirm S5-1..S5-29
-   against the *Planning review* tables. Report new findings as R5-n with spec/plan location, evidence and the
-   expected change. The maintainer routes fixes to Claude.
+3. **Next action: Codex's read-only round-6 planning review of revision 7.** Confirm R5-1..R5-8 and the S5 items
+   round 5 left open (S5-2, S5-5, S5-6, S5-10) against the *Planning review* tables. Report new findings as R6-n with
+   spec/plan location, evidence and the expected change. The maintainer routes fixes to Claude.
 4. After the review is resolved and the maintainer confirms, Claude executes with
    `superpowers:subagent-driven-development` (or `superpowers:executing-plans`). There is no `/execute-plan` command.
 5. Checkpoint: after every group of at most 3 tasks, and before any long-running suite or subagent review, commit and
    update this handoff's task table (task, state, SHA, evidence) and say what you are waiting on. A mid-sprint pickup
    reads this handoff, never `git log`.
 
-**Next unchecked task**: Codex round-5 planning review of revision 6 and the maintainer's D8/D9 answers; then plan Task 1 (baseline and preconditions).
+**Next unchecked task**: Codex round-6 planning confirmation of revision 7; then plan Task 1 (baseline and preconditions).
 
 ## Blockers and decisions
 
@@ -65,11 +64,9 @@ Sprint A follow-ups those features depend on.
   - D5 `kg impact` in session bootstrap and process-reviewer only; `scripts/service-context-hook.js` unchanged.
   - D6 `describes:` review window 6 months.
   - D7 operational errors show code, file, line and error type; never parser text or source excerpts.
-- **Pending the maintainer (self-audit defaults, written into revision 6):**
-  - D8: ADR-109 joins the ADR menu in Infrastructure after ADR-108. All 106 ADRs at `ee0840f4` are in `ADR_GROUPS`,
-    so R2-4's premise (ungrouped ADRs exist) was false; leaving it out would make it the only ADR missing.
-  - D9: hand-written landing pages get no `describes:` sidecars this sprint. They link no ADR or concept and their
-    words live in `apps/landing/src/lib/landingContent.ts`; deferred to the karmyq.org redesign.
+- **Decided by the maintainer, 2026-12-10 (after the self-audit):**
+  - D8: ADR-109 joins the ADR menu, first in Infrastructure (that group lists newest first), above ADR-108.
+  - D9: hand-written landing pages get no `describes:` sidecars this sprint; deferred to the karmyq.org redesign.
 - **Proposals (not maintainer-approved):** P1 JSON sidecars for concept pages; P2 the *B1 contract* output shape.
   B5 now uses `**Nav group**:`/`**Nav order**:` lines and `docs/adr/nav-groups.json` (not `**Tags**:`, which ADR-024
   already uses; `docs/ontology.yaml` unchanged).
@@ -89,7 +86,7 @@ Sprint A follow-ups those features depend on.
 6. `describes:` targets are limited to the ontology's existing endpoints (PublicPage → Concept, ADR). Widening them is an ontology change that needs its own decision.
 7. `review_by` is at most 6 calendar months after `checked` (D6), clamped to month end; overdue means the as-of date is after `review_by`. Overdue is a warning, never a failure.
 8. `feedback:check` stays advisory and must not build the full graph.
-9. B5 reproduces `ee0840f4`'s ADR navigation exactly, plus ADR-109 only (D8, pending), and hides the navigation lines from public ADR pages. Leave ADR-024's `**Tags**:` line alone.
+9. B5 reproduces `ee0840f4`'s ADR navigation exactly, plus ADR-109 first in Infrastructure (D8). `stripAdrNavLines` runs before every generator step and in the graph's freshness check. Leave ADR-024's `**Tags**:` line alone.
 10. No dependency, demo-data, live database, RLS or role changes. `package.json` changes only scripts and version; `package-lock.json` changes only its two root version lines, at PR time.
 11. ADR-109 is maintainer-allocated; recheck for a collision before creating it.
 12. Root graph tests start in `tests/regression/` per `tests/claude.md`; service or app tests start in that workspace's `tests/tdd/`.
@@ -114,8 +111,10 @@ Sprint A follow-ups those features depend on.
 | Codex planning review round 4 | Done: R3-2 fixed, R3-1 partial; 2 findings (R4-1, R4-2), both accepted | Reviewed `98c501df`; relayed 2026-12-10 18:53 PT |
 | Round-4 fixes | Done | Revision 5, the commit after `98c501df` |
 | Self-audit fixes | Done | Revision 6, the commit after `c6caa6ee`; B1 rewritten as one contract; plan reordered (sidecars in the graph, Task 7, before `kg impact`, Task 8) |
-| Maintainer decisions D8, D9 | **Pending** | Defaults written in; asked 2026-12-10 PT |
-| Codex planning review round 5 | **Next** | — |
+| Maintainer decisions D8, D9 | Done: both kept | The maintainer sent the round-5 prompt that stated them as decided, 2026-12-10 PT |
+| Codex planning review round 5 | Done: R4-1/R4-2, S5-1, S5-3 confirmed; 8 findings (R5-1..R5-8), all accepted | Reviewed `3b7ca706`; relayed 2026-12-10 19:26 PT; re-checked against `ee0840f4` |
+| Round-5 fixes | Done | Revision 7, the commit after `3b7ca706` |
+| Codex planning review round 6 | **Next** | — |
 | Execution Tasks 1–16 | Not started | — |
 
 ## Carry-forward

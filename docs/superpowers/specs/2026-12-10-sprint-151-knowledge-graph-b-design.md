@@ -1,7 +1,7 @@
 # Sprint 151: Knowledge graph Sprint B — Design Spec
 
 **Date**: 2026-12-10
-**Status**: Scope and policy decisions D1–D7 approved by the maintainer on 2026-12-10 (listed under *Decisions*). Codex's planning reviews round 1 (R1-1..R1-13) round 2 (R2-1..R2-5), round 3 (R3-1..R3-2), round 4 (R4-1..R4-2) and the Step 5b self-audit at `c6caa6ee` (S5-1..S5-29) are addressed in this revision (revision 6); see *Planning review* at the end. Not approved for execution until Codex confirms the fixes and the maintainer confirms.
+**Status**: Scope and policy decisions D1–D7 approved by the maintainer on 2026-12-10 (listed under *Decisions*). Codex's planning reviews round 1 (R1-1..R1-13) round 2 (R2-1..R2-5), round 3 (R3-1..R3-2), round 4 (R4-1..R4-2) the Step 5b self-audit at `c6caa6ee` (S5-1..S5-29) and Codex round 5 at `3b7ca706` (R5-1..R5-8) are addressed in this revision (revision 7); see *Planning review* at the end. Not approved for execution until Codex confirms the fixes and the maintainer confirms.
 **Version**: v11.124.0 → v11.125.0 (re-derive from `origin/master` at PR time)
 **Sprint Branch**: `feature/sprint-151-knowledge-graph-b`, cut from `origin/master` `ee0840f4` (#350)
 **Roles**: Claude plans and executes; Codex reviews (planning review, then adversarial PR review). Maintainer decision, 2026-12-10.
@@ -59,12 +59,13 @@ community skins → belonging-graph redesign.
 | D6 | `describes:` review window | **6 months**, like the gotchas' `created`/`expires` |
 | D7 | Operational error detail | **Code, file, line and error type.** Never parser message text or source excerpts |
 
-**Pending the maintainer (proposed by the Step 5b self-audit, written into this revision as defaults):**
+**Decided by the maintainer on 2026-12-10 PT** (proposed by the Step 5b self-audit; the maintainer sent the round-5
+review prompt that stated both as decisions):
 
-| # | Question | Proposed default |
+| # | Area | Decision |
 |---|---|---|
-| D8 | Does ADR-109 join the ADR menu? | **Yes, in Infrastructure after ADR-108.** All 106 ADRs at `ee0840f4` are in `ADR_GROUPS`, so leaving it out would make it the only ADR missing from the menu. It is the one listed navigation change |
-| D9 | Do the hand-written landing pages get `describes:` sidecars this sprint? | **No.** `how-it-works`, `principles` and `research` link no ADR or concept, and their words live in `apps/landing/src/lib/landingContent.ts`, which links none either; the seeding rule gives them nothing. Leave them to the karmyq.org redesign |
+| D8 | ADR-109 in the ADR menu | **Yes, in Infrastructure.** All 106 ADRs at `ee0840f4` are in `ADR_GROUPS`, so leaving it out would make it the only ADR missing. Infrastructure lists newest first (`scripts/generate-docs.ts:863-866` starts with ADR-108), so ADR-109 goes first, above ADR-108. It is the one navigation change |
+| D9 | `describes:` sidecars for hand-written landing pages | **Not this sprint.** `how-it-works`, `principles` and `research` link no ADR or concept, and their words live in `apps/landing/src/lib/landingContent.ts`, which links none either. Left to the karmyq.org redesign |
 
 Proposals P1–P2 below were challenged in four Codex rounds and the self-audit; B5's navigation metadata replaces P3.
 
@@ -88,11 +89,11 @@ Proposals P1–P2 below were challenged in four Codex rounds and the self-audit;
 | ID | Item | Contract summary |
 |---|---|---|
 | B1 | `npm run kg -- impact <target>... [--stdin] [--json]` | What a file or node touches, with evidence. Full contract in *B1 contract* below |
-| B2 | Agent wiring (D5) | `claude.md` Session Bootstrap step 5 and `AGENTS.md` tell agents to run `kg impact` once for the paths they will touch. `.claude/agents/process-reviewer.md` step 3 runs **one** invocation, `git diff --name-only origin/master...HEAD \| npm run kg -- impact --stdin` (one graph build, not per file; `process-reviewer.md:6-7` asks reviewers not to work file by file), and checks that CONTEXT files, the ADRs the graph links and the public pages reported were considered. That run is the branch-wide stale-page check (B4). Which ADRs *govern* a change stays a reviewer judgment until a `governs` producer exists. Hook untouched |
+| B2 | Agent wiring (D5) | `claude.md` Session Bootstrap step 5 and `AGENTS.md` tell agents to run `kg impact` once for the paths they will touch. `.claude/agents/process-reviewer.md` step 3 runs **one** invocation, `git diff -z --name-only origin/master...HEAD \| npm run kg -- impact --stdin -z` (NUL-delimited, because Git paths may contain newlines, the reason Sprint A lists files with NUL separators, `io.js:15`; one graph build, not per file; `process-reviewer.md:6-7` asks reviewers not to work file by file), and checks that CONTEXT files, the ADRs the graph links and the public pages reported were considered. That run is the branch-wide stale-page check (B4). Which ADRs *govern* a change stays a reviewer judgment until a `governs` producer exists. Hook untouched |
 | B3 | `describes:` sidecars for concept pages | P1. Targets validated against `docs/ontology.yaml:52-54` (PublicPage → Concept, ADR); unknown targets are named warnings. `review_by` is at most 6 calendar months after `checked` (D6), clamped to month end (`08-31` + 6 months = last day of February), using the gotcha registry's UTC date parsing. **Overdue is not a graph diagnostic:** the graph stores `checked` and `review_by` as PublicPage attributes, so `graph.json` bytes stay independent of the calendar (ADR-108 decision 1). `kg check` and `feedback:check` compute overdue against `--as-of YYYY-MM-DD`, defaulting to the current UTC date and always printing the date used; a page is overdue when the as-of date is **after** `review_by` (the day itself is not overdue). `feedback:check` reports overdue reviews on every run, including when nothing is staged (today `main()` returns early at `scripts/feedback-loop.js:421-426`). A malformed tracked sidecar is an input error (exit 1), which fails the blocking CI step `node scripts/kg-build.js check` (`ci.yml:35-36`) exactly as malformed gotcha JSON does today. That is intended |
 | B4 | Stale-page warning | `feedback:check` (`scripts/feedback-loop.js`) reports, advisory only, each page whose declared targets' source files are in the change set. Reads sidecars with a small dependency-free reader, not a full graph build, so the pre-commit hook stays fast. Its change set is the staged diff (`getChangedFiles`, `:77-88`), so it warns per commit; the stale-page logic takes the file list as an argument so tests supply a non-empty set. Branch-wide detection is B2's `kg impact` run |
-| B5 | ADR navigation metadata | Each ADR gains `**Nav group**:` and `**Nav order**:` lines. Not `**Tags**:`: ADR-024 already has `**Tags**: #demo #testing #automation` (`docs/adr/ADR-024-synthetic-user-simulation.md:6`), which stays untouched. Group keys, labels and order live in a new plain-JSON file, `docs/adr/nav-groups.json`, so the landing generator needs no YAML parser and the ontology is unchanged; the graph adds that file to its inputs and validates every ADR's two lines against it. The generator already treats `**Key**:` paragraphs as metadata (`scripts/generate-docs.ts:311`) and publishes the ADR meta section (`:341-359`); it must **hide** the two navigation lines from the published page, so 106 public ADR pages gain no text. `ADR_GROUPS` (`:766-898`, 5 groups, all 106 ADRs at `ee0840f4`) is replaced by derivation (group order, then nav order). The derived structure must equal a committed baseline fixture of `ee0840f4`'s labels and slug order, plus exactly one listed change: ADR-109 in Infrastructure after ADR-108 (D8, pending) |
-| B6 | ADR number report | `npm run kg -- adrs` prints numbers in use, the highest, and gaps, and states that open branches are not visible. Allocation stays with the maintainer |
+| B5 | ADR navigation metadata | Each ADR gains `**Nav group**:` and `**Nav order**:` lines. Not `**Tags**:`: ADR-024 already has `**Tags**: #demo #testing #automation` (`docs/adr/ADR-024-synthetic-user-simulation.md:6`), which stays untouched. Group keys, labels and order live in a new plain-JSON file, `docs/adr/nav-groups.json`, so the landing generator needs no YAML parser and the ontology is unchanged; the graph adds that file to its inputs and validates every ADR's two lines against it. The two lines sit directly under each ADR's H1 line, and one shared plain-JS function, `stripAdrNavLines` in `scripts/lib/adr-nav.js`, removes exactly those lines with their line endings. The generator applies it to the ADR source **before** anything else (`description`, the link rewrite, `splitAdr`, `meta`/`plain`/`builders` and the full `content` field, `scripts/generate-docs.ts:529-555`), and the graph applies it before computing the expected `content` in its freshness check (`documents.js:571-575`), so the two stay in step. Published ADR JSON for every existing ADR, converted (with a `meta` section) or not (`meta: null`, `:357-363`), is byte-equal to `ee0840f4`'s output, except ADR-108, which this sprint amends with a pointer to ADR-109. `ADR_GROUPS` (`:766-898`, 5 groups, all 106 ADRs at `ee0840f4`) is replaced by derivation (group order, then nav order). The derived structure must equal a committed baseline fixture of `ee0840f4`'s labels and slug order, plus exactly one change: ADR-109 first in Infrastructure, above ADR-108 (D8) |
+| B6 | ADR number report | `npm run kg -- adrs` prints numbers in use, the highest, gaps and duplicates, and states that open branches are not visible. It reads every tracked `docs/adr/ADR-*.md` filename (through `listAdrFiles` with the tracked list), not the graph's ADR nodes: the graph drops duplicate-numbered ADRs from its nodes (`documents.js:314-329`), which would make an occupied number look free. Every tracked number counts as occupied; each duplicate is listed with its files. Allocation stays with the maintainer |
 
 ### B1 contract
 
@@ -100,12 +101,14 @@ Proposals P1–P2 below were challenged in four Codex rounds and the self-audit;
 Every entry carries its route back to a target. The graph has no `governs`, `realized-by` or `demonstrates`
 producer, so B1 never presents an ADR as governing a service.
 
-**Targets.** One or more targets as arguments, or newline-separated on stdin with `--stdin`. One in-memory graph
-build per invocation (`graph.json` is untracked, `.gitignore:31`). No writes.
+**Targets.** One or more targets as arguments, or on stdin with `--stdin`: newline-separated, or NUL-separated with
+`-z` (B2 uses `-z`). One in-memory graph build per invocation (`graph.json` is untracked, `.gitignore:31`). No writes.
 
-- A target that starts with a node-type prefix (`adr:`, `bug:`, `concept:`, `endpoint:`, `event:`, `gotcha:`,
-  `page:`, `pr:`, `schema:`, `service:`) is a **node ID**, matched exactly as the graph spells it: `adr:054`
-  (zero-padded), `bug:BUG-112`, `endpoint:request-service:GET:/requests/:id`, `page:/docs/concepts/trust-score`.
+- A target that starts with a node-type prefix (`adr:`, `bug:`, `concept:`, `demo-story:`, `endpoint:`, `event:`,
+  `gotcha:`, `page:`, `path:`, `pr:`, `schema:`, `service:`) is a **node ID**, matched exactly as the graph spells it:
+  `adr:054` (zero-padded), `bug:BUG-112`, `endpoint:request-service:GET:/requests/:id`,
+  `page:/docs/concepts/trust-score`, `path:services/request-service/` (a gotcha scope, `documents.js:541-542`),
+  `demo-story:<key>` (`documents.js:653`). Every ontology node type has a prefix.
 - Anything else is a **path**, normalized with the `sourcePath` rules in `io.js`: a leading `./` is stripped and
   backslashes become `/`. A path ending in `/` expands to the tracked files beneath it.
 
@@ -114,14 +117,15 @@ build per invocation (`graph.json` is untracked, `.gitignore:31`). No writes.
 | Valid node ID or path, with or without relations | Exit 0; coverage says what was and was not seen |
 | Well-formed node ID with no such node | Exit 0; coverage line `no such node` |
 | Path not tracked at HEAD (e.g. deleted on the branch) | Exit 0; resolves by owner and gotcha scope only; coverage `not tracked` |
-| Prefix with nothing after it; absolute path; `..` escape; NUL; no targets | Exit 2 |
+| Prefix with nothing after it; absolute path; `..` escape; NUL inside a target (outside `-z` separators); no targets | Exit 2 |
 | Operational failure | Exit 1, H1 format |
 
 **Resolution.** Each target resolves to entries `{ node, via, start, evidence }`, listed under that target's
 `resolved`. `via` is one or more of `node-id`, `node-evidence`, `edge-evidence`, `owner`, `scope`. `start` says
 whether walks begin there.
 
-- `node-id`: the node itself; a start.
+- `node-id`: the node itself. It is a start when its type has a row in the walk table; a PR, Path or DemoStory
+  node-id target is a direct resolution only.
 - `node-evidence`: nodes whose own evidence cites the file. ADR, Concept, Service, Schema, Endpoint, Gotcha and Bug
   nodes are starts. Event, PR, PublicPage, Path and DemoStory nodes are **not** starts; they appear in their group as
   direct resolutions. Why: Sprint A evidences an Event with every publication and subscription site
@@ -168,14 +172,17 @@ yields nothing.
 
 No walk starts at PR, Path or DemoStory nodes.
 
-**Output (P2).** JSON is
-`{ targets: [{ target, kind, resolved, coverage }], groups: { services, events, schemas, adrs, concepts, gotchas,
-fixingPrs, publicPages }, gaps }`. Each group holds one entry per node, `{ node, routes }`. A route is either a walk,
-`{ start, path }`, or a direct resolution, `{ target, via, evidence }`. A walk's `path` is a list of hops
+**Output (P2).** JSON is `{ targets: [{ target, kind, resolved, coverage }], groups, gaps }`. `groups` has one key
+per ontology node type, always present and in this order: `services`, `events`, `schemas`, `endpoints`, `adrs`,
+`concepts`, `publicPages`, `gotchas`, `paths`, `bugs`, `fixingPrs` (PR nodes), `demoStories`. Every node in any
+target's `resolved` list and every node a walk reaches appears in its type's group, so nothing in `resolved` is
+missing from `groups`. Each group holds one entry per node, `{ node, routes }`. A route is either a walk,
+`{ kind: "walk", start, path }`, or a direct resolution, `{ kind: "direct", target, via, evidence }`. A walk's `path` is a list of hops
 `{ edge: { from, type, to, evidence }, direction }`: `edge` is the stored edge exactly as in the graph, with its own
 evidence (`build.js:327-355` keeps edge evidence separate from node evidence), and `direction` is `forward` or
-`reverse`. Replaying `path` from `start` ends at `node`. Routes are deduplicated and sorted by start, then path
-signature; entries by node ID; groups in the fixed order above. JSON bytes are deterministic. Text output prints a
+`reverse`. Replaying `path` from `start` ends at `node`. Routes are deduplicated, then sorted: direct routes before walks;
+direct routes by `target`, then `via`, then evidence `path` and `line`; walks by `start`, then path signature (each
+hop's `from`, `type`, `to`, `direction`, joined in order). Entries sort by node ID; groups keep the fixed order. JSON bytes are deterministic. Text output prints a
 count per group first, then the entries; a reverse hop renders as `adr:108 ← describes ← page:/docs/concepts/x`.
 A node's own evidence proves only that it exists, never that it is related.
 
@@ -183,7 +190,10 @@ A node's own evidence proves only that it exists, never that it is related.
 `apps/landing/src/lib/landingContent.ts`, `packages/shared/events/publisher.ts`); `graph source, no evidence here`
 (e.g. 40 of the 85 migrations at `ee0840f4` contain no `CREATE SCHEMA` or schema-qualified `CREATE TABLE`, the only
 schema evidence, `documents.js:135-151`); `not tracked`; `no such node`; the event-definition note. Global `gaps`,
-always printed: `governs`, `realized-by` and `demonstrates` have no producer; dynamic event publications in
+always printed, has two parts. `incompleteFamilies` is derived from the build's `coverage` entries whose `complete`
+is false (every family Sprint A reports: services, endpoints, adrs, bugs, gotchas, schemas, publicPages,
+demoStories, events; `documents.js:700-709`, `build.js:374-395`), each with its family name and record count.
+`knownLimits` is fixed: `governs`, `realized-by` and `demonstrates` have no producer; dynamic event publications in
 cleanup-service and request-service; cleanup-service declares `database_schemas: ["all"]` and gets no `owns` edges.
 
 ### Proposals
@@ -194,7 +204,7 @@ cleanup-service and request-service; cleanup-service declares `database_schemas:
   follow the gotchas' pattern. `io.js` `listSources` (`:21-31`) gains exactly `docs/concepts/*.describes.json` and
   `docs/adr/nav-groups.json`, read through the same `sourcePath` containment; untracked sidecars are ignored. Seed
   sidecars only where a concept page already links an ADR or concept explicitly, and cite the link. Hand-written
-  landing pages are out of this sprint (D9, pending). The landing build and doc-link gates must ignore the new JSON.
+  landing pages are out of this sprint (D9). The landing build and doc-link gates must ignore the new JSON.
 - **P2 — impact output:** as in *B1 contract* → *Output*.
 
 ---
@@ -216,10 +226,10 @@ navigation vocabulary is the new `docs/adr/nav-groups.json`. B5 adds no YAML rea
 | B-A2 | H2: CLI suite stable under load and in CI | In-process exit-class tests with injected environment (`GITHUB_ACTIONS` set and unset); timeout-ordering assertion; named subprocess set; `npm test` run via Turbo twice with timings recorded |
 | B-A3 | H3/H5/H6 behave as described without changing A's graph bytes, except where a test names the intended difference | H3 red case: a tracked page linking an untracked ADR gets `PUBLIC_OUTPUT_STALE` after H3 and not before. H5 red case: graph modules load without tsx. Graph SHA-256 recorded after each of H3, H5 and H6; any difference explained |
 | B-A4 | H4: annotations grouped and capped; full list in the log | Test with more **distinct codes** than the cap asserts the exact annotation count, and that every diagnostic is still in the plain log; injection-escape tests from A still pass |
-| B-A5 | B1 contract: target grammar and exit table, resolution rules, walk table, routes, coverage and gaps, determinism | Synthetic in-memory graph holding every `EDGE_TYPES` entry: each listed (start type, edge, direction) yields at least one entry, each unlisted one yields none. Fixture repo: co-publisher absent from both `service:A` and A's publisher file; `event:<name>` lists every publisher; superseded-ADR file starts at that ADR; prose edit to a concept lists its page without walking the sidecar; sidecar-only change walks to its targets; `docs/BUGS.md` and `bug:` targets fill the fixing-PRs group with `fixed-by` evidence; unrelated node absent; reverse-hop replay; every exit-table row. Live smoke with expected results: `services/request-service/src/routes/dibs.ts` (notification-service reached through `dibs_expired`; cleanup-service never reached through `publishes`); `docs/adr/ADR-008-three-column-dashboard.md` (ADR-005 through `supersedes`); `infrastructure/postgres/migrations/20261003-inventory-schema.sql` (`schema:inventory`, then request-service); `infrastructure/postgres/migrations/20261106-matches-offer-id-index.sql` (empty, `graph source, no evidence here`); `service:request-service` counts recorded |
+| B-A5 | B1 contract: target grammar and exit table, resolution rules, walk table, routes, coverage and gaps, determinism | Synthetic in-memory graph holding every `EDGE_TYPES` entry: each listed (start type, edge, direction) yields at least one entry, each unlisted one yields none. Fixture repo: co-publisher absent from both `service:A` and A's publisher file; `event:<name>` lists every publisher; superseded-ADR file starts at that ADR; prose edit to a concept lists its page without walking the sidecar; sidecar-only change walks to its targets; `docs/BUGS.md` and `bug:` targets fill the fixing-PRs group with `fixed-by` evidence; unrelated node absent; reverse-hop replay; every exit-table row; `path:` and `demo-story:` targets reported in `paths` and `demoStories`; a resolved Endpoint and Bug appear in `endpoints` and `bugs`; direct and walk routes sorted by the stated rule; an incomplete non-event family (a duplicate ADR number) listed under `incompleteFamilies`; a path containing a newline survives `--stdin -z`. Live smoke with expected results: `services/request-service/src/routes/dibs.ts` (notification-service reached through `dibs_expired`; cleanup-service never reached through `publishes`); `docs/adr/ADR-008-three-column-dashboard.md` (ADR-005 through `supersedes`); `infrastructure/postgres/migrations/20261003-inventory-schema.sql` (`schema:inventory`, then request-service); `infrastructure/postgres/migrations/20261106-matches-offer-id-index.sql` (empty, `graph source, no evidence here`); `service:request-service` counts recorded |
 | B-A6 | B2 wiring present and accurate | Bootstrap and process-reviewer text; process-reviewer dry run on this branch |
 | B-A7 | B3/B4: sidecar inventory and schema, endpoint validation, D6 arithmetic, `--as-of` overdue, stale warning advisory only | Red cases: unknown target; review window over 6 months; month-end clamping; overdue the day after `review_by`, not on the day or the day before; `feedback:check --as-of` with nothing staged prints the date and the overdue page; malformed tracked JSON (exit 1 in `kg`, warning only in `feedback:check`); untracked sidecar ignored; graph bytes identical for two `--as-of` dates; stale-page test with a supplied non-empty change set |
-| B-A8 | B5: navigation equals the committed `ee0840f4` baseline plus ADR-109 only; navigation lines hidden on public pages; ADR-024's tags untouched | Baseline fixture test (red case: numeric reordering of Foundation); generated ADR page JSON contains no `Nav group`/`Nav order` text; ADR-024 page still shows its tags; ADR-109 present after ADR-108 |
+| B-A8 | B5: navigation equals the committed `ee0840f4` baseline plus ADR-109 only; navigation lines absent from every published ADR field; graph freshness agrees; ADR-024's tags untouched | Baseline fixture test (red case: numeric reordering of Foundation); every existing ADR's generated JSON byte-equal to `ee0840f4`'s, for a converted and an unconverted ADR by name; graph reports no `PUBLIC_OUTPUT_STALE` for ADR pages after regeneration; ADR-024 page still shows its tags; ADR-109 first in Infrastructure |
 | B-A9 | B6 report correct | Fixture with gaps; live run names 108 as highest before ADR-109 is added |
 | B-A10 | Docs, ADR-109, four quality gates, process-reviewer, clean handoff | Ledger rows naming tested commits |
 
@@ -235,7 +245,7 @@ navigation vocabulary is the new `docs/adr/nav-groups.json`. B5 adds no YAML rea
 - Producing `governs` (ADR → Service/Concept) or `demonstrates` edges. Either needs an explicit per-ADR or per-story
   declaration; a candidate for Sprint C, proposed to the maintainer, not started here.
 - The agent-framework audit (`docs/IDEAS.md:1814`).
-- `describes:` sidecars for hand-written landing pages (D9, pending), and graph evidence for `landingContent.ts`.
+- `describes:` sidecars for hand-written landing pages (D9), and graph evidence for `landingContent.ts`.
 - Dependency or lockfile changes, demo-data operations, live RLS or role changes. The one exception is the version
   bump at PR time: `package.json` `version` and the two root version lines in `package-lock.json`, as #350 did.
 
@@ -246,8 +256,8 @@ navigation vocabulary is the new `docs/adr/nav-groups.json`. B5 adds no YAML rea
 - `docs/guides/testing-guide.md`: `kg impact`, `kg adrs`, exit meanings, error format (H1), `describes:` sidecars.
 - `docs/concepts/how-karmyq-learns.md`: what B adds, its limits, and what C still owns. Add its own sidecar.
 - `docs/adr/ADR-109-*.md` from `docs/adr/template.md`, plain words first; index entry; `**Nav group**: infrastructure`
-  and the next `**Nav order**:` after ADR-108 (D8, pending; this corrects R2-4's premise that ungrouped ADRs exist:
-  none do at `ee0840f4`). Amend ADR-108's
+  and a `**Nav order**:` that puts it first, above ADR-108 (D8; this corrects R2-4's premise that ungrouped ADRs
+  exist: none do at `ee0840f4`). Amend ADR-108's
   *Later boundaries* with a pointer, without changing its decision.
 - `scripts/claude.md`, `tests/claude.md`, `claude.md`, `AGENTS.md`, `.claude/agents/process-reviewer.md`.
 - Regenerate landing docs from source; never hand-edit generated JSON.
@@ -265,7 +275,7 @@ navigation vocabulary is the new `docs/adr/nav-groups.json`. B5 adds no YAML rea
 6. `describes:` targets are limited to the ontology's existing endpoints (PublicPage → Concept, ADR). Widening them is an ontology change that needs its own decision.
 7. `review_by` is at most 6 calendar months after `checked` (D6), clamped to month end; overdue means the as-of date is after `review_by`. Overdue is a warning, never a failure.
 8. `feedback:check` stays advisory and must not build the full graph.
-9. B5 reproduces `ee0840f4`'s ADR navigation exactly, plus ADR-109 only (D8, pending), and hides the navigation lines from public ADR pages. Leave ADR-024's `**Tags**:` line alone.
+9. B5 reproduces `ee0840f4`'s ADR navigation exactly, plus ADR-109 first in Infrastructure (D8). `stripAdrNavLines` runs before every generator step and in the graph's freshness check. Leave ADR-024's `**Tags**:` line alone.
 10. No dependency, demo-data, live database, RLS or role changes. `package.json` changes only scripts and version; `package-lock.json` changes only its two root version lines, at PR time.
 11. ADR-109 is maintainer-allocated; recheck for a collision before creating it.
 12. Root graph tests start in `tests/regression/` per `tests/claude.md`; service or app tests start in that workspace's `tests/tdd/`.
@@ -333,9 +343,9 @@ classes. Key claims were re-checked by hand before acceptance.
 | S5-4 | Ordering | Duplicates, visited rule and ordering undefined | Rows independent per start, no global visited set; routes deduplicated; fixed sort and group order |
 | S5-5 | Gates | Target grammar undefined; B2 would build the graph once per file | Target grammar and exit table; multiple targets and `--stdin` |
 | S5-6 | Claim scope | No per-target coverage (40 of 85 migrations have no schema evidence) | Per-target coverage lines and global gaps |
-| S5-7 | Claim scope | Landing sidecars would have zero seeds; their words live in `landingContent.ts` | D9 (pending): out of Sprint B |
+| S5-7 | Claim scope | Landing sidecars would have zero seeds; their words live in `landingContent.ts` | D9 (decided after round 5): out of Sprint B |
 | S5-8 | Citations | ADR-024 already has a `**Tags**:` line | `**Nav group**:`/`**Nav order**:` keys; ADR-024 untouched |
-| S5-9 | Claim scope | "ADR-109 stays out like other ungrouped ADRs" is false: all 106 are grouped | D8 (pending): ADR-109 joins Infrastructure |
+| S5-9 | Claim scope | "ADR-109 stays out like other ungrouped ADRs" is false: all 106 are grouped | D8 (decided after round 5): ADR-109 joins Infrastructure |
 | S5-10 | Ordering | B1 (Task 7) depended on sidecar wiring in Task 9 | Plan reordered: sidecars in the graph first |
 | S5-11 | Gates | The every-edge-type test is vacuous for types with no producer | Synthetic in-memory graph holding every type |
 | S5-12 | Invariants | H3's lister would miss `services/*/CONTEXT.md`; red case unnamed | Full `trackedAt` list; asserts `PUBLIC_OUTPUT_STALE` |
@@ -343,4 +353,29 @@ classes. Key claims were re-checked by hand before acceptance.
 | S5-14 | Citations | H5 missed `build.js:11` (`buildDocRoutes`) | Moved to plain JS too; no-tsx load test |
 | S5-15 | Gates | Navigation baseline was not a committed artifact | Committed fixture from `ee0840f4` |
 | S5-16 | Invariants | Gotcha scopes are not globs | `scopeMatches` reused (critical note 16) |
-| S5-17..S5-29 | Minor | Smoke paths without expectations; no-walk types unlisted; owner segment matching; gotcha `.md` pairing; hub summary (counts first); D6 calendar arithmetic and `review_by` day; one H1 grammar; H1 search widened to required modules; malformed sidecar fails CI (stated as intended); navigation lines hidden on 106 public pages; SHA after H6; plan header and note 2 out of step; citations `cli.js:25-32`, `generate-docs.ts:311` | Each written into the section it affects |
+| S5-17 | Gates | Live smoke paths had no expected results | Four named paths with expected results (B-A5, plan Task 8) |
+| S5-18 | Claim scope | Node types with no walk were not stated | "No walk starts at PR, Path or DemoStory nodes" under the walk table |
+| S5-19 | Invariants | Owner matching could match a prefix of a service name | Whole-segment prefix match with registry evidence |
+| S5-20 | Invariants | A gotcha's `.md` file resolved to nothing | Resolves to its paired gotcha (`gotcha-registry.js:509-519`) |
+| S5-21 | Claim scope | A hub file's output could be unreadably long | Text output prints a count per group first |
+| S5-22 | Invariants | D6 "6 months" had no arithmetic; the `review_by` day itself was ambiguous | Calendar months, end-of-month clamping, UTC parsing as the gotcha registry does; overdue only after `review_by`; boundary tests |
+| S5-23 | Gates | H1 had two output formats in different places | One grammar, `<CODE> <path>:<line> (<type>)`, `-:-` and `unclassified` when unknown |
+| S5-24 | Gates | H1's throw-site search missed modules the graph requires | Search widened to `gotcha-registry.js`, `generate-service-context.js`, `scripts/lib/`, `buildDocRoutes` |
+| S5-25 | Claim scope | A malformed sidecar's effect on CI was unstated | Stated: exit 1 fails the blocking `kg-build.js check` step, as malformed gotcha JSON does; intended |
+| S5-26 | Claim scope | Navigation lines would appear on 106 public ADR pages | Hidden from published output (extended by R5-4) |
+| S5-27 | Gates | No graph SHA check after H6 | SHA recorded after H3, H5 and H6 |
+| S5-28 | Citations | Plan header revision, handoff, Task 10 "Create" wording and critical note 2 were out of step; five hand-written pages, not three | Header and handoff aligned; wording fixed; note 2 rewritten; landing pages out of scope (D9) |
+| S5-29 | Citations | `cli.js:24-31` and `generate-docs.ts:303` were off | Now `cli.js:25-32` and `generate-docs.ts:311` |
+
+### Codex round 5 — `3b7ca706`, R4-1/R4-2 and S5-1/S5-3 confirmed, 8 findings, all accepted
+
+| ID | Finding | Resolution |
+|---|---|---|
+| R5-1 | Path and DemoStory had no prefix or group; direct routes had no sort rule | `path:` and `demo-story:` prefixes; one group per ontology node type; direct routes carry `kind` and sort by target, via, evidence |
+| R5-2 | Fixed `gaps` hid source families the build marks incomplete | `gaps.incompleteFamilies` from `coverage[].complete`; test with a duplicate ADR number |
+| R5-3 | Newline-delimited stdin loses paths containing newlines | `git diff -z` with `--stdin -z`; newline-path test |
+| R5-4 | Hiding navigation lines only in `meta` left them in `content` and in unconverted ADRs, and the graph's freshness check would disagree | Shared `stripAdrNavLines` runs first in the generator and in the graph's expected content; byte-equal ADR JSON for converted and unconverted ADRs |
+| R5-5 | Task 10's live test needed ADR-109 from Task 12; Task 6 validated lines added in Task 10 | ADR-109 drafted at the start of Task 10; Task 6 tests use fixtures; the live check runs in Task 10 |
+| R5-6 | D8 and D9 still read as pending | Recorded as decided; alternative branch removed; ADR-109 first in Infrastructure, since that group lists newest first |
+| R5-7 | ADR report had no duplicate rule and could call an occupied number free | Report reads tracked filenames, counts every number as occupied, lists duplicates |
+| R5-8 | S5-17..S5-29 shared one ledger row | One row each |
