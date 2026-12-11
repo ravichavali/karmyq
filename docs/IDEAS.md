@@ -1884,6 +1884,10 @@ around the 2026-12-11 ADR accuracy audit
   `FORCE ROW LEVEL SECURITY`, context set inside the transaction), or amend the record to application filtering.
   The gotcha `docs/gotchas/database-roles-bypass-rls-so-rls-is-not-an-isolation-proof.md` still quotes the old
   `claude.md` wording; update it with that sprint.
+- **Isolation tests that can fail (with the ADR-003 security sprint):** `tests/integration/tenant-isolation.test.ts`
+  accepts HTTP 200 for cross-community reads and a wrong `X-Community-ID`, and `tests/integration/rls-policies.test.ts`
+  reads `relrowsecurity` without asserting it and accepts zero or more rows. Make them assert the denial, and test RLS
+  under a role it applies to. `tests/README.md` describes what they check today (Sprint 152 PR A).
 - **Dead code the audit found, a deletion candidate:** `requestParser.ts`, `ExtractedDataChips.tsx`, `LeftSidebar.tsx`,
   `RightSidebar.tsx`, `MilestonePost.tsx` and the five per-type request forms.
 - **Shared metric definitions** wait for the decay decisions (ADR-011/044, 056, 058, 035).

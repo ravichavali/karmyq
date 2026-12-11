@@ -105,28 +105,35 @@ Tests the enhanced JWT system with multi-community support:
 - Token expiration extends on refresh
 
 ### 2. Tenant Isolation Tests (`tenant-isolation.test.ts`)
-Verifies strict data isolation between communities:
-- Community listing shows only user's communities
-- Prevents access to other communities' data
-- Help requests filtered by community
-- Members list isolated per community
-- Reputation/karma tracked separately per community
-- Direct database RLS verification
-- Rejects requests with wrong `X-Community-ID` header
+> Corrected in Sprint 152. These tests are not proof of isolation: several accept the response a leak would give
+> (BUG-116; stronger tests are a tracked follow-up in `docs/IDEAS.md`).
 
-**Key Validations:**
-- User 1 in Portland cannot see User 2's Oakland data
-- API requests with wrong community ID return 403
-- RLS policies are configured (they do not isolate app traffic today: services connect as a role that bypasses RLS, BUG-116)
+What the suite checks today:
+- Each user's community list includes their own community (it does not check that others are absent)
+- Changing or deleting another community or its request returns 403 or 404
+- When the request list or member list comes back, it holds the user's own items and not the other community's
+- The database test filters by community in its own SQL (the `requests.request_communities` join), so it passes
+  whether or not RLS works
+
+What it does not check:
+- Reading another community's details accepts 200 as well as 403 or 404
+  (`should prevent user from accessing other community details`)
+- A wrong `X-Community-ID` header accepts 200 as well as 403 (`should reject requests with wrong X-Community-ID header`)
+- The karma tests accept 200, 403 or 404, and assert nothing about the records
+- That RLS hides any row: services connect as a role that bypasses RLS
 
 ### 3. RLS Policy Tests (`rls-policies.test.ts`)
-Tests Row-Level Security configuration and enforcement:
-- RLS enabled on all 19 community-scoped tables
-- Policies filter by `app.current_community_id` session variable
-- Queries without session variables still run (the test does not assert that rows are hidden; under the superuser
-  connection RLS does not apply, see `docs/gotchas/database-roles-bypass-rls-so-rls-is-not-an-isolation-proof.md`)
-- Policy completeness verification
-- Direct PostgreSQL policy inspection
+> Corrected in Sprint 152. This suite inspects tables and runs queries; it does not show that RLS is enabled or that
+> it hides rows.
+
+What the suite checks today:
+- The expected community-scoped tables exist
+- A `pg_class` row exists for each table (the `relrowsecurity` value is read but not asserted)
+- Queries still run with and without the `app.current_*` session settings (the row-count checks accept zero or more
+  rows, so they hold whether RLS filters or not)
+
+Under the superuser connection the tests use, RLS does not apply
+(`docs/gotchas/database-roles-bypass-rls-so-rls-is-not-an-isolation-proof.md`).
 
 **Tables Tested:**
 - `communities.*` (3 tables)
@@ -287,8 +294,9 @@ describe('Feature Name', () => {
 2. **Clean up** - Always delete test data in `afterAll()`
 3. **Use descriptive names** - Test names should explain what they verify
 4. **Test positive and negative cases** - Success and failure paths
-5. **Verify RLS** - Test both API and direct database access
-6. **Test cross-community isolation** - Verify data leakage prevention
+5. **Assert the denial** - A cross-community test must fail on a 200; accepting `[403, 200]` proves nothing
+6. **Don't use RLS as proof** - Under the superuser connection RLS does not apply; check the API response or a role
+   that RLS applies to (BUG-116)
 
 ## Troubleshooting
 
