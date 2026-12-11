@@ -1,7 +1,7 @@
 # Sprint 151: Knowledge graph Sprint B — Design Spec
 
 **Date**: 2026-12-10
-**Status**: Scope and policy decisions D1–D7 approved by the maintainer on 2026-12-10 (listed under *Decisions*). Codex's planning reviews round 1 (R1-1..R1-13) round 2 (R2-1..R2-5), round 3 (R3-1..R3-2), round 4 (R4-1..R4-2) the Step 5b self-audit at `c6caa6ee` (S5-1..S5-29) and Codex round 5 at `3b7ca706` (R5-1..R5-8) are addressed in this revision (revision 7); see *Planning review* at the end. Not approved for execution until Codex confirms the fixes and the maintainer confirms.
+**Status**: Scope and policy decisions D1–D7 approved by the maintainer on 2026-12-10 (listed under *Decisions*). Codex's planning reviews round 1 (R1-1..R1-13) round 2 (R2-1..R2-5), round 3 (R3-1..R3-2), round 4 (R4-1..R4-2) the Step 5b self-audit at `c6caa6ee` (S5-1..S5-29) Codex round 5 at `3b7ca706` (R5-1..R5-8) and round 6 at `a030d1a4` (R6-1..R6-5) are addressed in this revision (revision 8); see *Planning review* at the end. Not approved for execution until Codex confirms the fixes and the maintainer confirms.
 **Version**: v11.124.0 → v11.125.0 (re-derive from `origin/master` at PR time)
 **Sprint Branch**: `feature/sprint-151-knowledge-graph-b`, cut from `origin/master` `ee0840f4` (#350)
 **Roles**: Claude plans and executes; Codex reviews (planning review, then adversarial PR review). Maintainer decision, 2026-12-10.
@@ -89,10 +89,10 @@ Proposals P1–P2 below were challenged in four Codex rounds and the self-audit;
 | ID | Item | Contract summary |
 |---|---|---|
 | B1 | `npm run kg -- impact <target>... [--stdin] [--json]` | What a file or node touches, with evidence. Full contract in *B1 contract* below |
-| B2 | Agent wiring (D5) | `claude.md` Session Bootstrap step 5 and `AGENTS.md` tell agents to run `kg impact` once for the paths they will touch. `.claude/agents/process-reviewer.md` step 3 runs **one** invocation, `git diff -z --name-only origin/master...HEAD \| npm run kg -- impact --stdin -z` (NUL-delimited, because Git paths may contain newlines, the reason Sprint A lists files with NUL separators, `io.js:15`; one graph build, not per file; `process-reviewer.md:6-7` asks reviewers not to work file by file), and checks that CONTEXT files, the ADRs the graph links and the public pages reported were considered. That run is the branch-wide stale-page check (B4). Which ADRs *govern* a change stays a reviewer judgment until a `governs` producer exists. Hook untouched |
-| B3 | `describes:` sidecars for concept pages | P1. Targets validated against `docs/ontology.yaml:52-54` (PublicPage → Concept, ADR); unknown targets are named warnings. `review_by` is at most 6 calendar months after `checked` (D6), clamped to month end (`08-31` + 6 months = last day of February), using the gotcha registry's UTC date parsing. **Overdue is not a graph diagnostic:** the graph stores `checked` and `review_by` as PublicPage attributes, so `graph.json` bytes stay independent of the calendar (ADR-108 decision 1). `kg check` and `feedback:check` compute overdue against `--as-of YYYY-MM-DD`, defaulting to the current UTC date and always printing the date used; a page is overdue when the as-of date is **after** `review_by` (the day itself is not overdue). `feedback:check` reports overdue reviews on every run, including when nothing is staged (today `main()` returns early at `scripts/feedback-loop.js:421-426`). A malformed tracked sidecar is an input error (exit 1), which fails the blocking CI step `node scripts/kg-build.js check` (`ci.yml:35-36`) exactly as malformed gotcha JSON does today. That is intended |
-| B4 | Stale-page warning | `feedback:check` (`scripts/feedback-loop.js`) reports, advisory only, each page whose declared targets' source files are in the change set. Reads sidecars with a small dependency-free reader, not a full graph build, so the pre-commit hook stays fast. Its change set is the staged diff (`getChangedFiles`, `:77-88`), so it warns per commit; the stale-page logic takes the file list as an argument so tests supply a non-empty set. Branch-wide detection is B2's `kg impact` run |
-| B5 | ADR navigation metadata | Each ADR gains `**Nav group**:` and `**Nav order**:` lines. Not `**Tags**:`: ADR-024 already has `**Tags**: #demo #testing #automation` (`docs/adr/ADR-024-synthetic-user-simulation.md:6`), which stays untouched. Group keys, labels and order live in a new plain-JSON file, `docs/adr/nav-groups.json`, so the landing generator needs no YAML parser and the ontology is unchanged; the graph adds that file to its inputs and validates every ADR's two lines against it. The two lines sit directly under each ADR's H1 line, and one shared plain-JS function, `stripAdrNavLines` in `scripts/lib/adr-nav.js`, removes exactly those lines with their line endings. The generator applies it to the ADR source **before** anything else (`description`, the link rewrite, `splitAdr`, `meta`/`plain`/`builders` and the full `content` field, `scripts/generate-docs.ts:529-555`), and the graph applies it before computing the expected `content` in its freshness check (`documents.js:571-575`), so the two stay in step. Published ADR JSON for every existing ADR, converted (with a `meta` section) or not (`meta: null`, `:357-363`), is byte-equal to `ee0840f4`'s output, except ADR-108, which this sprint amends with a pointer to ADR-109. `ADR_GROUPS` (`:766-898`, 5 groups, all 106 ADRs at `ee0840f4`) is replaced by derivation (group order, then nav order). The derived structure must equal a committed baseline fixture of `ee0840f4`'s labels and slug order, plus exactly one change: ADR-109 first in Infrastructure, above ADR-108 (D8) |
+| B2 | Agent wiring (D5) | `claude.md` Session Bootstrap step 5 and `AGENTS.md` tell agents to run `kg impact` once for the paths they will touch. `.claude/agents/process-reviewer.md` step 3 runs **one** invocation, `git diff -z --name-only origin/master...HEAD \| npm run kg -- impact --stdin -z` (NUL-delimited, because Git paths may contain newlines, the reason Sprint A lists files with NUL separators, `io.js:15`; one graph build, not per file; `process-reviewer.md:6-7` asks reviewers not to work file by file), and checks that CONTEXT files, the ADRs the graph links, the public pages reported and any `DESCRIBES_TARGET_UNKNOWN` pages were considered. That run is the branch-wide stale-page check (B4). Which ADRs *govern* a change stays a reviewer judgment until a `governs` producer exists. Hook untouched |
+| B3 | `describes:` sidecars for concept pages | P1. Targets validated against `docs/ontology.yaml:52-54` (PublicPage → Concept, ADR); a target that names no node is the named warning `DESCRIBES_TARGET_UNKNOWN`, which is how a deleted ADR or concept that a page still declares shows up (see *Deletions* in the B1 contract). `review_by` is at most 6 calendar months after `checked` (D6), clamped to month end (`08-31` + 6 months = last day of February), using the gotcha registry's UTC date parsing. **Overdue is not a graph diagnostic:** the graph stores `checked` and `review_by` as PublicPage attributes, so `graph.json` bytes stay independent of the calendar (ADR-108 decision 1). `kg check` and `feedback:check` compute overdue against `--as-of YYYY-MM-DD`, defaulting to the current UTC date and always printing the date used; a page is overdue when the as-of date is **after** `review_by` (the day itself is not overdue). `feedback:check` reports overdue reviews on every run, including when nothing is staged (today `main()` returns early at `scripts/feedback-loop.js:421-426`). A malformed tracked sidecar is an input error (exit 1), which fails the blocking CI step `node scripts/kg-build.js check` (`ci.yml:35-36`) exactly as malformed gotcha JSON does today. That is intended |
+| B4 | Stale-page warning | `feedback:check` (`scripts/feedback-loop.js`) reports, advisory only, each page whose declared targets' source files are in the change set. Reads sidecars with a small dependency-free reader, not a full graph build, so the pre-commit hook stays fast. Its change set is the staged diff (`getChangedFiles`, `:77-88`), so it warns per commit; the stale-page logic takes the file list as an argument so tests supply a non-empty set. Branch-wide detection is B2's `kg impact` run. Staged deletions of declared targets also warn (*Deletions*) |
+| B5 | ADR navigation metadata | Each ADR gains `**Nav group**:` and `**Nav order**:` lines. Not `**Tags**:`: ADR-024 already has `**Tags**: #demo #testing #automation` (`docs/adr/ADR-024-synthetic-user-simulation.md:6`), which stays untouched. Group keys, labels and order live in a new plain-JSON file, `docs/adr/nav-groups.json`, so the landing generator needs no YAML parser and the ontology is unchanged; the graph adds that file to its inputs and validates every ADR's two lines against it. The two lines sit directly under each ADR's H1 line, and one shared plain-JS function, `stripAdrNavLines` in `scripts/lib/adr-nav.js`, removes exactly those lines with their line endings. The generator applies it to the ADR source **before** anything else (`description`, the link rewrite, `splitAdr`, `meta`/`plain`/`builders` and the full `content` field, `scripts/generate-docs.ts:529-555`), and the graph applies it before computing the expected `content` in its freshness check (`documents.js:571-575`), so the two stay in step. Published ADR JSON for every existing ADR is byte-equal to `ee0840f4`'s output, except ADR-108, which this sprint amends with a pointer to ADR-109. All 106 ADRs at `ee0840f4` are converted (none publishes `meta: null`), so the unconverted branch of `splitAdr` (`:357-363`) is tested with a synthetic ADR. `ADR_GROUPS` (`:766-898`, 5 groups, all 106 ADRs at `ee0840f4`) is replaced by derivation (group order, then nav order). The derived structure must equal a committed baseline fixture of `ee0840f4`'s labels and slug order, plus exactly one change: ADR-109 first in Infrastructure, above ADR-108 (D8) |
 | B6 | ADR number report | `npm run kg -- adrs` prints numbers in use, the highest, gaps and duplicates, and states that open branches are not visible. It reads every tracked `docs/adr/ADR-*.md` filename (through `listAdrFiles` with the tracked list), not the graph's ADR nodes: the graph drops duplicate-numbered ADRs from its nodes (`documents.js:314-329`), which would make an occupied number look free. Every tracked number counts as occupied; each duplicate is listed with its files. Allocation stays with the maintainer |
 
 ### B1 contract
@@ -107,7 +107,7 @@ producer, so B1 never presents an ADR as governing a service.
 - A target that starts with a node-type prefix (`adr:`, `bug:`, `concept:`, `demo-story:`, `endpoint:`, `event:`,
   `gotcha:`, `page:`, `path:`, `pr:`, `schema:`, `service:`) is a **node ID**, matched exactly as the graph spells it:
   `adr:054` (zero-padded), `bug:BUG-112`, `endpoint:request-service:GET:/requests/:id`,
-  `page:/docs/concepts/trust-score`, `path:services/request-service/` (a gotcha scope, `documents.js:541-542`),
+  `page:/docs/concepts/trust-score`, `path:docs/concepts/` (a declared gotcha scope, `docs/gotchas/landing-docs-are-generated-never-authored.json:5`; Path nodes exist only for declared scopes, `documents.js:535-542`),
   `demo-story:<key>` (`documents.js:653`). Every ontology node type has a prefix.
 - Anything else is a **path**, normalized with the `sourcePath` rules in `io.js`: a leading `./` is stripped and
   backslashes become `/`. A path ending in `/` expands to the tracked files beneath it.
@@ -116,7 +116,7 @@ producer, so B1 never presents an ADR as governing a service.
 |---|---|
 | Valid node ID or path, with or without relations | Exit 0; coverage says what was and was not seen |
 | Well-formed node ID with no such node | Exit 0; coverage line `no such node` |
-| Path not tracked at HEAD (e.g. deleted on the branch) | Exit 0; resolves by owner and gotcha scope only; coverage `not tracked` |
+| Path not tracked at HEAD (e.g. deleted on the branch) | Exit 0; resolves by owner and gotcha scope only; coverage `not tracked`, plus any `DESCRIBES_TARGET_UNKNOWN` pages (see *Deletions*) |
 | Prefix with nothing after it; absolute path; `..` escape; NUL inside a target (outside `-z` separators); no targets | Exit 2 |
 | Operational failure | Exit 1, H1 format |
 
@@ -149,6 +149,14 @@ whether walks begin there.
   file resolves to its paired gotcha (pairing enforced at `gotcha-registry.js:509-519`).
 - Event definition files (`packages/shared/events/`) resolve no Event start; coverage says to ask with
   `kg impact event:<name>`.
+
+**Deletions.** A deleted ADR or concept has no node at HEAD, so no walk can reach the pages that described it.
+Those pages are caught by the B3 check instead: their sidecar now names a missing target, which the build reports as
+`DESCRIBES_TARGET_UNKNOWN` with the page and the target. `kg impact` adds every such warning to the coverage of any
+untracked target, and B2's reviewer step reads them, so the branch-wide check covers deletions. `feedback:check`
+(B4) also keeps staged deletions for its stale-page section only: it maps a deleted `docs/adr/ADR-NNN-*.md` or
+`docs/concepts/<slug>.md` to its node ID and warns for sidecars that declare it. Its existing CONTEXT checks still
+drop deletions (`scripts/feedback-loop.js:77-88`).
 
 **Walks.** Each row below is applied independently from each start. A two-step row's second step begins only from
 what its own first step reached. Nothing else chains, and there is no global "visited" set. Arrows show the stored
@@ -226,10 +234,10 @@ navigation vocabulary is the new `docs/adr/nav-groups.json`. B5 adds no YAML rea
 | B-A2 | H2: CLI suite stable under load and in CI | In-process exit-class tests with injected environment (`GITHUB_ACTIONS` set and unset); timeout-ordering assertion; named subprocess set; `npm test` run via Turbo twice with timings recorded |
 | B-A3 | H3/H5/H6 behave as described without changing A's graph bytes, except where a test names the intended difference | H3 red case: a tracked page linking an untracked ADR gets `PUBLIC_OUTPUT_STALE` after H3 and not before. H5 red case: graph modules load without tsx. Graph SHA-256 recorded after each of H3, H5 and H6; any difference explained |
 | B-A4 | H4: annotations grouped and capped; full list in the log | Test with more **distinct codes** than the cap asserts the exact annotation count, and that every diagnostic is still in the plain log; injection-escape tests from A still pass |
-| B-A5 | B1 contract: target grammar and exit table, resolution rules, walk table, routes, coverage and gaps, determinism | Synthetic in-memory graph holding every `EDGE_TYPES` entry: each listed (start type, edge, direction) yields at least one entry, each unlisted one yields none. Fixture repo: co-publisher absent from both `service:A` and A's publisher file; `event:<name>` lists every publisher; superseded-ADR file starts at that ADR; prose edit to a concept lists its page without walking the sidecar; sidecar-only change walks to its targets; `docs/BUGS.md` and `bug:` targets fill the fixing-PRs group with `fixed-by` evidence; unrelated node absent; reverse-hop replay; every exit-table row; `path:` and `demo-story:` targets reported in `paths` and `demoStories`; a resolved Endpoint and Bug appear in `endpoints` and `bugs`; direct and walk routes sorted by the stated rule; an incomplete non-event family (a duplicate ADR number) listed under `incompleteFamilies`; a path containing a newline survives `--stdin -z`. Live smoke with expected results: `services/request-service/src/routes/dibs.ts` (notification-service reached through `dibs_expired`; cleanup-service never reached through `publishes`); `docs/adr/ADR-008-three-column-dashboard.md` (ADR-005 through `supersedes`); `infrastructure/postgres/migrations/20261003-inventory-schema.sql` (`schema:inventory`, then request-service); `infrastructure/postgres/migrations/20261106-matches-offer-id-index.sql` (empty, `graph source, no evidence here`); `service:request-service` counts recorded |
+| B-A5 | B1 contract: target grammar and exit table, resolution rules, walk table, routes, coverage and gaps, determinism | Synthetic in-memory graph holding every `EDGE_TYPES` entry: each listed (start type, edge, direction) yields at least one entry, each unlisted one yields none. Fixture repo: co-publisher absent from both `service:A` and A's publisher file; `event:<name>` lists every publisher; superseded-ADR file starts at that ADR; prose edit to a concept lists its page without walking the sidecar; sidecar-only change walks to its targets; `docs/BUGS.md` and `bug:` targets fill the fixing-PRs group with `fixed-by` evidence; unrelated node absent; reverse-hop replay; every exit-table row; `path:` and `demo-story:` targets reported in `paths` and `demoStories`; a resolved Endpoint and Bug appear in `endpoints` and `bugs`; direct and walk routes sorted by the stated rule; an incomplete non-event family (a duplicate ADR number) listed under `incompleteFamilies`; a path containing a newline survives `--stdin -z`; deleting a declared ADR in a fixture lists the declaring page under the deleted path's coverage (`DESCRIBES_TARGET_UNKNOWN`). Live smoke with expected results: `services/request-service/src/routes/dibs.ts` (notification-service reached through `dibs_expired`; cleanup-service never reached through `publishes`); `docs/adr/ADR-008-three-column-dashboard.md` (ADR-005 through `supersedes`); `infrastructure/postgres/migrations/20261003-inventory-schema.sql` (`schema:inventory`, then request-service); `infrastructure/postgres/migrations/20261106-matches-offer-id-index.sql` (empty, `graph source, no evidence here`); `service:request-service` counts recorded |
 | B-A6 | B2 wiring present and accurate | Bootstrap and process-reviewer text; process-reviewer dry run on this branch |
 | B-A7 | B3/B4: sidecar inventory and schema, endpoint validation, D6 arithmetic, `--as-of` overdue, stale warning advisory only | Red cases: unknown target; review window over 6 months; month-end clamping; overdue the day after `review_by`, not on the day or the day before; `feedback:check --as-of` with nothing staged prints the date and the overdue page; malformed tracked JSON (exit 1 in `kg`, warning only in `feedback:check`); untracked sidecar ignored; graph bytes identical for two `--as-of` dates; stale-page test with a supplied non-empty change set |
-| B-A8 | B5: navigation equals the committed `ee0840f4` baseline plus ADR-109 only; navigation lines absent from every published ADR field; graph freshness agrees; ADR-024's tags untouched | Baseline fixture test (red case: numeric reordering of Foundation); every existing ADR's generated JSON byte-equal to `ee0840f4`'s, for a converted and an unconverted ADR by name; graph reports no `PUBLIC_OUTPUT_STALE` for ADR pages after regeneration; ADR-024 page still shows its tags; ADR-109 first in Infrastructure |
+| B-A8 | B5: navigation equals the committed `ee0840f4` baseline plus ADR-109 only; navigation lines absent from every published ADR field; graph freshness agrees; ADR-024's tags untouched | Baseline fixture test (red case: numeric reordering of Foundation); every existing ADR's generated JSON byte-equal to `ee0840f4`'s (ADR-107 asserted by name), and a synthetic unconverted ADR keeps `meta: null` with no navigation text; graph reports no `PUBLIC_OUTPUT_STALE` for ADR pages after regeneration; ADR-024 page still shows its tags; ADR-109 first in Infrastructure |
 | B-A9 | B6 report correct | Fixture with gaps; live run names 108 as highest before ADR-109 is added |
 | B-A10 | Docs, ADR-109, four quality gates, process-reviewer, clean handoff | Ledger rows naming tested commits |
 
@@ -283,10 +291,14 @@ navigation vocabulary is the new `docs/adr/nav-groups.json`. B5 adds no YAML rea
 14. Follow the spec's *B1 contract* exactly: its resolution rules decide starts, only its walk table is walked, every route carries stored edges with a `direction` per hop and edge evidence. A co-publisher is never an impact. Never present an ADR as governing a service.
 15. Verification commands never pipe a tested command into `head`/`tail` without capturing its exit status (`claude.md:222`). Save the full log, then print the excerpt.
 16. Gotcha scopes are matched with `scopeMatches` from `scripts/gotcha-registry.js`, never a glob library.
+17. The graph reads only tracked files (`git ls-files`, `regression/helpers/workspaces.ts:47-50`); the docs generator's ADR selector reads disk (`scripts/lib/adr-files.js:10-23`). Stage every new input file before a live `kg` check, or the two will disagree.
 
 ---
 
 ## Planning review
+
+Each row records the disposition when it was made. Where a later round or decision replaced it, the row ends
+with **Superseded**, naming what now holds. The sections above are the current contract.
 
 ### Codex round 1 — `d04f0ef0`, 13 findings, all accepted
 
@@ -297,10 +309,10 @@ navigation vocabulary is the new `docs/adr/nav-groups.json`. B5 adds no YAML rea
 | R1-3 | Piped verification commands could mask failures | Commands save the full log and capture the exit status; critical note 15 |
 | R1-4 | H3 red fixture was already green | Red case is a tracked page linking an untracked ADR |
 | R1-5 | No `governs` producer | B1 reports ADRs only through existing edges; coverage says `governs: no producer`; producing it is out of scope |
-| R1-6 | P1 lacked inventory and page identity | `listSources` gains sidecar patterns; PublicPage nodes for the three hand-written routes; tests per route and for malformed sidecars |
+| R1-6 | P1 lacked inventory and page identity | `listSources` gains sidecar patterns; PublicPage nodes for the three hand-written routes; tests per route and for malformed sidecars. **Superseded** by D9: concept sidecars only (P1) |
 | R1-7 | P2 lacked relationship provenance | Entries carry a hop path with edge evidence; unrelated-node test |
-| R1-8 | One tag cannot keep curated order | `**Nav order**:` per tagged ADR; navigation byte-equal, no listed changes |
-| R1-9 | Task 6 named tests it did not create | Task 6 creates the describes and ADR-tag suites; formatVersion decided in Task 6 |
+| R1-8 | One tag cannot keep curated order | `**Nav order**:` per tagged ADR; navigation byte-equal, no listed changes. **Superseded** by S5-8 and D8: `**Nav group**:`/`**Nav order**:`, ADR-109 the one change (B5) |
+| R1-9 | Task 6 named tests it did not create | Task 6 creates the describes and ADR-tag suites; formatVersion decided in Task 6. **Superseded** by S5-8 and R5-5: Task 6 creates the describes and navigation suites on fixtures; ontology and `formatVersion` unchanged |
 | R1-10 | `feedback:check` sees only the staged diff | Stale logic takes a supplied file list; branch-wide check is process-reviewer's `kg impact` run |
 | R1-11 | Lockfile scope contradicted the File Map | Explicit version-line exception in note 10 and out of scope |
 | R1-12 | Overdue warnings would make graph bytes date-dependent | Overdue moved out of the graph to `--as-of` in `kg check` and `feedback:check` |
@@ -310,24 +322,24 @@ navigation vocabulary is the new `docs/adr/nav-groups.json`. B5 adds no YAML rea
 
 | ID | Finding | Resolution |
 |---|---|---|
-| R2-1 | The three `page.tsx` files are not in the input inventory | `listSources` gains their exact paths; absent or untracked page produces no node |
-| R2-2 | No incoming-edge traversal for pages | B1 traverses both directions; test: an ADR change reports its declaring page with edge evidence |
-| R2-3 | A sidecar-only change resolved to nothing | Paths also resolve to both endpoints of edges evidenced in the file; sidecar-only fixture |
-| R2-4 | ADR-109's tag would change navigation | ADR-109 gets no tag or nav order this sprint |
+| R2-1 | The three `page.tsx` files are not in the input inventory | `listSources` gains their exact paths; absent or untracked page produces no node. **Superseded** by D9: no `page.tsx` inputs this sprint |
+| R2-2 | No incoming-edge traversal for pages | B1 traverses both directions; test: an ADR change reports its declaring page with edge evidence. **Superseded** by R3-1: the *B1 contract* walk table (ADR `← describes ← PublicPage`) |
+| R2-3 | A sidecar-only change resolved to nothing | Paths also resolve to both endpoints of edges evidenced in the file; sidecar-only fixture. **Superseded** by S5-1: one start endpoint per edge type (*B1 contract* → *Resolution*) |
+| R2-4 | ADR-109's tag would change navigation | ADR-109 gets no tag or nav order this sprint. **Superseded** by D8: ADR-109 first in Infrastructure, above ADR-108 (`generate-docs.ts:863-866` lists newest first) |
 | R2-5 | `feedback:check` exits before overdue checks when nothing is staged | Overdue section runs every time and prints the date; CLI test with nothing staged |
 
 ### Codex round 3 — `fa91f06c`, all R1/R2 items confirmed, 2 findings, both accepted
 
 | ID | Finding | Resolution |
 |---|---|---|
-| R3-1 | "Both directions" reaches co-publishers (Codex's read-only walk reached 259 of 794 nodes and nine services from `request-service`) | Replaced with the *Impact walk rules* table; publisher → event → subscriber only; co-publisher test; every edge type and direction outside the table enumerated as yielding nothing |
+| R3-1 | "Both directions" reaches co-publishers (Codex's read-only walk reached 259 of 794 nodes and nine services from `request-service`) | Replaced with the *Impact walk rules* table; publisher → event → subscriber only; co-publisher test; every edge type and direction outside the table enumerated as yielding nothing. **Superseded** in part by S5-1..S5-4: the *B1 contract* replaces the *Impact walk rules* section; the co-publisher rule stands |
 | R3-2 | Reverse hops were ambiguous in the path shape | Hops keep the stored edge plus `direction`; entries name `start`; replay test from `start` to `node` |
 
 ### Codex round 4 — `98c501df`, R3-2 fixed, R3-1 partial, 2 findings, both accepted
 
 | ID | Finding | Resolution |
 |---|---|---|
-| R4-1 | A publisher file still resolved the Event (node and edge evidence are publication sites), reaching the co-publisher | *Impact resolution rules*: Events are starts only by node ID; file evidence on an Event or publish/subscribe edge starts at the observing Service; tests from both the Service node and the publisher file path |
+| R4-1 | A publisher file still resolved the Event (node and edge evidence are publication sites), reaching the co-publisher | *Impact resolution rules*: Events are starts only by node ID; file evidence on an Event or publish/subscribe edge starts at the observing Service; tests from both the Service node and the publisher file path. **Superseded** in part by S5-1: the *B1 contract* replaces *Impact resolution rules*; Events still start only by node ID |
 | R4-2 | No defined shape for a bug's fixing PRs | A "fixing PRs" group; each PR is an entry starting at the Bug with one forward `fixed-by` hop; test from a resolved Bug |
 
 ### Step 5b self-audit — `c6caa6ee`, 29 findings (16 must-fix, 13 minor), all accepted
@@ -379,3 +391,13 @@ classes. Key claims were re-checked by hand before acceptance.
 | R5-6 | D8 and D9 still read as pending | Recorded as decided; alternative branch removed; ADR-109 first in Infrastructure, since that group lists newest first |
 | R5-7 | ADR report had no duplicate rule and could call an occupied number free | Report reads tracked filenames, counts every number as occupied, lists duplicates |
 | R5-8 | S5-17..S5-29 shared one ledger row | One row each |
+
+### Codex round 6 — `a030d1a4`, R5-1..R5-8 and S5-2/S5-5/S5-6/S5-10 confirmed, 5 findings, all accepted
+
+| ID | Finding | Resolution |
+|---|---|---|
+| R6-1 | No ADR at `ee0840f4` publishes `meta: null`, so the named live unconverted case does not exist | Live comparison names ADR-107 (converted); the unconverted branch uses a synthetic ADR |
+| R6-2 | `path:services/request-service/` is not a declared scope, so no such node exists | Example is `path:docs/concepts/`, a declared scope |
+| R6-3 | Earlier review rows contradicted D8 and D9 | Superseded rows marked, each naming what now holds |
+| R6-4 | New files are invisible to the graph until staged | Critical note 17; Tasks 7 and 10 stage new inputs before live checks |
+| R6-5 | Deleted targets bypassed both stale-page checks | *Deletions*: `DESCRIBES_TARGET_UNKNOWN` reported in `kg impact` coverage and read by the reviewer; `feedback:check` keeps staged deletions for its stale-page section |

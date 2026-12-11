@@ -8,9 +8,9 @@
 > **Maintainer roles (2026-12-10):** Claude executes; Codex reviews. Execution stops before PR creation
 > with a clean, tested branch unless the maintainer says otherwise.
 
-**Status:** Draft, revision 7. Scope and decisions D1–D9 approved by the maintainer on 2026-12-10 (D8: ADR-109 first
+**Status:** Draft, revision 8. Scope and decisions D1–D9 approved by the maintainer on 2026-12-10 (D8: ADR-109 first
 in the Infrastructure menu; D9: landing pages out of Sprint B). Codex's planning rounds 1–5 (`d04f0ef0`, `c0d8b3aa`,
-`fa91f06c`, `98c501df`, `3b7ca706`) and the Step 5b self-audit at `c6caa6ee` (S5-1..S5-29) are addressed here; the spec's *Planning review* tables map each finding. Not approved for execution
+`fa91f06c`, `98c501df`, `3b7ca706`), round 6 (`a030d1a4`) and the Step 5b self-audit at `c6caa6ee` (S5-1..S5-29) are addressed here; the spec's *Planning review* tables map each finding. Not approved for execution
 until Codex confirms the fixes and the maintainer confirms.
 
 **Goal:** Make the Sprint A graph answer impact questions for agents and flag possibly stale public pages, after fixing
@@ -99,6 +99,7 @@ hand-written landing pages and `apps/landing/src/lib/landingContent.ts` (D9).
 14. Follow the spec's *B1 contract* exactly: its resolution rules decide starts, only its walk table is walked, every route carries stored edges with a `direction` per hop and edge evidence. A co-publisher is never an impact. Never present an ADR as governing a service.
 15. Verification commands never pipe a tested command into `head`/`tail` without capturing its exit status (`claude.md:222`). Save the full log, then print the excerpt.
 16. Gotcha scopes are matched with `scopeMatches` from `scripts/gotcha-registry.js`, never a glob library.
+17. The graph reads only tracked files (`git ls-files`, `regression/helpers/workspaces.ts:47-50`); the docs generator's ADR selector reads disk (`scripts/lib/adr-files.js:10-23`). Stage every new input file before a live `kg` check, or the two will disagree.
 
 ---
 
@@ -215,6 +216,7 @@ npm test > /tmp/npm-test-run1.log 2>&1; echo "npm test exit=$?"; tail -20 /tmp/n
   overdue only after `review_by` and prints the date used.
 - [ ] Confirm the landing build and the doc-link gates ignore the new JSON (run them; record the result).
 - [ ] Seed sidecars only where a concept page already links an ADR or concept explicitly; cite each link as evidence.
+  `git add` each new sidecar before any live `kg` check (critical note 17).
   Leave other pages undeclared and let coverage report the count.
 
 ## Task 8: B1 `kg impact` (TDD)
@@ -224,9 +226,11 @@ npm test > /tmp/npm-test-run1.log 2>&1; echo "npm test exit=$?"; tail -20 /tmp/n
 Implement the spec's *B1 contract* (Targets, Resolution, Walks, Output, Coverage). Tests first, in this order:
 
 - [ ] **Targets:** every row of the exit table, including `adr:` alone (exit 2), absolute path and `..` (exit 2),
-  `adr:999` (exit 0, `no such node`), a deleted path (exit 0, owner and scope only, `not tracked`), a directory with
+  `adr:999` (exit 0, `no such node`), a deleted path (exit 0, owner and scope only, `not tracked`; deleting a declared
+  ADR lists the declaring page as `DESCRIBES_TARGET_UNKNOWN` in that target's coverage), a directory with
   a trailing `/` expanding to tracked files, several arguments, `--stdin` with the same results as arguments, and
-  `--stdin -z` keeping a fixture path that contains a newline; `path:` and `demo-story:` node IDs.
+  `--stdin -z` keeping a fixture path that contains a newline; `path:` and `demo-story:` node IDs (live example:
+  `path:docs/concepts/`).
 - [ ] **Edge-table test on a synthetic in-memory graph** holding at least one edge of every `EDGE_TYPES` entry
   (`build.js:28-43`), including `governs`, `realized-by` and `demonstrates`, which no producer emits: each listed
   (start type, edge, direction) yields at least one entry; every other combination yields none.
@@ -268,6 +272,8 @@ Implement the spec's *B1 contract* (Targets, Resolution, Walks, Output, Coverage
   open-branch caveat.
 - [ ] B4: `feedback:check`'s stale-page function takes the changed-file list as an argument; tests supply a non-empty
   set. The CLI path still uses the staged diff and does not build the graph. A malformed sidecar is a warning only.
+  Staged deletions are kept for this section only: a fixture deleting a declared ADR warns for the declaring page;
+  the existing CONTEXT checks still drop deletions.
 - [ ] Failing CLI test with **nothing staged**: `feedback:check --as-of <date>` still prints the date used and the
   overdue page (today `main()` returns early at `feedback-loop.js:421-426`); stale-page warnings stay staged-only.
 
@@ -276,13 +282,15 @@ Implement the spec's *B1 contract* (Targets, Resolution, Walks, Output, Coverage
 **Files:** Create `docs/adr/nav-groups.json`, `docs/adr/ADR-109-*.md` (first draft). Modify `scripts/generate-docs.ts`, `tests/knowledge-graph/io.js`, `documents.js`, all ADRs, `tests/regression/sprint-151-adr-nav.test.ts`.
 
 - [ ] Recheck ADR-109 is free, then draft `docs/adr/ADR-109-*.md` from the template (finished in Task 12), so the live
-  navigation test below can see it.
+  navigation test below can see it. Create `docs/adr/nav-groups.json`. `git add` both before any live `kg` check
+  (critical note 17).
 - [ ] Failing test: derived navigation (group order from `nav-groups.json`, then `**Nav order**:`) equals the committed
   Task 1 baseline plus exactly ADR-109 first in Infrastructure, above ADR-108 (D8; Infrastructure lists newest
   first, `generate-docs.ts:863-866`). Red case: ordering Foundation numerically (ADR-004, ADR-010, …) fails, since
   the baseline starts ADR-107, ADR-004, ADR-010.
 - [ ] Failing test: after regeneration, every existing ADR's generated JSON is byte-equal to its `ee0840f4` output,
-  asserted by name for ADR-108 (converted, `meta` set) and for an ADR with `meta: null`; no published field
+  asserted by name for ADR-107; a synthetic unconverted ADR (no `## In plain words`) keeps `meta: null`, since no ADR
+  at `ee0840f4` is unconverted; no published field
   (`description`, `meta`, `plain`, `builders`, `content`) contains `Nav group` or `Nav order`; ADR-024's page still
   shows its `**Tags**:` line.
 - [ ] Failing test: the graph reports no `PUBLIC_OUTPUT_STALE` for ADR pages after regeneration, because its expected

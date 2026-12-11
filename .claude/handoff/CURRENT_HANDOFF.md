@@ -1,7 +1,7 @@
-# Sprint 151 — Knowledge graph Sprint B: Codex round 5 fixed, round-6 confirmation next
+# Sprint 151 — Knowledge graph Sprint B: Codex round 6 fixed, round-7 confirmation next
 
 **Date**: 2026-12-10
-**Outcome**: in progress (planning). Codex rounds 1–5 (`d04f0ef0`, `c0d8b3aa`, `fa91f06c`, `98c501df`, `3b7ca706`) found 13 + 5 + 2 + 2 + 8 issues; the Step 5b self-audit at `c6caa6ee` found 29 (S5-1..S5-29). All are fixed in revision 7. D8 and D9 were decided by the maintainer on 2026-12-10.
+**Outcome**: in progress (planning). Codex rounds 1–6 (`d04f0ef0`, `c0d8b3aa`, `fa91f06c`, `98c501df`, `3b7ca706`, `a030d1a4`) found 13 + 5 + 2 + 2 + 8 + 5 issues; the Step 5b self-audit at `c6caa6ee` found 29 (S5-1..S5-29). All are fixed in revision 8. D8 and D9 were decided by the maintainer on 2026-12-10.
 
 > The handoff carries **state between sessions**. It is branch-local, so it can reserve nothing; see
 > `.claude/handoff/README.md` → *Parallel development rules* for how contended resources are allocated.
@@ -36,16 +36,17 @@ Sprint A follow-ups those features depend on.
 1. Read this handoff and [claude.md](../../claude.md). Confirm live state: `git fetch origin`, `gh pr list`,
    `git log --oneline origin/master -3`, `git status -sb`.
 2. Reuse `feature/sprint-151-knowledge-graph-b`. If `origin/master` moved, merge it in (no rebase, no force-push).
-3. **Next action: Codex's read-only round-6 planning review of revision 7.** Confirm R5-1..R5-8 and the S5 items
-   round 5 left open (S5-2, S5-5, S5-6, S5-10) against the *Planning review* tables. Report new findings as R6-n with
-   spec/plan location, evidence and the expected change. The maintainer routes fixes to Claude.
+3. **Next action: Codex's read-only round-7 confirmation of revision 8.** Confirm R6-1..R6-5 against the *Planning
+   review* tables. Report new findings as R7-n with spec/plan location, evidence, the expected change, and whether
+   each is contract-level (behavior, safety, scope) or execution-level (how a test is set up). The maintainer routes
+   fixes to Claude.
 4. After the review is resolved and the maintainer confirms, Claude executes with
    `superpowers:subagent-driven-development` (or `superpowers:executing-plans`). There is no `/execute-plan` command.
 5. Checkpoint: after every group of at most 3 tasks, and before any long-running suite or subagent review, commit and
    update this handoff's task table (task, state, SHA, evidence) and say what you are waiting on. A mid-sprint pickup
    reads this handoff, never `git log`.
 
-**Next unchecked task**: Codex round-6 planning confirmation of revision 7; then plan Task 1 (baseline and preconditions).
+**Next unchecked task**: Codex round-7 planning confirmation of revision 8; then plan Task 1 (baseline and preconditions).
 
 ## Blockers and decisions
 
@@ -94,6 +95,7 @@ Sprint A follow-ups those features depend on.
 14. Follow the spec's *B1 contract* exactly: its resolution rules decide starts, only its walk table is walked, every route carries stored edges with a `direction` per hop and edge evidence. A co-publisher is never an impact. Never present an ADR as governing a service.
 15. Verification commands never pipe a tested command into `head`/`tail` without capturing its exit status (`claude.md:222`). Save the full log, then print the excerpt.
 16. Gotcha scopes are matched with `scopeMatches` from `scripts/gotcha-registry.js`, never a glob library.
+17. The graph reads only tracked files (`git ls-files`, `regression/helpers/workspaces.ts:47-50`); the docs generator's ADR selector reads disk (`scripts/lib/adr-files.js:10-23`). Stage every new input file before a live `kg` check, or the two will disagree.
 
 ## Task and review state
 
@@ -114,7 +116,9 @@ Sprint A follow-ups those features depend on.
 | Maintainer decisions D8, D9 | Done: both kept | The maintainer sent the round-5 prompt that stated them as decided, 2026-12-10 PT |
 | Codex planning review round 5 | Done: R4-1/R4-2, S5-1, S5-3 confirmed; 8 findings (R5-1..R5-8), all accepted | Reviewed `3b7ca706`; relayed 2026-12-10 19:26 PT; re-checked against `ee0840f4` |
 | Round-5 fixes | Done | Revision 7, the commit after `3b7ca706` |
-| Codex planning review round 6 | **Next** | — |
+| Codex planning review round 6 | Done: R5-1..R5-8 confirmed; 5 findings (R6-1..R6-5), all accepted | Reviewed `a030d1a4`; relayed 2026-12-10 19:37 PT; re-checked against `ee0840f4` |
+| Round-6 fixes | Done | Revision 8, the commit after `a030d1a4` |
+| Codex planning review round 7 | **Next** | — |
 | Execution Tasks 1–16 | Not started | — |
 
 ## Carry-forward
