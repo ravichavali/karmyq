@@ -342,3 +342,20 @@ BUGS.md was edited; the run waits on `npm ci`.
 - `npm run kg -- check` exit 0; warnings versus master `a39ae1f`: `ADR_STATUS_INDEX_MISMATCH` 1 → 0, all other codes
   unchanged (`BUG_SEVERITY_UNKNOWN` 94, `BUG_AREA_UNKNOWN` 115).
 - Version 11.125.0 → 11.125.1 (`package.json:3`, `package-lock.json:3,9`).
+
+### A8 quality gates
+
+- `npm test` at `3a76ec1f` (clean tree, local `redis-server`): exit 0, 27 of 27 turbo tasks, 22 cached from the run at
+  `0fc1874e`. That earlier run failed only `karmyq-landing#test`: the ADR format gate counted ADR-022, 030 and 031
+  over 300 words, fixed in `3a76ec1f`. Final uncached evidence is A9's.
+- `/code-review` (low, branch diff): no findings; every changed file is Markdown, JSON or a test.
+- `/security-review` could not run in this session (its runner looks for a git repository in the session's start
+  folder). Rubric applied by hand: no code, dependency, workflow or configuration change; no secret, password or
+  connection string in the added lines; BUG-116 publishes the RLS bypass, which the maintainer chose to make public
+  (O1) and which the existing gotcha already states. No findings.
+- `/simplify` rubric by hand: documentation and test data only; no reuse or simplification candidates.
+- process-reviewer rubric by hand, with one `kg impact` run (exit 0; 131 targets: 74 ADRs, 60 public pages, 6
+  gotchas, 0 services, no `DESCRIBES_TARGET_UNKNOWN`). All 56 changed ADR pages were regenerated; the six gotchas are
+  linked through `package.json` and are unaffected. The RLS gotcha still quotes the old `claude.md` sentence; recorded
+  in IDEAS.md for the ADR-003 security sprint. Tests: `sprint-152-adr-record` (78) covers every reconciled status and
+  each bug row; tier is root regression, as for the other ADR record suites.
