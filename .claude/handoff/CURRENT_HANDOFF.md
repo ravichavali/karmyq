@@ -1,7 +1,7 @@
-# Sprint 151 — Knowledge graph Sprint B: Codex planning round 3 fixed, round-4 confirmation next
+# Sprint 151 — Knowledge graph Sprint B: Codex planning round 4 fixed, round-5 confirmation next
 
 **Date**: 2026-12-10
-**Outcome**: in progress (planning). Codex's round 1 (`d04f0ef0`) found 13 issues; round 2 (`c0d8b3aa`) confirmed 9 fixes, found R1-6/8/10/12 partial and raised R2-1..R2-5. Round 3 (`fa91f06c`) confirmed every R1 and R2 item and raised R3-1..R3-2 on impact traversal. All are accepted and fixed in revision 4. Next is Codex's read-only round-4 confirmation.
+**Outcome**: in progress (planning). Codex's round 1 (`d04f0ef0`) found 13 issues; round 2 (`c0d8b3aa`) confirmed 9 fixes, found R1-6/8/10/12 partial and raised R2-1..R2-5. Round 3 (`fa91f06c`) confirmed every R1 and R2 item and raised R3-1..R3-2 on impact traversal. Round 4 (`98c501df`) confirmed R3-2, found R3-1 partial and raised R4-1..R4-2. All are accepted and fixed in revision 5. Next is Codex's read-only round-5 confirmation.
 
 > The handoff carries **state between sessions**. It is branch-local, so it can reserve nothing; see
 > `.claude/handoff/README.md` → *Parallel development rules* for how contended resources are allocated.
@@ -36,8 +36,8 @@ Sprint A follow-ups those features depend on.
 1. Read this handoff and [claude.md](../../claude.md). Confirm live state: `git fetch origin`, `gh pr list`,
    `git log --oneline origin/master -3`, `git status -sb`.
 2. Reuse `feature/sprint-151-knowledge-graph-b`. If `origin/master` moved, merge it in (no rebase, no force-push).
-3. **Next action: Codex's read-only round-4 planning review.** Confirm R3-1 (spec *Impact walk rules*) and R3-2
-   (P2 hop shape) against the spec's *Planning review* tables. Report new findings as R4-n with spec/plan location,
+3. **Next action: Codex's read-only round-5 planning review.** Confirm R4-1 (spec *Impact resolution rules*) and R4-2
+   (fixing-PRs group) against the spec's *Planning review* tables. Report new findings as R5-n with spec/plan location,
    evidence and the expected change. The maintainer routes fixes to Claude.
 4. After the review is resolved and the maintainer confirms, Claude executes with
    `superpowers:subagent-driven-development` (or `superpowers:executing-plans`). There is no `/execute-plan` command.
@@ -45,7 +45,7 @@ Sprint A follow-ups those features depend on.
    update this handoff's task table (task, state, SHA, evidence) and say what you are waiting on. A mid-sprint pickup
    reads this handoff, never `git log`.
 
-**Next unchecked task**: Codex round-4 planning confirmation; then plan Task 1 (baseline and preconditions).
+**Next unchecked task**: Codex round-5 planning confirmation; then plan Task 1 (baseline and preconditions).
 
 ## Blockers and decisions
 
@@ -105,7 +105,9 @@ Sprint A follow-ups those features depend on.
 | Round-2 fixes | Done | Revision 3, the commit after `c0d8b3aa` |
 | Codex planning review round 3 | Done: all R1/R2 confirmed; 2 findings (R3-1, R3-2), both accepted | Reviewed `fa91f06c`; relayed 2026-12-10 18:48 PT |
 | Round-3 fixes | Done | Revision 4, the commit after `fa91f06c` |
-| Codex planning review round 4 | **Next** | — |
+| Codex planning review round 4 | Done: R3-2 fixed, R3-1 partial; 2 findings (R4-1, R4-2), both accepted | Reviewed `98c501df`; relayed 2026-12-10 18:53 PT |
+| Round-4 fixes | Done | Revision 5, the commit after `98c501df` |
+| Codex planning review round 5 | **Next** | — |
 | Execution Tasks 1–16 | Not started | — |
 
 ## Carry-forward

@@ -9,7 +9,8 @@
 > with a clean, tested branch unless the maintainer says otherwise.
 
 **Status:** Draft, revision 2. Scope and decisions D1–D7 approved by the maintainer on 2026-12-10. Codex's planning
-review rounds 1 (R1-1..R1-13, at `d04f0ef0`) , 2 (R2-1..R2-5, at `c0d8b3aa`) and 3 (R3-1..R3-2, at `fa91f06c`) are addressed here; the spec's
+review rounds 1 (R1-1..R1-13, at `d04f0ef0`) , 2 (R2-1..R2-5, at `c0d8b3aa`), 3 (R3-1..R3-2, at `fa91f06c`) and 4 (R4-1..R4-2, at `98c501df`) are
+addressed here; the spec's
 *Planning review* tables map each finding.
 Not approved for execution until Codex confirms the fixes and the maintainer confirms.
 
@@ -193,8 +194,11 @@ npm test > /tmp/npm-test-run1.log 2>&1; echo "npm test exit=$?"; tail -20 /tmp/n
   `governs: no producer`, an ADR source path that reports its declaring page through the incoming `describes` edge
   with that edge's evidence, and a sidecar-only path that resolves to its page and the page's targets (endpoints of
   edges evidenced in the file).
-- [ ] Failing tests for the walk rules (spec *Impact walk rules*): with two publishers and one subscriber of an event,
-  impact of publisher A lists the subscriber and **not** publisher B; a table-driven test runs every edge type in
+- [ ] Failing tests for the walk rules (spec *Impact resolution rules* and *Impact walk rules*): with two publishers
+  and one subscriber of an event, impact of publisher A lists the subscriber and **not** publisher B, both for the
+  target `service:A` and for the target **file path** of A's publication site; `kg impact event:<name>` lists both
+  publishers; an event definition file resolves no Event start and coverage says so; a resolved Bug lists its fixing
+  PR in the fixing-PRs group, starting at the Bug, with the `fixed-by` edge's evidence; a table-driven test runs every edge type in
   both directions and asserts only the listed walks produce results; no second hop from a reached node except
   publisher → event → subscriber.
 - [ ] Failing tests for path shape: each hop is `{ edge, direction }` with the stored edge unchanged; replaying `path`

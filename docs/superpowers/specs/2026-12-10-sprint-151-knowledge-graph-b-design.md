@@ -1,7 +1,7 @@
 # Sprint 151: Knowledge graph Sprint B — Design Spec
 
 **Date**: 2026-12-10
-**Status**: Scope and policy decisions D1–D7 approved by the maintainer on 2026-12-10 (listed under *Decisions*). Codex's planning reviews round 1 (R1-1..R1-13) round 2 (R2-1..R2-5) and round 3 (R3-1..R3-2) are addressed in this revision; see *Planning review* at the end. Not approved for execution until Codex confirms the fixes and the maintainer confirms.
+**Status**: Scope and policy decisions D1–D7 approved by the maintainer on 2026-12-10 (listed under *Decisions*). Codex's planning reviews round 1 (R1-1..R1-13) round 2 (R2-1..R2-5), round 3 (R3-1..R3-2) and round 4 (R4-1..R4-2) are addressed in this revision; see *Planning review* at the end. Not approved for execution until Codex confirms the fixes and the maintainer confirms.
 **Version**: v11.124.0 → v11.125.0 (re-derive from `origin/master` at PR time)
 **Sprint Branch**: `feature/sprint-151-knowledge-graph-b`, cut from `origin/master` `ee0840f4` (#350)
 **Roles**: Claude plans and executes; Codex reviews (planning review, then adversarial PR review). Maintainer decision, 2026-12-10.
@@ -81,7 +81,7 @@ Not decided, proposed below for Codex to challenge: the sidecar format for `desc
 
 | ID | Item | Contract summary |
 |---|---|---|
-| B1 | `npm run kg -- impact <target> [--json]` | Target is a node ID (`adr:108`, `service:request-service`, …) or a repo-relative path. A path resolves to (a) nodes whose evidence is in that file, (b) both endpoints of every edge whose evidence is in that file, so a sidecar-only change resolves to its page and the page's `describes` targets, (c) the service that owns its directory, and (d) gotcha `scoped-to` globs that match it. From the resolved nodes, traversal takes **only** the walks in *Impact walk rules* below; any other edge type or direction yields nothing. Some walks use an edge in reverse, e.g. an ADR or concept source change reaches the pages that declare it through their incoming `describes` edges. Output groups: services, events, schemas, ADRs, concepts, gotchas, bugs (with their fixing PRs), public pages, plus a coverage line. **ADRs come only from edges the graph has** (`related-to`, `supersedes`, and `describes` from pages). Sprint A produces no `governs` edge (`git grep governs` finds only the ontology and the edge-type table at `build.js:35`), so B1 does not promise "governing ADRs" for a service, and the coverage line says `governs: no producer`. No demo-story group: Sprint A produces no `demonstrates` edge either. Every result carries its relationship path from the target, with each hop's edge evidence (P2). Deterministic order; every item has evidence. Exit 0 for any valid target, including one with no relations (it says so, with coverage); 2 for bad arguments or malformed node IDs; 1 for operational failure (H1 rules). No writes |
+| B1 | `npm run kg -- impact <target> [--json]` | Target is a node ID (`adr:108`, `service:request-service`, …) or a repo-relative path. A path resolves to (a) nodes whose evidence is in that file, (b) both endpoints of every edge whose evidence is in that file, so a sidecar-only change resolves to its page and the page's `describes` targets, (c) the service that owns its directory, and (d) gotcha `scoped-to` globs that match it. Resolution follows *Impact resolution rules* below, which decide which resolved nodes are walk **starts**. From the starts, traversal takes **only** the walks in *Impact walk rules* below; any other edge type or direction yields nothing. Some walks use an edge in reverse, e.g. an ADR or concept source change reaches the pages that declare it through their incoming `describes` edges. Output groups: services, events, schemas, ADRs, concepts, gotchas, fixing PRs (reached from a resolved bug), public pages, plus a coverage line. Resolved nodes themselves are listed in `resolved`, not in a group. **ADRs come only from edges the graph has** (`related-to`, `supersedes`, and `describes` from pages). Sprint A produces no `governs` edge (`git grep governs` finds only the ontology and the edge-type table at `build.js:35`), so B1 does not promise "governing ADRs" for a service, and the coverage line says `governs: no producer`. No demo-story group: Sprint A produces no `demonstrates` edge either. Every result carries its relationship path from the target, with each hop's edge evidence (P2). Deterministic order; every item has evidence. Exit 0 for any valid target, including one with no relations (it says so, with coverage); 2 for bad arguments or malformed node IDs; 1 for operational failure (H1 rules). No writes |
 | B2 | Agent wiring (D5) | `claude.md` Session Bootstrap step 5 and `AGENTS.md` tell agents to run `kg impact` for the paths they will touch. `.claude/agents/process-reviewer.md` step 3 runs it over `git diff --name-only origin/master...HEAD` and checks that CONTEXT files, the ADRs the graph links and the described public pages were considered. That run is the branch-wide stale-page check (B4). Which ADRs *govern* a change stays a reviewer judgment until a `governs` producer exists. Hook untouched |
 | B3 | `describes:` declarations | P1 below. Validated against the ontology's `describes` endpoints (`docs/ontology.yaml:52-54`: PublicPage → Concept, ADR). `review_by` at most 6 months after `checked` (D6). Unknown targets are named warnings in the graph. **Overdue is not a graph diagnostic:** the graph stores `checked` and `review_by` as PublicPage attributes, so `graph.json` bytes stay independent of the calendar (ADR-108 decision 1). `kg check` and `feedback:check` compute overdue against `--as-of YYYY-MM-DD`, defaulting to the current UTC date and always printing the date used. `feedback:check` reports overdue reviews on every run, **including when nothing is staged** (today `main()` returns early at `scripts/feedback-loop.js:421-426`); only the stale-page section depends on the staged diff |
 | B4 | Stale-page warning | `feedback:check` (`scripts/feedback-loop.js`) reports, advisory only, each page whose declared targets' source files are in the change set. Reads sidecars with a small dependency-free reader, not a full graph build, so the pre-commit hook stays fast. Its change set is the staged diff (`getChangedFiles`, `:77-88`), so it warns per commit and says nothing about a committed branch; the stale-page logic takes the file list as an argument so tests supply a non-empty set. Branch-wide detection is B2's `kg impact` run in process-reviewer |
@@ -116,7 +116,19 @@ Not decided, proposed below for Codex to challenge: the sidecar format for `desc
   `adr:108 ← describes ← page:/principles`. A node's own evidence proves only that it exists, never that it is
   related. JSON bytes deterministic. Tests prove that an existing but unrelated node never appears, and that every
   path, replayed hop by hop from `start`, ends at `node`.
-- **Impact walk rules (R3-1).** Each walk starts at a resolved node, takes exactly the listed steps, and stops. A node
+- **Impact resolution rules (R4-1).** Each resolved node records how it was resolved (`via`): `node-id`, `node-evidence`,
+  `edge-evidence`, `owner` (the service owning the path's directory) or `scope` (a matching gotcha glob).
+  - **Event nodes are walk starts only via `node-id`.** Sprint A evidences an Event node with every publication and
+    subscription site (`build.js:271-286`), so a publisher file such as `services/request-service/src/routes/dibs.ts`
+    carries `event:dibs_expired` evidence. A path never makes an Event a start: when a file's node or edge evidence
+    hits an Event or a `publishes`/`subscribes` edge, the start is that edge's Service (`edge.from`), and the Event is
+    reported through that Service's walk. Only `kg impact event:<name>` lists every publisher and subscriber.
+  - **Other edge evidence:** the edge's `from` node becomes a start; its `to` node is reported in its group with that
+    edge as a one-hop forward path and is not itself a start. A sidecar-only change therefore starts at its page.
+  - Nodes resolved by `node-id`, `node-evidence` (non-Event), `owner` or `scope` are starts.
+  - Event definition files (`packages/shared/events/`) resolve no Event start; the coverage line says so and names
+    `kg impact event:<name>` as the way to ask.
+- **Impact walk rules (R3-1).** Each walk starts at a walk start, takes exactly the listed steps, and stops. A node
   reached by a walk is not walked again. Arrows show the stored edge direction; `←` means the step uses that edge in
   reverse.
 
@@ -126,14 +138,14 @@ Not decided, proposed below for Codex to challenge: the sidecar format for `desc
   | Service | `→ subscribes → Event` (stop) | events | What it consumes. Other subscribers and the event's publishers are not walked |
   | Service | `← depends-on ← Service` | services | Dependents call it. Its own dependencies (`→ depends-on →`) are not impact |
   | Service | `→ owns → Schema` | schemas | Its data |
-  | Event | `← publishes ← Service`; `← subscribes ← Service` | services | Only when the event itself is resolved (an event definition file changed): every publisher and subscriber |
+  | Event | `← publishes ← Service`; `← subscribes ← Service` | services | Only when the Event is a start, which means a `node-id` target (resolution rules): every publisher and subscriber |
   | Schema | `← owns ← Service` | services | The owner |
   | Endpoint | `← provides ← Service` | services | The owner |
   | ADR | `← describes ← PublicPage`; `→`/`←` `related-to`; `→`/`←` `supersedes` (one step each) | public pages; ADRs | Pages that explain it; directly linked decisions |
   | Concept | `← describes ← PublicPage` | public pages | Pages that explain it |
   | PublicPage | `→ describes → ADR`/`Concept` | ADRs; concepts | What the page claims to explain (sidecar-only change) |
   | Gotcha | `→ see-also → Gotcha` | gotchas | Linked warnings |
-  | Bug | `→ fixed-by → PR` | bugs | Its fixing PRs |
+  | Bug | `→ fixed-by → PR` | fixing PRs | Its fixing PRs. Each PR is its own entry `{ node: pr:N, start: bug:N, path: [one forward fixed-by hop] }` with the `fixed-by` edge's evidence; the Bug itself is in `resolved` |
 
   Gotchas matched by a path's `scoped-to` glob are resolved nodes, not walks. Anything not in this table, for example
   `realized-by`, `provides` forward, or a second hop from a reached node, is not walked. The table lives in one place in
@@ -162,7 +174,7 @@ decided in the plan's Task 6 with a test. `graph.json` stays date-independent: n
 | B-A2 | H2: CLI suite stable under load | In-process exit-class tests; named subprocess set with explicit timeouts; `npm test` run via Turbo twice with timings recorded |
 | B-A3 | H3/H5/H6 behave as described without changing A's graph bytes, except where a test names the intended difference | H3 red case: a tracked page linking an untracked ADR fails before H3 and passes after. Graph SHA-256 before/after recorded; diff explained |
 | B-A4 | H4: annotations grouped and capped; full list in the log | Test with more **distinct codes** than the cap asserts the exact annotation count, and that every diagnostic is still in the plain log; injection-escape tests from A still pass |
-| B-A5 | B1 contract: resolution rules, groups, per-hop edge evidence, coverage (incl. `governs: no producer`), exit classes, determinism | Fixture repo, including an existing unrelated node that must not appear, a co-publisher of a consumed event that must not appear, every edge type and direction outside the walk table yielding nothing, reverse-hop paths that replay from `start` to `node` with stored edges unchanged, an ADR source change that reports its declaring page through the incoming `describes` edge with that edge's evidence, and a sidecar-only change that resolves to its page and targets; plus live-repo smoke on three named paths (a service file, an ADR, a migration) |
+| B-A5 | B1 contract: resolution rules, groups, per-hop edge evidence, coverage (incl. `governs: no producer`), exit classes, determinism | Fixture repo, including an existing unrelated node that must not appear, a co-publisher of a consumed event that must not appear (both from the publisher's Service node and from the publisher's **file path**), an `event:<name>` target that does list every publisher, a resolved Bug whose fixing PR appears in the fixing-PRs group with `fixed-by` evidence, every edge type and direction outside the walk table yielding nothing, reverse-hop paths that replay from `start` to `node` with stored edges unchanged, an ADR source change that reports its declaring page through the incoming `describes` edge with that edge's evidence, and a sidecar-only change that resolves to its page and targets; plus live-repo smoke on three named paths (a service file, an ADR, a migration) |
 | B-A6 | B2 wiring present and accurate | Bootstrap and process-reviewer text; process-reviewer dry run on this branch |
 | B-A7 | B3/B4: sidecar inventory and schema, page nodes for hand-written routes, endpoint validation, 6-month rule, `--as-of` overdue, stale warning advisory only | Red cases: absent or untracked `page.tsx` produces no node, unknown target, overdue at a fixed `--as-of` (and not overdue a day earlier), `feedback:check --as-of` with nothing staged still prints the date and the overdue page, review window over 6 months, malformed tracked JSON (exit 1 in `kg`, warning only in `feedback:check`), untracked sidecar ignored; graph bytes identical for two `--as-of` dates; stale-page test with a supplied non-empty change set |
 | B-A8 | B5: navigation identical, no listed changes | Before/after generated `nav.json` byte-equal; recorded in the ledger |
@@ -256,3 +268,10 @@ decided in the plan's Task 6 with a test. `graph.json` stays date-independent: n
 |---|---|---|
 | R3-1 | "Both directions" reaches co-publishers (Codex's read-only walk reached 259 of 794 nodes and nine services from `request-service`) | Replaced with the *Impact walk rules* table; publisher → event → subscriber only; co-publisher test; every edge type and direction outside the table enumerated as yielding nothing |
 | R3-2 | Reverse hops were ambiguous in the path shape | Hops keep the stored edge plus `direction`; entries name `start`; replay test from `start` to `node` |
+
+### Codex round 4 — `98c501df`, R3-2 fixed, R3-1 partial, 2 findings, both accepted
+
+| ID | Finding | Resolution |
+|---|---|---|
+| R4-1 | A publisher file still resolved the Event (node and edge evidence are publication sites), reaching the co-publisher | *Impact resolution rules*: Events are starts only by node ID; file evidence on an Event or publish/subscribe edge starts at the observing Service; tests from both the Service node and the publisher file path |
+| R4-2 | No defined shape for a bug's fixing PRs | A "fixing PRs" group; each PR is an entry starting at the Bug with one forward `fixed-by` hop; test from a resolved Bug |
