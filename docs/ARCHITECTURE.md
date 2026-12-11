@@ -189,9 +189,11 @@ Karmyq is a **multi-tenant SaaS mutual aid platform** where community members he
 
 All communities share one PostgreSQL database. [ADR-003](adr/ADR-003-multi-tenant-rls.md) chose Row-Level Security
 (RLS) as the guard that keeps communities apart, but that guard is not in force. Services connect as a role that
-bypasses RLS, and no table has `FORCE ROW LEVEL SECURITY`. **Every query that reads or writes community data must
-filter by community in its own SQL, and every route must check the caller's membership itself.** A missing filter
-leaks data; nothing in the database stops it. The
+bypasses RLS, and no table has `FORCE ROW LEVEL SECURITY`. **A query meant to touch one community's data must filter
+by community in its own SQL, and a route that serves one community's data must check the caller's membership itself.**
+A missing filter or check leaks data; nothing in the database stops it. The code does not meet this everywhere: the
+active member list answers any signed-in user (BUG-117). Deliberate cross-community reads are listed under
+*Cross-Community Work* below. The
 [RLS gotcha](gotchas/database-roles-bypass-rls-so-rls-is-not-an-isolation-proof.md) explains why tests run under the
 same role cannot prove isolation.
 
@@ -240,11 +242,12 @@ app.use('/communities',
   header, the `community_id` query or body field, or a `:communityId`/`:id` route parameter. It answers 400 when
   there is none and 403 when the JWT's `communities` claim lacks it.
 - `optionalTenantMiddleware` sets the same context when it can, and otherwise lets the request through, members and
-  non-members alike. Routes behind it must check membership themselves.
+  non-members alike. A route behind it that serves one community's data needs its own membership check; the members
+  route's active list has none (BUG-117).
 - The claim is a login-time snapshot. Any role or membership decision reads `communities.members` live
   (`getLiveRole`; [ADR-102](adr/ADR-102-live-membership-authorization.md)).
 
-Nothing in this chain filters a query. The route's SQL does, for example
+Nothing in this chain filters a query. A route that needs isolation does it in its own SQL, for example
 `WHERE community_id = $1` together with a live membership check.
 
 ### Multi-Community Users
@@ -480,8 +483,9 @@ feed.activities (id, user_id, community_id, type, data, created_at, ...)
 2. **Timestamps**: `created_at`, `updated_at` (auto-managed)
 3. **Foreign Keys**: `requester_id`, `responder_id` (not `user_id`, `helper_id`)
 4. **Schema Prefixes**: Always use `requests.help_requests`, not just `help_requests`
-5. **Filter by community in SQL**: RLS policies exist on 24 tables but are bypassed today (BUG-116), so every
-   community-scoped query carries its own `community_id` filter or join, plus a membership check
+5. **Filter by community in SQL**: RLS policies exist on 24 tables but are bypassed today (BUG-116), so a query
+   meant to touch one community's data needs its own `community_id` filter or join, and its route a membership check
+   (deliberate exceptions: *Cross-Community Work*; a known gap: BUG-117)
 
 ### Indexes
 
@@ -929,8 +933,8 @@ See [operations/logging-and-monitoring.md](../operations/logging-and-monitoring.
 
 ### Why Row-Level Security?
 
-> This was ADR-003's reasoning. It does not describe the system today: services bypass RLS, so application code
-> filters every query (BUG-116).
+> This was ADR-003's reasoning. It does not describe the system today: services bypass RLS, so isolation depends on
+> each query and route that needs it filtering by community in application code (BUG-116).
 
 **Pros** (as designed):
 - Database-level enforcement

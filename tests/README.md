@@ -109,9 +109,12 @@ Tests the enhanced JWT system with multi-community support:
 > (BUG-116; stronger tests are a tracked follow-up in `docs/IDEAS.md`).
 
 What the suite checks today:
-- Each user's community list includes their own community (it does not check that others are absent)
-- Changing or deleting another community or its request returns 403 or 404
-- When the request list or member list comes back, it holds the user's own items and not the other community's
+- When the community list answers 200, it includes the user's own community (a 403 also passes, and the test does not
+  check that other communities are absent)
+- Updating another community, and updating or deleting another community's request, returns 403 or 404 (no test
+  deletes a community)
+- When the request list or member list answers 200, it holds the user's own items and not the other community's (a
+  403 also passes)
 - The database test filters by community in its own SQL (the `requests.request_communities` join), so it passes
   whether or not RLS works
 
@@ -121,6 +124,8 @@ What it does not check:
 - A wrong `X-Community-ID` header accepts 200 as well as 403 (`should reject requests with wrong X-Community-ID header`)
 - The karma tests accept 200, 403 or 404, and assert nothing about the records
 - That RLS hides any row: services connect as a role that bypasses RLS
+- Anything when setup fails: each test returns early, and passes, if its users, communities or requests were not
+  created; viewing another community's request is skipped (`it.skip`)
 
 ### 3. RLS Policy Tests (`rls-policies.test.ts`)
 > Corrected in Sprint 152. This suite inspects tables and runs queries; it does not show that RLS is enabled or that
