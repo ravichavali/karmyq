@@ -44,21 +44,19 @@ concepts it covers so the graph warns when they drift apart.
 
 1. Read this handoff and [claude.md](../../claude.md). Confirm live state: `git fetch origin`, open PRs,
    `git log --oneline origin/master -3`, `git status -sb`.
-2. Reuse the existing task branch if one exists; otherwise `git fetch origin` then
-   `git switch -c feature/sprint-152-knowledge-graph-c origin/master`. Never branch off a stale local master —
-   unpushed local-master commits leak in via the squash-merge. PR B's branch is cut only after PR A merges.
-3. PR A's plan is fully executed (A1–A10 done). Do not start Task A1 or re-plan. The work now is review of PR #352:
-   `gh api repos/ravichavali/karmyq/pulls/352` for its head and state, and *PR A review* below for the rounds so far.
-4. When the maintainer pastes a Codex review, follow `sprint-planning` Step 5d: verify each finding at the PR head,
-   sweep the PR for the same class of problem, fix, rerun the affected gates (`sprint-152-adr-record`, the ADR suites, the landing format gate,
-   `npm test`), push, record the round in *PR A review*, and update the PR description's *Validation ledger*.
-5. Merge and deploy only on the maintainer's explicit word, then follow the `/deploy` skill. After PR A merges and
-   master CI/CD passes, cut PR B's branch from `origin/master` and execute Tasks B1–B15 of the plan
-   (`docs/superpowers/plans/2026-12-11-sprint-152-knowledge-graph-c.md`) with `superpowers:subagent-driven-development`
-   or `superpowers:executing-plans`; checkpoint this handoff after every group of at most 3 tasks.
+2. PR A (#352) is merged as `fa225e56`; do not reopen it. Reuse PR B's branch
+   `feature/sprint-152-knowledge-graph-c-links` (pushed); if it is missing, cut it from `origin/master`. Never branch off
+   a stale local master: unpushed local-master commits leak in via the squash-merge.
+3. Execute the remaining PR B tasks of the plan (`docs/superpowers/plans/2026-12-11-sprint-152-knowledge-graph-c.md`,
+   Tasks B4–B15) from *PR B execution ledger* below; checkpoint this handoff after every group of at most 3 tasks.
+4. When the maintainer pastes a Codex review, follow `sprint-planning` Steps 5d and 5e: verify each finding at the PR
+   head, name the rule it breaks, sweep the whole repo for that rule, add a check where feasible, record a gotcha
+   when it is a trap, rerun the affected gates, push, record the round and its sweep in this handoff, and update the
+   PR description's *Validation ledger*.
+5. Merge and deploy only on the maintainer's explicit word, then follow the `/deploy` skill.
 
-**Next action**: the maintainer decides on PR #352 after round 3 (merge, or a narrow check of the round 3 fixes; no round 4 by default). Claude waits for the maintainer to paste the result;
-no merge or deploy without the maintainer's word.
+**Next action**: build PR B (Task B4: link files in the graph and the symbol scan), then open the PR and stop for
+Codex review. No merge or deploy without the maintainer's word.
 
 ## Blockers and decisions
 
@@ -461,3 +459,13 @@ old head); the rerun confirmed `HEAD` was `073d428c`.
 - Demo link file shape (the spec left it open): `{ stories: { <expectation key>: [concept or ADR ids] }, owner,
   checked, review_by }`, the same review window as a link file.
 - Not yet required by the graph, so not yet in `TOOL_MODULES`; B4 adds them when the build first requires them.
+
+### Process change: Step 5e, fix the class, not the line (2026-12-11 23:18 UTC)
+
+- The maintainer asked for a durable process fix after PR A, whose round 3 and narrow-check findings were siblings of
+  claims round 2 had flagged, and chose "Add it to PR B".
+- Added `sprint-planning` Step 5e (name the rule, sweep the whole repo, add a fail-safe check where feasible, record a
+  gotcha, list the sweep in the next prompt), with pointers in `AGENTS.md`, `claude.md` and `review-response` step 4a,
+  and a line in both review prompt templates asking the reviewer to check the sweep.
+- Sweep of this change: every place that describes the review loops (`git grep "Step 5c\|Step 5d\|review loop"`
+  outside archives). The handoff's Quick Start still described PR A's review and was rewritten for PR B.

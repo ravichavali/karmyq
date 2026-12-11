@@ -331,9 +331,10 @@ implementation-level text, each round reviewed that new text, and no round could
 ```text
 Review round <N> of the Sprint <NN> plan for <repo>, branch <branch> at <sha>.
 Read: <spec path>, <plan path>, .claude/handoff/CURRENT_HANDOFF.md, and the sprint process in
-.claude/skills/sprint-planning/SKILL.md (Steps 4, 5, 5b, 5c).
+.claude/skills/sprint-planning/SKILL.md (Steps 4, 5, 5b, 5c, 5e).
 Earlier findings and their fixes are in the spec's planning-review table; do not re-raise a
-fixed finding unless the fix is wrong.
+fixed finding unless the fix is wrong. Each fix lists its rule and sweep (Step 5e): check that the
+sweep covers the whole class, and report a missed sibling.
 Severity: P1 = the plan would make the implementer build the wrong thing, break an existing test
 or gate, or skip a required process step. P2/P3 = anything smaller.
 <Rounds 1-2:> Report every finding with its severity, file:line evidence and a suggested fix.
@@ -400,7 +401,8 @@ Review round <N> of <repo> PR #<n> (Sprint <NN> PR <X>), branch <branch> at <sha
 changes and post no PR comments. Base: <base sha>. Diff: git diff <base>...<sha>.
 What this PR may change: <scope from the plan>. Settled maintainer decisions: <list or spec path>.
 <Round 2+:> Round <N-1> findings and their fixes are in the handoff's PR review section and the PR
-description; do not re-raise them unless the fix is wrong.
+description; do not re-raise them unless the fix is wrong. Each fix lists its rule and sweep (Step 5e):
+check that the sweep covers the whole class, and report a missed sibling as a P1.
 Read the whole diff once and report every P1 this round. Check claims against the code, not other
 prose. Before reporting a P1, search the PR for the same problem and list every instance in it.
 P1 (blocks the merge): a record that states something false about the code; a code change that
@@ -418,6 +420,33 @@ End with one line: PASS or FAIL: <n> P1, then Notes: <n>.
 
 Record the round count and the final verdict in the handoff and the PR description, e.g. "PR
 review: 2 rounds, PASS at `<sha>`, 3 notes (2 fixed, 1 follow-up)".
+
+---
+
+## Step 5e: Fix the class, not the line
+
+Every review finding, in a planning review (Step 5c) or a PR review (Step 5d), gets these five steps
+before the next round. Sprint 152 PR A is the reason: its round 3 and narrow-check findings were
+siblings of claims round 2 had already flagged. Each fix corrected the sentence the reviewer cited,
+and the same claim survived one file over.
+
+1. **Name the rule.** Write the rule the finding breaks in one line, such as "only members see
+   member-only community data". A finding with no nameable rule is usually a wording note.
+2. **Sweep for the rule.** Search the whole repository, not only the diff, for every place that
+   states or depends on that rule: code, ADRs, guides, module notes, `claude.md`, `AGENTS.md`, tests
+   and the handoff. Fix every instance in the same push, or list the ones out of scope as
+   follow-ups with the reason.
+3. **Make it fail loudly.** Where a check is feasible, add a test, gate or graph check that fails if
+   the rule breaks again. Prefer defaults that fail safe: an allowlist of response fields, so a new
+   field stays hidden until someone allows it, rather than a denylist that a new field slips past.
+   If no check is feasible, say why in the handoff.
+4. **Record it.** When the rule is a trap a later change could fall into, add or extend an entry in
+   `docs/gotchas/` scoped to the paths that depend on it, so `node scripts/gotcha-check.js --for
+   <paths>` names it to the next agent.
+5. **Show the sweep.** The handoff's review section and the next review prompt list, for each
+   finding, the rule, the search used, every place fixed, the check added and the gotcha entry.
+   The reviewer then checks the class, not only the cited line, and a sibling it finds is a P1 in
+   that same round.
 
 ---
 
@@ -445,6 +474,7 @@ git commit -m "docs: Sprint NN spec + plan — ready to execute"
 | Sending a draft to review without the Step 5b self-audit | Cross-agent rounds then spend themselves on mechanical defects (stale citations, contradictory migration steps); run 5b first |
 | Fixing a review finding in one place, then sending the next round | Sweep the whole spec/plan/handoff for the same class of problem first (Step 5c); otherwise the next round finds its sibling |
 | Review prompt with no stop rule after round 2 | From round 3 the prompt says PASS unless P1; P2/P3 become build notes (Step 5c) |
+| Fixing the cited sentence and sending the next round | Name the broken rule, sweep the whole repo for it, add a check where feasible, record a gotcha, and list the sweep in the next prompt (Step 5e) |
 | PR review prompt that does not say what blocks a merge | Name the P1 classes and the notes in the prompt; from round 2 the reviewer returns PASS unless P1 (Step 5d) |
 | Setting `evolution_enabled` defaults to `false` (opt-in) when it should be `true` (opt-out) | See `docs/IDEAS.md` [2026-03-20] — evolution defaults are opt-out |
 | Treating docs as optional ("no ADR this sprint") | User guides MUST be updated every sprint — even without an ADR, update affected guides and concept pages in `apps/landing/` |

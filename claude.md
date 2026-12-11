@@ -336,5 +336,8 @@ A plan review follows `sprint-planning` → **Step 5c**: sweep for the same clas
 each round, and from round 3 the reviewer prompt carries the P1-only stop rule.
 A PR review follows **Step 5d**: one full first round, then PASS unless a P1; the prompt names what
 blocks a merge and what is a note.
+Every review finding gets **Step 5e** before the next round: name the broken rule, sweep the whole
+repo for it, add a check where feasible, record a gotcha when it is a trap, and list the sweep in
+the next prompt.
 If another agent's commits run ahead of the handoff, report the gap and wait for that agent to
 reconcile it — never reconstruct its progress from `git log`.
