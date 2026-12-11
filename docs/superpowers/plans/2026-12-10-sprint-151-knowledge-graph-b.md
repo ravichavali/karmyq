@@ -9,7 +9,7 @@
 > with a clean, tested branch unless the maintainer says otherwise.
 
 **Status:** Draft, revision 2. Scope and decisions D1–D7 approved by the maintainer on 2026-12-10. Codex's planning
-review rounds 1 (R1-1..R1-13, at `d04f0ef0`) and 2 (R2-1..R2-5, at `c0d8b3aa`) are addressed here; the spec's
+review rounds 1 (R1-1..R1-13, at `d04f0ef0`) , 2 (R2-1..R2-5, at `c0d8b3aa`) and 3 (R3-1..R3-2, at `fa91f06c`) are addressed here; the spec's
 *Planning review* tables map each finding.
 Not approved for execution until Codex confirms the fixes and the maintainer confirms.
 
@@ -89,7 +89,7 @@ document scanner; `feedback:check` reads sidecars through a small dependency-fre
 11. ADR-109 is maintainer-allocated; recheck for a collision before creating it.
 12. Root graph tests start in `tests/regression/` per `tests/claude.md`; service or app tests start in that workspace's `tests/tdd/`.
 13. `graph.json` never depends on the current date. Overdue reviews are computed by `kg check` and `feedback:check` against an explicit, printed `--as-of`.
-14. Impact results are relationships, not co-occurrence: every entry carries its hop path with edge evidence. The graph has no `governs` producer; never present an ADR as governing a service.
+14. Impact results are relationships, not co-occurrence: every entry carries its hop path with stored edges, a `direction` per hop and edge evidence. Only the *Impact walk rules* walks are taken; a co-publisher is never an impact. The graph has no `governs` producer; never present an ADR as governing a service.
 15. Verification commands never pipe a tested command into `head`/`tail` without capturing its exit status (`claude.md:222`). Save the full log, then print the excerpt.
 
 ---
@@ -193,8 +193,16 @@ npm test > /tmp/npm-test-run1.log 2>&1; echo "npm test exit=$?"; tail -20 /tmp/n
   `governs: no producer`, an ADR source path that reports its declaring page through the incoming `describes` edge
   with that edge's evidence, and a sidecar-only path that resolves to its page and the page's targets (endpoints of
   edges evidenced in the file).
-- [ ] Implement. No writes. Traverse edges in both directions. ADRs appear only through `related-to`, `supersedes`
-  and `describes` edges.
+- [ ] Failing tests for the walk rules (spec *Impact walk rules*): with two publishers and one subscriber of an event,
+  impact of publisher A lists the subscriber and **not** publisher B; a table-driven test runs every edge type in
+  both directions and asserts only the listed walks produce results; no second hop from a reached node except
+  publisher → event → subscriber.
+- [ ] Failing tests for path shape: each hop is `{ edge, direction }` with the stored edge unchanged; replaying `path`
+  from `start` ends at `node`; a reverse `describes` hop renders as `adr:N ← describes ← page:/route` in text.
+- [ ] Implement. No writes. Keep the walk table in one constant in `impact.js`. ADRs appear only through `related-to`,
+  `supersedes` and `describes` edges.
+- [ ] Live smoke also runs `kg impact service:request-service` and records the counts per group, as a check against
+  the over-reach Codex measured in round 3 (259 nodes, nine services, with unrestricted traversal).
 - [ ] Live smoke on three paths (a service source file, an ADR, a migration); paste outputs into the ledger.
 
 ## Task 8: B6 ADR number report
