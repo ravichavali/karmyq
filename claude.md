@@ -329,5 +329,7 @@ check, what the handoff names as next, and any authorization still pending. It m
 `CURRENT_HANDOFF.md`'s Quick Start; if the two differ, fix the handoff first. When the artifact
 is not yet reviewed, the next step is a **review by the other agent**, not execution: write that
 prompt for the reviewer (what to review, head SHA, what changed, read-only), labelled by audience.
+A plan review follows `sprint-planning` → **Step 5c**: sweep for the same class of problem before
+each round, and from round 3 the reviewer prompt carries the P1-only stop rule.
 If another agent's commits run ahead of the handoff, report the gap and wait for that agent to
 reconcile it — never reconstruct its progress from `git log`.

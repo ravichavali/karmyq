@@ -3,7 +3,7 @@
 **Date**: 2026-12-11
 **Status**: Scope decisions D1–D4 approved by the maintainer on 2026-12-11 (listed under *Decisions*). Proposals P1–P4
 are design choices made in planning, not maintainer decisions; Codex's planning review and the maintainer's plan
-approval settle them. Revision 9, after Codex's planning review rounds 1 to 7 and the O1 answer (dispositions under *Planning review*).
+approval settle them. Revision 10, after Codex's planning review rounds 1 to 7 and the O1 answer (dispositions under *Planning review*).
 **O1 settled**: the audit report and all four D2 findings, ADR-003 and ADR-019 included, are recorded in this public
 repository (the maintainer answered "Put them in the repo" on 2026-12-11 15:30 UTC; see *Question O1*).
 **Version**: PR A v11.125.0 → v11.125.1; PR B → v11.126.0 (re-derive both from `origin/master` at PR time)
@@ -530,3 +530,12 @@ Earlier status per Codex: R5-2 to R5-5 resolved; R5-1, R4-3, R4-4 and R3-4 partl
 
 Separately from Codex, O1 (public vs private recording) was raised and settled: the maintainer answered "Put them in the repo" on 2026-12-11 15:30 UTC. Revision 3 restores A2 and
 the full A5.
+
+### Process change after round 7
+
+Seven rounds was too many. The causes: the plan carried test-level detail, so each fix added new text to review; fixes were
+narrow, so the next round found the same problem one line over; and no prompt told the reviewer when to stop. At the
+maintainer's request (2026-12-11, "make these durable across agents, llms, sprints, machines") this branch adds
+`.claude/skills/sprint-planning/SKILL.md` Step 5c, with a pointer in `AGENTS.md` and `claude.md`: author sweeps for the
+same class of problem before each round, design-level plans, P1-only stop rule from round 3, maintainer decision after a
+round-4 P1. Round 8 is the final planning round and runs under that rule; its P2/P3 notes go into the build.

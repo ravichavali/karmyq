@@ -285,6 +285,63 @@ the handoff.
 
 ---
 
+## Step 5c: Cross-agent planning review loop
+
+The spec, plan and handoff go to a second agent (usually Codex; any LLM can play the role) for
+review before the build starts. This loop is a standing practice for every sprint, every agent
+and every machine. It exists because Sprint 152 took eight planning rounds: each fix added new
+implementation-level text, each round reviewed that new text, and no round could ever say "done".
+
+**Rules for the author (the planning agent):**
+
+1. **Plan at design level.** The plan names each task's goal, files, acceptance criteria and the
+   red case each new test or gate fails on. It does not script every test case or assertion. Test
+   details are judged against real code in the PR review, not against prose in the plan.
+2. **Sweep before every resubmission.** For each finding, search the whole spec, plan and handoff
+   for the same class of problem (every sibling citation, every other task with the same
+   ordering, every other place the same rule is stated) and fix them all in one pass. A narrow
+   fix invites the same finding next round, one line over.
+3. **Verify each finding first** with the `review-response` skill (quote, verify against the repo,
+   classify). Record each round in the spec's planning-review table: finding, verdict, fix.
+4. **Keep spec, plan and handoff in sync** in the same commit: the handoff's critical notes are
+   copied verbatim from the spec (Step 5), so a fix to one is a fix to all three.
+
+**Rules for the reviewer, carried in the review prompt:**
+
+- **Rounds 1 and 2 are full reviews.** Report every finding with a severity:
+  - P1: the plan would make the implementer build the wrong thing, break an existing test or gate,
+    or skip a required process step (task order, gates, docs, handoff).
+  - P2/P3: anything smaller (wording, a stale line number, a test detail).
+- **From round 3 on, a P1-only stop rule.** The reviewer returns PASS unless it finds a P1. P2/P3
+  items are listed as notes under the PASS. The author carries them into the build as handoff
+  notes and fixes them during implementation; they do not start another planning round.
+- **Hard cap:** if round 4 still has a P1, stop and bring the maintainer the open P1s with a
+  recommendation instead of starting round 5. Repeated P1s mean the design needs a decision,
+  not another edit.
+- **Code is reviewed in the PR.** The same reviewer reviews each PR's diff against the code; that
+  is where test-level findings belong.
+
+**Review prompt template** (fill in the angle brackets; keep it a self-contained paste):
+
+```text
+Review round <N> of the Sprint <NN> plan for <repo>, branch <branch> at <sha>.
+Read: <spec path>, <plan path>, .claude/handoff/CURRENT_HANDOFF.md, and the sprint process in
+.claude/skills/sprint-planning/SKILL.md (Steps 4, 5, 5b, 5c).
+Earlier findings and their fixes are in the spec's planning-review table; do not re-raise a
+fixed finding unless the fix is wrong.
+Severity: P1 = the plan would make the implementer build the wrong thing, break an existing test
+or gate, or skip a required process step. P2/P3 = anything smaller.
+<Rounds 1-2:> Report every finding with its severity, file:line evidence and a suggested fix.
+<Round 3+:> Return PASS unless you find a P1. List P2/P3 items as notes under the PASS; they are
+handled during the build. For a FAIL, list only the P1s, each with file:line evidence.
+End with one line: PASS or FAIL, and the count of P1s.
+```
+
+Record the round count and the final verdict in the handoff's self-audit line, e.g. "planning
+review: 3 rounds, PASS at `<sha>`, 2 P2 notes carried into the build".
+
+---
+
 ## Step 6: Commit
 
 ```bash
@@ -304,5 +361,7 @@ git commit -m "docs: Sprint NN spec + plan — ready to execute"
 | Handoff Quick Start doesn't name the execution skill | Next conversation won't know how to start — name `superpowers:subagent-driven-development`, never the removed `/execute-plan` |
 | Sprint number guessed instead of read from git | Always `git log --oneline -5` first |
 | Sending a draft to review without the Step 5b self-audit | Cross-agent rounds then spend themselves on mechanical defects (stale citations, contradictory migration steps); run 5b first |
+| Fixing a review finding in one place, then sending the next round | Sweep the whole spec/plan/handoff for the same class of problem first (Step 5c); otherwise the next round finds its sibling |
+| Review prompt with no stop rule after round 2 | From round 3 the prompt says PASS unless P1; P2/P3 become build notes (Step 5c) |
 | Setting `evolution_enabled` defaults to `false` (opt-in) when it should be `true` (opt-out) | See `docs/IDEAS.md` [2026-03-20] — evolution defaults are opt-out |
 | Treating docs as optional ("no ADR this sprint") | User guides MUST be updated every sprint — even without an ADR, update affected guides and concept pages in `apps/landing/` |

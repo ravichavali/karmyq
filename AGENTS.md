@@ -65,6 +65,14 @@ read by Claude Code only; other agents ignore it.
   a contract (see `CLAUDE.md` → Global Patterns).
 - **Dependency edits are surgical:** never `npm install --workspace`, `npm dedupe`, or a lockfile
   scratch-regen; edit + splice in place and prove with strict `npm ci`.
+- **Planning review loop (one agent plans, another reviews):** follow
+  `.claude/skills/sprint-planning/SKILL.md` → **Step 5c** (open it; skills don't auto-load for
+  Codex). Rounds 1–2 are full reviews with P1/P2/P3 severities. From round 3 the reviewer returns
+  **PASS unless it finds a P1** (the plan would build the wrong thing, break an existing test or
+  gate, or skip a required process step); P2/P3 go under the PASS as notes handled during the
+  build. A P1 in round 4 goes to the maintainer instead of a round 5. The author sweeps the whole
+  plan for the same class of problem before each resubmission; test-level detail is reviewed in
+  the PR, against code.
 - **Solo dev, no git worktrees.** Feature branches only.
 - **Two hosts — check with `uname -s` before applying any host workaround.** Windows/PowerShell
   box (`$null`, `$env:VAR`; in Git Bash `jq` is absent and `curl` returns spurious `000` — use

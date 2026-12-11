@@ -10,7 +10,7 @@
 > **Sprint tag: `no-deploy`.** Both PR plans omit task N+1 (Merge + Deploy) from the sprint-planning skill's table
 > (Codex R3-4): each ends at opening its PR. When the maintainer authorizes a merge, it follows the `/deploy` skill.
 
-**Status:** Revision 9, after Codex's planning review rounds 1 to 7 (all findings accepted; spec, *Planning review*)
+**Status:** Revision 10, after Codex's planning review rounds 1 to 7 (all findings accepted; spec, *Planning review*) and the Step 5c review-loop practice
 and the O1 answer. Scope decisions D1–D4 approved by the maintainer on 2026-12-11; proposals P1–P4 pending. **O1
 settled:** the maintainer answered "Put them in the repo" on 2026-12-11 15:30 UTC: the audit is committed (Task A2) and all four findings go in BUGS.md (Task A5).
 
@@ -41,6 +41,7 @@ PR B `feature/sprint-152-knowledge-graph-c-links`, cut from `origin/master` afte
 | `docs/adr/ADR-*.md` (the audit's section 4 list, plus 003, 108, 109) | Status lines with evidence; status sentences in plain words; ADR-003 isolation text |
 | `docs/adr/README.md` | Index rows matching the new Status lines |
 | `claude.md`, `infrastructure/claude.md` | RLS sentences (A4) |
+| `.claude/skills/sprint-planning/SKILL.md`, `AGENTS.md`, `claude.md` (Session Workflow) | Already done on this branch at planning time: Step 5c, the cross-agent planning review loop (maintainer, 2026-12-11). No task edits them; A8's gates and A9's final check cover them with the rest of the diff |
 | `docs/BUGS.md` | Four entries: ADR-003, ADR-019, ADR-011/044, ADR-058 (A5) |
 | `docs/IDEAS.md` | 2026-12-11 Sprint 152 entry (A6) |
 | `apps/landing/src/data/docs/concepts/adr-*.json`, `concepts.json`, `nav.json` | Regenerated for changed ADRs only |

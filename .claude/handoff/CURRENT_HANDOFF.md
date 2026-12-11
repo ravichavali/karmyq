@@ -1,9 +1,9 @@
 # Sprint 152 — Knowledge graph C (re-scoped): planning, Codex rounds 1 to 7 addressed
 
 **Date**: 2026-12-11
-**Outcome so far**: scope decisions D1–D4 approved by the maintainer; spec, plan and this handoff at revision 9, with
+**Outcome so far**: scope decisions D1–D4 approved by the maintainer; spec, plan and this handoff at revision 10, with
 all Codex findings from rounds 1 to 7 accepted and fixed.
-**Current state**: waiting on the maintainer's decision on further review rounds. O1 is settled: the audit and all four findings go in
+**Current state**: waiting on Codex planning round 8, the final round, under the new P1-only stop rule (`sprint-planning` Step 5c). O1 is settled: the audit and all four findings go in
 the repository. Execution starts only after the maintainer approves the plan.
 
 > The handoff carries **state between sessions**. It is branch-local, so it can reserve nothing; see
@@ -152,6 +152,8 @@ Copied verbatim from the spec (sprint-planning skill; Codex R6-5).
 | Codex planning review round 5 (against `fc07695`) | Done: FAIL, 5 findings, all accepted and fixed in revision 7 | Spec *Planning review*, round 5 table |
 | Codex planning review round 6 (against `2d23846`) | Done: FAIL, 5 findings, all accepted and fixed in revision 8 | Spec *Planning review*, round 6 table |
 | Codex planning review round 7 (against `fb37e93`) | Done: FAIL, 4 findings, all accepted and fixed in revision 9 | Spec *Planning review*, round 7 table |
+| Planning review practice made durable | Done: `sprint-planning` Step 5c, `AGENTS.md` standing rule, `claude.md` Session Workflow line | Maintainer, 2026-12-11 18:07 UTC; spec *Process change after round 7* |
+| Codex planning review round 8 (final, P1-only) | Waiting on the maintainer to send it | — |
 | Maintainer approval to execute | Waiting | — |
 | PR A Tasks A1–A10 | Not started | — |
 | PR B Tasks B1–B15 | Not started; after PR A merges | — |
