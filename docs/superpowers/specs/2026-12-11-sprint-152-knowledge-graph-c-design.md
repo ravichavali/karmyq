@@ -3,7 +3,7 @@
 **Date**: 2026-12-11
 **Status**: Scope decisions D1–D4 approved by the maintainer on 2026-12-11 (listed under *Decisions*). Proposals P1–P4
 are design choices made in planning, not maintainer decisions; Codex's planning review and the maintainer's plan
-approval settle them. Revision 3, after Codex's planning review round 1 and the O1 answer (dispositions under *Planning review*).
+approval settle them. Revision 4, after Codex's planning review rounds 1 and 2 and the O1 answer (dispositions under *Planning review*).
 **O1 settled**: the audit report and all four D2 findings, ADR-003 and ADR-019 included, are recorded in this public
 repository (the maintainer answered "Put them in the repo" on 2026-12-11 15:30 UTC; see *Question O1*).
 **Version**: PR A v11.125.0 → v11.125.1; PR B → v11.126.0 (re-derive both from `origin/master` at PR time)
@@ -101,9 +101,12 @@ code, file, line and an allow-listed type, never message text or source excerpts
   uses), the `description` gains one sentence naming the Sprint 152 amendments and the commit they were generated at,
   and a new `amendedBySprint152` array lists those file names. The test's assertions, its 106-file count and its
   ADR-108 exception stay as they are; its title changes from "as ee0840f4 did" to "as the committed baseline records"
-  because the baseline is no longer only ee0840f4's. Guard: the set of fixture entries whose hash changed equals the set
-  of `apps/landing/src/data/docs/concepts/adr-*.json` files PR A changes, checked in Task A3 before commit. This is the
-  only test file PR A touches. The menu test at `:220` is unaffected: A3 and A4 change no `Nav group` or `Nav order`
+  because the baseline is no longer only ee0840f4's. Guard (Codex R2-1), run once after A4 so ADR-003 is included:
+  the set of fixture entries whose hash changed equals the set of changed
+  `apps/landing/src/data/docs/concepts/adr-*.json` files **that have an entry in the baseline** (ADR-001 to ADR-108).
+  ADR-109 has no baseline entry and the 106-file count stays, so ADR-109 is checked separately: its committed page
+  JSON is byte-identical to the scratch-generated page, and the existing test at `:274` still finds it published with
+  no navigation line. This is the only test file PR A touches. The menu test at `:220` is unaffected: A3 and A4 change no `Nav group` or `Nav order`
   line.
   ADR-033 is **not** changed: finishing or retiring the offer workflow is a separate maintainer decision (audit
   section 4, "your call"), recorded in IDEAS.md.
@@ -138,12 +141,16 @@ code, file, line and an allow-listed type, never message text or source excerpts
   shared with `feedback:check`. Contract below.
 - **B1a Input discovery** (Codex R1-2, R1-3). Today `tests/knowledge-graph/io.js:31-46` `listSources` excludes link
   files and product source files, and `build.js:470-475` `collectInputs` reads only that list, so a link file or a
-  symbol's file would never reach the graph. `listSources` gains three tracked-file classes, each read with the existing
-  safe reader (`readSource`, `io.js:69`: path checks, tracked files only): `docs/adr/*.realizes.json`, `docs/demo/curated-stories.demonstrates.json`,
-  and product source files for the symbol scanner (`.ts`/`.tsx`/`.js`/`.jsx` under `apps/*/src/`, `services/*/src/`
-  and `packages/`, excluding `**/tests/**`, `**/__tests__/**`, `*.test.*`, `*.spec.*`, `node_modules/` and `dist/`).
-  `collectInputs` passes link and demo files to their readers and product files to the symbol scanner only; product
-  files never become nodes. `tests/regression/helpers/kg-cli.ts` `TOOL_MODULES` (`:13-33`), which copies the graph
+  symbol's file would never reach the graph. `listSources` (`io.js:31-43`, which selects only tracked files) gains four
+  tracked-file classes, each read with the existing reader `readSource` (`io.js:69-86`, which checks path containment):
+  - `docs/adr/*.realizes.json` and `docs/demo/curated-stories.demonstrates.json`;
+  - product source files for the symbol scanner: `.ts`/`.tsx`/`.js`/`.jsx` under `apps/frontend/src/`,
+    `apps/landing/src/`, `services/*/src/`, `packages/`, and the mobile app's source directories `apps/mobile/app/`,
+    `components/`, `config/`, `hooks/`, `services/`, `store/` and `utils/` (Codex R2-2; mobile has no `src/`),
+    excluding `**/tests/**`, `**/__tests__/**`, `*.test.*`, `*.spec.*`, `node_modules/` and `dist/`;
+  - resolution config (Codex R2-3): `apps/*/tsconfig.json` and `packages/shared/package.json`.
+  `collectInputs` passes link and demo files to their readers, and product files and resolution config to the symbol
+  scanner only; neither becomes a node. `tests/regression/helpers/kg-cli.ts` `TOOL_MODULES` (`:13-33`), which copies the graph
   modules into scratch repositories (`:77-82`), gains every new module before any fixture test uses it.
 - **B2 Graph edges.** A new ontology edge `realized-in` (ADR → Path) and the first producer for the existing `governs`
   edge (ADR → Service | Concept). Checks: `ADR_REALIZES_PATH_UNKNOWN` (a declared path matches no tracked file),
@@ -160,8 +167,9 @@ code, file, line and an allow-listed type, never message text or source excerpts
 - **B5 Status lead** (P2, Codex R1-8). `kg check` prints `ADR_STATUS_SHIP_LEAD` when an ADR is Proposed or Accepted and
   a commit on `HEAD`'s first-parent history whose subject names the ADR (`ADR-NNN`), or names the ADR's own
   `**Sprint**:` number *and* carries a PR number `(#NNN)`, is older than 14 days at `--as-of`. It is a lead, not a
-  finding: the text is "a commit subject names ADR-NNN N days ago; check whether it shipped", and it lists every
-  matching subject's short SHA. Computed outside `graph.json` like overdue reviews, from `git log`. CI's checkout is
+  finding, and the text names the rule that fired (Codex R2-10): rule `adr-id`, "a commit subject names ADR-NNN N days
+  ago; check whether it shipped"; rule `sprint-pr`, "a commit subject names Sprint NNN, this ADR's sprint, with PR #NNN,
+  N days ago; check whether this ADR shipped in it". It lists every matching subject's short SHA with its rule. Computed outside `graph.json` like overdue reviews, from `git log`. CI's checkout is
   shallow (`.github/workflows/ci.yml:24`, no `fetch-depth`), so in CI the check prints one coverage-gap line by design
   and is meant for local and agent runs; `ci.yml` is not changed.
 - **B6 Demo links** (`docs/demo/curated-stories.demonstrates.json`, P4): a map from each curated demo expectation key to
@@ -190,7 +198,7 @@ File: `docs/adr/<ADR file stem>.realizes.json`, beside the ADR, one per ADR at m
 | Key | Type | Rule |
 |---|---|---|
 | `paths` | string[] | Non-empty unless `governs` is non-empty. Repo-relative, forward slashes, no `..`, no leading `/`. A trailing `/` is a directory prefix; otherwise an exact file. Matched with `scopeMatches` from `scripts/gotcha-registry.js:476-480`, never a glob library |
-| `symbols` | `{ "path": string, "name": string }[]` | Optional. `path` is an exact tracked `.ts`, `.tsx`, `.js` or `.jsx` file that also falls under one of `paths`; `name` matches `^[A-Za-z_$][A-Za-z0-9_$]*$` |
+| `symbols` | `{ "path": string, "name": string }[]` | Optional. `path` is an exact tracked product file (B1a's set, mobile directories included) that also falls under one of `paths`; `name` matches `^[A-Za-z_$][A-Za-z0-9_$]*$` |
 | `governs` | string[] | Optional. Ids `service:<name>` or `concept:<slug>`, the ontology's existing `governs` targets |
 | `owner` | string | Non-empty |
 | `checked` | `YYYY-MM-DD` | Valid date |
@@ -203,21 +211,39 @@ whose ADR file is not tracked is `KG_REALIZES_ORPHAN`, also an input error.
 
 **Symbol rules (P1).** A symbol is *declared* when the TypeScript parser finds, at the top level of `path`, a function,
 class, enum, interface or type declaration, or a `const`/`let`/`var` binding, with that name (exported or not), or an
-`export { name }` / `export { x as name }` specifier. It is *referenced* (Codex R1-7) when another product file (B1a's set) has a **value** import of that name
-from the declaring module: `import { name }`, `import { name as x }`, `import * as ns` followed by `ns.name`, a default
-import when the symbol is the default export, or `export { name } from` / `export * from` re-export chains that lead to
-the declaring module. `import type` and `export type` do not count. Specifiers are resolved, sorted and
-deterministically, through relative paths (with the usual extension and `index` probing), each app's `tsconfig.json`
-`paths` aliases (`apps/frontend` `@/*` → `./src/*`, `apps/mobile` `@/*` → `./*`) and workspace package names
-(`@karmyq/shared/...` → `packages/shared/...`). A reference inside the declaring file itself does not count. A
-same-named identifier in an unrelated module does not count. A specifier the resolver cannot resolve (a dynamic
-`import()`, `require` of a computed string, an unknown package) counts as *possibly* referenced for every symbol of
-every module it could name: no warning, and one `coverage` note naming the unresolved file, so the check only ever errs
-toward silence. A reference from a test, a Markdown file or a script outside B1a's roots does not count. The scan cost
-(files parsed, milliseconds) is printed in `kg check --verbose` and recorded in the ledger (549 candidate files on
-`a39ae1f`, Codex R1). The warning says "no static import found", never "dead". ADR-001's `parseRequestDescription` (`apps/frontend/src/lib/requestParser.ts`)
-is the acceptance case: declared, used only inside its own file (`requestParser.ts:74`), and not imported by any
-product file (its other mentions are in `apps/frontend/test-parser.js` and Markdown).
+`export { name }` / `export { x as name }` specifier. Interfaces and type aliases are *type symbols*; everything else is
+a *runtime symbol* (Codex R2-5).
+
+A symbol is *referenced* (Codex R1-7) when another product file (B1a's set) imports it from its declaring module:
+`import { name }`, `import { name as x }`, `import * as ns` followed by `ns.name`, a default import when the symbol is
+the default export, or an `export { name } from` / `export * from` chain that leads to the declaring module. For a
+runtime symbol only a value import counts; `import type`, `import { type name }` and `export type` do not. For a type
+symbol both value and type imports count. A use inside the declaring file does not count, and neither does a
+same-named identifier imported from an unrelated module.
+
+Specifiers are resolved deterministically, in sorted file order, only from tracked inputs (B1a):
+- relative paths, with extension (`.ts`, `.tsx`, `.js`, `.jsx`) and `index` probing;
+- the `compilerOptions.paths` of the app's own `tsconfig.json` (Codex R2-3): `apps/frontend` `@/*` → `./src/*`;
+  `apps/mobile` `@/*` → `./*`, its narrower `@/components/*` and similar entries, and `@/shared/*` →
+  `../../packages/shared/*`. A tsconfig's `extends` is not followed; a file whose app tsconfig has no `paths` resolves
+  relative specifiers only;
+- `@karmyq/shared/<subpath>` through `packages/shared/package.json` `typesVersions["*"]`, which points at source files
+  (ADR-089): `utils/logger` → `packages/shared/utils/logger.ts`, `schemas/ui` → `packages/shared/src/schemas/ui/index.ts`.
+  The bare `@karmyq/shared` resolves to `packages/shared/index.ts`, the source of its `main`.
+
+An unresolved specifier (Codex R2-4) silences `ADR_SYMBOL_UNREFERENCED` only for symbols declared inside a **bounded**
+target: a computed `import()`/`require` whose static leading part resolves to a repository directory (for example
+`` import(`./locales/${x}`) `` bounds to that directory), or an unmapped `@karmyq/shared/<subpath>` (bounded to
+`packages/shared/`). Any other unresolved specifier (no static prefix, or a package outside the workspace) silences
+nothing: it adds one `coverage` note naming the importing file, and the warning stays, worded "no static import found",
+never "dead". A reference from a test, a Markdown file or a script outside B1a's roots does not count.
+
+The scan cost (files parsed, milliseconds) is printed by `kg check --verbose` (a new flag, plan Task B4) and recorded in
+the ledger (549 candidate files on `a39ae1f` by Codex R1's count, before the mobile directories were added).
+
+ADR-001's `parseRequestDescription` (declared at `apps/frontend/src/lib/requestParser.ts:74`, Codex R2-11) is the
+acceptance case: no product file imports it; its only call is in `apps/frontend/test-parser.js:15`, a script outside
+the product roots, and its other mentions are Markdown.
 
 **Edges.** For each `paths` entry: a `Path` node (as gotcha scopes create today) and `ADR realized-in Path`, evidenced at
 the entry's line in the link file. For each `governs` id that names a node: `ADR governs <target>`, evidenced the same
@@ -281,14 +307,14 @@ None. No package or lockfile change except the two version lines in each PR.
 | AC1 | PR A merged | `kg check` reports 0 `ADR_STATUS_INDEX_MISMATCH` caused by A3, the ADR-107 format gate passes on every changed ADR, and `sprint-151-adr-nav.test.ts` passes with only the fixture data changed (A3a) |
 | AC2 | ADR-001 marked Superseded in PR A and, because its code survives (B7), given a link file in PR B naming `apps/frontend/src/lib/requestParser.ts` and `parseRequestDescription` | `kg check` warns `ADR_SYMBOL_UNREFERENCED` for it |
 | AC3 | A fixture link file naming a function that the file does not declare | `ADR_SYMBOL_MISSING`; the same fixture with the declaration and one product file importing it gives neither warning (paired positive) |
-| AC3a | Symbol reference fixtures (Codex R1-7) | unreferenced: a same-named function in an unrelated module is imported; the symbol is imported only with `import type`; the only use is inside its own file. Referenced (no warning): imported through a relative path, a tsconfig `@/` alias, a `@karmyq/shared/...` package path, a barrel `export *`, and `import * as ns` + `ns.name`. Silenced with a coverage note: a dynamic `import()` of a computed string |
-| AC3b | Input discovery (Codex R1-2) | a staged link file, demo link file and product file are read by `kg build` / `kg check` in a scratch repo; a malformed staged link file fails the build; an untracked one is ignored |
+| AC3a | Symbol reference fixtures (Codex R1-7, R2-2 to R2-5) | **Unreferenced**: a same-named function in an unrelated module is imported; a runtime symbol imported only with `import type`; the only use is inside its own file; ADR-001's shape alongside an unrelated computed `import(x)` with no static prefix (warning kept, plus one coverage note). **Referenced** (no warning): a relative path; the frontend `@/` alias; the mobile `@/services/...` alias from `apps/mobile/app/`; a mobile `@/shared/...` import; `@karmyq/shared/utils/logger` and `@karmyq/shared/schemas/ui` (both path shapes); bare `@karmyq/shared`; a barrel `export *`; `import * as ns` + `ns.name`; an interface imported only with `import type`. **Silenced** with a coverage note: `` import(`./dir/${x}`) `` for a symbol declared under `./dir/` only |
+| AC3b | Input discovery (Codex R1-2, R2-2, R2-3) | `listSources` returns staged link files, the demo link file, product files (mobile directories included), app tsconfigs and the shared manifest, and excludes test files, `dist/`, `node_modules/` and untracked files; in a scratch repo a malformed staged link file fails `kg build` with the D7 line and a staged product file reaches the scanner but never becomes a node |
 | AC4 | A path inside an ADR's `realized-in` scope | `kg impact <path>` lists that ADR with the link file's line as evidence, and the services it `governs` |
 | AC5 | `kg impact service:<name>` for a service some link file governs | the ADR is listed under governing records via `governs R` |
 | AC6 | A staged change to a declared path; a staged change to a sibling path outside it (Codex R1-9) | the first prints the ADR warning and exits 0; the second prints none |
 | AC7 | A link file with `review_by` before `--as-of`; one with `review_by` equal to `--as-of` (Codex R1-9) | the first is listed as overdue by `kg check` and `feedback:check`, never a failure; the second is not overdue |
 | AC7a | `feedback:check` run through its CLI entry point with link files staged (Codex R1-9) | it never builds the graph: `buildGraph` is not called and no `graph.json` is written |
-| AC8 | Fixture repos for the status lead (Codex R1-8) | an Accepted ADR named in an ordinary merge-commit subject 15 days before `--as-of`: `ADR_STATUS_SHIP_LEAD`; a squash-merge subject: same; 13 days: none; an Implemented ADR: none; a Sprint-number subject without `(#NNN)`: none; two matching subjects: one lead listing both SHAs; a shallow clone: one coverage-gap line, exit 0 |
+| AC8 | Fixture repos for the status lead (Codex R1-8) | an Accepted ADR named in an ordinary merge-commit subject 15 days before `--as-of`: `ADR_STATUS_SHIP_LEAD`; a squash-merge subject: same; 13 days: none; an Implemented ADR: none; a Sprint-number subject without `(#NNN)`: none; a Sprint-number subject with `(#NNN)` and no ADR id: a lead worded with rule `sprint-pr` (Codex R2-10); two matching subjects: one lead listing both SHAs with their rules; a shallow clone: one coverage-gap line, exit 0 |
 | AC9 | A demo link naming an unknown key, an unknown target or a superseded ADR | the matching `DEMONSTRATES_*` warning |
 | AC10 | `kg demos` on the live repo | lists every curated story with its targets and every concept page with no story; exit 0 |
 | AC11 | Malformed link file, unknown key, orphan link file | build exits 1 with the D7 line and no input text |
@@ -362,10 +388,12 @@ None. No package or lockfile change except the two version lines in each PR.
 16. Root graph tests start in `tests/regression/` per `tests/claude.md`; there is no service or app code change.
 17. In a cloud session, `npm ci` needs the maintainer's yes first, and `npm test` needs a local `redis-server`
     (Sprint 151 ledger).
-18. Task order follows the sprint-planning skill (`.claude/skills/sprint-planning/SKILL.md:193-199`): SDLC gates
-    (`/simplify`, `/code-review`, `/security-review`) as task N-1, the version bump after the gates, and final
-    verification as the last task, so the tested tree is the tree that ships. `pre-commit-check` runs only in final
-    verification (Codex R1-5).
+18. Task order follows the sprint-planning skill (`.claude/skills/sprint-planning/SKILL.md:185-199`): the version bump
+    comes before the gates, so the reviews see it (Codex R2-8); SDLC gates (`/simplify`, `/code-review`,
+    `/security-review`) are task N-1; final verification is task N and the only place `pre-commit-check` runs (Codex
+    R1-5). Opening the PR is task N+1, which this sprint stops at instead of merging. After the PR opens, the handoff is
+    reconciled (`claude.md:319-325`) in its own commit, and final verification is re-run on that head before it is
+    pushed (Codex R2-9).
 19. O1 is settled as public: the audit report and all four BUGS.md entries are committed in PR A.
 
 ---
@@ -385,6 +413,25 @@ None. No package or lockfile change except the two version lines in each PR.
 | R1-7 | P2. References were not tied to the declaring module | Accepted. P1 rewritten: resolved value imports, aliases, packages, barrels; unresolvable silences; AC3a |
 | R1-8 | P2. Subject match is weak; no fixtures for merge shapes; CI is shallow | Accepted. Renamed `ADR_STATUS_SHIP_LEAD`, worded as a lead, PR number required for Sprint-number matches, AC8 fixtures, CI coverage gap by design |
 | R1-9 | P2. No paired non-match path, no due-today boundary, no no-build test through the entry point | Accepted. AC6, AC7, AC7a |
+
+### Round 2 (Codex, against `4f6cf91`): FAIL, 11 findings, all accepted
+
+Round-1 status per Codex: R1-3, R1-4, R1-6, R1-9 resolved; R1-1, R1-2, R1-5, R1-7, R1-8 partly resolved, finished by the
+round-2 fixes below.
+
+| # | Finding | Disposition |
+|---|---|---|
+| R2-1 | P1. The A3a guard cannot include ADR-109, which has no baseline entry | Accepted. Guard limited to baseline entries and run after A4; ADR-109 checked byte-for-byte separately |
+| R2-2 | P1. Mobile source lives outside `apps/mobile/src/` | Accepted. B1a lists the mobile source directories; symbol contract and AC3a fixtures include them |
+| R2-3 | P1. `@karmyq/shared` subpaths do not map to one directory shape; resolution config not collected | Accepted. B1a collects app tsconfigs and the shared manifest; subpaths resolve through `typesVersions`; both shapes in AC3a |
+| R2-4 | P1. An unbounded unresolved import could silence every warning, ADR-001 included | Accepted. Only bounded targets silence; others add a coverage note and keep the warning; AC3a pairs ADR-001 with an unrelated computed import |
+| R2-5 | P2. Type symbols would be reported unreferenced when imported with `import type` | Accepted. Type symbols count type imports; runtime symbols need value imports |
+| R2-6 | P1. B2 tests needed B3 readers and the B4 scanner; the pin test covered every `require` | Accepted. B2 keeps discovery only; integration cases move to B4; the pin covers repository-local relative requires |
+| R2-7 | P2. `kg check --verbose` was not parsed | Accepted. B4 adds the flag to `parseGraphArgs` with tests |
+| R2-8 | P1. The version task sat between the gates and final verification | Accepted. Version bump moved before the gates (A7/B13), gates are N-1, final verification N |
+| R2-9 | P1. The handoff must be reconciled after the PR opens, which makes the verified head stale | Accepted. A10/B16: open the PR, commit the reconciled handoff, re-run final verification on that head, push |
+| R2-10 | P2. A Sprint-only match was worded as naming the ADR | Accepted. Output names the rule (`adr-id` or `sprint-pr`) with rule-specific wording; AC8 case added |
+| R2-11 | P3. `requestParser.ts:74` is the declaration; `io.js:69` checks containment, not tracking | Accepted. Both statements corrected |
 
 Separately from Codex, O1 (public vs private recording) was raised and settled: the maintainer answered "Put them in the repo" on 2026-12-11 15:30 UTC. Revision 3 restores A2 and
 the full A5.

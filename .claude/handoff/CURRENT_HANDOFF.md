@@ -1,9 +1,9 @@
-# Sprint 152 — Knowledge graph C (re-scoped): planning, Codex round 1 addressed
+# Sprint 152 — Knowledge graph C (re-scoped): planning, Codex rounds 1 and 2 addressed
 
 **Date**: 2026-12-11
-**Outcome so far**: scope decisions D1–D4 approved by the maintainer; spec, plan and this handoff at revision 3, with
-all nine Codex round-1 findings accepted and fixed.
-**Current state**: waiting on Codex's planning review round 2. O1 is settled: the audit and all four findings go in
+**Outcome so far**: scope decisions D1–D4 approved by the maintainer; spec, plan and this handoff at revision 4, with
+all Codex round-1 and round-2 findings accepted and fixed.
+**Current state**: waiting on Codex's planning review round 3. O1 is settled: the audit and all four findings go in
 the repository. Execution starts only after the maintainer approves the plan.
 
 > The handoff carries **state between sessions**. It is branch-local, so it can reserve nothing; see
@@ -50,7 +50,7 @@ concepts it covers so the graph warns when they drift apart.
    subagent review, commit and update this handoff's task status (task, state, SHA, evidence) and
    say what you are waiting on. A mid-sprint pickup reads this handoff, never `git log`.
 
-**Next action**: none for Claude until Codex's round-2 review arrives. Then verify each finding at `a39ae1f`, fix,
+**Next action**: none for Claude until Codex's round-3 review arrives. Then verify each finding at `a39ae1f`, fix,
 record it in the spec's *Planning review*, push. Execution (Task A1) waits for the maintainer's approval of the plan;
 
 ## Blockers and decisions
@@ -112,8 +112,9 @@ record it in the spec's *Planning review*, push. Execution (Task A1) waits for t
 16. Root graph tests start in `tests/regression/` per `tests/claude.md`; there is no service or app code change.
 17. In a cloud session, `npm ci` needs the maintainer's yes first, and `npm test` needs a local `redis-server`
     (Sprint 151 ledger).
-18. Task order follows `.claude/skills/sprint-planning/SKILL.md:193-199`: SDLC gates, then the version bump, then final
-    verification as the last task. `pre-commit-check` runs only in final verification (Codex R1-5).
+18. Task order follows `.claude/skills/sprint-planning/SKILL.md:185-199`: version bump, then SDLC gates (N-1), then final
+    verification (N, the only `pre-commit-check` run), then opening the PR. The handoff is reconciled after the PR opens
+    in its own commit and final verification is re-run on that head (Codex R1-5, R2-8, R2-9).
 19. O1 is settled as public: the audit report and all four BUGS.md entries are committed in PR A.
 
 ## Task and review state
@@ -126,10 +127,11 @@ record it in the spec's *Planning review*, push. Execution (Task A1) waits for t
 | Step 5b self-audit | Done by hand (no schema, migration, dependency or security-gate task, so no subagent pass): see *Self-audit* below | — |
 | Codex planning review round 1 | Done: FAIL, 9 findings, all accepted and fixed in revision 2 | Spec *Planning review*, round 1 table |
 | O1 public vs private record | Settled: public | Maintainer, 2026-12-11 15:30 UTC, planning thread |
-| Codex planning review round 2 | Next | — |
+| Codex planning review round 2 (against `4f6cf91`) | Done: FAIL, 11 findings, all accepted and fixed in revision 4 | Spec *Planning review*, round 2 table |
+| Codex planning review round 3 | Next | — |
 | Maintainer approval to execute | Waiting | — |
-| PR A Tasks A1–A9 | Not started | — |
-| PR B Tasks B1–B15 | Not started; after PR A merges | — |
+| PR A Tasks A1–A10 | Not started | — |
+| PR B Tasks B1–B16 | Not started; after PR A merges | — |
 
 ### Self-audit (Step 5b), revision 1
 
@@ -142,8 +144,8 @@ record it in the spec's *Planning review*, push. Execution (Task A1) waits for t
   runs. No lifecycle script relied on (`ignore-scripts=true`).
 - Ordering: PR B depends on PR A's statuses (superseded ADRs for `DEMONSTRATES_TARGET_SUPERSEDED`; clean baseline for
   `ADR_STATUS_SHIP_LEAD`), so PR B is cut after PR A merges. B2 (ontology, input discovery, `TOOL_MODULES`) precedes
-  every fixture test; B3 readers precede B4 and B8; B9 seeding follows every check it exercises. Gates, version, then
-  final verification close each PR (revision 2).
+  every fixture test; B3 readers precede B4 and B8; B9 seeding follows every check it exercises. Version, gates, final
+  verification, then opening the PR and reconciling the handoff close each PR (revision 4).
 - Fail-closed: each new warning has a red case and a paired positive in its task (AC2, AC3, AC8, AC9).
 - Claim scope: "every ADR" in B9 is enumerated from `ls docs/adr` at the branch head, and each ADR without a link file
   is listed with a reason. Policy choices are marked P1–P4, pending; O1 settled as public.
@@ -152,6 +154,11 @@ record it in the spec's *Planning review*, push. Execution (Task A1) waits for t
   `:256-262` and `:265-272`, `docs/adr/ADR-003-multi-tenant-rls.md:57`, `:160`, `:179`, `claude.md:147`,
   `.github/workflows/ci.yml:24`, `.claude/skills/sprint-planning/SKILL.md:193-199`, `tests/package.json:37`
   (`test:regression`).
+- Revision 4 re-opened at `a39ae1f`: `tests/fixtures/sprint-151/adr-json-baseline.json:110` (ends at ADR-108),
+  `sprint-151-adr-nav.test.ts:271` and `:274`, `apps/mobile/tsconfig.json` (paths incl. `@/shared/*`),
+  `apps/mobile/app/(tabs)/feed.tsx:14-17`, `packages/shared/package.json` `typesVersions` (`utils/logger`,
+  `schemas/ui`) and `main`, `tests/knowledge-graph/cli.js:98-104`, `apps/frontend/src/lib/requestParser.ts:74`,
+  `apps/frontend/test-parser.js:15`, `claude.md:319-325`, `.claude/skills/sprint-planning/SKILL.md:185-199`.
 
 ## Carry-forward
 
