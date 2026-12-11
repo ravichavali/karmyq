@@ -290,3 +290,34 @@ Plain words: each reconciled ADR's own status sentence now states the new status
 030, 031, 032, 073 and 075 carry the sentence pointing to IDEAS.md for the claims that no longer match. 40 sentences
 in other ADRs that named a reconciled ADR as Accepted or Proposed were reworded to the new status. Ten plain-words
 sections were trimmed to stay under the 300-word cap; `readability-check.js docs/adr` reports no findings.
+
+### A4 ADR-003 and module notes (re-verified at `a39ae1f`)
+
+- `grep -c "FORCE ROW LEVEL" infrastructure/postgres/init.sql` = 0.
+- Services connect as the bootstrap superuser: `infrastructure/docker/docker-compose.yml:9` (`POSTGRES_USER:
+  karmyq_user`) and `:86`, `:129` (`DATABASE_URL` as `karmyq_user`); the gotcha records the live demo's
+  `rolsuper`/`rolbypassrls` true (2026-12-03).
+- `packages/shared/middleware/dbContext.ts:32-37`: `set_config(..., true)` through `pool.query`, outside a transaction.
+- Edited: ADR-003 Amended line, plain words (policies exist but do not isolate; filter by community in the app;
+  BUG-116, BUG-055, gotcha), `:160` rejected-alternative reason, notes under the `:57` and `:179` examples;
+  `claude.md` *Database*; `infrastructure/claude.md` *Key Tables*. The remaining `communityMemberships` hits sit
+  under the Sprint 152 notes that call them the original design.
+
+### A5 bug entries
+
+| Finding | Bug | ADRs | Proposed severity | Area |
+|---|---|---|---|---|
+| Database isolation claim | BUG-116 | ADR-003 | medium | security |
+| Inviter shown to every member | BUG-117 | ADR-019 | low | community |
+| Half-life setting saved but not read | BUG-118 | ADR-011, ADR-044 | low | reputation |
+| Fusion bond carry replaced on next interaction | BUG-119 | ADR-058 | low | community |
+
+All four are new open entries (BUG-115 was the highest); none extends an earlier entry. BUG-116 names the fixed
+BUG-055. Each `file:line` was re-read at `a39ae1f`. The bug rows were added to `sprint-152-adr-record` before
+BUGS.md was edited; the run waits on `npm ci`.
+
+### A6 (partial)
+
+- IDEAS.md: `## [2026-12-11] architecture — Sprint 152 scope and the ADR audit's open items`, plus a dated note under
+  *Sprint C*. No user guide changes: PR A changes no behavior.
+- Landing page regeneration, the page-hash fixture and its guard wait on `npm ci` (`generate-docs` runs through `tsx`).

@@ -4,6 +4,7 @@
 
 **Date**: 2025-12-29
 **Status**: Accepted
+**Amended**: 2026-12-11 (Sprint 152): the database policies do not isolate communities today; text corrected, see BUG-116 in `docs/BUGS.md`
 **Deciders**: Development Team
 **Related**: docs/architecture/ARCHITECTURE.md, V6_ARCHITECTURAL_REVIEW.md
 
@@ -15,7 +16,9 @@ Why it matters: a member of one community should not see another community's dat
 
 What it means for you: the record says you see only data from the communities you belong to. It names a small cost, about 5 to 10 milliseconds per check.
 
-Does it still hold? The record is marked Accepted: decided, not marked as in place. It is partly changed by [ADR-022](ADR-022-multi-tier-feed-architecture.md), which is marked Implemented in the backend and was written one day later. ADR-022 decided to relax the rule for feed reads across communities through the trust network, for trust paths, and for platform requests. It says the rule stays true for writes, sensitive data and community management, and calls this "evolved, not replaced". [ADR-031](ADR-031-unified-trust-scored-feed.md) records the backend for this as built. [ADR-102](ADR-102-live-membership-authorization.md), dated later and Implemented, changed the app's membership check. It now reads your current membership, not the signed pass you get at sign-in. It leaves the separation inside the database unchanged. It does not cite this record. We found no other later record that changes it.
+Does it still hold? Partly. The record is marked Accepted: decided, not marked as in place. The database has the policies, but they do not keep communities apart today. Services connect as a database user the policies do not apply to. So every query must filter by community in the app code, the approach this record rejected. Our bug list records this as BUG-116 in [BUGS.md](../BUGS.md), next to the fixed BUG-055, and a [builders' note](../gotchas/database-roles-bypass-rls-so-rls-is-not-an-isolation-proof.md) explains it.
+
+The record is partly changed by [ADR-022](ADR-022-multi-tier-feed-architecture.md), marked Implemented in the backend. ADR-022 decided to relax the rule for feed reads across communities through the trust network, for trust paths, and for platform requests. It says the rule stays true for writes, sensitive data and community management. [ADR-102](ADR-102-live-membership-authorization.md), Implemented, changed the app's membership check. It now reads your current membership, not the signed pass you get at sign-in. It leaves the separation inside the database unchanged.
 
 ## For builders
 
@@ -56,6 +59,9 @@ Middleware sets `community_id` context:
 // extractCommunityContext middleware
 req.communityId = extractFromToken(req.user.communityMemberships)
 ```
+
+> Sprint 152 note: this snippet shows the original design, not current code. The JWT field is `communities` today
+> (`claude.md`, *Authentication*), and `communityMemberships` is always `undefined`.
 
 #### Scope
 
@@ -157,7 +163,7 @@ req.communityId = extractFromToken(req.user.communityMemberships)
   - **Security risk**: One middleware bug = data leak
   - No defense in depth
   - Trust application layer completely
-- **Why rejected**: Too risky, RLS provides security guarantee
+- **Why rejected**: Too risky; the RLS policies were meant to be the guarantee. *(Sprint 152: they do not provide one today. Services connect as a role that bypasses RLS, there is no `FORCE ROW LEVEL SECURITY`, and `dbContextMiddleware` sets its context outside a transaction, so isolation rests on application `WHERE` clauses; see BUG-116 in `docs/BUGS.md`.)*
 
 ### Implementation Notes
 
@@ -184,6 +190,9 @@ app.use(requireRole('member'))   // Check community membership
   ]
 }
 ```
+
+> Sprint 152 note: this is the original design, not the current token. Today the field is `communities`, an array of
+> `{ id, name, role }` (`claude.md`, *Authentication*).
 
 #### Request-to-Community Mapping
 

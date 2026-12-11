@@ -161,8 +161,10 @@ module (`getLiveRole`/`isLiveAdmin`, `(communityId, userId)`, always `await`ed;
 13 live schemas + **`federation`**, which is reserved — no service uses it; don't build on it
 ([ADR-093](docs/adr/ADR-093-federation-schema-reserved.md)). Names where the obvious guess is wrong:
 the schema is **`communities`** (plural), **`communities.members`** (not `memberships`),
-**`requests.help_offers`** (not `offers`). RLS is on — a query that skips `setDbContext` sees
-nothing rather than erroring. Schema table: [infrastructure/claude.md](infrastructure/claude.md).
+**`requests.help_offers`** (not `offers`). **RLS policies exist but do not isolate communities**: services
+connect as a role that bypasses them, so a query without a `community_id` filter sees every community's rows. Every
+query filters by community in SQL (BUG-116, [gotcha](docs/gotchas/database-roles-bypass-rls-so-rls-is-not-an-isolation-proof.md)).
+Schema table: [infrastructure/claude.md](infrastructure/claude.md).
 
 ### API Response Contract (ADR-074)
 Success: `{ "success": true, "data": T, "message": "optional" }`.

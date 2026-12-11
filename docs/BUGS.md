@@ -3168,3 +3168,89 @@ dead set to equal that fixture exactly, so a new dead link fails and a fixed one
 resolves (200). **Deploy proof (2026-12-04):** `https://karmyq.org/docs/concepts/adr-063-canonical-trust-metric-and-unified-graph/` (200) links `/docs/concepts/adr-083-contextual-belonging-graph-rendering`, which returns 200 with the ADR-083 page (plain words first, *For builders* closed). The known-dead inventory holds 40 links.
 
 ---
+
+## BUG-116 · [2026-12-11] · open, logged by Sprint 152, not scheduled · **proposed severity: MEDIUM** (proposed, maintainer to confirm)
+
+**Area:** security
+
+**ADR-003 and the module notes said the database isolates communities; it does not.** Found by the 2026-12-11 ADR
+accuracy audit (`docs/superpowers/research/2026-12-11-adr-accuracy-audit.md`, section 2) and logged by Sprint 152.
+
+- **The record's claim:** [ADR-003](adr/ADR-003-multi-tenant-rls.md) chose row-level security so that the database
+  hides other communities' rows, and rejected app-only filtering as too risky. `claude.md` (*Database*) and
+  `infrastructure/claude.md` (*Key Tables*) said a query that skips `setDbContext` "sees nothing rather than erroring".
+- **The code at `a39ae1f`:** `infrastructure/postgres/init.sql` creates 26 policies and enables RLS, but has no
+  `FORCE ROW LEVEL SECURITY` (0 matches). Services connect as the database's bootstrap superuser (`karmyq_user` in
+  `infrastructure/docker/docker-compose.yml:9`, `:86`; the live demo measured `rolsuper` and `rolbypassrls` true, per
+  the gotcha below), and superusers bypass RLS. `dbContextMiddleware` sets `set_config(..., true)` through a separate
+  `pool.query` outside a transaction (`packages/shared/middleware/dbContext.ts:32-37`), so the setting reaches no later
+  query. A query without a community filter therefore sees every community's rows.
+- **Why it matters:** the docs told builders the database was a second guard. Isolation today comes only from the
+  `WHERE community_id = …` clauses in application code, the alternative ADR-003 rejected. A missing clause leaks data
+  with no database backstop. Related: BUG-055 above (fixed; its notes record the same owner and no-FORCE facts)
+  and the gotcha `docs/gotchas/database-roles-bypass-rls-so-rls-is-not-an-isolation-proof.md`.
+- **Sprint 152 PR A** corrected the wording in ADR-003, `claude.md` and `infrastructure/claude.md`. It changes no code.
+  Making RLS a real guard (a non-owner role subject to RLS, `FORCE ROW LEVEL SECURITY`, and context set on the
+  checked-out client inside a transaction) is a separate decision for the maintainer.
+
+---
+
+## BUG-117 · [2026-12-11] · open, logged by Sprint 152, not scheduled · **proposed severity: LOW** (proposed, maintainer to confirm)
+
+**Area:** community
+
+**Every member can see who invited each member, though ADR-019 says who vouched for you stays private.** Found by
+the 2026-12-11 ADR accuracy audit (section 2) and logged by Sprint 152.
+
+- **The record's claim:** [ADR-019](adr/ADR-019-referral-chain-trust.md) says members see that you were referred, "not
+  by whom, unless you choose to share", and that your voucher's identity stays hidden "unless they choose to reveal".
+- **The code at `a39ae1f`:** `GET /communities/:communityId/members` selects `inviter.name as invited_by_name`
+  (`services/community-service/src/routes/members.ts:57`) and `shapeMemberRows` removes only email and join message
+  for other members (`services/community-service/src/utils/memberVisibility.ts:33-37`). The members tab shows
+  "Invited by {name}" to every member (`apps/frontend/src/components/community/tabs/ActiveTab.tsx:194-195`). There is
+  no setting to share or hide it. The record's referral tables and endpoints were never built.
+- **Why it matters:** the record promises a privacy that the product does not give. Either the record or the code is
+  wrong; the maintainer decides which.
+
+---
+
+## BUG-118 · [2026-12-11] · open, logged by Sprint 152, not scheduled · **proposed severity: LOW** (proposed, maintainer to confirm)
+
+**Area:** reputation
+
+**A community's karma and trust half-life settings are saved and shown, but scoring ignores them.** Found by the
+2026-12-11 ADR accuracy audit (section 2) and logged by Sprint 152.
+
+- **The records' claim:** [ADR-011](adr/ADR-011-reputation-decay.md) says each community can switch decay on or off and
+  change the half-life. [ADR-044](adr/ADR-044-community-trust-questionnaire.md)'s question "How long should acts
+  be remembered?" sets `karma_decay_half_life_days` and `trust_decay_half_life_days` from the answer.
+- **The code at `a39ae1f`:** karma decay is a fixed six-month half-life
+  (`services/reputation-service/src/services/karmaService.ts:102`, `:151`), and feedback weighting defaults to six
+  months (`services/reputation-service/src/database/feedbackDb.ts:14`). The stored columns
+  (`infrastructure/postgres/init.sql:1121`, `:1124`) are read by no scoring code; the cleanup service reads a
+  different setting only for a log report (`services/cleanup-service/src/jobs/reputationDecayJob.ts:86`). The
+  community page still shows "{n} day half-life" from the setting
+  (`apps/frontend/src/components/community/tabs/ProfileTab.tsx:259-262`).
+- **Why it matters:** an admin who picks a 30-day memory sees it confirmed on the page, while members' karma still
+  fades over six months.
+
+---
+
+## BUG-119 · [2026-12-11] · open, logged by Sprint 152, not scheduled · **proposed severity: LOW** (proposed, maintainer to confirm)
+
+**Area:** community
+
+**After a fusion, a carried bond loses its 70% weight on the next interaction.** Found by the 2026-12-11 ADR accuracy
+audit (section 2) and logged by Sprint 152.
+
+- **The record's claim:** [ADR-058](adr/ADR-058-fusion-mechanism.md) says trust between members carries into the
+  merged community at 70% of its weight.
+- **The code at `a39ae1f`:** fusion copies each bond with `raw_weight × 0.70`, `last_interaction_at = NOW()` and zero
+  interaction counts, and `ON CONFLICT DO NOTHING` keeps only the first copy when a pair had a bond in both
+  communities (`services/community-service/src/services/fusionService.ts:3`, `:112-120`). The next interaction
+  recomputes `raw_weight` from the counts alone (`services/social-graph-service/src/database/trustEdgeDb.ts:132-135`,
+  `:141-145`), so the carried weight is replaced. Resetting `last_interaction_at` also restarts the bond's decay.
+  Present since `06ac3785` (Sprint 70).
+- **Why it matters:** merged communities lose the trust history the record says they keep, after one interaction.
+
+---
