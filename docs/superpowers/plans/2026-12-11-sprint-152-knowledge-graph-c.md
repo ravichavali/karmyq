@@ -8,10 +8,9 @@
 > **Maintainer roles (2026-12-11):** Claude implements; Codex reviews. Each PR stops at a clean, tested branch and an
 > open PR. No merge or deploy without the maintainer's explicit word.
 
-**Status:** Revision 2, after Codex's planning review round 1 (all nine findings accepted; spec, *Planning review*).
-Scope decisions D1–D4 approved by the maintainer on 2026-12-11; proposals P1–P4 pending. **Open (O1):** whether the
-audit report and the ADR-003 / ADR-019 findings are recorded in this public repository or privately. Until the
-maintainer answers, Task A2 is held and Task A5 writes only the two karma-decay entries.
+**Status:** Revision 3, after Codex's planning review round 1 (all nine findings accepted; spec, *Planning review*)
+and the O1 answer. Scope decisions D1–D4 approved by the maintainer on 2026-12-11; proposals P1–P4 pending. **O1
+settled:** the maintainer answered "Put them in the repo" on 2026-12-11 15:30 UTC: the audit is committed (Task A2) and all four findings go in BUGS.md (Task A5).
 
 **Goal:** Put the ADR record straight where no judgment is needed, then link each ADR and curated demo story to the
 code and concepts it covers so the graph warns when they drift apart.
@@ -40,7 +39,7 @@ PR B `feature/sprint-152-knowledge-graph-c-links`, cut from `origin/master` afte
 | `docs/adr/ADR-*.md` (the audit's section 4 list, plus 003, 108, 109) | Status lines with evidence; status sentences in plain words; ADR-003 isolation text |
 | `docs/adr/README.md` | Index rows matching the new Status lines |
 | `claude.md`, `infrastructure/claude.md` | RLS sentences (A4) |
-| `docs/BUGS.md` | Two karma-decay entries (ADR-011/044, ADR-058); ADR-003 and ADR-019 per O1 (A5) |
+| `docs/BUGS.md` | Four entries: ADR-003, ADR-019, ADR-011/044, ADR-058 (A5) |
 | `docs/IDEAS.md` | 2026-12-11 Sprint 152 entry (A6) |
 | `apps/landing/src/data/docs/concepts/adr-*.json`, `concepts.json`, `nav.json` | Regenerated for changed ADRs only |
 | `tests/fixtures/sprint-151/adr-json-baseline.json` | Test data only: hashes for the changed ADRs, one `description` sentence, `amendedBySprint152` (A3a, Codex R1-1) |
@@ -48,8 +47,8 @@ PR B `feature/sprint-152-knowledge-graph-c-links`, cut from `origin/master` afte
 | `.claude/handoff/CURRENT_HANDOFF.md` | Ledger |
 | `package.json`, `package-lock.json` | Version lines only, at PR time |
 
-New file in PR A: none by default. The audit report is committed as
-`docs/superpowers/research/2026-12-11-adr-accuracy-audit.md` only if the maintainer chooses that under O1 (Task A2).
+New file in PR A: `docs/superpowers/research/2026-12-11-adr-accuracy-audit.md` (the audit, Task A2; O1 settled as
+public).
 
 ### PR B — new files to create
 
@@ -123,8 +122,8 @@ New file in PR A: none by default. The audit report is committed as
 18. Task order follows `.claude/skills/sprint-planning/SKILL.md:193-199`: SDLC gates, then the version bump, then final
     verification as the last task, so the tested tree is the tree that ships. `pre-commit-check` runs only in final
     verification (Codex R1-5).
-19. Nothing from O1's open part is committed until the maintainer answers: not the audit report, not BUGS.md entries for
-    ADR-003 or ADR-019. The audit stays in the maintainer's project files as a lead list.
+19. O1 is settled as public: the audit report and all four BUGS.md entries are committed in PR A. The source copy of
+    the audit is the maintainer's project file `karmyq/adr-audit-2026-12-11.md`.
 
 ---
 
@@ -146,15 +145,12 @@ grep -o '^## BUG-[0-9]*' docs/BUGS.md | sort -t- -k2 -n | tail -1
 ls docs/adr | grep -c '^ADR-110' ; echo "expect 0"
 ```
 
-## Task A2: Audit record — HELD (O1)
+## Task A2: Commit the audit record (O1: public)
 
-**Files:** none by default.
+**Files:** Create: `docs/superpowers/research/2026-12-11-adr-accuracy-audit.md`
 
-- [ ] Before starting PR A, read the maintainer's answer to O1 in the planning thread and record it in the ledger. With
-      no answer, skip this task: the audit is not committed, A3 cites commits only, and A6 summarises only what PR A
-      acts on.
-- [ ] Only if the maintainer chooses to commit it: create `docs/superpowers/research/2026-12-11-adr-accuracy-audit.md`
-      as the report unchanged plus one header line ("Checked against `ee0840f4`; Sprint 152 PR A acts on sections 4
+- [ ] Record O1's answer in the ledger (maintainer, 2026-12-11 15:30 UTC: "Put them in the repo").
+- [ ] Create the file as the report unchanged plus one header line ("Checked against `ee0840f4`; Sprint 152 PR A acts on sections 4
       and 2 (D2). Later code may differ."), and run the repository's Markdown link gate on it, fixing only broken
       relative links by turning them into plain code spans.
 
@@ -200,8 +196,7 @@ Expected: `kg check` exit 0 and no new `ADR_STATUS_INDEX_MISMATCH` (ADR-032's ex
       `set_config(..., true)` outside a transaction. Record each with `file:line`.
 - [ ] Rewrite the three passages (spec A4). ADR-003: Status stays Accepted; add `**Amended**`; plain words say plainly
       that the database policies exist but do not isolate tenants today, and that every query must filter by community
-      in the application. Link BUG-055 and the gotcha; link a new record only if O1's answer puts one in BUGS.md. Stay
-      at the level BUG-055 and the gotcha already make public (O1).
+      in the application. Link the new BUGS.md entry (A5), BUG-055 and the gotcha.
 - [ ] ADR-003 builder text (Codex R1-4): rewrite the rejected-alternative reason at `:160` ("RLS provides security
       guarantee") to say the policies were meant as the guarantee and do not provide one today; add an inline note at
       the examples at `:57` and `:179` that the token field is `communities` today (`claude.md:147`) and that the
@@ -214,13 +209,10 @@ Expected: `kg check` exit 0 and no new `ADR_STATUS_INDEX_MISMATCH` (ADR-032's ex
 
 **Files:** Modify: `docs/BUGS.md`
 
-- [ ] For ADR-011/044 and ADR-058 (the karma-decay findings): search BUGS.md for an entry on the same behavior; extend
-      it if found, else add a new entry with the next free number. Each states the record's claim, the code's behavior with
+- [ ] For ADR-003, ADR-019, ADR-011/044 and ADR-058 (O1: public): search BUGS.md for an entry on the same behavior;
+      extend it if found, else add a new entry with the next free number. Each states the record's claim, the code's behavior with
       `file:line` re-verified at `origin/master`, the impact, "open, logged by Sprint 152, not scheduled", and a
       proposed severity marked "proposed, maintainer to confirm".
-- [ ] ADR-003 and ADR-019 (O1): with no answer, write nothing for them anywhere in the repository. If the maintainer
-      chooses BUGS.md, write them as above. If the maintainer chooses private recording, write each as a draft in the
-      maintainer's project files (not the repository) for the maintainer to file, and say so in the ledger.
 - [ ] `npm run kg -- check`: the new bugs appear as Bug nodes with a known severity and area (no new
       `BUG_SEVERITY_UNKNOWN` / `BUG_AREA_UNKNOWN` from these entries).
 
@@ -236,8 +228,7 @@ Expected: `kg check` exit 0 and no new `ADR_STATUS_INDEX_MISMATCH` (ADR-032's ex
 - [ ] Testing: `npm test` green at the clean head (record SHA, command, exit status, cache state).
 - [ ] `/simplify` on the PR A diff (verification: findings applied or justified in the ledger).
 - [ ] `/code-review` on the branch diff (verification: correctness findings resolved).
-- [ ] `/security-review` on the branch diff (verification: real findings resolved, dismissals justified; confirm no O1
-      content was committed). If any of the three skills cannot run in this session (Sprint 151 ledger, Task 14), apply
+- [ ] `/security-review` on the branch diff (verification: real findings resolved, dismissals justified). If any of the three skills cannot run in this session (Sprint 151 ledger, Task 14), apply
       its rubric by hand and record each finding.
 - [ ] process-reviewer once on the full PR A diff, including one
       `git diff -z --name-only origin/master...HEAD | npm run kg -- impact --stdin -z` run.
@@ -379,7 +370,7 @@ Create: `tests/knowledge-graph/demos.js`; Test: `sprint-152-demonstrates.test.ts
 
 **Files:** Create: `docs/adr/ADR-*.realizes.json`, `docs/demo/curated-stories.demonstrates.json`
 
-- [ ] For each ADR, from the audit's file citations (a lead list; O1 decides where the audit lives), re-checked at the
+- [ ] For each ADR, from the audit's file citations (a lead list, committed by Task A2), re-checked at the
       branch head: write the link file, or record "no link file: <reason>" in the ledger. Eligibility is surviving code
       and decision, not Status (Codex R1-6): a Superseded or Deprecated ADR whose code is still in the tree gets a link
       file (ADR-001 must, AC2); one whose code is gone, or a process-only ADR, gets none. Owner

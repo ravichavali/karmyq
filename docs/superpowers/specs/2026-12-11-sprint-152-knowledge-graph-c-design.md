@@ -3,10 +3,9 @@
 **Date**: 2026-12-11
 **Status**: Scope decisions D1–D4 approved by the maintainer on 2026-12-11 (listed under *Decisions*). Proposals P1–P4
 are design choices made in planning, not maintainer decisions; Codex's planning review and the maintainer's plan
-approval settle them. Revision 2, after Codex's planning review round 1 (dispositions under *Planning review*).
-**Open**: whether the audit report and the two privacy- and security-relevant findings (ADR-003, ADR-019) are
-recorded in this public repository or privately. Asked of the maintainer on 2026-12-11; see *Open question O1*. Until
-answered, nothing in this plan commits the audit report or BUGS.md entries for those two.
+approval settle them. Revision 3, after Codex's planning review round 1 and the O1 answer (dispositions under *Planning review*).
+**O1 settled**: the audit report and all four D2 findings, ADR-003 and ADR-019 included, are recorded in this public
+repository (the maintainer answered "Put them in the repo" on 2026-12-11 15:30 UTC; see *Question O1*).
 **Version**: PR A v11.125.0 → v11.125.1; PR B → v11.126.0 (re-derive both from `origin/master` at PR time)
 **Sprint Branches**: PR A `feature/sprint-152-knowledge-graph-c` (this branch, cut from `origin/master` `a39ae1f`, #351);
 PR B `feature/sprint-152-knowledge-graph-c-links`, cut from `origin/master` only after PR A merges
@@ -17,7 +16,8 @@ decision, 2026-12-11.
 
 ## Overview
 
-The ADR accuracy audit of 2026-12-11 (kept outside the repository for now; see O1) checked all 106 ADRs against the code at `ee0840f4`.
+The ADR accuracy audit of 2026-12-11 (committed by PR A as
+`docs/superpowers/research/2026-12-11-adr-accuracy-audit.md`; O1) checked all 106 ADRs against the code at `ee0840f4`.
 61 have at least one claim that no longer matches the code, 10 more are doubtful, and 34 have a wrong Status line.
 ADR-001 is the clearest case: its parser has had no caller since the Sprint 35 request wizard (`1841fd76`, 2026-03-22),
 and nothing noticed for nine months. None of the existing checks could have: the plain-language rewrite read other
@@ -27,7 +27,7 @@ for the edges that would link an ADR to the code it governs.
 This sprint closes that gap in two pull requests. **PR A** (documentation only) puts the record straight where no
 judgment is needed: the Sprint 151 closeout, the 34 Status lines plus ADR-108 and ADR-109 (now deployed), the ADR-003
 text and the two module notes that wrongly say row-level security isolates tenants, and records for the four
-findings that may be code bugs (where each is recorded is O1). **PR B** gives each ADR an explicit, reviewed link file naming the files, functions and
+BUGS.md entries for the four findings that may be code bugs. **PR B** gives each ADR an explicit, reviewed link file naming the files, functions and
 services it covers, and gives curated demo stories explicit links to the concepts and ADRs they show. From those links
 the graph can warn when a change touches code an ADR describes, when a function an ADR names disappears or loses
 its callers, when an ADR still says Accepted well after its work merged, and which concepts no demo story shows.
@@ -63,7 +63,7 @@ that order by the maintainer.
 | # | Decision | Answer |
 |---|---|---|
 | D1 | Sprint shape | **Knowledge graph C re-scoped around the ADR audit**: ADR and demo links to code, status fixes first. Not the original Sprint C list, and not an ADR-fixes-only sprint |
-| D2 | Possible code bugs (audit section 2) | **Log, don't fix.** Record the four findings for ADR-003 (row-level security), ADR-019 (a possible privacy finding), ADR-011/044 (per-community decay setting ignored) and ADR-058 (merge resets decay). No code fix this sprint. ADR-003 gets its own security sprint later. Where the ADR-003 and ADR-019 records live is open (O1) |
+| D2 | Possible code bugs (audit section 2) | **Log, don't fix.** BUGS.md entries for ADR-003 (row-level security not isolating), ADR-019 (a possible privacy finding), ADR-011/044 (per-community decay setting ignored) and ADR-058 (merge resets decay). No code fix this sprint. ADR-003 gets its own security sprint later. All four are public (O1) |
 | D3 | PR shape | **Two PRs.** PR A documentation only; PR B the graph work, cut from master after PR A merges |
 | D4 | ADR | **New ADR-110** for the ADR link files, demo links and status check, rather than amending ADR-109. Maintainer-allocated; recheck for a collision before creating it |
 
@@ -80,10 +80,10 @@ code, file, line and an allow-listed type, never message text or source excerpts
 - **A1 Sprint 151 closeout.** Archive the Sprint 151 handoff as
   `.claude/handoff/archive/2026-12-10-sprint-151-knowledge-graph-b-SHIPPED-v11.125.0.md` with a closeout header
   (merge `a39ae1f`, CI/CD 48801928499, deploy). *Done in the planning commit.* Task A1 adds the live-site read.
-- **A2 Audit record — OPEN (O1).** Default until the maintainer answers: the audit report is **not** committed. It
-  stays in the maintainer's project files and is the implementer's lead list for A3 and PR B's link files; every lead
-  is re-checked at `origin/master` anyway (critical note 3). If the maintainer chooses to commit it, it goes to
-  `docs/superpowers/research/2026-12-11-adr-accuracy-audit.md` with a header naming the commit it was checked against.
+- **A2 Audit record** (O1: public). Commit the audit report as
+  `docs/superpowers/research/2026-12-11-adr-accuracy-audit.md`, unchanged except a header line naming the commit it was
+  checked against. It is the lead list for A3 and PR B's link files; every lead is re-checked at `origin/master`
+  (critical note 3).
 - **A3 Status reconciliation.** For each ADR in the audit's section 4 list, plus ADR-108 and ADR-109:
   - change the `**Status**:` line, and the matching row in `docs/adr/README.md`, to the value in the list
     (Implemented, Superseded by …, or Deprecated), keeping an existing phase qualifier where the audit gives one
@@ -107,8 +107,7 @@ code, file, line and an allow-listed type, never message text or source excerpts
   line.
   ADR-033 is **not** changed: finishing or retiring the offer workflow is a separate maintainer decision (audit
   section 4, "your call"), recorded in IDEAS.md.
-- **A4 ADR-003 honesty fix** (the public wording depends on O1; the default below states only what BUG-055 and the
-  existing gotcha already make public). ADR-003, `claude.md:164-165` and `infrastructure/claude.md:76-77` say a query
+- **A4 ADR-003 honesty fix.** ADR-003, `claude.md:164-165` and `infrastructure/claude.md:76-77` say a query
   that skips `setDbContext` sees nothing. Services connect as the table owner, there is no `FORCE ROW LEVEL SECURITY`, and
   `dbContextMiddleware` sets transaction-local settings outside a transaction
   (`packages/shared/middleware/dbContext.ts:32-37`), so such a query sees **every** community's rows. Rewrite those
@@ -122,13 +121,11 @@ code, file, line and an allow-listed type, never message text or source excerpts
   snippets show the original design, not current code. A builder copying the examples must not be led to a field that
   does not exist or to a guarantee that does not hold. ADR-003's Status stays Accepted with an `**Amended**:` line. No
   code, migration, role or RLS change.
-- **A5 BUGS.md entries** (D2). **ADR-011/044 and ADR-058** (the two karma-decay findings) go in BUGS.md as planned.
-  **ADR-003 and ADR-019 are OPEN (O1)**: by default they are not written to BUGS.md; if the maintainer chooses private
-  recording, the implementer drafts the text for a private record (for example a GitHub security advisory draft) and
-  the maintainer files it, since filing is theirs. Numbers: next free at execution time (BUG-116 onward on `a39ae1f`;
-  recheck). Each entry: the record's claim, the code's behavior with `file:line`, why it may matter, "status: open, logged by Sprint
+- **A5 BUGS.md entries** (D2, O1: public) for ADR-003, ADR-019, ADR-011/044 and ADR-058. Numbers: next free at
+  execution time (BUG-116 onward on `a39ae1f`; recheck). Each entry: the record's claim, the code's behavior with `file:line`, why it may matter, "status: open, logged by Sprint
   152, not scheduled", and severity proposed by Claude for the maintainer to confirm. Before writing each, search
-  BUGS.md for an existing entry on the same behavior and extend it instead of duplicating.
+  BUGS.md for an existing entry on the same behavior and extend it instead of duplicating (BUG-055 already notes the
+  owner-role bypass in passing, `docs/BUGS.md:1505`).
 - **A6 IDEAS.md entry** (2026-12-11): the Sprint 152 decisions; ADR-033 left for the maintainer; the audit's
   substantive amendments (its "PR 2" list) and the other section-2 rows (009, 033, 035, 038, 039, 045, 054, 055, 056)
   as open items; the dead code the audit surfaced (`requestParser.ts`, `ExtractedDataChips.tsx`, `LeftSidebar.tsx`,
@@ -173,7 +170,7 @@ code, file, line and an allow-listed type, never message text or source excerpts
   (an ADR whose Status is Superseded or Deprecated). New report `npm run kg -- demos [--json]`: stories with no link,
   and concept pages no story demonstrates. Impact gains `demonstrates` backward from ADR and Concept.
 - **B7 Seeding.** Link files for every ADR whose decision still has code behind it, seeded from the audit's file
-  citations (a lead list, wherever O1 puts the audit) and each re-checked live. Eligibility is decided by surviving
+  citations (a lead list, committed by A2) and each re-checked live. Eligibility is decided by surviving
   code and decision, not by Status (Codex R1-6): a Superseded or Deprecated ADR whose code is still in the tree gets a
   link file so the graph can say the code is stale (ADR-001 is the required case, AC2); one whose code is gone gets
   none. ADRs that govern only process or philosophy get none. Every ADR without a link file is listed in the handoff
@@ -246,24 +243,23 @@ evidence (`EDGE_STARTS['realized-in'] = 'from'`, `EDGE_STARTS.governs = 'from'`)
   The maintainer can change the grace or drop the Sprint-number rule.
 - **P3 Wording for ADRs marked Implemented whose other claims are stale.** PR A changes only the status sentences.
   Where the audit marked one of that ADR's other claims stale, the plain-words section gets one sentence: "Parts of
-  this record no longer match the code; they are listed for review in IDEAS.md." linking the A6 entry, which exists
-  whatever O1 decides. Substantive
-  rewrites stay with the audit's PR 2.
+  this record no longer match the code; they are listed for review in IDEAS.md." linking the A6 entry. Substantive rewrites
+  stay with the audit's PR 2.
 - **P4 One demo link file**, not a field in `services/simulation-service/src/fixtures/curatedDemo/manifest.ts`, so no
   runtime or simulation code changes.
-- **P5 (withdrawn; now O1).** Committing the audit is no longer proposed by default.
+- **P5 (replaced by O1, settled).** Whether to commit the audit became question O1, which the maintainer answered.
 
-### Open question O1 (asked of the maintainer, 2026-12-11)
+### Question O1 (settled 2026-12-11)
 
 Should the audit report stay out of this public repository, with the ADR-003 and ADR-019 findings recorded privately
 (for example a GitHub security advisory draft the maintainer files) instead of in BUGS.md? Only the two karma-decay
 findings (ADR-011/044, ADR-058) would go in BUGS.md. Facts that bear on it: the ADR-003 weakness is already public in
 `docs/BUGS.md:1505` (BUG-055's note on the owner-role bypass) and in the gotcha
 `docs/gotchas/database-roles-bypass-rls-so-rls-is-not-an-isolation-proof.json`, so A4's correction of ADR-003's wording
-adds no new fact as long as it stays at that level; the ADR-019 finding is not public anywhere except one line of the
-first planning commit (`3c69efe`, D2 row), which this revision rewords. Until answered: A2 is not done, A5 writes only
-the two karma-decay entries, A4 stays at the already-public level, and nothing else changes. Either answer leaves PR B
-unchanged.
+adds no new fact as long as it stays at that level; the ADR-019 finding was not yet public.
+
+**Answer**: the maintainer answered "Put them in the repo" on 2026-12-11 15:30 UTC: the audit is committed (A2) and all four findings go in BUGS.md (A5). A4 links ADR-003's new BUGS.md
+entry. PR B is unchanged.
 
 ---
 
@@ -305,7 +301,7 @@ None. No package or lockfile change except the two version lines in each PR.
 
 | Item | Where it goes |
 |---|---|
-| Any code fix for the audit's section 2 (ADR-003 RLS, 019, 011/044, 058, 045, 056, 035, 015/024, 032, 055, 009) | Records for the four in D2 (where, per O1); IDEAS.md for the rest. ADR-003 gets its own security sprint |
+| Any code fix for the audit's section 2 (ADR-003 RLS, 019, 011/044, 058, 045, 056, 035, 015/024, 032, 055, 009) | BUGS.md entries for the four in D2; IDEAS.md for the rest. ADR-003 gets its own security sprint |
 | Substantive ADR amendments (audit "PR 2") and ADR-033's fate | IDEAS.md, for the maintainer |
 | Deleting the dead code the audit found | IDEAS.md |
 | Shared metric definitions (karma, trust, member count) | After the decay decisions (011/044, 056, 058, 035); IDEAS.md |
@@ -370,8 +366,7 @@ None. No package or lockfile change except the two version lines in each PR.
     (`/simplify`, `/code-review`, `/security-review`) as task N-1, the version bump after the gates, and final
     verification as the last task, so the tested tree is the tree that ships. `pre-commit-check` runs only in final
     verification (Codex R1-5).
-19. Nothing from O1's open part is committed until the maintainer answers: not the audit report, not BUGS.md entries for
-    ADR-003 or ADR-019.
+19. O1 is settled as public: the audit report and all four BUGS.md entries are committed in PR A.
 
 ---
 
@@ -391,5 +386,5 @@ None. No package or lockfile change except the two version lines in each PR.
 | R1-8 | P2. Subject match is weak; no fixtures for merge shapes; CI is shallow | Accepted. Renamed `ADR_STATUS_SHIP_LEAD`, worded as a lead, PR number required for Sprint-number matches, AC8 fixtures, CI coverage gap by design |
 | R1-9 | P2. No paired non-match path, no due-today boundary, no no-build test through the entry point | Accepted. AC6, AC7, AC7a |
 
-Separately from Codex, the coordinator raised O1 (public vs private recording); A2 and the ADR-003/ADR-019 parts of A5
-are held open.
+Separately from Codex, O1 (public vs private recording) was raised and settled: the maintainer answered "Put them in the repo" on 2026-12-11 15:30 UTC. Revision 3 restores A2 and
+the full A5.
