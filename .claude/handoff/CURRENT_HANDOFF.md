@@ -531,3 +531,19 @@ old head); the rerun confirmed `HEAD` was `073d428c`.
   signature list, edge-start table, synthetic-graph comment) and the B5 known-limit pin updated on purpose.
 - `demos.js` and `scripts/lib/demonstrates.js` joined `TOOL_MODULES`. Live: 14 stories, all unlinked until B9 seeds the
   file; 34 concept pages undemonstrated; completeness now 11/12. kg suites: 575 passed.
+
+### B8 `feedback:check` warnings and link file reviews
+
+- `scripts/feedback-loop.js`: `readLinkFiles` (dependency-free `parseRealizes`), `detectRealizedChanges` (`matchesLink`:
+  a scope ending in `/` matches files under it, any other entry only itself), `generateRealizesReport` ("ADR-NNN
+  describes this code; check it still holds: <file> changed|is deleted (<link file>)"; unparseable link files by code
+  and line only), `generateLinkReviewReport` (printed every run). Paths escaped with the existing `oneLine`.
+- `kg check` and `kg build` print `ADR link file reviews as of D: N overdue` and `ADR_REALIZES_REVIEW_OVERDUE` warnings
+  (AC7 names kg check; build prints it too, like describes reviews). Never in graph.json (pinned).
+- `tests/regression/helpers/feedback-cli.ts`: the one module list plus `feedbackRepository`/`runFeedback`; the Sprint 151
+  describes suite now uses it; the B8 suite checks it equals the entry point's require closure, which never reaches
+  `tests/knowledge-graph/` (AC7a).
+- Tests: `sprint-152-feedback-realizes.test.ts` (16) and two integration cases. kg suites 590 passed; feedback, hooks
+  and readability suites 100 passed.
+- Build note: the demo link file has a review window too, but spec B4 names only ADR link files, so its overdue
+  listing is not built. Recorded for the PR description.

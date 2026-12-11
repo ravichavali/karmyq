@@ -66,6 +66,17 @@ function overdueReviews(graph, asOf) {
     }));
 }
 
+// Sprint 152 B8 (AC7): ADR link files past review_by, the same rule as describes sidecars, outside graph.json.
+function overdueLinkFiles(graph, asOf) {
+  return graph.nodes
+    .filter(node => node.type === 'ADR' && node.attributes.realizes && isOverdue(node.attributes.realizes, asOf))
+    .map(node => ({
+      code: 'ADR_REALIZES_REVIEW_OVERDUE',
+      message: `ADR-${node.attributes.number}'s link file was due for review by ${node.attributes.realizes.review_by}`,
+      evidence: [{ path: node.attributes.realizes.source, line: 1 }],
+    }));
+}
+
 function printWarning(item, stdout) {
   const first = item.evidence[0];
   const location = first ? ` (${singleLine(first.path)}:${first.line})` : '';
@@ -100,9 +111,12 @@ function printGraph(graph, stdout, githubActions, asOf = null, status = null) {
   stdout.write(`Completeness: ${complete}/${graph.coverage.length} families complete\n`);
   for (const item of graph.diagnostics) printWarning(item, stdout);
   const overdue = asOf ? overdueReviews(graph, asOf.date) : [];
+  const overdueLinks = asOf ? overdueLinkFiles(graph, asOf.date) : [];
   if (asOf) {
     stdout.write(`Describes reviews as of ${asOf.text}: ${overdue.length} overdue\n`);
     for (const item of overdue) printWarning(item, stdout);
+    stdout.write(`ADR link file reviews as of ${asOf.text}: ${overdueLinks.length} overdue\n`);
+    for (const item of overdueLinks) printWarning(item, stdout);
   }
   const leads = status && asOf ? status.leads : [];
   if (status && asOf) {
@@ -111,7 +125,7 @@ function printGraph(graph, stdout, githubActions, asOf = null, status = null) {
     for (const item of leads) printWarning(item, stdout);
   }
   if (githubActions) {
-    for (const line of groupedAnnotations([...graph.diagnostics, ...overdue, ...leads])) stdout.write(`${line}\n`);
+    for (const line of groupedAnnotations([...graph.diagnostics, ...overdue, ...overdueLinks, ...leads])) stdout.write(`${line}\n`);
   }
 }
 
@@ -277,6 +291,6 @@ function main(argv, {
 }
 
 module.exports = {
-  ANNOTATION_CAP, USAGE, adrStatusLeads, escapeData, escapeProperty, formatAnnotation, groupedAnnotations, main, overdueReviews, parseGraphArgs,
-  printGraph,
+  ANNOTATION_CAP, USAGE, adrStatusLeads, escapeData, escapeProperty, formatAnnotation, groupedAnnotations, main,
+  overdueLinkFiles, overdueReviews, parseGraphArgs, printGraph,
 };

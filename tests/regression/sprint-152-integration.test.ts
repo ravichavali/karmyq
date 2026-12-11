@@ -121,3 +121,38 @@ describe('Sprint 152 kg check --verbose (Codex R2-7)', () => {
     expect(runKgInProcess(root, ['check', '--verbose']).stdout).toContain('Symbol scan: no link file names a symbol\n');
   });
 });
+
+describe('Sprint 152 integration: feedback:check and link file reviews (Task B8)', () => {
+  /* eslint-disable @typescript-eslint/no-var-requires */
+  const { FEEDBACK_MODULES, runFeedback } = require('./helpers/feedback-cli');
+  const { ROOT } = require('./helpers/workspaces');
+  const { execFileSync } = require('child_process');
+  /* eslint-enable @typescript-eslint/no-var-requires */
+
+  test('in the same scratch repo, feedback:check with a staged change to the declared path prints the ADR line and exits 0', () => {
+    const root = repository();
+    for (const file of FEEDBACK_MODULES) put(root, file, fs.readFileSync(pathModule.join(ROOT, file), 'utf8'));
+    stage(root, ...FEEDBACK_MODULES);
+    execFileSync('git', ['-c', 'user.name=fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '--quiet', '--no-verify', '-m', 'fixture'], { cwd: root });
+    put(root, PARSER, 'export function parseRequestDescription(text: string) { return text.trim(); }\n');
+    stage(root, PARSER);
+    expect(runFeedback(root, ['--as-of', '2027-06-11'])).toContain(
+      `ADR-001 describes this code; check it still holds: ${PARSER} changed (${LINK})`);
+  }, 40000);
+
+  test('kg check lists a link file past review_by as overdue, never a failure; due on the date is not overdue (AC7)', () => {
+    const root = repository();
+    const due = runKgInProcess(root, ['check', '--as-of', '2027-06-11']);
+    expect(due.status).toBe(0);
+    expect(due.stdout).toContain('ADR link file reviews as of 2027-06-11: 0 overdue\n');
+    const late = runKgBothEnvironments(root, ['check', '--as-of', '2027-06-12']);
+    expect(late.status).toBe(0);
+    expect(late.stdout).toContain('ADR link file reviews as of 2027-06-12: 1 overdue\n' +
+      `WARNING ADR_REALIZES_REVIEW_OVERDUE ADR-001's link file was due for review by 2027-06-11 (${LINK}:1)\n`);
+    // Like describes reviews, computed against --as-of outside the graph: graph.json is the same on both dates.
+    expect(runKgInProcess(root, ['build', '--as-of', '2027-06-11']).status).toBe(0);
+    const before = fs.readFileSync(pathModule.join(root, 'docs/generated/knowledge-graph/graph.json'), 'utf8');
+    expect(runKgInProcess(root, ['build', '--as-of', '2027-06-12']).status).toBe(0);
+    expect(fs.readFileSync(pathModule.join(root, 'docs/generated/knowledge-graph/graph.json'), 'utf8')).toBe(before);
+  });
+});
