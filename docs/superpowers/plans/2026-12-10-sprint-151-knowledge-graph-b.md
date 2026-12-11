@@ -8,22 +8,24 @@
 > **Maintainer roles (2026-12-10):** Claude executes; Codex reviews. Execution stops before PR creation
 > with a clean, tested branch unless the maintainer says otherwise.
 
-**Status:** Draft, revision 2. Scope and decisions D1–D7 approved by the maintainer on 2026-12-10. Codex's planning
-review rounds 1 (R1-1..R1-13, at `d04f0ef0`) , 2 (R2-1..R2-5, at `c0d8b3aa`), 3 (R3-1..R3-2, at `fa91f06c`) and 4 (R4-1..R4-2, at `98c501df`) are
-addressed here; the spec's
-*Planning review* tables map each finding.
-Not approved for execution until Codex confirms the fixes and the maintainer confirms.
+**Status:** Draft, revision 6. Scope and decisions D1–D7 approved by the maintainer on 2026-12-10; D8 (ADR-109 in the
+menu) and D9 (landing pages out of Sprint B) are pending the maintainer, written in as proposed defaults. Codex's
+planning rounds 1–4 (`d04f0ef0`, `c0d8b3aa`, `fa91f06c`, `98c501df`) and the Step 5b self-audit at `c6caa6ee`
+(S5-1..S5-29) are addressed here; the spec's *Planning review* tables map each finding. Not approved for execution
+until Codex confirms the fixes and the maintainer confirms.
 
 **Goal:** Make the Sprint A graph answer impact questions for agents and flag possibly stale public pages, after fixing
 the Sprint A follow-ups those features depend on.
 
 **Architecture:** New `impact` and `adrs` commands sit in the existing CLI (`tests/knowledge-graph/cli.js`) over the
-same in-memory graph. `describes:` sidecars and ADR `**Tags**:` lines are new explicit sources read by the existing
-document scanner; `feedback:check` reads sidecars through a small dependency-free reader.
+same in-memory graph. `describes:` sidecars, `docs/adr/nav-groups.json` and ADR `**Nav group**:`/`**Nav order**:`
+lines are new explicit sources read by the existing document scanner; `feedback:check` reads sidecars through a small
+dependency-free reader.
 
 **Tech Stack:** the canonical stack in `CLAUDE.md` → *System Architecture*. No dependency changes.
 
-**Spec:** `docs/superpowers/specs/2026-12-10-sprint-151-knowledge-graph-b-design.md`. Read it in full first.
+**Spec:** `docs/superpowers/specs/2026-12-10-sprint-151-knowledge-graph-b-design.md`. Read it in full first; the
+*B1 contract* section is normative for Task 8.
 
 **Branch/base:** `feature/sprint-151-knowledge-graph-b`, cut from `origin/master` `ee0840f4` (#350, v11.124.0).
 
@@ -35,17 +37,20 @@ document scanner; `feedback:check` reads sidecars through a small dependency-fre
 
 | File | Responsibility |
 |------|---------------|
-| `tests/knowledge-graph/errors.js` | Closed error-type allow-list and formatter for H1 (code, path, line, type) |
-| `tests/knowledge-graph/impact.js` | Target resolution, grouping and output for `kg impact` (B1) |
+| `tests/knowledge-graph/errors.js` | Closed error-type allow-list and formatter for H1 (`<CODE> <path>:<line> (<type>)`) |
+| `tests/knowledge-graph/impact.js` | B1 contract: target parsing, resolution, walk table (one constant), routes, coverage, output |
 | `tests/knowledge-graph/adrs.js` | ADR number report (B6) |
-| `scripts/lib/describes.js` | Dependency-free sidecar reader shared by the graph and `feedback:check` (B3/B4) |
+| `scripts/lib/describes.js` | Dependency-free sidecar reader and D6 date arithmetic, shared by the graph and `feedback:check` (B3/B4) |
 | `scripts/lib/tracked-files.js` | Plain-JS NUL-delimited tracked-file lister moved from `workspaces.ts` (H5) |
 | `scripts/lib/doc-links.js` | Plain-JS `rewriteDocLinks` moved from `generate-docs.ts` (H5) |
+| `scripts/lib/doc-routes.js` | Plain-JS `buildDocRoutes` with an optional injected lister (H3, H5) |
+| `docs/adr/nav-groups.json` | ADR navigation group keys, labels and order (B5) |
+| `tests/fixtures/sprint-151/adr-nav-baseline.json` | `ee0840f4`'s ADR navigation (labels and slug order), generated once in Task 1 and committed (B5) |
 | `tests/regression/sprint-151-kg-hardening.test.ts` | H1, H3–H6 |
 | `tests/regression/sprint-151-kg-impact.test.ts` | B1, B6 |
-| `tests/regression/sprint-151-kg-describes.test.ts` | Created in Task 6 (reader contract); extended in Task 9 (B3, B4) |
-| `tests/regression/sprint-151-adr-tags.test.ts` | Created in Task 6 (tag vocabulary); extended in Task 10 (B5 navigation equivalence) |
-| `docs/concepts/*.describes.json`, `apps/landing/src/app/{how-it-works,principles,research}/describes.json` | Seeded only from explicit links already in each page (Task 9) |
+| `tests/regression/sprint-151-kg-describes.test.ts` | Created in Task 6 (reader contract); extended in Task 7 (graph) and Task 9 (B4) |
+| `tests/regression/sprint-151-adr-nav.test.ts` | Created in Task 6 (nav-groups contract); extended in Task 10 (navigation equivalence) |
+| `docs/concepts/*.describes.json` | Seeded only from explicit links already in each concept page (Task 7) |
 | `docs/adr/ADR-109-*.md` | Maintainer-allocated; recheck for collision first |
 
 ### Existing files to modify
@@ -53,14 +58,14 @@ document scanner; `feedback:check` reads sidecars through a small dependency-fre
 | File | Change |
 |------|--------|
 | `scripts/kg-build.js` | Loader vs CLI failure codes (H1); tsx registration kept or removed on evidence (H5) |
-| `tests/knowledge-graph/cli.js` | H1 error format, H4 grouped annotations, `impact`/`adrs` commands and argument parsing |
-| `tests/knowledge-graph/io.js`, `documents.js`, `build.js`, `events.js` | H1 structured fields at throw sites (`io.js` `inputError`, `build.js` `OntologyInputError`, others found by search); H5 imports; H3 inventory routes; H6 parens; sidecar patterns and the three exact `page.tsx` paths in `listSources`; PublicPage nodes for the three hand-written routes; tags as sources |
+| `tests/knowledge-graph/cli.js` | H1 error format, H4 grouped annotations, `impact`/`adrs` commands, argument parsing, `--stdin`, `--as-of` |
+| `tests/knowledge-graph/io.js`, `documents.js`, `build.js`, `events.js` | H1 structured fields at throw sites; H5 imports (incl. `build.js:11`); H3 full `trackedAt` list to `buildDocRoutes`; H6 parens; `listSources` gains `docs/concepts/*.describes.json` and `docs/adr/nav-groups.json`; sidecar `describes` edges; navigation lines validated |
+| `scripts/gotcha-registry.js`, `scripts/generate-service-context.js`, `scripts/lib/adr-files.js` | H1 structured fields at throw sites the graph reaches (inventory decides) |
 | `tests/regression/helpers/workspaces.ts` | Re-export `scripts/lib/tracked-files.js`; existing callers unchanged |
-| `scripts/generate-docs.ts` | Re-export `rewriteDocLinks`; injectable lister for `buildDocRoutes` (H3); `ADR_GROUPS` derived from tags (B5) |
-| `tests/regression/sprint-150-kg-cli.test.ts` | In-process exit-class tests; named subprocess set with explicit timeouts (H2); launcher vocabulary test updated if H5 changes the launcher |
+| `scripts/generate-docs.ts` | Re-export `rewriteDocLinks` and `buildDocRoutes`; `ADR_GROUPS` derived from navigation lines and `nav-groups.json`; navigation lines hidden from published ADR pages (B5) |
+| `tests/regression/sprint-150-kg-cli.test.ts` | In-process exit-class tests with injected env; named subprocess set with explicit timeouts (H2); launcher vocabulary test updated if H5 changes the launcher |
 | `tests/regression/sprint-133-pr-q-event-routes.test.ts` | Parenthesized-callee fixture (H6); all negative fixtures stay red |
-| `docs/ontology.yaml` | ADR tag vocabulary with group labels and order (B5); sidecar contract notes |
-| `docs/adr/ADR-*.md` (only those in `ADR_GROUPS`) | Add a `**Tags**:` line (current group) and a `**Nav order**:` line (current position ×10) each |
+| `docs/adr/ADR-*.md` (all 106 at `ee0840f4`, plus ADR-109) | Add `**Nav group**:` and `**Nav order**:` lines; ADR-024's existing `**Tags**:` line untouched |
 | `docs/adr/README.md`, `docs/adr/ADR-108-*.md` | ADR-109 index entry; pointer in ADR-108 *Later boundaries* |
 | `scripts/feedback-loop.js` | Advisory stale-page section (B4), taking its change set as an argument; overdue-review section with `--as-of` that runs even when nothing is staged |
 | `claude.md`, `AGENTS.md`, `.claude/agents/process-reviewer.md` | `kg impact` in bootstrap step 5 and review step 3 (B2, D5) |
@@ -71,41 +76,46 @@ document scanner; `feedback:check` reads sidecars through a small dependency-fre
 | `package.json`, `package-lock.json` | Version 11.125.0 at PR time only: `package.json` `version` and the lockfile's two root version lines (the one lockfile exception, critical note 10) |
 | `.claude/handoff/CURRENT_HANDOFF.md` | Progress, evidence, next reader |
 
-`scripts/service-context-hook.js` is **not** modified (D5).
+Not modified: `scripts/service-context-hook.js` (D5), `docs/ontology.yaml` (B5 uses `nav-groups.json`), the
+hand-written landing pages and `apps/landing/src/lib/landingContent.ts` (D9, pending).
 
 ---
 
 ## ⚠️ Critical Implementation Notes (read before Task 2)
 
 1. Claude executes; Codex reviews. Execution stops before PR creation with a clean, tested branch unless the maintainer says otherwise. No merge or deploy without the maintainer's explicit authorization.
-2. Part 1 (H1–H6) lands before B1. B1 must not depend on behavior that H1–H5 change.
-3. Evidence before inference (ADR-108): impact, describes and stale warnings use only explicit, evidenced edges. An empty result always prints coverage.
+2. Part 1 (H1–H6) lands before B1, and B1 builds on it (H1's error format, H3's routes, H5's plain-JS modules).
+3. Evidence before inference (ADR-108): impact, describes and stale warnings use only explicit, evidenced edges. Every result prints per-target coverage and the global gaps.
 4. Error output (D7) never includes `error.message`, parser messages or source excerpts. Types come from an allow-list.
 5. The per-edit hook `scripts/service-context-hook.js` is not changed (D5).
 6. `describes:` targets are limited to the ontology's existing endpoints (PublicPage → Concept, ADR). Widening them is an ontology change that needs its own decision.
-7. `review_by` is at most 6 months after `checked` (D6). Overdue is a warning, never a failure.
+7. `review_by` is at most 6 calendar months after `checked` (D6), clamped to month end; overdue means the as-of date is after `review_by`. Overdue is a warning, never a failure.
 8. `feedback:check` stays advisory and must not build the full graph.
-9. B5 must reproduce today's ADR navigation byte for byte, using `**Tags**:` plus `**Nav order**:`. Do not tag ADRs outside `ADR_GROUPS`, ADR-109 included.
+9. B5 reproduces `ee0840f4`'s ADR navigation exactly, plus ADR-109 only (D8, pending), and hides the navigation lines from public ADR pages. Leave ADR-024's `**Tags**:` line alone.
 10. No dependency, demo-data, live database, RLS or role changes. `package.json` changes only scripts and version; `package-lock.json` changes only its two root version lines, at PR time.
 11. ADR-109 is maintainer-allocated; recheck for a collision before creating it.
 12. Root graph tests start in `tests/regression/` per `tests/claude.md`; service or app tests start in that workspace's `tests/tdd/`.
 13. `graph.json` never depends on the current date. Overdue reviews are computed by `kg check` and `feedback:check` against an explicit, printed `--as-of`.
-14. Impact results are relationships, not co-occurrence: every entry carries its hop path with stored edges, a `direction` per hop and edge evidence. Only the *Impact walk rules* walks are taken; a co-publisher is never an impact. The graph has no `governs` producer; never present an ADR as governing a service.
+14. Follow the spec's *B1 contract* exactly: its resolution rules decide starts, only its walk table is walked, every route carries stored edges with a `direction` per hop and edge evidence. A co-publisher is never an impact. Never present an ADR as governing a service.
 15. Verification commands never pipe a tested command into `head`/`tail` without capturing its exit status (`claude.md:222`). Save the full log, then print the excerpt.
+16. Gotcha scopes are matched with `scopeMatches` from `scripts/gotcha-registry.js`, never a glob library.
 
 ---
 
 ## Task 1: Baseline and preconditions
 
-**Files:** none modified; evidence goes in the handoff.
+**Files:** `tests/fixtures/sprint-151/adr-nav-baseline.json` (new, committed); evidence goes in the handoff.
 
 - [ ] Re-read the Sprint 150 deploy (planning saw master CI/CD run 48679812325 on `ee0840f4` succeed, *Deploy to
   Demo* included, 2026-12-11 00:33 UTC, and karmyq.org/docs show `ee0840f4` with ADR-108). Write the Sprint 150
   closeout into the archived handoff and rename it from `MERGED` to `SHIPPED`.
 - [ ] `git fetch origin`; confirm `origin/master` is still `ee0840f4` or merge it in (no rebase). `gh pr list`.
 - [ ] Recheck that ADR-109 is free on master and in open PRs.
-- [ ] `npm ci` (in a cloud session, installing project packages needs the maintainer's yes first), then record `npm run kg -- check` counts,
-  per-family coverage, and `npm run kg -- build` graph SHA-256. This is the byte baseline for B-A3.
+- [ ] `npm ci` (in a cloud session, installing project packages needs the maintainer's yes first), then record
+  `npm run kg -- check` counts, per-family coverage, and `npm run kg -- build` graph SHA-256. This is the byte
+  baseline for B-A3.
+- [ ] Generate the ADR navigation baseline fixture from `ADR_GROUPS` at the base commit (labels and slug order per
+  group) and commit it before any B5 change. Record the base SHA in the fixture.
 - [ ] Record `npm test` duration and any CLI-suite timeouts as the H2 baseline.
 
 ```bash
@@ -117,14 +127,15 @@ sha256sum docs/generated/knowledge-graph/graph.json
 
 ## Task 2: H1 honest operational errors (TDD)
 
-**Files:** Create `tests/knowledge-graph/errors.js`, `tests/regression/sprint-151-kg-hardening.test.ts`. Modify `scripts/kg-build.js`, `tests/knowledge-graph/cli.js`, `tests/knowledge-graph/io.js`, `tests/knowledge-graph/build.js`, and any other graph throw site the inventory finds.
+**Files:** Create `tests/knowledge-graph/errors.js`, `tests/regression/sprint-151-kg-hardening.test.ts`. Modify `scripts/kg-build.js`, `tests/knowledge-graph/cli.js`, `io.js`, `build.js`, and the required modules the inventory finds.
 
-- [ ] Inventory every throw site in `tests/knowledge-graph/` and `scripts/kg-build.js` with a live search
-  (`git grep -n "throw\|new Error\|Error(" -- tests/knowledge-graph scripts/kg-build.js`); record the list.
+- [ ] Inventory every throw site in the graph modules **and every module they require**:
+  `git grep -n "throw\|new Error\|Error(" -- tests/knowledge-graph scripts/kg-build.js scripts/gotcha-registry.js scripts/generate-service-context.js scripts/lib`,
+  plus the `buildDocRoutes` path; record the list.
 - [ ] Write failing tests first: each failure class (YAML duplicate key, unsupported tag, JSON syntax, TS parse error,
-  unsafe path, missing tracked file, loader failure) prints `code path:line (type)`; each input plants a
-  secret-looking marker that must not appear in stdout or stderr; a foreign error with no location prints
-  `KG_OPERATIONAL_ERROR -:- (type: unclassified)`.
+  unsafe path, missing tracked file, loader failure) prints `<CODE> <path>:<line> (<family>.<code>)`; each input plants
+  a secret-looking marker that must not appear in stdout or stderr; a foreign error with no location prints
+  `KG_OPERATIONAL_ERROR -:- (unclassified)`.
 - [ ] Producers: `inputError` (`io.js:9-13`), `OntologyInputError` (`build.js:76-83`) and each inventoried site attach
   `code`, `path`, `line`, `type` as fields. The message text may stay for developers but is never printed.
 - [ ] Formatter: reads only those fields, with the allow-list keyed on error class and library error code.
@@ -138,8 +149,10 @@ npm exec --workspace=tests -- jest --runTestsByPath regression/sprint-151-kg-har
 
 **Files:** Modify `tests/regression/sprint-150-kg-cli.test.ts`.
 
-- [ ] Move exit-class and output fixtures to in-process `main()` with injected streams.
-- [ ] Keep a named list of real-subprocess wiring tests; give each an explicit Jest timeout above its child timeout.
+- [ ] Move exit-class and output fixtures to in-process `main()` with injected streams **and injected environment**;
+  run each with `GITHUB_ACTIONS` set to `true` and unset (`cli.js:57` reads it).
+- [ ] Keep a named list of real-subprocess wiring tests; give each an explicit Jest timeout above its child timeout,
+  and assert that ordering in a test.
 - [ ] Run the root suite under Turbo twice and record timings.
 
 ```bash
@@ -148,18 +161,19 @@ npm test > /tmp/npm-test-run1.log 2>&1; echo "npm test exit=$?"; tail -20 /tmp/n
 
 ## Task 4: H3 tracked doc routes and H5 plain-JS helpers
 
-**Files:** Create `scripts/lib/tracked-files.js`, `scripts/lib/doc-links.js`. Modify `tests/regression/helpers/workspaces.ts`, `scripts/generate-docs.ts`, `tests/knowledge-graph/io.js`, `documents.js`.
+**Files:** Create `scripts/lib/tracked-files.js`, `scripts/lib/doc-links.js`, `scripts/lib/doc-routes.js`. Modify `tests/regression/helpers/workspaces.ts`, `scripts/generate-docs.ts`, `tests/knowledge-graph/io.js`, `documents.js`, `build.js`.
 
 - [ ] Failing test first, proven red before the change: a **tracked** concept page links an **untracked** ADR file
-  present on disk. Today the disk-built routes treat that ADR as published, so the link is rewritten to its route
-  and the page passes. After H3 the inventory-built routes leave the link unrewritten and the graph reports it.
-  A second case keeps the generator's default disk behavior unchanged. (An untracked file alone already creates no
-  page fact, `io.js:21-31` and `documents.js:579-596`, so that is not a red case.)
-- [ ] Move `trackedAt` and `rewriteDocLinks` to plain JS; TS files re-export them. Inventory every caller with a live
-  search and run each caller's suite before committing (as Sprint 150's N2 did for the tracked helper).
-- [ ] Decide on evidence whether the launcher still needs tsx; record the finding. Update the launcher vocabulary test
-  only if the launcher changes.
-- [ ] Compare graph SHA-256 with Task 1; explain any difference.
+  present on disk. Before H3 the disk-built routes rewrite the link and the page passes; after H3 the graph reports
+  `PUBLIC_OUTPUT_STALE` for that page. A second case keeps the generator's default disk behavior unchanged.
+- [ ] The graph passes `buildDocRoutes` the full `trackedAt(rootDir)` list, not `listSources` output (which omits
+  `services/*/CONTEXT.md`, needed at `generate-docs.ts:240-246`).
+- [ ] Move `trackedAt`, `rewriteDocLinks` and `buildDocRoutes` to plain JS; TS files re-export them. Inventory every
+  caller with a live search and run each caller's suite before committing.
+- [ ] Failing test: `tests/knowledge-graph/*.js` load with plain `node` and no tsx registration. Then decide on
+  evidence whether the launcher still needs tsx; record the finding. Update the launcher vocabulary test only if the
+  launcher changes.
+- [ ] Record graph SHA-256 after H3 and after H5; explain any difference from Task 1.
 
 ## Task 5: H4 grouped annotations and H6 parenthesized callee
 
@@ -171,104 +185,119 @@ npm test > /tmp/npm-test-run1.log 2>&1; echo "npm test exit=$?"; tail -20 /tmp/n
   and cite the source.
 - [ ] Failing test: `(shared.publishEvent)(...)` on a recognized receiver is recognized; parenthesized unrecognized
   forms still fail S133.
+- [ ] Record graph SHA-256 after H6; explain any difference (a newly recognized publication is expected to add edges).
 
-## Task 6: Ontology tag vocabulary and sidecar contract (TDD)
+## Task 6: Sidecar reader and navigation contract (TDD)
 
-**Files:** Modify `docs/ontology.yaml`, `tests/knowledge-graph/build.js`. Create `scripts/lib/describes.js`, `tests/regression/sprint-151-adr-tags.test.ts`, `tests/regression/sprint-151-kg-describes.test.ts`.
+**Files:** Create `scripts/lib/describes.js`, `docs/adr/nav-groups.json`, `tests/regression/sprint-151-kg-describes.test.ts`, `tests/regression/sprint-151-adr-nav.test.ts`.
 
-- [ ] Failing tests in `sprint-151-adr-tags.test.ts`: tag vocabulary validates (labels, group order, unique tags);
-  unknown tag rejected; `**Nav order**:` must be a positive integer, unique within its group.
+- [ ] Failing tests in `sprint-151-adr-nav.test.ts`: `nav-groups.json` validates (unique keys, labels, group order);
+  an ADR's `**Nav group**:` must name a key; `**Nav order**:` must be a positive integer, unique within its group;
+  an ADR missing either line is a named error.
 - [ ] Failing tests in `sprint-151-kg-describes.test.ts`: the reader rejects malformed JSON, unknown keys, non-ISO
-  dates, `review_by` more than 6 months after `checked`, and targets outside PublicPage → Concept/ADR. Overdue is
-  computed from an explicit `asOf` argument (one day before `review_by`: not overdue; one day after: overdue).
-- [ ] Decide whether `formatVersion` changes; the decision is a test in `sprint-151-adr-tags.test.ts`.
+  dates, and targets outside PublicPage → Concept/ADR. D6 arithmetic: `review_by` up to 6 calendar months after
+  `checked` passes, one day more fails; `2026-08-31` + 6 months is `2027-02-28`; dates parsed in UTC the way the
+  gotcha registry does. Overdue from an explicit `asOf`: the day before and the day of `review_by` are not overdue,
+  the day after is.
 
-## Task 7: B1 `kg impact` (TDD)
+## Task 7: B3 sidecars in the graph (TDD)
+
+**Files:** Modify `tests/knowledge-graph/io.js`, `documents.js`, `build.js`, `cli.js`, `tests/regression/sprint-151-kg-describes.test.ts`. Create concept sidecars.
+
+- [ ] Failing tests: `listSources` gains exactly `docs/concepts/*.describes.json` and `docs/adr/nav-groups.json`;
+  an untracked sidecar is ignored; reads go through `sourcePath` containment; sidecar `describes` edges are evidenced
+  in the sidecar file; an unknown target is a named warning; a sidecar for a page with no node is a warning; a
+  malformed tracked sidecar is exit 1 in `kg` (this fails CI's blocking `node scripts/kg-build.js check`, as
+  intended); `checked` and `review_by` are stored as PublicPage attributes.
+- [ ] Failing tests for time: `graph.json` bytes are identical for two `--as-of` dates; `kg check --as-of` reports
+  overdue only after `review_by` and prints the date used.
+- [ ] Confirm the landing build and the doc-link gates ignore the new JSON (run them; record the result).
+- [ ] Seed sidecars only where a concept page already links an ADR or concept explicitly; cite each link as evidence.
+  Leave other pages undeclared and let coverage report the count.
+
+## Task 8: B1 `kg impact` (TDD)
 
 **Files:** Create `tests/knowledge-graph/impact.js`, `tests/regression/sprint-151-kg-impact.test.ts`. Modify `tests/knowledge-graph/cli.js`.
 
-- [ ] Failing tests on a fixture repo: node-ID target, path target (evidence file, owning service directory, gotcha
-  glob), unknown path (exit 0, empty, coverage printed), malformed node ID (exit 2), operational failure (exit 1),
-  deterministic text and `--json` bytes, event consumers reached through Service → Event → Service with both hops
-  and each hop's edge evidence in `path`, an existing but unrelated node never listed, coverage stating
-  `governs: no producer`, an ADR source path that reports its declaring page through the incoming `describes` edge
-  with that edge's evidence, and a sidecar-only path that resolves to its page and the page's targets (endpoints of
-  edges evidenced in the file).
-- [ ] Failing tests for the walk rules (spec *Impact resolution rules* and *Impact walk rules*): with two publishers
-  and one subscriber of an event, impact of publisher A lists the subscriber and **not** publisher B, both for the
-  target `service:A` and for the target **file path** of A's publication site; `kg impact event:<name>` lists both
-  publishers; an event definition file resolves no Event start and coverage says so; a resolved Bug lists its fixing
-  PR in the fixing-PRs group, starting at the Bug, with the `fixed-by` edge's evidence; a table-driven test runs every edge type in
-  both directions and asserts only the listed walks produce results; no second hop from a reached node except
-  publisher → event → subscriber.
-- [ ] Failing tests for path shape: each hop is `{ edge, direction }` with the stored edge unchanged; replaying `path`
-  from `start` ends at `node`; a reverse `describes` hop renders as `adr:N ← describes ← page:/route` in text.
-- [ ] Implement. No writes. Keep the walk table in one constant in `impact.js`. ADRs appear only through `related-to`,
-  `supersedes` and `describes` edges.
-- [ ] Live smoke also runs `kg impact service:request-service` and records the counts per group, as a check against
-  the over-reach Codex measured in round 3 (259 nodes, nine services, with unrestricted traversal).
-- [ ] Live smoke on three paths (a service source file, an ADR, a migration); paste outputs into the ledger.
+Implement the spec's *B1 contract* (Targets, Resolution, Walks, Output, Coverage). Tests first, in this order:
 
-## Task 8: B6 ADR number report
+- [ ] **Targets:** every row of the exit table, including `adr:` alone (exit 2), absolute path and `..` (exit 2),
+  `adr:999` (exit 0, `no such node`), a deleted path (exit 0, owner and scope only, `not tracked`), a directory with
+  a trailing `/` expanding to tracked files, several arguments, and `--stdin` with the same results as arguments.
+- [ ] **Edge-table test on a synthetic in-memory graph** holding at least one edge of every `EDGE_TYPES` entry
+  (`build.js:28-43`), including `governs`, `realized-by` and `demonstrates`, which no producer emits: each listed
+  (start type, edge, direction) yields at least one entry; every other combination yields none.
+- [ ] **Resolution, fixture repo:** two publishers and one subscriber of an event: impact of publisher A, by `service:A`
+  and by A's publication file, lists the subscriber and not publisher B; `event:<name>` lists both publishers; an
+  event definition file resolves no Event and coverage says so; a file evidencing `supersedes` starts at the
+  superseded ADR; a generated page's source markdown starts at the ADR or concept and lists the page as a direct
+  resolution without walking its sidecar; a sidecar-only change starts at the page and walks to its targets;
+  `docs/BUGS.md` and `bug:<id>` fill the fixing-PRs group with the `fixed-by` edge's evidence; owner matching is
+  whole-segment (`services/a-x/` is not `services/a/`); a gotcha scope matches through `scopeMatches`; a gotcha's
+  `.md` resolves to its paired gotcha; an existing unrelated node is never listed.
+- [ ] **Output:** each walk route's `path` hops are `{ edge, direction }` with the stored edge unchanged; replaying
+  `path` from `start` ends at `node`; routes deduplicated and sorted; text prints per-group counts first; a reverse
+  `describes` hop renders as `adr:N ← describes ← page:/route`; `--json` bytes identical across two runs.
+- [ ] **Coverage:** per-target lines (`not a graph source`, `graph source, no evidence here`, `not tracked`,
+  `no such node`, event-definition note) and the global gaps always printed.
+- [ ] Implement. No writes. One graph build per invocation. The walk table and the edge-evidence start table are each
+  one constant in `impact.js`.
+- [ ] Live smoke with expected results, outputs pasted into the ledger:
+  `services/request-service/src/routes/dibs.ts` (notification-service reached through `dibs_expired`; cleanup-service
+  never reached through `publishes`), `docs/adr/ADR-008-three-column-dashboard.md` (ADR-005 through `supersedes`),
+  `infrastructure/postgres/migrations/20261003-inventory-schema.sql` (`schema:inventory`, then request-service),
+  `infrastructure/postgres/migrations/20261106-matches-offer-id-index.sql` (empty, `graph source, no evidence here`),
+  and `service:request-service` with counts per group recorded (Codex measured 259 nodes and nine services with
+  unrestricted traversal in round 3).
 
-**Files:** Create `tests/knowledge-graph/adrs.js`. Modify `cli.js`, `sprint-151-kg-impact.test.ts`.
+## Task 9: B6 ADR number report and B4 stale warning
 
-- [ ] Failing fixture with gaps and a duplicate number; output lists numbers, highest, gaps and the open-branch caveat.
+**Files:** Create `tests/knowledge-graph/adrs.js`. Modify `cli.js`, `scripts/feedback-loop.js`, `sprint-151-kg-impact.test.ts`, `sprint-151-kg-describes.test.ts`.
 
-## Task 9: B3 sidecars in the graph and B4 stale warning
-
-**Files:** Modify `tests/knowledge-graph/io.js`, `tests/knowledge-graph/documents.js`, `tests/knowledge-graph/cli.js`, `scripts/feedback-loop.js`, `tests/regression/sprint-151-kg-describes.test.ts`. Create sidecar files.
-
-- [ ] Failing tests: `listSources` includes tracked sidecars and the three exact `page.tsx` paths only (an untracked
-  sidecar is ignored; an absent or untracked `page.tsx` produces no node); reads go through
-  `sourcePath` containment; each of `/how-it-works`, `/principles`, `/research` gets a PublicPage node evidenced by
-  its tracked `page.tsx`; sidecar `describes` edges carry evidence; an unknown target is a named warning; a sidecar
-  for a page with no node is a warning; malformed tracked sidecars (bad JSON, unknown key, bad date) are exit 1 in
-  `kg` and a warning only in `feedback:check`.
-- [ ] Failing tests for time: `graph.json` bytes are identical for two `--as-of` dates; `kg check --as-of` reports
-  overdue only after `review_by` and prints the date used.
-- [ ] `feedback:check`'s stale-page function takes the changed-file list as an argument; tests supply a non-empty
-  set. The CLI path still uses the staged diff and does not build the graph.
+- [ ] B6 failing fixture with gaps and a duplicate number; output lists numbers, highest, gaps and the open-branch caveat.
+- [ ] B4: `feedback:check`'s stale-page function takes the changed-file list as an argument; tests supply a non-empty
+  set. The CLI path still uses the staged diff and does not build the graph. A malformed sidecar is a warning only.
 - [ ] Failing CLI test with **nothing staged**: `feedback:check --as-of <date>` still prints the date used and the
   overdue page (today `main()` returns early at `feedback-loop.js:421-426`); stale-page warnings stay staged-only.
-- [ ] Confirm the landing build and the doc-link gates ignore the new JSON sidecars (run them; record the result).
-- [ ] Seed sidecars only where a page already links an ADR or concept explicitly; cite the link as evidence in the PR.
-  Leave other pages undeclared and let coverage report the count.
 
-## Task 10: B5 ADR tags drive navigation
+## Task 10: B5 ADR navigation from metadata
 
-**Files:** Modify `scripts/generate-docs.ts`, ADRs in `ADR_GROUPS`, `docs/ontology.yaml`. Create `tests/regression/sprint-151-adr-tags.test.ts`.
+**Files:** Modify `scripts/generate-docs.ts`, all ADRs, `tests/regression/sprint-151-adr-nav.test.ts`.
 
-- [ ] Before any change, save generated `nav.json` as the baseline.
-- [ ] Failing test: navigation derived from tags and nav order equals the baseline byte for byte. Include Foundation's
-  first three (ADR-107, ADR-004, ADR-010) as an explicit assertion, since numeric order would differ.
-- [ ] Add `**Tags**:` and `**Nav order**:` lines mechanically from `ADR_GROUPS` positions (×10); replace the list with
-  derivation; regenerate; `nav.json` byte-equal to the baseline.
+- [ ] Failing test: derived navigation (group order from `nav-groups.json`, then `**Nav order**:`) equals the committed
+  Task 1 baseline plus exactly ADR-109 after ADR-108 in Infrastructure (D8, pending; if the maintainer says no,
+  equals the baseline exactly and ADR-109 gets no navigation lines). Red case: ordering Foundation numerically
+  (ADR-004, ADR-010, …) fails, since the baseline starts ADR-107, ADR-004, ADR-010.
+- [ ] Failing test: generated ADR page JSON contains no `Nav group` or `Nav order` text; ADR-024's page still shows
+  its `**Tags**:` line.
+- [ ] Add the two lines mechanically from `ADR_GROUPS` positions (×10); replace the list with derivation; hide the
+  lines in the ADR meta section; regenerate.
 
 ## Task 11: B2 agent wiring (D5)
 
 **Files:** Modify `claude.md`, `AGENTS.md`, `.claude/agents/process-reviewer.md`.
 
-- [ ] Bootstrap step 5 and AGENTS.md: run `npm run kg -- impact <path>` for the area you will touch.
-- [ ] process-reviewer step 3: run `kg impact` over `git diff --name-only origin/master...HEAD`; check CONTEXT files,
-  linked ADRs and described public pages (the branch-wide stale-page check). State that governing ADRs remain the
-  reviewer's judgment, because the graph has no `governs` producer.
+- [ ] Bootstrap step 5 and AGENTS.md: run `npm run kg -- impact <path>...` once for the paths you will touch.
+- [ ] process-reviewer step 3: one run of
+  `git diff --name-only origin/master...HEAD | npm run kg -- impact --stdin`; check CONTEXT files, linked ADRs and
+  reported public pages (the branch-wide stale-page check). State that governing ADRs remain the reviewer's judgment,
+  because the graph has no `governs` producer.
 - [ ] Confirm `scripts/service-context-hook.js` is unchanged (`git diff --quiet origin/master -- scripts/service-context-hook.js`).
 
 ## Task 12: User guides, concept page and ADR-109
 
 **Files:** `docs/guides/testing-guide.md`, `docs/concepts/how-karmyq-learns.md` (+ sidecar), `docs/adr/ADR-109-*.md`, `docs/adr/README.md`, `docs/adr/ADR-108-*.md`, `apps/landing/src/data/docs/`.
 
-- [ ] ADR-109 from the template, plain words first; index entry; ADR-108 pointer only. No `**Tags**:` or
-  `**Nav order**:` line (R2-4); re-run the Task 10 navigation test after adding it to prove `nav.json` is unchanged.
+- [ ] ADR-109 from the template, plain words first; index entry; ADR-108 pointer only; navigation lines per D8; re-run
+  the Task 10 navigation test.
 - [ ] Regenerate landing docs from source; never hand-edit generated JSON; stage new ignored pages as `apps/claude.md` requires.
 
 ## Task 13: CONTEXT, claude.md files, IDEAS
 
 **Files:** `scripts/claude.md`, `tests/claude.md`, `docs/IDEAS.md`.
 
-- [ ] Module ownership (`errors.js`, `impact.js`, `adrs.js`, `scripts/lib/*`), test placement, sidecar convention.
-- [ ] IDEAS: dated note on the sequence entry; Sprint A follow-ups closed by this sprint.
+- [ ] Module ownership (`errors.js`, `impact.js`, `adrs.js`, `scripts/lib/*`), test placement, sidecar convention, `nav-groups.json`.
+- [ ] IDEAS: dated note on the sequence entry; Sprint A follow-ups closed by this sprint; landing-page sidecars deferred (D9).
 - [ ] Note in `scripts/claude.md` that `feedback:check` sees only the staged diff; branch-wide stale pages come from
   process-reviewer's `kg impact` run.
 
@@ -277,8 +306,8 @@ npm test > /tmp/npm-test-run1.log 2>&1; echo "npm test exit=$?"; tail -20 /tmp/n
 - [ ] **Testing:** `npm test` green on a clean tree; record SHA, command, exit, cache state.
 - [ ] **Simplify:** `/simplify` on the branch diff. Verification: findings applied or justified in the ledger.
 - [ ] **Code review:** `/code-review` on the branch diff. Verification: correctness findings resolved.
-- [ ] **Security review:** `/security-review` on the branch diff, with attention to H1 disclosure, sidecar path
-  handling and annotation escaping. Verification: real findings fixed, dismissals justified.
+- [ ] **Security review:** `/security-review` on the branch diff, with attention to H1 disclosure, target and sidecar
+  path handling, `--stdin` input and annotation escaping. Verification: real findings fixed, dismissals justified.
 - [ ] Step 5b self-audit of this plan's citations against the final code.
 
 ## Task 15: Final verification
