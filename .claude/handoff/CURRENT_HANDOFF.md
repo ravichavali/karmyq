@@ -4,8 +4,8 @@
 **Outcome so far**: scope decisions D1–D4 approved by the maintainer; spec, plan and this handoff at revision 11, with
 all Codex findings from rounds 1 to 8 accepted and fixed; PR A built (A1–A10) and open as #352.
 **Current state**: PR A is open as #352 (https://github.com/ravichavali/karmyq/pull/352). Codex PR review round 1
-(against `e8a81201`) found 3 P1s; all are fixed on this branch (see *PR A review* below) and round 2 is next, under the PR
-review loop now written down as `.claude/skills/sprint-planning/SKILL.md` Step 5d: PASS unless a P1 (a record that
+(against `e8a81201`) found 3 P1s and round 2 (against `1985d3b7`) found 2; all are fixed on this branch (see *PR A
+review* below) and round 3 is next, the last round before any open P1 goes to the maintainer, under the PR review loop now written down as `.claude/skills/sprint-planning/SKILL.md` Step 5d: PASS unless a P1 (a record that
 states something false about the code, a broken test or gate, a skipped process step, or a change outside scope);
 P2/P3 items are notes, not a FAIL. Merge and deploy wait for
 the maintainer. PR B starts from master after PR A merges. Final verification evidence for the PR head is in the PR
@@ -58,7 +58,7 @@ concepts it covers so the graph warns when they drift apart.
    (`docs/superpowers/plans/2026-12-11-sprint-152-knowledge-graph-c.md`) with `superpowers:subagent-driven-development`
    or `superpowers:executing-plans`; checkpoint this handoff after every group of at most 3 tasks.
 
-**Next action**: Codex reviews PR #352 at the new head (round 2). Claude waits for the maintainer to paste the result;
+**Next action**: Codex reviews PR #352 at the new head (round 3, the last round; a P1 in it goes to the maintainer). Claude waits for the maintainer to paste the result;
 no merge or deploy without the maintainer's word.
 
 ## Blockers and decisions
@@ -166,7 +166,8 @@ Copied verbatim from the spec (sprint-planning skill; Codex R6-5).
 | PR A Tasks A1–A10 | Done: PR #352 open | PR description *Validation ledger*; *Execution ledger* below |
 | Codex PR review round 1 (against `e8a81201`) | Done: FAIL, 3 P1s, all accepted and fixed | *PR A review* below |
 | PR review practice made durable | Done: `sprint-planning` Step 5d, `AGENTS.md` standing rule, `claude.md` Session Workflow line | Maintainer, 2026-12-11 21:05 UTC ("yes." to making the round 2 prompt's rule part of the process) |
-| Codex PR review round 2 | Next | — |
+| Codex PR review round 2 (against `1985d3b7`) | Done: FAIL, 2 P1s, both accepted and fixed in `960dc3db` | *PR A review* below |
+| Codex PR review round 3 (last round) | Next | — |
 | PR B Tasks B1–B15 | Not started; after PR A merges | — |
 
 ### Self-audit (Step 5b), revision 1
@@ -392,4 +393,17 @@ Same-class sweep (Step 5c), done before pushing:
   ADR-019's phase sentence was shortened after the landing format gate measured 319 words (cap 300).
 - Other bug entries' scope re-checked against the code at `a39ae1f`: BUG-116, BUG-118 and BUG-119 hold as written.
 - Rest of the handoff re-read for planning-era state; no other stale instruction found.
+
+### Round 2 (Codex, against `1985d3b7`, pasted by the maintainer 2026-12-11 21:16 UTC): FAIL, 2 P1s, both accepted
+
+| # | Finding | Verified | Fix (`960dc3db`) |
+|---|---|---|---|
+| R2-1 | `docs/ARCHITECTURE.md` still promised automatic, unbypassable filtering, showed a `community_id` column on `requests.help_requests`, an `X-Community-Context` header and a middleware recipe unlike the code; `claude.md` said every query filters by community | Yes: `init.sql:2528-2557` has no such column; `tenant.ts:21,47` reads `X-Community-ID`; `dbContext.ts:32-37` sets context outside a transaction; `auth.ts:38-46` reads memberships across communities | Multi-tenancy section rewritten to the code (real `karma_records` policy shown as not enforced, junction-table scoping, the real chain and what it does not do, deliberate cross-community reads); middleware example replaced (no `requireRole`; live role read in the handler); "Why RLS" marked as ADR-003's design; security, performance and convention lines and the diagram box corrected; `claude.md` qualified; landing page regenerated (content only) |
+| R2-2 | `tests/README.md` still presented the isolation and RLS suites as verifying enforcement | Yes: `tenant-isolation.test.ts:174-175,445-446` accept HTTP 200; `rls-policies.test.ts` reads `relrowsecurity` without asserting it and accepts zero or more rows | Both sections now list what the suites check and what they do not; best practices say to assert the denial and not to use RLS as proof; stronger tests tracked in IDEAS.md with the ADR-003 security sprint |
+
+Same-class sweep, done before pushing: current docs searched for `X-Community-Context`, `requireRole(`, "cannot be
+bypassed", "automatically filter" and similar. Remaining hits are ADR-003 (already carries a Sprint 152 note on its
+middleware chain), ADR-010 (middleware names listed in the audit and in IDEAS.md's substantive-amendments item, outside
+PR A's scope) and service `CONTEXT.md` files (generated or out of scope). The RLS gotcha's old quote stays tracked in
+IDEAS.md.
 
