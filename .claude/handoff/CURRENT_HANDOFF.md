@@ -1,7 +1,7 @@
-# Sprint 151 — Knowledge graph Sprint B: planning drafted, Codex planning review next
+# Sprint 151 — Knowledge graph Sprint B: Codex planning round 1 fixed, round-2 confirmation next
 
 **Date**: 2026-12-10
-**Outcome**: in progress (planning). Spec and plan are drafts awaiting Codex's planning review.
+**Outcome**: in progress (planning). Codex's round-1 planning review of `d04f0ef0` found 13 issues; all are accepted and fixed in the spec and plan (revision 2). Next is Codex's read-only round-2 confirmation.
 
 > The handoff carries **state between sessions**. It is branch-local, so it can reserve nothing; see
 > `.claude/handoff/README.md` → *Parallel development rules* for how contended resources are allocated.
@@ -36,16 +36,16 @@ Sprint A follow-ups those features depend on.
 1. Read this handoff and [claude.md](../../claude.md). Confirm live state: `git fetch origin`, `gh pr list`,
    `git log --oneline origin/master -3`, `git status -sb`.
 2. Reuse `feature/sprint-151-knowledge-graph-b`. If `origin/master` moved, merge it in (no rebase, no force-push).
-3. **Next action: Codex's read-only planning review** of the spec and plan. Check citations, the D1–D7 decisions, the
-   P1–P3 proposals, task ordering and fail-closed tests (sprint-planning Step 5b classes). Report findings with
-   spec/plan location, evidence and the expected change. The maintainer routes fixes to Claude.
+3. **Next action: Codex's read-only round-2 planning review.** Confirm each R1 fix against the spec's *Planning review*
+   table (R1-1..R1-13), then re-check the revised P1–P3, task order and fail-closed tests. Report new findings as
+   R2-n with spec/plan location, evidence and the expected change. The maintainer routes fixes to Claude.
 4. After the review is resolved and the maintainer confirms, Claude executes with
    `superpowers:subagent-driven-development` (or `superpowers:executing-plans`). There is no `/execute-plan` command.
 5. Checkpoint: after every group of at most 3 tasks, and before any long-running suite or subagent review, commit and
    update this handoff's task table (task, state, SHA, evidence) and say what you are waiting on. A mid-sprint pickup
    reads this handoff, never `git log`.
 
-**Next unchecked task**: Codex planning review; then plan Task 1 (baseline and preconditions).
+**Next unchecked task**: Codex round-2 planning confirmation; then plan Task 1 (baseline and preconditions).
 
 ## Blockers and decisions
 
@@ -64,7 +64,11 @@ Sprint A follow-ups those features depend on.
   - D5 `kg impact` in session bootstrap and process-reviewer only; `scripts/service-context-hook.js` unchanged.
   - D6 `describes:` review window 6 months.
   - D7 operational errors show code, file, line and error type; never parser text or source excerpts.
-- **Open for Codex review (not maintainer-approved):** P1 sidecar format, P2 impact output shape, P3 tag vocabulary.
+- **Proposals after round 1 (not maintainer-approved):** P1 JSON sidecars with inventory and page-identity wiring;
+  P2 impact entries with per-hop edge evidence; P3 group tag plus `**Nav order**:` so navigation stays byte-equal.
+- **Scope narrowed by round 1 (R1-5), for the maintainer to note:** the graph has no `governs` producer, so `kg impact`
+  will not list "governing ADRs" for a service. Producing `governs` needs explicit per-ADR declarations; it is out of
+  scope here and a candidate for Sprint C.
 - **Not authorized:** dependency or lockfile changes (version lines aside at PR time), demo-data operations, live RLS
   or role changes, merge or deploy without the maintainer's explicit word.
 
@@ -78,10 +82,13 @@ Sprint A follow-ups those features depend on.
 6. `describes:` targets are limited to the ontology's existing endpoints (PublicPage → Concept, ADR). Widening them is an ontology change that needs its own decision.
 7. `review_by` is at most 6 months after `checked` (D6). Overdue is a warning, never a failure.
 8. `feedback:check` stays advisory and must not build the full graph.
-9. B5 must reproduce today's ADR navigation exactly, except for changes listed in the PR. Do not retag ADRs outside `ADR_GROUPS`.
-10. No dependency, lockfile, demo-data, live database, RLS or role changes. `package.json` changes only scripts and version.
+9. B5 must reproduce today's ADR navigation byte for byte, using `**Tags**:` plus `**Nav order**:`. Do not tag ADRs outside `ADR_GROUPS`.
+10. No dependency, demo-data, live database, RLS or role changes. `package.json` changes only scripts and version; `package-lock.json` changes only its two root version lines, at PR time.
 11. ADR-109 is maintainer-allocated; recheck for a collision before creating it.
 12. Root graph tests start in `tests/regression/` per `tests/claude.md`; service or app tests start in that workspace's `tests/tdd/`.
+13. `graph.json` never depends on the current date. Overdue reviews are computed by `kg check` and `feedback:check` against an explicit, printed `--as-of`.
+14. Impact results are relationships, not co-occurrence: every entry carries its hop path with edge evidence. The graph has no `governs` producer; never present an ADR as governing a service.
+15. Verification commands never pipe a tested command into `head`/`tail` without capturing its exit status (`claude.md:222`). Save the full log, then print the excerpt.
 
 ## Task and review state
 
@@ -90,7 +97,9 @@ Sprint A follow-ups those features depend on.
 | Scope and decisions D1–D7 | Done | Maintainer answers in the Claude Duet planning thread, 2026-12-10 16:19–16:29 PT |
 | Spec + plan drafted | Done | This branch's first commit |
 | Step 5b self-audit | Partial | Citations re-opened at `ee0840f4` while drafting; no fresh-context reviewer pass yet (planning ran in a cloud session without the local agent setup) |
-| Codex planning review | **Next** | — |
+| Codex planning review round 1 | Done: 13 findings (R1-1..R1-13), all accepted | Reviewed `d04f0ef0`; findings relayed by the maintainer 2026-12-10 16:42 PT. Each was re-checked against `ee0840f4` before fixing; mapping in the spec's *Planning review* table |
+| Round-1 fixes | Done | Spec and plan revision 2, the commit after `d04f0ef0` |
+| Codex planning review round 2 | **Next** | — |
 | Execution Tasks 1–16 | Not started | — |
 
 ## Carry-forward
