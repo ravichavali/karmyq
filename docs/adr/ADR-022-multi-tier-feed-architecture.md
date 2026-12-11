@@ -1,4 +1,6 @@
 # ADR-022: Multi-Tier Feed Architecture (Explore-Exploit Balance)
+**Nav group**: requests-matching
+**Nav order**: 10
 
 **Date**: 2025-12-30
 **Status**: Accepted

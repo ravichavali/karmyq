@@ -1,4 +1,6 @@
 # ADR-002: 3-Tier Geocoding Cache Architecture
+**Nav group**: infrastructure
+**Nav order**: 210
 
 **Date**: 2025-12-29
 **Status**: Accepted

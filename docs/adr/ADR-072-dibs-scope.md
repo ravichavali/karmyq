@@ -1,4 +1,6 @@
 # ADR-072: Dibs Scope — the Neighbor/Provider First-Ask Seam
+**Nav group**: requests-matching
+**Nav order**: 100
 
 **Status:** Implemented
 **Date:** 2026-06-08

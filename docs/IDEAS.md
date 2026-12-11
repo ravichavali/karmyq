@@ -1165,6 +1165,12 @@ Problems already visible when the registry is read as a graph (found 2026-12-03,
 - Derive ADR grouping from each ADR's own tags, replacing the hand-kept `ADR_GROUPS` list in `scripts/generate-docs.ts`.
 - Report which ADR numbers are taken; allocation stays with the maintainer.
 
+*(Changed 2026-12-11 by Sprint 151 (ADR-109): `kg impact` names only evidence-backed nodes, so it does not return
+"governing ADRs", "open bugs" as such, or demo stories: no `governs` or `demonstrates` producer exists. The per-edit
+hook is unchanged (D5); bootstrap and `process-reviewer` run the query. `describes:` is a JSON sidecar beside each
+concept page, not a header, and the landing pages are deferred (D9). ADR grouping uses `**Nav group**:` and
+`**Nav order**:` lines, not tags, because ADR-024 already has a `**Tags**:` line.)*
+
 ### Sprint C — Demos, generated docs and shared metric definitions
 - Link demo stories and expectations to the concepts and ADRs they show. A PR touching that code prompts a demo
   verifier run before deploy.
@@ -1330,6 +1336,9 @@ merged and deployed:
 3. **Knowledge graph Sprint B.** The `kg impact` query, `describes:` links on public pages, ADR tags. The same pass over
    every ADR header adds plain-language summaries to the ADRs sprint 1 didn't rewrite.
    *(Changed 2026-12-03 by Sprint 149: Sprint 149 rewrites all 104 ADRs with a plain-words opening, so Sprint B no longer adds plain-language summaries.)*
+   *(Changed 2026-12-11 by Sprint 151: built on `feature/sprint-151-knowledge-graph-b` and awaiting independent review,
+   PR and deployment. ADR tags became two navigation lines per ADR (ADR-109); `describes:` covers concept pages
+   only, and the hand-written landing pages wait for the karmyq.org redesign (D9). See the 2026-12-11 entry below.)*
 4. **Knowledge graph Sprint C.** Demo-story links, generated docs, shared metric definitions.
 5. **Belonging-graph redesign (last).** Quick fixes and the trust-scaffolding layer together. Going last means it
    inherits: plain-language ADRs to amend or supersede; `kg impact` to see which concept pages, demo stories and
@@ -1826,3 +1835,23 @@ Candidates to check during the audit (UNVERIFIED, not yet read against the files
 Measure first: which skills and agents cost the most tokens per sprint, then convert the most expensive mechanical steps first.
 
 ---
+
+## [2026-12-11] architecture — Knowledge graph B on the review branch
+
+Sprint 151 ([design](superpowers/specs/2026-12-10-sprint-151-knowledge-graph-b-design.md),
+[ADR-109](adr/ADR-109-knowledge-graph-impact-and-page-freshness.md)) is built on
+`feature/sprint-151-knowledge-graph-b`. Independent Codex review, PR merge and deployment remain pending.
+
+- **Sprint A follow-ups closed by this branch:** H1 operational errors print code, path, line and an allow-listed
+  type, never message text; H2 the CLI suites run in process with a named subprocess set; H3 doc routes come from
+  tracked files; H4 CI annotations are grouped and capped, with the full list in the log; H5 the graph loads without
+  TypeScript helpers; H6 a parenthesized `publishEvent` callee on a recognized receiver resolves.
+- **Delivered for review:** `kg impact` (evidence-only routes, per-target coverage, global gaps), `kg adrs`,
+  `describes:` sidecars on 13 concept pages with six-month review dates, advisory stale-page and overdue-review
+  warnings in `feedback:check`, ADR navigation from each record's own lines, and the bootstrap and
+  `process-reviewer` wiring.
+- **Deferred:** sidecars for the hand-written landing pages (D9, with the karmyq.org redesign); `governs`,
+  `realized-by` and `demonstrates` producers, which need an explicit per-ADR or per-story declaration (a Sprint C
+  candidate for the maintainer); serving the graph over MCP; the ADR-032 amendment; resolving the dynamic event
+  publications in cleanup-service and request-service; and the agent-framework audit above.
+

@@ -1,4 +1,6 @@
 # ADR-059: Dependency Vulnerability Remediation + Blocking CI Security Gate
+**Nav group**: infrastructure
+**Nav order**: 270
 
 **Status**: Implemented
 **Date**: 2026-05-30

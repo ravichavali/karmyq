@@ -1,4 +1,6 @@
 # ADR-047: Community Evolution Engine
+**Nav group**: trust-reputation
+**Nav order**: 100
 
 **Status**: Implemented
 **Date**: 2026-03-20

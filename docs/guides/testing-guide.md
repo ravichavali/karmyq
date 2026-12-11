@@ -86,7 +86,75 @@ have different coverage from an untracked working-tree file.
 |---|---|---|
 | 0 | Extraction succeeded. There may be semantic warnings and incomplete families. | Read each warning and coverage line; do not equate exit 0 with no drift. |
 | 1 | A required source could not be read or parsed, Git enumeration failed, or a path was unsafe. | Fix the operational problem. No success summary or graph artifact is produced. |
-| 2 | The command or arguments are unsupported. | Use exactly `build` or `check`; there is no `impact` command in Sprint A. |
+| 2 | The command or arguments are unsupported. | Use `build` or `check` with at most one `--as-of YYYY-MM-DD`, or `impact` or `adrs` as below. |
+
+An exit-1 failure prints one line, in this form, and nothing from the failing file:
+
+```text
+Knowledge graph failed: <CODE> <path>:<line> (<type>)
+Knowledge graph failed: KG_INPUT_INVALID docs/ontology.yaml:12 (yaml.DUPLICATE_KEY)
+```
+
+A part the tool cannot locate prints as a dash. The type comes from a fixed list, or reads "unclassified". The line
+never quotes the input or a parser message, so a secret in a broken file cannot leak into a log.
+
+### What might this change touch: `kg impact`
+
+```bash
+# Paths and graph ids; a directory expands to the tracked files under it.
+npm run kg -- impact services/request-service/src/routes/dibs.ts adr:008
+
+# A whole branch, NUL-delimited (a Git path can contain a newline), as JSON.
+git diff -z --name-only origin/master...HEAD | npm run kg -- impact --json --stdin -z
+```
+
+A path starts from the nodes its own evidence names. Those are the service that owns it, the gotchas scoped to it,
+and anything defined or evidenced in it. A graph id (`service:`, `event:`, `adr:`, `concept:`, `page:`, `gotcha:`,
+`bug:`, `pr:`, `schema:`, `endpoint:`, `path:`, `demo-story:`) starts from that node. From there the query follows
+only a fixed table of stored edges. One example: a service reaches the services that subscribe to events it
+publishes, but never another publisher of the same event. Every route lists each hop's edge, direction and evidence,
+in the text output as well as in `--json`.
+
+Each target prints its coverage: `not tracked`, `not a graph source`, `graph source, no evidence here`, or the nodes
+it resolved to. The `Gaps` section lists incomplete source families and known limits. An empty group is not proof
+of no impact. There is no `governs` producer, so the query never names an ADR as governing a service; that stays a
+reviewer's judgment.
+
+| Exit | Meaning |
+|---|---|
+| 0 | The query ran; read the coverage and gaps with the results. |
+| 1 | An operational failure, in the one-line form above, or stdin could not be read. |
+| 2 | Bad options or targets: no target, an empty or absolute one, `..` outside the repository, or `--stdin` with targets. The reason names the target's position, never its text. |
+
+### Decision record numbers: `kg adrs`
+
+`npm run kg -- adrs` lists the ADR numbers in tracked filenames, the highest, the gaps and any duplicates
+(`--json` for machine output). It sees only this checkout: a free number here may be taken on an open branch.
+The maintainer allocates ADR numbers.
+
+### Which pages explain what: `describes:` sidecars
+
+A concept page can declare the decisions and concepts it explains in `docs/concepts/<slug>.describes.json`:
+
+```json
+{ "describes": ["adr:054", "concept:trust-score"], "owner": "ravichavali", "checked": "2026-12-11", "review_by": "2027-06-11" }
+```
+
+`review_by` may be at most six calendar months after `checked`, clamped to the month end. A target that names no
+graph node is the warning `DESCRIBES_TARGET_UNKNOWN`; that is how a page that still declares a deleted ADR shows up.
+A malformed tracked sidecar fails `kg check` with exit 1, and CI with it. Stage a new sidecar before a live check.
+
+Overdue reviews are not stored in the graph. `kg check` and `npm run feedback:check` print them against an as-of
+date and always say which date they used. Pass `--as-of YYYY-MM-DD` to choose it; the default is today in
+Coordinated Universal Time (UTC). A page is overdue from the day after its review date. The same
+`feedback:check` also warns, without blocking, when a staged change touches a source that a sidecar names.
+
+### ADR menu lines
+
+Every ADR carries two navigation lines directly under its H1: the menu group key, then its position in the group.
+The keys, labels and group order live in `docs/adr/nav-groups.json`. The landing menu comes from them, and the
+published page never shows the two lines. A missing or invalid line stops `kg check` with exit 1 and stops the
+docs generator, so add both lines when you write a new ADR.
 
 For example, `WARNING SERVICE_DEPENDENCY_UNKNOWN example-service declares invalid service dependency
 missing-service` means the registry contains a dependency name with no matching service entry. The warning
@@ -101,8 +169,8 @@ registry-event comparison, using the same scanner as graph extraction.
 
 Limitations matter: source is parsed, never executed; dynamic event names can remain unresolved; missing or
 stale generated public JSON warns; a bare endpoint method stays unknown; and missing families are incomplete,
-not clean. Impact queries, inferred public/demo semantics, live demo verification and blanket blocking drift
-checks belong to later B/C work, not this command.
+not clean. Inferred links, live demo verification and blanket blocking drift checks remain out of scope
+([ADR-109](../adr/ADR-109-knowledge-graph-impact-and-page-freshness.md) decision 9).
 
 ## Scoping with `--testPathPatterns`: use `(unit|regression)/`, not a positional argument
 

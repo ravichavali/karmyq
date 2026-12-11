@@ -1,4 +1,6 @@
 # ADR-062: Community Identity & Idempotent Creation
+**Nav group**: community-scale
+**Nav order**: 60
 
 **Status**: Implemented
 **Date**: 2026-05-30

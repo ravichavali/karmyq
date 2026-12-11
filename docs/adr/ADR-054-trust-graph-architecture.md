@@ -1,4 +1,6 @@
 # ADR-054: Trust Graph Architecture
+**Nav group**: trust-reputation
+**Nav order**: 160
 
 **Status**: Implemented
 **Date**: 2026-05-25

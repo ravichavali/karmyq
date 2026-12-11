@@ -1,4 +1,6 @@
 # ADR-104: Agent Process Economy — Mechanical Checks Are Scripts, Judgment Runs Once per PR, and Context and Model Fit the Task
+**Nav group**: infrastructure
+**Nav order**: 20
 
 **Date**: 2026-11-11
 **Status**: Implemented (part 1 shipped in PR #335, merged and deployed 2026-11-11 as `edc867e9`; parts 2–4 shipped in PR #336, merged 2026-11-12 as `06685ea4` and deployed by master CI/CD run 43262546443, 14/14 jobs including Deploy to Demo)

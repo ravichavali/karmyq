@@ -1,4 +1,6 @@
 # ADR-019: Referral Chain Trust System
+**Nav group**: community-scale
+**Nav order**: 30
 
 **Date**: 2025-12-29
 **Status**: Implemented (Phase 1 — invitation tracking and trust path integration)

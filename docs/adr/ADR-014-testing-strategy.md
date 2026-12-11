@@ -1,4 +1,6 @@
 # ADR-014: Testing Strategy (Integration + E2E + Unit)
+**Nav group**: infrastructure
+**Nav order**: 230
 
 **Date**: 2025-12-29
 **Status**: Accepted

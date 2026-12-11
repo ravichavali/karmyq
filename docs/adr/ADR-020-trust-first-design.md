@@ -1,4 +1,6 @@
 # ADR-020: Trust-First Design Philosophy
+**Nav group**: trust-reputation
+**Nav order**: 10
 
 **Date**: 2025-12-29
 **Status**: Accepted

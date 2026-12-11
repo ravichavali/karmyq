@@ -1,4 +1,6 @@
 # ADR-015: Observability Stack (Grafana/Loki/Prometheus)
+**Nav group**: infrastructure
+**Nav order**: 180
 
 **Date**: 2025-12-29
 **Status**: Implemented

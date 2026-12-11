@@ -1,4 +1,6 @@
 # ADR-076: Founding-Circle Backend Intake
+**Nav group**: foundation
+**Nav order**: 100
 
 **Status**: Accepted
 

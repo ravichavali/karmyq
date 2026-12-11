@@ -1,4 +1,6 @@
 # ADR-095: Authenticated Provider Directory and Reach-Gated Standing
+**Nav group**: requests-matching
+**Nav order**: 80
 
 **Status**: Accepted
 **Date**: 2026-08-17

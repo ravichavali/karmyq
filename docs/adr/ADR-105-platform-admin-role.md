@@ -1,4 +1,6 @@
 # ADR-105: Platform Admin Is a Granted Role, Separate from Community Admin
+**Nav group**: foundation
+**Nav order**: 60
 
 **Date**: 2026-11-12
 **Status**: Implemented (Sprint 141, PR #337, merged 2026-11-12 as `898f23ba` and deployed by master CI/CD run 43318586338 attempt 2, 14/14 jobs including Deploy to Demo; the demo grant is still owed, see Consequences)

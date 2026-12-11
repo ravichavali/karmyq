@@ -1,4 +1,6 @@
 # ADR-074: Canonical Error Response Contract
+**Nav group**: foundation
+**Nav order**: 130
 
 **Status:** Accepted
 **Date:** 2026-06-11

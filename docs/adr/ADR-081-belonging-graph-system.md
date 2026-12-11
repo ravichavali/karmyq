@@ -1,4 +1,6 @@
 # ADR-081: Belonging Graph System — One Engine, One Language, One Explorer
+**Nav group**: trust-reputation
+**Nav order**: 260
 
 **Status**: Implemented
 **Date**: 2026-06-22 (Proposed) → 2026-06-23 (Implemented)

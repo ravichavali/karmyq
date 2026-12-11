@@ -1,4 +1,6 @@
 # ADR-044: Community Trust Model Questionnaire
+**Nav group**: trust-reputation
+**Nav order**: 70
 
 **Status**: Implemented
 

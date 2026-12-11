@@ -1,4 +1,6 @@
 # ADR-064: Authorize Mutations from Authenticated Identity, Not Client-Supplied IDs
+**Nav group**: infrastructure
+**Nav order**: 300
 
 **Status**: Implemented
 **Date**: 2026-06-02

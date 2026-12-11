@@ -1,4 +1,6 @@
 # ADR-084: Context-Bound Connection Visibility
+**Nav group**: trust-reputation
+**Nav order**: 290
 
 **Date**: 2026-06-30
 **Status**: Accepted

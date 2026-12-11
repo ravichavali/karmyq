@@ -1,4 +1,6 @@
 # ADR-097: Ecosystem Knowledge Registry
+**Nav group**: infrastructure
+**Nav order**: 30
 
 **Status:** Implemented
 **Date:** 2026-09-04

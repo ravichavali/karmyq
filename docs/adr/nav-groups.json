@@ -1,0 +1,9 @@
+{
+  "groups": [
+    { "key": "foundation", "label": "— Foundation —" },
+    { "key": "trust-reputation", "label": "— Trust & Reputation —" },
+    { "key": "community-scale", "label": "— Community & Scale —" },
+    { "key": "requests-matching", "label": "— Requests & Matching —" },
+    { "key": "infrastructure", "label": "— Infrastructure —" }
+  ]
+}

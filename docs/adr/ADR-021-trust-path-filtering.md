@@ -1,4 +1,6 @@
 # ADR-021: Configurable Trust Path Filtering & Adaptive Trust Preferences
+**Nav group**: community-scale
+**Nav order**: 40
 
 **Date**: 2025-01-01
 **Status**: Accepted

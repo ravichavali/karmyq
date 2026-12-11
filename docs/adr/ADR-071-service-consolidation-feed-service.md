@@ -1,4 +1,6 @@
 # ADR-071: Fold Feed Service Into Request Service
+**Nav group**: infrastructure
+**Nav order**: 120
 
 **Status:** Implemented
 **Date:** 2026-06-07

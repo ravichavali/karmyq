@@ -1,0 +1,10 @@
+{
+  "describes": [
+    "adr:100",
+    "concept:profile-guide",
+    "concept:trust-and-karma"
+  ],
+  "owner": "ravichavali",
+  "checked": "2026-12-11",
+  "review_by": "2027-06-11"
+}

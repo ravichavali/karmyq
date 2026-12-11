@@ -1,4 +1,6 @@
 # ADR-058: Fusion Mechanism
+**Nav group**: trust-reputation
+**Nav order**: 200
 
 **Status**: Implemented
 **Date**: 2026-05-27

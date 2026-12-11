@@ -1,4 +1,6 @@
 # ADR-099: Inventories and Directed Requests
+**Nav group**: foundation
+**Nav order**: 150
 
 **Status**: Implemented (Sprint 132: PR A v11.78.0, PR B v11.79.0, PR C v11.81.0; all deployed and smoke-tested by 2026-10-06)
 **Date**: 2026-10-01

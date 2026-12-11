@@ -16,6 +16,7 @@ import * as path from 'path';
 import { execSync } from 'child_process';
 
 const { listAdrFiles: selectAdrFiles } = require('./lib/adr-files');
+const adrNav = require('./lib/adr-nav');
 
 const ROOT = path.resolve(__dirname, '..');
 const DEFAULT_OUT_DIR = path.join(ROOT, 'apps', 'landing', 'src', 'data', 'docs');
@@ -89,126 +90,19 @@ export interface DocRoutes {
   services: Set<string>;
 }
 
-const GITHUB_BLOB = 'https://github.com/ravichavali/karmyq/blob/master/';
+const docLinks = require('./lib/doc-links');
+const docRoutes = require('./lib/doc-routes');
 
-/** Replace every character of fenced code blocks and inline code spans with a filler of equal length. */
-function maskCode(markdown: string): string {
-  const FILL = '\u0000';
-  const lines = markdown.split('\n');
-  let fence: { ch: string; len: number } | null = null;
-  const out = lines.map(line => {
-    const bare = line.replace(/\r$/, '');
-    if (fence) {
-      const close = /^ {0,3}(`{3,}|~{3,})\s*$/.exec(bare);
-      if (close && close[1][0] === fence.ch && close[1].length >= fence.len) fence = null;
-      return FILL.repeat(line.length);
-    }
-    const open = /^ {0,3}(`{3,}|~{3,})/.exec(bare);
-    if (open) {
-      fence = { ch: open[1][0], len: open[1].length };
-      return FILL.repeat(line.length);
-    }
-    return line.replace(/(`+)([\s\S]*?[^`])\1(?!`)/g, m => FILL.repeat(m.length));
-  });
-  return out.join('\n');
-}
-
-/** Per-routes lookup sets for bare-slug links, computed once per DocRoutes object. */
-const lookupSetsCache = new WeakMap<DocRoutes, { guideSlugs: Set<string>; adrSlugsLower: Set<string> }>();
-function lookupSets(routes: DocRoutes) {
-  let sets = lookupSetsCache.get(routes);
-  if (!sets) {
-    sets = {
-      guideSlugs: new Set(Object.values(routes.guides)),
-      adrSlugsLower: new Set(Array.from(routes.adrs).map(a => a.toLowerCase())),
-    };
-    lookupSetsCache.set(routes, sets);
-  }
-  return sets;
-}
-
-function mapDocTarget(target: string, sourceRepoPath: string, routes: DocRoutes): string | null {
-  if (target === '' || target.startsWith('#') || target.startsWith('/')) return null;
-  if (/^[a-z][a-z0-9+.-]*:/i.test(target)) return null;
-  const cut = target.search(/[?#]/);
-  const rel = cut === -1 ? target : target.slice(0, cut);
-  const tail = cut === -1 ? '' : target.slice(cut);
-  if (rel === '') return null;
-
-  // Bare site slugs (`provider-mode`, `adr-043-…`): no slash, no extension. Guides link each other this way.
-  if (!rel.includes('/') && !rel.includes('.')) {
-    const { guideSlugs, adrSlugsLower } = lookupSets(routes);
-    const fromGuide = sourceRepoPath.startsWith('docs/guides/');
-    if (fromGuide && guideSlugs.has(rel)) return `/docs/guides/${rel}${tail}`;
-    if (routes.concepts.has(rel) || adrSlugsLower.has(rel)) return `/docs/concepts/${rel}${tail}`;
-    if (guideSlugs.has(rel)) return `/docs/guides/${rel}${tail}`;
-  }
-
-  const resolved = path.posix.normalize(path.posix.join(path.posix.dirname(sourceRepoPath), rel));
-  if (resolved === '..' || resolved.startsWith('../') || resolved.startsWith('/')) return null;
-
-  let decoded = resolved;
-  try {
-    decoded = decodeURIComponent(resolved);
-  } catch {
-    // keep the undecoded form
-  }
-  let m: RegExpExecArray | null;
-  if ((m = /^docs\/adr\/(.+)\.md$/.exec(decoded)) && routes.adrs.has(m[1])) {
-    return `/docs/concepts/${m[1].toLowerCase()}${tail}`;
-  }
-  if ((m = /^docs\/concepts\/(.+)\.md$/.exec(decoded)) && routes.concepts.has(m[1])) {
-    return `/docs/concepts/${m[1]}${tail}`;
-  }
-  if ((m = /^docs\/guides\/(.+)\.md$/.exec(decoded)) && Object.prototype.hasOwnProperty.call(routes.guides, m[1])) {
-    return `/docs/guides/${routes.guides[m[1]]}${tail}`;
-  }
-  if ((m = /^services\/([^/]+)\/CONTEXT\.md$/.exec(decoded)) && routes.services.has(m[1])) {
-    return `/docs/services/${m[1]}${tail}`;
-  }
-  if (decoded === 'docs/ARCHITECTURE.md') return `/docs/architecture${tail}`;
-  if (resolved === '.' || resolved === './') return null;
-  return `${GITHUB_BLOB}${resolved}${tail}`;
-}
+const { GUIDE_ORDER, GUIDE_SLUGS } = docRoutes as { GUIDE_ORDER: string[]; GUIDE_SLUGS: Record<string, string> };
 
 /**
  * Rewrite repo-relative markdown link targets (written for GitHub) into landing-site routes, or GitHub
  * blob URLs for anything the site does not publish. Only link targets change; code is never touched.
  * Pure: no I/O. `sourceRepoPath` is the repo-relative POSIX path of the file the markdown came from.
+ * Implemented in scripts/lib/doc-links.js (Sprint 151 H5), so the knowledge graph needs no TypeScript.
  */
-export function rewriteDocLinks(markdown: string, sourceRepoPath: string, routes: DocRoutes): string {
-  const masked = maskCode(markdown);
-  const edits: Array<{ start: number; end: number; text: string }> = [];
-
-  const consider = (start: number, rawTarget: string) => {
-    const angled = rawTarget.startsWith('<') && rawTarget.endsWith('>');
-    const inner = angled ? rawTarget.slice(1, -1) : rawTarget;
-    if (inner.includes('\u0000')) return;
-    const mapped = mapDocTarget(inner, sourceRepoPath, routes);
-    if (mapped === null) return;
-    edits.push({ start, end: start + rawTarget.length, text: angled ? `<${mapped}>` : mapped });
-  };
-
-  // Inline links and images: [text](target "title") — target is <...> or a run with balanced parens.
-  const inline = /\]\(\s*(<[^<>\n]*>|(?:[^\s()<>]|\([^\s()]*\))+)/g;
-  let m: RegExpExecArray | null;
-  while ((m = inline.exec(masked)) !== null) {
-    consider(m.index + m[0].length - m[1].length, m[1]);
-  }
-
-  // Reference definitions: [label]: target
-  const def = /^ {0,3}\[([^\]\n]+)\]:[ \t]*(<[^<>\n]*>|\S+)/gm;
-  while ((m = def.exec(masked)) !== null) {
-    if (m[1].startsWith('^')) continue;
-    consider(m.index + m[0].length - m[2].length, m[2]);
-  }
-
-  let out = markdown;
-  for (const e of edits.sort((a, b) => b.start - a.start)) {
-    out = out.slice(0, e.start) + e.text + out.slice(e.end);
-  }
-  return out;
-}
+export const rewriteDocLinks: (markdown: string, sourceRepoPath: string, routes: DocRoutes) => string =
+  docLinks.rewriteDocLinks;
 
 const ADR_DIR = path.join(ROOT, 'docs', 'adr');
 const CONCEPTS_DIR = path.join(ROOT, 'docs', 'concepts');
@@ -220,31 +114,16 @@ function listAdrFiles(rootDir = ROOT): string[] {
 
 /** Platform concept pages (`docs/concepts/*.md`), unsorted: shared by generateConceptPages and buildDocRoutes. */
 function listConceptFiles(rootDir = ROOT): string[] {
-  const dir = path.join(rootDir, 'docs', 'concepts');
-  if (!fs.existsSync(dir)) return [];
-  return fs.readdirSync(dir).filter(f => f.endsWith('.md'));
+  return docRoutes.listConceptFiles(rootDir);
 }
 
-/** Build the routes the generator publishes, from the same sources and rules the generators use. */
-export function buildDocRoutes(rootDir = ROOT): DocRoutes {
-  const base = (f: string) => f.replace(/\.md$/, '');
-
-  const adrs = new Set(listAdrFiles(rootDir).map(base));
-  const concepts = new Set(listConceptFiles(rootDir).map(base));
-  const guides: Record<string, string> = {};
-  for (const fileBase of GUIDE_ORDER) {
-    if (fs.existsSync(path.join(rootDir, 'docs', 'guides', `${fileBase}.md`))) {
-      guides[fileBase] = GUIDE_SLUGS[fileBase] || fileBase;
-    }
-  }
-  const services = new Set<string>();
-  const registry = JSON.parse(readFile(path.join(rootDir, 'services', 'registry.json')) || '{}');
-  for (const [name, config] of Object.entries<any>(registry.services || {})) {
-    if (config.path && fs.existsSync(path.join(rootDir, config.path, 'CONTEXT.md')) && config.path === `services/${name}`) {
-      services.add(name);
-    }
-  }
-  return { adrs, concepts, guides, services };
+/**
+ * Build the routes the generator publishes, from the same sources and rules the generators use. With `paths` (the
+ * tracked file list), only tracked files count (Sprint 151 H3); the generator passes none and reads disk.
+ * Implemented in scripts/lib/doc-routes.js (Sprint 151 H5).
+ */
+export function buildDocRoutes(rootDir = ROOT, options: { paths?: string[] } = {}): DocRoutes {
+  return docRoutes.buildDocRoutes(rootDir, options);
 }
 
 let routesCache: DocRoutes | null = null;
@@ -512,6 +391,25 @@ function generateArchitecture() {
 
 // ─── Concepts (ADRs) ─────────────────────────────────────────────────
 
+/**
+ * One ADR's published page. Sprint 151 B5 (ADR-109): the two navigation lines under the H1 are removed before
+ * anything else is read, so no published field shows them and every other byte matches the earlier output.
+ * `rewrite` is the link rewrite (injectable for tests).
+ */
+export function buildAdrPage(raw: string, file: string, rewrite: (markdown: string, sourceRepoPath: string) => string = rw) {
+  const content = adrNav.stripAdrNavLines(raw) as string;
+  const numberMatch = file.match(/ADR-(\d+)/);
+  const number = numberMatch ? numberMatch[1] : '000';
+  const slug = file.replace('.md', '').toLowerCase();
+  const title = extractTitle(content, file.replace('.md', ''));
+  const status = extractAdrStatus(content);
+  // The description is derived from the source text; plain/builders from one link rewrite of the whole ADR.
+  const { description } = splitAdr(content);
+  const rewritten = rewrite(content, `docs/adr/${file}`);
+  const { meta, plain, builders } = splitAdr(rewritten);
+  return { slug, number, title, status, description, meta, plain, builders, content: rewritten, filename: file };
+}
+
 function generateConcepts() {
   console.log('  Generating concepts from ADRs...');
   const adrDir = ADR_DIR;
@@ -527,33 +425,11 @@ function generateConcepts() {
   }> = [];
 
   for (const file of files) {
-    const content = readFile(path.join(adrDir, file));
-    if (!content) continue;
-
-    const numberMatch = file.match(/ADR-(\d+)/);
-    const number = numberMatch ? numberMatch[1] : '000';
-    const slug = file.replace('.md', '').toLowerCase();
-    const title = extractTitle(content, file.replace('.md', ''));
-    const status = extractAdrStatus(content);
-    // The description is derived from the source text; plain/builders from one link rewrite of the whole ADR.
-    const { description } = splitAdr(content);
-    const rewritten = rw(content, `docs/adr/${file}`);
-    const { meta, plain, builders } = splitAdr(rewritten);
-
-    // Write individual concept file
-    writeJson(path.join(OUT_DIR, 'concepts', `${slug}.json`), {
-      slug,
-      number,
-      title,
-      status,
-      description,
-      meta,
-      plain,
-      builders,
-      content: rewritten,
-      filename: file,
-    });
-
+    const raw = readFile(path.join(adrDir, file));
+    if (!raw) continue;
+    const page = buildAdrPage(raw, file);
+    writeJson(path.join(OUT_DIR, 'concepts', `${page.slug}.json`), page);
+    const { slug, number, title, status, description, meta, plain, builders } = page;
     concepts.push(conceptIndexEntry({ slug, number, title, status, description, filename: file, meta, plain, builders }));
   }
 
@@ -640,37 +516,7 @@ interface GuidePage {
   description: string;
 }
 
-// Ordered list controls sidebar display order
-const GUIDE_ORDER = [
-  'sharing-your-things-guide',
-  'getting-started-guide',
-  'joining-karmyq-guide',
-  'dashboard-home',
-  'making-requests-guide',
-  'fulfilling-requests-guide',
-  'managing-commitments-guide',
-  'match-lifecycle',
-  'finding-communities-guide',
-  'admin-community-guide',
-  'group-communities-guide',
-  'community-trust-model-guide',
-  'understanding-karma-guide',
-  'trust-connections-guide',
-  'using-service-providers-guide',
-  'provider-mode-guide',
-  'provider-dibs-guide',
-  'dibs-request',
-  'managing-notifications-guide',
-  'understanding-trust',
-  'profile-guide',
-  'onboarding-guide',
-  'trust-graph',
-  'interaction-half-life',
-  'community-fission',
-  'fusion',
-  'your-memory-and-relationships-guide',
-  'demo-data',
-];
+// GUIDE_ORDER (sidebar display order) and GUIDE_SLUGS live in scripts/lib/doc-routes.js (Sprint 151 H5).
 
 const GUIDE_LABELS: Record<string, string> = {
   'getting-started-guide': 'Getting Started',
@@ -702,34 +548,6 @@ const GUIDE_LABELS: Record<string, string> = {
   'demo-data': 'Understanding the Demo',
 };
 
-const GUIDE_SLUGS: Record<string, string> = {
-  'getting-started-guide': 'getting-started',
-  'joining-karmyq-guide': 'joining-karmyq',
-  'making-requests-guide': 'making-requests',
-  'fulfilling-requests-guide': 'fulfilling-requests',
-  'managing-commitments-guide': 'managing-commitments',
-  'finding-communities-guide': 'finding-communities',
-  'admin-community-guide': 'admin-community',
-  'group-communities-guide': 'group-communities',
-  'community-trust-model-guide': 'community-trust-model',
-  'understanding-karma-guide': 'understanding-karma',
-  'trust-connections-guide': 'trust-connections',
-  'using-service-providers-guide': 'using-service-providers',
-  'provider-mode-guide': 'provider-mode',
-  'provider-dibs-guide': 'provider-dibs',
-  'dibs-request': 'dibs-request',
-  'match-lifecycle': 'match-lifecycle',
-  'managing-notifications-guide': 'managing-notifications',
-  'understanding-trust': 'understanding-trust',
-  'profile-guide': 'profile-guide',
-  'onboarding-guide': 'onboarding',
-  'trust-graph': 'trust-graph',
-  'interaction-half-life': 'interaction-half-life',
-  'community-fission': 'community-fission',
-  'fusion': 'fusion',
-  'your-memory-and-relationships-guide': 'your-memory-and-relationships',
-  'demo-data': 'demo-data',
-};
 
 function generateGuides(): GuidePage[] {
   console.log('  Generating user guides...');
@@ -763,139 +581,27 @@ function generateGuides(): GuidePage[] {
 // ─── Navigation ───────────────────────────────────────────────────────
 
 // ADR groupings for the curated Technical nav
-const ADR_GROUPS: Array<{ label: string; slugs: string[] }> = [
-  {
-    label: '— Foundation —',
-    slugs: [
-      'adr-107-plain-language-decision-records',
-      'adr-004-microservices-event-driven',
-      'adr-010-jwt-multi-community-auth',
-      'adr-102-live-membership-authorization',
-      'adr-103-authenticated-listings-and-simulation-containment',
-      'adr-105-platform-admin-role',
-      'adr-013-monorepo-turborepo',
-      'adr-065-karmyq-org-and-com-domain-roles',
-      'adr-075-karmyq-org-multi-route-relaunch',
-      'adr-076-founding-circle-intake',
-      'adr-003-multi-tenant-rls',
-      'adr-006-standardized-api-response',
-      'adr-074-canonical-error-response-contract',
-      'adr-007-polymorphic-request-system',
-      'adr-099-inventories-and-directed-requests',
-      'adr-100-skill-visibility-and-endorsements',
-      'adr-101-per-consumer-event-queues',
-      'adr-005-minimalist-dashboard',
-      'adr-008-three-column-dashboard',
-    ],
-  },
-  {
-    label: '— Trust & Reputation —',
-    slugs: [
-      'adr-020-trust-first-design',
-      'adr-036-private-feedback-model',
-      'adr-037-multi-signal-trust-score',
-      'adr-038-cross-community-trust',
-      'adr-039-trust-score-decay-consistency',
-      'adr-040-community-trust-score',
-      'adr-044-community-trust-questionnaire',
-      'adr-045-network-cohesion-score',
-      'adr-046-trust-model-evolution',
-      'adr-047-community-evolution-engine',
-      'adr-011-reputation-decay',
-      'adr-016-prestige-based-recognition',
-      'adr-043-three-score-model',
-      'adr-035-karma-allocation-trust-score-strategy',
-      'adr-096-canonical-completed-match-standing-projection',
-      'adr-054-trust-graph-architecture',
-      'adr-055-trust-governance-architecture',
-      'adr-056-intrinsic-trust-decay',
-      'adr-057-fission-mechanism',
-      'adr-058-fusion-mechanism',
-      'adr-063-canonical-trust-metric-and-unified-graph',
-      'adr-069-data-retention-and-forgetting',
-      'adr-070-visible-decay-model',
-      'adr-077-trust-path-platform-topology',
-      'adr-078-community-connection-reconciliation',
-      'adr-081-belonging-graph-system',
-      'adr-082-reputation-disclosure-boundary',
-      'adr-083-contextual-belonging-graph-rendering',
-      'adr-084-context-bound-connection-visibility',
-      'adr-085-invited-arrival-and-edge-lifecycle',
-      'adr-086-scale-answers-one-question-per-zoom-level',
-    ],
-  },
-  {
-    label: '— Community & Scale —',
-    slugs: [
-      'adr-017-cohort-based-community-layers',
-      'adr-018-community-splitting-mechanics',
-      'adr-019-referral-chain-trust',
-      'adr-021-trust-path-filtering',
-      'adr-050-group-communities',
-      'adr-062-community-identity-idempotent-creation',
-      'adr-106-database-owned-member-count',
-    ],
-  },
-  {
-    label: '— Requests & Matching —',
-    slugs: [
-      'adr-022-multi-tier-feed-architecture',
-      'adr-031-unified-trust-scored-feed',
-      'adr-048-feed-ranking-v2',
-      'adr-032-server-driven-ui-dynamic-schemas',
-      'adr-034-multi-layer-trust-computation',
-      'adr-041-two-layer-mutual-aid-services',
-      'adr-042-provider-trust-score',
-      'adr-095-authenticated-provider-directory-and-reach-gated-standing',
-      'adr-051-explore-exploit-dibs',
-      'adr-072-dibs-scope',
-      'adr-073-provider-community-linkup',
-      'adr-052-security-hardening',
-      'adr-053-feed-design-philosophy',
-      'adr-033-offer-fulfillment-workflow',
-      'adr-066-unified-feed-model',
-      'adr-067-request-type-payload-vocabulary',
-      'adr-068-community-page-information-architecture',
-      'adr-079-visual-design-system-v2',
-    ],
-  },
-  {
-    label: '— Infrastructure —',
-    slugs: [
-      'adr-108-repository-knowledge-graph',
-      'adr-104-agent-process-economy',
-      'adr-097-ecosystem-knowledge-registry',
-      'adr-094-generalized-exemption-registries',
-      'adr-092-agpl-licensing-and-manifesto-audit',
-      'adr-093-federation-schema-reserved',
-      'adr-091-verification-before-assertion',
-      'adr-090-container-runtime-floor',
-      'adr-089-ts-jest-subpath-type-resolution',
-      'adr-088-test-tier-truthfulness',
-      'adr-087-one-seed-path-init-sql-regeneration',
-      'adr-071-service-consolidation-feed-service',
-      'adr-080-geocoding-cache-policy-boundary',
-      'adr-028-npm-workspace-docker-build',
-      'adr-029-tdd-test-framework',
-      'adr-030-community-configuration-system',
-      'adr-009-ephemeral-data',
-      'adr-015-observability-stack',
-      'adr-049-error-visibility',
-      'adr-001-natural-language-location-parsing',
-      'adr-002-geocoding-cache-architecture',
-      'adr-012-realtime-communication',
-      'adr-014-testing-strategy',
-      'adr-023-infrastructure-standardization',
-      'adr-024-synthetic-user-simulation',
-      'adr-027-docker-image-optimization-deferred',
-      'adr-059-dependency-security-gate',
-      'adr-060-code-scanning-gate',
-      'adr-061-supply-chain-and-secrets-hardening',
-      'adr-064-authorize-from-authenticated-identity',
-      'adr-098-trusted-proxy-and-rate-limit-keys',
-    ],
-  },
-];
+/**
+ * The ADR menu, derived from each ADR's `**Nav group**:` and `**Nav order**:` lines and `docs/adr/nav-groups.json`
+ * (Sprint 151 B5, ADR-109): groups in that file's order, ADRs by nav order. It replaces the hand-kept list of slugs
+ * and reproduces it exactly. Invalid navigation stops generation, naming the first problem.
+ */
+export function deriveAdrGroups(rootDir = ROOT): Array<{ key: string; label: string; slugs: string[] }> {
+  const groupsPath = path.join(rootDir, ...adrNav.NAV_GROUPS_PATH.split('/'));
+  const groupsText = readFile(groupsPath);
+  if (groupsText === null) throw new Error(`${adrNav.NAV_GROUPS_PATH} is missing`);
+  const { groups, problems } = adrNav.parseNavGroups(groupsText);
+  if (!groups) {
+    const [first] = problems;
+    throw new Error(`${adrNav.NAV_GROUPS_PATH} is invalid: ${first.code} (${first.type}) ${first.field ?? ''}`.trim());
+  }
+  const adrs = listAdrFiles(rootDir).map(file => ({
+    path: `docs/adr/${file}`,
+    slug: file.replace('.md', '').toLowerCase(),
+    text: readFile(path.join(rootDir, 'docs', 'adr', file)) ?? '',
+  }));
+  return adrNav.deriveAdrNavigation(groups, adrs);
+}
 
 function generateNav(
   services: Array<{ name: string }>,
@@ -911,7 +617,7 @@ function generateNav(
   const adrItems: Array<{ label: string; href: string; divider?: boolean }> = [
     { label: 'All ADRs', href: '/docs/concepts' },
   ];
-  for (const group of ADR_GROUPS) {
+  for (const group of deriveAdrGroups()) {
     adrItems.push({ label: group.label, href: '/docs/concepts', divider: true });
     for (const slug of group.slugs) {
       const adr = adrBySlug.get(slug);

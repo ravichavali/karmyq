@@ -1,4 +1,6 @@
 # ADR-013: Monorepo with Turborepo
+**Nav group**: foundation
+**Nav order**: 70
 
 **Date**: 2025-12-29
 **Status**: Accepted

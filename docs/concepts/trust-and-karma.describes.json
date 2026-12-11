@@ -1,0 +1,10 @@
+{
+  "describes": [
+    "adr:043",
+    "concept:neighborhood-service-layer",
+    "concept:skill-endorsements"
+  ],
+  "owner": "ravichavali",
+  "checked": "2026-12-11",
+  "review_by": "2027-06-11"
+}

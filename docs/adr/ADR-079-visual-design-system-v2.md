@@ -1,4 +1,6 @@
 # ADR-079: Karmyq Visual Design System v2 (finish the warm system + harden it into tokens)
+**Nav group**: requests-matching
+**Nav order**: 180
 
 **Status**: Implemented
 **Date**: 2026-06-17

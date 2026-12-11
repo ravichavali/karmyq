@@ -1,4 +1,6 @@
 # ADR-016: Prestige-Based Recognition System
+**Nav group**: trust-reputation
+**Nav order**: 120
 
 **Date**: 2025-12-29
 **Status**: Accepted (Phase 1 implemented — Sprint 14; Phase 2 planned)

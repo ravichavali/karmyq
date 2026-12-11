@@ -1,4 +1,6 @@
 # ADR-042: Provider Trust Score
+**Nav group**: requests-matching
+**Nav order**: 70
 
 **Status**: Implemented
 **Date**: 2026-02-27

@@ -1,4 +1,6 @@
 # ADR-006: Standardized API Response Format
+**Nav group**: foundation
+**Nav order**: 120
 
 **Date**: 2025-12-29
 **Status**: Accepted

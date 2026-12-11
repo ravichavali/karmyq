@@ -1,4 +1,6 @@
 # ADR-107: Plain-Language Decision Records
+**Nav group**: foundation
+**Nav order**: 10
 
 **Status**: Implemented (Sprint 149 PR B: all 104 earlier records converted; the format gate covers every ADR)
 **Date**: 2026-12-03

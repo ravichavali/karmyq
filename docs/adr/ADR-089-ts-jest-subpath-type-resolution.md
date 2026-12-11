@@ -1,4 +1,6 @@
 # ADR-089: ts-jest Cannot Read `exports` Maps — `typesVersions` Is the Contract
+**Nav group**: infrastructure
+**Nav order**: 90
 
 **Status**: Implemented
 **Date**: 2026-08-04

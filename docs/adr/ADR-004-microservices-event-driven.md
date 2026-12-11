@@ -1,4 +1,6 @@
 # ADR-004: Microservices Event-Driven Architecture
+**Nav group**: foundation
+**Nav order**: 20
 
 **Date**: 2025-12-29
 **Status**: Accepted

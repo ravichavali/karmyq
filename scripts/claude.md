@@ -62,6 +62,18 @@ and unsupported arguments exit 2. GitHub Actions output uses escaped warning ann
 source statically: no service/demo imports, gotcha execution, database, Docker, Redis or network. Backend CI and
 final pre-commit call `node scripts/kg-build.js check` without error suppression. See ADR-108.
 
+Sprint 151 (ADR-109) adds `impact` and `adrs` to the same launcher, and `--as-of YYYY-MM-DD` to `build`/`check`
+for overdue page reviews, which never enter `graph.json`. Exit 1 prints only
+`Knowledge graph failed: <CODE> <path>:<line> (<type>)`, the type from the allow-list in
+`tests/knowledge-graph/errors.js`. Dependency-free helpers shared by the graph, the generator and `feedback:check`
+live in `scripts/lib/`: `describes.js` (sidecar reader, review arithmetic), `adr-nav.js` (`nav-groups.json` and the
+two ADR navigation lines, `stripAdrNavLines`), `doc-links.js`, `doc-routes.js`, `tracked-files.js`,
+`json-error-line.js`. `generate-docs.ts` derives the ADR menu from `docs/adr/nav-groups.json` and the lines under
+each H1 (`deriveAdrGroups`), and strips those lines first (`buildAdrPage`); a new ADR needs both lines.
+`feedback-loop.js` (`npm run feedback:check`) sees only the staged diff: it warns when a staged change touches a
+source a `describes:` sidecar names, and prints overdue reviews on every run. Branch-wide stale pages come from
+`process-reviewer`'s one `kg impact --stdin -z` run.
+
 `generate-docs.ts` (build-time landing-docs generator — the landing `build` runs it, so `npm test` can leave
 `apps/landing/src/data/docs/` dirty whenever Turbo re-runs `karmyq-landing#build`; revert timestamp/HEAD-sha
 churn before committing. `KARMYQ_DOCS_OUT_DIR` redirects its output; only the landing `docs-generation` test

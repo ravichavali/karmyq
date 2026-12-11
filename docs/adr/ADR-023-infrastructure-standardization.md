@@ -1,4 +1,6 @@
 # ADR-023: Infrastructure Standardization and Environment Management
+**Nav group**: infrastructure
+**Nav order**: 240
 
 **Date**: 2026-01-09
 **Status**: Accepted

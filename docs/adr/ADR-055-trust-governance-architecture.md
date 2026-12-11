@@ -1,4 +1,6 @@
 # ADR-055: Trust-Based Governance Architecture
+**Nav group**: trust-reputation
+**Nav order**: 170
 
 **Status**: Implemented
 **Date**: 2026-05-25

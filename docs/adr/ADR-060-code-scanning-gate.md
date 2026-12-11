@@ -1,4 +1,6 @@
 # ADR-060: Code Scanning Remediation + Blocking CI Code-Scanning Gate
+**Nav group**: infrastructure
+**Nav order**: 280
 
 **Status**: Implemented
 **Date**: 2026-05-30

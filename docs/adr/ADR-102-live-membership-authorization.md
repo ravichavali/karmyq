@@ -1,4 +1,6 @@
 # ADR-102: Authorization Re-derives the Role from Live Membership
+**Nav group**: foundation
+**Nav order**: 40
 
 **Date**: 2026-10-22
 **Status**: Implemented (Sprint 134 PR K v11.100.0 `dd585016`, deployed 2026-10-27, CI/CD 40441255956)

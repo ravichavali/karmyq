@@ -1,4 +1,6 @@
 # ADR-106: Database-Owned Community Member Count
+**Nav group**: community-scale
+**Nav order**: 70
 
 **Date**: 2026-11-19
 **Status**: Implemented (Sprint 144, v11.117.0; deployed 2026-11-23)

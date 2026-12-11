@@ -1,4 +1,6 @@
 # ADR-094: Generalized Exemption Registries
+**Nav group**: infrastructure
+**Nav order**: 40
 
 **Date**: 2026-08-11
 **Status**: Implemented

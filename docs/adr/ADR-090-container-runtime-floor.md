@@ -1,4 +1,6 @@
 # ADR-090: The Container Runtime Floor Is Node 24, and It Is Enforced
+**Nav group**: infrastructure
+**Nav order**: 80
 
 **Status**: Implemented
 **Date**: 2026-08-05

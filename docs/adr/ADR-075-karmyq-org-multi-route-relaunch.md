@@ -1,4 +1,6 @@
 # ADR-075: karmyq.org Multi-Route Relaunch
+**Nav group**: foundation
+**Nav order**: 90
 
 **Status**: Accepted
 

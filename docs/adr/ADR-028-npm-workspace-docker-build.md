@@ -1,4 +1,6 @@
 # ADR-028: NPM Workspace Package for Shared Code in Docker
+**Nav group**: infrastructure
+**Nav order**: 140
 
 **Date**: 2026-01-30
 **Status**: Accepted

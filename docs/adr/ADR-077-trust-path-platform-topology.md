@@ -1,4 +1,6 @@
 # ADR-077: Trust Path Topology is Platform-Wide; Strength is Community-Scoped
+**Nav group**: trust-reputation
+**Nav order**: 240
 
 **Status**: Implemented
 **Date**: 2026-06-14

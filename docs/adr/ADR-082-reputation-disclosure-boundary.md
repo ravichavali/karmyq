@@ -1,4 +1,6 @@
 # ADR-082: Reputation Disclosure Boundary
+**Nav group**: trust-reputation
+**Nav order**: 270
 
 **Status**: Implemented
 **Date**: 2026-06-24

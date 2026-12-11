@@ -69,6 +69,7 @@ When code implementing an ADR is deployed, update the status from `Accepted` →
 - [ADR-012: Real-Time Communication Stack (WebSocket + SSE)](ADR-012-realtime-communication.md) — Accepted
 
 ### Development & Operations
+- [ADR-109: Knowledge Graph Impact and Page Freshness](ADR-109-knowledge-graph-impact-and-page-freshness.md) — **Accepted** (Sprint 151 B: evidence-only impact queries, concept-page review dates, ADR navigation from each record; deployment not verified)
 - [ADR-108: Repository Knowledge Graph](ADR-108-repository-knowledge-graph.md) — **Accepted** (Sprint 150 A: evidence-backed inventory and advisory drift checks; deployment not verified)
 - [ADR-014: Testing Strategy (Integration + E2E + Unit)](ADR-014-testing-strategy.md) — Accepted
 - [ADR-015: Observability Stack (Grafana/Loki/Prometheus)](ADR-015-observability-stack.md) — Implemented

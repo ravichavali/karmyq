@@ -39,7 +39,8 @@
         "$TURBO_ROOT$/services/registry.json",
         "$TURBO_ROOT$/services/dependency-graph.md",
         "$TURBO_ROOT$/services/*/CONTEXT.md",
-        "$TURBO_ROOT$/scripts/generate-docs.ts"
+        "$TURBO_ROOT$/scripts/generate-docs.ts",
+        "$TURBO_ROOT$/scripts/lib/**"
       ]
     },
     "test:tdd": {

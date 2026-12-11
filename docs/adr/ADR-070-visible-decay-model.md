@@ -1,4 +1,6 @@
 # ADR-070: Visible Decay Model (decay tiers + re-warming nudge)
+**Nav group**: trust-reputation
+**Nav order**: 230
 
 **Status**: Implemented
 **Date**: 2026-06-07

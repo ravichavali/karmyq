@@ -1,4 +1,6 @@
 # ADR-033: Offer Fulfillment Workflow
+**Nav group**: requests-matching
+**Nav order**: 140
 
 **Status**: Proposed
 **Date**: 2026-02-21

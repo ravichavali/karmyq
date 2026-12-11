@@ -1,4 +1,6 @@
 # ADR-038: Cross-Community Trust — Carry Model with Community-Configurable Decay
+**Nav group**: trust-reputation
+**Nav order**: 40
 
 **Date**: 2026-02-26
 **Status**: Implemented

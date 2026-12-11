@@ -1,4 +1,6 @@
 # ADR-101: Per-Consumer Event Queues
+**Nav group**: foundation
+**Nav order**: 170
 
 **Status**: Implemented (Sprint 133 PR Q v11.88.0 `36a9972f`, deployed 2026-10-16, CI/CD 38948723833); amended Sprint 134 PR L (legacy handlers removed, reputation no longer a consumer) and Sprint 150 (dormant karma consumer retired)
 **Date**: 2026-10-15

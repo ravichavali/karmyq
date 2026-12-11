@@ -1,4 +1,6 @@
 # ADR-066: Unified Feed Model
+**Nav group**: requests-matching
+**Nav order**: 150
 
 **Status**: Implemented
 **Date**: 2026-06-03

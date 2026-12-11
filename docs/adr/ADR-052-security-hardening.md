@@ -1,4 +1,6 @@
 # ADR-052: Security Hardening — OWASP Top 10 Baseline
+**Nav group**: requests-matching
+**Nav order**: 120
 
 **Date**: 2026-05-10
 **Status**: Implemented

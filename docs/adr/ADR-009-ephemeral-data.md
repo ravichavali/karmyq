@@ -1,4 +1,6 @@
 # ADR-009: Ephemeral Data Design
+**Nav group**: infrastructure
+**Nav order**: 170
 
 **Date**: 2025-12-29
 **Status**: Accepted

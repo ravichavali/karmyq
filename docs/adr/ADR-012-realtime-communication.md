@@ -1,4 +1,6 @@
 # ADR-012: Real-Time Communication Stack (WebSocket + SSE)
+**Nav group**: infrastructure
+**Nav order**: 220
 
 **Date**: 2025-12-29
 **Status**: Accepted

@@ -1,4 +1,6 @@
 # ADR-001: Natural Language Parsing for Location Input
+**Nav group**: infrastructure
+**Nav order**: 200
 
 **Date**: 2025-12-29
 **Status**: Accepted

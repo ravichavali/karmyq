@@ -1,4 +1,6 @@
 # ADR-049: Error Visibility — `error_type` Discriminator and `X-Request-Id` Convention
+**Nav group**: infrastructure
+**Nav order**: 190
 
 **Date**: 2026-04-06
 **Status**: Implemented

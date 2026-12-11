@@ -1,4 +1,6 @@
 # ADR-040: Community Trust Score
+**Nav group**: trust-reputation
+**Nav order**: 60
 
 **Status**: Implemented
 **Date**: 2026-02-27

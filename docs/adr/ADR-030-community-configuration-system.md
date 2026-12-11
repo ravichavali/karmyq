@@ -1,4 +1,6 @@
 # ADR-030: Community Configuration System (Phase 1)
+**Nav group**: infrastructure
+**Nav order**: 160
 
 **Status**: Accepted
 **Date**: 2026-02-02

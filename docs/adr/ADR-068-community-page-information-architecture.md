@@ -1,4 +1,6 @@
 # ADR-068: Community Page Information Architecture (warm four-tab model)
+**Nav group**: requests-matching
+**Nav order**: 170
 
 **Status**: Implemented
 **Date**: 2026-06-06

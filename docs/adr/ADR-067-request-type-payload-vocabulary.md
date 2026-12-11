@@ -1,4 +1,6 @@
 # ADR-067: `request_type` vs `payload_type` Vocabulary
+**Nav group**: requests-matching
+**Nav order**: 160
 
 **Status**: Implemented
 **Date**: 2026-06-04
