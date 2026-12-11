@@ -1186,6 +1186,11 @@ Limit: the graph flags a page or demo story that may be stale; a person still ju
 > 2026-12-11 (Sprint 152): demo and ADR links to code moved into Sprint 152 PR B (ADR-110). Generated `CONTEXT.md` and
 > landing sections, release-note diffs, shared metric definitions, the demo-verifier prompt and promoting checks to
 > blocking stay here; see the 2026-12-11 Sprint 152 entry.
+>
+> 2026-12-11 (Sprint 152 PR B): delivered for review: ADR link files for 97 ADRs, demo links for all 14 curated
+> expectations, `kg demos` (stories with no link, concept pages no story shows), symbol checks, status leads and
+> advisory link-file warnings in `feedback:check`. Still here: the demo-verifier prompt on a PR that touches
+> demonstrated code, and "features with no demo story" beyond concept pages.
 
 ---
 
@@ -1891,4 +1896,10 @@ around the 2026-12-11 ADR accuracy audit
 - **Dead code the audit found, a deletion candidate:** `requestParser.ts`, `ExtractedDataChips.tsx`, `LeftSidebar.tsx`,
   `RightSidebar.tsx`, `MilestonePost.tsx` and the five per-type request forms.
 - **Shared metric definitions** wait for the decay decisions (ADR-011/044, 056, 058, 035).
+- **Seeding findings from PR B (2026-12-11):** `kg check` names one real finding, `ADR_SYMBOL_UNREFERENCED` for
+  ADR-001's `parseRequestDescription` (the `requestParser.ts` dead code above). It also prints three status leads to
+  check: ADR-006, ADR-016 and ADR-017 are Accepted, and commit subjects named each 281 to 343 days ago. Decide whether
+  each shipped (mark it Implemented) or not (say what is left). `kg demos` lists 23 concept pages that no curated story
+  shows; a demo-coverage sprint could add stories for the ones that matter. Ten ADRs have no link file, each with its
+  reason in the PR B handoff (ADR-005, 008, 014, 020, 023, 027, 086, 088, 091, 092).
 

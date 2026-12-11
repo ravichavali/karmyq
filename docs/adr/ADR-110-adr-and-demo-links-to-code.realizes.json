@@ -1,0 +1,13 @@
+{
+  "paths": [
+    "scripts/lib/realizes.js",
+    "scripts/lib/demonstrates.js",
+    "tests/knowledge-graph/symbols.js",
+    "tests/knowledge-graph/status-merge.js",
+    "tests/knowledge-graph/demos.js",
+    "docs/demo/curated-stories.demonstrates.json"
+  ],
+  "owner": "ravichavali",
+  "checked": "2026-12-11",
+  "review_by": "2027-06-11"
+}

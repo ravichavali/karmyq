@@ -1,7 +1,8 @@
 {
   "describes": [
     "adr:108",
-    "adr:109"
+    "adr:109",
+    "adr:110"
   ],
   "owner": "ravichavali",
   "checked": "2026-12-11",

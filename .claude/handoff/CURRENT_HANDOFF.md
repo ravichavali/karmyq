@@ -583,3 +583,25 @@ old head); the rerun confirmed `HEAD` was `073d428c`.
   and ADR-109 decision 9 in B11; `docs/IDEAS.md:1169` is a dated log entry and stays as history.
 - `git diff --quiet origin/master -- scripts/service-context-hook.js`: exit 0 (AC13). Drift-gate, pre-commit and hook
   suites: 83 passed.
+
+### B11 ADR-110 and docs
+
+- ADR number: `kg adrs` shows 109 highest; no remote branch has an `ADR-11x` file (checked every `origin/*` head).
+- `docs/adr/ADR-110-adr-and-demo-links-to-code.md` (Accepted, Nav order 3 so it lists above ADR-109) and its link file.
+  Readability check: no findings in its plain words. README index row and a Format paragraph on link files, plus step 5
+  in "Creating a New ADR"; `template.md` References names the link file or "No link file: <why>".
+- ADR-109 decision 9: one pointer sentence to ADR-110, nothing else.
+- Step 5e sweep finished: `docs/guides/testing-guide.md` (the old "no `governs` producer" line) and
+  `docs/concepts/how-karmyq-learns.md` ("no record states that yet", found by this sweep) now say governing ADRs come
+  from link files. The testing guide gained sections on link files (with a code table), demo links and `kg demos`, and
+  status leads. The concept sidecar gains `adr:110`.
+- `scripts/claude.md` and `tests/claude.md`: Sprint 152 modules, helpers, suites and fixtures.
+- `docs/IDEAS.md`: dated note in Sprint C; seeding findings (ADR-001 symbol, status leads for ADR-006/016/017, 23
+  undemonstrated concept pages, ten ADRs with no link file).
+- `sprint-151-adr-nav.test.ts`: the live-menu expectation now has ADR-110 then ADR-109 first in Infrastructure (the
+  one change the plan names).
+- Landing docs regenerated: committed `concepts.json`, `nav.json`, the ADR-109 and how-karmyq-learns pages, and the new
+  ADR-110 page (`git add -f`); `build.json` restored.
+- `kg check`: exit 0, 977 nodes, 958 edges, 255 warnings (same as after B9); realizes 98 records complete. Suites:
+  kg 150/151/152 590 passed; adr-plain-display, adr-nav, adr-record 147 passed; landing docs-generation and sprint-149
+  239 passed.
