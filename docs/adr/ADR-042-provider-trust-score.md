@@ -19,7 +19,7 @@ Does it still hold? The record is marked Implemented. Its Sprint 139 amendment, 
 
 - [ADR-043](ADR-043-three-score-model.md), marked Implemented, keeps this score separate from karma and personal trust.
 - [ADR-082](ADR-082-reputation-disclosure-boundary.md), marked Implemented, keeps opted-in public provider ratings as an exception to hiding exact numbers. It does not withdraw this score.
-- [ADR-095](ADR-095-authenticated-provider-directory-and-reach-gated-standing.md), marked Accepted, would end open access to the provider directory and, per its review note, this score's route. The record's "public" would then mean signed-in users.
+- [ADR-095](ADR-095-authenticated-provider-directory-and-reach-gated-standing.md), marked Implemented, ended open access to the provider directory and, per its review note, this score's route. The record's "public" now means signed-in users.
 - [ADR-105](ADR-105-platform-admin-role.md), marked Implemented, lets only a platform admin, a separately granted role, recalculate all scores on demand. [ADR-102](ADR-102-live-membership-authorization.md) records it was open to any community's admin.
 
 ## For builders

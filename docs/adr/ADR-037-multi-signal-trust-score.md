@@ -16,7 +16,7 @@ Why it matters: the old score gave everyone 50 and leaned on karma. Karma is a p
 
 What it means for you: the record says the score is an internal signal for feed ranking and trust distance. It says the score is not shown as a number. A later record, [ADR-082](ADR-082-reputation-disclosure-boundary.md), says your exact reputation numbers are visible only to you. If you are a community steward, you can set the weights and the rating threshold.
 
-Does it still hold? The record is marked Implemented. It replaced only the trust-score part of ADR-035. Karma allocation there is unchanged. The record's Sprint 126 amendment, from [ADR-096](ADR-096-canonical-completed-match-standing-projection.md), changes how the score is fed, not the formula. ADR-096 is marked Accepted. Several design questions in the record are still listed as open or deferred.
+Does it still hold? The record is marked Implemented. It replaced only the trust-score part of ADR-035. Karma allocation there is unchanged. The record's Sprint 126 amendment, from [ADR-096](ADR-096-canonical-completed-match-standing-projection.md), changes how the score is fed, not the formula. ADR-096 is marked Implemented. Several design questions in the record are still listed as open or deferred.
 
 ## For builders
 

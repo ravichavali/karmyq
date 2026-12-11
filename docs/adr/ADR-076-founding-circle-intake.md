@@ -2,7 +2,8 @@
 **Nav group**: foundation
 **Nav order**: 100
 
-**Status**: Accepted
+**Status**: Implemented (Sprint 96, `9fb3308a`, v11.5.0; review access Sprint 103, `124caea3`)
+**Amended**: 2026-12-11 (Sprint 152): status reconciled with the code; evidence in the status line and in `docs/superpowers/research/2026-12-11-adr-accuracy-audit.md`
 
 ## In plain words
 
@@ -12,7 +13,7 @@ The form asks for four things: an email, a short answer called a lens, what you 
 
 What it means for you: when you send a note, the page tells you whether it arrived. Only a few named reviewers can read the notes, and each must also be an active community admin. If no reviewer is named, nobody can read them. Nobody is told when a new note arrives, so a reviewer has to open the list.
 
-Does it still hold? The record is marked Accepted, not Implemented, so we do not claim the list is in place. No later record replaces it. The record says a later decision may swap the reviewer list for a platform-wide admin role, and may add email or chat alerts.
+Does it still hold? The record is marked Implemented: the list is in place. No later record replaces it. The record says a later decision may swap the reviewer list for a platform-wide admin role, and may add email or chat alerts.
 
 ## For builders
 

@@ -1,10 +1,10 @@
-# Sprint 152 — Knowledge graph C (re-scoped): planning, Codex rounds 1 to 7 addressed
+# Sprint 152 — Knowledge graph C (re-scoped): PR A in build
 
 **Date**: 2026-12-11
 **Outcome so far**: scope decisions D1–D4 approved by the maintainer; spec, plan and this handoff at revision 11, with
 all Codex findings from rounds 1 to 8 accepted and fixed.
 **Current state**: plan approved by the maintainer on 2026-12-11 after Codex round 8; PR A is being built on this branch. PR B follows after PR A. O1 is settled: the audit and all four findings go in
-the repository. Execution starts only after the maintainer approves the plan.
+the repository.
 
 > The handoff carries **state between sessions**. It is branch-local, so it can reserve nothing; see
 > `.claude/handoff/README.md` → *Parallel development rules* for how contended resources are allocated.
@@ -155,8 +155,7 @@ Copied verbatim from the spec (sprint-planning skill; Codex R6-5).
 | Planning review practice made durable | Done: `sprint-planning` Step 5c, `AGENTS.md` standing rule, `claude.md` Session Workflow line | Maintainer, 2026-12-11 18:07 UTC; spec *Process change after round 7* |
 | Codex planning review round 8 (final, P1-only, against `c75fa7a`) | Done: FAIL, 3 P1s, all accepted and fixed in revision 11 | Spec *Planning review*, round 8 table |
 | Plan approval | Approved for build: "If these are not big issues, let's move forward with implementation. But track these." | Maintainer, 2026-12-11 18:58 UTC, planning thread |
-| Maintainer approval to execute | Waiting | — |
-| PR A Tasks A1–A10 | Not started | — |
+| PR A Tasks A1–A10 | In progress: see *Execution ledger* | — |
 | PR B Tasks B1–B15 | Not started; after PR A merges | — |
 
 ### Self-audit (Step 5b), revision 1
@@ -225,4 +224,69 @@ Copied verbatim from the spec (sprint-planning skill; Codex R6-5).
 
 ## Execution ledger
 
-Empty until Task A1.
+### A1 baseline (2026-12-11 19:00 UTC)
+
+- `origin/master` = `a39ae1f` (unchanged since planning); open PRs: none; `package.json` version 11.125.0.
+- Highest bug BUG-115; ADR-110 unused on master.
+- Sprint 151 deploy: CI/CD run 48801928499 succeeded, *Deploy to Demo* passed 2026-12-11 14:41 UTC. Sprint 150
+  (`ee0840f`) run 48679812325 deployed 00:33 UTC.
+- karmyq.org/docs could not be read from the cloud session (the network proxy returned 403), so the live build id and
+  ADR count are not recorded.
+- O1: maintainer, 2026-12-11 15:30 UTC: "Put them in the repo".
+- `npm ci` not run in the cloud session yet (critical note 17: needs the maintainer's yes), so the knowledge-graph build
+  and the vitest suites could not run at the time of A2–A3. The A3 test was written before the edits but could not be
+  shown failing; it is run in A7.
+
+### A2 audit file
+
+- `docs/superpowers/research/2026-12-11-adr-accuracy-audit.md`, copied from the audit with a header line naming
+  `ee0840f4` and D2; its one relative link is put in a code span so the doc-link gate does not rewrite it.
+
+### A3 status ledger
+
+Every row was verified at `a39ae1f` after `git fetch --unshallow`: each named commit is an ancestor of master, and the
+key file or line still holds.
+
+| ADR | Old status | Intended Status line | Evidence | Verified |
+|---|---|---|---|---|
+| ADR-001 | Accepted | Superseded by ADR-032 (Sprint 35 request wizard, `1841fd76`; the free-text location parser is no longer used) | `1841fd76` (2026-03-22, Sprint 35 Request Wizard, v9.10.0) is on master; `dashboard.tsx:15,257` renders `RequestWizard`; `requestParser` is imported only by `ExtractedDataChips.tsx`, which nothing imports | yes |
+| ADR-002 | Accepted | Implemented (in place before this record was written; amended by ADR-080) | `geocoding_cache` at `init.sql:2158`; `apps/frontend/src/lib/geocoding.ts` and `services/geocoding-service/src/geocodingService.js` exist; record added in `12b6ab08` (2025-12-29) after the service | yes |
+| ADR-003 | Accepted | Accepted | Status unchanged (A4 amends the text). The decision is in force as written policy: 26 `CREATE POLICY` statements and `ENABLE ROW LEVEL SECURITY` in `infrastructure/postgres/init.sql` (e.g. `:6772`, `:6788`); A4 re-verifies the isolation claims it amends | yes |
+| ADR-004 | Accepted | Implemented (amended by ADR-071 and ADR-101) | Bull publisher and consumer in `packages/shared/events/{publisher,consumer}.ts`; services in `services/registry.json` | yes |
+| ADR-005 | Accepted | Superseded by ADR-066 (dashboard redesigned in Sprint 34, `50879c89`, and Sprint 35, `1841fd76`) | `50879c89` (Sprint 34, v9.9.0) and `1841fd76` (Sprint 35) on master; ADR-066 Implemented; `LeftSidebar`/`RightSidebar` appear in pages only as a comment in `profile.tsx` | yes |
+| ADR-009 | Accepted | Implemented (partial: expiry and deletion since `62424be7`, v5.1.0; match and session limits not built; amended by ADR-069) | `62424be7` (2025-11-15, v5.1.0) on master; `cleanup-service/src/index.ts:281-310` cron jobs; ADR-069 exists | yes |
+| ADR-010 | Accepted | Implemented (amended by ADR-102) | `auth-service/src/routes/auth.ts:74` signs the token with a 1 h expiry | yes |
+| ADR-011 | Accepted | Implemented (`62424be7`, v5.1.0: a fixed six-month half-life; the per-community setting is not read) | `62424be7` (2025-11-15, ephemeral data and reputation decay, v5.1.0); `karmaService.ts:79` `getUserKarmaWithDecay` | yes |
+| ADR-012 | Accepted | Implemented | Socket.IO in `messaging-service/src/socket/messageHandler.ts`; SSE `text/event-stream` at `notification-service/src/routes/notifications.ts:54` | yes |
+| ADR-013 | Accepted | Implemented | root `package.json:7` workspaces and `:47` turbo; `turbo.json` exists | yes |
+| ADR-021 | Accepted | Superseded by ADR-022 (per-user trust-path limit, `160ca2e1`) and ADR-030 (community hop limit) | `160ca2e1` (2026-02-12) on master; no `default_trust_path_filter` in code; `community_configs` at `init.sql:1111` | yes |
+| ADR-022 | Accepted | Implemented (backend, `160ca2e1`, 2026-02-12) | `160ca2e1` on master; `resolveSourceTier` imported at `request-service/src/routes/requests.ts:26` | yes |
+| ADR-023 | Accepted | Deprecated (never built; the demo runs on one host) | no `/opt/karmyq` in `scripts/`, `.github/` or `infrastructure/`; `scripts/deploy.sh` deploys one demo host | yes |
+| ADR-027 | Accepted | Superseded by ADR-028 (multi-stage Dockerfiles since `2f088353`, 2026-01-20) | `2f088353` (2026-01-20) on master; `services/auth-service/Dockerfile` has an `AS builder` stage | yes |
+| ADR-028 | Accepted | Implemented (`4f716025`, 2026-01-23) | `4f716025` on master; `services/auth-service/Dockerfile:12,21` copies `packages/shared` | yes |
+| ADR-030 | Accepted | Implemented (Phase 1, `35b0ff63`, 2026-02-02) | `35b0ff63` (Community Configuration System Phase 1) on master; migration `011_community_configuration_system.sql`; `community_configs` at `init.sql:1111` | yes |
+| ADR-031 | Accepted | Implemented (backend, `160ca2e1`, 2026-02-12) | `160ca2e1` on master; `calculateFeedScore` used at `requests.ts:670,730` | yes |
+| ADR-032 | Accepted | Implemented (partial: Phases 1 and 2, `483ae889` and `e15ef5fc`; Phases 3 and 4 not built) | `483ae889` and `e15ef5fc` on master; `SchemaService.ts` and `pages/admin/schemas/index.tsx` exist | yes |
+| ADR-036 | Accepted | Implemented (`ba634616`, 2026-02-25) | `ba634616` on master; `POST /feedback` at `reputation-service/src/routes/reputation.ts:329` | yes |
+| ADR-041 | Accepted | Implemented (`89d2cbe2`, 2026-02-27) | `89d2cbe2` on master; `requests.provider_profiles` at `init.sql:2700` | yes |
+| ADR-053 | Accepted | Implemented (Sprint 64, `b637e7dc`, v9.40.0; amended by ADR-066) | `b637e7dc` on master; Community Pick badge at `RequestCard.tsx:122` | yes |
+| ADR-073 | Accepted | Implemented (Sprint 93, `1c843da6`, v11.2.0) | `1c843da6` (#80) on master; `shared_communities` at `request-service/src/routes/providers.ts:59-90` | yes |
+| ADR-074 | Accepted | Implemented (partial: shared helpers and middleware, Sprint 94, `4d3e7f20`; the direct-route sweep stays out of scope) | `4d3e7f20` (#82) on master; `INTERNAL_ERROR` at `packages/shared/utils/response.ts:322` | yes |
+| ADR-075 | Accepted | Implemented (Sprint 95, `bceb0343`, v11.4.0) | `bceb0343` (#83) on master; `apps/landing/src/app/{principles,how-it-works,research,join}/page.tsx` exist | yes |
+| ADR-076 | Accepted | Implemented (Sprint 96, `9fb3308a`, v11.5.0; review access Sprint 103, `124caea3`) | `9fb3308a` (#84) and `124caea3` (#96) on master; `/founding-circle` mounted at `auth-service/src/index.ts:67` | yes |
+| ADR-078 | Accepted | Implemented (Sprint 100, `4c2af914`, v11.9.0) | `4c2af914` (#89) on master; `reconcileMatchCompletedCommunities` called at `social-graph-service/src/events/subscriber.ts:83` | yes |
+| ADR-083 | Accepted | Implemented (Sprint 115, `e7880f00`, v11.22.0) | `e7880f00` (#125) on master; `components/graphs/CommunityRingGraph.tsx` exists | yes |
+| ADR-084 | Accepted | Implemented (Sprint 116 PR A, `89ccf4d7`) | `89ccf4d7` (#128) on master; `request-service/src/routes/relationshipContext.ts` and `RelationshipLens.tsx` exist | yes |
+| ADR-095 | Accepted | Implemented (Sprint 125, `f1197a17`) | `f1197a17` (#209) on master; `GET /community/:communityId` with `authMiddleware` at `providers.ts:110` | yes |
+| ADR-096 | Accepted | Implemented (Sprint 126, `9083a79a`) | `9083a79a` (#210) on master; advisory lock at `standingProjector.ts:87` | yes |
+| ADR-098 | Proposed | Implemented (Sprint 131, #257 `96ffa619`, v11.64.0) | `96ffa619` on master; `trust proxy` 1 in service entry points; `BUGS.md:1214` BUG-049 fixed and deployed v11.64.0 | yes |
+| ADR-102 | Implemented (Sprint 134 PR K v11.100.0 `dd585016`, deployed 2026-10-27, CI/CD 40441255956) | Implemented (Sprint 134 PR K v11.100.0 `dd585016`, deployed 2026-10-27, CI/CD 40441255956); Sprint 147 amendment Implemented (#344 `d00212f8`, v11.120.0, deployed 2026-12-02) | `d00212f8` on master; `invitationGeneration.ts:68` takes `FOR SHARE`; `BUGS.md:2928` deployed 2026-12-02, v11.120.0 | yes |
+| ADR-103 | Proposed (Sprint 140 PR A; becomes Implemented when deployed) | Implemented (Sprint 140 PR A, #334 `24bed69b`, v11.113.0, deployed 2026-11-11) | `24bed69b` on master; `BUGS.md:2742` BUG-100 fixed and deployed 2026-11-11 | yes |
+| ADR-106 | Implemented (Sprint 144, v11.117.0; deployed 2026-11-23) | Implemented (Sprint 144, v11.117.0; deployed 2026-11-23); Sprint 147 amendment Implemented (#344 `d00212f8`, v11.120.0, deployed 2026-12-02) | `d00212f8` on master; `community-service/src/routes/members.ts:211` answers `MEMBER_DIRECT_ADD_RETIRED`; `BUGS.md:2910` BUG-107 deployed | yes |
+| ADR-108 | Accepted | Implemented (Sprint 150, #350 `ee0840f`, v11.124.0, deployed 2026-12-11, CI/CD 48679812325) | `ee0840f` on master; CI/CD run 48679812325 success, Deploy to Demo success 2026-12-11 00:33 UTC | yes |
+| ADR-109 | Accepted | Implemented (Sprint 151, #351 `a39ae1f`, v11.125.0, deployed 2026-12-11, CI/CD 48801928499) | `a39ae1f` is master; CI/CD run 48801928499 success, Deploy to Demo success 2026-12-11 14:41 UTC | yes |
+
+Plain words: each reconciled ADR's own status sentence now states the new status. ADR-002, 009, 010, 011, 013, 022,
+030, 031, 032, 073 and 075 carry the sentence pointing to IDEAS.md for the claims that no longer match. 40 sentences
+in other ADRs that named a reconciled ADR as Accepted or Proposed were reworded to the new status. Ten plain-words
+sections were trimmed to stay under the 300-word cap; `readability-check.js docs/adr` reports no findings.

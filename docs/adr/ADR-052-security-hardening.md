@@ -25,7 +25,7 @@ Does it still hold? The record is Implemented. Later records:
 
 - [ADR-064](ADR-064-authorize-from-authenticated-identity.md), Implemented, keeps the 1-hour lifetime with rotation and declines a shorter one.
 - [ADR-082](ADR-082-reputation-disclosure-boundary.md), Implemented, goes further on those reputation routes. It stops sending another member's numbers and retires the leaderboard. Only current members see a community's trust total, and only when at least five members make it up.
-- [ADR-076](ADR-076-founding-circle-intake.md), accepted, would add the karmyq.org addresses to the sign-in service's approved sites.
+- [ADR-076](ADR-076-founding-circle-intake.md), Implemented, adds the karmyq.org addresses to the sign-in service's approved sites.
 - [ADR-102](ADR-102-live-membership-authorization.md), Implemented, makes access checks read current membership. The cleanup admin check fixed here already reads the membership table.
 
 ## For builders

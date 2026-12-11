@@ -16,7 +16,7 @@ We also decided to move the trust-score formula into its own module, so it can g
 
 What it means for you: if you belong to several communities, you earn slightly less karma per exchange than before. The record says this is by design. Community stewards keep control of the helper and requester split.
 
-Does it still hold? The karma allocation part holds. [ADR-037](ADR-037-multi-signal-trust-score.md), dated the same day, replaced the trust-score formula only. [ADR-096](ADR-096-canonical-completed-match-standing-projection.md), which is accepted, moved the allocation code into the shared package. The record says the arithmetic is unchanged. The record does not say karma is public. [ADR-082](ADR-082-reputation-disclosure-boundary.md) later made your exact reputation numbers, karma included, visible only to you.
+Does it still hold? The karma allocation part holds. [ADR-037](ADR-037-multi-signal-trust-score.md), dated the same day, replaced the trust-score formula only. [ADR-096](ADR-096-canonical-completed-match-standing-projection.md), which is marked Implemented, moved the allocation code into the shared package. The record says the arithmetic is unchanged. The record does not say karma is public. [ADR-082](ADR-082-reputation-disclosure-boundary.md) later made your exact reputation numbers, karma included, visible only to you.
 
 ## For builders
 

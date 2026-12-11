@@ -3,7 +3,8 @@
 **Nav order**: 50
 
 **Date**: 2026-11-10
-**Status**: Proposed (Sprint 140 PR A; becomes Implemented when deployed)
+**Status**: Implemented (Sprint 140 PR A, #334 `24bed69b`, v11.113.0, deployed 2026-11-11)
+**Amended**: 2026-12-11 (Sprint 152): status reconciled with the code; evidence in the status line and in `docs/superpowers/research/2026-12-11-adr-accuracy-audit.md`
 **Sprint**: 140 — PR A (BUG-100, BUG-099; BUG-098 is frontend-only and recorded for completeness)
 **Deciders**: Maintainer (scope, the zero-weight choice, and this ADR number, allocated 2026-11-10); Claude (implementation)
 **Related**: [ADR-064](ADR-064-authorize-from-authenticated-identity.md) (identity from the verified JWT, never the body),
@@ -23,7 +24,7 @@ Why it matters: the record wants other people's community lists to stay private.
 
 What it means for you: if the record is adopted, nobody could list your communities by passing your ID. The record applies the rule of [ADR-064](ADR-064-authorize-from-authenticated-identity.md), that identity comes from the verified token, to a value sent in the query string. It also names [ADR-102](ADR-102-live-membership-authorization.md) as related.
 
-Does it still hold? The record is marked Proposed: not yet decided, not marked as in place. Its Status says it would become Implemented when deployed. It says the simulated actions stay off until a separate decision. It calls the quorum question, meaning how many votes a nomination needs, open. We did not find that this record changed [ADR-055](ADR-055-trust-governance-architecture.md). Its Sprint 142 amendment later set the quorum.
+Does it still hold? The record is marked Implemented: it was deployed in version 11.113.0. It says the simulated actions stay off until a separate decision. It calls the quorum question, meaning how many votes a nomination needs, open. We did not find that this record changed [ADR-055](ADR-055-trust-governance-architecture.md). Its Sprint 142 amendment later set the quorum.
 
 ## For builders
 

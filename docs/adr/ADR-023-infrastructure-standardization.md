@@ -3,7 +3,8 @@
 **Nav order**: 240
 
 **Date**: 2026-01-09
-**Status**: Accepted
+**Status**: Deprecated (never built; the demo runs on one host)
+**Amended**: 2026-12-11 (Sprint 152): status reconciled with the code; evidence in the status line and in `docs/superpowers/research/2026-12-11-adr-accuracy-audit.md`
 **Deciders**: Development Team
 **Related**: ADR-004 (Microservices), ADR-013 (Monorepo), DEVELOPMENT_PROCESS.md
 
@@ -21,7 +22,7 @@ Why it matters: the record says a January 2026 deployment lost a file of sign-in
 
 What it means for you: the record says the database rename and folder move need a brief outage; members would see no other change. If you deploy or run Karmyq's servers, the record plans the move in four phases: staging, then production, then development, then the scripts and checks. It also names a cost: updating every script and document that uses old paths.
 
-Does it still hold? The record is marked Accepted: decided, not marked as in place. [ADR-028](ADR-028-npm-workspace-docker-build.md), dated 2026-01-30 and also Accepted, lists it as related and changes none of its six decisions. We found no later record that changes them.
+Does it still hold? No. The record is marked Deprecated: its folders, scripts and guides were never built, and the demo runs on one server. [ADR-028](ADR-028-npm-workspace-docker-build.md), dated 2026-01-30 and marked Implemented, lists it as related and changes none of its six decisions.
 
 ## For builders
 

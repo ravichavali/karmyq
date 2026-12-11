@@ -17,7 +17,7 @@ What it means for you: if you invite someone, you would stand behind them for si
 
 Does it still hold? In part. The Status marks the first phase as implemented: invitation tracking and trust path integration. A trust path shows how two members are connected. The notes put shared reputation, the community veto and gradual privileges in a second phase, and three later features in a third. It does not say they are built.
 
-[ADR-085](ADR-085-invited-arrival-and-edge-lifecycle.md) changed how an invitation counts: it records who introduced you and is not trust. It kept chains of who invited whom in trust paths. [ADR-082](ADR-082-reputation-disclosure-boundary.md) keeps exact karma visible only to its owner, so the karma drop would show only to the voucher and the record's rules stay. [ADR-102](ADR-102-live-membership-authorization.md)'s Accepted Sprint 147 amendment would let any current active member create an invitation code. It does not mention the three-month or five-exchange requirement.
+[ADR-085](ADR-085-invited-arrival-and-edge-lifecycle.md) changed how an invitation counts: it records who introduced you and is not trust. It kept chains of who invited whom in trust paths. [ADR-082](ADR-082-reputation-disclosure-boundary.md) keeps exact karma visible only to its owner, so the karma drop would show only to the voucher and the record's rules stay. [ADR-102](ADR-102-live-membership-authorization.md)'s Sprint 147 amendment, marked Implemented, lets any current active member create an invitation code. It does not mention the three-month or five-exchange requirement.
 
 ## For builders
 

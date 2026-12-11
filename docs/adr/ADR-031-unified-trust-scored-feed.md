@@ -2,7 +2,8 @@
 **Nav group**: requests-matching
 **Nav order**: 20
 
-**Status**: Accepted
+**Status**: Implemented (backend, `160ca2e1`, 2026-02-12)
+**Amended**: 2026-12-11 (Sprint 152): status reconciled with the code; evidence in the status line and in `docs/superpowers/research/2026-12-11-adr-accuracy-audit.md`
 **Date**: 2026-02-12
 **Context**: Request Service, Reputation Service, Community Service, Social Graph Service, Feed Service
 **Impact**: Critical — Connects trust, karma, skills, and community configuration into a cohesive user experience
@@ -22,12 +23,12 @@ Why: the record says the feed ignored trust and community settings.
 
 What it means for you: community admins would weight each signal (how much it counts).
 
-Does it still hold? Partly. The record is Accepted and marks three of four build steps done, two backend-only.
+Does it still hold? Partly. The record is marked Implemented in the backend. Parts of this record no longer match the code; they are listed for review in [IDEAS.md](../IDEAS.md).
 
 - [ADR-048](ADR-048-feed-ranking-v2.md), Implemented: seven signals at first, new default weights.
 - [ADR-082](ADR-082-reputation-disclosure-boundary.md), Implemented, amended it: the requester's trust score no longer ranks requests, leaving six. No composite score (combined ranking number) or parts are returned; exact karma and trust show only to their owner.
-- [ADR-035](ADR-035-karma-allocation-trust-score-strategy.md), Implemented: one fixed karma pool, 15 by default, shared across communities; [ADR-096](ADR-096-canonical-completed-match-standing-projection.md), Accepted: still up to three.
-- [ADR-053](ADR-053-feed-design-philosophy.md), Accepted: ranking would apply only within one priority band, after admin-matched or offered-on requests, with an admin boost.
+- [ADR-035](ADR-035-karma-allocation-trust-score-strategy.md), Implemented: one fixed karma pool, 15 by default, shared across communities; [ADR-096](ADR-096-canonical-completed-match-standing-projection.md), Implemented: still up to three.
+- [ADR-053](ADR-053-feed-design-philosophy.md), Implemented: ranking applies only within one priority band, after admin-matched or offered-on requests, with an admin boost.
 - [ADR-046](ADR-046-trust-model-evolution.md), Implemented: starting trust for requesters with no path (this record: 10 or 20 out of 100).
 - [ADR-018](ADR-018-community-splitting-mechanics.md), Accepted, updated 2026-03-04: marks built community links that can add requests at a reduced score.
 - [ADR-034](ADR-034-multi-layer-trust-computation.md), Implemented: paths via exchanges (to 4 steps), then a shared community (1 or 2), then invitations (to 3). [ADR-085](ADR-085-invited-arrival-and-edge-lifecycle.md), Implemented: exchange paths now use current connections between active members.

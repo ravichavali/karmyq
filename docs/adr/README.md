@@ -43,40 +43,40 @@ When code implementing an ADR is deployed, update the status from `Accepted` →
 ### Core Architecture
 - [ADR-107: Plain-Language Decision Records](ADR-107-plain-language-decision-records.md) — **Implemented** (Sprint 149: PR A v11.122.0 built the gate and converted 12 records; PR B converted the other 92, and the gate covers every ADR)
 - [ADR-105: Platform Admin Is a Granted Role, Separate from Community Admin](ADR-105-platform-admin-role.md) — Implemented
-- [ADR-103: Listings Trust the Authenticated Caller, "All" Is an Explicit Status, and a Security Fix Must Not Switch On Dormant Simulation](ADR-103-authenticated-listings-and-simulation-containment.md) — Proposed
-- [ADR-102: Authorization Re-derives the Role from Live Membership](ADR-102-live-membership-authorization.md) — Implemented (Sprint 147 amendment: invitation generation reads locked live membership, BUG-109)
+- [ADR-103: Listings Trust the Authenticated Caller, "All" Is an Explicit Status, and a Security Fix Must Not Switch On Dormant Simulation](ADR-103-authenticated-listings-and-simulation-containment.md) — Implemented (Sprint 140 PR A, #334 `24bed69b`, v11.113.0, deployed 2026-11-11)
+- [ADR-102: Authorization Re-derives the Role from Live Membership](ADR-102-live-membership-authorization.md) — Implemented (Sprint 134 PR K v11.100.0 `dd585016`, deployed 2026-10-27, CI/CD 40441255956); Sprint 147 amendment Implemented (#344 `d00212f8`, v11.120.0, deployed 2026-12-02)
 - [ADR-101: Per-Consumer Event Queues](ADR-101-per-consumer-event-queues.md) — Implemented
 - [ADR-100: Skill Visibility and Endorsements](ADR-100-skill-visibility-and-endorsements.md) — Implemented
 - [ADR-099: Inventories and Directed Requests](ADR-099-inventories-and-directed-requests.md) — Implemented
 - [ADR-003: Multi-Tenant RLS Database Design](ADR-003-multi-tenant-rls.md) — Accepted
-- [ADR-004: Microservices Event-Driven Architecture](ADR-004-microservices-event-driven.md) — Accepted
+- [ADR-004: Microservices Event-Driven Architecture](ADR-004-microservices-event-driven.md) — Implemented (amended by ADR-071 and ADR-101)
 - [ADR-006: Standardized API Response Format](ADR-006-standardized-api-response.md) — Accepted
-- [ADR-074: Canonical Error Response Contract](ADR-074-canonical-error-response-contract.md) — **Accepted**
+- [ADR-074: Canonical Error Response Contract](ADR-074-canonical-error-response-contract.md) — Implemented (partial: shared helpers and middleware, Sprint 94, `4d3e7f20`; the direct-route sweep stays out of scope)
 - [ADR-007: Polymorphic Request System ("Everything App")](ADR-007-polymorphic-request-system.md) — Implemented (v9.0.0 - 2026-02-05)
-- [ADR-010: JWT-Based Multi-Community Authentication](ADR-010-jwt-multi-community-auth.md) — Accepted
-- [ADR-013: Monorepo with Turborepo](ADR-013-monorepo-turborepo.md) — Accepted
+- [ADR-010: JWT-Based Multi-Community Authentication](ADR-010-jwt-multi-community-auth.md) — Implemented (amended by ADR-102)
+- [ADR-013: Monorepo with Turborepo](ADR-013-monorepo-turborepo.md) — Implemented
 
 ### User Experience
-- [ADR-001: Natural Language Parsing for Location Input](ADR-001-natural-language-location-parsing.md) — Accepted
-- [ADR-002: 3-Tier Geocoding Cache Architecture](ADR-002-geocoding-cache-architecture.md) — Accepted
-- [ADR-005: Minimalist Dashboard Design](ADR-005-minimalist-dashboard.md) — Accepted
+- [ADR-001: Natural Language Parsing for Location Input](ADR-001-natural-language-location-parsing.md) — Superseded by ADR-032 (Sprint 35 request wizard, `1841fd76`; the free-text location parser is no longer used)
+- [ADR-002: 3-Tier Geocoding Cache Architecture](ADR-002-geocoding-cache-architecture.md) — Implemented (in place before this record was written; amended by ADR-080)
+- [ADR-005: Minimalist Dashboard Design](ADR-005-minimalist-dashboard.md) — Superseded by ADR-066 (dashboard redesigned in Sprint 34, `50879c89`, and Sprint 35, `1841fd76`)
 - [ADR-008: 3-Column Dashboard Layout (V7)](ADR-008-three-column-dashboard.md) — Superseded
 
 ### Data & Infrastructure
-- [ADR-106: Database-Owned Community Member Count](ADR-106-database-owned-member-count.md) — **Implemented** (Sprint 144, v11.117.0; Sprint 147 amendment: decision 10 staff direct-add retired, BUG-107)
-- [ADR-009: Ephemeral Data Design](ADR-009-ephemeral-data.md) — Accepted
-- [ADR-011: Reputation Decay System](ADR-011-reputation-decay.md) — Accepted
-- [ADR-012: Real-Time Communication Stack (WebSocket + SSE)](ADR-012-realtime-communication.md) — Accepted
+- [ADR-106: Database-Owned Community Member Count](ADR-106-database-owned-member-count.md) — Implemented (Sprint 144, v11.117.0; deployed 2026-11-23); Sprint 147 amendment Implemented (#344 `d00212f8`, v11.120.0, deployed 2026-12-02)
+- [ADR-009: Ephemeral Data Design](ADR-009-ephemeral-data.md) — Implemented (partial: expiry and deletion since `62424be7`, v5.1.0; match and session limits not built; amended by ADR-069)
+- [ADR-011: Reputation Decay System](ADR-011-reputation-decay.md) — Implemented (`62424be7`, v5.1.0: a fixed six-month half-life; the per-community setting is not read)
+- [ADR-012: Real-Time Communication Stack (WebSocket + SSE)](ADR-012-realtime-communication.md) — Implemented
 
 ### Development & Operations
-- [ADR-109: Knowledge Graph Impact and Page Freshness](ADR-109-knowledge-graph-impact-and-page-freshness.md) — **Accepted** (Sprint 151 B: evidence-only impact queries, concept-page review dates, ADR navigation from each record; deployment not verified)
-- [ADR-108: Repository Knowledge Graph](ADR-108-repository-knowledge-graph.md) — **Accepted** (Sprint 150 A: evidence-backed inventory and advisory drift checks; deployment not verified)
+- [ADR-109: Knowledge Graph Impact and Page Freshness](ADR-109-knowledge-graph-impact-and-page-freshness.md) — Implemented (Sprint 151, #351 `a39ae1f`, v11.125.0, deployed 2026-12-11, CI/CD 48801928499)
+- [ADR-108: Repository Knowledge Graph](ADR-108-repository-knowledge-graph.md) — Implemented (Sprint 150, #350 `ee0840f`, v11.124.0, deployed 2026-12-11, CI/CD 48679812325)
 - [ADR-014: Testing Strategy (Integration + E2E + Unit)](ADR-014-testing-strategy.md) — Accepted
 - [ADR-015: Observability Stack (Grafana/Loki/Prometheus)](ADR-015-observability-stack.md) — Implemented
-- [ADR-023: Infrastructure Standardization and Environment Management](ADR-023-infrastructure-standardization.md) — Accepted
+- [ADR-023: Infrastructure Standardization and Environment Management](ADR-023-infrastructure-standardization.md) — Deprecated (never built; the demo runs on one host)
 - [ADR-024: Synthetic User Simulation for Demo Environment](ADR-024-synthetic-user-simulation.md) — **Implemented** (Sprint 117: hybrid deterministic baseline + guarded reset)
-- [ADR-027: Docker Image Size Optimization (Deferred Technical Debt)](ADR-027-docker-image-optimization-deferred.md) — Accepted
-- [ADR-028: NPM Workspace Docker Build Pattern](ADR-028-npm-workspace-docker-build.md) — Accepted
+- [ADR-027: Docker Image Size Optimization (Deferred Technical Debt)](ADR-027-docker-image-optimization-deferred.md) — Superseded by ADR-028 (multi-stage Dockerfiles since `2f088353`, 2026-01-20)
+- [ADR-028: NPM Workspace Docker Build Pattern](ADR-028-npm-workspace-docker-build.md) — Implemented (`4f716025`, 2026-01-23)
 - [ADR-029: TDD Test Framework](ADR-029-tdd-test-framework.md) — Implemented
 - [ADR-104: Agent Process Economy — Mechanical Checks Are Scripts, Judgment Runs Once per PR, and Context and Model Fit the Task](ADR-104-agent-process-economy.md) — Implemented
 
@@ -86,20 +86,20 @@ When code implementing an ADR is deployed, update the status from `Accepted` →
 - [ADR-018: Community Splitting Mechanics](ADR-018-community-splitting-mechanics.md) — Accepted (Phase 1 implemented Sprint 15)
 - [ADR-019: Referral Chain Trust System](ADR-019-referral-chain-trust.md) — Implemented (Phase 1 — invitation tracking and trust path integration)
 - [ADR-020: Trust-First Design Philosophy](ADR-020-trust-first-design.md) — Accepted
-- [ADR-021: Configurable Trust Path Filtering & Adaptive Trust Preferences](ADR-021-trust-path-filtering.md) — Accepted
-- [ADR-022: Multi-Tier Feed Architecture (Explore-Exploit Balance)](ADR-022-multi-tier-feed-architecture.md) — Accepted
-- [ADR-030: Community Configuration System (Phase 1)](ADR-030-community-configuration-system.md) — Accepted
-- [ADR-031: Unified Trust-Scored Feed with Multi-Tier Visibility](ADR-031-unified-trust-scored-feed.md) — Accepted
-- [ADR-032: Server-Driven UI / Dynamic Forms](ADR-032-server-driven-ui-dynamic-schemas.md) — Implemented
+- [ADR-021: Configurable Trust Path Filtering & Adaptive Trust Preferences](ADR-021-trust-path-filtering.md) — Superseded by ADR-022 (per-user trust-path limit, `160ca2e1`) and ADR-030 (community hop limit)
+- [ADR-022: Multi-Tier Feed Architecture (Explore-Exploit Balance)](ADR-022-multi-tier-feed-architecture.md) — Implemented (backend, `160ca2e1`, 2026-02-12)
+- [ADR-030: Community Configuration System (Phase 1)](ADR-030-community-configuration-system.md) — Implemented (Phase 1, `35b0ff63`, 2026-02-02)
+- [ADR-031: Unified Trust-Scored Feed with Multi-Tier Visibility](ADR-031-unified-trust-scored-feed.md) — Implemented (backend, `160ca2e1`, 2026-02-12)
+- [ADR-032: Server-Driven UI / Dynamic Forms](ADR-032-server-driven-ui-dynamic-schemas.md) — Implemented (partial: Phases 1 and 2, `483ae889` and `e15ef5fc`; Phases 3 and 4 not built)
 - [ADR-033: Offer Fulfillment Workflow](ADR-033-offer-fulfillment-workflow.md) — Proposed
 - [ADR-034: Multi-Layer Trust Path Computation](ADR-034-multi-layer-trust-computation.md) — Implemented
 - [ADR-035: Karma Allocation Strategy and Trust Score Abstraction](ADR-035-karma-allocation-trust-score-strategy.md) — Implemented
-- [ADR-036: Private Feedback Model — Trust Without Rating Economies](ADR-036-private-feedback-model.md) — Accepted
+- [ADR-036: Private Feedback Model — Trust Without Rating Economies](ADR-036-private-feedback-model.md) — Implemented (`ba634616`, 2026-02-25)
 - [ADR-037: Multi-Signal Trust Score — Bonding Capital, Bridging Capital, and Community-Configurable Floors](ADR-037-multi-signal-trust-score.md) — **Implemented**
 - [ADR-038: Cross-Community Trust — Carry Model with Community-Configurable Decay](ADR-038-cross-community-trust.md) — **Implemented**
 - [ADR-039: Trust Score Decay Consistency — Time-Weighted Signals](ADR-039-trust-score-decay-consistency.md) — **Implemented**
 - [ADR-040: Community Trust Score — Bonding/Bridging Social Capital at the Community Level](ADR-040-community-trust-score.md) — **Implemented**
-- [ADR-041: Two-Layer Mutual Aid + Professional Services](ADR-041-two-layer-mutual-aid-services.md) — Accepted
+- [ADR-041: Two-Layer Mutual Aid + Professional Services](ADR-041-two-layer-mutual-aid-services.md) — Implemented (`89d2cbe2`, 2026-02-27)
 - [ADR-042: Provider Trust Score](ADR-042-provider-trust-score.md) — Implemented
 - [ADR-043: Three-Score Model — Karma, Personal Trust, and Provider Trust](ADR-043-three-score-model.md) — **Implemented**
 - [ADR-044: Community Trust Model Questionnaire](ADR-044-community-trust-questionnaire.md) — **Implemented**
@@ -111,7 +111,7 @@ When code implementing an ADR is deployed, update the status from `Accepted` →
 - [ADR-050: Group Communities as a Distinct Community Type](ADR-050-group-communities.md) — **Implemented**
 - [ADR-051: Explore/Exploit Two-Tier Dibs Candidate Selection](ADR-051-explore-exploit-dibs.md) — **Implemented**
 - [ADR-052: Security Hardening — OWASP Top 10 Baseline](ADR-052-security-hardening.md) — **Implemented**
-- [ADR-053: Feed Design Philosophy](ADR-053-feed-design-philosophy.md) — **Accepted**
+- [ADR-053: Feed Design Philosophy](ADR-053-feed-design-philosophy.md) — Implemented (Sprint 64, `b637e7dc`, v9.40.0; amended by ADR-066)
 - [ADR-054: Trust Graph Architecture](ADR-054-trust-graph-architecture.md) — **Implemented**
 - [ADR-055: Trust-Based Governance Architecture](ADR-055-trust-governance-architecture.md) — **Implemented** (Sprint 142 amendment: proportional equal-vote ratification; Sprint 143 amendment: withdraw, decline, 30-day nomination expiry and member rejoin)
 - [ADR-056: Intrinsic Trust Decay (Interaction Half-Life)](ADR-056-intrinsic-trust-decay.md) — **Implemented**
@@ -131,17 +131,17 @@ When code implementing an ADR is deployed, update the status from `Accepted` →
 - [ADR-070: Visible Decay Model (decay tiers + re-warming nudge)](ADR-070-visible-decay-model.md) — **Implemented**
 - [ADR-071: Service Consolidation — Fold Feed Service Into Request Service (11→10 services)](ADR-071-service-consolidation-feed-service.md) — **Implemented**
 - [ADR-072: Dibs Scope — the Neighbor/Provider First-Ask Seam](ADR-072-dibs-scope.md) — **Implemented**
-- [ADR-073: Provider↔Community Link-Up](ADR-073-provider-community-linkup.md) — **Accepted**
-- [ADR-075: karmyq.org Multi-Route Relaunch (five static public routes)](ADR-075-karmyq-org-multi-route-relaunch.md) — **Accepted**
-- [ADR-076: Founding-Circle Backend Intake (public persist-only landing submissions)](ADR-076-founding-circle-intake.md) — **Accepted**
+- [ADR-073: Provider↔Community Link-Up](ADR-073-provider-community-linkup.md) — Implemented (Sprint 93, `1c843da6`, v11.2.0)
+- [ADR-075: karmyq.org Multi-Route Relaunch (five static public routes)](ADR-075-karmyq-org-multi-route-relaunch.md) — Implemented (Sprint 95, `bceb0343`, v11.4.0)
+- [ADR-076: Founding-Circle Backend Intake (public persist-only landing submissions)](ADR-076-founding-circle-intake.md) — Implemented (Sprint 96, `9fb3308a`, v11.5.0; review access Sprint 103, `124caea3`)
 - [ADR-077: Trust Path Topology is Platform-Wide; Strength is Community-Scoped](ADR-077-trust-path-platform-topology.md) — **Implemented**
-- [ADR-078: Community Connection Reconciliation from `request_communities`](ADR-078-community-connection-reconciliation.md) — **Accepted**
+- [ADR-078: Community Connection Reconciliation from `request_communities`](ADR-078-community-connection-reconciliation.md) — Implemented (Sprint 100, `4c2af914`, v11.9.0)
 - [ADR-079: Karmyq Visual Design System v2 (finish the warm system + harden it into tokens)](ADR-079-visual-design-system-v2.md) — **Implemented**
 - [ADR-080: Retain Geocoding Cache as External API Policy Boundary](ADR-080-geocoding-cache-policy-boundary.md) — **Implemented**
 - [ADR-081: Belonging Graph System — One Engine, One Language, One Explorer](ADR-081-belonging-graph-system.md) — **Implemented**
 - [ADR-082: Reputation Disclosure Boundary](ADR-082-reputation-disclosure-boundary.md) — **Implemented** (amended Sprint 129: a denied community-trust aggregate is `200 { data: null }`, identical across causes)
-- [ADR-083: Contextual Belonging Graph Rendering (Earned Structure)](ADR-083-contextual-belonging-graph-rendering.md) — **Accepted**
-- [ADR-084: Context-Bound Connection Visibility](ADR-084-context-bound-connection-visibility.md) — **Accepted** (amended Sprint 117: curated historical floor + API verification; amended Sprint 129: opacity binds the response, not the log)
+- [ADR-083: Contextual Belonging Graph Rendering (Earned Structure)](ADR-083-contextual-belonging-graph-rendering.md) — Implemented (Sprint 115, `e7880f00`, v11.22.0)
+- [ADR-084: Context-Bound Connection Visibility](ADR-084-context-bound-connection-visibility.md) — Implemented (Sprint 116 PR A, `89ccf4d7`)
 - [ADR-085: Invited Arrival & the Edge Lifecycle](ADR-085-invited-arrival-and-edge-lifecycle.md) — **Implemented**
 - [ADR-086: Scale Answers — One Question per Zoom Level](ADR-086-scale-answers-one-question-per-zoom-level.md) — **Implemented**
 - [ADR-087: One Seed Path — init.sql Regeneration](ADR-087-one-seed-path-init-sql-regeneration.md) — **Implemented**
@@ -152,10 +152,10 @@ When code implementing an ADR is deployed, update the status from `Accepted` →
 - [ADR-092: AGPL-3.0-or-later, and the Manifesto Audit That Produced It](ADR-092-agpl-licensing-and-manifesto-audit.md) — **Implemented**
 - [ADR-093: The `federation` Schema Is Reserved, Not Live](ADR-093-federation-schema-reserved.md) — **Implemented**
 - [ADR-094: Generalized Exemption Registries](ADR-094-generalized-exemption-registries.md) — **Implemented**
-- [ADR-095: Authenticated Provider Directory and Reach-Gated Standing](ADR-095-authenticated-provider-directory-and-reach-gated-standing.md) — **Accepted**
-- [ADR-096: Canonical Completed-Match Standing Projection](ADR-096-canonical-completed-match-standing-projection.md) — **Accepted**
+- [ADR-095: Authenticated Provider Directory and Reach-Gated Standing](ADR-095-authenticated-provider-directory-and-reach-gated-standing.md) — Implemented (Sprint 125, `f1197a17`)
+- [ADR-096: Canonical Completed-Match Standing Projection](ADR-096-canonical-completed-match-standing-projection.md) — Implemented (Sprint 126, `9083a79a`)
 - [ADR-097: Ecosystem Knowledge Registry](ADR-097-ecosystem-knowledge-registry.md) — **Implemented**
-- [ADR-098: Trusted Proxy Hop and Rate Limit Key Derivation](ADR-098-trusted-proxy-and-rate-limit-keys.md) — **Proposed**
+- [ADR-098: Trusted Proxy Hop and Rate Limit Key Derivation](ADR-098-trusted-proxy-and-rate-limit-keys.md) — Implemented (Sprint 131, #257 `96ffa619`, v11.64.0)
 
 ## Creating a New ADR
 

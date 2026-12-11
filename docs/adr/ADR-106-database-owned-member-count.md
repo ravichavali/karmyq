@@ -3,7 +3,8 @@
 **Nav order**: 70
 
 **Date**: 2026-11-19
-**Status**: Implemented (Sprint 144, v11.117.0; deployed 2026-11-23)
+**Status**: Implemented (Sprint 144, v11.117.0; deployed 2026-11-23); Sprint 147 amendment Implemented (#344 `d00212f8`, v11.120.0, deployed 2026-12-02)
+**Amended**: 2026-12-11 (Sprint 152): status reconciled with the code; evidence in the status line and in `docs/superpowers/research/2026-12-11-adr-accuracy-audit.md`
 **Sprint**: 144 (BUG-103, with BUG-104 and BUG-105 on the same staff-write surface)
 **Deciders**: Maintainer (trigger ownership, the column guard, the recount write and this ADR number, allocated
 2026-11-19); Claude (implementation)
@@ -26,7 +27,7 @@ The record also decided that capacity is re-checked after each admission is writ
 
 What it means for you: the count follows the real number of active members, and a full community refuses a new member.
 
-Does it still hold? The record is marked Implemented (Sprint 144, deployed 2026-11-23). It kept one consent exception that it calls decision 10: an admin could add any user directly, with no action from that person. Its Sprint 147 amendment is Accepted and not marked in place. The record accepted retiring that exception, so the admin add would answer with an error. People would then enter only through their own action. That means a join, an approved join request, an accepted invitation, or creating a public community that already exists, which joins it ([ADR-062](ADR-062-community-identity-idempotent-creation.md)). [ADR-102](ADR-102-live-membership-authorization.md), dated earlier, says access decisions read current membership. This record leaves that unchanged. We found no later record that changes this one.
+Does it still hold? The record is marked Implemented (Sprint 144, deployed 2026-11-23). It kept one consent exception that it calls decision 10: an admin could add any user directly, with no action from that person. Its Sprint 147 amendment is marked Implemented. It retired that exception, so the admin add answers with an error. People now enter only through their own action. That means a join, an approved join request, an accepted invitation, or creating a public community that already exists, which joins it ([ADR-062](ADR-062-community-identity-idempotent-creation.md)). [ADR-102](ADR-102-live-membership-authorization.md), dated earlier, says access decisions read current membership. This record leaves that unchanged. We found no later record that changes this one.
 
 ## For builders
 
@@ -178,7 +179,7 @@ write that admits someone.
 
 ### Amendment (Sprint 147, 2026-12-01): decision 10 retired — staff direct-add is gone (BUG-107)
 
-**Status**: Accepted · **Decision**: maintainer, 2026-12-01: "retire direct-add with 410; migrate fixtures and
+**Status**: Implemented (#344 `d00212f8`, v11.120.0, deployed 2026-12-02) · **Decision**: maintainer, 2026-12-01: "retire direct-add with 410; migrate fixtures and
 race coverage to supported admission paths"
 
 Decision 10 kept staff direct-add (`POST /communities/:communityId/members`) as a documented consent exception:

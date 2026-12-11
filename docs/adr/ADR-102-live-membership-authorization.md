@@ -3,7 +3,8 @@
 **Nav order**: 40
 
 **Date**: 2026-10-22
-**Status**: Implemented (Sprint 134 PR K v11.100.0 `dd585016`, deployed 2026-10-27, CI/CD 40441255956)
+**Status**: Implemented (Sprint 134 PR K v11.100.0 `dd585016`, deployed 2026-10-27, CI/CD 40441255956); Sprint 147 amendment Implemented (#344 `d00212f8`, v11.120.0, deployed 2026-12-02)
+**Amended**: 2026-12-11 (Sprint 152): status reconciled with the code; evidence in the status line and in `docs/superpowers/research/2026-12-11-adr-accuracy-audit.md`
 **Sprint**: 134 — PR K (BUG-069, MEDIUM, due 2026-10-30)
 **Deciders**: Maintainer (ADR number allocated 2026-10-20; scope set in the Sprint 134 spec); Claude (implementation)
 **Related**: [ADR-010](ADR-010-jwt-multi-community-auth.md) (the JWT `communities` claim; amended by this ADR),
@@ -20,7 +21,7 @@ What it means for you: a role change takes effect on your next request. The web 
 
 Does it still hold? The main decision is marked Implemented. It amended [ADR-010](ADR-010-jwt-multi-community-auth.md). The record covers three platform-wide tools: the request-type list, the trust questions and a job that recalculates provider trust scores. They were open to admins of any community, and anyone who creates a community is its admin, so every user could use them. The record called that inherited, not endorsed. [ADR-105](ADR-105-platform-admin-role.md), dated later, gates all three on a separately granted platform admin role. We found no other later record that changes this one.
 
-One amendment, dated 2026-12-01, is accepted but not marked in place. It would make creating an invitation code require your current active membership in the chosen community. The record says codes could before be made for any community. After Sprint 145 they admitted nobody. The remaining problem was a wrong sent count.
+One amendment, dated 2026-12-01, is marked Implemented. Creating an invitation code requires your current active membership in the chosen community. The record says codes could before be made for any community. After Sprint 145 they admitted nobody. The remaining problem was a wrong sent count.
 
 ## For builders
 
@@ -131,7 +132,7 @@ until it expires. Rejected.
 
 ### Amendment (Sprint 147, 2026-12-01): invitation generation reads locked live membership (BUG-109)
 
-**Status**: Accepted · **Decision**: maintainer approved the Sprint 147 design on 2026-12-01
+**Status**: Implemented (#344 `d00212f8`, v11.120.0, deployed 2026-12-02) · **Decision**: maintainer approved the Sprint 147 design on 2026-12-01
 
 Invitation generation (`POST /invitations/generate`, social-graph) used to mint a code for any community named
 in `X-Community-ID` or the JWT `currentCommunityId` hint, with no membership check at all. It also raised the

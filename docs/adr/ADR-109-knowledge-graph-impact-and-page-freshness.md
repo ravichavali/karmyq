@@ -2,7 +2,8 @@
 **Nav group**: infrastructure
 **Nav order**: 5
 
-**Status**: Accepted
+**Status**: Implemented (Sprint 151, #351 `a39ae1f`, v11.125.0, deployed 2026-12-11, CI/CD 48801928499)
+**Amended**: 2026-12-11 (Sprint 152): status reconciled with the code; evidence in the status line and in `docs/superpowers/research/2026-12-11-adr-accuracy-audit.md`
 **Date**: 2026-12-11
 **Sprint**: 151 (Knowledge graph B)
 **Deciders**: Maintainer (scope and decisions D1 to D9); Codex (planning and adversarial review); Claude (implementation)
@@ -20,7 +21,7 @@ The decision record menu now comes from two lines in each record. A small groups
 
 A new report lists the decision numbers in use and the gaps. The maintainer still chooses each new number.
 
-This decision is current. It is not marked as in place: the work awaits independent review and deployment.
+This decision is current and marked Implemented. It was deployed in Sprint 151.
 
 ## For builders
 

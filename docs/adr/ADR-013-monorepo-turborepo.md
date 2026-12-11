@@ -3,7 +3,8 @@
 **Nav order**: 70
 
 **Date**: 2025-12-29
-**Status**: Accepted
+**Status**: Implemented
+**Amended**: 2026-12-11 (Sprint 152): status reconciled with the code; evidence in the status line and in `docs/superpowers/research/2026-12-11-adr-accuracy-audit.md`
 **Deciders**: Development Team
 **Related**: package.json, turbo.json
 
@@ -13,7 +14,7 @@ The record decided to keep all of Karmyq's code in one repository, called a mono
 
 What it means for you: the record asks contributors to work in one place and import shared code from one package. Members see no change from this record.
 
-Does it still hold? The record is marked Accepted: decided, not marked as in place. [ADR-023](ADR-023-infrastructure-standardization.md), dated 2026-01-09, lists it as related and does not change it. [ADR-028](ADR-028-npm-workspace-docker-build.md), dated 2026-01-30 and also Accepted, makes the shared code a package that is compiled before services use it, so Docker builds work. It leaves the one-repository and Turborepo choices in place. We found no other later record that changes it.
+Does it still hold? The record is marked Implemented. Parts of this record no longer match the code; they are listed for review in [IDEAS.md](../IDEAS.md). [ADR-023](ADR-023-infrastructure-standardization.md), dated 2026-01-09, lists it as related and does not change it. [ADR-028](ADR-028-npm-workspace-docker-build.md), dated 2026-01-30 and also Implemented, makes the shared code a package that is compiled before services use it, so Docker builds work. It leaves the one-repository and Turborepo choices in place. We found no other later record that changes it.
 
 ## For builders
 

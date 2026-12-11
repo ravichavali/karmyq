@@ -2,7 +2,8 @@
 **Nav group**: requests-matching
 **Nav order**: 110
 
-**Status:** Accepted
+**Status:** Implemented (Sprint 93, `1c843da6`, v11.2.0)
+**Amended**: 2026-12-11 (Sprint 152): status reconciled with the code; evidence in the status line and in `docs/superpowers/research/2026-12-11-adr-accuracy-audit.md`
 **Date:** 2026-06-10
 **Sprint:** 93
 
@@ -20,9 +21,9 @@ Why it matters: the record says community screens showed trust, while the provid
 
 What it means for you: you would see providers from your communities first.
 
-Does it still hold? The record is Accepted: decided, not marked as in place. It says the sprint ships the provider home. Later records:
+Does it still hold? The record is marked Implemented: the provider home shipped in Sprint 93. Parts of this record no longer match the code; they are listed for review in [IDEAS.md](../IDEAS.md). Later records:
 
-- [ADR-095](ADR-095-authenticated-provider-directory-and-reach-gated-standing.md), Accepted, would require sign-in for the directory routes, ending the public browsing F1 keeps. The directory would stay global, with a separate community list.
+- [ADR-095](ADR-095-authenticated-provider-directory-and-reach-gated-standing.md), Implemented, requires sign-in for the directory routes, ending the public browsing F1 kept. The directory stays global, with a separate community list.
 - [ADR-102](ADR-102-live-membership-authorization.md), Implemented, re-checks current membership, as F1 does. It leaves F1 unchanged.
 - [ADR-092](ADR-092-agpl-licensing-and-manifesto-audit.md), Implemented, records that a public directory with no sign-in existed and that [ADR-082](ADR-082-reputation-disclosure-boundary.md)'s exception for public provider ratings allowed it. It changes nothing here.
 

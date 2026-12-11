@@ -16,7 +16,7 @@ Why it matters: you can find who can help, and each owner controls what is share
 
 What it means for you: opting out hides your skills from others at once, as does leaving a community or becoming pending (not yet active). Vouches already given stay. [ADR-102](ADR-102-live-membership-authorization.md) makes live checks the platform rule and changes nothing here. [ADR-082](ADR-082-reputation-disclosure-boundary.md) hides exact karma and trust scores from others, and does not mention skills or vouches.
 
-Does it still hold? The record is marked Implemented. Its Sprint 134 amendment, dated 2026-10-28, decided that a finished request's page would be a place to vouch and rate. It would list at most 20 partners. A requester would see every completed helper, and a helper only the requester. It would show only whether you rated, keeping ratings private as in [ADR-036](ADR-036-private-feedback-model.md) (accepted). [ADR-101](ADR-101-per-consumer-event-queues.md), dated 2026-10-15, records that vouch events moved to their own queue before it, and leaves that queue as it is. We found no other later record that changes it.
+Does it still hold? The record is marked Implemented. Its Sprint 134 amendment, dated 2026-10-28, decided that a finished request's page would be a place to vouch and rate. It would list at most 20 partners. A requester would see every completed helper, and a helper only the requester. It would show only whether you rated, keeping ratings private as in [ADR-036](ADR-036-private-feedback-model.md) (Implemented). [ADR-101](ADR-101-per-consumer-event-queues.md), dated 2026-10-15, records that vouch events moved to their own queue before it, and leaves that queue as it is. We found no other later record that changes it.
 
 ## For builders
 

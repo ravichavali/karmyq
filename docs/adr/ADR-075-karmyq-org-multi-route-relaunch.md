@@ -2,7 +2,8 @@
 **Nav group**: foundation
 **Nav order**: 90
 
-**Status**: Accepted
+**Status**: Implemented (Sprint 95, `bceb0343`, v11.4.0)
+**Amended**: 2026-12-11 (Sprint 152): status reconciled with the code; evidence in the status line and in `docs/superpowers/research/2026-12-11-adr-accuracy-audit.md`
 
 ## In plain words
 
@@ -22,7 +23,7 @@ Why it matters: one idea per page is easier to read, share and review. This chan
 
 What it means for you: you can send someone a link straight to the page they need. Joining works by email, with the address shown so you can copy it. Two essays on reputation were merged into one. A new essay explains why no role is permanent.
 
-Does it still hold? The record is marked Accepted, not Implemented, so we do not claim it is fully in place. A later record, [ADR-076](ADR-076-founding-circle-intake.md), is accepted but not yet marked in place. It decided to add a join form that saves submissions in place of the email-only step. This record said that step would last until a later planned work cycle.
+Does it still hold? The record is marked Implemented: the five pages are live. Parts of this record no longer match the code; they are listed for review in [IDEAS.md](../IDEAS.md). A later record, [ADR-076](ADR-076-founding-circle-intake.md), is marked Implemented. It decided to add a join form that saves submissions in place of the email-only step. This record said that step would last until a later planned work cycle.
 
 ## For builders
 

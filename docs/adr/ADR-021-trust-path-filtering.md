@@ -3,7 +3,8 @@
 **Nav order**: 40
 
 **Date**: 2025-01-01
-**Status**: Accepted
+**Status**: Superseded by ADR-022 (per-user trust-path limit, `160ca2e1`) and ADR-030 (community hop limit)
+**Amended**: 2026-12-11 (Sprint 152): status reconciled with the code; evidence in the status line and in `docs/superpowers/research/2026-12-11-adr-accuracy-audit.md`
 **Deciders**: Product team, Engineering team
 **Related**: ADR-019 (Referral Chain Trust System), ADR-020 (Trust-First Design Philosophy)
 
@@ -19,7 +20,7 @@ Why: the record says large communities are noisy and distant strangers can feel 
 
 What it means for you: you would decide how far out you see. [ADR-102](ADR-102-live-membership-authorization.md) makes admin checks read current membership; the default's rule is unchanged.
 
-Does it still hold? The record is Accepted: decided, not marked in place. [ADR-022](ADR-022-multi-tier-feed-architecture.md) and [ADR-031](ADR-031-unified-trust-scored-feed.md), both Accepted, say requests from your communities always show; a degree limit applies only to those from beyond them. ADR-031 (backend marked built) also lets a request's author cap its reach. [ADR-030](ADR-030-community-configuration-system.md), Accepted, adds a community setting for the most steps a path may take: default 3, from 1 to 5. [ADR-047](ADR-047-community-evolution-engine.md), Implemented, lets three community trust settings adjust by themselves, following members' own changes (called evolution), on by default. It moves ADR-030's setting one step, only after three consecutive same-direction cycles. Neither says it is the admin default. [ADR-077](ADR-077-trust-path-platform-topology.md) decided paths are platform-wide. [ADR-085](ADR-085-invited-arrival-and-edge-lifecycle.md) builds exchange paths from current connections between active members; shared-community and invitation paths stay. These would set what a degree counts.
+Does it still hold? No. The record is marked Superseded by [ADR-022](ADR-022-multi-tier-feed-architecture.md) and [ADR-030](ADR-030-community-configuration-system.md). [ADR-022](ADR-022-multi-tier-feed-architecture.md) and [ADR-031](ADR-031-unified-trust-scored-feed.md), both Implemented in the backend, say requests from your communities always show; a degree limit applies only to those from beyond them. ADR-031 also lets a request's author cap its reach. [ADR-030](ADR-030-community-configuration-system.md), Implemented, adds a community setting for the most steps a path may take: default 3, from 1 to 5. [ADR-047](ADR-047-community-evolution-engine.md), Implemented, lets three community trust settings adjust by themselves, following members' own changes (called evolution), on by default. It moves ADR-030's setting one step, only after three consecutive same-direction cycles. Neither says it is the admin default. [ADR-077](ADR-077-trust-path-platform-topology.md) decided paths are platform-wide. [ADR-085](ADR-085-invited-arrival-and-edge-lifecycle.md) builds exchange paths from current connections between active members; shared-community and invitation paths stay. These would set what a degree counts.
 
 ## For builders
 

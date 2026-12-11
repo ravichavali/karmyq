@@ -20,8 +20,8 @@ Does it still hold? The record is Implemented. Later records:
 - [ADR-102](ADR-102-live-membership-authorization.md), Implemented: access decisions check current membership, not the community list in the pass you get at sign-in. This record gates the summary on that list. ADR-102 does not mention the summary.
 - [ADR-099](ADR-099-inventories-and-directed-requests.md), Implemented: the summary's counts and named helpers leave out private asks to borrow listed items.
 - [ADR-082](ADR-082-reputation-disclosure-boundary.md), Implemented, stops sending another member's numbers. Its Sprint 130 note removed the People tab's score for each member.
-- [ADR-081](ADR-081-belonging-graph-system.md), Implemented: the picture in How we're connected moved to one shared network view. [ADR-083](ADR-083-contextual-belonging-graph-rendering.md), accepted, would redraw community pictures.
-- [ADR-078](ADR-078-community-connection-reconciliation.md), accepted: each counted exchange would also appear in How we're connected.
+- [ADR-081](ADR-081-belonging-graph-system.md), Implemented: the picture in How we're connected moved to one shared network view. [ADR-083](ADR-083-contextual-belonging-graph-rendering.md), Implemented, redraws community pictures.
+- [ADR-078](ADR-078-community-connection-reconciliation.md), Implemented: each counted exchange would also appear in How we're connected.
 - [ADR-079](ADR-079-visual-design-system-v2.md), Implemented, spreads its design from this page and gave it a light polish. It does not mention the tabs.
 
 ## For builders

@@ -3,7 +3,8 @@
 **Nav order**: 250
 
 **Date**: 2026-06-15
-**Status**: Accepted
+**Status**: Implemented (Sprint 100, `4c2af914`, v11.9.0)
+**Amended**: 2026-12-11 (Sprint 152): status reconciled with the code; evidence in the status line and in `docs/superpowers/research/2026-12-11-adr-accuracy-audit.md`
 **Deciders**: Ravi Chavali (maintainer), Claude (Sprint 100)
 **Related**: [ADR-068 Community Page Information Architecture (pulse)](ADR-068-community-page-information-architecture.md), [ADR-077 Trust Path Topology](ADR-077-trust-path-platform-topology.md), Sprint 100 audit `docs/bugs/sprint-100-pulse-truth-actionability.md`
 
@@ -15,9 +16,9 @@ The record traces the cause to a small gap. The announcement that a match was co
 
 The record decides that the communities come from the request itself, at the moment the exchange completes. Each community the request was posted to gets its own connection. A one-time repair script fills the gaps from past exchanges. The record says it is safe to run twice.
 
-What it means for you: if this is built as decided, each exchange counted on your community page also becomes a connection. It shows between those two neighbors, in every community the request was shared with.
+What it means for you: each exchange counted on your community page also becomes a connection. It shows between those two neighbors, in every community the request was shared with.
 
-Does it still hold? The record is marked Accepted: decided, not marked as in place. We found no later record that changes it. [ADR-077](ADR-077-trust-path-platform-topology.md) is listed beside it as related. Who can see a connection is a separate question. See [ADR-084](ADR-084-context-bound-connection-visibility.md) and [ADR-082](ADR-082-reputation-disclosure-boundary.md).
+Does it still hold? The record is marked Implemented. We found no later record that changes it. [ADR-077](ADR-077-trust-path-platform-topology.md) is listed beside it as related. Who can see a connection is a separate question. See [ADR-084](ADR-084-context-bound-connection-visibility.md) and [ADR-082](ADR-082-reputation-disclosure-boundary.md).
 
 ## For builders
 

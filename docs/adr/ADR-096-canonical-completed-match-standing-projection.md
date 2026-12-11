@@ -2,7 +2,8 @@
 **Nav group**: trust-reputation
 **Nav order**: 150
 
-**Status**: Accepted
+**Status**: Implemented (Sprint 126, `9083a79a`)
+**Amended**: 2026-12-11 (Sprint 152): status reconciled with the code; evidence in the status line and in `docs/superpowers/research/2026-12-11-adr-accuracy-audit.md`
 **Date**: 2026-08-20
 **Supersedes**: —
 **Related**: ADR-031 (Shared Community Karma), ADR-032 (Karma Allocation), ADR-035 (Karma Allocation & Trust Score Strategy), ADR-037 (Multi-Signal Trust Score), ADR-095 (Reach-Gated Standing), ADR-029 (TDD Test Framework)
@@ -17,7 +18,7 @@ The record decides on one shared set of rules for what a finished exchange does 
 
 What it means for you: the record says standing is built only from stored exchanges, with no invented scores. If you are an operator, the record says a replay on real data is a separate, approved step.
 
-Does it still hold? The record is marked Accepted. That means decided, not marked as in place. No later record changes it. [ADR-037](ADR-037-multi-signal-trust-score.md) carries an amendment from this record, and [ADR-095](ADR-095-authenticated-provider-directory-and-reach-gated-standing.md) marks one of its open points resolved by it. Both describe the Sprint 126 work.
+Does it still hold? The record is marked Implemented. No later record changes it. [ADR-037](ADR-037-multi-signal-trust-score.md) carries an amendment from this record, and [ADR-095](ADR-095-authenticated-provider-directory-and-reach-gated-standing.md) marks one of its open points resolved by it. Both describe the Sprint 126 work.
 
 ## For builders
 
