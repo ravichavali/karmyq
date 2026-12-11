@@ -1,7 +1,7 @@
 # Sprint 151: Knowledge graph Sprint B — Design Spec
 
 **Date**: 2026-12-10
-**Status**: Scope and policy decisions D1–D7 approved by the maintainer on 2026-12-10 (listed under *Decisions*). Codex's planning reviews round 1 (R1-1..R1-13) round 2 (R2-1..R2-5), round 3 (R3-1..R3-2), round 4 (R4-1..R4-2) the Step 5b self-audit at `c6caa6ee` (S5-1..S5-29) Codex round 5 at `3b7ca706` (R5-1..R5-8) and round 6 at `a030d1a4` (R6-1..R6-5) are addressed in this revision (revision 8); see *Planning review* at the end. Not approved for execution until Codex confirms the fixes and the maintainer confirms.
+**Status**: Scope and policy decisions D1–D7 approved by the maintainer on 2026-12-10 (listed under *Decisions*). Codex's planning reviews round 1 (R1-1..R1-13) round 2 (R2-1..R2-5), round 3 (R3-1..R3-2), round 4 (R4-1..R4-2) the Step 5b self-audit at `c6caa6ee` (S5-1..S5-29) Codex round 5 at `3b7ca706` (R5-1..R5-8) and round 6 at `a030d1a4` (R6-1..R6-5) are addressed in this revision (revision 8); see *Planning review* at the end. Codex's round 7 confirmed revision 8 with no new findings; the maintainer approved execution on 2026-12-10, stopping after the adversarial review and PR creation.
 **Version**: v11.124.0 → v11.125.0 (re-derive from `origin/master` at PR time)
 **Sprint Branch**: `feature/sprint-151-knowledge-graph-b`, cut from `origin/master` `ee0840f4` (#350)
 **Roles**: Claude plans and executes; Codex reviews (planning review, then adversarial PR review). Maintainer decision, 2026-12-10.
