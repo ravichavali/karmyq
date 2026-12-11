@@ -1,7 +1,8 @@
-# Sprint 151 — Knowledge graph Sprint B: planning approved, execution next
+# Sprint 151 — Knowledge graph Sprint B: built, PR #351 in Codex review
 
-**Date**: 2026-12-10
+**Date**: 2026-12-10 (planning); 2026-12-11 (build, PR #351, Codex rounds 1–2)
 **Outcome**: planning approved. Codex rounds 1–6 and the Step 5b self-audit found 13 + 5 + 2 + 2 + 8 + 5 and 29 issues, all fixed by revision 8 (`47cfec2f`); Codex's round 7 confirmed R6-1..R6-5 with no new findings. On 2026-12-10 19:55 PT the maintainer approved implementation, stopping after the adversarial review and PR creation; Codex reviews the PR.
+**Current state (2026-12-11)**: all plan tasks are done and PR #351 is open. Codex round 1 (FAIL, 1 P1 + 3 P2) was fixed in `67ef4ae`; round 2 at `be90aed` confirmed all four fixes and found one P2, this Quick Start still pointing at Task 1, fixed in the commit after it. Next: Codex confirms that fix, then the maintainer decides on merge and deploy.
 
 > The handoff carries **state between sessions**. It is branch-local, so it can reserve nothing; see
 > `.claude/handoff/README.md` → *Parallel development rules* for how contended resources are allocated.
@@ -14,8 +15,8 @@
 |---|---|
 | **Branch** | `feature/sprint-151-knowledge-graph-b` |
 | **Base** | `origin/master` `ee0840f4` (#350, v11.124.0), fetched 2026-12-10 PT |
-| **Active editor** | Claude (planning, then execution, per the maintainer's 2026-12-10 decision) |
-| **Reviewer role** | Codex: planning review now, adversarial PR review later. Read-only |
+| **Active editor** | Claude (planning, then execution, per the maintainer's 2026-12-10 decision); now only fixes Codex review findings |
+| **Reviewer role** | Codex: adversarial review of PR #351 (planning review finished at round 7). Read-only |
 | **Owned paths** | Planning: the spec, the plan, this handoff, the archived Sprint 150 handoff. Execution: the plan's File Map |
 | **Shared resources needed** | ADR-109 (maintainer allocated it on 2026-12-10; recheck for a collision before creating it). Version 11.125.0, re-derived from `origin/master` at PR time. Merge slot needs the maintainer's authorization |
 
@@ -36,28 +37,28 @@ Sprint A follow-ups those features depend on.
 1. Read this handoff and [claude.md](../../claude.md). Confirm live state: `git fetch origin`, `gh pr list`,
    `git log --oneline origin/master -3`, `git status -sb`.
 2. Reuse `feature/sprint-151-knowledge-graph-b`. If `origin/master` moved, merge it in (no rebase, no force-push).
-3. **Next action: execute the plan from Task 1.** The maintainer approved implementation on 2026-12-10 and asked to
-   stop after the adversarial review and PR creation (Tasks 14–16: open the PR, no merge or deploy); Codex then
-   reviews the PR. In a cloud session, `npm ci` still needs the maintainer's yes first. Findings during execution
-   that only concern how a test or step is set up are fixed under TDD and recorded in the ledger; a change to
-   behavior, safety or scope goes back to the maintainer.
-4. After the review is resolved and the maintainer confirms, Claude executes with
-   `superpowers:subagent-driven-development` (or `superpowers:executing-plans`). There is no `/execute-plan` command.
+3. **Next action: none for Claude unless a review finds something.** Every plan task is done (see the task table);
+   do not restart execution. PR #351 waits on Codex confirming the round-2 handoff fix, then on the maintainer's
+   explicit word to merge and deploy (plan Task 16, second step). A new Codex finding is checked at the PR head,
+   fixed under TDD on this branch, recorded in the ledger below, and pushed to PR #351; a change to behavior,
+   safety or scope goes back to the maintainer. In a cloud session, `npm test` needs a local `redis-server`.
+4. Execution used the plan's tasks in order; there is no `/execute-plan` command. The ledger sections below record
+   each task's commit and evidence.
 5. Checkpoint: after every group of at most 3 tasks, and before any long-running suite or subagent review, commit and
    update this handoff's task table (task, state, SHA, evidence) and say what you are waiting on. A mid-sprint pickup
    reads this handoff, never `git log`.
 
-**Next unchecked task**: none for Claude. Codex round 1 (FAIL, 1 P1 and 3 P2) is fixed; Codex's round 2 confirms the four fixes at the new head. Merge and deploy wait for the maintainer's explicit word (plan Task 16, second step).
+**Next unchecked task**: none for Claude. Codex round 1 (FAIL, 1 P1 and 3 P2) is fixed; Codex round 2 at `be90aed` confirmed all four and found one P2 (this Quick Start), now fixed. Codex round 3 confirms it. Merge and deploy wait for the maintainer's explicit word (plan Task 16, second step).
 
 ## Blockers and decisions
 
 - **Sprint 150 deployed (B-1 cleared).** Master CI/CD run
   [48679812325](https://github.com/ravichavali/karmyq/actions/runs/48679812325) on `ee0840f4` completed with
   `success`, *Deploy to Demo* included (finished 2026-12-11 00:33 UTC). karmyq.org/docs then showed
-  "ee0840f4 · Updated Dec 11, 2026 · 106 ADRs" with ADR-108 under Infrastructure. Plan Task 1 re-reads this before
-  coding.
-- **Sprint 150 closeout not yet written.** The archived handoff ends at "Codex round 10 next"; #350 has since merged
-  and deployed. Task 1 records the closeout and renames the archive file from `MERGED` to `SHIPPED`.
+  "ee0840f4 · Updated Dec 11, 2026 · 106 ADRs" with ADR-108 under Infrastructure. Task 1 re-read this
+  before coding.
+- **Sprint 150 closeout written (Task 1).** The archived handoff had ended at "Codex round 10 next"; Task 1 recorded
+  the merge and deploy and renamed the archive file from `MERGED` to `SHIPPED`.
 - **Maintainer decisions, 2026-12-10 (planning thread):**
   - D1 deploy gate: plan while the v11.124.0 deploy runs.
   - D2 one PR for follow-ups and all of B.
@@ -339,4 +340,8 @@ Docs: the testing guide says text routes carry evidence and exit-2 reasons give 
 Evidence at `67ef4ae`: focused graph suites (`sprint-151-*`, `sprint-150-kg-*`) 335/335. `bash scripts/pre-commit-check.sh`: the first run's `npm test` passed but regenerated three landing files (`architecture.json`, `build.json`, `adr-022`), so it failed as designed; those were restored from the script's pre-test index tree and the one permitted retry exited 0, tree clean. `npm test` again at clean `67ef4ae`: exit 0, Turbo 27/27, 177 unit, 1521 regression (was 1513; 8 new tests), landing 282; local `redis-server` running. The commit after it changes only this handoff.
 
 Process-reviewer rows after the fixes: coverage PASS (text proof, ordinary-key and echo cases added; Windows handling explicit); docs accuracy PASS (text output now matches B1, ADR-109 and the guide); same-HEAD evidence PASS locally at `67ef4ae`, CI pending at the pushed head; gates, ledger and handoff PASS once Codex confirms round 2.
+
+### Codex round 2 (2026-12-11)
+
+Ravi pasted Codex's round 2 of `be90aed`: all four round-1 fixes confirmed (text routes carry proof; `unknown-key`; fixed target reasons; Windows 239 passed, 3 named skips; Linux CI 1,521 regression with no skips). One new P2: this handoff's heading and Quick Start still said execution was next from Task 1, against the *Next unchecked task* line. Verified at `be90aed` (lines 1, 39, 50) and fixed in the next commit, which changes only this file: heading, a current-state line, the editor and reviewer rows, Quick Start steps 3–4, the two Sprint 150 lines under *Blockers and decisions* (now past tense), and this section. Process-reviewer rows: coverage, docs accuracy and same-HEAD evidence PASS in round 2; four gates, ledger and handoff PASS once Codex confirms this fix.
 
