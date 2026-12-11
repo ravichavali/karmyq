@@ -75,6 +75,17 @@ Semantic warnings exit 0; malformed/unreadable required input, failed Git invent
 unsupported arguments exit 2. New source files must be staged before real-repository checks. A passing check
 can still report incomplete families and semantic drift.
 
+Sprint 151 module ownership: `errors.js` (the H1 formatter and type allow-list), `impact.js` (the B1 contract:
+target grammar, resolution, the walk table, routes, coverage), `adrs.js` (the ADR number report) and `cli.js`
+(arguments and exits). Every module the graph requires is plain JavaScript and is listed in
+`regression/helpers/kg-cli.ts` `TOOL_MODULES`, which copies them into fixture repositories; add a new one there.
+The Sprint 151 suites also start in `regression/`: `sprint-151-kg-hardening`, `-kg-describes`, `-kg-impact` and
+`-adr-nav`. Fixture repositories stage every input, including `docs/concepts/*.describes.json` sidecars and
+`docs/adr/nav-groups.json`. A fixture with neither the groups file nor any ADR navigation line skips navigation
+validation; once either exists, every ADR needs both lines. `-adr-nav` regenerates the landing docs into a scratch
+directory and compares each ADR page with `fixtures/sprint-151/adr-json-baseline.json` (hashes of `ee0840f4`'s own
+output).
+
 **Never trust a suspiciously-green Turbo run after a delete/rename.** Turbo misses cross-workspace
 test inputs — a `regression/*` test that reads `apps/landing` caches a stale pass while CI fails.
 Re-run the file directly (above) or `--force`.

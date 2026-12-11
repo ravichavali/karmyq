@@ -47,7 +47,7 @@ Sprint A follow-ups those features depend on.
    update this handoff's task table (task, state, SHA, evidence) and say what you are waiting on. A mid-sprint pickup
    reads this handoff, never `git log`.
 
-**Next unchecked task**: plan Task 12 (guides, how-karmyq-learns and its sidecar, finish ADR-109, ADR-108 pointer, regenerate landing docs).
+**Next unchecked task**: plan Task 14 (full test suite, `/simplify`, `/code-review`, `/security-review`, adversarial self-review; fix findings).
 
 ## Blockers and decisions
 
@@ -131,7 +131,9 @@ Sprint A follow-ups those features depend on.
 | Task 9 (B6 `kg adrs`, B4 stale pages) | Done | — |
 | Task 10 (B5 ADR navigation from metadata) | Done | — |
 | Task 11 (B2 agent wiring) | Done | — |
-| Execution Tasks 12–16 | **In progress** (Task 12) | — |
+| Task 12 (guides, concept page, ADR-109 finish) | Done | — |
+| Task 13 (module and test notes, IDEAS) | Done | — |
+| Execution Tasks 14–16 | **In progress** (Task 14) | — |
 
 ## Carry-forward
 
@@ -285,4 +287,18 @@ Sprint A follow-ups those features depend on.
 - `.claude/agents/process-reviewer.md` step 3: one branch-wide run of `git diff -z --name-only origin/master...HEAD | npm run kg -- impact --stdin -z`; check CONTEXT files, linked ADRs, reported public pages and any `DESCRIBES_TARGET_UNKNOWN` page; the branch-wide stale-page check, since `feedback:check` sees only staged files; no `governs` producer, so governing ADRs stay the reviewer's judgment.
 - D5: `git diff --quiet origin/master -- scripts/service-context-hook.js` exit 0 (hook unchanged).
 - **Dry run on this branch** (HEAD `6e81c60`): exit 0; 160 changed paths, `Impact: 160 targets, 253 nodes` (adrs 107, publicPages 120, concepts 17, gotchas 8, schemas 1); 35 targets `not a graph source`. The drift gate's playbook scan (no direct-to-master push recipe) still passes.
+
+### Task 12 — guides, concept page, ADR-109 finish (2026-12-11)
+
+- `docs/guides/testing-guide.md`: exit-2 row covers `impact`, `adrs` and one `--as-of`; the H1 one-line failure format; new subsections for `kg impact`, `kg adrs`, `describes:` sidecars (six-month rule, `--as-of`, overdue from the day after `review_by`, the `feedback:check` warning) and the ADR menu lines. Readability findings 33 before and after.
+- `docs/concepts/how-karmyq-learns.md` and its sidecar: three plain paragraphs on impact, page owners and review dates, and what the graph still does not guess; sidecar now `adr:108`, `adr:109`, checked 2026-12-11, review by 2027-06-11.
+- ADR-109: "Inferring impact from names or shared events" alternative and References (spec, plan, guide, baseline fixture). ADR-108 decision 8: one pointer sentence to ADR-109, nothing else.
+- Regenerated from source; only `adr-108`, `adr-109` and `how-karmyq-learns` JSON changed (staged with `git add -f`); `architecture.json`, `build.json` and `adr-022` restored as environment-only differences. The adr-nav suite's named exception (ADR-108) holds.
+- Checks: 27 suites, 800/800; landing 11 suites, 282/282; `kg check` exit 0, 255 warnings, 0 overdue; `kg build` SHA-256 `8faa1787d884608f83d867bada9a11ed4de30cc46055f479ff748b56a3ef8296`. `feedback:check` exit 0 and warns that `how-karmyq-learns` describes the two changed ADRs; the page was reread and updated in this task.
+
+### Task 13 — module and test notes, IDEAS (2026-12-11)
+
+- `scripts/claude.md`: `impact`, `adrs`, `--as-of`; the H1 failure line; `scripts/lib/` helper ownership; `deriveAdrGroups` and `buildAdrPage`; `feedback:check` sees only the staged diff, branch-wide stale pages come from `process-reviewer`.
+- `tests/claude.md`: `errors.js`, `impact.js`, `adrs.js`, `cli.js` ownership; `TOOL_MODULES`; the four Sprint 151 suites; fixture sidecars and `nav-groups.json`; the ADR JSON baseline fixture.
+- `docs/IDEAS.md`: dated 2026-12-11 notes on the KG sequence item and the Sprint B section; new 2026-12-11 entry closing H1–H6 on this branch and listing what is deferred (landing sidecars, `governs`/`realized-by`/`demonstrates` producers, MCP, ADR-032 amendment, dynamic publications, agent-framework audit). Review, PR merge and deployment remain pending.
 
