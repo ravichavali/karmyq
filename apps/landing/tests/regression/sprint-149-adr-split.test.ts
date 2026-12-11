@@ -8,7 +8,10 @@ import * as path from 'path';
 import { conceptIndexEntry, splitAdr } from '../../../../scripts/generate-docs';
 import { renderAll } from '../helpers/render-markdown';
 
-const ADR_DIR = path.resolve(__dirname, '..', '..', '..', '..', 'docs', 'adr');
+const { listAdrFiles } = require('../../../../scripts/lib/adr-files');
+
+const REPO_ROOT = path.resolve(__dirname, '..', '..', '..', '..');
+const ADR_DIR = path.join(REPO_ROOT, 'docs', 'adr');
 
 const CONVERTED = [
   '# ADR-900: Sample Decision',
@@ -160,7 +163,7 @@ describe('splitAdr description of unconverted ADRs', () => {
   });
 
   it('gives every real ADR a readable description', () => {
-    const files = fs.readdirSync(ADR_DIR).filter(f => f.startsWith('ADR-') && f.endsWith('.md'));
+    const files = listAdrFiles(REPO_ROOT);
     expect(files.length).toBeGreaterThan(100);
     const bad = files
       .map(f => ({ f, d: splitAdr(fs.readFileSync(path.join(ADR_DIR, f), 'utf8')).description }))

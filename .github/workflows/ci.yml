@@ -32,6 +32,9 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Check repository knowledge graph
+        run: node scripts/kg-build.js check
+
       - name: Run unit + regression tests (TDD Framework)
         run: npm test
         env:

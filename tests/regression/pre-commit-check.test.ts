@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from 'child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs';
 import { dirname, join } from 'path';
 import { ROOT, posixShell, scratchDirs } from './helpers/workspaces';
 
@@ -24,23 +24,67 @@ function fixture(testBody = "console.log('successful test output');") {
   git('config', 'core.excludesFile', join(cwd, '.git/info/exclude').replace(/\\/g, '/'));
   put('package.json', JSON.stringify({ private: true, scripts: { test: 'node test-run.js' } }));
   put('test-run.js', testBody);
+  put('scripts/kg-build.js', `require('fs').appendFileSync(process.env.KG_FIXTURE_LOG, process.argv.slice(2).join(' ') + '\\n');
+    if (process.env.KG_FIXTURE_STDOUT) console.log(process.env.KG_FIXTURE_STDOUT);
+    if (process.env.KG_FIXTURE_STDERR) console.error(process.env.KG_FIXTURE_STDERR);
+    process.exit(Number(process.env.KG_FIXTURE_STATUS || 0));`);
+  const kgLog = join(dirs.make('karmyq-precommit-kg-log-'), 'invocations');
   put('services/example/CONTEXT.md');
   put('services/example/src/existing.ts');
   git('add', '.');
   git('commit', '-qm', 'fixture');
   git('update-ref', 'refs/remotes/origin/master', 'HEAD');
-  const run = () => {
+  const run = (environment: NodeJS.ProcessEnv = {}) => {
     // Supply POSIX utilities when launched from PowerShell; bare bash there can resolve to WSL.
     const r = spawnSync(posixShell(), ['-c', 'export PATH="/usr/bin:$PATH"; exec "${BASH:-bash}" "$1"', 'precommit', join(ROOT, 'scripts/pre-commit-check.sh').replace(/\\/g, '/')], {
-      cwd, encoding: 'utf8', env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null' },
+      cwd, encoding: 'utf8', env: {
+        ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', KG_FIXTURE_LOG: kgLog, ...environment,
+      },
     });
     if (r.error) throw r.error;
     return { status: r.status, output: r.stdout + r.stderr };
   };
   let revision = 0;
   const context = () => { put('services/example/CONTEXT.md', `updated ${++revision}\n`); git('add', 'services/example/CONTEXT.md'); };
-  return { cwd, git, put, run, context };
+  return { cwd, git, put, run, context, kgLog };
 }
+
+// ADR-104: the script is silent on success, so graph warnings are captured, not printed. They stay readable through
+// `npm run kg -- check`; a graph failure replays everything the check wrote, stdout and stderr alike.
+it('runs the knowledge graph check once, silently, before npm tests when it passes with warnings', () => {
+  const f = fixture("require('fs').appendFileSync(process.env.KG_FIXTURE_NPM_LOG, 'ran\\n');");
+  const r = f.run({
+    KG_FIXTURE_STDOUT: 'WARNING SERVICE_DEPENDENCY_UNKNOWN one -> two',
+    KG_FIXTURE_STDERR: 'kg stderr on success',
+    KG_FIXTURE_NPM_LOG: `${f.kgLog}.npm`,
+  });
+  expect(r).toEqual({ status: 0, output: '' });
+  expect(readFileSync(`${f.kgLog}.npm`, 'utf8')).toBe('ran\n');
+  expect(readFileSync(f.kgLog, 'utf8')).toBe('check\n');
+});
+
+it('replays the captured knowledge graph output and keeps its status on failure, without running npm tests', () => {
+  const f = fixture();
+  const r = f.run({
+    KG_FIXTURE_STATUS: '7',
+    KG_FIXTURE_STDOUT: 'WARNING SERVICE_DEPENDENCY_UNKNOWN one -> two',
+    KG_FIXTURE_STDERR: 'Knowledge graph failed: KG_OPERATIONAL_ERROR',
+  });
+  expect(r.status).toBe(7);
+  expect(r.output).toContain('FAIL: knowledge graph check exited 7.');
+  expect(r.output).toContain('WARNING SERVICE_DEPENDENCY_UNKNOWN one -> two');
+  expect(r.output).toContain('Knowledge graph failed: KG_OPERATIONAL_ERROR');
+  expect(r.output).not.toContain('successful test output');
+  expect(readFileSync(f.kgLog, 'utf8')).toBe('check\n');
+});
+
+it('rejects an untracked file before invoking the knowledge graph check', () => {
+  const f = fixture();
+  f.put('services/example/src/helper.ts');
+  const r = f.run();
+  expect(r.status).toBe(1);
+  expect(existsSync(f.kgLog)).toBe(false);
+});
 
 it('is silent when npm passes', () => {
   expect(fixture().run()).toEqual({ status: 0, output: '' });

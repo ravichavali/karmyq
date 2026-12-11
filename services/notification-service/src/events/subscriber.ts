@@ -113,48 +113,6 @@ export async function initEventSubscriber() {
     };
     completionQueue.process('match_completed', handleCompletion);
 
-    // Process karma_awarded events
-    register('karma_awarded', async (job) => {
-      console.log('Processing karma_awarded event:', job.data);
-
-      const { payload } = job.data;
-      const { user_id, points, reason, total_karma } = payload;
-
-      try {
-        // Notify user about karma
-        await createNotification({
-          user_id,
-          type: 'karma_awarded',
-          data: {
-            points,
-            reason,
-          },
-        });
-
-        // Check for milestones (10, 50, 100, 250, 500, 1000)
-        const milestones = [10, 50, 100, 250, 500, 1000];
-        const previousKarma = total_karma - points;
-
-        for (const milestone of milestones) {
-          if (previousKarma < milestone && total_karma >= milestone) {
-            await createNotification({
-              user_id,
-              type: 'karma_milestone',
-              data: {
-                total_karma: milestone,
-              },
-            });
-            console.log(`✅ Milestone notification sent for ${milestone} karma`);
-          }
-        }
-
-        console.log('✅ karma_awarded notification sent');
-      } catch (error) {
-        console.error('❌ Failed to process karma_awarded event:', error);
-        throw error;
-      }
-    });
-
     // Delayed/retried jobs resolve the live request and its current target audience again.
     // No community fan-out, provider routing or public push summary belongs here.
     directedQueue.process('directed_request_created', async (job) => {

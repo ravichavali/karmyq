@@ -84,3 +84,29 @@ for — the moment before you create something is exactly when you want to know 
 
 The point is not the directory. The point is that a `git clone` becomes the only distribution
 mechanism this knowledge needs.
+
+## Connecting the records without guessing
+
+The repository knowledge graph adds another way to inspect what we have written. It reads the registry,
+source files, decision records, gotchas, bugs, migrations, public documents and curated story descriptions.
+Each fact and connection points to its source file and line. The graph does not import service code, contact
+a database or run the demonstration.
+
+Use `npm run kg -- build` to write the local graph, or `npm run kg -- check` to inspect it without writing.
+Both commands report how complete each source family is. A warning such as
+`SERVICE_DEPENDENCY_UNKNOWN` means a named dependency is absent from the registry. It does not mean the
+tool guessed a replacement. The check reports these findings and exits successfully; malformed required
+input is an operational failure instead.
+
+Warnings are an invitation to inspect evidence, not a verdict about history. A decision record's status does
+not prove deployment. A migration does not prove live database ownership. A notification template does not
+prove a subscription, and a story description does not prove the story passed. Missing generated public
+output and unresolved dynamic source remain visible rather than disappearing into a clean result.
+
+This is only the first part of the graph work. Later B work can add impact queries and explicit links from
+public pages to ideas. Later C work can curate demonstration links, generate context sections and propose
+shared metrics or blocking drift checks. The current tool does none of those things. It also never executes
+a gotcha's machine check while collecting the graph; those checks keep their own validation path.
+
+See [ADR-108](../adr/ADR-108-repository-knowledge-graph.md) for the decision and the
+[Testing Guide](../guides/testing-guide.md) for commands and exit codes.

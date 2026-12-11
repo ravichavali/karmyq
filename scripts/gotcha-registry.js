@@ -12,37 +12,69 @@ const GOTCHA_DIR = 'docs/gotchas';
 const REQUIRED = ['title', 'owner', 'created', 'scope'];
 // CHECK_TYPES is derived from the CHECKS table below — never a second hand-written list.
 
-function loadRegistry(rootDir) {
+function loadRegistry(rootDir, options = {}) {
+  const indexed = options.paths !== undefined;
+  if (indexed && typeof options.readSource !== 'function') {
+    throw new TypeError('indexed gotcha loading requires readSource');
+  }
   const dir = path.join(rootDir, GOTCHA_DIR);
   const entries = [];
   const errors = [];
-  if (!fs.existsSync(dir)) return { entries, errors };
+  if (!indexed && !fs.existsSync(dir)) return { entries, errors };
 
-  for (const file of fs.readdirSync(dir).sort()) {
-    if (!file.endsWith('.json')) continue;
+  const files = indexed
+    ? Array.from(new Set(options.paths
+      .filter(p => typeof p === 'string')
+      .map(p => p.replace(/\\/g, '/'))
+      .map(p => /^docs\/gotchas\/([^/]+\.json)$/.exec(p))
+      .filter(Boolean)
+      .map(match => match[1]))).sort()
+    : fs.readdirSync(dir).filter(file => file.endsWith('.json')).sort();
+
+  for (const file of files) {
     const slug = file.replace(/\.json$/, '');
-    // Entry paths are ALWAYS repository-relative, posix-separated. They are compared
-    // against `git ls-files` and `git diff --cached` output, which is relative and
-    // posix. Resolve to disk exactly once, at read time — never store an absolute
-    // path in an Entry.
     const jsonPath = `${GOTCHA_DIR}/${file}`;
     const bodyPath = `${GOTCHA_DIR}/${slug}.md`;
+    let text;
+    if (indexed) {
+      text = options.readSource(rootDir, jsonPath);
+    } else {
+      try {
+        text = fs.readFileSync(path.join(rootDir, jsonPath), 'utf8');
+      } catch (e) {
+        errors.push(`${jsonPath}: not valid JSON (${e.message})`);
+        continue;
+      }
+    }
     let data;
     try {
-      data = JSON.parse(fs.readFileSync(path.join(rootDir, jsonPath), 'utf8'));
+      data = JSON.parse(text);
     } catch (e) {
-      errors.push(`${jsonPath}: not valid JSON (${e.message})`);
+      if (indexed) {
+        const position = /position (\d+)/.exec(e.message);
+        const explicitLine = /line (\d+)/.exec(e.message);
+        const line = explicitLine
+          ? Number(explicitLine[1])
+          : position
+            ? text.slice(0, Number(position[1])).split('\n').length
+            : 1;
+        errors.push(`KG_GOTCHA_JSON_INVALID ${jsonPath}:${line}`);
+      } else {
+        errors.push(`${jsonPath}: not valid JSON (${e.message})`);
+      }
       continue;
     }
-    // `null`, `[]` and `"text"` are all valid JSON but are not entries. Without this the
-    // sidecar loads with no error and every later check dereferences it — the shared
-    // registry core guards the same shape for the same reason.
     if (!isPlainObject(data)) {
       errors.push(`${jsonPath}: must be a JSON object describing one entry`);
       continue;
     }
-    const bodyAbs = path.join(rootDir, bodyPath);
-    const body = fs.existsSync(bodyAbs) ? fs.readFileSync(bodyAbs, 'utf8') : '';
+    let body = '';
+    if (indexed) {
+      if (options.paths.includes(bodyPath)) body = options.readSource(rootDir, bodyPath);
+    } else {
+      const bodyAbs = path.join(rootDir, bodyPath);
+      if (fs.existsSync(bodyAbs)) body = fs.readFileSync(bodyAbs, 'utf8');
+    }
     entries.push({ slug, jsonPath, bodyPath, data, body });
   }
   return { entries, errors };

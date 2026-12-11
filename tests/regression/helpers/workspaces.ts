@@ -44,10 +44,14 @@ export const read = (rel: string): string => readFileSync(join(ROOT, rel), 'utf8
  * strip single quotes, so a quoted glob reaches git as a literal and matches nothing. A silently
  * empty list is how a discovery-based gate goes vacuously green.
  */
-export function tracked(...pathspecs: string[]): string[] {
-  return execFileSync('git', ['ls-files', ...pathspecs], { cwd: ROOT, encoding: 'utf8' })
-    .split(/\r?\n/)
+export function trackedAt(rootDir: string, ...pathspecs: string[]): string[] {
+  return execFileSync('git', ['ls-files', '-z', ...pathspecs], { cwd: rootDir, encoding: 'utf8' })
+    .split('\0')
     .filter((p) => p && !p.includes('node_modules'));
+}
+
+export function tracked(...pathspecs: string[]): string[] {
+  return trackedAt(ROOT, ...pathspecs);
 }
 
 /**

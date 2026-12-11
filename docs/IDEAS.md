@@ -1322,6 +1322,9 @@ merged and deployed:
 1. **Plain-language ADRs.** New `docs/adr/template.md` (plain words first, "For builders" after), the accessibility
    writing rule for all published content, website shows the plain part by default. Rewrite first the ADRs the graph
    redesign will revisit (ADR-054, ADR-063, ADR-081, ADR-083) and the most-read public ones.
+   *(Changed 2026-12-08 by the Sprint 149 closeout: done. Sprint 149 shipped it as v11.122.0 (#347) and v11.123.0
+   (#349), and it converted all 105 records, not only this first group. Sprint 2 is next; plan it in a fresh chat
+   with `/sprint-planning`.)*
 2. **Knowledge graph Sprint A.** Vocabularies, ontology, graph build, warn-only drift checks, and the three registry
    fixes.
 3. **Knowledge graph Sprint B.** The `kg impact` query, `describes:` links on public pages, ADR tags. The same pass over
@@ -1407,6 +1410,9 @@ Proposed (not yet confirmed) update to the five-sprint order above:
 Open questions:
 - Is the muted-text contrast fix (a few lines in `globals.css`, site-wide accessibility) too important to wait for
   sprint 5?
+  *(Changed 2026-12-08 by the Sprint 149 closeout: answered, it did not wait. Sprint 149 PR A changed the app's muted
+  and subtle text colours in v11.122.0 (`apps/frontend/src/styles/globals.css:37-38`). Sprint 1 is done; the rest of
+  this proposed order is still unconfirmed.)*
 - Do sprints 5 and 6 merge into one?
 
 ---
@@ -1755,6 +1761,53 @@ Future idea, not decided. Validate during sprint planning before changing any ot
   - A (keeps six principles): add to "Community sovereignty": "And before Karmyq rents a service, it asks whether the community could own it instead — so no middleman ever holds your trust for you."
   - B (a seventh principle; intro changes to "seven"): "No trust middlemen. Before we buy a service, we ask: can the community do this itself? Your keys, your messages and your connections should not depend on a company staying kind, solvent or online. Where there is no way around one today — app stores, phone notifications — we name it openly."
 - **Sprint-planning skill:** add the question to Step 2's scoping questions, plus a mandatory "Third-Party Dependencies" section in the design spec template ("None" is a valid answer).
+
+---
+
+## [2026-12-08] architecture — Knowledge graph arc and extended initiative sequence confirmed
+
+The maintainer confirmed **Knowledge graph A → B → C**, then the extension proposed in the 2026-12-03 sequence entry:
+**site review + shared design tokens → karmyq.org redesign → community skins → belonging-graph redesign**. This
+confirmation supersedes that entry's "not yet confirmed" label. The possible combination of site review and redesign
+remains undecided; plan them separately.
+
+Sprint 150 is Knowledge graph A. Codex plans and performs adversarial review; Kimi executes, stopping with a clean,
+tested branch **before PR creation** for Codex review. The maintainer authorized the next available architectural ADR
+number; ADR-108 is available in the current record inventory (ADR-107 is the highest), and open PR #348 changes only
+this file, checked 2026-12-08. Design approval is separate from this sequence/number confirmation. No demo-data
+operations, dependency work, live RLS or role changes are authorized.
+
+---
+
+## [2026-12-09] architecture — Knowledge graph A input dispositions on the review branch
+
+The approved Sprint 150 [design spec](superpowers/specs/2026-12-08-sprint-150-knowledge-graph-a-design.md)
+contains the authoritative disposition table. This entry records what its execution branch does with the
+2026-12-04 and 2026-12-08 inputs above. It does not rewrite those historical findings or authorize unrelated
+ADR amendments. Independent Codex review, PR creation and deployment remain pending.
+
+- **Header/index discrepancies and duplicated ADR selectors:** one shared selector now serves the generator,
+  graph and tests. ADR-007, 016, 019, 029 and 042 index entries mirror their canonical headers, with phase
+  qualifiers preserved. ADR-032 remains unchanged and produces a visible advisory mismatch. Disk-only and
+  index-only ADRs produce separate warnings.
+- **Missing Related documents, ADR-026, labels and moved targets:** explicit Related references are checked
+  against indexed ADR identities and local fragments. ADR-026 remains a real unresolved warning. The existing
+  whole-document link gate still owns ordinary Markdown links; unrelated history is not silently corrected.
+- **Deployment claims, stale Accepted/Proposed statuses and deployment-pending prose:** raw status and phase
+  text remain evidence, not proof of deployment. No status is promoted from Git ancestry, generated output or
+  prose. Evidence-backed amendments remain separately scoped maintainer work.
+- **Numerical, schema and JWT samples, governance/privacy/default contradictions, ADR-106 numbering, stale
+  templates and source pointers:** deferred. Static extraction does not settle factual or policy disputes.
+  No live database, RLS, role or demo operation is part of this work.
+- **Common public status meanings, glossary/hover definitions, ADR tags and semantic public links:** deferred
+  to Knowledge graph B. A only publishes the evidence model and page-to-own-source links.
+- **ADR-066 link:** the earlier Sprint 149 fix remains intact. Sprint A does not claim a second fix.
+- **Three registry defects:** the unpublished `karma_awarded` consumer route/handler is retired without
+  removing independent template/type support; `match_accepted` remains intentionally unconsumed; simulation
+  names its six observed service dependencies and PostgreSQL instead of a service wildcard.
+- **Graph scope delivered for review:** deterministic local `build` and non-writing `check`, evidence-backed
+  relationships, coverage reporting, escaped CI annotations and advisory drift in final pre-commit/CI.
+  Operational failures remain blocking. Impact queries and inferred semantic links are explicitly not in A.
 
 ---
 

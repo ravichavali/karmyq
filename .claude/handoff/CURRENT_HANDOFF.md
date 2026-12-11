@@ -1,399 +1,678 @@
-# Sprint 149 PR B — Plain-Language Rewrite of the Remaining 92 ADRs — Handoff
+# Sprint 150 — Knowledge graph Sprint A: PR #350 open (v11.124.0), round 9 fixed, Codex round 10 next
 
-**Date**: 2026-12-08
-**Outcome so far**: **PR A shipped as v11.122.0** (#347, merge `f32086f3`, deploy-verified 2026-12-04). Its handoff,
-rulings and post-merge evidence are archived in
+**Date**: 2026-12-10
+**Current state**: Codex's review rounds 1–6 (ten, five, four, two, two and one findings) are fixed in `e8ca66a6`,
+`656c8ae2`, `0c727f48`, `9a6a62cf`, `746efa23` and `549e4e80`. Its round-7 re-review of `13682f5c` found R6-1 fixed and
+**no new code finding**. Its simplify, code and security rubrics found nothing further. The process-reviewer passed
+three of its four rows. The fourth failed on one gap:
+- A8: this handoff did not yet record round 7. Codex reviews read-only, so it could not record its own round.
+
+Claude, still the editor, confirmed A8 and recorded round 7 in `422aef38` (*Review round 7* below). On 2026-12-10 the
+maintainer told Claude to open the PR, so the separate A8 confirmation folds into Codex's review of the PR head.
+Claude merged `origin/master` (`d7988404`, `docs/IDEAS.md` both sides kept) and bumped the version to **11.124.0**
+(`34c6b7f8`). The final-head cold focused run then caught **PR-1**: the root CLI wiring test pinned version,
+dependencies and lockfile to `origin/master`, which fails every version bump and cannot run in CI's shallow PR
+checkout. `296b48fd` fixes it (*PR preparation finding* below). Claude then pushed the branch and opened
+**PR #350**. Its body on GitHub is the evidence ledger of record.
+
+Codex's round-8 review of `22c8a0c2` confirmed A8, the merge and the bump, and failed on two findings. **R8-1:** CI
+run 48644485084 failed one test, because the `escape.md` gotcha case never reached the Markdown read. **R8-2:** the
+PR-1 import check missed a double-quoted `require("yaml")`. Both are fixed in `37b08a0c` (*Review round 8* below),
+and CI run 48653725897 passed on `6a3ee53f`, with `escape.md` run on Linux.
+
+Codex's round-9 review of `6a3ee53f` confirmed R8-1 and failed on one finding. **R9-1:** the launcher check missed
+`module['require']('yaml')`. `db46c3f6` fixes the whole class by pinning the launcher's vocabulary (*Review round 9*
+below). In reply to Claude's proposal, the maintainer relayed Codex's "yes, commit the drafted gotcha", so
+`700c4895` adds `docs/gotchas/ci-pull-request-checkouts-have-no-origin-master`. Next action is **Codex's read-only
+round-10 review** of the new head, including its CI run. Then the maintainer's explicit merge authorization is
+needed. Merge and deploy are not authorized.
+
+**Previous sprint**: Sprint 149 is complete. PR A shipped as v11.122.0 (#347, `f32086f3`) and PR B as v11.123.0
+(#349, `ec1942b8`). Claude declared it complete as orchestrator on 2026-12-08. Prior deployment evidence is in:
+[`archive/2026-12-08-sprint-149-pr-b-adr-rewrites-SHIPPED-v11.123.0.md`](archive/2026-12-08-sprint-149-pr-b-adr-rewrites-SHIPPED-v11.123.0.md)
+(*Sprint 149 closeout*, plus *Task 12 deployment evidence*). PR A's record is
 [`archive/2026-12-04-sprint-149-pr-a-plain-language-adrs-SHIPPED-v11.122.0.md`](archive/2026-12-04-sprint-149-pr-a-plain-language-adrs-SHIPPED-v11.122.0.md).
-PR B is executing: Task 1 and Task 2 (batch B1a, 13 ADRs) are done on the branch, and B1a's non-author (Codex)
-review is answered (3 Important fixed in `6276855d`). Task 3 (batch B1b, 13 ADRs) is done on the branch, and its
-non-author (Codex) review is answered (5 Important + 4 Minors fixed in `af8b4554`). Task 4 (batch B2, 14 ADRs) is
-done on the branch, and its non-author (Codex) review, which also confirmed the `af8b4554` fixes, is answered
-(4 Important fixed in `16f1e774`, dispositions `3d7de690`). Task 5 (batch B3a, 12 ADRs) is done on the branch
-(records `52d2962a`), and its non-author (Codex) review, which also confirmed the `16f1e774` fixes, is answered
-(2 Important + 3 Minors fixed in `8811dffb` and `8f69c015`, dispositions in the ledger). Task 6 (batch B3b, 11 ADRs) is done on the
-branch (records `04764c27`), so 76 of 105 records are converted (`CONVERTED` = 75, plus ADR-107). Its non-author
-(Codex) review, which also approved the B3a fixes `8811dffb` and `8f69c015`, is answered: no Critical or Important;
-1 new Minor + 6 deferred Minors fixed in `9a295076`, dispositions in the ledger. Task 7 (batch B4a, 15 ADRs) is
-done on the branch (records `53ae5714`), so 91 of 105 records are converted (`CONVERTED` = 90, plus ADR-107). Its
-non-author (Codex) review, which also approved the B3b fixes in `9a295076`, is answered: 1 Important (ADR-030) fixed
-in `6312e318`, dispositions in the ledger; Codex approved that fix at `3c14aaf4`. Task 8 (batch B4b, 14 ADRs) is
-done on the branch (records `b22dda33`), so all 105 records are converted (`CONVERTED` = 104, plus ADR-107). Its
-non-author (Codex) review, which also approved the ADR-091 fix `f4c092d9`, is answered: no Critical or Important;
-4 Minors fixed in `f9da9c25`, dispositions in the ledger. Task 9 is done on the branch: the format gate covers every
-ADR, with `CONVERTED` retired (`e4dd521e`), and ADR-107 is Implemented (`e6b748cd`). Task 10 (the SDLC gates on the
-full branch diff) is done: `npm test` exit 0, `/simplify` fixes in `5db53669`, `/code-review medium` (no Important)
-fixes in `49c1a71d`, `/security-review` no findings, process-reviewer PASS at `bd51a725`. Every finding and disposition is in the
-ledger's Task 10 note. Task 11 is done: `bash scripts/pre-commit-check.sh` exited 0 at `2507031e` on a clean tree,
-and `3cd005fd` was pushed with hooks and opened as **PR #349** against `master`. The PR's non-author (Codex) review at
-`3cd005fd` found no Critical, Important or new Minor, approved the Task 10 fixes and the eight `/simplify`
-dismissals, and is recorded in the ledger (PR B review note). **Task 12 is in progress: release v11.123.0 is
-prepared; merge and deploy await green CI on the release head and explicit admin-override authorization.**
 
 > The handoff carries **state between sessions**. It is branch-local, so it can reserve nothing; see
 > `.claude/handoff/README.md` → *Parallel development rules* for how contended resources are allocated.
 
-**Sprint goal:** every Karmyq decision record opens in plain words anyone can read; the technical part is trimmed
-and folded behind "For builders" on karmyq.org; new records can't ship without the plain part. PR A converted 12
-ADRs plus ADR-107 (13 of 105) and shipped the tooling; PR B converts the other 92 and gates every ADR.
-
 ---
+
+## Ownership and base
+
+| Field | Value |
+|---|---|
+| **Branch** | `agent/codex/sprint-150-knowledge-graph-a`, pushed 2026-12-10; cut from local records tip `f38ff283` |
+| **Base** | `origin/master` `6813b67e` (#348, `docs/IDEAS.md` only), merged in by merge commit `d7988404`; the IDEAS conflict keeps both sides verbatim in date order. If master moves before merge, update with another merge commit, never a rebase |
+| **Carried records** | `b40c8f3e` and `f38ff283` from `agent/codex/sprint-149-deploy-records`; bundle with next product PR |
+| **Active editor** | None at transfer. Claude edited the round-1 to round-6 fixes and the round-7 record (maintainer request, 2026-12-09) in place of Kimi; Codex is read-only reviewer. One editor at a time |
+| **Reviewer role** | Codex; compare implementation against both approved spec and plan, with adversarial fixtures |
+| **Owned paths** | Planning now: spec, plan, this handoff. Execution: exact File Map in plan, one editor at a time |
+| **Shared resources needed** | ADR-108 allocated under maintainer's explicit next-available authorization; collision recheck before creation. Dependency work excluded. Version 11.124.0 re-derived from `origin/master` (11.123.0) at PR time; re-derive again if master moves before merge. Merge slot needs the maintainer's authorization |
+
+## Goal and artifacts
+
+Generate a local evidence-backed repo graph with advisory drift checks, reconcile three registry proposal defects,
+and provide a verifiable foundation for knowledge graph B/C.
+
+- [Design spec](../../docs/superpowers/specs/2026-12-08-sprint-150-knowledge-graph-a-design.md)
+- [Implementation plan](../../docs/superpowers/plans/2026-12-08-sprint-150-knowledge-graph-a.md)
+- [Planning adversarial review and dispositions](../../docs/superpowers/plans/2026-12-08-sprint-150-planning-review.md)
+- PR: [#350](https://github.com/ravichavali/karmyq/pull/350), opened 2026-12-10 from this branch. #348 merged
+  earlier and is merged into this branch.
+- Arc: A taxonomy/build/checks → B queries/public semantic links → C demo links/generated sections/metrics.
+  Maintainer confirmed the later extension: site review/shared tokens → site redesign → community skins → belonging
+  redesign. Keep site review/redesign separate; their possible combination was not approved.
 
 ## Quick Start
 
-1. Read this handoff and [claude.md](../../claude.md). Confirm live state: `git status -sb`, `git fetch origin`,
-   `gh pr list`, `git log --oneline origin/master -3`.
-2. Branch: **`feature/sprint-149-adr-rewrites`**, cut from `origin/master` at `f32086f3`. If `origin/master` moved,
-   `git merge origin/master`; never rebase or force-push.
-3. Plan: [`docs/superpowers/plans/2026-12-03-sprint-149-pr-b-adr-rewrites.md`](../../docs/superpowers/plans/2026-12-03-sprint-149-pr-b-adr-rewrites.md).
-   Procedure R1–R11 lives in the PR A plan; the ledger is
-   [`2026-12-03-sprint-149-adr-rewrite-ledger.md`](../../docs/superpowers/plans/2026-12-03-sprint-149-adr-rewrite-ledger.md).
-4. Invoke `superpowers:subagent-driven-development` directly. **One chat per batch**; each batch is reviewed by the
-   non-author agent before the next starts.
-5. Checkpoint after every task: commit and update this handoff's task status (task, state, SHA, evidence).
+1. Read this handoff and [claude.md](../../claude.md). First check `git status -sb`; then reconcile `git fetch origin`,
+   `gh pr list`, `git log --oneline origin/master -3`. Reuse `agent/codex/sprint-150-knowledge-graph-a`; do not create
+   a second branch or lose the carried records.
+2. **Next action is Codex's read-only round-10 review of PR #350's head.** It covers `db46c3f6` (R9-1), `700c4895`
+   (the gotcha), the record commit after them, and the PR body's refreshed ledger. Round 9 already passed `296b48fd`
+   and `37b08a0c`. No product file changed after `549e4e80`. So the round-1 to round-6 reproducers need no re-run,
+   and the simplify/code/security rubrics apply to `db46c3f6` and `700c4895`.
+   Read CI on the exact head (`gh run list --commit <full head SHA>`, then conclusion and job count): the `escape.md`
+   case runs only on Linux, so CI is its evidence.
+3. **After the review passes, merge needs the maintainer's explicit authorization**, and so does any `--admin`
+   override. Re-derive the version from `origin/master` first; if master moved, update with a merge commit.
+4. Fix evidence names `549e4e80` (tested tree `40478420` = committed tree). Later commits are records, the merge,
+   the version bump, the PR-1, round-8 and round-9 test fixes and the gotcha; the final head's cold focused run and exact-HEAD `npm test`
+   are in the PR body and in
+   `.superpowers/sdd/2026-12-08-sprint-150-knowledge-graph-a/progress.md`. Check current `git rev-parse HEAD` and
+   clean status rather than assuming a SHA from this document.
+5. Report findings with acceptance ID, evidence, reproducer and expectation. The maintainer routes fixes to an editor.
+   Do not merge or deploy.
 
-**Next step**: continue **Task 12** with the `deploy` skill. The maintainer asked Codex to prepare and deploy
-PR #349 and will supply admin-override authorization when required. Codex approved `3cd005fd` with no findings;
-`97294407` records that review only. This release commit changes the three root version values to **11.123.0**
-and this handoff. Strict `npm ci` passed on that release tree (Node 24.11.1, npm 10.8.2; 0 vulnerabilities).
-Use PR #349's **Validation** section to verify pre-commit, pre-push and CI evidence on the exact release head.
-Once the release head is green, ask for explicit admin-override authorization. No override has been authorized.
-After the authorized merge: deploy, live check, master CodeQL alerts, then handoff closeout.
+## Blockers and decisions
 
-**Live state (2026-12-08, after the PR review):** `origin/master` is still `f32086f3`. **PR #349** is open against
-`master`; Codex reviewed head `3cd005fd`, and CI on it is green (CI/CD Pipeline run 48168686396, 14 jobs, 13 passed,
-Deploy to Demo skipped). The review-records head `97294407` is also green (CI/CD Pipeline 48174568959, 14 jobs:
-13 passed, Deploy to Demo skipped). On 2026-12-08, Codex re-fetched master at `f32086f3` (root version 11.122.0),
-confirmed the local tree clean at `97294407`, and found no master deploy in flight before preparing 11.123.0.
-The PR has no approving review on GitHub (`reviewDecision` REVIEW_REQUIRED), so the merge needs the maintainer's
-explicit admin-override authorization after release-head CI. PR #348 (another session's, docs-only, `docs/IDEAS.md`)
-is still open against `master`. If it merges first, `git merge origin/master` here may conflict in `docs/IDEAS.md`:
-keep both sides. `PRETRIM` is `f32086f356330aef0b47aa94174efcb13e92f227` (the PR A merge).
+- **Approved (2026-12-08):** maintainer finalized the design/plan with Claude's last N1/N2 clarifications. Kimi is
+  authorized to execute through the clean tested pre-PR checkpoint; no additional design confirmation is pending.
+- **N1:** S133 deliberately gains a blocking rule for unclassified Bull queue sites. Known event transports take
+  precedence; exclude only declared and census-verified same-service internal work queues. Current internal case is
+  karmyq-community-evolution in reputation-service; constants and finite completion templates must resolve. The
+  dispatcher remains an event despite same-service endpoints. Exact policy/evidence are in the spec/review ledger.
+- **N2:** Task 2 must run all nine current tracked-helper consumer gates directly before its commit, plus new-source
+  and landing checks, with a fresh caller inventory. Waiting for Task 12 is insufficient.
+- **Confirmed (2026-12-08):** A → B → C plus site review/shared tokens → redesign → skins → belonging redesign.
+  ADR-108 allocated under the maintainer's "next available number is fine" authorization. Source record inventory ends
+  at 107; open #348 changes only IDEAS. No authority to combine the site review and redesign sprints was given.
+- **Maintainer instruction (2026-12-08):** Codex planning/review, Kimi execution; adversarial review must verify the
+  implementation meets the plan. During execution stop before PR creation, ready for review.
+- **Revised implementation:** in-process root tsx registration, parsers in existing tests workspace, one scanner
+  extracted from S133 and one existing tracked-file helper extended for NUL/root support. S133 alone retains the
+  blocking registry-event comparison; new semantic checks warn, with escaped CI annotations.
+- **Approved registry dispositions:** retire unpublished karma consumer consistently, document intentional
+  `match_accepted` drop instead of adding a consumer based on template existence, replace simulation dependency
+  wildcard with source-verified direct consumers. See spec for evidence and approval boundary.
+- **Historical ADR inputs:** detect/source-index discrepancies in A; do not infer deployment or promote statuses.
+  Five safe index corrections; ADR-032 header/index stay unchanged with a visible warning pending evidence-backed
+  amendment. Glossary/public status explanation are B candidates. Full input disposition is in the spec.
+- **Review decisions:** no all-services README generation; manually edit seven dependency/consumer sections. Ignored
+  analysis reports are local outputs only. Cite simulation's gateway routes and postgres client, leaving its unused
+  dashboard method unchanged. Permit fictional names in demo descriptions, exclude subjects/person objects/emails/UUIDs.
+  Indexed ADR sources govern graph facts; disk-only/index-only differences warn explicitly. Codex manually owns
+  simplify/code/security/process judgment; Kimi owns implementation/testing and marks Codex gates pending at transfer.
+- **No pending work for #347/#349.** Preserve their closeout records; neither may be merged or deployed again.
+- **Maintainer instruction (2026-12-10):** "Open the PR." This authorized PR preparation and creation after round 7.
+  The separate A8 confirmation folds into Codex's review of the PR head. Merge and deploy stay unauthorized.
+- **Gotcha approved (2026-12-10):** Claude proposed `ci-pull-request-checkouts-have-no-origin-master`, and the
+  maintainer replied with Codex's round-9 "yes, commit the drafted gotcha to this PR". Committed in `700c4895`.
 
----
+## Critical Implementation Notes
 
-## Task status
+1. Codex plans and performs adversarial review; Kimi executes. Kimi stops before PR creation with a clean committed branch and evidence ledger; no merge or deploy is authorized.
+2. No demo-data operations, dependency edits, live RLS or role changes. Parsing fixture source is read-only; never import or run the demo manifest, seed/reset/verify scripts or service modules.
+3. Keep parsers in the tests workspace; root registers its declared tsx in-process and calls cli.main. Share S133's scanner and the existing tracked-file helper; no second event comparison or git lister. No dependency/lockfile edits; root manifest changes only add kg, with release version deferred.
+4. New semantic drift findings warn and exit 0. Operational extraction errors exit 1; bad arguments exit 2. Existing blocking gates remain blocking. Never equate incomplete extraction with no drift.
+5. Every edge needs source file/line evidence. Preserve unresolved declarations as diagnostics; never infer historical deployment, governance policy, semantic page/story links or SQL role ownership.
+6. One ADR selector serves generator, graph and tests; indexed sources govern graph facts, disk-only/index-only ADRs warn. Canonical header status preserves phase detail; correct five safe index entries and defer ADR-032 unchanged with a warning. ADR-108 is maintainer-allocated; recheck for collisions.
+7. Inventory indexed files with NUL-delimited git argv, including direct src children and JavaScript. Stage new source inputs before CLI checks. Reject symlink escapes and .git reads; graph output is ignored and separate from input discovery.
+8. Root graph tests cover repo-wide invariants and start directly in tests/regression per tests/claude.md. Service tests start in that service's tests/tdd, then move only the new green tests to regression explicitly; npm lifecycle promotion is disabled by ignore-scripts=true.
+9. All three registry problems need written dispositions backed by current source; templates do not prove subscriptions and intentional drops do not require new consumers. Retire only the unpublished karma consumer, never introduce a new karma publication.
+10. Preserve the two Sprint 149 records commits on this branch. No worktrees, rebase, force-push, direct master push or separate records PR. PR 348 overlaps IDEAS; cross-agent conflicts require maintainer reassignment.
+11. Never regenerate all service READMEs. Edit simulation dependency sections and the six reverse-consumer sections/counts by hand; preserve custom content. Analysis reports are ignored local outputs. Add postgres metadata only; do not connect to live infrastructure.
+12. Allow fictional names in expectation keys/descriptions; exclude subjects, fixture-person/community objects, emails and UUIDs. Reject YAML parse warnings/unsupported tags. Codex owns all three judgment review gates and manually follows their documented rubrics; Kimi owns execution/testing.
+13. S133 gains an approved blocking rule for unclassified Bull queue sites. Known event transports win over locality; only declared, census-verified same-service work queues are excluded. Resolve endorsement constants and finite completion fanout. Run all nine tracked-helper consumer gates directly in Task 2 before its commit.
 
-| PR | Task | State | Evidence |
+## Task and review state
+
+| Work | State | Evidence |
+|---|---|---|
+| Branch preparation | Done | Fetch succeeded 2026-12-08; master `ec1942b8`; records branch was ahead 2/behind 0; new branch cut from `f38ff283` |
+| Spec + plan | Approved; ready to execute | Maintainer approval 2026-12-08, with final N1/N2 clarifications; linked artifacts and A1–A8 matrix |
+| Earlier planning self-audit | Historical | Two findings fixed after `c2fad059`; its no-more-gaps assessment is superseded by Claude's review of `b32abfed` |
+| Claude review response | Planning review closed | Claude accepted 1–14; N1 queue-classification policy and N2 all-nine helper checks verified and incorporated during approved finalization; runtime evidence remains Kimi's work |
+| Product Task 1 | Done | `2cb6d6fe`; ontology and 19 graph-validation tests |
+| Product Task 2 | Done | `4dbc7427`; safe readers/inventory, 298 direct tests + 49 landing tests |
+| Product Task 3 | Done | `0af60158`; unchanged extraction passed before upgrades, then 46 focused tests |
+| Product Task 4 | Done | `ebf09c13`; document/schema/page/story extraction, 55 direct source + graph tests |
+| Product Task 5 | Done | `a365ab8f`; deterministic graph and advisory comparisons, 65 direct source + graph tests plus live structural smoke |
+| Product Task 6 | Done | `0809d4aa`; real CLI and output/exit contracts, 78 direct CLI + source + graph tests and byte-identical real builds |
+| Product Task 7 | Done | `4b0e30c7`; retired dormant karma transport, reconciled six simulation dependencies and five ADR index entries; 122 notification + 20 shared + 84 focused root tests |
+| Product Task 8 | Done | `ebb68ecb`; real pre-commit subprocess and parsed CI wiring, 46 direct tests with `--no-cache` |
+| Product Task 9 | Done | `625fbcbd`; ADR-108, public/contributor docs, generated ADR route/nav; 184 landing + 41 root documentation tests with `--no-cache` |
+| Product Task 10 | Done | `fb24c38e`; complete temporary-repository advisory/fatal/restored sequence, 100 focused root tests and real graph build |
+| Product Task 11 | Author self-audit done; Codex gates pending | `2cc5041a`; two dynamic-handler gaps fixed; four direct suites, 102 tests with `--no-cache`; no Codex judgment claimed |
+| Product Task 12 | Kimi verification/handoff done | Type/syntax checks and clean-HEAD pre-commit passed at `2cc5041a`; final post-commit `npm test` evidence is in the execution ledger; local PR draft below |
+| Codex review round 1 | Done; **FAIL, 10 findings** | Read-only review of `baff47b5` (2026-12-09): simplify/code/security complete; process-reviewer 1 PASS / 3 FAIL; A2/A3/A4/A6 needed fixes, A8 unsatisfied |
+| Round 1 fixes | Done | `e8ca66a6`; Kimi's drafts verified + three residual gaps closed by Claude; 11 tests red on reviewed code; dispositions below |
+| Codex re-review (round 2) | Done; **FAIL, 5 findings** | Read-only review of `418280bb` (2026-12-09): F1–F10 reproducers pass; R2-1–R2-5 found by new probes; process-reviewer: coverage and ledger/handoff FAIL, docs and same-HEAD evidence PASS |
+| Round 2 fixes | Done | `656c8ae2`; all five confirmed, 6 new/changed tests red on reviewed code, plus one editor-found false positive; dispositions below |
+| Codex re-review (round 3) | Done; **FAIL, 4 findings** | Read-only review of `3d6a7da7` (2026-12-09): earlier reproducers pass; R3-1–R3-4 in the closed-world queue rule; simplify/security no further finding; process-reviewer: coverage and ledger/handoff FAIL, docs and same-HEAD evidence PASS |
+| Round 3 fixes | Done | `0c727f48`; all four confirmed, red on reviewed code (2 S133 tests + 45-case probe), plus same-class `this.add` false positive; dispositions below |
+| Codex re-review (round 4) | Done; **FAIL, 2 P1 findings** | Read-only review of `2a87a52c` (2026-12-09): 118 focused tests and the graph hash reproduced; R4-1 key resolution, R4-2 non-queue identity proof; simplify/security no further finding; process-reviewer: coverage and ledger/handoff FAIL |
+| Round 4 fixes | Done | `9a6a62cf`; both confirmed, Codex reproducers red on reviewed code (2 S133 tests + 60-case probe), plus same-class gaps (queue-variable writes, `.map` parameter writes, prototype swaps, global rebinding); dispositions below |
+| Codex re-review (round 5) | Done; **FAIL, 2 P1 findings** | Read-only review of `69b7cd01` (2026-12-09): round-4 reproducers pass; 119 focused tests and the graph hash reproduced; 19 extra scope/write/built-in/private-field checks as expected; R5-1 call unwrapping, R5-2 default-parameter scope; simplify/security no further finding; process-reviewer: coverage and gates/ledger/handoff FAIL |
+| Round 5 fixes | Done | `746efa23`; both confirmed, all 7 cases of the new S133 test red on reviewed code, 26-case probe plus register check; same-class gaps (rebound or mixed-return getters, rebound `register`, rewritten built-ins); dispositions below |
+| Codex re-review (round 6) | Done; **FAIL, 1 P1 finding** | Read-only review of `a1d58f7d` (2026-12-09): round-5 reproducers pass; 120 focused tests, 33 additional checks and the graph hash reproduced; exact-HEAD `npm test` evidence (1251 tests) reused; R6-1 literal receivers bypass the prototype/opacity checks; process-reviewer: coverage and gates/ledger/handoff FAIL |
+| Round 6 fixes | Done | `549e4e80`; confirmed, all 7 cases of the new S133 test red on reviewed code; same-class cross-file prototype swap closed by one program-wide tamper verdict; earlier probes byte-identical; dispositions below |
+| Codex re-review (round 7) | Done; **no code finding; process 3 PASS / 1 FAIL (A8)** | Read-only review of `13682f5c` (2026-12-10): R6-1 fixed; round-1 to round-6 reproducers pass in the cold four-suite run (121 tests) and S133 alone (31/31); simplify/code/security no further finding; process-reviewer: coverage, docs and same-HEAD evidence PASS, gates/ledger/handoff FAIL (A8: handoff lag only) |
+| A8 record | Done | Record-only commit after `13682f5c`, changing only this handoff; disposition below |
+| PR preparation | Done (maintainer: "Open the PR", 2026-12-10) | Merge `d7988404` (IDEAS both sides), version 11.124.0 `34c6b7f8`, PR-1 fix `296b48fd`, this handoff, push, PR opened; evidence in the PR body |
+| PR-1: wiring test pinned to `origin/master` | Fixed | `296b48fd`; red on the bump at `105259fc`; four injected violations red, passes with `origin/master` deleted; disposition below |
+| Codex review of the PR head (round 8) | Done; **FAIL, 2 findings** | Read-only review of `22c8a0c2` (2026-12-10): A8, the IDEAS merge and the bump pass; CI run 48644485084 failed 1 of 1252 (R8-1); PR-1's import check false-green on `require("yaml")` (R8-2); zero open CodeQL alerts; process-reviewer: coverage and gates/ledger/handoff FAIL, docs and same-HEAD evidence PASS |
+| Round 8 fixes | Done | `37b08a0c`; both confirmed and reproduced on `22c8a0c2`; dispositions below |
+| Codex re-review (round 9) | Done; **FAIL, 1 finding** | Read-only review of `6a3ee53f` (2026-12-10): CI run 48653725897 passed, `escape.md` ran and passed on Linux; R8-1 confirmed fixed; R9-1 launcher check misses `module['require']('yaml')`; zero open CodeQL alerts; process-reviewer: coverage and gates FAIL, docs and same-HEAD evidence PASS |
+| Round 9 fix | Done | `db46c3f6`; R9-1 plus `module.constructor._load` and the `Function` constructor reproduced on `6a3ee53f`; disposition below |
+| Gotcha entry (`origin/master` lesson) | Committed | `700c4895`, after the maintainer's approval; `node scripts/gotcha-check.js` clean (17 entries) |
+| Codex re-review (round 10) | **Next** | Read-only: `db46c3f6`, `700c4895`, the record after them, the refreshed PR ledger and CI on the exact head |
+| Merge/deploy | Not authorized | Needs the maintainer's explicit merge authorization after round 10 |
+
+## Review round 1 dispositions
+
+All ten findings were **CONFIRMED**: each new test fails on the reviewed `baff47b5` production code and passes at
+`e8ca66a6`. *Residual* marks a same-class gap Claude found after Kimi's draft.
+
+| # | Finding (acceptance) | Fix | Symptom proof |
 |---|---|---|---|
-| PR A | 1–15 | **shipped v11.122.0** | See the archive. Deploy run 47413018980 attempt 2, 14/14; BUG-054, BUG-114 and BUG-115 deploy-verified |
-| PR B | branch + PR A post-merge records | done on this branch | `docs/BUGS.md` (BUG-054/114/115 FIXED, with deploy proofs), `docs/IDEAS.md` (CodeQL #680/#681 follow-up), handoff archived |
-| PR B | 1 — branch, base SHA, baseline | **done** 2026-12-04 | `PRETRIM` `f32086f3…` in the ledger header (PR A rows keep `d800110c`); tooling present (`adr-trim-audit.js`, `readability-check.js`, format gate with 12 `CONVERTED`, ledger); `npm test` exit 0 at `ad751c66` (27/27 Turbo tasks, 25 cached), no landing-docs churn |
-| PR B | 2 — batch B1a (ADR-037, 040, 043, 045, 011, 039, 046, 047, 016, 020, 036, 038, 044) | **done** 2026-12-04; **Codex review answered** | Task 1 `a02b9728`; group 2a `bcc22686` + ledger `622a684f`; 2b `5b6957f8` + `1fc3490c`; 2c `0cc326a2`, `cebb9033` + `6e45946d`; R10 fix `6ff3a9a0`; IDEAS `1273a452`. Codex review at `72cb523a`: 3 Important (ADR-036 public karma vs ADR-082; ADR-046 opt-in vs ADR-047's on-by-default; ADR-039 karma as a trust input vs ADR-037/043) + 3 before-merge Minors (ADR-016 Phase 1 tense; ADR-039 "still open" and 0.1 floor), all verified and fixed in `6276855d`; dispositions + IDEAS qualifications `f60df2e8`. After the fix: format gate + doc-links 89 passed, drift + trim-audit unit 71 passed, audit none missing ×4, readability clean ×4. Five Minors not before merge, by the reviewer's disposition (ledger) |
-| PR B | 3 — batch B1b (ADR-035, 096, 055, 057, 058, 056, 069, 070, 077, 078, 084, 085, 086) | **done** 2026-12-04; **Codex review answered** | Group 3a `29d024f3`, `c41cc110` + ledger `efa6a626`, R10 fix `a131863e` + `34e87fb8`; 3b `1241d573` + `61fd058b`, fix `792114dc` + `2f406286`; 3c `9076ca71`, `9ec22d8c` + `b06b009a`, fix `13008f2e` + `95a8aa76`; verdicts, summary + IDEAS `2389d225`. 7 Important found by R10 (2 + 1 + 4 raised from Minor), all fixed and re-reviewed. Controller re-verified: audit none missing ×13, readability clean ×13, ledger word counts match, `CONVERTED` = 38, format gate + doc-links 102 passed, drift + trim-audit + license gate 98 passed. `bash scripts/pre-commit-check.sh` exit 0 at `2389d225` (silent success; the first run passed `npm test` and failed only on `build.json` churn, restored). ADR-085 dead link fixed (fixture 40 → 39). Codex review at `cbccc746` (B1a fixes confirmed resolved): 5 Important (ADR-055 two amendment guarantees trimmed; ADR-058 per-member consent overstated; ADR-077 missed ADR-085's live-edge paths; ADR-084 Accepted view stated as available; ADR-056 bond inputs too narrow) + 4 before-merge Minors (ADR-057/058 name ADR-102; ADR-056 cutoff defined; ADR-069 message backstop), all verified and fixed inline in `af8b4554` (plus ADR-084 naming ADR-085, same defect); ledger dispositions `88358293`. After the fix: audit none missing ×7, readability clean ×7, all plain sections ≤ 295 words, format gate + doc-links 102 passed, drift + trim-audit + license gate 98 passed. Six Minors not before merge, by the reviewer's disposition (ledger) |
-| PR B | 4 — batch B2 (ADR-004, 010, 102, 103, 013, 003, 006, 074, 007, 099, 100, 101, 005, 008) | **done** 2026-12-04; **Codex review answered** | Three groups (4a access and identity: 003, 010, 102, 103; 4b services, events and API contracts: 004, 101, 013, 006, 074; 4c requests, skills and the dashboard: 007, 099, 100, 005, 008). 4a `e8f89948`, `5de80ed6` + ledger `b689faaf`, fix `f7df092a` + `280e0a41`; 4b `72d2cc98`, `45b8eac9` + `b0d2b7d3`, fix `a39a86e0` + `de688edd`; 4c `56f233ee`, `cd5b7195` + `b400f171`, fix `f06d32ff` + `23ca2139`, round 2 `02a6b2e6` + `6bc47913`; ADR-103 punctuation + IDEAS `8a893037`; verdicts, summary and deferred Minors `dbdbd0aa`. R10 (opus) found 14 Important (5 + 6 + 3) and 21 Minors raised to Important (7 + 8 + 6), all fixed and re-reviewed clean (4c needed two rounds). Controller re-verified at `8a893037`: ledger counts match ×14, audit none missing ×14, readability clean ×14, no code in plain words, `CONVERTED` = 52, format gate + doc-links 116 passed, drift + trim-audit + license gate 98 passed, `bash scripts/pre-commit-check.sh` exit 0 (second run; the first passed `npm test` and failed only on `build.json` churn, restored). IDEAS logs four B2 source errors, including ADR-103's stale Proposed status (`docs/BUGS.md:2733,2753` say it shipped in v11.113.0). Codex review at `bb76ec33` (B1b fixes in `af8b4554` confirmed resolved): no Critical; 4 Important (ADR-077's `af8b4554` fix overstated, since ADR-085 keeps a union of live edges across communities; ADR-007 missed ADR-032's database-driven forms and hybrid validation; ADR-007's builders trim cut the 0–100% match score, subscriptions and interest filtering, and badge thresholds; ADR-003's Alternative 3 is a single-community system, a deferred Minor raised), all verified and fixed inline in `16f1e774`, plus a controller addition of the same defect (ADR-030's community-defined request types change ADR-007). Ledger dispositions and IDEAS (ADR-032's Status says Accepted, its text and the index say deployed) in `3d7de690`. After the fix: audit none missing ×3, readability clean ×3, plain counts 259/296/294, format gate + doc-links 116 passed, drift + trim-audit + license gate 98 passed. The other deferred Minors do not block merge (the reviewer's disposition) |
-| PR B | 5 — batch B3a (ADR-019, 021, 050, 062, 106, 022, 031, 048, 032, 034, 041, 042) | **done** 2026-12-05; **Codex review answered** | Three groups (5a trust paths and communities: 019, 021, 034 \| 050, 062, 106; 5b the feed: 022, 031, 048; 5c request forms and providers: 032, 041, 042). **5a done**: `84624394`, `1d3ad9b8` + ledger `adc4f9fd`; R10 (opus) found 6 Important + 1 confirmed cannot-verify (ADR-030/047 hop setting on ADR-021's subject), all 11 Minors raised; four fix rounds (`0b8434b2`, `ea41576a` + `3a53463a`, `71c45706`; `55455e6d` + `81a2966d`; `50d4d88d` + `24b03687`; `d3d9c0ed` + `a2a3794a`), re-reviewed on opus (ruling R-23), clean after round 4. Most churn came from cuts made to fit the 300-word cap; addendum rules 29–33 now carry those lessons. **5b done**: `f1151b8a` + ledger `276a2d5b`; R10 (opus) found the builders parts faithful and 8 Important in the plain words (ADR-018's 2026-03-04 update and the ADR-034/085 path rebuilds missed; overstated defaults and display), all 13 Minors raised; three fix rounds (`0382c65a` + `201832b3`; `22625b04` + `b871930d`; `637e15d7` + `c1d23109`), the last two with controller-written replacements measured by the format gate's own word count; clean after round 3 with Minors deferred in the SDD ledger. Addendum rules 34–35 added. **5c done**: `63553a30` + ledger `eeac6776`; R10 (opus) found the builders trims faithful and 6 Important (ADR-042's status-less amendment stated as in force; ADR-102/105 missed on the provider backfill; ADR-082's "opted-in" dropped; ADR-041 "standing"/"reach" undefined and ADR-073 undated; a stray `#---` from an unrecorded cut); two fix rounds (`8c074f4e` + `d3741ec1`; `81a0368c` + `83c76eed`), clean. **Batch end** (`52d2962a`): controller re-verify at `83c76eed` (audit none missing ×12, readability clean ×11 plus one deferred warn-only, gate word counts 278–297, `CONVERTED` = 64, gates exit 0; `pre-commit-check` exit 0 after restoring `build.json`); final R10 verdict cells; *Batch B3a* source errors in `docs/IDEAS.md`. **Codex review** at `1eb71528`: the `16f1e774` B2 fixes are resolved, with no new regression. No Critical. 2 Important (ADR-021 applied ADR-085's live-connection rule to all paths, but `ADR-085:90-94` keeps the shared-community and invitation fallbacks; ADR-031 named ADR-082's hidden score but not requester trust leaving the ranking, `ADR-031:9-13`, `requests.ts:127,736`) and 3 deferred Minors ruled fix-now (ADR-031 "trust network" defined, "out of 100"; ADR-048:17 shortened), all verified and fixed inline in `8811dffb`. `8f69c015` restores ADR-031's "the record says" (rule 29). The other three deferred Minors were left by the reviewer's ruling. After the fix: audit none missing ×3, readability clean ×3, gate counts 295/300 (the cap)/294, format gate + doc-links 128 passed, drift + trim-audit + license gate 98 passed. Dispositions in the ledger |
-| PR B | 6 — batch B3b (ADR-095, 051, 072, 073, 052, 053, 033, 066, 067, 068, 079) | **done** 2026-12-05; **Codex review answered** 2026-12-06 | Three groups (ruling R-26): 6a the feed and request vocabulary (053, 066, 067, 033); 6b dibs and providers (051, 072, 073, 095); 6c community page, design system and security (068, 079, 052). **6a done**: `5ef17109` + ledger `ae613abc`; R10 (opus) found the builders faithful and 8 Important in the plain words (texture placed on Dashboard Home; principle 1 widened; ADR-053 listed as later in ADR-066 though earlier; ADR-082's ranking change half-stated; undefined terms), 11 Minors raised; two fix rounds with controller-written replacements (`1f222589` + `f53b96e5`; `6efaeb10` + `c51073f0`), clean. ADR-066's dead link fixed (fixture 39 → 38). Gate counts 292/295/267/244. **6b done**: `92c371d0` + ledger `de67611f`; R10 (opus) found the builders lossless and 9 Important (the 50 default and real scores widened to providers; ADR-085's connection rule missed in ADR-051/072; a misread ADR-099 line from the controller's own brief lead; ADR-072's status-less addendum stated as live; an earlier record listed as later; ADR-095's member condition dropped); one fix round with controller-written replacements (`280fe185` + `ea3bbfc6`), clean, plus the maintainer's point that ADR-095's plain words say it narrows ADR-041. Gate counts 294/291/274/277; the re-review's N1 (ADR-095) and an ADR-051 polish were applied by the controller in `7068d191` (gate 278/294), not re-reviewed by R10. **6c done**: `b7582ef4` + ledger `9e504262`; R10 (opus) found the builders faithful and 6 Important (ADR-079's Direction B stated as built, from the controller's own brief lead, and its status unattributed; ADR-052's unsupported refresh-token lifetime, ADR-082's members-only, five-member rule for a community's trust total missed, ADR-102 not named (rule 13), two undefined terms), 4 Minors raised; one fix round with controller-written replacements (`78bf7769` + `51bba3cd`), clean. Gate counts 295/264/293. **Batch end** (`04764c27`): controller re-verify at `7068d191` (audit none missing ×11, readability clean ×11, gate counts 244–295, `CONVERTED` = 75, dead-link fixture 38, format gate + doc-links 139 passed, drift + trim-audit + license gate 98 passed; `bash scripts/pre-commit-check.sh` exit 0 at `04764c27` with this handoff staged, third run, silent success. The first run passed `npm test` and failed only on `build.json` churn plus this handoff edited mid-run; the second refused the unstaged handoff); final R10 verdict cells; *Batch B3b* source errors in `docs/IDEAS.md`. **Codex review** at `30d3613e`: no Critical or Important. It approved `8811dffb`, `8f69c015` and both `7068d191` phrases, and approved 033, 067, 073, 079 and 095; the other six were faithful with Minors. One new Minor: five plain sections said ADR-099 excludes "asks sent to one person", but its target is a person or a community (`ADR-099:74,82`); they now say "private asks to borrow listed items". The reviewer ruled six deferred Minors fix-now (ADR-051's ADR-072 line names the neighbour/provider wording and checks; ADR-068 "the community feed"; ADR-052 "then in place", "protect accounts and personal data", "calls this acceptable", "cleanup service") and four left. All were verified with `review-response` and fixed inline in `9a295076`. After the fix: audit none missing ×6, readability clean ×6, gate counts 292–299, format gate + doc-links 139 passed, drift + trim-audit + license gate 98 passed. `bash scripts/pre-commit-check.sh` exited 0 at `9a295076`, with the ledger and this handoff staged. That was the second run; the first passed `npm test` and failed only on `build.json` churn, which was restored. Dispositions are in the ledger |
-| PR B | 7 — batch B4a (ADR-104, 097, 094, 092, 093, 091, 090, 089, 087, 071, 080, 028, 029, 030, 009) | **done** 2026-12-07; **Codex review answered** 2026-12-07 | Four groups (ruling R-31): 7a build, test and runtime toolchain (028, 029, 089, 090); 7b services, community configuration and data lifecycle (009, 030, 071, 080); 7c the database seed, verification and the Sprint 123 audit (087, 091, 092, 093); 7d exemption registries, the knowledge registry and agent process (094, 097, 104). **7a done**: `840ea732` + ledger `c47793ff`; R10 (opus) found the procedure and lead searches sound and 4 Important (ADR-089's builders rewrite dropped the jest-toolchain gate's roster check, rule 8; ADR-090's gate described wider than decision 4; ADR-029 overstated what ADR-088 fixed; ADR-028 undefined terms), 5 Minors raised; two fix rounds with controller-written pairs (`28e47bca` + `92079012`; `6b0f7e91` + `2c4a48ef`), clean. Gate counts 260/290/250/288; ADR-029's audit lists 6 File Changes ids, folded with behavior kept (R10: safe). **7b done**: the sonnet implementer stopped on the weekly model limit with uncommitted edits (ruling R-32: opus implementers while sonnet is limited); an opus takeover committed `f165f938` + ledger `57dfd373`. R10 (opus) found builders fidelity clean in all four and 1 Important (ADR-030's ADR-055 line picked one side of ADR-055's self-contradicting founder/settings rule and omitted the end of founder privilege), 7 Minors raised; three fix rounds with controller-written pairs (`41b3134f` + `5c97b627`; `e408441f` + `9265af15`, which restored an ADR-047 qualifier a controller cut had dropped against rule 29; `955fbafc` + `fceeae8e`), clean. Gate counts 288/295/262/261 (ruling R-33: a fix round may land at 295 or less). One Minor deferred: ADR-009 could name ADR-069's retirement of the older 30-day cleanup job (no room under the cap). **7c done** (opus implementer, R-32): `960e0a29` + ledger `4a585ef0`; builders parts unchanged apart from heading demotion (ADR-092's D7-D11, D13, audit 2.1-2.3, F1-F3, provenance and seven UNVERIFIED claims verified intact); license gate 27/27 after the ADR commit. R10 (opus) approved ADR-087, 091 and 093 and found 2 Important in ADR-092's plain words (the D13 sentence unattributed, rule 5; "package files" undefined, rule 40), 4 Minors raised; one fix round with controller-written pairs (`d6e69dd8` + `bfa1977e`), clean. Gate counts 289/290/290/290. **7d done** (opus): `b90056e1` + ledger `e6202c8b`; builders parts byte-identical apart from heading demotion (ADR-097 §3/§4 intact; ADR-059's Sprint 125 and 133 amendments credited, each attributed). R10 (opus; stopped once on the 5-hour usage limit and resumed) approved ADR-094 and 104 and found 1 Important (ADR-097's rule 6 said "in the project's history"; the record requires files git tracks now), 9 Minors raised; one fix round (`605779f8` + `c343625c`), clean. Gate counts 290/290/290. **Batch end**: controller re-verify on all 15 (audit none missing except ADR-029's 6 and ADR-030's 4 R10-approved folds; readability clean; gate counts 250-295; `CONVERTED` = 90; landing 154 + tests 98 incl. the license gate, exit 0; `pre-commit-check.sh` exit 0); records `53ae5714` (R10 cells, ADR-029's round-2 note, IDEAS *Batch B4a*). **Codex review** at `53f7aa31`: it approved `9a295076` and the *Batch B4a* IDEAS claims. It found no Critical and no new Minor, and approved 14 of 15 records. 1 Important: ADR-030's 7b builders trim had cut four bullets of UI behavior as "display-only", which rule 26 forbids. They are help text for complex fields, a template preview with key settings highlighted, community cards showing config previews and expandable config details (`f32086f3` lines 216, 254, 280-281). Verified with `review-response` and restored verbatim in `6312e318`. The edit-mode bullet stays cut, since `ADR-030:226` keeps both modes. The deferred ADR-009 Minor stays, by the reviewer's ruling. After the fix: plain section unchanged (gate 295), trim audit the same 4 R10-approved ids, readability clean, format gate + doc-links 154 passed, drift + trim-audit + license gate 98 passed. `bash scripts/pre-commit-check.sh` exited 0 at `6312e318`, with the ledger and this handoff staged. That was the second run; the first passed `npm test` and failed only on `build.json` churn, which was restored. `npm run feedback:check`: no updates needed. Dispositions are in the ledger |
-| PR B | 8 — batch B4b (ADR-015, 049, 001, 002, 012, 014, 023, 024, 027, 059, 060, 061, 064, 098) | **done** 2026-12-07; **Codex review answered** 2026-12-08 | Five groups (ruling R-34, amended: ADR-059 gets its own group): 8a location, real-time and observability (001, 002, 012 \| 015, 049); 8b testing, simulation, infrastructure and images (014, 024, 023, 027); 8c request identity and proxies (064, 098); 8d the dependency security gate (059); 8e code scanning and supply chain (060, 061). Pre-flight and rulings R-34 to R-37 in the SDD ledger; addendum `task-8-common-addendum.md` carries rules 1–46 (42 from the B4a non-author review, 43–46 the 7b–7d lessons). **8a done** (opus implementer, R-32): `73f60a4e`, `9d548d66` + ledger `ba371169`; builders parts verbatim (headings demoted only). R10 (opus) approved 001, 002 and 012 and found 2 Important (ADR-015's line on ADR-049's reference number wider than ADR-049, an R-25 defect; ADR-049's "no other later record" after an unchanged-it record, rule 17), 7 Minors raised; one fix round with controller-written pairs (`559db83c` + `b6e67174`), clean. Gate counts 285/293/294/294/285. **8b done** (opus implementer): `362f8e08` + ledger `5d8f451b`; builders parts verbatim (headings demoted; ADR-024's two in-body `---` rules dropped). R10 (opus) approved ADR-027 and found 5 Important (ADR-014's closing line disproved by ADR-088/061/090, rule 17; ADR-014's ADR-029 line wider than ADR-029's "every service and app"; ADR-024 missed ADR-055's deployed Sprint 142 amendment keeping simulated nomination and ratification disabled; ADR-024's undefined "weight of zero"; ADR-023's "members see no change" against its own brief-outage cost), 5 Minors raised, m-4 deferred (no room); one fix round with controller-written pairs (`846a4413` + `561f5320`), clean. Gate counts 293/294/287/294. **8c done** (opus implementer): `0b93c5bf` (with the R-35 fixture fix, 38 → 37 entries) + ledger `8e92e68e`; ADR-098 lost one repeated Context sentence, otherwise headings demoted only; §1–§4 kept. R10 (opus) approved ADR-064 and found 1 Important (ADR-098's "the record makes limits safe", a present effect for a Proposed record, rule 11), 4 Minors raised; one fix round (`a7ab82de` + `68b9e481`), clean; one ledger-note citation Minor deferred to the batch-end records commit. Gate counts 288/293. **8d done** (opus implementer; stopped once at the 5-hour usage limit and resumed): `50f2a5b9` + ledger `8dca9b59`. Light trim by R-36's keep-list (6,982 → 7,051 words with the plain words): R10 judged all 10 removed blocks evidence or separators and the depth not a defect; all 14 amendment headings and 12 Status lines verbatim; outside citations resolve. R10 approved with 3 optional Minors, raised by ruling (ADR-059's plain words are the plan's non-engineer explanation); one fix round plus a readability amendment (`a6a9d7d2`, `3983ab6d`, `a08085f3`, `a5ee51be`), clean; one optional Minor in a controller offset deferred to the Codex review. Gate count 293. **8e done** (opus
-implementer): `c490bea1` + ledger `2d93020e`; builders parts headings demoted only (ADR-060 §6, §6b, §6c and ADR-061
-§5 kept with their numbers). R10 (opus) approved ADR-060 with 3 Minors and found 1 Important in ADR-061 ("ready-made
-steps from other publishers … are pinned" was wider than §6, which leaves GitHub's own steps on tags,
-`ADR-061:78`). It also found ADR-091's plain words, a B4a record, wider than the record ("could never block one";
-`ADR-091:58`, `ADR-060:142`), fixed in the same round by ruling, since ADR-091 is in this unmerged PR. One fix round
-(`f4c092d9` + `509e99ef`), clean. Gate counts 295/291, ADR-091 292. **Batch end**: controller re-verify at
-`509e99ef` (trim audit none missing ×14; readability clean ×14; gate counts 285–295; pre-trim note ×14;
-`CONVERTED` = 104, no duplicates; dead-link fixture 37; format gate + doc-links 168 passed, drift + trim-audit +
-license gate 98 passed, exit 0); records `b22dda33` (R10 cells, three deferred ledger-note fixes, *Batch B4b* in
-`docs/IDEAS.md` with 11 items). `bash scripts/pre-commit-check.sh` exited 0 on the second run; the first passed
-`npm test` and failed only on `build.json` churn, which was restored. **Codex review** at `1b2b7037`: no Critical or
-Important. It approved `f4c092d9` and 12 of the 15 records (ADR-091 included); 024, 027 and 059 were faithful with
-four Minors, all ruled fix-now. The *Batch B4b* IDEAS claims check out, and the dead-link fixture holds 37. Verified
-with `review-response` and fixed inline in `f9da9c25`: M1, ADR-024's marker now says it confirms the target is the
-demo. Codex's exact text made a 28-word sentence, so two list items were tightened to fit 25. M2, ADR-059 says "no
-difference", not "no change". M3, ADR-027 says "An image packages a service, a program on our servers." M4, ADR-059
-says "which runs our server code", not "the runtime for". Left, by the reviewer's ruling: ADR-002:25's observation,
-ADR-059:432's measurement sentence (nonblocking), and the unnamed ADR-097/090 in ADR-060/061. The same-defect search
-found "service" undefined in 015, 023, 049 and 064. Those records are approved, the uses are incidental and ADR-015
-has no room, so they were left for Task 10's review. After the fix: gate 292/294/292, trim audit none missing ×3,
-readability clean ×3, format gate + doc-links 168 passed, drift + trim-audit + license gate 98 passed. `bash
-scripts/pre-commit-check.sh` exited 0 at `f9da9c25`, with the ledger and this handoff staged. That was the second
-run; the first passed `npm test` and failed only on `build.json` churn, which was restored. Dispositions are in the
-ledger |
-| PR B | 9 — every ADR gated; ADR-107 → Implemented | **done** 2026-12-08 (inline, no subagents) | **Gate** `e4dd521e`: the in-scope rule is every `docs/adr/ADR-NNN-slug.md`. `CONVERTED` (104 ids), the case that checked its ids and the reverse-scope case are gone (T9-3). A new case compares the in-scope set with an independent, looser live listing of `docs/adr`, by count and then identity (T9-2). Format gate + doc-links 166 passed (168, less three removed cases, plus one). **Proved it can still fail:** with ADR-001's `## In plain words` line deleted, only that record failed (1 failed, 133 passed); with a stray `docs/adr/ADR-108.md`, only the new case failed (106 against 105). Both were restored. **Anchor re-check:** two hits, both invented inputs to `rewriteDocLinks` unit cases (`sprint-149-doc-links.test.ts:37,127`). No document links to an anchor in an ADR. **Citation re-check:** every *Review focus* 3 citation resolves. The gotcha's "ADR-098 §3" pointer predates the PR and is already logged in IDEAS. **`e6b748cd`:** ADR-107 Implemented. Its plain words say the decision is in place (gate 170, readability clean); decision 6, Consequences and the implementation-status line are past tense for the retired ratchet (T9-1). `docs/adr/README.md` scope sentence and index line match. The concepts index intro is 37 words ("Every record opens in plain words…"). Regenerated JSON: 105 records, 65 implemented. **Readability:** `npm run docs:readability -- docs/adr` gives **0** advisories in 107 files; a planted 30-word sentence proved it can still flag one. Landing suite 280 passed; drift + trim-audit + license gate 98 passed; `feedback:check`'s two TODOs (README index, ADR status) done. `bash scripts/pre-commit-check.sh` exited 0 with the ledger staged. That was the second run; the first passed `npm test` and failed only on `build.json` churn, which was restored. Ledger note and rulings T9-1 to T9-3 are in the Task 9 records commit |
-| PR B | 10 — SDLC gates on the full branch diff | **done** 2026-12-08 (controller, opus subagents per R-32) | **Testing:** `npm test` exit 0 at `efe1e765` (27/27 Turbo tasks, 25 cached; landing 280 passed uncached, format gate and doc-links included; tests workspace 1143 passed; no `build.json` churn). **`/simplify`** (four reviewers) → `5db53669`: the format gate's every-ADR case now compares with `buildDocRoutes().adrs`, the generator's own listing, and drops the count assertion (mutation: a planted `docs/adr/ADR-108.md` failed it and the diff named the file); the constant renamed; one read per record. Plain words in 24 records (Accepted glossed one way, repeated facts cut, one term for ADR-047's path-length setting); IDEAS gets one upstream fix per repeated status defect. Eight dismissals written in the ledger (six findings, plus untouched wordings left and a pre-existing `spawnSync` timeout). **`/code-review medium`**: no Important, six nits → `49c1a71d` (ADR-024's list comma; "service" ruling; ADR-021/022/030 "same-direction cycles"; ADR-003/010/103 status glosses; T9-2 superseded in the ledger), plus the karma gloss in 14 records ("points for giving and getting help", `ADR-043:9`). ADR-107 marked Implemented before the merge is dismissed (plan Task 9 places the flip here; master gets it only with the merge, which deploys). **`/security-review`**: no findings (5,382 added lines scanned; the 94 concept JSON files match their sources). **process-reviewer** (once, opus, at `bd51a725`): **PASS, ready to open the PR**; its four record inaccuracies are fixed in the commit after `bd51a725` (ledger, Task 10 note). **Same-HEAD run:** `npm test` exit 0 at `bd51a725` on a clean tree (27/27 Turbo tasks, 24 cached; landing 280, tests 1143 + 177; `build.json` stamp restored). After the fixes: gate counts ≤ 295 except ADR-005 (299) and ADR-031 (300), neither raised by Task 10 (ADR-005 300 → 299); check-applied identical ×26; readability clean; format gate + doc-links 166 passed; drift + trim-audit + license gate 98 passed. Ledger: 39 rows updated, Task 10 note |
-| PR B | 11 — final verification and PR | **done** 2026-12-08; **Codex review approved** 2026-12-08 | `origin/master` unmoved (`f32086f3`), no merge. `bash scripts/pre-commit-check.sh` exit 0 at `2507031e`, first run, on a clean tree (silent success; no `build.json` churn). Gates re-run at `2507031e`: format gate + doc-links 166 passed; drift + trim-audit + license gate 98 passed; `npm run docs:readability -- docs/adr` no findings in 107 files (105 records). `3cd005fd` pushed with hooks (pre-push 27/27) and opened as **PR #349**. CI on `3cd005fd`: CI/CD Pipeline 48168686396 success, 14 jobs (13 passed, Deploy to Demo skipped); Tests, PR Contract and CodeQL passed; the scanning gate found every required analysis for the SHA and 0 open critical/high. **Codex review** at `3cd005fd`: no Critical, Important or new Minor; no Minor blocks merge. It approved the Task 10 fixes `5db53669` and `49c1a71d` (39 plain sections faithful; gate counts ≤ 295 except ADR-005 299 and ADR-031 300; readability clean), all eight `/simplify` dismissals, ADR-107 Implemented, T9-1, T9-3 and T9-2's supersession, and the bundled PR A records. Its state claims were verified with `review-response` (head, both CI runs, the scanning-gate log, PR A's deploy run attempt 2 at 14/14, both live ADR pages at 200 with the `f32086f3` stamp). Re-run at `3cd005fd`: format gate + doc-links 166, drift + trim-audit + license gate 98, readability no findings in 107 files. Nothing fixed. Ledger: PR B review note |
-| PR B | 12 — merge and deploy | **in progress; admin authorization pending** | Maintainer asked Codex to deploy and will provide the admin override when required. Root version 11.123.0 is derived from fetched master `f32086f3` (11.122.0); only the three root version values and this handoff change. Strict `npm ci` passed on the release tree (Node 24.11.1, npm 10.8.2; 0 vulnerabilities). Pre-commit, pre-push and exact-head CI evidence go in PR #349's Validation section before the override request. No merge yet. After merge: deploy, live check, master CodeQL alerts, handoff closeout |
+| F1 | Unclassified Bull sites escape S133 (A3/A4, N1) | `events.js`: transport identity only from `routes.ts` + finite dispatcher fanout; every operation classified independently. Dynamic add/process on a transport is allowed only in the shared consumer/publisher adapters (`publishEvent`, guarded by `hasOwn(EVENT_ROUTES, …)`) | S133 case flags all four reproducers; live S133 still passes. Overlap fixture moved to a routed queue, and a new assertion keeps the old unrouted case blocked (3 sites + census violation) |
+| F2 | Newline paths disappear (A2) | `s` flag on path predicates; test asserts explicit identities. *Residual:* `build.js` had a copied event-file filter without the flag, so both now share `isEventSource` from `io.js` | Inventory and event-source selection both keep `services/example/src/a\nfile.ts` |
+| F3 | Provenance misses the declaration (A3) | Gotcha scope/see_also cite their array values. *Residual:* endpoints still used first-text-match, so they now cite `apis.provides[i]` from the parsed registry | Live audit: endpoint mismatches 22 → 0 of 206 (trust-evolution GET → `registry.json:800`); 0 of 56 gotcha edges cite line 1; GRAPH_ID_CONFLICT now names both 427 and 462; dependencies 0/16, schemas 0/11 already exact |
+| F4 | SQL comments/strings mint schemas (A2/A3) | `maskSql` blanks comments, quoted literals and dollar bodies. *Residual:* backslash escapes only in `E''` strings (standard_conforming_strings) | `schema:if` gone; live schemas 15; fixture covers both backslash cases |
+| F5 | Missing families report complete (A2/A3) | `DEMO_STORY_UNRESOLVED`, `BUG_/SCHEMA_/DEMO_SOURCE_MISSING`; those families `complete:false` | Fixture shows named gaps; live repo unchanged at 8/9 (events only) |
+| F6 | Event syntax errors accepted (A4) | `parseSource` throws sanitized `KG_EVENT_SOURCE_INVALID path:line` | Real CLI: exit 1, no summary/artifact, no source text |
+| F7 | Gotcha schema bypassed (A2/A4) | Existing pure `validateSchema` runs in `collectInputs`; `KG_GOTCHA_SCHEMA_INVALID` | Real CLI: exit 1, no validator detail or content |
+| F8 | Amendments become ADR status (A3/A6) | Header ends at the first `##`; `ADR_STATUS_HEADER_MISSING` | Fixture: status `unknown` + diagnostic |
+| F9 | PR discussion becomes fix evidence (A3) | `fixed-by` needs an explicit Fix/Fixed declaration line | Live BUGS.md keeps all 3 edges; 0 lost against the old predicate |
+| F10 | `.git` alias bypasses read boundary (A4/security) | `readSource` refuses any real target with a `.git` segment | Real junction fixture throws `UNSAFE_SOURCE_PATH` without contents |
 
-## Rulings and lessons (PR B)
+No doc change was needed: the testing guide already promised exit 1 on unparsable input, incomplete missing families
+and per-line evidence; the code now meets it. `feedback:check`: no context updates needed.
 
-- **B1a ran as three topical groups**, each with its own implementer and its own R10 fidelity review: 2a
-  trust-score core (037, 040, 043, 045), 2b decay and evolution (011, 039, 046, 047), 2c principles, feedback,
-  carry-over and recognition (016, 020, 036, 038, 044). This matches PR A's per-group R10, keeps each review diff
-  readable, and keeps related plain words consistent. Reuse the pattern for later batches.
-- **The SDD task reviewer is the R10 fidelity reviewer** (one seat). Reviewers get a filtered diff of `docs/adr`,
-  the gate and the ledger; the regenerated JSON is left out (generator output).
-- **Implementers also run `apps/landing/tests/regression/sprint-149-doc-links.test.ts`**: a trim can break a link.
-- **Ledger SHAs:** ADR commits first, then a ledger-only commit with the real SHAs.
-- **Batch review timing:** the plan's Task 3 puts the non-author review after B1 (Tasks 2–3); the maintainer's
-  next-chat prompt asked for it after B1a. The prompt wins: Codex reviews B1a now and B1b after Task 3.
-- **Writing rules that the reviews enforced** (put these in each implementer's dispatch): say outright whether a
-  later record changed the ADR, even when none did; attribute present-tense status to the record ("The record
-  lists three open questions"); keep the limits members care about (floors, caps) when summarising decay; a SELECT
-  query is not "SQL that lives in a migration"; when a record's SQL contradicts its migration, keep the SQL and log
-  the mismatch; never fix a source error in a trim, log it in `docs/IDEAS.md`.
-- **Writing rules from the B1a non-author review** (add these to every later dispatch): a platform-wide later
-  record changes an ADR even when neither record cites the other (ADR-082's private reputation numbers change any
-  record that calls karma or scores public); a "later" record's change can be a default as well as a rule (ADR-047
-  turned ADR-046's opt-in on by default); when a record describes a model that another record replaced, date the
-  model ("when the record was written") and say what still applies. Check dates before writing "a later record":
-  ADR-037 is dated a day before ADR-039.
-- **Writing rules from the B1b non-author review** (add these to every later dispatch, with the B1a ones): a trim may
-  cut test evidence but never a guarantee about behavior (atomicity, replay changing nothing: ADR-055); a group's
-  consent is not each member's consent (ADR-058: each community votes, every member moves); a later record that
-  changes how a feature works counts even when the property the ADR names survives (ADR-085 rebuilt ADR-077's paths
-  from live bonds; the paths are still platform-wide); an Accepted record's plain words use conditional wording all
-  the way through, not only in a closing disclaimer (ADR-084); a defined term carries all of its defining record's
-  inputs (a bond builds from ADR-054's four interaction kinds) and every term used is defined (ADR-056's cutoff);
-  name ADR-102 in any record with admin or member gates, saying what it leaves unchanged (ADR-057, ADR-058); an
-  amendment can postdate a record dated after the amended record, so credit the amendment (ADR-055's Sprint 142
-  amendment, not ADR-055, made votes equal after ADR-057).
-- **The B1a review fixes were made inline by the controller** (four plain-words paragraphs; verified finding by
-  finding with `review-response`), not by a dispatched implementer. A cold-start agent cost more than the change.
-  **The B1b review fixes were made the same way** (`af8b4554`, seven records); Codex checks them in the B2 review.
-- **Trims so far are light** (most files grew because the plain section and the pre-trim note were added). D8
-  allows this; the reviewers flagged no lost decision.
-- **B1b ran as three topical groups**: 3a karma, standing and governance (035, 096 | 055, 057, 058), 3b fading and
-  forgetting (056, 069, 070), 3c connections and the graph (077, 078 | 084, 085, 086). Each group needed one fix
-  round. What R10 caught: a superseded rule stated as current (ADR-055's role-holder vote); Accepted rules in the
-  present tense (ADR-096); one word for two things across related records (ADR-070's "nearly forgotten" tier vs
-  ADR-069's "forgetting"); and claims a little wider than the record (ADR-077, 084, 085). **The reviewer graded the
-  last kind Minor; the controller raised them to Important**, because an unsupported plain-words claim is Important
-  under the lens. Do the same in later batches.
-- **Dead links (ruling R-5):** a trim may correct a dead link **target** when the right file is certain, keeping
-  the link text, and must drop that entry from `sprint-149-known-dead-doc-links.json` in the same commit. ADR-085 did
-  (40 → 39). `ADR-066:121` is next (batch B3b).
-- **Plain sections run long in B1b** (ten of 13 over the 250 target, all under the 300 cap): rule 6 (keep the
-  limits) and the later-record statements push them up. The B1a reviewer ruled word counts not a merge blocker.
-- **B2 ran as three topical groups**, 4a first so later groups could read ADR-102's new plain words: 4a access and
-  identity (003, 010 | 102, 103), 4b services, events and API contracts (004, 101, 013 | 006, 074), 4c requests,
-  skills and the dashboard (007, 099, 100 | 005, 008). **The fidelity reviewers ran on opus** (ruling R-14), because
-  B1b's sonnet reviews let 5 Important through to Codex; they found 14 Important, and the controller raised 21 Minors
-  (unsupported or wider claims, undefined terms, ledger gaps). Implementers and scoped re-reviews stayed on sonnet.
-  Keep opus for the R10 seat in later batches.
-- **Writing rules from the B2 reviews** (add these to every later dispatch, with the B1a and B1b ones):
-  - For every later record named, say what it changed or what it left alone. Never let "We found no other later
-    record" follow a list, because the list then reads as a list of changes (ADR-003, ADR-010).
-  - Find uncited later records by subject, not by citation. ADR-071 and ADR-101 changed ADR-004; ADR-099 and ADR-100
-    moved queues before ADR-101; ADR-067 renamed ADR-007's request types; ADR-066 put a feed on ADR-005's dashboard.
-  - When folding a file list into one pointer line, add no claim. Keep the scope wording; ADR-006 "was updated" had
-    contradicted the record's own migration status. Never point at a current-state source (`services/registry.json`,
-    `CLAUDE.md`, code) for a record's own list.
-  - An amendment with no status of its own inside an Implemented record gets conditional wording (ADR-100's Sprint
-    134 amendment), like an Accepted one (ADR-102's Sprint 147 amendment).
-  - No code or backticks in plain words. Name fields in words.
-  - Take a term's definition from the record that defines it, never from your own reading (trust score: ADR-037).
-  - One word for one thing applies inside a linked pair too ("details" in ADR-006 against ADR-074's `details` field).
-- **Writing rules from the B2 non-author review** (add these to every later dispatch, with the earlier ones):
-  - A fix for an overstatement can add a new one. When something "stops", say which piece stops: a bond leaving
-    one community stops counting, but paths are a union of live edges across communities, so another bond or chain
-    can still link the pair (ADR-077, from ADR-085).
-  - Search later records by subject for every process the plain words describe, not only the decision. Adding a
-    request kind was changed by ADR-032 (database-driven forms, hybrid validation). A record that cites the ADR as
-    Related can still change it: ADR-030's community-defined request types change ADR-007.
-  - A builders trim may cut a build narrative, test counts and timelines, but never the behavior inside them: score
-    ranges, thresholds, user-facing preferences (ADR-007's 0–100% match score, badge thresholds, subscriptions).
-  - Describe a rejected alternative by its description, not its heading alone (ADR-003's "No Isolation (Single
-    Tenant)" is a single-community system).
-  - Do not write "We found no other later record" unless the subject search is done; a disproved one is Important.
-- **Status mismatches stay logged, never fixed in a trim.** ADR-103 still says Proposed, though `docs/BUGS.md` says
-  its work shipped in #334. Its plain words say "proposed", and `docs/IDEAS.md` (*Batch B2*) asks for an amendment.
-- SDD workspace (git-ignored): `.superpowers/sdd/2026-12-03-sprint-149-pr-b-adr-rewrites/` holds the briefs
-  (`task-2-common-brief.md`, `task-3-common-addendum.md`, `task-4-common-addendum.md`, `task-2{a,b,c}-brief.md`,
-  `task-3{a,b,c}-brief.md`, `task-4{a,b,c}-brief.md`), the review lenses (`task-2-review-lens.md`,
-  `task-4-review-lens.md`), the reports, the fix-findings files and the SDD ledger `progress.md`. For a later batch,
-  copy `task-4-common-addendum.md` and `task-4-review-lens.md` to `task-N-…`, change their batch labels, and add the
-  B2 rules above to the addendum's numbered list. Write only new group files. **From B3b on, copy the task-5 files
-  instead** (`task-5-common-addendum.md` carries rules 1–37; `task-5-review-lens.md` cites them).
-- **B3a ran as three topical groups** (ruling R-21): 5a trust paths and communities (019, 021, 034 | 050, 062, 106),
-  5b the feed (022, 031, 048), 5c request forms and providers (032, 041, 042). Implementers on sonnet; R10 reviews
-  **and the scoped re-reviews on opus** (R-23, after 5a's sonnet-era churn). Fix rounds: 5a four, 5b three, 5c two.
-  **All three reviewers found the builders trims faithful; every finding was in the plain words.**
-- **B3a rulings:** R-15, the three B3a dead-link fixture entries stay (no certain target). R-16, ADR-106's "decision
-  10" stays verbatim; the plain words call it "the exception the record calls decision 10". R-18, ADR-032's plain words
-  follow its Status (Accepted) and attribute the deploy report; no amendment in PR B. R-20, ADR-021's 2025-01-01 Date
-  is a likely source error; never call a record "later" on that date alone. R-22, header amendment/note blockquotes
-  (ADR-031, ADR-048, ADR-041) stay above the plain words. All are logged in `docs/IDEAS.md` (*Batch B3a*) where they
-  are source questions.
-- **The 300-word cap drove most of B3a's churn.** Cuts made to fit it dropped the "why", attributions, definitions and
-  later-record statements. Addendum rules 29–35 now say what is never cut, how to cut a term (search for its
-  synonyms), that a later record keeps its own scope, that `**Updated**` lines and amendment dates decide "later"
-  (ADR-018's 2026-03-04 update changed ADR-022 and ADR-031), and that "built" is only as wide as the record says.
-- **Count words the way the gate does.** The format gate counts the rendered plain section, which runs 1–4 words
-  above `wc -w` (a link followed by "'s" or punctuation counts twice; list markers do not count). The controller's
-  scratch helper `gate-count.js` reproduced it exactly by rendering through `apps/landing/scripts/render-markdown.mjs`.
-  It now lives in the SDD workspace (`.superpowers/sdd/2026-12-03-sprint-149-pr-b-adr-rewrites/gate-count.js`,
-  git-ignored): `node <it> <repoRoot> <edits.json|-> <file>...` dry-runs exact `[old, new]` pairs (each must match
-  once) and prints the gate count and `wc -w`. Target a gate count of 290 or less at the first commit, so review
-  fixes have room.
-- **Controller-written exact replacements converge.** From 5b round 2 on, the controller wrote each fix as an exact
-  old/new pair, dry-ran it against the head for one match and the gate count, and the implementer applied it
-  verbatim. Rounds then closed in one or two passes; two of the controller's own edits still needed follow-ups (a
-  dropped blank line, a misplaced restored sentence), which the scoped re-review caught.
-- **Deferred Minors from B3a, as Codex ruled them:** fixed in `8811dffb`: ADR-031's "trust network" (now its
-  definition, "people linked beyond them"), ADR-031's no-path score ("10 or 20 out of 100"), ADR-048:17 ("New ones
-  are"), and ADR-031's "seven signals", which was raised to Important (requester trust no longer ranks requests).
-  Left: ADR-022's moving-help example, ADR-031's "admin boost" wording, ADR-031 decision 6's skill-demand bonus.
-- **Writing rules from the B3a non-author review** (addendum rules 36–37; add them to every later dispatch):
-  - A later record that changes one kind of a thing changes only that kind. ADR-085 builds **exchange** paths from
-    current connections between active members; shared-community and invitation paths stay. ADR-021 said "paths".
-  - Hiding a number and removing it as an input are different decisions. ADR-082 did both to requester trust in the
-    feed; ADR-031 stated only the hiding. Read the ADR's own amendment notice clause by clause.
-- **The B3a review fixes were made inline by the controller**, like B1a's, B1b's and B2's. Measure every
-  replacement with the gate counter before applying it. Restored lesson: rule 29 forbids cutting "the record says"
-  from an Accepted record's "why" to make room, and `8811dffb` did, so `8f69c015` restored it. ADR-031 now sits at
-  the 300-word cap; any later change there needs a cut of equal length. An ADR fix commit also carries its
-  regenerated `apps/landing/src/data/docs/concepts/adr-*.json` (as `16f1e774` did); the B3a fixes missed theirs,
-  which the next records commit synced. Restore `build.json`, which is only churn.
-- **B3b ran as three topical groups** (ruling R-26): 6a the feed and request vocabulary (053, 066, 067, 033), 6b dibs
-  and providers (051, 072, 073, 095), 6c community page, design system and security (068, 079, 052). Implementers on
-  sonnet; R10 reviews and scoped re-reviews on opus. Fix rounds: 6a two, 6b one, 6c one (B3a needed four, three and
-  two). **All three reviewers again found the builders trims faithful; every finding was in the plain words.**
-- **B3b rulings:** R-24, ADR-066's link target is certain (`ADR-031-unified-trust-scored-feed.md`), so the fixture
-  drops it (39 → 38). R-25, "keep consistent with ADR-031's and ADR-048's plain words" means no contradictory claim,
-  never copying an error. R-26, the three groups. R-27, every fix is a controller-written exact pair, dry-run with
-  `gate-count.js` before dispatch and checked byte for byte after (`check-applied.js`). The 6b re-review's two
-  phrases (ADR-095 N1, ADR-051 polish) went in as the controller's own commit `7068d191`; the Codex review checks
-  them. Source questions are logged in `docs/IDEAS.md` (*Batch B3b*).
-- **Check every brief lead against its file line before writing it into a brief.** Controller-written pairs closed
-  6b and 6c in one round each; the remaining errors were the controller's own leads. Two became Important findings
-  (6b: `ADR-099:188-189` concerns ADR-084's relationship-context contract, not dibs; 6c: ADR-079 deferred Direction
-  B's hooks, `ADR-079:57,89,139`, and never built them). The implementers caught four more and left them out
-  (ADR-072 replacing the subtitle; ADR-105's Schema Manager links under Stewardship; ADR-075 naming ADR-079; ADR-102
-  naming the pulse or the cleanup service). Write an unchecked lead as a question ("check whether…"), never as a fact.
-- **SDD workspace helpers** (git-ignored, `.superpowers/sdd/2026-12-03-sprint-149-pr-b-adr-rewrites/`):
-  - `mk-edits.js` turns a spec into exact pairs.
-  - `check-applied.js <root> <base> <edits.json>` proves HEAD equals base plus the pairs.
-  - `apply-edits.js <root> <edits.json>` applies pairs for the controller's own inline fixes.
-  - `filtered-package.sh <label> <base> <head>` writes a review diff limited to `docs/adr`, the format gate, the
-    ledger and the fixture.
+## Review round 2 dispositions
 
-  An implementer may apply pairs by script instead of Edit; `check-applied.js` decides.
-- **Cap headroom after the B3b review fixes:** ADR-031 at gate 300, ADR-051 at 299, ADR-052 at 297, ADR-066 at
-  296, ADR-068 at 292. Any fix there needs a cut of equal length.
-- **Deferred Minors from B3b, as Codex ruled them:**
-  - Fixed in `9a295076`:
-    - 6b M1: ADR-051's ADR-072 line now says it separates neighbour and provider wording and checks.
-    - 6c M5: ADR-068 now says "the community feed".
-    - 6c M6: ADR-052 now says "All 10 services then in place".
-    - 6c M7: ADR-052's "why" says the fixes protect accounts and personal data. The prior-audit fact moved into
-      the opening sentence as "Karmyq's first security review".
-    - ADR-052 now says "calls this acceptable for a demo platform" and "cleanup service".
-  - Left:
-    - 6a M11: ADR-033's Phase 4 names no gate, so naming ADR-102 would invent one.
-    - 6b M3: the record's gloss is ambiguous, so a stronger gloss could invent meaning.
-    - 6c M9: no audience label is needed.
-    - ADR-068's Sprint 130 note is supported (`ADR-082:199,208`).
-- **Writing rule from the B3b non-author review** (add it to every later dispatch as addendum rule 38): state a later
-  record's boundary at its full width, not as a true subset. ADR-099 keeps every private borrow ask off browse
-  surfaces, whether it goes to a person or to a community; five records said "one person". Take the wording from the
-  defining record's own plain words. ADR-022:27 got this right.
-- **B4a rulings** (SDD ledger, Task 7 pre-flight): R-28, ADR-092's plain words may name the license it chose (the
-  license gate allowlists `docs/adr/ADR-09[23]-` as the records of that decision); every other B4a plain section
-  carries no licensing words. R-29, ADR-028's Dockerfile samples stay verbatim (`node:18-alpine` included);
-  `ADR-090:148-151` leaves superseding that template "to whoever next touches ADR-028", which takes an amendment, not
-  a trim (IDEAS at batch end). R-30, ADR-029's dead `CLAUDE.md` GitHub link stays (fixture stays at 38). R-31, the
-  four groups. Process records (104, 097, 091, 089, 087, 029) open by saying they are for contributors, as ADR-088
-  does. ADR-097 §3 and §4 are cited at `scripts/gotcha-registry.js:110` and
-  `tests/regression/sprint-127-gotcha-registry-gate.test.ts:109`.
-- **7a ruling on ADR-088's posttest line:** `ADR-088:39-40` says root `package.json` runs the promoter as `posttest`,
-  but npm skips pre- and post-scripts when `ignore-scripts` is set (ADR-061's `.npmrc`), so ADR-029's plain words keep
-  the record's own "run by hand for now" (`ADR-029:247-248`). The source conflict goes to `docs/IDEAS.md` at batch end.
-- **7b rulings:** R-32, implementers run on opus while sonnet is limited (resets 2026-12-10); if opus is also
-  limited, stop and tell the maintainer. R-33, a fix round may land a plain section at gate 295 or less (the hard cap
-  is 300; the 290 target binds the first ADR commit); it never lifts addendum rule 29 (qualifiers are never cut).
-  For IDEAS at batch end: `ADR-055:100` (founders hold full rights until trust matures) contradicts `:110` (read-only
-  config in that stage); ADR-037's 0.5 default vs ADR-043's 60/40; `docs/ARCHITECTURE.md:32` says 9 services.
-- **B4a lessons (7b-7d R10 findings):** a word-count cut once dropped a qualifier rule 29 protects (the controller's
-  own pair in 7b; restored in round 2). Paraphrasing a record's label can widen it ("no lasting writes"); attribute
-  the label instead. When a later record contradicts itself, state both sides, attributed. Attribute every "still
-  open/unchecked" statement to the record (rule 5). A reviewer's line pointers taken from the diff file are diff
-  lines, not file lines: re-derive them before they reach a ledger. All logged in the B4a IDEAS block or the SDD
-  ledger.
-- **Writing rule from the B4a non-author review** (add it to every later dispatch as addendum rule 42): a UI bullet
-  that says what a user sees or can do is behavior under rule 26, not "display-only". ADR-030 lost help text,
-  a template preview with key settings highlighted, config-preview cards and expandable details. Cut such a bullet
-  only when a kept line states the same behavior: the edit-mode bullet went because `ADR-030:226` keeps "read-only
-  and edit modes". The 7b R10 review accepted the implementer's "display-only" label. An R10 reviewer checks
-  each cut against rule 26 itself and never takes the ledger's reason for granted. No other ledger note uses that
-  reason. For B4b, copy `task-7-common-addendum.md` (rules 1–41) and `task-7-review-lens.md` to `task-8-…` and
-  add rule 42.
-- **B4b rulings** (SDD ledger, Task 8 pre-flight): R-34, five topical groups (amended from four so ADR-059 got its
-  own implementer and R10 seat). R-35, ADR-098's Related link now targets
-  `ADR-074-canonical-error-response-contract.md`, and its fixture entry went (38 → 37). R-36, ADR-059's keep-list:
-  Decisions 1–3 and the SLA, the exemption policy, every amendment heading verbatim, the Implementation Notes
-  numbering and the Sprint 146 notes. Its trim came out light (6,982 → 7,051 words with the plain words), and R10
-  judged all 10 removed blocks evidence or separators. R-37, B4b plain words are for anyone, except ADR-014's,
-  which are for contributors. The ADR-091 fix during B4b follows the `6312e318` precedent: a later batch may fix an
-  earlier record in this unmerged PR, and the next non-author review sees the fix.
-- **B4b lessons:** four controller brief leads were wrong (ADR-080's role in ADR-002; ADR-090 in ADR-059 read as a
-  use, not a change; where ADR-061's amendment sits; the dates of ADR-060 §6b and §6c). Each implementer caught its
-  one by checking the file line, so keep asking them to. Two controller-written texts broke a rule: an ADR-059 pair
-  made a 26-word sentence with an undefined term (amended before re-review), and an ADR-098 ledger citation was off
-  by a line (fixed in the records commit). Dry-run controller pairs for readability as well as the gate count. Two
-  implementers (8b, 8d) stopped on the 5-hour usage limit; resuming the same agent after the reset lost nothing.
-- **Deferred Minors from B4b, as Codex ruled:** ADR-002:25 (an observation on ADR-080's order of checks) left;
-  ADR-024:22 ("an explicit demo marker") and ADR-059:17 (two senses of "change") fixed in `f9da9c25`.
-- **Lesson from the B4b review:** a reviewer's exact replacement can pass the gate count and still break the 25-word
-  sentence limit. Codex measured its ADR-024 text at gate 295, but the sentence came to 28 words, since
-  `readability-check.js:92` ends a sentence only at `.`, `?` or `!`, so a colon list counts as one sentence. Run
-  `npm run docs:readability` on every applied pair, the reviewer's included, before committing.
-- **Task 9 rulings** (rewrite ledger, the Task 9 note):
-  - T9-1: ADR-107's decision 6, Consequences bullet and implementation-status line are past tense for the retired
-    ratchet. Decision 6 already said the final batch replaces the list, so no decision changed.
-  - T9-2: the live-listing case asserts identity as well as count.
-  - T9-3: the reverse-scope case went, because it can never fail once every record is in scope.
+All five findings were **CONFIRMED**. The six new or changed tests were written and run before any fix: all six
+failed on the reviewed `418280bb` production code. They pass at `656c8ae2`. *Residual* marks a gap Claude found in
+its own fix.
 
-  `gate-count.js` needs an absolute repo root: with `.` it resolves the renderer from the wrong directory.
-- **Task 10 rulings** (rewrite ledger, the Task 10 note):
-  - T9-2 is superseded: the every-ADR case compares with the generator's own listing (`buildDocRoutes().adrs`, the
-    live arbiter), identity only. A hand-written looser listing was a second rule to keep in step.
-  - "service": where a plain word exists, use it ("server program", or the section's own "program"); where the
-    meaning rests on the word, gloss it at first use ("a program on our servers"). About 15 records keep passing uses;
-    IDEAS logs one upstream fix (a glossary page).
-  - Karma is "points for giving and getting help" everywhere (`ADR-043:9`, ADR-041's approved gloss). "The points
-    you earn for helping" was helper-only, and ADR-035 split the pool with the requester in the same paragraph.
-  - ADR-107 stays Implemented in this PR. If the PR is held or reverted, set it back to Accepted.
-  - A `/simplify` finding that turns out to be a fidelity defect gets verified against the defining record and fixed
-    with `/code-review`'s fixes, not dropped: `/code-review` did not rule on the karma gloss because its brief did
-    not name it. Name every routed observation in the next reviewer's brief.
-- **For the maintainer (from `/security-review`, not findings):** ADR-098's plain words now say what its builders
-  part already said at `f32086f3` (`ADR-098:222-225`): the demo runs with rate limits off, so sign-in has no limit
-  on repeated password guesses. Check whether that is still true; if limits are now on, the sentence is stale. ADR-092's
-  commit-author table (`ADR-092:116-119`) publishes contributors' email addresses; it predates this PR and is
-  unchanged.
+| # | Finding (acceptance) | Fix | Symptom proof |
+|---|---|---|---|
+| R2-1 | Queue aliases bypass S133; regression from F1 (A3/A4, N1) | `events.js` `collectEscapes`: Bull values are a closed world. A queue may be constructed, bound to a non-exported local, used as a receiver, tested, iterated (`for…of`, `.map` over names), returned from a non-exported getter or cached in a local Map. Any other reference is an `UNCLASSIFIED_QUEUE_SITE … escape`, as are `require('bull')`, `import('bull')`, re-exports, import-equals and subclassing. In a file that can hold a queue, an `add`/`process` with no resolved queue is an escape too. `for…of` over known queues attributes its operations | Codex's alias reproducer reports `escape :3` (was `[]`). S133 covers eight escape shapes plus the loop. A 23-shape scratch probe (chained, direct receiver, `as`, element access, destructuring, `export default`, `module.exports`, Map round trip, arrow getter, spread, mixed loop, conditional, factory alias …): the reviewed scanner reports an escape or operation site for 0/23, the new one 23/23. Live S133 still passes |
+| R2-1 *residual* | The E1 net flagged any `.add`/`.process` in a Bull file, e.g. a local `Set.add` | Excluded only by binding evidence (spec line 110): every in-file declaration of the receiver is a non-Bull `new X()` or a literal. A queue can enter such a variable only through a position already reported as an escape | Red first (`set-probe.ts:3`); a shadowing parameter of the same name is still flagged |
+| R2-2 | Unresolved dispatcher targets become trusted transports (A3/A4) | Only a resolved fanout target name enters `knownTransports`; the per-target flag write is gone (line 730 recomputes it from the set) | Codex's reproducer reports `constructor :3` and `add :4` (was `[]`) |
+| R2-3 | S133 keeps a newline-sensitive copied filter (A2) | S133 selects sources with `isEventSource` from `io.js` | `services/…/a\nfile.ts` is selected and its dynamic `process` flagged |
+| R2-4 | SQL extraction fabricates schemas (A2/A3) | `documents.js`: a SQL tokenizer (nested comments, standard and `E''` strings, dollar quotes, quoted identifiers) replaces `maskSql`. `CREATE SCHEMA [IF NOT EXISTS] x` and `CREATE TABLE [IF NOT EXISTS] x.y` match across whitespace; unquoted names fold to lower case | `SELECT 1 AS "CREATE SCHEMA phantom"` mints nothing. Split declarations are found at the name's line (`split_name` :16, `another` :18/:20). `IF NOT EXISTS\n another` gives `another`, not `schema:if`. Live schemas unchanged (15) |
+| R2-5 | `Fix options` becomes fix evidence (A3) | `fixed-by` needs a landed-fix label at line start: `Fix:`, `Fixed:`, `Fix (…`, `Fixed (…` or `Fixed by`, optionally bold | `Fix options`, `Fix direction` and an imperative `Fix by` give no edge. Bold `Fix (Sprint …, PR #349)` and `Fixed by PR #350` do. Live BUGS.md keeps all 3 edges, loses 0 |
 
-## Carry-forward from PR A
+The live graph is byte-identical to round 1 (SHA-256 `c2e833ed…cf96c`), so no live fact changed. Docs:
+`packages/claude.md` → *Event routing* now says which queue usages S133 refuses and what to use instead.
+`feedback:check`: no context updates needed. The 30-second CLI spawn timeout is unchanged; Codex classed it as a
+separate test-reliability follow-up (see *Follow-ups*).
 
-- **Read CI every round.** PR A's CI was red on every head through four review rounds because nobody read it; local
-  Windows runs were green. Before each review prompt or merge ask, read
-  `gh run list --commit <pushed head>` for the CI/CD Pipeline.
-- **Expect master-only CodeQL alerts after the merge.** #681 appeared only in master's analysis and blocked the
-  deploy until dismissed. After the merge, read
-  `gh api 'repos/ravichavali/karmyq/code-scanning/alerts?state=open&ref=refs/heads/master'`.
-- **Human visual checks after PR A's deploy** (owed by the maintainer; no test can prove these):
-  - **Landing badges:** DELETE and `critical` badges are solid dark orange, and GET is teal.
-  - **App muted and subtle text** (`#714a38` / `#8b5b3f`) on the dashboard, community and profile pages.
-  - **A converted ADR page:** the metadata block comes first, then plain words, then a closed "For builders" `<details>`.
-- **Dead source links:** 40 inventoried in `apps/landing/tests/regression/fixtures/sprint-149-known-dead-doc-links.json`.
-  PR B's rewrites should shrink it; the test requires the fixture to match exactly, so a fixed link drops its entry.
-  37 remain: B1b fixed ADR-085's link, B3b fixed ADR-066's (`5ef17109`) and B4b fixed ADR-098's (`0b93c5bf`).
-- **Open, low:** BUG-112 (migration-009 tables lack RLS), BUG-113 (member-state sign-in link), BUG-109 (untriaged).
+## Review round 3 dispositions
+
+All four findings were **CONFIRMED** against `tests/knowledge-graph/events.js` at `3d6a7da7`. The two new or changed
+S133 tests were written and run before any fix: both failed on the reviewed code. A scratch harness then ran 45
+shapes against both scanners: 34 must be escapes, 11 must stay clean. The reviewed scanner missed 17 and falsely
+flagged 5; `0c727f48` gets all 45 right. *Residual* marks a same-class gap Claude found.
+
+| # | Finding (acceptance) | Fix | Symptom proof |
+|---|---|---|---|
+| R3-1 | The cache exception trusts any `.set` (A3/A4, N1) | `cacheOnly` first proves the cache: one non-exported `const m = new Map()` over the global `Map` | Codex's `{ set: capture }` and imported-cache reproducers report `escape :5` / `:4` (were `[]`). Probe: a `let` Map, a shadowing `class Map` and a Map read into an untracked name are escapes. The live publisher's real Map cache stays clean |
+| R3-2 | `addBulk` bypasses publication checks (A3/A4, N1) | A known queue accepts reviewed members only. `add`/`process` must be direct calls. `on`, `once`, `off`, `removeListener`, `removeAllListeners` and `isReady` return the queue, so their result must be discarded. `close`, `count`, `getJob`, `getJobCounts`, `getJobs`, `pause` and `resume` are data members. Anything else, including `addBulk`, is an escape | `q.addBulk(...)` reports `escape :3`, also through a getter or a loop. A kept `q.on(...)` result, `q.process.call(...)` and `q.client` are escapes. Discarded listeners, `await q.isReady()`, `getJob` and `close` stay clean |
+| R3-3 | Computed access bypasses the in-file net (A3/A4, N1) | The main-loop net is replaced by an operation-access pass. In a file with Bull evidence, every access that can reach `add`/`addBulk`/`process` is checked: `.add` in any position, a literal, template or constant key, an invoked member with a dynamic key, and destructured `{ add }`. It must resolve to a known queue or a receiver provably not a queue | Codex's `job.queue['add'](…)` reports `escape :4` (was `[]`). Constant, template and concatenated keys, a dynamic invoked key, `.add.call`, optional chaining, a comma callee and renamed or parameter destructuring are all escapes |
+| R3-4 | Obvious non-queue receivers are blocked (A3/A4) | `provablyNotQueue` proves values: literals; a non-Bull `new X()` used directly; variables whose every declaration and write is provable; class fields `this.x` whose declarations and every in-file write to a member `x` are provable. A class field never qualifies with `extends`, computed members, parameter properties or reflective writes (`Object.assign`, `Reflect.*`) | `new Set().add(…)` and a `new Set()` class field are clean (were `escape :2` / `:4`). A field or `let` rewritten from `job.queue` is still an escape, as are `Object.assign`, aliased or dynamic writes, `extends`, `function`-scoped `this`, getters and parameter properties |
+| R3-4 *residual* | `this.add(…)` calling a class's own method was blocked | `this` is provable in an instance member of a class without `extends` (arrow functions only) | Red first; clean in a class, still an escape in a plain function or a subclass |
+
+The receivers of extracted operations are now unwrapped through `as`, parentheses and `!`, so `(q as any).process(…)`
+is attributed to `q` instead of being reported as an escape. Live S133 still passes, and the live graph is
+byte-identical (SHA-256 `c2e833ed…cf96c`). Docs: `packages/claude.md` → *Event routing* names the reviewed member lists
+and the refused forms. **Declared model boundary:** a member selected by a runtime-computed key and only *stored or
+passed* before it is invoked, reflection (`Reflect.get`, property descriptors), and Bull objects handled only in
+another file (e.g. `job.queue` inside an imported handler) are outside the static model.
+
+## Review round 4 dispositions
+
+Both findings were **CONFIRMED** against `tests/knowledge-graph/events.js` at `2a87a52c`. Each traced to a name-keyed
+table or a structural guess.
+
+**Red evidence.** The S133 tests were written and run before any fix: the new R4 test and the changed R3-4 block failed
+on `2a87a52c` (the R4 test returned `[]` for the reassigned key). After the regression cases were added, the swapped-in
+old scanner failed the same two tests again. That case loop stops at its first failure, so per-case red evidence comes
+from a scratch harness: 46 shapes must be escapes and 14 must stay clean. The reviewed scanner missed 32 and falsely
+flagged 1 (a private field read on another instance). `9a6a62cf` gets all 60 right. The harness also re-ran the
+round-2 (23 shapes) and round-3 (45 shapes) probes. All still pass except three round-3 "clean" cases, which R4-2
+deliberately withdraws: two public-field `this.x` shapes in the 45-shape harness, plus the separate `this.add` probe.
+
+| # | Finding (acceptance) | Fix | Symptom proof |
+|---|---|---|---|
+| R4-1 | Key resolution ignores reassignment and shadowing (A3/A4, N1) | Names resolve by lexical binding (`bindingOf`: block, function, module, loop and catch scopes; null for a global or a duplicate). Constant, string and array tables hold **const** bindings only, keyed by declaration. Exported constants are module-level consts. The same binding resolution keys queue variables, getters, loop and `.map` variables, caches and the publish/consumer/register recognizers | Codex's reassigned key, outer `const` shadowed by a parameter and `let key` field write report escapes (were `[]`). A reassigned event name reports `process :5` |
+| R4-1 *residual* | Queue variables were tracked by name, so a write could retarget them | A queue variable may only be assigned a construction, a cache read or `null`/`undefined`. Any other write is an escape: `q = job.queue`, a destructuring write, `\|\|=` or a rewritten `.map` parameter. `x = new Queue()` binds only as a statement. A name array expands only if the file only ever maps it | A parameter shadowing the queue, a rewritten queue variable and `g(r = new Queue(…))` are escapes; a mutated name array leaves the queue unnamed (`constructor`). The live lazy singleton (`let q: any = null`) stays clean |
+| R4-2 | Constructor spelling and lexical `this` do not prove non-queue identity (A3/A4) | `new X()` proves only for a built-in (`Array`, `Date`, `Error`, `Map`, `RegExp`, `Set`, `URL`, `URLSearchParams`, `WeakMap`, `WeakSet`) that the file neither declares nor overwrites. `this` and public fields prove nothing. **This withdraws the R3-4 class-field and `this.add` exemptions.** An ES `#private` field proves through its brand check if it is one undecorated field whose initializer and every in-file write are provable | Codex's constructor returning the queue and rebound method report escapes (were `[]`), as do a rebound public field, `new Object`/`new Proxy`, an anonymous class and a local or imported `Set`. `#cache` reads stay clean, including on another instance |
+| R4-2 *residual* | A provable value could still inherit a queue's methods | Every proof is off in a file that can reach the global object or run unread code (`eval`, `Function`, `globalThis`, `global`, `self`, `window`, `Reflect`), uses `with`, or names `__proto__` or `setPrototypeOf` | `Object.setPrototypeOf(new Set(), job.queue)`, `{ __proto__: job.queue }`, a computed `'__proto__'` key and `globalThis.Set = …` are escapes. A local named `self` and a read of `holder.Set` stay clean |
+
+Live S133 passes, and the live graph is byte-identical (SHA-256 `c2e833ed…cf96c`). Docs: `packages/claude.md` →
+*Event routing* now says that names resolve by binding and which receivers qualify (a local built-in or a `#private`
+field; never `this` or a public field). **Declared model boundary**, unchanged from round 3: a member selected by a
+runtime-computed key that is stored or passed before invocation, reflection, and Bull objects handled only in another
+file. A runtime-computed `'__proto__'` key (for example `o[k] = v`) is a runtime-computed key and falls inside that
+boundary; the literal spellings are refused.
+
+## Review round 5 dispositions
+
+Both findings were **CONFIRMED** against `tests/knowledge-graph/events.js` at `69b7cd01`.
+
+**Red evidence.** The new S133 test was written before any fix. It evaluates all seven cases before asserting, so a
+failure lists every case that misses. With the `69b7cd01` scanner swapped in, the test listed all seven, and the
+other 29 S133 tests passed. The new scanner was backed up and restored; its SHA-256 prefix `69d498bab963ac97`
+matched before and after.
+
+A scratch harness then ran 26 shapes (18 must flag, 8 must stay clean) plus a check that a rebound `register` yields no
+subscription. The `69b7cd01` scanner failed 15 of them; `746efa23` passes all. In that harness the queue is not a known
+transport, so every named operation is flagged. The S133 test, run against the live sources, is therefore the
+authority for the name-fabrication cases. The round-2 to round-4 probes give the same results as at round 4.
+
+| # | Finding (acceptance) | Fix | Symptom proof |
+|---|---|---|---|
+| R5-1 | Unwrapping arbitrary calls invents receiver identity (A3/A4, N1) | `unwrap` is syntax-only: parentheses, `as`, `satisfies`, plus `!` in `stripValue`. It sees through no call. The route-policy parser alone reads `Object.freeze(x)` (`unwrapFrozen`), and only when the file declares no `Object` and cannot rewrite built-ins | Codex's `wrapper.freeze(new Set())` and a shadowed `Object(…)` report `escape :6` (were `[]`). `q.process(wrapper.freeze('match_completed'), …)` reports `process :4`, so the name is no longer fabricated. `routes.ts` still parses: live S133 passes |
+| R5-2 | Body `var`s were visible to default parameters (A3/A4, N1) | A function body's hoisted `var`s live on the body block, not the function scope, so parameter initializers resolve outward. A body `var` named like a parameter is ambiguous (it starts with the parameter's value), so it proves nothing | Codex's `send(result = q.add('not_a_real_event', {}))` reports `direct queue add of non-dedicated not_a_real_event` (was `[]`), as does the arrow form. `function f(s) { var s; s.add(…) }` stays an escape |
+| R5 *residual* | Calls whose identity was assumed | A getter must never be rebound, and every return in it must give the one queue binding or nothing. A `register` function declaration counts only if it is never rebound | A rebound getter or one with a second `return job.queue` reports an escape (was attributed to the queue). A rebound `register` yields no subscription (was `not_a_real_event`) |
+| R5 *residual* | Built-in behaviour trusted without evidence | Built-in constructor proofs, `Array` `map` name expansion, queue arrays and `for…of` attribution require that the file cannot rewrite a relied-on built-in. A file can if it writes or deletes a member reached through `Array`, `Map`, `Set`, `Object` and the like, or through `.prototype` or `.constructor`. It also can if it lets one of those values escape: stored, passed or returned. `getPrototypeOf` makes a file opaque | Rewriting `Array.prototype.map` (directly, through an alias or through `.constructor`), the array iterator or `Set.prototype.add`, deleting `Map.prototype.get`, passing `Object` out and `getPrototypeOf` all report escapes. A `hasOwnProperty` read through `Object.prototype`, `e.constructor.name`, `extends Error`, `instanceof` and `typeof` stay clean |
+
+Live S133 passes, and the live graph is byte-identical (SHA-256 `c2e833ed…cf96c`). One live scan takes about 10%
+longer (≈706 ms vs ≈616 ms warm, 294 files). The S133 suite went from 48 s to 60 s, mostly because the new test runs
+seven more full scans. Docs: `packages/claude.md` → *Event routing* says only syntax is seen through, never a call, and
+that a file rewriting a built-in loses its proofs. The declared model boundary is unchanged.
+
+## Review round 6 dispositions
+
+The finding was **CONFIRMED** against `tests/knowledge-graph/events.js` at `a1d58f7d`. `provablyNotQueue` (line 836)
+returned true for any object, array, string, template, number or regular-expression literal before any opacity or tamper
+check. Bull's `add`, `process` and `addBulk` are defined on `Queue.prototype` (`node_modules/bull/lib/queue.js:668,761,807`).
+So an object whose prototype chain reaches a queue inherits them, and its reads of queue state resolve through the chain.
+
+**Red evidence.** The new S133 test was written before any fix and evaluates all seven cases before asserting. On the
+unfixed scanner (the `a1d58f7d` file) it listed all seven. A variant of the new scanner without the program-wide verdict
+(per-file gate only) misses exactly one case, the cross-file plant, so each half of the fix has its own failing case. The
+new scanner was backed up for that run and restored; its SHA-256 prefix `96c1417ea0b5e3f7` matched before and after.
+The round-3 to round-5 and escape harnesses give byte-identical output on `a1d58f7d` and `549e4e80`. Round 3 still
+reports its two withdrawn public-field cases.
+
+| # | Finding (acceptance) | Fix | Symptom proof |
+|---|---|---|---|
+| R6-1 | Literal receivers bypass the prototype/opacity checks (A3/A4, N1) | A literal is proven on the same terms as a built-in construction: only while built-ins are trusted (`builtinsUntrusted`). Trust fails if any file is opaque (`__proto__`, `getPrototypeOf`, `setPrototypeOf`, global handles, `with`), or writes, deletes or lets escape a member reached through a relied-on built-in, `.prototype` or `.constructor` | Codex's `({ __proto__: job.queue }).add(…)` reports `escape :4` and `[].add(…)` after `Object.setPrototypeOf(Array.prototype, job.queue)` reports `escape :5` (both were `[]`). A quoted `'__proto__'` key, a swapped `RegExp.prototype`, a `String.prototype.add` write and a number variable after `Object.assign(Number.prototype, …)` report escapes too |
+| R6-1 *residual* | Trust was judged per file, but built-in prototypes are shared by every module in a process | `scanEvents` runs `builtinsTampered` on every file it scans and records one verdict for all of them (`programTamper`). Literal and built-in-construction proofs, `Array` `map` name expansion, queue arrays and `for…of` attribution use it. `unwrapFrozen` (route policy only, called outside the proofs) stays per-file | One file planting `job.queue` into `Array.prototype` makes another file's `[].add(…)` report `escape :3` (was `[]`, and still `[]` with a per-file gate). A clean control keeps `new Set()`, object-literal and string receivers provable. 0 of 235 live event sources is opaque or tampered, so live results are unchanged |
+
+Live S133 passes (31/31), and the live graph is byte-identical (SHA-256 `c2e833ed…cf96c`). A warm live scan takes the
+same time on both scanners (about 0.72–0.85 s, 294 files). The S133 suite went from 60 s to 74 s because the new test
+runs eight more full scans. Docs: `packages/claude.md` → *Event routing* says built-ins are shared by the whole process,
+so once any scanned file rewrites one or swaps a prototype, no file keeps the proofs, literals included. The declared
+model boundary is unchanged. A prototype reached only through a runtime-computed key (for example `Object[k](…)` with `k`
+built at run time) is reflection. Code outside the scanned event sources, such as dependencies, is not read.
+
+## Review round 7 dispositions
+
+Codex's read-only re-review of `13682f5c` (2026-12-10, pasted into Claude's chat) found R6-1 fixed and **no new code
+finding** in `a1d58f7d..549e4e80`. It re-ran the round-1 to round-6 reproducers in the cold four-suite command (4 suites,
+121 tests, exit 0) and S133 separately (31/31). It confirmed that `scanEvents` computes one tamper verdict across the
+scanned files before collecting queues (`tests/knowledge-graph/events.js:1081-1083`). The literal and built-in
+constructor proofs, `Array` `map` expansion, queue arrays and `for…of` attribution read that verdict; `unwrapFrozen`
+stays per-file. It found no counterexample inside the declared boundary. Its simplify, code and security rubrics found
+nothing further.
+
+| Process-reviewer check | Codex result | Disposition |
+|---|---|---|
+| Meaningful coverage and tiers | PASS | — |
+| CONTEXT, registry and docs accuracy | PASS | — |
+| Same-HEAD test evidence | PASS | Execution ledger: `npm test` exit 0 at `13682f5c`, status clean before and after |
+| Four gates, ledger and handoff | FAIL (A8) | Confirmed; fixed by `422aef38` |
+
+| # | Finding (acceptance) | Verdict | Evidence | Fix |
+|---|---|---|---|---|
+| A8 | "The checked-in handoff does not yet record this round-7 review or its disposition." (A8) | **CONFIRMED** | At `13682f5c` the task table listed round 7 as **Next** (line 148). *Current state* and Quick Start step 2 named round 7 as the next action (lines 12–13, 56). The PR draft's three gates read *Pending Codex* (lines 564–566) | Record-only `422aef38` records round 7 in *Current state*, Quick Start, the task table, this section, the then-local PR draft's gates, ledger and follow-ups (now carried by the PR body), and the next-chat prompt. Only this handoff changes |
+
+Codex's state claims were checked against the live repo before recording: HEAD `13682f5c` with a clean
+untracked-inclusive status, no remote branch and no open PR, `origin/master` `6813b67e` after `git fetch`, and the
+ledger's exact-HEAD `npm test` at `13682f5c`. The 121-test and 31/31 counts are Codex's runs. They match this branch's
+round-6 results, and no product or test file changed after `549e4e80`, so Claude did not re-run them.
+
+## PR preparation finding
+
+Claude's cold four-suite run at `105259fc`, after the bump and before any push, failed one test:
+`sprint-150-kg-cli.test.ts` › *Sprint 150 root CLI wiring* › *changes only the kg script and fixed ignore rule, never
+dependencies or the lockfile* (expected version `11.123.0`, received `11.124.0`).
+
+| # | Finding | Verdict | Evidence | Fix | Proof it is gone |
+|---|---|---|---|---|---|
+| PR-1 | The wiring test compared the working tree with `origin/master`: version, `dependencies`, `devDependencies`, `overrides` and an empty lockfile diff | **CONFIRMED** | The test read `git show origin/master:package.json` and `git diff origin/master -- package-lock.json` (`sprint-150-kg-cli.test.ts:311-315` at `105259fc`). As a permanent regression test it fails every later version bump or dependency PR. CI's test checkouts are `actions/checkout@v7` defaults, and the only `git fetch` is in the deploy job (`.github/workflows/ci.yml:458`). A PR-style shallow clone (one fetched merge ref, detached) has no `origin/master`: `git show origin/master:package.json` exits 128. The branch had never been pushed, so CI had never run it | `296b48fd`: the test now asserts durable wiring only. It checks the `kg` script, the single ignore rule, and that the launcher's only package import is `tsx/cjs/api`, declared by root (`scripts/claude.md`: no undeclared root parser import). The branch-only claim moves to the PR ledger | The cold four-suite run passes at the final head. Four injected violations each fail on their own assertion: a changed `kg` script, a duplicated ignore line, an added `require('yaml')` in the launcher, and `tsx` removed from root `devDependencies`. With `refs/remotes/origin/master` deleted, the test passes. The ref was restored to `6813b67e`, and the tree is clean. Branch evidence against `origin/master`: the lockfile changes only its two root version lines. `package.json` changes only `version` and `scripts.kg`, with dependencies, devDependencies, overrides, workspaces and engines equal |
+
+That CI's own checkout lacks the ref is **UNVERIFIED** until the PR's first CI run. The shallow-clone check
+reproduces the documented default; the CI run is the real evidence. Codex's seven rounds did not catch PR-1,
+because the version never moved and the branch never reached CI.
+
+## Review round 8 dispositions
+
+Codex's read-only review of PR #350 at `22c8a0c2` (2026-12-10, pasted into Claude's chat) found A8, the IDEAS merge
+(+53/−0 and +76/−0) and the three-line bump correct, and zero open CodeQL alerts on the PR head and merge refs. It
+failed on two findings, both **CONFIRMED** and reproduced on `22c8a0c2` before any fix.
+
+| # | Finding (acceptance) | Verdict | Evidence | Fix | Proof it is gone |
+|---|---|---|---|---|---|
+| R8-1 | The `escape.md` gotcha case fails in CI (A8) | **CONFIRMED, wider than reported** | [CI run 48644485084](https://github.com/ravichavali/karmyq/actions/runs/48644485084) on `22c8a0c2`: failure, 8 jobs (3 success, 1 failure, 4 skipped); backend 1 of 1252 failed with `SOURCE_READ_ERROR: docs/gotchas/escape.json`. On Linux only the body was linked, so the sidecar read failed first (`scripts/gotcha-registry.js` reads `<slug>.json`, then `<slug>.md`). On Windows the directory junction made the sidecar escape first, so the case passed even with a loader that reads bodies without the safe reader (reproduced: 1 passed). The case never reached the Markdown read on either platform | `37b08a0c`: separate cases. `escape.json` asserts the exact error `UNSAFE_SOURCE_PATH: docs/gotchas/escape.json` and that it was the only read. `escape.md` reads a contained sidecar, then asserts `UNSAFE_SOURCE_PATH: docs/gotchas/escape.md` after exactly those two reads. Only a file symlink isolates the body read, and Windows refuses file symlinks here (`EPERM`), so `escape.md` is skipped on Windows with that reason and runs in Linux CI | Windows: 4 passed, `escape.md` pending (skipped). A loader reading the sidecar without the safe reader turns `escape.json` red. **The `escape.md` case is proven by CI on the new head only**: WSL here has no Node, and no Linux run of an injected unsafe body read was made |
+| R8-2 | PR-1's import check passes an undeclared double-quoted `require("yaml")` (A8) | **CONFIRMED** | The regex at `sprint-150-kg-cli.test.ts:319` (`22c8a0c2`) matched only `require('…')`; with `require("yaml")` injected the test passed | `37b08a0c`: the launcher is parsed with TypeScript. Its loads must be exactly `path`, `tsx/cjs/api` and `../tests/knowledge-graph/cli`, in order, and root must declare `tsx`. Any quote style, `import`/`export … from` and `import()` are named. A non-literal specifier, or a `require`, `eval` or `Function` reference other than a direct one-literal `require(…)`, is `<dynamic>` | Eight injected spellings each fail: double-quoted, backtick, aliased `require`, `module.require`, concatenated, `import("yaml")`, `createRequire` (adds `module`) and `eval`. A comment naming `require("yaml")` stays green |
+
+Codex's process note also recommends a gotcha for the `origin/master` lesson. The `learned` skill requires proposing
+an entry before committing one, so the draft waited for the maintainer, who approved it in round 9.
+
+## Review round 9 dispositions
+
+Codex's read-only review of PR #350 at `6a3ee53f` (2026-12-10, pasted into Claude's chat) found CI run 48653725897
+green, with `escape.md` run and passed on Linux, and R8-1 fixed. It found zero open CodeQL alerts and no simplify or
+runtime security finding in `296b48fd` and `37b08a0c`. It failed on one finding.
+
+| # | Finding (acceptance) | Verdict | Evidence | Fix | Proof it is gone |
+|---|---|---|---|---|---|
+| R9-1 | The launcher check misses `module['require']('yaml')` (A8) | **CONFIRMED, same class wider** | The visitor flagged identifiers named `require`, `eval` or `Function`; in `module['require']` the name is a string. Reproduced on `6a3ee53f`: the wiring test passed with that line added, and also with `module.constructor._load('yaml', module)` and `({}).constructor.constructor('return process')()` (both functions in Node). No list of forbidden names covers every route to a loader | `db46c3f6`: the test pins the launcher's whole vocabulary, each identifier and each JSON-quoted string, plus markers for template and regex literals (14 identifiers, 6 strings). Any new route names something new. The module-specifier list stays for reuse of approved names. The `eval`/`Function` blacklist is gone, covered by the vocabulary | 15 injected changes each fail: round 8's eight spellings, `module['require']`, `module.constructor._load`, the `Function` constructor, `Reflect.get(module, 'require')`, and three reuses of approved names (`require('..')`, `require(process.argv[2])`, `main = require`). The reuses fail on the specifier list (`..`, `<dynamic>`), the rest on the vocabulary. A comment and a blank line stay green |
+
+The pin makes any launcher edit update the test in the same review. For a 16-line launcher whose job is to load
+exactly three modules, that is the intended cost.
+
+## Carry-forward
+
+- **PR #348 merged** to master as `6813b67e` (2026-12-09; `docs/IDEAS.md` only). Its IDEAS conflict with this branch
+  is resolved in merge commit `d7988404`, keeping both sides' entries verbatim.
+- **CodeQL on master:** one open alert, medium [#680](https://github.com/ravichavali/karmyq/security/code-scanning/680)
+  at `tests/regression/sprint-149-deploy-rollback-point.test.ts:63`, observed on 2026-12-08. Its follow-up is the
+  IDEAS entry at [`docs/IDEAS.md:1474`](../../docs/IDEAS.md#L1474). After every merge, read
+  `gh api 'repos/ravichavali/karmyq/code-scanning/alerts?state=open&ref=refs/heads/master'`: master-only alerts
+  (#681 in PR A) block the deploy.
+- **Read CI every review round** (`gh run list --commit <pushed head>`). PR A's CI was red on every head through
+  four review rounds while local runs were green.
+- **Owed by the maintainer**, since no test can prove them:
+  - **Human visual checks from PR A's deploy:** solid dark-orange DELETE and `critical` badges and teal GET on the
+    landing pages; the app's muted and subtle text (`#714a38` / `#8b5b3f`) on the dashboard, community and profile
+    pages; one converted ADR page (metadata, then plain words, then a closed "For builders"). Codex's 2026-12-08
+    checks were HTML checks, not visual judgments.
+  - **From PR B's `/security-review`, not findings:** ADR-098's plain words repeat its builders part
+    (`ADR-098:222-225`): the demo runs with rate limits off, so sign-in has no limit on password guesses. Check
+    whether that is still true. ADR-092's commit-author table (`ADR-092:116-119`) publishes contributors' email
+    addresses; it predates Sprint 149.
+- **Dead source links:** 37 entries remain in
+  `apps/landing/tests/regression/fixtures/sprint-149-known-dead-doc-links.json`. The test requires an exact match,
+  so a fixed link drops its entry.
+- **Open bugs, low:** BUG-112 (migration-009 tables lack RLS) and BUG-113 (member-state sign-in link). BUG-109 is
+  fixed and deployed (Sprint 147), but its severity is still untriaged.
 - **For the community-skins sprint:** `apps/frontend/src/contexts/ThemeContext.tsx` applies community colour tokens at
-  runtime without a contrast check.
+  runtime with no contrast check.
 - **Not authorized:** demo-data operations, dependency work, live RLS or role changes, automatic image rollback.
+
+## Verification references
+
+**Sprint 150 planning, 2026-12-08:** `git fetch origin` succeeded; `gh pr list` returned only #348;
+`git log --oneline origin/master -3` returned `ec1942b8`, `f32086f3`, `d800110c`. Windows host verified with Git's
+`uname.exe -s` (`MSYS_NT-10.0-26300`). No merge was needed before branching. Initial sandbox restrictions were
+resolved with approved elevated fetch/PR reads/branch operations. Product tests have not been run for the planning draft.
+
+Final live reconciliation again showed only #348 and unchanged master `ec1942b8`. `gh pr view 348 --json files`
+confirmed it changes only `docs/IDEAS.md`. ADR record inventory's highest number is 107, so ADR-108 follows the
+maintainer's next-available allocation. The root manifest still reads 11.123.0.
+
+Focused planning validation: `npm exec --workspace=tests -- jest --runTestsByPath
+regression/doc-context-drift-gate.test.ts regression/sprint-123-license-consistency-gate.test.ts --runInBand --no-cache`
+exited 0: 2 suites, 68 tests. This ran on draft parent `c2fad059` plus uncommitted planning corrections, before final
+review/handoff documentation changes; it is not reusable exact-HEAD full-suite evidence. No product code, tests,
+dependency declarations or lockfile changed. `git diff --check` passed, and the critical notes match byte-for-byte
+after trimming across spec, plan and handoff. Normal git pre-commit feedback hook ran for the draft commit.
+
+**Review-response evidence, parent `b32abfed`:** installed yaml 2.9.1 parseDocument accepted the custom-tag toy
+value with TAG_RESOLVE_FAILED in warnings and no errors; duplicate keys produced DUPLICATE_KEY. Installed tsx
+4.23.13 register() loaded the TS workspace helper and main-guarded docs generator in-process and returned an
+unregister function, without generating files. Git confirmed both analysis reports ignored/untracked. Source searches
+verified all 14 dispositions, including the unused getDashboard method and ADR-032's unresolved conflict. These are
+read-only probes of existing mechanisms, not tests of the future graph implementation.
+
+Final staged verification: `bash scripts/pre-commit-check.sh` exited **0**, including required unit + regression
+suites, at parent `b32abfed` with the four planning/handoff files staged. Tested index tree
+`198149a8e18d4f6ce0a940d840236691a1d9e04c` is exactly the committed tree of **`a187617c`**; normal pre-commit feedback
+hook passed at commit. Default Turbo/Jest caches were enabled; the quiet wrapper does not expose per-task cache
+counts. This is staged-tree evidence, **not** reusable clean exact-HEAD evidence. Subsequent changes only record
+validation in this handoff/review ledger; no product/test/dependency implementation changed. See review ledger for
+limitations. Final live reconciliation again showed only #348 and unchanged origin/master `ec1942b8`; tree was
+clean after the planning commit. No push or Sprint 150 PR.
+
+**Approved finalization, parent `3994617c`:** source verification closed Claude's N1/N2 clarifications; all nine
+current tracked-helper call sites and actual queue forms are listed in the review ledger. The maintainer approved
+finalization in this chat. Fresh staged `bash scripts/pre-commit-check.sh` exited **0**, including required unit +
+regression suites, with default Turbo/Jest caches. Tested tree `2f856274a14c44a0053d366c2c2166f23c894373` was committed
+unchanged as **`08bec491`**; its normal documentation hook passed and tree was clean afterward. Earlier evidence
+was not reused. Only validation/ownership records follow that tested tree; no reusable clean exact-HEAD test result
+is claimed for later record commits or Kimi's future implementation. Final reconciliation: only PR #348 open,
+origin/master still `ec1942b8`. No push or Sprint 150 PR. Planning is finalized; first product task remains Task 1.
+
+**Sprint 150 implementation checkpoint, 2026-12-08:** live reconciliation again showed only #348 and unchanged
+origin/master `ec1942b8`. Task 1 commit `2cb6d6fe` passed `regression/sprint-150-kg-graph.test.ts` (19 tests,
+`--no-cache`). Task 2 commit `4dbc7427` passed the exact ten-file tracked-helper/source command (298 tests,
+`--no-cache`) and landing doc-link/ADR-split suites (49 tests, `--no-cache`). Task 3 commit `0af60158` first passed
+all unchanged S133 cases after extraction, then passed S133 + source suites after the AST upgrade (46 tests,
+`--no-cache`), including live internal-queue census, removed handlers, cross-service/stale/overlap/unresolved queues,
+static route parsing and self-retry versus dispatcher fanout. These are focused commit-time results, not the final
+full-suite/pre-commit evidence owed in Task 12. Windows file symlinks require unavailable privilege; tests use real
+junctions and a synthetic staged newline path with fixture-local `core.protectNTFS=false`.
+
+**Sprint 150 Tasks 4–6 checkpoint, 2026-12-09:** Task 4 `ebf09c13` passed the direct source + graph suites (55
+tests, `--no-cache`), including strict ADR references/index/header parsing, generated-output freshness, static schema
+ownership and non-executing demo extraction. Task 5 `a365ab8f` passed those suites (65 tests, `--no-cache`) and live
+structural smoke with independently enumerated ADR identities, no dangling edges, intentional `match_accepted` drop,
+and preserved non-ASCII demo descriptions. Task 6 `0809d4aa` passed all three direct CLI/source/graph suites (78 tests,
+`--no-cache`), `npm run kg -- check`, and two real `npm run kg -- build` runs with identical graph SHA-256
+`1d4b945d2e84636da7d2f3aedf10640658b0b75fbcebd9ed855647406151de18`; graph output was ignored and no tracked file
+changed between builds. The real check then reported 793 nodes, 586 edges, 261 warnings and 8/9 complete families;
+only event coverage was incomplete because dynamic publications remain in cleanup-service and request-service. These
+are focused results, not final full-suite evidence. Real-process adversarial cases cover exit 0/1/2, unsupported argv,
+custom YAML tags, malformed JSON, a containing-directory junction, both ADR presence differences, invocation from
+another cwd, and percent/comma/colon/CR/LF/workflow-command injection through a synthetic staged filename. A missing
+fixture copy of `scripts/lib/exemption-registry.js` was diagnosed with temporary fixture-only stack output, fixed, and
+the disclosure instrumentation removed before the green runs.
+
+**Sprint 150 Tasks 7–9 checkpoint, 2026-12-09:** Task 7 `4b0e30c7` passed 13 notification suites/122 tests,
+3 shared suites/20 tests and 3 root suites/84 tests, all with `--no-cache`. The real graph reported 792 nodes, 591
+edges, 256 warnings and 7/9 complete families; ADR-032 remains the sole header/index mismatch. Task 8 `ebb68ecb`
+passed 2 wiring suites/46 tests with `--no-cache`, plus launcher and shell syntax checks. Real disposable-repository
+runs prove one direct graph check, warning exit 0 followed by mandatory npm tests, operational exit preservation,
+and clean-tree validation before graph invocation. Parsed CI YAML places the unmasked check between `npm ci` and
+`npm test`. Task 9 staged ADR-108, source/public docs and generated route/nav after rechecking unchanged
+origin/master `ec1942b8`, only open PR #348 and no ADR-108 collision. Landing link/split/format suites passed 184
+tests and root doc-context passed 41 tests with `--no-cache`; ADR-108 itself had zero readability findings. Existing
+concept/guide prose still has warn-only findings. `build.json` timestamp/HEAD noise was restored, while reviewed
+source-linked generated changes and the new ADR JSON were explicitly staged. Final full-suite evidence remains Task 12.
+
+**Sprint 150 Tasks 10–11 author checkpoint, 2026-12-09:** Task 10 `fb24c38e` passed four direct graph/S133 suites
+(100 tests, `--no-cache`) and the promoted notification regression (2 tests). Real `npm run kg -- build` produced 794
+nodes, 595 edges, 255 warnings and 8/9 complete families; only ignored `docs/generated/knowledge-graph/graph.json`
+was written. Programmatic artifact inspection found no raw source/runtime keys, emails, UUIDs or absolute paths.
+Cleanup-service/request-service dynamic publication sites remain unresolved and event coverage remains incomplete.
+
+Task 11's author self-audit then proved two scanner gaps red before fixing them: a dynamic handler on a resolved routed
+queue was accepted, and the first path-wide consumer-adapter exemption also hid an unrelated planted handler. The final
+scanner reports dynamic handlers everywhere except the actual `eventsFor(consumer)` iteration in the shared adapter;
+that adapter validates exact handler names before attaching workers (`packages/shared/events/consumer.ts:17-27`). The
+adapter-tampering fixture initially failed with no queue-site violation; after narrowing, it exposed only a fixture
+line-number error, which was corrected without weakening the assertion. Final direct command:
+
+```bash
+npm exec --workspace=tests -- jest --runTestsByPath regression/sprint-133-pr-q-event-routes.test.ts regression/sprint-150-kg-sources.test.ts regression/sprint-150-kg-graph.test.ts regression/sprint-150-kg-cli.test.ts --runInBand --no-cache
+```
+
+exited 0 with 4 suites and **102 tests**. This is author self-audit evidence, not Codex simplify/code/security/process
+approval.
+
+**Sprint 150 Task 12 verification, 2026-12-09:** at clean implementation HEAD
+`2cc5041a118d3cfd54501afa93f0245b8c73b233`, all three affected TypeScript commands exited 0:
+
+```bash
+npm run type-check --workspace=@karmyq/shared
+npm exec --workspace=karmyq-notification-service -- tsc --noEmit
+npm exec --workspace=karmyq-landing -- tsc --noEmit
+```
+
+Landing has no `type-check` script, so its declared compiler was invoked directly. `node --check` passed for every
+changed JavaScript module and `bash -n scripts/pre-commit-check.sh` passed. The first final
+`bash scripts/pre-commit-check.sh` run passed `npm test` but correctly rejected generated
+`apps/landing/src/data/docs/build.json` churn. Only that file was restored from the script-supplied pre-test index tree
+`9e8f90c55ba92cddc02bb452024347992fcd42af`; the permitted single retry exited **0** with a clean tree. Graph output
+remained 794 nodes, 595 edges, 255 advisory warnings and 8/9 complete families. Default Turbo/Jest caching applied;
+the retry could reuse the successful landing build, and this local result is not CI evidence. The four focused graph
+suites above used cold Jest `--no-cache` and independently cover the changed scanner.
+
+The final handoff/PR-draft commit is record-only. Its exact HEAD and post-commit `npm test` result are recorded in
+`.superpowers/sdd/2026-12-08-sprint-150-knowledge-graph-a/progress.md`; this document deliberately does not claim its
+own commit SHA. Final live reconciliation on 2026-12-09 found `origin/master` unchanged at `ec1942b8`, only open PR
+#348, and that PR still changes only `docs/IDEAS.md`. Root version remains 11.123.0; dependencies/lockfile are unchanged.
+
+**Sprint 150 review round 1 fixes, 2026-12-09 (Claude):** Codex's findings were recovered from its local review
+session, since none had been written to the repo. Kimi's uncommitted drafts (seven files, last edited 12:48 PT) were
+backed up as a patch before any test run. With those drafts, the four focused suites passed 112 tests cold. Stashing
+only the four `tests/knowledge-graph/*.js` files reproduced the reviewed production code: 3 suites failed, 11 tests
+red, one per finding plus the rewritten F2 inventory assertion. The drafts were then restored byte-identical. The
+residual F2/F3/F4 gaps were each shown red first (F3: `POST /shared` cited line 7, not 9; F4: `after_backslash`
+hidden). The final command, at the staged tree later committed as `e8ca66a6`:
+
+```bash
+npm exec --workspace=tests -- jest --runTestsByPath regression/sprint-133-pr-q-event-routes.test.ts regression/sprint-150-kg-sources.test.ts regression/sprint-150-kg-graph.test.ts regression/sprint-150-kg-cli.test.ts --runInBand --no-cache
+```
+
+exited 0 with 4 suites and **112 tests**. `node --check` passed for all graph modules. Two real `npm run kg -- build`
+runs gave identical SHA-256 `c2e833ed586c1824da574b506d56d3b7742150f226a9312c7b653f57039cf96c`: 793 nodes, 595 edges,
+255 warnings, 8/9 families (events incomplete, as before). The graph output is ignored, and no tracked file changed.
+`bash scripts/pre-commit-check.sh` on the staged tree exited **0**. It runs `npm test` and confirmed the index and
+tree were unchanged afterwards (`scripts/pre-commit-check.sh:106-129`). Its quiet wrapper does not expose Turbo task
+or cache counts, and default caches applied. Tested index tree `c005876553f42dc3fcd1d05496e198d71d50b898` equals the
+committed tree of **`e8ca66a6`**, and the commit hook reported no context updates. This is local evidence, not CI.
+
+**Sprint 150 review round 2 fixes, 2026-12-09 (Claude):** Codex's round-2 review was pasted into the chat. Its
+reproducers were turned into S133 and source tests first; those six tests failed on the reviewed `418280bb` code
+(R2-1 alias `[]`, R2-2 fanout `[]`, R2-3 newline path dropped, R2-4 phantom/split schemas, R2-5 `Fix options` edge, plus
+the `for…of` attribution case). The E1 false positive was then shown red on its own before its fix. The same
+four-suite cold command as above, on the staged tree later committed as `656c8ae2`, exited 0 with 4 suites and
+**117 tests**. `node --check` passed for all graph modules. Two real `npm run kg -- build` runs exited 0 with the
+round-1 SHA-256 `c2e833ed…cf96c` (793 nodes, 595 edges, 255 warnings, 8/9 families). `bash scripts/pre-commit-check.sh`
+on the staged tree exited **0**, and the index tree `cd8223dd72d14995d14d55cb213d22a49b57d029` was the same before and
+after; it equals the committed tree of **`656c8ae2`**. The commit hook reported no context updates. Local evidence,
+not CI.
+
+**Sprint 150 review round 3 fixes, 2026-12-09 (Claude):** Codex's round-3 review was pasted into the chat. Before
+designing the fix, a live inventory of the nine files with Bull evidence showed their queues use only `add`, `process`,
+`on` (always as a statement) and `getJob`; the one Map cache is a real `const … = new Map()`; there are no classes;
+dynamic element accesses are data reads. The two round-3 S133 tests failed on `3d6a7da7` before any fix. The 45-shape
+harness and the `this.add` probe are recorded in *Review round 3*. The four-suite cold command above, on the staged
+tree later committed as `0c727f48`, exited 0 with 4 suites and **118 tests**. `node --check` passed for all graph
+modules. Two real `npm run kg -- build` runs exited 0 with the unchanged SHA-256 `c2e833ed…cf96c`.
+`bash scripts/pre-commit-check.sh` on the staged tree exited **0**, and the index tree
+`89b81231d3c994e934bf1b56e78edd786d0eff46` was the same before and after; it equals the committed tree of
+**`0c727f48`**. The commit hook reported no context updates. Local evidence, not CI.
+
+**Sprint 150 review round 4 fixes, 2026-12-09 (Claude):** Codex's round-4 review was pasted into the chat. The R4
+regression test and the private-field change to the R3-4 block were written first and failed on `2a87a52c`. The
+60-shape harness and the swapped-scanner rerun are recorded in *Review round 4*. During the swapped run the new
+scanner was backed up and restored, and its SHA-256 prefix `3490d1e8a7964899` matched before and after. The same
+four-suite cold command, on the staged tree later committed as `9a6a62cf`, exited 0 with 4 suites and **119 tests**;
+S133 alone is 29/29, including the live-source check. `node --check` passed. Two real `npm run kg -- build` runs exited
+0 with the unchanged SHA-256 `c2e833ed…cf96c` (793 nodes, 595 edges, 255 warnings, 8/9 families). `npm run
+feedback:check` on the staged diff reported no context updates. `bash scripts/pre-commit-check.sh` on the staged tree
+exited **0**; it runs `npm test` and prints its output only on failure (`scripts/pre-commit-check.sh:106-113`). The
+index tree `1037807f6609589a3b63666fdcf881a13322a9c4` was the same before and after, and it equals the committed tree
+of **`9a6a62cf`**. Remote state on 2026-12-09 after `git fetch`: `origin/master` is still `6813b67e`, `gh pr list`
+shows no open PRs, and `git merge-tree` conflicts in `docs/IDEAS.md` only. Local evidence, not CI.
+
+**Sprint 150 review round 5 fixes, 2026-12-09 (Claude):** Codex's round-5 review was pasted into the chat. The new
+S133 test was written first and failed on the unfixed scanner. The per-case swapped-scanner run and the 26-shape harness
+are recorded in *Review round 5*. The same four-suite cold command, on the staged tree later committed as `746efa23`,
+exited 0 with 4 suites and **120 tests**; S133 alone is 30/30, including the live-source check. `node --check`
+passed. Two real `npm run kg -- build` runs exited 0 with the unchanged SHA-256 `c2e833ed…cf96c` (793 nodes, 595
+edges, 255 warnings, 8/9 families). `npm run feedback:check` on the staged diff reported no context updates.
+`bash scripts/pre-commit-check.sh` on the staged tree exited **0**. The index tree
+`ca41677a0d854e8377ee2e87b476d581cfab7990` was the same before and after, and it equals the committed tree of
+**`746efa23`**. Remote state after `git fetch`: `origin/master` `6813b67e`, no open PRs, `docs/IDEAS.md` the only
+merge-tree conflict. Local evidence, not CI.
+
+**Sprint 150 review round 6 fixes, 2026-12-09 (Claude):** Codex's round-6 review was pasted into the chat. The new
+S133 test was written first and failed on the unfixed scanner, listing all seven cases. The per-file variant run and
+the probe harnesses are recorded in *Review round 6*. The same four-suite cold command, on the staged tree later
+committed as `549e4e80`, exited 0 with 4 suites and **121 tests**; S133 alone is 31/31, including the live-source check.
+`node --check` passed. Two real `npm run kg -- build` runs exited 0 with the unchanged SHA-256 `c2e833ed…cf96c` (793
+nodes, 595 edges, 255 warnings, 8/9 families). `npm run feedback:check` on the staged diff reported no context updates.
+`bash scripts/pre-commit-check.sh` on the staged tree exited **0**. The index tree
+`4047842071aba22bdc8062fc9660ec3d69bf5349` was the same before and after, and it equals the committed tree of
+**`549e4e80`**. Remote state after `git fetch`: `origin/master` `6813b67e`, no open PRs, `docs/IDEAS.md` the only
+merge-tree conflict. Local evidence, not CI.
+
+**Sprint 150 review round 7 record, 2026-12-10 (Claude):** Codex's round-7 review was pasted into the chat. Its one
+finding, A8, is a handoff gap, so `422aef38` changes only this handoff. `git diff --stat 549e4e80..13682f5c` shows
+only this handoff too, so the product and test tree Codex reviewed is the tree tested at `549e4e80`. Remote state after
+`git fetch`: `origin/master` `6813b67e`, no open PRs, and `git merge-tree --write-tree origin/master HEAD` still
+conflicts in `docs/IDEAS.md` only. The record HEAD's exact-HEAD `npm test` is in the execution ledger. Local evidence,
+not CI.
+
+**Sprint 150 PR preparation, 2026-12-10 (Claude, maintainer-authorized):** after `git fetch`, `origin/master` was
+`6813b67e` and no PR was open. `git diff --stat ec1942b8 origin/master` showed only `docs/IDEAS.md`. Merge commit
+`d7988404` keeps both sides of its one conflict verbatim, in date order: master's 2026-12-05 to 12-07 entries, this
+branch's 12-08 and 12-09 entries, then master's 12-09 process entry. Against `origin/master` the file only gains
+lines (+53/−0), and against `422aef38` likewise (+76/−0). Entry headings: base 109, master 115, branch 111, merged
+117 (= 109 + 6 + 2). `34c6b7f8` bumps the root version 11.123.0 → 11.124.0 in `package.json` and both root entries of
+`package-lock.json`, three lines in all; `npm ci --dry-run` exited 0. Two `npm run kg -- build` runs at `34c6b7f8`
+gave the unchanged SHA-256 `c2e833ed…cf96c`; the graph reads neither IDEAS nor the version.
+`security/audit-exemptions.json` holds no exemptions. The cold four-suite run at `105259fc` then failed one test
+(PR-1, *PR preparation finding*); `296b48fd` fixes it, with the injected-violation and missing-ref proofs recorded
+there. The final head's cold focused run and exact-HEAD `npm test` are in the PR body and the execution ledger.
+Local evidence, not CI.
+
+**Prior Sprint 149 deployment evidence (carried record, not re-verified this session):**
+
+- Deploy: [CI/CD 48191184716](https://github.com/ravichavali/karmyq/actions/runs/48191184716). Observed 2026-12-08:
+  success, 14/14 jobs, attempt 1, on `ec1942b87fd3bcc1278ef2e6367c5f2e54368c47`. Deploy job 147924281422 logged
+  nine services healthy.
+- Live site: karmyq.com and the karmyq.org concepts index, ADR-107 and ADR-037 returned 200 with BuildStamp
+  `ec1942b8` (read-only fetches, 2026-12-08 PT).
+- Version: root `package.json` 11.123.0 at `ec1942b8`.
+
+## PR body
+
+PR #350's body on GitHub replaced the local draft that stood here. It holds the summary, the evidence ledger at the
+final head, the docs and quality-gate checklists, and the follow-ups. Read it with `gh pr view 350 --json body`;
+update it there, not here.
 
 ## Next-chat prompt
 
-**For the deploy continuation, Task 12 of Sprint 149 PR B:** "Read the bootstrap, then invoke `deploy` for
-**PR #349** (`feature/sprint-149-adr-rewrites`). Codex approved `3cd005fd` without findings; `97294407` records
-that approval. The release change following it prepares root version **11.123.0** against master `f32086f3`.
-Confirm the live head and base with `git fetch origin` and `gh pr view 349 --json headRefOid,baseRefOid,state`.
-Check the PR's Validation section for strict-install, pre-commit and pre-push evidence. Complete any missing
-verification and push with hooks; do not bump the version a second time unless master has advanced.
-Read the CI/CD Pipeline on the exact pushed head: require success and all 14 jobs (Deploy to Demo skipped on a PR).
-Then obtain the maintainer's explicit admin-override authorization for that head; the request to deploy did not
-authorize an override. Try the authorized merge once and never reroute a rejected merge. After merge, watch the
-master pipeline through Deploy to Demo and health checks, read master's open CodeQL alerts, and live-check three
-ADRs from different batches on karmyq.org (plain words first, closed For builders), the concepts index and its
-BuildStamp. Post-merge records ride with the next PR, never a docs-only master push. Claude owns the final sprint
-completion and archive. Not authorized: demo-data operations, dependency work, live RLS or role changes."
+**For Codex read-only re-review (round 10) of PR #350:** "Read bootstrap and `.claude/handoff/CURRENT_HANDOFF.md`.
+- **Start.** Run `git fetch origin`, `git status -sb` and `git rev-parse HEAD`, and check that the local HEAD equals
+  PR #350's head. Reuse `agent/codex/sprint-150-knowledge-graph-a` and preserve the carried Sprint 149 records.
+- **What changed since your round 9 (`6a3ee53f`).** `db46c3f6` fixes R9-1 by pinning the launcher's whole vocabulary
+  (identifiers and JSON-quoted strings) beside the module-specifier list; *Review round 9 dispositions* records the
+  reproduction and proof. `700c4895` adds the approved gotcha `ci-pull-request-checkouts-have-no-origin-master`. A
+  record commit follows. The PR body's ledger is refreshed.
+- **Check.**
+  - R9-1: try loads the editor did not, including ones that reuse only the 20 approved names and strings. A comment
+    or whitespace change must stay green.
+  - The gotcha: accurate against `.github/workflows/ci.yml` and the PR-1 history, valid under
+    `node scripts/gotcha-check.js`, and its `verify` watches the premise it claims to.
+  - Apply the simplify, code and security rubrics to `db46c3f6` and `700c4895`.
+  - The PR body: every claim has a ledger row naming the commit it ran on, and the rows hold for the head.
+  - CI on the exact head: `gh run list --commit <full head SHA>`, then `gh run view <id> --json conclusion,jobs`
+    (conclusion and job count), that `escape.md` ran and passed on Linux, and the open CodeQL alerts on the PR refs.
+- **Not owed.** No product file changed after `549e4e80`, so the round-1 to round-6 reproducers need no re-run
+  unless you find a reason. Run the process-reviewer's four-row output once on the full PR.
+
+Do not edit files, push, merge or deploy. Report PASS or each finding with acceptance ID, evidence, reproducer and
+expectation; the maintainer routes fixes to an editor. Merge needs the maintainer's explicit authorization."

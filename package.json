@@ -1,6 +1,6 @@
 {
   "name": "karmyq",
-  "version": "11.123.0",
+  "version": "11.124.0",
   "license": "AGPL-3.0-or-later",
   "private": true,
   "description": "Community Mutual Aid Platform - Privacy-First Community Health Platform",
@@ -30,6 +30,7 @@
     "feedback:check": "node scripts/feedback-loop.js",
     "docs:readability": "node scripts/readability-check.js",
     "context:generate": "node scripts/generate-service-context.js",
+    "kg": "node scripts/kg-build.js",
     "hooks:install": "sh scripts/install-hooks.sh",
     "audit": "npm audit --audit-level=high"
   },

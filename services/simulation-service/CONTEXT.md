@@ -4,6 +4,12 @@
 **Status**: development
 **Criticality**: optional — used for demo data generation only
 
+Sprint 150 reconciles dependency metadata only. `api-client.ts` calls auth, community, request (including the
+matches/offers/providers/collectives gateway aliases), reputation, messaging and social-graph APIs through the single
+gateway configured by `apiBaseUrl` (`src/config/default.json`), not through six direct service origins. `getDashboard`
+is unused and `/api/feed` has no gateway owner, so neither is dependency evidence. `db-user-loader.ts` and
+`simulator.ts` establish the direct postgres dependency. No runtime call, weight, fixture or demo operation changed.
+
 Sprint 142: `communities.governance_nomination_voters` is a `reset` table, alongside nominations and
 ratifications. The catalog-derived Sprint 141 gate covers its generated schema; the Sprint 142 classifier
 test also proves unclassified tables still fail closed. Nomination/ratification action weights remain zero.

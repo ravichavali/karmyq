@@ -1,0 +1,96 @@
+formatVersion: 1
+nodeTypes:
+  - Service
+  - Event
+  - Schema
+  - ADR
+  - Bug
+  - Gotcha
+  - Path
+  - Concept
+  - Endpoint
+  - PublicPage
+  - DemoStory
+  - PR
+edgeTypes:
+  depends-on:
+    from: [Service]
+    to: [Service]
+  publishes:
+    from: [Service]
+    to: [Event]
+  subscribes:
+    from: [Service]
+    to: [Event]
+  owns:
+    from: [Service]
+    to: [Schema]
+  provides:
+    from: [Service]
+    to: [Endpoint]
+  related-to:
+    from: [ADR]
+    to: [ADR]
+  governs:
+    from: [ADR]
+    to: [Service, Concept]
+  supersedes:
+    from: [ADR]
+    to: [ADR]
+  fixed-by:
+    from: [Bug]
+    to: [PR]
+  scoped-to:
+    from: [Gotcha]
+    to: [Path]
+  see-also:
+    from: [Gotcha]
+    to: [Gotcha]
+  realized-by:
+    from: [Concept]
+    to: [Endpoint]
+  describes:
+    from: [PublicPage]
+    to: [Concept, ADR]
+  demonstrates:
+    from: [DemoStory]
+    to: [Concept, ADR]
+vocabularies:
+  adrStatuses:
+    - proposed
+    - accepted
+    - implemented
+    - superseded
+    - deprecated
+  eventNamePattern: '^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$'
+  legacyEventNames:
+    - community.config.created
+    - community.config.updated
+  bugSeverities:
+    - critical
+    - high
+    - medium
+    - low
+    - unknown
+  bugAreas:
+    - security
+    - auth
+    - community
+    - request
+    - reputation
+    - notification
+    - messaging
+    - social-graph
+    - cleanup
+    - geocoding
+    - simulation
+    - frontend
+    - mobile
+    - landing
+    - infrastructure
+    - ci
+    - docs
+    - unknown
+internalWorkQueues:
+  - name: karmyq-community-evolution
+    service: reputation-service

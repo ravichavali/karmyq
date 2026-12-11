@@ -1,0 +1,15 @@
+{
+  "title": "CI's test checkouts have no origin/master ref, so a test that reads origin/master errors in CI and, kept permanently, fails every later bump",
+  "owner": "ravichavali",
+  "created": "2026-12-10",
+  "scope": [
+    "tests/regression/",
+    ".github/workflows/ci.yml"
+  ],
+  "verify": {
+    "file_not_matches": {
+      "path": ".github/workflows/ci.yml",
+      "pattern": "fetch-depth"
+    }
+  }
+}

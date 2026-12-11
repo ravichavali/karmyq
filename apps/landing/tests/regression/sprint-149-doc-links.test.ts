@@ -14,6 +14,8 @@ import * as path from 'path';
 import { renderAll } from '../helpers/render-markdown';
 import { buildDocRoutes, rewriteDocLinks, DocRoutes } from '../../../../scripts/generate-docs';
 
+const { listAdrFiles } = require('../../../../scripts/lib/adr-files');
+
 const LANDING_ROOT = path.resolve(__dirname, '..', '..');
 const REPO_ROOT = path.resolve(LANDING_ROOT, '..', '..');
 const GH = 'https://github.com/ravichavali/karmyq/blob/master/';
@@ -234,7 +236,7 @@ describe('real docs render with no unexpected dead links', () => {
   const add = (rel: string) => {
     sources[rel] = rewriteDocLinks(fs.readFileSync(path.join(REPO_ROOT, rel), 'utf8'), rel, real);
   };
-  for (const f of fs.readdirSync(path.join(REPO_ROOT, 'docs', 'adr'))) if (f.startsWith('ADR-') && f.endsWith('.md')) add(`docs/adr/${f}`);
+  for (const f of listAdrFiles(REPO_ROOT)) add(`docs/adr/${f}`);
   for (const base of Object.keys(real.guides)) add(`docs/guides/${base}.md`);
   // Array.from: landing jest compiles to ES5, where for-of over a Set runs zero times (see the gotcha).
   Array.from(real.concepts).forEach(base => add(`docs/concepts/${base}.md`));
@@ -242,12 +244,7 @@ describe('real docs render with no unexpected dead links', () => {
   add('docs/ARCHITECTURE.md');
 
   const html = renderAll(sources);
-  const adrSlugs = new Set(
-    fs
-      .readdirSync(path.join(REPO_ROOT, 'docs', 'adr'))
-      .filter(f => f.endsWith('.md'))
-      .map(f => f.replace('.md', '').toLowerCase()),
-  );
+  const adrSlugs = new Set(listAdrFiles(REPO_ROOT).map(f => f.replace('.md', '').toLowerCase()));
 
   /** Every rendered href/src per source, entity-decoded. */
   const hrefs: Array<{ source: string; target: string }> = [];
@@ -269,7 +266,7 @@ describe('real docs render with no unexpected dead links', () => {
         registry.services[n] &&
         registry.services[n].path === `services/${n}`,
     );
-    expect(count(/^docs\/adr\//)).toBe(readdir('docs/adr').filter(f => f.startsWith('ADR-') && f.endsWith('.md')).length);
+    expect(count(/^docs\/adr\//)).toBe(listAdrFiles(REPO_ROOT).length);
     expect(count(/^docs\/guides\//)).toBe(Object.keys(real.guides).length);
     expect(count(/^docs\/concepts\//)).toBe(readdir('docs/concepts').filter(f => f.endsWith('.md')).length);
     expect(count(/^services\//)).toBe(serviceDirs.length);

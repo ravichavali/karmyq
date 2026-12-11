@@ -843,7 +843,6 @@
           "directed_request_created",
           "fusion_vote_started",
           "join_request_created",
-          "karma_awarded",
           "match_completed",
           "match_created",
           "match_reminder",
@@ -858,7 +857,7 @@
         ]
       },
       "healthCheck": "http://localhost:3005/health",
-      "notes": "Subscribes to platform events. directed_request_created uses only karmyq-directed-notifications; live lookup requires open/unexpired asks; terminal jobs are acknowledged without a new invitation. Idempotent per user/request inserts and outbox delivery acknowledgement prevent duplicates/lost intent. ADR-099 accepts notification-service updating only delivered_at in request-service-owned inventory.borrow_notification_outbox. match_completed uses karmyq-completion-notification; per-user/match transaction locks prevent duplicate completion notifications on partial recipient retries.",
+      "notes": "Sprint 150 (ADR-101 amendment): the unpublished karma_awarded route and dormant notification handler are retired; the template remains but is not a subscription. No publisher or milestone feature was added. Subscribes to platform events. directed_request_created uses only karmyq-directed-notifications; live lookup requires open/unexpired asks; terminal jobs are acknowledged without a new invitation. Idempotent per user/request inserts and outbox delivery acknowledgement prevent duplicates/lost intent. ADR-099 accepts notification-service updating only delivered_at in request-service-owned inventory.borrow_notification_outbox. match_completed uses karmyq-completion-notification; per-user/match transaction locks prevent duplicate completion notifications on partial recipient retries.",
       "databaseSchemas": [
         "notifications"
       ]
@@ -1145,15 +1144,22 @@
       "path": "services/simulation-service",
       "apis": [],
       "dependencies": [
-        "all"
+        "auth-service",
+        "community-service",
+        "request-service",
+        "reputation-service",
+        "messaging-service",
+        "social-graph-service"
       ],
-      "infrastructure": [],
+      "infrastructure": [
+        "postgres"
+      ],
       "events": {
         "publishes": [],
         "subscribes": []
       },
       "healthCheck": null,
-      "notes": "Development/demo tool only - not deployed to production. Sprint 117: owns the curated demo reset (deterministic protected-core baseline via a guarded transactional reset) plus the ambient synthetic population. Trust/karma history is fixture-only replay locked to production math; live match_completed behaviour is unchanged. Operator CLIs reset:demo/verify:demo/rotate:demo-stories are dry-run/read-only by default. Sprint 142: governance_nomination_voters is reset with nominations/ratifications; nomination and ratification action weights remain zero.",
+      "notes": "Sprint 150: dependency metadata now names the six gateway-routed API owners evidenced by src/api-client.ts (auth, community, request including matches/offers/providers/collectives aliases, reputation, messaging and social-graph) plus direct postgres usage from src/db-user-loader.ts and src/simulator.ts. config/default.json supplies one gateway base URL, not direct service origins. Unused getDashboard and unrouted /api/feed are not evidence; runtime behavior is unchanged. Development/demo tool only - not deployed to production. Sprint 117: owns the curated demo reset (deterministic protected-core baseline via a guarded transactional reset) plus the ambient synthetic population. Trust/karma history is fixture-only replay locked to production math; live match_completed behaviour is unchanged. Operator CLIs reset:demo/verify:demo/rotate:demo-stories are dry-run/read-only by default. Sprint 142: governance_nomination_voters is reset with nominations/ratifications; nomination and ratification action weights remain zero.",
       "databaseSchemas": []
     }
   ],

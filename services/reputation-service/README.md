@@ -79,7 +79,9 @@ Score = min(100, karma / 10)
 
 ### Publishes
 
-- `karma_awarded` - Notifies when karma is awarded
+- `health_metrics_calculated`, `milestone_achieved`, and `provider_review_received`
+
+There is no `karma_awarded` publisher. The notification template with that name does not imply an event transport.
 
 ## Environment Variables
 
@@ -91,8 +93,8 @@ REDIS_URL=redis://localhost:6379
 
 ## Related Services
 
-- Request Service - Triggers karma awards
-- Notification Service - Notifies users of karma
+- Request Service - Completion transport triggers karma projection
+- Simulation Service - Calls provider-review APIs through the gateway
 
 ## License
 

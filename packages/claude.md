@@ -105,3 +105,21 @@ Every event is routed in one of three ways:
 **Never attach two services' workers to one Bull queue.** Bull fails a job whose name the taking
 worker never registered (BUG-060). `tests/regression/sprint-133-pr-q-event-routes.test.ts` gates
 this and holds the `services/registry.json` events to the source.
+
+Publish through `import { publishEvent } from '../events/publisher'` or `.publishEvent` on a const
+`createPublisher(…)` result. The gate fails any other route to a `publishEvent` (namespace import, `require`, a
+barrel re-export, an alias, destructuring or passing it as a value) as `unresolved publishEvent …`, because the
+scanner could not see the event name it publishes.
+
+The gate also fails any Bull queue its scanner cannot follow (`UNCLASSIFIED_QUEUE_SITE … escape`). Keep a
+queue in a non-exported local and call `.add`/`.process` on it directly. Aliasing it, passing it as an
+argument, exporting it or storing it in an object hides its operations; use `startConsumerQueue` or
+`publishEvent` instead. Other members (`on`, `getJob`, …) must be on the reviewed lists in
+`tests/knowledge-graph/events.js`; `addBulk` and computed access such as `job.queue['add']` are refused.
+The scanner resolves names by lexical binding. A shadowing parameter is not the queue, a `let` is not a
+constant, and a queue variable may only be assigned a construction or `null`. In a file that imports Bull,
+`.add`/`.process` on anything but a queue needs a provable receiver: a local `const s = new Set()` or an ES
+`#private` field. `this` and public class fields never qualify, because `call` can rebind them.
+Only syntax (parentheses, `as`, `satisfies`, `!`) is seen through, never a call: a value from any function,
+however it is spelled, is unknown. Built-ins are shared by the whole process: once any scanned file rewrites one,
+or swaps a prototype (`__proto__`, `setPrototypeOf`), no file keeps these proofs, literals (`[]`, `{}`, `'x'`) included.

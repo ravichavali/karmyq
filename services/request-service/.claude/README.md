@@ -1,7 +1,7 @@
 # request-service - Local Context
 
 > **⚠️ CRITICAL**: When working in this directory, follow these steps EXACTLY.
-> This is a critical service - no dependents.
+> This is a critical service - impacts 1 other service(s).
 
 ## Quick Facts
 
@@ -24,7 +24,9 @@
 - bull-queue
 
 ### Services That Depend On This
-- None (leaf service)
+- simulation-service (optional)
+
+**⚠️ IMPACT**: If this service fails, 1 service(s) will be affected!
 
 
 
@@ -310,4 +312,4 @@ request-service/
 **Last Updated**: 2026-03-03
 **Service Owner**: core
 **Criticality**: critical
-**Impact Radius**: 0 dependent service(s)
+**Impact Radius**: 1 dependent service(s)

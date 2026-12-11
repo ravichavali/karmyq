@@ -27,9 +27,10 @@
 - notification-service (important)
 - messaging-service (critical)
 - social-graph-service (critical)
+- simulation-service (optional)
 
 
-**⚠️ IMPACT**: If this service fails, 6 service(s) will be affected!
+**⚠️ IMPACT**: If this service fails, 7 service(s) will be affected!
 
 
 ---
