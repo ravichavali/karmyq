@@ -1,0 +1,11 @@
+{
+  "paths": [
+    "tests/knowledge-graph/impact.js",
+    "tests/knowledge-graph/adrs.js",
+    "scripts/lib/describes.js",
+    "scripts/lib/adr-nav.js"
+  ],
+  "owner": "ravichavali",
+  "checked": "2026-12-11",
+  "review_by": "2027-06-11"
+}

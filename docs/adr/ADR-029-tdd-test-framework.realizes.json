@@ -1,0 +1,10 @@
+{
+  "paths": [
+    "scripts/promote-tdd-tests.js",
+    "scripts/add-tdd-scripts.js",
+    "scripts/git-hooks/pre-push"
+  ],
+  "owner": "ravichavali",
+  "checked": "2026-12-11",
+  "review_by": "2027-06-11"
+}

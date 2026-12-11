@@ -1,0 +1,10 @@
+{
+  "paths": [
+    "packages/shared/utils/response.ts",
+    "packages/shared/middleware/validate.ts",
+    "apps/frontend/src/lib/errors.ts"
+  ],
+  "owner": "ravichavali",
+  "checked": "2026-12-11",
+  "review_by": "2027-06-11"
+}

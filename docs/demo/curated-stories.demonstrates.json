@@ -1,0 +1,64 @@
+{
+  "stories": {
+    "activity.pma": [
+      "concept:group-communities",
+      "adr:050"
+    ],
+    "aggregate.pma": [
+      "concept:community-home",
+      "adr:082"
+    ],
+    "governance.pma": [
+      "concept:governance",
+      "adr:055"
+    ],
+    "offers.boundary": [
+      "concept:neighborhood-service-layer",
+      "adr:103"
+    ],
+    "onehop.helper": [
+      "concept:reading-the-trust-graph",
+      "adr:081"
+    ],
+    "onehop.maria": [
+      "concept:reading-the-trust-graph",
+      "adr:081"
+    ],
+    "privacy.ordinary": [
+      "concept:why-ratings-are-private",
+      "adr:082",
+      "adr:084"
+    ],
+    "provider.contrast": [
+      "concept:provider-mode",
+      "adr:077"
+    ],
+    "pulse.se-pdx": [
+      "concept:community-home",
+      "adr:068"
+    ],
+    "reciprocal.maria-helper": [
+      "concept:trust-path",
+      "adr:034"
+    ],
+    "retention.tool": [
+      "concept:designed-to-forget",
+      "adr:069"
+    ],
+    "shared.maria-helper": [
+      "concept:trust-paths",
+      "adr:083"
+    ],
+    "skills.visible": [
+      "concept:skill-endorsements",
+      "adr:100"
+    ],
+    "unrelated.denial": [
+      "concept:reading-the-trust-graph",
+      "adr:084"
+    ]
+  },
+  "owner": "ravichavali",
+  "checked": "2026-12-11",
+  "review_by": "2027-06-11"
+}

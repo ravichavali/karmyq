@@ -1,0 +1,11 @@
+{
+  "paths": [
+    "services/cleanup-service/src/jobs/memoryRetentionJob.ts"
+  ],
+  "governs": [
+    "service:cleanup-service"
+  ],
+  "owner": "ravichavali",
+  "checked": "2026-12-11",
+  "review_by": "2027-06-11"
+}

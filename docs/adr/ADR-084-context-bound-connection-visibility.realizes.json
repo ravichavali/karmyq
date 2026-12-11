@@ -1,0 +1,13 @@
+{
+  "paths": [
+    "services/request-service/src/routes/relationshipContext.ts",
+    "packages/shared/src/schemas/relationshipContext.ts",
+    "apps/frontend/src/components/relationships/RelationshipLens.tsx"
+  ],
+  "governs": [
+    "service:request-service"
+  ],
+  "owner": "ravichavali",
+  "checked": "2026-12-11",
+  "review_by": "2027-06-11"
+}

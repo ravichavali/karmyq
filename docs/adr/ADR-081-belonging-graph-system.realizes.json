@@ -1,0 +1,13 @@
+{
+  "paths": [
+    "apps/frontend/src/components/BelongingGraph.tsx",
+    "apps/frontend/src/components/graphs/",
+    "services/social-graph-service/src/routes/trustGraph.ts"
+  ],
+  "governs": [
+    "service:social-graph-service"
+  ],
+  "owner": "ravichavali",
+  "checked": "2026-12-11",
+  "review_by": "2027-06-11"
+}

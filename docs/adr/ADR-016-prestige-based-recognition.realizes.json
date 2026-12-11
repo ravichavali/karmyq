@@ -1,0 +1,13 @@
+{
+  "paths": [
+    "services/reputation-service/src/services/badgeService.ts",
+    "services/reputation-service/src/services/milestoneDetector.ts",
+    "apps/frontend/src/components/MilestonePost.tsx"
+  ],
+  "governs": [
+    "service:reputation-service"
+  ],
+  "owner": "ravichavali",
+  "checked": "2026-12-11",
+  "review_by": "2027-06-11"
+}

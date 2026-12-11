@@ -1,0 +1,10 @@
+{
+  "paths": [
+    "infrastructure/nginx/karmyq.com.conf",
+    "infrastructure/nginx/nginx.conf",
+    "apps/landing/src/"
+  ],
+  "owner": "ravichavali",
+  "checked": "2026-12-11",
+  "review_by": "2027-06-11"
+}

@@ -1,0 +1,13 @@
+{
+  "paths": [
+    "services/auth-service/src/routes/foundingCircle.ts",
+    "packages/shared/middleware/rateLimit.ts",
+    "infrastructure/postgres/migrations/20260510-refresh-tokens.sql"
+  ],
+  "governs": [
+    "service:auth-service"
+  ],
+  "owner": "ravichavali",
+  "checked": "2026-12-11",
+  "review_by": "2027-06-11"
+}

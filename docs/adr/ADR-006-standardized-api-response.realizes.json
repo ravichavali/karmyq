@@ -1,0 +1,9 @@
+{
+  "paths": [
+    "packages/shared/utils/response.ts",
+    "apps/frontend/src/lib/api.ts"
+  ],
+  "owner": "ravichavali",
+  "checked": "2026-12-11",
+  "review_by": "2027-06-11"
+}

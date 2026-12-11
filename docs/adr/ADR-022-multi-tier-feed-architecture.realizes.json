@@ -1,0 +1,13 @@
+{
+  "paths": [
+    "packages/shared/src/matching/utils.ts",
+    "services/request-service/src/routes/requests.ts",
+    "services/social-graph-service/src/services/pathComputation.ts"
+  ],
+  "governs": [
+    "service:request-service"
+  ],
+  "owner": "ravichavali",
+  "checked": "2026-12-11",
+  "review_by": "2027-06-11"
+}

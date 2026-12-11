@@ -1,0 +1,15 @@
+{
+  "paths": [
+    "services/messaging-service/src/",
+    "services/notification-service/src/routes/notifications.ts",
+    "apps/frontend/src/contexts/NotificationContext.tsx",
+    "apps/frontend/src/hooks/useMessaging.ts"
+  ],
+  "governs": [
+    "service:messaging-service",
+    "service:notification-service"
+  ],
+  "owner": "ravichavali",
+  "checked": "2026-12-11",
+  "review_by": "2027-06-11"
+}

@@ -1,0 +1,14 @@
+{
+  "paths": [
+    "services/request-service/src/routes/providers.ts",
+    "services/reputation-service/src/routes/providerReviews.ts",
+    "infrastructure/postgres/migrations/022-provider-profiles.sql"
+  ],
+  "governs": [
+    "service:request-service",
+    "service:reputation-service"
+  ],
+  "owner": "ravichavali",
+  "checked": "2026-12-11",
+  "review_by": "2027-06-11"
+}

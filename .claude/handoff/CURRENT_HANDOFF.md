@@ -547,3 +547,29 @@ old head); the rerun confirmed `HEAD` was `073d428c`.
   and readability suites 100 passed.
 - Build note: the demo link file has a review window too, but spec B4 names only ADR link files, so its overdue
   listing is not built. Recorded for the PR description.
+
+### B9 seeded link files and demo links
+
+- 97 link files (`docs/adr/ADR-NNN-*.realizes.json`), owner ravichavali, checked 2026-12-11, review_by 2027-06-11. Seeded
+  from the audit's file citations and each ADR's own text, re-checked at the branch head (every path is tracked).
+  Paths name the implementation (routes, services, migrations, shared modules); tests, `init.sql` (except ADR-087) and
+  `scripts/deploy.sh` are left out so `feedback:check` stays quiet on unrelated edits. `governs` names the service
+  where the code sits in one or two services. Only ADR-001 names a symbol (AC2).
+- ADRs with no link file, and why:
+  - ADR-005: superseded by ADR-066; the sidebars and free-text box it decided are gone.
+  - ADR-008: superseded by ADR-005; the three-column layout is gone.
+  - ADR-014: testing process; the tooling it names is gone or covered by ADR-029, ADR-088 and ADR-104.
+  - ADR-020: design philosophy with no single code home.
+  - ADR-023: deprecated; the layout and scripts it decided were never built.
+  - ADR-027: superseded by ADR-028; it deferred work and has no code of its own.
+  - ADR-086: a product principle for each zoom level, applied across many screens with no single code home.
+  - ADR-088: test-tier process; its tooling is ADR-029's, which has the link file.
+  - ADR-091: agent process (verify before asserting); no code.
+  - ADR-092: licensing and manifesto audit; LICENSE and docs, no code.
+  - ADR-025 and ADR-026 do not exist; ADR-110 is written in B11 and gets its link file there.
+- `docs/demo/curated-stories.demonstrates.json`: all 14 curated expectations linked, each to one concept page and the
+  ADRs it shows. `kg demos`: 0 stories unlinked, 23 concept pages undemonstrated (listed by the report).
+- `kg check` after seeding: exit 0, 969 nodes, 947 edges, 255 warnings (was 254). The one new warning is
+  `ADR_SYMBOL_UNREFERENCED` for ADR-001's `parseRequestDescription` (AC2): a real finding, already in IDEAS.md as dead
+  code from the audit, so no new IDEAS line. No `ADR_REALIZES_PATH_UNKNOWN`, `REALIZES_TARGET_UNKNOWN` or
+  `DEMONSTRATES_*` warning. `realizes` and `demonstrates` families complete. kg suites: 590 passed.

@@ -1,0 +1,15 @@
+{
+  "paths": [
+    "services/auth-service/src/routes/skills.ts",
+    "services/auth-service/src/db/skillVisibility.ts",
+    "services/auth-service/src/services/skillVocabulary.ts",
+    "services/social-graph-service/src/services/endorsementReconcile.ts"
+  ],
+  "governs": [
+    "service:auth-service",
+    "service:social-graph-service"
+  ],
+  "owner": "ravichavali",
+  "checked": "2026-12-11",
+  "review_by": "2027-06-11"
+}
