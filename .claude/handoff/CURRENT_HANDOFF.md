@@ -442,3 +442,22 @@ old head); the rerun confirmed `HEAD` was `073d428c`.
 - Coverage: adrs 107, bugs 119, demoStories 14, describes 13, endpoints 206, events 39 (incomplete), gotchas 17,
   publicPages 169, schemas 15, services 10; 9 of 10 families complete; describes reviews 0 overdue.
 - ADR-110 is free: no `docs/adr/ADR-110-*` on `origin/master` and no open PR adds one.
+
+### B2 edge, error types and input discovery (`b4f4c621`)
+
+- `realized-in` (ADR → Path) added to `docs/ontology.yaml` and the built-in edge table; the Sprint 150 edge pin test
+  gained the row. `schema.REALIZES` and `schema.DEMONSTRATES` added to the error type allow-list.
+- `listSources` reaches link files, the demo link file, product files (mobile directories included) and the
+  resolution config. Decision: product files and config are *scanner inputs* (`isScannerInput`); `collectInputs`
+  keeps them out of `paths`, so they never become nodes and `kg impact` keeps "not a graph source" for them unless a
+  scope reaches them (B5 adds `realized-in` scopes). A service source file stays an event source.
+- Live `graph.json` byte-identical to the B1 baseline; root regression 64 suites, 1610 tests passed.
+
+### B3 link-file readers
+
+- `scripts/lib/realizes.js` (`parseRealizes`, `adrPathFor`, `matchesLink`) and `scripts/lib/demonstrates.js`
+  (`parseDemonstrates`), dependency-free: `describes.js`, `exemption-registry.js`, `json-error-line.js` and
+  `scopeMatches`. Every problem is `{ code, type, line, field }` with a fixed label; entries carry their own line.
+- Demo link file shape (the spec left it open): `{ stories: { <expectation key>: [concept or ADR ids] }, owner,
+  checked, review_by }`, the same review window as a link file.
+- Not yet required by the graph, so not yet in `TOOL_MODULES`; B4 adds them when the build first requires them.
