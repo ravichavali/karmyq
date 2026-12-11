@@ -1,16 +1,14 @@
-# Sprint 152 — Knowledge graph C (re-scoped): PR A (#352) in Codex review
+# Sprint 152 — Knowledge graph C (re-scoped): PR A merged (#352); PR B in progress
 
 **Date**: 2026-12-11
 **Outcome so far**: scope decisions D1–D4 approved by the maintainer; spec, plan and this handoff at revision 11, with
-all Codex findings from rounds 1 to 8 accepted and fixed; PR A built (A1–A10) and open as #352.
-**Current state**: PR A is open as #352 (https://github.com/ravichavali/karmyq/pull/352). Codex PR review round 1
-(against `e8a81201`) found 3 P1s, round 2 (against `1985d3b7`) found 2 and round 3 (against `d155090f`) found 2; all are fixed on this
-branch (see *PR A review* below). Round 3 was the last round: whether to merge or ask for a check of the round 3 fixes
-is the maintainer's decision, under the PR review loop now written down as `.claude/skills/sprint-planning/SKILL.md` Step 5d: PASS unless a P1 (a record that
-states something false about the code, a broken test or gate, a skipped process step, or a change outside scope);
-P2/P3 items are notes, not a FAIL. Merge and deploy wait for
-the maintainer. PR B starts from master after PR A merges. Final verification evidence for the PR head is in the PR
-description's *Validation ledger*.
+all Codex findings from rounds 1 to 8 accepted and fixed; PR A built (A1–A10), reviewed (rounds 1–3 and a narrow
+check, every P1 fixed) and merged.
+**Current state**: PR A (#352) was squash-merged to master as `fa225e56` on the maintainer's word ("Merge PR A",
+2026-12-11 22:34 UTC). Master CI/CD run 48891575678 passed every job, and its deploy job's health check passed. PR B
+is being built on `feature/sprint-152-knowledge-graph-c-links`, cut from `origin/master` `fa225e56` (v11.125.1), under
+the PR review loop in `.claude/skills/sprint-planning/SKILL.md` Step 5d. PR B stops when its PR opens; merge and deploy
+wait for the maintainer.
 
 > The handoff carries **state between sessions**. It is branch-local, so it can reserve nothing; see
 > `.claude/handoff/README.md` → *Parallel development rules* for how contended resources are allocated.
@@ -21,9 +19,9 @@ description's *Validation ledger*.
 
 | Field | Value |
 |---|---|
-| **Branch** | `feature/sprint-152-knowledge-graph-c` (PR A). PR B: `feature/sprint-152-knowledge-graph-c-links`, cut from `origin/master` after PR A merges |
-| **Base** | `origin/master` `a39ae1f` (#351, v11.125.0), fetched 2026-12-11 14:50 UTC |
-| **Active editor** | Claude (planned and implemented PR A; now fixes review findings on it), per the maintainer's 2026-12-11 decision |
+| **Branch** | PR B: `feature/sprint-152-knowledge-graph-c-links`, cut from `origin/master` `fa225e56`. PR A: `feature/sprint-152-knowledge-graph-c`, merged as #352 |
+| **Base** | PR B: `origin/master` `fa225e56` (#352, v11.125.1), fetched 2026-12-11 22:40 UTC. PR A was based on `a39ae1f` (#351, v11.125.0) |
+| **Active editor** | Claude (planned and implemented PR A; now implements PR B), per the maintainer's 2026-12-11 decision |
 | **Reviewer role** | Codex: planning review done (approved 2026-12-11 18:58 UTC); now adversarial review of PR #352, then of PR B. Read-only |
 | **Owned paths** | Planning: the spec, the plan, this handoff, the Sprint 151 archive. Execution: the plan's File Map |
 | **Shared resources needed** | ADR-110 (maintainer allocated it on 2026-12-11; recheck for a collision before creating it). Next free BUG numbers (BUG-116 on `a39ae1f`; recheck). Versions re-derived from `origin/master` at PR time. Merge slots need the maintainer's authorization |
@@ -170,7 +168,9 @@ Copied verbatim from the spec (sprint-planning skill; Codex R6-5).
 | Codex PR review round 2 (against `1985d3b7`) | Done: FAIL, 2 P1s, both accepted and fixed in `960dc3db` | *PR A review* below |
 | Codex PR review round 3 (against `d155090f`, last round) | Done: FAIL, 2 P1s, both accepted and fixed in `7e67ccfa`; maintainer decides next | *PR A review* below |
 | Narrow Codex check of the round 3 fix (against `073d428c`, maintainer's choice) | Done: FAIL, 1 P1, accepted and fixed in `9df9b0c3`; maintainer decides next | *PR A review* below |
-| PR B Tasks B1–B15 | Not started; after PR A merges | — |
+| PR A merge | Done: squash-merged as `fa225e56`; master run 48891575678 passed, deploy health check passed | Maintainer, 2026-12-11 22:34 UTC ("Merge PR A") |
+| PR B Task B1 baseline | Done | *B1 baseline* below |
+| PR B Tasks B2–B15 | In progress | *PR B execution ledger* below |
 
 ### Self-audit (Step 5b), revision 1
 
@@ -428,3 +428,17 @@ old head); the rerun confirmed `HEAD` was `073d428c`.
 | # | Finding | Verified | Fix (`9df9b0c3`) |
 |---|---|---|---|
 | C-1 | The architecture guide still made a membership check a rule for every route serving one community, but community details and norms are served to signed-in non-members too | Yes: `community-service/src/index.ts` mounts norms, members and other routers behind `optionalTenantMiddleware`; `GET /communities/:id` and the norms list check no membership | The rule now covers private or member-only routes; the guide names the open reads (details, norms, active member list) and keeps BUG-117 as the leak inside them (the inviter fields), in the design paragraph, the `optionalTenantMiddleware` note and convention 5 |
+
+## PR B execution ledger
+
+### B1 baseline (2026-12-11 22:45 UTC, `fa225e56`, v11.125.1)
+
+- PR A merged as `fa225e56`; master CI/CD run 48891575678 passed every job, deploy included ("Health check all
+  services" passed). Branch `feature/sprint-152-knowledge-graph-c-links` cut from `origin/master` `fa225e56`.
+- `npm run kg -- build`: exit 0; `graph.json` SHA-256 `a2485db0347b8145e3a97a1faa97d36289e2259117118036f33a7df53b8848f6`.
+- `npm run kg -- check`: exit 0; 800 nodes, 627 edges, 254 warnings: `ADR_RELATED_TARGET_MISSING` 1,
+  `BUG_AREA_UNKNOWN` 115, `BUG_SEVERITY_UNKNOWN` 94, `ENDPOINT_METHOD_UNKNOWN` 41, `EVENT_NAME_DYNAMIC` 2,
+  `GRAPH_ID_CONFLICT` 1.
+- Coverage: adrs 107, bugs 119, demoStories 14, describes 13, endpoints 206, events 39 (incomplete), gotchas 17,
+  publicPages 169, schemas 15, services 10; 9 of 10 families complete; describes reviews 0 overdue.
+- ADR-110 is free: no `docs/adr/ADR-110-*` on `origin/master` and no open PR adds one.
