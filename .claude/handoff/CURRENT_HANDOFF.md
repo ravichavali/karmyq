@@ -47,7 +47,7 @@ Sprint A follow-ups those features depend on.
    update this handoff's task table (task, state, SHA, evidence) and say what you are waiting on. A mid-sprint pickup
    reads this handoff, never `git log`.
 
-**Next unchecked task**: plan Task 6 (describes and ADR nav contracts on fixtures).
+**Next unchecked task**: plan Task 7 (B3 sidecars in the graph).
 
 ## Blockers and decisions
 
@@ -125,7 +125,8 @@ Sprint A follow-ups those features depend on.
 | Tasks 2–3: H1 operational errors, H2 stable CLI tests | Done | Ledger below |
 | Task 4: H3 tracked doc routes, H5 plain-JS helpers | Done | Ledger below |
 | Task 5 (H4, H6) | Done | — |
-| Execution Tasks 6–16 | **In progress** (Task 6) | — |
+| Task 6 (describes and nav contracts) | Done | — |
+| Execution Tasks 7–16 | **In progress** (Task 7) | — |
 
 ## Carry-forward
 
@@ -202,3 +203,10 @@ Sprint A follow-ups those features depend on.
 - **H6**: `isRecognizedPublishCall` strips parentheses, `as`, `satisfies` and `!` from the callee and the receiver, as `calleeName` already did. Tests in the Sprint 133 gate: a recognized receiver or named import called through parentheses, nested parentheses, `!`, `as` or a parenthesized receiver resolves; parenthesized namespace, require, destructured-require and unknown-receiver forms still fail as unresolved; comma and conditional callees still fail as `value`. Red on the old recognizer (`(shared.publishEvent)(…)` was `unresolved member call`).
 - **Fixture note**: a fixture with no import is parsed as a script, where `await (x)(…)` calls a function named `await`; the parenthesized fail-closed fixtures therefore omit `await`.
 - **Evidence**: Sprint 133 gate 55/55; hardening + Sprint 150 CLI 55/55. Graph SHA-256 after H6: unchanged, `207a72b7…062b`. No tracked service or package source wraps a `publishEvent` callee, so no edge changes.
+
+### Task 6 — sidecar reader and ADR navigation contract (2026-12-11)
+
+- **Red first**: both new suites failed with `Cannot find module` before the modules existed.
+- **`scripts/lib/describes.js`** (requires only `./exemption-registry` and `./json-error-line`, both dependency-free): `parseDescribes` returns `{ sidecar, problems }`; each problem is `{ code, type, line, field }` (`KG_DESCRIBES_JSON_INVALID`/`json.SYNTAX` with the line of the first syntax error, or `KG_DESCRIBES_INVALID`/`schema.DESCRIBES` naming the field), never input text. Targets must match `adr:NNN` or `concept:<slug>` (the ontology's PublicPage → ADR, Concept); whether a target names a node is the graph's check (Task 7). `review_by` must be on or after `checked` and at most 6 calendar months after it, clamped to month end in UTC (`2026-08-31` → `2027-02-28`; `2027-08-31` → `2028-02-29`). `isOverdue` is true only after `review_by`. `parseAsOf` parses `--as-of` as UTC and defaults to today in UTC.
+- **`scripts/lib/adr-nav.js`**: `parseNavGroups` (array order is group order; keys lower-case kebab and unique; labels non-empty and unique; no other fields), `readAdrNav` (group on line 2, order directly after it or on line 2 when the group line is missing; order a positive integer without a leading zero), `stripAdrNavLines` (removes up to two navigation lines directly under the H1 with their line endings; CRLF and LF byte-exact; ADR-024-style `**Tags**:` and lines elsewhere untouched), `validateAdrNav` (`ADR_NAV_MISSING`, `ADR_NAV_ORDER_INVALID`, `ADR_NAV_GROUP_UNKNOWN`, `ADR_NAV_ORDER_DUPLICATE`, in path order) and `deriveAdrNavigation` (throws on any problem; groups in file order, ADRs by numeric nav order, empty groups left out).
+- **Evidence**: `sprint-151-kg-describes` 32/32 and `sprint-151-adr-nav` 39/39, on fixtures only. The live ADRs gain their lines in Task 10.
