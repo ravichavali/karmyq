@@ -47,7 +47,7 @@ Sprint A follow-ups those features depend on.
    update this handoff's task table (task, state, SHA, evidence) and say what you are waiting on. A mid-sprint pickup
    reads this handoff, never `git log`.
 
-**Next unchecked task**: none for Claude. The PR is open for Codex's independent review; merge and deploy wait for the maintainer's explicit word (plan Task 16, second step).
+**Next unchecked task**: none for Claude. Codex round 1 (FAIL, 1 P1 and 3 P2) is fixed; Codex's round 2 confirms the four fixes at the new head. Merge and deploy wait for the maintainer's explicit word (plan Task 16, second step).
 
 ## Blockers and decisions
 
@@ -136,6 +136,7 @@ Sprint A follow-ups those features depend on.
 | Task 14 (SDLC quality gates) | Done | `e81d166` review fixes |
 | Task 15 (final verification) | Done | `e81d166` |
 | Task 16 (version, PR) | PR open; **merge and deploy not authorized** | — |
+| Codex round 1 on PR #351 at `3e6acd7` | FAIL, 1 P1 + 3 P2; **all four fixed** in `67ef4ae` | See *Codex round 1 fixes* |
 
 ## Carry-forward
 
@@ -323,4 +324,19 @@ Sprint A follow-ups those features depend on.
 
 - `origin/master` still `ee0840f4` (v11.124.0), so 11.125.0: `package.json` line 3 and `package-lock.json` lines 3 and 9 only.
 - PR opened against `master`; no merge, no deploy, no review comments. Next: Codex's independent review of the PR head.
+
+### Codex round 1 fixes (2026-12-11)
+
+Ravi pasted Codex's round-1 review of `3e6acd7` (FAIL). Each finding was checked at that commit and holds; each fix has a failing test first (11 red before the code change). Fixed in `67ef4ae`:
+
+1. **P1, walk proof in text output.** `renderWalk` (`tests/knowledge-graph/impact.js`) printed hops without the stored edge evidence that the JSON route holds; B1, ADR-109 and the testing guide promise evidence on every route. Each hop is now followed by its edge's `path:line` list. Test: every walk route in a fixture result appears in the text output line for line, with its proof.
+2. **P2, ordinary unknown sidecar keys.** `e81d166` still named an unknown key that looked like a field (`secret_token`). `parseDescribes` now reports every unknown key as `unknown-key`; known keys are still named, because their names come from `KEYS`. Tests: an ordinary and an unusual key, through the reader and the `feedback:check` report.
+3. **P2, exit-2 echo.** `TargetError` messages carried the raw target. They are now a fixed reason with the target's 1-based position (`kg impact: target 2: absolute path`). Tests: `../`, absolute, a Windows drive, an empty normalized path, a bare prefix, and a NUL from stdin; none echoes the target.
+4. **P2, Windows fixtures.** `regression/helpers/kg-cli.ts` exports `NEWLINE_FILE_NAMES` (false on Windows) and `FILE_SYMLINKS` (a one-time probe), and `itWhen(supported)`. The newline-name fixture file and its `--stdin -z` test, and the two file-symlink containment tests, run only where the host allows them and are skipped by name elsewhere; Linux CI runs all of them. The output-directory link is now a `'junction'`, which needs no privilege on Windows. With both flags forced false locally: 179 passed, 3 skipped, 0 failed. Not run on a real Windows host.
+
+Docs: the testing guide says text routes carry evidence and exit-2 reasons give the position, not the text; `tests/claude.md` names the helpers.
+
+Evidence at `67ef4ae`: focused graph suites (`sprint-151-*`, `sprint-150-kg-*`) 335/335. `bash scripts/pre-commit-check.sh`: the first run's `npm test` passed but regenerated three landing files (`architecture.json`, `build.json`, `adr-022`), so it failed as designed; those were restored from the script's pre-test index tree and the one permitted retry exited 0, tree clean. `npm test` again at clean `67ef4ae`: exit 0, Turbo 27/27, 177 unit, 1521 regression (was 1513; 8 new tests), landing 282; local `redis-server` running. The commit after it changes only this handoff.
+
+Process-reviewer rows after the fixes: coverage PASS (text proof, ordinary-key and echo cases added; Windows handling explicit); docs accuracy PASS (text output now matches B1, ADR-109 and the guide); same-HEAD evidence PASS locally at `67ef4ae`, CI pending at the pushed head; gates, ledger and handoff PASS once Codex confirms round 2.
 
