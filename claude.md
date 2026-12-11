@@ -333,5 +333,7 @@ is not yet reviewed, the next step is a **review by the other agent**, not execu
 prompt for the reviewer (what to review, head SHA, what changed, read-only), labelled by audience.
 A plan review follows `sprint-planning` → **Step 5c**: sweep for the same class of problem before
 each round, and from round 3 the reviewer prompt carries the P1-only stop rule.
+A PR review follows **Step 5d**: one full first round, then PASS unless a P1; the prompt names what
+blocks a merge and what is a note.
 If another agent's commits run ahead of the handoff, report the gap and wait for that agent to
 reconcile it — never reconstruct its progress from `git log`.

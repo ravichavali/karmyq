@@ -4,9 +4,10 @@
 **Outcome so far**: scope decisions D1–D4 approved by the maintainer; spec, plan and this handoff at revision 11, with
 all Codex findings from rounds 1 to 8 accepted and fixed; PR A built (A1–A10) and open as #352.
 **Current state**: PR A is open as #352 (https://github.com/ravichavali/karmyq/pull/352). Codex PR review round 1
-(against `e8a81201`) found 3 P1s; all are fixed on this branch (see *PR A review* below) and round 2 is next. Its prompt
-carries a stop rule: PASS unless a P1 (a record that states something false about the code, a broken test or gate, or
-a skipped process step); P2/P3 items are notes, not a FAIL. Merge and deploy wait for
+(against `e8a81201`) found 3 P1s; all are fixed on this branch (see *PR A review* below) and round 2 is next, under the PR
+review loop now written down as `.claude/skills/sprint-planning/SKILL.md` Step 5d: PASS unless a P1 (a record that
+states something false about the code, a broken test or gate, a skipped process step, or a change outside scope);
+P2/P3 items are notes, not a FAIL. Merge and deploy wait for
 the maintainer. PR B starts from master after PR A merges. Final verification evidence for the PR head is in the PR
 description's *Validation ledger*.
 
@@ -49,8 +50,8 @@ concepts it covers so the graph warns when they drift apart.
    unpushed local-master commits leak in via the squash-merge. PR B's branch is cut only after PR A merges.
 3. PR A's plan is fully executed (A1–A10 done). Do not start Task A1 or re-plan. The work now is review of PR #352:
    `gh api repos/ravichavali/karmyq/pulls/352` for its head and state, and *PR A review* below for the rounds so far.
-4. When the maintainer pastes a Codex review: verify each finding at the PR head, sweep the PR for the same class of
-   problem, fix, rerun the affected gates (`sprint-152-adr-record`, the ADR suites, the landing format gate,
+4. When the maintainer pastes a Codex review, follow `sprint-planning` Step 5d: verify each finding at the PR head,
+   sweep the PR for the same class of problem, fix, rerun the affected gates (`sprint-152-adr-record`, the ADR suites, the landing format gate,
    `npm test`), push, record the round in *PR A review*, and update the PR description's *Validation ledger*.
 5. Merge and deploy only on the maintainer's explicit word, then follow the `/deploy` skill. After PR A merges and
    master CI/CD passes, cut PR B's branch from `origin/master` and execute Tasks B1–B15 of the plan
@@ -164,6 +165,7 @@ Copied verbatim from the spec (sprint-planning skill; Codex R6-5).
 | Plan approval | Approved for build: "If these are not big issues, let's move forward with implementation. But track these." | Maintainer, 2026-12-11 18:58 UTC, planning thread |
 | PR A Tasks A1–A10 | Done: PR #352 open | PR description *Validation ledger*; *Execution ledger* below |
 | Codex PR review round 1 (against `e8a81201`) | Done: FAIL, 3 P1s, all accepted and fixed | *PR A review* below |
+| PR review practice made durable | Done: `sprint-planning` Step 5d, `AGENTS.md` standing rule, `claude.md` Session Workflow line | Maintainer, 2026-12-11 21:05 UTC ("yes." to making the round 2 prompt's rule part of the process) |
 | Codex PR review round 2 | Next | — |
 | PR B Tasks B1–B15 | Not started; after PR A merges | — |
 

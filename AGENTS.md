@@ -74,6 +74,14 @@ read by Claude Code only; other agents ignore it.
   each revision before it goes to review, and sweeps the whole plan for the same class of problem
   before each resubmission; test-level detail is reviewed in
   the PR, against code.
+- **PR review loop (the same reviewer, on each PR's diff):** follow
+  `.claude/skills/sprint-planning/SKILL.md` → **Step 5d**. Round 1 is one full pass that reports
+  every P1. A P1 blocks the merge: a record that states something false about the code, code that
+  behaves wrongly, a broken test or gate, a missing process step, or a change outside the PR's
+  scope. Wording, small citation drift, problems already on master, ideas and disagreement with
+  settled decisions are notes. From round 2 the reviewer returns **PASS unless it finds a P1**; a P1
+  in round 3 goes to the maintainer. The author sweeps the whole PR for the same class of problem
+  before pushing a fix. A PASS is not a merge.
 - **Solo dev, no git worktrees.** Feature branches only.
 - **Two hosts — check with `uname -s` before applying any host workaround.** Windows/PowerShell
   box (`$null`, `$env:VAR`; in Git Bash `jq` is absent and `curl` returns spurious `000` — use
