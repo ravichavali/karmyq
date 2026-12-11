@@ -3,13 +3,13 @@
 const fs = require('fs');
 const path = require('path');
 const { parseDocument } = require('yaml');
-const { isEventSource, listSources, readSource } = require('./io');
+const { isEventSource, listSources, readSource, trackedSources } = require('./io');
 const { attach, fsType, kgError } = require('./errors');
 const { scanEvents } = require('./events');
 const { scanDocuments } = require('./documents');
 const { loadRegistry: loadServiceRegistry } = require('../../scripts/generate-service-context');
 const { loadRegistry: loadGotchas, validateSchema: validateGotchaSchema } = require('../../scripts/gotcha-registry');
-const { buildDocRoutes } = require('../../scripts/generate-docs');
+const { buildDocRoutes } = require('../../scripts/lib/doc-routes');
 const { jsonErrorLine } = require('../../scripts/lib/json-error-line');
 
 const NODE_TYPES = [
@@ -454,9 +454,11 @@ function isAbsentAdr(rootDir, relativePath) {
   }
 }
 
-function docRoutesFor(rootDir) {
+// Sprint 151 H3: routes come from the full tracked list (not listSources, which omits services/*/CONTEXT.md), so an
+// untracked page never counts as published.
+function docRoutesFor(rootDir, tracked) {
   try {
-    return buildDocRoutes(rootDir);
+    return buildDocRoutes(rootDir, { paths: tracked });
   } catch (cause) {
     if (cause && typeof cause.code === 'string' && cause.code.startsWith('KG_')) throw cause;
     throw kgError('KG_DOC_ROUTES_FAILED', {
@@ -466,7 +468,8 @@ function docRoutesFor(rootDir) {
 }
 
 function collectInputs(rootDir, { docRoutes } = {}) {
-  const paths = listSources(rootDir);
+  const tracked = trackedSources(rootDir);
+  const paths = listSources(rootDir, tracked);
   const files = paths.map(relativePath => {
     try {
       return { path: relativePath, text: readSource(rootDir, relativePath) };
@@ -510,7 +513,7 @@ function collectInputs(rootDir, { docRoutes } = {}) {
       throw kgError('KG_GOTCHA_SCHEMA_INVALID', { path: entry.jsonPath, line: 1, type: 'schema.GOTCHA' });
     }
   }
-  const routes = docRoutes || docRoutesFor(rootDir);
+  const routes = docRoutes || docRoutesFor(rootDir, tracked);
   const documents = scanDocuments({ rootDir, files, registry, gotchas, docRoutes: routes });
   const eventFiles = files.filter(file => isEventSource(file.path));
   const eventFacts = scanEvents(eventFiles, ontology);

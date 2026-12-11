@@ -36,7 +36,7 @@ const TYPES = new Set([
   'schema.ADR_NAV',
   'graph.EVIDENCE',
   'input.MISSING', 'input.ARGUMENT',
-  'loader.MODULE_NOT_FOUND', 'loader.REQUIRE', 'loader.REGISTER',
+  'loader.MODULE_NOT_FOUND', 'loader.REQUIRE',
 ]);
 
 function isAllowedType(type) {

@@ -313,27 +313,24 @@ describe('Sprint 150 root CLI wiring', () => {
   // Durable wiring only. "Sprint 150 changes no dependency or lockfile" is a branch claim, proven in its PR's
   // evidence ledger: a permanent comparison against origin/master fails every later version bump or dependency PR,
   // and CI's shallow pull-request checkout has no origin/master to read.
-  it('wires the kg script and fixed ignore rule, and the launcher loads only path, root-declared tsx and the tests CLI', () => {
+  it('wires the kg script and fixed ignore rule, and the launcher loads only path and the plain-JS tests CLI', () => {
     const current = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
     expect(current.scripts.kg).toBe('node scripts/kg-build.js');
     const ignore = readFileSync(join(ROOT, '.gitignore'), 'utf8').split(/\r?\n/);
     expect(ignore.filter(line => line === '/docs/generated/knowledge-graph/')).toHaveLength(1);
     const launcher = parseScript('kg-build.js', readFileSync(join(ROOT, 'scripts/kg-build.js'), 'utf8'));
-    expect(moduleSpecifiers(launcher)).toEqual([
-      'path', 'tsx/cjs/api', '../tests/knowledge-graph/errors', '../tests/knowledge-graph/cli',
-    ]);
+    // Sprint 151 H5: the graph is plain JavaScript, so the launcher registers no TypeScript loader.
+    expect(moduleSpecifiers(launcher)).toEqual(['path', '../tests/knowledge-graph/errors', '../tests/knowledge-graph/cli']);
     // A deliberate launcher change updates this list in the same review. Sprint 151 H1 added the loader-failure
-    // formatter (KG_LOADER_ERROR, apart from CLI failures).
+    // formatter (KG_LOADER_ERROR, apart from CLI failures); H5 removed the tsx registration.
     expect(vocabulary(launcher)).toEqual([
       '".."', '"../tests/knowledge-graph/cli"', '"../tests/knowledge-graph/errors"', '"/"',
       '"KG_LOADER_ERROR -:- (loader.REQUIRE)"', '"KG_LOADER_ERROR"',
       '"Knowledge graph failed: KG_OPERATIONAL_ERROR -:- (unclassified)\\n"', '"MODULE_NOT_FOUND"',
-      '"loader.MODULE_NOT_FOUND"', '"loader.REGISTER"', '"loader.REQUIRE"', '"path"', '"string"', '"tsx/cjs/api"',
-      '"use strict"', '<template>', 'Array', 'ROOT', '__dirname', 'argv', 'code', 'error', 'exitCode', 'failure',
-      'format', 'formatOperationalError', 'from', 'isArray', 'join', 'line', 'loaderFailure', 'main', 'path',
-      'process', 'register', 'registering', 'relative', 'require', 'requireStack', 'resolve', 'rootDir', 'sep',
-      'slice', 'split', 'stack', 'stderr', 'type', 'unregister', 'write',
+      '"loader.MODULE_NOT_FOUND"', '"loader.REQUIRE"', '"path"', '"string"', '"use strict"', '<template>', 'Array',
+      'ROOT', '__dirname', 'argv', 'code', 'error', 'exitCode', 'failure', 'format', 'formatOperationalError', 'from',
+      'isArray', 'join', 'line', 'loaderFailure', 'main', 'path', 'process', 'relative', 'require', 'requireStack',
+      'resolve', 'rootDir', 'sep', 'slice', 'split', 'stack', 'stderr', 'type', 'write',
     ]);
-    expect({ ...current.dependencies, ...current.devDependencies }).toHaveProperty('tsx');
   });
 });

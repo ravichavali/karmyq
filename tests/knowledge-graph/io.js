@@ -26,8 +26,9 @@ function trackedSources(rootDir) {
   }
 }
 
-function listSources(rootDir) {
-  return trackedSources(rootDir).filter(p =>
+// `tracked` is the full `git ls-files` list; collectInputs reads it once and also hands it to buildDocRoutes (H3).
+function listSources(rootDir, tracked = trackedSources(rootDir)) {
+  return tracked.filter(p =>
     p === 'docs/ontology.yaml' ||
     p === 'docs/BUGS.md' ||
     /^docs\/(adr|concepts|guides)\/[^/]+\.md$/.test(p) ||
@@ -127,4 +128,4 @@ function writeGraph(rootDir, graph) {
   }
 }
 
-module.exports = { GRAPH_PATH, isEventSource, listSources, readSource, writeGraph };
+module.exports = { GRAPH_PATH, isEventSource, listSources, readSource, trackedSources, writeGraph };

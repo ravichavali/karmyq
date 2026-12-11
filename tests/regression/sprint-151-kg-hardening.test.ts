@@ -1,6 +1,7 @@
-import { mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'fs';
-import { join } from 'path';
-import { kgFixture, put, stage, subprocessIt } from './helpers/kg-cli';
+import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'fs';
+import { dirname, join, relative, sep } from 'path';
+import { TOOL_MODULES, kgFixture, put, stage, subprocessIt } from './helpers/kg-cli';
+import { ROOT } from './helpers/workspaces';
 import { scratchDirs } from './helpers/workspaces';
 
 /* eslint-disable @typescript-eslint/no-var-requires */
@@ -173,3 +174,98 @@ describe('Sprint 151 H1: operational errors name code, path, line and an allow-l
     expect(jsonErrorLine('['.repeat(200000))).toBeNull();
   });
 });
+
+describe('Sprint 151 H3: the graph builds doc routes from tracked files only', () => {
+  const PAGE = 'docs/concepts/linking-page.md';
+  const OUTPUT = 'apps/landing/src/data/docs/concepts/linking-page.json';
+  const TEXT = '# Linking page\n\nSee [the decision](../adr/ADR-001-untracked.md).\n';
+
+  function linkingFixture(): string {
+    const root = kgFixture(scratch.make);
+    put(root, PAGE, TEXT);
+    // Generated as the disk-reading generator would: the untracked ADR counts as a published route.
+    const content = TEXT.replace('../adr/ADR-001-untracked.md', '/docs/concepts/adr-001-untracked');
+    put(root, OUTPUT, JSON.stringify({ slug: 'linking-page', title: 'Linking page', content }, null, 2));
+    stage(root, PAGE, OUTPUT);
+    put(root, 'docs/adr/ADR-001-untracked.md', '# ADR-001: Untracked\n\n**Status**: Accepted\n');
+    return root;
+  }
+
+  it('reports a tracked page as stale when its link resolves only through an untracked file', () => {
+    const result = check(linkingFixture());
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain(`WARNING PUBLIC_OUTPUT_STALE Generated public output does not match /docs/concepts/linking-page (${OUTPUT}:1)`);
+  });
+
+  it('keeps the generator default: without a tracked list, routes still come from disk', () => {
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const { buildDocRoutes } = require('../../scripts/generate-docs');
+    const root = linkingFixture();
+    expect(buildDocRoutes(root).adrs.has('ADR-001-untracked')).toBe(true);
+  });
+});
+
+describe('Sprint 151 H5: the graph loads as plain JavaScript', () => {
+  /** Local modules reachable from the launcher by `require`, resolved the way Node resolves a `.js` path. */
+  function closure(entry: string): string[] {
+    const seen = new Set<string>();
+    const visit = (relativePath: string): void => {
+      if (seen.has(relativePath)) return;
+      seen.add(relativePath);
+      const text = readFileSync(join(ROOT, relativePath), 'utf8');
+      for (const match of text.matchAll(/require\(\s*['"]([^'"]+)['"]\s*\)/g)) {
+        if (!match[1].startsWith('.')) continue;
+        const base = join(ROOT, dirname(relativePath), match[1]);
+        const resolved = [base, `${base}.js`, `${base}.json`, join(base, 'index.js')].find(candidate =>
+          existsSync(candidate) && !candidate.endsWith(sep));
+        expect(resolved).toBeDefined();
+        visit(relative(ROOT, resolved as string).split(sep).join('/'));
+      }
+    };
+    visit(entry);
+    return [...seen].sort();
+  }
+
+  it('reaches only .js modules from the launcher, and the scratch fixture copies exactly those', () => {
+    const reached = closure('scripts/kg-build.js');
+    expect(reached.filter(file => !file.endsWith('.js'))).toEqual([]);
+    expect(reached).toEqual([...TOOL_MODULES].sort());
+  });
+
+  it('keeps the TypeScript entry points as re-exports of the same functions', () => {
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const generator = require('../../scripts/generate-docs');
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const links = require('../../scripts/lib/doc-links');
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const routes = require('../../scripts/lib/doc-routes');
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const tracked = require('../../scripts/lib/tracked-files');
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const workspaces = require('./helpers/workspaces');
+    expect(generator.rewriteDocLinks).toBe(links.rewriteDocLinks);
+    expect(workspaces.trackedAt).toBe(tracked.trackedAt);
+    const fromGenerator = generator.buildDocRoutes(ROOT);
+    const fromLibrary = routes.buildDocRoutes(ROOT);
+    expect(fromGenerator).toEqual(fromLibrary);
+  });
+
+  it('builds the same routes from the tracked list as from disk on a clean checkout', () => {
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const routes = require('../../scripts/lib/doc-routes');
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const { trackedAt } = require('../../scripts/lib/tracked-files');
+    const untracked = execUntracked();
+    if (untracked.length) return; // a working tree with untracked docs differs by design (H3)
+    expect(routes.buildDocRoutes(ROOT, { paths: trackedAt(ROOT) })).toEqual(routes.buildDocRoutes(ROOT));
+  });
+});
+
+function execUntracked(): string[] {
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  const { execFileSync } = require('child_process');
+  return execFileSync('git', ['ls-files', '--others', '--exclude-standard', '-z', '--', 'docs', 'services'], {
+    cwd: ROOT, encoding: 'utf8',
+  }).split('\0').filter(Boolean);
+}
+

@@ -47,7 +47,7 @@ Sprint A follow-ups those features depend on.
    update this handoff's task table (task, state, SHA, evidence) and say what you are waiting on. A mid-sprint pickup
    reads this handoff, never `git log`.
 
-**Next unchecked task**: plan Task 4 (H3 tracked doc routes, H5 plain-JS helpers).
+**Next unchecked task**: plan Task 5 (H4 grouped annotations, H6 parenthesized callee).
 
 ## Blockers and decisions
 
@@ -123,7 +123,8 @@ Sprint A follow-ups those features depend on.
 | Maintainer approval to execute | Done | 2026-12-10 19:55 PT: implement, stop after adversarial review and PR creation |
 | Task 1: baseline and preconditions | Done | See *Execution ledger* → Task 1 |
 | Tasks 2–3: H1 operational errors, H2 stable CLI tests | Done | Ledger below |
-| Execution Tasks 4–16 | **In progress** (Task 4) | — |
+| Task 4: H3 tracked doc routes, H5 plain-JS helpers | Done | Ledger below |
+| Execution Tasks 5–16 | **In progress** (Task 5) | — |
 
 ## Carry-forward
 
@@ -182,3 +183,12 @@ Sprint A follow-ups those features depend on.
 - **Order note**: the H1 tests were written alongside the producers rather than strictly before them.
 - **H2**: fixture helpers moved to `tests/regression/helpers/kg-cli.ts`. Exit-class and output fixtures run `main()` in-process with injected streams and environment, each under `GITHUB_ACTIONS` unset and `true` (outputs must differ only by annotation lines). Four named subprocess tests remain (`subprocessIt`): cwd-independent build (2 runs), gotcha junction through the launcher, annotation escaping, loader failure. Each Jest timeout is `runs × 30000 + 15000` ms, a test asserts the ordering, and another fails if a CLI suite starts the launcher outside `subprocessIt`.
 - **Evidence**: hardening suite 23/23; Sprint 150 CLI + hardening 43/43 in 5.9 s (Task 1: CLI suite alone 24.5 s); 250/250 across the KG, gotcha-gate and pre-commit suites. `npm test` twice: exit 0 in 132 s and 122 s (Turbo: 25 of 27 tasks cached; `@karmyq/tests` 1,291 tests in 126.8 s and 115.8 s, no timeouts). `npm run kg -- build` graph SHA-256 unchanged: `207a72b7692b70bd64be28fb27f6ac057b29c371cff8d6c8214d546e0777062b`.
+
+### Task 4 — H3 tracked doc routes, H5 plain-JS helpers (2026-12-11)
+
+- **H3 red, then green**: a tracked concept page links an ADR that exists on disk but is untracked, and its tracked generated JSON was rewritten with the disk routes. Before the change `kg check` showed no `PUBLIC_OUTPUT_STALE` for it (run log: 1 failed, 1 passed); after, it reports `PUBLIC_OUTPUT_STALE … /docs/concepts/linking-page`. A second test keeps the generator's default disk behavior.
+- **H3**: `collectInputs` reads `git ls-files` once and passes the full list to `buildDocRoutes(rootDir, { paths })` (not `listSources`, which omits `services/*/CONTEXT.md`). With `paths`, ADRs, concepts, guides, service CONTEXT files and `services/registry.json` count only when tracked. The generator passes nothing and reads disk as before.
+- **H5**: new `scripts/lib/doc-links.js` (`rewriteDocLinks`, `mapDocTarget`, `maskCode`, `GITHUB_BLOB`) and `scripts/lib/doc-routes.js` (`buildDocRoutes`, `listConceptFiles`, `GUIDE_ORDER`, `GUIDE_SLUGS`); `scripts/generate-docs.ts` re-exports `rewriteDocLinks` and `buildDocRoutes`. `tests/regression/helpers/workspaces.ts` re-exports `trackedAt` from `scripts/lib/tracked-files.js`. Callers (live search): `apps/landing/tests/regression/sprint-149-doc-links`, `sprint-149-adr-format-gate`, `sprint-149-adr-split`, `docs-generation`; `tests/regression/sprint-150-kg-sources`; 27 importers of `workspaces.ts`.
+- **tsx decision**: the launcher's local `require` closure is now plain JavaScript only (tested), and `node -e "require('./tests/knowledge-graph/cli')…"` runs `check` with exit 0 and no loader. The launcher no longer registers tsx. `tsx` stays a root devDependency (the landing `generate-docs` script uses it); no dependency change. The scratch CLI fixture now copies exactly the launcher's require closure (no `.ts` files), and a test pins that equality.
+- **Turbo**: `karmyq-landing#build` now hashes `scripts/lib/**`; the Sprint 122 input gate derives `generate-docs.ts`'s local require closure and requires each file to be hashed (the closure already included `scripts/lib/adr-files.js`, which was not hashed before).
+- **Evidence**: hardening + Sprint 150 CLI/sources 95/95; Sprint 122 turbo gate + Sprint 127 gotcha gate 112/112; landing generator suites 213/213. Generator output into a scratch directory is byte-equal before and after H5 apart from `build.json` `generatedAt`. Graph SHA-256 after H3 and after H5: unchanged, `207a72b7…062b` (a clean checkout has no untracked docs, so tracked and disk routes agree).

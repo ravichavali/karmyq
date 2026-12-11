@@ -4,6 +4,8 @@ import { delimiter, dirname, join } from 'path';
 import { ROOT } from './workspaces';
 
 /**
+ * Plain JavaScript only (Sprint 151 H5): the graph loads without TypeScript, so the scratch copy holds no `.ts` file.
+ *
  * Scratch Git repositories for the knowledge-graph CLI suites (Sprint 150, moved here in Sprint 151 so the hardening
  * suite builds the same fixture). Not a `*.test.ts` file, so jest never collects it as a suite.
  */
@@ -11,8 +13,9 @@ export const TOOL_MODULES = [
   'scripts/kg-build.js',
   'scripts/generate-service-context.js',
   'scripts/gotcha-registry.js',
-  'scripts/generate-docs.ts',
   'scripts/lib/adr-files.js',
+  'scripts/lib/doc-links.js',
+  'scripts/lib/doc-routes.js',
   'scripts/lib/exemption-registry.js',
   'scripts/lib/json-error-line.js',
   'scripts/lib/tracked-files.js',
@@ -22,7 +25,6 @@ export const TOOL_MODULES = [
   'tests/knowledge-graph/io.js',
   'tests/knowledge-graph/events.js',
   'tests/knowledge-graph/documents.js',
-  'tests/regression/helpers/workspaces.ts',
 ];
 
 /** Child timeout for one CLI run; every Jest test that spawns the CLI must allow more than this. */

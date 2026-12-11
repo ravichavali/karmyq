@@ -38,17 +38,12 @@ export function allWorkspaces(): Workspace[] {
 export const read = (rel: string): string => readFileSync(join(ROOT, rel), 'utf8');
 
 /**
- * Tracked paths matching git pathspecs — the live arbiter, never a directory glob.
- *
- * `execFileSync`, not `execSync`: on Windows `execSync` routes through `cmd.exe`, which does not
- * strip single quotes, so a quoted glob reaches git as a literal and matches nothing. A silently
- * empty list is how a discovery-based gate goes vacuously green.
+ * Tracked paths matching git pathspecs — the live arbiter, never a directory glob. Implemented in
+ * scripts/lib/tracked-files.js (Sprint 151 H5) so the knowledge graph loads without TypeScript; see the
+ * `execFileSync` note there.
  */
-export function trackedAt(rootDir: string, ...pathspecs: string[]): string[] {
-  return execFileSync('git', ['ls-files', '-z', ...pathspecs], { cwd: rootDir, encoding: 'utf8' })
-    .split('\0')
-    .filter((p) => p && !p.includes('node_modules'));
-}
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+export const trackedAt: (rootDir: string, ...pathspecs: string[]) => string[] = require('../../../scripts/lib/tracked-files').trackedAt;
 
 export function tracked(...pathspecs: string[]): string[] {
   return trackedAt(ROOT, ...pathspecs);

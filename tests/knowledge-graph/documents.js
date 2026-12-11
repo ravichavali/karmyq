@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const ts = require('typescript');
 const { listAdrFiles } = require('../../scripts/lib/adr-files');
-const { rewriteDocLinks } = require('../../scripts/generate-docs');
+const { rewriteDocLinks } = require('../../scripts/lib/doc-links');
 const { kgError } = require('./errors');
 
 const ADR_STATUSES = ['proposed', 'accepted', 'implemented', 'superseded', 'deprecated'];
