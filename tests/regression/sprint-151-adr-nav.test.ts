@@ -180,3 +180,204 @@ describe('Sprint 151 B5: validation and derived navigation', () => {
     ]);
   });
 });
+
+// ─── Task 10: the live ADRs, the generator and the graph ─────────────────────────────────────────────────────────────
+
+/* eslint-disable @typescript-eslint/no-var-requires */
+const fs = require('fs');
+const os = require('os');
+const pathModule = require('path');
+const crypto = require('crypto');
+const { execFileSync } = require('child_process');
+const { ROOT, scratchDirs } = require('./helpers/workspaces');
+const { kgFixture, put, stage } = require('./helpers/kg-cli');
+const { listSources } = require('../knowledge-graph/io');
+const { buildGraph, collectInputs } = require('../knowledge-graph/build');
+const { main: kgMain } = require('../knowledge-graph/cli');
+const { buildAdrPage, deriveAdrGroups, splitAdr } = require('../../scripts/generate-docs');
+const NAV_BASELINE = require('../fixtures/sprint-151/adr-nav-baseline.json');
+const JSON_BASELINE = require('../fixtures/sprint-151/adr-json-baseline.json');
+/* eslint-enable @typescript-eslint/no-var-requires */
+
+type Group = { key?: string; label: string; slugs: string[] };
+const ADR_109 = 'adr-109-knowledge-graph-impact-and-page-freshness';
+const NAV_TEXT = /Nav group|Nav order/;
+
+describe('Sprint 151 B5: the live ADR menu', () => {
+  const expected = (NAV_BASELINE.groups as Group[]).map(group => ({
+    label: group.label,
+    slugs: group.label === '— Infrastructure —' ? [ADR_109, ...group.slugs] : group.slugs,
+  }));
+  const live = () => (deriveAdrGroups() as Group[]).map(({ label, slugs }) => ({ label, slugs }));
+
+  it('equals the ee0840f4 menu plus ADR-109 first in Infrastructure, above ADR-108', () => {
+    expect(live()).toEqual(expected);
+    const infrastructure = live().find(group => group.label === '— Infrastructure —')!;
+    expect(infrastructure.slugs.slice(0, 2)).toEqual([ADR_109, 'adr-108-repository-knowledge-graph']);
+  });
+
+  it('has teeth: ordering Foundation by ADR number does not match the baseline', () => {
+    const foundation = live()[0].slugs;
+    expect([...foundation].sort()).not.toEqual(foundation);
+    expect(foundation.slice(0, 3)).toEqual(['adr-107-plain-language-decision-records', 'adr-004-microservices-event-driven', 'adr-010-jwt-multi-community-auth']);
+  });
+
+  it('puts every tracked ADR in exactly one group', () => {
+    const slugs = live().flatMap(group => group.slugs);
+    const files = fs.readdirSync(pathModule.join(ROOT, 'docs', 'adr')).filter((f: string) => /^ADR-\d+-.*\.md$/.test(f));
+    expect(new Set(slugs).size).toBe(slugs.length);
+    expect([...slugs].sort()).toEqual(files.map((f: string) => f.replace(/\.md$/, '').toLowerCase()).sort());
+  });
+
+  it('keeps the two lines directly under every H1, and ADR-024 keeps its Tags line', () => {
+    for (const file of fs.readdirSync(pathModule.join(ROOT, 'docs', 'adr')).filter((f: string) => /^ADR-\d+-.*\.md$/.test(f))) {
+      const lines = fs.readFileSync(pathModule.join(ROOT, 'docs', 'adr', file), 'utf8').split('\n');
+      expect([file, /^# /.test(lines[0]), /^\*\*Nav group\*\*: /.test(lines[1]), /^\*\*Nav order\*\*: /.test(lines[2]), lines[3]]).toEqual([file, true, true, true, '']);
+    }
+    const adr024 = fs.readFileSync(pathModule.join(ROOT, 'docs', 'adr', 'ADR-024-synthetic-user-simulation.md'), 'utf8');
+    expect(adr024).toContain('**Tags**: #demo #testing #automation\n');
+  });
+});
+
+describe('Sprint 151 B5: published ADR pages', () => {
+  const scratch = scratchDirs();
+  afterAll(() => scratch.cleanup());
+  let outDir = '';
+  const sha = (file: string) => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+  const generated = (name: string) => pathModule.join(outDir, 'concepts', name);
+
+  beforeAll(() => {
+    // Generate into a scratch directory inside the OS temp directory, the only override the generator accepts.
+    outDir = fs.mkdtempSync(pathModule.join(fs.realpathSync(os.tmpdir()), 'karmyq-adr-nav-'));
+    execFileSync(process.execPath, [pathModule.join(ROOT, 'node_modules', 'tsx', 'dist', 'cli.mjs'), 'scripts/generate-docs.ts'], {
+      cwd: ROOT, stdio: 'pipe', env: { ...process.env, KARMYQ_DOCS_OUT_DIR: outDir },
+    });
+  }, 60000);
+  afterAll(() => fs.rmSync(outDir, { recursive: true, force: true }));
+
+  it('writes every existing ADR byte for byte as ee0840f4 did, except ADR-108', () => {
+    const differing = Object.entries(JSON_BASELINE.files as Record<string, string>)
+      .filter(([name, hash]) => !fs.existsSync(generated(name)) || sha(generated(name)) !== hash)
+      .map(([name]) => name);
+    expect(differing.filter(name => name !== 'adr-108-repository-knowledge-graph.json')).toEqual([]);
+    expect(sha(generated('adr-107-plain-language-decision-records.json'))).toBe(JSON_BASELINE.files['adr-107-plain-language-decision-records.json']);
+    expect(Object.keys(JSON_BASELINE.files)).toHaveLength(106);
+  });
+
+  it('publishes ADR-109 and no navigation line in any field of any ADR page', () => {
+    const names = fs.readdirSync(pathModule.join(outDir, 'concepts')).filter((n: string) => /^adr-.*\.json$/.test(n));
+    expect(names).toContain(`${ADR_109}.json`);
+    for (const name of names) {
+      const page = JSON.parse(fs.readFileSync(generated(name), 'utf8'));
+      for (const field of ['description', 'meta', 'plain', 'builders', 'content']) {
+        expect([name, field, NAV_TEXT.test(String(page[field]))]).toEqual([name, field, false]);
+      }
+    }
+  });
+
+  it('keeps ADR-024 Tags line on its page', () => {
+    const page = JSON.parse(fs.readFileSync(generated('adr-024-synthetic-user-simulation.json'), 'utf8'));
+    expect(page.meta).toContain('**Tags**: #demo #testing #automation');
+    expect(page.content).toContain('**Tags**: #demo #testing #automation');
+  });
+
+  it('keeps meta null for a synthetic unconverted ADR, with no navigation text anywhere', () => {
+    const raw = withNav(UNCONVERTED, 'foundation', '10');
+    const page = buildAdrPage(raw, 'ADR-121-unconverted-decision.md', (markdown: string) => markdown);
+    expect(page.meta).toBeNull();
+    expect(page.plain).toBeNull();
+    expect(page.content).toBe(UNCONVERTED);
+    expect(page).toEqual({
+      slug: 'adr-121-unconverted-decision', number: '121', title: 'ADR-121: Unconverted decision', status: 'accepted',
+      description: splitAdr(UNCONVERTED).description, meta: null, plain: null, builders: splitAdr(UNCONVERTED).builders,
+      content: UNCONVERTED, filename: 'ADR-121-unconverted-decision.md',
+    });
+    expect(NAV_TEXT.test(JSON.stringify(page))).toBe(false);
+  });
+
+  it('strips the lines before the description, so a description never starts with them', () => {
+    const raw = withNav(CONVERTED, 'foundation', '10');
+    expect(buildAdrPage(raw, 'ADR-120-converted-decision.md', (markdown: string) => markdown))
+      .toEqual(buildAdrPage(CONVERTED, 'ADR-120-converted-decision.md', (markdown: string) => markdown));
+  });
+});
+
+describe('Sprint 151 B5: the graph reads nav-groups.json and validates the lines', () => {
+  const scratch = scratchDirs();
+  afterAll(() => scratch.cleanup());
+  const GROUPS_TEXT = groupsText(GROUPS);
+  const ADR_A = withNav('# ADR-054: Trust\n\n**Status**: Accepted\n', 'foundation', '10');
+  const ADR_B = withNav('# ADR-055: Scale\n\n**Status**: Accepted\n', 'infrastructure', '10');
+  const output = (slug: string, content: string) => JSON.stringify({ slug, title: slug, content }, null, 2);
+
+  function fixture({ groupsFile = GROUPS_TEXT as string | null, a = ADR_A, b = ADR_B, published = 'stripped' } = {}): string {
+    const root = kgFixture(scratch.make);
+    for (const [file, slug, text] of [['ADR-054-trust.md', 'adr-054-trust', a], ['ADR-055-scale.md', 'adr-055-scale', b]]) {
+      put(root, `docs/adr/${file}`, text);
+      put(root, `apps/landing/src/data/docs/concepts/${slug}.json`, output(slug, published === 'stripped' ? stripAdrNavLines(text) : text));
+      stage(root, `docs/adr/${file}`, `apps/landing/src/data/docs/concepts/${slug}.json`);
+    }
+    if (groupsFile !== null) {
+      put(root, 'docs/adr/nav-groups.json', groupsFile);
+      stage(root, 'docs/adr/nav-groups.json');
+    }
+    return root;
+  }
+
+  function run(root: string, args: string[]) {
+    let stdout = '';
+    let stderr = '';
+    const status = kgMain(args, {
+      rootDir: root, env: {},
+      stdout: { write: (chunk: string) => { stdout += chunk; return true; } },
+      stderr: { write: (chunk: string) => { stderr += chunk; return true; } },
+    });
+    return { status, stdout, stderr };
+  }
+  const stale = (root: string) => buildGraph(collectInputs(root)).diagnostics
+    .filter((d: { code: string }) => d.code === 'PUBLIC_OUTPUT_STALE').map((d: { evidence: { path: string }[] }) => d.evidence[0].path);
+
+  it('lists docs/adr/nav-groups.json as a source when it is tracked', () => {
+    expect(listSources('.', ['docs/adr/nav-groups.json', 'docs/adr/other.json', 'docs/adr/ADR-001-x.md', 'docs/nav-groups.json']))
+      .toEqual(['docs/adr/ADR-001-x.md', 'docs/adr/nav-groups.json']);
+  });
+
+  it('compares published ADR content with the lines stripped, so current output is not stale', () => {
+    expect(stale(fixture())).toEqual([]);
+  });
+
+  it('reports output that still shows the lines as stale', () => {
+    expect(stale(fixture({ published: 'raw' }))).toEqual([
+      'apps/landing/src/data/docs/concepts/adr-054-trust.json',
+      'apps/landing/src/data/docs/concepts/adr-055-scale.json',
+    ]);
+  });
+
+  it('keeps ADR evidence on the original lines, two below the H1 for the Status', () => {
+    const graph = buildGraph(collectInputs(fixture()));
+    const node = graph.nodes.find((n: { id: string }) => n.id === 'adr:054');
+    expect(node.attributes.status).toBe('accepted');
+    expect(JSON.stringify(node.evidence)).toContain('"line":5');
+  });
+
+  it('accepts a repository with neither the groups file nor any navigation line (a pre-B5 tree)', () => {
+    const root = fixture({ groupsFile: null, a: stripAdrNavLines(ADR_A), b: stripAdrNavLines(ADR_B) });
+    expect(run(root, ['check']).status).toBe(0);
+  });
+
+  const failures: Array<[string, Parameters<typeof fixture>[0], string]> = [
+    ['an ADR without the lines', { a: stripAdrNavLines(ADR_A) }, 'KG_ADR_NAV_MISSING docs/adr/ADR-054-trust.md:- (schema.ADR_NAV)'],
+    ['an unknown group', { b: withNav('# ADR-055: Scale\n\n**Status**: Accepted\n', 'trust', '10') }, 'KG_ADR_NAV_GROUP_UNKNOWN docs/adr/ADR-055-scale.md:2 (schema.ADR_NAV)'],
+    ['an invalid order', { a: withNav('# ADR-054: Trust\n\n**Status**: Accepted\n', 'foundation', '07') }, 'KG_ADR_NAV_ORDER_INVALID docs/adr/ADR-054-trust.md:3 (schema.ADR_NAV)'],
+    ['a duplicate order in one group', { b: withNav('# ADR-055: Scale\n\n**Status**: Accepted\n', 'foundation', '10') }, 'KG_ADR_NAV_ORDER_DUPLICATE docs/adr/ADR-055-scale.md:3 (schema.ADR_NAV)'],
+    ['lines with no groups file', { groupsFile: null }, 'KG_ADR_NAV_GROUPS_MISSING docs/adr/nav-groups.json:- (input.MISSING)'],
+    ['a malformed groups file', { groupsFile: '{\n  "groups": [\n' }, 'KG_ADR_NAV_GROUPS_INVALID docs/adr/nav-groups.json:3 (json.SYNTAX)'],
+    ['a groups file with an unknown key', { groupsFile: groupsText({ ...GROUPS, extra: 1 }) }, 'KG_ADR_NAV_GROUPS_INVALID docs/adr/nav-groups.json:- (schema.ADR_NAV)'],
+  ];
+  it.each(failures)('fails kg check with exit 1 for %s, naming only code, path, line and type', (_name, options, line) => {
+    const result = run(fixture(options), ['check']);
+    expect(result.status).toBe(1);
+    expect(result.stdout).toBe('');
+    expect(result.stderr).toBe(`Knowledge graph failed: ${line}\n`);
+  });
+});

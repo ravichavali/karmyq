@@ -1,4 +1,6 @@
 # ADR-086: Scale Answers — One Question per Zoom Level
+**Nav group**: trust-reputation
+**Nav order**: 310
 
 **Status**: Implemented
 **Date**: 2026-07-15

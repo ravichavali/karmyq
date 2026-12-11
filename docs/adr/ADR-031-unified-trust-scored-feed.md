@@ -1,4 +1,6 @@
 # ADR-031: Unified Trust-Scored Feed & Community Specialization
+**Nav group**: requests-matching
+**Nav order**: 20
 
 **Status**: Accepted
 **Date**: 2026-02-12

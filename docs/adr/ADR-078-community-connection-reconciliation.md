@@ -1,4 +1,6 @@
 # ADR-078: Community Connection Reconciliation from `request_communities`
+**Nav group**: trust-reputation
+**Nav order**: 250
 
 **Date**: 2026-06-15
 **Status**: Accepted

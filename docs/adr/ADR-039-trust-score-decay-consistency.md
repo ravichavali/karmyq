@@ -1,4 +1,6 @@
 # ADR-039: Trust Score Decay Consistency — Time-Weighted Signals
+**Nav group**: trust-reputation
+**Nav order**: 50
 
 **Date**: 2026-02-26
 **Status**: Implemented

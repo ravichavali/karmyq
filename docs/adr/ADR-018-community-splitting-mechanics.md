@@ -1,4 +1,6 @@
 # ADR-018: Community Splitting Mechanics
+**Nav group**: community-scale
+**Nav order**: 20
 
 **Date**: 2025-12-29
 **Status**: Accepted

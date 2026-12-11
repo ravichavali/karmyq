@@ -372,7 +372,8 @@ describe('Sprint 150 deterministic graph assembly', () => {
       expect(ids.has(item.to)).toBe(true);
     }
     expect(graph.diagnostics).toEqual(expect.arrayContaining([
-      expect.objectContaining({ code: 'ADR_STATUS_INDEX_MISMATCH', evidence: [ev('docs/adr/ADR-032-server-driven-ui-dynamic-schemas.md', 3)] }),
+      // Line 5 since Sprint 151 B5 added the two navigation lines under every H1 (was line 3).
+      expect.objectContaining({ code: 'ADR_STATUS_INDEX_MISMATCH', evidence: [ev('docs/adr/ADR-032-server-driven-ui-dynamic-schemas.md', 5)] }),
     ]));
     expect(graph.nodes.find((n: any) => n.id === 'event:match_accepted').attributes.classification).toBe('dropped');
     expect(graph.nodes.find((n: any) => n.id === 'demo-story:onehop.maria').attributes.description).toContain('≥4');

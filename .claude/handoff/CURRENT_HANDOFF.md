@@ -47,7 +47,7 @@ Sprint A follow-ups those features depend on.
    update this handoff's task table (task, state, SHA, evidence) and say what you are waiting on. A mid-sprint pickup
    reads this handoff, never `git log`.
 
-**Next unchecked task**: plan Task 10 (B5 ADR navigation from metadata, ADR-109 first draft).
+**Next unchecked task**: plan Task 11 (B2 agent wiring in claude.md, AGENTS.md and process-reviewer; hook unchanged).
 
 ## Blockers and decisions
 
@@ -129,7 +129,8 @@ Sprint A follow-ups those features depend on.
 | Task 7 (B3 sidecars in the graph) | Done | — |
 | Task 8 (B1 `kg impact`) | Done | — |
 | Task 9 (B6 `kg adrs`, B4 stale pages) | Done | — |
-| Execution Tasks 10–16 | **In progress** (Task 10) | — |
+| Task 10 (B5 ADR navigation from metadata) | Done | — |
+| Execution Tasks 11–16 | **In progress** (Task 11) | — |
 
 ## Carry-forward
 
@@ -264,3 +265,16 @@ Sprint A follow-ups those features depend on.
 - **B4** (`scripts/feedback-loop.js`): `getStagedChanges` reads `git diff --cached --name-status -z` (every status, deletions included; `-z`, so a path Git would quote arrives as is); `getChangedFiles` keeps dropping deletions for the CONTEXT checks. `readSidecars` reads the tracked sidecars with the dependency-free reader (no graph build); a malformed one is a warning naming code, line or field, never its text. `detectStaleDescribedPages(changed, deleted, sidecars)` maps `docs/adr/ADR-NNN-*.md` to `adr:NNN` and `docs/{concepts,guides}/<slug>.md` to `concept:<slug>`, and lists each page declaring a changed or deleted target. `main(argv, injectables)` takes `[--as-of YYYY-MM-DD]` (exit 2 with usage otherwise), runs the stale section only when something is staged, and prints `📅 Describes reviews as of <date>: <n> overdue` and each overdue page on every run, last, so the hook's `tail -15` keeps it. The hook calls it with no arguments, so it never sees exit 2.
 - **Tests**: B6 in `sprint-151-kg-impact.test.ts` (tracked filenames only; a shared number occupied, never a gap; render; empty set; CLI on a fixture whose graph drops the duplicate, plus an untracked ADR-009 not counted; exit 2 and exit 1). B4 in `sprint-151-kg-describes.test.ts` (node-ID mapping; tracked sidecars only; supplied non-empty change set; staged deletion warns for the declaring page; malformed sidecar a warning without its text; review boundary 06-01 vs 06-02; `main` with nothing staged prints the date and the overdue page, default today UTC; CONTEXT checks still drop deletions; usage exit 2; two real CLI runs in a committed fixture repository, one with nothing staged and one with a staged `git rm`).
 - **Evidence**: impact 66/66, describes 73/73; with hardening, adr-nav, Sprint 150 CLI/sources/graph, Sprint 133, Sprint 127 gate, Sprint 123 hooks, feedback-loop skip detection and Sprint 149 readability: 530/530. `adrs.js` added to `TOOL_MODULES` (H5 closure test green). Live `npm run feedback:check`: `No staged changes detected` then `Describes reviews as of 2026-12-11: 0 overdue`; with `--as-of 2027-06-12`, all 13 seeded pages overdue.
+
+### Task 10 — B5 ADR navigation from metadata (2026-12-11)
+
+- **ADR-109 free**: absent from `origin/master` (`ee0840f4`), from all 10 remote branches and from open PRs (none open). First draft `docs/adr/ADR-109-knowledge-graph-impact-and-page-freshness.md` (finished in Task 12), indexed in `docs/adr/README.md` (the doc/context drift gate requires it). `docs/adr/nav-groups.json`: keys `foundation`, `trust-reputation`, `community-scale`, `requests-matching`, `infrastructure`, with the exact `ee0840f4` labels. Both staged before any live `kg` run.
+- **Red first**: 18 of 60 failed (`deriveAdrGroups` and `buildAdrPage` absent; all 106 generated ADR pages differed from `ee0840f4` because they published the two lines; fixture ADR pages stale; no navigation validation).
+- **Lines**: added mechanically from `ADR_GROUPS` positions (position × 10; ADR-109 order 5 in Infrastructure): every ADR diff is exactly +2 lines under the H1. ADR-024's `**Tags**:` line is untouched.
+- **Generator** (`scripts/generate-docs.ts`): `buildAdrPage(raw, file)` strips the lines first, then title, status, description, link rewrite and `splitAdr` (same key order as before); `deriveAdrGroups()` reads `nav-groups.json` and every ADR and replaces `ADR_GROUPS`; invalid navigation stops generation naming the first problem.
+- **Graph**: `listSources` gains `docs/adr/nav-groups.json`; ADR freshness compares against `stripAdrNavLines(source)`; navigation is validated once the groups file or any line exists (input errors `KG_ADR_NAV_GROUPS_MISSING` (input.MISSING), `KG_ADR_NAV_GROUPS_INVALID` (json.SYNTAX or schema.ADR_NAV), `KG_ADR_NAV_MISSING`, `KG_ADR_NAV_GROUP_UNKNOWN`, `KG_ADR_NAV_ORDER_INVALID`, `KG_ADR_NAV_ORDER_DUPLICATE` (schema.ADR_NAV)); a tree with neither, like the older fixtures, has nothing to check. `scripts/lib/adr-nav.js` added to `TOOL_MODULES`.
+- **Byte-equality baseline**: `tests/fixtures/sprint-151/adr-json-baseline.json` holds the SHA-256 of each `concepts/adr-*.json` that `ee0840f4`'s own generator wrote in a clean worktree of that commit (106 files). The test regenerates into a scratch directory and requires all 106 to match except ADR-108 (amended in Task 12), ADR-107 asserted by name. The committed `adr-022` JSON differs from a fresh run at `ee0840f4` too (generated from a CRLF checkout), so it is left as committed.
+- **Regenerated output committed**: `concepts.json`, `nav.json` (ADR-109 first under Infrastructure) and the new `adr-109` page (force-added: the directory is gitignored, as in #350). `architecture.json`, `build.json` and `adr-022` restored (environment-only differences). Every other committed ADR page is unchanged.
+- **Tests**: `sprint-151-adr-nav.test.ts` 60/60 (live menu equals baseline plus ADR-109 first, above ADR-108; teeth: Foundation is not in number order; every ADR in exactly one group; lines on 2–3 of every ADR; ADR-024 Tags on its page; byte-equality; no field of any ADR page contains `Nav group` or `Nav order`; synthetic unconverted ADR keeps `meta: null`; graph freshness, stale output, evidence line, pre-B5 tree accepted, seven exit-1 cases in the H1 grammar). `sprint-150-kg-graph` live ADR-032 status evidence updated from line 3 to line 5 (the intended shift). Wide run (Sprint 151, Sprint 150 KG, 133, 127, 123, 122, feedback-loop, Sprint 149 units, doc/context drift gate): 800/800. Landing suites (including the ADR format gate on all 107 records): 282/282.
+- **Graph**: live `kg check` exit 0, 255 warnings (unchanged), no `PUBLIC_OUTPUT_*` or `ADR_NAV` findings. SHA-256 `5e71a944ff478197943840a56a3180bfc4bf0f5666f0bae55d22a371d98a6730` (was `e8e2cdfa…a01a1`). Difference, checked field by field against a build of the previous commit: 2 new nodes (`adr:109`, its page), 4 new edges (`adr:109` related-to 104, 107, 108; page describes `adr:109`), 181 evidence entries moved down exactly two lines within ADR files, `adrs` and `publicPages` coverage +1 file each; diagnostics identical; nothing else.
+

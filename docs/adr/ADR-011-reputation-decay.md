@@ -1,4 +1,6 @@
 # ADR-011: Reputation Decay System (Social Karma v2)
+**Nav group**: trust-reputation
+**Nav order**: 110
 
 **Date**: 2025-12-29
 **Status**: Accepted

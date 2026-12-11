@@ -1,4 +1,6 @@
 # ADR-027: Docker Image Size Optimization (Deferred Technical Debt)
+**Nav group**: infrastructure
+**Nav order**: 260
 
 **Status**: Accepted
 **Date**: 2026-01-12

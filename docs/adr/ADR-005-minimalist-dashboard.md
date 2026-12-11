@@ -1,4 +1,6 @@
 # ADR-005: Minimalist Dashboard Design
+**Nav group**: foundation
+**Nav order**: 180
 
 **Date**: 2025-12-29
 **Status**: Accepted

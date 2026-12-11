@@ -1,4 +1,6 @@
 # ADR-050: Group Communities as a Distinct Community Type
+**Nav group**: community-scale
+**Nav order**: 50
 
 **Status**: Implemented
 **Date**: 2026-04-07

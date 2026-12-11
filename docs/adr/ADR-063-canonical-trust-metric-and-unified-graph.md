@@ -1,4 +1,6 @@
 # ADR-063: Canonical Decayed Trust Metric & Unified Graph Visualization
+**Nav group**: trust-reputation
+**Nav order**: 210
 
 **Status**: Implemented
 **Date**: 2026-05-31

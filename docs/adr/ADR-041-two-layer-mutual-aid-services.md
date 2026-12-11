@@ -1,4 +1,6 @@
 # ADR-041: Two-Layer Mutual Aid + Professional Services
+**Nav group**: requests-matching
+**Nav order**: 60
 
 **Status**: Accepted
 **Date**: 2026-02-27

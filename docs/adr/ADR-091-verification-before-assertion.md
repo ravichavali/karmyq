@@ -1,4 +1,6 @@
 # ADR-091: Verification Before Assertion — the Sprint 122 review-loop retrospective
+**Nav group**: infrastructure
+**Nav order**: 70
 
 **Status**: Implemented
 **Date**: 2026-08-05

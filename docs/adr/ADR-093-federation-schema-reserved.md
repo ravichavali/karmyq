@@ -1,4 +1,6 @@
 # ADR-093: The `federation` Schema Is Reserved, Not Live
+**Nav group**: infrastructure
+**Nav order**: 60
 
 **Date**: 2026-08-07
 **Status**: Implemented

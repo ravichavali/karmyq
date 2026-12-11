@@ -1,4 +1,6 @@
 # ADR-003: Multi-Tenant Row-Level Security (RLS) Database Design
+**Nav group**: foundation
+**Nav order**: 110
 
 **Date**: 2025-12-29
 **Status**: Accepted

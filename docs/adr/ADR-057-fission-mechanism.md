@@ -1,4 +1,6 @@
 # ADR-057: Community Fission Mechanism
+**Nav group**: trust-reputation
+**Nav order**: 190
 
 **Status**: Implemented
 **Date**: 2026-05-27

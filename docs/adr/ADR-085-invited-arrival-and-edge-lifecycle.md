@@ -1,4 +1,6 @@
 # ADR-085: Invited Arrival & the Edge Lifecycle
+**Nav group**: trust-reputation
+**Nav order**: 300
 
 **Status**: Implemented
 **Date**: 2026-07-08 (Accepted) → 2026-07-09 (Implemented — PR #146 deployed `b0267c8f`, demo validation passed)

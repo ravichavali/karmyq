@@ -1,4 +1,6 @@
 # ADR-029: Test-Driven Development (TDD) Framework
+**Nav group**: infrastructure
+**Nav order**: 150
 
 **Status**: Implemented
 **Date**: 2026-01-31

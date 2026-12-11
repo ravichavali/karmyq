@@ -1,4 +1,6 @@
 # ADR-096: Canonical Completed-Match Standing Projection
+**Nav group**: trust-reputation
+**Nav order**: 150
 
 **Status**: Accepted
 **Date**: 2026-08-20

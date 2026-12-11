@@ -1,4 +1,6 @@
 # ADR-083: Contextual Belonging Graph Rendering (Earned Structure)
+**Nav group**: trust-reputation
+**Nav order**: 280
 
 **Status**: Accepted
 **Date**: 2026-06-27 (Accepted) → (Implemented on deploy validation)

@@ -16,6 +16,7 @@ import * as path from 'path';
 import { execSync } from 'child_process';
 
 const { listAdrFiles: selectAdrFiles } = require('./lib/adr-files');
+const adrNav = require('./lib/adr-nav');
 
 const ROOT = path.resolve(__dirname, '..');
 const DEFAULT_OUT_DIR = path.join(ROOT, 'apps', 'landing', 'src', 'data', 'docs');
@@ -390,6 +391,25 @@ function generateArchitecture() {
 
 // ─── Concepts (ADRs) ─────────────────────────────────────────────────
 
+/**
+ * One ADR's published page. Sprint 151 B5 (ADR-109): the two navigation lines under the H1 are removed before
+ * anything else is read, so no published field shows them and every other byte matches the earlier output.
+ * `rewrite` is the link rewrite (injectable for tests).
+ */
+export function buildAdrPage(raw: string, file: string, rewrite: (markdown: string, sourceRepoPath: string) => string = rw) {
+  const content = adrNav.stripAdrNavLines(raw) as string;
+  const numberMatch = file.match(/ADR-(\d+)/);
+  const number = numberMatch ? numberMatch[1] : '000';
+  const slug = file.replace('.md', '').toLowerCase();
+  const title = extractTitle(content, file.replace('.md', ''));
+  const status = extractAdrStatus(content);
+  // The description is derived from the source text; plain/builders from one link rewrite of the whole ADR.
+  const { description } = splitAdr(content);
+  const rewritten = rewrite(content, `docs/adr/${file}`);
+  const { meta, plain, builders } = splitAdr(rewritten);
+  return { slug, number, title, status, description, meta, plain, builders, content: rewritten, filename: file };
+}
+
 function generateConcepts() {
   console.log('  Generating concepts from ADRs...');
   const adrDir = ADR_DIR;
@@ -405,33 +425,11 @@ function generateConcepts() {
   }> = [];
 
   for (const file of files) {
-    const content = readFile(path.join(adrDir, file));
-    if (!content) continue;
-
-    const numberMatch = file.match(/ADR-(\d+)/);
-    const number = numberMatch ? numberMatch[1] : '000';
-    const slug = file.replace('.md', '').toLowerCase();
-    const title = extractTitle(content, file.replace('.md', ''));
-    const status = extractAdrStatus(content);
-    // The description is derived from the source text; plain/builders from one link rewrite of the whole ADR.
-    const { description } = splitAdr(content);
-    const rewritten = rw(content, `docs/adr/${file}`);
-    const { meta, plain, builders } = splitAdr(rewritten);
-
-    // Write individual concept file
-    writeJson(path.join(OUT_DIR, 'concepts', `${slug}.json`), {
-      slug,
-      number,
-      title,
-      status,
-      description,
-      meta,
-      plain,
-      builders,
-      content: rewritten,
-      filename: file,
-    });
-
+    const raw = readFile(path.join(adrDir, file));
+    if (!raw) continue;
+    const page = buildAdrPage(raw, file);
+    writeJson(path.join(OUT_DIR, 'concepts', `${page.slug}.json`), page);
+    const { slug, number, title, status, description, meta, plain, builders } = page;
     concepts.push(conceptIndexEntry({ slug, number, title, status, description, filename: file, meta, plain, builders }));
   }
 
@@ -583,139 +581,27 @@ function generateGuides(): GuidePage[] {
 // ─── Navigation ───────────────────────────────────────────────────────
 
 // ADR groupings for the curated Technical nav
-const ADR_GROUPS: Array<{ label: string; slugs: string[] }> = [
-  {
-    label: '— Foundation —',
-    slugs: [
-      'adr-107-plain-language-decision-records',
-      'adr-004-microservices-event-driven',
-      'adr-010-jwt-multi-community-auth',
-      'adr-102-live-membership-authorization',
-      'adr-103-authenticated-listings-and-simulation-containment',
-      'adr-105-platform-admin-role',
-      'adr-013-monorepo-turborepo',
-      'adr-065-karmyq-org-and-com-domain-roles',
-      'adr-075-karmyq-org-multi-route-relaunch',
-      'adr-076-founding-circle-intake',
-      'adr-003-multi-tenant-rls',
-      'adr-006-standardized-api-response',
-      'adr-074-canonical-error-response-contract',
-      'adr-007-polymorphic-request-system',
-      'adr-099-inventories-and-directed-requests',
-      'adr-100-skill-visibility-and-endorsements',
-      'adr-101-per-consumer-event-queues',
-      'adr-005-minimalist-dashboard',
-      'adr-008-three-column-dashboard',
-    ],
-  },
-  {
-    label: '— Trust & Reputation —',
-    slugs: [
-      'adr-020-trust-first-design',
-      'adr-036-private-feedback-model',
-      'adr-037-multi-signal-trust-score',
-      'adr-038-cross-community-trust',
-      'adr-039-trust-score-decay-consistency',
-      'adr-040-community-trust-score',
-      'adr-044-community-trust-questionnaire',
-      'adr-045-network-cohesion-score',
-      'adr-046-trust-model-evolution',
-      'adr-047-community-evolution-engine',
-      'adr-011-reputation-decay',
-      'adr-016-prestige-based-recognition',
-      'adr-043-three-score-model',
-      'adr-035-karma-allocation-trust-score-strategy',
-      'adr-096-canonical-completed-match-standing-projection',
-      'adr-054-trust-graph-architecture',
-      'adr-055-trust-governance-architecture',
-      'adr-056-intrinsic-trust-decay',
-      'adr-057-fission-mechanism',
-      'adr-058-fusion-mechanism',
-      'adr-063-canonical-trust-metric-and-unified-graph',
-      'adr-069-data-retention-and-forgetting',
-      'adr-070-visible-decay-model',
-      'adr-077-trust-path-platform-topology',
-      'adr-078-community-connection-reconciliation',
-      'adr-081-belonging-graph-system',
-      'adr-082-reputation-disclosure-boundary',
-      'adr-083-contextual-belonging-graph-rendering',
-      'adr-084-context-bound-connection-visibility',
-      'adr-085-invited-arrival-and-edge-lifecycle',
-      'adr-086-scale-answers-one-question-per-zoom-level',
-    ],
-  },
-  {
-    label: '— Community & Scale —',
-    slugs: [
-      'adr-017-cohort-based-community-layers',
-      'adr-018-community-splitting-mechanics',
-      'adr-019-referral-chain-trust',
-      'adr-021-trust-path-filtering',
-      'adr-050-group-communities',
-      'adr-062-community-identity-idempotent-creation',
-      'adr-106-database-owned-member-count',
-    ],
-  },
-  {
-    label: '— Requests & Matching —',
-    slugs: [
-      'adr-022-multi-tier-feed-architecture',
-      'adr-031-unified-trust-scored-feed',
-      'adr-048-feed-ranking-v2',
-      'adr-032-server-driven-ui-dynamic-schemas',
-      'adr-034-multi-layer-trust-computation',
-      'adr-041-two-layer-mutual-aid-services',
-      'adr-042-provider-trust-score',
-      'adr-095-authenticated-provider-directory-and-reach-gated-standing',
-      'adr-051-explore-exploit-dibs',
-      'adr-072-dibs-scope',
-      'adr-073-provider-community-linkup',
-      'adr-052-security-hardening',
-      'adr-053-feed-design-philosophy',
-      'adr-033-offer-fulfillment-workflow',
-      'adr-066-unified-feed-model',
-      'adr-067-request-type-payload-vocabulary',
-      'adr-068-community-page-information-architecture',
-      'adr-079-visual-design-system-v2',
-    ],
-  },
-  {
-    label: '— Infrastructure —',
-    slugs: [
-      'adr-108-repository-knowledge-graph',
-      'adr-104-agent-process-economy',
-      'adr-097-ecosystem-knowledge-registry',
-      'adr-094-generalized-exemption-registries',
-      'adr-092-agpl-licensing-and-manifesto-audit',
-      'adr-093-federation-schema-reserved',
-      'adr-091-verification-before-assertion',
-      'adr-090-container-runtime-floor',
-      'adr-089-ts-jest-subpath-type-resolution',
-      'adr-088-test-tier-truthfulness',
-      'adr-087-one-seed-path-init-sql-regeneration',
-      'adr-071-service-consolidation-feed-service',
-      'adr-080-geocoding-cache-policy-boundary',
-      'adr-028-npm-workspace-docker-build',
-      'adr-029-tdd-test-framework',
-      'adr-030-community-configuration-system',
-      'adr-009-ephemeral-data',
-      'adr-015-observability-stack',
-      'adr-049-error-visibility',
-      'adr-001-natural-language-location-parsing',
-      'adr-002-geocoding-cache-architecture',
-      'adr-012-realtime-communication',
-      'adr-014-testing-strategy',
-      'adr-023-infrastructure-standardization',
-      'adr-024-synthetic-user-simulation',
-      'adr-027-docker-image-optimization-deferred',
-      'adr-059-dependency-security-gate',
-      'adr-060-code-scanning-gate',
-      'adr-061-supply-chain-and-secrets-hardening',
-      'adr-064-authorize-from-authenticated-identity',
-      'adr-098-trusted-proxy-and-rate-limit-keys',
-    ],
-  },
-];
+/**
+ * The ADR menu, derived from each ADR's `**Nav group**:` and `**Nav order**:` lines and `docs/adr/nav-groups.json`
+ * (Sprint 151 B5, ADR-109): groups in that file's order, ADRs by nav order. It replaces the hand-kept list of slugs
+ * and reproduces it exactly. Invalid navigation stops generation, naming the first problem.
+ */
+export function deriveAdrGroups(rootDir = ROOT): Array<{ key: string; label: string; slugs: string[] }> {
+  const groupsPath = path.join(rootDir, ...adrNav.NAV_GROUPS_PATH.split('/'));
+  const groupsText = readFile(groupsPath);
+  if (groupsText === null) throw new Error(`${adrNav.NAV_GROUPS_PATH} is missing`);
+  const { groups, problems } = adrNav.parseNavGroups(groupsText);
+  if (!groups) {
+    const [first] = problems;
+    throw new Error(`${adrNav.NAV_GROUPS_PATH} is invalid: ${first.code} (${first.type}) ${first.field ?? ''}`.trim());
+  }
+  const adrs = listAdrFiles(rootDir).map(file => ({
+    path: `docs/adr/${file}`,
+    slug: file.replace('.md', '').toLowerCase(),
+    text: readFile(path.join(rootDir, 'docs', 'adr', file)) ?? '',
+  }));
+  return adrNav.deriveAdrNavigation(groups, adrs);
+}
 
 function generateNav(
   services: Array<{ name: string }>,
@@ -731,7 +617,7 @@ function generateNav(
   const adrItems: Array<{ label: string; href: string; divider?: boolean }> = [
     { label: 'All ADRs', href: '/docs/concepts' },
   ];
-  for (const group of ADR_GROUPS) {
+  for (const group of deriveAdrGroups()) {
     adrItems.push({ label: group.label, href: '/docs/concepts', divider: true });
     for (const slug of group.slugs) {
       const adr = adrBySlug.get(slug);

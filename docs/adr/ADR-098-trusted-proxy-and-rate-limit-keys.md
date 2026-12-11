@@ -1,4 +1,6 @@
 # ADR-098: Trusted Proxy Hop and Rate Limit Key Derivation
+**Nav group**: infrastructure
+**Nav order**: 310
 
 **Status:** Proposed
 **Date:** 2026-09-22

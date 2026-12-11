@@ -4,6 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const ts = require('typescript');
 const { listAdrFiles } = require('../../scripts/lib/adr-files');
+const { NAV_GROUPS_PATH, parseNavGroups, stripAdrNavLines, validateAdrNav } = require('../../scripts/lib/adr-nav');
 const { isSidecarPath, pagePathFor, parseDescribes } = require('../../scripts/lib/describes');
 const { rewriteDocLinks } = require('../../scripts/lib/doc-links');
 const { kgError } = require('./errors');
@@ -246,6 +247,28 @@ function coverage(family, files, records, complete = true) {
   return { family, files: Array.from(new Set(files)).sort(), records, complete };
 }
 
+// Sprint 151 B5 (ADR-109): ADR navigation is in use once `docs/adr/nav-groups.json` or any navigation line exists;
+// then the groups file must be valid and every indexed ADR must carry valid lines, or the landing generator would stop.
+// A tree with neither (a fixture shaped like the tree before B5) has nothing to check. Input errors, like a malformed
+// sidecar: code, path, line and type only.
+function validateNavigation(fileMap, adrRecords) {
+  const adrs = adrRecords.map(record => ({ path: record.filePath, slug: record.name, text: fileMap.get(record.filePath).text }));
+  const groupsFile = fileMap.get(NAV_GROUPS_PATH);
+  if (!groupsFile) {
+    if (adrs.some(adr => stripAdrNavLines(adr.text) !== adr.text)) {
+      throw kgError('KG_ADR_NAV_GROUPS_MISSING', { path: NAV_GROUPS_PATH, type: 'input.MISSING' });
+    }
+    return;
+  }
+  const { groups, problems } = parseNavGroups(groupsFile.text);
+  if (!groups) {
+    const [first] = problems;
+    throw kgError(first.code, { path: first.path, line: first.line, type: first.type });
+  }
+  const [first] = validateAdrNav(groups, adrs);
+  if (first) throw kgError(`KG_${first.code}`, { path: first.path, line: first.line, type: first.type });
+}
+
 function scanDocuments({ rootDir, files, registry, gotchas, docRoutes }) {
   if (!registry || typeof registry !== 'object' || Array.isArray(registry) ||
     !registry.services || typeof registry.services !== 'object' || Array.isArray(registry.services)) {
@@ -318,6 +341,8 @@ function scanDocuments({ rootDir, files, registry, gotchas, docRoutes }) {
     const status = normalizeAdrStatus(statusRaw);
     adrRecords.push({ name, filePath, number, lines, title, status, statusRaw, statusLine, statusDeclared: statusIndex >= 0 });
   }
+
+  validateNavigation(fileMap, adrRecords);
 
   const adrsByNumber = new Map();
   for (const record of adrRecords) {
@@ -588,7 +613,9 @@ function scanDocuments({ rootDir, files, registry, gotchas, docRoutes }) {
     const slug = record.name.replace(/\.md$/i, '');
     if (!docRoutes.adrs.has(slug)) continue;
     const routeSlug = slug.toLowerCase();
-    addPublicPage(fileMap.get(record.filePath), `/docs/concepts/${routeSlug}`,
+    // The generator publishes the ADR without its navigation lines (B5), so freshness compares against the same text.
+    const source = fileMap.get(record.filePath);
+    addPublicPage({ ...source, text: stripAdrNavLines(source.text) }, `/docs/concepts/${routeSlug}`,
       `apps/landing/src/data/docs/concepts/${routeSlug}.json`, `adr:${record.number}`, routeSlug);
   }
   // Sprint 151 B3: `docs/concepts/<slug>.describes.json` sidecars. A malformed tracked sidecar is an input error, like

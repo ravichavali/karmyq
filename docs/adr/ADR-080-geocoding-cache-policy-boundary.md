@@ -1,4 +1,6 @@
 # ADR-080: Retain Geocoding Cache as External API Policy Boundary
+**Nav group**: infrastructure
+**Nav order**: 130
 
 **Status:** Implemented
 **Date:** 2026-06-22

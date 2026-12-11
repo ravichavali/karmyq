@@ -1,4 +1,6 @@
 # ADR-056: Intrinsic Trust Decay (Interaction Half-Life)
+**Nav group**: trust-reputation
+**Nav order**: 180
 
 **Status**: Implemented
 **Date**: 2026-05-26

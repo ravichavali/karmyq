@@ -1,4 +1,6 @@
 # ADR-034: Multi-Layer Trust Path Computation
+**Nav group**: requests-matching
+**Nav order**: 50
 
 **Date**: 2026-02-24
 **Status**: Implemented

@@ -1,4 +1,6 @@
 # ADR-010: JWT-Based Multi-Community Authentication
+**Nav group**: foundation
+**Nav order**: 30
 
 **Date**: 2025-12-29
 **Status**: Accepted

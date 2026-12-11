@@ -1,4 +1,6 @@
 # ADR-043: Three-Score Model — Karma, Personal Trust, and Provider Trust
+**Nav group**: trust-reputation
+**Nav order**: 130
 
 **Status**: Implemented
 **Date**: 2026-03-04

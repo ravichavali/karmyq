@@ -1,4 +1,6 @@
 # ADR-045: Network Cohesion Score
+**Nav group**: trust-reputation
+**Nav order**: 80
 
 **Status**: Implemented
 **Date**: 2026-03-10

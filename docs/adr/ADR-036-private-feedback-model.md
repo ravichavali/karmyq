@@ -1,4 +1,6 @@
 # ADR-036: Private Feedback Model — Trust Without Rating Economies
+**Nav group**: trust-reputation
+**Nav order**: 20
 
 **Date**: 2026-02-25
 **Status**: Accepted

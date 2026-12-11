@@ -847,6 +847,14 @@
       "status": "accepted",
       "description": "We decided to build a map of facts already written in the repository. It connects services, events, decisions, known problems, lessons, public pages and demonstration stories. Every connection…",
       "filename": "ADR-108-repository-knowledge-graph.md"
+    },
+    {
+      "slug": "adr-109-knowledge-graph-impact-and-page-freshness",
+      "number": "109",
+      "title": "ADR-109: Knowledge Graph Impact and Page Freshness",
+      "status": "accepted",
+      "description": "We decided to let the repository map from ADR-108 answer one question: what else might this change touch? You give it files or map entries. It lists the services, events, decisions, pages and…",
+      "filename": "ADR-109-knowledge-graph-impact-and-page-freshness.md"
     }
   ]
 }

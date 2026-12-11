@@ -1,4 +1,6 @@
 # ADR-008: 3-Column Dashboard Layout (V7)
+**Nav group**: foundation
+**Nav order**: 190
 
 **Date**: 2025-12-29
 **Status**: Superseded by ADR-005 (Minimalist Dashboard)

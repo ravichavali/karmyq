@@ -1,4 +1,6 @@
 # ADR-065: Karmyq.org and Karmyq.com Domain Roles
+**Nav group**: foundation
+**Nav order**: 80
 
 **Status**: Implemented
 

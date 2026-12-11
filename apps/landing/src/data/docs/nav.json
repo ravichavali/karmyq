@@ -592,6 +592,10 @@
           "divider": true
         },
         {
+          "label": "Knowledge Graph Impact and Page Freshness",
+          "href": "/docs/concepts/adr-109-knowledge-graph-impact-and-page-freshness"
+        },
+        {
           "label": "Repository Knowledge Graph",
           "href": "/docs/concepts/adr-108-repository-knowledge-graph"
         },

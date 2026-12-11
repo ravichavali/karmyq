@@ -1,4 +1,6 @@
 # ADR-108: Repository Knowledge Graph
+**Nav group**: infrastructure
+**Nav order**: 10
 
 **Status**: Accepted
 **Date**: 2026-12-09

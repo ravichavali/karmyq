@@ -1,4 +1,6 @@
 # ADR-088: Test-Tier Truthfulness
+**Nav group**: infrastructure
+**Nav order**: 100
 
 **Status**: Implemented
 **Date**: 2026-07-30

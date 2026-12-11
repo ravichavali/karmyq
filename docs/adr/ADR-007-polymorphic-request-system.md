@@ -1,4 +1,6 @@
 # ADR-007: Polymorphic Request System ("Everything App")
+**Nav group**: foundation
+**Nav order**: 140
 
 **Date**: 2025-12-29
 **Status**: ✅ Implemented (v9.0.0 - 2026-02-05)

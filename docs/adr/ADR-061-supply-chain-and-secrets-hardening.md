@@ -1,4 +1,6 @@
 # ADR-061: Supply-Chain & Secrets Hardening
+**Nav group**: infrastructure
+**Nav order**: 290
 
 **Status**: Implemented
 **Date**: 2026-05-30

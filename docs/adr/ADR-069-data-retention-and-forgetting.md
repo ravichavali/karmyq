@@ -1,4 +1,6 @@
 # ADR-069: Data Retention and Forgetting (content anonymization policy)
+**Nav group**: trust-reputation
+**Nav order**: 220
 
 **Status**: Implemented
 **Date**: 2026-06-07

@@ -1,4 +1,6 @@
 # ADR-103: Listings Trust the Authenticated Caller, "All" Is an Explicit Status, and a Security Fix Must Not Switch On Dormant Simulation
+**Nav group**: foundation
+**Nav order**: 50
 
 **Date**: 2026-11-10
 **Status**: Proposed (Sprint 140 PR A; becomes Implemented when deployed)

@@ -1,4 +1,6 @@
 # ADR-032: Server-Driven UI - Database-Driven Request Type Schemas
+**Nav group**: requests-matching
+**Nav order**: 40
 
 **Status**: Accepted
 **Date**: 2026-02-15

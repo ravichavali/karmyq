@@ -1,4 +1,6 @@
 # ADR-035: Karma Allocation Strategy and Trust Score Abstraction
+**Nav group**: trust-reputation
+**Nav order**: 140
 
 **Date**: 2026-02-25
 **Status**: Implemented

@@ -1,4 +1,6 @@
 # ADR-017: Cohort-Based Community Layers
+**Nav group**: community-scale
+**Nav order**: 10
 
 **Date**: 2025-12-29
 **Status**: Accepted

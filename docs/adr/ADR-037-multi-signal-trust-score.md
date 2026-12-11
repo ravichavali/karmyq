@@ -1,4 +1,6 @@
 # ADR-037: Multi-Signal Trust Score — Bonding Capital, Bridging Capital, and Community-Configurable Floors
+**Nav group**: trust-reputation
+**Nav order**: 30
 
 **Date**: 2026-02-25
 **Status**: Implemented

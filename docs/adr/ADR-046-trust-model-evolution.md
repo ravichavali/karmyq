@@ -1,4 +1,6 @@
 # ADR-046: Trust Model Evolution
+**Nav group**: trust-reputation
+**Nav order**: 90
 
 **Status**: Implemented
 **Date**: 2026-03-19

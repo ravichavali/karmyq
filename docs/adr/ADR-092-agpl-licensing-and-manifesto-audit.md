@@ -1,4 +1,6 @@
 # ADR-092: AGPL-3.0-or-later, and the Manifesto Audit That Produced It
+**Nav group**: infrastructure
+**Nav order**: 50
 
 **Date**: 2026-08-07
 **Status**: Implemented

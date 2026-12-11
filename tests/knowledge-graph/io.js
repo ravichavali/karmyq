@@ -33,6 +33,7 @@ function listSources(rootDir, tracked = trackedSources(rootDir)) {
     p === 'docs/ontology.yaml' ||
     p === 'docs/BUGS.md' ||
     /^docs\/(adr|concepts|guides)\/[^/]+\.md$/.test(p) ||
+    p === 'docs/adr/nav-groups.json' ||
     isSidecarPath(p) ||
     /^docs\/gotchas\/[^/]+\.(json|md)$/.test(p) ||
     p === 'services/registry.json' ||

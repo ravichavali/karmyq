@@ -1,4 +1,6 @@
 # ADR-053: Feed Design Philosophy
+**Nav group**: requests-matching
+**Nav order**: 130
 
 **Status**: Accepted
 **Date**: 2026-05-25

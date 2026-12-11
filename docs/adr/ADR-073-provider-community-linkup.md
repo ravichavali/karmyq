@@ -1,4 +1,6 @@
 # ADR-073: Provider↔Community Link-Up
+**Nav group**: requests-matching
+**Nav order**: 110
 
 **Status:** Accepted
 **Date:** 2026-06-10

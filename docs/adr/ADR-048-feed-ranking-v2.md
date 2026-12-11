@@ -1,4 +1,6 @@
 # ADR-048: Feed Ranking v2 — 7-Signal Formula + Interaction Logging
+**Nav group**: requests-matching
+**Nav order**: 30
 
 **Status**: Implemented
 **Date**: 2026-04-03

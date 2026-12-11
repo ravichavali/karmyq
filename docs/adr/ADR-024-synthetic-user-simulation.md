@@ -1,4 +1,6 @@
 # ADR-024: Synthetic User Simulation for Demo Environment
+**Nav group**: infrastructure
+**Nav order**: 250
 
 **Status**: Implemented (amended Sprint 117 — hybrid deterministic baseline + ambient simulation)
 **Date**: 2026-01-02 (amended 2026-07-02)
