@@ -14,6 +14,7 @@ const REVIEW_WINDOW_MONTHS = 6;
 // those types are `adr:NNN` and `concept:<slug>`; whether the id names a node is the graph's check, not this one.
 const TARGET = /^(?:adr:\d{3,}|concept:[a-z0-9]+(?:-[a-z0-9]+)*)$/;
 const SIDECAR = /^docs\/concepts\/([^/]+)\.describes\.json$/;
+const FIELD_NAME = /^[a-z][a-z0-9_]{0,31}$/;
 
 const isSidecarPath = filePath => {
   const match = SIDECAR.exec(filePath);
@@ -59,8 +60,10 @@ function parseDescribes(text) {
   if (!checked) problems.push(problem('checked'));
   const reviewBy = parseDate(value.review_by);
   if (!reviewBy || (checked && (reviewBy < checked || reviewBy > latestReviewBy(checked)))) problems.push(problem('review_by'));
-  for (const key of Object.keys(value)) if (!KEYS.includes(key)) problems.push(problem(key));
-  // Every key is listed in KEYS order, so a missing key is reported where it belongs.
+  // An unknown key is named only when it looks like a field name; any other key is input text (D7), so it stays out.
+  for (const key of Object.keys(value)) {
+    if (!KEYS.includes(key)) problems.push(problem(FIELD_NAME.test(key) ? key : 'unknown-key'));
+  }
   return { sidecar: problems.length ? null : value, problems };
 }
 

@@ -5,7 +5,7 @@ const path = require('path');
 const { isOverdue, parseAsOf } = require('../../scripts/lib/describes');
 const { buildGraph, collectInputs } = require('./build');
 const { adrReport, renderAdrReport } = require('./adrs');
-const { formatOperationalError, fsType, kgError } = require('./errors');
+const { formatOperationalError, fsType, kgError, oneLine } = require('./errors');
 const { TargetError, impactOf, parseTargets, renderImpact, splitStdin } = require('./impact');
 const { GRAPH_PATH, trackedSources, writeGraph } = require('./io');
 
@@ -124,7 +124,7 @@ function parseImpactArgs(args) {
 
 function usageError(stderr, reason) {
   stderr.write(`${USAGE}\n`);
-  if (reason) stderr.write(`kg impact: ${singleLine(reason).replace(/[\u0000-\u001f\u007f]/g, ch => `\\x${ch.charCodeAt(0).toString(16).padStart(2, '0')}`)}\n`);
+  if (reason) stderr.write(`kg impact: ${oneLine(singleLine(reason))}\n`);
   return 2;
 }
 

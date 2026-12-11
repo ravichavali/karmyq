@@ -58,6 +58,13 @@ describe('Sprint 151 B3: the describes sidecar reader', () => {
     expect(parseDescribes(text({ ...VALID, owner: '' })).problems.map((p: { field: string }) => p.field)).toEqual(['owner']);
   });
 
+  it('never echoes an unknown key that does not look like a field name', () => {
+    const planted = 'SECRET-token\nforged line';
+    const { problems } = parseDescribes(text({ ...VALID, [planted]: true }));
+    expect(problems).toEqual([{ code: 'KG_DESCRIBES_INVALID', type: 'schema.DESCRIBES', line: null, field: 'unknown-key' }]);
+    expect(JSON.stringify(problems)).not.toContain('SECRET');
+  });
+
   it.each([
     ['an empty list', []],
     ['a non-list', 'adr:054'],
@@ -379,6 +386,13 @@ describe('Sprint 151 B4: feedback:check stale-page warning and describes reviews
     const report = feedback.generateDescribesReport(result);
     expect(report).toContain(`${BAD}:2  KG_DESCRIBES_JSON_INVALID`);
     expect(report).not.toContain(SECRET);
+  });
+
+  it('keeps each report entry on one line when a tracked path holds a control character', () => {
+    const odd = 'docs/concepts/odd\nFORGED.describes.json';
+    const report = feedback.generateDescribesReport({ stale: [], unreadable: [{ sidecar: odd, code: 'KG_DESCRIBES_JSON_INVALID', line: 1, field: null }] });
+    expect(report).toContain('docs/concepts/odd\\x0aFORGED.describes.json:1  KG_DESCRIBES_JSON_INVALID');
+    expect(report.split('\n').some((line: string) => line.startsWith('FORGED'))).toBe(false);
   });
 
   it('prints the as-of date on every run, and the overdue pages the day after review_by', () => {

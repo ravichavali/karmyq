@@ -108,4 +108,5 @@ module.exports = {
   fsType,
   isAllowedType,
   kgError,
+  oneLine,
 };

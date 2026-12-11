@@ -6,6 +6,7 @@
 const path = require('path');
 const { isSidecarPath } = require('../../scripts/lib/describes');
 const { scopeMatches } = require('../../scripts/gotcha-registry');
+const { oneLine } = require('./errors');
 
 // Every ontology node type, by its id prefix and its output group, in the spec's fixed group order.
 const GROUPS = [
@@ -374,10 +375,6 @@ function impactOf(graph, rawTargets, { tracked = [], sources = [] } = {}) {
       knownLimits: [...KNOWN_LIMITS],
     },
   };
-}
-
-function oneLine(value) {
-  return String(value).replace(/[\u0000-\u001f\u007f]/g, ch => `\\x${ch.charCodeAt(0).toString(16).padStart(2, '0')}`);
 }
 
 function renderWalk(route) {

@@ -1,5 +1,7 @@
 'use strict';
 
+const { oneLine } = require('./errors');
+
 // Sprint 151 B6: the ADR number report. It reads tracked `docs/adr/ADR-*.md` filenames, never the graph's ADR nodes:
 // the graph drops duplicate-numbered ADRs from its nodes, which would make an occupied number look free. Every tracked
 // number counts as occupied; allocation stays with the maintainer.
@@ -47,10 +49,6 @@ function adrReport(tracked) {
   const duplicates = numbers.filter(number => byNumber.get(number).length > 1)
     .map(number => ({ number, files: [...byNumber.get(number)].sort() }));
   return { numbers, highest, gaps, duplicates, unnumbered: unnumbered.sort(), caveat: CAVEAT };
-}
-
-function oneLine(value) {
-  return String(value).replace(/[\u0000-\u001f\u007f]/g, ch => `\\x${ch.charCodeAt(0).toString(16).padStart(2, '0')}`);
 }
 
 function renderAdrReport(report) {

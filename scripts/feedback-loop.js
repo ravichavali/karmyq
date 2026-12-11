@@ -155,10 +155,13 @@ function overdueDescribedPages(sidecars, asOf) {
     .map(entry => ({ page: pagePathFor(entry.path), sidecar: entry.path, reviewBy: entry.sidecar.review_by }));
 }
 
+// A tracked path may hold a newline or another control character, which would forge a second report line.
+const oneLine = value => String(value).replace(/[\u0000-\u001f\u007f]/g, ch => `\\x${ch.charCodeAt(0).toString(16).padStart(2, '0')}`);
+
 function unreadableLine(item) {
   const where = item.line ? `:${item.line}` : '';
   const field = item.field ? ` (${item.field})` : '';
-  return `  ${item.sidecar}${where}  ${item.code}${field}\n`;
+  return `  ${oneLine(item.sidecar)}${where}  ${item.code}${field}\n`;
 }
 
 function generateDescribesReport({ stale, unreadable }) {
@@ -167,7 +170,7 @@ function generateDescribesReport({ stale, unreadable }) {
   if (stale.length) {
     report += '📄 Concept Pages That May Be Stale (advisory):\n';
     for (const item of stale) {
-      report += `  ${item.page} describes ${item.target}, whose source ${item.file} ${item.deleted ? 'is deleted' : 'changed'}\n`;
+      report += `  ${oneLine(item.page)} describes ${item.target}, whose source ${oneLine(item.file)} ${item.deleted ? 'is deleted' : 'changed'}\n`;
     }
     report += '  ✅ TODO: reread each page; update it, or its sidecar\'s targets, checked and review_by dates.\n\n';
   }
@@ -183,7 +186,7 @@ function generateDescribesReport({ stale, unreadable }) {
 function generateReviewReport(sidecars, asOf) {
   const overdue = overdueDescribedPages(sidecars, asOf);
   let report = `📅 Describes reviews as of ${asOf.text}: ${overdue.length} overdue\n`;
-  for (const item of overdue) report += `  ${item.page} was due for review by ${item.reviewBy} (${item.sidecar})\n`;
+  for (const item of overdue) report += `  ${oneLine(item.page)} was due for review by ${item.reviewBy} (${oneLine(item.sidecar)})\n`;
   return report;
 }
 
