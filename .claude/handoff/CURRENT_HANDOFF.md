@@ -169,6 +169,7 @@ Copied verbatim from the spec (sprint-planning skill; Codex R6-5).
 | PR review practice made durable | Done: `sprint-planning` Step 5d, `AGENTS.md` standing rule, `claude.md` Session Workflow line | Maintainer, 2026-12-11 21:05 UTC ("yes." to making the round 2 prompt's rule part of the process) |
 | Codex PR review round 2 (against `1985d3b7`) | Done: FAIL, 2 P1s, both accepted and fixed in `960dc3db` | *PR A review* below |
 | Codex PR review round 3 (against `d155090f`, last round) | Done: FAIL, 2 P1s, both accepted and fixed in `7e67ccfa`; maintainer decides next | *PR A review* below |
+| Narrow Codex check of the round 3 fix (against `073d428c`, maintainer's choice) | Done: FAIL, 1 P1, accepted and fixed in `9df9b0c3`; maintainer decides next | *PR A review* below |
 | PR B Tasks B1–B15 | Not started; after PR A merges | — |
 
 ### Self-audit (Step 5b), revision 1
@@ -418,3 +419,12 @@ IDEAS.md.
 Same-class sweep: the PR-edited docs were searched for "every query", "every route", "all queries" and "each query";
 the remaining hits are historical (the Sprint 152 correction note) or unrelated. `claude.md` already scopes its rule to
 "a query of one community's data".
+
+### Narrow check of the round 3 fix (Codex, against `073d428c`, pasted 2026-12-11 22:19 UTC): FAIL, 1 P1, accepted
+
+The maintainer chose a narrow check over merging. A first paste repeated round 3 word for word (Codex had reviewed the
+old head); the rerun confirmed `HEAD` was `073d428c`.
+
+| # | Finding | Verified | Fix (`9df9b0c3`) |
+|---|---|---|---|
+| C-1 | The architecture guide still made a membership check a rule for every route serving one community, but community details and norms are served to signed-in non-members too | Yes: `community-service/src/index.ts` mounts norms, members and other routers behind `optionalTenantMiddleware`; `GET /communities/:id` and the norms list check no membership | The rule now covers private or member-only routes; the guide names the open reads (details, norms, active member list) and keeps BUG-117 as the leak inside them (the inviter fields), in the design paragraph, the `optionalTenantMiddleware` note and convention 5 |
