@@ -4,8 +4,9 @@
 **Outcome so far**: scope decisions D1–D4 approved by the maintainer; spec, plan and this handoff at revision 11, with
 all Codex findings from rounds 1 to 8 accepted and fixed; PR A built (A1–A10) and open as #352.
 **Current state**: PR A is open as #352 (https://github.com/ravichavali/karmyq/pull/352). Codex PR review round 1
-(against `e8a81201`) found 3 P1s and round 2 (against `1985d3b7`) found 2; all are fixed on this branch (see *PR A
-review* below) and round 3 is next, the last round before any open P1 goes to the maintainer, under the PR review loop now written down as `.claude/skills/sprint-planning/SKILL.md` Step 5d: PASS unless a P1 (a record that
+(against `e8a81201`) found 3 P1s, round 2 (against `1985d3b7`) found 2 and round 3 (against `d155090f`) found 2; all are fixed on this
+branch (see *PR A review* below). Round 3 was the last round: whether to merge or ask for a check of the round 3 fixes
+is the maintainer's decision, under the PR review loop now written down as `.claude/skills/sprint-planning/SKILL.md` Step 5d: PASS unless a P1 (a record that
 states something false about the code, a broken test or gate, a skipped process step, or a change outside scope);
 P2/P3 items are notes, not a FAIL. Merge and deploy wait for
 the maintainer. PR B starts from master after PR A merges. Final verification evidence for the PR head is in the PR
@@ -58,7 +59,7 @@ concepts it covers so the graph warns when they drift apart.
    (`docs/superpowers/plans/2026-12-11-sprint-152-knowledge-graph-c.md`) with `superpowers:subagent-driven-development`
    or `superpowers:executing-plans`; checkpoint this handoff after every group of at most 3 tasks.
 
-**Next action**: Codex reviews PR #352 at the new head (round 3, the last round; a P1 in it goes to the maintainer). Claude waits for the maintainer to paste the result;
+**Next action**: the maintainer decides on PR #352 after round 3 (merge, or a narrow check of the round 3 fixes; no round 4 by default). Claude waits for the maintainer to paste the result;
 no merge or deploy without the maintainer's word.
 
 ## Blockers and decisions
@@ -167,7 +168,7 @@ Copied verbatim from the spec (sprint-planning skill; Codex R6-5).
 | Codex PR review round 1 (against `e8a81201`) | Done: FAIL, 3 P1s, all accepted and fixed | *PR A review* below |
 | PR review practice made durable | Done: `sprint-planning` Step 5d, `AGENTS.md` standing rule, `claude.md` Session Workflow line | Maintainer, 2026-12-11 21:05 UTC ("yes." to making the round 2 prompt's rule part of the process) |
 | Codex PR review round 2 (against `1985d3b7`) | Done: FAIL, 2 P1s, both accepted and fixed in `960dc3db` | *PR A review* below |
-| Codex PR review round 3 (last round) | Next | — |
+| Codex PR review round 3 (against `d155090f`, last round) | Done: FAIL, 2 P1s, both accepted and fixed in `7e67ccfa`; maintainer decides next | *PR A review* below |
 | PR B Tasks B1–B15 | Not started; after PR A merges | — |
 
 ### Self-audit (Step 5b), revision 1
@@ -407,3 +408,13 @@ middleware chain), ADR-010 (middleware names listed in the audit and in IDEAS.md
 PR A's scope) and service `CONTEXT.md` files (generated or out of scope). The RLS gotcha's old quote stays tracked in
 IDEAS.md.
 
+### Round 3 (Codex, against `d155090f`, pasted by the maintainer 2026-12-11 21:47 UTC): FAIL, 2 P1s, both accepted
+
+| # | Finding | Verified | Fix (`7e67ccfa`) |
+|---|---|---|---|
+| R3-1 | The revised isolation guidance stated universal rules (every route checks membership, every query filters by community) that the code does not follow | Yes: `members.ts:68-80` returns the active list without a membership check (BUG-117); `auth.ts:38-46` reads memberships across communities on purpose | `docs/ARCHITECTURE.md` (design paragraph, `optionalTenantMiddleware` note, chain closing line, convention 5, "Why RLS" note) and ADR-003's plain words now scope the rules to queries and routes meant to touch one community's data, and name the deliberate exceptions and the BUG-117 gap; ADR-003 page regenerated and its hash updated |
+| R3-2 | `tests/README.md` overstated the suite: the list test also passes on 403, and no test deletes a community | Yes: `tenant-isolation.test.ts:129-158` accepts 403 and asserts only on 200; the delete test targets a request | The guide says list assertions run only on 200, names the update and request-deletion checks, and adds that tests return early (and pass) when setup fails and that the request-view test is skipped |
+
+Same-class sweep: the PR-edited docs were searched for "every query", "every route", "all queries" and "each query";
+the remaining hits are historical (the Sprint 152 correction note) or unrelated. `claude.md` already scopes its rule to
+"a query of one community's data".
