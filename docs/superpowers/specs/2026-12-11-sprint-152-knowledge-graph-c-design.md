@@ -3,7 +3,7 @@
 **Date**: 2026-12-11
 **Status**: Scope decisions D1–D4 approved by the maintainer on 2026-12-11 (listed under *Decisions*). Proposals P1–P4
 are design choices made in planning, not maintainer decisions; Codex's planning review and the maintainer's plan
-approval settle them. Revision 8, after Codex's planning review rounds 1 to 6 and the O1 answer (dispositions under *Planning review*).
+approval settle them. Revision 9, after Codex's planning review rounds 1 to 7 and the O1 answer (dispositions under *Planning review*).
 **O1 settled**: the audit report and all four D2 findings, ADR-003 and ADR-019 included, are recorded in this public
 repository (the maintainer answered "Put them in the repo" on 2026-12-11 15:30 UTC; see *Question O1*).
 **Version**: PR A v11.125.0 → v11.125.1; PR B → v11.126.0 (re-derive both from `origin/master` at PR time)
@@ -518,6 +518,15 @@ Earlier status per Codex: R5-2 to R5-5 resolved; R5-1, R4-3, R4-4 and R3-4 partl
 | R6-3 | P2. A3 wrote the test from verified evidence before verifying it | Accepted. A3 verifies and records evidence first, then writes the failing table and checks its ids against the ledger's verified rows |
 | R6-4 | P2. `realizes.js` needs `scopeMatches` from `scripts/gotcha-registry.js`, which B3 did not permit and the feedback copy list omitted | Accepted. B3 permits it (it requires only `scripts/lib/exemption-registry.js` and has no side effect on load, `scripts/gotcha-registry.js:422`, `:575-583`); the feedback helper copies it; the closure check enforces the list |
 | R6-5 | P2. Plan critical note 18 still called PR A's integration test not applicable; the handoff's notes were not the spec's verbatim | Accepted. Plan note 18 synchronized; the handoff's critical notes are now copied verbatim from the spec |
+
+### Round 7 (Codex, against `fb37e93`): FAIL, 4 findings (P2), all accepted
+
+| # | Finding | Disposition |
+|---|---|---|
+| R7-1 | P2. ADR-003 was in the test table but not in the A3 ledger, so the id-equality check could not hold | Accepted. A3's ledger gets an ADR-003 row (stays Accepted, amended in A4) |
+| R7-2 | P2. The index diagnostic compares normalized bases only (`tests/knowledge-graph/documents.js:374-378`), so a wrong README qualifier could pass | Accepted. Each status row also asserts the README index row's full status text |
+| R7-3 | P2. Extending a fixed entry (BUG-055, `docs/BUGS.md:1498`) could make a finding look fixed | Accepted. A fixed entry is never extended: the finding gets a new open entry linking it; every bug row asserts the heading says open |
+| R7-4 | P2. The ADR-011/044 row named one ADR | Accepted. Its section must name both ADR-011 and ADR-044 |
 
 Separately from Codex, O1 (public vs private recording) was raised and settled: the maintainer answered "Put them in the repo" on 2026-12-11 15:30 UTC. Revision 3 restores A2 and
 the full A5.

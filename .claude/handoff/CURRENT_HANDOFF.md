@@ -1,9 +1,9 @@
-# Sprint 152 — Knowledge graph C (re-scoped): planning, Codex rounds 1 to 6 addressed
+# Sprint 152 — Knowledge graph C (re-scoped): planning, Codex rounds 1 to 7 addressed
 
 **Date**: 2026-12-11
-**Outcome so far**: scope decisions D1–D4 approved by the maintainer; spec, plan and this handoff at revision 8, with
-all Codex findings from rounds 1 to 6 accepted and fixed.
-**Current state**: waiting on Codex's planning review round 7. O1 is settled: the audit and all four findings go in
+**Outcome so far**: scope decisions D1–D4 approved by the maintainer; spec, plan and this handoff at revision 9, with
+all Codex findings from rounds 1 to 7 accepted and fixed.
+**Current state**: waiting on the maintainer's decision on further review rounds. O1 is settled: the audit and all four findings go in
 the repository. Execution starts only after the maintainer approves the plan.
 
 > The handoff carries **state between sessions**. It is branch-local, so it can reserve nothing; see
@@ -50,7 +50,7 @@ concepts it covers so the graph warns when they drift apart.
    subagent review, commit and update this handoff's task status (task, state, SHA, evidence) and
    say what you are waiting on. A mid-sprint pickup reads this handoff, never `git log`.
 
-**Next action**: none for Claude until Codex's round-7 review arrives. Then verify each finding at `a39ae1f`, fix,
+**Next action**: none for Claude until the maintainer decides whether to approve or run another review round. Then verify each finding at `a39ae1f`, fix,
 record it in the spec's *Planning review*, push. Execution (Task A1) waits for the maintainer's approval of the plan;
 
 ## Blockers and decisions
@@ -151,7 +151,7 @@ Copied verbatim from the spec (sprint-planning skill; Codex R6-5).
 | Codex planning review round 4 (against `e93596e`) | Done: FAIL, 5 findings, all accepted and fixed in revision 6 | Spec *Planning review*, round 4 table |
 | Codex planning review round 5 (against `fc07695`) | Done: FAIL, 5 findings, all accepted and fixed in revision 7 | Spec *Planning review*, round 5 table |
 | Codex planning review round 6 (against `2d23846`) | Done: FAIL, 5 findings, all accepted and fixed in revision 8 | Spec *Planning review*, round 6 table |
-| Codex planning review round 7 | Next | — |
+| Codex planning review round 7 (against `fb37e93`) | Done: FAIL, 4 findings, all accepted and fixed in revision 9 | Spec *Planning review*, round 7 table |
 | Maintainer approval to execute | Waiting | — |
 | PR A Tasks A1–A10 | Not started | — |
 | PR B Tasks B1–B15 | Not started; after PR A merges | — |
