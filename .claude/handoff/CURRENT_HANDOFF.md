@@ -491,3 +491,13 @@ old head); the rerun confirmed `HEAD` was `073d428c`.
   count is large and says little, since an outside package cannot hide a workspace import.
 - Tests: `sprint-152-symbols` (45), graph block in `sprint-152-realizes`, routing block in `sprint-152-inputs`,
   `sprint-152-integration` (edges, determinism, `--verbose` parsing and output). Kg suites 150-152: 531 passed.
+
+### B5 impact through realized-in and governs
+
+- `impact.js`: a path inside a `realized-in` scope resolves to its ADR (`via realizes`, start), beside owner and gotcha
+  scope; walk rows `ADR: governs F`, `Service: governs R`, `Concept: governs R`; `EDGE_STARTS` gains `realized-in` and
+  `governs` (from). First known limit now reads "ADRs without a link file are not shown as governing anything".
+- Existing Sprint 151 pins updated on purpose (walk-table signature list, edge-start table, "never reaches a governed
+  node from a service", the page-source case, the known-limit line); each now asserts the governs route by signature.
+- Step 5e sweep for the old rule "no `governs` producer": `.claude/agents/process-reviewer.md:29` and `claude.md:27`
+  (B10), `docs/guides/testing-guide.md:120` and ADR-109 decision 9 (B11, amendment). Everything else is archive.

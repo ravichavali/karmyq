@@ -63,6 +63,15 @@ describe('Sprint 152 integration: link files', () => {
   });
 });
 
+describe('Sprint 152 integration: impact (Task B5)', () => {
+  test('kg impact on the declared path lists the ADR and its governed service', () => {
+    const result = runKgInProcess(repository(), ['impact', PARSER]);
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain(`  adr:001 via realizes (start)\n`);
+    expect(result.stdout).toContain(`adr:001 → governs → service:one-service (${LINK}:12)`);
+  });
+});
+
 describe('Sprint 152 kg check --verbose (Codex R2-7)', () => {
   const { parseGraphArgs, USAGE } = require('../knowledge-graph/cli');
 

@@ -37,16 +37,18 @@ const WALKS = {
     [step('subscribes', F)],
     [step('depends-on', R)],
     [step('owns', F)],
+    [step('governs', R)], // Sprint 152 B5: the ADRs whose link files govern it
   ],
   Event: [[step('publishes', R)], [step('subscribes', R)]], // a start only through its node ID
   Schema: [[step('owns', R)]],
   Endpoint: [[step('provides', R)]],
   ADR: [
     [step('describes', R)],
+    [step('governs', F)], // Sprint 152 B5: what its link file says it governs
     [step('related-to', F)], [step('related-to', R)],
     [step('supersedes', F)], [step('supersedes', R)],
   ],
-  Concept: [[step('describes', R)]],
+  Concept: [[step('describes', R)], [step('governs', R)]],
   PublicPage: [[step('describes', F)]], // a start only through its node ID or a sidecar's edge evidence
   Gotcha: [[step('see-also', F)]],
   Bug: [[step('fixed-by', F)]],
@@ -54,7 +56,8 @@ const WALKS = {
 
 // The edge-evidence start table: for an edge evidenced in a file, which endpoint becomes a start. `describes` depends
 // on where its evidence is: a sidecar declares it from the page, and a generated page's source markdown evidences the
-// page's own ADR or concept. `governs`, `realized-by` and `demonstrates` have no producer and no row.
+// page's own ADR or concept. Sprint 152 B5: a link file evidences `realized-in` and `governs` from its ADR.
+// `realized-by` and `demonstrates` have no producer and no row.
 const EDGE_STARTS = {
   'depends-on': 'from',
   provides: 'from',
@@ -67,6 +70,8 @@ const EDGE_STARTS = {
   subscribes: 'from',
   supersedes: 'to', // the superseded ADR's status line carries the evidence
   describes: { sidecar: 'from', markdown: 'to' },
+  'realized-in': 'from',
+  governs: 'from',
 };
 
 // Node types that are starts when their own evidence cites the file. Event, PR, PublicPage, Path and DemoStory nodes
@@ -74,7 +79,7 @@ const EDGE_STARTS = {
 const NODE_EVIDENCE_STARTS = new Set(['ADR', 'Concept', 'Service', 'Schema', 'Endpoint', 'Gotcha', 'Bug']);
 
 const KNOWN_LIMITS = [
-  'governs, realized-by and demonstrates edges have no producer, so no ADR is shown governing a service',
+  'ADRs without a link file are not shown as governing anything',
   'dynamic event publications in cleanup-service and request-service are not resolved to events',
   'cleanup-service declares database_schemas ["all"] and has no owns edges',
 ];
@@ -225,7 +230,7 @@ function edgeStart(edge, item) {
   return edge[isSidecarPath(item.path) ? rule.sidecar : rule.markdown];
 }
 
-// Owner and gotcha scope apply to every path, tracked or not.
+// Owner, gotcha scope and ADR link-file scope (Sprint 152 B5) apply to every path, tracked or not.
 function resolveByOwnerAndScope(index, graph, filePath, acc) {
   for (const node of graph.nodes) {
     if (node.type !== 'Service' || typeof node.attributes.path !== 'string') continue;
@@ -237,6 +242,12 @@ function resolveByOwnerAndScope(index, graph, filePath, acc) {
     const scopeNode = index.nodeById.get(edge.to);
     const scope = scopeNode && scopeNode.attributes ? scopeNode.attributes.path : null;
     if (typeof scope === 'string' && scopeMatches(scope, filePath)) acc.add(edge.from, 'scope', edge.evidence, true);
+  }
+  for (const edge of graph.edges) {
+    if (edge.type !== 'realized-in') continue;
+    const scopeNode = index.nodeById.get(edge.to);
+    const scope = scopeNode && scopeNode.attributes ? scopeNode.attributes.path : null;
+    if (typeof scope === 'string' && scopeMatches(scope, filePath)) acc.add(edge.from, 'realizes', edge.evidence, true);
   }
 }
 

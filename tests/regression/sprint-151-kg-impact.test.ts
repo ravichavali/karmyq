@@ -54,8 +54,8 @@ function run(root: string, args: string[], { stdin = '', collect, listTracked }:
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// Synthetic graph: at least one edge of every EDGE_TYPES entry (build.js), including governs, realized-by and
-// demonstrates, which no producer emits. Every edge carries its own evidence file, so a file names one edge.
+// Synthetic graph: at least one edge of every EDGE_TYPES entry (build.js), including realized-by and demonstrates,
+// which no producer emits (Sprint 152 B5 added realized-in and governs producers and rows). Every edge carries its own evidence file, so a file names one edge.
 // ---------------------------------------------------------------------------------------------------------------
 
 const NODE_TYPES: Record<string, string> = {
@@ -76,7 +76,7 @@ function synthetic() {
     ['service:s1', 'owns', 'schema:x'], ['service:s1', 'provides', 'endpoint:s1:GET:/x'],
     ['adr:001', 'related-to', 'adr:002'], ['adr:003', 'related-to', 'adr:001'],
     ['adr:001', 'supersedes', 'adr:003'], ['adr:002', 'supersedes', 'adr:001'],
-    ['adr:001', 'governs', 'service:s1'], ['adr:001', 'governs', 'concept:c1'],
+    ['adr:001', 'governs', 'service:s1'], ['adr:001', 'governs', 'concept:c1'], ['adr:001', 'realized-in', 'path:p/'],
     ['page:/docs/concepts/p', 'describes', 'adr:001', SIDECAR], ['page:/docs/concepts/p', 'describes', 'concept:c1', PAGE_SOURCE],
     ['gotcha:g1', 'scoped-to', 'path:p/'], ['gotcha:g1', 'see-also', 'gotcha:g2'],
     ['bug:BUG-001', 'fixed-by', 'pr:1'], ['concept:c1', 'realized-by', 'endpoint:s1:GET:/x'],
@@ -144,20 +144,21 @@ describe('Sprint 151 B1: the walk table and the edge-evidence start table', () =
       for (const key of GROUP_ORDER) for (const item of result.groups[key]) for (const route of walks(item)) seen.add(signatureOf(route));
     }
     expect([...seen].sort()).toEqual([
-      'ADR: describes reverse', 'ADR: related-to forward', 'ADR: related-to reverse', 'ADR: supersedes forward',
-      'ADR: supersedes reverse', 'Bug: fixed-by forward', 'Concept: describes reverse', 'Endpoint: provides reverse',
+      'ADR: describes reverse', 'ADR: governs forward', 'ADR: related-to forward', 'ADR: related-to reverse', 'ADR: supersedes forward',
+      'ADR: supersedes reverse', 'Bug: fixed-by forward', 'Concept: describes reverse', 'Concept: governs reverse', 'Endpoint: provides reverse',
       'Event: publishes reverse', 'Event: subscribes reverse', 'Gotcha: see-also forward', 'PublicPage: describes forward',
-      'Schema: owns reverse', 'Service: depends-on reverse', 'Service: owns forward', 'Service: publishes forward',
+      'Schema: owns reverse', 'Service: depends-on reverse', 'Service: governs reverse', 'Service: owns forward', 'Service: publishes forward',
       'Service: publishes forward / subscribes reverse', 'Service: subscribes forward',
     ]);
   });
 
-  it('never reaches a co-publisher, a dependency, or a governed node from a service', () => {
+  it('never reaches a co-publisher or a dependency from a service; its governing ADR only via governs (Sprint 152 B5)', () => {
     const { graph } = synthetic();
     const result: Result = impactOf(graph, ['service:s1']);
     expect(ids(result, 'services')).toEqual(['service:s1', 'service:s2', 'service:s4']);
     expect(ids(result, 'events')).toEqual(['event:e1', 'event:e2']);
-    expect(ids(result, 'adrs')).toEqual([]);
+    expect(ids(result, 'adrs')).toEqual(['adr:001']);
+    expect(walks(entry(result, 'adrs', 'adr:001')).map(signatureOf)).toEqual(['Service: governs reverse']);
     // s2 is reached as a consumer of e1, never as s1's own dependency.
     expect(walks(entry(result, 'services', 'service:s2')).map(signatureOf)).toEqual(['Service: publishes forward / subscribes reverse']);
     // s4 depends on s1; it also publishes e2, which s1 consumes, and that never makes s4 a consumer.
@@ -174,7 +175,7 @@ describe('Sprint 151 B1: the walk table and the edge-evidence start table', () =
     const files = edges.map(edge => edge.evidence[0].path);
     const expected: Record<string, 'from' | 'to' | null> = {
       'depends-on': 'from', provides: 'from', owns: 'from', 'related-to': 'from', 'fixed-by': 'from', 'scoped-to': 'from',
-      'see-also': 'from', publishes: 'from', subscribes: 'from', supersedes: 'to', governs: null, 'realized-by': null,
+      'see-also': 'from', publishes: 'from', subscribes: 'from', supersedes: 'to', governs: 'from', 'realized-in': 'from', 'realized-by': null,
       demonstrates: null,
     };
     for (const edge of edges) {
@@ -196,7 +197,9 @@ describe('Sprint 151 B1: the walk table and the edge-evidence start table', () =
     expect(ids(sidecar, 'concepts')).toEqual(['concept:c1']);
     const source: Result = impactOf(graph, [PAGE_SOURCE], { tracked: files, sources: files });
     expect(source.targets[0].resolved.map(item => [item.node, item.start])).toEqual([['concept:c1', true]]);
-    expect(ids(source, 'adrs')).toEqual([]);
+    // Sprint 152 B5: the concept reaches adr:001 only through governs, never through the page's describes edge.
+    expect(ids(source, 'adrs')).toEqual(['adr:001']);
+    expect(walks(entry(source, 'adrs', 'adr:001')).map(signatureOf)).toEqual(['Concept: governs reverse']);
   });
 });
 
@@ -470,7 +473,7 @@ describe('Sprint 151 B1: output', () => {
     expect(lines.slice(1, 13).map(line => line.split(':')[0])).toEqual(GROUP_ORDER);
     expect(output).toContain('adr:002 ← describes ← page:/docs/concepts/overview (docs/concepts/overview.describes.json:');
     expect(output).toContain('adr:002 → supersedes → adr:001 (docs/adr/ADR-001-old.md:3)');
-    expect(output).toContain('known limit: governs, realized-by and demonstrates edges have no producer');
+    expect(output).toContain('known limit: ADRs without a link file are not shown as governing anything');
   });
 
   it('prints the stored file and line evidence after every hop of every walk (B1: every route carries evidence)', () => {
