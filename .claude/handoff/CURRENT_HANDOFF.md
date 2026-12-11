@@ -321,3 +321,24 @@ BUGS.md was edited; the run waits on `npm ci`.
 - IDEAS.md: `## [2026-12-11] architecture — Sprint 152 scope and the ADR audit's open items`, plus a dated note under
   *Sprint C*. No user guide changes: PR A changes no behavior.
 - Landing page regeneration, the page-hash fixture and its guard wait on `npm ci` (`generate-docs` runs through `tsx`).
+- `npm ci` run on the maintainer's yes (2026-12-11 19:15 UTC, "Run npm ci"), install scripts off per `.npmrc`, exit 0.
+  The cloud session has Node v22.23.5; `package.json` asks for >=24, so CI's Node 24 run is the authority.
+- A3/A5 red-before-green, shown after the fact: `sprint-152-adr-record.test.ts` copied onto a worktree at `1a55390`
+  (before any A3 edit) gives 75 failed, 3 passed of 78; on this branch 78 passed.
+- Landing pages regenerated once (`cd apps/landing && npm run generate-docs`, exit 0): 56 ADR pages changed, exactly
+  the 56 ADR files this PR edits; `concepts.json` committed; `architecture.json` and `build.json` churn restored.
+- Page-hash guard: a scratch `KARMYQ_DOCS_OUT_DIR` run (as `sprint-151-adr-nav.test.ts` does) is byte-identical to
+  every changed committed page, ADR-109 included (`cmp`); 55 fixture hashes changed, which equals the changed pages
+  with a baseline entry; the fixture still has 106 entries; the nav test differs from master only in its title.
+- Plan deviation: `tests/regression/sprint-150-kg-graph.test.ts` asserted the live graph still had ADR-032's
+  `ADR_STATUS_INDEX_MISMATCH`, which this PR removes. Its assertion now expects no mismatch in the live graph; the
+  detector stays covered on synthetic input by `sprint-150-kg-sources.test.ts:615`.
+
+### A7 integration check and version
+
+- `git diff --name-only origin/master...HEAD | grep -E '(^services/.*/CONTEXT\.md|registry\.json)$'` prints nothing.
+- Root suites `sprint-151-adr-nav`, `sprint-149-*`, `sprint-122-adr-060*`, `sprint-150-*`, `sprint-152-adr-record`:
+  8 suites, 279 tests passed.
+- `npm run kg -- check` exit 0; warnings versus master `a39ae1f`: `ADR_STATUS_INDEX_MISMATCH` 1 → 0, all other codes
+  unchanged (`BUG_SEVERITY_UNKNOWN` 94, `BUG_AREA_UNKNOWN` 115).
+- Version 11.125.0 → 11.125.1 (`package.json:3`, `package-lock.json:3,9`).
