@@ -54,3 +54,11 @@ ADR-108 built an evidence-backed inventory but left impact questions, page-to-de
 - **Grouping in `docs/ontology.yaml`** was rejected: the landing generator would need a YAML parser.
 - **Headers inside concept Markdown** were rejected: concept pages publish as written, so a header would need a render change.
 - **Wiring the per-edit hook** was rejected (D5): it runs on every edit and would cost more than it saves.
+- **Inferring impact from names or shared events** was rejected: a co-publisher of an event, or an ADR that mentions a service, is not evidence that a change reaches it (ADR-108 decision 2).
+
+### References
+
+- Design: `docs/superpowers/specs/2026-12-10-sprint-151-knowledge-graph-b-design.md` (decisions D1 to D9, the B1 contract and the acceptance contract).
+- Plan: `docs/superpowers/plans/2026-12-10-sprint-151-knowledge-graph-b.md`.
+- Commands, exit codes and the sidecar format: [Testing Guide](../guides/testing-guide.md).
+- Navigation baseline: `tests/fixtures/sprint-151/adr-nav-baseline.json` (the menu at `ee0840f45d711323b22cb5b6bcf35fb7f4f966fc`).

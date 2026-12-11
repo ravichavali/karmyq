@@ -103,10 +103,21 @@ not prove deployment. A migration does not prove live database ownership. A noti
 prove a subscription, and a story description does not prove the story passed. Missing generated public
 output and unresolved dynamic source remain visible rather than disappearing into a clean result.
 
-This is only the first part of the graph work. Later B work can add impact queries and explicit links from
-public pages to ideas. Later C work can curate demonstration links, generate context sections and propose
-shared metrics or blocking drift checks. The current tool does none of those things. It also never executes
-a gotcha's machine check while collecting the graph; those checks keep their own validation path.
+The graph also answers one question before you change something: what else might this touch? Give
+`npm run kg -- impact` a file or a graph name. It lists the services, events, decisions, pages and lessons that
+written evidence connects to it. Each step of each route names its file and line. The answer also says where the
+graph is incomplete, so an empty list is never taken as proof of no impact. Agents run it once when they start, and
+the process reviewer runs it once for a whole branch.
 
-See [ADR-108](../adr/ADR-108-repository-knowledge-graph.md) for the decision and the
+Some concept pages now say which decisions and ideas they explain. A small file beside the page names them, with
+an owner and a review date no more than six months ahead. When one of those sources changes, the pre-commit advice
+says the page may be stale. When the review date passes, the advice says so too. Neither one blocks a commit.
+
+The graph still does not guess. It never decides which decision governs a service, because no record states that
+yet. It reads no meaning into similar words or names. It also never runs a gotcha's machine check while collecting
+the graph; those checks keep their own validation path. Later work can curate demonstration links, generate
+context sections and propose shared metrics or blocking drift checks.
+
+See [ADR-108](../adr/ADR-108-repository-knowledge-graph.md) for the map,
+[ADR-109](../adr/ADR-109-knowledge-graph-impact-and-page-freshness.md) for impact and page reviews, and the
 [Testing Guide](../guides/testing-guide.md) for commands and exit codes.
