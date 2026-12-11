@@ -1868,9 +1868,10 @@ around the 2026-12-11 ADR accuracy audit
 ([audit](superpowers/research/2026-12-11-adr-accuracy-audit.md)). Maintainer decisions D1 to D4, 2026-12-11.
 
 - **Done in PR A (documentation only):** 35 ADR Status lines and README rows reconciled with the code, each with an
-  `**Amended**` line and commit evidence; ADR-003, `claude.md` and `infrastructure/claude.md` no longer say the database
-  isolates communities; BUG-116 (ADR-003), BUG-117 (ADR-019), BUG-118 (ADR-011 and ADR-044) and BUG-119 (ADR-058)
-  logged as open, not scheduled. PR B adds ADR link files and checks (ADR-110).
+  `**Amended**` line and commit evidence; ADR-003, `claude.md`, `infrastructure/claude.md`, `docs/ARCHITECTURE.md` and
+  `tests/README.md` no longer say the database isolates communities; BUG-116 (ADR-003), BUG-117 (ADR-019), BUG-118
+  (ADR-011 and ADR-044) and BUG-119 (ADR-058) logged as open, not scheduled, and each of those ADRs' plain words names
+  its bug. PR B adds ADR link files and checks (ADR-110).
 - **Your call, not started:** ADR-033 (offer fulfillment workflow): finish it or retire the record.
 - **Substantive amendments (audit "PR 2"), where the code looks right and the record wrong:** ADR-001, 002, 005, 007,
   014, 017, 018, 034, 048, 057, 064, 065, 068, 081, 085. The ADRs marked "Parts of this record no longer match the

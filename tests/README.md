@@ -117,13 +117,14 @@ Verifies strict data isolation between communities:
 **Key Validations:**
 - User 1 in Portland cannot see User 2's Oakland data
 - API requests with wrong community ID return 403
-- RLS policies enforce isolation at database level
+- RLS policies are configured (they do not isolate app traffic today: services connect as a role that bypasses RLS, BUG-116)
 
 ### 3. RLS Policy Tests (`rls-policies.test.ts`)
 Tests Row-Level Security configuration and enforcement:
 - RLS enabled on all 19 community-scoped tables
 - Policies filter by `app.current_community_id` session variable
-- Queries without session variables return no rows
+- Queries without session variables still run (the test does not assert that rows are hidden; under the superuser
+  connection RLS does not apply, see `docs/gotchas/database-roles-bypass-rls-so-rls-is-not-an-isolation-proof.md`)
 - Policy completeness verification
 - Direct PostgreSQL policy inspection
 

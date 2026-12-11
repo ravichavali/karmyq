@@ -10,7 +10,7 @@
 
 ## In plain words
 
-The record decided to keep every community's data in one shared database. Each row that belongs to a community carries that community's ID. The database itself then hides the rows of communities you are not in. This is called row-level security. The record rejected a separate database for each community, a separate section for each community, a single-community system, and filtering only in app code. It called app-only filtering too risky, because one bug would leak data.
+The record decided to keep every community's data in one shared database. Each row that belongs to a community carries that community's ID. The record wanted the database itself to hide the rows of communities you are not in. This is called row-level security. The record rejected a separate database for each community, a separate section for each community, a single-community system, and filtering only in app code. It called app-only filtering too risky, because one bug would leak data.
 
 Why it matters: a member of one community should not see another community's data. The record wanted a guard inside the database, so a mistake in the app cannot expose it.
 
@@ -18,7 +18,7 @@ What it means for you: the record says you see only data from the communities yo
 
 Does it still hold? Partly. The record is marked Accepted: decided, not marked as in place. The database has the policies, but they do not keep communities apart today. Services connect as a database user the policies do not apply to. So every query must filter by community in the app code, the approach this record rejected. Our bug list records this as BUG-116 in [BUGS.md](../BUGS.md), next to the fixed BUG-055, and a [builders' note](../gotchas/database-roles-bypass-rls-so-rls-is-not-an-isolation-proof.md) explains it.
 
-The record is partly changed by [ADR-022](ADR-022-multi-tier-feed-architecture.md), marked Implemented in the backend. ADR-022 decided to relax the rule for feed reads across communities through the trust network, for trust paths, and for platform requests. It says the rule stays true for writes, sensitive data and community management. [ADR-102](ADR-102-live-membership-authorization.md), Implemented, changed the app's membership check. It now reads your current membership, not the signed pass you get at sign-in. It leaves the separation inside the database unchanged.
+The record is partly changed by [ADR-022](ADR-022-multi-tier-feed-architecture.md), marked Implemented in the backend. ADR-022 decided to relax the rule for feed reads across communities through the trust network, for trust paths, and for platform requests. It says the rule stays true for writes, sensitive data and community management. [ADR-102](ADR-102-live-membership-authorization.md), Implemented, changed the app's membership check. It now reads your current membership, not the signed pass you get at sign-in. It does not change the database policies.
 
 ## For builders
 
@@ -48,11 +48,15 @@ Every multi-tenant table includes:
 community_id UUID NOT NULL REFERENCES communities.communities(id)
 ```
 
-Row-Level Security policies enforce isolation:
+Row-Level Security policies were meant to enforce isolation:
 ```sql
 CREATE POLICY community_isolation ON requests.help_requests
   USING (community_id IN (SELECT community_id FROM user_communities WHERE user_id = current_user_id()));
 ```
+
+> Sprint 152 note: this is the original design. The policies do not isolate communities today: services connect as a
+> role that bypasses RLS, so isolation comes only from application code, such as `WHERE community_id` clauses
+> (BUG-116 in `docs/BUGS.md`).
 
 Middleware sets `community_id` context:
 ```typescript
@@ -81,6 +85,10 @@ req.communityId = extractFromToken(req.user.communityMemberships)
 - `communities.members`
 
 ### Consequences
+
+> Sprint 152 note: these are the consequences the record expected. The ones that depend on RLS (a database-level
+> guard, policy-check overhead, policies handling access patterns) do not apply today, because services bypass the
+> policies (BUG-116 in `docs/BUGS.md`).
 
 #### Positive Consequences
 
@@ -176,6 +184,10 @@ app.use(authenticateToken)      // Extract user from JWT
 app.use(extractCommunityContext) // Set req.communityId
 app.use(requireRole('member'))   // Check community membership
 ```
+
+> Sprint 152 note: this chain is the original design. These three functions do not exist in the code; services use
+> `authMiddleware`, `tenantMiddleware` or `optionalTenantMiddleware`, and `dbContextMiddleware` from
+> `packages/shared/middleware`. A route that needs the caller's role reads it live from `communities.members` (ADR-102).
 
 #### JWT Token Structure
 

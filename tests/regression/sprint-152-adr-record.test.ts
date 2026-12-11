@@ -65,7 +65,7 @@ const STATUS: [string, string, string][] = [
 // [finding, BUG id, ADRs its section must name, severity, area]; filled in Task A5 before BUGS.md is edited.
 const BUGS: [string, string, string[], string, string][] = [
   ['ADR-003 database isolation claim', 'BUG-116', ['ADR-003'], 'medium', 'security'],
-  ['ADR-019 inviter shown to members', 'BUG-117', ['ADR-019'], 'low', 'community'],
+  ['ADR-019 inviter shown to any signed-in user', 'BUG-117', ['ADR-019'], 'medium', 'community'],
   ['ADR-011 and ADR-044 half-life setting not read', 'BUG-118', ['ADR-011', 'ADR-044'], 'low', 'reputation'],
   ['ADR-058 fusion bond carry lost', 'BUG-119', ['ADR-058'], 'low', 'community'],
 ];

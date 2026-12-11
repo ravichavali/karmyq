@@ -21,7 +21,7 @@
       "number": "003",
       "title": "ADR-003: Multi-Tenant Row-Level Security (RLS) Database Design",
       "status": "accepted",
-      "description": "The record decided to keep every community's data in one shared database. Each row that belongs to a community carries that community's ID. The database itself then hides the rows of communities you…",
+      "description": "The record decided to keep every community's data in one shared database. Each row that belongs to a community carries that community's ID. The record wanted the database itself to hide the rows of…",
       "filename": "ADR-003-multi-tenant-rls.md"
     },
     {

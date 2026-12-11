@@ -3189,28 +3189,38 @@ accuracy audit (`docs/superpowers/research/2026-12-11-adr-accuracy-audit.md`, se
   `WHERE community_id = …` clauses in application code, the alternative ADR-003 rejected. A missing clause leaks data
   with no database backstop. Related: BUG-055 above (fixed; its notes record the same owner and no-FORCE facts)
   and the gotcha `docs/gotchas/database-roles-bypass-rls-so-rls-is-not-an-isolation-proof.md`.
-- **Sprint 152 PR A** corrected the wording in ADR-003, `claude.md` and `infrastructure/claude.md`. It changes no code.
+- **Sprint 152 PR A** corrected the wording in ADR-003, `claude.md`, `infrastructure/claude.md`,
+  `docs/ARCHITECTURE.md` and `tests/README.md`. It changes no code.
   Making RLS a real guard (a non-owner role subject to RLS, `FORCE ROW LEVEL SECURITY`, and context set on the
   checked-out client inside a transaction) is a separate decision for the maintainer.
 
 ---
 
-## BUG-117 · [2026-12-11] · open, logged by Sprint 152, not scheduled · **proposed severity: LOW** (proposed, maintainer to confirm)
+## BUG-117 · [2026-12-11] · open, logged by Sprint 152, not scheduled · **proposed severity: MEDIUM** (proposed, maintainer to confirm)
 
 **Area:** community
 
-**Every member can see who invited each member, though ADR-019 says who vouched for you stays private.** Found by
-the 2026-12-11 ADR accuracy audit (section 2) and logged by Sprint 152.
+**Any signed-in user, member or not, can see who invited each member of a community, though ADR-019 says who vouched
+for you stays private.** Found by the 2026-12-11 ADR accuracy audit (section 2) and logged by Sprint 152. The audit
+said "every member"; the Sprint 152 PR A review (Codex) found that non-members get it too.
 
 - **The record's claim:** [ADR-019](adr/ADR-019-referral-chain-trust.md) says members see that you were referred, "not
   by whom, unless you choose to share", and that your voucher's identity stays hidden "unless they choose to reveal".
-- **The code at `a39ae1f`:** `GET /communities/:communityId/members` selects `inviter.name as invited_by_name`
-  (`services/community-service/src/routes/members.ts:57`) and `shapeMemberRows` removes only email and join message
-  for other members (`services/community-service/src/utils/memberVisibility.ts:33-37`). The members tab shows
-  "Invited by {name}" to every member (`apps/frontend/src/components/community/tabs/ActiveTab.tsx:194-195`). There is
-  no setting to share or hide it. The record's referral tables and endpoints were never built.
-- **Why it matters:** the record promises a privacy that the product does not give. Either the record or the code is
-  wrong; the maintainer decides which.
+- **The code at `a39ae1f`:** `GET /communities/:communityId/members` is mounted behind `authMiddleware` and
+  `optionalTenantMiddleware`, which lets a non-member through (`services/community-service/src/index.ts:132-138`;
+  `packages/shared/middleware/tenant.ts:118-123`). The route checks the caller's live role only for non-active lists;
+  the default active list is returned to any caller, whose live role may be `null`
+  (`services/community-service/src/routes/members.ts:43-81`). It selects `m.invited_by` and
+  `inviter.name as invited_by_name` (`:55`, `:57`), and `shapeMemberRows` removes only email and join message for
+  anyone who is not an admin or the member themself (`services/community-service/src/utils/memberVisibility.ts:26-38`).
+  The members tab shows "Invited by {name}" to non-staff viewers
+  (`apps/frontend/src/components/community/tabs/ActiveTab.tsx:194-195`). There is no setting to share or hide it. The
+  record's referral tables and endpoints were never built.
+- **Why it matters:** the record promises a privacy that the product does not give, and the gap reaches anyone with an
+  account, not only fellow members. BUG-062's fix still lets any signed-in caller list active members, without emails;
+  the inviter link is the part the record says is private. Either the record or the code is wrong;
+  the maintainer decides which. The severity was raised from the first draft's LOW because the audience is any
+  signed-in user.
 
 ---
 

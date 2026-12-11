@@ -1,11 +1,14 @@
-# Sprint 152 — Knowledge graph C (re-scoped): PR A open as #352
+# Sprint 152 — Knowledge graph C (re-scoped): PR A (#352) in Codex review
 
 **Date**: 2026-12-11
 **Outcome so far**: scope decisions D1–D4 approved by the maintainer; spec, plan and this handoff at revision 11, with
-all Codex findings from rounds 1 to 8 accepted and fixed.
-**Current state**: PR A is open as #352 (https://github.com/ravichavali/karmyq/pull/352); Codex review next. Merge and
-deploy wait for the maintainer. PR B starts from master after PR A merges. Final verification evidence for the PR
-head is in the PR description's *Validation ledger*.
+all Codex findings from rounds 1 to 8 accepted and fixed; PR A built (A1–A10) and open as #352.
+**Current state**: PR A is open as #352 (https://github.com/ravichavali/karmyq/pull/352). Codex PR review round 1
+(against `e8a81201`) found 3 P1s; all are fixed on this branch (see *PR A review* below) and round 2 is next. Its prompt
+carries a stop rule: PASS unless a P1 (a record that states something false about the code, a broken test or gate, or
+a skipped process step); P2/P3 items are notes, not a FAIL. Merge and deploy wait for
+the maintainer. PR B starts from master after PR A merges. Final verification evidence for the PR head is in the PR
+description's *Validation ledger*.
 
 > The handoff carries **state between sessions**. It is branch-local, so it can reserve nothing; see
 > `.claude/handoff/README.md` → *Parallel development rules* for how contended resources are allocated.
@@ -18,8 +21,8 @@ head is in the PR description's *Validation ledger*.
 |---|---|
 | **Branch** | `feature/sprint-152-knowledge-graph-c` (PR A). PR B: `feature/sprint-152-knowledge-graph-c-links`, cut from `origin/master` after PR A merges |
 | **Base** | `origin/master` `a39ae1f` (#351, v11.125.0), fetched 2026-12-11 14:50 UTC |
-| **Active editor** | Claude (planning, then implementation, per the maintainer's 2026-12-11 decision) |
-| **Reviewer role** | Codex: planning review now, then adversarial review of each PR. Read-only |
+| **Active editor** | Claude (planned and implemented PR A; now fixes review findings on it), per the maintainer's 2026-12-11 decision |
+| **Reviewer role** | Codex: planning review done (approved 2026-12-11 18:58 UTC); now adversarial review of PR #352, then of PR B. Read-only |
 | **Owned paths** | Planning: the spec, the plan, this handoff, the Sprint 151 archive. Execution: the plan's File Map |
 | **Shared resources needed** | ADR-110 (maintainer allocated it on 2026-12-11; recheck for a collision before creating it). Next free BUG numbers (BUG-116 on `a39ae1f`; recheck). Versions re-derived from `origin/master` at PR time. Merge slots need the maintainer's authorization |
 
@@ -44,15 +47,18 @@ concepts it covers so the graph warns when they drift apart.
 2. Reuse the existing task branch if one exists; otherwise `git fetch origin` then
    `git switch -c feature/sprint-152-knowledge-graph-c origin/master`. Never branch off a stale local master —
    unpushed local-master commits leak in via the squash-merge. PR B's branch is cut only after PR A merges.
-3. Open plan: `docs/superpowers/plans/2026-12-11-sprint-152-knowledge-graph-c.md`
-4. Invoke `superpowers:subagent-driven-development` directly (or `superpowers:executing-plans`).
-   There is no `/execute-plan` slash command — superpowers removed it as a deprecated stub.
-5. Checkpoint: after every group of at most 3 tasks, and before starting any long-running suite or
-   subagent review, commit and update this handoff's task status (task, state, SHA, evidence) and
-   say what you are waiting on. A mid-sprint pickup reads this handoff, never `git log`.
+3. PR A's plan is fully executed (A1–A10 done). Do not start Task A1 or re-plan. The work now is review of PR #352:
+   `gh api repos/ravichavali/karmyq/pulls/352` for its head and state, and *PR A review* below for the rounds so far.
+4. When the maintainer pastes a Codex review: verify each finding at the PR head, sweep the PR for the same class of
+   problem, fix, rerun the affected gates (`sprint-152-adr-record`, the ADR suites, the landing format gate,
+   `npm test`), push, record the round in *PR A review*, and update the PR description's *Validation ledger*.
+5. Merge and deploy only on the maintainer's explicit word, then follow the `/deploy` skill. After PR A merges and
+   master CI/CD passes, cut PR B's branch from `origin/master` and execute Tasks B1–B15 of the plan
+   (`docs/superpowers/plans/2026-12-11-sprint-152-knowledge-graph-c.md`) with `superpowers:subagent-driven-development`
+   or `superpowers:executing-plans`; checkpoint this handoff after every group of at most 3 tasks.
 
-**Next action**: none for Claude until the maintainer decides whether to approve or run another review round. Then verify each finding at `a39ae1f`, fix,
-record it in the spec's *Planning review*, push. Execution (Task A1) waits for the maintainer's approval of the plan;
+**Next action**: Codex reviews PR #352 at the new head (round 2). Claude waits for the maintainer to paste the result;
+no merge or deploy without the maintainer's word.
 
 ## Blockers and decisions
 
@@ -156,7 +162,9 @@ Copied verbatim from the spec (sprint-planning skill; Codex R6-5).
 | Planning review practice made durable | Done: `sprint-planning` Step 5c, `AGENTS.md` standing rule, `claude.md` Session Workflow line | Maintainer, 2026-12-11 18:07 UTC; spec *Process change after round 7* |
 | Codex planning review round 8 (final, P1-only, against `c75fa7a`) | Done: FAIL, 3 P1s, all accepted and fixed in revision 11 | Spec *Planning review*, round 8 table |
 | Plan approval | Approved for build: "If these are not big issues, let's move forward with implementation. But track these." | Maintainer, 2026-12-11 18:58 UTC, planning thread |
-| PR A Tasks A1–A10 | Done: PR #352 open, Codex review next | PR description *Validation ledger*; *Execution ledger* below |
+| PR A Tasks A1–A10 | Done: PR #352 open | PR description *Validation ledger*; *Execution ledger* below |
+| Codex PR review round 1 (against `e8a81201`) | Done: FAIL, 3 P1s, all accepted and fixed | *PR A review* below |
+| Codex PR review round 2 | Next | — |
 | PR B Tasks B1–B15 | Not started; after PR A merges | — |
 
 ### Self-audit (Step 5b), revision 1
@@ -221,7 +229,7 @@ Copied verbatim from the spec (sprint-planning skill; Codex R6-5).
 ## Verification references
 
 - 2026-12-11 14:50 UTC: `origin/master` = `a39ae1f`; open PRs: none; highest ADR on master ADR-109; highest BUG-115.
-- No tests were run for this planning commit: documentation only.
+- Planning commits (before A1) ran no tests: documentation only. Execution evidence is in the *Execution ledger*.
 
 ## Execution ledger
 
@@ -309,19 +317,19 @@ sections were trimmed to stay under the 300-word cap (ADR-022, 030 and 031 again
 | Finding | Bug | ADRs | Proposed severity | Area |
 |---|---|---|---|---|
 | Database isolation claim | BUG-116 | ADR-003 | medium | security |
-| Inviter shown to every member | BUG-117 | ADR-019 | low | community |
+| Inviter shown to any signed-in user (first logged as "every member", low; corrected in review round 1) | BUG-117 | ADR-019 | medium | community |
 | Half-life setting saved but not read | BUG-118 | ADR-011, ADR-044 | low | reputation |
 | Fusion bond carry replaced on next interaction | BUG-119 | ADR-058 | low | community |
 
 All four are new open entries (BUG-115 was the highest); none extends an earlier entry. BUG-116 names the fixed
 BUG-055. Each `file:line` was re-read at `a39ae1f`. The bug rows were added to `sprint-152-adr-record` before
-BUGS.md was edited; the run waits on `npm ci`.
+BUGS.md was edited; the suite ran in A7 (78 passed).
 
-### A6 (partial)
+### A6 landing pages, fixture and IDEAS
 
 - IDEAS.md: `## [2026-12-11] architecture — Sprint 152 scope and the ADR audit's open items`, plus a dated note under
   *Sprint C*. No user guide changes: PR A changes no behavior.
-- Landing page regeneration, the page-hash fixture and its guard wait on `npm ci` (`generate-docs` runs through `tsx`).
+- Landing page regeneration, the page-hash fixture and its guard needed `npm ci` (`generate-docs` runs through `tsx`).
 - `npm ci` run on the maintainer's yes (2026-12-11 19:15 UTC, "Run npm ci"), install scripts off per `.npmrc`, exit 0.
   The cloud session has Node v22.23.5; `package.json` asks for >=24, so CI's Node 24 run is the authority.
 - A3/A5 red-before-green, shown after the fact: `sprint-152-adr-record.test.ts` copied onto a worktree at `1a55390`
@@ -360,3 +368,26 @@ BUGS.md was edited; the run waits on `npm ci`.
   linked through `package.json` and are unaffected. The RLS gotcha still quotes the old `claude.md` sentence; recorded
   in IDEAS.md for the ADR-003 security sprint. Tests: `sprint-152-adr-record` (78) covers every reconciled status and
   each bug row; tier is root regression, as for the other ADR record suites.
+
+## PR A review
+
+### Round 1 (Codex, against `e8a81201`, pasted by the maintainer 2026-12-11 20:48 UTC): FAIL, 3 P1s, all accepted
+
+| # | Finding | Verified | Fix |
+|---|---|---|---|
+| R1-1 | ADR-003 still states the guarantee it corrects: plain words say the database "hides" other communities' rows; the builder section says RLS policies "enforce isolation" | Yes: both read as present fact | Plain words now say the record *wanted* the database to hide rows, and ADR-102's sentence no longer implies separation inside the database. Builder section: "were meant to enforce isolation" plus Sprint 152 notes under the policy, at the top of *Consequences*, and under the middleware chain (whose three functions do not exist in the code) |
+| R1-2 | BUG-117 says every *member* sees inviters; an authenticated non-member does too | Yes: `members.ts:43-81` checks the live role only for non-active lists; `optionalTenantMiddleware` passes non-members (`tenant.ts:118-123`); `shapeMemberRows` keeps `invited_by`/`invited_by_name` | BUG-117 rewritten (any signed-in user; proposed severity LOW → MEDIUM, maintainer to confirm); audit rows at its section 2 table and ADR-019 evidence carry a dated correction; `sprint-152-adr-record` row now expects `medium` |
+| R1-3 | Handoff Quick Start sent the next session into planning and Task A1 | Yes: steps 3–5 and *Next action* were planning-era (the *Next action* line was also cut off) | Quick Start, *Next action*, the title, *Current state*, the editor and reviewer rows, the task table and stale A5/A6 lines rewritten to the PR-review state |
+
+Same-class sweep (Step 5c), done before pushing:
+
+- Other docs that still said RLS isolates communities: `docs/ARCHITECTURE.md` (three places, rendered into
+  `architecture.json`) and `tests/README.md` (two lines; one also said the RLS test proves hidden rows, which it does
+  not assert). Fixed; BUG-116 and IDEAS list them.
+- Other ADRs whose plain words describe behavior a logged bug contradicts: ADR-019 (BUG-117), ADR-044 (BUG-118) and
+  ADR-058 (BUG-119) now name their bug in *Does it still hold?*, each with an `**Amended**` line; ADR-011 already said
+  so and now gives the number.
+  ADR-019's phase sentence was shortened after the landing format gate measured 319 words (cap 300).
+- Other bug entries' scope re-checked against the code at `a39ae1f`: BUG-116, BUG-118 and BUG-119 hold as written.
+- Rest of the handoff re-read for planning-era state; no other stale instruction found.
+

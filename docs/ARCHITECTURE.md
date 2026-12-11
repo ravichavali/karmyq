@@ -30,7 +30,7 @@ Karmyq is a **multi-tenant SaaS mutual aid platform** where community members he
 ### Key Characteristics
 
 - **Microservices Architecture** - 9 independent backend services (feed folded into request-service, Sprint 91 / ADR-071)
-- **Multi-Tenant SaaS** - Row-Level Security (RLS) for data isolation
+- **Multi-Tenant SaaS** - one shared database; community data is kept apart by `community_id` filters in application code (RLS policies exist but do not isolate today, BUG-116)
 - **Event-Driven** - Asynchronous communication via Redis/Bull queues
 - **Ephemeral Data** - Configurable TTL for requests and reputation decay
 - **Monorepo** - Turborepo for unified development experience
@@ -38,7 +38,7 @@ Karmyq is a **multi-tenant SaaS mutual aid platform** where community members he
 ### Design Principles
 
 1. **Service Independence** - Each service can be developed, tested, and deployed independently
-2. **Data Isolation** - Community data strictly isolated at database level (RLS)
+2. **Data Isolation** - Community data kept apart by application code; the RLS policies meant to isolate it at the database level are bypassed today (ADR-003, BUG-116)
 3. **Loose Coupling** - Services communicate via REST APIs and events
 4. **Eventual Consistency** - Accept temporary inconsistency for better scalability
 5. **Fail Gracefully** - Services degrade gracefully when dependencies unavailable
@@ -201,7 +201,9 @@ CREATE TABLE requests.help_requests (
 
 ### Row-Level Security (RLS)
 
-RLS policies enforce data isolation at the database level:
+RLS policies were designed to enforce data isolation at the database level. They do not today: services connect as a
+role that bypasses RLS, and there is no `FORCE ROW LEVEL SECURITY`, so every query must filter by community in SQL
+(ADR-003; BUG-116 in `docs/BUGS.md`). The intended policy shape:
 
 ```sql
 -- Enable RLS on table
