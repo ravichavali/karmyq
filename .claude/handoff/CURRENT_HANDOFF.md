@@ -47,7 +47,7 @@ Sprint A follow-ups those features depend on.
    update this handoff's task table (task, state, SHA, evidence) and say what you are waiting on. A mid-sprint pickup
    reads this handoff, never `git log`.
 
-**Next unchecked task**: plan Task 2 (H1 honest operational errors).
+**Next unchecked task**: plan Task 4 (H3 tracked doc routes, H5 plain-JS helpers).
 
 ## Blockers and decisions
 
@@ -122,7 +122,8 @@ Sprint A follow-ups those features depend on.
 | Codex planning review round 7 | Done: R6-1..R6-5 confirmed, no new findings | Reviewed `47cfec2f`; relayed 2026-12-10 19:55 PT |
 | Maintainer approval to execute | Done | 2026-12-10 19:55 PT: implement, stop after adversarial review and PR creation |
 | Task 1: baseline and preconditions | Done | See *Execution ledger* → Task 1 |
-| Execution Tasks 2–16 | **In progress** (Task 2) | — |
+| Tasks 2–3: H1 operational errors, H2 stable CLI tests | Done | Ledger below |
+| Execution Tasks 4–16 | **In progress** (Task 4) | — |
 
 ## Carry-forward
 
@@ -171,3 +172,13 @@ Sprint A follow-ups those features depend on.
 - H2 baseline: `npm test` exit 0 in 247 s (Turbo, cold cache); `regression/sprint-150-kg-cli.test.ts` passed in
   24.5 s, no timeouts. Root `@karmyq/tests` suite: 1,266 tests passed.
 
+### Tasks 2–3 — H1 honest operational errors, H2 stable CLI tests (2026-12-11)
+
+- **H1 throw-site inventory** (`git grep -n "throw\|new Error\|Error(" -- tests/knowledge-graph scripts/kg-build.js scripts/gotcha-registry.js scripts/generate-service-context.js scripts/lib` plus `buildDocRoutes`): 57 hits in `io.js`, `build.js`, `documents.js`, `events.js`, `gotcha-registry.js:18`, `adr-files.js:12`, and the gotcha-registry error strings. `generate-service-context.js:206` is inside a template string. `buildDocRoutes` can throw from `readdirSync` and `JSON.parse`.
+- **Formatter**: new `tests/knowledge-graph/errors.js`. Output is `<CODE> <path>:<line> (<type>)`; code from a closed pattern, path only when safe and repo-relative (control characters escaped as `\xNN`), line only a positive integer, type from a closed allow-list (`yaml.*` = the `yaml` package's `ErrorCode` union plus `PARSE_FAILED`/`CONVERSION_FAILED`; `fs.*` = Node file-system codes; `json`, `typescript`, `path`, `git`, `schema`, `graph`, `input`, `loader`, `ontology` families). Anything else prints `-` or `unclassified`; a foreign error prints `KG_OPERATIONAL_ERROR -:- (unclassified)`. `error.message` is never read.
+- **Producers**: `io.js` (`inputError`, Git enumeration now `KG_SOURCE_LIST_FAILED -:- (git.LS_FILES)`, `fs.<code>` on read and write failures, `writeGraph` directory checks wrapped), `build.js` (`OntologyInputError` carries path, the YAML parser's own `linePos` line and `yaml.<code>`; validation is `ontology.VALIDATION` with line `-`; registry and gotcha JSON lines come from the new text scanner `scripts/lib/json-error-line.js`, never a parser message; `buildDocRoutes` failures become `KG_DOC_ROUTES_FAILED`), `documents.js` (`inputError` line is `-` when unknown instead of a fixed `1`), `events.js`, `gotcha-registry.js` (indexed mode also returns structured `problems`; no new `require`, so the Sprint 127 hermetic allow-list is unchanged). Developer message text is unchanged where Sprint 150 tests read it.
+- **Launcher**: `KG_LOADER_ERROR <requiring module>:- (loader.MODULE_NOT_FOUND|loader.REQUIRE|loader.REGISTER)`, separate from CLI failures. Launcher vocabulary pin updated in the same change.
+- **Found during H1**: on failed Git enumeration the base passed Git's own stderr through (`execFileSync` inherits stderr). New `scripts/lib/tracked-files.js` captures it (also the first H5 module; `workspaces.ts` re-exports it in Task 4).
+- **Order note**: the H1 tests were written alongside the producers rather than strictly before them.
+- **H2**: fixture helpers moved to `tests/regression/helpers/kg-cli.ts`. Exit-class and output fixtures run `main()` in-process with injected streams and environment, each under `GITHUB_ACTIONS` unset and `true` (outputs must differ only by annotation lines). Four named subprocess tests remain (`subprocessIt`): cwd-independent build (2 runs), gotcha junction through the launcher, annotation escaping, loader failure. Each Jest timeout is `runs × 30000 + 15000` ms, a test asserts the ordering, and another fails if a CLI suite starts the launcher outside `subprocessIt`.
+- **Evidence**: hardening suite 23/23; Sprint 150 CLI + hardening 43/43 in 5.9 s (Task 1: CLI suite alone 24.5 s); 250/250 across the KG, gotcha-gate and pre-commit suites. `npm test` twice: exit 0 in 132 s and 122 s (Turbo: 25 of 27 tasks cached; `@karmyq/tests` 1,291 tests in 126.8 s and 115.8 s, no timeouts). `npm run kg -- build` graph SHA-256 unchanged: `207a72b7692b70bd64be28fb27f6ac057b29c371cff8d6c8214d546e0777062b`.

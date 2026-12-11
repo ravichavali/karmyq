@@ -4,11 +4,13 @@ const fs = require('fs');
 const path = require('path');
 const { parseDocument } = require('yaml');
 const { isEventSource, listSources, readSource } = require('./io');
+const { attach, fsType, kgError } = require('./errors');
 const { scanEvents } = require('./events');
 const { scanDocuments } = require('./documents');
 const { loadRegistry: loadServiceRegistry } = require('../../scripts/generate-service-context');
 const { loadRegistry: loadGotchas, validateSchema: validateGotchaSchema } = require('../../scripts/gotcha-registry');
 const { buildDocRoutes } = require('../../scripts/generate-docs');
+const { jsonErrorLine } = require('../../scripts/lib/json-error-line');
 
 const NODE_TYPES = [
   'Service',
@@ -73,13 +75,27 @@ const TOP_LEVEL_KEYS = new Set([
 ]);
 const QUEUE_NAME_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
+const ONTOLOGY_PATH = 'docs/ontology.yaml';
+
+// H1: `type` is `yaml.<parser code>` or `ontology.*`, `line` the parser's own line when it gives one. The message is
+// developer text and is never printed.
 class OntologyInputError extends Error {
-  constructor(message, parserCode) {
+  constructor(message, parserCode, { line = null, type } = {}) {
     super(message);
     this.name = 'OntologyInputError';
-    this.code = 'ONTOLOGY_INPUT_ERROR';
+    attach(this, {
+      code: 'ONTOLOGY_INPUT_ERROR',
+      path: ONTOLOGY_PATH,
+      line,
+      type: type || (parserCode ? `yaml.${parserCode}` : 'ontology.VALIDATION'),
+    });
     if (parserCode) this.parserCode = parserCode;
   }
+}
+
+function yamlLine(issue) {
+  const position = issue && Array.isArray(issue.linePos) ? issue.linePos[0] : null;
+  return position && Number.isInteger(position.line) ? position.line : null;
 }
 
 function isObject(value) {
@@ -182,24 +198,25 @@ function validateOntology(value) {
 }
 
 function parseOntology(text) {
-  if (typeof text !== 'string') throw new OntologyInputError('Ontology source must be text');
+  if (typeof text !== 'string') throw new OntologyInputError('Ontology source must be text', undefined, { type: 'ontology.NOT_TEXT' });
   let document;
   try {
     document = parseDocument(text, { uniqueKeys: true });
   } catch {
-    throw new OntologyInputError('Invalid ontology YAML (YAML_PARSE_FAILED)');
+    throw new OntologyInputError('Invalid ontology YAML (YAML_PARSE_FAILED)', undefined, { type: 'yaml.PARSE_FAILED' });
   }
 
   const issue = [...document.errors, ...document.warnings][0];
   if (issue) {
-    throw new OntologyInputError(`Invalid ontology YAML (${issue.code || 'YAML_PARSE_FAILED'})`, issue.code);
+    throw new OntologyInputError(`Invalid ontology YAML (${issue.code || 'YAML_PARSE_FAILED'})`, issue.code,
+      { line: yamlLine(issue), type: issue.code ? undefined : 'yaml.PARSE_FAILED' });
   }
 
   let value;
   try {
     value = document.toJS();
   } catch {
-    throw new OntologyInputError('Invalid ontology YAML (YAML_CONVERSION_FAILED)');
+    throw new OntologyInputError('Invalid ontology YAML (YAML_CONVERSION_FAILED)', undefined, { type: 'yaml.CONVERSION_FAILED' });
   }
   const errors = validateOntology(value);
   if (errors.length > 0) {
@@ -222,9 +239,7 @@ function uniqueEvidence(items) {
     if (!item || typeof item.path !== 'string' || !Number.isInteger(item.line) || item.line < 1 ||
       item.path.includes('\0') || item.path.includes('\\') || item.path.startsWith('/') ||
       pathIsAbsolute(item.path) || item.path.split('/').includes('..')) {
-      const error = new Error('KG_GRAPH_EVIDENCE_INVALID');
-      error.code = 'KG_GRAPH_EVIDENCE_INVALID';
-      throw error;
+      throw kgError('KG_GRAPH_EVIDENCE_INVALID', { type: 'graph.EVIDENCE' });
     }
     byIdentity.set(`${item.path}\0${item.line}`, { path: item.path, line: item.line });
   }
@@ -439,6 +454,17 @@ function isAbsentAdr(rootDir, relativePath) {
   }
 }
 
+function docRoutesFor(rootDir) {
+  try {
+    return buildDocRoutes(rootDir);
+  } catch (cause) {
+    if (cause && typeof cause.code === 'string' && cause.code.startsWith('KG_')) throw cause;
+    throw kgError('KG_DOC_ROUTES_FAILED', {
+      type: cause instanceof SyntaxError ? 'json.SYNTAX' : fsType(cause, 'unclassified'),
+    });
+  }
+}
+
 function collectInputs(rootDir, { docRoutes } = {}) {
   const paths = listSources(rootDir);
   const files = paths.map(relativePath => {
@@ -452,9 +478,7 @@ function collectInputs(rootDir, { docRoutes } = {}) {
   const fileMap = new Map(files.map(file => [file.path, file.text]));
   const ontologyText = fileMap.get('docs/ontology.yaml');
   if (ontologyText === undefined) {
-    const error = new Error('KG_ONTOLOGY_MISSING docs/ontology.yaml');
-    error.code = 'KG_ONTOLOGY_MISSING';
-    throw error;
+    throw kgError('KG_ONTOLOGY_MISSING', { path: ONTOLOGY_PATH, type: 'input.MISSING', message: 'KG_ONTOLOGY_MISSING docs/ontology.yaml' });
   }
   const ontology = parseOntology(ontologyText);
   let registry;
@@ -462,28 +486,31 @@ function collectInputs(rootDir, { docRoutes } = {}) {
     registry = loadServiceRegistry(rootDir, { readSource });
   } catch (cause) {
     if (cause && cause.code) throw cause;
-    const text = fileMap.get('services/registry.json') || '';
-    const match = cause && /position (\d+)/.exec(cause.message);
-    const line = match ? text.slice(0, Number(match[1])).replace(/\r\n?/g, '\n').split('\n').length : 1;
-    const error = new Error(`KG_REGISTRY_JSON_INVALID services/registry.json:${line}`);
-    error.code = 'KG_REGISTRY_JSON_INVALID';
-    throw error;
+    const line = jsonErrorLine(fileMap.get('services/registry.json') || '');
+    throw kgError('KG_REGISTRY_JSON_INVALID', { path: 'services/registry.json', line, type: 'json.SYNTAX' });
   }
   const gotchas = loadGotchas(rootDir, { paths, readSource });
   if (gotchas.errors.length) {
-    const message = gotchas.errors[0];
-    const error = new Error(message.startsWith('KG_GOTCHA_JSON_INVALID') ? message : `KG_GOTCHA_INPUT_INVALID ${gotchas.errors[0].split(':')[0]}`);
-    error.code = message.startsWith('KG_GOTCHA_JSON_INVALID') ? 'KG_GOTCHA_JSON_INVALID' : 'KG_GOTCHA_INPUT_INVALID';
-    throw error;
+    // Indexed loading returns one structured problem per error string (scripts/gotcha-registry.js).
+    const problem = (gotchas.problems || [])[0] || {};
+    const code = problem.code === 'KG_GOTCHA_JSON_INVALID' ? problem.code : 'KG_GOTCHA_INPUT_INVALID';
+    const message = code === 'KG_GOTCHA_JSON_INVALID'
+      ? gotchas.errors[0] : `KG_GOTCHA_INPUT_INVALID ${gotchas.errors[0].split(':')[0]}`;
+    throw kgError(code, {
+      path: problem.path || null,
+      // Located by scanning the text, never from a parser message (Sprint 151 H1).
+      line: code === 'KG_GOTCHA_JSON_INVALID' && problem.path ? jsonErrorLine(fileMap.get(problem.path)) : null,
+      type: problem.type || (code === 'KG_GOTCHA_JSON_INVALID' ? 'json.SYNTAX' : 'json.SHAPE'),
+      message,
+    });
   }
   for (const entry of gotchas.entries) {
     if (validateGotchaSchema(entry).length) {
-      const error = new Error(`KG_GOTCHA_SCHEMA_INVALID ${entry.jsonPath}:1`);
-      error.code = 'KG_GOTCHA_SCHEMA_INVALID';
-      throw error;
+      // Line 1: the schema applies to the whole entry, which the file starts.
+      throw kgError('KG_GOTCHA_SCHEMA_INVALID', { path: entry.jsonPath, line: 1, type: 'schema.GOTCHA' });
     }
   }
-  const routes = docRoutes || buildDocRoutes(rootDir);
+  const routes = docRoutes || docRoutesFor(rootDir);
   const documents = scanDocuments({ rootDir, files, registry, gotchas, docRoutes: routes });
   const eventFiles = files.filter(file => isEventSource(file.path));
   const eventFacts = scanEvents(eventFiles, ontology);

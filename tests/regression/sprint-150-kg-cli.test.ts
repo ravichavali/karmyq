@@ -1,85 +1,21 @@
-import { execFileSync, spawnSync } from 'child_process';
-import {
-  copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync,
-  symlinkSync, writeFileSync,
-} from 'fs';
-import { delimiter, dirname, join } from 'path';
+import { execFileSync } from 'child_process';
+import { existsSync, readFileSync, renameSync, rmSync, symlinkSync } from 'fs';
+import { join } from 'path';
 import * as ts from 'typescript';
 import { parse as parseYaml } from 'yaml';
+import {
+  CLI_TIMEOUT_MS, kgFixture, listFiles, put, runKgBothEnvironments, stage, subprocessIt, subprocessTests,
+} from './helpers/kg-cli';
 import { ROOT, scratchDirs } from './helpers/workspaces';
 
 const scratch = scratchDirs();
 afterAll(() => scratch.cleanup());
 
-const TOOL_MODULES = [
-  'scripts/kg-build.js',
-  'scripts/generate-service-context.js',
-  'scripts/gotcha-registry.js',
-  'scripts/generate-docs.ts',
-  'scripts/lib/adr-files.js',
-  'scripts/lib/exemption-registry.js',
-  'tests/knowledge-graph/cli.js',
-  'tests/knowledge-graph/build.js',
-  'tests/knowledge-graph/io.js',
-  'tests/knowledge-graph/events.js',
-  'tests/knowledge-graph/documents.js',
-  'tests/regression/helpers/workspaces.ts',
-];
-
-function put(root: string, relativePath: string, text: string): void {
-  const target = join(root, ...relativePath.split('/'));
-  mkdirSync(dirname(target), { recursive: true });
-  writeFileSync(target, text);
-}
-
-function stage(root: string, ...paths: string[]): void {
-  execFileSync('git', ['add', '--', ...paths], { cwd: root });
-}
-
-function fixture({ git = true } = {}): string {
-  const root = scratch.make('kg-cli-');
-  if (git) {
-    execFileSync('git', ['init', '--quiet'], { cwd: root });
-    execFileSync('git', ['config', 'core.protectNTFS', 'false'], { cwd: root });
-  }
-  for (const relativePath of TOOL_MODULES) {
-    if (relativePath === 'scripts/kg-build.js' && !existsSync(join(ROOT, relativePath))) continue;
-    const target = join(root, ...relativePath.split('/'));
-    mkdirSync(dirname(target), { recursive: true });
-    copyFileSync(join(ROOT, relativePath), target);
-  }
-  put(root, 'docs/ontology.yaml', readFileSync(join(ROOT, 'docs/ontology.yaml'), 'utf8'));
-  put(root, 'services/registry.json', JSON.stringify({ services: {
-    'one-service': {
-      path: 'services/one-service', dependencies: { services: [] },
-      apis: { provides: ['/bare'] }, database_schemas: [],
-    },
-  } }, null, 2));
-  put(root, '.gitignore', '/docs/generated/knowledge-graph/\n');
-  if (git) stage(root, 'docs/ontology.yaml', 'services/registry.json', '.gitignore');
-  return root;
-}
-
-function run(root: string, args: string[], env: NodeJS.ProcessEnv = {}, cwd = root) {
-  return spawnSync(process.execPath, [join(root, 'scripts/kg-build.js'), ...args], {
-    cwd, encoding: 'utf8', timeout: 30000,
-    env: {
-      ...process.env,
-      NODE_PATH: [join(ROOT, 'node_modules'), join(ROOT, 'tests/node_modules')].join(delimiter),
-      GITHUB_ACTIONS: '',
-      ...env,
-    },
-  });
-}
-
-function files(root: string, prefix = ''): string[] {
-  return readdirSync(root, { withFileTypes: true }).flatMap(entry => {
-    if (entry.name === '.git') return [];
-    const relative = prefix ? `${prefix}/${entry.name}` : entry.name;
-    if (entry.isDirectory()) return files(join(root, entry.name), relative);
-    return [relative];
-  }).sort();
-}
+const fixture = (options: { git?: boolean } = {}): string => kgFixture(scratch.make, options);
+// Sprint 151 H2: exit-class and output fixtures run in-process, under both GITHUB_ACTIONS states. Only the named
+// subprocessIt tests below start the real launcher.
+const run = runKgBothEnvironments;
+const files = listFiles;
 
 describe('Sprint 150 real knowledge graph CLI', () => {
   it('checks semantic warnings with exit 0 and writes no artifact', () => {
@@ -112,7 +48,7 @@ describe('Sprint 150 real knowledge graph CLI', () => {
     expect(existsSync(join(root, 'docs/generated/knowledge-graph/graph.json'))).toBe(false);
   });
 
-  it('builds only the fixed graph, is byte-deterministic, and works from another cwd', () => {
+  subprocessIt('builds only the fixed graph, is byte-deterministic, and works from another cwd', 2, run => {
     const root = fixture();
     const elsewhere = scratch.make('kg-cli-cwd-');
     const before = files(root);
@@ -142,7 +78,8 @@ describe('Sprint 150 real knowledge graph CLI', () => {
     const root = fixture({ git: false });
     const result = run(root, ['check']);
     expect(result.status).toBe(1);
-    expect(result.stderr).toContain('KG_OPERATIONAL_ERROR');
+    // Sprint 151 H1: a named code and type, and Git's own text is not passed through.
+    expect(result.stderr).toBe('Knowledge graph failed: KG_SOURCE_LIST_FAILED -:- (git.LS_FILES)\n');
     expect(result.stdout).not.toContain('Knowledge graph:');
   });
 
@@ -197,7 +134,7 @@ describe('Sprint 150 real knowledge graph CLI', () => {
     expect(files(root)).toEqual(before);
   });
 
-  it('rejects a real gotcha-directory junction through the actual launcher without disclosure', () => {
+  subprocessIt('rejects a real gotcha-directory junction through the actual launcher without disclosure', 1, run => {
     const root = fixture();
     put(root, 'docs/gotchas/escape.json', '{"title":"indexed","owner":"tests","created":"2026-12-08","scope":["docs/"],"expires":"2027-12-08"}');
     stage(root, 'docs/gotchas/escape.json');
@@ -274,7 +211,7 @@ describe('Sprint 150 real knowledge graph CLI', () => {
     expect(existsSync(join(root, 'docs/generated/knowledge-graph/graph.json'))).toBe(false);
   });
 
-  it('escapes real GitHub annotation data and properties without command injection', () => {
+  subprocessIt('escapes real GitHub annotation data and properties without command injection', 1, run => {
     const root = fixture();
     const weirdPath = 'docs/adr/ADR-004-x%,:\r\n::error.md';
     const hash = execFileSync('git', ['hash-object', '-w', '--stdin'], {
@@ -286,6 +223,25 @@ describe('Sprint 150 real knowledge graph CLI', () => {
     expect(result.stdout).toContain('file=docs/adr/ADR-004-x%25%2C%3A%0D%0A%3A%3Aerror.md,line=1::');
     expect(result.stdout).not.toContain('\r\n::error');
     expect(result.stdout.split('\n').filter(line => line.includes('::error'))).toEqual([]);
+  });
+});
+
+describe('Sprint 151 H2 CLI test timing', () => {
+  it('gives every subprocess test a Jest timeout above the child timeouts it can spend', () => {
+    expect(subprocessTests.map(test => test.name)).toEqual([
+      'builds only the fixed graph, is byte-deterministic, and works from another cwd',
+      'rejects a real gotcha-directory junction through the actual launcher without disclosure',
+      'escapes real GitHub annotation data and properties without command injection',
+    ]);
+    for (const test of subprocessTests) expect(test.timeout).toBeGreaterThan(test.runs * CLI_TIMEOUT_MS);
+  });
+
+  it('starts the real launcher only through subprocessIt in the CLI suites', () => {
+    for (const suite of ['sprint-150-kg-cli.test.ts', 'sprint-151-kg-hardening.test.ts']) {
+      const text = readFileSync(join(__dirname, suite), 'utf8');
+      // Patterns are assembled so this file's own source does not match them.
+      for (const call of ['run' + 'Kg(', 'spawn' + 'Sync', 'process.' + 'execPath']) expect(text).not.toContain(call);
+    }
   });
 });
 
@@ -363,12 +319,20 @@ describe('Sprint 150 root CLI wiring', () => {
     const ignore = readFileSync(join(ROOT, '.gitignore'), 'utf8').split(/\r?\n/);
     expect(ignore.filter(line => line === '/docs/generated/knowledge-graph/')).toHaveLength(1);
     const launcher = parseScript('kg-build.js', readFileSync(join(ROOT, 'scripts/kg-build.js'), 'utf8'));
-    expect(moduleSpecifiers(launcher)).toEqual(['path', 'tsx/cjs/api', '../tests/knowledge-graph/cli']);
-    // A deliberate launcher change updates this list in the same review.
+    expect(moduleSpecifiers(launcher)).toEqual([
+      'path', 'tsx/cjs/api', '../tests/knowledge-graph/errors', '../tests/knowledge-graph/cli',
+    ]);
+    // A deliberate launcher change updates this list in the same review. Sprint 151 H1 added the loader-failure
+    // formatter (KG_LOADER_ERROR, apart from CLI failures).
     expect(vocabulary(launcher)).toEqual([
-      '".."', '"../tests/knowledge-graph/cli"', '"Knowledge graph failed: KG_OPERATIONAL_ERROR\\n"', '"path"',
-      '"tsx/cjs/api"', '"use strict"', '__dirname', 'argv', 'exitCode', 'main', 'path', 'process', 'register',
-      'require', 'resolve', 'rootDir', 'slice', 'stderr', 'unregister', 'write',
+      '".."', '"../tests/knowledge-graph/cli"', '"../tests/knowledge-graph/errors"', '"/"',
+      '"KG_LOADER_ERROR -:- (loader.REQUIRE)"', '"KG_LOADER_ERROR"',
+      '"Knowledge graph failed: KG_OPERATIONAL_ERROR -:- (unclassified)\\n"', '"MODULE_NOT_FOUND"',
+      '"loader.MODULE_NOT_FOUND"', '"loader.REGISTER"', '"loader.REQUIRE"', '"path"', '"string"', '"tsx/cjs/api"',
+      '"use strict"', '<template>', 'Array', 'ROOT', '__dirname', 'argv', 'code', 'error', 'exitCode', 'failure',
+      'format', 'formatOperationalError', 'from', 'isArray', 'join', 'line', 'loaderFailure', 'main', 'path',
+      'process', 'register', 'registering', 'relative', 'require', 'requireStack', 'resolve', 'rootDir', 'sep',
+      'slice', 'split', 'stack', 'stderr', 'type', 'unregister', 'write',
     ]);
     expect({ ...current.dependencies, ...current.devDependencies }).toHaveProperty('tsx');
   });

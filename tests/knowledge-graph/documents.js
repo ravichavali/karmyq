@@ -5,6 +5,7 @@ const path = require('path');
 const ts = require('typescript');
 const { listAdrFiles } = require('../../scripts/lib/adr-files');
 const { rewriteDocLinks } = require('../../scripts/generate-docs');
+const { kgError } = require('./errors');
 
 const ADR_STATUSES = ['proposed', 'accepted', 'implemented', 'superseded', 'deprecated'];
 const BUG_SEVERITIES = new Set(['critical', 'high', 'medium', 'low']);
@@ -150,10 +151,16 @@ function sqlSchemaDeclarations(text) {
   return found;
 }
 
-function inputError(code, filePath, line = 1) {
-  const error = new Error(`${code} ${filePath}:${line}`);
-  error.code = code;
-  return error;
+const INPUT_TYPES = {
+  KG_REGISTRY_INVALID: 'schema.REGISTRY',
+  KG_GOTCHA_INVALID: 'schema.GOTCHA',
+  KG_PUBLIC_OUTPUT_INVALID: 'json.SYNTAX',
+  KG_DEMO_MANIFEST_INVALID: 'typescript.PARSE',
+};
+
+// H1: structured fields for the formatter; `line` is null when the producer does not know it.
+function inputError(code, filePath, line = null) {
+  return kgError(code, { path: filePath, line, type: INPUT_TYPES[code] });
 }
 
 function diagnostic(code, message, evidence) {

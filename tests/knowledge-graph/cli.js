@@ -2,6 +2,7 @@
 
 const path = require('path');
 const { buildGraph, collectInputs } = require('./build');
+const { formatOperationalError } = require('./errors');
 const { GRAPH_PATH, writeGraph } = require('./io');
 
 function escapeData(value) {
@@ -22,15 +23,6 @@ function singleLine(value) {
   return String(value).replace(/\r/g, '\\r').replace(/\n/g, '\\n').replace(/::/g, '%3A%3A');
 }
 
-function operationalMessage(error) {
-  const message = error && typeof error.message === 'string' ? error.message : '';
-  if (error && error.name === 'OntologyInputError') return singleLine(message);
-  if (/^(?:KG_[A-Z0-9_]+|SOURCE_READ_ERROR|UNSAFE_SOURCE_PATH|UNSAFE_GRAPH_OUTPUT)(?::|\s|$)/.test(message)) {
-    return singleLine(message);
-  }
-  return 'KG_OPERATIONAL_ERROR';
-}
-
 function printGraph(graph, stdout, githubActions) {
   stdout.write(`Knowledge graph: ${graph.nodes.length} nodes, ${graph.edges.length} edges, ${graph.diagnostics.length} warnings\n`);
   for (const item of graph.coverage) {
@@ -46,21 +38,28 @@ function printGraph(graph, stdout, githubActions) {
   }
 }
 
-function main(argv, { rootDir = path.resolve(__dirname, '..', '..'), stdout = process.stdout, stderr = process.stderr } = {}) {
+// `env` and `collect` are injectable so tests can run the CLI in-process (Sprint 151 H2).
+function main(argv, {
+  rootDir = path.resolve(__dirname, '..', '..'),
+  stdout = process.stdout,
+  stderr = process.stderr,
+  env = process.env,
+  collect = collectInputs,
+} = {}) {
   if (!Array.isArray(argv) || argv.length !== 1 || !['build', 'check'].includes(argv[0])) {
     stderr.write('Usage: node scripts/kg-build.js <build|check>\n');
     return 2;
   }
   try {
-    const graph = buildGraph(collectInputs(rootDir));
+    const graph = buildGraph(collect(rootDir));
     if (argv[0] === 'build') writeGraph(rootDir, graph);
-    printGraph(graph, stdout, process.env.GITHUB_ACTIONS === 'true');
+    printGraph(graph, stdout, env.GITHUB_ACTIONS === 'true');
     if (argv[0] === 'build') stdout.write(`Wrote ${GRAPH_PATH}\n`);
     return 0;
   } catch (error) {
-    stderr.write(`Knowledge graph failed: ${operationalMessage(error)}\n`);
+    stderr.write(`Knowledge graph failed: ${formatOperationalError(error)}\n`);
     return 1;
   }
 }
 
-module.exports = { escapeData, escapeProperty, formatAnnotation, main, operationalMessage, printGraph };
+module.exports = { escapeData, escapeProperty, formatAnnotation, main, printGraph };

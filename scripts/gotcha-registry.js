@@ -20,6 +20,9 @@ function loadRegistry(rootDir, options = {}) {
   const dir = path.join(rootDir, GOTCHA_DIR);
   const entries = [];
   const errors = [];
+  // Indexed mode (the knowledge graph) also returns one structured problem per error, so the graph's error output
+  // (Sprint 151 H1) never parses these strings: { code, path, line, type }.
+  const problems = [];
   if (!indexed && !fs.existsSync(dir)) return { entries, errors };
 
   const files = indexed
@@ -59,6 +62,8 @@ function loadRegistry(rootDir, options = {}) {
             ? text.slice(0, Number(position[1])).split('\n').length
             : 1;
         errors.push(`KG_GOTCHA_JSON_INVALID ${jsonPath}:${line}`);
+        // The graph locates the line itself from the text (Sprint 151 H1); this module stays hermetic.
+        problems.push({ code: 'KG_GOTCHA_JSON_INVALID', path: jsonPath, type: 'json.SYNTAX' });
       } else {
         errors.push(`${jsonPath}: not valid JSON (${e.message})`);
       }
@@ -66,6 +71,7 @@ function loadRegistry(rootDir, options = {}) {
     }
     if (!isPlainObject(data)) {
       errors.push(`${jsonPath}: must be a JSON object describing one entry`);
+      if (indexed) problems.push({ code: 'KG_GOTCHA_INPUT_INVALID', path: jsonPath, line: null, type: 'json.SHAPE' });
       continue;
     }
     let body = '';
@@ -77,7 +83,7 @@ function loadRegistry(rootDir, options = {}) {
     }
     entries.push({ slug, jsonPath, bodyPath, data, body });
   }
-  return { entries, errors };
+  return indexed ? { entries, errors, problems } : { entries, errors };
 }
 
 function validateSchema(entry) {

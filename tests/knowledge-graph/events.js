@@ -2,6 +2,7 @@
 
 const path = require('path');
 const ts = require('typescript');
+const { kgError } = require('./errors');
 
 const INTERCEPTOR = 'services/request-service/src/events/publisher.ts';
 const CONSUMER_ADAPTER = 'packages/shared/events/consumer.ts';
@@ -19,9 +20,7 @@ function parseSource(file) {
   if (source.parseDiagnostics && source.parseDiagnostics.length) {
     const first = source.parseDiagnostics[0];
     const line = source.getLineAndCharacterOfPosition(first.start || 0).line + 1;
-    const error = new Error(`KG_EVENT_SOURCE_INVALID ${file.path}:${line}`);
-    error.code = 'KG_EVENT_SOURCE_INVALID';
-    throw error;
+    throw kgError('KG_EVENT_SOURCE_INVALID', { path: file.path, line, type: 'typescript.PARSE' });
   }
   return source;
 }
