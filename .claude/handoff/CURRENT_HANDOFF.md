@@ -1,4 +1,4 @@
-# Sprint 152 — Knowledge graph C (re-scoped): PR A merged (#352); PR B open (#354), Codex round 1 fixed, awaiting round 2
+# Sprint 152 — Knowledge graph C (re-scoped): PR A merged (#352); PR B open (#354), Codex rounds 1 and 2 fixed, awaiting round 3
 
 **Date**: 2026-12-12
 **Outcome so far**: scope decisions D1–D4 approved by the maintainer; spec, plan and this handoff at revision 11, with
@@ -6,9 +6,9 @@ all Codex findings from rounds 1 to 8 accepted and fixed; PR A built (A1–A10),
 check, every P1 fixed) and merged; PR B built (B1–B14) and opened as #354.
 **Current state**: PR A (#352) was squash-merged to master as `fa225e56` on the maintainer's word ("Merge PR A",
 2026-12-11 22:34 UTC) and deployed. PR B is built (B1–B14) and open as #354 from
-`feature/sprint-152-knowledge-graph-c-links` (v11.126.0). Codex round 1 (4 P1s) is fixed, with the code review,
-security review and simplify gates re-run in full on the branch diff (*PR B review* below); waiting for Codex round 2
-under `sprint-planning` Steps 5d and 5e. The head's verification evidence is in the PR description's *Validation* section. Merge and deploy
+`feature/sprint-152-knowledge-graph-c-links` (v11.126.0). Codex round 1 (4 P1s) and round 2 (3 P1s) are fixed, with the
+code review, security review and simplify gates re-run in full on the branch diff (*PR B review* below); waiting for
+Codex round 3 under `sprint-planning` Steps 5d and 5e. The head's verification evidence is in the PR description's *Validation* section. Merge and deploy
 wait for the maintainer.
 
 > The handoff carries **state between sessions**. It is branch-local, so it can reserve nothing; see
@@ -56,8 +56,8 @@ concepts it covers so the graph warns when they drift apart.
    PR description's *Validation ledger*.
 5. Merge and deploy only on the maintainer's explicit word, then follow the `/deploy` skill.
 
-**Next action**: wait for the maintainer to paste Codex review round 2 of #354 (PASS unless a P1, Step 5d), then
-follow Step 5e for any P1. A P1 still open in round 3 goes to the maintainer. No merge or deploy without the
+**Next action**: wait for the maintainer to paste Codex review round 3 of #354 (PASS unless a P1, Step 5d). A P1 in
+round 3 goes to the maintainer to decide, with the Step 5e sweep ready. No merge or deploy without the
 maintainer's word.
 
 ## Blockers and decisions
@@ -776,3 +776,37 @@ commit missed it. Commit, then run it.
 Focused suites after all of the above: sprint-150, 151, 152 and the Sprint 127 gotcha suite, 719 passed at
 `8bb97daa`; sprint-150, 151, 152 and Sprint 133 event routes, 668 passed after `/simplify`. `kg check`: exit 0, 979
 nodes, 960 edges, 255 warnings, the same 3 status leads (ADR-006, ADR-016, ADR-017).
+
+### Round 2 (Codex, against `4c022a3b`, pasted by the maintainer 2026-12-12 02:02 UTC): FAIL, 3 P1s, all accepted
+
+Round 1's four P1s were confirmed fixed and CodeQL green. The three P1s are in the round 1 fix commits; all fixed in
+`d1a84df8`.
+
+| # | Finding | Verified at the head | Fix |
+|---|---|---|---|
+| R2-1 | The symbol scan noted `unparsed-source` only when analysis threw; TypeScript recovers from syntax errors, and a bad tsconfig or shared manifest was skipped silently | Yes: an importer with `const = ;` counted as a reference | `analyze` rejects any `parseDiagnostics`; `readConfig` notes a tsconfig with a parse `error` or a non-object, and a manifest that fails `JSON.parse` or is not an object. Syntax-error tests for importer, declaring file, tsconfig and manifest (malformed and `null`), each beside a valid control; 5 failed before |
+| R2-2 | `docs/adr/.realizes.json` (empty stem) was skipped, because `LINK_FILE` required a nonempty stem | Yes | `LINK_FILE` takes `[^/]*`; the empty stem is a case in the realizes orphan table and the feedback orphan listing; 2 failed before |
+| R2-3 | The code-review fix made unsafe or unreadable scanner-only inputs advisory, but `tests/claude.md` and ADR-108 still said unsafe reads exit 1 | Yes | Kept the advisory behaviour (code review asked for it) and recorded it: ADR-110 decision 3 says scanner inputs are not required inputs; ADR-108 decision 5, the testing guide's exit table and symbol-scan paragraph, `tests/claude.md` and `scripts/claude.md` name the exception beside their exit-1 rule; the spec's B1a line too. ADR-108 and ADR-110 pages regenerated |
+
+Step 5e for each:
+
+- R2-1: rule: a recovering parser's result is used only after its diagnostics are checked. Sweep:
+  `git grep -n "createSourceFile\|parseConfigFileTextToJson\|parseJsonText\|parseDocument("` over `scripts`,
+  `tests/knowledge-graph` and service sources. `events.js` and the demo manifest reader in `documents.js` already
+  check `parseDiagnostics`; the ontology YAML reader checks errors and warnings; the two `parseJsonText` calls in
+  `documents.js` read registry and gotcha JSON that `JSON.parse` has already validated. `symbols.js` was the only gap.
+  Live tree: no product file has a parse diagnostic (571 still parsed). Check: the new tests. Gotcha:
+  `typescript-parser-recovers-from-syntax-errors`, scoped to `tests/knowledge-graph/`.
+- R2-2: rule: a family's file-name pattern matches every name in its directory with that suffix, empty and dot stems
+  included. Sweep: the PR's name predicates (`isRealizesPath`; the demo link file is one exact path). Describes
+  sidecars (`scripts/lib/describes.js`, Sprint 151 master code) still skip an empty or dot stem; already a listed
+  follow-up, wording widened. Check: the new orphan cases.
+- R2-3: rule: every record of the graph's exit-code contract matches the code. Sweep:
+  `git grep -n -i -E "unsafe (path|read|link)|unreadable|exit(s)? 1|fail(s)? closed"` over current Markdown, plus
+  ADR-110, the concept page and both module notes. Fixed the five records above; `how-karmyq-learns.md` says
+  "malformed required input", which stays true now that scanner inputs are defined as not required. Check: new
+  `sprint-152-inputs` cases that each exit-1 record names the symbol-scan exception within the same passage, and
+  that ADR-110 decision 3 states it; all four record cases fail on the previous text.
+
+After the fixes: sprint-149 plain display, 150, 151, 152 and the Sprint 127 gotcha suite, 738 passed; landing docs
+suites 239 passed; `kg check` exit 0, 980 nodes, 961 edges (the new gotcha), 255 warnings, the same 3 status leads.
