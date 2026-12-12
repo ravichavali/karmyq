@@ -262,14 +262,17 @@ router.put('/:communityId/members/:userId', async (req: Request, res: Response) 
         values
       );
       if (plan.admits) await assertWithinCapacity(q, communityId);
-      return { member: updated.rows[0] };
+      return { member: updated.rows[0], callerRole };
     });
 
     if ('kind' in outcome) return sendRefusal(res, outcome);
 
+    // R2/R4 (Sprint 153): the updated row is cut to the caller's live audience, so a moderator who
+    // approves a join never receives who invited the member.
+    const [member] = outcome.member ? shapeMemberRows([outcome.member], caller, outcome.callerRole) : [undefined];
     res.json({
       success: true,
-      data: outcome.member,
+      data: member,
       message: 'Member updated successfully',
     });
   } catch (error: any) {

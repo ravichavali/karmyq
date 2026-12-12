@@ -1,10 +1,10 @@
-# Sprint 153 — Member privacy: building (Tasks 1–4 done)
+# Sprint 153 — Member privacy: building (Tasks 1–5 done)
 
 **Date**: 2026-12-12
 **Outcome so far**: Sprint 152 shipped (#352 `fa225e56`, #354 `a36684b1`, v11.126.0, deployed) and is archived. Scope
 decisions D1–D5 and two add-ons approved by the maintainer. Codex round 1 failed revision 1 (6 P1s, 2 P2s) and round 2
 failed revision 2 (4 P1s, 1 P2); round 3 failed revision 3 (2 P1s). Revision 4 fixes each finding by class.
-**Current state**: building. Tasks 1–4 are done (see *Execution ledger*); Task 5 is next. The maintainer added D7
+**Current state**: building. Tasks 1–5 are done (see *Execution ledger*); Task 6 is next. The maintainer added D7
 (2026-12-12, "Add all"): further authorization fixes the Task 2 sweep found, in this PR, each written up only in the
 commit that fixes it. Merge and deploy wait for the maintainer.
 
@@ -51,7 +51,7 @@ see it, in every service, and make the next leak of this kind a failing test.
    commit and update this handoff's task status (task, state, SHA, evidence) and say what you are waiting on. A
    mid-sprint pickup reads this handoff, never `git log`.
 
-**Next action**: Task 5 (norms, links, fusion proposals and the remaining community-service writes' responses).
+**Next action**: Task 6 (trust graphs, relationship context, feed, dibs, invitations, and the D7 items).
 
 ## Blockers and decisions
 
@@ -150,8 +150,9 @@ Copied verbatim from the spec.
 | Task 1 baseline | done | `e88243d` (tested) | *Execution ledger* |
 | Task 2 inventory | done | this commit | *Read inventory* below |
 | Task 3 shared allowlist | done | this commit | *Execution ledger* |
-| Task 4 community-service member list, detail, list | done | this commit | *Execution ledger* |
-| Tasks 5–14 | not started | | |
+| Task 4 community-service member list, detail, list | done | `see git log` | *Execution ledger* |
+| Task 5 norms, links, fusions, pointer, staff update | done | this commit | *Execution ledger* |
+| Tasks 6–14 | not started | | |
 
 ### Self-audit (Step 5b), revision 1
 
@@ -227,10 +228,14 @@ Searched at `e88243d`, every service, whatever middleware its mount uses:
 | community | `GET /communities/:id` | fix (Task 4) | community fields and count for anyone; creator fields and member rows for members; own row only for an applicant; fusion proposal's people fields to admins of either party (R1, R4, D7) |
 | community | `GET /communities` (default, geography, its fallback, interests) | fix (Task 4) | creator fields only on communities the caller belongs to (R1, R4) |
 | community | `GET /communities/my/communities` | ok | the caller's own active communities |
-| community | norm list and norm detail | fix (Task 5) | proposer and approvers for members (R1, R4) |
-| community | community links list | fix (Task 5) | the approving admins' ids to admins of either party (R4, D7) |
-| community | fusion proposal reads and writes' responses | fix (Task 5) | proposer and accepter ids to admins of either party (R4, D7) |
-| community | member export | ok | live admin only |
+| community | norm list and norm detail | fixed (Task 5) | proposer and approvers for members (R1, R4) |
+| community | community links list and the link writes' responses | fixed (Task 5) | the approving admins' ids to admins of either party (R4, D7) |
+| community | fusion proposal detail and the proposal writes' responses | fixed (Task 5) | proposer and accepter ids to admins of either party (R4, D7) |
+| community | `POST /communities` when it matches a private community | fixed (Task 5) | the pointer carries the community's public fields at the caller's standing, never its creator (R1, R4) |
+| community | staff `PUT /communities/:communityId/members/:userId` response | fixed (Task 5) | the updated row at the caller's audience: a moderator gets no inviter or email (R2, R4) |
+| community | member export, stats | ok | live admin only |
+| community | activities, governance state, split detail | ok | live members only |
+| community | config, public configs, settings, trust questions | ok | no person rows |
 | social-graph | `GET /network` | retire (Task 6) | removed |
 | social-graph | trust-graph reads (`trustGraph.ts`) | fix (Task 6) | R1 and P7 |
 | social-graph | invitation preview and list | fix (Task 6) | R2 with P5 |
@@ -284,3 +289,5 @@ written into this table in the commit that fixes it (Tasks 5 and 6), because the
 | 3 green | | `cd packages/shared && npm run build && npx jest` | exit 0: 18 suites, 401 tests |
 | 4 red | | `cd services/community-service && npx jest tests/tdd/sprint-153-member-privacy.test.ts` | exit 1: 11 failed, 1 passed |
 | 4 green | | `npx jest tests/regression tests/unit tests/regression/sprint-153-member-privacy.test.ts`; `npx tsc --noEmit -p .` | exit 0: 594 passed; tsc exit 0. `sprint-133-member-email-admin-only` updated: a non-member now gets 403 on the list and no other rows on the detail |
+| 5 red | | `cd services/community-service && npx jest tests/tdd/sprint-153-community-reads.test.ts` against the Task 4 sources (`git stash push -- services/community-service/src`) | exit 1: 6 failed, 2 passed |
+| 5 green | | same file, then `git mv` to `tests/regression/`; `npx jest tests/regression tests/unit`; `npx tsc --noEmit -p .` | exit 0: 602 passed; tsc exit 0. `sprint-145-duplicate-create` fake pool gained the live-role read the pointer now makes |

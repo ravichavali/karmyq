@@ -2,8 +2,18 @@ import { Router, Request, Response } from 'express';
 import { query } from '../database/db';
 import { publishEvent } from '../events/publisher';
 import { sendUnauthorized } from '@karmyq/shared/utils/response';
+import { audiencesFor, projectPersonRow } from '@karmyq/shared/privacy/person-fields';
+import { getLiveRole } from '../utils/liveRole';
 
 const router = Router();
+
+/**
+ * R1 (Sprint 153, ADR-111): a norm's text, status and approval count are the community's public face; who
+ * proposed and who approved it are for its live members. The role is read live, never from the JWT claim.
+ */
+function shapeNorm(norm: Record<string, unknown>, audiences: ReturnType<typeof audiencesFor>) {
+  return projectPersonRow('norm', audiences, norm);
+}
 
 // GET /communities/:communityId/norms - Get all norms for a community
 router.get('/:communityId/norms', async (req: Request, res: Response) => {
@@ -36,11 +46,13 @@ router.get('/:communityId/norms', async (req: Request, res: Response) => {
       ORDER BY n.created_at DESC
     `;
 
-    const result = await query(queryText, params);
+    const callerId = (req as any).user?.userId as string | undefined;
+    const [result, callerRole] = await Promise.all([query(queryText, params), getLiveRole(communityId, callerId)]);
+    const audiences = audiencesFor(callerRole, false);
 
     res.json({
       success: true,
-      data: result.rows,
+      data: result.rows.map((norm: Record<string, unknown>) => shapeNorm(norm, audiences)),
       count: result.rowCount,
     });
   } catch (error: any) {
@@ -90,13 +102,18 @@ router.get('/:communityId/norms/:normId', async (req: Request, res: Response) =>
       [normId]
     );
 
+    const callerRole = await getLiveRole(communityId, (req as any).user?.userId);
+    const audiences = audiencesFor(callerRole, false);
     const norm = normResult.rows[0];
-    norm.approvals = approvalsResult.rows;
+    // Approvers are people: members see them; anyone else sees only the count.
+    norm.approvals = callerRole
+      ? approvalsResult.rows.map((row: Record<string, unknown>) => projectPersonRow('norm_approval', audiences, row))
+      : [];
     norm.approval_count = approvalsResult.rowCount;
 
     res.json({
       success: true,
-      data: norm,
+      data: shapeNorm(norm, audiences),
     });
   } catch (error: any) {
     (req as any).logger?.error('Error fetching norm', error instanceof Error ? error : new Error(String(error)), { service: 'community-service', endpoint: 'GET /:communityId/norms/:normId' });

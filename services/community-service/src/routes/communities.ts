@@ -18,8 +18,8 @@ import {
 } from '@karmyq/shared/utils/response';
 import { normalizeTags } from '../utils/tags';
 import { shapeCommunityRow, shapeMemberRows } from '../utils/memberVisibility';
-import { getLiveRole, getLiveRoles, isLiveAdmin, type LiveRole } from '../utils/liveRole';
-import { audiencesFor, projectPersonRow } from '@karmyq/shared/privacy/person-fields';
+import { getLiveRole, getLiveRoles, isLiveAdmin } from '../utils/liveRole';
+import { shapePartyRow } from '../utils/partyDisclosure';
 import { RouteParams } from '@karmyq/shared/middleware/auth';
 
 const router = Router();
@@ -57,8 +57,13 @@ const MEMBERSHIP_CHANGED_MESSAGE = 'Your membership changed; please refresh and 
 const RETRYABLE_TX_CODES = new Set(['40P01', '40001']);
 
 /** ADR-062's existing-private-community answer: a pointer, never a join, request or token. */
-function sendPrivatePointer(res: Response, community: any, requestId: unknown) {
-  return sendSuccess(res, { community, existing: true, joined: false, message: PRIVATE_MATCH_MESSAGE },
+/**
+ * The private community a create matched, cut to the caller's live standing in it (R1, Sprint 153): a
+ * non-member gets the community's public fields, never its creator.
+ */
+async function sendPrivatePointer(res: Response, community: any, requestId: unknown, callerId: string | undefined) {
+  const shaped = shapeCommunityRow(community, await getLiveRole(community.id, callerId));
+  return sendSuccess(res, { community: shaped, existing: true, joined: false, message: PRIVATE_MATCH_MESSAGE },
     HTTP_STATUS.OK, { requestId: requestId as string });
 }
 
@@ -157,21 +162,6 @@ async function joinExistingPublic(q: TxQuery, communityId: string, userId: strin
 async function shapeCommunityList(rows: Record<string, unknown>[], callerId: string | undefined) {
   const roles = await getLiveRoles(rows.map((row) => row.id), callerId);
   return rows.map((row) => shapeCommunityRow(row, roles.get(String(row.id)) ?? null));
-}
-
-/**
- * A fusion proposal's people fields (who proposed and who accepted) go only to a live admin of either
- * party community (D7). `roleHere` is the caller's live role in the community being read.
- */
-async function shapeFusionProposal(proposal: any, roleHere: LiveRole, callerId: string | undefined) {
-  if (!proposal) return null;
-  let adminOfParty = roleHere === 'admin';
-  if (!adminOfParty) {
-    const ids = [proposal.community_a_id, proposal.community_b_id].filter(Boolean);
-    const roles = await getLiveRoles(ids, callerId);
-    adminOfParty = [...roles.values()].includes('admin');
-  }
-  return projectPersonRow('fusion_proposal', audiencesFor(adminOfParty ? 'admin' : null, false), proposal);
 }
 
 // GET /communities - Get all communities (with optional filters, search, and discovery modes)
@@ -504,8 +494,9 @@ router.get('/:id', async (req: Request<RouteParams>, res: Response) => {
     );
     community.active_split_proposal = proposalRes.rows[0] ?? null;
 
-    community.active_fusion_proposal = await shapeFusionProposal(
-      await getActiveFusionProposalForCommunityRoute(id), callerRole, callerId);
+    // D7: who proposed and accepted a fusion goes only to an admin of either party.
+    community.active_fusion_proposal = await shapePartyRow('fusion_proposal',
+      await getActiveFusionProposalForCommunityRoute(id), callerId);
 
     sendSuccess(res, community, HTTP_STATUS.OK, { requestId: (req as any).id });
   } catch (error: any) {
@@ -568,7 +559,7 @@ router.post('/', async (req: Request, res: Response) => {
 
       // Private communities require approval — don't auto-join, just point the caller at it.
       if (existing.access_type === 'private') {
-        return sendPrivatePointer(res, existing, (req as any).id);
+        return sendPrivatePointer(res, existing, (req as any).id, creator_id);
       }
 
       // Sprint 145 (BUG-108): join only as the caller's actual membership allows, decided on the
@@ -589,7 +580,7 @@ router.post('/', async (req: Request, res: Response) => {
           // The tentative write (if any) is rolled back; read the community again so the pointer's
           // count never includes the rolled-back member.
           const fresh = await query(`SELECT * FROM communities.communities WHERE id = $1`, [existing.id]);
-          return sendPrivatePointer(res, fresh.rows[0] ?? existing, requestId);
+          return sendPrivatePointer(res, fresh.rows[0] ?? existing, requestId, creator_id);
         }
         if (RETRYABLE_TX_CODES.has(error?.code)) {
           return sendError(res, 'ADMISSION_RETRY', 'The join could not complete because of a concurrent change; please try again',

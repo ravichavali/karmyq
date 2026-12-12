@@ -167,7 +167,7 @@ describe('GET /communities/:id (R1)', () => {
 
   it('gives a member the creator and member rows, inviter only on their own row', async () => {
     mockDb({ [COMMUNITY]: 'member' });
-    mockFusion.mockResolvedValue({ id: 'f1', status: 'voting', proposed_by: CREATOR });
+    mockFusion.mockResolvedValue({ id: 'f1', status: 'voting', community_a_id: COMMUNITY, community_b_id: OTHER_COMMUNITY, proposed_by: CREATOR });
     const res = await request(app()).get(`/communities/${COMMUNITY}`);
     const data = res.body.data;
     expect(data).toMatchObject({ creator_id: CREATOR, creator_name: 'Creator' });
@@ -180,7 +180,7 @@ describe('GET /communities/:id (R1)', () => {
 
   it('shows a live admin the fusion proposal\'s proposer', async () => {
     mockDb({ [COMMUNITY]: 'admin' });
-    mockFusion.mockResolvedValue({ id: 'f1', status: 'voting', proposed_by: CREATOR, accepted_by: OTHER });
+    mockFusion.mockResolvedValue({ id: 'f1', status: 'voting', community_a_id: COMMUNITY, community_b_id: OTHER_COMMUNITY, proposed_by: CREATOR, accepted_by: OTHER });
     const res = await request(app()).get(`/communities/${COMMUNITY}`);
     expect(res.body.data.active_fusion_proposal).toMatchObject({ proposed_by: CREATOR, accepted_by: OTHER });
   });

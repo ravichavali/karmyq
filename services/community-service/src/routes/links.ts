@@ -1,5 +1,6 @@
 import { Router, Response } from 'express';
 import { query } from '../database/db';
+import { shapePartyRow, shapePartyRows } from '../utils/partyDisclosure';
 import {
   sendSuccess,
   sendError,
@@ -11,6 +12,9 @@ import {
 } from '@karmyq/shared/utils/response';
 
 const router = Router();
+
+// Every link a route returns goes through the party projection: the approving admins' ids reach only an
+// admin of either community (Sprint 153, D7).
 
 // Helper: verify the requesting user is an admin of the given community
 async function isAdmin(userId: string, communityId: string): Promise<boolean> {
@@ -92,7 +96,7 @@ router.post('/:communityId/links', async (req: any, res: Response) => {
       [communityId, target_community_id, link_type, carryFactor, show_in_sister_feeds, userId]
     );
 
-    return sendSuccess(res, result.rows[0], 201);
+    return sendSuccess(res, await shapePartyRow('community_link', result.rows[0], userId), 201);
   } catch (error: any) {
     return sendInternalError(res, error);
   }
@@ -139,7 +143,7 @@ router.put('/:communityId/links/:linkId', async (req: any, res: Response) => {
          RETURNING *`,
         [userId, linkId]
       );
-      return sendSuccess(res, result.rows[0]);
+      return sendSuccess(res, await shapePartyRow('community_link', result.rows[0], userId));
     }
 
     // Deactivate
@@ -149,7 +153,7 @@ router.put('/:communityId/links/:linkId', async (req: any, res: Response) => {
          WHERE id = $1 RETURNING *`,
         [linkId]
       );
-      return sendSuccess(res, result.rows[0]);
+      return sendSuccess(res, await shapePartyRow('community_link', result.rows[0], userId));
     }
 
     // Update settings (trust_carry_factor, show_in_sister_feeds)
@@ -178,7 +182,7 @@ router.put('/:communityId/links/:linkId', async (req: any, res: Response) => {
       `UPDATE communities.community_links SET ${updates.join(', ')} WHERE id = $${idx} RETURNING *`,
       values
     );
-    return sendSuccess(res, result.rows[0]);
+    return sendSuccess(res, await shapePartyRow('community_link', result.rows[0], userId));
   } catch (error: any) {
     return sendInternalError(res, error);
   }
@@ -217,7 +221,7 @@ router.get('/:communityId/links', async (req: any, res: Response) => {
       params
     );
 
-    return sendSuccess(res, { links: result.rows, count: result.rowCount });
+    return sendSuccess(res, { links: await shapePartyRows('community_link', result.rows, req.user?.userId), count: result.rowCount });
   } catch (error: any) {
     return sendInternalError(res, error);
   }

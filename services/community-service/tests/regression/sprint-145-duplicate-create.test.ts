@@ -89,6 +89,10 @@ function mockPoolQuery(sql: string) {
     return rows(f.member?.status === 'active' ? [{ id: f.community.id, name: f.community.name, role: f.member.role }] : []);
   }
   if (/^\s*SELECT \* FROM communities\.communities WHERE id = \$1/i.test(sql)) return rows([{ ...f.community }]);
+  // Sprint 153: the private pointer reads the caller's live role to cut the community to their standing.
+  if (/^\s*SELECT role FROM communities\.members/i.test(sql)) {
+    return rows(f.member?.status === 'active' ? [{ role: f.member.role }] : []);
+  }
   throw new Error(`fake pool: unhandled SQL: ${sql}`);
 }
 
