@@ -19,3 +19,8 @@ Three rules follow, and each has a failing test behind it:
 **Adding a people-data route:** register it in `services/registry.json` and give it an inventory entry that names
 its allowlist. `tests/regression/reputation-disclosure-gate.test.ts` fails when a GET route under a people-data root
 has no entry, or when an entry's allowlist is not used in the service's source.
+
+**Changing who may read something:** the root integration suite runs only on a pull request, so an old test that
+expects the wider audience fails there, not on push. Search `tests/integration/` for the route before you push. A new
+`@karmyq/shared` subpath whose name differs from its file also needs an entry in the root Jest configs;
+`tests/regression/sprint-153-shared-export-mapping.test.ts` fails until it has one.

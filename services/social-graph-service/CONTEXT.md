@@ -357,9 +357,11 @@ Get inviter statistics for current user (gamification metrics).
 
 ---
 
-### GET /paths/:targetUserId
+### GET /internal/paths/:targetUserId
 
-Get shortest path between current user and target user.
+Service-only since Sprint 153 (ADR-111): behind `internalAuth` and `internalViewer`, so the "current user" is the
+`x-viewer-id` header that request-service sends after it has checked the context. A user token alone gets 403.
+Get shortest path between the viewer and the target user.
 
 **Parameters**:
 - `targetUserId` (URL param): UUID of target user
@@ -436,9 +438,10 @@ of served.
 
 ---
 
-### POST /paths/batch
+### POST /internal/paths/batch
 
-Get paths for multiple target users (optimized for feed ranking).
+Service-only since Sprint 153 (ADR-111), like the single route. The feed ranker calls it with the service secret and
+the viewer's id, and forwards no user token. Get paths for multiple target users (optimized for feed ranking).
 
 **Request**:
 ```json
@@ -787,8 +790,10 @@ score += (degrees === 1 ? 30 : degrees === 2 ? 20 : degrees === 3 ? 10 : 0)
 
 **Integration**:
 ```javascript
-// Request Service enriches requests with social context
-const path = await fetch(`/paths/${requesterId}`);
+// Request Service resolves the context, then calls the internal route (Sprint 153, ADR-111)
+const path = await fetch(`/internal/paths/${requesterId}`, {
+  headers: { 'x-internal-secret': INTERNAL_SECRET, 'x-viewer-id': viewerId },
+});
 
 // Returns:
 {
@@ -930,15 +935,16 @@ curl -X POST http://localhost:3010/invitations/accept \
 ### Get Path Between Users
 
 ```bash
-curl http://localhost:3010/paths/{targetUserId} \
-  -H "Authorization: Bearer $TOKEN"
+# Service-only (Sprint 153): the app reads paths through request-service's context routes.
+curl http://localhost:3010/internal/paths/{targetUserId} \
+  -H "x-internal-secret: $INTERNAL_SECRET" -H "x-viewer-id: {viewerId}"
 ```
 
 ### Get Batch Paths (Feed Ranking)
 
 ```bash
-curl -X POST http://localhost:3010/paths/batch \
-  -H "Authorization: Bearer $TOKEN" \
+curl -X POST http://localhost:3010/internal/paths/batch \
+  -H "x-internal-secret: $INTERNAL_SECRET" -H "x-viewer-id: {viewerId}" \
   -H "Content-Type: application/json" \
   -d '{"target_user_ids": ["uuid-1", "uuid-2", "uuid-3"]}'
 ```
@@ -1036,6 +1042,24 @@ See [ADR-056](../../docs/adr/ADR-056-intrinsic-trust-decay.md) for full decision
 ---
 
 ## Recent Changes
+
+### Sprint 153: member privacy (2026-12-12, ADR-111; BUG-121, BUG-128, BUG-129, BUG-133 fixed; pending deploy)
+- **Paths and trust cards are service-only (R3).** The routes moved from `/paths` and `/trust-card` to
+  `/internal/paths/:targetUserId`, `POST /internal/paths/batch` and `/internal/trust-card/:targetUserId`, mounted before
+  member auth behind `internalAuth` (the shared `INTERNAL_SECRET`) and `internalViewer` (`x-viewer-id`, optional
+  `x-community-id`; no header means the platform scope). A user token alone gets 403. request-service is the only
+  caller: it resolves the context (a match or provider-offer party, the requester of a readable open request, or a
+  provider profile owner) and asks for the path in that context. The old public routes answer nothing.
+- **`GET /network` retired.** No client called it, and it did not check current membership.
+- **Graphs follow live membership (R1, P7).** The community aggregate, the neighbourhood walk and the
+  relationship-memory reads keep only people who are active members of the community each tie belongs to. Nodes,
+  links and memory peers go out through the shared person-field allowlists.
+- **Relationship context** lists only communities the viewer is active in, through its allowlist.
+- **Invitations (R2, P5):** the preview names the inviter to a code holder; the list shows each link to its two
+  parties. Both go through the shared allowlists.
+- Tests: `tests/regression/sprint-153-internal-paths.test.ts`, `sprint-153-graph-membership.test.ts`,
+  `sprint-153-invitation-parties.test.ts`, `sprint-153-relationship-context-allowlist.test.ts`, and root
+  `tests/integration/sprint-153-member-privacy.integration.test.ts`.
 
 ### Sprint 148: invitation code compatibility and recovery (2026-12-02, deployed v11.121.0 on 2026-12-03)
 - **FIX (BUG-111, deployed):** MEMBER fallback and full UUID-v4 suffix through the atomic

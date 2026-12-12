@@ -105,6 +105,7 @@ Producers must emit only the canonical four; `critical`/`normal` are retired. Se
 | `./schemas/reputation-disclosure` | Reputation disclosure boundary schema (ADR-082) |
 | `./trust/decayTier` | Trust decay tier calculation |
 | `./projections/completed-exchange` | Completed-exchange projection |
+| `./privacy/person-fields` | `PERSON_FIELD_ALLOWLISTS`, `projectPersonRow`, `projectPersonRows`: per-audience allowlists for every row that carries people data (Sprint 153, ADR-111, R4). An unknown row type projects to `{}`; no valid audience falls back to the narrowest list. Source `src/privacy/personFields.ts`; root Jest maps the subpath explicitly (gate: `tests/regression/sprint-153-shared-export-mapping.test.ts`) |
 | `./events/publisher` | `createPublisher(source)` returns `{ initEventPublisher, publishEvent }`; `publishEvent` routes per ADR-101 and resolves `Job | null` (`getEventQueue` removed in Sprint 133 PR Q) |
 
 > **Sprint 122 PR 4 (ADR-089):** `./api/client`, `./api/mobile-storage` and `./api/web-storage`
@@ -327,9 +328,10 @@ gated by `tests/regression/sprint-131-rate-limit-trust-proxy.test.ts`, and the p
 `src/middleware/__tests__/sprint-131-rate-limit-key.test.ts`.
 
 ⚠️ The `user:<userId>` branch is reached in **exactly one service**. `social-graph-service` calls
-`app.use(authMiddleware)` at `src/index.ts:135`, ahead of six route limiters (`/invitations`, `/paths`,
-`/network`, `/trust-card`, `/trust` ×2), so those key **per user**; its `globalRateLimiter` and its two
-public/internal limiters run earlier and stay per-IP. Every other consuming service positions every limiter
+`app.use(authMiddleware)` at `src/index.ts:138`, ahead of three route limiters (`/invitations`, `/trust` ×2), so
+those key **per user**; its `globalRateLimiter`, the public invitation preview and the internal routes (relationship
+context, and since Sprint 153 `/internal/paths` and `/internal/trust-card`, whose callers are services) run earlier
+and stay per-IP. Sprint 153 retired `/network` and moved the public `/paths` and `/trust-card` routes there. Every other consuming service positions every limiter
 ahead of `authMiddleware`, so `req.user` is unset when the key is computed and the limit is per-IP.
 
 So the presets' "per user" wording is accurate in one service and misleading in the rest — check where a

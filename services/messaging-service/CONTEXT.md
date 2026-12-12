@@ -147,8 +147,7 @@ Get all messages in a conversation (paginated).
       "sender_id": "user-uuid",
       "sender": {
         "id": "user-uuid",
-        "name": "Alice Smith",
-        "email": "alice@example.com"
+        "name": "Alice Smith"
       },
       "content": "Hello!",
       "status": "sent",
@@ -159,7 +158,8 @@ Get all messages in a conversation (paginated).
 ```
 
 ### POST /conversations
-Create new conversation (usually auto-created when match occurs).
+Create new conversation (usually auto-created when match occurs). Since Sprint 153 (D7) the parties come from the
+match, and the caller must be one of them; any `participant_ids` sent are not trusted.
 
 **Request:**
 ```json
@@ -244,7 +244,8 @@ socket.on('typing_stop', (data) => {
 
 ## Security Considerations
 
-- Only conversation participants can read/send messages
+- Only the two parties of the conversation's match can read or send messages, read from the match on each call
+  (Sprint 153, D7); the participants list names the parties only, with an email on the caller's own entry
 - Verify user_id on all WebSocket events
 - SQL injection prevented with parameterized queries
 - Message content should be sanitized
@@ -389,3 +390,12 @@ on any `config()` that omits `quiet`.
 
 No endpoint, payload, event or schema change. `parse()` output is byte-identical between 16 and 17, and
 nothing here reads `config()`’s return value.
+
+## Sprint 153 — conversations follow the match (ADR-111, D7, 2026-12-12, pending deploy)
+
+BUG-125: conversation reads and writes, over REST and the socket, now require the caller to be one of the two
+parties of the conversation's match, read from the match. The participants list goes through the shared
+`conversation_participant` allowlist (`@karmyq/shared/privacy/person-fields`): the parties only, with an email on the
+caller's own entry. Create takes the parties from the match. A message's `sender` carries no email for the other
+party. Tests: `tests/regression/sprint-153-conversation-parties.test.ts`,
+`tests/regression/sprint-153-participant-allowlist.test.ts`.

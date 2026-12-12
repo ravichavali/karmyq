@@ -7,6 +7,25 @@
 
 ## Recent Changes
 
+- **2026-12-12 (Sprint 153, ADR-111; BUG-127, BUG-130 to BUG-133 fixed; pending deploy):** paths in context and
+  live-member reads.
+  - **Context routes (R3, P3), `src/routes/pathContext.ts`:** `GET /requests/:requestId/matches/:matchId/{path,trust-card}`
+    and `GET /requests/:requestId/provider-offers/:offerId/{path,trust-card}` (C1, either party, any status, directed
+    included); `GET /requests/:requestId/{path,trust-card}` (C2, the requester of an open, unexpired request the viewer
+    may read by `requestReadableSql`); `GET /providers/:providerId/{path,trust-card}` (C3, the profile owner, platform
+    scope). The pair is resolved in `src/db/pathContextDb.ts` before social-graph is called; with no context, or when
+    social-graph fails, the answer is the no-path response. Responses go through the shared `trust_path`,
+    `trust_path_node` and `trust_card` allowlists.
+  - `src/services/socialGraphContextClient.ts` calls social-graph's internal path, batch and trust-card routes with
+    `X-Internal-Secret` and `x-viewer-id`; the feed ranker uses the internal batch route and forwards no user token.
+  - **Feed (P6):** only requests the caller may read, open and unexpired, from communities the caller is active in;
+    each card goes through the `request_card` allowlist. Curated stories name a helper only while an active member.
+  - **Dibs (P4):** candidates come only from the request's communities the requester is active in; the suggestion
+    makes no path call and `trustPath` is always `null`.
+  - **Collectives:** joining a collective yourself is always as a member.
+  - Tests: `tests/regression/sprint-153-path-context.test.ts`, `sprint-153-request-reads.test.ts`,
+    `sprint-153-collective-self-join.test.ts`, root `tests/integration/sprint-153-member-privacy.integration.test.ts`.
+
 - **2026-11-12 (Sprint 141, BUG-073 fixed on branch, ADR-105)**: `/admin/schemas` (all 9 routes, the global
   request-type catalog `requests.ui_schemas`) now admits a live **platform admin** only.
   - The mount is `platformAdminAuth = [verifyToken, requirePlatformAdmin]` (`src/middleware/adminAuth.ts`).
@@ -2105,7 +2124,8 @@ Returns `null` if no eligible candidate exists in either tier.
 
 **Authentication:** Required (JWT token — must be the requester)
 
-**Response (Sprint 52):** includes `trustPath` fetched from social-graph-service.
+**Response:** `trustPath` is always `null` since Sprint 153 (ADR-111, P4): the suggestion makes no path call, and a
+path is shown only in a context R3 allows. The Sprint 52 shape below is kept for reference.
 ```json
 {
   "success": true,
@@ -2122,7 +2142,7 @@ Returns `null` if no eligible candidate exists in either tier.
   }
 }
 ```
-`trustPath` is `null` if no path found or social-graph is unavailable (non-fatal degradation).
+Before Sprint 153, `trustPath` was `null` only when no path was found or social-graph was unavailable.
 Returns `"data": null` when no eligible candidate is found.
 
 The server-computed `reason` is `prior_similar_success | trusted_neighbor | provider_match | community_connection`
@@ -2275,9 +2295,9 @@ swallowed by `GET /requests/:id`, with `rateLimiters.relaxed`, `authMiddleware`,
 `feed.dismissed_items` (no migration; the tables stayed in place). `feed.featured_stories` is
 orphaned (it backed a dropped endpoint) and is left in place, not dropped (see ADR-071).
 
-**Social proximity:** the ranker calls social-graph `POST /paths/batch` via `SOCIAL_GRAPH_API_URL`
-(same convention as `dibs.ts`), **forwarding the caller's `Authorization` header** (the old
-`x-user-id` shortcut was dropped). It degrades gracefully (no throw) when social-graph is unavailable.
+**Social proximity:** the ranker calls social-graph's service-only `POST /internal/paths/batch` via
+`SOCIAL_GRAPH_API_URL` with `X-Internal-Secret` and `x-viewer-id`, and forwards no user token (Sprint 153, ADR-111).
+It degrades gracefully (no throw) when social-graph is unavailable.
 
 **Dropped endpoints:** the four dead feed-service endpoints (`GET /feed/requests`,
 `GET /feed/milestones`, `GET /feed/featured-stories`, `GET /feed/mixed`) were **not** carried over —

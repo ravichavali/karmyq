@@ -1,10 +1,10 @@
-# Sprint 153 — Member privacy: building (Tasks 1–10 done, Task 11 next)
+# Sprint 153 — Member privacy: building (Tasks 1–11 done, Task 12 next)
 
 **Date**: 2026-12-12
 **Outcome so far**: Sprint 152 shipped (#352 `fa225e56`, #354 `a36684b1`, v11.126.0, deployed) and is archived. Scope
 decisions D1–D5 and two add-ons approved by the maintainer. Codex round 1 failed revision 1 (6 P1s, 2 P2s) and round 2
 failed revision 2 (4 P1s, 1 P2); round 3 failed revision 3 (2 P1s). Revision 4 fixes each finding by class.
-**Current state**: building. Tasks 1–10 are done (see *Execution ledger*); Task 11 (service notes, registry checks, version) is next. The maintainer added D7
+**Current state**: building. Tasks 1–11 are done (see *Execution ledger*); Task 12 (simplify, code review, security review) is next. The maintainer added D7
 (2026-12-12, "Add all"): further authorization fixes the Task 2 sweep found, in this PR, each written up only in the
 commit that fixes it. Merge and deploy wait for the maintainer.
 
@@ -51,7 +51,7 @@ see it, in every service, and make the next leak of this kind a failing test.
    commit and update this handoff's task status (task, state, SHA, evidence) and say what you are waiting on. A
    mid-sprint pickup reads this handoff, never `git log`.
 
-**Next action**: Task 11 (`CONTEXT.md` for messaging, request, social-graph, community, shared and frontend, including the shared rate-limit mount list; `apps/frontend/.claude/API_CHANGES.md`; `npm run analyze:services`; `npm run feedback:check`; version bump, provisional v11.127.0, rechecked against `origin/master`).
+**Next action**: Task 12: `/simplify`, `/code-review` and `/security-review` on the whole branch diff against `origin/master`, each finding fixed with its sibling sweep (Step 5e). The integration suite runs only on a PR; to run it here, start the services locally (ledger row *11 integration whole*).
 
 ## Blockers and decisions
 
@@ -157,8 +157,9 @@ Copied verbatim from the spec.
 | Task 7 paths and trust cards in context | done | `850b2a2` | *Execution ledger* |
 | Task 8 frontend and BUG-113 | done | `4e033ae` | *Execution ledger* |
 | Task 9 disclosure inventory and gate | done | `2ff1aa0` | *Execution ledger* |
-| Task 10 records and docs (ADR-111, amendments, bugs, gotcha, guides, IDEAS, skill, landing) | done | this commit | *Execution ledger* |
-| Tasks 11–14 | not started | | |
+| Task 10 records and docs (ADR-111, amendments, bugs, gotcha, guides, IDEAS, skill, landing) | done | `d0fa57b` | *Execution ledger* |
+| Task 11 integration test (late), CONTEXT notes, registry checks, v11.127.0 | done | this commit | *Execution ledger* |
+| Tasks 12–14 | not started | | |
 
 ### Self-audit (Step 5b), revision 1
 
@@ -319,3 +320,9 @@ written into this table in the commit that fixes it (Tasks 5 and 6), because the
 | 10 search | | `git grep` outside dated records for `/paths`, `/network`, `/trust-card`, inviter and member-list visibility, plus the spec's guide list | updated: ADR-034, 071, 077, 098 (path routes, the feed's caller, limiter mounts), ADR-019, 082, 084, `docs/DATA_FLOWS.md` (trust path flow), `docs/ARCHITECTURE.md` (open reads), `services/social-graph-service/README.md`, `community-admin-guide.md`, `understanding-trust.md`, `understanding-karma-guide.md`. Searched for visibility, path, inviter and dibs wording, no change needed: the other nine guides in the spec list, ADR-009, 012, 022, 031, 041, 050, 053, 054, 064, 068, 072, 081, 085, 103. Left as is: `infrastructure/nginx/nginx.conf` dead `/api/paths`, `/api/trust-card`, `/api/network` shortcuts (spec item 3 keeps nginx unchanged; follow-up in IDEAS), dated records (`docs/bugs/sprint-98-trust-truth-audit.md`, `docs/archive/`). `CONTEXT.md` files and `packages/shared/CONTEXT.md` mount list are Task 11 |
 | 10 green | | `tests`: `npx jest regression/sprint-149-adr-plain-display regression/sprint-151-adr-nav regression/sprint-152-adr-record regression/sprint-152-realizes regression/sprint-150-kg regression/sprint-127-gotcha`; `npm run test:regression` | ADR gates exit 0: 392 passed after three expected updates (the menu gains ADR-111 last in Trust & Reputation; `adr-json-baseline.json` hashes for the 10 amended pages, listed in `amendedBySprint153`; the Sprint 152 bug-record test accepts BUG-117 as fixed in Sprint 153). Root regression: 70 suites, 1903 of 1904 passed; the one failure, `sprint-139-prepush-tdd-report` ("Missing script" not in the stub's output), passed 8 of 8 on an immediate solo rerun; it spawns npm under load and is unrelated to this commit's files |
 | 10 push | | first push of `62c67724` and `5072c6b3`: the pre-push hook ran `apps/landing` tests | exit 1: `sprint-149-adr-format-gate` counts rendered words, and ADR-019 and ADR-077 had 302 (the local word split counted 299 and 300). Both trimmed; pages and their two baseline hashes regenerated; `cd apps/landing && npx jest`: 11 suites, 284 passed; root ADR gates 231 passed. Lesson for the sweep: after an ADR edit, run the landing ADR format gate, not a local word count |
+| 11 integration red | | new root `tests/integration/sprint-153-member-privacy.integration.test.ts` (AC1, AC2, AC3, AC4), run against the three services from `origin/master` `a36684b1` (a detached worktree), each started locally with `tsx` against a scratch Postgres 16 (`init.sql`) and Redis; no Docker in the cloud session | exit 1: 22 failed, 6 passed. The six that pass on master keep behaviour that was already right: a member's list, a member's detail, a member's own inviter, an admin's view of inviters, the preview naming the inviter to a code holder, and the invitation list keeping to its parties |
+| 11 integration green | | same file against the branch's services | exit 0: 28 passed. **Late:** the plan put this file in Tasks 4–7; it was missed there and written here. The red run above stands in for each task's own red run |
+| 11 integration whole | | `cd tests && npx jest --config jest.integration.config.js` against a local stack of the six services the CI compose starts (auth, community, request, reputation, notification, social-graph) | first run: 8 suites failed to run because root Jest could not resolve `@karmyq/shared/privacy/person-fields` (the subpath differs from its file; CI would have failed the same way on the PR), and `community-flow` still expected a non-member to read the member list. Both fixed; on a fresh database: 36 of 37 suites, 832 of 833 tests passed. The one failure, `sprint-133-pr-q-per-consumer-queues`, calls `docker inspect`, which this session lacks. A rerun on a reused database also failed `sprint-126-standing-backfill` on leftover rows; it passed on the fresh database |
+| 11 sweep | | broken rule: a change to who may read something updates every CI-run test that expects the old audience, and root Jest resolves every shared export. Searched `tests/integration/*.integration.test.ts` for member-list, creator, inviter, email, path and trust-card assertions, and every Jest config for shared subpath mappers | `community-flow` updated (a non-member now gets 403 and no rows); `jest.config.js` and `jest.integration.config.js` map `privacy/person-fields`, and the integration config maps `schemas/reputation-disclosure` (no importer yet, same gap). New gate `tests/regression/sprint-153-shared-export-mapping.test.ts`: red without the mapper entries, green with them. The people-data gotcha gains both lessons. `tests/integration/social-graph.test.ts` is outside CI's pattern (recorded in Task 7) |
+| 11 notes | | `CONTEXT.md` for community, social-graph, request, messaging, cleanup, shared (exports table and the limiter mount list) and frontend; registry dependency diff against `a36684b1`; `npm run analyze:services`; `npm run feedback:check` | notes updated; dependencies unchanged in all 10 services; analyze exit 0, no cycles, one existing drift (`jsonwebtoken` ^9.0.0 in simulation-service); feedback exit 0, no overdue reviews. `apps/frontend/.claude/API_CHANGES.md` does not exist, so nothing to update |
+| 11 version | | `git fetch origin master`; open PRs | `origin/master` still `a36684b1` (11.126.0), no open PRs: 11.127.0 in `package.json` and the lock's two root entries |

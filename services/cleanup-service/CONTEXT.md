@@ -17,6 +17,10 @@ Changes below.
 
 ## Recent Changes
 
+- **2026-12-12 (Sprint 153, D7, BUG-126 fixed; pending deploy)**: the manual job routes act on the whole platform,
+  so they now require a live platform admin (ADR-105), read from `auth.platform_admins` on every call; a community
+  admin is refused. Test: `tests/regression/sprint-153-platform-admin-jobs.test.ts`.
+
 - **2026-11-09 (Sprint 139, BUG-092)**: test tiers. `npm test` is now `test:unit && test:regression` (blocking); the
   new `test:tdd` runs `tests/tdd/` and only reports. It used to be a bare `jest`, which also ran `tests/tdd/` and,
   through the spread root `testMatch`, `tests/integration/`, so a red WIP test blocked a push. `jest.config.js` now
@@ -171,7 +175,9 @@ Any table name not in this set throws immediately before any DB call. This preve
 
 ## API Endpoints (Manual Triggers)
 
-All endpoints are for testing/admin purposes. Normal operation uses cron.
+All endpoints are for testing/admin purposes. Normal operation uses cron. Since Sprint 153 (D7, BUG-126) every
+manual trigger requires a live platform admin (`auth.platform_admins`, read on each call by
+`src/middleware/platformAdmin.ts`); being an admin of some community grants nothing here.
 
 ```typescript
 POST /jobs/mark-expired

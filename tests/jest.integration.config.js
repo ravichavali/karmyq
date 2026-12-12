@@ -21,6 +21,9 @@ module.exports = withWorkerCap({
   // dist/ are not laid out the way they are on a dev machine.
   moduleNameMapper: {
     '^@karmyq/shared/projections/completed-exchange$': '<rootDir>/../packages/shared/src/projections/completedExchange.ts',
+    // Exports whose name differs from their file (gate: tests/regression/sprint-153-shared-export-mapping.test.ts).
+    '^@karmyq/shared/privacy/person-fields$': '<rootDir>/../packages/shared/src/privacy/personFields.ts',
+    '^@karmyq/shared/schemas/reputation-disclosure$': '<rootDir>/../packages/shared/src/schemas/reputationDisclosure.ts',
     '^@karmyq/shared$': '<rootDir>/../packages/shared/index.ts',
     // Subpaths must resolve too: these tests pull in reputation-service modules that import
     // `@karmyq/shared/utils/logger` and friends. The shared package has a DUAL ROOT — older modules

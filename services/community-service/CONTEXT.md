@@ -5,6 +5,19 @@
 
 ## Recent Changes
 
+- **2026-12-12 (Sprint 153, ADR-111; BUG-117, BUG-120 to BUG-124 fixed; pending deploy):** member data goes to live
+  members only (R1), through the shared allowlists in `@karmyq/shared/privacy/person-fields` (R4).
+  - `GET /communities/:communityId/members` answers a signed-in non-member with 403 before any member row is read.
+  - `GET /communities/:id` and `GET /communities` keep the community's own fields and count for anyone; `creator_id`,
+    `creator_name` and member rows go only to the caller's live standing (`src/utils/liveRole.ts`).
+  - `invited_by` and `invited_by_name` reach the member's own row and a live admin only, never a moderator (R2).
+  - Norms keep their text, status and approval count for anyone; proposer and approvers go to live members.
+  - Links and fusion proposals name the admins who made them only to a live admin of either party
+    (`src/utils/partyDisclosure.ts`), in reads and write responses. The staff member update answers with the row cut
+    to the caller's audience. A create that matches a private community points at it without its creator.
+  - Tests: `tests/regression/sprint-153-member-privacy.test.ts`, `tests/regression/sprint-153-community-reads.test.ts`,
+    root `tests/integration/sprint-153-member-privacy.integration.test.ts`.
+
 - **2026-12-01 (Sprint 147, BUG-107 fixed; pending deploy; ADR-106 decision 10 retired):** staff direct-add
   (`POST /communities/:communityId/members`) is retired. It is an authenticated 410 `MEMBER_DIRECT_ADD_RETIRED`
   tombstone with no SQL, transaction or event (contract under the endpoint). People join through their own join
@@ -529,7 +542,8 @@ CREATE TABLE communities.community_links (
 ## API Endpoints
 
 ### GET /communities
-Get all communities with optional filters.
+Get all communities with optional filters. Each row keeps the community's own fields for anyone; `creator_id` and
+`creator_name` appear only on rows for communities the caller is a live member of (Sprint 153, R1).
 
 **Query Parameters:**
 - `status` - Filter by status (default: 'active')
@@ -678,7 +692,8 @@ token, unauthenticated) and root `tests/integration/sprint-140-community-members
 **Implementation:** `src/routes/communities.ts` (`router.get('/my/communities')`)
 
 ### GET /communities/:id
-Get specific community with all members.
+Get a community. Its own fields and member count are open to any caller; creator fields and member rows go to live
+members only (Sprint 153, R1). A non-member sees only their own row (a pending request), if any.
 
 **Member visibility (Sprint 133, BUG-062):** `user_email` appears only for a live active admin or on the
 caller's own row. Pending rows appear only for live admins/moderators and for the pending caller's own
@@ -780,7 +795,8 @@ Archive community (admin only, soft delete). The caller is the JWT user; no body
 **Events Published:** `community_archived`
 
 ### GET /communities/:communityId/members
-Get all members of a community.
+Get all members of a community. Live members only: a signed-in non-member gets 403 and no rows (Sprint 153, R1).
+`invited_by` and `invited_by_name` appear on the caller's own row and in a live admin's view only (R2).
 
 **Query Parameters:**
 - `status` - Filter by member status (default: 'active'). Any value other than `active` requires a
@@ -967,7 +983,8 @@ foreign/ineligible callers are refused, and deadlock SQLSTATE 40P01 becomes retr
 `src/database/governanceDb.ts` — `getGovernanceState`, `createNomination`, `closeNomination`, `addRatification`
 
 ### GET /communities/:communityId/norms
-Get all norms for a community.
+Get all norms for a community. Text, status and approval count are open; `created_by`, `creator_name` and approvers
+go to live members only (Sprint 153, R1).
 
 **Query Parameters:**
 - `status` - Filter by norm status ('proposed', 'active', 'archived')
