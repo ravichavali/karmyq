@@ -1,13 +1,14 @@
-# Sprint 153 — Member privacy: PR #355 open, Codex PR review round 1 fixed, round 2 next
+# Sprint 153 — Member privacy: PR #355 open, Codex PR review round 2 fixed, round 3 next
 
 **Date**: 2026-12-12
 **Outcome so far**: Sprint 152 shipped (#352 `fa225e56`, #354 `a36684b1`, v11.126.0, deployed) and is archived. Scope
 decisions D1–D5 and two add-ons approved by the maintainer. Codex round 1 failed revision 1 (6 P1s, 2 P2s) and round 2
 failed revision 2 (4 P1s, 1 P2); round 3 failed revision 3 (2 P1s). Revision 4 fixes each finding by class.
 **Current state**: Tasks 1–14 are done and PR #355 is open. Codex's PR review round 1 (at `cd6a08e8`) failed with 9
-P1s; all nine are fixed by class (see *PR review round 1 fixes and Step 5e sweeps*). This record is committed before the
-fixes are verified on the pushed head; that head's results go in the PR's Validation table. Codex PR review round 2
-(Step 5d stop rule: PASS unless P1) is next. The maintainer added D7
+P1s, all fixed at `830691f6`; round 2 (at `830691f6`) failed with 2 P1s, both fixed by class (see *PR review round 2
+fixes and Step 5e sweeps*). This record is committed before the fixes are verified on the pushed head; that head's
+results go in the PR's Validation table. Codex PR review round 3 (Step 5d stop rule: PASS unless P1; a P1 in round 3
+goes to the maintainer) is next. The maintainer added D7
 (2026-12-12, "Add all"): further authorization fixes the Task 2 sweep found, in this PR, each written up only in the
 commit that fixes it. Merge and deploy wait for the maintainer.
 
@@ -23,7 +24,7 @@ commit that fixes it. Merge and deploy wait for the maintainer.
 | **Branch** | `feature/sprint-153-member-privacy`, cut from `origin/master` `a36684b1` |
 | **Base** | `origin/master` `a36684b1` (#354, v11.126.0), fetched 2026-12-12 |
 | **Active editor** | Claude (plans and implements), per the maintainer's 2026-12-11 decision, kept for this sprint |
-| **Reviewer role** | Codex: planning review passed (Step 5c); adversarial PR review now (Steps 5d, 5e), round 2 next. Read-only |
+| **Reviewer role** | Codex: planning review passed (Step 5c); adversarial PR review now (Steps 5d, 5e), round 3 next. Read-only |
 | **Owned paths** | Planning: the spec, the plan, this handoff, the Sprint 152 archive. Execution: the plan's File Map |
 | **Shared resources needed** | ADR-111, allocated by the maintainer on 2026-12-12 (D6). The next free BUG number, read from `origin/master` immediately before use. The next minor version, read from `origin/master` at PR time (provisional v11.127.0) and rechecked before merge. Merge slots need the maintainer's authorization |
 
@@ -54,7 +55,7 @@ see it, in every service, and make the next leak of this kind a failing test.
    commit and update this handoff's task status (task, state, SHA, evidence) and say what you are waiting on. A
    mid-sprint pickup reads this handoff, never `git log`.
 
-**Next action**: the maintainer sends PR #355 to Codex for round 2 with the prompt given in the thread. Then check each finding against the code (Step 5e), fix and re-verify on the pushed head. Merge and deploy wait for the maintainer's word.
+**Next action**: the maintainer sends PR #355 to Codex for round 3 with the prompt given in the thread. A P1 in round 3 goes to the maintainer before any fix; otherwise record the notes. Merge and deploy wait for the maintainer's word.
 
 ## Blockers and decisions
 
@@ -169,8 +170,10 @@ Copied verbatim from the spec.
 | Task 13 final verification | done; the pre-commit check first failed (three new service files had no matching test), fixed with unit tests | `056ef68`, `c534a6e` | *Execution ledger* rows 13 |
 | Task 14 PR | this record committed first, then push, pre-commit re-run on that head, PR opened | `cd6a08e8` | PR body *Validation* |
 | Codex PR review round 1 | FAIL, 9 P1s, 1 note | `cd6a08e8` | spec, *PR review* |
-| PR review round 1 fixes | done | this commit and the fix commits after it | *PR review round 1 fixes and Step 5e sweeps* |
-| Codex PR review round 2 | next | | |
+| PR review round 1 fixes | done | `9946efd1` (record), `830691f6` (fixes) | *PR review round 1 fixes and Step 5e sweeps* |
+| Codex PR review round 2 | FAIL, 2 P1s | `830691f6` | spec, *PR review* |
+| PR review round 2 fixes | done | this commit and the fix commit after it | *PR review round 2 fixes and Step 5e sweeps* |
+| Codex PR review round 3 | next | | |
 
 ### Task 12 review findings
 
@@ -323,6 +326,34 @@ R4 boundary decided here and recorded in the spec's *Explicitly out of scope*: r
 and provider reads, governance, activities, splits, stats and export keep their existing checks; each such read in a
 bound file is in the gate's exemption list with its reason, and the rest is a follow-up in `docs/IDEAS.md`.
 
+
+### PR review round 2 fixes and Step 5e sweeps
+
+Codex round 2 (PR #355 at `830691f6`, pasted 2026-12-12 22:17 UTC): FAIL, 2 P1s. Codex said the round 1 fixes held and
+that C3 accepting a switched-off provider profile is not a P1 (follow-up: change the profile page and C3 together).
+Both findings held against the code.
+
+| # | Rule | Search | Fixed | Check | Gotcha |
+|---|---|---|---|---|---|
+| 1 | The gate proves each read's response, not only a projection call | all 38 bound inventory entries, every branch of the curated feed (legacy, home, community) and dibs (neighbor, provider); the two loop-registered files | an `R4 response` service test per read and per `response_cases` item calls the real route over rows with extra columns and checks the body with `responseOutsideAllowlists` for a named viewer (audiences, and `self` fields only on the viewer's own row); the eight context routes are compared with `PATH_CONTEXT_ROUTES` at runtime; member reads also run as a plain member; the `conversation` allowlist names its participants (nested, id and name) | gate: title per read and case, a call per file, comments ignored, loop routes derived; helper: a titled test with no check fails, a check in another read's test throws; red cases: raw row returned with the projection call kept (community, trust memory, path context, curated legacy, messaging), another participant's email, admin fields shown to a member | people-data gotcha: *Proving what a read sends* |
+| 2 | A guide names only the places a path really shows | every guide and concept page (`badge`, `path`, `trust score`, `tier`, `wherever`, `dibs`); the dibs prompt UI | `understanding-trust.md`, `trust-connections-guide.md`, `trust-paths.md`, `dashboard-home.md`, `dibs-request.md`, `provider-dibs-guide.md` (three passages), `community-and-provider-two-facets.md` (table row); pages regenerated | `sprint-153-trust-guide-claims` reads by sentence, with the original wordings as red cases | people-data gotcha: *Describing where people data shows* |
+
+Review gates on the fixes (Step 5b), before commit:
+
+- `/simplify` (four reviewers): the checker reuses `allowedPersonFields`; the title prefix and `routeOfTitle` live in
+  the helper; the gate reuses `escape` from `person-binding.ts` and checks titles with plain string matches; the docs
+  check reads tracked files only; messaging's two route tests share `tests/helpers/routerRequest.ts`; a peer-row
+  factory; a redundant length check removed. Not taken: one shared assertion wrapper across nine files, and deriving
+  the relationship-context envelope from its zod schema (its strict parse is already tested).
+- `/code-review` (high), eight findings, all fixed: the checker accepted another person's `self`-only field and any
+  audience's field (now viewer- and owner-aware); `provider-dibs-guide.md` still claimed a trust tier; the docs check
+  missed wrapped and differently worded claims (now by sentence, original wordings as red cases; it found one more
+  page); a titled test with no check passed; commented-out titles counted; two non-empty guards could pass on empty
+  data; a stale comment on the `conversation` allowlist; a prototype key slipped past the unknown-type check.
+  Remaining limit, recorded: the check is not positional, so a field one listed row type permits passes in any object.
+- Security review (by hand: the review command needs the repository as the session's start folder): the only runtime
+  change is the `conversation` allowlist, used only by `projectConversation`, which replaces participants with the
+  caller-aware projection; elsewhere it projects at `member` (id, name). No finding.
 ## Read inventory (Task 2, AC7)
 
 Searched at `e88243d`, every service, whatever middleware its mount uses:

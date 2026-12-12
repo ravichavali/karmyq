@@ -474,3 +474,13 @@ Each finding was checked against the code before it was fixed; the handoff recor
 | 8 | The trust guide promised screens that do not exist | Accepted | Both trust guides describe the current screens; pages regenerated |
 | 9 | The handoff pointed the next session at finished work | Accepted | Handoff state, Quick Start and next action rewritten |
 | — | Note: two first requests can create two conversations for one match | Accepted as a follow-up | Predates this PR; needs a unique key (a migration), recorded in `docs/IDEAS.md` |
+
+### Round 2 (Codex, PR #355 at `830691f6`, pasted 2026-12-12 22:17 UTC): FAIL, 2 P1s
+
+Codex confirmed the round 1 fixes held, and said C3 accepting a switched-off provider profile is not a P1 (it matches
+the profile page; changing both is a follow-up). Both findings were checked against the code before they were fixed.
+
+| # | Finding | Verdict | Fix |
+|---|---|---|---|
+| 1 | The gate proved a projection call appears in a handler's source, not that the response uses it; the loop-registered context routes were bound from a hand list | Accepted | Each inventoried read has a service test that calls the real route over rows with extra columns and checks the sent body against the read's allowlists for the named viewer (one test per curated view and dibs kind); the gate fails a read without one; the helper fails a titled test that checks nothing or checks another read; the context routes are compared with their registrations at runtime; red cases return the original row while keeping the projection call |
+| 2 | The trust guides said a path shows in the dibs prompt and wherever you see the person | Accepted | Both guides and four more pages name the three places a path is sent and say a badge needs a path; the dibs pages say the prompt shows no path or trust score; a docs check reads every guide and concept page by sentence |
