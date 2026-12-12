@@ -649,3 +649,21 @@ old head); the rerun confirmed `HEAD` was `073d428c`.
   scoped to unchanged helpers or `package.json` and are unaffected.
 - After the changes: kg suites 590 passed; adr-plain-display, adr-nav, adr-record 147 passed; landing docs suites 239
   passed.
+
+### B14 final verification
+
+- Type check: `npx tsc -p tests --noEmit` reports 67 errors, all in 13 files this branch does not touch (pre-existing;
+  no error in any `sprint-152-*`, helper or edited Sprint 151 suite). The root has no `type-check` script.
+- `bash scripts/pre-commit-check.sh` at `bda61093`, first run: `npm test` passed, then the script stopped (exit 1)
+  because the uncached landing tests regenerated `apps/landing/src/data/docs/build.json` (commit SHA and date only,
+  the known environment churn). Restored it as the script says and re-ran: exit 0, no output, tree clean after.
+- Acceptance contract:
+  - AC2: `sprint-152-realizes` fixture, plus the live `kg check` in B12 (warning present for ADR-001).
+  - AC3, AC3a: `sprint-152-symbols`. AC3b: `sprint-152-inputs`.
+  - AC4, AC5: `sprint-152-impact-governs`, plus the live impact runs in B12 (ADR-002 and geocoding-service).
+  - AC6, AC7, AC7a: `sprint-152-feedback-realizes` (AC7 also in `sprint-152-integration`), plus the live staged probe
+    in B12.
+  - AC8: `sprint-152-status-merge`. AC9, AC10: `sprint-152-demonstrates`, plus the live `kg demos` in B12.
+  - AC11: `sprint-152-realizes`. AC12: `sprint-152-status-merge` and `sprint-152-integration` (graph bytes identical
+    across as-of dates), plus the two live builds in B12.
+  - AC13: `git diff --quiet origin/master -- scripts/service-context-hook.js` exit 0 at `bda61093`.
