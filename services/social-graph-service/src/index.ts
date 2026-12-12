@@ -13,6 +13,7 @@ import trustDecayConfigRoutes from './routes/trustDecayConfig';
 import internalRelationshipContextRoutes from './routes/internalRelationshipContext';
 import { projectPersonRow } from '@karmyq/shared/privacy/person-fields';
 import { internalAuth } from './middleware/internalAuth';
+import { internalViewer } from './middleware/internalViewer';
 import { initEventSubscriber } from './events/subscriber';
 import { sendError, sendSuccess } from '@karmyq/shared';
 import { normalizeInvitationCode, INVITATION_INPUT_MESSAGE } from './services/invitationCode';
@@ -126,6 +127,11 @@ app.use(
   internalRelationshipContextRoutes,
 );
 
+// Sprint 153 (ADR-111, R3): paths, the feed's batch degrees and trust cards are service-to-service only.
+// request-service names the viewer after placing them in a context; a member token reaches none of these.
+app.use('/internal/paths', rateLimiters.readLight, internalAuth, internalViewer, pathRoutes);
+app.use('/internal/trust-card', rateLimiters.readLight, internalAuth, internalViewer, trustCardRoutes);
+
 // All routes require authentication (except public endpoints above)
 // This POST-only quota must see IP identity before auth attaches req.user.
 app.post('/invitations/accept', invitationAcceptanceIpLimiter);
@@ -133,8 +139,6 @@ app.use(authMiddleware);
 
 // Routes
 app.use('/invitations', rateLimiters.standard, invitationRoutes);
-app.use('/paths', rateLimiters.readLight, pathRoutes);
-app.use('/trust-card', rateLimiters.readLight, trustCardRoutes);
 app.use('/trust', rateLimiters.readLight, trustGraphRoutes);
 app.use('/trust', rateLimiters.readLight, trustDecayConfigRoutes);
 

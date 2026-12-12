@@ -1,10 +1,10 @@
-# Sprint 153 — Member privacy: building (Tasks 1–6 done, Task 7 next)
+# Sprint 153 — Member privacy: building (Tasks 1–7 done, Task 8 next)
 
 **Date**: 2026-12-12
 **Outcome so far**: Sprint 152 shipped (#352 `fa225e56`, #354 `a36684b1`, v11.126.0, deployed) and is archived. Scope
 decisions D1–D5 and two add-ons approved by the maintainer. Codex round 1 failed revision 1 (6 P1s, 2 P2s) and round 2
 failed revision 2 (4 P1s, 1 P2); round 3 failed revision 3 (2 P1s). Revision 4 fixes each finding by class.
-**Current state**: building. Tasks 1–6 are done (see *Execution ledger*); Task 7 (paths in context) is next. The maintainer added D7
+**Current state**: building. Tasks 1–7 are done (see *Execution ledger*); Task 8 (frontend and BUG-113) is next. The maintainer added D7
 (2026-12-12, "Add all"): further authorization fixes the Task 2 sweep found, in this PR, each written up only in the
 commit that fixes it. Merge and deploy wait for the maintainer.
 
@@ -51,7 +51,7 @@ see it, in every service, and make the next leak of this kind a failing test.
    commit and update this handoff's task status (task, state, SHA, evidence) and say what you are waiting on. A
    mid-sprint pickup reads this handoff, never `git log`.
 
-**Next action**: Task 7 (paths and trust cards only in context, through request-service; social-graph routes internal).
+**Next action**: Task 8 (frontend moves to the request-service context routes for paths and trust cards; BUG-113).
 
 ## Blockers and decisions
 
@@ -152,9 +152,10 @@ Copied verbatim from the spec.
 | Task 3 shared allowlist | done | this commit | *Execution ledger* |
 | Task 4 community-service member list, detail, list | done | `427bd07` | *Execution ledger* |
 | Task 5 norms, links, fusions, pointer, staff update | done | `379b61f` | *Execution ledger* |
-| Task 6 D7: messaging, cleanup jobs, collective joins | done | this commit | *Execution ledger* |
-| Task 6 rest: trust graphs, relationship context, feed, stories, dibs, invitations, `/network` | done | this commit | *Execution ledger* |
-| Tasks 7–14 | not started | | |
+| Task 6 D7: messaging, cleanup jobs, collective joins | done | `0fd3009` | *Execution ledger* |
+| Task 6 rest: trust graphs, relationship context, feed, stories, dibs, invitations, `/network` | done | `1472ed1` | *Execution ledger* |
+| Task 7 paths and trust cards in context | done | this commit | *Execution ledger* |
+| Tasks 8–14 | not started | | |
 
 ### Self-audit (Step 5b), revision 1
 
@@ -241,7 +242,7 @@ Searched at `e88243d`, every service, whatever middleware its mount uses:
 | social-graph | `GET /network` | removed (Task 6) | route, mount, registry and `CONTEXT.md` entry gone; no caller in `apps/` or `services/` |
 | social-graph | trust-graph reads (`trustGraph.ts`, `trustEdgeDb.ts`) | fixed (Task 6) | R1 and P7: the community aggregate, the neighbourhood walk and the relationship-memory and fading reads keep only people who are active members of the edge's community; nodes, links and memory peers go out through the shared allowlists. The ego graph and `/full` already filtered to active members (ok, unchanged) |
 | social-graph | invitation preview and list | fixed (Task 6) | the queries already met R2 with P5 (code holder as invitee; the list reads only the caller's own invitations); responses now go through the shared allowlists, so a column added later stays hidden |
-| social-graph | paths, batch, trust card | move (Task 7) | internal only; request-service context routes (R3) |
+| social-graph | paths, batch, trust card | moved (Task 7) | social-graph serves them only under `/internal` behind internal auth, with the viewer and scope sent by request-service; the public mounts are gone. request-service serves them on the context routes (R3: match and provider-offer parties, the requester of a readable open request, provider profile owners) through the trust-path and trust-card allowlists, and the no-path response otherwise (P3). The feed ranker uses the internal batch route and forwards no user token |
 | social-graph | relationship context community lists | fixed (Task 6) | only communities the viewer is active in (R1); no viewer gives empty lists |
 | request | `GET /requests/feed` | fixed (Task 6) | readable requests only (`requestReadableSql`), open and unexpired, from communities the caller is an active member of; each card through the request-card allowlist (P6) |
 | request | curated community stories | fixed (Task 6) | a first-time helper is named only while an active member of the community |
@@ -278,6 +279,10 @@ written into this table in the commit that fixes it (Tasks 5 and 6), because the
   CI never runs it. Left as is this sprint; retire or rename it later.
   The Sprint 151 archive's relative links are one level too shallow (the 152 archive was fixed); fix when that file is
   next touched.
+- From Task 7: `infrastructure/nginx/nginx.conf` still has shortcut locations for the retired public path, network and
+  trust-card routes; they now reach a 404 from the service. Left untouched this sprint (no infrastructure change);
+  remove them later. The internal routes take the viewer and scope as headers after internal auth rather than in a
+  body as the plan wording says; ADR-111 records this (Task 10).
 
 ## Verification references
 
@@ -301,3 +306,5 @@ written into this table in the commit that fixes it (Tasks 5 and 6), because the
 | 6 D7 green | | each service `npx jest tests/regression tests/unit`; `npx tsc --noEmit -p .` | exit 0: messaging 14, cleanup 66 (7 skipped), request 882 (1 skipped); tsc exit 0 in all three. The directed-audience gate (`sprint-132-directed-audience-gate`) flagged the four messaging party queries that join `help_requests` for the requester id only; reviewed allowlist entries replace the two stale `routes/messages.ts` entries. First push stopped at the pre-push gate: the messaging test used an undeclared test package (rewritten to a local server and `fetch`) and the dotenv line pin moved one line in cleanup `index.ts` (pin updated); root regression then 70 suites, 1811 passed |
 | 6 rest red | | new tests against the previous sources (each changed source restored from `HEAD` in turn): social-graph `sprint-153-graph-membership`, `sprint-153-invitation-parties`; request `sprint-153-request-reads` | graph membership: 8 failed, 1 passed. Invitations: both pass on old code (the queries already met R2 and P5; the change adds the allowlist projection, recorded as a guard, not a fix). Request reads: feed, stories and the three dibs-candidate cases and the `POST /dibs` case failed for the expected reason; the feed-card allowlist case passes on old code (the mapping already named its fields; it now guards new columns) |
 | 6 rest green | | `packages/shared`: `npx jest src/privacy`, `npm run build`. Each service: `npx jest tests/unit tests/regression`; `npx tsc --noEmit -p .`. `tests`: `npm run test:regression` | exit 0: shared 100 in the privacy suite; request 888 (1 skipped); social-graph 370 (3 todo); root regression 70 suites, 1811 passed; tsc exit 0. Updated older tests: `sprint-52-trust-path` (the two path cases become one P4 case: no call, `trustPath` null), `sprint-116-relationship-context-db` (passes the viewer), `sprint-148-invitation-codes` integration (drops the retired `/network` mock). Critical note 9 tests all pass. Postgres is not running here, so DB-backed `tests/tdd` suites were not run |
+| 7 red | | new tests: social-graph `sprint-153-internal-paths`, request `sprint-153-path-context` | social-graph 11 failed for the expected reasons (public routes still served, internal routes missing); request: suite failed to load (context routes and client missing) |
+| 7 green | | `packages/shared`: `npx jest src/privacy`, `npm run build`. Each service: `npx jest tests/unit tests/regression`; `npx tsc --noEmit -p .`. `tests`: `npm run test:regression` | exit 0: shared 106 in the privacy suite; request 906 (1 skipped); social-graph 393 (3 todo); root regression 70 suites, 1829 passed; tsc exit 0. Recorded search for CI-run tests naming the moved routes (`git grep` over unit, regression and integration tests and shared `__tests__`): `tests/integration/social-graph.test.ts` (updated to the internal routes; not run, needs Docker, and outside CI's pattern), the disclosure gate (inventory and registry classifications moved, `/network` removed, the eight context routes added under a new `person_fields_allowlist` sentinel). Updated older tests: `basicFeedRanker` unit (UUID ids; internal batch call, no user token), `sprint-91-feed-router` (no authorization argument), `sprint-131-dotenv-quiet` (request-service dotenv line). Directed-surface allowlist gained the two party-check queries |

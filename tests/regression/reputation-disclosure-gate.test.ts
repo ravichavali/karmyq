@@ -74,6 +74,9 @@ describe('reputation disclosure gate — schema binding', () => {
     'internal_admin_policy',
     'internal_identity_projection',
     'retired_410',
+    // Sprint 153 (R3, R4): request-service context paths and trust cards, projected through a shared
+    // person-fields allowlist; the contract test owns the projection and no-path assertions.
+    'person_fields_allowlist',
   ]);
 
   it.each(entries.map((e) => [key(e), e] as const))(

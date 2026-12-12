@@ -671,7 +671,47 @@
           {
             "method": "GET",
             "path": "/requests/feed",
-            "description": "Sprint 91 / ADR-071: ranked personalized feed (absorbed from feed-service). Returns { items, count }. Social-proximity scored via social-graph /paths/batch (caller Authorization forwarded). Mounted before generic /requests so it isn't swallowed by /requests/:id."
+            "description": "Sprint 91 / ADR-071: ranked personalized feed (absorbed from feed-service). Returns { items, count }. Social-proximity scored via social-graph's internal /internal/paths/batch with the internal secret and the viewer id, platform scope (Sprint 153: no user token is forwarded). Mounted before generic /requests so it isn't swallowed by /requests/:id."
+          },
+          {
+            "method": "GET",
+            "path": "/requests/:requestId/matches/:matchId/path",
+            "description": "Sprint 153 (R3): the connection path to the other party of this context, or the no-path response {degrees_of_separation:null, path:null, connection_type:null} when the caller is not in the context (P3). Projected through the shared trust_path allowlist; calls social-graph's internal path route with the viewer id and the scope R3 names. Context C1: either party of the match, any status, directed requests included."
+          },
+          {
+            "method": "GET",
+            "path": "/requests/:requestId/matches/:matchId/trust-card",
+            "description": "Sprint 153 (R3): the trust card for the other party of this context, or the empty trust card when the caller is not in the context (P3). Projected through the shared trust_card allowlist; targetUser carries id and name only. Context C1: either party of the match, any status, directed requests included."
+          },
+          {
+            "method": "GET",
+            "path": "/requests/:requestId/provider-offers/:offerId/path",
+            "description": "Sprint 153 (R3): the connection path to the other party of this context, or the no-path response {degrees_of_separation:null, path:null, connection_type:null} when the caller is not in the context (P3). Projected through the shared trust_path allowlist; calls social-graph's internal path route with the viewer id and the scope R3 names. Context C1: either party of the provider offer."
+          },
+          {
+            "method": "GET",
+            "path": "/requests/:requestId/provider-offers/:offerId/trust-card",
+            "description": "Sprint 153 (R3): the trust card for the other party of this context, or the empty trust card when the caller is not in the context (P3). Projected through the shared trust_card allowlist; targetUser carries id and name only. Context C1: either party of the provider offer."
+          },
+          {
+            "method": "GET",
+            "path": "/requests/:requestId/path",
+            "description": "Sprint 153 (R3): the connection path to the other party of this context, or the no-path response {degrees_of_separation:null, path:null, connection_type:null} when the caller is not in the context (P3). Projected through the shared trust_path allowlist; calls social-graph's internal path route with the viewer id and the scope R3 names. Context C2: the requester of an open, unexpired request the caller may read."
+          },
+          {
+            "method": "GET",
+            "path": "/requests/:requestId/trust-card",
+            "description": "Sprint 153 (R3): the trust card for the other party of this context, or the empty trust card when the caller is not in the context (P3). Projected through the shared trust_card allowlist; targetUser carries id and name only. Context C2: the requester of an open, unexpired request the caller may read."
+          },
+          {
+            "method": "GET",
+            "path": "/providers/:providerId/path",
+            "description": "Sprint 153 (R3): the connection path to the other party of this context, or the no-path response {degrees_of_separation:null, path:null, connection_type:null} when the caller is not in the context (P3). Projected through the shared trust_path allowlist; calls social-graph's internal path route with the viewer id and the scope R3 names. Context C3: the owner of an active provider profile, platform scope."
+          },
+          {
+            "method": "GET",
+            "path": "/providers/:providerId/trust-card",
+            "description": "Sprint 153 (R3): the trust card for the other party of this context, or the empty trust card when the caller is not in the context (P3). Projected through the shared trust_card allowlist; targetUser carries id and name only. Context C3: the owner of an active provider profile, platform scope."
           },
           {
             "method": "GET",
@@ -707,7 +747,9 @@
         "consumes": [
           "/auth/verify",
           "/communities/validate",
-          "/paths/batch",
+          "/internal/paths/batch",
+          "/internal/paths/:targetUserId",
+          "/internal/trust-card/:targetUserId",
           "/internal/relationship-context"
         ]
       },
@@ -1093,18 +1135,18 @@
           },
           {
             "method": "GET",
-            "path": "/paths/:targetUserId",
-            "description": "Get shortest path between current user and target user. Sprint 118 / BUG-028: cached exchange paths are revalidated against live trust_edges_live edges with active endpoint membership before return; stale rows are deleted and recomputed. Sprint 119 / BUG-029: community_member paths are the two endpoints + community_name only (no manufactured admin node); degrees stays 2; cache hits are enriched with community_name from live shared membership."
+            "path": "/internal/paths/:targetUserId",
+            "description": "Get shortest path between current user and target user. Sprint 118 / BUG-028: cached exchange paths are revalidated against live trust_edges_live edges with active endpoint membership before return; stale rows are deleted and recomputed. Sprint 119 / BUG-029: community_member paths are the two endpoints + community_name only (no manufactured admin node); degrees stays 2; cache hits are enriched with community_name from live shared membership. Sprint 153 (R3): internal only, behind internalAuth, with the viewer in the x-viewer-id header and the scope in x-community-id (platform otherwise); the public mount was removed and request-service resolves the context before calling."
           },
           {
             "method": "POST",
-            "path": "/paths/batch",
-            "description": "Get paths for multiple target users (optimized for feed ranking). Sprint 118 / BUG-028: cached exchange paths are revalidated against live trust_edges_live edges with active endpoint membership before batch cache hits are returned. Sprint 119 / BUG-029: community_member entries carry community_name (cached and fresh). Sprint 120 / BUG-030: compute/cache failures are isolated per target as the existing no-connection shape; other results and ranking input degrees_of_separation remain unchanged."
+            "path": "/internal/paths/batch",
+            "description": "Get paths for multiple target users (optimized for feed ranking). Sprint 118 / BUG-028: cached exchange paths are revalidated against live trust_edges_live edges with active endpoint membership before batch cache hits are returned. Sprint 119 / BUG-029: community_member entries carry community_name (cached and fresh). Sprint 120 / BUG-030: compute/cache failures are isolated per target as the existing no-connection shape; other results and ranking input degrees_of_separation remain unchanged. Sprint 153 (R3): internal only, behind internalAuth, with the viewer in the x-viewer-id header and the scope in x-community-id (platform otherwise); the public mount was removed and request-service resolves the context before calling."
           },
           {
             "method": "GET",
-            "path": "/trust-card/:targetUserId",
-            "description": "Sprint 112 (ADR-082): authorized identity + trust path + degrees + path type + invitation chain for a target user relative to the caller. NO target karma or karma-derived trust tier. Sprint 119 (BUG-029): community paths carry community_name; the card names the community, never a person route."
+            "path": "/internal/trust-card/:targetUserId",
+            "description": "Sprint 112 (ADR-082): authorized identity + trust path + degrees + path type + invitation chain for a target user relative to the caller. NO target karma or karma-derived trust tier. Sprint 119 (BUG-029): community paths carry community_name; the card names the community, never a person route. Sprint 153 (R3): internal only, behind internalAuth, with the viewer in the x-viewer-id header and the scope in x-community-id (platform otherwise); the public mount was removed and request-service resolves the context before calling."
           },
           {
             "method": "GET",
@@ -1449,25 +1491,67 @@
       {
         "service": "social-graph-service",
         "method": "GET",
-        "path": "/trust-card/:targetUserId",
-        "class": "ordinary_member"
+        "path": "/internal/trust-card/:targetUserId",
+        "class": "internal"
       },
       {
         "service": "social-graph-service",
         "method": "GET",
-        "path": "/paths/:targetUserId",
-        "class": "ordinary_member"
+        "path": "/internal/paths/:targetUserId",
+        "class": "internal"
       },
       {
         "service": "social-graph-service",
         "method": "POST",
-        "path": "/paths/batch",
+        "path": "/internal/paths/batch",
+        "class": "internal"
+      },
+      {
+        "service": "request-service",
+        "method": "GET",
+        "path": "/requests/:requestId/matches/:matchId/path",
         "class": "ordinary_member"
       },
       {
-        "service": "social-graph-service",
+        "service": "request-service",
         "method": "GET",
-        "path": "/network",
+        "path": "/requests/:requestId/matches/:matchId/trust-card",
+        "class": "ordinary_member"
+      },
+      {
+        "service": "request-service",
+        "method": "GET",
+        "path": "/requests/:requestId/provider-offers/:offerId/path",
+        "class": "ordinary_member"
+      },
+      {
+        "service": "request-service",
+        "method": "GET",
+        "path": "/requests/:requestId/provider-offers/:offerId/trust-card",
+        "class": "ordinary_member"
+      },
+      {
+        "service": "request-service",
+        "method": "GET",
+        "path": "/requests/:requestId/path",
+        "class": "ordinary_member"
+      },
+      {
+        "service": "request-service",
+        "method": "GET",
+        "path": "/requests/:requestId/trust-card",
+        "class": "ordinary_member"
+      },
+      {
+        "service": "request-service",
+        "method": "GET",
+        "path": "/providers/:providerId/path",
+        "class": "ordinary_member"
+      },
+      {
+        "service": "request-service",
+        "method": "GET",
+        "path": "/providers/:providerId/trust-card",
         "class": "ordinary_member"
       },
       {

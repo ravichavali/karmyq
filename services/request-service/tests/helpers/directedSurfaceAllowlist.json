@@ -316,5 +316,17 @@
     "hash": "ed17354b63b3c0282aa71af22d270d474191b96ac1786add28ed3ef4fe793377",
     "reason": "Match-party identity only (the request's requester_id); no request content is returned (Sprint 153, D7).",
     "label": "conversation list for a party"
+  },
+  {
+    "file": "services/request-service/src/db/pathContextDb.ts",
+    "hash": "47b6baa958d2435607613e9938190cdc34500f448d5ea3d7935a49d3c2c0f60e",
+    "reason": "Match-party identity only: returns the other party's id when the viewer is the request's requester or the match's responder (R3 C1, any scope, directed included); no request content is returned (Sprint 153).",
+    "label": "path context: match party"
+  },
+  {
+    "file": "services/request-service/src/db/pathContextDb.ts",
+    "hash": "8a3546dd663c18290873f80416ed1254d09ee8f9c181f3a4490b9906989de7d4",
+    "reason": "Provider-offer party identity only: returns the other party's id when the viewer is the request's requester or the offering provider (R3 C1, any scope, directed included); no request content is returned (Sprint 153).",
+    "label": "path context: provider-offer party"
   }
 ]

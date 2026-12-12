@@ -40,23 +40,29 @@ function requiredInternalSecret(): string {
   return secret;
 }
 
-function relationshipContextUrl(): string {
+/**
+ * The internal social-graph origin, from a fixed allowlist. Any other configured value fails closed before a
+ * request is built, so the service secret never goes to an unexpected host.
+ */
+function internalSocialGraphOrigin(): string {
   const configured = (process.env.SOCIAL_GRAPH_API_URL || 'http://social-graph-service:3010')
     .replace(/\/+$/, '');
 
   switch (configured) {
     case 'http://social-graph-service:3010':
-      return 'http://social-graph-service:3010/internal/relationship-context';
     case 'http://social-graph-service-test:3010':
-      return 'http://social-graph-service-test:3010/internal/relationship-context';
     case 'http://localhost:3010':
-      return 'http://localhost:3010/internal/relationship-context';
+      return configured;
     default:
       throw new RelationshipContextUnavailableError(
         'configuration',
         new Error('SOCIAL_GRAPH_API_URL is not a supported internal social-graph origin'),
       );
   }
+}
+
+function relationshipContextUrl(): string {
+  return `${internalSocialGraphOrigin()}/internal/relationship-context`;
 }
 
 /** Strict, timeout-bounded service call. Browser auth is intentionally not accepted or forwarded. */
@@ -101,4 +107,81 @@ export async function fetchRelationshipTopology(
     );
   }
   return topology;
+}
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Sprint 153 (ADR-111, R3): headers for social-graph's internal path, batch and trust-card routes. The caller
+ * has already placed the viewer in a context; the community, when given, is one the viewer is active in.
+ * No user token is sent.
+ */
+function internalPathHeaders(viewerId: string, communityId: string | null): Record<string, string> {
+  if (!UUID_RE.test(viewerId) || (communityId !== null && !UUID_RE.test(communityId))) {
+    throw new RelationshipContextUnavailableError('contract', new Error('Invalid viewer or community id'));
+  }
+  return {
+    'x-internal-secret': requiredInternalSecret(),
+    'x-viewer-id': viewerId,
+    ...(communityId ? { 'x-community-id': communityId } : {}),
+  };
+}
+
+async function internalGet(route: 'paths' | 'trust-card', viewerId: string, targetId: string, communityId: string | null) {
+  if (!UUID_RE.test(targetId)) {
+    throw new RelationshipContextUnavailableError('contract', new Error('Invalid target id'));
+  }
+  const headers = internalPathHeaders(viewerId, communityId);
+  const url = `${internalSocialGraphOrigin()}/internal/${route}/${targetId}`;
+  let response;
+  try {
+    response = await axios.get(url, { timeout: 2500, headers });
+  } catch (error) {
+    throw new RelationshipContextUnavailableError('transport', error);
+  }
+  if (response.data?.success !== true || !response.data.data || typeof response.data.data !== 'object') {
+    throw new RelationshipContextUnavailableError('upstream', new Error(`Social graph ${route} call was unsuccessful`));
+  }
+  return response.data.data as Record<string, unknown>;
+}
+
+/** A connection path between a viewer and a target the caller has placed in a context (R3). */
+export function fetchContextPath(viewerId: string, targetId: string, communityId: string | null) {
+  return internalGet('paths', viewerId, targetId, communityId);
+}
+
+/** A trust card for a target the caller has placed in a context (R3). */
+export function fetchContextTrustCard(viewerId: string, targetId: string, communityId: string | null) {
+  return internalGet('trust-card', viewerId, targetId, communityId);
+}
+
+/**
+ * Degrees of separation for the feed ranker (R3, server-side caller): the targets are requesters of requests
+ * the viewer may read. Platform scope; degrees only.
+ */
+export async function fetchBatchDegrees(
+  viewerId: string,
+  targetIds: string[],
+): Promise<Map<string, number | null>> {
+  const headers = internalPathHeaders(viewerId, null);
+  const targets = targetIds.filter(id => UUID_RE.test(id));
+  let response;
+  try {
+    response = await axios.post(
+      `${internalSocialGraphOrigin()}/internal/paths/batch`,
+      { target_user_ids: targets },
+      { timeout: 2500, headers },
+    );
+  } catch (error) {
+    throw new RelationshipContextUnavailableError('transport', error);
+  }
+  if (response.data?.success !== true || !Array.isArray(response.data.data)) {
+    throw new RelationshipContextUnavailableError('upstream', new Error('Social graph batch call was unsuccessful'));
+  }
+  const degrees = new Map<string, number | null>();
+  for (const item of response.data.data as Array<{ target_user_id?: unknown; degrees_of_separation?: unknown }>) {
+    if (typeof item?.target_user_id !== 'string' || !targets.includes(item.target_user_id)) continue;
+    degrees.set(item.target_user_id, typeof item.degrees_of_separation === 'number' ? item.degrees_of_separation : null);
+  }
+  return degrees;
 }

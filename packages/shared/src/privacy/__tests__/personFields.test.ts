@@ -106,6 +106,12 @@ describe('person field allowlists (R4)', () => {
     expect(projectPersonRow('request_card', ['non_member'], row)).toEqual({});
   });
 
+  it('a path in context carries no score or cache fields, and its nodes no contact details', () => {
+    const path = { degrees_of_separation: 2, path: [], connection_type: 'exchange', scope: 'community', cached: true, trust_score: 0.7 };
+    expect(projectPersonRow('trust_path', ['member'], path)).toEqual({ degrees_of_separation: 2, path: [], connection_type: 'exchange', scope: 'community' });
+    expect(projectPersonRow('trust_path_node', ['member'], { id: 'u1', name: 'Jo', email: 'jo@example.test', invited_at: 't' })).toEqual({ id: 'u1', name: 'Jo', invited_at: 't' });
+  });
+
   it('projectPersonRows maps each row with its own audiences', () => {
     const rows = [
       { user_id: 'u1', user_name: 'Ann', user_email: 'ann@example.test' },

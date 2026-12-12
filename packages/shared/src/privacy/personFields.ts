@@ -101,7 +101,12 @@ const SPECS = {
   /** A node on a connection path shown in context (R3). */
   trust_path_node: {
     non_member: [],
-    member: ['id', 'name', 'exchanged_at'],
+    member: ['id', 'name', 'exchanged_at', 'invited_at'],
+  },
+  /** A connection path shown in context (R3). Without a context the route sends the no-path shape (P3). */
+  trust_path: {
+    non_member: [],
+    member: ['degrees_of_separation', 'path', 'connection_type', 'community_name', 'scope'],
   },
   /** A trust card shown in context (R3). Without a context the route sends the no-path shape. */
   trust_card: {

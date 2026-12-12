@@ -7,7 +7,8 @@
     "community_aggregate": "non-identifying community aggregate, >=5-member cohort enforced in-service",
     "community_policy": "community decay/evolution policy aggregate (no member rows)",
     "internal_admin_policy": "community-admin configuration surface; never carries member parameters",
-    "retired_410": "endpoint retired with an ADR-074 410 envelope"
+    "retired_410": "endpoint retired with an ADR-074 410 envelope",
+    "person_fields_allowlist": "Sprint 153 (R3, R4): request-service context path or trust card, projected through a @karmyq/shared person-fields allowlist; with no context the route sends the no-path response, proven in the contract test"
   },
   "endpoints": [
     {
@@ -429,73 +430,205 @@
     {
       "service": "social-graph-service",
       "method": "GET",
-      "path": "/trust-card/:targetUserId",
-      "class": "ordinary_member",
-      "schema": "SafeTrustPathSchema",
-      "contract_test": "services/social-graph-service/tests/regression/sprint-112-disclosure-projection.test.ts",
-      "sample_response": {
-        "target_user_id": "22222222-2222-2222-2222-222222222222",
-        "degrees_of_separation": 2,
-        "connection_type": "organic",
-        "relationship_state": "warm",
-        "path": [
-          {
-            "user_id": "33333333-3333-3333-3333-333333333333",
-            "name": "Bridge"
-          }
-        ]
-      }
+      "path": "/internal/trust-card/:targetUserId",
+      "class": "internal",
+      "schema": "internal_identity_projection",
+      "contract_test": "services/social-graph-service/tests/regression/sprint-153-internal-paths.test.ts"
     },
     {
       "service": "social-graph-service",
       "method": "GET",
-      "path": "/paths/:targetUserId",
-      "class": "ordinary_member",
-      "schema": "SafeTrustPathSchema",
-      "contract_test": "services/social-graph-service/tests/regression/sprint-112-disclosure-projection.test.ts",
-      "sample_response": {
-        "target_user_id": "22222222-2222-2222-2222-222222222222",
-        "degrees_of_separation": 1,
-        "path": []
-      }
+      "path": "/internal/paths/:targetUserId",
+      "class": "internal",
+      "schema": "internal_identity_projection",
+      "contract_test": "services/social-graph-service/tests/regression/sprint-153-internal-paths.test.ts"
     },
     {
       "service": "social-graph-service",
       "method": "POST",
-      "path": "/paths/batch",
+      "path": "/internal/paths/batch",
+      "class": "internal",
+      "schema": "internal_identity_projection",
+      "contract_test": "services/social-graph-service/tests/regression/sprint-153-internal-paths.test.ts"
+    },
+    {
+      "service": "request-service",
+      "method": "GET",
+      "path": "/requests/:requestId/matches/:matchId/path",
       "class": "ordinary_member",
-      "schema": "self_only",
-      "contract_test": "services/social-graph-service/tests/regression/sprint-112-disclosure-projection.test.ts",
+      "schema": "person_fields_allowlist",
+      "contract_test": "services/request-service/tests/regression/sprint-153-path-context.test.ts",
       "sample_response": {
-        "paths": [
+        "degrees_of_separation": 2,
+        "path": [
           {
-            "target_user_id": "22222222-2222-2222-2222-222222222222",
-            "degrees_of_separation": 2
+            "id": "33333333-3333-3333-3333-333333333333",
+            "name": "Bridge"
           }
-        ]
+        ],
+        "connection_type": "organic",
+        "community_name": "Maplewood Mutual Aid",
+        "scope": "community"
       }
     },
     {
-      "service": "social-graph-service",
+      "service": "request-service",
       "method": "GET",
-      "path": "/network",
+      "path": "/requests/:requestId/matches/:matchId/trust-card",
       "class": "ordinary_member",
-      "schema": "self_only",
-      "contract_test": "services/social-graph-service/tests/regression/sprint-112-disclosure-projection.test.ts",
+      "schema": "person_fields_allowlist",
+      "contract_test": "services/request-service/tests/regression/sprint-153-path-context.test.ts",
       "sample_response": {
-        "nodes": [
+        "targetUser": {
+          "id": "22222222-2222-2222-2222-222222222222",
+          "name": "Sam"
+        },
+        "trustPath": [
           {
-            "user_id": "11111111-1111-1111-1111-111111111111",
-            "name": "Maria",
-            "is_current_user": true
+            "id": "33333333-3333-3333-3333-333333333333",
+            "name": "Bridge"
           }
         ],
-        "edges": [
+        "invitationPath": null,
+        "degrees": 2,
+        "path_type": "organic",
+        "community_name": "Maplewood Mutual Aid",
+        "scope": "community"
+      }
+    },
+    {
+      "service": "request-service",
+      "method": "GET",
+      "path": "/requests/:requestId/provider-offers/:offerId/path",
+      "class": "ordinary_member",
+      "schema": "person_fields_allowlist",
+      "contract_test": "services/request-service/tests/regression/sprint-153-path-context.test.ts",
+      "sample_response": {
+        "degrees_of_separation": 2,
+        "path": [
           {
-            "source": "11111111-1111-1111-1111-111111111111",
-            "target": "22222222-2222-2222-2222-222222222222"
+            "id": "33333333-3333-3333-3333-333333333333",
+            "name": "Bridge"
           }
-        ]
+        ],
+        "connection_type": "organic",
+        "community_name": "Maplewood Mutual Aid",
+        "scope": "community"
+      }
+    },
+    {
+      "service": "request-service",
+      "method": "GET",
+      "path": "/requests/:requestId/provider-offers/:offerId/trust-card",
+      "class": "ordinary_member",
+      "schema": "person_fields_allowlist",
+      "contract_test": "services/request-service/tests/regression/sprint-153-path-context.test.ts",
+      "sample_response": {
+        "targetUser": {
+          "id": "22222222-2222-2222-2222-222222222222",
+          "name": "Sam"
+        },
+        "trustPath": [
+          {
+            "id": "33333333-3333-3333-3333-333333333333",
+            "name": "Bridge"
+          }
+        ],
+        "invitationPath": null,
+        "degrees": 2,
+        "path_type": "organic",
+        "community_name": "Maplewood Mutual Aid",
+        "scope": "community"
+      }
+    },
+    {
+      "service": "request-service",
+      "method": "GET",
+      "path": "/requests/:requestId/path",
+      "class": "ordinary_member",
+      "schema": "person_fields_allowlist",
+      "contract_test": "services/request-service/tests/regression/sprint-153-path-context.test.ts",
+      "sample_response": {
+        "degrees_of_separation": 2,
+        "path": [
+          {
+            "id": "33333333-3333-3333-3333-333333333333",
+            "name": "Bridge"
+          }
+        ],
+        "connection_type": "organic",
+        "community_name": "Maplewood Mutual Aid",
+        "scope": "community"
+      }
+    },
+    {
+      "service": "request-service",
+      "method": "GET",
+      "path": "/requests/:requestId/trust-card",
+      "class": "ordinary_member",
+      "schema": "person_fields_allowlist",
+      "contract_test": "services/request-service/tests/regression/sprint-153-path-context.test.ts",
+      "sample_response": {
+        "targetUser": {
+          "id": "22222222-2222-2222-2222-222222222222",
+          "name": "Sam"
+        },
+        "trustPath": [
+          {
+            "id": "33333333-3333-3333-3333-333333333333",
+            "name": "Bridge"
+          }
+        ],
+        "invitationPath": null,
+        "degrees": 2,
+        "path_type": "organic",
+        "community_name": "Maplewood Mutual Aid",
+        "scope": "community"
+      }
+    },
+    {
+      "service": "request-service",
+      "method": "GET",
+      "path": "/providers/:providerId/path",
+      "class": "ordinary_member",
+      "schema": "person_fields_allowlist",
+      "contract_test": "services/request-service/tests/regression/sprint-153-path-context.test.ts",
+      "sample_response": {
+        "degrees_of_separation": 2,
+        "path": [
+          {
+            "id": "33333333-3333-3333-3333-333333333333",
+            "name": "Bridge"
+          }
+        ],
+        "connection_type": "organic",
+        "community_name": "Maplewood Mutual Aid",
+        "scope": "community"
+      }
+    },
+    {
+      "service": "request-service",
+      "method": "GET",
+      "path": "/providers/:providerId/trust-card",
+      "class": "ordinary_member",
+      "schema": "person_fields_allowlist",
+      "contract_test": "services/request-service/tests/regression/sprint-153-path-context.test.ts",
+      "sample_response": {
+        "targetUser": {
+          "id": "22222222-2222-2222-2222-222222222222",
+          "name": "Sam"
+        },
+        "trustPath": [
+          {
+            "id": "33333333-3333-3333-3333-333333333333",
+            "name": "Bridge"
+          }
+        ],
+        "invitationPath": null,
+        "degrees": 2,
+        "path_type": "organic",
+        "community_name": "Maplewood Mutual Aid",
+        "scope": "community"
       }
     },
     {

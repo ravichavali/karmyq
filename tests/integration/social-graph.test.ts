@@ -261,15 +261,28 @@ describe('Social Graph Service - Integration Tests', () => {
     });
   });
 
+  // Sprint 153 (ADR-111, R3): paths are internal. request-service calls them with the service secret and the
+  // viewer it placed in a context; these cases call the internal routes the same way.
+  const internalHeaders = () => ({
+    'x-internal-secret': process.env.INTERNAL_SECRET as string,
+    'x-viewer-id': userId,
+    'x-community-id': communityId,
+  });
+
+  it('a member token reaches no path route (Sprint 153)', async () => {
+    const response = await axios.get(`${SOCIAL_GRAPH_API_URL}/paths/${inviteeUserId}`, {
+      headers: { Authorization: `Bearer ${authToken}` },
+      validateStatus: () => true,
+    });
+    expect(response.status).toBe(404);
+  });
+
   describe('Trust Path Computation', () => {
     it('should compute 1-degree path (direct invite)', async () => {
       const response = await axios.get(
-        `${SOCIAL_GRAPH_API_URL}/paths/${inviteeUserId}`,
+        `${SOCIAL_GRAPH_API_URL}/internal/paths/${inviteeUserId}`,
         {
-          headers: {
-            Authorization: `Bearer ${authToken}`,
-            'X-Community-ID': communityId,
-          },
+          headers: internalHeaders(),
         }
       );
 
@@ -290,12 +303,9 @@ describe('Social Graph Service - Integration Tests', () => {
 
       // First request - should compute
       const response1 = await axios.get(
-        `${SOCIAL_GRAPH_API_URL}/paths/${inviteeUserId}`,
+        `${SOCIAL_GRAPH_API_URL}/internal/paths/${inviteeUserId}`,
         {
-          headers: {
-            Authorization: `Bearer ${authToken}`,
-            'X-Community-ID': communityId,
-          },
+          headers: internalHeaders(),
         }
       );
 
@@ -303,12 +313,9 @@ describe('Social Graph Service - Integration Tests', () => {
 
       // Second request - should be cached
       const response2 = await axios.get(
-        `${SOCIAL_GRAPH_API_URL}/paths/${inviteeUserId}`,
+        `${SOCIAL_GRAPH_API_URL}/internal/paths/${inviteeUserId}`,
         {
-          headers: {
-            Authorization: `Bearer ${authToken}`,
-            'X-Community-ID': communityId,
-          },
+          headers: internalHeaders(),
         }
       );
 
@@ -319,12 +326,9 @@ describe('Social Graph Service - Integration Tests', () => {
     it('should reject path to self', async () => {
       try {
         await axios.get(
-          `${SOCIAL_GRAPH_API_URL}/paths/${userId}`,
+          `${SOCIAL_GRAPH_API_URL}/internal/paths/${userId}`,
           {
-            headers: {
-              Authorization: `Bearer ${authToken}`,
-              'X-Community-ID': communityId,
-            },
+            headers: internalHeaders(),
           }
         );
         fail('Should have thrown 400 error');
@@ -338,13 +342,10 @@ describe('Social Graph Service - Integration Tests', () => {
   describe('Batch Path Computation', () => {
     it('should compute paths for multiple users', async () => {
       const response = await axios.post(
-        `${SOCIAL_GRAPH_API_URL}/paths/batch`,
+        `${SOCIAL_GRAPH_API_URL}/internal/paths/batch`,
         { target_user_ids: [inviteeUserId] },
         {
-          headers: {
-            Authorization: `Bearer ${authToken}`,
-            'X-Community-ID': communityId,
-          },
+          headers: internalHeaders(),
         }
       );
 
@@ -358,13 +359,10 @@ describe('Social Graph Service - Integration Tests', () => {
     it('should handle empty user list', async () => {
       try {
         await axios.post(
-          `${SOCIAL_GRAPH_API_URL}/paths/batch`,
+          `${SOCIAL_GRAPH_API_URL}/internal/paths/batch`,
           { target_user_ids: [] },
           {
-            headers: {
-              Authorization: `Bearer ${authToken}`,
-              'X-Community-ID': communityId,
-            },
+            headers: internalHeaders(),
           }
         );
         fail('Should have thrown 400 error');

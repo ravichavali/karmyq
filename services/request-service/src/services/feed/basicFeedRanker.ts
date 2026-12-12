@@ -1,6 +1,7 @@
 import { notDirectedSql } from '../../db/directedAudience';
 import { requestReadableSql } from '../../db/eligibility';
 import { projectPersonRow } from '@karmyq/shared/privacy/person-fields';
+import { fetchBatchDegrees } from '../socialGraphContextClient';
 /**
  * Basic Feed Ranking Service
  *
@@ -12,9 +13,6 @@ import { projectPersonRow } from '@karmyq/shared/privacy/person-fields';
  */
 
 import { query } from '../../database/db';
-import axios from 'axios';
-
-const SOCIAL_GRAPH_API_URL = process.env.SOCIAL_GRAPH_API_URL || 'http://social-graph-service:3010';
 
 interface FeedRequest {
   request_id: string;
@@ -88,7 +86,6 @@ export class BasicFeedRanker {
   async generateFeed(
     userId: string,
     limit: number = 20,
-    authorizationHeader?: string
   ): Promise<FeedItem[]> {
     // Step 1: Fetch open requests from user's communities
     const requests = await this.fetchOpenRequests(userId);
@@ -99,7 +96,7 @@ export class BasicFeedRanker {
 
     // Step 2: Get social proximity data for all requesters
     const requesterIds = [...new Set(requests.map(r => r.requester_id))];
-    const proximityMap = await this.fetchSocialProximity(userId, requesterIds, authorizationHeader);
+    const proximityMap = await this.fetchSocialProximity(userId, requesterIds);
 
     // Step 3: Score and rank each request
     const scoredItems = requests.map(request => {
@@ -210,35 +207,23 @@ export class BasicFeedRanker {
   private async fetchSocialProximity(
     userId: string,
     targetUserIds: string[],
-    authorizationHeader?: string
   ): Promise<Map<string, SocialProximity>> {
     if (targetUserIds.length === 0) {
       return new Map();
     }
 
+    // Sprint 153 (ADR-111, R3): degrees come from social-graph's internal batch route, called with the service
+    // secret and the viewer's id, never the member's token. The targets are requesters of requests the viewer
+    // may read (fetchOpenRequests). Any failure ranks without proximity.
     try {
-      // Call social graph service batch endpoint
-      const response = await axios.post(
-        `${SOCIAL_GRAPH_API_URL}/paths/batch`,
-        { target_user_ids: targetUserIds },
-        {
-          headers: {
-            Authorization: authorizationHeader || ''
-          }
-        }
-      );
-
+      const degrees = await fetchBatchDegrees(userId, targetUserIds);
       const proximityMap = new Map<string, SocialProximity>();
-
-      if (response.data.success && Array.isArray(response.data.data)) {
-        response.data.data.forEach((item: SocialProximity) => {
-          proximityMap.set(item.target_user_id, item);
-        });
-      }
-
+      degrees.forEach((value, targetUserId) => {
+        proximityMap.set(targetUserId, { target_user_id: targetUserId, degrees_of_separation: value });
+      });
       return proximityMap;
     } catch (error) {
-      console.error('[BasicFeedRanker] Error fetching social proximity:', error);
+      console.error('[BasicFeedRanker] Social proximity unavailable:', error instanceof Error ? error.message : error);
       return new Map();
     }
   }
