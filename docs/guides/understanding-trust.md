@@ -52,4 +52,4 @@ Click the connection badge on a feed item, a match or a provider page to open th
 
 ## Why Member Profiles Stay Private
 
-Karmyq is a platform of relationships, not a browsable directory. You see trust information about someone only where you meet them: a match or provider offer between you, an open request of theirs that you can read, or their provider page. This is intentional. The trust path is earned through real interactions, not profile browsing.
+Karmyq is a platform of relationships, not a browsable directory. You see trust information about someone only where you meet them. That means a match or provider offer between you, an open request of theirs you can read, or their provider page. This is intentional. The trust path is earned through real interactions, not profile browsing.
