@@ -1,0 +1,13 @@
+{
+  "paths": [
+    "services/request-service/src/routes/providers.ts",
+    "apps/frontend/src/pages/providers/index.tsx",
+    "apps/frontend/src/pages/providers/new.tsx"
+  ],
+  "governs": [
+    "service:request-service"
+  ],
+  "owner": "ravichavali",
+  "checked": "2026-12-11",
+  "review_by": "2027-06-11"
+}

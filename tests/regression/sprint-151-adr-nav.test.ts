@@ -208,19 +208,21 @@ const JSON_BASELINE = require('../fixtures/sprint-151/adr-json-baseline.json');
 
 type Group = { key?: string; label: string; slugs: string[] };
 const ADR_109 = 'adr-109-knowledge-graph-impact-and-page-freshness';
+// Sprint 152 B11: ADR-110 (Nav order 3) lists first in Infrastructure, above ADR-109 (Nav order 5).
+const ADR_110 = 'adr-110-adr-and-demo-links-to-code';
 const NAV_TEXT = /Nav group|Nav order/;
 
 describe('Sprint 151 B5: the live ADR menu', () => {
   const expected = (NAV_BASELINE.groups as Group[]).map(group => ({
     label: group.label,
-    slugs: group.label === '— Infrastructure —' ? [ADR_109, ...group.slugs] : group.slugs,
+    slugs: group.label === '— Infrastructure —' ? [ADR_110, ADR_109, ...group.slugs] : group.slugs,
   }));
   const live = () => (deriveAdrGroups() as Group[]).map(({ label, slugs }) => ({ label, slugs }));
 
-  it('equals the ee0840f4 menu plus ADR-109 first in Infrastructure, above ADR-108', () => {
+  it('equals the ee0840f4 menu plus ADR-110 then ADR-109 first in Infrastructure, above ADR-108', () => {
     expect(live()).toEqual(expected);
     const infrastructure = live().find(group => group.label === '— Infrastructure —')!;
-    expect(infrastructure.slugs.slice(0, 2)).toEqual([ADR_109, 'adr-108-repository-knowledge-graph']);
+    expect(infrastructure.slugs.slice(0, 3)).toEqual([ADR_110, ADR_109, 'adr-108-repository-knowledge-graph']);
   });
 
   it('has teeth: ordering Foundation by ADR number does not match the baseline', () => {

@@ -1,0 +1,13 @@
+{
+  "paths": [
+    "packages/shared/src/projections/",
+    "services/reputation-service/src/services/standingProjector.ts",
+    "infrastructure/postgres/migrations/20260819-standing-projection-foundation.sql"
+  ],
+  "governs": [
+    "service:reputation-service"
+  ],
+  "owner": "ravichavali",
+  "checked": "2026-12-11",
+  "review_by": "2027-06-11"
+}

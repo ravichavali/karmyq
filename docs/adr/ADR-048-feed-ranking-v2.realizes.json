@@ -1,0 +1,13 @@
+{
+  "paths": [
+    "services/request-service/src/services/unifiedFeed.ts",
+    "packages/shared/src/matching/utils.ts",
+    "infrastructure/postgres/migrations/20260403-feed-ranking-v2.sql"
+  ],
+  "governs": [
+    "service:request-service"
+  ],
+  "owner": "ravichavali",
+  "checked": "2026-12-11",
+  "review_by": "2027-06-11"
+}

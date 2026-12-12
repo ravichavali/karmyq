@@ -52,6 +52,9 @@ edgeTypes:
   describes:
     from: [PublicPage]
     to: [Concept, ADR]
+  realized-in:
+    from: [ADR]
+    to: [Path]
   demonstrates:
     from: [DemoStory]
     to: [Concept, ADR]

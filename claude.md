@@ -23,8 +23,8 @@
    `npm run kg -- impact <path>...` for the paths you will touch. It lists the services, events,
    ADRs, public pages and gotchas that recorded evidence connects to them, with every route's
    proof, per-path coverage and the graph's gaps ([ADR-109](docs/adr/ADR-109-knowledge-graph-impact-and-page-freshness.md)).
-   It is advisory: which ADRs *govern* a change stays your judgment, because the graph has no
-   `governs` producer.
+   It is advisory: it names an ADR as governing only where that ADR's link file declares it
+   ([ADR-110](docs/adr/ADR-110-adr-and-demo-links-to-code.md)); for ADRs without one, governance stays your judgment.
 
 **Then summarize before coding:** active sprint, branch, blockers, recommended first action.
 
@@ -336,5 +336,8 @@ A plan review follows `sprint-planning` → **Step 5c**: sweep for the same clas
 each round, and from round 3 the reviewer prompt carries the P1-only stop rule.
 A PR review follows **Step 5d**: one full first round, then PASS unless a P1; the prompt names what
 blocks a merge and what is a note.
+Every review finding gets **Step 5e** before the next round: name the broken rule, sweep the whole
+repo for it, add a check where feasible, record a gotcha when it is a trap, and list the sweep in
+the next prompt.
 If another agent's commits run ahead of the handoff, report the gap and wait for that agent to
 reconcile it — never reconstruct its progress from `git log`.

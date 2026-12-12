@@ -1,0 +1,12 @@
+{
+  "paths": [
+    "services/community-service/src/routes/activities.ts",
+    "apps/frontend/src/pages/communities/[id].tsx"
+  ],
+  "governs": [
+    "service:community-service"
+  ],
+  "owner": "ravichavali",
+  "checked": "2026-12-11",
+  "review_by": "2027-06-11"
+}

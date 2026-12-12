@@ -1,0 +1,14 @@
+{
+  "paths": [
+    "services/auth-service/src/routes/foundingCircle.ts",
+    "apps/landing/src/lib/submitFoundingCircle.ts",
+    "apps/frontend/src/pages/admin/founding-circle.tsx",
+    "infrastructure/postgres/migrations/20260612-founding-circle-submissions.sql"
+  ],
+  "governs": [
+    "service:auth-service"
+  ],
+  "owner": "ravichavali",
+  "checked": "2026-12-11",
+  "review_by": "2027-06-11"
+}

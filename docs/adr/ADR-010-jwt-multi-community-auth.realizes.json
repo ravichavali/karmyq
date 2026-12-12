@@ -1,0 +1,12 @@
+{
+  "paths": [
+    "packages/shared/middleware/auth.ts",
+    "services/auth-service/src/routes/auth.ts"
+  ],
+  "governs": [
+    "service:auth-service"
+  ],
+  "owner": "ravichavali",
+  "checked": "2026-12-11",
+  "review_by": "2027-06-11"
+}

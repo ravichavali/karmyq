@@ -1,0 +1,12 @@
+{
+  "paths": [
+    "services/social-graph-service/src/routes/invitations.ts",
+    "apps/frontend/src/components/community/tabs/ActiveTab.tsx"
+  ],
+  "governs": [
+    "service:social-graph-service"
+  ],
+  "owner": "ravichavali",
+  "checked": "2026-12-11",
+  "review_by": "2027-06-11"
+}

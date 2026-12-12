@@ -1,16 +1,15 @@
-# Sprint 152 — Knowledge graph C (re-scoped): PR A (#352) in Codex review
+# Sprint 152 — Knowledge graph C (re-scoped): PR A merged (#352); PR B open (#354), Codex rounds 1 to 3 fixed and checked, merge waits for the maintainer
 
-**Date**: 2026-12-11
+**Date**: 2026-12-12
 **Outcome so far**: scope decisions D1–D4 approved by the maintainer; spec, plan and this handoff at revision 11, with
-all Codex findings from rounds 1 to 8 accepted and fixed; PR A built (A1–A10) and open as #352.
-**Current state**: PR A is open as #352 (https://github.com/ravichavali/karmyq/pull/352). Codex PR review round 1
-(against `e8a81201`) found 3 P1s, round 2 (against `1985d3b7`) found 2 and round 3 (against `d155090f`) found 2; all are fixed on this
-branch (see *PR A review* below). Round 3 was the last round: whether to merge or ask for a check of the round 3 fixes
-is the maintainer's decision, under the PR review loop now written down as `.claude/skills/sprint-planning/SKILL.md` Step 5d: PASS unless a P1 (a record that
-states something false about the code, a broken test or gate, a skipped process step, or a change outside scope);
-P2/P3 items are notes, not a FAIL. Merge and deploy wait for
-the maintainer. PR B starts from master after PR A merges. Final verification evidence for the PR head is in the PR
-description's *Validation ledger*.
+all Codex findings from rounds 1 to 8 accepted and fixed; PR A built (A1–A10), reviewed (rounds 1–3 and a narrow
+check, every P1 fixed) and merged; PR B built (B1–B14) and opened as #354.
+**Current state**: PR A (#352) was squash-merged to master as `fa225e56` on the maintainer's word ("Merge PR A",
+2026-12-11 22:34 UTC) and deployed. PR B is built (B1–B14) and open as #354 from
+`feature/sprint-152-knowledge-graph-c-links` (v11.126.0). Codex round 1 (4 P1s) and round 2 (3 P1s) are fixed, with the
+code review, security review and simplify gates re-run in full on the branch diff (*PR B review* below); waiting for
+Codex round 3 under `sprint-planning` Steps 5d and 5e. The head's verification evidence is in the PR description's *Validation* section. Merge and deploy
+wait for the maintainer.
 
 > The handoff carries **state between sessions**. It is branch-local, so it can reserve nothing; see
 > `.claude/handoff/README.md` → *Parallel development rules* for how contended resources are allocated.
@@ -21,10 +20,10 @@ description's *Validation ledger*.
 
 | Field | Value |
 |---|---|
-| **Branch** | `feature/sprint-152-knowledge-graph-c` (PR A). PR B: `feature/sprint-152-knowledge-graph-c-links`, cut from `origin/master` after PR A merges |
-| **Base** | `origin/master` `a39ae1f` (#351, v11.125.0), fetched 2026-12-11 14:50 UTC |
-| **Active editor** | Claude (planned and implemented PR A; now fixes review findings on it), per the maintainer's 2026-12-11 decision |
-| **Reviewer role** | Codex: planning review done (approved 2026-12-11 18:58 UTC); now adversarial review of PR #352, then of PR B. Read-only |
+| **Branch** | PR B: `feature/sprint-152-knowledge-graph-c-links`, cut from `origin/master` `fa225e56`. PR A: `feature/sprint-152-knowledge-graph-c`, merged as #352 |
+| **Base** | PR B: `origin/master` `fa225e56` (#352, v11.125.1), fetched 2026-12-11 22:40 UTC. PR A was based on `a39ae1f` (#351, v11.125.0) |
+| **Active editor** | Claude (planned and implemented PR A; now implements PR B), per the maintainer's 2026-12-11 decision |
+| **Reviewer role** | Codex: planning review done (approved 2026-12-11 18:58 UTC); PR #352 reviewed and merged; now adversarial review of PR B (#354). Read-only |
 | **Owned paths** | Planning: the spec, the plan, this handoff, the Sprint 151 archive. Execution: the plan's File Map |
 | **Shared resources needed** | ADR-110 (maintainer allocated it on 2026-12-11; recheck for a collision before creating it). Next free BUG numbers (BUG-116 on `a39ae1f`; recheck). Versions re-derived from `origin/master` at PR time. Merge slots need the maintainer's authorization |
 
@@ -46,21 +45,20 @@ concepts it covers so the graph warns when they drift apart.
 
 1. Read this handoff and [claude.md](../../claude.md). Confirm live state: `git fetch origin`, open PRs,
    `git log --oneline origin/master -3`, `git status -sb`.
-2. Reuse the existing task branch if one exists; otherwise `git fetch origin` then
-   `git switch -c feature/sprint-152-knowledge-graph-c origin/master`. Never branch off a stale local master —
-   unpushed local-master commits leak in via the squash-merge. PR B's branch is cut only after PR A merges.
-3. PR A's plan is fully executed (A1–A10 done). Do not start Task A1 or re-plan. The work now is review of PR #352:
-   `gh api repos/ravichavali/karmyq/pulls/352` for its head and state, and *PR A review* below for the rounds so far.
-4. When the maintainer pastes a Codex review, follow `sprint-planning` Step 5d: verify each finding at the PR head,
-   sweep the PR for the same class of problem, fix, rerun the affected gates (`sprint-152-adr-record`, the ADR suites, the landing format gate,
-   `npm test`), push, record the round in *PR A review*, and update the PR description's *Validation ledger*.
-5. Merge and deploy only on the maintainer's explicit word, then follow the `/deploy` skill. After PR A merges and
-   master CI/CD passes, cut PR B's branch from `origin/master` and execute Tasks B1–B15 of the plan
-   (`docs/superpowers/plans/2026-12-11-sprint-152-knowledge-graph-c.md`) with `superpowers:subagent-driven-development`
-   or `superpowers:executing-plans`; checkpoint this handoff after every group of at most 3 tasks.
+2. PR A (#352) is merged as `fa225e56`; do not reopen it. Reuse PR B's branch
+   `feature/sprint-152-knowledge-graph-c-links` (pushed); if it is missing, cut it from `origin/master`. Never branch off
+   a stale local master: unpushed local-master commits leak in via the squash-merge.
+3. PR B is open as #354 with every plan task done (*PR B execution ledger* below). Read the PR description for the
+   head's verification evidence and the build notes.
+4. When the maintainer pastes a Codex review, follow `sprint-planning` Steps 5d and 5e: verify each finding at the PR
+   head, name the rule it breaks, sweep the whole repo for that rule, add a check where feasible, record a gotcha
+   when it is a trap, rerun the affected gates, push, record the round and its sweep in this handoff, and update the
+   PR description's *Validation ledger*.
+5. Merge and deploy only on the maintainer's explicit word, then follow the `/deploy` skill.
 
-**Next action**: the maintainer decides on PR #352 after round 3 (merge, or a narrow check of the round 3 fixes; no round 4 by default). Claude waits for the maintainer to paste the result;
-no merge or deploy without the maintainer's word.
+**Next action**: the maintainer decides whether to merge #354 or send it to Codex once more (PASS unless a P1, Step
+5d). Merge and deploy wait for his word. No merge or deploy without the
+maintainer's word.
 
 ## Blockers and decisions
 
@@ -170,7 +168,9 @@ Copied verbatim from the spec (sprint-planning skill; Codex R6-5).
 | Codex PR review round 2 (against `1985d3b7`) | Done: FAIL, 2 P1s, both accepted and fixed in `960dc3db` | *PR A review* below |
 | Codex PR review round 3 (against `d155090f`, last round) | Done: FAIL, 2 P1s, both accepted and fixed in `7e67ccfa`; maintainer decides next | *PR A review* below |
 | Narrow Codex check of the round 3 fix (against `073d428c`, maintainer's choice) | Done: FAIL, 1 P1, accepted and fixed in `9df9b0c3`; maintainer decides next | *PR A review* below |
-| PR B Tasks B1–B15 | Not started; after PR A merges | — |
+| PR A merge | Done: squash-merged as `fa225e56`; master run 48891575678 passed, deploy health check passed | Maintainer, 2026-12-11 22:34 UTC ("Merge PR A") |
+| PR B Task B1 baseline | Done | *B1 baseline* below |
+| PR B Tasks B2–B15 | In progress | *PR B execution ledger* below |
 
 ### Self-audit (Step 5b), revision 1
 
@@ -428,3 +428,415 @@ old head); the rerun confirmed `HEAD` was `073d428c`.
 | # | Finding | Verified | Fix (`9df9b0c3`) |
 |---|---|---|---|
 | C-1 | The architecture guide still made a membership check a rule for every route serving one community, but community details and norms are served to signed-in non-members too | Yes: `community-service/src/index.ts` mounts norms, members and other routers behind `optionalTenantMiddleware`; `GET /communities/:id` and the norms list check no membership | The rule now covers private or member-only routes; the guide names the open reads (details, norms, active member list) and keeps BUG-117 as the leak inside them (the inviter fields), in the design paragraph, the `optionalTenantMiddleware` note and convention 5 |
+
+## PR B execution ledger
+
+### B1 baseline (2026-12-11 22:45 UTC, `fa225e56`, v11.125.1)
+
+- PR A merged as `fa225e56`; master CI/CD run 48891575678 passed every job, deploy included ("Health check all
+  services" passed). Branch `feature/sprint-152-knowledge-graph-c-links` cut from `origin/master` `fa225e56`.
+- `npm run kg -- build`: exit 0; `graph.json` SHA-256 `a2485db0347b8145e3a97a1faa97d36289e2259117118036f33a7df53b8848f6`.
+- `npm run kg -- check`: exit 0; 800 nodes, 627 edges, 254 warnings: `ADR_RELATED_TARGET_MISSING` 1,
+  `BUG_AREA_UNKNOWN` 115, `BUG_SEVERITY_UNKNOWN` 94, `ENDPOINT_METHOD_UNKNOWN` 41, `EVENT_NAME_DYNAMIC` 2,
+  `GRAPH_ID_CONFLICT` 1.
+- Coverage: adrs 107, bugs 119, demoStories 14, describes 13, endpoints 206, events 39 (incomplete), gotchas 17,
+  publicPages 169, schemas 15, services 10; 9 of 10 families complete; describes reviews 0 overdue.
+- ADR-110 is free: no `docs/adr/ADR-110-*` on `origin/master` and no open PR adds one.
+
+### B2 edge, error types and input discovery (`b4f4c621`)
+
+- `realized-in` (ADR → Path) added to `docs/ontology.yaml` and the built-in edge table; the Sprint 150 edge pin test
+  gained the row. `schema.REALIZES` and `schema.DEMONSTRATES` added to the error type allow-list.
+- `listSources` reaches link files, the demo link file, product files (mobile directories included) and the
+  resolution config. Decision: product files and config are *scanner inputs* (`isScannerInput`); `collectInputs`
+  keeps them out of `paths`, so they never become nodes and `kg impact` keeps "not a graph source" for them unless a
+  scope reaches them (B5 adds `realized-in` scopes). A service source file stays an event source.
+- Live `graph.json` byte-identical to the B1 baseline; root regression 64 suites, 1610 tests passed.
+
+### B3 link-file readers
+
+- `scripts/lib/realizes.js` (`parseRealizes`, `adrPathFor`, `matchesLink`) and `scripts/lib/demonstrates.js`
+  (`parseDemonstrates`), dependency-free: `describes.js`, `exemption-registry.js`, `json-error-line.js` and
+  `scopeMatches`. Every problem is `{ code, type, line, field }` with a fixed label; entries carry their own line.
+- Demo link file shape (the spec left it open): `{ stories: { <expectation key>: [concept or ADR ids] }, owner,
+  checked, review_by }`, the same review window as a link file.
+- Not yet required by the graph, so not yet in `TOOL_MODULES`; B4 adds them when the build first requires them.
+
+### Process change: Step 5e, fix the class, not the line (2026-12-11 23:18 UTC)
+
+- The maintainer asked for a durable process fix after PR A, whose round 3 and narrow-check findings were siblings of
+  claims round 2 had flagged, and chose "Add it to PR B".
+- Added `sprint-planning` Step 5e (name the rule, sweep the whole repo, add a fail-safe check where feasible, record a
+  gotcha, list the sweep in the next prompt), with pointers in `AGENTS.md`, `claude.md` and `review-response` step 4a,
+  and a line in both review prompt templates asking the reviewer to check the sweep.
+- Sweep of this change: every place that describes the review loops (`git grep "Step 5c\|Step 5d\|review loop"`
+  outside archives). The handoff's Quick Start still described PR A's review and was rewritten for PR B.
+
+### B4 link files in the graph and the symbol scan
+
+- `documents.js` reads tracked link files (malformed or orphan: input error, D7 line), stores the link record on the
+  ADR node (`realizes: { source, owner, checked, review_by, symbols }`, only when a link file exists), adds
+  `realized-in` Path edges (shared Path nodes with gotcha scopes) and `governs` edges checked against merged nodes,
+  and a `realizes` coverage family. Warnings: `ADR_REALIZES_PATH_UNKNOWN`, `REALIZES_TARGET_UNKNOWN`.
+- `tests/knowledge-graph/symbols.js` (new, P1): reads product files and the resolution config only when a link file
+  names a symbol; `ADR_SYMBOL_MISSING`, `ADR_SYMBOL_UNREFERENCED`. Coverage notes are not in `graph.json`: `kg check`
+  prints their count, and `kg check --verbose` prints the scan cost and lists them.
+- `TOOL_MODULES` gained `scripts/lib/realizes.js` and `tests/knowledge-graph/symbols.js` (closure test passes).
+  `demonstrates.js` joins in B7, when the graph first requires it.
+- Live tree: `graph.json` changes only by the new empty `realizes` coverage entry (with it removed, the bytes hash to
+  the B1 baseline `a2485db…`); new hash `50869ce19b446c4f9000202e41058b5c253cf3c494fa7f7a1e7178bcd957aa7c`.
+  Completeness reads 10/11 (was 9/10).
+- Scan cost, measured by naming ADR-001's symbol against the live tree: 571 product files parsed in 413 ms (the spec's
+  549 on `a39ae1f` predates the mobile directories). Result: `ADR_SYMBOL_UNREFERENCED` for `parseRequestDescription`,
+  the spec's acceptance case. Coverage notes: 357, all `external-package` (a file importing a package outside the
+  workspace, as the spec words it); no unresolved or computed specifier in product code. Build note for review: that
+  count is large and says little, since an outside package cannot hide a workspace import.
+- Tests: `sprint-152-symbols` (45), graph block in `sprint-152-realizes`, routing block in `sprint-152-inputs`,
+  `sprint-152-integration` (edges, determinism, `--verbose` parsing and output). Kg suites 150-152: 531 passed.
+
+### B5 impact through realized-in and governs
+
+- `impact.js`: a path inside a `realized-in` scope resolves to its ADR (`via realizes`, start), beside owner and gotcha
+  scope; walk rows `ADR: governs F`, `Service: governs R`, `Concept: governs R`; `EDGE_STARTS` gains `realized-in` and
+  `governs` (from). First known limit now reads "ADRs without a link file are not shown as governing anything".
+- Existing Sprint 151 pins updated on purpose (walk-table signature list, edge-start table, "never reaches a governed
+  node from a service", the page-source case, the known-limit line); each now asserts the governs route by signature.
+- Step 5e sweep for the old rule "no `governs` producer": `.claude/agents/process-reviewer.md:29` and `claude.md:27`
+  (B10), `docs/guides/testing-guide.md:120` and ADR-109 decision 9 (B11, amendment). Everything else is archive.
+
+### B6 ADR status lead in `kg check`
+
+- `tests/knowledge-graph/status-merge.js`: `sprintNumbers` (the `**Sprint**:` header line only), `readFirstParentLog`
+  (shallow clone or any Git failure is a coverage gap; Git stderr captured), `statusLeads` (Proposed or Accepted ADRs;
+  `adr-id` rule, else `sprint-pr` rule; more than 14 days before `--as-of`; one lead per ADR listing every matching
+  short SHA). Joined `TOOL_MODULES`.
+- `cli.js`: `check` only prints `ADR status leads as of D: N lead(s)` or `...: coverage gap, <reason>`, then the leads
+  as warnings; leads join the grouped annotations. `build` never computes them, so graph.json is unchanged (pinned).
+- `sprint-152-status-merge.test.ts`: 27 tests over fixture repos (merge and squash subjects, 13/14/15 days, closed
+  statuses, sprint-pr wording, research sprint, BUG/ADR/other-sprint subjects, no Sprint line, two SHAs, second-parent
+  commit, shallow clone, no-commit repo, graph.json independence, no verdict words). Mutating `--first-parent` or the
+  grace comparison fails 2 tests.
+- Live: 3 leads as of 2026-12-11 (ADR-006, ADR-016, ADR-017, all `adr-id`), because PR A reconciled most statuses. CI
+  checks out shallow, so CI prints the coverage gap by design (spec B5); ci.yml unchanged.
+- kg suites (150, 151, 152): 567 passed.
+
+### B7 demo links and `kg demos`
+
+- `documents.js`: reads `docs/demo/curated-stories.demonstrates.json` (malformed when tracked is an input error with the
+  D7 line). Against the merged nodes: `DEMONSTRATES_STORY_UNKNOWN` (key names no curated story; no edges),
+  `DEMONSTRATES_TARGET_UNKNOWN` (no ADR or Concept; no edge), `DEMONSTRATES_TARGET_SUPERSEDED` (Superseded or Deprecated
+  ADR; the edge is kept so the stale link stays visible). New coverage family `demonstrates`.
+- `demos.js` (new) and `cli.js`: `kg demos [--json]` lists every story with its targets (sorted), concept pages (kind
+  concept, not guides) no story demonstrates, and a count of DEMONSTRATES_* warnings. Exit 0; other arguments exit 2.
+- `impact.js`: rows `ADR: demonstrates R`, `Concept: demonstrates R`; `EDGE_STARTS.demonstrates = 'to'`; new known limit
+  "demo stories missing from the demo link file are not shown as demonstrating anything". Sprint 151 pins (walk
+  signature list, edge-start table, synthetic-graph comment) and the B5 known-limit pin updated on purpose.
+- `demos.js` and `scripts/lib/demonstrates.js` joined `TOOL_MODULES`. Live: 14 stories, all unlinked until B9 seeds the
+  file; 34 concept pages undemonstrated; completeness now 11/12. kg suites: 575 passed.
+
+### B8 `feedback:check` warnings and link file reviews
+
+- `scripts/feedback-loop.js`: `readLinkFiles` (dependency-free `parseRealizes`), `detectRealizedChanges` (`matchesLink`:
+  a scope ending in `/` matches files under it, any other entry only itself), `generateRealizesReport` ("ADR-NNN
+  describes this code; check it still holds: <file> changed|is deleted (<link file>)"; unparseable link files by code
+  and line only), `generateLinkReviewReport` (printed every run). Paths escaped with the existing `oneLine`.
+- `kg check` and `kg build` print `ADR link file reviews as of D: N overdue` and `ADR_REALIZES_REVIEW_OVERDUE` warnings
+  (AC7 names kg check; build prints it too, like describes reviews). Never in graph.json (pinned).
+- `tests/regression/helpers/feedback-cli.ts`: the one module list plus `feedbackRepository`/`runFeedback`; the Sprint 151
+  describes suite now uses it; the B8 suite checks it equals the entry point's require closure, which never reaches
+  `tests/knowledge-graph/` (AC7a).
+- Tests: `sprint-152-feedback-realizes.test.ts` (16) and two integration cases. kg suites 590 passed; feedback, hooks
+  and readability suites 100 passed.
+- Build note: the demo link file has a review window too, but spec B4 names only ADR link files, so its overdue
+  listing is not built. Recorded for the PR description.
+
+### B9 seeded link files and demo links
+
+- 97 link files (`docs/adr/ADR-NNN-*.realizes.json`), owner ravichavali, checked 2026-12-11, review_by 2027-06-11. Seeded
+  from the audit's file citations and each ADR's own text, re-checked at the branch head (every path is tracked).
+  Paths name the implementation (routes, services, migrations, shared modules); tests, `init.sql` (except ADR-087) and
+  `scripts/deploy.sh` are left out so `feedback:check` stays quiet on unrelated edits. `governs` names the service
+  where the code sits in one or two services. Only ADR-001 names a symbol (AC2).
+- ADRs with no link file, and why:
+  - ADR-005: superseded by ADR-066; the sidebars and free-text box it decided are gone.
+  - ADR-008: superseded by ADR-005; the three-column layout is gone.
+  - ADR-014: testing process; the tooling it names is gone or covered by ADR-029, ADR-088 and ADR-104.
+  - ADR-020: design philosophy with no single code home.
+  - ADR-023: deprecated; the layout and scripts it decided were never built.
+  - ADR-027: superseded by ADR-028; it deferred work and has no code of its own.
+  - ADR-086: a product principle for each zoom level, applied across many screens with no single code home.
+  - ADR-088: test-tier process; its tooling is ADR-029's, which has the link file.
+  - ADR-091: agent process (verify before asserting); no code.
+  - ADR-092: licensing and manifesto audit; LICENSE and docs, no code.
+  - ADR-025 and ADR-026 do not exist; ADR-110 is written in B11 and gets its link file there.
+- `docs/demo/curated-stories.demonstrates.json`: all 14 curated expectations linked, each to one concept page and the
+  ADRs it shows. `kg demos`: 0 stories unlinked, 23 concept pages undemonstrated (listed by the report).
+- `kg check` after seeding: exit 0, 969 nodes, 947 edges, 255 warnings (was 254). The one new warning is
+  `ADR_SYMBOL_UNREFERENCED` for ADR-001's `parseRequestDescription` (AC2): a real finding, already in IDEAS.md as dead
+  code from the audit, so no new IDEAS line. No `ADR_REALIZES_PATH_UNKNOWN`, `REALIZES_TARGET_UNKNOWN` or
+  `DEMONSTRATES_*` warning. `realizes` and `demonstrates` families complete. kg suites: 590 passed.
+
+### B10 agent wiring
+
+- `.claude/agents/process-reviewer.md` step 3: governing ADRs are shown where a link file declares them; for each ADR
+  reached `via realizes`, ask whether it still holds, and amend or supersede it in the same PR.
+- `claude.md` and `AGENTS.md` bootstrap step 5: impact names governing ADRs only where a link file declares them.
+- Step 5e sweep of the old rule ("no `governs` producer"): these three fixed here; `docs/guides/testing-guide.md:120`
+  and ADR-109 decision 9 in B11; `docs/IDEAS.md:1169` is a dated log entry and stays as history.
+- `git diff --quiet origin/master -- scripts/service-context-hook.js`: exit 0 (AC13). Drift-gate, pre-commit and hook
+  suites: 83 passed.
+
+### B11 ADR-110 and docs
+
+- ADR number: `kg adrs` shows 109 highest; no remote branch has an `ADR-11x` file (checked every `origin/*` head).
+- `docs/adr/ADR-110-adr-and-demo-links-to-code.md` (Accepted, Nav order 3 so it lists above ADR-109) and its link file.
+  Readability check: no findings in its plain words. README index row and a Format paragraph on link files, plus step 5
+  in "Creating a New ADR"; `template.md` References names the link file or "No link file: <why>".
+- ADR-109 decision 9: one pointer sentence to ADR-110, nothing else.
+- Step 5e sweep finished: `docs/guides/testing-guide.md` (the old "no `governs` producer" line) and
+  `docs/concepts/how-karmyq-learns.md` ("no record states that yet", found by this sweep) now say governing ADRs come
+  from link files. The testing guide gained sections on link files (with a code table), demo links and `kg demos`, and
+  status leads. The concept sidecar gains `adr:110`.
+- `scripts/claude.md` and `tests/claude.md`: Sprint 152 modules, helpers, suites and fixtures.
+- `docs/IDEAS.md`: dated note in Sprint C; seeding findings (ADR-001 symbol, status leads for ADR-006/016/017, 23
+  undemonstrated concept pages, ten ADRs with no link file).
+- `sprint-151-adr-nav.test.ts`: the live-menu expectation now has ADR-110 then ADR-109 first in Infrastructure (the
+  one change the plan names).
+- Landing docs regenerated: committed `concepts.json`, `nav.json`, the ADR-109 and how-karmyq-learns pages, and the new
+  ADR-110 page (`git add -f`); `build.json` restored.
+- `kg check`: exit 0, 977 nodes, 958 edges, 255 warnings (same as after B9); realizes 98 records complete. Suites:
+  kg 150/151/152 590 passed; adr-plain-display, adr-nav, adr-record 147 passed; landing docs-generation and sprint-149
+  239 passed.
+
+### B12 integration and version
+
+- CONTEXT.md and `registry.json`: `git diff --name-only origin/master...HEAD | grep -E '(^services/.*/CONTEXT\.md|registry\.json)$'`
+  printed nothing (exit 1). No service, route or registry change.
+- `sprint-152-integration.test.ts` whole: exit 0, 20 passed (log saved outside the repository).
+- Live branch, every link file staged: `kg build` twice, both exit 0, `graph.json` byte-identical (AC12). `kg check`
+  exit 0, no input error, 977 nodes, 958 edges, 255 warnings, `ADR_SYMBOL_UNREFERENCED` for ADR-001 present (AC2).
+  `kg impact apps/frontend/src/lib/geocodingCache.ts`: `adr:002 via realizes`, then `adr:002 → governs →
+  service:geocoding-service` (AC4). `kg impact service:geocoding-service`: `← governs ← adr:002` and `adr:080` (AC5).
+  `kg demos`: exit 0, 14 stories, 0 with no link, 23 concept pages undemonstrated (AC10). `feedback:check` with a
+  staged one-line probe in `geocodingCache.ts`: exit 0, "ADR-002 describes this code; check it still holds" (AC6);
+  probe removed, tree clean after.
+- Version re-derived from `origin/master` `fa225e56` (11.125.1): minor bump to 11.126.0 (`package.json:3`,
+  `package-lock.json:3,9`).
+
+### B13 quality gates
+
+- The three skill gates below were partial; they are superseded by the PR B review round 1 re-runs (full code review, security review and simplify on the branch diff).
+- `npm test` at `35ca797d` (clean tree, local `redis-server` started for the run): exit 0, 27 of 27 turbo tasks, 24
+  cached; the tests workspace ran uncached (203 s). Final run is B14's.
+- `/code-review` (low, branch diff): no bugs in `feedback-loop.js`, `realizes.js`, `demonstrates.js`,
+  `status-merge.js`. Its path filter skipped `tests/knowledge-graph/`, so `symbols.js`, `cli.js`, `documents.js`,
+  `demos.js` and `impact.js` were reviewed by hand: no correctness finding. One build note: `originsOf` shares its
+  `seen` set across sibling `export *` branches, so a runtime symbol reached first through an `export type *` branch
+  and second through a value branch reads as type-only and warns `ADR_SYMBOL_UNREFERENCED`. That errs toward a
+  warning (fail-safe), no such chain exists in the tree, and it is left as a note.
+- `/security-review` could not run (its runner needs a git repository in the session's start folder, as in A8).
+  Rubric by hand: no dependency, workflow or configuration change (only the version lines); Git runs through
+  `execFileSync` with fixed arguments and no shell; no input is executed or imported; printed text carries only
+  validated identifiers, tracked paths, short SHAs and numbers, never a commit subject or file excerpt; GitHub
+  annotations stay escaped. One hardening change: `kg check`'s status leads read ADR text from the build's contained
+  reads (`inputs.files`) instead of a second `fs.readFileSync` (ADR-108 decision 3, readers enforce containment).
+- `/simplify` rubric by hand: the same change removes the second read. `matchesLink`'s symbol-file test is redundant
+  with the rule that a symbol's file sits under `paths`; kept as a cheap guard. No other candidate.
+- process-reviewer rubric by hand, one branch-wide `kg impact --json --stdin -z` (exit 0): 104 ADRs, 10 services (all
+  through walks), 12 concepts, 118 public pages, 8 gotchas, 14 demo stories. ADRs reached `via realizes` (the B10
+  rule): ADR-065 and ADR-075 (generated landing docs, regenerated by the generator; both still hold), ADR-109 (decision
+  9 pointer added in B11), ADR-110 (this record) and ADR-108. ADR-108 decision 8 said C's demo links were not
+  implemented and pointed only at ADR-109, so it gains one pointer sentence to ADR-110 and its page is regenerated.
+  Gotchas: `landing-docs-are-generated-never-authored` (pages regenerated, none hand-edited);
+  `license-gate-flags-claim-phrases-in-any-tracked-file` (license gate passed in `npm test`); the other six are
+  scoped to unchanged helpers or `package.json` and are unaffected.
+- After the changes: kg suites 590 passed; adr-plain-display, adr-nav, adr-record 147 passed; landing docs suites 239
+  passed.
+
+### B14 final verification
+
+- Type check: `npx tsc -p tests --noEmit` reports 67 errors, all in 13 files this branch does not touch (pre-existing;
+  no error in any `sprint-152-*`, helper or edited Sprint 151 suite). The root has no `type-check` script.
+- `bash scripts/pre-commit-check.sh` at `bda61093`, first run: `npm test` passed, then the script stopped (exit 1)
+  because the uncached landing tests regenerated `apps/landing/src/data/docs/build.json` (commit SHA and date only,
+  the known environment churn). Restored it as the script says and re-ran: exit 0, no output, tree clean after.
+- Acceptance contract:
+  - AC2: `sprint-152-realizes` fixture, plus the live `kg check` in B12 (warning present for ADR-001).
+  - AC3, AC3a: `sprint-152-symbols`. AC3b: `sprint-152-inputs`.
+  - AC4, AC5: `sprint-152-impact-governs`, plus the live impact runs in B12 (ADR-002 and geocoding-service).
+  - AC6, AC7, AC7a: `sprint-152-feedback-realizes` (AC7 also in `sprint-152-integration`), plus the live staged probe
+    in B12.
+  - AC8: `sprint-152-status-merge`. AC9, AC10: `sprint-152-demonstrates`, plus the live `kg demos` in B12.
+  - AC11: `sprint-152-realizes`. AC12: `sprint-152-status-merge` and `sprint-152-integration` (graph bytes identical
+    across as-of dates), plus the two live builds in B12.
+  - AC13: `git diff --quiet origin/master -- scripts/service-context-hook.js` exit 0 at `bda61093`.
+
+### Step 5e check for the rule this PR changes
+
+- Rule: current docs must not say that `governs` has no producer, or that impact never names a governing ADR, now that
+  ADR-110 link files produce `governs`. Sweep: `git grep -n -i "governs.*producer\|no record states"` over tracked
+  Markdown. Fixed: `process-reviewer.md`, `claude.md`, `AGENTS.md` (B10), the testing guide, the concept page and
+  ADR-109 decision 9's pointer (B11), ADR-108 decision 8's pointer (B13). Left as history: `docs/IDEAS.md:1169`,
+  `docs/superpowers/`, archived handoffs.
+- Check added: `sprint-152-impact-governs` "no current doc says `governs` has no producer" scans every tracked `.md`
+  outside those history paths for the three old sentences, with a teeth case per pattern, and passes ADR-109 only
+  while its ADR-110 pointer follows the old sentence. 11 passed.
+- No gotcha entry: the check fails loudly on the next stale sentence, and the rule lives in ADR-110.
+
+### B15 PR B opened
+
+- #354 opened 2026-12-12 against `master` at `7afd891e`, with the repository template and a *Validation* section;
+  subscribed to its activity. `npm test -- --force` at `7afd891e`: exit 0, 27 of 27 tasks, 0 cached. kg suites 593
+  passed. This handoff update is the only commit after it; the PR description records the re-check on the new head.
+
+## PR B review
+
+### CI: CodeQL alert 687 (high, `js/incomplete-sanitization`), on `7afd891e` and `07c05923`
+
+- Finding: `tests/knowledge-graph/symbols.js:191` built a tsconfig alias target with `target.replace('*', middle)`.
+  The Code Scanning Gate (ADR-060) blocked the PR on it; every other CI job passed. Verified: an import path holding
+  `$&` resolved to the wrong file, because `replace` reads `$&` in its second argument as a pattern.
+- Rule (Step 5e): input text never goes through `String.prototype.replace` as a string pattern or a string
+  replacement.
+- Fix: `substituteStar` slices around the first `*`, as TypeScript substitutes it. New test in
+  `tests/regression/sprint-152-symbols.test.ts` ("an alias copies a $ in the import path as written"), failing before
+  the fix and passing after.
+- Sweep: every `.replace(` added by the PR (`git diff fa225e56...HEAD -U0` over `*.js`, `*.ts`, `*.tsx`), then
+  `git grep -nE "\.replace\((['\"])[^'\"]*\1, *[a-zA-Z_][a-zA-Z_0-9.]*\)"` over the repository. The PR had this one
+  instance. Three on master, outside this PR and never flagged by CodeQL, take fixed constants
+  (`services/request-service/tests/regression/sprint-134-pr-k-live-role.test.ts:207`,
+  `services/request-service/tests/regression/sprint-141-platform-admin-gate.test.ts:103`,
+  `services/simulation-service/src/data/realistic-data.ts:708`); left as they are.
+- Check: CodeQL with the ADR-060 gate already fails on this class; no local CodeQL run is feasible.
+- Gotcha: `docs/gotchas/string-replace-with-input-text-fails-codeql-only-in-ci.md`, scoped to `scripts/lib/` and
+  `tests/knowledge-graph/`.
+
+### Round 1 (Codex, against `07c05923`, pasted by the maintainer 2026-12-12 00:28 UTC): FAIL, 4 P1s, all accepted
+
+| # | Finding | Verified at the head | Fix |
+|---|---|---|---|
+| R1-1 | Code scanning red: CodeQL alert 687 at `symbols.js:191` | Yes (section above) | `a043f5c5`, section above |
+| R1-2 | `/code-review` skipped the graph files, `/security-review` did not run and `/simplify` was a hand rubric, yet the PR body ticked all three | Yes: B13 records all three gaps | All three re-run on the full branch diff (below); PR description's gate record corrected |
+| R1-3 | `realizes.js` accepted Windows drive paths (`C:/Users/...`) in `paths` and `symbols.path` | Yes: both parsed clean | `bf3d4561`: `DRIVE_QUALIFIED = /^[A-Za-z]:/` rejected in `isRepoPath`; cases for `C:/`, `c:/`, `C:apps/...` and NUL in both fields; spec and testing guide state the rule |
+| R1-4 | The Step 5e governs check collapsed line breaks, then exempted all of ADR-109 once the pointer matched | Yes: a second stale sentence elsewhere in ADR-109 passed | `bf3d4561`: `staleHits` removes only decision 9's old sentence, from the one line starting `9. **Boundaries.** `, on the original text; teeth cases for a second stale sentence, a moved pointer, a renumbered decision and a duplicated line (12 pass) |
+
+Step 5e for each:
+
+- R1-1: rule, sweep, check and gotcha are in the CodeQL section above.
+- R1-2: rule: a gate is ticked only when it ran in full on the complete diff; a partial or hand run is written as
+  partial. Sweep: the PR description and every gate line in this handoff (A8 and B13 said the same thing in their own
+  text; only the PR body overstated it). Check: none is feasible for a PR body; the PR description now names each
+  gate's scope and method. A worktree at the branch head (`git worktree add`) lets the skills run inside a repository
+  from this kind of session, which is what blocked `/security-review` in A8 and B13.
+- R1-3: rule: a repo-relative path from an input file never carries a drive letter, a leading `/`, a backslash, NUL or
+  a `..` segment. Sweep: every path validator the PR adds or relies on (`git grep -n "startsWith('/')" -- scripts
+  tests/knowledge-graph`). `realizes.js` was the only gap; `io.js`, `impact.js` and `errors.js` already reject drives.
+  Follow-up, master code: `build.js` `pathIsAbsolute` rejects `C:/` but not `C:x`. Check: the new realizes cases.
+  Gotcha: none; the rule is now in the testing guide beside the link-file format.
+- R1-4: rule: an exemption names the exact text it excuses, checked on the original text, never a whole file. Sweep:
+  the check's other exclusions are history directories (`docs/superpowers/`, `.claude/handoff/`, `docs/IDEAS.md`,
+  `claude-sessions/`); a grep shows every hit there quotes the old rule as history. Check: the teeth test above.
+
+Gates re-run on the full branch diff (`fa225e56...HEAD`):
+
+- `/security-review` at `bf3d4561`, run from a worktree at the branch head so the skill built the diff itself; its
+  phases were done inline, without sub-tasks (the maintainer's no-subagent rule). No high or medium finding.
+- `/code-review high fa225e56...HEAD` (graph files included). Five findings; four were real and fixed in `8bb97daa`:
+  1. `feedback:check` lost a renamed file's old path, so `git mv` of a declared file was silent. `getStagedChanges`
+     keeps `from`; `deletedPaths` adds a rename's source (not a copy's) and both describes and realizes use it.
+     Sweep for the rule "a staged rename's old path counts as deleted wherever deletions are checked":
+     `git grep -n "name-status\|diff-filter\|status\[0\] === 'D'"`. `gotcha-check.js` reads only the destination
+     blob, which is right for a credential screen; `pre-commit-check.sh` uses `--no-renames`. No other place.
+  2. One unreadable scanner input (a tracked file deleted in the working tree, a symlink out of the repo) stopped the
+     whole graph. Scanner-only inputs that throw `SOURCE_READ_ERROR` or `UNSAFE_SOURCE_PATH` are skipped with an
+     `unreadable-source` note; a parse failure now leaves an `unparsed-source` note instead of being skipped silently.
+     Skipping can only add warnings. Graph sources still fail closed (the only other `readSource` call).
+  3. "A barrel that imports and then exports reads as unreferenced": did not reproduce. A probe showed the barrel's
+     own value import counts as a reference; only a type-only import of a runtime symbol warns, which is correct.
+     `export * as ns` and `import x = require` are not followed (fail-safe: they can only add a warning), and neither
+     appears in product code.
+  4. `sprintNumbers` read numbers from parenthesised prose and dropped ranges. It strips parenthesised notes (nested
+     too) and reads `N-M` / `N–M` ranges up to 20 sprints.
+  5. A non-ADR-stem link file (`README.realizes.json`) printed "null describes this code" and was skipped by the
+     graph, and the two `isRealizesPath` functions disagreed. Every `docs/adr/*.realizes.json` is now a link file;
+     one naming no tracked ADR is `KG_REALIZES_ORPHAN` in `kg check` and an orphan line in `feedback:check`.
+     Sweep for the rule "every file matching a family's name pattern is parsed or is an error, never skipped":
+     describes sidecars (`isSidecarPath`) still skip a dot-stem file such as `docs/concepts/.describes.json`. That is
+     Sprint 151 master code with no such file in the tree, so it is a follow-up, not changed here.
+- `/simplify` on the full branch diff (`eb3fca17`), done inline: `io.js` takes `DEMONSTRATES_PATH` from its one home
+  and stops re-exporting it and `isRealizesPath`; one `throwFirstProblem` helper in `documents.js`, whose dead
+  `!record` guards went with the single record lookup; `impact.js` resolves gotcha and link-file scopes in one loop.
+  Skipped: memoizing `originsOf` (the whole symbol scan is 571 files in about 630 ms) and the per-entry tracked-file
+  scan in `documents.js` (fast at this size).
+
+Lesson: the Sprint 127 gotcha clean-room test reads a fresh clone of HEAD, so it only sees committed changes. Its pins
+failed on `a043f5c5` because the new gotcha was first scoped to `scripts/`; pre-commit and focused runs before the
+commit missed it. Commit, then run it.
+
+Focused suites after all of the above: sprint-150, 151, 152 and the Sprint 127 gotcha suite, 719 passed at
+`8bb97daa`; sprint-150, 151, 152 and Sprint 133 event routes, 668 passed after `/simplify`. `kg check`: exit 0, 979
+nodes, 960 edges, 255 warnings, the same 3 status leads (ADR-006, ADR-016, ADR-017).
+
+### Round 2 (Codex, against `4c022a3b`, pasted by the maintainer 2026-12-12 02:02 UTC): FAIL, 3 P1s, all accepted
+
+Round 1's four P1s were confirmed fixed and CodeQL green. The three P1s are in the round 1 fix commits; all fixed in
+`d1a84df8`.
+
+| # | Finding | Verified at the head | Fix |
+|---|---|---|---|
+| R2-1 | The symbol scan noted `unparsed-source` only when analysis threw; TypeScript recovers from syntax errors, and a bad tsconfig or shared manifest was skipped silently | Yes: an importer with `const = ;` counted as a reference | `analyze` rejects any `parseDiagnostics`; `readConfig` notes a tsconfig with a parse `error` or a non-object, and a manifest that fails `JSON.parse` or is not an object. Syntax-error tests for importer, declaring file, tsconfig and manifest (malformed and `null`), each beside a valid control; 5 failed before |
+| R2-2 | `docs/adr/.realizes.json` (empty stem) was skipped, because `LINK_FILE` required a nonempty stem | Yes | `LINK_FILE` takes `[^/]*`; the empty stem is a case in the realizes orphan table and the feedback orphan listing; 2 failed before |
+| R2-3 | The code-review fix made unsafe or unreadable scanner-only inputs advisory, but `tests/claude.md` and ADR-108 still said unsafe reads exit 1 | Yes | Kept the advisory behaviour (code review asked for it) and recorded it: ADR-110 decision 3 says scanner inputs are not required inputs; ADR-108 decision 5, the testing guide's exit table and symbol-scan paragraph, `tests/claude.md` and `scripts/claude.md` name the exception beside their exit-1 rule; the spec's B1a line too. ADR-108 and ADR-110 pages regenerated |
+
+Step 5e for each:
+
+- R2-1: rule: a recovering parser's result is used only after its diagnostics are checked. Sweep:
+  `git grep -n "createSourceFile\|parseConfigFileTextToJson\|parseJsonText\|parseDocument("` over `scripts`,
+  `tests/knowledge-graph` and service sources. `events.js` and the demo manifest reader in `documents.js` already
+  check `parseDiagnostics`; the ontology YAML reader checks errors and warnings; the two `parseJsonText` calls in
+  `documents.js` read registry and gotcha JSON that `JSON.parse` has already validated. `symbols.js` was the only gap.
+  Live tree: no product file has a parse diagnostic (571 still parsed). Check: the new tests. Gotcha:
+  `typescript-parser-recovers-from-syntax-errors`, scoped to `tests/knowledge-graph/`.
+- R2-2: rule: a family's file-name pattern matches every name in its directory with that suffix, empty and dot stems
+  included. Sweep: the PR's name predicates (`isRealizesPath`; the demo link file is one exact path). Describes
+  sidecars (`scripts/lib/describes.js`, Sprint 151 master code) still skip an empty or dot stem; already a listed
+  follow-up, wording widened. Check: the new orphan cases.
+- R2-3: rule: every record of the graph's exit-code contract matches the code. Sweep:
+  `git grep -n -i -E "unsafe (path|read|link)|unreadable|exit(s)? 1|fail(s)? closed"` over current Markdown, plus
+  ADR-110, the concept page and both module notes. Fixed the five records above; `how-karmyq-learns.md` says
+  "malformed required input", which stays true now that scanner inputs are defined as not required. Check: new
+  `sprint-152-inputs` cases that each exit-1 record names the symbol-scan exception within the same passage, and
+  that ADR-110 decision 3 states it; all four record cases fail on the previous text.
+
+After the fixes: sprint-149 plain display, 150, 151, 152 and the Sprint 127 gotcha suite, 738 passed; landing docs
+suites 239 passed; `kg check` exit 0, 980 nodes, 961 edges (the new gotcha), 255 warnings, the same 3 status leads.
+
+### Round 3 (Codex, against `d567dd42`, pasted by the maintainer 2026-12-12 02:34 UTC): FAIL, 1 P1
+
+Codex confirmed the syntax-error and empty-stem fixes. One P1, accepted: the round 2 records said product files are
+scanner inputs whose read or parse failures leave notes, but `isScannerInput` (`io.js:54`) leaves out event sources
+(`.js`/`.ts` under `services/*/src/`, and `packages/shared/events/`). They are graph sources, and a failure there still
+exits 1. Under Step 5d a round 3 P1 goes to the maintainer; the maintainer said "Push it" (2026-12-12 02:47
+UTC) to the fix below.
+
+- Fix: ADR-110 decision 3, ADR-108 decision 5, the testing guide (exit table and symbol-scan paragraph), the spec,
+  `tests/claude.md`, `scripts/claude.md`, the `build.js` comments and the input-test name now say "read only by the
+  symbol scan" and name the event-source exception. ADR-108 and ADR-110 pages regenerated.
+- Step 5e. Rule: a rule stated for one input class names its overlap with another class. Sweep:
+  `git grep -n -i -E "product (source )?files?( and| or)? (resolution )?config|scanner inputs?"` over current docs,
+  code and tests; the remaining hits describe routing, beside the qualified sentence. Checks: each exit-1 record must
+  name "event source" beside its symbol-scan exception, ADR-110 decision 3 must keep event sources required, and the
+  guide and spec must name it beside the skip (6 cases, all failing on `d567dd42` text); a behaviour test pins that a
+  deleted service event source still throws `SOURCE_READ_ERROR`. Gotcha:
+  `service-sources-are-both-event-and-scanner-inputs`.
+- After the fix: graph suites 740 passed, landing docs suites 239, gotcha registry clean (20), `kg check` exit 0,
+  readability clean on ADR-108 and ADR-110.
+
+### Narrow check of the round 3 fix (Codex, against `9a9b682e`, pasted 2026-12-12 03:06 UTC): FAIL, 1 P1 (process)
+
+Codex found no defect in the fix. The P1: Step 5d rule 3 asks for `pre-commit-check` on the pushed head, and the
+ledger had it at `fb987a04`, before the handoff commit. Accepted. Rule broken: every ledger row names the pushed head.
+Sweep: every row of the PR's Validation ledger; several still named older commits. All were re-run on `9a9b682e`
+(full suite, pre-commit, `kg check`, `kg build` twice, impact, demos, `feedback:check` probe, hook diff, `tsc`,
+readability, CI), all passing. Lesson for the order of steps: commit the handoff's record of a round before final
+verification, so the verified commit is the head; this entry was committed first, and the ledger then re-run on it.

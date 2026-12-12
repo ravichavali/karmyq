@@ -1,0 +1,11 @@
+{
+  "paths": [
+    "services/social-graph-service/src/services/communityContext.ts"
+  ],
+  "governs": [
+    "service:social-graph-service"
+  ],
+  "owner": "ravichavali",
+  "checked": "2026-12-11",
+  "review_by": "2027-06-11"
+}

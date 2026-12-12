@@ -1,0 +1,9 @@
+{
+  "paths": [
+    "scripts/audit-exemptions.js",
+    "security/audit-exemptions.json"
+  ],
+  "owner": "ravichavali",
+  "checked": "2026-12-11",
+  "review_by": "2027-06-11"
+}

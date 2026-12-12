@@ -85,7 +85,7 @@ have different coverage from an untracked working-tree file.
 | Exit | Meaning | What to do |
 |---|---|---|
 | 0 | Extraction succeeded. There may be semantic warnings and incomplete families. | Read each warning and coverage line; do not equate exit 0 with no drift. |
-| 1 | A required source could not be read or parsed, Git enumeration failed, or a path was unsafe. | Fix the operational problem. No success summary or graph artifact is produced. |
+| 1 | A required source could not be read or parsed, Git enumeration failed, or a path was unsafe. A product file read only by the symbol scan, or resolution config, is not required: it is skipped with a coverage note instead. Service event sources stay required. | Fix the operational problem. No success summary or graph artifact is produced. |
 | 2 | The command or arguments are unsupported. | Use `build` or `check` with at most one `--as-of YYYY-MM-DD`, or `impact` or `adrs` as below. |
 
 An exit-1 failure prints one line, in this form, and nothing from the failing file:
@@ -117,8 +117,9 @@ in the text output as well as in `--json`.
 
 Each target prints its coverage: `not tracked`, `not a graph source`, `graph source, no evidence here`, or the nodes
 it resolved to. The `Gaps` section lists incomplete source families and known limits. An empty group is not proof
-of no impact. There is no `governs` producer, so the query never names an ADR as governing a service; that stays a
-reviewer's judgment.
+of no impact. A path inside an ADR link file's scope also starts from that ADR (`via realizes`), and the query names
+an ADR as governing a service or concept only where a link file declares it (below). An ADR with no link file says
+nothing either way, so whether it governs a change stays a reviewer's judgment.
 
 | Exit | Meaning |
 |---|---|
@@ -148,6 +149,78 @@ Overdue reviews are not stored in the graph. `kg check` and `npm run feedback:ch
 date and always say which date they used. Pass `--as-of YYYY-MM-DD` to choose it; the default is today in
 Coordinated Universal Time (UTC). A page is overdue from the day after its review date. The same
 `feedback:check` also warns, without blocking, when a staged change touches a source that a sidecar names.
+
+### Which code a decision lives in: ADR link files
+
+An ADR whose decision still has code behind it names that code in `docs/adr/<ADR file stem>.realizes.json`
+([ADR-110](../adr/ADR-110-adr-and-demo-links-to-code.md)):
+
+```json
+{
+  "paths": ["apps/frontend/src/lib/requestParser.ts"],
+  "symbols": [{ "path": "apps/frontend/src/lib/requestParser.ts", "name": "parseRequestDescription" }],
+  "governs": ["service:request-service"],
+  "owner": "ravichavali",
+  "checked": "2026-12-11",
+  "review_by": "2027-06-11"
+}
+```
+
+`paths` lists exact files, or directory prefixes that end in `/`; it may be empty only when `governs` is not.
+Every path is relative to the repository root and uses forward slashes. A leading `/`, a drive letter such as
+`C:`, a backslash or a `..` segment makes the file invalid.
+`symbols` (optional) names top-level functions, classes, types or bindings in a listed file. `governs` (optional)
+names `service:<name>` or `concept:<slug>` ids. `review_by` follows the sidecar rule above. An ADR that governs
+only process or philosophy has no link file and says why in its References.
+
+| Code | Kind | Meaning |
+|---|---|---|
+| `KG_REALIZES_INVALID`, `KG_REALIZES_JSON_INVALID`, `KG_REALIZES_ORPHAN` | input error, exit 1 | The file does not parse, breaks the format (unknown keys print as `unknown-key`), or names no tracked ADR file, as `README.realizes.json` does. |
+| `ADR_REALIZES_PATH_UNKNOWN` | warning | A declared path matches no tracked file. |
+| `ADR_SYMBOL_MISSING` | warning | A declared symbol is not declared at the top level of its file. A re-exported name points at its declaring module. |
+| `ADR_SYMBOL_UNREFERENCED` | warning | No product file imports the symbol from its declaring module ("no static import found"). A runtime symbol needs a value import. |
+| `REALIZES_TARGET_UNKNOWN` | warning | A `governs` id names no graph node. |
+| `ADR_REALIZES_REVIEW_OVERDUE` | listed | The link file is past `review_by` at the as-of date. |
+
+The symbol scan reads product source under `apps/frontend/src/`, `apps/landing/src/`, `apps/mobile/` source
+folders, `services/*/src/` and `packages/`, never tests or scripts. It resolves relative imports, each app's own
+`tsconfig.json` `paths` and `@karmyq/shared` subpaths; anything else adds a `coverage note` and never silences a
+warning. A product file read only by the scan, or resolution config, that cannot be read safely or has any syntax error
+is skipped with an `unreadable-source` or `unparsed-source` coverage note and counts nothing, so it can only add
+warnings. A `.js` or `.ts` file under `services/*/src/` or in `packages/shared/events/` is also an event source, a
+graph source, so a read or parse failure there still exits 1.
+`kg check --verbose` prints the files parsed and the time taken.
+
+When a staged change touches a declared path or a symbol's file, `npm run feedback:check` prints
+`ADR-NNN describes this code; check it still holds`, and it lists link files that do not parse (`kg check` fails on
+them). `kg build`, `kg check` and `feedback:check` print `ADR link file reviews as of D: N overdue`. None of this
+blocks a commit.
+
+### Which stories show what: demo links and `kg demos`
+
+`docs/demo/curated-stories.demonstrates.json` maps each curated demo expectation key to the concepts and ADRs it
+shows:
+
+```json
+{ "stories": { "onehop.maria": ["concept:reading-the-trust-graph", "adr:081"] }, "owner": "ravichavali", "checked": "2026-12-11", "review_by": "2027-06-11" }
+```
+
+A key that is not a curated story is `DEMONSTRATES_STORY_UNKNOWN`; a target that names no node is
+`DEMONSTRATES_TARGET_UNKNOWN`; an ADR that is Superseded or Deprecated is `DEMONSTRATES_TARGET_SUPERSEDED` (the link
+stays). A malformed file is `KG_DEMONSTRATES_INVALID` or `KG_DEMONSTRATES_JSON_INVALID`, exit 1. `kg impact` follows
+these links backward from an ADR or a concept.
+
+`npm run kg -- demos [--json]` lists every story with its links, the stories with no link, and the concept pages no
+story demonstrates. Bad options exit 2.
+
+### ADR status leads in `kg check`
+
+`kg check` prints `ADR status leads as of D: N lead(s)`. An `ADR_STATUS_SHIP_LEAD` fires when an ADR is Proposed or
+Accepted and a commit on `HEAD`'s first-parent history, older than 14 days at the as-of date, either names the ADR
+(rule `adr-id`) or names one of the sprint numbers on its `**Sprint**:` line with a PR number `(#NNN)` (rule
+`sprint-pr`). The lead lists each matching commit's short SHA and rule. It asks you to check whether the decision
+shipped; it never says it did. In a shallow clone, such as CI's checkout, the line reads `coverage gap` with the
+reason instead, so run it locally or in an agent session.
 
 ### ADR menu lines
 

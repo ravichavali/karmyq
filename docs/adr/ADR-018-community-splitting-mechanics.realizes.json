@@ -1,0 +1,13 @@
+{
+  "paths": [
+    "services/community-service/src/routes/splits.ts",
+    "services/community-service/src/database/splitsDb.ts",
+    "infrastructure/postgres/migrations/025-community-links.sql"
+  ],
+  "governs": [
+    "service:community-service"
+  ],
+  "owner": "ravichavali",
+  "checked": "2026-12-11",
+  "review_by": "2027-06-11"
+}

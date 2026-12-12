@@ -3,7 +3,8 @@
 const fs = require('fs');
 const path = require('path');
 const { parseDocument } = require('yaml');
-const { isEventSource, listSources, readSource, trackedSources } = require('./io');
+const { isEventSource, isProductSource, isResolutionConfig, isScannerInput, listSources, readSource, trackedSources } = require('./io');
+const { scanSymbols } = require('./symbols');
 const { attach, fsType, kgError } = require('./errors');
 const { scanEvents } = require('./events');
 const { scanDocuments } = require('./documents');
@@ -41,6 +42,7 @@ const EDGE_TYPES = {
   'see-also': { from: ['Gotcha'], to: ['Gotcha'] },
   'realized-by': { from: ['Concept'], to: ['Endpoint'] },
   describes: { from: ['PublicPage'], to: ['Concept', 'ADR'] },
+  'realized-in': { from: ['ADR'], to: ['Path'] },
   demonstrates: { from: ['DemoStory'], to: ['Concept', 'ADR'] },
 };
 
@@ -271,7 +273,7 @@ function buildGraph(inputs) {
   if (validationErrors.length) throw new OntologyInputError(`Ontology validation failed: ${validationErrors.join('; ')}`);
   const documents = inputs.documents;
   const facts = inputs.eventFacts;
-  const diagnostics = [...(documents.diagnostics || [])];
+  const diagnostics = [...(documents.diagnostics || []), ...((inputs.symbolScan && inputs.symbolScan.diagnostics) || [])];
   const observations = [
     ...(facts.published || []).map(item => ({ ...item, operation: 'publishes' })),
     ...(facts.subscribed || []).map(item => ({ ...item, operation: 'subscribes' })),
@@ -467,9 +469,45 @@ function docRoutesFor(rootDir, tracked) {
   }
 }
 
+// Sprint 152 B4 (ADR-110, P1): the symbols that link files name, checked against product code. Product files are read
+// only when some link file names a symbol, so a tree without symbols parses nothing. Service sources are already graph
+// files (event sources); the other product files and the resolution config are read here, through readSource.
+function scanLinkedSymbols(rootDir, { documents, files, scannerPaths, tracked }) {
+  const symbols = (documents.realizes || []).flatMap(record => record.symbols.map(symbol => ({
+    adr: record.label, path: symbol.path, name: symbol.name, evidence: { path: record.source, line: symbol.line },
+  })));
+  if (!symbols.length) return scanSymbols({ symbols });
+  // A scanner-only input that cannot be read (a tracked file deleted in the working tree, a symlink) is skipped with an
+  // `unreadable-source` coverage note, so one bad product file never stops the graph (Sprint 152 PR B code review).
+  // Skipping only adds warnings: a missing declaring file reads as ADR_SYMBOL_MISSING, a missing importer as
+  // ADR_SYMBOL_UNREFERENCED. Graph sources still fail closed.
+  const scanned = [];
+  const unreadable = [];
+  for (const relativePath of scannerPaths) {
+    try {
+      scanned.push({ path: relativePath, text: readSource(rootDir, relativePath) });
+    } catch (error) {
+      if (error.code !== 'SOURCE_READ_ERROR' && error.code !== 'UNSAFE_SOURCE_PATH') throw error;
+      unreadable.push(relativePath);
+    }
+  }
+  return scanSymbols({
+    symbols,
+    productFiles: [...files, ...scanned].filter(file => isProductSource(file.path)),
+    configFiles: scanned.filter(file => isResolutionConfig(file.path)),
+    tracked,
+    unreadable,
+  });
+}
+
 function collectInputs(rootDir, { docRoutes } = {}) {
   const tracked = trackedSources(rootDir);
-  const paths = listSources(rootDir, tracked);
+  const discovered = listSources(rootDir, tracked);
+  // Sprint 152 B1a: product files that are not event sources, and resolution config, feed only the symbol scanner (an
+  // event source is a graph source and stays required, Codex PR B round 3), so they never become a node and
+  // are not graph sources for `kg impact` (they keep its "not a graph source" line unless a scope reaches them).
+  const paths = discovered.filter(p => !isScannerInput(p));
+  const scannerPaths = discovered.filter(isScannerInput);
   const files = paths.map(relativePath => {
     try {
       return { path: relativePath, text: readSource(rootDir, relativePath) };
@@ -514,7 +552,8 @@ function collectInputs(rootDir, { docRoutes } = {}) {
     }
   }
   const routes = docRoutes || docRoutesFor(rootDir, tracked);
-  const documents = scanDocuments({ rootDir, files, registry, gotchas, docRoutes: routes });
+  const documents = scanDocuments({ rootDir, files, registry, gotchas, docRoutes: routes, tracked });
+  const symbolScan = scanLinkedSymbols(rootDir, { documents, files, scannerPaths, tracked });
   const eventFiles = files.filter(file => isEventSource(file.path));
   const eventFacts = scanEvents(eventFiles, ontology);
   return {
@@ -522,6 +561,8 @@ function collectInputs(rootDir, { docRoutes } = {}) {
     registry,
     tracked,
     paths,
+    scannerPaths,
+    symbolScan,
     files,
     gotchas,
     docRoutes: routes,

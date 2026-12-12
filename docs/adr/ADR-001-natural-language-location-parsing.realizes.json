@@ -1,0 +1,15 @@
+{
+  "paths": [
+    "apps/frontend/src/lib/requestParser.ts",
+    "apps/frontend/src/components/ExtractedDataChips.tsx"
+  ],
+  "symbols": [
+    {
+      "path": "apps/frontend/src/lib/requestParser.ts",
+      "name": "parseRequestDescription"
+    }
+  ],
+  "owner": "ravichavali",
+  "checked": "2026-12-11",
+  "review_by": "2027-06-11"
+}

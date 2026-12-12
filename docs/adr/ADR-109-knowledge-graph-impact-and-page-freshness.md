@@ -39,7 +39,7 @@ ADR-108 built an evidence-backed inventory but left impact questions, page-to-de
 6. **ADR number report.** `npm run kg -- adrs` lists the numbers in tracked filenames, the highest, gaps and duplicates. It cannot see open branches, so allocation stays with the maintainer.
 7. **Agent wiring.** Session bootstrap and the process reviewer run `kg impact`. The per-edit hook is unchanged.
 8. **Error grammar.** Operational failures print only `<CODE> <path>:<line> (<type>)`, with types from an allow-list and never message text or source excerpts.
-9. **Boundaries.** No producer exists for `governs`, `realized-by` or `demonstrates` edges, so impact never presents an ADR as governing a service. Inference from keywords or names stays out, as in ADR-108 decision 2.
+9. **Boundaries.** No producer exists for `governs`, `realized-by` or `demonstrates` edges, so impact never presents an ADR as governing a service. Inference from keywords or names stays out, as in ADR-108 decision 2. [ADR-110](ADR-110-adr-and-demo-links-to-code.md) (Sprint 152) gives `governs` and `demonstrates` their first producers, from hand-written link files; `realized-by` still has none.
 
 ### Consequences
 

@@ -1,0 +1,13 @@
+{
+  "paths": [
+    "packages/shared/src/schemas/requests/",
+    "apps/frontend/src/types/request-payloads.ts",
+    "infrastructure/postgres/migrations/009_polymorphic_requests.sql"
+  ],
+  "governs": [
+    "service:request-service"
+  ],
+  "owner": "ravichavali",
+  "checked": "2026-12-11",
+  "review_by": "2027-06-11"
+}

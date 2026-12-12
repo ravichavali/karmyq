@@ -113,11 +113,19 @@ Some concept pages now say which decisions and ideas they explain. A small file 
 an owner and a review date no more than six months ahead. When one of those sources changes, the pre-commit advice
 says the page may be stale. When the review date passes, the advice says so too. Neither one blocks a commit.
 
-The graph still does not guess. It never decides which decision governs a service, because no record states that
-yet. It reads no meaning into similar words or names. It also never runs a gotcha's machine check while collecting
-the graph; those checks keep their own validation path. Later work can curate demonstration links, generate
-context sections and propose shared metrics or blocking drift checks.
+Decision records can now name the code they live in. A small file beside a record lists its files and folders, any
+functions it depends on, and the services or ideas it governs. When you change one of those files, the pre-commit
+advice names the record and asks whether it still holds. The check warns when a named function is gone or no product
+code uses it. It also points out records still marked Proposed or Accepted long after a commit named them, as leads
+to check. The demo stories have the same kind of file, and `npm run kg -- demos` lists the ideas no story shows yet.
 
-See [ADR-108](../adr/ADR-108-repository-knowledge-graph.md) for the map,
-[ADR-109](../adr/ADR-109-knowledge-graph-impact-and-page-freshness.md) for impact and page reviews, and the
-[Testing Guide](../guides/testing-guide.md) for commands and exit codes.
+The graph still does not guess. Every one of those links is written by a person; the graph only checks it. A record
+with no link file says nothing about code, so the graph never decides on its own which decision governs a service.
+It reads no meaning into similar words or names. It also never runs a gotcha's machine check while collecting the
+graph; those checks keep their own validation path. Later work can generate context sections and propose shared
+metrics or blocking drift checks.
+
+See [ADR-108](../adr/ADR-108-repository-knowledge-graph.md) for the map and
+[ADR-109](../adr/ADR-109-knowledge-graph-impact-and-page-freshness.md) for impact and page reviews.
+[ADR-110](../adr/ADR-110-adr-and-demo-links-to-code.md) covers links from decisions and demo stories to code, and the
+[Testing Guide](../guides/testing-guide.md) lists commands and exit codes.

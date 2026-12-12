@@ -25,8 +25,11 @@ Review once per PR, before opening it. Mechanical branch-base-to-index checks be
 
    Check that the CONTEXT files, the ADRs it links and the public pages it reports were considered,
    including any page under a `DESCRIBES_TARGET_UNKNOWN` note. This is the branch-wide stale-page
-   check; `feedback:check` sees only staged files. Which ADRs *govern* the change remains your
-   judgment: the graph has no `governs` producer, so it never presents an ADR as governing.
+   check; `feedback:check` sees only staged files. Governing ADRs are shown where an ADR link file
+   (`docs/adr/ADR-NNN-*.realizes.json`, ADR-110) declares them; an ADR without one is never shown as
+   governing, so that stays your judgment. For each ADR the run reaches through a `realized-in` scope
+   (`via realizes`), ask whether it still holds for this change; if not, amend or supersede it in the
+   same PR.
 4. Inspect validation evidence: reuse a passing full unit + regression result (`npm test`, the
    normal pre-push runner, or equivalent complete CI jobs) only when it names the
    current `git rev-parse HEAD`, has exit status 0, records command/cache/limitations, and was run

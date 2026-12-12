@@ -72,8 +72,11 @@ real clean-tree checks still apply.
 
 Run `npm run kg -- check` for a non-writing check and `npm run kg -- build` for the fixed ignored graph artifact.
 Semantic warnings exit 0; malformed/unreadable required input, failed Git inventory and unsafe paths exit 1;
-unsupported arguments exit 2. New source files must be staged before real-repository checks. A passing check
-can still report incomplete families and semantic drift.
+unsupported arguments exit 2. A product file read only by the symbol scan (not a service event source), or resolution
+config, is not required input: unreadable, unsafe or unparseable, it is skipped with a coverage note (ADR-110
+decision 3). New source
+files must be staged before real-repository checks. A passing check can still report incomplete families and
+semantic drift.
 
 Sprint 151 module ownership: `errors.js` (the H1 formatter and type allow-list), `impact.js` (the B1 contract:
 target grammar, resolution, the walk table, routes, coverage), `adrs.js` (the ADR number report) and `cli.js`
@@ -87,6 +90,15 @@ uses `itWhen(NEWLINE_FILE_NAMES)` or `itWhen(FILE_SYMLINKS)` from `regression/he
 without the symlink privilege skips it by name; a directory link uses `symlinkSync(target, path, 'junction')`. `-adr-nav` regenerates the landing docs into a scratch
 directory and compares each ADR page with `fixtures/sprint-151/adr-json-baseline.json` (hashes of `ee0840f4`'s own
 output).
+
+Sprint 152 (ADR-110) module ownership: `symbols.js` (the symbol scan: top-level declarations, import resolution
+through relative paths, app `tsconfig.json` `paths` and `@karmyq/shared` `typesVersions`, and coverage notes),
+`status-merge.js` (ADR status leads from the first-parent `git log`, 14-day grace) and `demos.js` (the `kg demos`
+report). `io.js` `listSources` now also lists link files, product source files and resolution config; `documents.js`
+turns link files into `realized-in` and `governs` edges and demo links into `demonstrates` edges. The suites are
+`regression/sprint-152-*`: `-inputs`, `-realizes`, `-symbols`, `-impact-governs`, `-status-merge`, `-demonstrates`,
+`-feedback-realizes`, `-adr-record` and `-integration`. Status-lead fixtures build their own Git history with dated
+commits; they never read this repository's log. `feedback:check` fixtures use `regression/helpers/feedback-cli.ts`.
 
 **Never trust a suspiciously-green Turbo run after a delete/rename.** Turbo misses cross-workspace
 test inputs — a `regression/*` test that reads `apps/landing` caches a stale pass while CI fails.

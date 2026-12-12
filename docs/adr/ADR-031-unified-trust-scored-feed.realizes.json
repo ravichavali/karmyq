@@ -1,0 +1,14 @@
+{
+  "paths": [
+    "packages/shared/src/matching/utils.ts",
+    "infrastructure/postgres/migrations/013_feed_scoring_weights.sql",
+    "infrastructure/postgres/migrations/014_multi_tier_visibility.sql",
+    "apps/frontend/src/components/TrustPathBadge.tsx"
+  ],
+  "governs": [
+    "service:request-service"
+  ],
+  "owner": "ravichavali",
+  "checked": "2026-12-11",
+  "review_by": "2027-06-11"
+}

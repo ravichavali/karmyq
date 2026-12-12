@@ -1,0 +1,13 @@
+{
+  "paths": [
+    "services/request-service/src/db/inventoryDb.ts",
+    "services/request-service/src/routes/inventory.ts",
+    "infrastructure/postgres/migrations/20261003-inventory-schema.sql"
+  ],
+  "governs": [
+    "service:request-service"
+  ],
+  "owner": "ravichavali",
+  "checked": "2026-12-11",
+  "review_by": "2027-06-11"
+}

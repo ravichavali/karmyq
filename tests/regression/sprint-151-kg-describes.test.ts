@@ -8,6 +8,7 @@ export {}; // a module, so its top-level names do not collide with other suites'
 const describes = require('../../scripts/lib/describes');
 const { generateDescribesReport } = require('../../scripts/feedback-loop');
 const { FILE_SYMLINKS, itWhen } = require('./helpers/kg-cli');
+const { feedbackRepository, runFeedback } = require('./helpers/feedback-cli');
 /* eslint-enable @typescript-eslint/no-var-requires */
 
 const {
@@ -443,23 +444,13 @@ describe('Sprint 151 B4: feedback:check stale-page warning and describes reviews
     expect(result.stdout).toBe('');
   });
 
-  const MODULES = [
-    'scripts/feedback-loop.js', 'scripts/readability-check.js', 'scripts/lib/markdown-fences.js', 'scripts/lib/describes.js',
-    'scripts/lib/exemption-registry.js', 'scripts/lib/json-error-line.js', 'scripts/lib/tracked-files.js',
-  ];
-  const ROOT = pathModule.resolve(__dirname, '..', '..');
+  // Sprint 152 B8: the module list is shared with sprint-152-feedback-realizes (helpers/feedback-cli.ts).
   function repository(): string {
-    const root = scratch.make('feedback-');
-    execFileSync('git', ['init', '--quiet'], { cwd: root });
-    for (const file of MODULES) put(root, file, fs.readFileSync(pathModule.join(ROOT, file), 'utf8'));
-    put(root, TRUST, text(VALID));
-    put(root, 'docs/concepts/trust-score.md', '# Trust score\n');
-    put(root, 'docs/adr/ADR-054-trust.md', '# ADR-054: Trust\n');
-    stage(root, ...MODULES, TRUST, 'docs/concepts/trust-score.md', 'docs/adr/ADR-054-trust.md');
-    execFileSync('git', ['-c', 'user.name=fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '--quiet', '--no-verify', '-m', 'fixture'], { cwd: root });
-    return root;
+    return feedbackRepository(scratch.make, {
+      [TRUST]: text(VALID), 'docs/concepts/trust-score.md': '# Trust score\n', 'docs/adr/ADR-054-trust.md': '# ADR-054: Trust\n',
+    });
   }
-  const cli = (root: string, args: string[]) => execFileSync(process.execPath, ['scripts/feedback-loop.js', ...args], { cwd: root, encoding: 'utf8', timeout: 30000 });
+  const cli = runFeedback;
 
   it('the CLI, with nothing staged, prints the date used and the overdue page', () => {
     const output = cli(repository(), ['--as-of', '2027-06-02']);

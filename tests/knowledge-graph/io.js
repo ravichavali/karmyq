@@ -3,6 +3,8 @@
 const fs = require('fs');
 const path = require('path');
 const { isSidecarPath } = require('../../scripts/lib/describes');
+const { DEMONSTRATES_PATH } = require('../../scripts/lib/demonstrates');
+const { isRealizesPath } = require('../../scripts/lib/realizes');
 const { trackedAt } = require('../../scripts/lib/tracked-files');
 const { fsType, kgError } = require('./errors');
 
@@ -27,6 +29,34 @@ function trackedSources(rootDir) {
   }
 }
 
+// Sprint 152 B1a (ADR-110): product source files the symbol scanner reads. The mobile app has no `src/`, so its source
+// directories are named one by one (Codex R2-2); test files, build output and installed packages are never product code.
+const PRODUCT_ROOTS = [
+  /^apps\/frontend\/src\//s,
+  /^apps\/landing\/src\//s,
+  /^services\/[^/]+\/src\//s,
+  /^packages\//s,
+  /^apps\/mobile\/(?:app|components|config|hooks|services|store|utils)\//s,
+];
+
+function isProductSource(p) {
+  return PRODUCT_ROOTS.some(root => root.test(p)) &&
+    /\.(?:ts|tsx|js|jsx)$/s.test(p) &&
+    !/(?:^|\/)(?:tests|__tests__|node_modules|dist)\//s.test(p) &&
+    !/\.(?:test|spec)\.[^/]+$/s.test(p);
+}
+
+// The specifier resolution config the scanner needs (Codex R2-3): each app's own tsconfig and the shared manifest.
+function isResolutionConfig(p) {
+  return /^apps\/[^/]+\/tsconfig\.json$/s.test(p) || p === 'packages/shared/package.json';
+}
+
+// Read only by the symbol scanner, never a node's source. A service source file is also an event source, which is a
+// graph source, so it is not scanner-only.
+function isScannerInput(p) {
+  return (isProductSource(p) && !isEventSource(p)) || isResolutionConfig(p);
+}
+
 // `tracked` is the full `git ls-files` list; collectInputs reads it once and also hands it to buildDocRoutes (H3).
 function listSources(rootDir, tracked = trackedSources(rootDir)) {
   return tracked.filter(p =>
@@ -39,7 +69,11 @@ function listSources(rootDir, tracked = trackedSources(rootDir)) {
     p === 'services/registry.json' ||
     isEventSource(p) ||
     /^apps\/landing\/src\/data\/docs\/.+\.json$/s.test(p) ||
-    /^infrastructure\/postgres\/.+\.sql$/s.test(p)
+    /^infrastructure\/postgres\/.+\.sql$/s.test(p) ||
+    isRealizesPath(p) ||
+    p === DEMONSTRATES_PATH ||
+    isProductSource(p) ||
+    isResolutionConfig(p)
   ).sort();
 }
 
@@ -131,4 +165,14 @@ function writeGraph(rootDir, graph) {
   }
 }
 
-module.exports = { GRAPH_PATH, isEventSource, listSources, readSource, trackedSources, writeGraph };
+module.exports = {
+  GRAPH_PATH,
+  isEventSource,
+  isProductSource,
+  isResolutionConfig,
+  isScannerInput,
+  listSources,
+  readSource,
+  trackedSources,
+  writeGraph,
+};

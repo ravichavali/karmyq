@@ -1,0 +1,13 @@
+{
+  "paths": [
+    "services/social-graph-service/src/events/subscriber.ts",
+    "services/social-graph-service/src/services/trustEdgeService.ts",
+    "scripts/backfill-community-connections.sql"
+  ],
+  "governs": [
+    "service:social-graph-service"
+  ],
+  "owner": "ravichavali",
+  "checked": "2026-12-11",
+  "review_by": "2027-06-11"
+}

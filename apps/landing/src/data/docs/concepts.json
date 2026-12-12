@@ -855,6 +855,14 @@
       "status": "implemented",
       "description": "We decided to let the repository map from ADR-108 answer one question: what else might this change touch? You give it files or map entries. It lists the services, events, decisions, pages and…",
       "filename": "ADR-109-knowledge-graph-impact-and-page-freshness.md"
+    },
+    {
+      "slug": "adr-110-adr-and-demo-links-to-code",
+      "number": "110",
+      "title": "ADR-110: ADR and Demo Links to Code",
+      "status": "accepted",
+      "description": "We decided that each decision record, called an ADR (architecture decision record), can name the code it lives in. A small file beside the record lists those files and folders. It can also name…",
+      "filename": "ADR-110-adr-and-demo-links-to-code.md"
     }
   ]
 }

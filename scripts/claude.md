@@ -58,7 +58,9 @@ main-guarded `tests/knowledge-graph/cli.js`, and releases the loader after synch
 workspace owns the implementation and its declared TypeScript/YAML parsers; no undeclared root parser import is
 allowed. `build` writes only ignored `docs/generated/knowledge-graph/graph.json`; `check` writes nothing. Both
 print family counts and completeness. Semantic drift exits 0, operational input/inventory/path failures exit 1,
-and unsupported arguments exit 2. GitHub Actions output uses escaped warning annotations. The tool reads indexed
+and unsupported arguments exit 2; an input read only by the symbol scan is skipped with a coverage note instead
+(ADR-110 decision 3); service event sources are graph sources and stay required. GitHub Actions output uses
+escaped warning annotations. The tool reads indexed
 source statically: no service/demo imports, gotcha execution, database, Docker, Redis or network. Backend CI and
 final pre-commit call `node scripts/kg-build.js check` without error suppression. See ADR-108.
 
@@ -73,6 +75,15 @@ each H1 (`deriveAdrGroups`), and strips those lines first (`buildAdrPage`); a ne
 `feedback-loop.js` (`npm run feedback:check`) sees only the staged diff: it warns when a staged change touches a
 source a `describes:` sidecar names, and prints overdue reviews on every run. Branch-wide stale pages come from
 `process-reviewer`'s one `kg impact --stdin -z` run.
+
+Sprint 152 (ADR-110) adds ADR link files (`docs/adr/*.realizes.json`) and the demo link file
+(`docs/demo/curated-stories.demonstrates.json`), read by two more dependency-free helpers in `scripts/lib/`:
+`realizes.js` (link-file reader, path matching, review arithmetic) and `demonstrates.js`. The launcher gains
+`demos [--json]` and `check --verbose` (the symbol scan's cost). `kg check` also prints ADR status leads from the
+first-parent `git log`, and `build`/`check` print overdue link-file reviews; neither enters `graph.json`.
+`feedback-loop.js` reads link files with the same helper: a staged change to a declared path or a symbol's file prints
+"ADR-NNN describes this code; check it still holds", and link files past `review_by` are listed on every run. Its
+fixture tests copy `helpers/feedback-cli.ts` `FEEDBACK_MODULES`; add any new module it requires there.
 
 `generate-docs.ts` (build-time landing-docs generator — the landing `build` runs it, so `npm test` can leave
 `apps/landing/src/data/docs/` dirty whenever Turbo re-runs `karmyq-landing#build`; revert timestamp/HEAD-sha

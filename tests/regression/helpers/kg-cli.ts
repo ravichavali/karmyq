@@ -16,11 +16,13 @@ export const TOOL_MODULES = [
   'scripts/gotcha-registry.js',
   'scripts/lib/adr-files.js',
   'scripts/lib/adr-nav.js',
+  'scripts/lib/demonstrates.js',
   'scripts/lib/describes.js',
   'scripts/lib/doc-links.js',
   'scripts/lib/doc-routes.js',
   'scripts/lib/exemption-registry.js',
   'scripts/lib/json-error-line.js',
+  'scripts/lib/realizes.js',
   'scripts/lib/tracked-files.js',
   'tests/knowledge-graph/cli.js',
   'tests/knowledge-graph/build.js',
@@ -30,6 +32,9 @@ export const TOOL_MODULES = [
   'tests/knowledge-graph/documents.js',
   'tests/knowledge-graph/impact.js',
   'tests/knowledge-graph/adrs.js',
+  'tests/knowledge-graph/symbols.js',
+  'tests/knowledge-graph/status-merge.js',
+  'tests/knowledge-graph/demos.js',
 ];
 
 /**

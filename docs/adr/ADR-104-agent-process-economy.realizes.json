@@ -1,0 +1,9 @@
+{
+  "paths": [
+    "scripts/pre-commit-check.sh",
+    "scripts/service-context-hook.js"
+  ],
+  "owner": "ravichavali",
+  "checked": "2026-12-11",
+  "review_by": "2027-06-11"
+}

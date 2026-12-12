@@ -1,0 +1,10 @@
+{
+  "paths": [
+    "scripts/regenerate-init-sql.sh",
+    "scripts/apply-migrations.sh",
+    "infrastructure/postgres/init.sql"
+  ],
+  "owner": "ravichavali",
+  "checked": "2026-12-11",
+  "review_by": "2027-06-11"
+}

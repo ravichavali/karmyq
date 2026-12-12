@@ -105,6 +105,8 @@ describe('Sprint 150 ontology source', () => {
       'see-also': { from: ['Gotcha'], to: ['Gotcha'] },
       'realized-by': { from: ['Concept'], to: ['Endpoint'] },
       describes: { from: ['PublicPage'], to: ['Concept', 'ADR'] },
+      // Sprint 152 B2 (ADR-110): an ADR's link file names the paths its decision lives in.
+      'realized-in': { from: ['ADR'], to: ['Path'] },
       demonstrates: { from: ['DemoStory'], to: ['Concept', 'ADR'] },
     });
   });

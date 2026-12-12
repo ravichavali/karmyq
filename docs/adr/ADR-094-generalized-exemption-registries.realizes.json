@@ -1,0 +1,11 @@
+{
+  "paths": [
+    "scripts/lib/exemption-registry.js",
+    "scripts/audit-exemptions.js",
+    "scripts/expo-divergences.js",
+    "security/"
+  ],
+  "owner": "ravichavali",
+  "checked": "2026-12-11",
+  "review_by": "2027-06-11"
+}

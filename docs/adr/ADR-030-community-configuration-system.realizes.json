@@ -1,0 +1,14 @@
+{
+  "paths": [
+    "services/community-service/src/routes/config.ts",
+    "services/community-service/src/services/config-validator.ts",
+    "apps/frontend/src/components/CommunityConfigEditor.tsx",
+    "apps/frontend/src/types/community-config.ts"
+  ],
+  "governs": [
+    "service:community-service"
+  ],
+  "owner": "ravichavali",
+  "checked": "2026-12-11",
+  "review_by": "2027-06-11"
+}

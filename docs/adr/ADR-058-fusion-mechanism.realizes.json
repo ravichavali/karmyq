@@ -1,0 +1,13 @@
+{
+  "paths": [
+    "services/community-service/src/routes/fusions.ts",
+    "services/community-service/src/database/fusionsDb.ts",
+    "infrastructure/postgres/migrations/20260527-fusion.sql"
+  ],
+  "governs": [
+    "service:community-service"
+  ],
+  "owner": "ravichavali",
+  "checked": "2026-12-11",
+  "review_by": "2027-06-11"
+}

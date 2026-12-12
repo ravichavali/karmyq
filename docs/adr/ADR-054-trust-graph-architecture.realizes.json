@@ -1,0 +1,13 @@
+{
+  "paths": [
+    "services/social-graph-service/src/services/trustEdgeService.ts",
+    "services/social-graph-service/src/services/pathComputation.ts",
+    "services/request-service/src/routes/requests.ts"
+  ],
+  "governs": [
+    "service:social-graph-service"
+  ],
+  "owner": "ravichavali",
+  "checked": "2026-12-11",
+  "review_by": "2027-06-11"
+}

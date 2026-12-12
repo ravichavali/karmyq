@@ -17,7 +17,8 @@ read this file.
 4. **[`services/registry.json`](services/registry.json)** — services, ports, endpoints, events.
 5. **Local context** for the area you'll touch (`CLAUDE.md` → *Context Follows Directory Scope*), then **one**
    run of `npm run kg -- impact <path>...` for the paths you will touch: what recorded evidence connects to them,
-   with coverage and gaps. Advisory; which ADRs govern a change stays your judgment.
+   with coverage and gaps. Advisory; it names governing ADRs only where an ADR link file declares them (ADR-110),
+   and for the rest which ADRs govern a change stays your judgment.
 
 Then summarize (sprint, branch, blockers, recommended first action) BEFORE coding. New sprint =
 fresh chat; same-PR follow-ups stay in the current one (cadence table in `CLAUDE.md`).
@@ -82,6 +83,11 @@ read by Claude Code only; other agents ignore it.
   settled decisions are notes. From round 2 the reviewer returns **PASS unless it finds a P1**; a P1
   in round 3 goes to the maintainer. The author sweeps the whole PR for the same class of problem
   before pushing a fix. A PASS is not a merge.
+- **Every review finding, plan or PR:** follow `.claude/skills/sprint-planning/SKILL.md` →
+  **Step 5e** before the next round: name the rule the finding breaks, sweep the whole repo for
+  every place that states or depends on it and fix them together, add a check that fails if it
+  breaks again (fail-safe defaults such as field allowlists), record a gotcha when it is a trap,
+  and list the sweep in the next review prompt so the reviewer checks the class, not the line.
 - **Solo dev, no git worktrees.** Feature branches only.
 - **Two hosts — check with `uname -s` before applying any host workaround.** Windows/PowerShell
   box (`$null`, `$env:VAR`; in Git Bash `jq` is absent and `curl` returns spurious `000` — use

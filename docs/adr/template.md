@@ -62,3 +62,5 @@ What other options did we consider, and why were they not chosen?
 ### References
 
 - Links to discussions, documentation, code and external resources.
+- Link file: `ADR-XXX-short-title.realizes.json` beside this record, naming the code the decision lives in (ADR-110).
+  If the decision governs only process or philosophy, write instead: "No link file: <why>."

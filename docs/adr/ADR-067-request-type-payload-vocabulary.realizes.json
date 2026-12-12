@@ -1,0 +1,11 @@
+{
+  "paths": [
+    "services/request-service/src/services/payloadType.ts"
+  ],
+  "governs": [
+    "service:request-service"
+  ],
+  "owner": "ravichavali",
+  "checked": "2026-12-11",
+  "review_by": "2027-06-11"
+}

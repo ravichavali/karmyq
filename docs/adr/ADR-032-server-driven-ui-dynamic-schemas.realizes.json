@@ -1,0 +1,14 @@
+{
+  "paths": [
+    "services/request-service/src/services/SchemaService.ts",
+    "services/request-service/src/routes/admin-schemas.ts",
+    "packages/shared/src/schemas/ui/",
+    "infrastructure/postgres/migrations/015_ui_schemas_dynamic.sql"
+  ],
+  "governs": [
+    "service:request-service"
+  ],
+  "owner": "ravichavali",
+  "checked": "2026-12-11",
+  "review_by": "2027-06-11"
+}

@@ -1,0 +1,14 @@
+{
+  "title": "A service .js or .ts file is an event source and a symbol-scan input; a scanner-only rule never covers it",
+  "owner": "ravichavali",
+  "created": "2026-12-12",
+  "scope": [
+    "tests/knowledge-graph/"
+  ],
+  "verify": {
+    "file_matches": {
+      "path": "tests/knowledge-graph/io.js",
+      "pattern": "!isEventSource\\(p\\)"
+    }
+  }
+}

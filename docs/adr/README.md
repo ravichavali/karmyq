@@ -18,6 +18,11 @@ start from [`template.md`](template.md)). A record is one `# ADR-NNN: Title` hea
 2. **`## For builders`**: every technical section nests here at `###` or deeper: Context, Decision (numbered),
    Consequences, Alternatives considered, References, amendments.
 
+**Link file** ([ADR-110](ADR-110-adr-and-demo-links-to-code.md)): when a decision still has code behind it, add
+`<ADR file stem>.realizes.json` beside the record, naming the files or folders it lives in and, optionally, the
+functions it depends on and the services or concepts it governs. A record that governs only process or philosophy has
+none, and says so in its References. Format and checks: [Testing Guide](../guides/testing-guide.md).
+
 **Writing rule** (ADR-107 decision 3): short sentences (flag anything over 25 words), everyday words, define a term at
 first use, no unexplained acronym, speak to the reader. `node scripts/readability-check.js` warns; it never blocks.
 
@@ -69,6 +74,7 @@ When code implementing an ADR is deployed, update the status from `Accepted` →
 - [ADR-012: Real-Time Communication Stack (WebSocket + SSE)](ADR-012-realtime-communication.md) — Implemented
 
 ### Development & Operations
+- [ADR-110: ADR and Demo Links to Code](ADR-110-adr-and-demo-links-to-code.md) — Accepted
 - [ADR-109: Knowledge Graph Impact and Page Freshness](ADR-109-knowledge-graph-impact-and-page-freshness.md) — Implemented (Sprint 151, #351 `a39ae1f`, v11.125.0, deployed 2026-12-11, CI/CD 48801928499)
 - [ADR-108: Repository Knowledge Graph](ADR-108-repository-knowledge-graph.md) — Implemented (Sprint 150, #350 `ee0840f`, v11.124.0, deployed 2026-12-11, CI/CD 48679812325)
 - [ADR-014: Testing Strategy (Integration + E2E + Unit)](ADR-014-testing-strategy.md) — Accepted
@@ -163,8 +169,9 @@ When code implementing an ADR is deployed, update the status from `Accepted` →
 2. Fill in all sections; the `## In plain words` section comes first (see Format)
 3. Set status to `Proposed` or `Accepted`
 4. **Update this README index** (add entry under the right category with status)
-5. Submit for review
-6. When code implementing the ADR is deployed, update status to `Implemented`
+5. Add the record's link file, or say in its References why it has none (see Format)
+6. Submit for review
+7. When code implementing the ADR is deployed, update status to `Implemented`
 
 ## References
 

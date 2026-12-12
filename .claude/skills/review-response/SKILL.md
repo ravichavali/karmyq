@@ -35,6 +35,12 @@ opportunistic refactors, no `npm install --workspace`, no `npm dedupe`, no lockf
 root dependency (see `CLAUDE.md` → Workspace dependencies). If the minimal fix is architectural,
 stop and raise it rather than growing the diff.
 
+**4a. Fix the class, not the line.** For a finding in a cross-agent plan or PR review, follow
+`sprint-planning` → Step 5e before the next round: name the rule the finding breaks, sweep the whole
+repo for every place that states or depends on it, add a check that fails if it breaks again where
+feasible, record a gotcha when it is a trap, and list the sweep in the next review prompt. Each
+instance still gets the minimal fix.
+
 **5. Re-verify against the SYMPTOM, not the diff.** "I changed padding" is not "the elements no
 longer overlap." Prove the original complaint is gone:
 - UI/layout → Playwright: measure both bounding boxes, assert no intersection.

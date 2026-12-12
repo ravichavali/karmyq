@@ -1,0 +1,9 @@
+{
+  "paths": [
+    "turbo.json",
+    "packages/shared/package.json"
+  ],
+  "owner": "ravichavali",
+  "checked": "2026-12-11",
+  "review_by": "2027-06-11"
+}

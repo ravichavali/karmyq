@@ -5,9 +5,11 @@ const path = require('path');
 const { isOverdue, parseAsOf } = require('../../scripts/lib/describes');
 const { buildGraph, collectInputs } = require('./build');
 const { adrReport, renderAdrReport } = require('./adrs');
+const { demoReport, renderDemoReport } = require('./demos');
 const { formatOperationalError, fsType, kgError, oneLine } = require('./errors');
 const { TargetError, impactOf, parseTargets, renderImpact, splitStdin } = require('./impact');
 const { GRAPH_PATH, trackedSources, writeGraph } = require('./io');
+const { readFirstParentLog, statusLeads } = require('./status-merge');
 
 function escapeData(value) {
   return String(value).replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A').replace(/::/g, '%3A%3A');
@@ -64,14 +66,35 @@ function overdueReviews(graph, asOf) {
     }));
 }
 
+// Sprint 152 B8 (AC7): ADR link files past review_by, the same rule as describes sidecars, outside graph.json.
+function overdueLinkFiles(graph, asOf) {
+  return graph.nodes
+    .filter(node => node.type === 'ADR' && node.attributes.realizes && isOverdue(node.attributes.realizes, asOf))
+    .map(node => ({
+      code: 'ADR_REALIZES_REVIEW_OVERDUE',
+      message: `ADR-${node.attributes.number}'s link file was due for review by ${node.attributes.realizes.review_by}`,
+      evidence: [{ path: node.attributes.realizes.source, line: 1 }],
+    }));
+}
+
 function printWarning(item, stdout) {
   const first = item.evidence[0];
   const location = first ? ` (${singleLine(first.path)}:${first.line})` : '';
   stdout.write(`WARNING ${item.code} ${singleLine(item.message)}${location}\n`);
 }
 
+// Sprint 152 B6: ADR status leads for `kg check` only, read from HEAD's first-parent history. Returns `{ gap, leads }`.
+// The ADR texts are the ones the graph build already read through its contained reader (`inputs.files`), so no second
+// read of the working tree; an ADR with no text simply has no sprint numbers.
+function adrStatusLeads(graph, files, rootDir, asOf, readHistory = readFirstParentLog) {
+  const history = readHistory(rootDir);
+  if (history.gap) return { gap: history.gap, leads: [] };
+  return statusLeads(graph, new Map(files.map(file => [file.path, file.text])), history, asOf.date);
+}
+
 // `asOf` is `{ date, text }` from parseAsOf; without it (unit tests of the log format) no review section prints.
-function printGraph(graph, stdout, githubActions, asOf = null) {
+// `status` is adrStatusLeads' result, for `kg check`; without it no status-lead section prints.
+function printGraph(graph, stdout, githubActions, asOf = null, status = null) {
   stdout.write(`Knowledge graph: ${graph.nodes.length} nodes, ${graph.edges.length} edges, ${graph.diagnostics.length} warnings\n`);
   for (const item of graph.coverage) {
     stdout.write(`${item.family}: ${item.records} records, ${item.files.length} files, ${item.complete ? 'complete' : 'incomplete'}\n`);
@@ -80,27 +103,61 @@ function printGraph(graph, stdout, githubActions, asOf = null) {
   stdout.write(`Completeness: ${complete}/${graph.coverage.length} families complete\n`);
   for (const item of graph.diagnostics) printWarning(item, stdout);
   const overdue = asOf ? overdueReviews(graph, asOf.date) : [];
+  const overdueLinks = asOf ? overdueLinkFiles(graph, asOf.date) : [];
   if (asOf) {
     stdout.write(`Describes reviews as of ${asOf.text}: ${overdue.length} overdue\n`);
     for (const item of overdue) printWarning(item, stdout);
+    stdout.write(`ADR link file reviews as of ${asOf.text}: ${overdueLinks.length} overdue\n`);
+    for (const item of overdueLinks) printWarning(item, stdout);
+  }
+  const leads = status && asOf ? status.leads : [];
+  if (status && asOf) {
+    if (status.gap) stdout.write(`ADR status leads as of ${asOf.text}: coverage gap, ${status.gap}\n`);
+    else stdout.write(`ADR status leads as of ${asOf.text}: ${leads.length} lead${leads.length === 1 ? '' : 's'}\n`);
+    for (const item of leads) printWarning(item, stdout);
   }
   if (githubActions) {
-    for (const line of groupedAnnotations([...graph.diagnostics, ...overdue])) stdout.write(`${line}\n`);
+    for (const line of groupedAnnotations([...graph.diagnostics, ...overdue, ...overdueLinks, ...leads])) stdout.write(`${line}\n`);
   }
 }
 
 const USAGE = [
-  'Usage: node scripts/kg-build.js <build|check> [--as-of YYYY-MM-DD]',
+  'Usage: node scripts/kg-build.js build [--as-of YYYY-MM-DD]',
+  '       node scripts/kg-build.js check [--as-of YYYY-MM-DD] [--verbose]',
   '       node scripts/kg-build.js impact [--json] [--stdin [-z]] [--] <target>...',
   '       node scripts/kg-build.js adrs [--json]',
+  '       node scripts/kg-build.js demos [--json]',
 ].join('\n');
 
-// `<build|check>` with at most one `--as-of YYYY-MM-DD`. Returns the as-of date, or null for any other invocation.
+// `<build|check>` with at most one `--as-of YYYY-MM-DD`; `check` also takes `--verbose` once, in either order (Sprint
+// 152 B4). Returns `{ asOf, verbose }`, or null for any other invocation.
 function parseGraphArgs(argv) {
   if (!Array.isArray(argv) || !['build', 'check'].includes(argv[0])) return null;
-  if (argv.length === 1) return parseAsOf(undefined);
-  if (argv.length === 3 && argv[1] === '--as-of') return parseAsOf(argv[2]);
-  return null;
+  let asOfText;
+  let verbose = false;
+  for (let index = 1; index < argv.length; index += 1) {
+    if (argv[index] === '--verbose' && argv[0] === 'check' && !verbose) verbose = true;
+    else if (argv[index] === '--as-of' && asOfText === undefined && index + 1 < argv.length) asOfText = argv[++index];
+    else return null;
+  }
+  const asOf = parseAsOf(asOfText);
+  return asOf ? { asOf, verbose } : null;
+}
+
+// Sprint 152 B4: the symbol scan's coverage notes as a count; under `--verbose`, its cost and each note. Nothing when
+// no link file names a symbol and the flag is off, so a tree without symbols prints what it printed before.
+function printSymbolScan(scan, stdout, verbose) {
+  const notes = scan ? scan.notes : [];
+  if (notes.length) {
+    stdout.write(`realizes: ${notes.length} coverage note${notes.length === 1 ? '' : 's'} (kg check --verbose lists ${notes.length === 1 ? 'it' : 'them'})\n`);
+  }
+  if (!verbose) return;
+  if (!scan || scan.stats.files === 0) {
+    stdout.write('Symbol scan: no link file names a symbol\n');
+    return;
+  }
+  stdout.write(`Symbol scan: ${scan.stats.files} files parsed in ${scan.stats.ms} ms\n`);
+  for (const note of notes) stdout.write(`  coverage note: ${note.kind} ${singleLine(note.path)}\n`);
 }
 
 // `impact [--json] [--stdin [-z]] [--] <target>...`. Targets come from the arguments or from stdin, never both; `-z`
@@ -176,6 +233,22 @@ function runAdrs(args, { rootDir, stdout, stderr, listTracked }) {
   }
 }
 
+// Sprint 152 B7: the demo link report, from a built graph.
+function runDemos(args, { rootDir, stdout, stderr, collect }) {
+  if (!(args.length === 0 || (args.length === 1 && args[0] === '--json'))) {
+    stderr.write(`${USAGE}\n`);
+    return 2;
+  }
+  try {
+    const report = demoReport(buildGraph(collect(rootDir)));
+    stdout.write(args.length ? `${JSON.stringify(report, null, 2)}\n` : renderDemoReport(report));
+    return 0;
+  } catch (error) {
+    stderr.write(`Knowledge graph failed: ${formatOperationalError(error)}\n`);
+    return 1;
+  }
+}
+
 // `env`, `collect`, `readStdin` and `listTracked` are injectable so tests can run the CLI in-process (Sprint 151 H2).
 function main(argv, {
   rootDir = path.resolve(__dirname, '..', '..'),
@@ -187,16 +260,20 @@ function main(argv, {
   listTracked = trackedSources,
 } = {}) {
   if (Array.isArray(argv) && argv[0] === 'adrs') return runAdrs(argv.slice(1), { rootDir, stdout, stderr, listTracked });
+  if (Array.isArray(argv) && argv[0] === 'demos') return runDemos(argv.slice(1), { rootDir, stdout, stderr, collect });
   if (Array.isArray(argv) && argv[0] === 'impact') return runImpact(argv.slice(1), { rootDir, stdout, stderr, collect, readStdin });
-  const asOf = parseGraphArgs(argv);
-  if (!asOf) {
+  const parsed = parseGraphArgs(argv);
+  if (!parsed) {
     stderr.write(`${USAGE}\n`);
     return 2;
   }
   try {
-    const graph = buildGraph(collect(rootDir));
+    const inputs = collect(rootDir);
+    const graph = buildGraph(inputs);
     if (argv[0] === 'build') writeGraph(rootDir, graph);
-    printGraph(graph, stdout, env.GITHUB_ACTIONS === 'true', asOf);
+    const status = argv[0] === 'check' ? adrStatusLeads(graph, inputs.files, rootDir, parsed.asOf) : null;
+    printGraph(graph, stdout, env.GITHUB_ACTIONS === 'true', parsed.asOf, status);
+    printSymbolScan(inputs.symbolScan, stdout, parsed.verbose);
     if (argv[0] === 'build') stdout.write(`Wrote ${GRAPH_PATH}\n`);
     return 0;
   } catch (error) {
@@ -206,5 +283,6 @@ function main(argv, {
 }
 
 module.exports = {
-  ANNOTATION_CAP, USAGE, escapeData, escapeProperty, formatAnnotation, groupedAnnotations, main, overdueReviews, printGraph,
+  ANNOTATION_CAP, USAGE, adrStatusLeads, escapeData, escapeProperty, formatAnnotation, groupedAnnotations, main,
+  overdueLinkFiles, overdueReviews, parseGraphArgs, printGraph,
 };
