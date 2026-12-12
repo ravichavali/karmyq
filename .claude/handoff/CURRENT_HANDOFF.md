@@ -1,4 +1,4 @@
-# Sprint 152 — Knowledge graph C (re-scoped): PR A merged (#352); PR B open (#354), Codex rounds 1 and 2 fixed, awaiting round 3
+# Sprint 152 — Knowledge graph C (re-scoped): PR A merged (#352); PR B open (#354), Codex rounds 1 to 3 fixed, awaiting a narrow round 3 check
 
 **Date**: 2026-12-12
 **Outcome so far**: scope decisions D1–D4 approved by the maintainer; spec, plan and this handoff at revision 11, with
@@ -56,8 +56,8 @@ concepts it covers so the graph warns when they drift apart.
    PR description's *Validation ledger*.
 5. Merge and deploy only on the maintainer's explicit word, then follow the `/deploy` skill.
 
-**Next action**: wait for the maintainer to paste Codex review round 3 of #354 (PASS unless a P1, Step 5d). A P1 in
-round 3 goes to the maintainer to decide, with the Step 5e sweep ready. No merge or deploy without the
+**Next action**: wait for the maintainer to paste Codex's narrow check of the round 3 fix on #354 (PASS unless a P1,
+Step 5d). Any further P1 goes to the maintainer to decide, with the Step 5e sweep ready. Merge waits for his word. No merge or deploy without the
 maintainer's word.
 
 ## Blockers and decisions
@@ -816,8 +816,8 @@ suites 239 passed; `kg check` exit 0, 980 nodes, 961 edges (the new gotcha), 255
 Codex confirmed the syntax-error and empty-stem fixes. One P1, accepted: the round 2 records said product files are
 scanner inputs whose read or parse failures leave notes, but `isScannerInput` (`io.js:54`) leaves out event sources
 (`.js`/`.ts` under `services/*/src/`, and `packages/shared/events/`). They are graph sources, and a failure there still
-exits 1. Under Step 5d a round 3 P1 goes to the maintainer; the fix below is committed locally and waits for the
-maintainer's word before it is pushed.
+exits 1. Under Step 5d a round 3 P1 goes to the maintainer; the maintainer said "Push it" (2026-12-12 02:47
+UTC) to the fix below.
 
 - Fix: ADR-110 decision 3, ADR-108 decision 5, the testing guide (exit table and symbol-scan paragraph), the spec,
   `tests/claude.md`, `scripts/claude.md`, the `build.js` comments and the input-test name now say "read only by the
