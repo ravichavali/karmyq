@@ -24,10 +24,11 @@ const TYPE_LABELS: Record<string, string> = {
   borrow: 'Borrow',
 }
 
-function RequestTrustBadge({ requesterId, communityId }: { requesterId?: string; communityId?: string }) {
-  // Scope the path to the card's community so the badge matches the visible surface
-  // (BUG-098-001). On a cross-community surface community_id is absent => platform-wide.
-  const { trustPath, loading } = useTrustPath(requesterId, { communityId })
+function RequestTrustBadge({ requestId, enabled }: { requestId: string; enabled: boolean }) {
+  // Sprint 153 (ADR-111, R3 C2): the path to the requester is read in the request's context;
+  // request-service picks the community scope (a community the request was posted to that the
+  // viewer is active in, otherwise platform).
+  const { trustPath, loading } = useTrustPath({ kind: 'request', requestId }, { enabled })
   if (loading) return <TrustPathBadgeSkeleton compact />
   if (!trustPath) return null
   return <TrustPathBadge trustPath={trustPath} compact presentation="feed" />
@@ -93,7 +94,7 @@ export default function RequestCard({ data, currentUserId, onOffered, readOnly =
     >
       {data.requester_id && (
         <div className="mb-3 flex items-center gap-2" onClick={stop}>
-          <RequestTrustBadge requesterId={data.requester_id} communityId={data.community_id} />
+          <RequestTrustBadge requestId={data.request_id} enabled={!isOwnRequest} />
         </div>
       )}
 

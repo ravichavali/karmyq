@@ -10,6 +10,7 @@ export interface Member {
   role: string
   status: string
   joined_at: string
+  // Sprint 153 (R2): sent only to the member themself, live admins and the two parties.
   invited_by_name?: string
   join_request_message?: string
 }
@@ -39,10 +40,12 @@ export interface Community {
   current_members: number
   max_members: number
   access_type: 'public' | 'private'
-  creator_id: string
-  creator_name: string
+  // Sprint 153 (R1): who created the community and who is in it go to active members only, so a
+  // non-member's payload has neither.
+  creator_id?: string
+  creator_name?: string
   status: string
-  members: Member[]
+  members?: Member[]
   community_type?: string
   size_alert?: 'approaching' | 'recommend_split' | 'urgent_split' | null
   active_split_proposal?: SplitProposalSummary | null

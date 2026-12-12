@@ -36,7 +36,7 @@ export default function CommunityDetailPage() {
   const [stewardshipSection, setStewardshipSection] = useState<StewardshipSection | undefined>(undefined)
   const [joiningCommunity, setJoiningCommunity] = useState(false)
 
-  const membershipRecord = community?.members.find((m) => m.user_id === currentUser?.id)
+  const membershipRecord = community?.members?.find((m) => m.user_id === currentUser?.id)
   const isMember = membershipRecord?.status === 'active'
   const isPending = membershipRecord?.status === 'pending'
   const isAdmin = membershipRecord?.role === 'admin' && membershipRecord?.status === 'active'

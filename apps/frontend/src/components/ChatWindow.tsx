@@ -76,6 +76,7 @@ const ChatWindow: React.FC<ChatWindowProps> = ({ conversationId }) => {
   }
 
   const otherParticipants = getOtherParticipants()
+  const otherEmails = otherParticipants.map((p) => p.email).filter(Boolean)
   const typingUsers = Array.from(typing.values())
 
   if (loading && !currentConversation) {
@@ -149,9 +150,9 @@ const ChatWindow: React.FC<ChatWindowProps> = ({ conversationId }) => {
           <h3 className="chat-title">
             {otherParticipants.map((p) => p.name).join(', ')}
           </h3>
-          <p className="chat-subtitle">
-            {otherParticipants.map((p) => p.email).join(', ')}
-          </p>
+          {/* Sprint 153: an email comes only on the caller's own participant entry, so the subtitle
+              shows only when the other party's entry carries one. */}
+          {otherEmails.length > 0 && <p className="chat-subtitle">{otherEmails.join(', ')}</p>}
         </div>
       </div>
 

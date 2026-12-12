@@ -10,12 +10,11 @@ import { TrustCard } from '../../src/components/TrustCard';
 jest.mock('@/lib/api', () => ({
   // Sprint 133 PR B: TrustCard renders the partner's skills (MemberSkills).
   skillsService: { getUserSkills: jest.fn().mockResolvedValue({ data: [] }), endorse: jest.fn(), withdrawEndorsement: jest.fn() },
-  socialGraphApi: {
-    get: jest.fn(),
-  },
+  // Sprint 153 (ADR-111): the card reads through request-service for its context.
+  pathContextService: { getTrustCard: jest.fn() },
 }));
 
-const { socialGraphApi } = require('@/lib/api');
+const { pathContextService } = require('@/lib/api');
 
 const BASE = {
   targetUser: { id: 'user-2', name: 'Ben Okafor' },
@@ -29,7 +28,7 @@ describe('Sprint 119 — TrustCard community connection is truthful', () => {
   });
 
   it('names the community and renders NO person-chain for path_type community', async () => {
-    socialGraphApi.get.mockResolvedValue({
+    pathContextService.getTrustCard.mockResolvedValue({
       data: {
         ...BASE,
         trustPath: [
@@ -41,7 +40,7 @@ describe('Sprint 119 — TrustCard community connection is truthful', () => {
       },
     });
 
-    const { container } = render(<TrustCard userId="user-2" onClose={() => {}} />);
+    const { container } = render(<TrustCard userId="user-2" context={{ kind: 'match', requestId: 'r-1', matchId: 'm-1' }} onClose={() => {}} />);
 
     expect(await screen.findByText('Fellow members of Southeast PDX Helpers')).toBeInTheDocument();
     // No person-chain: no "Connection path" section, no chain arrows, no avatar route.
@@ -53,7 +52,7 @@ describe('Sprint 119 — TrustCard community connection is truthful', () => {
   });
 
   it('falls back to "Fellow community members" when the name is absent', async () => {
-    socialGraphApi.get.mockResolvedValue({
+    pathContextService.getTrustCard.mockResolvedValue({
       data: {
         ...BASE,
         trustPath: [
@@ -64,7 +63,7 @@ describe('Sprint 119 — TrustCard community connection is truthful', () => {
       },
     });
 
-    render(<TrustCard userId="user-2" onClose={() => {}} />);
+    render(<TrustCard userId="user-2" context={{ kind: 'match', requestId: 'r-1', matchId: 'm-1' }} onClose={() => {}} />);
 
     expect(await screen.findByText('Fellow community members')).toBeInTheDocument();
     expect(screen.queryByText(/undefined/)).toBeNull();
@@ -72,7 +71,7 @@ describe('Sprint 119 — TrustCard community connection is truthful', () => {
   });
 
   it('still draws the person-chain for a real exchange path', async () => {
-    socialGraphApi.get.mockResolvedValue({
+    pathContextService.getTrustCard.mockResolvedValue({
       data: {
         ...BASE,
         trustPath: [
@@ -84,7 +83,7 @@ describe('Sprint 119 — TrustCard community connection is truthful', () => {
       },
     });
 
-    render(<TrustCard userId="user-2" onClose={() => {}} />);
+    render(<TrustCard userId="user-2" context={{ kind: 'match', requestId: 'r-1', matchId: 'm-1' }} onClose={() => {}} />);
 
     await waitFor(() => expect(screen.getByText('Connection path')).toBeInTheDocument());
     expect(screen.getByText('Priya Shah')).toBeInTheDocument();

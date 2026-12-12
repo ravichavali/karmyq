@@ -21,12 +21,13 @@ export interface TrustPath {
   degrees_of_separation: number | null;
   // Sprint 112 (ADR-082): path topology + identity only. No intermediate-node karma, no outward
   // numeric path trust_score — the badge conveys closeness via degrees + relationship state.
+  // Sprint 153 (P3): the no-path response sends path null.
   path?: Array<{
     id: string;
     name: string;
     exchanged_at?: string;
     invited_at?: string;
-  }>;
+  }> | null;
   cached?: boolean;
   connection_type?: 'exchange' | 'community_member' | 'invitation_chain';
   community_name?: string;
