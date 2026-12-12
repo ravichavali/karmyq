@@ -1,0 +1,119 @@
+/**
+ * Sprint 153 (ADR-111, R4): people-data responses are projected through a per-audience allowlist.
+ * A field nobody allowed is dropped, so a column added to a query stays hidden until someone lists it.
+ */
+import {
+  PERSON_AUDIENCES,
+  PERSON_FIELD_ALLOWLISTS,
+  PERSON_ROW_TYPES,
+  allowedPersonFields,
+  audiencesFor,
+  projectPersonRow,
+  projectPersonRows,
+  type PersonAudience,
+  type PersonRowType,
+} from '../personFields';
+
+const everyField = (type: PersonRowType): Record<string, unknown> => {
+  const row: Record<string, unknown> = {};
+  for (const audience of PERSON_AUDIENCES) {
+    for (const key of allowedPersonFields(type, [audience])) row[key] = `${key}-value`;
+  }
+  return row;
+};
+
+describe('person field allowlists (R4)', () => {
+  it('defines an allowlist for every row type, with non_member as the narrowest audience', () => {
+    for (const type of PERSON_ROW_TYPES) {
+      expect(PERSON_FIELD_ALLOWLISTS[type]).toBeDefined();
+      const narrow = allowedPersonFields(type, ['non_member']);
+      for (const audience of PERSON_AUDIENCES) {
+        const wider = allowedPersonFields(type, [audience]);
+        for (const key of narrow) expect(wider).toContain(key);
+      }
+    }
+  });
+
+  it.each(PERSON_ROW_TYPES.flatMap((type) => PERSON_AUDIENCES.map((audience) => [type, audience] as const)))(
+    '%s for %s returns exactly the allowlisted keys and drops an unknown key',
+    (type, audience) => {
+      const row = { ...everyField(type), unexpected_column: 'secret', user_email: 'x@example.test' };
+      const allowed = allowedPersonFields(type, [audience]);
+      const projected = projectPersonRow(type, [audience], row);
+      expect(Object.keys(projected).sort()).toEqual(
+        allowed.filter((key) => key in row).sort(),
+      );
+      expect(projected).not.toHaveProperty('unexpected_column');
+      if (!allowed.includes('user_email')) expect(projected).not.toHaveProperty('user_email');
+    },
+  );
+
+  it('an unknown audience gets the narrowest list', () => {
+    for (const type of PERSON_ROW_TYPES) {
+      const row = everyField(type);
+      const unknown = projectPersonRow(type, ['stranger' as PersonAudience], row);
+      expect(unknown).toEqual(projectPersonRow(type, ['non_member'], row));
+      expect(projectPersonRow(type, [], row)).toEqual(projectPersonRow(type, ['non_member'], row));
+    }
+  });
+
+  it('an unknown row type projects to an empty object', () => {
+    expect(projectPersonRow('not_a_row' as PersonRowType, ['admin'], { id: '1', name: 'A' })).toEqual({});
+  });
+
+  it('several audiences combine as the union of their lists', () => {
+    const row = everyField('member');
+    const both = projectPersonRow('member', ['moderator', 'self'], row);
+    for (const key of allowedPersonFields('member', ['moderator'])) expect(both).toHaveProperty(key);
+    for (const key of allowedPersonFields('member', ['self'])) expect(both).toHaveProperty(key);
+  });
+
+  it('keeps a member\'s email and inviter from another ordinary member (red case)', () => {
+    const row = {
+      id: 'm1', user_id: 'u2', role: 'member', status: 'active', joined_at: 'now', user_name: 'Bea',
+      layer: 'inner_circle', user_email: 'bea@example.test', invited_by: 'u3', invited_by_name: 'Cy',
+      join_request_message: 'hi',
+    };
+    const asMember = projectPersonRow('member', ['member'], row);
+    expect(asMember).toEqual({
+      id: 'm1', user_id: 'u2', role: 'member', status: 'active', joined_at: 'now', user_name: 'Bea',
+      layer: 'inner_circle',
+    });
+    const asModerator = projectPersonRow('member', ['moderator'], row);
+    expect(asModerator).not.toHaveProperty('invited_by');
+    expect(asModerator).not.toHaveProperty('invited_by_name');
+    expect(asModerator).not.toHaveProperty('user_email');
+    expect(projectPersonRow('member', ['admin'], row)).toEqual(row);
+    expect(projectPersonRow('member', ['self'], row)).toEqual(row);
+    expect(projectPersonRow('member', ['non_member'], row)).toEqual({});
+  });
+
+  it('keeps creator fields off a community row for a non-member', () => {
+    const row = { id: 'c1', name: 'Garden', current_members: 12, creator_id: 'u1', creator_name: 'Ann' };
+    expect(projectPersonRow('community', ['non_member'], row)).toEqual({ id: 'c1', name: 'Garden', current_members: 12 });
+    expect(projectPersonRow('community', ['member'], row)).toEqual(row);
+  });
+
+  it('projectPersonRows maps each row with its own audiences', () => {
+    const rows = [
+      { user_id: 'u1', user_name: 'Ann', user_email: 'ann@example.test' },
+      { user_id: 'u2', user_name: 'Bea', user_email: 'bea@example.test' },
+    ];
+    const out = projectPersonRows('member', rows, (row) => audiencesFor('member', row.user_id === 'u1'));
+    expect(out[0]).toHaveProperty('user_email');
+    expect(out[1]).not.toHaveProperty('user_email');
+  });
+});
+
+describe('audiencesFor', () => {
+  it('maps a live role to its audience and fails closed', () => {
+    expect(audiencesFor(null, false)).toEqual(['non_member']);
+    expect(audiencesFor(undefined, false)).toEqual(['non_member']);
+    expect(audiencesFor('owner' as any, false)).toEqual(['non_member']);
+    expect(audiencesFor('member', false)).toEqual(['member']);
+    expect(audiencesFor('moderator', false)).toEqual(['moderator']);
+    expect(audiencesFor('admin', false)).toEqual(['admin']);
+    expect(audiencesFor('member', true)).toEqual(['member', 'self']);
+    expect(audiencesFor(null, true)).toEqual(['non_member', 'self']);
+  });
+});

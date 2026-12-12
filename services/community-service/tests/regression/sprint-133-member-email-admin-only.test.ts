@@ -88,7 +88,9 @@ describe.each([
     for (const row of rows) expect(row.user_email).toBe(`${row.user_id}@private.test`);
   });
 
-  it.each<[string, LiveRole]>([['a plain member', 'member'], ['a moderator', 'moderator'], ['a non-member', null]])(
+  // A non-member sees no other member's row at all since Sprint 153 (R1, ADR-111): see the test below
+  // and tests/regression/sprint-153-member-privacy.test.ts.
+  it.each<[string, LiveRole]>([['a plain member', 'member'], ['a moderator', 'moderator']])(
     'shows %s only their own email',
     async (_who, liveRole) => {
       mockLive(liveRole);
@@ -103,6 +105,17 @@ describe.each([
       }
     },
   );
+
+  it('shows a non-member no other member\'s row or email (Sprint 153, R1)', async () => {
+    mockLive(null);
+    const res = await request(app('admin')).get(url);
+    if (url.endsWith('/members')) {
+      expect(res.status).toBe(403);
+      return;
+    }
+    expect(res.status).toBe(200);
+    for (const row of rowsOf(res.body) as any[]) expect(row.user_id).toBe(CALLER);
+  });
 
   it('ignores a JWT claiming admin when the live role is member', async () => {
     mockLive('member');

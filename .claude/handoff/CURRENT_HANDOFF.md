@@ -1,12 +1,12 @@
-# Sprint 153 — Member privacy: plan approved; ready to start Task 1
+# Sprint 153 — Member privacy: building (Tasks 1–4 done)
 
 **Date**: 2026-12-12
 **Outcome so far**: Sprint 152 shipped (#352 `fa225e56`, #354 `a36684b1`, v11.126.0, deployed) and is archived. Scope
 decisions D1–D5 and two add-ons approved by the maintainer. Codex round 1 failed revision 1 (6 P1s, 2 P2s) and round 2
 failed revision 2 (4 P1s, 1 P2); round 3 failed revision 3 (2 P1s). Revision 4 fixes each finding by class.
-**Current state**: planning. Branch `feature/sprint-153-member-privacy` holds the Sprint 152 archive commit and the
-Sprint 153 spec, plan and handoff. Codex's planning review passed and the maintainer approved the plan (D6). Implementation has not started. No code has
-changed. Merge and deploy wait for the maintainer.
+**Current state**: building. Tasks 1–4 are done (see *Execution ledger*); Task 5 is next. The maintainer added D7
+(2026-12-12, "Add all"): further authorization fixes the Task 2 sweep found, in this PR, each written up only in the
+commit that fixes it. Merge and deploy wait for the maintainer.
 
 > The handoff carries **state between sessions**. It is branch-local, so it can reserve nothing; see
 > `.claude/handoff/README.md` → *Parallel development rules* for how contended resources are allocated.
@@ -51,8 +51,7 @@ see it, in every service, and make the next leak of this kind a failing test.
    commit and update this handoff's task status (task, state, SHA, evidence) and say what you are waiting on. A
    mid-sprint pickup reads this handoff, never `git log`.
 
-**Next action**: start Task 1 (baseline) when the maintainer says to build. `npm ci` in a cloud session still needs
-the maintainer's yes.
+**Next action**: Task 5 (norms, links, fusion proposals and the remaining community-service writes' responses).
 
 ## Blockers and decisions
 
@@ -148,7 +147,11 @@ Copied verbatim from the spec.
 | Codex narrow check of the round-3 fixes | PASS, no P1 (one note, recorded) | `58c7bd0` | spec, *Planning review* |
 | Maintainer plan approval (P6, P7, ADR number) | approved with P6 and P7; ADR-111 | | D6 in the spec |
 | Planning history rewritten into one commit (maintainer, D6) | done | this commit | revision SHAs above no longer resolve on the branch |
-| Tasks 1–14 | not started | | |
+| Task 1 baseline | done | `e88243d` (tested) | *Execution ledger* |
+| Task 2 inventory | done | this commit | *Read inventory* below |
+| Task 3 shared allowlist | done | this commit | *Execution ledger* |
+| Task 4 community-service member list, detail, list | done | this commit | *Execution ledger* |
+| Tasks 5–14 | not started | | |
 
 ### Self-audit (Step 5b), revision 1
 
@@ -207,6 +210,43 @@ of these fixes in place of a round 4.
 | 1 | Every social-graph read that returns people is placed under R1 or R3 | every `router.get` in `services/social-graph-service/src/routes/` and every `app.get` in its `src/index.ts` (the invitation preview at `:62`, placed by P5 and item 2) | R3 *Community graphs are not paths* lists `trustGraph.ts:197,211,246,303,397,422`; item 2; item 4; P7 narrowed; Task 6; AC7 | AC7 red case for each trust-graph read (Task 6); the gate's people-data roots include the trust graph (Task 9) | covered by the R1–R3 entry |
 | 2 | A red case is stated by the audience its rule permits | every red case and acceptance item in the three files | AC7; Task 6 | the AC7 red cases (Task 6) | none: wording |
 
+## Read inventory (Task 2, AC7)
+
+Searched at `e88243d`, every service, whatever middleware its mount uses:
+
+- `grep -rnE "(router|app)\.(get|post|put|patch|delete)\(" services/*/src --include=*.ts` (routes per service:
+  auth 34, cleanup 9, community 67, messaging 8, notification 11, reputation 30, request 95, social-graph 23;
+  geocoding and simulation serve none of their own) and each service's `src/index.ts` mounts.
+- `grep -rnE "invited_by|creator_id|created_by|proposed_by|accepted_by|approved_by|user_email|u\.email|u\.name" services/*/src`
+  for person fields in responses, then a read of each handler that returns one.
+- Socket handlers: `grep -rn "socket.on(" services/*/src`.
+
+| Service | Read | Verdict | Result after the fix (rule) |
+|---|---|---|---|
+| community | `GET /communities/:communityId/members` | fix (Task 4) | 403 to a non-member; rows by live audience (R1, R2, R4) |
+| community | `GET /communities/:id` | fix (Task 4) | community fields and count for anyone; creator fields and member rows for members; own row only for an applicant; fusion proposal's people fields to admins of either party (R1, R4, D7) |
+| community | `GET /communities` (default, geography, its fallback, interests) | fix (Task 4) | creator fields only on communities the caller belongs to (R1, R4) |
+| community | `GET /communities/my/communities` | ok | the caller's own active communities |
+| community | norm list and norm detail | fix (Task 5) | proposer and approvers for members (R1, R4) |
+| community | community links list | fix (Task 5) | the approving admins' ids to admins of either party (R4, D7) |
+| community | fusion proposal reads and writes' responses | fix (Task 5) | proposer and accepter ids to admins of either party (R4, D7) |
+| community | member export | ok | live admin only |
+| social-graph | `GET /network` | retire (Task 6) | removed |
+| social-graph | trust-graph reads (`trustGraph.ts`) | fix (Task 6) | R1 and P7 |
+| social-graph | invitation preview and list | fix (Task 6) | R2 with P5 |
+| social-graph | paths, batch, trust card | move (Task 7) | internal only; request-service context routes (R3) |
+| request | relationship context community lists | fix (Task 6) | only communities the viewer is active in (R1) |
+| request | `GET /requests/feed` | fix (Task 6) | readable requests only (`requestReadableSql`) |
+| request | `GET /requests/:id/dibs-candidate` | fix (Task 6) | requester active in the candidate's community; no path call (R1, P4) |
+| request | collectives provider listing, provider profile | ok | provider pages are public by design (C3) |
+| auth | `GET /users/:userId` | ok | no community data |
+| reputation | reads | ok | aggregates, or the caller's own |
+| notification | reads | ok | the caller's own |
+| simulation | demo session | ok | synthetic personas |
+
+Withheld until fixed: further items the sweep found, added by the maintainer as D7 ("Add all", 2026-12-12). Each is
+written into this table in the commit that fixes it (Tasks 5 and 6), because the repository is public.
+
 ## Carry-forward
 
 - From Sprint 152: the next sprint's first commit refreshes the handoff (done by this branch's archive commit).
@@ -236,4 +276,11 @@ of these fixes in place of a round 4.
 
 ## Execution ledger
 
-Empty until Task 1.
+| Task | SHA | Command | Result |
+|---|---|---|---|
+| 1 baseline | `e88243d` | `npm ci`; `npm run hooks:install`; `npm test -- --force` (node 22.23.5 in the cloud session; engines asks >=24, warning only) | `npm ci` exit 0. Test run exit 1: 26 of 27 turbo tasks passed; the one failure, `tests/regression/sprint-149-deploy-rollback-point.test.ts`, compares the real working tree before and after its run, and the tree changed because Task 3 files were being written during the run. Re-run alone on a quiet tree: exit 0, 13 passed. The test run also rewrote `apps/landing/src/data/docs/build.json`; restored. |
+| 1 checks | | `gh api repos/ravichavali/karmyq/pulls?state=open`; `ls docs/adr` on `origin/master` | no open PRs; ADR-111 free (highest ADR-110) |
+| 3 red | | `cd packages/shared && npx jest src/privacy` | exit 1: module missing |
+| 3 green | | `cd packages/shared && npm run build && npx jest` | exit 0: 18 suites, 401 tests |
+| 4 red | | `cd services/community-service && npx jest tests/tdd/sprint-153-member-privacy.test.ts` | exit 1: 11 failed, 1 passed |
+| 4 green | | `npx jest tests/regression tests/unit tests/regression/sprint-153-member-privacy.test.ts`; `npx tsc --noEmit -p .` | exit 0: 594 passed; tsc exit 0. `sprint-133-member-email-admin-only` updated: a non-member now gets 403 on the list and no other rows on the detail |
