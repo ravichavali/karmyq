@@ -161,7 +161,8 @@ Copied verbatim from the spec.
 | Task 11 integration test (late), CONTEXT notes, registry checks, v11.127.0 | done | `5c4f46e` | *Execution ledger* |
 | Task 12 `/simplify` on the branch diff | done | this commit | *Task 12 review findings* below |
 | Task 12 `/code-review` (high) on the branch diff | done, 4 findings fixed | this commit | *Task 12 review findings* below |
-| Task 12 `/security-review`, process review | not started | | |
+| Task 12 security review on the branch diff | done, no finding at 0.8 or above | this commit | *Task 12 review findings* below |
+| Task 12 process review | not started | | |
 | Tasks 13–14 | not started | | |
 
 ### Task 12 review findings
@@ -201,6 +202,15 @@ Skipped, with reason:
 | The request card's badge lost its community scope (BUG-098-001): the C2 route picked the lowest-id shared community | C2 takes optional `?community_id=`, preferred only among the request's communities the viewer is active in (adds none); malformed is 400; `RequestCard` sends `data.community_id` | request-service `sprint-153-path-context` (two cases), frontend `sprint-153-path-contexts` | match, offer and provider contexts have no surface community in the client; the C1 cards show one pair, so lowest id stays |
 | Fusion vote computed an unused shaped proposal (my `/simplify` edit replaced both identical `Promise.all` blocks) | removed from the vote handler | tsc and community tests | the other `/simplify` replacements were checked for a second match: none |
 | A non-member saw "Proposed by  · N approvals" | the proposer part renders only when sent; `creator_name` optional in the type | frontend `sprint-153-community-nonmember` norm case | frontend person-name renders (`creator_name`, `invited_by_name`, `inviter_name`, approvers) are guarded or always sent |
+
+Security review on `origin/master...HEAD` at `a3efeb5`. The `/security-review` command refuses to start outside a git working directory (the session starts in the home folder), so the same review ran as a read-only agent on the repo. No finding at confidence 0.8 or above. Checked sound: every context resolver ties the pair to the URL ids and excludes self-pairs; `?community_id=` only reorders the viewer's own active request communities; no-context and upstream failure give the same frozen body; `internalAuth` compares digests in constant time and returns 503 without a secret; internal headers are built from resolver output only; every interpolated SQL fragment takes constants or placeholders; messaging reads, writes and the socket join require match-party status; community roles are read live; cleanup triggers need a live platform admin. Considered and dismissed:
+- Intermediate people and invitation-chain names in a context path or trust card: allowed by R2's stated exception (D5, approved in the plan).
+- The nginx `/internal/` block is case-sensitive while Express paths are not: the secret still gates every internal route; nginx is out of scope (spec keeps it unchanged); noted for a later hardening sprint.
+- No limiter before the secret check: the secret is high-entropy and nginx refuses `/internal/` at the edge.
+- Response timing with and without a context: reveals at most whether a request is open and readable, which the viewer can see anyway.
+- C1 at any status and C3 for any signed-in viewer: the approved design.
+- Messaging `/match/:matchId` 404 versus 403: on master already; match ids are random UUIDs.
+- The invitation preview naming the inviter to a code holder: P5, rate-limited.
 
 ### Self-audit (Step 5b), revision 1
 

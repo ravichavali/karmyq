@@ -123,7 +123,7 @@
         {
           "method": "GET",
           "path": "/communities",
-          "description": "Get all communities with optional filters."
+          "description": "Get all communities with optional filters. Each row keeps the community's own fields for anyone; `creator_id` and"
         },
         {
           "method": "GET",
@@ -148,7 +148,7 @@
         {
           "method": "GET",
           "path": "/communities/:id",
-          "description": "Get specific community with all members."
+          "description": "Get a community. Its own fields and member count are open to any caller; creator fields and member rows go to live"
         },
         {
           "method": "POST",
@@ -168,7 +168,7 @@
         {
           "method": "GET",
           "path": "/communities/:communityId/members",
-          "description": "Get all members of a community."
+          "description": "Get all members of a community. Live members only: a signed-in non-member gets 403 and no rows (Sprint 153, R1)."
         },
         {
           "method": "POST",
@@ -218,7 +218,7 @@
         {
           "method": "GET",
           "path": "/communities/:communityId/norms",
-          "description": "Get all norms for a community."
+          "description": "Get all norms for a community. Text, status and approval count are open; `created_by`, `creator_name` and approvers"
         },
         {
           "method": "GET",
@@ -892,7 +892,7 @@
         {
           "method": "POST",
           "path": "/conversations",
-          "description": "Create new conversation (usually auto-created when match occurs)."
+          "description": "Create new conversation (usually auto-created when match occurs). Since Sprint 153 (D7) the parties come from the"
         },
         {
           "method": "POST",
@@ -973,13 +973,13 @@
         },
         {
           "method": "GET",
-          "path": "/paths/:targetUserId",
-          "description": "Get shortest path between current user and target user."
+          "path": "/internal/paths/:targetUserId",
+          "description": "Service-only since Sprint 153 (ADR-111): behind `internalAuth` and `internalViewer`, so the \"current user\" is the"
         },
         {
           "method": "POST",
-          "path": "/paths/batch",
-          "description": "Get paths for multiple target users (optimized for feed ranking)."
+          "path": "/internal/paths/batch",
+          "description": "Service-only since Sprint 153 (ADR-111), like the single route. The feed ranker calls it with the service secret and"
         },
         {
           "method": "GET",
