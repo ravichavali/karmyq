@@ -39,12 +39,18 @@ GET    /invitations              # Get invitation history
 GET    /invitations/stats        # Get inviter statistics (gamification)
 ```
 
-### Paths
+### Paths and trust cards (internal only, Sprint 153, ADR-111)
 
 ```bash
-GET    /paths/:targetUserId      # Get shortest path to user
-POST   /paths/batch              # Get paths to multiple users (feed ranking)
+GET    /internal/paths/:targetUserId        # Path from the named viewer to one user
+POST   /internal/paths/batch                # Degrees to many users (feed ranking)
+GET    /internal/trust-card/:targetUserId   # Trust card from the named viewer
 ```
+
+These routes take `x-internal-secret`, `x-viewer-id` and optionally `x-community-id`. No member token reaches
+them. Members ask request-service's context routes (`/requests/:id/path`, `/requests/:id/matches/:matchId/path`,
+`/requests/:id/provider-offers/:offerId/path`, `/providers/:id/path`, each with a `/trust-card` twin), which place
+the viewer in a context first. Responses go through the shared trust-path and trust-card allowlists.
 
 ## Example Usage
 
@@ -70,11 +76,12 @@ curl -X POST http://localhost:3010/invitations/generate \
 }
 ```
 
-### Get Path Between Users
+### Get Path Between Users (service to service)
 
 ```bash
-curl http://localhost:3010/paths/{targetUserId} \
-  -H "Authorization: Bearer $TOKEN"
+curl http://localhost:3010/internal/paths/{targetUserId} \
+  -H "x-internal-secret: $INTERNAL_SECRET" \
+  -H "x-viewer-id: $VIEWER_ID"
 ```
 
 **Response**:
@@ -85,11 +92,11 @@ curl http://localhost:3010/paths/{targetUserId} \
     "degrees_of_separation": 2,
     "path": [
       { "id": "user-123", "name": "You" },
-      { "id": "user-456", "name": "Mike Chen", "karma": 87 },
+      { "id": "user-456", "name": "Mike Chen" },
       { "id": "user-789", "name": "Sarah Rodriguez" }
     ],
-    "trust_score": 87,
-    "cached": true
+    "connection_type": "exchange",
+    "scope": "platform"
   }
 }
 ```
@@ -111,11 +118,10 @@ curl http://localhost:3010/paths/{targetUserId} \
 
 ## Integration
 
-### Feed Service
-Calls `/paths/batch` to get social proximity scores for feed ranking.
-
 ### Request Service
-Calls `/paths/:userId` to show "Connected through X" badge on request cards.
+The feed ranker calls `/internal/paths/batch` for degrees, naming the viewer and sending no user token. The context
+routes call `/internal/paths/:targetUserId` and `/internal/trust-card/:targetUserId` after placing the viewer in a
+match, offer, readable request or provider context.
 
 ### Auth Service
 Calls `/invitations/accept` during user signup.

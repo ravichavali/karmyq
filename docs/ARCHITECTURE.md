@@ -192,9 +192,11 @@ All communities share one PostgreSQL database. [ADR-003](adr/ADR-003-multi-tenan
 bypasses RLS, and no table has `FORCE ROW LEVEL SECURITY`. **A query meant to touch one community's data must filter
 by community in its own SQL, and a route that serves private or member-only data must check the caller's membership
 itself.** A missing filter or check leaks data; nothing in the database stops it. Some community reads are open to any
-signed-in user, member or not: the community's details (`GET /communities/:id`), its norms and its active member list,
-all mounted behind `optionalTenantMiddleware`. One known leak sits in those open reads: the member list includes who
-invited each member (BUG-117). Deliberate cross-community reads are listed under *Cross-Community Work* below. The
+signed-in user, member or not: the community's details (`GET /communities/:id`) and its norms, mounted behind
+`optionalTenantMiddleware`. Since Sprint 153 ([ADR-111](adr/ADR-111-member-data-disclosure.md)) they keep only community
+fields, counts and norm text open. Member rows, creator fields and a norm's proposer and approvers go to live active
+members, and a member's inviter only to the member, live admins and the invitation's two parties, all through the
+shared person-field allowlists. The member list answers a non-member 403 (BUG-117 fixed). Deliberate cross-community reads are listed under *Cross-Community Work* below. The
 [RLS gotcha](gotchas/database-roles-bypass-rls-so-rls-is-not-an-isolation-proof.md) explains why tests run under the
 same role cannot prove isolation.
 
@@ -244,7 +246,8 @@ app.use('/communities',
   there is none and 403 when the JWT's `communities` claim lacks it.
 - `optionalTenantMiddleware` sets the same context when it can, and otherwise lets the request through, members and
   non-members alike. A route behind it that serves private or member-only data needs its own membership check; the
-  open reads above (details, norms, active member list) have none.
+  open reads above (details, norms) cut people fields to the caller's live standing, and the member list refuses
+  non-members.
 - The claim is a login-time snapshot. Any role or membership decision reads `communities.members` live
   (`getLiveRole`; [ADR-102](adr/ADR-102-live-membership-authorization.md)).
 

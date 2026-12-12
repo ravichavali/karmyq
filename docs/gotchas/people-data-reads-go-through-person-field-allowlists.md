@@ -1,0 +1,21 @@
+Sprint 153 ([ADR-111](../adr/ADR-111-member-data-disclosure.md)) put every response that carries people-level
+community data behind one shared module, `@karmyq/shared/privacy/person-fields`. Each row type (member, norm,
+graph node, path node, trust card, request card and the rest) has an allowlist per audience. A row is projected for
+the caller's audiences and anything not listed is dropped. An unknown row type gives an empty row, and no valid audience means the non-member list, the narrowest.
+
+Three rules follow, and each has a failing test behind it:
+
+1. **Audience comes from live data.** Read the caller's role and status from `communities.members` (the
+   `getLiveRole` helpers or an equal live query), never from the JWT `communities` claim. A member who left, or an
+   admin who was demoted, keeps that claim until the token expires.
+2. **Paths and trust cards need a context.** request-service places the viewer in a match or offer, a readable open
+   request, or a provider profile first, then calls social-graph's internal routes with the viewer named. No member
+   token reaches those routes. Anything outside a context gets the same no-path answer as a pair with no path, so a
+   denial cannot be told apart from an empty result.
+3. **A new field is hidden by default.** Adding a column to a people query does not publish it. Add it to the
+   allowlist for the audiences that should see it, and to the row's sample response in
+   `tests/fixtures/reputation-disclosure-inventory.json`.
+
+**Adding a people-data route:** register it in `services/registry.json` and give it an inventory entry that names
+its allowlist. `tests/regression/reputation-disclosure-gate.test.ts` fails when a GET route under a people-data root
+has no entry, or when an entry's allowlist is not used in the service's source.

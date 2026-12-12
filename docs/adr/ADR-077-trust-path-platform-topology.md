@@ -5,6 +5,7 @@
 **Status**: Implemented
 **Date**: 2026-06-14
 **Sprint**: 98 (Trust Truth Audit)
+**Amended**: 2026-12-12 (Sprint 153): path routes moved to internal-only routes under [ADR-111](ADR-111-member-data-disclosure.md); not yet deployed
 
 ## In plain words
 
@@ -14,7 +15,7 @@ What can differ by community is the score and karma. The record says those two n
 
 What it means for you: a connection you earned in one community shows up wherever someone looks at the path between you. It stops counting once it fades away and is cleaned up, or either of you leaves that community. Another community's connection, or another chain of people, can still link you. Whether you can see a request is a separate decision, and a path never opens a request you could not otherwise see.
 
-Does it still hold? Yes, with two changes. The record is marked Implemented. [ADR-082](ADR-082-reputation-disclosure-boundary.md), dated later, made exact reputation numbers visible only to their owner. So the score and karma here are no longer shown for other people. [ADR-085](ADR-085-invited-arrival-and-edge-lifecycle.md), also later, builds paths from current connections between active members, not from every completed exchange. So a past exchange alone no longer guarantees a path. Paths still cross the whole platform. [ADR-084](ADR-084-context-bound-connection-visibility.md), marked Implemented, also keeps paths platform-wide.
+Does it still hold? Yes, with two changes. The record is marked Implemented. [ADR-082](ADR-082-reputation-disclosure-boundary.md), later, made exact reputation numbers visible only to their owner. So the score and karma here are no longer shown for other people. [ADR-085](ADR-085-invited-arrival-and-edge-lifecycle.md) builds paths from current connections between active members, not from every completed exchange. So a past exchange alone no longer guarantees a path. Paths still cross the whole platform. [ADR-084](ADR-084-context-bound-connection-visibility.md), marked Implemented, also keeps paths platform-wide. [ADR-111](ADR-111-member-data-disclosure.md) (Sprint 153) limits who may see a path, not how it is built.
 
 ## For builders
 
@@ -61,6 +62,11 @@ Two facts forced the answer:
 - Sprint 116's request-scoped relationship lens also computes its disclosed shortest path over this
   platform-wide completed-help topology. Request visibility remains a separate request-service
   authorization decision; a platform-wide path never makes an otherwise unreachable request visible.
+- **Sprint 153 amendment (ADR-111):** the path, batch and trust-card routes are now internal
+  (`/internal/paths`, `/internal/trust-card`). request-service places the viewer in a context first and
+  sends `x-viewer-id` and, where it chose one, `x-community-id`. No member token reaches these routes,
+  so the JWT `currentCommunityId` step of the resolver no longer applies to them; with no header the
+  scope is the platform sentinel. Topology and the `scope` field are unchanged.
 
 ### Consequences
 

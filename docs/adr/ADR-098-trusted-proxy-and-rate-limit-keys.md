@@ -3,6 +3,7 @@
 **Nav order**: 310
 
 **Status:** Implemented (Sprint 131, #257 `96ffa619`, v11.64.0)
+**Amended**: 2026-12-12 (Sprint 153): path and trust-card limiters moved to internal routes under [ADR-111](ADR-111-member-data-disclosure.md); not yet deployed
 **Amended**: 2026-12-11 (Sprint 152): status reconciled with the code; evidence in the status line and in `docs/superpowers/research/2026-12-11-adr-accuracy-audit.md`
 **Date:** 2026-09-22
 **Deciders:** ravichavali
@@ -21,7 +22,7 @@ Why it matters: the record says the old code put all those requests into one sha
 
 What it means for you: the record's change would make limits safe to switch on but would not switch them on. It says the demo site runs with them off, so sign-in there has no limit on repeated password guesses. Once on, people sharing one internet address, such as a home or office, would share a count. Only six limits in one service, which run after the sign-in check, would count each person instead. If you run our servers, the record warns that anything put in front of our proxy would make this unsafe.
 
-Does it still hold? The record is marked Implemented: our bug list records the shared-count fix as deployed in version 11.64.0. We found no later record that changes it.
+Does it still hold? The record is marked Implemented: our bug list records the shared-count fix as deployed in version 11.64.0. Since Sprint 153 ([ADR-111](ADR-111-member-data-disclosure.md)), the connection-path limits count the calling service's address, not each person.
 
 ## For builders
 
@@ -52,6 +53,13 @@ limiters — `/invitations`, `/paths`, `/network`, `/trust-card` and `/trust` (t
 *do* key by `user:<userId>`. Its `globalRateLimiter` (`:43`), the public
 `/invitations/validate/:code` limiter (`:56`) and `/internal/relationship-context` (`:127`) all run
 before that line and remain IP-keyed. So one service is mixed and the rest are purely IP-keyed.
+
+**Sprint 153 amendment (ADR-111):** `/paths`, `/network` and `/trust-card` are gone from the member
+router. `/internal/paths` and `/internal/trust-card` mount `rateLimiters.readLight` before
+`internalAuth` and `internalViewer`, so like `/internal/relationship-context` they key by the calling
+service's address. The `user:<userId>`-keyed limiters left after `authMiddleware` are `/invitations` and
+`/trust` (two routers). One effect: once limits are switched on, all members' path reads through
+request-service share one count; that bucket's size is an open follow-up.
 
 Before this fix, none of that mattered: the anonymous branch returned `undefined`, so every
 anonymous request in every service — the overwhelming majority — keyed to the same bucket.

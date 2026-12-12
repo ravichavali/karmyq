@@ -1013,8 +1013,8 @@
         },
         {
           "method": "GET",
-          "path": "/network",
-          "description": "Get the current user's local network graph from the materialized connections table."
+          "path": "/network (retired, Sprint 153)",
+          "description": "Removed in Sprint 153 (ADR-111): it returned people from the materialized connections table without checking current"
         }
       ]
     }

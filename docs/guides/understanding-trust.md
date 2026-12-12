@@ -45,11 +45,11 @@ This means you know Maria through a completed exchange, and Maria knows Alex. Yo
 
 ## Opening the Trust Card
 
-Click the connection badge on any feed item to open the full Trust Card. It shows:
+Click the connection badge on a feed item, a match or a provider page to open the full Trust Card. It shows:
 - The person's trust tier and karma score
 - The full connection chain, step by step
 - How they joined your community (invitation chain), if different
 
 ## Why Member Profiles Stay Private
 
-Karmyq is a platform of relationships, not a browsable directory. You see trust information about someone only when there is a live connection between you — a match, a curated feed item. This is intentional. The trust path is earned through real interactions, not profile browsing.
+Karmyq is a platform of relationships, not a browsable directory. You see trust information about someone only where you meet them: a match or provider offer between you, an open request of theirs that you can read, or their provider page. This is intentional. The trust path is earned through real interactions, not profile browsing.

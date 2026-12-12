@@ -1,10 +1,10 @@
-# Sprint 153 — Member privacy: building (Tasks 1–9 done, Task 10 next)
+# Sprint 153 — Member privacy: building (Tasks 1–10 done, Task 11 next)
 
 **Date**: 2026-12-12
 **Outcome so far**: Sprint 152 shipped (#352 `fa225e56`, #354 `a36684b1`, v11.126.0, deployed) and is archived. Scope
 decisions D1–D5 and two add-ons approved by the maintainer. Codex round 1 failed revision 1 (6 P1s, 2 P2s) and round 2
 failed revision 2 (4 P1s, 1 P2); round 3 failed revision 3 (2 P1s). Revision 4 fixes each finding by class.
-**Current state**: building. Tasks 1–9 are done (see *Execution ledger*); Task 10 (records and docs, ADR-111) is next. The maintainer added D7
+**Current state**: building. Tasks 1–10 are done (see *Execution ledger*); Task 11 (service notes, registry checks, version) is next. The maintainer added D7
 (2026-12-12, "Add all"): further authorization fixes the Task 2 sweep found, in this PR, each written up only in the
 commit that fixes it. Merge and deploy wait for the maintainer.
 
@@ -51,7 +51,7 @@ see it, in every service, and make the next leak of this kind a failing test.
    commit and update this handoff's task status (task, state, SHA, evidence) and say what you are waiting on. A
    mid-sprint pickup reads this handoff, never `git log`.
 
-**Next action**: Task 10 (ADR-111 with the internal-route header deviation, the ADR amendments and status lines, BUGS, gotcha registry, guides, IDEAS, sprint-planning, DATA_FLOWS, landing docs).
+**Next action**: Task 11 (`CONTEXT.md` for messaging, request, social-graph, community, shared and frontend, including the shared rate-limit mount list; `apps/frontend/.claude/API_CHANGES.md`; `npm run analyze:services`; `npm run feedback:check`; version bump, provisional v11.127.0, rechecked against `origin/master`).
 
 ## Blockers and decisions
 
@@ -156,8 +156,9 @@ Copied verbatim from the spec.
 | Task 6 rest: trust graphs, relationship context, feed, stories, dibs, invitations, `/network` | done | `1472ed1` | *Execution ledger* |
 | Task 7 paths and trust cards in context | done | `850b2a2` | *Execution ledger* |
 | Task 8 frontend and BUG-113 | done | `4e033ae` | *Execution ledger* |
-| Task 9 disclosure inventory and gate | done | this commit | *Execution ledger* |
-| Tasks 9–14 | not started | | |
+| Task 9 disclosure inventory and gate | done | `2ff1aa0` | *Execution ledger* |
+| Task 10 records and docs (ADR-111, amendments, bugs, gotcha, guides, IDEAS, skill, landing) | done | this commit | *Execution ledger* |
+| Tasks 11–14 | not started | | |
 
 ### Self-audit (Step 5b), revision 1
 
@@ -314,3 +315,6 @@ written into this table in the commit that fixes it (Tasks 5 and 6), because the
 | 8 green | | `cd apps/frontend && npx jest tests/unit tests/regression`; `npx tsc --noEmit -p .`; `tests`: `npm run test:regression` | exit 0: frontend 79 suites (76 before plus the three moved), 836 passed; tsc exit 0; root regression 70 suites, 1829 passed. Live searches: `OfferItem` had no importer, so it is deleted; `useBatchTrustPaths` and `getBatchTrustPaths` had no caller outside tests, so both are gone. Recorded search for CI-run tests naming `TrustCard`, `useTrustPath` or the removed wrappers: `sprint-38-trust-profile`, `sprint-119-trust-card-community`, `sprint-133-vouch` updated (the card reads its match context through request-service); `sprint-39`, `sprint-40`, `sprint-85`, `sprint-134` mock the card or hook and pass unchanged. The report-only `tests/tdd/sprint-98-trust-path-context` tested the removed social-graph wrapper and its community header, which request-service now chooses (R3), so it is deleted |
 | 9 red | | `cd tests && npx jest regression/reputation-disclosure-gate` with the new people-data describe and the old inventory and registry; social-graph `npx jest tests/tdd/sprint-153-relationship-context-allowlist`; messaging `npx jest tests/tdd/sprint-153-participant-allowlist` | gate exit 1: 10 failed, 169 passed (no allowlist bindings; `GET /communities`, `GET /invitations/validate/:code` and `GET /requests/feed` registered under people-data roots without entries; the red-case helpers saw the same gaps). Relationship-context allowlist: 1 failed (a column added to the identity read reached the response). Participant allowlist: 2 failed (another participant's email and an extra column reached the caller). Both allowlists were defined in Task 3 but not yet applied |
 | 9 green | | gate as above; messaging and social-graph `npx jest tests/unit tests/regression`; `npx tsc --noEmit -p .` in both; `tests`: `npm run test:regression` | exit 0: gate 243 passed; messaging 16; social-graph 394 (3 todo); tsc exit 0; root regression 70 suites, 1904 passed. Every non-internal inventory entry under a people-data root (member list, community detail and list, trust graph and neighbourhood, relationship memory and fading, relationship context, invitations, the context path and trust-card routes, the feed, the dibs candidate; 25 entries) names its shared allowlist; the gate checks each name exists and appears in the projecting service's source (`projected_by` for request-service's relayed relationship context). An empty allowlist (`/invitations/stats`) must ship a sample with no person keys. Every GET registered under a people-data root must be in the inventory; writes are not checked. New entries: community member list, detail and list, invitation preview, feed; registry `apis.provides` gained the member list and detail, which were missing. The `person_fields_allowlist` sentinel now covers every people-data read. Red cases in the gate: a fixture copy with the member list removed, a copy with the feed's allowlist removed, a registry copy with an unclassified member read added, and a write that must not be flagged |
+| 10 records | | `node scripts/readability-check.js` on the 11 changed or new ADRs; `npm run -s kg -- check` (clone unshallowed with `git fetch --unshallow` so status leads compute); `node scripts/gotcha-check.js --for packages/shared/src/privacy/personFields.ts services/request-service/src/routes/pathContext.ts` before and after the new entry | readability: no findings; plain words 242 to 300 words each; kg: 0 ADR status leads (ADR-006, 016, 017 cleared by their partial-Implemented statuses), no PUBLIC_OUTPUT_STALE after regeneration; gotcha-check named only the dotenv entry before, and the new people-data entry after |
+| 10 search | | `git grep` outside dated records for `/paths`, `/network`, `/trust-card`, inviter and member-list visibility, plus the spec's guide list | updated: ADR-034, 071, 077, 098 (path routes, the feed's caller, limiter mounts), ADR-019, 082, 084, `docs/DATA_FLOWS.md` (trust path flow), `docs/ARCHITECTURE.md` (open reads), `services/social-graph-service/README.md`, `community-admin-guide.md`, `understanding-trust.md`, `understanding-karma-guide.md`. Searched for visibility, path, inviter and dibs wording, no change needed: the other nine guides in the spec list, ADR-009, 012, 022, 031, 041, 050, 053, 054, 064, 068, 072, 081, 085, 103. Left as is: `infrastructure/nginx/nginx.conf` dead `/api/paths`, `/api/trust-card`, `/api/network` shortcuts (spec item 3 keeps nginx unchanged; follow-up in IDEAS), dated records (`docs/bugs/sprint-98-trust-truth-audit.md`, `docs/archive/`). `CONTEXT.md` files and `packages/shared/CONTEXT.md` mount list are Task 11 |
+| 10 green | | `tests`: `npx jest regression/sprint-149-adr-plain-display regression/sprint-151-adr-nav regression/sprint-152-adr-record regression/sprint-152-realizes regression/sprint-150-kg regression/sprint-127-gotcha`; `npm run test:regression` | ADR gates exit 0: 392 passed after three expected updates (the menu gains ADR-111 last in Trust & Reputation; `adr-json-baseline.json` hashes for the 10 amended pages, listed in `amendedBySprint153`; the Sprint 152 bug-record test accepts BUG-117 as fixed in Sprint 153). Root regression: 70 suites, 1903 of 1904 passed; the one failure, `sprint-139-prepush-tdd-report` ("Missing script" not in the stub's output), passed 8 of 8 on an immediate solo rerun; it spawns npm under load and is unrelated to this commit's files |

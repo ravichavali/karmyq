@@ -3,7 +3,8 @@
 **Nav order**: 120
 
 **Date**: 2025-12-29
-**Status**: Accepted (Phase 1 implemented — Sprint 14; Phase 2 planned)
+**Status**: Implemented (partial: Phase 1 badges, `6e5d4d7a` Sprint 14, written since Sprint 134; Phase 2 and Phase 3 not built)
+**Amended**: 2026-12-12 (Sprint 153): status re-checked against the code at `a36684b1`; evidence in the status line and in *Status re-check (Sprint 153)* below
 **Deciders**: Development Team
 **Related**: ADR-011 (Reputation Decay), docs/philosophy/prestige-systems.md
 
@@ -15,7 +16,7 @@ Why it matters: the record says points reward collecting, while recognition from
 
 What it means for you: as a member, the record's Phase 1 gives you thank-yous, appreciation posts and simple badges. Its amendment says no screen shows a badge yet. As a community steward, the record plans for recognition, together with how recently someone contributed, to weigh in community decisions.
 
-Does it still hold? The record is accepted, with a qualifier. Phase 1 was implemented in Sprint 14. Phase 2 (nominations, stories and weighted decisions) is planned and is not live. A Sprint 134 amendment says no badge was actually written until that sprint fixed a bug. It also says no notification announces a badge. We found no later record that changes it. It is related to [ADR-011](ADR-011-reputation-decay.md), which fades karma the same way.
+Does it still hold? Partly. The record is marked Implemented in part. Phase 1 was built in Sprint 14. A Sprint 134 amendment says no badge was actually written until that sprint fixed a bug. No notification announces a badge, and no screen shows one. Phase 2 (nominations, stories and weighted decisions) has not been built. We found no later record that changes it. It is related to [ADR-011](ADR-011-reputation-decay.md), which fades karma the same way.
 
 ## For builders
 
@@ -184,3 +185,12 @@ From Sprint 134 the insert supplies a display name for each Phase 1 type (`BADGE
 `services/reputation-service/src/services/badgeService.ts`), and a badge failure no longer fails the job. There was no
 backfill: a helper's next completed exchange awards every badge whose threshold their history already crossed, dated
 at that award. No notification announces a badge, and no screen shows one yet.
+
+### Status re-check (Sprint 153)
+
+Re-read at `a36684b1` (2026-12-12). Phase 1 badges: `6e5d4d7a` (Sprint 14) added them, and
+`services/reputation-service/src/services/badgeService.ts` writes them since the Sprint 134 fix above. No frontend
+component reads them (the one that did, `OfferItem.tsx`, had no importer and Sprint 153 deleted it). Phase 2 has no
+code: no peer nomination or story for recognition exists. Split and fusion votes carry a `prestige_weight`, but it is
+taken from the voter's trust score (`services/community-service/src/routes/fusions.ts:194`), not from recognition.
+Phase 3 has no code.

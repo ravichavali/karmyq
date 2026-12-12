@@ -58,7 +58,7 @@ Your exact reputation numbers — your **Current Karma** and your **Reputation S
 community admin, can browse your exact numbers anywhere on Karmyq. (My Network and the other belonging
 graphs deliberately show *structure* only — who you're connected to — never exact numbers, even yours.)
 
-What others *do* see is how people are **connected** — the belonging graph, trust paths, who's
+What others *do* see is how people are **connected** — the belonging graph (to fellow members), trust paths (where you meet), who's
 eligible for a governance role — described in qualitative terms (e.g. a relationship reads as
 *strong*, *warm*, or *fading*; a member reads as *eligible*), never as another person's exact score.
 

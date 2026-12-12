@@ -5,6 +5,7 @@
 **Date**: 2025-12-29
 **Status**: Implemented (Phase 1 — invitation tracking and trust path integration)
 **Amended**: 2026-12-11 (Sprint 152): plain words now name the open bug BUG-117 in `docs/BUGS.md`; the decision is unchanged
+**Amended**: 2026-12-12 (Sprint 153): [ADR-111](ADR-111-member-data-disclosure.md) sets who sees the inviter (the member, the inviter and the community's admins); the referral tables and endpoints below were never built; see *Sprint 153 amendment*
 **Deciders**: Development Team
 **Related**: ADR-010 (JWT Multi-Community Auth), ADR-016 (Prestige Recognition)
 
@@ -14,11 +15,11 @@ We decided that new members would be vouched for by existing members. The record
 
 The record describes growth in waves from a founding group of 5 to 7 people. To refer someone, you would need three months of membership, five finished exchanges and a prestige score above baseline. Prestige is recognition for contributions ([ADR-016](ADR-016-prestige-based-recognition.md)). You could have at most 2 to 3 active referrals. If the person you vouched for earns negative karma in their first six months, your karma would drop by 20 percent. Karma means points for giving and getting help.
 
-What it means for you: if you invite someone, you would stand behind them for six months. If you are invited, the record says your voucher stays private unless they share it. Any member could flag a referral. A flagged referral would need 3 existing members to vouch, and the community could reject it by majority vote.
+What it means for you: if you invite someone, you would stand behind them for six months. If you are invited, the record said your voucher stays private. Any member could flag a referral. A flagged referral would need 3 existing members to vouch, and the community could reject it by majority vote.
 
-Does it still hold? In part. The Status marks the first phase as implemented: invitation tracking and trust path integration. A trust path shows how two members are connected. Later phases, such as shared reputation, the community veto and gradual privileges, are not marked built. Who invited each member is not private: any signed-in user can see it. Our bug list records this as BUG-117 in [BUGS.md](../BUGS.md).
+Does it still hold? In part. The Status marks the first phase as implemented: invitation tracking and trust path integration. A trust path shows how two members are connected. Later phases, such as shared reputation, the community veto and gradual privileges, are not marked built. Under [ADR-111](ADR-111-member-data-disclosure.md), accepted in Sprint 153 and not yet deployed, only the member, the inviter and the community's admins see who invited a member. Before it, anyone signed in could see it (BUG-117 in [BUGS.md](../BUGS.md)).
 
-[ADR-085](ADR-085-invited-arrival-and-edge-lifecycle.md) changed how an invitation counts: it records who introduced you and is not trust. It kept chains of who invited whom in trust paths. [ADR-082](ADR-082-reputation-disclosure-boundary.md) keeps exact karma visible only to its owner, so the karma drop would show only to the voucher and the record's rules stay. [ADR-102](ADR-102-live-membership-authorization.md)'s Sprint 147 amendment, marked Implemented, lets any current active member create an invitation code. It does not mention the three-month or five-exchange requirement.
+[ADR-085](ADR-085-invited-arrival-and-edge-lifecycle.md) changed how an invitation counts: it records who introduced you and is not trust. It kept chains of who invited whom in trust paths. [ADR-082](ADR-082-reputation-disclosure-boundary.md) keeps exact karma visible only to its owner, so only the voucher would see the karma drop. [ADR-102](ADR-102-live-membership-authorization.md)'s Sprint 147 amendment, marked Implemented, lets any current active member create an invitation code. It sets no three-month or five-exchange requirement.
 
 ## For builders
 
@@ -250,3 +251,17 @@ CREATE TABLE communities.invitation_codes (
 - Dunbar's Number and referral chains
 - Vouching systems in mutual credit networks
 - Traditional apprenticeship models
+
+### Sprint 153 amendment (2026-12-12): who sees the inviter
+
+[ADR-111](ADR-111-member-data-disclosure.md) decisions 2 and 5 replace *Privacy Considerations* above where they differ:
+
+- A member's inviter (`invited_by`, `invited_by_name`) goes to that member, to the inviter, and to the community's
+  live admins (maintainer decision D2). Moderators and other members do not see it. There is no share or hide setting.
+- The invitee sees who invited them on the invitation preview, and the inviter sees whom they invited in their own
+  invitation list (P5).
+- A connection path shown in context ([ADR-084](ADR-084-context-bound-connection-visibility.md) as amended by ADR-111)
+  can carry invitation-chain names, because the maintainer chose that a requester sees the full path to each offerer.
+- The `communities.referrals`, `communities.referral_flags` and `communities.invitation_codes` tables and the
+  `/communities/:id/referrals` endpoints in *Implementation Notes* were never built. Invitations live in
+  `auth.user_invitations` and social-graph's `/invitations` routes. BUG-117 is fixed by this sprint.

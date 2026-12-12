@@ -273,52 +273,41 @@ This document maps how data flows through the Karmyq system, from user input thr
                              │
                              ↓
 ┌─────────────────────────────────────────────────────────────────┐
-│ Step 1: Extract Target User                                     │
-│ Component: OpenRequestItem                                       │
-│ Code: const { trustPath } = useTrustPath(data.requester_id)    │
+│ Step 1: Pick the context (Sprint 153, ADR-111 R3)               │
+│ Component: Feed/RequestCard, providers/[id], match views        │
+│ Code: useTrustPath({ kind: "request", requestId })              │
+│ Contexts: a match, a provider offer, a readable open request,   │
+│   or a provider profile. No context means no call.              │
 └────────────────────────────┬────────────────────────────────────┘
                              │
                              ↓
 ┌─────────────────────────────────────────────────────────────────┐
-│ Step 2: API Call                                                │
-│ Endpoint: GET /api/trust-paths/:targetUserId                    │
-│ Service: Social Graph Service (Port 3010)                       │
+│ Step 2: Context route (member token)                            │
+│ Endpoint: GET /api/requests/:requestId/path (and /matches/:id,  │
+│   /provider-offers/:id, /providers/:id), each with /trust-card  │
+│ Service: Request Service                                        │
+│ File: services/request-service/src/routes/pathContext.ts        │
+│                                                                 │
+│ Checks the caller is in the context (a party, the reader of an  │
+│ open unexpired request, or the provider owner), then picks the  │
+│ target. Outside a context the answer is the no-path response    │
+│ (P3), the same as a pair with no path.                          │
+└────────────────────────────┬────────────────────────────────────┘
+                             │
+                             ↓
+┌─────────────────────────────────────────────────────────────────┐
+│ Step 3: Internal path call (service to service)                 │
+│ Endpoint: GET /internal/paths/:targetUserId (social-graph)      │
 │ File: services/social-graph-service/src/routes/paths.ts         │
-│                                                                  │
-│ Authentication:                                                  │
-│   - Extracts current user from JWT token                        │
-│   - Uses as source_user_id for path calculation                │
-└────────────────────────────┬────────────────────────────────────┘
-                             │
-                             ↓
-┌─────────────────────────────────────────────────────────────────┐
-│ Step 3: Path Calculation                                        │
-│ Algorithm: Breadth-First Search (BFS)                           │
-│                                                                  │
-│ Data Source: auth.user_invitations                              │
-│   - inviter_id: UUID (person who invited)                       │
-│   - invitee_id: UUID (person who was invited)                   │
-│   - community_id: UUID (context of invitation)                  │
-│   - created_at: TIMESTAMP (when invitation happened)            │
-│                                                                  │
-│ Logic:                                                           │
-│   1. Start from current user                                    │
-│   2. Find all users they invited (1° connections)               │
-│   3. For each 1°, find users they invited (2° connections)      │
-│   4. Continue until target found or max depth (4°) reached      │
-│   5. Build path: [current_user, inviter1, inviter2, target]     │
-│                                                                  │
-│ Response:                                                        │
-│   {                                                              │
-│     degrees_of_separation: 2,                                   │
-│     path: [                                                      │
-│       { id: "user1", name: "You" },                             │
-│       { id: "user2", name: "Alice",  │
-│         karma: 150, invited_at: "2024-06-15" },                 │
-│       { id: "user3", name: "Bob", karma: 200 }                  │
-│     ],                                                           │
-│     trust_score: 75                                             │
-│   }                                                              │
+│ Headers: x-internal-secret, x-viewer-id, optional x-community-id│
+│ No member token reaches this route.                             │
+│                                                                 │
+│ Path layers (ADR-034, ADR-085): current bonds between active    │
+│ members, then a shared community, then the invitation chain.    │
+│ Topology is platform-wide; score and karma scope (ADR-077).     │
+│ Response goes through the trust_path and trust_path_node        │
+│ allowlists (@karmyq/shared/privacy/person-fields).              │
+│ The feed ranker uses POST /internal/paths/batch the same way.   │
 └────────────────────────────┬────────────────────────────────────┘
                              │
                              ↓

@@ -3,7 +3,8 @@
 **Nav order**: 120
 
 **Date**: 2025-12-29
-**Status**: Accepted
+**Status**: Implemented (partial: shared helpers since `fa155827`, v6.1.0-alpha, and the web app unwraps the envelope; most service routes still answer without the helpers)
+**Amended**: 2026-12-12 (Sprint 153): status re-checked against the code at `a36684b1`; evidence in the status line and in *Status re-check (Sprint 153)* below
 **Deciders**: Development Team
 **Related**: ADR-074 (canonical error response contract)
 
@@ -13,7 +14,7 @@ The record decided that every backend service would answer in one shared shape, 
 
 What it means for you: the record asks contributors to use the shared helpers. Members see no change from this record.
 
-Does it still hold? The record is marked Accepted: decided, not marked as in place. Its own migration list showed only some services converted when it was written. A later record changed one part of it. [ADR-074](ADR-074-canonical-error-response-contract.md), marked Implemented and dated 2026-06-11, replaced the error shape. When written, ADR-006 used an error object holding a code and a message. ADR-074 puts the message at the top level and makes the error a plain code. The record's own note says the success shape stays as ADR-006 set it. ADR-074 says its change is enforced only for shared helpers and shared middleware, which is shared code that runs before a route does. We found no other later record that changes it.
+Does it still hold? Partly. The record is marked Implemented in part. The shared helpers exist, the web app unwraps the envelope, and most services use the helpers somewhere. Most service routes still build their answer by hand, so the shape is not yet universal. A later record changed one part of it. [ADR-074](ADR-074-canonical-error-response-contract.md), marked Implemented and dated 2026-06-11, replaced the error shape. ADR-006 used an error object holding a code and a message. ADR-074 puts the message at the top level and makes the error a plain code. The success shape stays as ADR-006 set it. We found no other later record that changes it.
 
 ## For builders
 
@@ -193,3 +194,12 @@ All endpoints must have tests verifying:
 - Helper implementation: `packages/shared/src/utils/response.ts`
 - Axios interceptor: `apps/frontend/src/lib/api.ts`
 - Example service: `services/community-service/src/routes/communities.ts`
+
+### Status re-check (Sprint 153)
+
+Re-read at `a36684b1` (2026-12-12). The shared helpers are in `packages/shared/utils/response.ts`, added in `fa155827`
+(v6.1.0-alpha) and last changed by ADR-074's Sprint 94 cleanup (`4d3e7f20`). The web app's response interceptor
+unwraps `data` (`apps/frontend/src/lib/api.ts:138-143`). Service sources make 159 helper calls and 734 direct
+`res.json` calls, so the status is Implemented in part. The two commits `kg check` named (`5a9f3648`, `81cfe271`)
+belong to an earlier record that also used the number 006, for the simulation service; they are not evidence for this
+record.

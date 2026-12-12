@@ -4,6 +4,7 @@
 
 **Date**: 2026-02-24
 **Status**: Implemented
+**Amended**: 2026-12-12 (Sprint 153): path routes moved to internal-only routes under [ADR-111](ADR-111-member-data-disclosure.md); not yet deployed
 **Deciders**: Development Team
 **Related**: ADR-019 (Referral Chain Trust), ADR-020 (Trust-First Design), ADR-021 (Trust Path Filtering)
 
@@ -15,7 +16,7 @@ Why: many new members have no completed exchanges yet, so an exchange-only badge
 
 What it means for you: a feed item can show how you connect to the requester.
 
-Does it still hold? Partly. The record is marked Implemented. A bond is a connection between two members, built from helping, endorsing, thanking and attending the same events. Karma means points for giving and getting help. [ADR-054](ADR-054-trust-graph-architecture.md), dated later, replaced the record's karma-sum path strength with strength from bond weights. [ADR-077](ADR-077-trust-path-platform-topology.md) says that when a community is given, path strength and the karma of people along the path count only inside it. Otherwise it uses the whole platform. The path itself stays platform-wide. [ADR-085](ADR-085-invited-arrival-and-edge-lifecycle.md) changed the first layer. It follows current bonds between active members, not every past completed exchange. It kept paths platform-wide and the two fallbacks, reworded, and says an invitation records who introduced you and is not trust. [ADR-082](ADR-082-reputation-disclosure-boundary.md) keeps the numeric path strength internal. [ADR-100](ADR-100-skill-visibility-and-endorsements.md) adds a case where a pair's saved paths are cleared: when an endorsement changes their bond.
+Does it still hold? Partly. The record is marked Implemented. A bond is a connection between two members, built from helping, endorsing, thanking and attending the same events. Karma means points for giving and getting help. [ADR-054](ADR-054-trust-graph-architecture.md), later, replaced the record's karma-sum path strength with strength from bond weights. [ADR-077](ADR-077-trust-path-platform-topology.md) says that when a community is given, path strength and the karma of people along the path count only inside it. Otherwise it uses the whole platform. The path itself stays platform-wide. [ADR-085](ADR-085-invited-arrival-and-edge-lifecycle.md) changed the first layer. It follows current bonds between active members, not every past completed exchange. It kept paths platform-wide and both fallbacks; an invitation records who introduced you, not trust. [ADR-082](ADR-082-reputation-disclosure-boundary.md) keeps the numeric path strength internal. [ADR-100](ADR-100-skill-visibility-and-endorsements.md) adds a case where a pair's saved paths are cleared: when an endorsement changes their bond. From Sprint 153, [ADR-111](ADR-111-member-data-disclosure.md) shows a path only where you meet: a match, an offer, a readable request or a provider page.
 
 ## For builders
 
@@ -90,9 +91,10 @@ All computed paths are stored in `auth.social_distances` with a 7-day TTL:
 
 **Key files:**
 - `services/social-graph-service/src/services/pathComputation.ts` — `computeTrustPath()` orchestrates the three layers; individual functions: `computeShortestPath()`, `computeCommunityPath()`, `computeInvitationPath()`
-- `services/social-graph-service/src/routes/paths.ts` — `GET /paths/:targetUserId` and `POST /paths/batch`
+- `services/social-graph-service/src/routes/paths.ts` — `GET /internal/paths/:targetUserId` and `POST /internal/paths/batch` (Sprint 153: service-to-service only, behind `internalAuth` and `internalViewer`)
+- `services/request-service/src/routes/pathContext.ts` — the member-facing path routes since Sprint 153; each places the viewer in a context first (ADR-111)
 - `apps/frontend/src/components/TrustPathBadge.tsx` — renders compact inline badge from path data
-- `apps/frontend/src/hooks/useTrustPath.ts` — fetches path for a given `targetUserId`
+- `apps/frontend/src/hooks/useTrustPath.ts` — fetches the path for a context (a match, offer, request or provider), not for a bare `targetUserId`, since Sprint 153
 
 **Database:**
 - `auth.social_distances` — path cache with 7-day expiry and `connection_type` column

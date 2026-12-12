@@ -5,12 +5,13 @@
 **Status:** Implemented
 **Date:** 2026-06-07
 **Sprint:** 91
+**Amended**: 2026-12-12 (Sprint 153): the feed reads paths through an internal route under [ADR-111](ADR-111-member-data-disclosure.md); not yet deployed
 
 ## In plain words
 
 We decided to remove the feed service, the separate program behind the feed, your list of requests and community activity. The request service, the program that handles help requests, now serves the feed. The record says the feed service was a pure read-and-view program, with no background work of its own. Of its nine web addresses, five were in use, and they moved to the request service. The other four had no caller in the app and were removed. Karmyq went from 11 server programs to 10.
 
-The ranked feed asks another service for paths, chains of people between members. It now passes on the caller's own proof of sign-in. The old shortcut of passing a user ID was not carried forward.
+The ranked feed asks another service for paths, chains of people between members. It passed on the caller's own proof of sign-in. Since Sprint 153 ([ADR-111](ADR-111-member-data-disclosure.md)) it calls a service-only route with a shared secret and names the viewer, after checking the viewer can read each request.
 
 Why it matters: the record says the separate program cost more to run than it was worth. Nearly half its addresses had no user.
 
@@ -53,7 +54,9 @@ Remove `feed-service` and serve the five live feed endpoints from request-servic
 
 The router is mounted before the generic `/requests` router so `/requests/feed` is not captured by `/requests/:id`. It uses the same behavior-preserving middleware shape as the removed service: relaxed/read-heavy rate limiting, auth, optional tenant context, and request-service DB context.
 
-The ranked feed forwards the caller's `Authorization` header to social-graph `/paths/batch`. The old `x-user-id` shortcut is not carried forward.
+The ranked feed forwarded the caller's `Authorization` header to social-graph `/paths/batch`. The old `x-user-id` shortcut was not carried forward.
+
+**Sprint 153 amendment (ADR-111):** the batch route is now `POST /internal/paths/batch`, service-to-service only. The feed sends `x-internal-secret` and the viewer as `x-viewer-id`, with no member token, and only for requesters of requests the viewer can read (`services/request-service/src/services/socialGraphContextClient.ts`).
 
 ### Consequences
 

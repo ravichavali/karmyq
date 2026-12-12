@@ -1899,7 +1899,8 @@ around the 2026-12-11 ADR accuracy audit
 - **Seeding findings from PR B (2026-12-11):** `kg check` names one real finding, `ADR_SYMBOL_UNREFERENCED` for
   ADR-001's `parseRequestDescription` (the `requestParser.ts` dead code above). It also prints three status leads to
   check: ADR-006, ADR-016 and ADR-017 are Accepted, and commit subjects named each 281 to 343 days ago. Decide whether
-  each shipped (mark it Implemented) or not (say what is left). `kg demos` lists 23 concept pages that no curated story
+  each shipped (mark it Implemented) or not (say what is left). Sprint 153 settled all three: each is now "Implemented (partial: …)" with
+  evidence and what is left in its status re-check section. `kg demos` lists 23 concept pages that no curated story
   shows; a demo-coverage sprint could add stories for the ones that matter. Ten ADRs have no link file, each with its
   reason in the PR B handoff (ADR-005, 008, 014, 020, 023, 027, 086, 088, 091, 092).
 
@@ -1910,3 +1911,23 @@ around the 2026-12-11 ADR accuracy audit
   suggested neighbour are connected. Sprint 153 removed it, because a path is shown only in the contexts ADR-111 names
   (a match or offer party, a request the viewer may read, a provider), and a suggestion is none of them. If the idea
   comes back, it needs its own context rule in ADR-111 first, then a path through the request-service context routes.
+
+## [2026-12-12] architecture — Sprint 153 member privacy and its follow-ups
+
+Sprint 153 ([design](superpowers/specs/2026-12-12-sprint-153-member-privacy-design.md),
+[ADR-111](adr/ADR-111-member-data-disclosure.md)) keeps people-level community data for live members, shows the
+inviter only to the member, live admins and the invitation's parties, shows paths only in context, and puts every
+people-data response behind shared per-audience allowlists that the disclosure gate checks. Open follow-ups:
+
+- **Stored notifications:** a notification delivered earlier still carries whatever names it was written with. Decide
+  whether opening it later should re-check the reader's live role, as reads now do.
+- **The internal path limiter's bucket:** the path and trust-card routes now count the calling service's address, so
+  once rate limits are switched on, every member's path reads through request-service share one count (ADR-098,
+  Sprint 153 amendment). Size that limiter, or key it by `x-viewer-id` after `internalAuth`, before turning limits on.
+- **Dead edge shortcuts:** `infrastructure/nginx/nginx.conf` still proxies `/api/paths`, `/api/trust-card` and
+  `/api/network` to social-graph routes that no longer exist. They reach nothing; removing them is a small
+  deploy-config cleanup the sprint left out on purpose.
+- **Allowlists for reads with no people data:** the gate covers people-data roots only; other reads could adopt the
+  same fail-closed projection later.
+- **Communities that choose to be fully private:** an option a community could pick, beyond the members-only people
+  data every community now has. Not designed.

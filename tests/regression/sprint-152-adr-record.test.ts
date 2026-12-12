@@ -114,7 +114,10 @@ describe('Sprint 152 PR A: ADR statuses match the evidence', () => {
   });
 });
 
-describe('Sprint 152 PR A: each audit finding is an open bug record', () => {
+// Sprint 153 fixed BUG-117 (ADR-111); the other three stay open until their own sprint.
+const FIXED_LATER: Record<string, RegExp> = { 'BUG-117': /\bfixed in Sprint 153\b/i };
+
+describe('Sprint 152 PR A: each audit finding is a bug record, open unless a later sprint fixed it', () => {
   const rows = BUGS.length ? BUGS : [['none', 'none', [], 'none', 'none'] as [string, string, string[], string, string]];
   it.each(rows)('%s maps to %s', (finding, id, adrs, severity, area) => {
     expect(BUGS.length).toBe(4);
@@ -122,7 +125,7 @@ describe('Sprint 152 PR A: each audit finding is an open bug record', () => {
     expect(node).toBeDefined();
     expect(node!.attributes.severity).toBe(severity);
     expect(node!.attributes.area).toBe(area);
-    expect(String(node!.attributes.statusRaw)).toMatch(/\bopen\b/i);
+    expect(String(node!.attributes.statusRaw)).toMatch(FIXED_LATER[id] ?? /\bopen\b/i);
     const section = bugSection(id);
     for (const adr of adrs) expect(section).toContain(adr);
     expect(section).toContain('Sprint 152');
