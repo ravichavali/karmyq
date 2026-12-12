@@ -1,10 +1,13 @@
-# Sprint 153 — Member privacy: PR open (Tasks 1–13 done, Codex PR review next)
+# Sprint 153 — Member privacy: PR #355 open, Codex PR review round 1 fixed, round 2 next
 
 **Date**: 2026-12-12
 **Outcome so far**: Sprint 152 shipped (#352 `fa225e56`, #354 `a36684b1`, v11.126.0, deployed) and is archived. Scope
 decisions D1–D5 and two add-ons approved by the maintainer. Codex round 1 failed revision 1 (6 P1s, 2 P2s) and round 2
 failed revision 2 (4 P1s, 1 P2); round 3 failed revision 3 (2 P1s). Revision 4 fixes each finding by class.
-**Current state**: Tasks 1–13 are done (see *Execution ledger* and *Task 12 review findings*). Task 14 commits this record, pushes, re-runs the pre-commit check on that head (its result goes in the PR's Validation table, so no later handoff commit is needed) and opens the PR. Codex's PR review (Steps 5d, 5e) is next. The maintainer added D7
+**Current state**: Tasks 1–14 are done and PR #355 is open. Codex's PR review round 1 (at `cd6a08e8`) failed with 9
+P1s; all nine are fixed by class (see *PR review round 1 fixes and Step 5e sweeps*). This record is committed before the
+fixes are verified on the pushed head; that head's results go in the PR's Validation table. Codex PR review round 2
+(Step 5d stop rule: PASS unless P1) is next. The maintainer added D7
 (2026-12-12, "Add all"): further authorization fixes the Task 2 sweep found, in this PR, each written up only in the
 commit that fixes it. Merge and deploy wait for the maintainer.
 
@@ -20,7 +23,7 @@ commit that fixes it. Merge and deploy wait for the maintainer.
 | **Branch** | `feature/sprint-153-member-privacy`, cut from `origin/master` `a36684b1` |
 | **Base** | `origin/master` `a36684b1` (#354, v11.126.0), fetched 2026-12-12 |
 | **Active editor** | Claude (plans and implements), per the maintainer's 2026-12-11 decision, kept for this sprint |
-| **Reviewer role** | Codex: planning review now (Step 5c), then adversarial PR review (Steps 5d, 5e). Read-only |
+| **Reviewer role** | Codex: planning review passed (Step 5c); adversarial PR review now (Steps 5d, 5e), round 2 next. Read-only |
 | **Owned paths** | Planning: the spec, the plan, this handoff, the Sprint 152 archive. Execution: the plan's File Map |
 | **Shared resources needed** | ADR-111, allocated by the maintainer on 2026-12-12 (D6). The next free BUG number, read from `origin/master` immediately before use. The next minor version, read from `origin/master` at PR time (provisional v11.127.0) and rechecked before merge. Merge slots need the maintainer's authorization |
 
@@ -44,14 +47,14 @@ see it, in every service, and make the next leak of this kind a failing test.
    then `git switch -c feature/sprint-153-member-privacy origin/master`. Never branch off a stale local master:
    unpushed local-master commits leak in via the squash-merge.
 3. Open plan: `docs/superpowers/plans/2026-12-12-sprint-153-member-privacy.md`
-4. Invoke `superpowers:subagent-driven-development` directly (or `superpowers:executing-plans`). There is no
-   `/execute-plan` slash command — superpowers removed it as a deprecated stub. Do not start execution until the
-   Codex planning review passes (Step 5c).
+4. Execution is finished (Tasks 1–14). Work now follows the PR review loop in the sprint-planning skill (Steps 5d,
+   5e): check each Codex finding against the code, sweep for siblings, fix in one push, re-run the checks on the new
+   head and give the maintainer the next Codex prompt.
 5. Checkpoint: after every group of at most 3 tasks, and before starting any long-running suite or subagent review,
    commit and update this handoff's task status (task, state, SHA, evidence) and say what you are waiting on. A
    mid-sprint pickup reads this handoff, never `git log`.
 
-**Next action**: Task 13 on the final HEAD with a clean tree (move any local Redis dump out of the repo first): `npm test -- --force`, then `bash scripts/pre-commit-check.sh`, recording the HEAD, exit codes, cache bypass, Node version and limitations (the integration suite runs only on the PR; local evidence is ledger rows *11 integration whole* and *12 code review*). Then Task 14: commit this handoff, open the PR, give the maintainer the Codex prompt.
+**Next action**: the maintainer sends PR #355 to Codex for round 2 with the prompt given in the thread. Then check each finding against the code (Step 5e), fix and re-verify on the pushed head. Merge and deploy wait for the maintainer's word.
 
 ## Blockers and decisions
 
@@ -164,8 +167,10 @@ Copied verbatim from the spec.
 | Task 12 security review on the branch diff | done, no finding at 0.8 or above | `0ca2a85` | *Task 12 review findings* below |
 | Task 12 process review (`.claude/agents/process-reviewer.md`) | FAIL at `0ca2a85` (three stale passages, handoff state); fixed; narrow re-check below | `056ef68` | *Task 12 review findings* below |
 | Task 13 final verification | done; the pre-commit check first failed (three new service files had no matching test), fixed with unit tests | `056ef68`, `c534a6e` | *Execution ledger* rows 13 |
-| Task 14 PR | this record committed first, then push, pre-commit re-run on that head, PR opened | this commit | PR body *Validation* |
-| Codex PR review round 1 | next | | |
+| Task 14 PR | this record committed first, then push, pre-commit re-run on that head, PR opened | `cd6a08e8` | PR body *Validation* |
+| Codex PR review round 1 | FAIL, 9 P1s, 1 note | `cd6a08e8` | spec, *PR review* |
+| PR review round 1 fixes | done | this commit and the fix commits after it | *PR review round 1 fixes and Step 5e sweeps* |
+| Codex PR review round 2 | next | | |
 
 ### Task 12 review findings
 
@@ -276,6 +281,47 @@ of these fixes in place of a round 4.
 |---|---|---|---|---|---|
 | 1 | Every social-graph read that returns people is placed under R1 or R3 | every `router.get` in `services/social-graph-service/src/routes/` and every `app.get` in its `src/index.ts` (the invitation preview at `:62`, placed by P5 and item 2) | R3 *Community graphs are not paths* lists `trustGraph.ts:197,211,246,303,397,422`; item 2; item 4; P7 narrowed; Task 6; AC7 | AC7 red case for each trust-graph read (Task 6); the gate's people-data roots include the trust graph (Task 9) | covered by the R1–R3 entry |
 | 2 | A red case is stated by the audience its rule permits | every red case and acceptance item in the three files | AC7; Task 6 | the AC7 red cases (Task 6) | none: wording |
+
+### PR review round 1 fixes and Step 5e sweeps
+
+Codex round 1 (PR #355 at `cd6a08e8`, pasted 2026-12-12 20:32 UTC): FAIL, 9 P1s and 1 note. Each finding was checked
+against the code at `cd6a08e8` before it was fixed; all nine held. The spec's *PR review* section has the finding list.
+
+| # | Rule | Search | Fixed | Check | Gotcha |
+|---|---|---|---|---|---|
+| 1 | Code scanning is green before review | the PR's checks | closed before the paste; *Code Scanning Gate (ADR-060)* re-ran green on `cd6a08e8` at 20:29 UTC | the gate on each push | none |
+| 2 | Every person row in R4's boundary goes out through a shared allowlist at its producer, nested rows included | every handler in the people-data roots, plus the request, community, messaging and social-graph helpers that build person rows (`grep -rn "requester_name\|creator_name\|inviter\|invitee\|sender\|helper" services/*/src`) | own community list (`community`), curated feed in every view (`curated_request`, `request_card`, `community_story`), feed decisions, pulse and activity helpers, open asks, offered and suggested ask previews (`responder_ask`), conversation and message rows and their senders, nested invitation parties, invitation stats (`inviter_stats`) | service regression tests assert exact keys and no email; the sprint-112 legacy curated test fails with the old destructure | existing allowlist gotcha |
+| 3 | The gate proves each inventoried read is bound to the projection it names | every in-scope inventory entry; every GET in each bound file; methodless registry strings | `tests/regression/helpers/person-binding.ts` follows each entry's handler chain to `projectPersonRow(s)` with its allowlist (nested types through `PERSON_NESTED_TYPES`); every GET in a bound file is inventoried or listed in `people_read_exemptions` with a reason; roots add norms, links, fusion detail, own communities, curated, pulse, open asks, offered asks and conversations; the name-anywhere and empty-allowlist checks are gone | seven red cases in the gate (projection removed, wrong audience, helper unreached, wrong allowlist handed down, unbound allowlist, new unexempted GET, methodless registry read) | none: the gate itself |
+| 4 | Every route that opens a match's conversation makes both parties participants | `getOrCreateConversation` and every caller; socket join | an existing conversation gets a missing party added (no write when both are there); a new one is inserted with both parties in one statement | `sprint-153-conversation-parties` | none |
+| 5 | Authority that a role grants needs live active membership in that role | norm archive, config changes and copies, every `creator_id`/`created_by` comparison in community-service routes | norm archive (admin or proposer) and founder config checks use live role | `sprint-153-community-reads` (former proposer and former founder refused) | none |
+| 6 | A path context accepts exactly what its page lets the viewer open | C1–C3 resolvers against their detail routes | C3 matches the provider detail query (no `is_active` filter); `DATA_FLOWS.md` names the target as the profile owner | `pathContextDb` unit and `sprint-153-path-context` | none |
+| 7 | An ADR amendment states the middleware order and key the code mounts | every ADR and CONTEXT passage on the path, trust-card and relationship-context limiters | ADR-098 amendment and plain section; page and baseline regenerated | landing ADR format gate, ADR byte baseline | none: wording |
+| 8 | A guide describes only screens that exist | both trust guides, searched for badge, tier, karma and click wording | `understanding-trust.md`, `trust-connections-guide.md`; pages regenerated | none feasible: no gate can tell a promised screen | none |
+| 9 | The handoff's state, Quick Start and next action match the branch | every passage that names a next step | title, current state, reviewer row, Quick Start item 4, next action, task table | process review on each handoff commit | none |
+
+Note (pre-existing race, two conversations for one match): a follow-up in `docs/IDEAS.md`; it needs a unique key, a
+migration this sprint does not take.
+
+Review gates on the fixes (Step 5b), before commit:
+
+- `/simplify`: the community-helper rows were projected twice, so they now go through the allowlist once, at the
+  pulse producer; the norm archive reads the shared `getLiveRole`; the participant audiences use `audiencesFor`; the
+  gate merges its two binding checks, caches source reads and keeps its helpers private. Not taken: per-item nested
+  audiences, a runtime sentinel check in place of source binding, and merging the request row types (each a larger
+  redesign than this round); a shared `ref` row type (the two names say what each row is).
+- `/code-review` (high), six findings: the gate counted a helper or projection named only in a comment (fixed:
+  comments are blanked and a hop must be called or handed on; red case added); a registry path with no leading slash
+  was skipped (fixed, red case); the match chat wrote on every read (fixed: it writes only when a party is missing);
+  `packages/shared/CONTEXT.md` lacked the new export (fixed). Not changed: the two-conversation race (pre-existing,
+  recorded); and C3 now accepting an inactive provider profile, which the reviewer would rather close by limiting the
+  profile page too. Round 1 finding 6 asked that C3 match the page, and limiting the page changes a read outside this
+  PR, so it is a question for the maintainer and Codex in round 2.
+- Security review of the fix diff: no finding at 0.8 or above; it rates the C3 inactive-profile point as a policy
+  question, not a bypass, since the profile page already shows that profile by id.
+
+R4 boundary decided here and recorded in the spec's *Explicitly out of scope*: request browse and detail, match, offer
+and provider reads, governance, activities, splits, stats and export keep their existing checks; each such read in a
+bound file is in the gate's exemption list with its reason, and the rest is a follow-up in `docs/IDEAS.md`.
 
 ## Read inventory (Task 2, AC7)
 

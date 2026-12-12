@@ -309,6 +309,12 @@ Each item names its red case. The tests run against real routes or real SQL wher
 - Stored notifications: whether reading a notification delivered earlier should re-check the reader's live role is a
   follow-up recorded in `docs/IDEAS.md`.
 - Allowlists for reads that return no people-level community data: follow-ups.
+- R4 boundary, set in PR review round 1: the shared allowlists cover every read in the disclosure inventory, the
+  caller's own community list, the curated feeds and their stories, the community pulse and open asks, the offered and
+  suggested ask previews, messaging and invitations (nested rows and stats included). Other reads that name a person
+  (request browse and detail, match, offer and provider reads, governance, activities, splits, stats and export) keep
+  their existing checks and are a recorded follow-up in `docs/IDEAS.md`; the disclosure gate lists each one it leaves
+  out, with its reason.
 - BUG-118, BUG-119, ADR-045, ADR-056, ADR-033, dead-code deletion, tooling bugs.
 - Demo-data operations, live database changes, dependency changes. Merge and deploy wait for the maintainer.
 
@@ -449,3 +455,22 @@ rule the maintainer chose to fix both and send Codex a narrow check of these fix
 Narrow check (Codex, against `58c7bd0`, pasted 2026-12-12 15:55 UTC): PASS, no P1. One note: the handoff's round-3
 search named only `router.get` in route files, leaving out the invitation preview's `app.get` (`src/index.ts:62`),
 which P5 and item 2 already cover. The search description now names it.
+
+## PR review
+
+### Round 1 (Codex, PR #355 at `cd6a08e8`, pasted 2026-12-12 20:32 UTC): FAIL, 9 P1s and 1 note
+
+Each finding was checked against the code before it was fixed; the handoff records each Step 5e sweep.
+
+| # | Finding | Verdict | Fix |
+|---|---|---|---|
+| 1 | Code scanning blocked the PR | Accepted | Closed before the paste; the code scanning gate re-ran green on `cd6a08e8` |
+| 2 | Some person rows bypassed the shared allowlists | Accepted | Every person row in the R4 boundary above goes out through an allowlist at its producer, nested rows included |
+| 3 | The disclosure gate did not prove each read is bound to its projection | Accepted | Each inventoried read names the handler chain that reaches its projection; the gate follows it, checks every read in a bound file is inventoried or exempted, and has red cases |
+| 4 | An existing conversation could leave out a match party | Accepted | Opening a match's conversation adds both parties every time; a new conversation and its parties are written together |
+| 5 | A former norm proposer could still archive the norm | Accepted | Archiving needs live active membership; the same rule now covers config changes by the founder |
+| 6 | C3 refused a provider profile the viewer can open | Accepted | C3 uses the same rows as the profile detail page |
+| 7 | The ADR-098 amendment described the wrong limiter order and key | Accepted | Amendment rewritten; page regenerated |
+| 8 | The trust guide promised screens that do not exist | Accepted | Both trust guides describe the current screens; pages regenerated |
+| 9 | The handoff pointed the next session at finished work | Accepted | Handoff state, Quick Start and next action rewritten |
+| — | Note: two first requests can create two conversations for one match | Accepted as a follow-up | Predates this PR; needs a unique key (a migration), recorded in `docs/IDEAS.md` |
