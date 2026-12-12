@@ -477,7 +477,7 @@ function scanLinkedSymbols(rootDir, { documents, files, scannerPaths, tracked })
     adr: record.label, path: symbol.path, name: symbol.name, evidence: { path: record.source, line: symbol.line },
   })));
   if (!symbols.length) return scanSymbols({ symbols });
-  // A scanner input that cannot be read (a tracked file deleted in the working tree, a symlink) is skipped with an
+  // A scanner-only input that cannot be read (a tracked file deleted in the working tree, a symlink) is skipped with an
   // `unreadable-source` coverage note, so one bad product file never stops the graph (Sprint 152 PR B code review).
   // Skipping only adds warnings: a missing declaring file reads as ADR_SYMBOL_MISSING, a missing importer as
   // ADR_SYMBOL_UNREFERENCED. Graph sources still fail closed.
@@ -503,7 +503,8 @@ function scanLinkedSymbols(rootDir, { documents, files, scannerPaths, tracked })
 function collectInputs(rootDir, { docRoutes } = {}) {
   const tracked = trackedSources(rootDir);
   const discovered = listSources(rootDir, tracked);
-  // Sprint 152 B1a: product files and resolution config feed only the symbol scanner, so they never become a node and
+  // Sprint 152 B1a: product files that are not event sources, and resolution config, feed only the symbol scanner (an
+  // event source is a graph source and stays required, Codex PR B round 3), so they never become a node and
   // are not graph sources for `kg impact` (they keep its "not a graph source" line unless a scope reaches them).
   const paths = discovered.filter(p => !isScannerInput(p));
   const scannerPaths = discovered.filter(isScannerInput);

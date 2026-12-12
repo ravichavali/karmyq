@@ -152,7 +152,8 @@ code, file, line and an allow-listed type, never message text or source excerpts
     excluding `**/tests/**`, `**/__tests__/**`, `*.test.*`, `*.spec.*`, `node_modules/` and `dist/`;
   - resolution config (Codex R2-3): `apps/*/tsconfig.json` and `packages/shared/package.json`.
   `collectInputs` passes link and demo files to their readers, and product files and resolution config to the symbol
-  scanner only; neither becomes a node. Scanner inputs are not required inputs: one that cannot be read safely or
+  scanner only; neither becomes a node. A `.js`/`.ts` file under `services/*/src/` or in `packages/shared/events/` is
+  also an event source, so it stays a graph source and a required input. Scanner-only inputs are not required inputs: one that cannot be read safely or
   parsed without error is skipped with a coverage note and counts nothing (Sprint 152 PR B code review; Codex PR B
   round 2). `tests/regression/helpers/kg-cli.ts` `TOOL_MODULES` (`:13-33`), which copies the graph
   modules into scratch repositories (`:77-82`), gains every new module before any fixture test uses it.

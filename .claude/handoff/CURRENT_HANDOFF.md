@@ -810,3 +810,24 @@ Step 5e for each:
 
 After the fixes: sprint-149 plain display, 150, 151, 152 and the Sprint 127 gotcha suite, 738 passed; landing docs
 suites 239 passed; `kg check` exit 0, 980 nodes, 961 edges (the new gotcha), 255 warnings, the same 3 status leads.
+
+### Round 3 (Codex, against `d567dd42`, pasted by the maintainer 2026-12-12 02:34 UTC): FAIL, 1 P1
+
+Codex confirmed the syntax-error and empty-stem fixes. One P1, accepted: the round 2 records said product files are
+scanner inputs whose read or parse failures leave notes, but `isScannerInput` (`io.js:54`) leaves out event sources
+(`.js`/`.ts` under `services/*/src/`, and `packages/shared/events/`). They are graph sources, and a failure there still
+exits 1. Under Step 5d a round 3 P1 goes to the maintainer; the fix below is committed locally and waits for the
+maintainer's word before it is pushed.
+
+- Fix: ADR-110 decision 3, ADR-108 decision 5, the testing guide (exit table and symbol-scan paragraph), the spec,
+  `tests/claude.md`, `scripts/claude.md`, the `build.js` comments and the input-test name now say "read only by the
+  symbol scan" and name the event-source exception. ADR-108 and ADR-110 pages regenerated.
+- Step 5e. Rule: a rule stated for one input class names its overlap with another class. Sweep:
+  `git grep -n -i -E "product (source )?files?( and| or)? (resolution )?config|scanner inputs?"` over current docs,
+  code and tests; the remaining hits describe routing, beside the qualified sentence. Checks: each exit-1 record must
+  name "event source" beside its symbol-scan exception, ADR-110 decision 3 must keep event sources required, and the
+  guide and spec must name it beside the skip (6 cases, all failing on `d567dd42` text); a behaviour test pins that a
+  deleted service event source still throws `SOURCE_READ_ERROR`. Gotcha:
+  `service-sources-are-both-event-and-scanner-inputs`.
+- After the fix: graph suites 740 passed, landing docs suites 239, gotcha registry clean (20), `kg check` exit 0,
+  readability clean on ADR-108 and ADR-110.

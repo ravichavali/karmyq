@@ -85,7 +85,7 @@ have different coverage from an untracked working-tree file.
 | Exit | Meaning | What to do |
 |---|---|---|
 | 0 | Extraction succeeded. There may be semantic warnings and incomplete families. | Read each warning and coverage line; do not equate exit 0 with no drift. |
-| 1 | A required source could not be read or parsed, Git enumeration failed, or a path was unsafe. A product file or resolution config read only by the symbol scan is not required: it is skipped with a coverage note instead. | Fix the operational problem. No success summary or graph artifact is produced. |
+| 1 | A required source could not be read or parsed, Git enumeration failed, or a path was unsafe. A product file read only by the symbol scan, or resolution config, is not required: it is skipped with a coverage note instead. Service event sources stay required. | Fix the operational problem. No success summary or graph artifact is produced. |
 | 2 | The command or arguments are unsupported. | Use `build` or `check` with at most one `--as-of YYYY-MM-DD`, or `impact` or `adrs` as below. |
 
 An exit-1 failure prints one line, in this form, and nothing from the failing file:
@@ -185,8 +185,10 @@ only process or philosophy has no link file and says why in its References.
 The symbol scan reads product source under `apps/frontend/src/`, `apps/landing/src/`, `apps/mobile/` source
 folders, `services/*/src/` and `packages/`, never tests or scripts. It resolves relative imports, each app's own
 `tsconfig.json` `paths` and `@karmyq/shared` subpaths; anything else adds a `coverage note` and never silences a
-warning. A product file or resolution config that cannot be read safely, or has any syntax error, is skipped with an
-`unreadable-source` or `unparsed-source` coverage note and counts nothing, so it can only add warnings.
+warning. A product file read only by the scan, or resolution config, that cannot be read safely or has any syntax error
+is skipped with an `unreadable-source` or `unparsed-source` coverage note and counts nothing, so it can only add
+warnings. A `.js` or `.ts` file under `services/*/src/` or in `packages/shared/events/` is also an event source, a
+graph source, so a read or parse failure there still exits 1.
 `kg check --verbose` prints the files parsed and the time taken.
 
 When a staged change touches a declared path or a symbol's file, `npm run feedback:check` prints

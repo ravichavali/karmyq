@@ -63,7 +63,7 @@ describe('Sprint 152 B1a input discovery', () => {
     expect(listSources('.', ['docs/ontology.yaml'])).toEqual(['docs/ontology.yaml']);
   });
 
-  test('product files and resolution config are scanner inputs; link files and event sources are not', () => {
+  test('product files that are not event sources, and resolution config, are scanner inputs; link files and event sources are not', () => {
     expect(isScannerInput('apps/frontend/src/lib/requestParser.ts')).toBe(true);
     expect(isScannerInput('apps/mobile/app/index.tsx')).toBe(true);
     expect(isScannerInput('apps/frontend/tsconfig.json')).toBe(true);
@@ -154,6 +154,19 @@ describe('Sprint 152 B4 input routing', () => {
     expect(buildGraph(inputs).diagnostics.filter((item: { code: string }) => item.code === 'ADR_SYMBOL_UNREFERENCED')).toHaveLength(1);
   });
 
+  // Codex PR B round 3: a service `.ts` file is also an event source, a graph source, so it stays a required input.
+  test('a tracked service event source deleted in the working tree still exits 1', () => {
+    const fs = require('fs');
+    const path = require('path');
+    const root = fixture();
+    const SERVICE = 'services/request-service/src/index.ts';
+    put(root, SERVICE, 'export const ready = true;\n');
+    stage(root, SERVICE);
+    expect(collectInputs(root).paths).toContain(SERVICE);
+    fs.rmSync(path.join(root, SERVICE));
+    expect(() => collectInputs(root)).toThrow(expect.objectContaining({ code: 'SOURCE_READ_ERROR' }));
+  });
+
   test('a deleted declaring file reads as ADR_SYMBOL_MISSING; a symlink out of the repository is skipped with a note', () => {
     const fs = require('fs');
     const path = require('path');
@@ -239,13 +252,23 @@ describe('the records of the exit-1 rule name the scanner-input exception', () =
     const text: string = fs.readFileSync(path.join(repo, file), 'utf8').replace(/\s+/g, ' ');
     const index = text.indexOf(rule);
     expect(index).toBeGreaterThanOrEqual(0);
-    // The exception follows the rule within the same few sentences.
+    // The exception follows the rule within the same few sentences, and keeps event sources required (Codex round 3).
     expect(text.slice(index, index + 400)).toMatch(/symbol scan/);
+    expect(text.slice(index, index + 500)).toMatch(/event source/);
   });
   test('ADR-110 decision 3 states the exception the others point to', () => {
     const text: string = fs.readFileSync(path.join(repo, 'docs/adr/ADR-110-adr-and-demo-links-to-code.md'), 'utf8');
     const decision = text.split('\n').find((line: string) => line.startsWith('3. **Symbol checks.**')) || '';
     expect(decision).toContain('not required inputs');
     expect(decision).toContain('`unparsed-source`');
+    expect(decision).toContain('also an event source, a graph source, so it stays required');
+  });
+  test('the guide and the spec keep event sources required beside the scanner-only skip', () => {
+    for (const file of ['docs/guides/testing-guide.md', 'docs/superpowers/specs/2026-12-11-sprint-152-knowledge-graph-c-design.md']) {
+      const text: string = fs.readFileSync(path.join(repo, file), 'utf8').replace(/\s+/g, ' ');
+      const index = text.search(/is skipped with an? (?:`unreadable-source` or `unparsed-source` )?coverage note and counts nothing/);
+      expect(index).toBeGreaterThanOrEqual(0);
+      expect(text.slice(Math.max(0, index - 400), index + 400)).toMatch(/event source/);
+    }
   });
 });
