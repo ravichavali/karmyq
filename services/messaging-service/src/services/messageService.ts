@@ -1,4 +1,5 @@
 import { query } from '../database/db';
+import { projectPersonRows } from '@karmyq/shared/privacy/person-fields';
 
 export interface Message {
   id: string;
@@ -119,6 +120,14 @@ export async function getOrCreateConversation(matchId: string, participantIds: s
   }
 }
 
+/** Cut a conversation's participants to the shared allowlist (R4): an email only on the caller's own entry. */
+function withAllowedParticipants<T extends { participants?: unknown }>(row: T, callerId: string): T {
+  if (!row || !Array.isArray(row.participants)) return row;
+  const participants = projectPersonRows('conversation_participant', row.participants as Record<string, unknown>[],
+    (person) => (person.id === callerId ? ['member', 'self'] : ['member']));
+  return { ...row, participants };
+}
+
 // Get user's conversations
 export async function getUserConversations(userId: string) {
   try {
@@ -147,7 +156,7 @@ export async function getUserConversations(userId: string) {
       [userId]
     );
 
-    return result.rows;
+    return result.rows.map((row: { participants?: unknown }) => withAllowedParticipants(row, userId));
   } catch (error) {
     console.error('Error in getUserConversations:', error);
     throw error;
@@ -166,7 +175,7 @@ export async function getConversation(conversationId: string, userId: string) {
       [conversationId, userId]
     );
 
-    return result.rows[0];
+    return result.rows[0] ? withAllowedParticipants(result.rows[0], userId) : result.rows[0];
   } catch (error) {
     console.error('Error in getConversation:', error);
     throw error;

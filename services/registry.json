@@ -164,7 +164,17 @@
           {
             "method": "GET",
             "path": "/communities",
-            "description": "List communities with filtering and sorting (sort: activity, newest, members, alphabetical)"
+            "description": "List communities with filtering and sorting (sort: activity, newest, members, alphabetical). Sprint 153 (ADR-111, R1, R4): each row goes through the shared community allowlist; creator fields only on communities the caller is an active member of."
+          },
+          {
+            "method": "GET",
+            "path": "/communities/:id",
+            "description": "Community detail. Sprint 153 (ADR-111, R1, R2, R4): community fields and member count for any signed-in caller; creator fields and member rows only for live active members (a pending applicant sees only their own row); each member row at the caller's live audience through the shared member allowlist (inviter and email to live admins and the member themself); the active fusion proposal's people fields only to admins of either party."
+          },
+          {
+            "method": "GET",
+            "path": "/communities/:communityId/members",
+            "description": "Member list. Sprint 153 (ADR-111, R1, R2, R4): 403 to anyone who is not a live active member; rows through the shared member allowlist at the caller's live audience (moderators also see join messages; live admins and the member themself see the inviter and email)."
           },
           {
             "method": "POST",
@@ -1661,6 +1671,36 @@
         "method": "GET",
         "path": "/communities/:communityId/stats",
         "class": "community_aggregate"
+      },
+      {
+        "service": "community-service",
+        "method": "GET",
+        "path": "/communities/:communityId/members",
+        "class": "ordinary_member"
+      },
+      {
+        "service": "community-service",
+        "method": "GET",
+        "path": "/communities/:id",
+        "class": "ordinary_member"
+      },
+      {
+        "service": "community-service",
+        "method": "GET",
+        "path": "/communities",
+        "class": "ordinary_member"
+      },
+      {
+        "service": "social-graph-service",
+        "method": "GET",
+        "path": "/invitations/validate/:code",
+        "class": "ordinary_member"
+      },
+      {
+        "service": "request-service",
+        "method": "GET",
+        "path": "/requests/feed",
+        "class": "ordinary_member"
       }
     ]
   }

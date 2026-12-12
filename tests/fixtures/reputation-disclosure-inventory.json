@@ -8,7 +8,7 @@
     "community_policy": "community decay/evolution policy aggregate (no member rows)",
     "internal_admin_policy": "community-admin configuration surface; never carries member parameters",
     "retired_410": "endpoint retired with an ADR-074 410 envelope",
-    "person_fields_allowlist": "Sprint 153 (R3, R4): request-service context path or trust card, projected through a @karmyq/shared person-fields allowlist; with no context the route sends the no-path response, proven in the contract test"
+    "person_fields_allowlist": "Sprint 153 (ADR-111, R1-R4): a people-data read whose person rows are projected through the @karmyq/shared person-fields allowlists named in the entry's allowlist field, at the caller's live audience; the contract test owns the audience and red-case assertions (for the context path and trust-card routes, the no-path response when the caller has no context)"
   },
   "endpoints": [
     {
@@ -315,6 +315,7 @@
       "path": "/internal/relationship-context",
       "class": "internal",
       "schema": "internal_identity_projection",
+      "allowlist": ["relationship_context_node"],
       "contract_test": "services/social-graph-service/tests/regression/sprint-116-internal-relationship-context.test.ts"
     },
     {
@@ -323,6 +324,7 @@
       "path": "/trust/graph",
       "class": "ordinary_member",
       "schema": "SafePersonGraphSchema",
+      "allowlist": ["trust_graph_node", "trust_graph_link"],
       "contract_test": "services/social-graph-service/tests/regression/sprint-112-disclosure-projection.test.ts",
       "sample_response": {
         "nodes": [
@@ -355,6 +357,7 @@
       "path": "/trust/graph/:communityId",
       "class": "ordinary_member",
       "schema": "SafePersonGraphSchema",
+      "allowlist": ["trust_graph_node", "trust_graph_link"],
       "contract_test": "services/social-graph-service/tests/regression/sprint-112-disclosure-projection.test.ts",
       "sample_response": {
         "nodes": [
@@ -373,6 +376,7 @@
       "path": "/trust/graph/:communityId/full",
       "class": "ordinary_member",
       "schema": "SafePersonGraphSchema",
+      "allowlist": ["trust_graph_node", "trust_graph_link"],
       "contract_test": "services/social-graph-service/tests/regression/sprint-112-disclosure-projection.test.ts",
       "sample_response": {
         "nodes": [
@@ -402,6 +406,7 @@
       "path": "/trust/neighborhood/:userId",
       "class": "ordinary_member",
       "schema": "SafePersonGraphSchema",
+      "allowlist": ["trust_graph_node", "trust_graph_link"],
       "contract_test": "services/social-graph-service/tests/regression/sprint-112-disclosure-projection.test.ts",
       "sample_response": {
         "nodes": [
@@ -457,6 +462,7 @@
       "path": "/requests/:requestId/matches/:matchId/path",
       "class": "ordinary_member",
       "schema": "person_fields_allowlist",
+      "allowlist": ["trust_path", "trust_path_node"],
       "contract_test": "services/request-service/tests/regression/sprint-153-path-context.test.ts",
       "sample_response": {
         "degrees_of_separation": 2,
@@ -477,6 +483,7 @@
       "path": "/requests/:requestId/matches/:matchId/trust-card",
       "class": "ordinary_member",
       "schema": "person_fields_allowlist",
+      "allowlist": ["trust_card", "trust_path_node"],
       "contract_test": "services/request-service/tests/regression/sprint-153-path-context.test.ts",
       "sample_response": {
         "targetUser": {
@@ -502,6 +509,7 @@
       "path": "/requests/:requestId/provider-offers/:offerId/path",
       "class": "ordinary_member",
       "schema": "person_fields_allowlist",
+      "allowlist": ["trust_path", "trust_path_node"],
       "contract_test": "services/request-service/tests/regression/sprint-153-path-context.test.ts",
       "sample_response": {
         "degrees_of_separation": 2,
@@ -522,6 +530,7 @@
       "path": "/requests/:requestId/provider-offers/:offerId/trust-card",
       "class": "ordinary_member",
       "schema": "person_fields_allowlist",
+      "allowlist": ["trust_card", "trust_path_node"],
       "contract_test": "services/request-service/tests/regression/sprint-153-path-context.test.ts",
       "sample_response": {
         "targetUser": {
@@ -547,6 +556,7 @@
       "path": "/requests/:requestId/path",
       "class": "ordinary_member",
       "schema": "person_fields_allowlist",
+      "allowlist": ["trust_path", "trust_path_node"],
       "contract_test": "services/request-service/tests/regression/sprint-153-path-context.test.ts",
       "sample_response": {
         "degrees_of_separation": 2,
@@ -567,6 +577,7 @@
       "path": "/requests/:requestId/trust-card",
       "class": "ordinary_member",
       "schema": "person_fields_allowlist",
+      "allowlist": ["trust_card", "trust_path_node"],
       "contract_test": "services/request-service/tests/regression/sprint-153-path-context.test.ts",
       "sample_response": {
         "targetUser": {
@@ -592,6 +603,7 @@
       "path": "/providers/:providerId/path",
       "class": "ordinary_member",
       "schema": "person_fields_allowlist",
+      "allowlist": ["trust_path", "trust_path_node"],
       "contract_test": "services/request-service/tests/regression/sprint-153-path-context.test.ts",
       "sample_response": {
         "degrees_of_separation": 2,
@@ -612,6 +624,7 @@
       "path": "/providers/:providerId/trust-card",
       "class": "ordinary_member",
       "schema": "person_fields_allowlist",
+      "allowlist": ["trust_card", "trust_path_node"],
       "contract_test": "services/request-service/tests/regression/sprint-153-path-context.test.ts",
       "sample_response": {
         "targetUser": {
@@ -637,6 +650,7 @@
       "path": "/invitations",
       "class": "ordinary_member",
       "schema": "self_only",
+      "allowlist": ["invitation_sent", "invitation_received"],
       "contract_test": "services/social-graph-service/tests/regression/sprint-112-disclosure-projection.test.ts",
       "sample_response": {
         "invitations": [
@@ -658,6 +672,7 @@
       "path": "/invitations/stats",
       "class": "ordinary_member",
       "schema": "self_only",
+      "allowlist": [],
       "contract_test": "services/social-graph-service/tests/regression/sprint-112-disclosure-projection.test.ts",
       "sample_response": {
         "total_sent": 10,
@@ -673,6 +688,7 @@
       "path": "/trust/me/memory",
       "class": "self",
       "schema": "self_only",
+      "allowlist": ["relationship_memory_peer"],
       "contract_test": "services/social-graph-service/tests/regression/sprint-112-disclosure-projection.test.ts",
       "sample_response": {
         "communityId": "cccccccc-cccc-cccc-cccc-cccccccccccc",
@@ -695,6 +711,7 @@
       "path": "/trust/relationships/fading",
       "class": "self",
       "schema": "self_only",
+      "allowlist": ["relationship_memory_peer"],
       "contract_test": "services/social-graph-service/tests/regression/sprint-112-disclosure-projection.test.ts",
       "sample_response": {
         "communityId": "cccccccc-cccc-cccc-cccc-cccccccccccc",
@@ -820,6 +837,7 @@
       "path": "/requests/:id/dibs-candidate",
       "class": "ordinary_member",
       "schema": "self_only",
+      "allowlist": ["dibs_candidate"],
       "contract_test": "services/request-service/tests/regression/sprint-112-feed-dibs-privacy.test.ts",
       "sample_response": {
         "providerUserId": "22222222-2222-2222-2222-222222222222",
@@ -836,6 +854,8 @@
       "path": "/requests/:requestId/relationship-context",
       "class": "ordinary_member",
       "schema": "RelationshipContextSchema",
+      "allowlist": ["relationship_context_node"],
+      "projected_by": "social-graph-service",
       "contract_test": "services/request-service/tests/regression/sprint-116-relationship-context.test.ts",
       "sample_response": {
         "viewer": { "id": "11111111-1111-1111-1111-111111111111", "name": "Maria" },
@@ -853,6 +873,8 @@
       "path": "/requests/:requestId/matches/:matchId/relationship-context",
       "class": "ordinary_member",
       "schema": "RelationshipContextSchema",
+      "allowlist": ["relationship_context_node"],
+      "projected_by": "social-graph-service",
       "contract_test": "services/request-service/tests/regression/sprint-116-relationship-context.test.ts",
       "sample_response": {
         "viewer": { "id": "11111111-1111-1111-1111-111111111111", "name": "Maria" },
@@ -873,6 +895,8 @@
       "path": "/requests/:requestId/provider-offers/:offerId/relationship-context",
       "class": "ordinary_member",
       "schema": "RelationshipContextSchema",
+      "allowlist": ["relationship_context_node"],
+      "projected_by": "social-graph-service",
       "contract_test": "services/request-service/tests/regression/sprint-116-relationship-context.test.ts",
       "sample_response": {
         "viewer": { "id": "11111111-1111-1111-1111-111111111111", "name": "Maria" },
@@ -896,6 +920,136 @@
       "class": "community_aggregate",
       "schema": "community_aggregate",
       "contract_test": "services/community-service/tests/regression/sprint-112-governance-export-privacy.test.ts"
+    },
+    {
+      "service": "community-service",
+      "method": "GET",
+      "path": "/communities/:communityId/members",
+      "class": "ordinary_member",
+      "schema": "person_fields_allowlist",
+      "allowlist": [
+        "member"
+      ],
+      "contract_test": "services/community-service/tests/regression/sprint-153-member-privacy.test.ts",
+      "sample_response": {
+        "success": true,
+        "data": [
+          {
+            "id": "dddddddd-dddd-dddd-dddd-dddddddddddd",
+            "user_id": "22222222-2222-2222-2222-222222222222",
+            "role": "member",
+            "status": "active",
+            "joined_at": "2026-06-01T00:00:00.000Z",
+            "user_name": "Sam",
+            "layer": "inner"
+          }
+        ],
+        "count": 1
+      }
+    },
+    {
+      "service": "community-service",
+      "method": "GET",
+      "path": "/communities/:id",
+      "class": "ordinary_member",
+      "schema": "person_fields_allowlist",
+      "allowlist": [
+        "community",
+        "member",
+        "fusion_proposal"
+      ],
+      "contract_test": "services/community-service/tests/regression/sprint-153-member-privacy.test.ts",
+      "sample_response": {
+        "success": true,
+        "data": {
+          "id": "cccccccc-cccc-cccc-cccc-cccccccccccc",
+          "name": "Maplewood Mutual Aid",
+          "description": "Neighbours helping neighbours",
+          "current_members": 12,
+          "access_type": "open",
+          "status": "active",
+          "active_fusion_proposal": null
+        }
+      }
+    },
+    {
+      "service": "community-service",
+      "method": "GET",
+      "path": "/communities",
+      "class": "ordinary_member",
+      "schema": "person_fields_allowlist",
+      "allowlist": [
+        "community"
+      ],
+      "contract_test": "services/community-service/tests/regression/sprint-153-member-privacy.test.ts",
+      "sample_response": {
+        "success": true,
+        "data": [
+          {
+            "id": "cccccccc-cccc-cccc-cccc-cccccccccccc",
+            "name": "Maplewood Mutual Aid",
+            "description": "Neighbours helping neighbours",
+            "current_members": 12,
+            "access_type": "open",
+            "status": "active"
+          }
+        ]
+      }
+    },
+    {
+      "service": "social-graph-service",
+      "method": "GET",
+      "path": "/invitations/validate/:code",
+      "class": "ordinary_member",
+      "schema": "person_fields_allowlist",
+      "allowlist": [
+        "invitation_preview"
+      ],
+      "contract_test": "services/social-graph-service/tests/regression/sprint-153-invitation-parties.test.ts",
+      "sample_response": {
+        "success": true,
+        "data": {
+          "inviter_name": "Maria",
+          "community_id": "cccccccc-cccc-cccc-cccc-cccccccccccc",
+          "community_name": "Maplewood Mutual Aid"
+        }
+      }
+    },
+    {
+      "service": "request-service",
+      "method": "GET",
+      "path": "/requests/feed",
+      "class": "ordinary_member",
+      "schema": "person_fields_allowlist",
+      "allowlist": [
+        "request_card"
+      ],
+      "contract_test": "services/request-service/tests/regression/sprint-153-request-reads.test.ts",
+      "sample_response": {
+        "success": true,
+        "data": {
+          "items": [
+            {
+              "id": "open_request_aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+              "type": "open_request",
+              "priority": 0.68,
+              "created_at": "2026-06-24T00:00:00.000Z",
+              "data": {
+                "request_id": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+                "title": "Ride to the clinic",
+                "requester_id": "11111111-1111-1111-1111-111111111111",
+                "requester_name": "Maria",
+                "community_id": "cccccccc-cccc-cccc-cccc-cccccccccccc",
+                "community_name": "Maplewood Mutual Aid",
+                "urgency": "medium",
+                "status": "open",
+                "offers_count": 0
+              }
+            }
+          ],
+          "count": 1
+        }
+      }
     }
   ]
 }

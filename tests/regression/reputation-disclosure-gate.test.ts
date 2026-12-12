@@ -11,11 +11,17 @@
  *   - every inventory entry has a matching registry classification;
  *   - every sensitive READ root that appears in any service's `apis.provides` is in the inventory,
  *     so a newly registered reputation-bearing endpoint cannot ship unclassified.
+ *
+ * Sprint 153 (ADR-111) adds people data: every GET registered under a people-data root (member
+ * list, community detail and list, trust graph, relationship context, invitations, the context path
+ * routes, the feed) must be in the inventory, and every non-internal entry under those roots names
+ * the shared person-fields allowlist its response is projected through.
  */
 import * as fs from 'fs';
 import * as path from 'path';
 import * as Disclosure from '../../packages/shared/src/schemas/reputationDisclosure';
 import * as RelationshipContext from '../../packages/shared/src/schemas/relationshipContext';
+import { PERSON_FIELD_ALLOWLISTS } from '../../packages/shared/src/privacy/personFields';
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const registry = JSON.parse(fs.readFileSync(path.join(ROOT, 'services/registry.json'), 'utf8'));
@@ -31,6 +37,10 @@ type Entry = {
   schema: string;
   contract_test: string;
   sample_response?: unknown;
+  /** Sprint 153 (ADR-111, R4): the shared person-fields allowlists the response is projected through. */
+  allowlist?: string[];
+  /** The service whose source applies the projection, when it is not `service` (a relayed read). */
+  projected_by?: string;
   denial_fixture?: { success?: unknown; message?: unknown; error?: unknown };
 };
 
@@ -277,5 +287,169 @@ describe('reputation disclosure gate — newly registered endpoints cannot ship 
 
   it('all sensitive READ roots in apis.provides are classified in the inventory', () => {
     expect(flagged).toEqual([]);
+  });
+});
+
+// Sprint 153 (ADR-111, spec item 5): reads that return people-level community data. A GET registered
+// under one of these roots fails the gate until it is in the inventory with an allowlist binding.
+// Only GETs are checked: the writes under the same roots answer with the caller's own action.
+const PEOPLE_DATA_ROOTS: RegExp[] = [
+  /^\/communities$/, // community list
+  /^\/communities\/:[^/]+$/, // community detail
+  /^\/communities\/:[^/]+\/members(\/|$)/, // member list
+  /^\/trust\/graph(\/|$)/,
+  /^\/trust\/neighborhood(\/|$)/,
+  /^\/trust\/me\/memory$/,
+  /^\/trust\/relationships\//,
+  /\/relationship-context$/,
+  /^\/invitations(\/|$)/,
+  /\/path$/, // context path routes
+  /\/paths(\/|$)/, // the internal path routes
+  /\/trust-card(\/|$)/,
+  /^\/requests\/feed$/,
+  /\/dibs-candidate$/,
+];
+const underPeopleRoot = (p: string) => PEOPLE_DATA_ROOTS.some((re) => re.test(p));
+
+// Keys that mark a person row. An entry that declares an empty allowlist (no person rows) must ship
+// a sample_response without any of them.
+const PERSON_KEYS = new Set([
+  'user_id', 'userId', 'name', 'user_name', 'displayName', 'email', 'user_email',
+  'invited_by', 'invited_by_name', 'creator_id', 'creator_name', 'members', 'nodes', 'path',
+]);
+const personKeysIn = (value: unknown, trail = '$'): string[] => {
+  const out: string[] = [];
+  if (Array.isArray(value)) value.forEach((v, i) => out.push(...personKeysIn(v, `${trail}[${i}]`)));
+  else if (value !== null && typeof value === 'object') {
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      if (PERSON_KEYS.has(k)) out.push(`${trail}.${k}`);
+      out.push(...personKeysIn(v, `${trail}.${k}`));
+    }
+  }
+  return out;
+};
+
+/** In-scope entries (under a people-data root, not internal) that name no allowlist. */
+function findUnboundEntries(list: Entry[]): string[] {
+  return list
+    .filter((e) => underPeopleRoot(e.path) && e.class !== 'internal' && !Array.isArray(e.allowlist))
+    .map(key);
+}
+
+/** GET reads registered under a people-data root that have no inventory entry for that service. */
+function findUnclassifiedPeopleReads(reg: any, list: Entry[]): string[] {
+  const inventoryKeys = new Set(list.map(key));
+  const out: string[] = [];
+  for (const [service, cfg] of Object.entries<any>(reg.services)) {
+    for (const p of (cfg.apis && cfg.apis.provides) || []) {
+      const raw: string = typeof p === 'string' ? p : `${p.method || ''} ${p.path || ''}`;
+      const m = raw.trim().match(/^(GET|POST|PUT|DELETE|PATCH)\s+(\S+)/i);
+      if (!m || m[1].toUpperCase() !== 'GET') continue;
+      const k = key({ service, method: 'GET', path: m[2] });
+      if (underPeopleRoot(m[2]) && !inventoryKeys.has(k)) out.push(k);
+    }
+  }
+  return out;
+}
+
+describe('reputation disclosure gate — people data is bound to a shared allowlist (Sprint 153, AC6)', () => {
+  const ALLOWLIST_NAMES = new Set(Object.keys(PERSON_FIELD_ALLOWLISTS));
+  const bound = entries.filter((e) => Array.isArray(e.allowlist));
+
+  it('covers the people-data endpoints this sprint changes or adds', () => {
+    const inScope = entries.filter((e) => underPeopleRoot(e.path) && e.class !== 'internal');
+    // member list, community detail and list, trust graph, memory, invitations, context paths,
+    // relationship context, the feed and the dibs candidate
+    expect(inScope.length).toBeGreaterThanOrEqual(24);
+  });
+
+  it('every in-scope entry names its allowlist', () => {
+    expect(findUnboundEntries(entries)).toEqual([]);
+  });
+
+  it.each(bound.map((e) => [key(e), e] as const))('%s names allowlists that exist', (_k, entry) => {
+    for (const name of entry.allowlist!) expect(ALLOWLIST_NAMES.has(name)).toBe(true);
+  });
+
+  it.each(bound.filter((e) => e.allowlist!.length > 0).map((e) => [key(e), e] as const))(
+    '%s: the projecting service uses each named allowlist',
+    (_k, entry) => {
+      const service = entry.projected_by ?? entry.service;
+      const src = path.join(ROOT, 'services', service, 'src');
+      expect(fs.existsSync(src)).toBe(true);
+      const sources: string[] = [];
+      const walk = (dir: string) => {
+        for (const f of fs.readdirSync(dir, { withFileTypes: true })) {
+          const full = path.join(dir, f.name);
+          if (f.isDirectory()) walk(full);
+          else if (/\.ts$/.test(f.name)) sources.push(fs.readFileSync(full, 'utf8'));
+        }
+      };
+      walk(src);
+      const all = sources.join('\n');
+      for (const name of entry.allowlist!) {
+        expect(new RegExp(`['"]${name}['"]`).test(all)).toBe(true);
+      }
+    },
+  );
+
+  it.each(bound.filter((e) => e.allowlist!.length === 0).map((e) => [key(e), e] as const))(
+    '%s declares no person rows, and its sample_response carries none',
+    (_k, entry) => {
+      expect(entry.sample_response).toBeDefined();
+      expect(personKeysIn(entry.sample_response)).toEqual([]);
+    },
+  );
+
+  it('every GET registered under a people-data root is in the inventory', () => {
+    expect(findUnclassifiedPeopleReads(registry, entries)).toEqual([]);
+  });
+
+  it('the social-graph path and trust-card routes are internal, and /network is gone', () => {
+    const sgPaths = entries.filter(
+      (e) => e.service === 'social-graph-service' && /\/paths(\/|$)|\/trust-card(\/|$)/.test(e.path),
+    );
+    expect(sgPaths.length).toBe(3);
+    for (const e of sgPaths) {
+      expect(e.class).toBe('internal');
+      expect(e.path.startsWith('/internal/')).toBe(true);
+    }
+    expect(entries.some((e) => e.path === '/network')).toBe(false);
+    const sgProvides: unknown[] = registry.services['social-graph-service'].apis.provides;
+    expect(sgProvides.some((p) => typeof p === 'string' && /\s\/network$/.test(p))).toBe(false);
+  });
+
+  describe('red cases', () => {
+    const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
+
+    it('fails when an in-scope entry is removed from a fixture copy', () => {
+      const target = entries.find(
+        (e) => e.service === 'community-service' && e.path === '/communities/:communityId/members',
+      );
+      expect(target).toBeDefined();
+      const copy = clone(entries).filter((e) => key(e) !== key(target!));
+      expect(findUnclassifiedPeopleReads(registry, copy)).toEqual([key(target!)]);
+    });
+
+    it('fails when an in-scope entry loses its allowlist in a fixture copy', () => {
+      const copy = clone(entries);
+      const target = copy.find((e) => e.service === 'request-service' && e.path === '/requests/feed')!;
+      delete target.allowlist;
+      expect(findUnboundEntries(copy)).toEqual([key(target)]);
+    });
+
+    it('fails when a registry copy adds an unclassified read under a people-data root', () => {
+      const reg = clone(registry);
+      reg.services['community-service'].apis.provides.push('GET /communities/:communityId/members/recent');
+      expect(findUnclassifiedPeopleReads(reg, entries)).toEqual([
+        'community-service GET /communities/:communityId/members/recent',
+      ]);
+    });
+
+    it('does not flag a write under a people-data root', () => {
+      const reg = clone(registry);
+      reg.services['social-graph-service'].apis.provides.push('POST /invitations/resend');
+      expect(findUnclassifiedPeopleReads(reg, entries)).toEqual([]);
+    });
   });
 });

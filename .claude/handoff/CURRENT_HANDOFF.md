@@ -1,10 +1,10 @@
-# Sprint 153 — Member privacy: building (Tasks 1–8 done, Task 9 next)
+# Sprint 153 — Member privacy: building (Tasks 1–9 done, Task 10 next)
 
 **Date**: 2026-12-12
 **Outcome so far**: Sprint 152 shipped (#352 `fa225e56`, #354 `a36684b1`, v11.126.0, deployed) and is archived. Scope
 decisions D1–D5 and two add-ons approved by the maintainer. Codex round 1 failed revision 1 (6 P1s, 2 P2s) and round 2
 failed revision 2 (4 P1s, 1 P2); round 3 failed revision 3 (2 P1s). Revision 4 fixes each finding by class.
-**Current state**: building. Tasks 1–8 are done (see *Execution ledger*); Task 9 (disclosure inventory and gate) is next. The maintainer added D7
+**Current state**: building. Tasks 1–9 are done (see *Execution ledger*); Task 10 (records and docs, ADR-111) is next. The maintainer added D7
 (2026-12-12, "Add all"): further authorization fixes the Task 2 sweep found, in this PR, each written up only in the
 commit that fixes it. Merge and deploy wait for the maintainer.
 
@@ -51,7 +51,7 @@ see it, in every service, and make the next leak of this kind a failing test.
    commit and update this handoff's task status (task, state, SHA, evidence) and say what you are waiting on. A
    mid-sprint pickup reads this handoff, never `git log`.
 
-**Next action**: Task 9 (disclosure inventory: an `allowlist` field per in-scope entry and the people-data roots in the gate; Task 7 already moved the path routes to `internal`, removed `/network` and added the context routes).
+**Next action**: Task 10 (ADR-111 with the internal-route header deviation, the ADR amendments and status lines, BUGS, gotcha registry, guides, IDEAS, sprint-planning, DATA_FLOWS, landing docs).
 
 ## Blockers and decisions
 
@@ -155,7 +155,8 @@ Copied verbatim from the spec.
 | Task 6 D7: messaging, cleanup jobs, collective joins | done | `0fd3009` | *Execution ledger* |
 | Task 6 rest: trust graphs, relationship context, feed, stories, dibs, invitations, `/network` | done | `1472ed1` | *Execution ledger* |
 | Task 7 paths and trust cards in context | done | `850b2a2` | *Execution ledger* |
-| Task 8 frontend and BUG-113 | done | this commit | *Execution ledger* |
+| Task 8 frontend and BUG-113 | done | `4e033ae` | *Execution ledger* |
+| Task 9 disclosure inventory and gate | done | this commit | *Execution ledger* |
 | Tasks 9–14 | not started | | |
 
 ### Self-audit (Step 5b), revision 1
@@ -311,3 +312,5 @@ written into this table in the commit that fixes it (Tasks 5 and 6), because the
 | 7 green | | `packages/shared`: `npx jest src/privacy`, `npm run build`. Each service: `npx jest tests/unit tests/regression`; `npx tsc --noEmit -p .`. `tests`: `npm run test:regression` | exit 0: shared 106 in the privacy suite; request 906 (1 skipped); social-graph 393 (3 todo); root regression 70 suites, 1829 passed; tsc exit 0. Recorded search for CI-run tests naming the moved routes (`git grep` over unit, regression and integration tests and shared `__tests__`): `tests/integration/social-graph.test.ts` (updated to the internal routes; not run, needs Docker, and outside CI's pattern), the disclosure gate (inventory and registry classifications moved, `/network` removed, the eight context routes added under a new `person_fields_allowlist` sentinel). Updated older tests: `basicFeedRanker` unit (UUID ids; internal batch call, no user token), `sprint-91-feed-router` (no authorization argument), `sprint-131-dotenv-quiet` (request-service dotenv line). Directed-surface allowlist gained the two party-check queries |
 | 8 red | | `cd apps/frontend && npx jest tests/tdd/sprint-153` (new: `sprint-153-path-contexts`, `sprint-153-community-nonmember`, `sprint-153-bug-113-invite`) | exit 1: 13 failed, 2 passed (the unconfirmed-membership sign-in link and the hero's steward guard already held; kept as guards) |
 | 8 green | | `cd apps/frontend && npx jest tests/unit tests/regression`; `npx tsc --noEmit -p .`; `tests`: `npm run test:regression` | exit 0: frontend 79 suites (76 before plus the three moved), 836 passed; tsc exit 0; root regression 70 suites, 1829 passed. Live searches: `OfferItem` had no importer, so it is deleted; `useBatchTrustPaths` and `getBatchTrustPaths` had no caller outside tests, so both are gone. Recorded search for CI-run tests naming `TrustCard`, `useTrustPath` or the removed wrappers: `sprint-38-trust-profile`, `sprint-119-trust-card-community`, `sprint-133-vouch` updated (the card reads its match context through request-service); `sprint-39`, `sprint-40`, `sprint-85`, `sprint-134` mock the card or hook and pass unchanged. The report-only `tests/tdd/sprint-98-trust-path-context` tested the removed social-graph wrapper and its community header, which request-service now chooses (R3), so it is deleted |
+| 9 red | | `cd tests && npx jest regression/reputation-disclosure-gate` with the new people-data describe and the old inventory and registry; social-graph `npx jest tests/tdd/sprint-153-relationship-context-allowlist`; messaging `npx jest tests/tdd/sprint-153-participant-allowlist` | gate exit 1: 10 failed, 169 passed (no allowlist bindings; `GET /communities`, `GET /invitations/validate/:code` and `GET /requests/feed` registered under people-data roots without entries; the red-case helpers saw the same gaps). Relationship-context allowlist: 1 failed (a column added to the identity read reached the response). Participant allowlist: 2 failed (another participant's email and an extra column reached the caller). Both allowlists were defined in Task 3 but not yet applied |
+| 9 green | | gate as above; messaging and social-graph `npx jest tests/unit tests/regression`; `npx tsc --noEmit -p .` in both; `tests`: `npm run test:regression` | exit 0: gate 243 passed; messaging 16; social-graph 394 (3 todo); tsc exit 0; root regression 70 suites, 1904 passed. Every non-internal inventory entry under a people-data root (member list, community detail and list, trust graph and neighbourhood, relationship memory and fading, relationship context, invitations, the context path and trust-card routes, the feed, the dibs candidate; 25 entries) names its shared allowlist; the gate checks each name exists and appears in the projecting service's source (`projected_by` for request-service's relayed relationship context). An empty allowlist (`/invitations/stats`) must ship a sample with no person keys. Every GET registered under a people-data root must be in the inventory; writes are not checked. New entries: community member list, detail and list, invitation preview, feed; registry `apis.provides` gained the member list and detail, which were missing. The `person_fields_allowlist` sentinel now covers every people-data read. Red cases in the gate: a fixture copy with the member list removed, a copy with the feed's allowlist removed, a registry copy with an unclassified member read added, and a write that must not be flagged |
