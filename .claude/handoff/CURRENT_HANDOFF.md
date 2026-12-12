@@ -1,10 +1,10 @@
-# Sprint 153 — Member privacy: building (Tasks 1–12 done, Task 13 next)
+# Sprint 153 — Member privacy: PR open (Tasks 1–13 done, Codex PR review next)
 
 **Date**: 2026-12-12
 **Outcome so far**: Sprint 152 shipped (#352 `fa225e56`, #354 `a36684b1`, v11.126.0, deployed) and is archived. Scope
 decisions D1–D5 and two add-ons approved by the maintainer. Codex round 1 failed revision 1 (6 P1s, 2 P2s) and round 2
 failed revision 2 (4 P1s, 1 P2); round 3 failed revision 3 (2 P1s). Revision 4 fixes each finding by class.
-**Current state**: building. Tasks 1–12 are done (see *Execution ledger* and *Task 12 review findings*); Task 13 (final verification on the final HEAD) is next. The maintainer added D7
+**Current state**: Tasks 1–13 are done (see *Execution ledger* and *Task 12 review findings*). Task 14 commits this record, pushes, re-runs the pre-commit check on that head (its result goes in the PR's Validation table, so no later handoff commit is needed) and opens the PR. Codex's PR review (Steps 5d, 5e) is next. The maintainer added D7
 (2026-12-12, "Add all"): further authorization fixes the Task 2 sweep found, in this PR, each written up only in the
 commit that fixes it. Merge and deploy wait for the maintainer.
 
@@ -162,8 +162,10 @@ Copied verbatim from the spec.
 | Task 12 `/simplify` on the branch diff | done | `4b1a1d4` | *Task 12 review findings* below |
 | Task 12 `/code-review` (high) on the branch diff | done, 4 findings fixed | `a3efeb5` | *Task 12 review findings* below |
 | Task 12 security review on the branch diff | done, no finding at 0.8 or above | `0ca2a85` | *Task 12 review findings* below |
-| Task 12 process review (`.claude/agents/process-reviewer.md`) | FAIL at `0ca2a85` (three stale passages, handoff state); fixed; narrow re-check below | this commit | *Task 12 review findings* below |
-| Tasks 13–14 | not started | | |
+| Task 12 process review (`.claude/agents/process-reviewer.md`) | FAIL at `0ca2a85` (three stale passages, handoff state); fixed; narrow re-check below | `056ef68` | *Task 12 review findings* below |
+| Task 13 final verification | done; the pre-commit check first failed (three new service files had no matching test), fixed with unit tests | `056ef68`, `c534a6e` | *Execution ledger* rows 13 |
+| Task 14 PR | this record committed first, then push, pre-commit re-run on that head, PR opened | this commit | PR body *Validation* |
+| Codex PR review round 1 | next | | |
 
 ### Task 12 review findings
 
@@ -385,4 +387,11 @@ written into this table in the commit that fixes it (Tasks 5 and 6), because the
 | 11 version | | `git fetch origin master`; open PRs | `origin/master` still `a36684b1` (11.126.0), no open PRs: 11.127.0 in `package.json` and the lock's two root entries |
 | 12 simplify | `4b1a1d4` | service `jest tests/unit tests/regression` and `tsc --noEmit` in request, community, messaging, social-graph, shared (`src/privacy`), frontend (`tests/regression/sprint-153`); services restarted; `tests`: `jest --config jest.integration.config.js` sprint-153 and community-flow; `npm run test:regression`; `npm run -s kg -- check` | request 906 passed (1 skipped), community 602, messaging 16, social-graph 394, shared privacy 106, frontend 16, tsc clean; integration 41/41; root regression 1906 of 1907: `sprint-139-prepush-tdd-report` fails only inside the full run (its stub repo's npm output comes back empty) and passes alone (8/8), unrelated to these files; kg exit 0 |
 | 12 code review | `a3efeb5` | request, community, social-graph, frontend `jest tests/unit tests/regression` (frontend `tests/regression`) and `tsc --noEmit`; services restarted; sprint-153 and community-flow integration | request 908 passed (1 skipped), community 602, social-graph 397 (3 todo), frontend 774; tsc clean; integration 41/41 |
-| 12 landing docs | `0ca2a85` and this commit | `cd apps/landing && npm run generate-docs` | `api.json` and six service pages pick up the Sprint 153 CONTEXT endpoint text (`0ca2a85`); this commit adds the social-graph page and the one `architecture.json` line for BUG-117. Commit stamps in `build.json` and the environment-built dependency graph in `architecture.json` were left as committed |
+| 12 landing docs | `0ca2a85` and `056ef68` | `cd apps/landing && npm run generate-docs` | `api.json` and six service pages pick up the Sprint 153 CONTEXT endpoint text (`0ca2a85`); this commit adds the social-graph page and the one `architecture.json` line for BUG-117. Commit stamps in `build.json` and the environment-built dependency graph in `architecture.json` were left as committed |
+| 13 tdd grep | `056ef68` | `git diff --name-only --diff-filter=d origin/master...HEAD \| grep '/tests/tdd/'` | prints nothing. Without the filter it prints one deletion, `apps/frontend/tests/tdd/sprint-98-trust-path-context.test.tsx`, removed on purpose in Task 8 (its wrapper is gone; BUG-098-001 is covered by the new sprint-153 tests) |
+| 13 typecheck | `056ef68` | `npx tsc --noEmit` in shared, community, request, social-graph, messaging, cleanup, reputation, frontend and landing (node 22.23.5) | exit 0 in all nine |
+| 13 full suite | `056ef68` | `npm test -- --force > /tmp/s153-final.log` | exit 0: 27 of 27 turbo tasks, 0 cached; root tests 261 s. Turbo `--force` does not clear Jest's own cache. The run rewrote the landing `build.json` stamps and the `architecture.json` dependency graph; both restored. Limitation: the integration suite runs only on the PR's CI; local integration evidence is rows 11 and 12 |
+| 13 pre-commit | `056ef68` | `bash scripts/pre-commit-check.sh > /tmp/s153-pcc.log` | exit 1: no matching test file or importing test for three new sources, `community-service/src/utils/partyDisclosure.ts`, `request-service/src/db/pathContextDb.ts`, `social-graph-service/src/middleware/internalViewer.ts` (each was tested only through its callers) |
+| 13 pre-commit fix | `c534a6e` | new unit tests `partyDisclosure.test.ts` (8), `pathContextDb.test.ts` (10), `internalViewer.test.ts` (5); each run alone, then once with its guard removed; then the pre-commit check | each passes; with the admin check loosened, `partyDisclosure` fails 1; with the requester-is-not-viewer guard removed, `pathContextDb` fails 1. Pre-commit exit 0, tree clean afterwards |
+| 13 sweep | `c534a6e` | broken rule: every new file under `services/*/src` has a test named for it or a test that imports it. The gate checks all new service sources at once, so its pass at `c534a6e` covers every sibling; `packages/shared` is outside the gate, and its one new file, `privacy/personFields.ts`, has `__tests__/personFields.test.ts`; `apps/frontend/src` adds no new file | no other gap. Lesson for the next sprint: run the pre-commit check at the end of each task that adds a service file, not only in Task 13 |
+| 14 version | | `git fetch origin master`; open PRs | `origin/master` still `a36684b1`, no open PRs: 11.127.0 stands |
