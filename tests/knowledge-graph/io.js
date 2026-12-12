@@ -3,6 +3,7 @@
 const fs = require('fs');
 const path = require('path');
 const { isSidecarPath } = require('../../scripts/lib/describes');
+const { DEMONSTRATES_PATH } = require('../../scripts/lib/demonstrates');
 const { isRealizesPath } = require('../../scripts/lib/realizes');
 const { trackedAt } = require('../../scripts/lib/tracked-files');
 const { fsType, kgError } = require('./errors');
@@ -49,9 +50,6 @@ function isProductSource(p) {
 function isResolutionConfig(p) {
   return /^apps\/[^/]+\/tsconfig\.json$/s.test(p) || p === 'packages/shared/package.json';
 }
-
-
-const DEMONSTRATES_PATH = 'docs/demo/curated-stories.demonstrates.json';
 
 // Read only by the symbol scanner, never a node's source. A service source file is also an event source, which is a
 // graph source, so it is not scanner-only.
@@ -168,11 +166,9 @@ function writeGraph(rootDir, graph) {
 }
 
 module.exports = {
-  DEMONSTRATES_PATH,
   GRAPH_PATH,
   isEventSource,
   isProductSource,
-  isRealizesPath,
   isResolutionConfig,
   isScannerInput,
   listSources,

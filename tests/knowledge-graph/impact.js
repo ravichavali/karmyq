@@ -234,6 +234,9 @@ function edgeStart(edge, item) {
   return edge[isSidecarPath(item.path) ? rule.sidecar : rule.markdown];
 }
 
+// Edges to a Path node whose scope reaches a file, and the reason each reports.
+const SCOPE_EDGES = new Map([['scoped-to', 'scope'], ['realized-in', 'realizes']]);
+
 // Owner, gotcha scope and ADR link-file scope (Sprint 152 B5) apply to every path, tracked or not.
 function resolveByOwnerAndScope(index, graph, filePath, acc) {
   for (const node of graph.nodes) {
@@ -242,16 +245,11 @@ function resolveByOwnerAndScope(index, graph, filePath, acc) {
     if (filePath === root || filePath.startsWith(`${root}/`)) acc.add(node.id, 'owner', node.evidence, true);
   }
   for (const edge of graph.edges) {
-    if (edge.type !== 'scoped-to') continue;
+    const via = SCOPE_EDGES.get(edge.type);
+    if (!via) continue;
     const scopeNode = index.nodeById.get(edge.to);
     const scope = scopeNode && scopeNode.attributes ? scopeNode.attributes.path : null;
-    if (typeof scope === 'string' && scopeMatches(scope, filePath)) acc.add(edge.from, 'scope', edge.evidence, true);
-  }
-  for (const edge of graph.edges) {
-    if (edge.type !== 'realized-in') continue;
-    const scopeNode = index.nodeById.get(edge.to);
-    const scope = scopeNode && scopeNode.attributes ? scopeNode.attributes.path : null;
-    if (typeof scope === 'string' && scopeMatches(scope, filePath)) acc.add(edge.from, 'realizes', edge.evidence, true);
+    if (typeof scope === 'string' && scopeMatches(scope, filePath)) acc.add(edge.from, via, edge.evidence, true);
   }
 }
 

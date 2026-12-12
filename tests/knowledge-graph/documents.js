@@ -272,6 +272,13 @@ function validateNavigation(fileMap, adrRecords) {
   if (first) throw kgError(`KG_${first.code}`, { path: first.path, line: first.line, type: first.type });
 }
 
+// A tracked link file or sidecar that does not parse is an input error at its first problem (codes and lines only).
+function throwFirstProblem(filePath, problems) {
+  if (!problems.length) return;
+  const [first] = problems;
+  throw kgError(first.code, { path: filePath, line: first.line, type: first.type, message: `${first.code}: ${filePath}` });
+}
+
 function scanDocuments({ rootDir, files, registry, gotchas, docRoutes, tracked }) {
   if (!registry || typeof registry !== 'object' || Array.isArray(registry) ||
     !registry.services || typeof registry.services !== 'object' || Array.isArray(registry.services)) {
@@ -369,15 +376,13 @@ function scanDocuments({ rootDir, files, registry, gotchas, docRoutes, tracked }
   const links = Array.from(fileMap.values()).filter(file => isRealizesPath(file.path))
     .sort((a, b) => compareText(a.path, b.path))
     .map(file => {
-      if (!fileMap.has(adrPathFor(file.path)) || !adrByPath.has(adrPathFor(file.path))) {
+      const record = adrByPath.get(adrPathFor(file.path));
+      if (!record) {
         throw kgError('KG_REALIZES_ORPHAN', { path: file.path, line: 1, type: 'schema.REALIZES', message: `KG_REALIZES_ORPHAN: ${file.path}` });
       }
       const { link, problems } = parseRealizes(file.text);
-      if (problems.length) {
-        const [first] = problems;
-        throw kgError(first.code, { path: file.path, line: first.line, type: first.type, message: `${first.code}: ${file.path}` });
-      }
-      return { file, link, record: adrByPath.get(adrPathFor(file.path)) };
+      throwFirstProblem(file.path, problems);
+      return { file, link, record };
     });
   const linkByAdr = new Map(links.map(entry => [entry.record.filePath, entry]));
   // Sprint 152 B7 (ADR-110, P4): the demo link file. Malformed when tracked is an input error, like a link file.
@@ -385,10 +390,7 @@ function scanDocuments({ rootDir, files, registry, gotchas, docRoutes, tracked }
   let demoLinks = null;
   if (demoFile) {
     const { links: parsed, problems } = parseDemonstrates(demoFile.text);
-    if (problems.length) {
-      const [first] = problems;
-      throw kgError(first.code, { path: demoFile.path, line: first.line, type: first.type, message: `${first.code}: ${demoFile.path}` });
-    }
+    throwFirstProblem(demoFile.path, problems);
     demoLinks = parsed;
   }
   for (const record of uniqueAdrRecords) {
@@ -663,10 +665,7 @@ function scanDocuments({ rootDir, files, registry, gotchas, docRoutes, tracked }
     .sort((a, b) => compareText(a.path, b.path))
     .map(file => {
       const { sidecar, problems } = parseDescribes(file.text);
-      if (problems.length) {
-        const [first] = problems;
-        throw kgError(first.code, { path: file.path, line: first.line, type: first.type, message: `${first.code}: ${file.path}` });
-      }
+      throwFirstProblem(file.path, problems);
       return { file, sidecar, pagePath: pagePathFor(file.path) };
     });
   const sidecarByPage = new Map(sidecars.map(entry => [entry.pagePath, entry]));
@@ -762,7 +761,7 @@ function scanDocuments({ rootDir, files, registry, gotchas, docRoutes, tracked }
   let realizesComplete = true;
   const realizes = [];
   for (const { file, link, record } of links) {
-    if (!record || adrsByNumber.get(record.number).length !== 1) continue;
+    if (adrsByNumber.get(record.number).length !== 1) continue;
     const adrId = `adr:${record.number}`;
     for (const entry of link.paths) {
       const evidence = at(file.path, entry.line);
@@ -818,7 +817,7 @@ function scanDocuments({ rootDir, files, registry, gotchas, docRoutes, tracked }
   // `governs` targets are checked against the merged nodes, like sidecar targets: only a Service or Concept that exists
   // gets an edge.
   for (const { file, link, record } of links) {
-    if (!record || !nodeMap.has(`adr:${record.number}`)) continue;
+    if (!nodeMap.has(`adr:${record.number}`)) continue;
     for (const entry of link.governs) {
       const evidence = at(file.path, entry.line);
       const node = nodeMap.get(entry.value);
