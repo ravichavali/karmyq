@@ -597,7 +597,7 @@
       "number": "077",
       "title": "ADR-077: Trust Path Topology is Platform-Wide; Strength is Community-Scoped",
       "status": "implemented",
-      "description": "We decided that a chain of people who have helped each other counts wherever the help happened. Say you and a neighbor are linked through two friends. When the record was written, that link was…",
+      "description": "We decided that a chain of people who have helped each other counts wherever the help happened. Say you and a neighbor are linked through two friends. When the record was written, that link came…",
       "filename": "ADR-077-trust-path-platform-topology.md"
     },
     {
