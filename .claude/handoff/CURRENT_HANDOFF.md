@@ -150,7 +150,7 @@ Copied verbatim from the spec.
 | Task 1 baseline | done | `e88243d` (tested) | *Execution ledger* |
 | Task 2 inventory | done | this commit | *Read inventory* below |
 | Task 3 shared allowlist | done | this commit | *Execution ledger* |
-| Task 4 community-service member list, detail, list | done | `see git log` | *Execution ledger* |
+| Task 4 community-service member list, detail, list | done | `427bd07` | *Execution ledger* |
 | Task 5 norms, links, fusions, pointer, staff update | done | this commit | *Execution ledger* |
 | Tasks 6–14 | not started | | |
 
