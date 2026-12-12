@@ -685,3 +685,25 @@ old head); the rerun confirmed `HEAD` was `073d428c`.
 - #354 opened 2026-12-12 against `master` at `7afd891e`, with the repository template and a *Validation* section;
   subscribed to its activity. `npm test -- --force` at `7afd891e`: exit 0, 27 of 27 tasks, 0 cached. kg suites 593
   passed. This handoff update is the only commit after it; the PR description records the re-check on the new head.
+
+## PR B review
+
+### CI: CodeQL alert 687 (high, `js/incomplete-sanitization`), on `7afd891e` and `07c05923`
+
+- Finding: `tests/knowledge-graph/symbols.js:191` built a tsconfig alias target with `target.replace('*', middle)`.
+  The Code Scanning Gate (ADR-060) blocked the PR on it; every other CI job passed. Verified: an import path holding
+  `$&` resolved to the wrong file, because `replace` reads `$&` in its second argument as a pattern.
+- Rule (Step 5e): input text never goes through `String.prototype.replace` as a string pattern or a string
+  replacement.
+- Fix: `substituteStar` slices around the first `*`, as TypeScript substitutes it. New test in
+  `tests/regression/sprint-152-symbols.test.ts` ("an alias copies a $ in the import path as written"), failing before
+  the fix and passing after.
+- Sweep: every `.replace(` added by the PR (`git diff fa225e56...HEAD -U0` over `*.js`, `*.ts`, `*.tsx`), then
+  `git grep -nE "\.replace\((['\"])[^'\"]*\1, *[a-zA-Z_][a-zA-Z_0-9.]*\)"` over the repository. The PR had this one
+  instance. Three on master, outside this PR and never flagged by CodeQL, take fixed constants
+  (`services/request-service/tests/regression/sprint-134-pr-k-live-role.test.ts:207`,
+  `services/request-service/tests/regression/sprint-141-platform-admin-gate.test.ts:103`,
+  `services/simulation-service/src/data/realistic-data.ts:708`); left as they are.
+- Check: CodeQL with the ADR-060 gate already fails on this class; no local CodeQL run is feasible.
+- Gotcha: `docs/gotchas/string-replace-with-input-text-fails-codeql-only-in-ci.md`, scoped to `scripts/` and
+  `tests/knowledge-graph/`.

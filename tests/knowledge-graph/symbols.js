@@ -179,6 +179,14 @@ function createResolver({ productSet, trackedSet, config }) {
     const match = /^(apps\/[^/]+)\//s.exec(from);
     return match ? config.apps.get(match[1]) : null;
   };
+  /**
+   * A target with its first `*` replaced by the matched text, as TypeScript does. Built by slicing, not
+   * String.prototype.replace, so a `$&` or `$1` in an import path is copied as written (CodeQL alert 687).
+   */
+  const substituteStar = (target, middle) => {
+    const star = target.indexOf('*');
+    return star < 0 ? target : `${target.slice(0, star)}${middle}${target.slice(star + 1)}`;
+  };
   /** The candidate bases an app alias maps a specifier to, or null when no pattern matches. */
   const aliasBases = (specifier, from) => {
     const app = appOf(from);
@@ -188,7 +196,7 @@ function createResolver({ productSet, trackedSet, config }) {
         if (!specifier.startsWith(pattern.prefix) || !specifier.endsWith(pattern.suffix) ||
           specifier.length < pattern.prefix.length + pattern.suffix.length) continue;
         const middle = specifier.slice(pattern.prefix.length, specifier.length - pattern.suffix.length);
-        return pattern.targets.map(target => path.posix.normalize(path.posix.join(app.base, target.replace('*', middle))));
+        return pattern.targets.map(target => path.posix.normalize(path.posix.join(app.base, substituteStar(target, middle))));
       }
       if (specifier === pattern.prefix) return pattern.targets.map(target => path.posix.normalize(path.posix.join(app.base, target)));
     }

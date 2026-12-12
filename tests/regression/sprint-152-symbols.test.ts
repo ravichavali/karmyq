@@ -140,6 +140,12 @@ describe('Sprint 152 B4 symbol scan: resolution, each paired with a non-match', 
       .toEqual(['ADR_SYMBOL_UNREFERENCED']);
   });
 
+  test('an alias copies a $ in the import path as written (CodeQL alert 687)', () => {
+    const dollar = 'apps/frontend/src/lib/a$&b.ts';
+    const files = { [dollar]: 'export function target() {}\n', 'apps/frontend/src/a.ts': "import { target } from '@/lib/a$&b';" };
+    expect(codes(scan(files, [[dollar, 'target']]))).toEqual([]);
+  });
+
   const LOGGER = 'packages/shared/utils/logger.ts';
   const UI = 'packages/shared/src/schemas/ui/index.ts';
   const shared = { [LOGGER]: 'export function target() {}\n', [UI]: 'export const uiSchema = 1;\n' };

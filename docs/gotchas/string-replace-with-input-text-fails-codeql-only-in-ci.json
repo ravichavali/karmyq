@@ -1,0 +1,15 @@
+{
+  "title": "String.prototype.replace with a string pattern or input text passes every local check and fails CodeQL in CI",
+  "owner": "ravichavali",
+  "created": "2026-12-12",
+  "scope": [
+    "scripts/",
+    "tests/knowledge-graph/"
+  ],
+  "verify": {
+    "file_matches": {
+      "path": ".github/workflows/ci.yml",
+      "pattern": "Code Scanning Gate"
+    }
+  }
+}
