@@ -1,13 +1,13 @@
-# Sprint 152 — Knowledge graph C (re-scoped): PR A merged (#352); PR B in progress
+# Sprint 152 — Knowledge graph C (re-scoped): PR A merged (#352); PR B open (#354), awaiting Codex review
 
 **Date**: 2026-12-11
 **Outcome so far**: scope decisions D1–D4 approved by the maintainer; spec, plan and this handoff at revision 11, with
 all Codex findings from rounds 1 to 8 accepted and fixed; PR A built (A1–A10), reviewed (rounds 1–3 and a narrow
-check, every P1 fixed) and merged.
+check, every P1 fixed) and merged; PR B built (B1–B14) and opened as #354.
 **Current state**: PR A (#352) was squash-merged to master as `fa225e56` on the maintainer's word ("Merge PR A",
-2026-12-11 22:34 UTC). Master CI/CD run 48891575678 passed every job, and its deploy job's health check passed. PR B
-is being built on `feature/sprint-152-knowledge-graph-c-links`, cut from `origin/master` `fa225e56` (v11.125.1), under
-the PR review loop in `.claude/skills/sprint-planning/SKILL.md` Step 5d. PR B stops when its PR opens; merge and deploy
+2026-12-11 22:34 UTC) and deployed. PR B is built (B1–B14) and open as #354 from
+`feature/sprint-152-knowledge-graph-c-links` (v11.126.0), waiting for Codex review round 1 under `sprint-planning`
+Steps 5d and 5e. The head's verification evidence is in the PR description's *Validation* section. Merge and deploy
 wait for the maintainer.
 
 > The handoff carries **state between sessions**. It is branch-local, so it can reserve nothing; see
@@ -22,7 +22,7 @@ wait for the maintainer.
 | **Branch** | PR B: `feature/sprint-152-knowledge-graph-c-links`, cut from `origin/master` `fa225e56`. PR A: `feature/sprint-152-knowledge-graph-c`, merged as #352 |
 | **Base** | PR B: `origin/master` `fa225e56` (#352, v11.125.1), fetched 2026-12-11 22:40 UTC. PR A was based on `a39ae1f` (#351, v11.125.0) |
 | **Active editor** | Claude (planned and implemented PR A; now implements PR B), per the maintainer's 2026-12-11 decision |
-| **Reviewer role** | Codex: planning review done (approved 2026-12-11 18:58 UTC); now adversarial review of PR #352, then of PR B. Read-only |
+| **Reviewer role** | Codex: planning review done (approved 2026-12-11 18:58 UTC); PR #352 reviewed and merged; now adversarial review of PR B (#354). Read-only |
 | **Owned paths** | Planning: the spec, the plan, this handoff, the Sprint 151 archive. Execution: the plan's File Map |
 | **Shared resources needed** | ADR-110 (maintainer allocated it on 2026-12-11; recheck for a collision before creating it). Next free BUG numbers (BUG-116 on `a39ae1f`; recheck). Versions re-derived from `origin/master` at PR time. Merge slots need the maintainer's authorization |
 
@@ -47,16 +47,16 @@ concepts it covers so the graph warns when they drift apart.
 2. PR A (#352) is merged as `fa225e56`; do not reopen it. Reuse PR B's branch
    `feature/sprint-152-knowledge-graph-c-links` (pushed); if it is missing, cut it from `origin/master`. Never branch off
    a stale local master: unpushed local-master commits leak in via the squash-merge.
-3. Execute the remaining PR B tasks of the plan (`docs/superpowers/plans/2026-12-11-sprint-152-knowledge-graph-c.md`,
-   Tasks B4–B15) from *PR B execution ledger* below; checkpoint this handoff after every group of at most 3 tasks.
+3. PR B is open as #354 with every plan task done (*PR B execution ledger* below). Read the PR description for the
+   head's verification evidence and the build notes.
 4. When the maintainer pastes a Codex review, follow `sprint-planning` Steps 5d and 5e: verify each finding at the PR
    head, name the rule it breaks, sweep the whole repo for that rule, add a check where feasible, record a gotcha
    when it is a trap, rerun the affected gates, push, record the round and its sweep in this handoff, and update the
    PR description's *Validation ledger*.
 5. Merge and deploy only on the maintainer's explicit word, then follow the `/deploy` skill.
 
-**Next action**: build PR B (Task B4: link files in the graph and the symbol scan), then open the PR and stop for
-Codex review. No merge or deploy without the maintainer's word.
+**Next action**: wait for the maintainer to paste Codex review round 1 of #354, then follow Steps 5d and 5e. No merge
+or deploy without the maintainer's word.
 
 ## Blockers and decisions
 
@@ -679,3 +679,9 @@ old head); the rerun confirmed `HEAD` was `073d428c`.
   outside those history paths for the three old sentences, with a teeth case per pattern, and passes ADR-109 only
   while its ADR-110 pointer follows the old sentence. 11 passed.
 - No gotcha entry: the check fails loudly on the next stale sentence, and the rule lives in ADR-110.
+
+### B15 PR B opened
+
+- #354 opened 2026-12-12 against `master` at `7afd891e`, with the repository template and a *Validation* section;
+  subscribed to its activity. `npm test -- --force` at `7afd891e`: exit 0, 27 of 27 tasks, 0 cached. kg suites 593
+  passed. This handoff update is the only commit after it; the PR description records the re-check on the new head.
