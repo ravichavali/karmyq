@@ -1,5 +1,6 @@
 import { query } from '../database/db';
 import { requestReadableSql } from './eligibility';
+import { activeRequestCommunitiesSql } from './liveRole';
 
 /**
  * Sprint 153 (ADR-111, R3): who a viewer may see a connection path or trust card for, and in which scope.
@@ -10,12 +11,8 @@ import { requestReadableSql } from './eligibility';
 export type PathTarget = { targetId: string; communityId: string | null };
 
 /** A community the request was posted to in which `viewerParam` is an active member. */
-const viewerCommunitySql = (requestIdExpr: string, viewerParam: string) => `(
-  SELECT rc.community_id
-  FROM requests.request_communities rc
-  JOIN communities.members vm
-    ON vm.community_id = rc.community_id AND vm.user_id = ${viewerParam} AND vm.status = 'active'
-  WHERE rc.request_id = ${requestIdExpr}
+const viewerCommunitySql = (requestIdExpr: string, viewerParam: string) =>
+  `(${activeRequestCommunitiesSql(requestIdExpr, viewerParam)}
   ORDER BY rc.community_id
   LIMIT 1
 )`;
@@ -78,6 +75,5 @@ export async function providerPathTarget(providerId: string, viewerId: string): 
      WHERE pp.id = $1 AND pp.is_active = true AND pp.user_id <> $2`,
     [providerId, viewerId],
   );
-  const row = result.rows[0];
-  return row?.target_id ? { targetId: row.target_id, communityId: null } : null;
+  return toTarget(result.rows[0]);
 }

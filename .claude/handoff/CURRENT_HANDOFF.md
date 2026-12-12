@@ -1,4 +1,4 @@
-# Sprint 153 — Member privacy: building (Tasks 1–11 done, Task 12 next)
+# Sprint 153 — Member privacy: building (Tasks 1–11 done, Task 12 under way)
 
 **Date**: 2026-12-12
 **Outcome so far**: Sprint 152 shipped (#352 `fa225e56`, #354 `a36684b1`, v11.126.0, deployed) and is archived. Scope
@@ -158,8 +158,39 @@ Copied verbatim from the spec.
 | Task 8 frontend and BUG-113 | done | `4e033ae` | *Execution ledger* |
 | Task 9 disclosure inventory and gate | done | `2ff1aa0` | *Execution ledger* |
 | Task 10 records and docs (ADR-111, amendments, bugs, gotcha, guides, IDEAS, skill, landing) | done | `d0fa57b` | *Execution ledger* |
-| Task 11 integration test (late), CONTEXT notes, registry checks, v11.127.0 | done | this commit | *Execution ledger* |
-| Tasks 12–14 | not started | | |
+| Task 11 integration test (late), CONTEXT notes, registry checks, v11.127.0 | done | `5c4f46e` | *Execution ledger* |
+| Task 12 `/simplify` on the branch diff | done | this commit | *Task 12 review findings* below |
+| Task 12 `/code-review`, `/security-review`, process review | not started | | |
+| Tasks 13–14 | not started | | |
+
+### Task 12 review findings
+
+`/simplify` ran four reviewers (reuse, simplification, efficiency, altitude) on the code diff against `origin/master` (48 files). Fixed, each behaviour-neutral:
+
+| Finding | Fix | Sibling sweep (Step 5e) |
+|---|---|---|
+| request-service UUID regex copied in four files | `src/utils/uuid.ts` (`UUID_RE`, `isUuid`) used by `liveRole`, `pathContext`, `relationshipContext`, the social-graph client | request-service `src` now has one copy; `routes/inventory.ts` keeps its own validator (returns the value or throws, predates the sprint, out of scope); messaging and social-graph each have one |
+| "request's communities where the user is active" written twice (dibs, path context) | `activeRequestCommunitiesSql` in `db/liveRole.ts`, used by both | `hasLiveRoleInRequestCommunities` adds a role filter and stays; regression regexes now accept any alias |
+| social-graph internal call (timeout, transport error, `success` check) written three times | one private `callInternal` in `socialGraphContextClient.ts`; `axios.get`/`post` kept so existing mocks hold | no other internal caller in request-service |
+| dibs: a variable that is always null, and a hand strip of `trustScore`/`score` the allowlist already drops | one `projectPersonRow('dibs_candidate', …)` call with `trustPath: null` | the dibs allowlist test still fails a leaked `trustScore` |
+| trust card `targetUser` built by hand | projected through `trust_path_node` (same `id`, `name`) | no other hand-built person object in `pathContext.ts` |
+| `providerPathTarget` rebuilt `toTarget` | uses `toTarget` | all four resolvers use it |
+| `NO_PATH`, `NO_TRUST_CARD`, `NOT_PARTICIPANT_MESSAGE` exported with no outside users; a repeated falsy check in `getConversation` | un-exported; check removed | |
+| norm detail read the live role after two independent queries; `shapeNorm` one-line wrapper | role read in the same `Promise.all` as approvals; wrapper inlined | the norm list already ran them together |
+| fusion detail shaped the proposal after the tallies | shaping joins the tallies' `Promise.all` | |
+| `allowedPersonFields` rebuilt the union on every row | cached per type and audience list, frozen | |
+| ChatWindow's other-party email subtitle can never show (R4) | subtitle and its CSS removed | regression test still checks no subtitle |
+
+Skipped, with reason:
+- Norm `approvals` moved into the member allowlist: non-members would lose the key (shape change); the approval rows already project to nothing for them and the route sends `[]`.
+- Messaging parties-of-conversation join as one fragment, and the email decided only by the projection: the three uses sit on differently aliased joins, and the SQL `CASE` plus the projection is deliberate defence in depth (R4).
+- A `trust_edges_member_live` view: a schema change (not authorized). A shared fragment for the five hand-written member joins in social-graph is a candidate for a later cleanup.
+- Write routes passing a known admin flag to `shapePartyRow`, and `GET /communities/:id` reusing its role for the fusion: low traffic; one decision point read live is safer than a caller-supplied flag.
+- cleanup-service `isLivePlatformAdmin` signature: the service has no db module, so the query is injected on purpose.
+- social-graph `currentCommunityId` fallback and 401 guards in `paths.ts`/`trustCard.ts`: unreachable in production now, but older router-level tests (Sprints 118, 119) still drive the fallback; removing it means rewriting those tests outside this diff.
+- `pathContextRoute` un-export: the frontend regression test imports it.
+- `markMessagesAsRead` has no callers: dead before this sprint.
+- `ActiveTab` member count source: low confidence, behaviour question.
 
 ### Self-audit (Step 5b), revision 1
 
@@ -326,3 +357,4 @@ written into this table in the commit that fixes it (Tasks 5 and 6), because the
 | 11 sweep | | broken rule: a change to who may read something updates every CI-run test that expects the old audience, and root Jest resolves every shared export. Searched `tests/integration/*.integration.test.ts` for member-list, creator, inviter, email, path and trust-card assertions, and every Jest config for shared subpath mappers | `community-flow` updated (a non-member now gets 403 and no rows); `jest.config.js` and `jest.integration.config.js` map `privacy/person-fields`, and the integration config maps `schemas/reputation-disclosure` (no importer yet, same gap). New gate `tests/regression/sprint-153-shared-export-mapping.test.ts`: red without the mapper entries, green with them. The people-data gotcha gains both lessons. `tests/integration/social-graph.test.ts` is outside CI's pattern (recorded in Task 7) |
 | 11 notes | | `CONTEXT.md` for community, social-graph, request, messaging, cleanup, shared (exports table and the limiter mount list) and frontend; registry dependency diff against `a36684b1`; `npm run analyze:services`; `npm run feedback:check` | notes updated; dependencies unchanged in all 10 services; analyze exit 0, no cycles, one existing drift (`jsonwebtoken` ^9.0.0 in simulation-service); feedback exit 0, no overdue reviews. `apps/frontend/.claude/API_CHANGES.md` does not exist, so nothing to update |
 | 11 version | | `git fetch origin master`; open PRs | `origin/master` still `a36684b1` (11.126.0), no open PRs: 11.127.0 in `package.json` and the lock's two root entries |
+| 12 simplify | this commit | service `jest tests/unit tests/regression` and `tsc --noEmit` in request, community, messaging, social-graph, shared (`src/privacy`), frontend (`tests/regression/sprint-153`); services restarted; `tests`: `jest --config jest.integration.config.js` sprint-153 and community-flow; `npm run test:regression`; `npm run -s kg -- check` | request 906 passed (1 skipped), community 602, messaging 16, social-graph 394, shared privacy 106, frontend 16, tsc clean; integration 41/41; root regression 1906 of 1907: `sprint-139-prepush-tdd-report` fails only inside the full run (its stub repo's npm output comes back empty) and passes alone (8/8), unrelated to these files; kg exit 0 |

@@ -121,11 +121,12 @@ router.get('/:communityId/fusions/:fusionId', async (req: any, res: Response) =>
   if ((await getLiveRole(inCommunity, userId)) === null) return res.status(403).json({ success: false, message: 'Must be an active member' });
 
   try {
-    const [votesA, votesB, membersA, membersB] = await Promise.all([
+    const [votesA, votesB, membersA, membersB, shaped] = await Promise.all([
       getFusionVotesForCommunity(fusionId, proposal.community_a_id),
       getFusionVotesForCommunity(fusionId, proposal.community_b_id),
       getFusionMemberCount(proposal.community_a_id),
       getFusionMemberCount(proposal.community_b_id),
+      shapePartyRow('fusion_proposal', proposal, userId),
     ]);
 
     const myVote = (isPartyA ? votesA : votesB).find((v: any) => v.user_id === userId)?.vote ?? null;
@@ -133,7 +134,7 @@ router.get('/:communityId/fusions/:fusionId', async (req: any, res: Response) =>
     res.json({
       success: true,
       data: {
-        proposal: await shapePartyRow('fusion_proposal', proposal, userId),
+        proposal: shaped,
         vote_tally_a: computeTally(votesA, membersA, proposal.quorum_pct, proposal.approval_pct),
         vote_tally_b: computeTally(votesB, membersB, proposal.quorum_pct, proposal.approval_pct),
         my_vote: myVote,
@@ -199,11 +200,12 @@ router.post('/:communityId/fusions/:fusionId/vote', async (req: any, res: Respon
     await insertFusionVote(fusionId, communityId, userId, vote, prestigeWeight);
 
     // Auto-approve: check if both community tallies now pass
-    const [votesA, votesB, membersA, membersB] = await Promise.all([
+    const [votesA, votesB, membersA, membersB, shaped] = await Promise.all([
       getFusionVotesForCommunity(fusionId, proposal.community_a_id),
       getFusionVotesForCommunity(fusionId, proposal.community_b_id),
       getFusionMemberCount(proposal.community_a_id),
       getFusionMemberCount(proposal.community_b_id),
+      shapePartyRow('fusion_proposal', proposal, userId),
     ]);
 
     const passes = (votes: any[], totalMembers: number) => {

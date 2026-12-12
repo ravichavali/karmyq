@@ -13,6 +13,7 @@ import {
   fetchContextTrustCard,
   RelationshipContextUnavailableError,
 } from '../services/socialGraphContextClient';
+import { isUuid } from '../utils/uuid';
 
 /**
  * Sprint 153 (ADR-111, R3, P3): connection paths and trust cards, keyed by the context that allows them.
@@ -27,10 +28,8 @@ import {
  * the pair resolves, so nothing is computed or cached for a pair without a context.
  */
 const router = Router();
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-export const NO_PATH = Object.freeze({ degrees_of_separation: null, path: null, connection_type: null });
-export const NO_TRUST_CARD = Object.freeze({
+const NO_PATH = Object.freeze({ degrees_of_separation: null, path: null, connection_type: null });
+const NO_TRUST_CARD = Object.freeze({
   targetUser: null,
   trustPath: [],
   invitationPath: null,
@@ -57,7 +56,7 @@ function projectTrustCard(data: Record<string, unknown>) {
   const target = data.targetUser as Record<string, unknown> | undefined;
   return projectPersonRow('trust_card', ['member'], {
     ...data,
-    targetUser: target ? { id: target.id, name: target.name } : null,
+    targetUser: target ? projectPersonRow('trust_path_node', ['member'], target) : null,
     trustPath: nodes(data.trustPath) ?? [],
     invitationPath,
   });
@@ -66,7 +65,7 @@ function projectTrustCard(data: Record<string, unknown>) {
 function respond(kind: Kind, idParams: string[], resolve: Resolve) {
   const empty = kind === 'path' ? NO_PATH : NO_TRUST_CARD;
   return async (req: AuthenticatedRequest, res: Response) => {
-    if (!idParams.every(name => UUID_RE.test(String(req.params[name] ?? '')))) {
+    if (!idParams.every(name => isUuid(req.params[name]))) {
       return res.status(400).json({ success: false, message: 'Valid IDs are required', error: 'VALIDATION_ERROR' });
     }
     try {

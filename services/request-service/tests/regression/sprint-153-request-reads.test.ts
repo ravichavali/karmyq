@@ -113,7 +113,7 @@ describe('dibs candidate (R1, P4)', () => {
     const res = await request(app(dibsRouter)).get(`/requests/${REQUEST}/dibs-candidate`).set('Authorization', TOKEN());
     expect(res.status).toBe(200);
     const [sql, params] = mockQuery.mock.calls.find(([s]) => /FROM requests\.request_communities/.test(String(s)))!;
-    expect(String(sql)).toMatch(/JOIN communities\.members m\s+ON m\.community_id = rc\.community_id AND m\.user_id = \$2 AND m\.status = 'active'/);
+    expect(String(sql)).toMatch(/JOIN communities\.members (\w+)\s+ON \1\.community_id = rc\.community_id AND \1\.user_id = \$2 AND \1\.status = 'active'/);
     expect(params).toEqual([REQUEST, VIEWER]);
   });
 
@@ -146,7 +146,7 @@ describe('dibs candidate (R1, P4)', () => {
       .send({ provider_user_id: NEIGHBOR });
     expect(res.status).toBe(403);
     const [sql, params] = mockQuery.mock.calls.find(([s]) => /FROM requests\.request_communities/.test(String(s)))!;
-    expect(String(sql)).toMatch(/m\.user_id = \$2 AND m\.status = 'active'/);
+    expect(String(sql)).toMatch(/(\w+)\.user_id = \$2 AND \1\.status = 'active'/);
     expect(params).toEqual([REQUEST, VIEWER]);
   });
 });

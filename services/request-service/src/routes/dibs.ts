@@ -18,6 +18,7 @@ import {
 import { getBestCandidate, getMutualAidBestCandidate } from '../services/dibsScoringService';
 import { deriveDibsReason, DibsReason } from '../services/dibsReason';
 import { projectPersonRow } from '@karmyq/shared/privacy/person-fields';
+import { activeRequestCommunitiesSql } from '../db/liveRole';
 
 const router = Router();
 
@@ -27,14 +28,7 @@ const router = Router();
  * members of a community they are not in, and the two routes agree on who may be asked.
  */
 async function requesterCommunityIds(requestId: string, requesterId: string): Promise<string[]> {
-  const result = await query(
-    `SELECT rc.community_id
-     FROM requests.request_communities rc
-     JOIN communities.members m
-       ON m.community_id = rc.community_id AND m.user_id = $2 AND m.status = 'active'
-     WHERE rc.request_id = $1`,
-    [requestId, requesterId]
-  );
+  const result = await query(activeRequestCommunitiesSql('$1', '$2'), [requestId, requesterId]);
   return result.rows.map((r: any) => r.community_id);
 }
 
@@ -78,9 +72,6 @@ router.get('/:id/dibs-candidate', authMiddleware, async (req: AuthenticatedReque
       ? await getBestCandidate(userId, communityIds, similarityKey)
       : await getMutualAidBestCandidate(userId, communityIds, similarityKey);
 
-    // Sprint 153 (P4): the dibs suggestion makes no path call; a path here would be a disclosure outside the
-    // contexts where paths are shown (R3). The field stays, always null, for the existing client.
-    const trustPath: object | null = null;
     let relationshipContext: RelationshipContext | null = null;
     let reason: DibsReason | null = null;
 
@@ -93,16 +84,18 @@ router.get('/:id/dibs-candidate', authMiddleware, async (req: AuthenticatedReque
       reason = deriveDibsReason(candidate.kind, relationshipContext);
     }
 
-    // Sprint 112 (ADR-082): the dibs nudge shows WHO to ask + WHY (reason + relationship context +
-    // path structure), never the candidate's exact reputation. Strip BOTH trustScore and the derived
-    // ranking `score` — since score = trustScore*0.50 + … with a public formula, returning score plus
-    // its other inputs would let trustScore be reconstructed.
-    // Sprint 153 (R4): the shared dibs-candidate allowlist names what goes out; anything else is dropped.
-    let safeCandidate: object | null = null;
-    if (candidate) {
-      const { trustScore: _omitTrustScore, score: _omitScore, ...rest } = candidate as unknown as Record<string, unknown>;
-      safeCandidate = projectPersonRow('dibs_candidate', ['member'], { ...rest, trustPath, reason, relationshipContext });
-    }
+    // Sprint 112 (ADR-082): the dibs nudge shows WHO to ask + WHY, never the candidate's exact reputation.
+    // trustScore and the derived ranking `score` (score = trustScore*0.50 + … with a public formula) must
+    // never go out. Sprint 153 (R4): the shared dibs-candidate allowlist names what goes out and leaves both
+    // out. Sprint 153 (P4): no path call here (R3); `trustPath` stays, always null, for the existing client.
+    const safeCandidate = candidate
+      ? projectPersonRow('dibs_candidate', ['member'], {
+          ...(candidate as unknown as Record<string, unknown>),
+          trustPath: null,
+          reason,
+          relationshipContext,
+        })
+      : null;
     return res.json({
       success: true,
       data: safeCandidate,

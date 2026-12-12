@@ -36,7 +36,7 @@ const PARTY_OF_CONVERSATION_SQL = `
     AND $2 IN (mt.responder_id, hr.requester_id)`;
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-export const NOT_PARTICIPANT_MESSAGE = 'User is not a participant in this conversation';
+const NOT_PARTICIPANT_MESSAGE = 'User is not a participant in this conversation';
 
 export async function isConversationParty(conversationId: unknown, userId: string | undefined): Promise<boolean> {
   if (!userId || typeof conversationId !== 'string' || !UUID_RE.test(conversationId)) return false;
@@ -175,7 +175,7 @@ export async function getConversation(conversationId: string, userId: string) {
       [conversationId, userId]
     );
 
-    return result.rows[0] ? withAllowedParticipants(result.rows[0], userId) : result.rows[0];
+    return withAllowedParticipants(result.rows[0], userId);
   } catch (error) {
     console.error('Error in getConversation:', error);
     throw error;

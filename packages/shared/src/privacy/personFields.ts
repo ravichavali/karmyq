@@ -195,15 +195,24 @@ export const PERSON_FIELD_ALLOWLISTS: Readonly<Record<PersonRowType, Readonly<Re
 const isAudience = (value: unknown): value is PersonAudience =>
   typeof value === 'string' && (PERSON_AUDIENCES as readonly string[]).includes(value);
 
+/** Unions already computed, by row type and audience list (a few dozen at most: the specs are fixed). */
+const unionCache = new Map<string, readonly string[]>();
+
 /** The union of the fields the given audiences may see. No valid audience means `non_member`. */
-export function allowedPersonFields(type: PersonRowType, audiences: readonly PersonAudience[]): string[] {
+export function allowedPersonFields(type: PersonRowType, audiences: readonly PersonAudience[]): readonly string[] {
   const lists = Object.prototype.hasOwnProperty.call(PERSON_FIELD_ALLOWLISTS, type)
     ? PERSON_FIELD_ALLOWLISTS[type]
     : undefined;
   if (!lists) return [];
   const valid = audiences.filter(isAudience);
   const chosen = valid.length > 0 ? valid : (['non_member'] as const);
-  return Array.from(new Set(chosen.flatMap((audience) => lists[audience])));
+  const key = `${type}|${chosen.join(',')}`;
+  let union = unionCache.get(key);
+  if (!union) {
+    union = Object.freeze(Array.from(new Set(chosen.flatMap((audience) => lists[audience]))));
+    unionCache.set(key, union);
+  }
+  return union;
 }
 
 /** Copy only the allowlisted keys of `row`. An unknown row type yields `{}` (fail closed). */

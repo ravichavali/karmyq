@@ -7,13 +7,10 @@ import { getLiveRole } from '../utils/liveRole';
 
 const router = Router();
 
-/**
+/*
  * R1 (Sprint 153, ADR-111): a norm's text, status and approval count are the community's public face; who
  * proposed and who approved it are for its live members. The role is read live, never from the JWT claim.
  */
-function shapeNorm(norm: Record<string, unknown>, audiences: ReturnType<typeof audiencesFor>) {
-  return projectPersonRow('norm', audiences, norm);
-}
 
 // GET /communities/:communityId/norms - Get all norms for a community
 router.get('/:communityId/norms', async (req: Request, res: Response) => {
@@ -52,7 +49,7 @@ router.get('/:communityId/norms', async (req: Request, res: Response) => {
 
     res.json({
       success: true,
-      data: result.rows.map((norm: Record<string, unknown>) => shapeNorm(norm, audiences)),
+      data: result.rows.map((norm: Record<string, unknown>) => projectPersonRow('norm', audiences, norm)),
       count: result.rowCount,
     });
   } catch (error: any) {
@@ -90,19 +87,20 @@ router.get('/:communityId/norms/:normId', async (req: Request, res: Response) =>
       });
     }
 
-    // Get approvals
-    const approvalsResult = await query(
-      `SELECT
-        na.id, na.approved_by, na.approved_at,
-        u.name as approver_name
-      FROM communities.norm_approvals na
-      LEFT JOIN auth.users u ON na.approved_by = u.id
-      WHERE na.norm_id = $1
-      ORDER BY na.approved_at ASC`,
-      [normId]
-    );
-
-    const callerRole = await getLiveRole(communityId, (req as any).user?.userId);
+    // Get approvals, and the caller's live role, together
+    const [approvalsResult, callerRole] = await Promise.all([
+      query(
+        `SELECT
+          na.id, na.approved_by, na.approved_at,
+          u.name as approver_name
+        FROM communities.norm_approvals na
+        LEFT JOIN auth.users u ON na.approved_by = u.id
+        WHERE na.norm_id = $1
+        ORDER BY na.approved_at ASC`,
+        [normId]
+      ),
+      getLiveRole(communityId, (req as any).user?.userId),
+    ]);
     const audiences = audiencesFor(callerRole, false);
     const norm = normResult.rows[0];
     // Approvers are people: members see them; anyone else sees only the count.
@@ -113,7 +111,7 @@ router.get('/:communityId/norms/:normId', async (req: Request, res: Response) =>
 
     res.json({
       success: true,
-      data: shapeNorm(norm, audiences),
+      data: projectPersonRow('norm', audiences, norm),
     });
   } catch (error: any) {
     (req as any).logger?.error('Error fetching norm', error instanceof Error ? error : new Error(String(error)), { service: 'community-service', endpoint: 'GET /:communityId/norms/:normId' });
