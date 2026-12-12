@@ -332,6 +332,7 @@ describe('Sprint 152 B4 link files in the graph', () => {
   test.each([
     ['the ADR index itself', 'docs/adr/README.realizes.json'],
     ['a dot-file stem', 'docs/adr/.ADR-001-request-parser.realizes.json'],
+    ['an empty stem (Codex PR B round 2)', 'docs/adr/.realizes.json'],
   ])('a link file beside %s is KG_REALIZES_ORPHAN', (_label, linkPath) => {
     const root = fixture();
     put(root, linkPath, text(LINK));

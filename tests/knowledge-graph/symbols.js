@@ -16,6 +16,8 @@ const SHARED_ROOT = 'packages/shared';
 
 const compareText = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 
+class UnparsedSource extends Error {}
+
 function scriptKind(filePath) {
   if (filePath.endsWith('.tsx')) return ts.ScriptKind.TSX;
   if (filePath.endsWith('.jsx')) return ts.ScriptKind.JSX;
@@ -31,6 +33,9 @@ const nameText = name => (name && (ts.isIdentifier(name) || ts.isStringLiteral(n
 /** What one file declares, exports and imports, from its syntax alone. */
 function analyze(file) {
   const source = ts.createSourceFile(file.path, file.text, ts.ScriptTarget.Latest, true, scriptKind(file.path));
+  // The parser recovers from syntax errors and returns a tree anyway, so a file with any parse diagnostic is rejected:
+  // the scan never counts imports or declarations read from text TypeScript could not parse (Codex PR B round 2).
+  if (source.parseDiagnostics && source.parseDiagnostics.length) throw new UnparsedSource();
   const lineOf = node => source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1;
   const declarations = new Map(); // local name -> 'type' | 'runtime'
   const localExports = new Map(); // exported name -> { local, typeOnly }
@@ -115,16 +120,24 @@ function analyze(file) {
   return { declarations, localExports, reExports, stars, imports, namespaces, nsUses, dynamic, computed };
 }
 
-/** Each app's tsconfig `paths` and the shared manifest's `typesVersions`, from tracked files only (Codex R2-3). */
-function readConfig(configFiles) {
+/**
+ * Each app's tsconfig `paths` and the shared manifest's `typesVersions`, from tracked files only (Codex R2-3). A config
+ * file that does not parse, or is not an object, is skipped and passed to `unparsed` (its aliases then resolve to
+ * nothing, which can only add warnings).
+ */
+function readConfig(configFiles, unparsed = () => {}) {
   const apps = new Map();
   let sharedMap = new Map();
   let sharedMain = null;
   for (const file of configFiles) {
     const app = /^(apps\/[^/]+)\/tsconfig\.json$/s.exec(file.path);
     if (app) {
-      const { config } = ts.parseConfigFileTextToJson(file.path, file.text);
-      const options = config && config.compilerOptions;
+      const { config, error } = ts.parseConfigFileTextToJson(file.path, file.text);
+      if (error || !config || typeof config !== 'object' || Array.isArray(config)) {
+        unparsed(file.path);
+        continue;
+      }
+      const options = config.compilerOptions;
       if (!options || !options.paths || typeof options.paths !== 'object') continue;
       const base = path.posix.normalize(path.posix.join(app[1], typeof options.baseUrl === 'string' ? options.baseUrl : '.'));
       const patterns = Object.entries(options.paths)
@@ -146,6 +159,10 @@ function readConfig(configFiles) {
       try {
         manifest = JSON.parse(file.text);
       } catch {
+        manifest = null;
+      }
+      if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest)) {
+        unparsed(file.path);
         continue;
       }
       const versions = manifest && manifest.typesVersions && manifest.typesVersions['*'];
@@ -268,10 +285,11 @@ function scanSymbols({ symbols = [], productFiles = [], configFiles = [], tracke
   if (!symbols.length) return { diagnostics: [], notes: [], stats: { files: 0, ms: 0 } };
   const files = [...productFiles].filter(file => isProductSource(file.path)).sort((a, b) => compareText(a.path, b.path));
   const productSet = new Set(files.map(file => file.path));
-  const resolver = createResolver({ productSet, trackedSet: new Set(tracked), config: readConfig(configFiles) });
   const notes = new Map();
   const note = (filePath, kind) => notes.set(`${filePath}\0${kind}`, { path: filePath, kind });
-  // Inputs the build could not read, and files the parser rejects, declare and import nothing: each leaves a note.
+  const config = readConfig(configFiles, filePath => note(filePath, 'unparsed-source'));
+  const resolver = createResolver({ productSet, trackedSet: new Set(tracked), config });
+  // Inputs the build could not read, and files with any parse error, declare and import nothing: each leaves a note.
   for (const filePath of unreadable) note(filePath, 'unreadable-source');
   const analyses = new Map();
   for (const file of files) {

@@ -168,14 +168,50 @@ describe('Sprint 152 B4 input routing', () => {
     expect(collectInputs(linked).symbolScan.notes).toContainEqual({ path: PAGE, kind: 'unreadable-source' });
   });
 
-  test('a product file the parser rejects leaves an unparsed-source note', () => {
+  // Codex PR B round 2: TypeScript's parser recovers from syntax errors, so the scan rejects any file or config with a
+  // parse diagnostic, notes it, and counts nothing from it. Each case has a valid control that shows no warning.
+  describe('a file or config with a syntax error is skipped with an unparsed-source note', () => {
     const { scanSymbols } = require('../knowledge-graph/symbols');
-    const result = scanSymbols({
-      symbols: [{ adr: 'ADR-001', path: PARSER, name: 'parseRequestDescription', evidence: { path: LINK, line: 1 } }],
-      productFiles: [{ path: PARSER, text: 'export function parseRequestDescription() {}\n' }, { path: PAGE, get text(): string { throw new Error('unreadable'); } }],
-      tracked: [PARSER, PAGE],
+    const DECL = 'apps/frontend/src/lib/requestParser.ts';
+    const USER = 'apps/frontend/src/lib/use.ts';
+    const CONFIG = 'apps/frontend/tsconfig.json';
+    const SHARED_MANIFEST = 'packages/shared/package.json';
+    const symbol = { adr: 'ADR-001', path: DECL, name: 'parseRequestDescription', evidence: { path: LINK, line: 1 } };
+    const declared = { path: DECL, text: 'export function parseRequestDescription() {}\n' };
+    const scan = (productFiles: { path: string; text: string }[], configFiles: { path: string; text: string }[] = []) => {
+      const result = scanSymbols({ symbols: [symbol], productFiles, configFiles, tracked: [...productFiles, ...configFiles].map(f => f.path) });
+      return { codes: result.diagnostics.map((item: { code: string }) => item.code), notes: result.notes };
+    };
+    const unparsed = (filePath: string) => ({ path: filePath, kind: 'unparsed-source' });
+
+    test('an importer', () => {
+      const good = scan([declared, { path: USER, text: "import { parseRequestDescription } from './requestParser';\nparseRequestDescription();\n" }]);
+      expect(good).toEqual({ codes: [], notes: [] });
+      const bad = scan([declared, { path: USER, text: "import { parseRequestDescription } from './requestParser';\nconst = ;\n" }]);
+      expect(bad.notes).toContainEqual(unparsed(USER));
+      expect(bad.codes).toEqual(['ADR_SYMBOL_UNREFERENCED']);
     });
-    expect(result.notes).toContainEqual({ path: PAGE, kind: 'unparsed-source' });
+
+    test('the declaring file', () => {
+      const bad = scan([{ path: DECL, text: 'export function parseRequestDescription( {}\n' },
+        { path: USER, text: "import { parseRequestDescription } from './requestParser';\n" }]);
+      expect(bad.notes).toContainEqual(unparsed(DECL));
+      expect(bad.codes).toEqual(['ADR_SYMBOL_MISSING']);
+    });
+
+    test("an app's tsconfig", () => {
+      const viaAlias = { path: USER, text: "import { parseRequestDescription } from '@/lib/requestParser';\n" };
+      const good = scan([declared, viaAlias], [{ path: CONFIG, text: '{ "compilerOptions": { "baseUrl": ".", "paths": { "@/*": ["src/*"] } } }\n' }]);
+      expect(good).toEqual({ codes: [], notes: [] });
+      const bad = scan([declared, viaAlias], [{ path: CONFIG, text: '{ "compilerOptions": { "baseUrl": ".", "paths": ' }]);
+      expect(bad.notes).toContainEqual(unparsed(CONFIG));
+      expect(bad.codes).toEqual(['ADR_SYMBOL_UNREFERENCED']);
+    });
+
+    test.each([['malformed JSON', '{ "main": '], ['a non-object', 'null']])('the shared manifest: %s', (_label, text) => {
+      const result = scan([declared], [{ path: SHARED_MANIFEST, text }]);
+      expect(result.notes).toContainEqual(unparsed(SHARED_MANIFEST));
+    });
   });
 
   test('a tree with no symbols reads no scanner input', () => {
@@ -185,5 +221,31 @@ describe('Sprint 152 B4 input routing', () => {
     // A tracked product file missing from disk would fail the build if it were read.
     require('fs').rmSync(require('path').join(root, PARSER));
     expect(collectInputs(root).symbolScan.stats).toEqual({ files: 0, ms: 0 });
+  });
+});
+
+// Codex PR B round 2, Step 5e: every record of the knowledge graph's exit-1 rule names the one exception, an input
+// read only by the symbol scan, so no agent reads "unsafe paths exit 1" and expects a scanner skip to fail the build.
+describe('the records of the exit-1 rule name the scanner-input exception', () => {
+  const fs = require('fs');
+  const path = require('path');
+  const repo = path.resolve(__dirname, '..', '..');
+  test.each([
+    ['docs/adr/ADR-108-repository-knowledge-graph.md', 'or an unsafe read exits 1'],
+    ['docs/guides/testing-guide.md', 'or a path was unsafe.'],
+    ['tests/claude.md', 'unsafe paths exit 1'],
+    ['scripts/claude.md', 'input/inventory/path failures exit 1'],
+  ])('%s', (file, rule) => {
+    const text: string = fs.readFileSync(path.join(repo, file), 'utf8').replace(/\s+/g, ' ');
+    const index = text.indexOf(rule);
+    expect(index).toBeGreaterThanOrEqual(0);
+    // The exception follows the rule within the same few sentences.
+    expect(text.slice(index, index + 400)).toMatch(/symbol scan/);
+  });
+  test('ADR-110 decision 3 states the exception the others point to', () => {
+    const text: string = fs.readFileSync(path.join(repo, 'docs/adr/ADR-110-adr-and-demo-links-to-code.md'), 'utf8');
+    const decision = text.split('\n').find((line: string) => line.startsWith('3. **Symbol checks.**')) || '';
+    expect(decision).toContain('not required inputs');
+    expect(decision).toContain('`unparsed-source`');
   });
 });

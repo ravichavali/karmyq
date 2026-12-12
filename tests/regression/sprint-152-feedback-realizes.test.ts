@@ -139,13 +139,16 @@ describe('Sprint 152 B8 the feedback:check entry point (AC6, AC7, AC7a)', () => 
   test('a link file that names no tracked ADR is listed as an orphan, never as "null describes this code"', () => {
     const readme = 'docs/adr/README.realizes.json';
     const stray = 'docs/adr/ADR-004-untracked.realizes.json';
+    const empty = 'docs/adr/.realizes.json'; // an empty stem (Codex PR B round 2)
+    const extra = [readme, stray, empty];
     const body = files[OTHER];
-    const entries = feedback.readLinkFiles([...tracked, readme, stray], (file: string) => (file === readme || file === stray ? body : read(file)));
+    const entries = feedback.readLinkFiles([...tracked, ...extra], (file: string) => (extra.includes(file) ? body : read(file)));
     const orphans = entries.filter((entry: { problems: { code: string }[] }) => entry.problems.some(p => p.code === 'KG_REALIZES_ORPHAN'));
-    expect(orphans.map((entry: { path: string }) => entry.path)).toEqual([stray, readme]);
+    expect(orphans.map((entry: { path: string }) => entry.path)).toEqual([empty, stray, readme]);
     const report = feedback.generateRealizesReport(feedback.detectRealizedChanges([ROUTE], [], entries));
     expect(report).not.toContain('null');
     expect(report).toContain(`  ${readme}:1  KG_REALIZES_ORPHAN\n`);
+    expect(report).toContain(`  ${empty}:1  KG_REALIZES_ORPHAN\n`);
   });
 
   test('a rename reports its old path as deleted; a copy keeps its source (code review, PR B)', () => {

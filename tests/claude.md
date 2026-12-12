@@ -72,8 +72,10 @@ real clean-tree checks still apply.
 
 Run `npm run kg -- check` for a non-writing check and `npm run kg -- build` for the fixed ignored graph artifact.
 Semantic warnings exit 0; malformed/unreadable required input, failed Git inventory and unsafe paths exit 1;
-unsupported arguments exit 2. New source files must be staged before real-repository checks. A passing check
-can still report incomplete families and semantic drift.
+unsupported arguments exit 2. A product file or resolution config read only by the symbol scan is not required
+input: unreadable, unsafe or unparseable, it is skipped with a coverage note (ADR-110 decision 3). New source
+files must be staged before real-repository checks. A passing check can still report incomplete families and
+semantic drift.
 
 Sprint 151 module ownership: `errors.js` (the H1 formatter and type allow-list), `impact.js` (the B1 contract:
 target grammar, resolution, the walk table, routes, coverage), `adrs.js` (the ADR number report) and `cli.js`

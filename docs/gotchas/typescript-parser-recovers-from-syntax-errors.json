@@ -1,0 +1,14 @@
+{
+  "title": "ts.createSourceFile and parseConfigFileTextToJson return a result for text with syntax errors; check their diagnostics",
+  "owner": "ravichavali",
+  "created": "2026-12-12",
+  "scope": [
+    "tests/knowledge-graph/"
+  ],
+  "verify": {
+    "file_matches": {
+      "path": "tests/knowledge-graph/symbols.js",
+      "pattern": "parseDiagnostics"
+    }
+  }
+}

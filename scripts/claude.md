@@ -58,7 +58,8 @@ main-guarded `tests/knowledge-graph/cli.js`, and releases the loader after synch
 workspace owns the implementation and its declared TypeScript/YAML parsers; no undeclared root parser import is
 allowed. `build` writes only ignored `docs/generated/knowledge-graph/graph.json`; `check` writes nothing. Both
 print family counts and completeness. Semantic drift exits 0, operational input/inventory/path failures exit 1,
-and unsupported arguments exit 2. GitHub Actions output uses escaped warning annotations. The tool reads indexed
+and unsupported arguments exit 2; an input read only by the symbol scan is skipped with a coverage note instead
+(ADR-110 decision 3). GitHub Actions output uses escaped warning annotations. The tool reads indexed
 source statically: no service/demo imports, gotcha execution, database, Docker, Redis or network. Backend CI and
 final pre-commit call `node scripts/kg-build.js check` without error suppression. See ADR-108.
 

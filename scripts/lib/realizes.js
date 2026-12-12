@@ -10,7 +10,7 @@ const { jsonErrorLine } = require('./json-error-line');
 const { scopeMatches } = require('../gotcha-registry');
 
 const KEYS = ['paths', 'symbols', 'governs', 'owner', 'checked', 'review_by'];
-const LINK_FILE = /^docs\/adr\/([^/]+)\.realizes\.json$/s;
+const LINK_FILE = /^docs\/adr\/([^/]*)\.realizes\.json$/s;
 // The ontology's `governs` targets are Service and Concept (docs/ontology.yaml); whether an id names a node is the
 // graph's check (REALIZES_TARGET_UNKNOWN), not this one.
 const GOVERNS_TARGET = /^(?:service:[a-z0-9]+(?:-[a-z0-9]+)*|concept:[a-z0-9]+(?:-[a-z0-9]+)*)$/;
