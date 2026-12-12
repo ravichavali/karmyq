@@ -489,7 +489,7 @@ feed.activities (id, user_id, community_id, type, data, created_at, ...)
 4. **Schema Prefixes**: Always use `requests.help_requests`, not just `help_requests`
 5. **Filter by community in SQL**: RLS policies exist on 24 tables but are bypassed today (BUG-116), so a query
    meant to touch one community's data needs its own `community_id` filter or join, and a private or member-only
-   route a membership check (open reads and cross-community work: see *Multi-Tenancy*; a known leak: BUG-117)
+   route a membership check (open reads and cross-community work: see *Multi-Tenancy*; BUG-117 was such a leak, fixed in Sprint 153)
 
 ### Indexes
 

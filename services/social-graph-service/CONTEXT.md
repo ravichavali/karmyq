@@ -764,18 +764,18 @@ show_who_i_invited BOOLEAN DEFAULT false;       -- Hide my invitees from public
 
 **Use Case**: Rank feed requests by social proximity
 
-**Integration**:
+**Integration** (service-only since Sprint 153, ADR-111):
 ```javascript
-// Feed Service calls:
-POST /paths/batch
+// request-service's feed ranker calls, with X-Internal-Secret and x-viewer-id (no user token):
+POST /internal/paths/batch
 {
   "target_user_ids": ["requester-1", "requester-2", ...]
 }
 
-// Social Graph Service returns:
+// Social Graph Service returns degrees only:
 [
-  { "target_user_id": "requester-1", "degrees_of_separation": 1, "trust_score": 92 },
-  { "target_user_id": "requester-2", "degrees_of_separation": 3, "trust_score": 234 }
+  { "target_user_id": "requester-1", "degrees_of_separation": 1 },
+  { "target_user_id": "requester-2", "degrees_of_separation": 3 }
 ]
 
 // Feed Service uses this for ranking:
@@ -1019,9 +1019,10 @@ curl -X POST http://localhost:3010/invitations/accept \
   -H "Authorization: Bearer $USER_B_TOKEN" \
   -d '{"invitation_code": "KARMYQ-ALICE-2024-A7B3"}'
 
-# 3. Compute path
-curl http://localhost:3010/paths/$USER_B_ID \
-  -H "Authorization: Bearer $USER_A_TOKEN"
+# 3. Compute path (service-only since Sprint 153: the internal secret and the viewer, no user token)
+curl http://localhost:3010/internal/paths/$USER_B_ID \
+  -H "X-Internal-Secret: $INTERNAL_SECRET" \
+  -H "x-viewer-id: $USER_A_ID"
 ```
 
 ---
