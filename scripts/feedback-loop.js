@@ -88,13 +88,26 @@ function getStagedChanges() {
       const status = fields[i];
       const count = /^[RC]/.test(status) ? 2 : 1;
       const paths = fields.slice(i + 1, i + 1 + count);
-      changes.push({ status, path: paths[paths.length - 1] });
+      // A rename or copy keeps its source path as `from`: a rename moves that path away (see deletedPaths).
+      changes.push(count === 2 ? { status, path: paths[1], from: paths[0] } : { status, path: paths[0] });
       i += 1 + count;
     }
     return changes;
   } catch (error) {
     return [];
   }
+}
+
+/**
+ * Paths a staged change takes away: deletions, and the source path of a rename (Sprint 152 PR B code review). A copy
+ * keeps its source, so it is not here.
+ */
+function deletedPaths(changes) {
+  return changes.flatMap(change => {
+    if (change.status[0] === 'D') return [change.path];
+    if (change.status[0] === 'R' && typeof change.from === 'string') return [change.from];
+    return [];
+  });
 }
 
 function getChangedFiles(changes = getStagedChanges()) {
@@ -196,10 +209,16 @@ function generateReviewReport(sidecars, asOf) {
 // A malformed link file is a warning here; `kg check` is where it fails.
 function readLinkFiles(trackedFiles, readFile) {
   const read = readFile || ((f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'));
+  const trackedSet = new Set(trackedFiles);
   return trackedFiles.filter(isRealizesPath).sort().map(file => {
     const adrFile = adrPathFor(file);
     const number = adrFile ? /^docs\/adr\/ADR-(\d+)/.exec(adrFile) : null;
     const adr = number ? `ADR-${number[1].padStart(3, '0')}` : null;
+    // A link file that names no tracked ADR is reported as one that does not parse, never as "null describes this
+    // code"; `kg check` fails on it as KG_REALIZES_ORPHAN (Sprint 152 PR B code review).
+    if (!adr || !trackedSet.has(adrFile)) {
+      return { path: file, adr, link: null, problems: [{ code: 'KG_REALIZES_ORPHAN', line: 1, field: null }] };
+    }
     try {
       const { link, problems } = parseRealizes(read(file));
       return { path: file, adr, link, problems };
@@ -607,7 +626,7 @@ function main(argv = process.argv.slice(2), {
   }
   const staged = changes();
   const changedFiles = getChangedFiles(staged);
-  const deletedFiles = staged.filter(change => change.status[0] === 'D').map(change => change.path);
+  const deletedFiles = deletedPaths(staged);
   const trackedList = tracked();
   const sidecars = readSidecars(trackedList, readFile);
   const linkFiles = readLinkFiles(trackedList, readFile);
@@ -634,7 +653,7 @@ if (require.main === module) {
 
 module.exports = {
   analyzeChanges, generateFeedbackReport, detectSkippedTests, detectReadability,
-  describedNodeId, detectStaleDescribedPages, generateDescribesReport, generateReviewReport, getChangedFiles,
+  deletedPaths, describedNodeId, detectStaleDescribedPages, generateDescribesReport, generateReviewReport, getChangedFiles,
   main, overdueDescribedPages, readSidecars,
   detectRealizedChanges, generateLinkReviewReport, generateRealizesReport, readLinkFiles,
 };

@@ -144,6 +144,40 @@ describe('Sprint 152 B4 input routing', () => {
       .toBe(false);
   });
 
+  // Sprint 152 PR B code review: one unreadable scanner input never stops the graph; it leaves a coverage note and
+  // can only add warnings. The comment in the next test still holds for graph sources.
+  test('a tracked importer deleted in the working tree is skipped with a note, and the warning shows', () => {
+    const root = fixture();
+    require('fs').rmSync(require('path').join(root, PAGE));
+    const inputs = collectInputs(root);
+    expect(inputs.symbolScan.notes).toContainEqual({ path: PAGE, kind: 'unreadable-source' });
+    expect(buildGraph(inputs).diagnostics.filter((item: { code: string }) => item.code === 'ADR_SYMBOL_UNREFERENCED')).toHaveLength(1);
+  });
+
+  test('a deleted declaring file reads as ADR_SYMBOL_MISSING; a symlink out of the repository is skipped with a note', () => {
+    const fs = require('fs');
+    const path = require('path');
+    const root = fixture();
+    fs.rmSync(path.join(root, PARSER));
+    expect(buildGraph(collectInputs(root)).diagnostics.map((item: { code: string }) => item.code)).toContain('ADR_SYMBOL_MISSING');
+    const linked = fixture();
+    fs.rmSync(path.join(linked, PAGE));
+    const outside = scratch.make('kg-outside-');
+    fs.writeFileSync(path.join(outside, 'page.tsx'), 'export default 1;\n');
+    fs.symlinkSync(path.join(outside, 'page.tsx'), path.join(linked, PAGE));
+    expect(collectInputs(linked).symbolScan.notes).toContainEqual({ path: PAGE, kind: 'unreadable-source' });
+  });
+
+  test('a product file the parser rejects leaves an unparsed-source note', () => {
+    const { scanSymbols } = require('../knowledge-graph/symbols');
+    const result = scanSymbols({
+      symbols: [{ adr: 'ADR-001', path: PARSER, name: 'parseRequestDescription', evidence: { path: LINK, line: 1 } }],
+      productFiles: [{ path: PARSER, text: 'export function parseRequestDescription() {}\n' }, { path: PAGE, get text(): string { throw new Error('unreadable'); } }],
+      tracked: [PARSER, PAGE],
+    });
+    expect(result.notes).toContainEqual({ path: PAGE, kind: 'unparsed-source' });
+  });
+
   test('a tree with no symbols reads no scanner input', () => {
     const root = fixture();
     put(root, LINK, JSON.stringify({ paths: ['apps/frontend/src/lib/'], owner: 'o', checked: '2026-12-11', review_by: '2027-06-11' }));

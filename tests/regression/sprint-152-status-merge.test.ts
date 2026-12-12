@@ -55,6 +55,12 @@ describe('Sprint 152 B6 sprint numbers come from the **Sprint**: line only', () 
     ['151 (Knowledge graph B)', [151]],
     ['140 -> 141, PR #352, ADR-109, 2026-12-11', [140, 141]],
     ['v11.125.0 shipped in 150', [150]],
+    // Code review, PR B: a number inside a parenthesised note is prose, and a range names every sprint in it.
+    ['149 (PR A built the mechanism and converted twelve records; PR B converted the other 92)', [149]],
+    ['144 (BUG-103, with 2 follow-ups (see 145))', [144]],
+    ['45-46', [45, 46]],
+    ['45–47 (three sprints)', [45, 46, 47]],
+    ['12-99', [12, 99]],
   ])('%s', (line, expected) => {
     expect(sprintNumbers(`# ADR-001: X\n\n**Status**: Accepted\n**Sprint**: ${line}\n\n## Context\n\nSprint 999.\n`)).toEqual(expected);
   });

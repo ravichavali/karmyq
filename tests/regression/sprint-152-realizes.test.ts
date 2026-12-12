@@ -327,6 +327,28 @@ describe('Sprint 152 B4 link files in the graph', () => {
     expect(result.stderr).not.toContain('SECRET');
   });
 
+  // Code review, PR B: a link file is never skipped without a word. One whose stem names no ADR record fails like a
+  // link file whose ADR is not tracked.
+  test.each([
+    ['the ADR index itself', 'docs/adr/README.realizes.json'],
+    ['a dot-file stem', 'docs/adr/.ADR-001-request-parser.realizes.json'],
+  ])('a link file beside %s is KG_REALIZES_ORPHAN', (_label, linkPath) => {
+    const root = fixture();
+    put(root, linkPath, text(LINK));
+    stage(root, linkPath);
+    const result = runKgInProcess(root, ['check']);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toBe(`Knowledge graph failed: KG_REALIZES_ORPHAN ${linkPath}:1 (schema.REALIZES)\n`);
+  });
+
+  test('a link file whose tracked ADR is deleted in the working tree is KG_REALIZES_ORPHAN', () => {
+    const root = fixture();
+    require('fs').rmSync(require('path').join(root, ADR));
+    const result = runKgInProcess(root, ['check']);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toBe(`Knowledge graph failed: KG_REALIZES_ORPHAN ${LINK_PATH}:1 (schema.REALIZES)\n`);
+  });
+
   test('a link file whose ADR is not tracked is KG_REALIZES_ORPHAN (AC11)', () => {
     const result = runKgInProcess(fixture(LINK, { adr: false }), ['check']);
     expect(result.status).toBe(1);

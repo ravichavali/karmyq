@@ -263,23 +263,24 @@ function createResolver({ productSet, trackedSet, config }) {
  * Checks each `{ adr, path, name, evidence }` symbol against the product files. Returns `{ diagnostics, notes, stats }`:
  * warnings in graph diagnostic shape, coverage notes `{ path, kind }` naming the importing file, and the scan cost.
  */
-function scanSymbols({ symbols = [], productFiles = [], configFiles = [], tracked = [], now = () => Date.now() }) {
+function scanSymbols({ symbols = [], productFiles = [], configFiles = [], tracked = [], unreadable = [], now = () => Date.now() }) {
   const started = now();
   if (!symbols.length) return { diagnostics: [], notes: [], stats: { files: 0, ms: 0 } };
   const files = [...productFiles].filter(file => isProductSource(file.path)).sort((a, b) => compareText(a.path, b.path));
   const productSet = new Set(files.map(file => file.path));
   const resolver = createResolver({ productSet, trackedSet: new Set(tracked), config: readConfig(configFiles) });
+  const notes = new Map();
+  const note = (filePath, kind) => notes.set(`${filePath}\0${kind}`, { path: filePath, kind });
+  // Inputs the build could not read, and files the parser rejects, declare and import nothing: each leaves a note.
+  for (const filePath of unreadable) note(filePath, 'unreadable-source');
   const analyses = new Map();
   for (const file of files) {
     try {
       analyses.set(file.path, analyze(file));
     } catch {
-      // A file the parser cannot read declares and imports nothing; its symbols stay unchecked.
+      note(file.path, 'unparsed-source');
     }
   }
-
-  const notes = new Map();
-  const note = (filePath, kind) => notes.set(`${filePath}\0${kind}`, { path: filePath, kind });
   const resolved = new Map();
   const resolveFrom = (specifier, from) => {
     const key = `${from}\0${specifier}`;

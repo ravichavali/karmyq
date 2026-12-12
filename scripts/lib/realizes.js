@@ -16,10 +16,9 @@ const LINK_FILE = /^docs\/adr\/([^/]+)\.realizes\.json$/s;
 const GOVERNS_TARGET = /^(?:service:[a-z0-9]+(?:-[a-z0-9]+)*|concept:[a-z0-9]+(?:-[a-z0-9]+)*)$/;
 const IDENTIFIER = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
 
-const isRealizesPath = filePath => {
-  const match = LINK_FILE.exec(filePath);
-  return Boolean(match && match[1] && !match[1].startsWith('.'));
-};
+// Every `docs/adr/*.realizes.json` is a link file, whatever its stem, so one that names no ADR record fails loudly as
+// KG_REALIZES_ORPHAN instead of being skipped (Sprint 152 PR B code review). The graph's input list uses this test too.
+const isRealizesPath = filePath => LINK_FILE.test(filePath);
 const adrPathFor = linkPath => (isRealizesPath(linkPath) ? linkPath.replace(/\.realizes\.json$/, '.md') : null);
 
 function parseDate(value) {

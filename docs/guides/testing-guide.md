@@ -175,7 +175,7 @@ only process or philosophy has no link file and says why in its References.
 
 | Code | Kind | Meaning |
 |---|---|---|
-| `KG_REALIZES_INVALID`, `KG_REALIZES_JSON_INVALID`, `KG_REALIZES_ORPHAN` | input error, exit 1 | The file does not parse, breaks the format (unknown keys print as `unknown-key`), or its ADR is not tracked. |
+| `KG_REALIZES_INVALID`, `KG_REALIZES_JSON_INVALID`, `KG_REALIZES_ORPHAN` | input error, exit 1 | The file does not parse, breaks the format (unknown keys print as `unknown-key`), or names no tracked ADR file, as `README.realizes.json` does. |
 | `ADR_REALIZES_PATH_UNKNOWN` | warning | A declared path matches no tracked file. |
 | `ADR_SYMBOL_MISSING` | warning | A declared symbol is not declared at the top level of its file. A re-exported name points at its declaring module. |
 | `ADR_SYMBOL_UNREFERENCED` | warning | No product file imports the symbol from its declaring module ("no static import found"). A runtime symbol needs a value import. |
@@ -185,7 +185,8 @@ only process or philosophy has no link file and says why in its References.
 The symbol scan reads product source under `apps/frontend/src/`, `apps/landing/src/`, `apps/mobile/` source
 folders, `services/*/src/` and `packages/`, never tests or scripts. It resolves relative imports, each app's own
 `tsconfig.json` `paths` and `@karmyq/shared` subpaths; anything else adds a `coverage note` and never silences a
-warning. `kg check --verbose` prints the files parsed and the time taken.
+warning. A product file that cannot be read or parsed is skipped with a coverage note, so it can only add warnings.
+`kg check --verbose` prints the files parsed and the time taken.
 
 When a staged change touches a declared path or a symbol's file, `npm run feedback:check` prints
 `ADR-NNN describes this code; check it still holds`, and it lists link files that do not parse (`kg check` fails on

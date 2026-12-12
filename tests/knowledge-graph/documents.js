@@ -364,11 +364,12 @@ function scanDocuments({ rootDir, files, registry, gotchas, docRoutes, tracked }
   const adrByPath = new Map(adrRecords.map(record => [record.filePath, record]));
   const uniqueAdrRecords = adrRecords.filter(record => adrsByNumber.get(record.number).length === 1);
   // Sprint 152 B4 (ADR-110): `docs/adr/<ADR file stem>.realizes.json` link files. A malformed tracked link file, or one
-  // whose ADR file is not tracked, is an input error, like a malformed describes sidecar.
+  // whose stem names no ADR record (an untracked or deleted ADR file, `README.realizes.json`), is an input error,
+  // like a malformed describes sidecar; it is never skipped (Sprint 152 PR B code review).
   const links = Array.from(fileMap.values()).filter(file => isRealizesPath(file.path))
     .sort((a, b) => compareText(a.path, b.path))
     .map(file => {
-      if (!fileMap.has(adrPathFor(file.path))) {
+      if (!fileMap.has(adrPathFor(file.path)) || !adrByPath.has(adrPathFor(file.path))) {
         throw kgError('KG_REALIZES_ORPHAN', { path: file.path, line: 1, type: 'schema.REALIZES', message: `KG_REALIZES_ORPHAN: ${file.path}` });
       }
       const { link, problems } = parseRealizes(file.text);
@@ -376,9 +377,9 @@ function scanDocuments({ rootDir, files, registry, gotchas, docRoutes, tracked }
         const [first] = problems;
         throw kgError(first.code, { path: file.path, line: first.line, type: first.type, message: `${first.code}: ${file.path}` });
       }
-      return { file, link, record: adrByPath.get(adrPathFor(file.path)) || null };
+      return { file, link, record: adrByPath.get(adrPathFor(file.path)) };
     });
-  const linkByAdr = new Map(links.filter(entry => entry.record).map(entry => [entry.record.filePath, entry]));
+  const linkByAdr = new Map(links.map(entry => [entry.record.filePath, entry]));
   // Sprint 152 B7 (ADR-110, P4): the demo link file. Malformed when tracked is an input error, like a link file.
   const demoFile = fileMap.get(DEMONSTRATES_PATH) || null;
   let demoLinks = null;

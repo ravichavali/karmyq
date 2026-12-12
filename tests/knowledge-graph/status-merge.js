@@ -15,7 +15,8 @@ const compareText = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 
 /**
  * The sprint numbers an ADR's own `**Sprint**:` line names (Codex R3-6): every integer that stands alone, arrows
- * included, after removing `BUG-NNN`, `ADR-NNN`, `PR #NNN`, `#NNN` and dates. Never read from prose.
+ * included, after removing parenthesised notes, `BUG-NNN`, `ADR-NNN`, `PR #NNN`, `#NNN` and dates. Never read from
+ * prose: `149 (… the other 92)` names 149 only. A range `45-46` or `45–46` names every sprint in it, up to 20.
  */
 function sprintNumbers(text) {
   const lines = String(text).replace(/\r\n?/g, '\n').split('\n');
@@ -23,12 +24,24 @@ function sprintNumbers(text) {
   const header = end < 0 ? lines : lines.slice(0, end);
   const line = header.find(item => /^\s*\*\*Sprint:?\*\*\s*:?/i.test(item));
   if (!line) return [];
-  const value = line.replace(/^\s*\*\*Sprint:?\*\*\s*:?/i, '')
+  let value = line.replace(/^\s*\*\*Sprint:?\*\*\s*:?/i, '');
+  // Parenthesised notes are prose, nested ones included.
+  for (let previous = null; previous !== value;) {
+    previous = value;
+    value = value.replace(/\([^()]*\)/g, ' ');
+  }
+  value = value
     .replace(/\b\d{4}-\d{2}-\d{2}\b/g, ' ')
     .replace(/\b(?:BUG|ADR)-\d+\b/gi, ' ')
     .replace(/\bPR\s*#\d+\b/gi, ' ')
     .replace(/#\d+\b/g, ' ');
   const numbers = new Set();
+  value = value.replace(/(?<![\w.#/-])(\d+)\s*[-–]\s*(\d+)(?![\w./-])/g, (_whole, from, to) => {
+    const [low, high] = [Number(from), Number(to)];
+    if (high > low && high - low <= 20) for (let sprint = low; sprint <= high; sprint += 1) numbers.add(sprint);
+    else numbers.add(low).add(high);
+    return ' ';
+  });
   for (const match of value.matchAll(/(?<![\w.#/-])(\d+)(?![\w./-])/g)) numbers.add(Number(match[1]));
   return [...numbers].sort((a, b) => a - b);
 }

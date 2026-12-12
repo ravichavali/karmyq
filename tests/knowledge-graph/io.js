@@ -3,6 +3,7 @@
 const fs = require('fs');
 const path = require('path');
 const { isSidecarPath } = require('../../scripts/lib/describes');
+const { isRealizesPath } = require('../../scripts/lib/realizes');
 const { trackedAt } = require('../../scripts/lib/tracked-files');
 const { fsType, kgError } = require('./errors');
 
@@ -49,9 +50,6 @@ function isResolutionConfig(p) {
   return /^apps\/[^/]+\/tsconfig\.json$/s.test(p) || p === 'packages/shared/package.json';
 }
 
-function isRealizesPath(p) {
-  return /^docs\/adr\/[^/]+\.realizes\.json$/s.test(p);
-}
 
 const DEMONSTRATES_PATH = 'docs/demo/curated-stories.demonstrates.json';
 

@@ -477,12 +477,26 @@ function scanLinkedSymbols(rootDir, { documents, files, scannerPaths, tracked })
     adr: record.label, path: symbol.path, name: symbol.name, evidence: { path: record.source, line: symbol.line },
   })));
   if (!symbols.length) return scanSymbols({ symbols });
-  const scanned = scannerPaths.map(relativePath => ({ path: relativePath, text: readSource(rootDir, relativePath) }));
+  // A scanner input that cannot be read (a tracked file deleted in the working tree, a symlink) is skipped with an
+  // `unreadable-source` coverage note, so one bad product file never stops the graph (Sprint 152 PR B code review).
+  // Skipping only adds warnings: a missing declaring file reads as ADR_SYMBOL_MISSING, a missing importer as
+  // ADR_SYMBOL_UNREFERENCED. Graph sources still fail closed.
+  const scanned = [];
+  const unreadable = [];
+  for (const relativePath of scannerPaths) {
+    try {
+      scanned.push({ path: relativePath, text: readSource(rootDir, relativePath) });
+    } catch (error) {
+      if (error.code !== 'SOURCE_READ_ERROR' && error.code !== 'UNSAFE_SOURCE_PATH') throw error;
+      unreadable.push(relativePath);
+    }
+  }
   return scanSymbols({
     symbols,
     productFiles: [...files, ...scanned].filter(file => isProductSource(file.path)),
     configFiles: scanned.filter(file => isResolutionConfig(file.path)),
     tracked,
+    unreadable,
   });
 }
 
