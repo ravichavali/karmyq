@@ -1,4 +1,4 @@
-# Sprint 152 — Knowledge graph C (re-scoped): PR A merged (#352); PR B open (#354), Codex rounds 1 to 3 fixed, awaiting a narrow round 3 check
+# Sprint 152 — Knowledge graph C (re-scoped): PR A merged (#352); PR B open (#354), Codex rounds 1 to 3 fixed and checked, merge waits for the maintainer
 
 **Date**: 2026-12-12
 **Outcome so far**: scope decisions D1–D4 approved by the maintainer; spec, plan and this handoff at revision 11, with
@@ -56,8 +56,8 @@ concepts it covers so the graph warns when they drift apart.
    PR description's *Validation ledger*.
 5. Merge and deploy only on the maintainer's explicit word, then follow the `/deploy` skill.
 
-**Next action**: wait for the maintainer to paste Codex's narrow check of the round 3 fix on #354 (PASS unless a P1,
-Step 5d). Any further P1 goes to the maintainer to decide, with the Step 5e sweep ready. Merge waits for his word. No merge or deploy without the
+**Next action**: the maintainer decides whether to merge #354 or send it to Codex once more (PASS unless a P1, Step
+5d). Merge and deploy wait for his word. No merge or deploy without the
 maintainer's word.
 
 ## Blockers and decisions
@@ -831,3 +831,12 @@ UTC) to the fix below.
   `service-sources-are-both-event-and-scanner-inputs`.
 - After the fix: graph suites 740 passed, landing docs suites 239, gotcha registry clean (20), `kg check` exit 0,
   readability clean on ADR-108 and ADR-110.
+
+### Narrow check of the round 3 fix (Codex, against `9a9b682e`, pasted 2026-12-12 03:06 UTC): FAIL, 1 P1 (process)
+
+Codex found no defect in the fix. The P1: Step 5d rule 3 asks for `pre-commit-check` on the pushed head, and the
+ledger had it at `fb987a04`, before the handoff commit. Accepted. Rule broken: every ledger row names the pushed head.
+Sweep: every row of the PR's Validation ledger; several still named older commits. All were re-run on `9a9b682e`
+(full suite, pre-commit, `kg check`, `kg build` twice, impact, demos, `feedback:check` probe, hook diff, `tsc`,
+readability, CI), all passing. Lesson for the order of steps: commit the handoff's record of a round before final
+verification, so the verified commit is the head; this entry was committed first, and the ledger then re-run on it.
