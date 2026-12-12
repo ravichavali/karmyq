@@ -19,7 +19,10 @@ import express from 'express';
 import request from 'supertest';
 import { readFileSync } from 'fs';
 import { join } from 'path';
-import pathContextRouter from '../../src/routes/pathContext';
+import pathContextRouter, { PATH_CONTEXT_ROUTES } from '../../src/routes/pathContext';
+import {
+  R4_PROBE_KEY, inventoryRoutesBoundTo, responseOutsideAllowlists, routeOfTitle,
+} from '../../../../tests/regression/helpers/r4-response';
 import { BasicFeedRanker } from '../../src/services/feed/basicFeedRanker';
 
 const mockedAxios = axios as jest.Mocked<typeof axios>;
@@ -290,5 +293,49 @@ describe('mounting', () => {
     expect(src).toMatch(/app\.get\(\s*PATH_CONTEXT_ROUTES,\s*rateLimiters\.readLight,\s*authMiddleware/);
     expect(src.indexOf('app.use(pathContextRouter)')).toBeGreaterThan(src.indexOf('PATH_CONTEXT_ROUTES,'));
     expect(src.indexOf('app.use(pathContextRouter)')).toBeLessThan(src.indexOf("app.use('/providers'"));
+  });
+});
+
+// Sprint 153 (R4, Codex PR round 2): what each context route really sends. social-graph's answer carries extra
+// fields on the path, its nodes and the card; each route must send only its inventoried allowlists' fields.
+describe('R4 response (Codex PR round 2)', () => {
+  const SERVICE = 'request-service';
+  const leak = { email: 'leak@example.test', karma: 99, [R4_PROBE_KEY]: 'leak' };
+  const node = (id: string, name: string) => ({ id, name, exchanged_at: '2026-11-01T00:00:00Z', ...leak });
+  const graphPath = { ...PATH_FROM_GRAPH, ...leak, path: [node(VIEWER, 'Asha'), node(OTHER, 'Ben')] };
+  const graphCard = {
+    targetUser: node(OTHER, 'Ben'), trustPath: [node(VIEWER, 'Asha'), node(OTHER, 'Ben')],
+    invitationPath: [node(VIEWER, 'Asha')], degrees: 1, path_type: 'exchange', scope: 'community', ...leak,
+  };
+  // One literal title per route: the root gate looks for each inventoried read's `R4 response` title.
+  const cases: Array<[string, string]> = [
+    ['R4 response: GET /requests/:requestId/matches/:matchId/path', `/requests/${REQUEST}/matches/${MATCH}/path`],
+    ['R4 response: GET /requests/:requestId/matches/:matchId/trust-card', `/requests/${REQUEST}/matches/${MATCH}/trust-card`],
+    ['R4 response: GET /requests/:requestId/provider-offers/:offerId/path', `/requests/${REQUEST}/provider-offers/${OFFER}/path`],
+    ['R4 response: GET /requests/:requestId/provider-offers/:offerId/trust-card', `/requests/${REQUEST}/provider-offers/${OFFER}/trust-card`],
+    ['R4 response: GET /requests/:requestId/path', `/requests/${REQUEST}/path`],
+    ['R4 response: GET /requests/:requestId/trust-card', `/requests/${REQUEST}/trust-card`],
+    ['R4 response: GET /providers/:providerId/path', `/providers/${PROVIDER}/path`],
+    ['R4 response: GET /providers/:providerId/trust-card', `/providers/${PROVIDER}/trust-card`],
+  ];
+
+  it('every registered context route is in the inventory, and only those (the routes are registered in a loop)', () => {
+    expect([...inventoryRoutesBoundTo('services/request-service/src/routes/pathContext.ts')].sort())
+      .toEqual([...PATH_CONTEXT_ROUTES].sort());
+  });
+
+  it('has one case per registered context route', () => {
+    expect(cases.map(([title]) => routeOfTitle(title)).sort()).toEqual([...PATH_CONTEXT_ROUTES].sort());
+  });
+
+  it.each(cases)('%s', async (title, url) => {
+    const route = routeOfTitle(title);
+    const kind = route.endsWith('/path') ? 'path' : 'trust-card';
+    mockQuery.mockResolvedValueOnce(rows([{ target_id: OTHER, community_id: COMMUNITY, ...leak }]));
+    mockedAxios.get.mockResolvedValueOnce({ data: { success: true, data: kind === 'path' ? graphPath : graphCard } });
+    const res = await request(app()).get(url);
+    expect(res.status).toBe(200);
+    expect(kind === 'path' ? res.body.data.path : res.body.data.trustPath).toHaveLength(2);
+    expect(responseOutsideAllowlists(SERVICE, route, res.body, { viewer: { id: VIEWER, audiences: ['member'] } })).toEqual([]);
   });
 });

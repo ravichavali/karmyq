@@ -20,6 +20,21 @@ Three rules follow, and each has a failing test behind it:
 its allowlist. `tests/regression/reputation-disclosure-gate.test.ts` fails when a GET route under a people-data root
 has no entry, or when an entry's allowlist is not used in the service's source.
 
+**Proving what a read sends (PR review round 2):** a projection call in the handler is not proof; the handler can
+still return the original row. Each inventoried read also has a service test titled `R4 response: GET <path>` (one
+per entry in the inventory's `response_cases`) that calls the real route over rows carrying extra columns and checks
+the body with `responseOutsideAllowlists` from `tests/regression/helpers/r4-response.ts`, naming the viewer. The gate
+fails a read with no such title; the helper fails a titled test that checks nothing, a check run in a test titled for
+another read, a field outside the viewer's audiences, and another person's `self`-only field. A route registered in a
+loop compares its registered routes with the inventory at runtime (`inventoryRoutesBoundTo`). The check is not
+positional (a field one listed row type permits passes in any object of the response); member reads also run as a
+plain member.
+
+**Describing where people data shows:** a user guide names only the places a connection path is sent (an open
+request in the feed, a match or provider offer between the two, a provider's page) and says a badge needs a path to be
+found; the dibs suggestion never shows a path or a trust score. `tests/regression/sprint-153-trust-guide-claims.test.ts`
+reads every guide and concept page by sentence and fails a page that says otherwise.
+
 **Changing who may read something:** the root integration suite runs only on a pull request, so an old test that
 expects the wider audience fails there, not on push. Search `tests/integration/` for the route before you push. A new
 `@karmyq/shared` subpath whose name differs from its file also needs an entry in the root Jest configs;

@@ -25,6 +25,8 @@ import request from 'supertest';
 import { BasicFeedRanker } from '../../src/services/feed/basicFeedRanker';
 import requestsRouter from '../../src/routes/requests';
 import dibsRouter from '../../src/routes/dibs';
+import feedRouter from '../../src/routes/feed';
+import { R4_PROBE_KEY, responseOutsideAllowlists } from '../../../../tests/regression/helpers/r4-response';
 
 const VIEWER = '11111111-1111-4111-8111-111111111111';
 const NEIGHBOR = '22222222-2222-4222-8222-222222222222';
@@ -231,5 +233,117 @@ describe('asks the caller offered on (R4, Codex PR round 1 sweep)', () => {
       'request_id', 'request_type', 'requirements', 'status', 'title', 'urgency',
     ]);
     expect(JSON.stringify(res.body)).not.toContain('sam@example.test');
+  });
+});
+
+// ─── Sprint 153 (R4, Codex PR round 2): what each request read really sends ─────────────────────────────────
+// Every mocked row carries extra columns (an email and a probe). Each route, and each branch of the curated
+// feed, must send only the fields its inventoried allowlists name, whatever its handler calls on the way.
+describe('R4 response (Codex PR round 2)', () => {
+  const MEMBER = { id: VIEWER, audiences: ['member' as const] };
+  const SERVICE = 'request-service';
+  const leak = { requester_email: 'sam@example.test', email: 'sam@example.test', [R4_PROBE_KEY]: 'leak' };
+  const openRequest = {
+    id: REQUEST, request_id: REQUEST, requester_id: NEIGHBOR, requester_name: 'Sam', title: 'Ladder', description: 'd',
+    category: 'tools', urgency: 'low', status: 'open', created_at: new Date().toISOString(), updated_at: new Date().toISOString(),
+    request_type: 'generic', payload: {}, requirements: {}, visibility_scope: 'community', is_boosted: false,
+    community_id: COMMUNITY, community_ids: COMMUNITY, community_name: 'Garden', in_user_community: true, offers_count: 0,
+    ...leak,
+  };
+  const isMemberCheck = (sql: string) =>
+    (/FROM communities\.members/.test(sql) && /status = 'active'/.test(sql) && !/JOIN/.test(sql))
+    || /SELECT 1 FROM communities\.members/.test(sql);
+  /** The data every curated branch reads: the caller, one readable open request and the community texture. */
+  function seedCurated() {
+    mockQuery.mockImplementation(async (sql: string) => {
+      if (isMemberCheck(sql)) return { rows: [{ role: 'member', '?column?': 1 }], rowCount: 1 };
+      if (/SELECT id, name FROM auth\.users WHERE id = \$1/.test(sql)) return { rows: [{ id: VIEWER, name: 'V' }], rowCount: 1 };
+      if (/FROM requests\.help_requests r\s+LEFT JOIN auth\.users u/.test(sql)) return { rows: [openRequest], rowCount: 1 };
+      if (/AS exchanges_completed_week/.test(sql)) {
+        return { rows: [{ community_name: 'Garden', exchanges_completed_week: 1, new_members_count: 0, open_requests_count: 1,
+          time_sensitive: 0, ...leak }], rowCount: 1 };
+      }
+      if (/COUNT\(\*\)::int AS help_count/.test(sql)) return { rows: [{ name: 'Sam', help_count: 2, responder_id: NEIGHBOR, ...leak }], rowCount: 1 };
+      if (/m2\.completed_at < m\.completed_at/.test(sql)) {
+        return { rows: [{ helper_name: 'Sam', title: 'Ladder', community_name: 'Garden', ...leak }], rowCount: 1 };
+      }
+      return { rows: [], rowCount: 0 };
+    });
+  }
+  const curatedEnvelope = [
+    'requests', 'count', 'filters', 'minMatchScore', 'totalRequests', 'matchedRequests', 'subscribedTypes', 'tier',
+    'tiers', 'community', 'feedPreferences', 'showTrustNetwork', 'trustNetworkMaxDegrees', 'showPlatform',
+    'userProfile', 'skills', 'skillCount',
+  ];
+  const UNIFIED = ['items', 'kind', 'id', 'data', 'priority', 'altitude'];
+  // The home feed's own counts and lists (its rows are the decision, ask and card allowlists'), and the community
+  // feed's activity and story items, which the handler builds from allowlisted rows.
+  const HOME = [...UNIFIED, 'offeredAwaiting', 'offeredAwaitingItems', 'suggestedAsHelper'];
+  const COMMUNITY_FEED = [...UNIFIED, 'exchanges_completed_week', 'new_members_count', 'open_requests_count',
+    'recent_helpers', 'help_count', 'type'];
+  const curated = async (query: string, envelope: string[]) => {
+    seedCurated();
+    const res = await request(app(requestsRouter)).get(`/requests/curated?minScore=0${query}`);
+    expect(res.status).toBe(200);
+    expect(JSON.stringify(res.body)).toContain('Ladder');
+    expect(responseOutsideAllowlists(SERVICE, '/requests/curated', res.body, { viewer: MEMBER, envelope })).toEqual([]);
+    return res;
+  };
+
+  it('R4 response: GET /requests/curated (view=legacy)', () => curated('', curatedEnvelope));
+  it('R4 response: GET /requests/curated (view=home)', () => curated('&view=home', HOME));
+  it('R4 response: GET /requests/curated (view=community)', () =>
+    curated(`&view=community&community_id=${COMMUNITY}`, COMMUNITY_FEED));
+
+  it('R4 response: GET /requests/feed', async () => {
+    mockQuery.mockImplementation(async (sql: string) => (/request-readable/.test(sql)
+      ? { rows: [openRequest], rowCount: 1 } : { rows: [], rowCount: 0 }));
+    const server = express();
+    server.use((req: any, _res, next) => { req.user = { userId: VIEWER }; next(); });
+    server.use('/requests/feed', feedRouter);
+    const res = await request(server).get('/requests/feed');
+    expect(res.status).toBe(200);
+    expect(res.body.data.count).toBe(1);
+    expect(responseOutsideAllowlists(SERVICE, '/requests/feed', res.body,
+      { viewer: MEMBER, envelope: ['items', 'count', 'id', 'type', 'priority', 'data'] })).toEqual([]);
+  });
+
+  it('R4 response: GET /requests/community/:communityId/pulse', async () => {
+    seedCurated();
+    const res = await request(app(requestsRouter)).get(`/requests/community/${COMMUNITY}/pulse`);
+    expect(res.status).toBe(200);
+    expect(res.body.data.recentHelpers).toHaveLength(1);
+    expect(responseOutsideAllowlists(SERVICE, '/requests/community/:communityId/pulse', res.body, { viewer: MEMBER, envelope: [
+      'communityName', 'windowDays', 'helpedThisWeek', 'recentJoins', 'openAsks', 'timeSensitive', 'recentHelpers',
+    ] })).toEqual([]);
+  });
+
+  it('R4 response: GET /requests/community/:communityId/open-asks', async () => {
+    mockQuery.mockImplementation(async (sql: string) => {
+      if (isMemberCheck(sql)) return { rows: [{ role: 'member', '?column?': 1 }], rowCount: 1 };
+      if (/u\.name AS requester_name/.test(sql)) return { rows: [openRequest], rowCount: 1 };
+      return { rows: [], rowCount: 0 };
+    });
+    const res = await request(app(requestsRouter)).get(`/requests/community/${COMMUNITY}/open-asks`);
+    expect(res.status).toBe(200);
+    expect(res.body.data.items).toHaveLength(1);
+    expect(responseOutsideAllowlists(SERVICE, '/requests/community/:communityId/open-asks', res.body,
+      { viewer: MEMBER, envelope: ['items', 'count', 'total', 'hasMore'] })).toEqual([]);
+  });
+
+  it('R4 response: GET /requests/offered-awaiting', async () => {
+    mockQuery.mockImplementation(async (sql: string) => {
+      if (/COUNT\(DISTINCT m\.request_id\)/.test(sql)) return { rows: [{ n: 1 }], rowCount: 1 };
+      if (/DISTINCT ON \(m\.request_id\)/.test(sql)) {
+        return { rows: [{ match_id: 'm1', request_id: REQUEST, offered_at: 'x', title: 'Ladder', description: 'd',
+          urgency: 'low', request_type: 'generic', category: null, payload: {}, requirements: {}, author_name: 'Sam',
+          community_id: COMMUNITY, community_name: 'Garden', ...leak }], rowCount: 1 };
+      }
+      return { rows: [], rowCount: 0 };
+    });
+    const res = await request(app(requestsRouter)).get('/requests/offered-awaiting');
+    expect(res.status).toBe(200);
+    expect(res.body.data.items).toHaveLength(1);
+    expect(responseOutsideAllowlists(SERVICE, '/requests/offered-awaiting', res.body, { viewer: MEMBER, envelope: ['items', 'count'] })).toEqual([]);
   });
 });

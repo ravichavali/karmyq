@@ -8,7 +8,7 @@ When you see a request in your feed, you want to know: *do I know this person?* 
 
 Think about how trust works in real life. You don't know a stranger — but if a friend vouches for them, you extend a little trust. If a friend-of-a-friend needs help, you're more likely to help than you would a completely random person.
 
-Karmyq makes those chains of connection visible. They appear as small badges in your feed, telling you how you're connected to whoever posted a request.
+Karmyq makes those chains of connection visible. They appear as small badges in three places: on an open request in your feed, on a match or provider offer between you, and on a provider's page. A badge appears only when a connection is found.
 
 ---
 

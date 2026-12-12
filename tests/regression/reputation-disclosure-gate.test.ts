@@ -18,6 +18,13 @@
  * non-internal entry under those roots names the shared person-fields allowlists its response is
  * projected through and a binding that proves its own handler applies each one; and every other GET in
  * a bound handler file is inventoried or exempted with a reason.
+ *
+ * Codex PR round 2: a binding proves only that the projection is called. Each bound entry's contract test
+ * also has an `R4 response: GET <path>` test (one per `response_cases` entry for a handler with branches)
+ * that calls the real route over rows carrying extra columns and checks every key of the body it sent
+ * against the entry's allowlists (tests/regression/helpers/r4-response.ts). A handler that calls the
+ * projection and sends the original row fails there. Routes registered in a loop are compared with the
+ * inventory at runtime in their contract test (`inventoryRoutesBoundTo`).
  */
 import * as fs from 'fs';
 import * as path from 'path';
@@ -26,10 +33,12 @@ import * as RelationshipContext from '../../packages/shared/src/schemas/relation
 import { PERSON_FIELD_ALLOWLISTS, PERSON_NESTED_TYPES } from '../../packages/shared/src/privacy/personFields';
 import {
   checkBinding,
+  escape,
   registeredRoutes,
   type PersonBinding,
   type ReadSource,
 } from './helpers/person-binding';
+import { R4_TITLE_PREFIX, responseOutsideAllowlists } from './helpers/r4-response';
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const registry = JSON.parse(fs.readFileSync(path.join(ROOT, 'services/registry.json'), 'utf8'));
@@ -51,6 +60,8 @@ type Entry = {
   projected_by?: string;
   /** Sprint 153 (R4): the handler that serves the read and the path each allowlist takes to it. */
   binding?: PersonBinding;
+  /** Codex PR round 2: the handler's branches, each with its own `R4 response` test. */
+  response_cases?: string[];
   denial_fixture?: { success?: unknown; message?: unknown; error?: unknown };
 };
 
@@ -385,10 +396,52 @@ function findUnboundHandlerReads(list: Entry[], exempt: Exemption[], read: ReadS
   const out: string[] = [];
   for (const [file, routes] of accounted) {
     const source = read(file) ?? '';
-    // A file that registers routes in a loop (pathContext.ts) has no literal `.get('…'` to check.
+    // A file that registers routes in a loop (pathContext.ts) has no literal `.get('…'` to check; its contract
+    // test compares the registered routes with the inventory at runtime (findUnderivedLoopRoutes).
     for (const route of registeredRoutes(source)) if (!routes.has(route)) out.push(`${file} GET ${route}`);
   }
   return out;
+}
+
+/** The `R4 response` test titles a bound entry's contract test must have: one per case, or one for the read. */
+const responseTitles = (e: Entry): string[] => {
+  const base = `${R4_TITLE_PREFIX}${e.path}`;
+  return e.response_cases?.length ? e.response_cases.map((c) => `${base} (${c})`) : [base];
+};
+
+/**
+ * Whether `source` has a test titled `title`: the title, then a closing quote or ` (` (a case). A title with a
+ * longer path (`/communities/:id` for `/communities`) does not count. At runtime, responseOutsideAllowlists
+ * checks it runs inside the test titled for the read it checks.
+ */
+const hasTitle = (source: string, title: string) => ["'", '"', '`', ' ('].some((end) => source.includes(title + end));
+
+/** Source with its comments removed, so a title or call that is only commented out does not count. */
+const withoutComments = (source: string) => source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '$1');
+
+/** Bound entries whose contract test lacks an `R4 response` title, or never checks a body against the inventory. */
+function findMissingResponseTests(list: Entry[], read: ReadSource): string[] {
+  const out: string[] = [];
+  const checksResponse = new Map<string, boolean>();
+  for (const e of inScopeOf(list).filter((x) => x.binding)) {
+    const source = withoutComments(read(e.contract_test) ?? '');
+    if (!checksResponse.has(e.contract_test)) checksResponse.set(e.contract_test, /\bresponseOutsideAllowlists\(/.test(source));
+    if (!checksResponse.get(e.contract_test)) out.push(`${key(e)}: ${e.contract_test} checks no response`);
+    for (const title of responseTitles(e)) {
+      if (!hasTitle(source, title)) out.push(`${key(e)}: no test titled "${title}"`);
+    }
+  }
+  return out;
+}
+
+/** Files that register bound routes in a loop whose contract tests do not compare them with the inventory. */
+function findUnderivedLoopRoutes(list: Entry[], read: ReadSource): string[] {
+  const out = new Set<string>();
+  for (const e of list.filter((x) => x.binding?.start)) {
+    const call = new RegExp(`inventoryRoutesBoundTo\\(\\s*['"\`]${escape(e.binding!.file)}['"\`]`);
+    if (!call.test(read(e.contract_test) ?? '')) out.add(`${e.binding!.file} (${e.contract_test})`);
+  }
+  return [...out];
 }
 
 describe('reputation disclosure gate — people data is bound to a shared allowlist (Sprint 153, AC6)', () => {
@@ -416,6 +469,15 @@ describe('reputation disclosure gate — people data is bound to a shared allowl
       expect(checkBinding(entry.binding!, entry.allowlist!, nestedOf, readRepo)).toEqual([]);
     },
   );
+
+  it('every bound entry has an R4 response test per branch that checks the body it sends (Codex PR round 2)', () => {
+    expect(findMissingResponseTests(entries, readRepo)).toEqual([]);
+  });
+
+  it('routes registered in a loop are compared with the inventory at runtime (Codex PR round 2)', () => {
+    expect(entries.some((e) => e.binding?.start)).toBe(true);
+    expect(findUnderivedLoopRoutes(entries, readRepo)).toEqual([]);
+  });
 
   it('every GET in a bound handler file is inventoried or exempted with a reason', () => {
     expect(findUnboundHandlerReads(entries, exemptions, readRepo)).toEqual([]);
@@ -447,6 +509,11 @@ describe('reputation disclosure gate — people data is bound to a shared allowl
   });
 
   describe('red cases', () => {
+    it('a response check run outside the test titled for its read throws', () => {
+      expect(() => responseOutsideAllowlists('community-service', '/communities', {}, { viewer: { id: 'u', audiences: ['member'] } }))
+        .toThrow(/must run inside a test titled "R4 response: GET \/communities"/);
+    });
+
     const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
 
     it('fails when an in-scope entry is removed from a fixture copy', () => {
@@ -573,6 +640,58 @@ describe('reputation disclosure gate — people data is bound to a shared allowl
       expect(findUnboundHandlerReads(entries, exemptions, read)).toEqual([
         `${file} GET /:communityId/norms/:normId/history`,
       ]);
+    });
+
+    it('fails when a contract test loses an R4 response title, or has only a longer path\'s', () => {
+      const entry = entries.find((e) => e.service === 'community-service' && e.path === '/communities')!;
+      const file = entry.contract_test;
+      const original = readRepo(file)!;
+      const edited = original.replace("'R4 response: GET /communities'", "'R4 response: GET /communities/:x'");
+      expect(edited).not.toBe(original);
+      const read: ReadSource = (rel) => (rel === file ? edited : readRepo(rel));
+      expect(findMissingResponseTests(entries, read)).toEqual([
+        'community-service GET /communities: no test titled "R4 response: GET /communities"',
+      ]);
+    });
+
+    it('fails when a branch of a handler with response cases has no R4 response test', () => {
+      const entry = entries.find((e) => e.service === 'request-service' && e.path === '/requests/curated')!;
+      const file = entry.contract_test;
+      const original = readRepo(file)!;
+      const edited = original.replace("'R4 response: GET /requests/curated (view=home)'", "'curated home'");
+      expect(edited).not.toBe(original);
+      const read: ReadSource = (rel) => (rel === file ? edited : readRepo(rel));
+      expect(findMissingResponseTests(entries, read)).toEqual([
+        'request-service GET /requests/curated: no test titled "R4 response: GET /requests/curated (view=home)"',
+      ]);
+    });
+
+    it('fails when a contract test names the read but checks no response body', () => {
+      const entry = entries.find((e) => e.service === 'messaging-service' && e.path === '/match/:matchId')!;
+      const file = entry.contract_test;
+      const edited = readRepo(file)!.replace(/responseOutsideAllowlists\(/g, 'keysOf(');
+      const read: ReadSource = (rel) => (rel === file ? edited : readRepo(rel));
+      expect(findMissingResponseTests(entries, read)).toContain(`messaging-service GET /match/:matchId: ${file} checks no response`);
+    });
+
+    it('fails when the title and the check are only commented out', () => {
+      const entry = entries.find((e) => e.service === 'messaging-service' && e.path === '/match/:matchId')!;
+      const file = entry.contract_test;
+      const edited = '// it(\'R4 response: GET /match/:matchId\', () => responseOutsideAllowlists(...));\n'
+        + '/* responseOutsideAllowlists( */\n';
+      const read: ReadSource = (rel) => (rel === file ? edited : readRepo(rel));
+      expect(findMissingResponseTests(entries, read)).toEqual(expect.arrayContaining([
+        `messaging-service GET /match/:matchId: ${file} checks no response`,
+        'messaging-service GET /match/:matchId: no test titled "R4 response: GET /match/:matchId"',
+      ]));
+    });
+
+    it('fails when the loop-registered routes are no longer compared with the inventory', () => {
+      const entry = entries.find((e) => e.binding?.start)!;
+      const file = entry.contract_test;
+      const edited = readRepo(file)!.replace(/inventoryRoutesBoundTo\(/g, 'routesOf(');
+      const read: ReadSource = (rel) => (rel === file ? edited : readRepo(rel));
+      expect(findUnderivedLoopRoutes(entries, read)).toEqual([`${entry.binding!.file} (${file})`]);
     });
 
     it('counts a registry entry with no method as a read', () => {

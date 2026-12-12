@@ -27,7 +27,8 @@ export interface PersonBinding {
 }
 export type ReadSource = (repoRelativePath: string) => string | null;
 
-const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/** `s` as a literal inside a RegExp source. */
+export const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** The lines from `startLine` to the end of the construct it opens (by indentation). */
 function blockFrom(lines: string[], startLine: number): string {

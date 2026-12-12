@@ -20,6 +20,7 @@ import fusionsRouter from '../../src/routes/fusions';
 import membersRouter from '../../src/routes/members';
 import communitiesRouter from '../../src/routes/communities';
 import configRouter from '../../src/routes/config';
+import { responseOutsideAllowlists } from '../../../../tests/regression/helpers/r4-response';
 
 const A = '99999999-9999-9999-9999-999999999999';
 const B = '88888888-8888-8888-8888-888888888888';
@@ -51,6 +52,7 @@ function app() {
 }
 
 const fusion = {
+  secret_column: 'leak',
   id: FUSION, community_a_id: A, community_b_id: B, proposed_by: PROPOSER, accepted_by: OTHER,
   merged_community_name: 'AB', rationale: 'r', status: 'voting', quorum_pct: 60, approval_pct: 60,
   voting_ends_at: null, executed_at: null, merged_community_id: null, created_at: '2026-01-01',
@@ -235,4 +237,28 @@ describe('create that matches a private community (R1)', () => {
     expect(res.body.data.community).not.toHaveProperty('creator_id');
     expect(res.body.data.community).not.toHaveProperty('config');
   });
+});
+
+// Codex PR round 2: each read's response, as sent, carries only fields its inventoried allowlists permit. The
+// caller is a live admin of both communities, the widest audience these reads have.
+describe('R4 response (Codex PR round 2)', () => {
+  const SERVICE = 'community-service';
+  /** `rows` picks the people-data rows out of `data`; at least one must be there, or the check proves nothing. */
+  const check = async (url: string, route: string, rows: (data: any) => unknown[], envelope: string[] = [], opaque: string[] = []) => {
+    roles = { [A]: 'admin', [B]: 'admin' };
+    const res = await request(app()).get(url);
+    expect(res.status).toBe(200);
+    expect(rows(res.body.data).filter(Boolean).length).toBeGreaterThan(0);
+    expect(responseOutsideAllowlists(SERVICE, route, res.body, { viewer: { id: CALLER, audiences: ['admin'] }, envelope, opaque })).toEqual([]);
+  };
+
+  it('R4 response: GET /communities/my/communities', () => check('/communities/my/communities', '/communities/my/communities', (d) => d.communities, ['communities']));
+  it('R4 response: GET /communities/:id/norms', () => check(`/communities/${A}/norms`, '/communities/:id/norms', (d) => d));
+  it('R4 response: GET /communities/:id/norms/:normId', () =>
+    check(`/communities/${A}/norms/${NORM}`, '/communities/:id/norms/:normId', (d) => [d]));
+  it('R4 response: GET /communities/:id/links', () => check(`/communities/${A}/links`, '/communities/:id/links', (d) => d.links, ['links']));
+  it('R4 response: GET /communities/:id/fusions/:fusionId', () =>
+    // The vote tallies are counts; the caller's own vote and side carry no person field.
+    check(`/communities/${A}/fusions/${FUSION}`, '/communities/:id/fusions/:fusionId', (d) => [d.proposal],
+      ['proposal', 'my_vote', 'my_community'], ['vote_tally_a', 'vote_tally_b']));
 });

@@ -9,7 +9,9 @@
     "services/social-graph-service/src/services/disclosureProjection.ts",
     "services/social-graph-service/src/middleware/internalViewer.ts",
     "tests/regression/reputation-disclosure-gate.test.ts",
-    "tests/fixtures/reputation-disclosure-inventory.json"
+    "tests/fixtures/reputation-disclosure-inventory.json",
+    "tests/regression/helpers/r4-response.ts",
+    "tests/regression/sprint-153-trust-guide-claims.test.ts"
   ],
   "verify": {
     "file_matches": {

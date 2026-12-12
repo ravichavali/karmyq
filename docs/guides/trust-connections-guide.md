@@ -1,6 +1,6 @@
 # Trust Connections in Your Feed
 
-When you scroll through your feed, you'll see small badges next to the name of the person who posted each request. These are **trust connection badges** — they tell you how this person is connected to you through your community network.
+When you scroll through your feed, you may see a small badge next to the name of the person who posted a request. These are **trust connection badges** — they tell you how this person is connected to you through your community network. A badge appears only when a connection is found.
 
 ---
 
@@ -39,7 +39,7 @@ If a request has no trust badge, no connection was found within 3 degrees of sep
 
 ## How Connections Are Built
 
-Every time you complete an exchange with someone, a trust connection is created. These connections spread outward: your connections' connections become your 2° network, and so on. The more you participate, the more people will see a trust badge when your name appears in their feed.
+Every time you complete an exchange with someone, a trust connection is created. These connections spread outward: your connections' connections become your 2° network, and so on. The more you participate, the more people will see a trust badge on your requests in their feed.
 
 **Vouches strengthen a connection.** After an exchange, either of you can vouch for the other's skills. A vouch adds to the connection in the community where the exchange happened, at most once per person (so a pair adds at most two vouches), and the added trust goes away if the vouch is withdrawn. See [Skill Endorsements](/docs/concepts/skill-endorsements).
 
@@ -57,7 +57,7 @@ We're careful that a badge never claims more than what actually happened. Each l
 | Invitation connection | You joined through the same accepted-invitation lineage. |
 | Shared provider/community context | A provider you both actively share a community with — not a completed exchange. |
 
-**Trust paths are platform-wide.** A real exchange counts no matter which community it happened in, so the same connection shows up wherever you see that person. The badge's *strength* reflects your current community context, but the connection itself doesn't disappear when you switch communities. See [ADR-077](/docs/concepts/adr-077-trust-path-platform-topology) for the full model.
+**Trust paths are platform-wide.** A real exchange counts no matter which community it happened in, so the same connection shows in each place a badge can appear: an open request of theirs in your feed, a match or provider offer between you, and their provider page. The badge's *strength* reflects your current community context, but the connection itself doesn't disappear when you switch communities. See [ADR-077](/docs/concepts/adr-077-trust-path-platform-topology) for the full model.
 
 ---
 

@@ -3,8 +3,6 @@
  * A body list of participants is ignored, a socket joins a conversation's room only for a party, and the
  * people a conversation lists are the parties, with an email only on the caller's own entry.
  */
-import express from 'express';
-import type { AddressInfo } from 'net';
 
 const mockQuery = jest.fn();
 jest.mock('../../src/database/db', () => ({ query: (...args: unknown[]) => mockQuery(...args) }));
@@ -13,7 +11,7 @@ jest.mock('../../src/config/redis', () => ({
   redisSubscriber: { subscribe: jest.fn() },
 }));
 
-import messagesRouter from '../../src/routes/messages';
+import { routerRequest } from '../helpers/routerRequest';
 import { getConversation } from '../../src/services/messageService';
 import { initializeMessageSocket } from '../../src/socket/messageHandler';
 
@@ -26,26 +24,10 @@ const OUTSIDER = '33333333-0000-4000-8000-000000000005';
 const rows = (r: unknown[]) => ({ rows: r, rowCount: r.length });
 const PARTY_SQL = /\$2 IN \(mt\.responder_id, hr\.requester_id\)/;
 
-function app(userId: string) {
-  const server = express();
-  server.use(express.json());
-  server.use((req: any, _res, next) => { req.user = { userId, email: 'x@example.test' }; next(); });
-  server.use('/', messagesRouter);
-  return server;
-}
-
-/** POST a JSON body to the router through a real local server (no extra test dependency). */
+/** POST a JSON body to the router as `userId`. */
 async function post(userId: string, path: string, body: object): Promise<{ status: number; body: string }> {
-  const listener = app(userId).listen(0);
-  try {
-    const { port } = listener.address() as AddressInfo;
-    const res = await fetch(`http://127.0.0.1:${port}${path}`, {
-      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
-    });
-    return { status: res.status, body: await res.text() };
-  } finally {
-    await new Promise((resolve) => listener.close(resolve));
-  }
+  const res = await routerRequest(userId, path, { method: 'POST', body });
+  return { status: res.status, body: res.text };
 }
 
 /** Match parties are REQUESTER and RESPONDER; the outsider is a participant row only (planted earlier). */

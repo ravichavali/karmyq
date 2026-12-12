@@ -19,6 +19,7 @@ jest.mock('../../src/routes/fusions', () => ({
 
 import communitiesRouter from '../../src/routes/communities';
 import membersRouter from '../../src/routes/members';
+import { responseOutsideAllowlists } from '../../../../tests/regression/helpers/r4-response';
 
 const COMMUNITY = '99999999-9999-9999-9999-999999999999';
 const OTHER_COMMUNITY = '88888888-8888-8888-8888-888888888888';
@@ -201,4 +202,49 @@ describe('GET /communities (R1)', () => {
       for (const c of Object.values(rows) as any[]) expect(c).not.toHaveProperty('secret_column');
     },
   );
+});
+
+// Codex PR round 2: each read's response, as sent, carries only fields its inventoried allowlists permit. The
+// widest viewer (a live admin, on their own row too) is checked, and for the member lists a plain member too.
+describe('R4 response (Codex PR round 2)', () => {
+  const SERVICE = 'community-service';
+  const ADMIN = { id: CALLER, audiences: ['admin' as const] };
+  const MEMBER = { id: CALLER, audiences: ['member' as const] };
+  const fusion = { id: 'f1', status: 'voting', community_a_id: COMMUNITY, community_b_id: OTHER_COMMUNITY, proposed_by: CREATOR, accepted_by: OTHER, secret_column: 'leak' };
+
+  it('R4 response: GET /communities/:communityId/members', async () => {
+    mockDb({ [COMMUNITY]: 'admin' });
+    const res = await request(app()).get(`/communities/${COMMUNITY}/members`);
+    expect(res.status).toBe(200);
+    expect(res.body.data.length).toBeGreaterThan(0);
+    expect(responseOutsideAllowlists(SERVICE, '/communities/:communityId/members', res.body, { viewer: ADMIN })).toEqual([]);
+
+    // A plain member's response holds no admin-only field (the inviter, others' emails) on others' rows.
+    mockDb({ [COMMUNITY]: 'member' });
+    const asMember = await request(app()).get(`/communities/${COMMUNITY}/members`);
+    expect(asMember.body.data.length).toBeGreaterThan(1);
+    expect(responseOutsideAllowlists(SERVICE, '/communities/:communityId/members', asMember.body, { viewer: MEMBER })).toEqual([]);
+  });
+
+  it('R4 response: GET /communities/:id', async () => {
+    mockDb({ [COMMUNITY]: 'admin' });
+    mockFusion.mockResolvedValue(fusion);
+    const res = await request(app()).get(`/communities/${COMMUNITY}`);
+    expect(res.status).toBe(200);
+    expect(res.body.data.members.length).toBeGreaterThan(0);
+    expect(responseOutsideAllowlists(SERVICE, '/communities/:id', res.body, { viewer: ADMIN, envelope: ['members'] })).toEqual([]);
+
+    mockDb({ [COMMUNITY]: 'member' });
+    const asMember = await request(app()).get(`/communities/${COMMUNITY}`);
+    expect(asMember.body.data.members.length).toBeGreaterThan(1);
+    expect(responseOutsideAllowlists(SERVICE, '/communities/:id', asMember.body, { viewer: MEMBER, envelope: ['members'] })).toEqual([]);
+  });
+
+  it('R4 response: GET /communities', async () => {
+    mockDb({ [COMMUNITY]: 'admin' });
+    const res = await request(app()).get('/communities');
+    expect(res.status).toBe(200);
+    expect(res.body.data.communities.length).toBe(2);
+    expect(responseOutsideAllowlists(SERVICE, '/communities', res.body, { viewer: ADMIN, envelope: ['communities'] })).toEqual([]);
+  });
 });

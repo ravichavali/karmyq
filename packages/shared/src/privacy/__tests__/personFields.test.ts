@@ -9,6 +9,7 @@ import {
   PERSON_ROW_TYPES,
   allowedPersonFields,
   audiencesFor,
+  keysOutsideAllowlists,
   projectPersonRow,
   projectPersonRows,
   type PersonAudience,
@@ -184,3 +185,43 @@ describe('audiencesFor', () => {
     expect(audiencesFor(null, true)).toEqual(['non_member', 'self']);
   });
 });
+
+describe('keysOutsideAllowlists (Codex PR round 2: the response test helper)', () => {
+  const ME = 'u-me';
+  const member = { viewer: { id: ME, audiences: ['member'] as PersonAudience[] } };
+
+  it('passes a response that carries only allowlisted and envelope keys', () => {
+    const body = { success: true, data: { items: [{ id: 'i', name: 'Sam' }] } };
+    expect(keysOutsideAllowlists(body, ['person_ref'], { ...member, envelope: ['items'] })).toEqual([]);
+  });
+
+  it('names every key no listed allowlist permits, at any depth (red case)', () => {
+    const body = { success: true, data: [{ id: 'i', name: 'Sam', email: 'x@example.test', extra: { probe: 1 } }] };
+    expect(keysOutsideAllowlists(body, ['person_ref'], member)).toEqual(['data[0].email', 'data[0].extra']);
+  });
+
+  it('walks nested row types and leaves opaque values alone', () => {
+    const invitation = { inviter_id: ME, invitee: { id: 'u', name: 'Ana', email: 'leak@example.test' } };
+    expect(keysOutsideAllowlists(invitation, ['invitation_sent'], { viewer: { id: ME, audiences: ['member', 'self'] } }))
+      .toContain('invitee.email');
+    const body = { data: { items: [{ request_id: 'r', payload: { anything: true }, requester_id: 'u' }] } };
+    expect(keysOutsideAllowlists(body, ['request_card'], member)).toEqual([]);
+  });
+
+  it("passes a self-only field on the viewer's own row and fails it on another person's (red case)", () => {
+    const body = { participants: [{ id: ME, name: 'Me', email: 'me@example.test' }, { id: 'u-them', name: 'Them', email: 'them@example.test' }] };
+    expect(keysOutsideAllowlists(body, ['conversation'], member)).toEqual(['participants[1].email']);
+  });
+
+  it("checks the viewer's own audience, so an admin-only field fails for a member (red case)", () => {
+    const row = { user_id: 'u-other', user_name: 'Other', user_email: 'other@example.test' };
+    expect(keysOutsideAllowlists(row, ['member'], { viewer: { id: ME, audiences: ['admin'] } })).toEqual([]);
+    expect(keysOutsideAllowlists(row, ['member'], member)).toEqual(['user_email']);
+  });
+
+  it('throws on an unknown row type, including a prototype key', () => {
+    expect(() => keysOutsideAllowlists({}, ['nope' as never], member)).toThrow(/unknown row type/);
+    expect(() => keysOutsideAllowlists({}, ['constructor' as never], member)).toThrow(/unknown row type/);
+  });
+});
+

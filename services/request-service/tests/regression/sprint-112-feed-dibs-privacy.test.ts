@@ -41,6 +41,7 @@ import request from 'supertest';
 import dibsRouter from '../../src/routes/dibs';
 import requestsRouter from '../../src/routes/requests';
 import { PERSON_FIELD_ALLOWLISTS } from '@karmyq/shared/privacy/person-fields';
+import { R4_PROBE_KEY, responseOutsideAllowlists } from '../../../../tests/regression/helpers/r4-response';
 
 const CALLER = '11111111-1111-1111-1111-111111111111';
 const NEIGHBOR = '22222222-2222-2222-2222-222222222222';
@@ -113,6 +114,30 @@ describe('GET /requests/:id/dibs-candidate — ADR-082', () => {
     expect(res.body.data).not.toHaveProperty('trustScore');
     expect(res.body.data).not.toHaveProperty('score');
     expect(JSON.stringify(res.body.data)).not.toMatch(/trustScore|"trust_score"|"score"|827|614/);
+  });
+});
+
+// Sprint 153 (R4, Codex PR round 2): what the dibs suggestion really sends, for a neighbor and a provider,
+// when the scoring service's candidate carries extra fields.
+describe('R4 response (Codex PR round 2)', () => {
+  const candidate = (kind: 'neighbor' | 'provider') => ({
+    providerId: 'p1', providerUserId: NEIGHBOR, displayName: 'Sam', trustScore: SENTINEL_TRUST, score: SENTINEL_SCORE,
+    priorInteractions: 2, similarPriorInteractions: 1, trustGraphConnection: 'direct', isAvailable: true, kind,
+    email: 'sam@example.test', [R4_PROBE_KEY]: 'leak',
+  });
+  it.each([
+    ['R4 response: GET /requests/:id/dibs-candidate (neighbor)', 'borrow'],
+    ['R4 response: GET /requests/:id/dibs-candidate (provider)', 'service'],
+  ] as const)('%s', async (_title, requestType) => {
+    mockQuery
+      .mockResolvedValueOnce({ rowCount: 1, rows: [{ id: 'req-1', requester_id: CALLER, request_type: requestType, category: 'tools', payload: {} }] })
+      .mockResolvedValueOnce({ rows: [{ community_id: 'cccccccc-cccc-cccc-cccc-cccccccccccc' }] });
+    mockGetMutualAidBestCandidate.mockResolvedValue(candidate('neighbor'));
+    mockGetBestCandidate.mockResolvedValue(candidate('provider'));
+    const res = await request(app()).get('/requests/req-1/dibs-candidate');
+    expect(res.status).toBe(200);
+    expect(res.body.data.displayName).toBe('Sam');
+    expect(responseOutsideAllowlists('request-service', '/requests/:id/dibs-candidate', res.body, { viewer: { id: CALLER, audiences: ['member'] } })).toEqual([]);
   });
 });
 

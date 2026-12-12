@@ -779,7 +779,7 @@
       "class": "ordinary_member",
       "schema": "self_only",
       "allowlist": ["invitation_sent", "invitation_received"],
-      "contract_test": "services/social-graph-service/tests/regression/sprint-112-disclosure-projection.test.ts",
+      "contract_test": "services/social-graph-service/tests/regression/sprint-153-invitation-parties.test.ts",
       "sample_response": {
         "invitations": [
           {
@@ -992,6 +992,7 @@
       "class": "ordinary_member",
       "schema": "person_fields_allowlist",
       "contract_test": "services/request-service/tests/regression/sprint-153-request-reads.test.ts",
+      "response_cases": ["view=legacy", "view=home", "view=community"],
       "sample_response": {
         "requests": [
           {
@@ -1041,6 +1042,7 @@
       "schema": "self_only",
       "allowlist": ["dibs_candidate"],
       "contract_test": "services/request-service/tests/regression/sprint-112-feed-dibs-privacy.test.ts",
+      "response_cases": ["neighbor", "provider"],
       "sample_response": {
         "providerUserId": "22222222-2222-2222-2222-222222222222",
         "displayName": "Sam",

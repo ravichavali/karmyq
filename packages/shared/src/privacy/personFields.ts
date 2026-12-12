@@ -247,13 +247,16 @@ const SPECS = {
     nested: { sender: 'person_ref' },
   },
   /**
-   * A conversation the caller is a party to (D7), with its last message cut by its own list. Participants are not
-   * copied through this list: the service adds them afterwards, each projected as a `conversation_participant`.
+   * A conversation the caller is a party to (D7), with its last message cut by its own list. Participants project
+   * here at `member` (id and name); the service then replaces them, each projected as a `conversation_participant`
+   * with the caller's own row at `self`.
    */
   conversation: {
     non_member: [],
-    member: ['id', 'request_match_id', 'last_message_at', 'created_at', 'last_message'],
-    nested: { last_message: 'conversation_message' },
+    // Codex PR round 2: the response names the parties too. Nested, they come out as id and name; the
+    // service then adds the caller's own email (conversation_participant's self field).
+    member: ['id', 'request_match_id', 'last_message_at', 'created_at', 'last_message', 'participants'],
+    nested: { last_message: 'conversation_message', participants: 'conversation_participant' },
   },
   /**
    * The dibs suggestion shown to a request's requester. No trust or ranking score, and trustPath is always null (P4).
@@ -391,4 +394,73 @@ export function audiencesFor(liveRole: string | null | undefined, isSelf: boolea
   const role: PersonAudience =
     liveRole === 'admin' || liveRole === 'moderator' || liveRole === 'member' ? liveRole : 'non_member';
   return isSelf ? [role, 'self'] : [role];
+}
+
+/** Keys every response envelope may carry around its rows. */
+const RESPONSE_ENVELOPE_KEYS = ['success', 'data', 'items', 'count', 'meta', 'timestamp', 'message', 'total', 'hasMore', 'pagination'];
+/** Free-form values a row may carry under an allowlisted key; their own keys are not person fields. */
+const RESPONSE_OPAQUE_KEYS = ['payload', 'requirements', 'metadata'];
+
+/**
+ * Who a response was sent to: their id and their audiences (their live role). Add `self` only for a read whose
+ * every row is the viewer's own (their sent invitations, their stats).
+ */
+export interface ResponseViewer {
+  id: string;
+  audiences: readonly PersonAudience[];
+}
+
+/**
+ * Every key in a response body that the viewer's allowlists of `types` (and of their nested row types) do not
+ * permit, as `path.to.key` strings; [] means the response carries only fields this viewer may see. Used by each
+ * people-data read's response test (Sprint 153, R4, Codex PR round 2): it checks what the handler actually sent,
+ * whatever code produced it.
+ *
+ * Fields are checked for the viewer's own audiences (nested rows at `member` or `non_member`, as projection
+ * does). A field only `self` may see passes only in an object that is the viewer's own (its `id` or `user_id` is
+ * theirs), so another person's self-only field fails. The check is not positional: a field one listed type
+ * permits passes in any object. `envelope` names the endpoint's own non-person wrapper keys, whose values are
+ * still walked. Values under an allowlisted free-form key (a request's payload) are not walked; `opaque` names
+ * further keys the endpoint sends as aggregates (counts, tallies) that are allowed and not walked.
+ */
+export function keysOutsideAllowlists(
+  body: unknown,
+  types: readonly PersonRowType[],
+  options: { viewer: ResponseViewer; envelope?: readonly string[]; opaque?: readonly string[] },
+): string[] {
+  const shared = [...RESPONSE_ENVELOPE_KEYS, ...(options.envelope ?? []), ...(options.opaque ?? [])];
+  const opaque = new Set<string>([...RESPONSE_OPAQUE_KEYS, ...(options.opaque ?? [])]);
+  const viewerAudiences = options.viewer.audiences;
+  const nestedAudiences: PersonAudience[] =
+    viewerAudiences.some((audience) => audience !== 'non_member') ? ['member'] : ['non_member'];
+  const others = new Set<string>(shared);
+  const own = new Set<string>(shared);
+  const seen = new Set<PersonRowType>();
+  const addType = (type: PersonRowType, audiences: readonly PersonAudience[]) => {
+    if (!Object.prototype.hasOwnProperty.call(SPECS, type)) throw new Error(`keysOutsideAllowlists: unknown row type ${type}`);
+    for (const key of allowedPersonFields(type, audiences)) others.add(key);
+    for (const key of allowedPersonFields(type, [...audiences, 'self'])) own.add(key);
+    if (seen.has(type)) return;
+    seen.add(type);
+    for (const inner of Object.values(PERSON_NESTED_TYPES[type] ?? {})) addType(inner, nestedAudiences);
+  };
+  types.forEach((type) => addType(type, viewerAudiences));
+  const isOwn = (row: Record<string, unknown>) => row.id === options.viewer.id || row.user_id === options.viewer.id;
+  const out: string[] = [];
+  const walk = (value: unknown, where: string) => {
+    if (Array.isArray(value)) {
+      value.forEach((item, i) => walk(item, `${where}[${i}]`));
+      return;
+    }
+    if (value === null || typeof value !== 'object') return;
+    const row = value as Record<string, unknown>;
+    const allowed = isOwn(row) ? own : others;
+    for (const [key, inner] of Object.entries(row)) {
+      const path = where ? `${where}.${key}` : key;
+      if (!allowed.has(key)) out.push(path);
+      else if (!opaque.has(key)) walk(inner, path);
+    }
+  };
+  walk(body, '');
+  return out;
 }

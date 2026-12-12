@@ -28,7 +28,7 @@ The same mechanic is framed to fit who you're asking, because community and prov
 of the same person ([Community and Provider: Two Facets](/docs/concepts/community-and-provider-two-facets)):
 
 - On a **service request**, the prompt is a provider **dibs** — a trusted provider gets first right
-  of refusal, shown with their provider trust score.
+  of refusal, shown with why they were suggested. The prompt never shows a trust score or karma.
 - On a **mutual-aid request** (everyday help, rides, borrows, events), the prompt is a neighbour
   **first ask** — warm, neighbour-framed copy with no "provider" language, offered to a trusted
   community member. If you've completed work together it says so ("You've worked with {name}
@@ -64,7 +64,7 @@ The person receiving dibs sees the exact expiry time when they receive the notif
 
 1. **Create any request** — use the + button and fill in your request details. Set a future date/time if scheduled, or leave it blank for ASAP.
 2. **Post the request** — after you submit, Karmyq checks for eligible candidates.
-3. **Review the suggestion** — if an eligible provider is found, a prompt appears: _"Send [Name] a private heads-up before this goes public?"_ The prompt shows their trust tier and how many times you've worked together.
+3. **Review the suggestion** — if an eligible provider is found, a prompt appears: _"Send [Name] a private heads-up before this goes public?"_ The prompt shows why they were suggested and how many times you've worked together.
 4. **Confirm or skip** — tap **Send Dibs** to notify them privately, or **Skip** to post publicly right away.
 
 You can only send dibs to one provider per request. There is no retry: once a terminal outcome is reached (accepted, declined, or expired), the decision is final.

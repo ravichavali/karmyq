@@ -10,7 +10,7 @@ This is called **dibs**.
 
 1. **Create any request** — scheduled or ASAP — using the + button.
 2. **Karmyq checks for a trusted candidate** — someone you have at least one prior completed interaction with who is also in your community.
-3. **Prompt appears** — if a candidate is found, you see: _"Send [Name] a private heads-up before this goes public?"_ The prompt shows their trust tier and prior interaction count.
+3. **Prompt appears** — if a candidate is found, you see: _"Send [Name] a private heads-up before this goes public?"_ The prompt shows why they were suggested and your prior interaction count.
 4. **Send or skip** — tap **Send Dibs** to privately notify them, or **Skip** to post publicly immediately.
 5. **They respond** — if they accept, you're matched. If they decline or the window expires, the request broadcasts automatically.
 
@@ -68,16 +68,10 @@ The dibs prompt now shows live context instead of a static label:
 - **"New connection · direct connection"** — explore-tier candidate, first contact
 - **"New connection"** — no prior history, no direct trust link (rare fallback)
 
-The trust score shown in the prompt reflects the candidate's actual reputation score in your community, not a default value.
+The prompt never shows the candidate's trust score or karma (ADR-082).
 
 ---
 
 ## Trust path
 
-When reviewing a dibs candidate, you'll see how you're connected to them through your exchange network. For example, "You → Jordan → Alice" means Jordan has exchanged help with both you and Alice — Alice comes recommended through a shared connection, not as a stranger.
-
-- **Direct connection**: You and this person have exchanged help before.
-- **2° connection**: You share a mutual exchange partner.
-- **3° connection**: You are three exchanges apart in the network.
-
-The path updates as your network grows. If no path is shown, the candidate was selected through a direct social-graph connection even without prior exchanges.
+The dibs prompt does not show a connection path. It names the candidate and why they were suggested (above). Once you are matched, you can open their Trust Card from the match to see how you are connected, if a connection is found (see [Understanding Trust](/docs/guides/understanding-trust)).

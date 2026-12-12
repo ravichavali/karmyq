@@ -37,7 +37,7 @@ member with no history and no ratings anywhere starts at a true zero.
 
 ## Reading the Trust Path
 
-When you see a request in your feed, a dibs prompt or a provider page, a trust badge shows how you are connected to the person. For example:
+A trust badge can show how you are connected to someone in three places: an open request of theirs in your feed, a match or provider offer between you, and their provider page. It appears only when a connection is found. For example:
 
 > **You → Maria → Alex**
 
