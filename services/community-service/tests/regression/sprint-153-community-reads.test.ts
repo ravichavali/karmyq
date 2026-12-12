@@ -19,6 +19,7 @@ import linksRouter from '../../src/routes/links';
 import fusionsRouter from '../../src/routes/fusions';
 import membersRouter from '../../src/routes/members';
 import communitiesRouter from '../../src/routes/communities';
+import configRouter from '../../src/routes/config';
 
 const A = '99999999-9999-9999-9999-999999999999';
 const B = '88888888-8888-8888-8888-888888888888';
@@ -32,6 +33,8 @@ const LINK = '77777777-7777-7777-7777-777777777777';
 
 type Role = 'admin' | 'moderator' | 'member';
 let roles: Record<string, Role> = {};
+/** Who proposed the norm, for the archive tests. */
+let normCreator = PROPOSER;
 
 function app() {
   const server = express();
@@ -41,7 +44,7 @@ function app() {
     req.user = { userId: CALLER, email: 'caller@example.test', communities: [{ id: A, role: 'admin' }, { id: B, role: 'admin' }] };
     next();
   });
-  for (const router of [normsRouter, linksRouter, fusionsRouter, membersRouter, communitiesRouter]) {
+  for (const router of [normsRouter, linksRouter, fusionsRouter, membersRouter, communitiesRouter, configRouter]) {
     server.use('/communities', router);
   }
   return server;
@@ -61,6 +64,7 @@ const link = {
 
 beforeEach(() => {
   roles = {};
+  normCreator = PROPOSER;
   mockQuery.mockReset();
   mockQuery.mockImplementation(async (sql: string, params: unknown[] = []) => {
     const one = (row: unknown) => ({ rows: [row], rowCount: 1 });
@@ -79,6 +83,13 @@ beforeEach(() => {
     if (/FROM communities\.norms n/i.test(sql)) {
       return one({ id: NORM, description: 'Be kind', rationale: 'why', status: 'active', created_at: 'x', updated_at: 'x',
         created_by: PROPOSER, creator_name: 'Proposer', approval_count: '1', secret_column: 'leak' });
+    }
+    if (/SELECT created_by FROM communities\.norms/i.test(sql)) return one({ created_by: normCreator });
+    if (/SELECT creator_id FROM communities\.communities/i.test(sql)) return one({ creator_id: CALLER });
+    if (/FROM communities\.members m\s+JOIN communities\.communities c ON m\.community_id = c\.id/i.test(sql)) {
+      // The caller's own active communities, with a column no allowlist names.
+      return one({ id: A, name: 'Garden', creator_id: PROPOSER, creator_name: 'Proposer', role: 'member',
+        joined_at: 'x', status: 'active', secret_column: 'leak' });
     }
     if (/FROM communities\.norm_approvals na/i.test(sql)) {
       return one({ id: 'na1', approved_by: OTHER, approved_at: 'x', approver_name: 'Approver', secret_column: 'leak' });
@@ -171,6 +182,47 @@ describe('staff member update response (R2)', () => {
     expect(res.body.data).toMatchObject({ user_id: OTHER, status: 'active' });
     expect(res.body.data).not.toHaveProperty('invited_by');
     expect(res.body.data).not.toHaveProperty('secret_column');
+  });
+});
+
+describe('norm archive (R1, Codex PR round 1)', () => {
+  const archived = () => mockQuery.mock.calls.some(([sql]) => /UPDATE communities\.norms/.test(String(sql)));
+
+  it('refuses the norm\'s proposer once they are no longer an active member (red case)', async () => {
+    normCreator = CALLER;
+    const res = await request(app()).delete(`/communities/${A}/norms/${NORM}`);
+    expect(res.status).toBe(403);
+    expect(archived()).toBe(false);
+  });
+
+  it('lets the proposer archive it while an active member', async () => {
+    normCreator = CALLER;
+    roles = { [A]: 'member' };
+    const res = await request(app()).delete(`/communities/${A}/norms/${NORM}`);
+    expect(res.status).toBe(200);
+    expect(archived()).toBe(true);
+  });
+});
+
+describe('community config founder check (R1, Step 5e sweep of the norm archive finding)', () => {
+  it('refuses a founder who is no longer an active member, before reading the config (red case)', async () => {
+    const res = await request(app()).put(`/communities/${A}/config`).send({ config_updates: {} });
+    expect(res.status).toBe(403);
+    expect(mockQuery.mock.calls.some(([sql]) => /FROM communities\.community_configs/.test(String(sql)))).toBe(false);
+  });
+
+  it('refuses a founder of the target who left it, on a copy (red case)', async () => {
+    const res = await request(app()).post(`/communities/${A}/config/copy-from/${B}`).send({});
+    expect(res.status).toBe(403);
+  });
+});
+
+describe('the caller\'s own communities (R4, Codex PR round 1)', () => {
+  it('sends each row through the community allowlist at the caller\'s role (red case)', async () => {
+    const res = await request(app()).get('/communities/my/communities');
+    expect(res.status).toBe(200);
+    expect(res.body.data.communities).toEqual([{ id: A, name: 'Garden', creator_id: PROPOSER, creator_name: 'Proposer',
+      role: 'member', joined_at: 'x', status: 'active' }]);
   });
 });
 

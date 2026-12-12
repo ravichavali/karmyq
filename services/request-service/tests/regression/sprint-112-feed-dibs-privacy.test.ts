@@ -40,6 +40,7 @@ import express from 'express';
 import request from 'supertest';
 import dibsRouter from '../../src/routes/dibs';
 import requestsRouter from '../../src/routes/requests';
+import { PERSON_FIELD_ALLOWLISTS } from '@karmyq/shared/privacy/person-fields';
 
 const CALLER = '11111111-1111-1111-1111-111111111111';
 const NEIGHBOR = '22222222-2222-2222-2222-222222222222';
@@ -155,6 +156,8 @@ describe('GET /requests/curated — live response carries no requester reputatio
         created_at: FIXED_CREATED_AT,
         community_ids: 'cccccccc-cccc-cccc-cccc-cccccccccccc', in_user_community: true,
         visibility_scope: 'community', visibility_max_degrees: 3,
+        // Sprint 153 (R4): a column the shared curated_request allowlist does not list
+        requester_email: 'leak@example.test',
       }));
       return Promise.resolve({ rowCount: rows.length, rows });
     }
@@ -181,6 +184,10 @@ describe('GET /requests/curated — live response carries no requester reputatio
     expect(item).not.toHaveProperty('feedBreakdown');
     expect(item).not.toHaveProperty('matchBreakdown');
     expect(JSON.stringify(res.body.data)).not.toMatch(/913|827|requesterTrust|feedScore|feedBreakdown/);
+    // Sprint 153 (R4): each row goes out through the shared curated_request allowlist.
+    expect(JSON.stringify(res.body.data)).not.toContain('leak@example.test');
+    const allowed = PERSON_FIELD_ALLOWLISTS.curated_request.member;
+    expect(Object.keys(item).filter((k) => !allowed.includes(k))).toEqual([]);
   });
 
   it('view=home priority is a non-reversible rank, not the composite feedScore', async () => {

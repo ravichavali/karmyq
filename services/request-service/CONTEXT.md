@@ -12,8 +12,8 @@
   - **Context routes (R3, P3), `src/routes/pathContext.ts`:** `GET /requests/:requestId/matches/:matchId/{path,trust-card}`
     and `GET /requests/:requestId/provider-offers/:offerId/{path,trust-card}` (C1, either party, any status, directed
     included); `GET /requests/:requestId/{path,trust-card}` (C2, the requester of an open, unexpired request the viewer
-    may read by `requestReadableSql`); `GET /providers/:providerId/{path,trust-card}` (C3, the profile owner, platform
-    scope). The pair is resolved in `src/db/pathContextDb.ts` before social-graph is called; with no context, or when
+    may read by `requestReadableSql`); `GET /providers/:providerId/{path,trust-card}` (C3, the owner of a provider profile
+    the viewer can open, active or not, the same rows as the detail page; platform scope). The pair is resolved in `src/db/pathContextDb.ts` before social-graph is called; with no context, or when
     social-graph fails, the answer is the no-path response. Responses go through the shared `trust_path`,
     `trust_path_node` and `trust_card` allowlists. The community scope is one of the request's communities the
     viewer is active in; the C2 route takes an optional `?community_id=` (the community page showing the card,
@@ -22,6 +22,11 @@
     `X-Internal-Secret` and `x-viewer-id`; the feed ranker uses the internal batch route and forwards no user token.
   - **Feed (P6):** only requests the caller may read, open and unexpired, from communities the caller is active in;
     each card goes through the `request_card` allowlist. Curated stories name a helper only while an active member.
+  - **Curated feeds, pulse and previews (R4, PR review round 1):** every person row goes out through a shared
+    allowlist at its producer: `curated_request` (the original `/requests/curated` shape), `request_card` (home and
+    community cards, open-asks), `feed_decision`, `responder_ask` (offered-awaiting and suggested-as-helper),
+    `community_helper` (pulse and the activity card) and `community_story`. The disclosure gate binds each to its
+    handler. Request browse and detail are a recorded follow-up (`docs/IDEAS.md`).
   - **Dibs (P4):** candidates come only from the request's communities the requester is active in; the suggestion
     makes no path call and `trustPath` is always `null`.
   - **Collectives:** joining a collective yourself is always as a member.

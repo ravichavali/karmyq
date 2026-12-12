@@ -89,11 +89,11 @@ describe('providerOfferPathTarget (C1)', () => {
 });
 
 describe('providerPathTarget (C3)', () => {
-  it('returns the owner of an active profile in the platform scope', async () => {
+  it('returns the owner of the profile the detail page serves, active or not, in the platform scope', async () => {
     mockQuery.mockResolvedValue({ rows: [{ target_id: TARGET }] });
     await expect(providerPathTarget('provider-1', VIEWER)).resolves.toEqual({ targetId: TARGET, communityId: null });
     const sql = lastSql();
-    expect(sql).toContain('pp.is_active = true');
+    expect(sql).not.toContain('is_active');
     expect(sql).toContain('pp.user_id <> $2');
     expect(lastParams()).toEqual(['provider-1', VIEWER]);
   });

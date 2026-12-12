@@ -105,7 +105,7 @@ Producers must emit only the canonical four; `critical`/`normal` are retired. Se
 | `./schemas/reputation-disclosure` | Reputation disclosure boundary schema (ADR-082) |
 | `./trust/decayTier` | Trust decay tier calculation |
 | `./projections/completed-exchange` | Completed-exchange projection |
-| `./privacy/person-fields` | `PERSON_FIELD_ALLOWLISTS`, `projectPersonRow`, `projectPersonRows`: per-audience allowlists for every row that carries people data (Sprint 153, ADR-111, R4). An unknown row type projects to `{}`; no valid audience falls back to the narrowest list. Source `src/privacy/personFields.ts`; root Jest maps the subpath explicitly (gate: `tests/regression/sprint-153-shared-export-mapping.test.ts`) |
+| `./privacy/person-fields` | `PERSON_FIELD_ALLOWLISTS`, `PERSON_NESTED_TYPES`, `projectPersonRow`, `projectPersonRows`, `audiencesFor`: per-audience allowlists for every row that carries people data (Sprint 153, ADR-111, R4). An unknown row type projects to `{}`; no valid audience falls back to the narrowest list. A field that `PERSON_NESTED_TYPES` maps to a row type (an object or an array of them) is projected through that type at the member audience, or non-member when the parent is; a non-object value there is dropped (PR review round 1). Source `src/privacy/personFields.ts`; root Jest maps the subpath explicitly (gate: `tests/regression/sprint-153-shared-export-mapping.test.ts`) |
 | `./events/publisher` | `createPublisher(source)` returns `{ initEventPublisher, publishEvent }`; `publishEvent` routes per ADR-101 and resolves `Job | null` (`getEventQueue` removed in Sprint 133 PR Q) |
 
 > **Sprint 122 PR 4 (ADR-089):** `./api/client`, `./api/mobile-storage` and `./api/web-storage`

@@ -6,6 +6,7 @@ import {
   getConversation,
   getMessages,
   sendMessage,
+  projectConversation,
 } from '../services/messageService';
 import { RouteParams } from '@karmyq/shared/middleware/auth';
 
@@ -84,7 +85,7 @@ router.post('/conversations', async (req: AuthenticatedRequest, res: Response) =
 
     res.json({
       success: true,
-      data: conversation,
+      data: projectConversation(conversation, userId),
     });
   } catch (error: any) {
     (req as any).logger?.error('Error creating conversation', error instanceof Error ? error : new Error(String(error)), { service: 'messaging-service' });

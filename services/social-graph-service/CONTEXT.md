@@ -1059,7 +1059,9 @@ See [ADR-056](../../docs/adr/ADR-056-intrinsic-trust-decay.md) for full decision
   links and memory peers go out through the shared person-field allowlists.
 - **Relationship context** lists only communities the viewer is active in, through its allowlist.
 - **Invitations (R2, P5):** the preview names the inviter to a code holder; the list shows each link to its two
-  parties. Both go through the shared allowlists.
+  parties. Both go through the shared allowlists, the invitee and inviter objects inside each item included (nested
+  rows go out at the member audience). `GET /invitations/stats` returns the caller's own counts through the
+  `inviter_stats` allowlist (PR review round 1).
 - Tests: `tests/regression/sprint-153-internal-paths.test.ts`, `sprint-153-graph-membership.test.ts`,
   `sprint-153-invitation-parties.test.ts`, `sprint-153-relationship-context-allowlist.test.ts`, and root
   `tests/integration/sprint-153-member-privacy.integration.test.ts`.

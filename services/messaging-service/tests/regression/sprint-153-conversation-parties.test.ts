@@ -35,15 +35,14 @@ function app(userId: string) {
 }
 
 /** POST a JSON body to the router through a real local server (no extra test dependency). */
-async function post(userId: string, path: string, body: object): Promise<{ status: number }> {
+async function post(userId: string, path: string, body: object): Promise<{ status: number; body: string }> {
   const listener = app(userId).listen(0);
   try {
     const { port } = listener.address() as AddressInfo;
     const res = await fetch(`http://127.0.0.1:${port}${path}`, {
       method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
     });
-    await res.text();
-    return { status: res.status };
+    return { status: res.status, body: await res.text() };
   } finally {
     await new Promise((resolve) => listener.close(resolve));
   }
@@ -58,7 +57,7 @@ function installDb() {
     if (PARTY_SQL.test(sql)) {
       return [REQUESTER, RESPONDER].includes(String(params[1])) ? rows([{ '?column?': 1 }]) : rows([]);
     }
-    if (/SELECT \* FROM messaging\.conversations WHERE request_match_id/i.test(sql)) return rows([]);
+    if (/FROM messaging\.conversations c\s+WHERE c\.request_match_id/i.test(sql)) return rows([]);
     if (/INSERT INTO messaging\.conversations/i.test(sql)) return rows([{ id: CONVERSATION, request_match_id: MATCH }]);
     if (/INSERT INTO messaging\.conversation_participants/i.test(sql)) return rows([]);
     if (/FROM messaging\.conversations c\s+WHERE c\.id = \$1/i.test(sql)) return rows([{ id: CONVERSATION, participants: [] }]);
@@ -66,9 +65,10 @@ function installDb() {
   });
 }
 
+/** The party ids written to conversation_participants, across every statement that writes them. */
 const participantInserts = () => mockQuery.mock.calls
   .filter(([sql]) => /INSERT INTO messaging\.conversation_participants/.test(String(sql)))
-  .map(([, params]) => (params as unknown[])[1]);
+  .flatMap(([, params]) => (params as unknown[])[1] as string[]);
 
 beforeEach(() => {
   // The root jest config resets mock implementations before each test, so they are installed here.
@@ -94,6 +94,43 @@ describe('POST /conversations (D7)', () => {
     const res = await post(REQUESTER, '/conversations', { match_id: MATCH, participant_ids: [REQUESTER, OUTSIDER] });
     expect(res.status).toBe(200);
     expect(participantInserts().sort()).toEqual([REQUESTER, RESPONDER].sort());
+  });
+
+  it('writes a new conversation and both parties in one statement (Codex PR round 1)', async () => {
+    const res = await post(REQUESTER, '/conversations', { match_id: MATCH, participant_ids: [REQUESTER] });
+    expect(res.status).toBe(200);
+    const writes = mockQuery.mock.calls.filter(([sql]) => /INSERT INTO/.test(String(sql)));
+    expect(writes).toHaveLength(1);
+    expect(String(writes[0][0])).toMatch(/INSERT INTO messaging\.conversations[\s\S]*INSERT INTO messaging\.conversation_participants/);
+    expect([...(writes[0][1] as unknown[])[1] as string[]].sort()).toEqual([REQUESTER, RESPONDER].sort());
+  });
+
+  it('adds a missing party to an existing conversation (Codex PR round 1, red case)', async () => {
+    const base = mockQuery.getMockImplementation()!;
+    // An existing conversation whose participant rows hold only the requester: the responder must be added.
+    mockQuery.mockImplementation(async (sql: string, params: unknown[] = []) =>
+      /FROM messaging\.conversations c\s+WHERE c\.request_match_id/i.test(sql)
+        ? rows([{ id: CONVERSATION, request_match_id: MATCH, party_count: 1 }])
+        : base(sql, params));
+    const res = await post(RESPONDER, '/conversations', { match_id: MATCH, participant_ids: [] });
+    expect(res.status).toBe(200);
+    expect(mockQuery.mock.calls.some(([sql]) => /INSERT INTO messaging\.conversations\b(?!_)/.test(String(sql)))).toBe(false);
+    expect(participantInserts().sort()).toEqual([REQUESTER, RESPONDER].sort());
+    const upsert = mockQuery.mock.calls.find(([sql]) => /INSERT INTO messaging\.conversation_participants/.test(String(sql)))!;
+    expect(String(upsert[0])).toMatch(/ON CONFLICT \(conversation_id, participant_id\) DO NOTHING/);
+    expect((upsert[1] as unknown[])[0]).toBe(CONVERSATION);
+  });
+
+  it('writes nothing when both parties are already on the existing conversation', async () => {
+    const base = mockQuery.getMockImplementation()!;
+    mockQuery.mockImplementation(async (sql: string, params: unknown[] = []) =>
+      /FROM messaging\.conversations c\s+WHERE c\.request_match_id/i.test(sql)
+        ? rows([{ id: CONVERSATION, request_match_id: MATCH, party_count: 2 }])
+        : base(sql, params));
+    const res = await post(RESPONDER, '/conversations', { match_id: MATCH, participant_ids: [] });
+    expect(res.status).toBe(200);
+    expect(mockQuery.mock.calls.some(([sql]) => /INSERT INTO/.test(String(sql)))).toBe(false);
+    expect(res.body).not.toContain('party_count');
   });
 
   it('gives a missing match the same refusal as someone else\'s match', async () => {

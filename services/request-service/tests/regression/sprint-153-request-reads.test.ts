@@ -92,6 +92,66 @@ describe('community stories (R1)', () => {
   });
 });
 
+describe('community texture and cards through the shared allowlists (R4, Codex PR round 1)', () => {
+  const member = (sql: string) =>
+    /FROM communities\.members/.test(sql) && /status = 'active'/.test(sql) && !/JOIN/.test(sql);
+
+  it('sends the pulse\'s recent helpers as name and count only', async () => {
+    mockQuery.mockImplementation(async (sql: string) => {
+      if (member(sql) || /SELECT 1 FROM communities\.members/.test(sql)) return { rows: [{ role: 'member', '?column?': 1 }], rowCount: 1 };
+      if (/AS exchanges_completed_week/.test(sql)) {
+        return { rows: [{ community_name: 'Garden', exchanges_completed_week: 1, new_members_count: 0, open_requests_count: 0, time_sensitive: 0 }], rowCount: 1 };
+      }
+      if (/COUNT\(\*\)::int AS help_count/.test(sql)) return { rows: [{ name: 'Sam', help_count: 2, responder_id: NEIGHBOR }], rowCount: 1 };
+      return { rows: [], rowCount: 0 };
+    });
+    const res = await request(app(requestsRouter)).get(`/requests/community/${COMMUNITY}/pulse`);
+    expect(res.status).toBe(200);
+    expect(res.body.data.recentHelpers).toEqual([{ name: 'Sam', count: 2 }]);
+  });
+
+  it('builds the community feed\'s activity and stories from allowlisted rows', async () => {
+    mockQuery.mockImplementation(async (sql: string) => {
+      if (member(sql)) return { rows: [{ role: 'member' }], rowCount: 1 };
+      if (/SELECT id, name FROM auth\.users WHERE id = \$1/.test(sql)) return { rows: [{ id: VIEWER, name: 'V' }], rowCount: 1 };
+      if (/AS exchanges_completed_week/.test(sql)) {
+        return { rows: [{ community_name: 'Garden', exchanges_completed_week: 1, new_members_count: 0, open_requests_count: 0, time_sensitive: 0 }], rowCount: 1 };
+      }
+      if (/COUNT\(\*\)::int AS help_count/.test(sql)) return { rows: [{ name: 'Sam', help_count: 2 }], rowCount: 1 };
+      if (/m2\.completed_at < m\.completed_at/.test(sql)) {
+        return { rows: [{ helper_name: 'Sam', title: 'Ladder', community_name: 'Garden', helper_email: 'sam@example.test' }], rowCount: 1 };
+      }
+      return { rows: [], rowCount: 0 };
+    });
+    const res = await request(app(requestsRouter)).get(`/requests/curated?view=community&community_id=${COMMUNITY}`);
+    expect(res.status).toBe(200);
+    const activity = res.body.data.items.find((i: any) => i.kind === 'activity');
+    expect(activity.data.recent_helpers).toEqual([{ name: 'Sam', help_count: 2 }]);
+    const story = res.body.data.items.find((i: any) => i.kind === 'story');
+    expect(story.data.title).toBe('Sam helped for the first time');
+    expect(JSON.stringify(res.body)).not.toContain('sam@example.test');
+  });
+
+  it('sends open-asks cards through the request-card allowlist', async () => {
+    mockQuery.mockImplementation(async (sql: string) => {
+      if (member(sql) || /SELECT 1 FROM communities\.members/.test(sql)) return { rows: [{ role: 'member', '?column?': 1 }], rowCount: 1 };
+      if (/u\.name AS requester_name/.test(sql)) {
+        return { rows: [{ id: REQUEST, requester_id: NEIGHBOR, requester_name: 'Sam', title: 'Ladder', description: 'd',
+          status: 'open', created_at: 'x', updated_at: 'x', community_name: 'Garden' }], rowCount: 1 };
+      }
+      return { rows: [], rowCount: 0 };
+    });
+    const res = await request(app(requestsRouter)).get(`/requests/community/${COMMUNITY}/open-asks`);
+    expect(res.status).toBe(200);
+    expect(res.body.data.items[0]).toMatchObject({ request_id: REQUEST, author_name: 'Sam', requester_id: NEIGHBOR });
+    expect(Object.keys(res.body.data.items[0]).every((k) => [
+      'request_id', 'requester_id', 'title', 'description', 'author_name', 'community_id', 'community_name', 'urgency',
+      'status', 'request_type', 'payload_type', 'payload', 'requirements', 'is_boosted', 'boosted_expires_at',
+      'created_at', 'updated_at',
+    ].includes(k))).toBe(true);
+  });
+});
+
 describe('dibs candidate (R1, P4)', () => {
   function seed() {
     mockQuery.mockImplementation(async (sql: string) => {
@@ -148,5 +208,28 @@ describe('dibs candidate (R1, P4)', () => {
     const [sql, params] = mockQuery.mock.calls.find(([s]) => /FROM requests\.request_communities/.test(String(s)))!;
     expect(String(sql)).toMatch(/(\w+)\.user_id = \$2 AND \1\.status = 'active'/);
     expect(params).toEqual([REQUEST, VIEWER]);
+  });
+});
+
+describe('asks the caller offered on (R4, Codex PR round 1 sweep)', () => {
+  it('sends each offered-awaiting ask through the responder-ask allowlist', async () => {
+    mockQuery.mockImplementation(async (sql: string) => {
+      if (/COUNT\(DISTINCT m\.request_id\)/.test(sql)) return { rows: [{ n: 1 }], rowCount: 1 };
+      if (/DISTINCT ON \(m\.request_id\)/.test(sql)) {
+        return { rows: [{ match_id: 'm1', request_id: REQUEST, offered_at: 'x', title: 'Ladder', description: 'd',
+          urgency: 'low', request_type: 'generic', category: null, payload: {}, requirements: {}, author_name: 'Sam',
+          community_id: COMMUNITY, community_name: 'Garden', requester_email: 'sam@example.test' }], rowCount: 1 };
+      }
+      return { rows: [], rowCount: 0 };
+    });
+    const res = await request(app(requestsRouter)).get('/requests/offered-awaiting');
+    expect(res.status).toBe(200);
+    expect(res.body.data.count).toBe(1);
+    // payload_type is left out when the category maps to none
+    expect(Object.keys(res.body.data.items[0]).sort()).toEqual([
+      'author_name', 'community_id', 'community_name', 'description', 'match_id', 'offered_at', 'payload',
+      'request_id', 'request_type', 'requirements', 'status', 'title', 'urgency',
+    ]);
+    expect(JSON.stringify(res.body)).not.toContain('sam@example.test');
   });
 });

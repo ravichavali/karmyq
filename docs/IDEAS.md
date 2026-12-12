@@ -1921,13 +1921,19 @@ people-data response behind shared per-audience allowlists that the disclosure g
 
 - **Stored notifications:** a notification delivered earlier still carries whatever names it was written with. Decide
   whether opening it later should re-check the reader's live role, as reads now do.
-- **The internal path limiter's bucket:** the path and trust-card routes now count the calling service's address, so
-  once rate limits are switched on, every member's path reads through request-service share one count (ADR-098,
-  Sprint 153 amendment). Size that limiter, or key it by `x-viewer-id` after `internalAuth`, before turning limits on.
 - **Dead edge shortcuts:** `infrastructure/nginx/nginx.conf` still proxies `/api/paths`, `/api/trust-card` and
   `/api/network` to social-graph routes that no longer exist. They reach nothing; removing them is a small
   deploy-config cleanup the sprint left out on purpose.
 - **Allowlists for reads with no people data:** the gate covers people-data roots only; other reads could adopt the
   same fail-closed projection later.
+- **Allowlists for the remaining reads that name people (PR review round 1 scope line):** request browse and detail
+  (`GET /requests`, `GET /requests/:id`), the party reads (matches, offers, provider pages, a provider's pending dibs),
+  and governance, activities, splits, stats and export already apply their own audience rules. Moving each onto a
+  shared allowlist, inventoried and bound to its handler by the disclosure gate, makes them fail closed too. The
+  gate's exemption list (`tests/fixtures/reputation-disclosure-inventory.json`) names the ones in the bound files.
+- **One conversation per match:** creating a match's conversation checks for an existing one first, but two first
+  requests at the same moment can still each create one, because nothing in the schema makes a match's conversation
+  unique. A unique key needs a migration, out of scope for Sprint 153. Both parties are added to whichever
+  conversation is used, so neither is shut out.
 - **Communities that choose to be fully private:** an option a community could pick, beyond the members-only people
   data every community now has. Not designed.

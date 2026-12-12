@@ -97,7 +97,7 @@
     "adr-095-authenticated-provider-directory-and-reach-gated-standing.json": "f85313a91363a13864761897014765e9147156cbb7bf4f1438dccbf3f9079876",
     "adr-096-canonical-completed-match-standing-projection.json": "8adc05658cc4a4bb5ad89375122a6a81c2d39cd429274481b562c1080879a412",
     "adr-097-ecosystem-knowledge-registry.json": "ae3e2fa63218f4b9c89b6df17bfadc2f71369bf2c1dcc889920a236d0956df7c",
-    "adr-098-trusted-proxy-and-rate-limit-keys.json": "639bd2db9a9a407a71999f6935d727940aca23267d9bd5d156a0937d918d7f54",
+    "adr-098-trusted-proxy-and-rate-limit-keys.json": "8b3457d5c83512a5476d9b4fadf3b7d5be64fdae245ed6b9582931e7b4cdc450",
     "adr-099-inventories-and-directed-requests.json": "1681434f64f72fdf5b93ffd8b717930a53017bdaa42b90f2f247c85f613dfb03",
     "adr-100-skill-visibility-and-endorsements.json": "3f0ae5435f3e0a1a641ea207e043cd6e75eafef2d6d8aa3013d9ec484fbcb783",
     "adr-101-per-consumer-event-queues.json": "4de76ffaf8453a6106eb841862d132897017f419e803c40d22f09fbf9041beee",

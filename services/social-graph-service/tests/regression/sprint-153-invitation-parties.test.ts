@@ -54,3 +54,19 @@ describe('GET /invitations (R2, P5)', () => {
     expect(res.body.data.received.inviter).toEqual({ id: 'u0', name: 'Inviter' });
   });
 });
+
+describe('GET /invitations/stats (R4)', () => {
+  it('returns only the caller\'s own statistics through the shared allowlist', async () => {
+    mockQuery.mockImplementation(async (sql: string) => (/FROM auth\.inviter_stats/.test(sql)
+      ? { rows: [{ total_invitations_sent: 4, total_invitations_accepted: 2, acceptance_rate: 0.5,
+        total_invitee_exchanges: 3, total_network_size: 2, bridge_score: 0.1, inviter_tier: 'silver',
+        tier_updated_at: 't', user_id: ME, invitee_name: 'Leak', avg_invitee_karma: 913 }] }
+      : { rows: [] }));
+    const res = await request(app()).get('/invitations/stats').set('x-community-id', C);
+    expect(res.status).toBe(200);
+    expect(Object.keys(res.body.data).sort()).toEqual([
+      'acceptance_rate', 'bridge_score', 'inviter_tier', 'tier_updated_at', 'total_invitations_accepted',
+      'total_invitations_sent', 'total_invitee_exchanges', 'total_network_size',
+    ]);
+  });
+});

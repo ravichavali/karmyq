@@ -1,5 +1,5 @@
 import { query } from '../database/db';
-import { projectPersonRows } from '@karmyq/shared/privacy/person-fields';
+import { audiencesFor, projectPersonRow, projectPersonRows } from '@karmyq/shared/privacy/person-fields';
 
 export interface Message {
   id: string;
@@ -80,38 +80,50 @@ const PARTICIPANTS_JSON = (callerParam: string) => `
     WHERE pp.conversation_id = c.id AND u.id IN (pm.responder_id, pr.requester_id)
   ), '[]'::json)`;
 
-// Get or create conversation for a match
+/**
+ * Get or create the conversation for a match, with both match parties on it (Sprint 153, D7; Codex PR round 1).
+ * `participantIds` are the match's parties from `getMatchParties`. A new conversation and its participant rows are
+ * written in one statement, so a failure cannot leave a conversation without its parties; an existing one gets any
+ * missing party added, so a row written before the party rule (or by a partial write) can never shut a party out.
+ * Two first calls at the same moment can still each create a conversation: the table has no unique key on the
+ * match, a schema change this sprint does not make (recorded as a follow-up).
+ */
 export async function getOrCreateConversation(matchId: string, participantIds: string[]) {
   try {
-    // Check if conversation exists for this match
     const existingConv = await query(
-      `SELECT * FROM messaging.conversations WHERE request_match_id = $1`,
-      [matchId]
+      `SELECT c.*,
+              (SELECT COUNT(*)::int FROM messaging.conversation_participants p
+                WHERE p.conversation_id = c.id AND p.participant_id = ANY($2::uuid[])) AS party_count
+         FROM messaging.conversations c
+        WHERE c.request_match_id = $1
+        ORDER BY c.created_at, c.id LIMIT 1`,
+      [matchId, participantIds]
     );
 
     if (existingConv.rows.length > 0) {
-      return existingConv.rows[0];
-    }
-
-    // Create new conversation
-    const newConv = await query(
-      `INSERT INTO messaging.conversations (request_match_id)
-       VALUES ($1)
-       RETURNING *`,
-      [matchId]
-    );
-
-    const conversationId = newConv.rows[0].id;
-
-    // Add participants
-    for (const participantId of participantIds) {
+      const { party_count: partyCount, ...conversation } = existingConv.rows[0];
+      // Write only when a party is missing, so the match chat's polled reads stay read-only.
+      if (Number(partyCount) >= new Set(participantIds).size) return conversation;
       await query(
         `INSERT INTO messaging.conversation_participants (conversation_id, participant_id)
-         VALUES ($1, $2)
+         SELECT $1, party FROM unnest($2::uuid[]) AS party
          ON CONFLICT (conversation_id, participant_id) DO NOTHING`,
-        [conversationId, participantId]
+        [conversation.id, participantIds]
       );
+      return conversation;
     }
+
+    const newConv = await query(
+      `WITH conv AS (
+         INSERT INTO messaging.conversations (request_match_id) VALUES ($1) RETURNING *
+       ), parts AS (
+         INSERT INTO messaging.conversation_participants (conversation_id, participant_id)
+         SELECT conv.id, party FROM conv CROSS JOIN unnest($2::uuid[]) AS party
+         ON CONFLICT (conversation_id, participant_id) DO NOTHING
+       )
+       SELECT * FROM conv`,
+      [matchId, participantIds]
+    );
 
     return newConv.rows[0];
   } catch (error) {
@@ -120,13 +132,23 @@ export async function getOrCreateConversation(matchId: string, participantIds: s
   }
 }
 
-/** Cut a conversation's participants to the shared allowlist (R4): an email only on the caller's own entry. */
-function withAllowedParticipants<T extends { participants?: unknown }>(row: T, callerId: string): T {
-  if (!row || !Array.isArray(row.participants)) return row;
-  const participants = projectPersonRows('conversation_participant', row.participants as Record<string, unknown>[],
-    (person) => (person.id === callerId ? ['member', 'self'] : ['member']));
-  return { ...row, participants };
+/**
+ * A conversation as the caller may see it (R4, Codex PR round 1): its own fields and last message through the
+ * conversation allowlist, then each participant through conversation_participant, with an email only on the
+ * caller's own entry. The caller is a party, checked before this runs.
+ */
+export function projectConversation(row: Record<string, unknown> | undefined, callerId: string) {
+  if (!row) return row;
+  const conversation: Record<string, unknown> = projectPersonRow('conversation', ['member'], row);
+  if (Array.isArray(row.participants)) {
+    conversation.participants = projectPersonRows('conversation_participant', row.participants as Record<string, unknown>[],
+      (person) => audiencesFor('member', person.id === callerId));
+  }
+  return conversation;
 }
+
+/** A message as either party sees it (R4): its sender by id and name only. */
+export const projectMessage = (row: Record<string, unknown>) => projectPersonRow('conversation_message', ['member'], row);
 
 // Get user's conversations
 export async function getUserConversations(userId: string) {
@@ -156,7 +178,7 @@ export async function getUserConversations(userId: string) {
       [userId]
     );
 
-    return result.rows.map((row: { participants?: unknown }) => withAllowedParticipants(row, userId));
+    return result.rows.map((row: Record<string, unknown>) => projectConversation(row, userId));
   } catch (error) {
     console.error('Error in getUserConversations:', error);
     throw error;
@@ -175,7 +197,7 @@ export async function getConversation(conversationId: string, userId: string) {
       [conversationId, userId]
     );
 
-    return withAllowedParticipants(result.rows[0], userId);
+    return projectConversation(result.rows[0], userId);
   } catch (error) {
     console.error('Error in getConversation:', error);
     throw error;
@@ -202,7 +224,7 @@ export async function getMessages(conversationId: string, userId: string, limit:
       [conversationId, limit, offset]
     );
 
-    return result.rows.reverse(); // Return in chronological order
+    return result.rows.reverse().map(projectMessage); // chronological order
   } catch (error) {
     console.error('Error in getMessages:', error);
     throw error;
@@ -236,12 +258,7 @@ export async function sendMessage(conversationId: string, senderId: string, cont
       [senderId]
     );
 
-    const message = {
-      ...result.rows[0],
-      sender: senderInfo.rows[0],
-    };
-
-    return message;
+    return projectMessage({ ...result.rows[0], sender: senderInfo.rows[0] });
   } catch (error) {
     console.error('Error in sendMessage:', error);
     throw error;

@@ -349,6 +349,18 @@
             "type": "organic"
           }
         ]
+      },
+      "binding": {
+        "file": "services/social-graph-service/src/routes/trustGraph.ts",
+        "route": "/graph",
+        "projections": {
+          "trust_graph_node": [
+            ["services/social-graph-service/src/services/disclosureProjection.ts#projectPersonGraph"]
+          ],
+          "trust_graph_link": [
+            ["services/social-graph-service/src/services/disclosureProjection.ts#projectPersonGraph"]
+          ]
+        }
       }
     },
     {
@@ -368,6 +380,18 @@
           }
         ],
         "links": []
+      },
+      "binding": {
+        "file": "services/social-graph-service/src/routes/trustGraph.ts",
+        "route": "/graph/:communityId",
+        "projections": {
+          "trust_graph_node": [
+            ["services/social-graph-service/src/services/disclosureProjection.ts#projectPersonGraph"]
+          ],
+          "trust_graph_link": [
+            ["services/social-graph-service/src/services/disclosureProjection.ts#projectPersonGraph"]
+          ]
+        }
       }
     },
     {
@@ -398,6 +422,18 @@
             "relationship_state": "strong"
           }
         ]
+      },
+      "binding": {
+        "file": "services/social-graph-service/src/routes/trustGraph.ts",
+        "route": "/graph/:communityId/full",
+        "projections": {
+          "trust_graph_node": [
+            ["services/social-graph-service/src/services/disclosureProjection.ts#projectPersonGraph"]
+          ],
+          "trust_graph_link": [
+            ["services/social-graph-service/src/services/disclosureProjection.ts#projectPersonGraph"]
+          ]
+        }
       }
     },
     {
@@ -430,6 +466,18 @@
             "relationship_state": "fading"
           }
         ]
+      },
+      "binding": {
+        "file": "services/social-graph-service/src/routes/trustGraph.ts",
+        "route": "/neighborhood/:userId",
+        "projections": {
+          "trust_graph_node": [
+            ["services/social-graph-service/src/services/disclosureProjection.ts#projectPersonGraph"]
+          ],
+          "trust_graph_link": [
+            ["services/social-graph-service/src/services/disclosureProjection.ts#projectPersonGraph"]
+          ]
+        }
       }
     },
     {
@@ -475,6 +523,16 @@
         "connection_type": "organic",
         "community_name": "Maplewood Mutual Aid",
         "scope": "community"
+      },
+      "binding": {
+        "file": "services/request-service/src/routes/pathContext.ts",
+        "route": "/requests/:requestId/matches/:matchId",
+        "start": "respond",
+        "projections": {
+          "trust_path": [
+            ["projectPath"]
+          ]
+        }
       }
     },
     {
@@ -501,6 +559,16 @@
         "path_type": "organic",
         "community_name": "Maplewood Mutual Aid",
         "scope": "community"
+      },
+      "binding": {
+        "file": "services/request-service/src/routes/pathContext.ts",
+        "route": "/requests/:requestId/matches/:matchId",
+        "start": "respond",
+        "projections": {
+          "trust_card": [
+            ["projectTrustCard"]
+          ]
+        }
       }
     },
     {
@@ -522,6 +590,16 @@
         "connection_type": "organic",
         "community_name": "Maplewood Mutual Aid",
         "scope": "community"
+      },
+      "binding": {
+        "file": "services/request-service/src/routes/pathContext.ts",
+        "route": "/requests/:requestId/provider-offers/:offerId",
+        "start": "respond",
+        "projections": {
+          "trust_path": [
+            ["projectPath"]
+          ]
+        }
       }
     },
     {
@@ -548,6 +626,16 @@
         "path_type": "organic",
         "community_name": "Maplewood Mutual Aid",
         "scope": "community"
+      },
+      "binding": {
+        "file": "services/request-service/src/routes/pathContext.ts",
+        "route": "/requests/:requestId/provider-offers/:offerId",
+        "start": "respond",
+        "projections": {
+          "trust_card": [
+            ["projectTrustCard"]
+          ]
+        }
       }
     },
     {
@@ -569,6 +657,16 @@
         "connection_type": "organic",
         "community_name": "Maplewood Mutual Aid",
         "scope": "community"
+      },
+      "binding": {
+        "file": "services/request-service/src/routes/pathContext.ts",
+        "route": "/requests/:requestId",
+        "start": "respond",
+        "projections": {
+          "trust_path": [
+            ["projectPath"]
+          ]
+        }
       }
     },
     {
@@ -595,6 +693,16 @@
         "path_type": "organic",
         "community_name": "Maplewood Mutual Aid",
         "scope": "community"
+      },
+      "binding": {
+        "file": "services/request-service/src/routes/pathContext.ts",
+        "route": "/requests/:requestId",
+        "start": "respond",
+        "projections": {
+          "trust_card": [
+            ["projectTrustCard"]
+          ]
+        }
       }
     },
     {
@@ -616,6 +724,16 @@
         "connection_type": "organic",
         "community_name": "Maplewood Mutual Aid",
         "scope": "community"
+      },
+      "binding": {
+        "file": "services/request-service/src/routes/pathContext.ts",
+        "route": "/providers/:providerId",
+        "start": "respond",
+        "projections": {
+          "trust_path": [
+            ["projectPath"]
+          ]
+        }
       }
     },
     {
@@ -642,6 +760,16 @@
         "path_type": "organic",
         "community_name": "Maplewood Mutual Aid",
         "scope": "community"
+      },
+      "binding": {
+        "file": "services/request-service/src/routes/pathContext.ts",
+        "route": "/providers/:providerId",
+        "start": "respond",
+        "projections": {
+          "trust_card": [
+            ["projectTrustCard"]
+          ]
+        }
       }
     },
     {
@@ -664,6 +792,18 @@
           }
         ],
         "total": 1
+      },
+      "binding": {
+        "file": "services/social-graph-service/src/routes/invitations.ts",
+        "route": "/",
+        "projections": {
+          "invitation_sent": [
+            []
+          ],
+          "invitation_received": [
+            []
+          ]
+        }
       }
     },
     {
@@ -671,15 +811,30 @@
       "method": "GET",
       "path": "/invitations/stats",
       "class": "ordinary_member",
-      "schema": "self_only",
-      "allowlist": [],
-      "contract_test": "services/social-graph-service/tests/regression/sprint-112-disclosure-projection.test.ts",
+      "schema": "person_fields_allowlist",
+      "allowlist": ["inviter_stats"],
+      "contract_test": "services/social-graph-service/tests/regression/sprint-153-invitation-parties.test.ts",
       "sample_response": {
-        "total_sent": 10,
-        "accepted": 6,
-        "acceptance_rate": 0.6,
-        "network_size": 6,
-        "inviter_tier": "trusted"
+        "success": true,
+        "data": {
+          "total_invitations_sent": 4,
+          "total_invitations_accepted": 2,
+          "acceptance_rate": 0.5,
+          "total_invitee_exchanges": 3,
+          "total_network_size": 2,
+          "bridge_score": 0.1,
+          "inviter_tier": "silver",
+          "tier_updated_at": "2026-06-01T00:00:00.000Z"
+        }
+      },
+      "binding": {
+        "file": "services/social-graph-service/src/routes/invitations.ts",
+        "route": "/stats",
+        "projections": {
+          "inviter_stats": [
+            []
+          ]
+        }
       }
     },
     {
@@ -703,6 +858,15 @@
           }
         ],
         "nearlyForgotten": []
+      },
+      "binding": {
+        "file": "services/social-graph-service/src/routes/trustGraph.ts",
+        "route": "/me/memory",
+        "projections": {
+          "relationship_memory_peer": [
+            ["services/social-graph-service/src/services/disclosureProjection.ts#projectMemoryResponse", "services/social-graph-service/src/services/disclosureProjection.ts#projectMemoryRelationship"]
+          ]
+        }
       }
     },
     {
@@ -724,6 +888,15 @@
             "completedInteractions": 1
           }
         ]
+      },
+      "binding": {
+        "file": "services/social-graph-service/src/routes/trustGraph.ts",
+        "route": "/relationships/fading",
+        "projections": {
+          "relationship_memory_peer": [
+            ["services/social-graph-service/src/services/disclosureProjection.ts#projectMemoryRelationship"]
+          ]
+        }
       }
     },
     {
@@ -817,18 +990,47 @@
       "method": "GET",
       "path": "/requests/curated",
       "class": "ordinary_member",
-      "schema": "self_only",
-      "contract_test": "services/request-service/tests/regression/sprint-112-feed-dibs-privacy.test.ts",
+      "schema": "person_fields_allowlist",
+      "contract_test": "services/request-service/tests/regression/sprint-153-request-reads.test.ts",
       "sample_response": {
         "requests": [
           {
             "id": "r1",
             "title": "Need a hand",
             "requester_id": "22222222-2222-2222-2222-222222222222",
-            "trust_degree": 2,
-            "match_score": 80
+            "requester_name": "Sam",
+            "trustDegrees": 2,
+            "matchScore": 80,
+            "sourceTier": "community"
           }
         ]
+      },
+      "allowlist": ["curated_request", "request_card", "feed_decision", "responder_ask", "community_helper", "community_story"],
+      "binding": {
+        "file": "services/request-service/src/routes/requests.ts",
+        "route": "/curated",
+        "projections": {
+          "curated_request": [
+            ["handleCuratedFeed"]
+          ],
+          "request_card": [
+            ["handleCuratedFeed", "respondHomeFeed", "toRequestCardData"],
+            ["handleCuratedFeed", "respondCommunityFeed", "toRequestCardData"]
+          ],
+          "feed_decision": [
+            ["handleCuratedFeed", "respondHomeFeed", "fetchDecisions"]
+          ],
+          "responder_ask": [
+            ["handleCuratedFeed", "respondHomeFeed", "fetchOfferedAwaiting", "fetchProposedResponderAsks", "mapOfferedAwaitingRow"],
+            ["handleCuratedFeed", "respondHomeFeed", "fetchSuggestedAsHelper", "fetchProposedResponderAsks", "mapOfferedAwaitingRow"]
+          ],
+          "community_helper": [
+            ["handleCuratedFeed", "respondCommunityFeed", "fetchCommunityPulse"]
+          ],
+          "community_story": [
+            ["handleCuratedFeed", "respondCommunityFeed"]
+          ]
+        }
       }
     },
     {
@@ -846,6 +1048,15 @@
         "trustGraphConnection": "direct",
         "kind": "neighbor",
         "reason": "trusted_neighbor"
+      },
+      "binding": {
+        "file": "services/request-service/src/routes/dibs.ts",
+        "route": "/:id/dibs-candidate",
+        "projections": {
+          "dibs_candidate": [
+            []
+          ]
+        }
       }
     },
     {
@@ -858,13 +1069,43 @@
       "projected_by": "social-graph-service",
       "contract_test": "services/request-service/tests/regression/sprint-116-relationship-context.test.ts",
       "sample_response": {
-        "viewer": { "id": "11111111-1111-1111-1111-111111111111", "name": "Maria" },
-        "counterpart": { "id": "22222222-2222-2222-2222-222222222222", "name": "Sam", "role": "member" },
-        "request": { "id": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa", "visibilityScope": "community", "reachability": "sister_community" },
-        "path": { "scope": "platform", "degrees": null, "nodes": [] },
-        "networks": { "viewer": [], "counterpart": [], "shared": [], "truncated": false },
+        "viewer": {
+          "id": "11111111-1111-1111-1111-111111111111",
+          "name": "Maria"
+        },
+        "counterpart": {
+          "id": "22222222-2222-2222-2222-222222222222",
+          "name": "Sam",
+          "role": "member"
+        },
+        "request": {
+          "id": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+          "visibilityScope": "community",
+          "reachability": "sister_community"
+        },
+        "path": {
+          "scope": "platform",
+          "degrees": null,
+          "nodes": []
+        },
+        "networks": {
+          "viewer": [],
+          "counterpart": [],
+          "shared": [],
+          "truncated": false
+        },
         "links": [],
         "summary": "No completed-help path is visible within 6 degrees."
+      },
+      "binding": {
+        "file": "services/social-graph-service/src/routes/internalRelationshipContext.ts",
+        "method": "POST",
+        "route": "/",
+        "projections": {
+          "relationship_context_node": [
+            ["services/social-graph-service/src/services/relationshipContextService.ts#buildRelationshipContext"]
+          ]
+        }
       }
     },
     {
@@ -877,16 +1118,52 @@
       "projected_by": "social-graph-service",
       "contract_test": "services/request-service/tests/regression/sprint-116-relationship-context.test.ts",
       "sample_response": {
-        "viewer": { "id": "11111111-1111-1111-1111-111111111111", "name": "Maria" },
-        "counterpart": { "id": "22222222-2222-2222-2222-222222222222", "name": "Sam", "role": "member" },
-        "request": { "id": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa", "visibilityScope": "trust_network", "reachability": "trust_network" },
-        "path": { "scope": "platform", "degrees": 1, "nodes": [
-          { "id": "11111111-1111-1111-1111-111111111111", "name": "Maria" },
-          { "id": "22222222-2222-2222-2222-222222222222", "name": "Sam" }
-        ] },
-        "networks": { "viewer": [], "counterpart": [], "shared": [], "truncated": false },
+        "viewer": {
+          "id": "11111111-1111-1111-1111-111111111111",
+          "name": "Maria"
+        },
+        "counterpart": {
+          "id": "22222222-2222-2222-2222-222222222222",
+          "name": "Sam",
+          "role": "member"
+        },
+        "request": {
+          "id": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+          "visibilityScope": "trust_network",
+          "reachability": "trust_network"
+        },
+        "path": {
+          "scope": "platform",
+          "degrees": 1,
+          "nodes": [
+            {
+              "id": "11111111-1111-1111-1111-111111111111",
+              "name": "Maria"
+            },
+            {
+              "id": "22222222-2222-2222-2222-222222222222",
+              "name": "Sam"
+            }
+          ]
+        },
+        "networks": {
+          "viewer": [],
+          "counterpart": [],
+          "shared": [],
+          "truncated": false
+        },
         "links": [],
         "summary": "Maria and Sam have completed help directly."
+      },
+      "binding": {
+        "file": "services/social-graph-service/src/routes/internalRelationshipContext.ts",
+        "method": "POST",
+        "route": "/",
+        "projections": {
+          "relationship_context_node": [
+            ["services/social-graph-service/src/services/relationshipContextService.ts#buildRelationshipContext"]
+          ]
+        }
       }
     },
     {
@@ -899,18 +1176,46 @@
       "projected_by": "social-graph-service",
       "contract_test": "services/request-service/tests/regression/sprint-116-relationship-context.test.ts",
       "sample_response": {
-        "viewer": { "id": "11111111-1111-1111-1111-111111111111", "name": "Maria" },
+        "viewer": {
+          "id": "11111111-1111-1111-1111-111111111111",
+          "name": "Maria"
+        },
         "counterpart": {
           "id": "22222222-2222-2222-2222-222222222222",
           "name": "Sam",
           "role": "provider",
-          "provider": { "serviceType": "tutor" }
+          "provider": {
+            "serviceType": "tutor"
+          }
         },
-        "request": { "id": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa", "visibilityScope": "platform", "reachability": "platform" },
-        "path": { "scope": "platform", "degrees": null, "nodes": [] },
-        "networks": { "viewer": [], "counterpart": [], "shared": [], "truncated": false },
+        "request": {
+          "id": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+          "visibilityScope": "platform",
+          "reachability": "platform"
+        },
+        "path": {
+          "scope": "platform",
+          "degrees": null,
+          "nodes": []
+        },
+        "networks": {
+          "viewer": [],
+          "counterpart": [],
+          "shared": [],
+          "truncated": false
+        },
         "links": [],
         "summary": "No completed-help path is visible within 6 degrees."
+      },
+      "binding": {
+        "file": "services/social-graph-service/src/routes/internalRelationshipContext.ts",
+        "method": "POST",
+        "route": "/",
+        "projections": {
+          "relationship_context_node": [
+            ["services/social-graph-service/src/services/relationshipContextService.ts#buildRelationshipContext"]
+          ]
+        }
       }
     },
     {
@@ -927,9 +1232,7 @@
       "path": "/communities/:communityId/members",
       "class": "ordinary_member",
       "schema": "person_fields_allowlist",
-      "allowlist": [
-        "member"
-      ],
+      "allowlist": ["member"],
       "contract_test": "services/community-service/tests/regression/sprint-153-member-privacy.test.ts",
       "sample_response": {
         "success": true,
@@ -945,6 +1248,15 @@
           }
         ],
         "count": 1
+      },
+      "binding": {
+        "file": "services/community-service/src/routes/members.ts",
+        "route": "/:communityId/members",
+        "projections": {
+          "member": [
+            ["services/community-service/src/utils/memberVisibility.ts#shapeMemberRows"]
+          ]
+        }
       }
     },
     {
@@ -953,11 +1265,7 @@
       "path": "/communities/:id",
       "class": "ordinary_member",
       "schema": "person_fields_allowlist",
-      "allowlist": [
-        "community",
-        "member",
-        "fusion_proposal"
-      ],
+      "allowlist": ["community", "member", "fusion_proposal"],
       "contract_test": "services/community-service/tests/regression/sprint-153-member-privacy.test.ts",
       "sample_response": {
         "success": true,
@@ -970,6 +1278,21 @@
           "status": "active",
           "active_fusion_proposal": null
         }
+      },
+      "binding": {
+        "file": "services/community-service/src/routes/communities.ts",
+        "route": "/:id",
+        "projections": {
+          "community": [
+            ["services/community-service/src/utils/memberVisibility.ts#shapeCommunityRow"]
+          ],
+          "member": [
+            ["services/community-service/src/utils/memberVisibility.ts#shapeMemberRows"]
+          ],
+          "fusion_proposal": [
+            ["services/community-service/src/utils/partyDisclosure.ts#shapePartyRow", "services/community-service/src/utils/partyDisclosure.ts#shapePartyRows"]
+          ]
+        }
       }
     },
     {
@@ -978,9 +1301,7 @@
       "path": "/communities",
       "class": "ordinary_member",
       "schema": "person_fields_allowlist",
-      "allowlist": [
-        "community"
-      ],
+      "allowlist": ["community"],
       "contract_test": "services/community-service/tests/regression/sprint-153-member-privacy.test.ts",
       "sample_response": {
         "success": true,
@@ -994,6 +1315,15 @@
             "status": "active"
           }
         ]
+      },
+      "binding": {
+        "file": "services/community-service/src/routes/communities.ts",
+        "route": "/",
+        "projections": {
+          "community": [
+            ["shapeCommunityList", "services/community-service/src/utils/memberVisibility.ts#shapeCommunityRow"]
+          ]
+        }
       }
     },
     {
@@ -1002,9 +1332,7 @@
       "path": "/invitations/validate/:code",
       "class": "ordinary_member",
       "schema": "person_fields_allowlist",
-      "allowlist": [
-        "invitation_preview"
-      ],
+      "allowlist": ["invitation_preview"],
       "contract_test": "services/social-graph-service/tests/regression/sprint-153-invitation-parties.test.ts",
       "sample_response": {
         "success": true,
@@ -1012,6 +1340,15 @@
           "inviter_name": "Maria",
           "community_id": "cccccccc-cccc-cccc-cccc-cccccccccccc",
           "community_name": "Maplewood Mutual Aid"
+        }
+      },
+      "binding": {
+        "file": "services/social-graph-service/src/index.ts",
+        "route": "/invitations/validate/:code",
+        "projections": {
+          "invitation_preview": [
+            []
+          ]
         }
       }
     },
@@ -1021,9 +1358,7 @@
       "path": "/requests/feed",
       "class": "ordinary_member",
       "schema": "person_fields_allowlist",
-      "allowlist": [
-        "request_card"
-      ],
+      "allowlist": ["request_card"],
       "contract_test": "services/request-service/tests/regression/sprint-153-request-reads.test.ts",
       "sample_response": {
         "success": true,
@@ -1049,7 +1384,466 @@
           ],
           "count": 1
         }
+      },
+      "binding": {
+        "file": "services/request-service/src/routes/feed.ts",
+        "route": "/",
+        "projections": {
+          "request_card": [
+            ["services/request-service/src/services/feed/basicFeedRanker.ts#generateFeed"]
+          ]
+        }
       }
+    },
+    {
+      "service": "community-service",
+      "method": "GET",
+      "path": "/communities/my/communities",
+      "class": "ordinary_member",
+      "schema": "person_fields_allowlist",
+      "allowlist": ["community"],
+      "contract_test": "services/community-service/tests/regression/sprint-153-community-reads.test.ts",
+      "sample_response": {
+        "success": true,
+        "data": {
+          "communities": [
+            {
+              "id": "cccccccc-cccc-cccc-cccc-cccccccccccc",
+              "name": "Maplewood Mutual Aid",
+              "creator_id": "11111111-1111-1111-1111-111111111111",
+              "creator_name": "Maria",
+              "role": "member"
+            }
+          ]
+        }
+      },
+      "binding": {
+        "file": "services/community-service/src/routes/communities.ts",
+        "route": "/my/communities",
+        "projections": {
+          "community": [
+            ["services/community-service/src/utils/memberVisibility.ts#shapeCommunityRow"]
+          ]
+        }
+      }
+    },
+    {
+      "service": "community-service",
+      "method": "GET",
+      "path": "/communities/:id/norms",
+      "class": "ordinary_member",
+      "schema": "person_fields_allowlist",
+      "allowlist": ["norm"],
+      "contract_test": "services/community-service/tests/regression/sprint-153-community-reads.test.ts",
+      "sample_response": {
+        "success": true,
+        "data": [
+          {
+            "id": "n1",
+            "community_id": "cccccccc-cccc-cccc-cccc-cccccccccccc",
+            "title": "Be kind",
+            "status": "active"
+          }
+        ]
+      },
+      "binding": {
+        "file": "services/community-service/src/routes/norms.ts",
+        "route": "/:communityId/norms",
+        "projections": {
+          "norm": [
+            []
+          ]
+        }
+      }
+    },
+    {
+      "service": "community-service",
+      "method": "GET",
+      "path": "/communities/:id/norms/:normId",
+      "class": "ordinary_member",
+      "schema": "person_fields_allowlist",
+      "allowlist": ["norm", "norm_approval"],
+      "contract_test": "services/community-service/tests/regression/sprint-153-community-reads.test.ts",
+      "sample_response": {
+        "success": true,
+        "data": {
+          "id": "n1",
+          "community_id": "cccccccc-cccc-cccc-cccc-cccccccccccc",
+          "title": "Be kind",
+          "status": "active",
+          "approvals": []
+        }
+      },
+      "binding": {
+        "file": "services/community-service/src/routes/norms.ts",
+        "route": "/:communityId/norms/:normId",
+        "projections": {
+          "norm": [
+            []
+          ],
+          "norm_approval": [
+            []
+          ]
+        }
+      }
+    },
+    {
+      "service": "community-service",
+      "method": "GET",
+      "path": "/communities/:id/links",
+      "class": "ordinary_member",
+      "schema": "person_fields_allowlist",
+      "allowlist": ["community_link"],
+      "contract_test": "services/community-service/tests/regression/sprint-153-community-reads.test.ts",
+      "sample_response": {
+        "success": true,
+        "data": {
+          "links": [
+            {
+              "id": "l1",
+              "community_a_id": "cccccccc-cccc-cccc-cccc-cccccccccccc",
+              "partner_community_name": "Oak Street",
+              "status": "active"
+            }
+          ],
+          "count": 1
+        }
+      },
+      "binding": {
+        "file": "services/community-service/src/routes/links.ts",
+        "route": "/:communityId/links",
+        "projections": {
+          "community_link": [
+            ["services/community-service/src/utils/partyDisclosure.ts#shapePartyRows"]
+          ]
+        }
+      }
+    },
+    {
+      "service": "community-service",
+      "method": "GET",
+      "path": "/communities/:id/fusions/:fusionId",
+      "class": "ordinary_member",
+      "schema": "person_fields_allowlist",
+      "allowlist": ["fusion_proposal"],
+      "contract_test": "services/community-service/tests/regression/sprint-153-community-reads.test.ts",
+      "sample_response": {
+        "success": true,
+        "data": {
+          "proposal": {
+            "id": "f1",
+            "community_a_id": "cccccccc-cccc-cccc-cccc-cccccccccccc",
+            "status": "discussion"
+          },
+          "my_vote": null,
+          "my_community": "a"
+        }
+      },
+      "binding": {
+        "file": "services/community-service/src/routes/fusions.ts",
+        "route": "/:communityId/fusions/:fusionId",
+        "projections": {
+          "fusion_proposal": [
+            ["services/community-service/src/utils/partyDisclosure.ts#shapePartyRow", "services/community-service/src/utils/partyDisclosure.ts#shapePartyRows"]
+          ]
+        }
+      }
+    },
+    {
+      "service": "request-service",
+      "method": "GET",
+      "path": "/requests/community/:communityId/pulse",
+      "class": "ordinary_member",
+      "schema": "person_fields_allowlist",
+      "allowlist": ["community_helper"],
+      "contract_test": "services/request-service/tests/regression/sprint-153-request-reads.test.ts",
+      "sample_response": {
+        "success": true,
+        "data": {
+          "helpedThisWeek": 2,
+          "openAsks": 3,
+          "timeSensitive": 1,
+          "recentJoins": 1,
+          "recentHelpers": [
+            {
+              "name": "Sam",
+              "count": 2
+            }
+          ],
+          "windowDays": 7
+        }
+      },
+      "binding": {
+        "file": "services/request-service/src/routes/requests.ts",
+        "route": "/community/:communityId/pulse",
+        "projections": {
+          "community_helper": [
+            ["fetchCommunityPulse"]
+          ]
+        }
+      }
+    },
+    {
+      "service": "request-service",
+      "method": "GET",
+      "path": "/requests/community/:communityId/open-asks",
+      "class": "ordinary_member",
+      "schema": "person_fields_allowlist",
+      "allowlist": ["request_card"],
+      "contract_test": "services/request-service/tests/regression/sprint-153-request-reads.test.ts",
+      "sample_response": {
+        "success": true,
+        "data": {
+          "items": [
+            {
+              "request_id": "r1",
+              "title": "Need a hand",
+              "requester_name": "Sam",
+              "community_id": "cccccccc-cccc-cccc-cccc-cccccccccccc"
+            }
+          ],
+          "count": 1
+        }
+      },
+      "binding": {
+        "file": "services/request-service/src/routes/requests.ts",
+        "route": "/community/:communityId/open-asks",
+        "projections": {
+          "request_card": [
+            []
+          ]
+        }
+      }
+    },
+    {
+      "service": "request-service",
+      "method": "GET",
+      "path": "/requests/offered-awaiting",
+      "class": "ordinary_member",
+      "schema": "person_fields_allowlist",
+      "allowlist": ["responder_ask"],
+      "contract_test": "services/request-service/tests/regression/sprint-153-request-reads.test.ts",
+      "sample_response": {
+        "success": true,
+        "data": {
+          "count": 1,
+          "items": [
+            {
+              "match_id": "m1",
+              "request_id": "r1",
+              "title": "Need a hand",
+              "author_name": "Sam",
+              "status": "open"
+            }
+          ]
+        }
+      },
+      "binding": {
+        "file": "services/request-service/src/routes/requests.ts",
+        "route": "/offered-awaiting",
+        "projections": {
+          "responder_ask": [
+            ["fetchOfferedAwaiting", "fetchProposedResponderAsks", "mapOfferedAwaitingRow"]
+          ]
+        }
+      }
+    },
+    {
+      "service": "messaging-service",
+      "method": "GET",
+      "path": "/conversations",
+      "class": "ordinary_member",
+      "schema": "person_fields_allowlist",
+      "allowlist": ["conversation", "conversation_participant"],
+      "contract_test": "services/messaging-service/tests/regression/sprint-153-participant-allowlist.test.ts",
+      "sample_response": {
+        "success": true,
+        "data": [
+          {
+            "id": "cv1",
+            "request_match_id": "m1",
+            "last_message_at": "2026-06-01T00:00:00.000Z",
+            "participants": [
+              {
+                "user_id": "22222222-2222-2222-2222-222222222222",
+                "name": "Sam"
+              }
+            ]
+          }
+        ]
+      },
+      "binding": {
+        "file": "services/messaging-service/src/routes/messages.ts",
+        "route": "/conversations",
+        "projections": {
+          "conversation": [
+            ["services/messaging-service/src/services/messageService.ts#getUserConversations", "services/messaging-service/src/services/messageService.ts#projectConversation"]
+          ],
+          "conversation_participant": [
+            ["services/messaging-service/src/services/messageService.ts#getUserConversations", "services/messaging-service/src/services/messageService.ts#projectConversation"]
+          ]
+        }
+      }
+    },
+    {
+      "service": "messaging-service",
+      "method": "GET",
+      "path": "/conversations/:conversationId",
+      "class": "ordinary_member",
+      "schema": "person_fields_allowlist",
+      "allowlist": ["conversation", "conversation_participant"],
+      "contract_test": "services/messaging-service/tests/regression/sprint-153-participant-allowlist.test.ts",
+      "sample_response": {
+        "success": true,
+        "data": {
+          "id": "cv1",
+          "request_match_id": "m1",
+          "last_message_at": "2026-06-01T00:00:00.000Z",
+          "participants": [
+            {
+              "user_id": "22222222-2222-2222-2222-222222222222",
+              "name": "Sam"
+            }
+          ]
+        }
+      },
+      "binding": {
+        "file": "services/messaging-service/src/routes/messages.ts",
+        "route": "/conversations/:conversationId",
+        "projections": {
+          "conversation": [
+            ["services/messaging-service/src/services/messageService.ts#getConversation", "services/messaging-service/src/services/messageService.ts#projectConversation"]
+          ],
+          "conversation_participant": [
+            ["services/messaging-service/src/services/messageService.ts#getConversation", "services/messaging-service/src/services/messageService.ts#projectConversation"]
+          ]
+        }
+      }
+    },
+    {
+      "service": "messaging-service",
+      "method": "GET",
+      "path": "/conversations/:conversationId/messages",
+      "class": "ordinary_member",
+      "schema": "person_fields_allowlist",
+      "allowlist": ["conversation_message"],
+      "contract_test": "services/messaging-service/tests/regression/sprint-153-participant-allowlist.test.ts",
+      "sample_response": {
+        "success": true,
+        "data": [
+          {
+            "id": "msg1",
+            "conversation_id": "cv1",
+            "sender_id": "22222222-2222-2222-2222-222222222222",
+            "content": "On my way",
+            "status": "sent",
+            "created_at": "2026-06-01T00:00:00.000Z",
+            "sender": {
+              "id": "22222222-2222-2222-2222-222222222222",
+              "name": "Sam"
+            }
+          }
+        ]
+      },
+      "binding": {
+        "file": "services/messaging-service/src/routes/messages.ts",
+        "route": "/conversations/:conversationId/messages",
+        "projections": {
+          "conversation_message": [
+            ["services/messaging-service/src/services/messageService.ts#getMessages", "services/messaging-service/src/services/messageService.ts#projectMessage"]
+          ]
+        }
+      }
+    },
+    {
+      "service": "messaging-service",
+      "method": "GET",
+      "path": "/match/:matchId",
+      "class": "ordinary_member",
+      "schema": "person_fields_allowlist",
+      "allowlist": ["conversation_message"],
+      "contract_test": "services/messaging-service/tests/regression/sprint-153-participant-allowlist.test.ts",
+      "sample_response": {
+        "success": true,
+        "data": {
+          "conversation_id": "cv1",
+          "messages": [
+            {
+              "id": "msg1",
+              "conversation_id": "cv1",
+              "sender_id": "22222222-2222-2222-2222-222222222222",
+              "content": "On my way",
+              "status": "sent",
+              "created_at": "2026-06-01T00:00:00.000Z",
+              "sender": {
+                "id": "22222222-2222-2222-2222-222222222222",
+                "name": "Sam"
+              }
+            }
+          ]
+        }
+      },
+      "binding": {
+        "file": "services/messaging-service/src/routes/messages.ts",
+        "route": "/match/:matchId",
+        "projections": {
+          "conversation_message": [
+            ["services/messaging-service/src/services/messageService.ts#getMessages", "services/messaging-service/src/services/messageService.ts#projectMessage"]
+          ]
+        }
+      }
+    }
+  ],
+  "people_read_exemptions": [
+    {
+      "file": "services/social-graph-service/src/index.ts",
+      "route": "/health",
+      "reason": "service health, no person data"
+    },
+    {
+      "file": "services/social-graph-service/src/routes/trustGraph.ts",
+      "route": "/edge",
+      "reason": "retired, answers 410 (Sprint 112)"
+    },
+    {
+      "file": "services/social-graph-service/src/routes/trustGraph.ts",
+      "route": "/communities",
+      "reason": "community-level depth graph: communities and their links, no person rows"
+    },
+    {
+      "file": "services/request-service/src/routes/dibs.ts",
+      "route": "/dibs/pending-for-provider",
+      "reason": "the caller's own pending dibs as their party; party-read allowlists are a follow-up (docs/IDEAS.md)"
+    },
+    {
+      "file": "services/request-service/src/routes/feed.ts",
+      "route": "/preferences",
+      "reason": "the caller's own feed settings, no person data"
+    },
+    {
+      "file": "services/request-service/src/routes/feed.ts",
+      "route": "/community-health",
+      "reason": "non-identifying weekly community aggregate"
+    },
+    {
+      "file": "services/request-service/src/routes/requests.ts",
+      "route": "/",
+      "reason": "request browse and own-request list, outside Sprint 153 scope; allowlist adoption is a follow-up (docs/IDEAS.md)"
+    },
+    {
+      "file": "services/request-service/src/routes/requests.ts",
+      "route": "/retention-policy",
+      "reason": "static policy, no person data"
+    },
+    {
+      "file": "services/request-service/src/routes/requests.ts",
+      "route": "/:id",
+      "reason": "request detail, outside Sprint 153 scope; allowlist adoption is a follow-up (docs/IDEAS.md)"
+    },
+    {
+      "file": "services/community-service/src/routes/communities.ts",
+      "route": "/tags",
+      "reason": "community tags, no person data"
     }
   ]
 }

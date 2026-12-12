@@ -190,12 +190,13 @@ describe('C1: the two parties of a match or provider offer', () => {
 });
 
 describe('C3: a provider\'s owner', () => {
-  it('reads an active provider profile and sends the platform scope', async () => {
+  it('reads the provider profile by id, as the detail page does, and sends the platform scope', async () => {
     mockQuery.mockResolvedValueOnce(rows([{ target_id: OTHER }]));
     await request(app()).get(`/providers/${PROVIDER}/path`).expect(200);
     const [sql, params] = mockQuery.mock.calls[0];
     expect(String(sql)).toMatch(/FROM requests\.provider_profiles/);
-    expect(String(sql)).toMatch(/is_active = true/);
+    // Codex PR round 1: an inactive profile the detail page still serves resolves too.
+    expect(String(sql)).not.toMatch(/is_active/);
     expect(params).toEqual([PROVIDER, VIEWER]);
     expectInternalCall('paths', OTHER, null);
   });

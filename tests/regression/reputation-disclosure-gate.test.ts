@@ -13,15 +13,23 @@
  *     so a newly registered reputation-bearing endpoint cannot ship unclassified.
  *
  * Sprint 153 (ADR-111) adds people data: every GET registered under a people-data root (member
- * list, community detail and list, trust graph, relationship context, invitations, the context path
- * routes, the feed) must be in the inventory, and every non-internal entry under those roots names
- * the shared person-fields allowlist its response is projected through.
+ * list, community detail and lists, norms, links, fusion detail, trust graph, relationship context,
+ * invitations, the context path routes, the feeds, conversations) must be in the inventory; every
+ * non-internal entry under those roots names the shared person-fields allowlists its response is
+ * projected through and a binding that proves its own handler applies each one; and every other GET in
+ * a bound handler file is inventoried or exempted with a reason.
  */
 import * as fs from 'fs';
 import * as path from 'path';
 import * as Disclosure from '../../packages/shared/src/schemas/reputationDisclosure';
 import * as RelationshipContext from '../../packages/shared/src/schemas/relationshipContext';
-import { PERSON_FIELD_ALLOWLISTS } from '../../packages/shared/src/privacy/personFields';
+import { PERSON_FIELD_ALLOWLISTS, PERSON_NESTED_TYPES } from '../../packages/shared/src/privacy/personFields';
+import {
+  checkBinding,
+  registeredRoutes,
+  type PersonBinding,
+  type ReadSource,
+} from './helpers/person-binding';
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const registry = JSON.parse(fs.readFileSync(path.join(ROOT, 'services/registry.json'), 'utf8'));
@@ -41,6 +49,8 @@ type Entry = {
   allowlist?: string[];
   /** The service whose source applies the projection, when it is not `service` (a relayed read). */
   projected_by?: string;
+  /** Sprint 153 (R4): the handler that serves the read and the path each allowlist takes to it. */
+  binding?: PersonBinding;
   denial_fixture?: { success?: unknown; message?: unknown; error?: unknown };
 };
 
@@ -295,8 +305,12 @@ describe('reputation disclosure gate — newly registered endpoints cannot ship 
 // Only GETs are checked: the writes under the same roots answer with the caller's own action.
 const PEOPLE_DATA_ROOTS: RegExp[] = [
   /^\/communities$/, // community list
+  /^\/communities\/my\/communities$/, // the caller's own communities
   /^\/communities\/:[^/]+$/, // community detail
   /^\/communities\/:[^/]+\/members(\/|$)/, // member list
+  /^\/communities\/:[^/]+\/norms(\/|$)/, // norms and their approvals
+  /^\/communities\/:[^/]+\/links$/, // community links
+  /^\/communities\/:[^/]+\/fusions\/:[^/]+$/, // fusion detail
   /^\/trust\/graph(\/|$)/,
   /^\/trust\/neighborhood(\/|$)/,
   /^\/trust\/me\/memory$/,
@@ -307,33 +321,20 @@ const PEOPLE_DATA_ROOTS: RegExp[] = [
   /\/paths(\/|$)/, // the internal path routes
   /\/trust-card(\/|$)/,
   /^\/requests\/feed$/,
+  /^\/requests\/curated$/, // the curated feeds (every view)
+  /^\/requests\/community\/:[^/]+\/(pulse|open-asks)$/,
+  /^\/requests\/offered-awaiting$/,
   /\/dibs-candidate$/,
+  /^\/conversations(\/|$)/, // conversations and their messages
+  /^\/match\/:[^/]+$/, // a match's conversation
 ];
 const underPeopleRoot = (p: string) => PEOPLE_DATA_ROOTS.some((re) => re.test(p));
 
-// Keys that mark a person row. An entry that declares an empty allowlist (no person rows) must ship
-// a sample_response without any of them.
-const PERSON_KEYS = new Set([
-  'user_id', 'userId', 'name', 'user_name', 'displayName', 'email', 'user_email',
-  'invited_by', 'invited_by_name', 'creator_id', 'creator_name', 'members', 'nodes', 'path',
-]);
-const personKeysIn = (value: unknown, trail = '$'): string[] => {
-  const out: string[] = [];
-  if (Array.isArray(value)) value.forEach((v, i) => out.push(...personKeysIn(v, `${trail}[${i}]`)));
-  else if (value !== null && typeof value === 'object') {
-    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
-      if (PERSON_KEYS.has(k)) out.push(`${trail}.${k}`);
-      out.push(...personKeysIn(v, `${trail}.${k}`));
-    }
-  }
-  return out;
-};
+const inScopeOf = (list: Entry[]) => list.filter((e) => underPeopleRoot(e.path) && e.class !== 'internal');
 
-/** In-scope entries (under a people-data root, not internal) that name no allowlist. */
+/** In-scope entries (under a people-data root, not internal) with no allowlist, an empty one, or no binding. */
 function findUnboundEntries(list: Entry[]): string[] {
-  return list
-    .filter((e) => underPeopleRoot(e.path) && e.class !== 'internal' && !Array.isArray(e.allowlist))
-    .map(key);
+  return inScopeOf(list).filter((e) => !e.allowlist?.length || !e.binding).map(key);
 }
 
 /** GET reads registered under a people-data root that have no inventory entry for that service. */
@@ -343,11 +344,49 @@ function findUnclassifiedPeopleReads(reg: any, list: Entry[]): string[] {
   for (const [service, cfg] of Object.entries<any>(reg.services)) {
     for (const p of (cfg.apis && cfg.apis.provides) || []) {
       const raw: string = typeof p === 'string' ? p : `${p.method || ''} ${p.path || ''}`;
-      const m = raw.trim().match(/^(GET|POST|PUT|DELETE|PATCH)\s+(\S+)/i);
-      if (!m || m[1].toUpperCase() !== 'GET') continue;
-      const k = key({ service, method: 'GET', path: m[2] });
-      if (underPeopleRoot(m[2]) && !inventoryKeys.has(k)) out.push(k);
+      // A registry entry with no method may be a read, so it counts as one (fail closed).
+      // A path written without its leading slash still counts (fail closed).
+      const m = raw.trim().match(/^(?:(GET|POST|PUT|DELETE|PATCH)\s+)?(\S+)/i);
+      if (!m || (m[1] && m[1].toUpperCase() !== 'GET')) continue;
+      const route = m[2].startsWith('/') ? m[2] : `/${m[2]}`;
+      const k = key({ service, method: 'GET', path: route });
+      if (underPeopleRoot(route) && !inventoryKeys.has(k)) out.push(k);
     }
+  }
+  return out;
+}
+
+const sourceCache = new Map<string, string | null>();
+const readRepo: ReadSource = (rel) => {
+  if (!sourceCache.has(rel)) {
+    const full = path.join(ROOT, rel);
+    sourceCache.set(rel, fs.existsSync(full) ? fs.readFileSync(full, 'utf8') : null);
+  }
+  return sourceCache.get(rel)!;
+};
+const nestedOf = (name: string): string[] =>
+  Object.values((PERSON_NESTED_TYPES as Record<string, Record<string, string> | undefined>)[name] ?? {});
+
+type Exemption = { file: string; route: string; reason: string };
+const exemptions: Exemption[] = inventory.people_read_exemptions ?? [];
+
+/** GETs registered in a bound handler file that no binding and no exemption accounts for. */
+function findUnboundHandlerReads(list: Entry[], exempt: Exemption[], read: ReadSource): string[] {
+  const accounted = new Map<string, Set<string>>();
+  const note = (file: string, route: string) => {
+    if (!accounted.has(file)) accounted.set(file, new Set());
+    accounted.get(file)!.add(route);
+  };
+  for (const e of list) {
+    if (!e.binding || (e.binding.method ?? 'get').toLowerCase() !== 'get') continue;
+    note(e.binding.file, e.binding.route);
+  }
+  for (const x of exempt) note(x.file, x.route);
+  const out: string[] = [];
+  for (const [file, routes] of accounted) {
+    const source = read(file) ?? '';
+    // A file that registers routes in a loop (pathContext.ts) has no literal `.get('…'` to check.
+    for (const route of registeredRoutes(source)) if (!routes.has(route)) out.push(`${file} GET ${route}`);
   }
   return out;
 }
@@ -357,49 +396,37 @@ describe('reputation disclosure gate — people data is bound to a shared allowl
   const bound = entries.filter((e) => Array.isArray(e.allowlist));
 
   it('covers the people-data endpoints this sprint changes or adds', () => {
-    const inScope = entries.filter((e) => underPeopleRoot(e.path) && e.class !== 'internal');
+    const inScope = inScopeOf(entries);
     // member list, community detail and list, trust graph, memory, invitations, context paths,
     // relationship context, the feed and the dibs candidate
-    expect(inScope.length).toBeGreaterThanOrEqual(24);
-  });
-
-  it('every in-scope entry names its allowlist', () => {
-    expect(findUnboundEntries(entries)).toEqual([]);
+    expect(inScope.length).toBeGreaterThanOrEqual(37);
   });
 
   it.each(bound.map((e) => [key(e), e] as const))('%s names allowlists that exist', (_k, entry) => {
     for (const name of entry.allowlist!) expect(ALLOWLIST_NAMES.has(name)).toBe(true);
   });
 
-  it.each(bound.filter((e) => e.allowlist!.length > 0).map((e) => [key(e), e] as const))(
-    '%s: the projecting service uses each named allowlist',
+  it('every in-scope entry names at least one allowlist and binds it to its handler', () => {
+    expect(findUnboundEntries(entries)).toEqual([]);
+  });
+
+  it.each(bound.filter((e) => e.binding).map((e) => [key(e), e] as const))(
+    '%s: its handler projects through each named allowlist',
     (_k, entry) => {
-      const service = entry.projected_by ?? entry.service;
-      const src = path.join(ROOT, 'services', service, 'src');
-      expect(fs.existsSync(src)).toBe(true);
-      const sources: string[] = [];
-      const walk = (dir: string) => {
-        for (const f of fs.readdirSync(dir, { withFileTypes: true })) {
-          const full = path.join(dir, f.name);
-          if (f.isDirectory()) walk(full);
-          else if (/\.ts$/.test(f.name)) sources.push(fs.readFileSync(full, 'utf8'));
-        }
-      };
-      walk(src);
-      const all = sources.join('\n');
-      for (const name of entry.allowlist!) {
-        expect(new RegExp(`['"]${name}['"]`).test(all)).toBe(true);
-      }
+      expect(checkBinding(entry.binding!, entry.allowlist!, nestedOf, readRepo)).toEqual([]);
     },
   );
 
-  it.each(bound.filter((e) => e.allowlist!.length === 0).map((e) => [key(e), e] as const))(
-    '%s declares no person rows, and its sample_response carries none',
-    (_k, entry) => {
-      expect(entry.sample_response).toBeDefined();
-      expect(personKeysIn(entry.sample_response)).toEqual([]);
-    },
-  );
+  it('every GET in a bound handler file is inventoried or exempted with a reason', () => {
+    expect(findUnboundHandlerReads(entries, exemptions, readRepo)).toEqual([]);
+  });
+
+  it('every exemption names a read that exists and gives a reason', () => {
+    for (const x of exemptions) {
+      expect(x.reason.length).toBeGreaterThan(10);
+      expect(registeredRoutes(readRepo(x.file) ?? '')).toContain(x.route);
+    }
+  });
 
   it('every GET registered under a people-data root is in the inventory', () => {
     expect(findUnclassifiedPeopleReads(registry, entries)).toEqual([]);
@@ -438,11 +465,121 @@ describe('reputation disclosure gate — people data is bound to a shared allowl
       expect(findUnboundEntries(copy)).toEqual([key(target)]);
     });
 
+    it('fails when an in-scope entry loses its binding or names an empty allowlist in a fixture copy', () => {
+      const copy = clone(entries);
+      const unbound = copy.find((e) => e.service === 'request-service' && e.path === '/requests/feed')!;
+      const empty = copy.find((e) => e.service === 'social-graph-service' && e.path === '/invitations/stats')!;
+      delete unbound.binding;
+      empty.allowlist = [];
+      expect(findUnboundEntries(copy).sort()).toEqual([key(unbound), key(empty)].sort());
+    });
+
     it('fails when a registry copy adds an unclassified read under a people-data root', () => {
       const reg = clone(registry);
       reg.services['community-service'].apis.provides.push('GET /communities/:communityId/members/recent');
       expect(findUnclassifiedPeopleReads(reg, entries)).toEqual([
         'community-service GET /communities/:communityId/members/recent',
+      ]);
+    });
+
+    it('fails when a registry copy adds a read under a people-data root without its leading slash', () => {
+      const reg = clone(registry);
+      reg.services['community-service'].apis.provides.push('GET communities/:communityId/members/recent');
+      expect(findUnclassifiedPeopleReads(reg, entries)).toEqual(['community-service GET /communities/:communityId/members/recent']);
+    });
+
+    it('fails when a handler stops projecting, though the allowlist name stays in the same file', () => {
+      const entry = entries.find((e) => e.service === 'community-service' && e.path === '/communities/:id/norms/:normId')!;
+      const file = entry.binding!.file;
+      const original = readRepo(file)!;
+      expect(checkBinding(entry.binding!, entry.allowlist!, nestedOf, readRepo)).toEqual([]);
+      // the detail handler returns the raw norm; the list handler above still names 'norm'
+      const edited = original.replace('data: projectPersonRow(\'norm\', audiences, norm),', 'data: norm,');
+      expect(edited).not.toBe(original);
+      expect(edited).toContain("projectPersonRow('norm'");
+      const read: ReadSource = (rel) => (rel === file ? edited : readRepo(rel));
+      expect(checkBinding(entry.binding!, entry.allowlist!, nestedOf, read)).toEqual([
+        `${file} /:communityId/norms/:normId -> norm via []: the last block does not project through norm`,
+      ]);
+    });
+
+    it('fails when a shared producer swaps its allowlist, though the name stays elsewhere in the file', () => {
+      const entry = entries.find((e) => e.service === 'community-service' && e.path === '/communities/:communityId/members')!;
+      const producer = 'services/community-service/src/utils/memberVisibility.ts';
+      const original = readRepo(producer)!;
+      const edited = original.replace(".map((row) => projectPersonRow('member',", ".map((row) => projectPersonRow('community',")
+        + "\n// 'member' still appears here\n";
+      expect(edited).not.toBe(original);
+      const read: ReadSource = (rel) => (rel === producer ? edited : readRepo(rel));
+      expect(checkBinding(entry.binding!, entry.allowlist!, nestedOf, read).join('\n'))
+        .toMatch(/the last block does not project through member/);
+    });
+
+    it('fails when a hop in the chain is no longer called by the handler', () => {
+      const entry = entries.find((e) => e.service === 'request-service' && e.path === '/requests/offered-awaiting')!;
+      const file = entry.binding!.file;
+      const original = readRepo(file)!;
+      const edited = original.replace(
+        'const offeredAwaiting = await fetchOfferedAwaiting(userId, 50);',
+        'const offeredAwaiting = await rawOfferedAwaiting(userId, 50);',
+      );
+      expect(edited).not.toBe(original);
+      const read: ReadSource = (rel) => (rel === file ? edited : readRepo(rel));
+      expect(checkBinding(entry.binding!, entry.allowlist!, nestedOf, read).join('\n'))
+        .toMatch(/fetchOfferedAwaiting is not reached/);
+    });
+
+    it('fails when a hop or a projection survives only in a comment', () => {
+      const entry = entries.find((e) => e.service === 'request-service' && e.path === '/requests/curated')!;
+      const file = entry.binding!.file;
+      const original = readRepo(file)!;
+      // The community feed stops calling the pulse producer; a comment still names it and its projection.
+      const edited = original.replace(
+        'const pulse = await fetchCommunityPulse(communityId);\n',
+        "const pulse = null as any; // fetchCommunityPulse(communityId) projectPersonRows('community_helper'\n",
+      );
+      expect(edited).not.toBe(original);
+      const read: ReadSource = (rel) => (rel === file ? edited : readRepo(rel));
+      expect(checkBinding(entry.binding!, entry.allowlist!, nestedOf, read).join('\n'))
+        .toMatch(/fetchCommunityPulse is not reached/);
+    });
+
+    it('fails when a wrapper is handed another allowlist name', () => {
+      const entry = entries.find((e) => e.service === 'community-service' && e.path === '/communities/:id/fusions/:fusionId')!;
+      const file = entry.binding!.file;
+      const original = readRepo(file)!;
+      // the detail handler's call (the writes above it keep 'fusion_proposal')
+      const call = "getFusionMemberCount(proposal.community_b_id),\n      shapePartyRow('fusion_proposal', proposal, userId),";
+      expect(original.split(call).length).toBe(2);
+      const edited = original.replace(call, call.replace("'fusion_proposal'", "'community_link'"));
+      expect(edited).toContain("shapePartyRow('fusion_proposal'");
+      const read: ReadSource = (rel) => (rel === file ? edited : readRepo(rel));
+      expect(checkBinding(entry.binding!, entry.allowlist!, nestedOf, read).join('\n'))
+        .toMatch(/the last block does not project through fusion_proposal/);
+    });
+
+    it('fails when an allowlist is named but neither bound nor nested in a bound one', () => {
+      const entry = clone(entries.find((e) => e.service === 'messaging-service' && e.path === '/conversations')!);
+      entry.allowlist!.push('member');
+      expect(checkBinding(entry.binding!, entry.allowlist!, nestedOf, readRepo)).toEqual([
+        '/conversations: member is neither bound nor nested in a bound allowlist',
+      ]);
+    });
+
+    it('fails when a bound handler file gains a GET that is neither inventoried nor exempted', () => {
+      const file = 'services/community-service/src/routes/norms.ts';
+      const read: ReadSource = (rel) =>
+        rel === file ? `${readRepo(file)}\nrouter.get('/:communityId/norms/:normId/history', handler);\n` : readRepo(rel);
+      expect(findUnboundHandlerReads(entries, exemptions, read)).toEqual([
+        `${file} GET /:communityId/norms/:normId/history`,
+      ]);
+    });
+
+    it('counts a registry entry with no method as a read', () => {
+      const reg = clone(registry);
+      reg.services['community-service'].apis.provides.push('/communities/:id/norms/:normId/history');
+      expect(findUnclassifiedPeopleReads(reg, entries)).toEqual([
+        'community-service GET /communities/:id/norms/:normId/history',
       ]);
     });
 

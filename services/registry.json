@@ -211,9 +211,15 @@
           "/communities/configs/public",
           "/communities/:id/config/copy-from/:source_id",
           "/memberships",
-          "/norms",
-          "/communities/:id/links",
-          "/communities/:id/links/:linkId",
+          "GET /communities/:id/norms",
+          "GET /communities/:id/norms/:normId",
+          "POST /communities/:id/norms",
+          "POST /communities/:id/norms/:normId/approve",
+          "DELETE /communities/:id/norms/:normId",
+          "GET /communities/:id/links",
+          "POST /communities/:id/links",
+          "PUT /communities/:id/links/:linkId",
+          "DELETE /communities/:id/links/:linkId",
           {
             "method": "GET",
             "path": "/communities/tags",
@@ -1700,6 +1706,78 @@
         "service": "request-service",
         "method": "GET",
         "path": "/requests/feed",
+        "class": "ordinary_member"
+      },
+      {
+        "service": "community-service",
+        "method": "GET",
+        "path": "/communities/my/communities",
+        "class": "ordinary_member"
+      },
+      {
+        "service": "community-service",
+        "method": "GET",
+        "path": "/communities/:id/norms",
+        "class": "ordinary_member"
+      },
+      {
+        "service": "community-service",
+        "method": "GET",
+        "path": "/communities/:id/norms/:normId",
+        "class": "ordinary_member"
+      },
+      {
+        "service": "community-service",
+        "method": "GET",
+        "path": "/communities/:id/links",
+        "class": "ordinary_member"
+      },
+      {
+        "service": "community-service",
+        "method": "GET",
+        "path": "/communities/:id/fusions/:fusionId",
+        "class": "ordinary_member"
+      },
+      {
+        "service": "request-service",
+        "method": "GET",
+        "path": "/requests/community/:communityId/pulse",
+        "class": "ordinary_member"
+      },
+      {
+        "service": "request-service",
+        "method": "GET",
+        "path": "/requests/community/:communityId/open-asks",
+        "class": "ordinary_member"
+      },
+      {
+        "service": "request-service",
+        "method": "GET",
+        "path": "/requests/offered-awaiting",
+        "class": "ordinary_member"
+      },
+      {
+        "service": "messaging-service",
+        "method": "GET",
+        "path": "/conversations",
+        "class": "ordinary_member"
+      },
+      {
+        "service": "messaging-service",
+        "method": "GET",
+        "path": "/conversations/:conversationId",
+        "class": "ordinary_member"
+      },
+      {
+        "service": "messaging-service",
+        "method": "GET",
+        "path": "/conversations/:conversationId/messages",
+        "class": "ordinary_member"
+      },
+      {
+        "service": "messaging-service",
+        "method": "GET",
+        "path": "/match/:matchId",
         "class": "ordinary_member"
       }
     ]

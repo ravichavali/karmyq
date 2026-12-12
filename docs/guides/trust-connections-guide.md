@@ -57,7 +57,7 @@ We're careful that a badge never claims more than what actually happened. Each l
 | Invitation connection | You joined through the same accepted-invitation lineage. |
 | Shared provider/community context | A provider you both actively share a community with — not a completed exchange. |
 
-**Trust paths are platform-wide.** A real exchange counts no matter which community it happened in, so the same connection shows up wherever you see that person. The badge's *strength* (and any Karma shown along the path) reflects your current community context, but the connection itself doesn't disappear when you switch communities. See [ADR-077](/docs/concepts/adr-077-trust-path-platform-topology) for the full model.
+**Trust paths are platform-wide.** A real exchange counts no matter which community it happened in, so the same connection shows up wherever you see that person. The badge's *strength* reflects your current community context, but the connection itself doesn't disappear when you switch communities. See [ADR-077](/docs/concepts/adr-077-trust-path-platform-topology) for the full model.
 
 ---
 

@@ -5,6 +5,7 @@
 import {
   PERSON_AUDIENCES,
   PERSON_FIELD_ALLOWLISTS,
+  PERSON_NESTED_TYPES,
   PERSON_ROW_TYPES,
   allowedPersonFields,
   audiencesFor,
@@ -19,6 +20,8 @@ const everyField = (type: PersonRowType): Record<string, unknown> => {
   for (const audience of PERSON_AUDIENCES) {
     for (const key of allowedPersonFields(type, [audience])) row[key] = `${key}-value`;
   }
+  // A nested person field holds an object (a string there is dropped, see the nested tests).
+  for (const key of Object.keys(PERSON_NESTED_TYPES[type] ?? {})) row[key] = { id: 'n1' };
   return row;
 };
 
@@ -110,6 +113,52 @@ describe('person field allowlists (R4)', () => {
     const path = { degrees_of_separation: 2, path: [], connection_type: 'exchange', scope: 'community', cached: true, trust_score: 0.7 };
     expect(projectPersonRow('trust_path', ['member'], path)).toEqual({ degrees_of_separation: 2, path: [], connection_type: 'exchange', scope: 'community' });
     expect(projectPersonRow('trust_path_node', ['member'], { id: 'u1', name: 'Jo', email: 'jo@example.test', invited_at: 't' })).toEqual({ id: 'u1', name: 'Jo', invited_at: 't' });
+  });
+
+  describe('nested person fields', () => {
+    it('cuts a nested object through its own row type', () => {
+      const sent = projectPersonRow('invitation_sent', ['self'], {
+        id: 'i1', invitee: { id: 'u2', name: 'Bo', email: 'bo@example.test', invited_by: 'u9' },
+      });
+      expect(sent).toEqual({ id: 'i1', invitee: { id: 'u2', name: 'Bo' } });
+      const received = projectPersonRow('invitation_received', ['self'], {
+        id: 'i2', inviter: { id: 'u3', name: 'Cy', karma: 80 },
+      });
+      expect(received).toEqual({ id: 'i2', inviter: { id: 'u3', name: 'Cy' } });
+    });
+
+    it('cuts each object in a nested array and drops items that are not objects', () => {
+      const card = projectPersonRow('trust_card', ['member'], {
+        targetUser: { id: 'u1', name: 'Jo', email: 'jo@example.test' },
+        trustPath: [{ id: 'u1', name: 'Jo', karma: 9 }, 'raw', null],
+        invitationPath: null,
+        degrees: 1,
+      });
+      expect(card).toEqual({
+        targetUser: { id: 'u1', name: 'Jo' },
+        trustPath: [{ id: 'u1', name: 'Jo' }],
+        invitationPath: null,
+        degrees: 1,
+      });
+    });
+
+    it('drops a nested field whose value is neither an object, an array nor null', () => {
+      expect(projectPersonRow('invitation_sent', ['self'], { id: 'i1', invitee: 'u2' })).toEqual({ id: 'i1' });
+    });
+
+    it('reads nested rows at non_member when the parent is seen at non_member', () => {
+      // A conversation is empty for a non-member; a nested projection never widens what the parent allows.
+      expect(projectPersonRow('conversation', ['non_member'], { id: 'c1', last_message: { id: 'm1' } })).toEqual({});
+      expect(projectPersonRow('conversation_message', ['member'], {
+        id: 'm1', sender: { id: 'u1', name: 'Jo', email: 'jo@example.test' }, sender_email: 'jo@example.test',
+      })).toEqual({ id: 'm1', sender: { id: 'u1', name: 'Jo' } });
+    });
+
+    it('names only row types that exist', () => {
+      for (const nested of Object.values(PERSON_NESTED_TYPES)) {
+        for (const inner of Object.values(nested ?? {})) expect(PERSON_ROW_TYPES).toContain(inner);
+      }
+    });
   });
 
   it('projectPersonRows maps each row with its own audiences', () => {

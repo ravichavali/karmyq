@@ -198,7 +198,8 @@ router.get('/stats', async (req: AuthenticatedRequest, res: Response) => {
 
     res.json({
       success: true,
-      data: statsResult.rows[0],
+      // Sprint 153 (R4): the caller's own statistics, through the shared inviter_stats allowlist.
+      data: projectPersonRow('inviter_stats', ['self'], statsResult.rows[0]),
     });
   } catch (error) {
     logger.error('Error fetching inviter stats', error instanceof Error ? error : undefined);

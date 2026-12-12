@@ -396,6 +396,9 @@ nothing here reads `config()`’s return value.
 BUG-125: conversation reads and writes, over REST and the socket, now require the caller to be one of the two
 parties of the conversation's match, read from the match. The participants list goes through the shared
 `conversation_participant` allowlist (`@karmyq/shared/privacy/person-fields`): the parties only, with an email on the
-caller's own entry. Create takes the parties from the match. A message's `sender` carries no email for the other
-party. Tests: `tests/regression/sprint-153-conversation-parties.test.ts`,
+caller's own entry. Create takes the parties from the match and makes sure both are participants, on an existing
+conversation (written only when one is missing) as well as a new one (a new conversation and its two participant rows are written in one statement).
+Conversations go out through the `conversation` allowlist and messages, the last message and its `sender` through
+`conversation_message`; a message's `sender` carries no email for the other party. Two first requests at the same
+moment can still create two conversations for one match (no unique key; a follow-up in `docs/IDEAS.md`). Tests: `tests/regression/sprint-153-conversation-parties.test.ts`,
 `tests/regression/sprint-153-participant-allowlist.test.ts`.

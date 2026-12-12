@@ -18,7 +18,7 @@ import {
 } from '@karmyq/shared/utils/response';
 import { normalizeTags } from '../utils/tags';
 import { shapeCommunityRow, shapeMemberRows } from '../utils/memberVisibility';
-import { getLiveRole, getLiveRoles, isLiveAdmin } from '../utils/liveRole';
+import { getLiveRole, getLiveRoles, isLiveAdmin, type LiveRole } from '../utils/liveRole';
 import { shapePartyRow } from '../utils/partyDisclosure';
 import { RouteParams } from '@karmyq/shared/middleware/auth';
 
@@ -405,8 +405,10 @@ router.get('/my/communities', async (req: Request, res: Response) => {
       [userId]
     );
 
+    // Sprint 153 (R4): each row goes out through the community allowlist at the caller's live role in it, read
+    // from the same active membership row the query joined.
     sendSuccess(res, {
-      communities: result.rows,
+      communities: result.rows.map((row: Record<string, unknown>) => shapeCommunityRow(row, ((row.role as LiveRole) ?? 'member'))),
       count: result.rowCount,
       total: result.rowCount,
     }, HTTP_STATUS.OK, { requestId: (req as any).id });

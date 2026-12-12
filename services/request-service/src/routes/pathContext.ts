@@ -1,6 +1,6 @@
 import { Router, type Response } from 'express';
 import type { AuthenticatedRequest } from '@karmyq/shared/middleware/auth';
-import { projectPersonRow, projectPersonRows } from '@karmyq/shared/privacy/person-fields';
+import { projectPersonRow } from '@karmyq/shared/privacy/person-fields';
 import {
   matchPathTarget,
   providerOfferPathTarget,
@@ -40,24 +40,19 @@ const NO_TRUST_CARD = Object.freeze({
 type Kind = 'path' | 'trust-card';
 type Resolve = (req: AuthenticatedRequest) => Promise<PathTarget | null>;
 
-const nodes = (value: unknown) =>
-  Array.isArray(value)
-    ? projectPersonRows('trust_path_node', value as Record<string, unknown>[], () => ['member'])
-    : null;
-
+// The trust_path and trust_card allowlists cut their nested people (path nodes, the target) themselves.
 function projectPath(data: Record<string, unknown>) {
   if (data.degrees_of_separation === null || data.degrees_of_separation === undefined) return NO_PATH;
-  return projectPersonRow('trust_path', ['member'], { ...data, path: nodes(data.path) });
+  return projectPersonRow('trust_path', ['member'], { ...data, path: Array.isArray(data.path) ? data.path : null });
 }
 
 function projectTrustCard(data: Record<string, unknown>) {
-  const invitationPath = nodes(data.invitationPath);
+  const invitationPath = Array.isArray(data.invitationPath) ? data.invitationPath : null;
   if ((data.degrees === null || data.degrees === undefined) && !invitationPath?.length) return NO_TRUST_CARD;
-  const target = data.targetUser as Record<string, unknown> | undefined;
   return projectPersonRow('trust_card', ['member'], {
     ...data,
-    targetUser: target ? projectPersonRow('trust_path_node', ['member'], target) : null,
-    trustPath: nodes(data.trustPath) ?? [],
+    targetUser: data.targetUser ?? null,
+    trustPath: Array.isArray(data.trustPath) ? data.trustPath : [],
     invitationPath,
   });
 }

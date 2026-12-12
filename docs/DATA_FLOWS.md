@@ -288,10 +288,11 @@ This document maps how data flows through the Karmyq system, from user input thr
 │ Service: Request Service                                        │
 │ File: services/request-service/src/routes/pathContext.ts        │
 │                                                                 │
-│ Checks the caller is in the context (a party, the reader of an  │
-│ open unexpired request, or the provider owner), then picks the  │
-│ target. Outside a context the answer is the no-path response    │
-│ (P3), the same as a pair with no path.                          │
+│ Checks the caller is in the context, then picks the target:     │
+│ the other party of a match or offer, the requester of an open   │
+│ unexpired request the caller can read, or the owner of the      │
+│ provider profile the caller opened. Outside a context the       │
+│ answer is the no-path response (P3), the same as no path.       │
 └────────────────────────────┬────────────────────────────────────┘
                              │
                              ↓

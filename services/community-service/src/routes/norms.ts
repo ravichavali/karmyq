@@ -336,12 +336,8 @@ router.delete('/:communityId/norms/:normId', async (req: Request, res: Response)
       return sendUnauthorized(res, 'Authentication required');
     }
 
-    // Verify user is admin or creator
-    const memberCheck = await query(
-      `SELECT role FROM communities.members
-       WHERE community_id = $1 AND user_id = $2 AND status = 'active'`,
-      [communityId, user_id]
-    );
+    // Verify user is admin or creator (live role, ADR-102)
+    const liveRole = await getLiveRole(communityId, user_id);
 
     const normCheck = await query(
       `SELECT created_by FROM communities.norms
@@ -356,8 +352,10 @@ router.delete('/:communityId/norms/:normId', async (req: Request, res: Response)
       });
     }
 
-    const isAdmin = memberCheck.rowCount && memberCheck.rowCount > 0 && memberCheck.rows[0].role === 'admin';
-    const isCreator = normCheck.rows[0].created_by === user_id;
+    // Sprint 153 (R1): both branches need a live active membership; a former member who proposed the norm
+    // keeps no authority over it.
+    const isAdmin = liveRole === 'admin';
+    const isCreator = liveRole !== null && normCheck.rows[0].created_by === user_id;
 
     if (!isAdmin && !isCreator) {
       return res.status(403).json({

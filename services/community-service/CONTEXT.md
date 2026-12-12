@@ -11,7 +11,10 @@
   - `GET /communities/:id` and `GET /communities` keep the community's own fields and count for anyone; `creator_id`,
     `creator_name` and member rows go only to the caller's live standing (`src/utils/liveRole.ts`).
   - `invited_by` and `invited_by_name` reach the member's own row and a live admin only, never a moderator (R2).
-  - Norms keep their text, status and approval count for anyone; proposer and approvers go to live members.
+  - Norms keep their text, status and approval count for anyone; proposer and approvers go to live members. Archiving
+    a norm needs live active membership, as its admin or as its proposer (PR review round 1).
+  - Config changes and config copies by the founder need the founder's live active membership.
+  - `GET /communities/my/communities` sends each row through the `community` allowlist at the caller's role.
   - Links and fusion proposals name the admins who made them only to a live admin of either party
     (`src/utils/partyDisclosure.ts`), in reads and write responses. The staff member update answers with the row cut
     to the caller's audience. A create that matches a private community points at it without its creator.

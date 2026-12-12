@@ -78,12 +78,15 @@ export async function providerOfferPathTarget(requestId: string, offerId: string
   return toTarget(result.rows[0]);
 }
 
-/** C3: the owner of an active provider profile, other than the viewer. Platform scope. */
+/**
+ * C3: the owner of a provider profile, other than the viewer. Platform scope. Any profile the provider detail
+ * page serves (`GET /providers/:providerId` reads by id alone, active or not) resolves here too.
+ */
 export async function providerPathTarget(providerId: string, viewerId: string): Promise<PathTarget | null> {
   const result = await query(
     `SELECT pp.user_id AS target_id
      FROM requests.provider_profiles pp
-     WHERE pp.id = $1 AND pp.is_active = true AND pp.user_id <> $2`,
+     WHERE pp.id = $1 AND pp.user_id <> $2`,
     [providerId, viewerId],
   );
   return toTarget(result.rows[0]);

@@ -37,18 +37,20 @@ member with no history and no ratings anywhere starts at a true zero.
 
 ## Reading the Trust Path
 
-When you see a request in your feed, a trust badge shows how you are connected to the person who posted it. For example:
+When you see a request in your feed, a dibs prompt or a provider page, a trust badge shows how you are connected to the person. For example:
 
-> **You → Maria (87 karma) → Alex**
+> **You → Maria → Alex**
 
-This means you know Maria through a completed exchange, and Maria knows Alex. You are two degrees apart.
+This means you know Maria through a completed exchange, and Maria knows Alex. You are two degrees apart. The badge shows names and the kind of connection, never anyone's karma.
 
 ## Opening the Trust Card
 
-Click the connection badge on a feed item, a match or a provider page to open the full Trust Card. It shows:
-- The person's trust tier and karma score
+On the **Commitments** tab, click the other person's name on a match to open their Trust Card. It shows:
+- Their name and how many steps apart you are
 - The full connection chain, step by step
 - How they joined your community (invitation chain), if different
+
+The card does not show another member's trust tier or karma.
 
 ## Why Member Profiles Stay Private
 
