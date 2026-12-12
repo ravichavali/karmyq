@@ -7,6 +7,10 @@
  * relationship state — never another member's exact reputation or a raw edge weight.
  */
 import { classifyDecayTier, type DecayTier } from '@karmyq/shared';
+import { projectPersonRow, type PersonAudience } from '@karmyq/shared/privacy/person-fields';
+
+/** Belonging-graph reads serve only active members of the community (R1), so rows project as members. */
+const GRAPH_AUDIENCE: readonly PersonAudience[] = ['member'];
 import type {
   RelationshipState,
   SafeBelongingNode,
@@ -116,9 +120,13 @@ export function projectPersonGraph(
   callerId?: string,
   now: Date = new Date(),
 ): { nodes: SafeBelongingNode[]; links: SafeBelongingLink[]; meta?: unknown } {
+  // Sprint 153 (R4): each built row also passes the shared allowlist, so a field added to the builders
+  // above is dropped until the allowlist names it. The routes serve only active members (R1).
   const safe: { nodes: SafeBelongingNode[]; links: SafeBelongingLink[]; meta?: unknown } = {
-    nodes: graph.nodes.map((n) => projectPersonNode(n, callerId)),
-    links: graph.links.map((l) => projectPersonLink(l, threshold, now)),
+    nodes: graph.nodes.map((n) =>
+      projectPersonRow('trust_graph_node', GRAPH_AUDIENCE, projectPersonNode(n, callerId)) as SafeBelongingNode),
+    links: graph.links.map((l) =>
+      projectPersonRow('trust_graph_link', GRAPH_AUDIENCE, projectPersonLink(l, threshold, now)) as SafeBelongingLink),
   };
   if (graph.meta !== undefined) safe.meta = graph.meta;
   return safe;
@@ -131,8 +139,9 @@ export function projectPersonGraph(
 export function projectMemoryRelationship<T extends { currentWeight?: number }>(
   rel: T,
 ): Omit<T, 'currentWeight'> {
-  const { currentWeight: _omit, ...safe } = rel;
-  return safe;
+  // Sprint 153 (R4): the shared allowlist names the peer fields; anything else (currentWeight included)
+  // is dropped.
+  return projectPersonRow('relationship_memory_peer', GRAPH_AUDIENCE, rel as Record<string, unknown>) as Omit<T, 'currentWeight'>;
 }
 
 export interface RawMemoryResponse {

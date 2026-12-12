@@ -1,4 +1,6 @@
 import { notDirectedSql } from '../../db/directedAudience';
+import { requestReadableSql } from '../../db/eligibility';
+import { projectPersonRow } from '@karmyq/shared/privacy/person-fields';
 /**
  * Basic Feed Ranking Service
  *
@@ -120,7 +122,8 @@ export class BasicFeedRanker {
       type: 'open_request',
       priority: item.score,
       created_at: item.request.created_at,
-      data: {
+      // Sprint 153 (R4, P6): the card goes out through the shared request-card allowlist.
+      data: projectPersonRow('request_card', ['member'], {
         request_id: item.request.request_id,
         title: item.request.title,
         description: item.request.description,
@@ -142,7 +145,7 @@ export class BasicFeedRanker {
         social_proximity: item.proximity ? {
           degrees: item.proximity.degrees_of_separation!
         } : undefined
-      }
+      }) as FeedItem['data'],
     }));
 
     return feedItems;
@@ -176,7 +179,10 @@ export class BasicFeedRanker {
       LEFT JOIN requests.matches m ON hr.id = m.request_id
       LEFT JOIN requests.help_offers ho ON m.offer_id = ho.id
       -- dibs_pending requests are excluded by the status = 'open' equality check
-      WHERE ${notDirectedSql('hr')} AND hr.status = 'open'
+      -- Sprint 153 (R1, P6): only requests the caller may read, open and unexpired, from communities the
+      -- caller is an active member of.
+      WHERE ${notDirectedSql('hr')} AND hr.status = 'open' AND hr.expired = FALSE
+        AND ${requestReadableSql('hr', '$1')}
         AND hr.requester_id != $1
         AND NOT EXISTS (
           SELECT 1
@@ -189,7 +195,7 @@ export class BasicFeedRanker {
         AND c.id IN (
           SELECT community_id
           FROM communities.members
-          WHERE user_id = $1
+          WHERE user_id = $1 AND status = 'active'
         )
       GROUP BY hr.id, u.name, c.id, c.name
       ORDER BY hr.created_at DESC

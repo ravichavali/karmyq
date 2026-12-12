@@ -1903,3 +1903,10 @@ around the 2026-12-11 ADR accuracy audit
   shows; a demo-coverage sprint could add stories for the ones that matter. Ten ADRs have no link file, each with its
   reason in the PR B handoff (ADR-005, 008, 014, 020, 023, 027, 086, 088, 091, 092).
 
+
+## [2026-12-12] ux
+
+- **A connection path on the dibs suggestion (Sprint 153, P4):** the dibs card used to show how the requester and the
+  suggested neighbour are connected. Sprint 153 removed it, because a path is shown only in the contexts ADR-111 names
+  (a match or offer party, a request the viewer may read, a provider), and a suggestion is none of them. If the idea
+  comes back, it needs its own context rule in ADR-111 first, then a path through the request-service context routes.

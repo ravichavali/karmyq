@@ -1103,11 +1103,6 @@
           },
           {
             "method": "GET",
-            "path": "/network",
-            "description": "Returns the current user's local network graph (nodes + edges) from social_graph.connections and community co-membership."
-          },
-          {
-            "method": "GET",
             "path": "/trust-card/:targetUserId",
             "description": "Sprint 112 (ADR-082): authorized identity + trust path + degrees + path type + invitation chain for a target user relative to the caller. NO target karma or karma-derived trust tier. Sprint 119 (BUG-029): community paths carry community_name; the card names the community, never a person route."
           },

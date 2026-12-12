@@ -94,6 +94,18 @@ describe('person field allowlists (R4)', () => {
     expect(projectPersonRow('community', ['member'], row)).toEqual(row);
   });
 
+  it('a dibs candidate never carries a trust or ranking score, and a non-member gets nothing', () => {
+    const row = { providerId: 'p1', displayName: 'Ann', trustScore: 0.9, score: 12, trustPath: null, kind: 'neighbor' };
+    expect(projectPersonRow('dibs_candidate', ['member'], row)).toEqual({ providerId: 'p1', displayName: 'Ann', trustPath: null, kind: 'neighbor' });
+    expect(projectPersonRow('dibs_candidate', ['non_member'], row)).toEqual({});
+  });
+
+  it('a request card carries its requester and community names (P6) and drops unlisted fields', () => {
+    const row = { request_id: 'r1', requester_name: 'Ann', community_name: 'Garden', requester_email: 'ann@example.test' };
+    expect(projectPersonRow('request_card', ['member'], row)).toEqual({ request_id: 'r1', requester_name: 'Ann', community_name: 'Garden' });
+    expect(projectPersonRow('request_card', ['non_member'], row)).toEqual({});
+  });
+
   it('projectPersonRows maps each row with its own audiences', () => {
     const rows = [
       { user_id: 'u1', user_name: 'Ann', user_email: 'ann@example.test' },

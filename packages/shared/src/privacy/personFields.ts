@@ -136,6 +136,28 @@ const SPECS = {
     member: ['id', 'name'],
     self: ['email'],
   },
+  /**
+   * A request the viewer may read by requestReadableSql (the feed's card). P6: it carries its requester's name and
+   * the names of the communities it was posted to, because the requester chose that audience.
+   */
+  request_card: {
+    non_member: [],
+    member: [
+      'request_id', 'title', 'description', 'author_id', 'author_name', 'requester_id', 'requester_name',
+      'community_id', 'community_name', 'urgency', 'status', 'request_type', 'category', 'created_at',
+      'offers_count', 'social_proximity',
+    ],
+  },
+  /**
+   * The dibs suggestion shown to a request's requester. No trust or ranking score, and trustPath is always null (P4).
+   */
+  dibs_candidate: {
+    non_member: [],
+    member: [
+      'providerId', 'providerUserId', 'displayName', 'priorInteractions', 'similarPriorInteractions',
+      'trustGraphConnection', 'isAvailable', 'kind', 'trustPath', 'reason', 'relationshipContext',
+    ],
+  },
 } as const satisfies Record<string, AllowlistSpec>;
 
 export type PersonRowType = keyof typeof SPECS;

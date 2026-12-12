@@ -1,11 +1,10 @@
-# Sprint 153 — Member privacy: building (Tasks 1–5 done, Task 6 in progress)
+# Sprint 153 — Member privacy: building (Tasks 1–6 done, Task 7 next)
 
 **Date**: 2026-12-12
 **Outcome so far**: Sprint 152 shipped (#352 `fa225e56`, #354 `a36684b1`, v11.126.0, deployed) and is archived. Scope
 decisions D1–D5 and two add-ons approved by the maintainer. Codex round 1 failed revision 1 (6 P1s, 2 P2s) and round 2
 failed revision 2 (4 P1s, 1 P2); round 3 failed revision 3 (2 P1s). Revision 4 fixes each finding by class.
-**Current state**: building. Tasks 1–5 are done (see *Execution ledger*); Task 6 is in progress (messaging,
-cleanup jobs and collective joins fixed). The maintainer added D7
+**Current state**: building. Tasks 1–6 are done (see *Execution ledger*); Task 7 (paths in context) is next. The maintainer added D7
 (2026-12-12, "Add all"): further authorization fixes the Task 2 sweep found, in this PR, each written up only in the
 commit that fixes it. Merge and deploy wait for the maintainer.
 
@@ -52,7 +51,7 @@ see it, in every service, and make the next leak of this kind a failing test.
    commit and update this handoff's task status (task, state, SHA, evidence) and say what you are waiting on. A
    mid-sprint pickup reads this handoff, never `git log`.
 
-**Next action**: rest of Task 6 (trust graphs, relationship context, feed, curated stories, dibs, invitations, `/network`).
+**Next action**: Task 7 (paths and trust cards only in context, through request-service; social-graph routes internal).
 
 ## Blockers and decisions
 
@@ -154,7 +153,7 @@ Copied verbatim from the spec.
 | Task 4 community-service member list, detail, list | done | `427bd07` | *Execution ledger* |
 | Task 5 norms, links, fusions, pointer, staff update | done | `379b61f` | *Execution ledger* |
 | Task 6 D7: messaging, cleanup jobs, collective joins | done | this commit | *Execution ledger* |
-| Task 6 rest | in progress | | |
+| Task 6 rest: trust graphs, relationship context, feed, stories, dibs, invitations, `/network` | done | this commit | *Execution ledger* |
 | Tasks 7–14 | not started | | |
 
 ### Self-audit (Step 5b), revision 1
@@ -239,13 +238,14 @@ Searched at `e88243d`, every service, whatever middleware its mount uses:
 | community | member export, stats | ok | live admin only |
 | community | activities, governance state, split detail | ok | live members only |
 | community | config, public configs, settings, trust questions | ok | no person rows |
-| social-graph | `GET /network` | retire (Task 6) | removed |
-| social-graph | trust-graph reads (`trustGraph.ts`) | fix (Task 6) | R1 and P7 |
-| social-graph | invitation preview and list | fix (Task 6) | R2 with P5 |
+| social-graph | `GET /network` | removed (Task 6) | route, mount, registry and `CONTEXT.md` entry gone; no caller in `apps/` or `services/` |
+| social-graph | trust-graph reads (`trustGraph.ts`, `trustEdgeDb.ts`) | fixed (Task 6) | R1 and P7: the community aggregate, the neighbourhood walk and the relationship-memory and fading reads keep only people who are active members of the edge's community; nodes, links and memory peers go out through the shared allowlists. The ego graph and `/full` already filtered to active members (ok, unchanged) |
+| social-graph | invitation preview and list | fixed (Task 6) | the queries already met R2 with P5 (code holder as invitee; the list reads only the caller's own invitations); responses now go through the shared allowlists, so a column added later stays hidden |
 | social-graph | paths, batch, trust card | move (Task 7) | internal only; request-service context routes (R3) |
-| request | relationship context community lists | fix (Task 6) | only communities the viewer is active in (R1) |
-| request | `GET /requests/feed` | fix (Task 6) | readable requests only (`requestReadableSql`) |
-| request | `GET /requests/:id/dibs-candidate` | fix (Task 6) | requester active in the candidate's community; no path call (R1, P4) |
+| social-graph | relationship context community lists | fixed (Task 6) | only communities the viewer is active in (R1); no viewer gives empty lists |
+| request | `GET /requests/feed` | fixed (Task 6) | readable requests only (`requestReadableSql`), open and unexpired, from communities the caller is an active member of; each card through the request-card allowlist (P6) |
+| request | curated community stories | fixed (Task 6) | a first-time helper is named only while an active member of the community |
+| request | `GET /requests/:id/dibs-candidate`, `POST /requests/:id/dibs` | fixed (Task 6) | candidates and the nominee check use only the request's communities the requester is active in; no path call, `trustPath` always null (R1, P4); the candidate goes out through the dibs-candidate allowlist; the GET error response no longer carries the internal message |
 | request | collectives provider listing, provider profile | ok | provider pages are public by design (C3) |
 | request | collective join | fixed (Task 6, D7) | joining yourself is always as a member; only a collective admin adding another provider names a role, `member` or `admin` |
 | messaging | conversation list, detail, messages, send, create, socket join | fixed (Task 6, D7) | only the two parties of the conversation's match (its request's requester and the responder), read from the match; participants list carries the parties only, with email on the caller's own entry; create takes the parties from the match, never the body |
@@ -299,3 +299,5 @@ written into this table in the commit that fixes it (Tasks 5 and 6), because the
 | 5 green | `379b61f` | same file, then `git mv` to `tests/regression/`; `npx jest tests/regression tests/unit`; `npx tsc --noEmit -p .` | exit 0: 602 passed; tsc exit 0. `sprint-145-duplicate-create` fake pool gained the live-role read the pointer now makes |
 | 6 D7 red | | new tests against the previous sources (`git stash push -- <service>/src`): messaging `sprint-153-conversation-parties`, cleanup `sprint-153-platform-admin-jobs`, request `sprint-153-collective-self-join` | exit 1: messaging 6 failed, 2 passed (the passing participant-row case passes on old code only through its mock); cleanup 2 failed (source checks; the new helper stayed on disk); collectives 2 failed, 3 passed |
 | 6 D7 green | | each service `npx jest tests/regression tests/unit`; `npx tsc --noEmit -p .` | exit 0: messaging 14, cleanup 66 (7 skipped), request 882 (1 skipped); tsc exit 0 in all three. The directed-audience gate (`sprint-132-directed-audience-gate`) flagged the four messaging party queries that join `help_requests` for the requester id only; reviewed allowlist entries replace the two stale `routes/messages.ts` entries. First push stopped at the pre-push gate: the messaging test used an undeclared test package (rewritten to a local server and `fetch`) and the dotenv line pin moved one line in cleanup `index.ts` (pin updated); root regression then 70 suites, 1811 passed |
+| 6 rest red | | new tests against the previous sources (each changed source restored from `HEAD` in turn): social-graph `sprint-153-graph-membership`, `sprint-153-invitation-parties`; request `sprint-153-request-reads` | graph membership: 8 failed, 1 passed. Invitations: both pass on old code (the queries already met R2 and P5; the change adds the allowlist projection, recorded as a guard, not a fix). Request reads: feed, stories and the three dibs-candidate cases and the `POST /dibs` case failed for the expected reason; the feed-card allowlist case passes on old code (the mapping already named its fields; it now guards new columns) |
+| 6 rest green | | `packages/shared`: `npx jest src/privacy`, `npm run build`. Each service: `npx jest tests/unit tests/regression`; `npx tsc --noEmit -p .`. `tests`: `npm run test:regression` | exit 0: shared 100 in the privacy suite; request 888 (1 skipped); social-graph 370 (3 todo); root regression 70 suites, 1811 passed; tsc exit 0. Updated older tests: `sprint-52-trust-path` (the two path cases become one P4 case: no call, `trustPath` null), `sprint-116-relationship-context-db` (passes the viewer), `sprint-148-invitation-codes` integration (drops the retired `/network` mock). Critical note 9 tests all pass. Postgres is not running here, so DB-backed `tests/tdd` suites were not run |

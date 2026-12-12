@@ -1,9 +1,9 @@
 /**
  * TDD Tests: Sprint 52 — Trust Path in Dibs Candidate (ADR-052 candidate)
  *
- * Verifies that GET /requests/:id/dibs-candidate attaches a trustPath from
- * the social-graph-service, and degrades gracefully when social-graph is
- * unreachable.
+ * Originally verified that GET /requests/:id/dibs-candidate attached a trustPath from social-graph.
+ * Sprint 153 (P4) removed that call: trustPath is always null, and the candidate facet and reason
+ * tests below still hold.
  */
 
 import request from 'supertest';
@@ -64,7 +64,7 @@ function seedRequestQuery() {
     rowCount: 1,
     rows: [{ id: REQUEST_ID, requester_id: REQUESTER_ID, scheduled_for: null, request_type: 'generic', category: 'moving' }],
   });
-  // Second query: community IDs for the request
+  // Second query: the request's communities the requester is active in (Sprint 153, R1)
   mockQuery.mockResolvedValueOnce({
     rows: [{ community_id: 'community-1' }],
   });
@@ -88,23 +88,15 @@ describe('Sprint 52 — Trust Path in Dibs Candidate', () => {
     jest.restoreAllMocks();
   });
 
-  it('returns 2-degree trust path when requester and candidate share a mutual exchange', async () => {
+  // Sprint 153 (ADR-111, P4): the dibs suggestion no longer asks social-graph for a path. A path is shown only in
+  // the contexts R3 names; the field stays, always null, for the existing client.
+  it('returns trustPath null and makes no path call, even when social-graph would answer (Sprint 153, P4)', async () => {
     seedRequestQuery();
     mockGetMutualAidBestCandidate.mockResolvedValueOnce(mockCandidate);
 
-    const trustPathData = {
-      degrees_of_separation: 2,
-      path: [
-        { id: REQUESTER_ID, name: 'You' },
-        { id: 'user-jordan', name: 'Jordan' },
-        { id: CANDIDATE_USER_ID, name: 'Alice' },
-      ],
-      connection_type: 'exchange',
-    };
-
-    global.fetch = jest.fn().mockResolvedValueOnce({
+    global.fetch = jest.fn().mockResolvedValue({
       ok: true,
-      json: async () => ({ success: true, data: trustPathData }),
+      json: async () => ({ success: true, data: { degrees_of_separation: 1, path: [] } }),
     } as unknown as Response);
 
     const res = await request(app)
@@ -112,37 +104,8 @@ describe('Sprint 52 — Trust Path in Dibs Candidate', () => {
       .set('Authorization', `Bearer ${makeToken()}`);
 
     expect(res.status).toBe(200);
-    expect(res.body.success).toBe(true);
-    expect(res.body.data.trustPath).toBeDefined();
-    expect(res.body.data.trustPath.degrees_of_separation).toBe(2);
-    expect(res.body.data.trustPath.path[1].name).toBe('Jordan');
-  });
-
-  it('returns 1-degree trust path for explore-tier direct connection', async () => {
-    seedRequestQuery();
-    mockGetMutualAidBestCandidate.mockResolvedValueOnce(mockCandidate);
-
-    const trustPathData = {
-      degrees_of_separation: 1,
-      path: [
-        { id: REQUESTER_ID, name: 'You' },
-        { id: CANDIDATE_USER_ID, name: 'Alice' },
-      ],
-      connection_type: 'exchange',
-    };
-
-    global.fetch = jest.fn().mockResolvedValueOnce({
-      ok: true,
-      json: async () => ({ success: true, data: trustPathData }),
-    } as unknown as Response);
-
-    const res = await request(app)
-      .get(`/requests/${REQUEST_ID}/dibs-candidate`)
-      .set('Authorization', `Bearer ${makeToken()}`);
-
-    expect(res.status).toBe(200);
-    expect(res.body.data.trustPath.degrees_of_separation).toBe(1);
-    expect(res.body.data.trustPath.path).toHaveLength(2);
+    expect(res.body.data.trustPath).toBeNull();
+    expect(global.fetch).not.toHaveBeenCalled();
   });
 
   it('returns trustPath: null gracefully when social-graph is unreachable', async () => {

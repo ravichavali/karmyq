@@ -632,56 +632,10 @@ by `getCommunityDepthGraph(callingUserId)` in `src/database/trustEdgeDb.ts`.
 
 ---
 
-### GET /network
+### GET /network (retired, Sprint 153)
 
-Get the current user's local network graph from the materialized connections table.
-
-**Response**:
-```json
-{
-  "success": true,
-  "data": {
-    "nodes": [
-      {
-        "id": "uuid-123",
-        "name": "Mike Chen",
-        "provider_id": null
-      },
-      {
-        "id": "uuid-789",
-        "name": "Sarah Rodriguez",
-        "provider_id": "uuid-provider-456"
-      }
-    ],
-    "edges": [
-      {
-        "source": "uuid-123",
-        "target": "uuid-789",
-        "type": "exchange"
-      },
-      {
-        "source": "current-user-id",
-        "target": "uuid-123",
-        "type": "community"
-      }
-    ]
-  }
-}
-```
-
-**Implementation**: [src/routes/network.ts](src/routes/network.ts)
-
-**Data Source**: Reads from `social_graph.connections` materialized table built by the network materialization process.
-
-**Node Fields**:
-- `id` - User UUID
-- `name` - User display name
-- `provider_id` - Optional provider UUID (null if user is not a provider)
-
-**Edge Fields**:
-- `source` - Source user UUID
-- `target` - Target user UUID
-- `type` - Connection type: `"exchange"` (mutual help exchange) or `"community"` (co-members)
+Removed in Sprint 153 (ADR-111): it returned people from the materialized connections table without checking current
+community membership, and no client called it. The `/network` page uses the trust-graph routes above.
 
 ---
 

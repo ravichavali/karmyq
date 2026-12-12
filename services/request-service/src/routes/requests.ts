@@ -1381,6 +1381,11 @@ async function respondCommunityFeed(
          FROM requests.matches m
          JOIN requests.request_communities rc ON m.request_id = rc.request_id
          JOIN requests.help_requests hr ON m.request_id = hr.id
+         -- Sprint 153 (R1): name a helper only while they are an active member of this community.
+         JOIN communities.members mem
+           ON mem.community_id = rc.community_id
+          AND mem.user_id = m.responder_id
+          AND mem.status = 'active'
          JOIN auth.users u ON m.responder_id = u.id
          LEFT JOIN communities.communities c ON rc.community_id = c.id
          WHERE ${notDirectedSql('hr')} AND rc.community_id = $1 AND m.status = 'completed'

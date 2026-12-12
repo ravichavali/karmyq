@@ -200,21 +200,29 @@ export async function getPublicIdentities(
   return result.rows.map(row => ({ id: row.id, name: row.name }));
 }
 
-/** Active community affiliations for retained people; no membership or reputation metrics leave. */
+/**
+ * Active community affiliations for retained people, limited to communities the viewer is an active member
+ * of (Sprint 153, R1); no membership or reputation metrics leave. No viewer, no communities (fail closed).
+ */
 export async function getVisibleCommunities(
   userIds: string[],
+  viewerId: string,
 ): Promise<Map<string, CommunityIdentity[]>> {
   const visible = new Map<string, CommunityIdentity[]>();
   userIds.forEach(id => visible.set(id, []));
-  if (userIds.length === 0) return visible;
+  if (userIds.length === 0 || !viewerId) return visible;
 
   const result = await pool.query(
     `SELECT m.user_id, c.id, c.name
      FROM communities.members m
      JOIN communities.communities c ON c.id = m.community_id
      WHERE m.user_id = ANY($1::uuid[]) AND m.status = 'active'
+       AND EXISTS (
+         SELECT 1 FROM communities.members v
+         WHERE v.community_id = m.community_id AND v.user_id = $2::uuid AND v.status = 'active'
+       )
      ORDER BY m.user_id, LOWER(BTRIM(c.name)) COLLATE "C", c.id`,
-    [userIds],
+    [userIds, viewerId],
   );
 
   for (const row of result.rows) {

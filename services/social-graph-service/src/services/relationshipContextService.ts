@@ -154,7 +154,7 @@ export async function buildRelationshipContext(
   const stableSelectedIds = [...selectedIds].sort();
   const [identities, communities, internalLinks] = await Promise.all([
     getPublicIdentities(stableSelectedIds, [viewerId, counterpartId]),
-    getVisibleCommunities(stableSelectedIds),
+    getVisibleCommunities(stableSelectedIds, viewerId),
     getContextLinks(stableSelectedIds),
   ]);
   const identityById = new Map(identities.map(person => [person.id, person]));

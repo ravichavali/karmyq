@@ -7,11 +7,11 @@ import { logger } from './config/logger';
 import { pool } from './config/database';
 import invitationRoutes from './routes/invitations';
 import pathRoutes from './routes/paths';
-import networkRoutes from './routes/network';
 import trustCardRoutes from './routes/trustCard';
 import trustGraphRoutes from './routes/trustGraph';
 import trustDecayConfigRoutes from './routes/trustDecayConfig';
 import internalRelationshipContextRoutes from './routes/internalRelationshipContext';
+import { projectPersonRow } from '@karmyq/shared/privacy/person-fields';
 import { internalAuth } from './middleware/internalAuth';
 import { initEventSubscriber } from './events/subscriber';
 import { sendError, sendSuccess } from '@karmyq/shared';
@@ -104,11 +104,13 @@ app.get('/invitations/validate/:code', rateLimiters.auth, async (req: Request, r
       communityId: invitation.community_id,
     });
 
-    return sendSuccess(res, {
+    // Sprint 153 (R2, P5, R4): a valid code holder counts as the invitee, a party to the invitation, so the
+    // preview names the inviter; the row passes the shared allowlist.
+    return sendSuccess(res, projectPersonRow('invitation_preview', ['member'], {
         inviter_name: invitation.inviter_name,
         community_id: invitation.community_id,
         community_name: invitation.community_name || 'Karmyq Community',
-    });
+    }));
   } catch (error) {
     logger.error('Error validating invitation', error instanceof Error ? error : undefined);
     return sendError(res, 'INTERNAL_ERROR', 'Failed to validate invitation code', 500);
@@ -132,7 +134,6 @@ app.use(authMiddleware);
 // Routes
 app.use('/invitations', rateLimiters.standard, invitationRoutes);
 app.use('/paths', rateLimiters.readLight, pathRoutes);
-app.use('/network', rateLimiters.readLight, networkRoutes);
 app.use('/trust-card', rateLimiters.readLight, trustCardRoutes);
 app.use('/trust', rateLimiters.readLight, trustGraphRoutes);
 app.use('/trust', rateLimiters.readLight, trustDecayConfigRoutes);
