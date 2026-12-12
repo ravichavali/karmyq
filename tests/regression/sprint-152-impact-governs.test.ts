@@ -137,10 +137,33 @@ describe('Sprint 152 Step 5e: no current doc says `governs` has no producer', ()
   const ROOT = pathModule.resolve(__dirname, '..', '..');
   const STALE = [/no\s+`?governs`?\s+producer/i, /no producer exists for `governs`/i, /governs a service, because no record states/i];
   const ADR_109 = 'docs/adr/ADR-109-knowledge-graph-impact-and-page-freshness.md';
-  const POINTER = /No producer exists for `governs`[^\n]*?ADR-108 decision 2\. \[ADR-110\]\(ADR-110-adr-and-demo-links-to-code\.md\) \(Sprint 152\) gives `governs` and `demonstrates` their first producers/;
+  // ADR-107: an ADR keeps its published decision text. ADR-109 decision 9 keeps its old first sentence and is amended
+  // by the ADR-110 pointer on the same line. Only that one sentence, on that one line, is exempt, and only while the
+  // pointer follows it there (Codex PR B round 1, P1-4: no whole-file exemption, no check on collapsed text).
+  const OLD_SENTENCE = 'No producer exists for `governs`, `realized-by` or `demonstrates` edges, so impact never presents an ' +
+    'ADR as governing a service.';
+  const AMENDED_LINE = `9. **Boundaries.** ${OLD_SENTENCE} Inference from keywords or names stays out, as in ADR-108 decision 2. ` +
+    '[ADR-110](ADR-110-adr-and-demo-links-to-code.md) (Sprint 152) gives `governs` and `demonstrates` their first producers';
   const HISTORY = /^(docs\/superpowers\/|\.claude\/handoff\/|docs\/IDEAS\.md$|docs\/claude-sessions\/)/;
   const current = () => String(execFileSync('git', ['ls-files', '-z', '--', '*.md'], { cwd: ROOT, encoding: 'utf8' }))
     .split('\0').filter(Boolean).filter((file: string) => !HISTORY.test(file));
+  /** The lines of ADR-109 that carry the amended decision 9: the old sentence with the pointer after it. */
+  const amendedLines = (text: string) => text.split('\n').filter(line => line.startsWith(AMENDED_LINE));
+  /** Stale sentences in one file. Line breaks are collapsed only after the one exempt sentence is removed. */
+  const staleHits = (file: string, text: string) => {
+    let scanned = text;
+    if (file === ADR_109) {
+      const lines = text.split('\n');
+      const index = lines.findIndex(line => line.startsWith(AMENDED_LINE));
+      if (index >= 0 && amendedLines(text).length === 1) {
+        lines[index] = lines[index].replace(OLD_SENTENCE, () => '');
+        scanned = lines.join('\n');
+      }
+    }
+    const collapsed = scanned.replace(/\s+/g, ' ');
+    return STALE.filter(pattern => pattern.test(collapsed)).map(pattern => `${file}: ${pattern}`);
+  };
+  const adr109 = () => fsModule.readFileSync(pathModule.join(ROOT, ADR_109), 'utf8');
 
   it('has teeth: each pattern matches the sentence it replaced', () => {
     expect(STALE[0].test('There is no `governs` producer, so the query never names an ADR')).toBe(true);
@@ -151,18 +174,27 @@ describe('Sprint 152 Step 5e: no current doc says `governs` has no producer', ()
   it('finds none of the old sentences in current Markdown', () => {
     const files = current();
     expect(files.length).toBeGreaterThan(100);
-    const hits = files.flatMap((file: string) => {
-      const text = fsModule.readFileSync(pathModule.join(ROOT, file), 'utf8').replace(/\s+/g, ' ');
-      // An ADR keeps its published decision text (ADR-107: numbers and decisions never change); ADR-109 decision 9 is
-      // amended by a pointer sentence instead, so it passes only while that pointer follows the old sentence.
-      if (file === ADR_109 && POINTER.test(text)) return [];
-      return STALE.filter(pattern => pattern.test(text)).map(pattern => `${file}: ${pattern}`);
-    });
+    const hits = files.flatMap((file: string) => staleHits(file, fsModule.readFileSync(pathModule.join(ROOT, file), 'utf8')));
     expect(hits).toEqual([]);
   });
 
-  it('keeps the ADR-110 pointer right after ADR-109 decision 9\'s old sentence', () => {
-    const text = fsModule.readFileSync(pathModule.join(ROOT, ADR_109), 'utf8').replace(/\s+/g, ' ');
-    expect(POINTER.test(text)).toBe(true);
+  it('keeps the ADR-110 pointer right after ADR-109 decision 9\'s old sentence, on one line, once', () => {
+    expect(amendedLines(adr109())).toHaveLength(1);
+  });
+
+  it('has teeth for ADR-109: the exemption covers only the amended sentence in place', () => {
+    const text = adr109();
+    // A second stale sentence anywhere else in ADR-109 is reported.
+    expect(staleHits(ADR_109, `${text}\nThere is no \`governs\` producer yet.\n`)).not.toEqual([]);
+    // A stale sentence added to the amended line itself is reported.
+    expect(staleHits(ADR_109, text.replace(AMENDED_LINE, () => `${AMENDED_LINE} There is no \`governs\` producer.`))).not.toEqual([]);
+    // The pointer moved off the old sentence's line: the old sentence is reported.
+    const [line] = amendedLines(text);
+    const split = text.replace(line, () => line.replace(' [ADR-110]', () => '\n\n[ADR-110]'));
+    expect(staleHits(ADR_109, split)).not.toEqual([]);
+    // The amended line moved under another decision number: the old sentence is reported.
+    expect(staleHits(ADR_109, text.replace('9. **Boundaries.**', () => '10. **Boundaries.**'))).not.toEqual([]);
+    // A second copy of the amended line: neither copy is exempt.
+    expect(staleHits(ADR_109, `${text}\n${line}\n`)).not.toEqual([]);
   });
 });

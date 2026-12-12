@@ -3,7 +3,7 @@
   "owner": "ravichavali",
   "created": "2026-12-12",
   "scope": [
-    "scripts/",
+    "scripts/lib/",
     "tests/knowledge-graph/"
   ],
   "verify": {

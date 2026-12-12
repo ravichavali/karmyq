@@ -29,9 +29,16 @@ function parseDate(value) {
 
 const isObject = value => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 
-/** A repo-relative path: forward slashes, no empty, `.` or `..` segment, no leading `/`. A trailing `/` is a prefix. */
+// A drive letter and colon, as in `C:/Users` or the drive-relative `C:src`: absolute or drive-bound on Windows.
+const DRIVE_QUALIFIED = /^[A-Za-z]:/;
+
+/**
+ * A repo-relative path: forward slashes, no empty, `.` or `..` segment, no leading `/`, no drive letter. A trailing `/`
+ * is a prefix.
+ */
 function isRepoPath(value) {
-  if (typeof value !== 'string' || value === '' || value.includes('\\') || value.includes('\0') || value.startsWith('/')) {
+  if (typeof value !== 'string' || value === '' || value.includes('\\') || value.includes('\0') || value.startsWith('/') ||
+    DRIVE_QUALIFIED.test(value)) {
     return false;
   }
   const segments = (value.endsWith('/') ? value.slice(0, -1) : value).split('/');

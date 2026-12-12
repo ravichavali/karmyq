@@ -705,5 +705,5 @@ old head); the rerun confirmed `HEAD` was `073d428c`.
   `services/request-service/tests/regression/sprint-141-platform-admin-gate.test.ts:103`,
   `services/simulation-service/src/data/realistic-data.ts:708`); left as they are.
 - Check: CodeQL with the ADR-060 gate already fails on this class; no local CodeQL run is feasible.
-- Gotcha: `docs/gotchas/string-replace-with-input-text-fails-codeql-only-in-ci.md`, scoped to `scripts/` and
+- Gotcha: `docs/gotchas/string-replace-with-input-text-fails-codeql-only-in-ci.md`, scoped to `scripts/lib/` and
   `tests/knowledge-graph/`.

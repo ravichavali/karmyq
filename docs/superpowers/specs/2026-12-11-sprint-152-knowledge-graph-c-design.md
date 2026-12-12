@@ -205,7 +205,7 @@ File: `docs/adr/<ADR file stem>.realizes.json`, beside the ADR, one per ADR at m
 
 | Key | Type | Rule |
 |---|---|---|
-| `paths` | string[] | Non-empty unless `governs` is non-empty. Repo-relative, forward slashes, no `..`, no leading `/`. A trailing `/` is a directory prefix; otherwise an exact file. Matched with `scopeMatches` from `scripts/gotcha-registry.js:476-480`, never a glob library |
+| `paths` | string[] | Non-empty unless `governs` is non-empty. Repo-relative, forward slashes, no `..`, no leading `/`, no drive letter (`C:/`, `C:src`; Codex PR B round 1). A trailing `/` is a directory prefix; otherwise an exact file. Matched with `scopeMatches` from `scripts/gotcha-registry.js:476-480`, never a glob library |
 | `symbols` | `{ "path": string, "name": string }[]` | Optional. `path` is an exact tracked product file (B1a's set, mobile directories included) that also falls under one of `paths`; `name` matches `^[A-Za-z_$][A-Za-z0-9_$]*$` |
 | `governs` | string[] | Optional. Ids `service:<name>` or `concept:<slug>`, the ontology's existing `governs` targets |
 | `owner` | string | Non-empty |

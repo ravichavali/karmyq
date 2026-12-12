@@ -167,6 +167,8 @@ An ADR whose decision still has code behind it names that code in `docs/adr/<ADR
 ```
 
 `paths` lists exact files, or directory prefixes that end in `/`; it may be empty only when `governs` is not.
+Every path is relative to the repository root and uses forward slashes. A leading `/`, a drive letter such as
+`C:`, a backslash or a `..` segment makes the file invalid.
 `symbols` (optional) names top-level functions, classes, types or bindings in a listed file. `governs` (optional)
 names `service:<name>` or `concept:<slug>` ids. `review_by` follows the sidecar rule above. An ADR that governs
 only process or philosophy has no link file and says why in its References.

@@ -119,6 +119,10 @@ describe('Sprint 152 B3 link-file reader', () => {
   test.each([
     ['a parent segment', 'apps/../secrets.ts'],
     ['an absolute path', '/etc/passwd'],
+    ['a Windows drive path', 'C:/Users/example/private.ts'],
+    ['a lowercase drive path', 'c:/Users/example/private.ts'],
+    ['a drive-relative path', 'C:apps/frontend/src/x.ts'],
+    ['a NUL byte', 'apps/frontend/src/x\0.ts'],
     ['a backslash', 'apps\\frontend\\src\\x.ts'],
     ['an empty segment', 'apps//frontend/x.ts'],
     ['a current-directory segment', './apps/x.ts'],
@@ -142,6 +146,10 @@ describe('Sprint 152 B3 link-file reader', () => {
     expect(fields(symbol({ name: 'not-an-identifier' }))).toEqual(['symbols']);
     expect(fields(symbol({ name: '$ok_Name1' }))).toEqual([]);
     expect(fields(symbol({ extra: true }))).toEqual(['symbols']);
+    // A drive-qualified symbol path is rejected even under a drive-qualified scope (Codex PR B round 1, P1-3).
+    const driveSymbol = { path: 'C:/Users/example/private.ts', name: 'target' };
+    expect(fields(withValue({ paths: ['C:/Users/'], symbols: [driveSymbol] }))).toEqual(['paths', 'symbols']);
+    expect(fields(withValue({ paths: ['apps/frontend/src/lib/', 'C:/Users/'], symbols: [driveSymbol] }))).toEqual(['paths', 'symbols']);
     // An exact-file path entry covers only that file.
     expect(fields(withValue({ paths: ['apps/frontend/src/lib/requestParser.ts'] }))).toEqual([]);
     expect(fields(withValue({ paths: ['apps/frontend/src/lib/requestParser.tsx'] }))).toEqual(['symbols']);
