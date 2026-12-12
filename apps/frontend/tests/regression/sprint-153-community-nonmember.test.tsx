@@ -59,3 +59,16 @@ it('ChatWindow shows no email subtitle when the other party carries none', () =>
   const { container } = render(<ChatWindow conversationId="conv-1" />)
   expect(container.querySelector('.chat-subtitle')).toBeNull()
 })
+
+it('ActiveTab names no proposer on an expanded norm when the API sends none (non-member)', () => {
+  const { fireEvent } = require('@testing-library/react')
+  const norm = { id: 'n-1', description: 'Be kind', rationale: '', status: 'active', approval_count: 2, created_at: '2026-12-01' }
+  render(
+    <ActiveTab community={NON_MEMBER_COMMUNITY} norms={[norm]} currentUser={{ id: 'u-9' }} isAdmin={false}
+      isAdminOrMod={false} isMember={false} communityId="c-1" refetchCommunity={async () => {}} refetchNorms={async () => {}} />,
+  )
+  fireEvent.click(screen.getByText(/Community Norms \(1\)/))
+  fireEvent.click(screen.getByText('Be kind'))
+  expect(screen.getByText(/2 approvals/)).toBeInTheDocument()
+  expect(screen.queryByText(/Proposed by/)).toBeNull()
+})

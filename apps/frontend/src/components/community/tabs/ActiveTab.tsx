@@ -7,7 +7,7 @@ interface Norm {
   description: string
   rationale: string
   status: string
-  creator_name: string
+  creator_name?: string
   approval_count: number
   created_at: string
 }
@@ -345,7 +345,9 @@ export default function ActiveTab({
                       <div className="px-4 pb-4 border-t border-border pt-3">
                         {norm.rationale && <p className="text-sm text-text-muted mb-2">{norm.rationale}</p>}
                         <p className="text-xs text-text-subtle">
-                          Proposed by {norm.creator_name} &middot; {norm.approval_count} approval{norm.approval_count !== 1 ? 's' : ''}
+                          {/* Sprint 153 (R1): only members get who proposed a norm. */}
+                          {norm.creator_name && <>Proposed by {norm.creator_name} &middot; </>}
+                          {norm.approval_count} approval{norm.approval_count !== 1 ? 's' : ''}
                         </p>
                         {isMember && norm.status === 'proposed' && (
                           <button

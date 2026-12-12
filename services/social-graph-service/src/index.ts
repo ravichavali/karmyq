@@ -47,6 +47,19 @@ app.use(express.json());
 // `{}` default before any route destructures it. Must follow express.json().
 app.use(normalizeRequestBody);
 app.use(requestLoggingMiddleware(sharedLogger));
+
+// Service-to-service routes (nginx never proxies /internal/ from the public edge). They are mounted before
+// the IP-keyed global limiter and check the secret before any limiter: every call comes from request-service,
+// so an IP key would put the whole platform in one bucket (Sprint 153 code review). request-service has
+// already rate-limited each member before calling.
+// Relationship context: request-service derives both IDs after public request/offer authorization; fails
+// closed when INTERNAL_SECRET is unavailable.
+app.use('/internal/relationship-context', internalAuth, rateLimiters.readLight, internalRelationshipContextRoutes);
+// Sprint 153 (ADR-111, R3): paths, the feed's batch degrees and trust cards. request-service names the viewer
+// after placing them in a context; a member token reaches none of these. The limiter keys on that viewer.
+app.use('/internal/paths', internalAuth, internalViewer, rateLimiters.readLight, pathRoutes);
+app.use('/internal/trust-card', internalAuth, internalViewer, rateLimiters.readLight, trustCardRoutes);
+
 app.use(globalRateLimiter);
 
 // Health check (unauthenticated)
@@ -117,20 +130,6 @@ app.get('/invitations/validate/:code', rateLimiters.auth, async (req: Request, r
     return sendError(res, 'INTERNAL_ERROR', 'Failed to validate invitation code', 500);
   }
 });
-
-// Service-to-service only: request-service derives both IDs after public request/offer authorization.
-// This must remain before member JWT auth and fails closed when INTERNAL_SECRET is unavailable.
-app.use(
-  '/internal/relationship-context',
-  rateLimiters.readLight,
-  internalAuth,
-  internalRelationshipContextRoutes,
-);
-
-// Sprint 153 (ADR-111, R3): paths, the feed's batch degrees and trust cards are service-to-service only.
-// request-service names the viewer after placing them in a context; a member token reaches none of these.
-app.use('/internal/paths', rateLimiters.readLight, internalAuth, internalViewer, pathRoutes);
-app.use('/internal/trust-card', rateLimiters.readLight, internalAuth, internalViewer, trustCardRoutes);
 
 // All routes require authentication (except public endpoints above)
 // This POST-only quota must see IP identity before auth attaches req.user.

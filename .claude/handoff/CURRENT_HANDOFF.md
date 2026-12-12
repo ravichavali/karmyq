@@ -160,7 +160,8 @@ Copied verbatim from the spec.
 | Task 10 records and docs (ADR-111, amendments, bugs, gotcha, guides, IDEAS, skill, landing) | done | `d0fa57b` | *Execution ledger* |
 | Task 11 integration test (late), CONTEXT notes, registry checks, v11.127.0 | done | `5c4f46e` | *Execution ledger* |
 | Task 12 `/simplify` on the branch diff | done | this commit | *Task 12 review findings* below |
-| Task 12 `/code-review`, `/security-review`, process review | not started | | |
+| Task 12 `/code-review` (high) on the branch diff | done, 4 findings fixed | this commit | *Task 12 review findings* below |
+| Task 12 `/security-review`, process review | not started | | |
 | Tasks 13–14 | not started | | |
 
 ### Task 12 review findings
@@ -191,6 +192,15 @@ Skipped, with reason:
 - `pathContextRoute` un-export: the frontend regression test imports it.
 - `markMessagesAsRead` has no callers: dead before this sprint.
 - `ActiveTab` member count source: low confidence, behaviour question.
+
+`/code-review` (effort high) on `origin/master...HEAD`, four findings, all fixed:
+
+| Finding (broken rule) | Fix | Check added (red before, green after) | Sibling sweep (Step 5e) |
+|---|---|---|---|
+| Internal path, batch and trust-card mounts sat behind the IP-keyed global and `readLight` limiters; every call comes from request-service, so the whole platform shared one bucket and paths would vanish for everyone under load (a rate limit must key on the person it limits) | social-graph mounts all `/internal/` routes before `globalRateLimiter`, `internalAuth` (and `internalViewer`) before `readLight`, so the limiter keys on the viewer; nginx already refuses `/internal/` from the public edge | social-graph `tests/regression/sprint-153-internal-rate-limit.test.ts` | `/internal/relationship-context` had the same order since Sprint 116: moved too (still keyed on the caller, since it has no viewer header); no other service mounts `/internal/` routes |
+| The request card's badge lost its community scope (BUG-098-001): the C2 route picked the lowest-id shared community | C2 takes optional `?community_id=`, preferred only among the request's communities the viewer is active in (adds none); malformed is 400; `RequestCard` sends `data.community_id` | request-service `sprint-153-path-context` (two cases), frontend `sprint-153-path-contexts` | match, offer and provider contexts have no surface community in the client; the C1 cards show one pair, so lowest id stays |
+| Fusion vote computed an unused shaped proposal (my `/simplify` edit replaced both identical `Promise.all` blocks) | removed from the vote handler | tsc and community tests | the other `/simplify` replacements were checked for a second match: none |
+| A non-member saw "Proposed by  · N approvals" | the proposer part renders only when sent; `creator_name` optional in the type | frontend `sprint-153-community-nonmember` norm case | frontend person-name renders (`creator_name`, `invited_by_name`, `inviter_name`, approvers) are guarded or always sent |
 
 ### Self-audit (Step 5b), revision 1
 
@@ -358,3 +368,4 @@ written into this table in the commit that fixes it (Tasks 5 and 6), because the
 | 11 notes | | `CONTEXT.md` for community, social-graph, request, messaging, cleanup, shared (exports table and the limiter mount list) and frontend; registry dependency diff against `a36684b1`; `npm run analyze:services`; `npm run feedback:check` | notes updated; dependencies unchanged in all 10 services; analyze exit 0, no cycles, one existing drift (`jsonwebtoken` ^9.0.0 in simulation-service); feedback exit 0, no overdue reviews. `apps/frontend/.claude/API_CHANGES.md` does not exist, so nothing to update |
 | 11 version | | `git fetch origin master`; open PRs | `origin/master` still `a36684b1` (11.126.0), no open PRs: 11.127.0 in `package.json` and the lock's two root entries |
 | 12 simplify | this commit | service `jest tests/unit tests/regression` and `tsc --noEmit` in request, community, messaging, social-graph, shared (`src/privacy`), frontend (`tests/regression/sprint-153`); services restarted; `tests`: `jest --config jest.integration.config.js` sprint-153 and community-flow; `npm run test:regression`; `npm run -s kg -- check` | request 906 passed (1 skipped), community 602, messaging 16, social-graph 394, shared privacy 106, frontend 16, tsc clean; integration 41/41; root regression 1906 of 1907: `sprint-139-prepush-tdd-report` fails only inside the full run (its stub repo's npm output comes back empty) and passes alone (8/8), unrelated to these files; kg exit 0 |
+| 12 code review | this commit | request, community, social-graph, frontend `jest tests/unit tests/regression` (frontend `tests/regression`) and `tsc --noEmit`; services restarted; sprint-153 and community-flow integration | request 908 passed (1 skipped), community 602, social-graph 397 (3 todo), frontend 774; tsc clean; integration 41/41 |

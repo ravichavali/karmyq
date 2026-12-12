@@ -24,11 +24,11 @@ const TYPE_LABELS: Record<string, string> = {
   borrow: 'Borrow',
 }
 
-function RequestTrustBadge({ requestId, enabled }: { requestId: string; enabled: boolean }) {
+function RequestTrustBadge({ requestId, communityId, enabled }: { requestId: string; communityId?: string; enabled: boolean }) {
   // Sprint 153 (ADR-111, R3 C2): the path to the requester is read in the request's context;
-  // request-service picks the community scope (a community the request was posted to that the
-  // viewer is active in, otherwise platform).
-  const { trustPath, loading } = useTrustPath({ kind: 'request', requestId }, { enabled })
+  // request-service picks the community scope among the request's communities the viewer is active
+  // in, preferring the card's community so the badge matches the surface (BUG-098-001); otherwise platform.
+  const { trustPath, loading } = useTrustPath({ kind: 'request', requestId, communityId }, { enabled })
   if (loading) return <TrustPathBadgeSkeleton compact />
   if (!trustPath) return null
   return <TrustPathBadge trustPath={trustPath} compact presentation="feed" />
@@ -94,7 +94,7 @@ export default function RequestCard({ data, currentUserId, onOffered, readOnly =
     >
       {data.requester_id && (
         <div className="mb-3 flex items-center gap-2" onClick={stop}>
-          <RequestTrustBadge requestId={data.request_id} enabled={!isOwnRequest} />
+          <RequestTrustBadge requestId={data.request_id} communityId={data.community_id} enabled={!isOwnRequest} />
         </div>
       )}
 

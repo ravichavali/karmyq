@@ -65,7 +65,8 @@ function projectTrustCard(data: Record<string, unknown>) {
 function respond(kind: Kind, idParams: string[], resolve: Resolve) {
   const empty = kind === 'path' ? NO_PATH : NO_TRUST_CARD;
   return async (req: AuthenticatedRequest, res: Response) => {
-    if (!idParams.every(name => isUuid(req.params[name]))) {
+    const surface = req.query.community_id;
+    if (!idParams.every(name => isUuid(req.params[name])) || (surface !== undefined && !isUuid(surface))) {
       return res.status(400).json({ success: false, message: 'Valid IDs are required', error: 'VALIDATION_ERROR' });
     }
     try {
@@ -99,8 +100,10 @@ const contexts: Array<[string, string[], Resolve]> = [
     req => matchPathTarget(req.params.requestId, req.params.matchId, userOf(req))],
   ['/requests/:requestId/provider-offers/:offerId', ['requestId', 'offerId'],
     req => providerOfferPathTarget(req.params.requestId, req.params.offerId, userOf(req))],
+  // `?community_id=` names the community page showing the card (BUG-098-001); it only picks among the
+  // request's communities the viewer is active in, so it can widen nothing.
   ['/requests/:requestId', ['requestId'],
-    req => requestPathTarget(req.params.requestId, userOf(req))],
+    req => requestPathTarget(req.params.requestId, userOf(req), (req.query.community_id as string | undefined) ?? null)],
   ['/providers/:providerId', ['providerId'],
     req => providerPathTarget(req.params.providerId, userOf(req))],
 ];

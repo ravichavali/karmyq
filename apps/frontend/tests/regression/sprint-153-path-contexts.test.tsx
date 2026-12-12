@@ -36,6 +36,7 @@ describe('context routes in the api client', () => {
     expect(pathContextRoute({ kind: 'match', requestId: R, matchId: M }, 'trust-card')).toBe('/requests/r-1/matches/m-1/trust-card')
     expect(pathContextRoute({ kind: 'provider-offer', requestId: R, offerId: O }, 'path')).toBe('/requests/r-1/provider-offers/o-1/path')
     expect(pathContextRoute({ kind: 'request', requestId: R }, 'path')).toBe('/requests/r-1/path')
+    expect(pathContextRoute({ kind: 'request', requestId: R, communityId: 'c-1' }, 'path')).toBe('/requests/r-1/path?community_id=c-1')
     expect(pathContextRoute({ kind: 'provider', providerId: P }, 'trust-card')).toBe('/providers/p-1/trust-card')
   })
 

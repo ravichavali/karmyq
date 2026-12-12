@@ -108,8 +108,24 @@ describe('C2: the requester of a request the viewer may read', () => {
     expect(String(sql)).toMatch(/expired = FALSE/);
     expect(String(sql)).toMatch(/JOIN communities\.members/);
     expect(String(sql)).toMatch(/status = 'active'/);
-    expect(params).toEqual([REQUEST, VIEWER]);
+    expect(params).toEqual([REQUEST, VIEWER, null]);
     expectInternalCall('paths', OTHER, COMMUNITY);
+  });
+
+  it('prefers the community page showing the card, only among the viewer\'s active request communities (BUG-098-001)', async () => {
+    mockQuery.mockResolvedValueOnce(rows([{ target_id: OTHER, community_id: COMMUNITY }]));
+    await request(app()).get(`/requests/${REQUEST}/path?community_id=${COMMUNITY}`).expect(200);
+    const [sql, params] = mockQuery.mock.calls[0];
+    expect(params).toEqual([REQUEST, VIEWER, COMMUNITY]);
+    // The preference only orders the viewer's own active request communities; it adds none.
+    expect(String(sql)).toMatch(/vm\.status = 'active'[\s\S]*ORDER BY \(rc\.community_id IS NOT DISTINCT FROM \$3::uuid\) DESC, rc\.community_id\s+LIMIT 1/);
+    expectInternalCall('paths', OTHER, COMMUNITY);
+  });
+
+  it('rejects a malformed surface community before any read', async () => {
+    const res = await request(app()).get(`/requests/${REQUEST}/path?community_id=not-a-uuid`);
+    expect(res.status).toBe(400);
+    expect(mockQuery).not.toHaveBeenCalled();
   });
 
   it('sends the platform scope when the viewer shares none of the request\'s communities', async () => {

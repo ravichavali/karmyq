@@ -200,12 +200,11 @@ router.post('/:communityId/fusions/:fusionId/vote', async (req: any, res: Respon
     await insertFusionVote(fusionId, communityId, userId, vote, prestigeWeight);
 
     // Auto-approve: check if both community tallies now pass
-    const [votesA, votesB, membersA, membersB, shaped] = await Promise.all([
+    const [votesA, votesB, membersA, membersB] = await Promise.all([
       getFusionVotesForCommunity(fusionId, proposal.community_a_id),
       getFusionVotesForCommunity(fusionId, proposal.community_b_id),
       getFusionMemberCount(proposal.community_a_id),
       getFusionMemberCount(proposal.community_b_id),
-      shapePartyRow('fusion_proposal', proposal, userId),
     ]);
 
     const passes = (votes: any[], totalMembers: number) => {

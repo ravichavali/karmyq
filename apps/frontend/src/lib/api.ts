@@ -557,7 +557,7 @@ export const inventoryService = {
 export type PathContext =
   | { kind: 'match'; requestId: string; matchId: string }
   | { kind: 'provider-offer'; requestId: string; offerId: string }
-  | { kind: 'request'; requestId: string }
+  | { kind: 'request'; requestId: string; communityId?: string }
   | { kind: 'provider'; providerId: string }
 
 export function pathContextRoute(context: PathContext, kind: 'path' | 'trust-card'): string {
@@ -568,7 +568,8 @@ export function pathContextRoute(context: PathContext, kind: 'path' | 'trust-car
     case 'provider-offer':
       return `/requests/${id(context.requestId)}/provider-offers/${id(context.offerId)}/${kind}`
     case 'request':
-      return `/requests/${id(context.requestId)}/${kind}`
+      // communityId: the community page showing the card, so the scope matches it (BUG-098-001).
+      return `/requests/${id(context.requestId)}/${kind}${context.communityId ? `?community_id=${id(context.communityId)}` : ''}`
     case 'provider':
       return `/providers/${id(context.providerId)}/${kind}`
   }

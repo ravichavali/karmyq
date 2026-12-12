@@ -361,6 +361,8 @@ Get inviter statistics for current user (gamification metrics).
 
 Service-only since Sprint 153 (ADR-111): behind `internalAuth` and `internalViewer`, so the "current user" is the
 `x-viewer-id` header that request-service sends after it has checked the context. A user token alone gets 403.
+The internal mounts come before the IP-keyed global limiter and check the secret first; the limiter then keys on
+the viewer, because every call comes from request-service's one address (Sprint 153 code review).
 Get shortest path between the viewer and the target user.
 
 **Parameters**:

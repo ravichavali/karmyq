@@ -5,15 +5,19 @@ import { activeRequestCommunitiesSql } from './liveRole';
 /**
  * Sprint 153 (ADR-111, R3): who a viewer may see a connection path or trust card for, and in which scope.
  * Each resolver returns the target only when the viewer and the target have the named context, else null.
- * The community is one the request was posted to in which the viewer is an active member (lowest id, so the
- * choice is stable), or null for the platform scope.
+ * The community is one the request was posted to in which the viewer is an active member: the one the caller
+ * names (the surface it is showing, BUG-098-001) when it qualifies, otherwise the lowest id, so the choice is
+ * stable; null for the platform scope.
  */
 export type PathTarget = { targetId: string; communityId: string | null };
 
-/** A community the request was posted to in which `viewerParam` is an active member. */
-const viewerCommunitySql = (requestIdExpr: string, viewerParam: string) =>
+/**
+ * A community the request was posted to in which `viewerParam` is an active member, preferring the one in
+ * `preferredParam` (a uuid or null) when it is among them. A preference outside that set changes nothing.
+ */
+const viewerCommunitySql = (requestIdExpr: string, viewerParam: string, preferredParam = 'NULL') =>
   `(${activeRequestCommunitiesSql(requestIdExpr, viewerParam)}
-  ORDER BY rc.community_id
+  ORDER BY (rc.community_id IS NOT DISTINCT FROM ${preferredParam}::uuid) DESC, rc.community_id
   LIMIT 1
 )`;
 
@@ -22,17 +26,24 @@ function toTarget(row: { target_id?: string; community_id?: string | null } | un
   return { targetId: row.target_id, communityId: row.community_id ?? null };
 }
 
-/** C2: the requester of an open, unexpired request the viewer may read, other than the viewer. */
-export async function requestPathTarget(requestId: string, viewerId: string): Promise<PathTarget | null> {
+/**
+ * C2: the requester of an open, unexpired request the viewer may read, other than the viewer. The scope prefers
+ * `surfaceCommunityId` (the community page showing the card) when the viewer is active there.
+ */
+export async function requestPathTarget(
+  requestId: string,
+  viewerId: string,
+  surfaceCommunityId: string | null = null,
+): Promise<PathTarget | null> {
   const result = await query(
-    `SELECT hr.requester_id AS target_id, ${viewerCommunitySql('hr.id', '$2')} AS community_id
+    `SELECT hr.requester_id AS target_id, ${viewerCommunitySql('hr.id', '$2', '$3')} AS community_id
      FROM requests.help_requests hr
      WHERE hr.id = $1
        AND hr.status = 'open'
        AND hr.expired = FALSE
        AND hr.requester_id <> $2
        AND ${requestReadableSql('hr', '$2')}`,
-    [requestId, viewerId],
+    [requestId, viewerId, surfaceCommunityId],
   );
   return toTarget(result.rows[0]);
 }

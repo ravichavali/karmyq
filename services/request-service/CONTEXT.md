@@ -15,7 +15,9 @@
     may read by `requestReadableSql`); `GET /providers/:providerId/{path,trust-card}` (C3, the profile owner, platform
     scope). The pair is resolved in `src/db/pathContextDb.ts` before social-graph is called; with no context, or when
     social-graph fails, the answer is the no-path response. Responses go through the shared `trust_path`,
-    `trust_path_node` and `trust_card` allowlists.
+    `trust_path_node` and `trust_card` allowlists. The community scope is one of the request's communities the
+    viewer is active in; the C2 route takes an optional `?community_id=` (the community page showing the card,
+    BUG-098-001) that is preferred when it is one of those, otherwise the lowest id; none means platform.
   - `src/services/socialGraphContextClient.ts` calls social-graph's internal path, batch and trust-card routes with
     `X-Internal-Secret` and `x-viewer-id`; the feed ranker uses the internal batch route and forwards no user token.
   - **Feed (P6):** only requests the caller may read, open and unexpired, from communities the caller is active in;
