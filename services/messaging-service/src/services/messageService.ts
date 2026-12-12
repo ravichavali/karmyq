@@ -18,6 +18,67 @@ export interface Conversation {
   lastMessage?: Message;
 }
 
+/**
+ * Sprint 153 (ADR-111, D7): a conversation belongs to the two parties of its match, read from the match
+ * itself: the requester of the match's request and the responder. A participant row alone is not enough,
+ * because nothing upstream ever checked who was put on one; every read and write therefore requires the
+ * caller to be a participant AND a party of the conversation's match. A conversation without a resolvable
+ * match has no parties and is closed to everyone (fail closed).
+ */
+const PARTY_OF_CONVERSATION_SQL = `
+  SELECT 1
+  FROM messaging.conversation_participants cp
+  JOIN messaging.conversations c ON c.id = cp.conversation_id
+  JOIN requests.matches mt ON mt.id = c.request_match_id
+  JOIN requests.help_requests hr ON hr.id = mt.request_id
+  WHERE cp.conversation_id = $1 AND cp.participant_id = $2
+    AND $2 IN (mt.responder_id, hr.requester_id)`;
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const NOT_PARTICIPANT_MESSAGE = 'User is not a participant in this conversation';
+
+export async function isConversationParty(conversationId: unknown, userId: string | undefined): Promise<boolean> {
+  if (!userId || typeof conversationId !== 'string' || !UUID_RE.test(conversationId)) return false;
+  const result = await query(PARTY_OF_CONVERSATION_SQL, [conversationId, userId]);
+  return result.rows.length > 0;
+}
+
+async function assertConversationParty(conversationId: string, userId: string) {
+  if (!(await isConversationParty(conversationId, userId))) throw new Error(NOT_PARTICIPANT_MESSAGE);
+}
+
+/** The match's two parties (requester, responder), or null when the match does not exist. */
+export async function getMatchParties(matchId: unknown): Promise<[string, string] | null> {
+  if (typeof matchId !== 'string' || !UUID_RE.test(matchId)) return null;
+  const result = await query(
+    `SELECT m.responder_id, r.requester_id
+     FROM requests.matches m
+     JOIN requests.help_requests r ON m.request_id = r.id
+     WHERE m.id = $1`,
+    [matchId]
+  );
+  const row = result.rows[0];
+  return row ? [row.requester_id, row.responder_id] : null;
+}
+
+/**
+ * The conversation's people as the caller may see them (R4): only the match's parties, each with id and
+ * name; an email only on the caller's own entry.
+ */
+const PARTICIPANTS_JSON = (callerParam: string) => `
+  COALESCE((
+    SELECT json_agg(json_build_object(
+      'id', u.id,
+      'name', u.name,
+      'email', CASE WHEN u.id = ${callerParam} THEN u.email END
+    ))
+    FROM messaging.conversation_participants pp
+    JOIN auth.users u ON u.id = pp.participant_id
+    JOIN requests.matches pm ON pm.id = c.request_match_id
+    JOIN requests.help_requests pr ON pr.id = pm.request_id
+    WHERE pp.conversation_id = c.id AND u.id IN (pm.responder_id, pr.requester_id)
+  ), '[]'::json)`;
+
 // Get or create conversation for a match
 export async function getOrCreateConversation(matchId: string, participantIds: string[]) {
   try {
@@ -64,13 +125,7 @@ export async function getUserConversations(userId: string) {
     const result = await query(
       `SELECT
         c.*,
-        json_agg(
-          json_build_object(
-            'id', u.id,
-            'name', u.name,
-            'email', u.email
-          )
-        ) as participants,
+        ${PARTICIPANTS_JSON('$1')} as participants,
         (
           SELECT json_build_object(
             'id', m.id,
@@ -84,11 +139,10 @@ export async function getUserConversations(userId: string) {
           LIMIT 1
         ) as last_message
        FROM messaging.conversations c
-       JOIN messaging.conversation_participants cp ON c.id = cp.conversation_id
-       JOIN messaging.conversation_participants cp2 ON c.id = cp2.conversation_id
-       JOIN auth.users u ON cp2.participant_id = u.id
-       WHERE cp.participant_id = $1
-       GROUP BY c.id
+       JOIN messaging.conversation_participants cp ON c.id = cp.conversation_id AND cp.participant_id = $1
+       JOIN requests.matches mt ON mt.id = c.request_match_id
+       JOIN requests.help_requests hr ON hr.id = mt.request_id
+       WHERE $1 IN (mt.responder_id, hr.requester_id)
        ORDER BY c.last_message_at DESC NULLS LAST, c.created_at DESC`,
       [userId]
     );
@@ -103,33 +157,13 @@ export async function getUserConversations(userId: string) {
 // Get conversation by ID
 export async function getConversation(conversationId: string, userId: string) {
   try {
-    // Verify user is a participant
-    const participantCheck = await query(
-      `SELECT * FROM messaging.conversation_participants
-       WHERE conversation_id = $1 AND participant_id = $2`,
-      [conversationId, userId]
-    );
-
-    if (participantCheck.rows.length === 0) {
-      throw new Error('User is not a participant in this conversation');
-    }
+    await assertConversationParty(conversationId, userId);
 
     const result = await query(
-      `SELECT
-        c.*,
-        json_agg(
-          json_build_object(
-            'id', u.id,
-            'name', u.name,
-            'email', u.email
-          )
-        ) as participants
+      `SELECT c.*, ${PARTICIPANTS_JSON('$2')} as participants
        FROM messaging.conversations c
-       JOIN messaging.conversation_participants cp ON c.id = cp.conversation_id
-       JOIN auth.users u ON cp.participant_id = u.id
-       WHERE c.id = $1
-       GROUP BY c.id`,
-      [conversationId]
+       WHERE c.id = $1`,
+      [conversationId, userId]
     );
 
     return result.rows[0];
@@ -142,24 +176,14 @@ export async function getConversation(conversationId: string, userId: string) {
 // Get messages for a conversation
 export async function getMessages(conversationId: string, userId: string, limit: number = 50, offset: number = 0) {
   try {
-    // Verify user is a participant
-    const participantCheck = await query(
-      `SELECT * FROM messaging.conversation_participants
-       WHERE conversation_id = $1 AND participant_id = $2`,
-      [conversationId, userId]
-    );
-
-    if (participantCheck.rows.length === 0) {
-      throw new Error('User is not a participant in this conversation');
-    }
+    await assertConversationParty(conversationId, userId);
 
     const result = await query(
       `SELECT
         m.*,
         json_build_object(
           'id', u.id,
-          'name', u.name,
-          'email', u.email
+          'name', u.name
         ) as sender
        FROM messaging.messages m
        JOIN auth.users u ON m.sender_id = u.id
@@ -179,16 +203,7 @@ export async function getMessages(conversationId: string, userId: string, limit:
 // Send a message
 export async function sendMessage(conversationId: string, senderId: string, content: string) {
   try {
-    // Verify user is a participant
-    const participantCheck = await query(
-      `SELECT * FROM messaging.conversation_participants
-       WHERE conversation_id = $1 AND participant_id = $2`,
-      [conversationId, senderId]
-    );
-
-    if (participantCheck.rows.length === 0) {
-      throw new Error('User is not a participant in this conversation');
-    }
+    await assertConversationParty(conversationId, senderId);
 
     // Insert message
     const result = await query(
@@ -206,9 +221,9 @@ export async function sendMessage(conversationId: string, senderId: string, cont
       [conversationId]
     );
 
-    // Get sender info
+    // Get sender info. The message goes to the other party too, so it carries no email (R4).
     const senderInfo = await query(
-      `SELECT id, name, email FROM auth.users WHERE id = $1`,
+      `SELECT id, name FROM auth.users WHERE id = $1`,
       [senderId]
     );
 

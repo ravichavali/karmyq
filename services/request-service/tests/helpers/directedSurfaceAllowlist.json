@@ -60,18 +60,6 @@
     "label": "DELETE FROM requests.help_requests h"
   },
   {
-    "file": "services/messaging-service/src/routes/messages.ts",
-    "hash": "01a4dbac1cb71f26cbb56a9afc1ea5edd967d0797c2cec2d8ec2cf27ede36a7f",
-    "reason": "Participant identity lookup; route checks JWT participation before conversation access.",
-    "label": "JOIN requests.help_requests r ON m.request_id = r.id"
-  },
-  {
-    "file": "services/messaging-service/src/routes/messages.ts",
-    "hash": "01a4dbac1cb71f26cbb56a9afc1ea5edd967d0797c2cec2d8ec2cf27ede36a7f",
-    "reason": "Participant identity lookup; route checks JWT participation before conversation access.",
-    "label": "JOIN requests.help_requests r ON m.request_id = r.id"
-  },
-  {
     "file": "services/notification-service/src/events/subscriber.ts",
     "hash": "35d70a9bed921249cba3cd6e86032b8e3dd689776e1d8c0dee0c45f52d83d77d",
     "reason": "Trusted match-created event delivers to its explicit requester.",
@@ -304,5 +292,29 @@
     "hash": "e2b3e5381e4ecbc4ec714e83e6d0c6f32c692323b85a59085b40b43b673ec5b1",
     "reason": "Requester-only cancellation: binds the id and the verified JWT requester in the write (Sprint 135).",
     "label": "UPDATE requests.help_requests r SET status = 'cancelled'"
+  },
+  {
+    "file": "services/messaging-service/src/services/messageService.ts",
+    "hash": "18b5f921e4c7b32c69c4bd12423bb6cedd8a13e08a53b3b37a0864f670c3e620",
+    "reason": "Match-party identity only (the request's requester_id); no request content is returned (Sprint 153, D7).",
+    "label": "conversation party check"
+  },
+  {
+    "file": "services/messaging-service/src/services/messageService.ts",
+    "hash": "aeef3fda623bd540d9538e9912a03b0463f5fdc917de234424cbe63bf116b755",
+    "reason": "Match-party identity only (the request's requester_id); no request content is returned (Sprint 153, D7).",
+    "label": "match parties lookup"
+  },
+  {
+    "file": "services/messaging-service/src/services/messageService.ts",
+    "hash": "08b00eec066f336fa0a02a204317705b81dbdb35aee33a70a60cf654393933eb",
+    "reason": "Match-party identity only (the request's requester_id); no request content is returned (Sprint 153, D7).",
+    "label": "conversation participants (parties only)"
+  },
+  {
+    "file": "services/messaging-service/src/services/messageService.ts",
+    "hash": "ed17354b63b3c0282aa71af22d270d474191b96ac1786add28ed3ef4fe793377",
+    "reason": "Match-party identity only (the request's requester_id); no request content is returned (Sprint 153, D7).",
+    "label": "conversation list for a party"
   }
 ]

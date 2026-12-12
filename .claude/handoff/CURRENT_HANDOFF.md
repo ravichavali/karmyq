@@ -1,10 +1,11 @@
-# Sprint 153 — Member privacy: building (Tasks 1–5 done)
+# Sprint 153 — Member privacy: building (Tasks 1–5 done, Task 6 in progress)
 
 **Date**: 2026-12-12
 **Outcome so far**: Sprint 152 shipped (#352 `fa225e56`, #354 `a36684b1`, v11.126.0, deployed) and is archived. Scope
 decisions D1–D5 and two add-ons approved by the maintainer. Codex round 1 failed revision 1 (6 P1s, 2 P2s) and round 2
 failed revision 2 (4 P1s, 1 P2); round 3 failed revision 3 (2 P1s). Revision 4 fixes each finding by class.
-**Current state**: building. Tasks 1–5 are done (see *Execution ledger*); Task 6 is next. The maintainer added D7
+**Current state**: building. Tasks 1–5 are done (see *Execution ledger*); Task 6 is in progress (messaging,
+cleanup jobs and collective joins fixed). The maintainer added D7
 (2026-12-12, "Add all"): further authorization fixes the Task 2 sweep found, in this PR, each written up only in the
 commit that fixes it. Merge and deploy wait for the maintainer.
 
@@ -51,7 +52,7 @@ see it, in every service, and make the next leak of this kind a failing test.
    commit and update this handoff's task status (task, state, SHA, evidence) and say what you are waiting on. A
    mid-sprint pickup reads this handoff, never `git log`.
 
-**Next action**: Task 6 (trust graphs, relationship context, feed, dibs, invitations, and the D7 items).
+**Next action**: rest of Task 6 (trust graphs, relationship context, feed, curated stories, dibs, invitations, `/network`).
 
 ## Blockers and decisions
 
@@ -151,8 +152,10 @@ Copied verbatim from the spec.
 | Task 2 inventory | done | this commit | *Read inventory* below |
 | Task 3 shared allowlist | done | this commit | *Execution ledger* |
 | Task 4 community-service member list, detail, list | done | `427bd07` | *Execution ledger* |
-| Task 5 norms, links, fusions, pointer, staff update | done | this commit | *Execution ledger* |
-| Tasks 6–14 | not started | | |
+| Task 5 norms, links, fusions, pointer, staff update | done | `379b61f` | *Execution ledger* |
+| Task 6 D7: messaging, cleanup jobs, collective joins | done | this commit | *Execution ledger* |
+| Task 6 rest | in progress | | |
+| Tasks 7–14 | not started | | |
 
 ### Self-audit (Step 5b), revision 1
 
@@ -244,6 +247,9 @@ Searched at `e88243d`, every service, whatever middleware its mount uses:
 | request | `GET /requests/feed` | fix (Task 6) | readable requests only (`requestReadableSql`) |
 | request | `GET /requests/:id/dibs-candidate` | fix (Task 6) | requester active in the candidate's community; no path call (R1, P4) |
 | request | collectives provider listing, provider profile | ok | provider pages are public by design (C3) |
+| request | collective join | fixed (Task 6, D7) | joining yourself is always as a member; only a collective admin adding another provider names a role, `member` or `admin` |
+| messaging | conversation list, detail, messages, send, create, socket join | fixed (Task 6, D7) | only the two parties of the conversation's match (its request's requester and the responder), read from the match; participants list carries the parties only, with email on the caller's own entry; create takes the parties from the match, never the body |
+| cleanup | manual job routes | fixed (Task 6, D7) | live platform admin only (ADR-105); a community admin role grants nothing |
 | auth | `GET /users/:userId` | ok | no community data |
 | reputation | reads | ok | aggregates, or the caller's own |
 | notification | reads | ok | the caller's own |
@@ -290,4 +296,6 @@ written into this table in the commit that fixes it (Tasks 5 and 6), because the
 | 4 red | | `cd services/community-service && npx jest tests/tdd/sprint-153-member-privacy.test.ts` | exit 1: 11 failed, 1 passed |
 | 4 green | | `npx jest tests/regression tests/unit tests/regression/sprint-153-member-privacy.test.ts`; `npx tsc --noEmit -p .` | exit 0: 594 passed; tsc exit 0. `sprint-133-member-email-admin-only` updated: a non-member now gets 403 on the list and no other rows on the detail |
 | 5 red | | `cd services/community-service && npx jest tests/tdd/sprint-153-community-reads.test.ts` against the Task 4 sources (`git stash push -- services/community-service/src`) | exit 1: 6 failed, 2 passed |
-| 5 green | | same file, then `git mv` to `tests/regression/`; `npx jest tests/regression tests/unit`; `npx tsc --noEmit -p .` | exit 0: 602 passed; tsc exit 0. `sprint-145-duplicate-create` fake pool gained the live-role read the pointer now makes |
+| 5 green | `379b61f` | same file, then `git mv` to `tests/regression/`; `npx jest tests/regression tests/unit`; `npx tsc --noEmit -p .` | exit 0: 602 passed; tsc exit 0. `sprint-145-duplicate-create` fake pool gained the live-role read the pointer now makes |
+| 6 D7 red | | new tests against the previous sources (`git stash push -- <service>/src`): messaging `sprint-153-conversation-parties`, cleanup `sprint-153-platform-admin-jobs`, request `sprint-153-collective-self-join` | exit 1: messaging 6 failed, 2 passed (the passing participant-row case passes on old code only through its mock); cleanup 2 failed (source checks; the new helper stayed on disk); collectives 2 failed, 3 passed |
+| 6 D7 green | | each service `npx jest tests/regression tests/unit`; `npx tsc --noEmit -p .` | exit 0: messaging 14, cleanup 66 (7 skipped), request 882 (1 skipped); tsc exit 0 in all three. The directed-audience gate (`sprint-132-directed-audience-gate`) flagged the four messaging party queries that join `help_requests` for the requester id only; reviewed allowlist entries replace the two stale `routes/messages.ts` entries. First push stopped at the pre-push gate: the messaging test used an undeclared test package (rewritten to a local server and `fetch`) and the dotenv line pin moved one line in cleanup `index.ts` (pin updated); root regression then 70 suites, 1811 passed |

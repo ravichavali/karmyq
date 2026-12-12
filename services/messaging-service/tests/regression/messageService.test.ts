@@ -20,7 +20,8 @@ const OUTSIDER = '0b5e0000-0000-4000-8000-000000000003';
 const NOT_PARTICIPANT = 'User is not a participant in this conversation';
 
 const rows = (r: unknown[]) => ({ rows: r }) as any;
-const PARTICIPANT_SQL = /FROM messaging\.conversation_participants\s+WHERE conversation_id = \$1 AND participant_id = \$2/;
+// Sprint 153 (D7): a participant row counts only for a party of the conversation's match.
+const PARTICIPANT_SQL = /FROM messaging\.conversation_participants cp[\s\S]*cp\.participant_id = \$2[\s\S]*\$2 IN \(mt\.responder_id, hr\.requester_id\)/;
 
 let consoleError: jest.SpyInstance;
 
@@ -87,7 +88,7 @@ describe('sendMessage', () => {
       status: 'sent',
       created_at: '2026-09-16T10:04:00.000Z',
     };
-    const sender = { id: MEMBER, name: 'Maria Reyes', email: 'maria@example.test' };
+    const sender = { id: MEMBER, name: 'Maria Reyes' };
     mockQuery
       .mockResolvedValueOnce(rows([{ participant_id: MEMBER }]))
       .mockResolvedValueOnce(rows([inserted]))
@@ -105,7 +106,7 @@ describe('sendMessage', () => {
     expect(calls[1][1]).toEqual([CONVERSATION, MEMBER, 'hello']);
     expect(calls[2][0]).toMatch(/UPDATE messaging\.conversations\s+SET last_message_at = CURRENT_TIMESTAMP\s+WHERE id = \$1/);
     expect(calls[2][1]).toEqual([CONVERSATION]);
-    expect(calls[3][0]).toMatch(/SELECT id, name, email FROM auth\.users WHERE id = \$1/);
+    expect(calls[3][0]).toMatch(/SELECT id, name FROM auth\.users WHERE id = \$1/);
     expect(calls[3][1]).toEqual([MEMBER]);
   });
 

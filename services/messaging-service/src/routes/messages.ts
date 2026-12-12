@@ -1,12 +1,12 @@
 import { Router, Request, Response } from 'express';
 import {
+  getMatchParties,
   getOrCreateConversation,
   getUserConversations,
   getConversation,
   getMessages,
   sendMessage,
 } from '../services/messageService';
-import { query } from '../database/db';
 import { RouteParams } from '@karmyq/shared/middleware/auth';
 
 // AuthenticatedRequest type - matches the shared middleware.
@@ -50,11 +50,12 @@ router.get('/conversations', async (req: AuthenticatedRequest, res: Response) =>
 });
 
 // Get or create conversation for a match
-// SECURITY: Validates that current user is one of the participants
+// SECURITY (Sprint 153, D7): the conversation's people are the match's two parties, read from the match.
+// A body `participant_ids` is ignored; the caller must be one of the two parties.
 router.post('/conversations', async (req: AuthenticatedRequest, res: Response) => {
   try {
     const userId = req.user?.userId;
-    const { match_id, participant_ids } = req.body;
+    const { match_id } = req.body ?? {};
 
     if (!userId) {
       return res.status(401).json({
@@ -63,22 +64,23 @@ router.post('/conversations', async (req: AuthenticatedRequest, res: Response) =
       });
     }
 
-    if (!match_id || !participant_ids || !Array.isArray(participant_ids)) {
+    if (!match_id) {
       return res.status(400).json({
         success: false,
-        message: 'match_id and participant_ids are required',
+        message: 'match_id is required',
       });
     }
 
-    // SECURITY: Ensure the authenticated user is one of the participants
-    if (!participant_ids.includes(userId)) {
+    const parties = await getMatchParties(match_id);
+    if (!parties || !parties.includes(userId)) {
+      // One answer for a missing match and someone else's match.
       return res.status(403).json({
         success: false,
-        message: 'You must be a participant in the conversation',
+        message: 'You are not a participant in this match',
       });
     }
 
-    const conversation = await getOrCreateConversation(match_id, participant_ids);
+    const conversation = await getOrCreateConversation(match_id, parties);
 
     res.json({
       success: true,
@@ -88,7 +90,7 @@ router.post('/conversations', async (req: AuthenticatedRequest, res: Response) =
     (req as any).logger?.error('Error creating conversation', error instanceof Error ? error : new Error(String(error)), { service: 'messaging-service' });
     res.status(500).json({
       success: false,
-      message: error.message || 'Failed to create conversation',
+      message: 'Failed to create conversation',
     });
   }
 });
@@ -206,26 +208,14 @@ router.get('/match/:matchId', async (req: AuthenticatedRequest, res: Response) =
       });
     }
 
-    // Get match details to find both participants (requester and responder)
-    const matchResult = await query(
-      `SELECT
-        m.id, m.request_id, m.responder_id,
-        r.requester_id
-       FROM requests.matches m
-       JOIN requests.help_requests r ON m.request_id = r.id
-       WHERE m.id = $1`,
-      [matchId]
-    );
-
-    if (matchResult.rows.length === 0) {
+    // The match's two parties (requester and responder), read from the match.
+    const participantIds = await getMatchParties(matchId);
+    if (!participantIds) {
       return res.status(404).json({
         success: false,
         message: 'Match not found',
       });
     }
-
-    const match = matchResult.rows[0];
-    const participantIds = [match.requester_id, match.responder_id];
 
     // Verify current user is one of the participants
     if (!participantIds.includes(userId)) {
@@ -278,26 +268,14 @@ router.post('/match/:matchId/messages', async (req: AuthenticatedRequest, res: R
       });
     }
 
-    // Get match details to find both participants (requester and responder)
-    const matchResult = await query(
-      `SELECT
-        m.id, m.request_id, m.responder_id,
-        r.requester_id
-       FROM requests.matches m
-       JOIN requests.help_requests r ON m.request_id = r.id
-       WHERE m.id = $1`,
-      [matchId]
-    );
-
-    if (matchResult.rows.length === 0) {
+    // The match's two parties (requester and responder), read from the match.
+    const participantIds = await getMatchParties(matchId);
+    if (!participantIds) {
       return res.status(404).json({
         success: false,
         message: 'Match not found',
       });
     }
-
-    const match = matchResult.rows[0];
-    const participantIds = [match.requester_id, match.responder_id];
 
     // Verify current user is one of the participants
     if (!participantIds.includes(userId)) {
