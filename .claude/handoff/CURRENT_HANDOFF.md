@@ -1,13 +1,14 @@
-# Sprint 152 — Knowledge graph C (re-scoped): PR A merged (#352); PR B open (#354), awaiting Codex review
+# Sprint 152 — Knowledge graph C (re-scoped): PR A merged (#352); PR B open (#354), Codex round 1 fixed, awaiting round 2
 
-**Date**: 2026-12-11
+**Date**: 2026-12-12
 **Outcome so far**: scope decisions D1–D4 approved by the maintainer; spec, plan and this handoff at revision 11, with
 all Codex findings from rounds 1 to 8 accepted and fixed; PR A built (A1–A10), reviewed (rounds 1–3 and a narrow
 check, every P1 fixed) and merged; PR B built (B1–B14) and opened as #354.
 **Current state**: PR A (#352) was squash-merged to master as `fa225e56` on the maintainer's word ("Merge PR A",
 2026-12-11 22:34 UTC) and deployed. PR B is built (B1–B14) and open as #354 from
-`feature/sprint-152-knowledge-graph-c-links` (v11.126.0), waiting for Codex review round 1 under `sprint-planning`
-Steps 5d and 5e. The head's verification evidence is in the PR description's *Validation* section. Merge and deploy
+`feature/sprint-152-knowledge-graph-c-links` (v11.126.0). Codex round 1 (4 P1s) is fixed, with the code review,
+security review and simplify gates re-run in full on the branch diff (*PR B review* below); waiting for Codex round 2
+under `sprint-planning` Steps 5d and 5e. The head's verification evidence is in the PR description's *Validation* section. Merge and deploy
 wait for the maintainer.
 
 > The handoff carries **state between sessions**. It is branch-local, so it can reserve nothing; see
@@ -55,8 +56,9 @@ concepts it covers so the graph warns when they drift apart.
    PR description's *Validation ledger*.
 5. Merge and deploy only on the maintainer's explicit word, then follow the `/deploy` skill.
 
-**Next action**: wait for the maintainer to paste Codex review round 1 of #354, then follow Steps 5d and 5e. No merge
-or deploy without the maintainer's word.
+**Next action**: wait for the maintainer to paste Codex review round 2 of #354 (PASS unless a P1, Step 5d), then
+follow Step 5e for any P1. A P1 still open in round 3 goes to the maintainer. No merge or deploy without the
+maintainer's word.
 
 ## Blockers and decisions
 
@@ -623,6 +625,7 @@ old head); the rerun confirmed `HEAD` was `073d428c`.
 
 ### B13 quality gates
 
+- The three skill gates below were partial; they are superseded by the PR B review round 1 re-runs (full code review, security review and simplify on the branch diff).
 - `npm test` at `35ca797d` (clean tree, local `redis-server` started for the run): exit 0, 27 of 27 turbo tasks, 24
   cached; the tests workspace ran uncached (203 s). Final run is B14's.
 - `/code-review` (low, branch diff): no bugs in `feedback-loop.js`, `realizes.js`, `demonstrates.js`,
@@ -707,3 +710,69 @@ old head); the rerun confirmed `HEAD` was `073d428c`.
 - Check: CodeQL with the ADR-060 gate already fails on this class; no local CodeQL run is feasible.
 - Gotcha: `docs/gotchas/string-replace-with-input-text-fails-codeql-only-in-ci.md`, scoped to `scripts/lib/` and
   `tests/knowledge-graph/`.
+
+### Round 1 (Codex, against `07c05923`, pasted by the maintainer 2026-12-12 00:28 UTC): FAIL, 4 P1s, all accepted
+
+| # | Finding | Verified at the head | Fix |
+|---|---|---|---|
+| R1-1 | Code scanning red: CodeQL alert 687 at `symbols.js:191` | Yes (section above) | `a043f5c5`, section above |
+| R1-2 | `/code-review` skipped the graph files, `/security-review` did not run and `/simplify` was a hand rubric, yet the PR body ticked all three | Yes: B13 records all three gaps | All three re-run on the full branch diff (below); PR description's gate record corrected |
+| R1-3 | `realizes.js` accepted Windows drive paths (`C:/Users/...`) in `paths` and `symbols.path` | Yes: both parsed clean | `bf3d4561`: `DRIVE_QUALIFIED = /^[A-Za-z]:/` rejected in `isRepoPath`; cases for `C:/`, `c:/`, `C:apps/...` and NUL in both fields; spec and testing guide state the rule |
+| R1-4 | The Step 5e governs check collapsed line breaks, then exempted all of ADR-109 once the pointer matched | Yes: a second stale sentence elsewhere in ADR-109 passed | `bf3d4561`: `staleHits` removes only decision 9's old sentence, from the one line starting `9. **Boundaries.** `, on the original text; teeth cases for a second stale sentence, a moved pointer, a renumbered decision and a duplicated line (12 pass) |
+
+Step 5e for each:
+
+- R1-1: rule, sweep, check and gotcha are in the CodeQL section above.
+- R1-2: rule: a gate is ticked only when it ran in full on the complete diff; a partial or hand run is written as
+  partial. Sweep: the PR description and every gate line in this handoff (A8 and B13 said the same thing in their own
+  text; only the PR body overstated it). Check: none is feasible for a PR body; the PR description now names each
+  gate's scope and method. A worktree at the branch head (`git worktree add`) lets the skills run inside a repository
+  from this kind of session, which is what blocked `/security-review` in A8 and B13.
+- R1-3: rule: a repo-relative path from an input file never carries a drive letter, a leading `/`, a backslash, NUL or
+  a `..` segment. Sweep: every path validator the PR adds or relies on (`git grep -n "startsWith('/')" -- scripts
+  tests/knowledge-graph`). `realizes.js` was the only gap; `io.js`, `impact.js` and `errors.js` already reject drives.
+  Follow-up, master code: `build.js` `pathIsAbsolute` rejects `C:/` but not `C:x`. Check: the new realizes cases.
+  Gotcha: none; the rule is now in the testing guide beside the link-file format.
+- R1-4: rule: an exemption names the exact text it excuses, checked on the original text, never a whole file. Sweep:
+  the check's other exclusions are history directories (`docs/superpowers/`, `.claude/handoff/`, `docs/IDEAS.md`,
+  `claude-sessions/`); a grep shows every hit there quotes the old rule as history. Check: the teeth test above.
+
+Gates re-run on the full branch diff (`fa225e56...HEAD`):
+
+- `/security-review` at `bf3d4561`, run from a worktree at the branch head so the skill built the diff itself; its
+  phases were done inline, without sub-tasks (the maintainer's no-subagent rule). No high or medium finding.
+- `/code-review high fa225e56...HEAD` (graph files included). Five findings; four were real and fixed in `8bb97daa`:
+  1. `feedback:check` lost a renamed file's old path, so `git mv` of a declared file was silent. `getStagedChanges`
+     keeps `from`; `deletedPaths` adds a rename's source (not a copy's) and both describes and realizes use it.
+     Sweep for the rule "a staged rename's old path counts as deleted wherever deletions are checked":
+     `git grep -n "name-status\|diff-filter\|status\[0\] === 'D'"`. `gotcha-check.js` reads only the destination
+     blob, which is right for a credential screen; `pre-commit-check.sh` uses `--no-renames`. No other place.
+  2. One unreadable scanner input (a tracked file deleted in the working tree, a symlink out of the repo) stopped the
+     whole graph. Scanner-only inputs that throw `SOURCE_READ_ERROR` or `UNSAFE_SOURCE_PATH` are skipped with an
+     `unreadable-source` note; a parse failure now leaves an `unparsed-source` note instead of being skipped silently.
+     Skipping can only add warnings. Graph sources still fail closed (the only other `readSource` call).
+  3. "A barrel that imports and then exports reads as unreferenced": did not reproduce. A probe showed the barrel's
+     own value import counts as a reference; only a type-only import of a runtime symbol warns, which is correct.
+     `export * as ns` and `import x = require` are not followed (fail-safe: they can only add a warning), and neither
+     appears in product code.
+  4. `sprintNumbers` read numbers from parenthesised prose and dropped ranges. It strips parenthesised notes (nested
+     too) and reads `N-M` / `N–M` ranges up to 20 sprints.
+  5. A non-ADR-stem link file (`README.realizes.json`) printed "null describes this code" and was skipped by the
+     graph, and the two `isRealizesPath` functions disagreed. Every `docs/adr/*.realizes.json` is now a link file;
+     one naming no tracked ADR is `KG_REALIZES_ORPHAN` in `kg check` and an orphan line in `feedback:check`.
+     Sweep for the rule "every file matching a family's name pattern is parsed or is an error, never skipped":
+     describes sidecars (`isSidecarPath`) still skip a dot-stem file such as `docs/concepts/.describes.json`. That is
+     Sprint 151 master code with no such file in the tree, so it is a follow-up, not changed here.
+- `/simplify` on the full branch diff (`eb3fca17`), done inline: `io.js` takes `DEMONSTRATES_PATH` from its one home
+  and stops re-exporting it and `isRealizesPath`; one `throwFirstProblem` helper in `documents.js`, whose dead
+  `!record` guards went with the single record lookup; `impact.js` resolves gotcha and link-file scopes in one loop.
+  Skipped: memoizing `originsOf` (the whole symbol scan is 571 files in about 630 ms) and the per-entry tracked-file
+  scan in `documents.js` (fast at this size).
+
+Lesson: the Sprint 127 gotcha clean-room test reads a fresh clone of HEAD, so it only sees committed changes. Its pins
+failed on `a043f5c5` because the new gotcha was first scoped to `scripts/`; pre-commit and focused runs before the
+commit missed it. Commit, then run it.
+
+Focused suites after all of the above: sprint-150, 151, 152 and the Sprint 127 gotcha suite, 719 passed at
+`8bb97daa`; sprint-150, 151, 152 and Sprint 133 event routes, 668 passed after `/simplify`. `kg check`: exit 0, 979
+nodes, 960 edges, 255 warnings, the same 3 status leads (ADR-006, ADR-016, ADR-017).
