@@ -126,3 +126,43 @@ describe('Sprint 152 B5 impact through realized-in and governs', () => {
     expect(impact([PARSER]).gaps.knownLimits).toContain('ADRs without a link file are not shown as governing anything');
   });
 });
+
+// Step 5e (sprint-planning) for the rule this PR changes: before Sprint 152, current docs said impact never names a
+// governing ADR because nothing produces `governs`. ADR-110 gives `governs` a producer, so no current doc may say that
+// again. Dated history (planning records, archived handoffs, IDEAS log entries) keeps what was true at the time.
+describe('Sprint 152 Step 5e: no current doc says `governs` has no producer', () => {
+  const { execFileSync } = require('child_process');
+  const fsModule = require('fs');
+  const pathModule = require('path');
+  const ROOT = pathModule.resolve(__dirname, '..', '..');
+  const STALE = [/no\s+`?governs`?\s+producer/i, /no producer exists for `governs`/i, /governs a service, because no record states/i];
+  const ADR_109 = 'docs/adr/ADR-109-knowledge-graph-impact-and-page-freshness.md';
+  const POINTER = /No producer exists for `governs`[^\n]*?ADR-108 decision 2\. \[ADR-110\]\(ADR-110-adr-and-demo-links-to-code\.md\) \(Sprint 152\) gives `governs` and `demonstrates` their first producers/;
+  const HISTORY = /^(docs\/superpowers\/|\.claude\/handoff\/|docs\/IDEAS\.md$|docs\/claude-sessions\/)/;
+  const current = () => String(execFileSync('git', ['ls-files', '-z', '--', '*.md'], { cwd: ROOT, encoding: 'utf8' }))
+    .split('\0').filter(Boolean).filter((file: string) => !HISTORY.test(file));
+
+  it('has teeth: each pattern matches the sentence it replaced', () => {
+    expect(STALE[0].test('There is no `governs` producer, so the query never names an ADR')).toBe(true);
+    expect(STALE[1].test('No producer exists for `governs`, `realized-by` or `demonstrates` edges')).toBe(true);
+    expect(STALE[2].test('It never decides which decision governs a service, because no record states that')).toBe(true);
+  });
+
+  it('finds none of the old sentences in current Markdown', () => {
+    const files = current();
+    expect(files.length).toBeGreaterThan(100);
+    const hits = files.flatMap((file: string) => {
+      const text = fsModule.readFileSync(pathModule.join(ROOT, file), 'utf8').replace(/\s+/g, ' ');
+      // An ADR keeps its published decision text (ADR-107: numbers and decisions never change); ADR-109 decision 9 is
+      // amended by a pointer sentence instead, so it passes only while that pointer follows the old sentence.
+      if (file === ADR_109 && POINTER.test(text)) return [];
+      return STALE.filter(pattern => pattern.test(text)).map(pattern => `${file}: ${pattern}`);
+    });
+    expect(hits).toEqual([]);
+  });
+
+  it('keeps the ADR-110 pointer right after ADR-109 decision 9\'s old sentence', () => {
+    const text = fsModule.readFileSync(pathModule.join(ROOT, ADR_109), 'utf8').replace(/\s+/g, ' ');
+    expect(POINTER.test(text)).toBe(true);
+  });
+});

@@ -667,3 +667,15 @@ old head); the rerun confirmed `HEAD` was `073d428c`.
   - AC11: `sprint-152-realizes`. AC12: `sprint-152-status-merge` and `sprint-152-integration` (graph bytes identical
     across as-of dates), plus the two live builds in B12.
   - AC13: `git diff --quiet origin/master -- scripts/service-context-hook.js` exit 0 at `bda61093`.
+
+### Step 5e check for the rule this PR changes
+
+- Rule: current docs must not say that `governs` has no producer, or that impact never names a governing ADR, now that
+  ADR-110 link files produce `governs`. Sweep: `git grep -n -i "governs.*producer\|no record states"` over tracked
+  Markdown. Fixed: `process-reviewer.md`, `claude.md`, `AGENTS.md` (B10), the testing guide, the concept page and
+  ADR-109 decision 9's pointer (B11), ADR-108 decision 8's pointer (B13). Left as history: `docs/IDEAS.md:1169`,
+  `docs/superpowers/`, archived handoffs.
+- Check added: `sprint-152-impact-governs` "no current doc says `governs` has no producer" scans every tracked `.md`
+  outside those history paths for the three old sentences, with a teeth case per pattern, and passes ADR-109 only
+  while its ADR-110 pointer follows the old sentence. 11 passed.
+- No gotcha entry: the check fails loudly on the next stale sentence, and the rule lives in ADR-110.
