@@ -7,13 +7,23 @@
  */
 import * as fs from 'fs';
 import * as path from 'path';
-import { keysOutsideAllowlists, type PersonRowType, type ResponseViewer } from '../../../packages/shared/src/privacy/personFields';
+import { keysOutsideAllowlists, RESPONSE_OPAQUE_KEYS, type PersonRowType, type ResponseViewer } from '../../../packages/shared/src/privacy/personFields';
+import { ROOT } from './workspaces';
 import type { PersonBinding } from './person-binding';
 
-interface InventoryEntry { service: string; method: string; path: string; allowlist?: PersonRowType[]; binding?: PersonBinding }
+interface InventoryEntry {
+  service: string; method: string; path: string; contract_test: string;
+  allowlist?: PersonRowType[]; binding?: PersonBinding; response_cases?: string[];
+}
 
 /** Every response test's title starts with this, then the inventoried path (and ` (<case>)`). */
 export const R4_TITLE_PREFIX = 'R4 response: GET ';
+
+/** The `R4 response` test titles a bound entry's contract test must have: one per case, or one for the read. */
+export function responseTitlesOf(entry: Pick<InventoryEntry, 'path' | 'response_cases'>): string[] {
+  const base = `${R4_TITLE_PREFIX}${entry.path}`;
+  return entry.response_cases?.length ? entry.response_cases.map((c) => `${base} (${c})`) : [base];
+}
 
 /** The inventoried path a response test's title names (`R4 response: GET <path> (<case>)` → `<path>`). */
 export function routeOfTitle(title: string): string {
@@ -40,11 +50,38 @@ export function responseOutsideAllowlists(
   service: string,
   routePath: string,
   body: unknown,
-  options: { viewer: ResponseViewer; envelope?: readonly string[]; opaque?: readonly string[] },
+  options: { viewer: ResponseViewer; envelope?: readonly string[]; opaque?: readonly string[]; allowEmpty?: readonly string[] },
 ): string[] {
   assertTitledFor(routePath);
-  return keysOutsideAllowlists(body, inventoryAllowlists(service, routePath), options);
+  const { allowEmpty = [], ...check } = options;
+  return [
+    ...keysOutsideAllowlists(body, inventoryAllowlists(service, routePath), check),
+    ...emptyListsIn(body, allowEmpty, new Set([...RESPONSE_OPAQUE_KEYS, ...(check.opaque ?? [])])),
+  ];
 }
+
+/**
+ * Codex PR round 3: an empty list proves nothing about what the route sends there, so a response check fails on
+ * every empty array in the body unless the test names its full path in `allowEmpty` (`data.suggestedAsHelper.items`,
+ * array indices left out): a list that holds no people data, or one the case cannot fill. A test therefore seeds each
+ * people-data output its read builds. A people-data object that may be null or absent is not caught here: the test
+ * asserts it is present.
+ */
+function emptyListsIn(body: unknown, allowEmpty: readonly string[], opaque: ReadonlySet<string>, at = 'body'): string[] {
+  if (Array.isArray(body)) {
+    if (body.length === 0) return allowEmpty.includes(withoutIndices(at)) ? [] : [`empty list: ${at}`];
+    return body.flatMap((item, i) => emptyListsIn(item, allowEmpty, opaque, `${at}[${i}]`));
+  }
+  if (body && typeof body === 'object') {
+    return Object.entries(body)
+      .filter(([key, value]) => !opaque.has(key) && value !== null && typeof value === 'object')
+      .flatMap(([key, value]) => emptyListsIn(value, allowEmpty, opaque, `${at}.${key}`));
+  }
+  return [];
+}
+
+/** `body.data.items[0].tags` → `data.items.tags`: the list's path, as `allowEmpty` names it. */
+const withoutIndices = (at: string): string => at.replace(/\[\d+\]/g, '').replace(/^body\./, '');
 
 /**
  * The root gate finds each response test by its title; this ties the title to the call, so a test titled for one
@@ -59,8 +96,10 @@ function assertTitledFor(routePath: string): void {
   checkedIn.add(name);
 }
 
-const currentTestName = (): string | undefined =>
-  (globalThis as { expect?: { getState?: () => { currentTestName?: string } } }).expect?.getState?.().currentTestName;
+type JestState = { currentTestName?: string; testPath?: string };
+const jestState = (): JestState | undefined =>
+  (globalThis as { expect?: { getState?: () => JestState } }).expect?.getState?.();
+const currentTestName = (): string | undefined => jestState()?.currentTestName;
 
 /** Tests in which a response check ran; a test titled as a response test must be one of them. */
 const checkedIn = new Set<string>();
@@ -70,6 +109,30 @@ afterEach(() => {
     throw new Error(`"${name}" is a response test but checked no response with responseOutsideAllowlists`);
   }
 });
+
+/**
+ * Codex PR round 3: the root gate reads titles from source, so a skipped case would keep its title and call there.
+ * At the end of a contract test file, every response test the inventory requires of it must have run its check.
+ * A run narrowed to some tests by name (`-t`) is not a full run, so it is not held to this.
+ */
+afterAll(() => {
+  const testPath = jestState()?.testPath;
+  if (!testPath || narrowedByName()) return;
+  const file = path.relative(ROOT, testPath).split(path.sep).join('/');
+  const ran = [...checkedIn];
+  const missing = inventory.endpoints
+    .filter((e) => e.binding && e.contract_test === file)
+    .flatMap(responseTitlesOf)
+    .filter((title) => !ran.some((name) => name === title || name.endsWith(` ${title}`)));
+  if (missing.length) throw new Error(`${file}: required response tests did not run a check: ${missing.join('; ')}`);
+});
+
+/** Whether Jest's runner holds a test-name pattern (`-t`, in any form, in any worker, or set in watch mode). */
+const narrowedByName = (): boolean => {
+  const stateKey = Object.getOwnPropertySymbols(globalThis).find((sym) => sym.description === 'JEST_STATE_SYMBOL');
+  if (!stateKey) throw new Error('r4-response: Jest runner state not found; cannot tell a full run from a narrowed one');
+  return Boolean((globalThis as unknown as Record<symbol, { testNamePattern?: RegExp | null }>)[stateKey]?.testNamePattern);
+};
 
 /** The inventory's routes for one file that registers its routes in a loop (the path-context routes). */
 export function inventoryRoutesBoundTo(file: string): string[] {

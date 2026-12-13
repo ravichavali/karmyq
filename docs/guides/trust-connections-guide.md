@@ -2,6 +2,8 @@
 
 When you scroll through your feed, you may see a small badge next to the name of the person who posted a request. These are **trust connection badges** — they tell you how this person is connected to you through your community network. A badge appears only when a connection is found.
 
+The badge is how your feed and a provider's page show a connection. Other screens show the same connection differently, for a match or provider offer between you and on a request's own page. These screens show a **How you're connected** panel: a request's own page, the form where you offer help, a helper's offer on your open request, and a provider offer on your request. The panel says so when it can't be loaded. On the **Commitments** tab, a match opens the other person's **Trust Card**.
+
 ---
 
 ## Why Does This Matter?
@@ -33,7 +35,7 @@ Karmyq makes these invisible social connections visible so you can make more inf
 
 ## No Badge?
 
-If a request has no trust badge, no connection was found within 3 degrees of separation. This can happen with very new members or in large communities where the exchange graph is still growing.
+A request without a trust badge has one of two causes. Either no connection was found within 3 degrees of separation, or the connection can't be loaded right now. The first can happen with very new members, or in large communities where the exchange graph is still growing. So a missing badge doesn't prove you have no connection.
 
 ---
 
@@ -57,7 +59,7 @@ We're careful that a badge never claims more than what actually happened. Each l
 | Invitation connection | You joined through the same accepted-invitation lineage. |
 | Shared provider/community context | A provider you both actively share a community with — not a completed exchange. |
 
-**Trust paths are platform-wide.** A real exchange counts no matter which community it happened in, so the same connection shows in each place a badge can appear: an open request of theirs in your feed, a match or provider offer between you, and their provider page. The badge's *strength* reflects your current community context, but the connection itself doesn't disappear when you switch communities. See [ADR-077](/docs/concepts/adr-077-trust-path-platform-topology) for the full model.
+**Trust paths are platform-wide.** A real exchange counts no matter which community it happened in, so the same connection shows in each place Karmyq looks for one. It is a badge on an open request of theirs in your feed and on their provider page. When you decide on a helper's offer or a provider offer, it is a **How you're connected** panel. A match on the **Commitments** tab opens a **Trust Card**. The badge's *strength* reflects your current community context, but the connection itself doesn't disappear when you switch communities. See [ADR-077](/docs/concepts/adr-077-trust-path-platform-topology) for the full model.
 
 ---
 

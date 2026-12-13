@@ -182,7 +182,9 @@ describe('R4 response (Codex PR round 2)', () => {
   const node = (id: string, name: string) => ({ id, name, communities: [{ id: COMMUNITY, name: 'Garden' }] });
   const fullTopology = {
     ...topology,
-    networks: { viewer: [node(VIEWER, 'Asha')], counterpart: [node(COUNTERPART, 'Ben')], shared: [], truncated: false },
+    // Codex PR round 3: every network list holds a person, so the check covers each one.
+    networks: { viewer: [node(VIEWER, 'Asha')], counterpart: [node(COUNTERPART, 'Ben')],
+      shared: [node('55555555-5555-4555-8555-555555555555', 'Cam')], truncated: false },
   };
   // The relationship-context schema's own structure; its people are the node allowlist's.
   const envelope = ['viewer', 'counterpart', 'role', 'provider', 'serviceType', 'request', 'visibilityScope',
@@ -205,6 +207,7 @@ describe('R4 response (Codex PR round 2)', () => {
     const ok = await request(appFor()).get(url);
     expect(ok.status).toBe(200);
     expect(ok.body.data.networks.viewer).toHaveLength(1);
+    expect(ok.body.data.networks.shared).toHaveLength(1);
     expect(responseOutsideAllowlists('request-service', routeOfTitle(title), ok.body, { viewer: { id: VIEWER, audiences: ['member'] }, envelope }))
       .toEqual([]);
 

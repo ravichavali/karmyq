@@ -38,7 +38,7 @@ import {
   type PersonBinding,
   type ReadSource,
 } from './helpers/person-binding';
-import { R4_TITLE_PREFIX, responseOutsideAllowlists } from './helpers/r4-response';
+import { responseOutsideAllowlists, responseTitlesOf } from './helpers/r4-response';
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const registry = JSON.parse(fs.readFileSync(path.join(ROOT, 'services/registry.json'), 'utf8'));
@@ -403,12 +403,6 @@ function findUnboundHandlerReads(list: Entry[], exempt: Exemption[], read: ReadS
   return out;
 }
 
-/** The `R4 response` test titles a bound entry's contract test must have: one per case, or one for the read. */
-const responseTitles = (e: Entry): string[] => {
-  const base = `${R4_TITLE_PREFIX}${e.path}`;
-  return e.response_cases?.length ? e.response_cases.map((c) => `${base} (${c})`) : [base];
-};
-
 /**
  * Whether `source` has a test titled `title`: the title, then a closing quote or ` (` (a case). A title with a
  * longer path (`/communities/:id` for `/communities`) does not count. At runtime, responseOutsideAllowlists
@@ -419,15 +413,32 @@ const hasTitle = (source: string, title: string) => ["'", '"', '`', ' ('].some((
 /** Source with its comments removed, so a title or call that is only commented out does not count. */
 const withoutComments = (source: string) => source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '$1');
 
+/**
+ * Codex PR round 3: a skipped, focused or todo test keeps its title and call in the source. A contract test may
+ * use none of these forms; at runtime, r4-response.ts also fails a file whose required response tests did not run.
+ */
+const NARROWING_FORM = /\b(?:it|test|describe)(?:\.\w+|\([^)]*\))*\.(skip|only|todo|failing)\b|(?:^|[^.\w'"`])(xit|xtest|xdescribe|fit|fdescribe)\s*\(/m;
+/** The narrowing form a source uses (`.skip`, `xit`), or undefined. */
+const narrowingForm = (source: string): string | undefined => {
+  const m = source.match(NARROWING_FORM);
+  return m ? (m[1] ? `.${m[1]}` : m[2]) : undefined;
+};
+
 /** Bound entries whose contract test lacks an `R4 response` title, or never checks a body against the inventory. */
 function findMissingResponseTests(list: Entry[], read: ReadSource): string[] {
   const out: string[] = [];
-  const checksResponse = new Map<string, boolean>();
+  const sources = new Map<string, string>();
   for (const e of inScopeOf(list).filter((x) => x.binding)) {
-    const source = withoutComments(read(e.contract_test) ?? '');
-    if (!checksResponse.has(e.contract_test)) checksResponse.set(e.contract_test, /\bresponseOutsideAllowlists\(/.test(source));
-    if (!checksResponse.get(e.contract_test)) out.push(`${key(e)}: ${e.contract_test} checks no response`);
-    for (const title of responseTitles(e)) {
+    let source = sources.get(e.contract_test);
+    if (source === undefined) {
+      // File-level checks run once per contract test.
+      source = withoutComments(read(e.contract_test) ?? '');
+      sources.set(e.contract_test, source);
+      const narrowing = narrowingForm(source);
+      if (narrowing) out.push(`${e.contract_test}: uses ${narrowing}, which can keep a required response test from running`);
+    }
+    if (!/\bresponseOutsideAllowlists\(/.test(source)) out.push(`${key(e)}: ${e.contract_test} checks no response`);
+    for (const title of responseTitlesOf(e)) {
       if (!hasTitle(source, title)) out.push(`${key(e)}: no test titled "${title}"`);
     }
   }
@@ -684,6 +695,44 @@ describe('reputation disclosure gate — people data is bound to a shared allowl
         `messaging-service GET /match/:matchId: ${file} checks no response`,
         'messaging-service GET /match/:matchId: no test titled "R4 response: GET /match/:matchId"',
       ]));
+    });
+
+    it('R4 response: GET /requests/feed (an empty list fails the check, Codex PR round 3)', () => {
+      const viewer = { id: 'viewer', audiences: ['member'] as const };
+      const body = { success: true, data: { items: [], count: 0 } };
+      expect(responseOutsideAllowlists('request-service', '/requests/feed', body, { viewer }))
+        .toEqual(['empty list: body.data.items']);
+      expect(responseOutsideAllowlists('request-service', '/requests/feed', body, { viewer, allowEmpty: ['data.items'] }))
+        .toEqual([]);
+      // A key alone does not excuse a list of that name elsewhere in the body.
+      const nested = { success: true, data: { items: [], more: { items: [] } } };
+      expect(responseOutsideAllowlists('request-service', '/requests/feed', nested, { viewer, envelope: ['success', 'data', 'items', 'more'], allowEmpty: ['data.items'] }))
+        .toEqual(['empty list: body.data.more.items']);
+    });
+
+    it('does not take a property or a word for a narrowing form (Codex PR round 3)', () => {
+      const entry = entries.find((e) => e.service === 'messaging-service' && e.path === '/match/:matchId')!;
+      const file = entry.contract_test;
+      const edited = `${readRepo(file)!}\nconst a = { description: 'a good fit', only: req.query.only, skip: options.skip };\n`;
+      const read: ReadSource = (rel) => (rel === file ? edited : readRepo(rel));
+      expect(findMissingResponseTests(entries, read)).toEqual([]);
+    });
+
+    it.each([
+      ['.skip', "it.skip('R4 response: GET /match/:matchId'"],
+      ['xit', "xit('R4 response: GET /match/:matchId'"],
+      ['.only', "describe.only('R4 response'"],
+      ['.todo', "it.todo('R4 response: GET /match/:matchId'"],
+      ['.skip', "it.each(cases).skip('R4 response: GET /match/:matchId'"],
+      ['fit', "fit('R4 response: GET /match/:matchId'"],
+    ])('fails when a contract test uses %s (Codex PR round 3)', (shown, form) => {
+      const entry = entries.find((e) => e.service === 'messaging-service' && e.path === '/match/:matchId')!;
+      const file = entry.contract_test;
+      const edited = `${readRepo(file)!}\n${form}, () => {});\n`;
+      const read: ReadSource = (rel) => (rel === file ? edited : readRepo(rel));
+      expect(findMissingResponseTests(entries, read)).toEqual([
+        `${file}: uses ${shown}, which can keep a required response test from running`,
+      ]);
     });
 
     it('fails when the loop-registered routes are no longer compared with the inventory', () => {

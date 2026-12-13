@@ -201,13 +201,14 @@ describe('R4 response (Codex PR round 2)', () => {
   const peerRow = (current_weight: number) => ({ peer_id: PEER, peer_name: 'Peer', current_weight,
     last_interaction_at: new Date(0).toISOString(), match_completed_count: 2, email: 'leak@example.test', [R4_PROBE_KEY]: 'leak' });
 
+  /** The remembered peers the default mock returns; the memory test sets one per list. */
+  let rememberedPeers: ReturnType<typeof peerRow>[] = [];
   beforeEach(() => {
+    rememberedPeers = [peerRow(0.51)];
     mockPoolQuery.mockReset();
     mockPoolQuery.mockImplementation(async (sql: string) => {
       if (/FROM communities\.members/.test(sql) && /SELECT 1/.test(sql)) return { rows: [{ '?column?': 1 }] };
-      if (/trust_edges_live/.test(sql)) {
-        return { rows: [peerRow(0.51)] };
-      }
+      if (/trust_edges_live/.test(sql)) return { rows: rememberedPeers };
       if (/community_id/.test(sql)) return { rows: [{ community_id: COMMUNITY }] };
       return { rows: [] };
     });
@@ -223,6 +224,7 @@ describe('R4 response (Codex PR round 2)', () => {
     expect(res.status).toBe(200);
     expect(rows(res.body.data).length).toBeGreaterThan(0);
     expect(responseOutsideAllowlists(SERVICE, route, res.body, { viewer: { id: CALLER, audiences: ['member'] }, envelope })).toEqual([]);
+    return res;
   };
   const GRAPH = ['nodes', 'links'];
 
@@ -235,8 +237,12 @@ describe('R4 response (Codex PR round 2)', () => {
   it('R4 response: GET /trust/neighborhood/:userId', () =>
     check(`/trust/neighborhood/${PEER}?depth=1`, '/trust/neighborhood/:userId', [...GRAPH, 'depth', 'truncated']));
   it('R4 response: GET /trust/me/memory', async () => {
-    await check(`/trust/me/memory?communityId=${COMMUNITY}`, '/trust/me/memory',
+    // Codex PR round 3: one fading and one nearly forgotten peer, so the check covers both lists.
+    rememberedPeers = [peerRow(0.7), peerRow(0.51)];
+    const res = await check(`/trust/me/memory?communityId=${COMMUNITY}`, '/trust/me/memory',
       ['activeCount', 'fading', 'nearlyForgotten'], (d) => [...d.fading, ...d.nearlyForgotten]);
+    expect(res.body.data.fading).toHaveLength(1);
+    expect(res.body.data.nearlyForgotten).toHaveLength(1);
   });
   it('R4 response: GET /trust/relationships/fading', async () => {
     mockPoolQuery.mockImplementation(async (sql: string) => {

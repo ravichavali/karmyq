@@ -84,6 +84,7 @@ describe('community stories (R1)', () => {
         return { rows: [{ role: 'member' }], rowCount: 1 };
       }
       if (/SELECT id, name FROM auth\.users WHERE id = \$1/.test(sql)) return { rows: [{ id: VIEWER, name: 'V' }], rowCount: 1 };
+      if (/FROM auth\.user_tags WHERE user_id = \$1/.test(sql)) return { rows: [{ skill: 'carpentry' }], rowCount: 1 };
       return { rows: [], rowCount: 0 };
     });
     const res = await request(app(requestsRouter)).get(`/requests/curated?view=community&community_id=${COMMUNITY}`);
@@ -116,6 +117,7 @@ describe('community texture and cards through the shared allowlists (R4, Codex P
     mockQuery.mockImplementation(async (sql: string) => {
       if (member(sql)) return { rows: [{ role: 'member' }], rowCount: 1 };
       if (/SELECT id, name FROM auth\.users WHERE id = \$1/.test(sql)) return { rows: [{ id: VIEWER, name: 'V' }], rowCount: 1 };
+      if (/FROM auth\.user_tags WHERE user_id = \$1/.test(sql)) return { rows: [{ skill: 'carpentry' }], rowCount: 1 };
       if (/AS exchanges_completed_week/.test(sql)) {
         return { rows: [{ community_name: 'Garden', exchanges_completed_week: 1, new_members_count: 0, open_requests_count: 0, time_sensitive: 0 }], rowCount: 1 };
       }
@@ -255,9 +257,13 @@ describe('R4 response (Codex PR round 2)', () => {
     || /SELECT 1 FROM communities\.members/.test(sql);
   /** The data every curated branch reads: the caller, one readable open request and the community texture. */
   function seedCurated() {
-    mockQuery.mockImplementation(async (sql: string) => {
+    const now = new Date().toISOString();
+    const decisionRow = { request_id: REQUEST, title: 'Ladder', description: 'd', payload: {}, category: 'tools',
+      community_name: 'Garden', community_id: COMMUNITY, created_at: now, ...leak };
+    mockQuery.mockImplementation(async (sql: string, params?: unknown[]) => {
       if (isMemberCheck(sql)) return { rows: [{ role: 'member', '?column?': 1 }], rowCount: 1 };
       if (/SELECT id, name FROM auth\.users WHERE id = \$1/.test(sql)) return { rows: [{ id: VIEWER, name: 'V' }], rowCount: 1 };
+      if (/FROM auth\.user_tags WHERE user_id = \$1/.test(sql)) return { rows: [{ skill: 'carpentry' }], rowCount: 1 };
       if (/FROM requests\.help_requests r\s+LEFT JOIN auth\.users u/.test(sql)) return { rows: [openRequest], rowCount: 1 };
       if (/AS exchanges_completed_week/.test(sql)) {
         return { rows: [{ community_name: 'Garden', exchanges_completed_week: 1, new_members_count: 0, open_requests_count: 1,
@@ -266,6 +272,21 @@ describe('R4 response (Codex PR round 2)', () => {
       if (/COUNT\(\*\)::int AS help_count/.test(sql)) return { rows: [{ name: 'Sam', help_count: 2, responder_id: NEIGHBOR, ...leak }], rowCount: 1 };
       if (/m2\.completed_at < m\.completed_at/.test(sql)) {
         return { rows: [{ helper_name: 'Sam', title: 'Ladder', community_name: 'Garden', ...leak }], rowCount: 1 };
+      }
+      // Codex PR round 3: the home view's decisions and both responder-ask lists, each row with extra columns, so
+      // the home check covers every people-data output the handler builds (the test asserts each is present).
+      if (/FROM requests\.matches m\s+JOIN requests\.help_requests hr ON m\.request_id = hr\.id/.test(sql)) {
+        const completed = /m\.status = 'completed'/.test(sql);
+        return { rows: [{ ...decisionRow, id: completed ? 'match-rate' : 'match-done', status: completed ? 'completed' : 'matched',
+          admin_proposed: false, requester_done_at: null, responder_done_at: null, completed_at: now,
+          requester_id: NEIGHBOR, responder_id: VIEWER, requester_name: 'Sam', responder_name: 'V' }], rowCount: 1 };
+      }
+      if (/FROM requests\.dibs d/.test(sql)) return { rows: [{ ...decisionRow, id: 'dib', requester_name: 'Sam' }], rowCount: 1 };
+      if (/FROM provider\.offers o/.test(sql)) return { rows: [{ ...decisionRow, id: 'offer', provider_name: 'Pat' }], rowCount: 1 };
+      if (/COUNT\(DISTINCT m\.request_id\)::int AS n/.test(sql)) return { rows: [{ n: 1 }], rowCount: 1 };
+      if (/SELECT DISTINCT ON \(m\.request_id\)/.test(sql)) {
+        return { rows: [{ ...decisionRow, match_id: params?.[1] ? 'suggested' : 'offered', offered_at: now,
+          urgency: 'low', request_type: 'generic', requirements: {}, author_name: 'Sam' }], rowCount: 1 };
       }
       return { rows: [], rowCount: 0 };
     });
@@ -291,7 +312,16 @@ describe('R4 response (Codex PR round 2)', () => {
   };
 
   it('R4 response: GET /requests/curated (view=legacy)', () => curated('', curatedEnvelope));
-  it('R4 response: GET /requests/curated (view=home)', () => curated('&view=home', HOME));
+  it('R4 response: GET /requests/curated (view=home)', async () => {
+    const res = await curated('&view=home', HOME);
+    // Every people-data output of the home view is present, so the check above covered each one.
+    const decisions = res.body.data.items.filter((item: { kind: string }) => item.kind === 'decision');
+    expect(decisions.map((item: { data: { subject_kind: string; actions: string[] } }) =>
+      `${item.data.subject_kind}:${item.data.actions[0]}`).sort())
+      .toEqual(['dibs:accept_dibs', 'match:mark_done', 'match:rate', 'offer:accept_offer']);
+    expect(res.body.data.offeredAwaitingItems.map((item: { match_id: string }) => item.match_id)).toEqual(['offered']);
+    expect(res.body.data.suggestedAsHelper.items.map((item: { match_id: string }) => item.match_id)).toEqual(['suggested']);
+  });
   it('R4 response: GET /requests/curated (view=community)', () =>
     curated(`&view=community&community_id=${COMMUNITY}`, COMMUNITY_FEED));
 

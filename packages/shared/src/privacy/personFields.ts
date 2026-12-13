@@ -399,7 +399,8 @@ export function audiencesFor(liveRole: string | null | undefined, isSelf: boolea
 /** Keys every response envelope may carry around its rows. */
 const RESPONSE_ENVELOPE_KEYS = ['success', 'data', 'items', 'count', 'meta', 'timestamp', 'message', 'total', 'hasMore', 'pagination'];
 /** Free-form values a row may carry under an allowlisted key; their own keys are not person fields. */
-const RESPONSE_OPAQUE_KEYS = ['payload', 'requirements', 'metadata'];
+/** Response keys whose contents are not people data (request bodies); checks do not descend into them. */
+export const RESPONSE_OPAQUE_KEYS = ['payload', 'requirements', 'metadata'];
 
 /**
  * Who a response was sent to: their id and their audiences (their live role). Add `self` only for a read whose

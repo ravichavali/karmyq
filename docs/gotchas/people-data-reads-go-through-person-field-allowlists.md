@@ -30,9 +30,21 @@ loop compares its registered routes with the inventory at runtime (`inventoryRou
 positional (a field one listed row type permits passes in any object of the response); member reads also run as a
 plain member.
 
+**Making the proof cover every output (PR review round 3):** an empty list proves nothing about what the route sends
+there, so `responseOutsideAllowlists` fails on every empty array in the body unless the test names its full path in
+`allowEmpty`. A people-data object that may be null or absent is not caught that way, so the test asserts it. A response test therefore seeds each people-data output its read builds (the home view's decisions and
+both responder-ask lists, every network list, both memory lists) and asserts each is present. A skipped, focused or
+todo test keeps its title and call in the source, so the gate fails a contract test that uses `.skip`, `.only`,
+`.todo`, `.failing`, `xit`, `xtest`, `xdescribe`, `fit` or `fdescribe`, and the helper fails a contract test file, at its end,
+when a response test the inventory requires of it did not run its check. A run narrowed by `-t` (read from Jest's
+runner state, so it holds in every worker) is not held to that.
+
 **Describing where people data shows:** a user guide names only the places a connection path is sent (an open
-request in the feed, a match or provider offer between the two, a provider's page) and says a badge needs a path to be
-found; the dibs suggestion never shows a path or a trust score. `tests/regression/sprint-153-trust-guide-claims.test.ts`
+request in the feed, a match or provider offer between the two, a provider's page) and says what each screen shows: a
+badge on the feed's request card and on a provider's page; a "How you're connected" panel on a request's page, the
+offer form, a proposed match on the requester's open request and a pending provider offer, which always renders there
+and says when it can't be loaded; and a Trust Card from a match on the Commitments tab. A badge needs a path to be
+found, and it also stays hidden when the path can't be loaded, so no page may read a missing badge as no connection. The dibs suggestion never shows a path or a trust score. `tests/regression/sprint-153-trust-guide-claims.test.ts`
 reads every guide and concept page by sentence and fails a page that says otherwise.
 
 **Changing who may read something:** the root integration suite runs only on a pull request, so an old test that
