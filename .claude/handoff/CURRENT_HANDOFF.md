@@ -1,4 +1,4 @@
-# Sprint 153 — Member privacy: PR #355 open, Codex PR review round 3 fixed, narrow check next
+# Sprint 153 — Member privacy: PR #355 open, Codex narrow-check findings fixed, narrow check again next
 
 **Date**: 2026-12-12
 **Outcome so far**: Sprint 152 shipped (#352 `fa225e56`, #354 `a36684b1`, v11.126.0, deployed) and is archived. Scope
@@ -7,9 +7,10 @@ failed revision 2 (4 P1s, 1 P2); round 3 failed revision 3 (2 P1s). Revision 4 f
 **Current state**: Tasks 1–14 are done and PR #355 is open. Codex's PR review round 1 (at `cd6a08e8`) failed with 9
 P1s, all fixed at `830691f6`; round 2 (at `830691f6`) failed with 2 P1s, both fixed by class (see *PR review round 2
 fixes and Step 5e sweeps*); round 3 (at `24eca293`) failed with 3 P1s, which went to the maintainer under Step 5d, and
-he chose to fix all three (see *PR review round 3 fixes*). This record is committed before the fixes are verified on
-the pushed head; that head's results go in the PR's Validation table. A Codex narrow check of the round 3 fixes is
-next. The maintainer added D7
+he chose to fix all three (see *PR review round 3 fixes*). Codex's narrow check of those fixes (at `209b76dc`) failed
+with 2 P1s, which went to the maintainer; he chose to fix both (see *Narrow-check fixes after PR review round 3*).
+This record is committed before the fixes are verified on the pushed head; that head's results go in the PR's
+Validation table. A second Codex narrow check, of these two fixes only, is next. The maintainer added D7
 (2026-12-12, "Add all"): further authorization fixes the Task 2 sweep found, in this PR, each written up only in the
 commit that fixes it. Merge and deploy wait for the maintainer.
 
@@ -25,7 +26,7 @@ commit that fixes it. Merge and deploy wait for the maintainer.
 | **Branch** | `feature/sprint-153-member-privacy`, cut from `origin/master` `a36684b1` |
 | **Base** | `origin/master` `a36684b1` (#354, v11.126.0), fetched 2026-12-12 |
 | **Active editor** | Claude (plans and implements), per the maintainer's 2026-12-11 decision, kept for this sprint |
-| **Reviewer role** | Codex: planning review passed (Step 5c); adversarial PR review now (Steps 5d, 5e), narrow check of the round 3 fixes next. Read-only |
+| **Reviewer role** | Codex: planning review passed (Step 5c); adversarial PR review now (Steps 5d, 5e), a second narrow check of the round 3 fixes next. Read-only |
 | **Owned paths** | Planning: the spec, the plan, this handoff, the Sprint 152 archive. Execution: the plan's File Map |
 | **Shared resources needed** | ADR-111, allocated by the maintainer on 2026-12-12 (D6). The next free BUG number, read from `origin/master` immediately before use. The next minor version, read from `origin/master` at PR time (provisional v11.127.0) and rechecked before merge. Merge slots need the maintainer's authorization |
 
@@ -56,7 +57,7 @@ see it, in every service, and make the next leak of this kind a failing test.
    commit and update this handoff's task status (task, state, SHA, evidence) and say what you are waiting on. A
    mid-sprint pickup reads this handoff, never `git log`.
 
-**Next action**: the maintainer sends PR #355 to Codex for a narrow check of the round 3 fixes with the prompt given in the thread. A new P1 goes to the maintainer before any fix; otherwise record the notes. Merge and deploy wait for the maintainer's word.
+**Next action**: the maintainer sends PR #355 to Codex for a second narrow check, of the two narrow-check fixes only, with the prompt given in the thread. A new P1 goes to the maintainer before any fix; otherwise record the notes. Merge and deploy wait for the maintainer's word.
 
 ## Blockers and decisions
 
@@ -176,7 +177,9 @@ Copied verbatim from the spec.
 | PR review round 2 fixes | done | `442ddb99` (record), `24eca293` (fixes) | *PR review round 2 fixes and Step 5e sweeps* |
 | Codex PR review round 3 | FAIL, 3 P1s; the maintainer chose to fix all three | `24eca293` | spec, *PR review* |
 | PR review round 3 fixes | done | this commit and the fix commit after it | *PR review round 3 fixes* |
-| Codex narrow check of the round 3 fixes | next | | |
+| Codex narrow check of the round 3 fixes | FAIL, 2 P1s; the maintainer chose to fix both | `209b76dc` | *Narrow-check fixes after PR review round 3* |
+| Narrow-check fixes | done | this commit and the fix commit after it | *Narrow-check fixes after PR review round 3* |
+| Second Codex narrow check, of the two narrow-check fixes | next | | |
 
 ### Task 12 review findings
 
@@ -372,8 +375,8 @@ Review gates on the fixes (Step 5b), before commit:
 
 - `/code-review` (high), nine findings, all fixed: a `-t` run across several files failed every contract file (the
   run check now reads the name pattern from Jest's runner state, so it holds in every worker); the landing pages were
-  not yet regenerated; the guides said the panel appears only when a path is found (it always renders in context and
-  says when it can't load) and that every match shows it (only a proposed match on the requester's open request and a
+  not yet regenerated; the guides said the panel appears only when a path is found (the fix said it always renders in
+  context and says when it can't load, which the narrow check found wrong; see below) and that every match shows it (only a proposed match on the requester's open request and a
   pending provider offer do); `allowEmpty` excused any list with the same key (now full paths); the gotcha omitted
   `xtest` and did not say nullable people objects are asserted by hand; the narrowing check matched properties and the
   word "fit" (now anchored to Jest's globals, with a red case); the docs checks missed "without a badge", "missing
@@ -388,6 +391,36 @@ Review gates on the fixes (Step 5b), before commit:
   existing red cases; folding the empty-list check into the shared walker (runtime package change).
 - Security review (by hand): the only non-test change is exporting `RESPONSE_OPAQUE_KEYS`, a constant already used
   by the shared checker; no runtime behavior changes. No finding.
+
+### Narrow-check fixes after PR review round 3
+
+Codex narrow check (PR #355 at `209b76dc`, pasted 2026-12-13 03:03 UTC): FAIL, 2 P1s. Both held against the code and
+went to the maintainer under Step 5d; he chose to fix both (2026-12-13, "Fix both"). Notes: the curated home vacuity
+finding and the badge and Trust Card wording were confirmed closed.
+
+| # | Rule | Search | Fixed | Check | Gotcha |
+|---|---|---|---|---|---|
+| 1 | A proof check fails closed: without an input it needs to decide, it throws | every early return and `?? ''` fallback in `r4-response.ts` and the gate (the gate's fallbacks already fail: a missing file reads as "checks no response") | the end-of-file run check throws when Jest gives no test file path (only a run Jest confirms as narrowed by `-t` is exempt) and when the path resolves outside the repo (both sides resolved natively through symlinks); the per-test check throws when Jest gives no test name; both checks are exported functions | gate red cases: no path, a narrowed run with no path, a path outside the repo, a file missing one owed title, no test name, a response test that checked nothing | people-data gotcha: *Making the proof cover every output* |
+| 2 | A guide says each screen's mount condition, not "always" | every guide and concept page for the panel with "always" or a request's page; the frontend: `requests/[id].tsx` mounts the panel only for `viewer_relation === 'can_offer'`, and the panel renders nothing on 204, 403 and 404 | `understanding-trust.md`, `trust-connections-guide.md`, `trust-paths.md`, the people-data gotcha; pages regenerated | `sprint-153-trust-guide-claims` fails a panel clause that says it always shows or puts it on a request's page without saying whose; both guides must say the requester's own page has no panel, that it shows nothing with no connection, and the no-longer-open case; a test pins the two frontend lines the guides describe; red cases: the four old sentences and six rewordings | people-data gotcha: *Describing where people data shows* |
+
+Review gates on the fixes (Step 5b), before commit:
+
+- `/code-review` (high), seven findings, all fixed: the panel check missed "your own request's page" and other
+  determiners (added, with red cases); its exemptions matched anywhere in the sentence (now tied to the request
+  phrase, with clauses split at semicolons); a bare "panel" counted on any page (now only on a page that names the
+  trust panel) and "whenever", "in all those places" were missed; the per-test no-name throw had no red case (now an
+  exported function with red cases); the trust-connections paragraph's list left out the request page; two pages left
+  out the no-longer-open case; the outside-repo test used a prefix match and compared unresolved paths.
+- `/simplify` (four reviewers): native realpath as elsewhere in the repo; both checks take the set of checked tests;
+  the outside-repo test is one comparison; the run check's red case names the owed titles as literals; the sentence
+  scanner passes the page text, so the panel check reads like its siblings; the new patterns use a character class
+  for apostrophes; the red-case expectation reads from its fixtures; a test pins the frontend lines the guides
+  describe. Not taken: replacing the panel sentence check with only positive statements (they would not catch a false
+  claim on another page); one rule "a file loading the helper must owe a response test" (the gate imports the helper
+  for its pure functions and owes none); a shared inside-the-repo helper in `workspaces.ts` (four existing copies, none
+  exported, outside this diff); a Jest reporter in place of the in-worker run check (as in round 3); the efficiency
+  nits (a few milliseconds).
+- Security review (by hand): only test helpers, tests and docs change; no runtime code. No finding.
 
 ## Read inventory (Task 2, AC7)
 

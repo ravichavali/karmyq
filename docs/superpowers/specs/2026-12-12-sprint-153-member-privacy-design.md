@@ -496,3 +496,13 @@ three were checked against the code and brought to him, and he chose to fix all 
 | 1 | The curated home test left decisions and both responder-ask lists empty, so it checked only the request card | Accepted | The fixture seeds a decision of each kind and both ask lists, with extra columns, and the test asserts each is present; the response check now fails on any empty list unless the test names it, which made three more tests seed their empty lists (shared networks, a fading peer, the caller's skills) |
 | 2 | A required response test could be skipped and keep its title and call in the source | Accepted | The gate fails a contract test that uses any skip, focus or todo form; the helper fails a contract test file, at its end, when a response test the inventory requires of it did not run its check (a run narrowed by name is exempt) |
 | 3 | The trust guides put a badge on a match or provider offer, and read a missing badge as no connection | Accepted | Both guides and the trust-paths concept page say what each screen shows (badge in the feed and on a provider's page, the "How you're connected" panel on requests, offers and matches, the Trust Card from a match) and that a missing badge can also mean the connection can't be loaded; the docs check fails both claims on every guide and concept page |
+
+### Narrow check of the round 3 fixes (Codex, PR #355 at `209b76dc`, pasted 2026-12-13 03:03 UTC): FAIL, 2 P1s
+
+Codex confirmed the curated home fixture and the badge and Trust Card wording closed. Both P1s went to the maintainer,
+who chose to fix both (2026-12-13, "Fix both").
+
+| # | Finding | Verdict | Fix |
+|---|---|---|---|
+| 1 | The end-of-file run check returned without checking when Jest gave no test file path | Accepted | The run check and the per-test check fail closed: no path, a path outside the repo, or no test name throws; only a run Jest confirms as narrowed by name is exempt; red cases supply each missing input |
+| 2 | The guides said the "How you're connected" panel always shows, including on a request's own page | Accepted | The three pages say the panel shows on someone else's request the viewer can offer on, never the requester's own page, and shows nothing with no connection or once the request or offer is no longer open; the docs check fails "always" and unqualified request-page panel claims, and a test pins the frontend lines they describe |
