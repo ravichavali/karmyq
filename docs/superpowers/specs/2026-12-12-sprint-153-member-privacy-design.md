@@ -484,3 +484,15 @@ the profile page; changing both is a follow-up). Both findings were checked agai
 |---|---|---|---|
 | 1 | The gate proved a projection call appears in a handler's source, not that the response uses it; the loop-registered context routes were bound from a hand list | Accepted | Each inventoried read has a service test that calls the real route over rows with extra columns and checks the sent body against the read's allowlists for the named viewer (one test per curated view and dibs kind); the gate fails a read without one; the helper fails a titled test that checks nothing or checks another read; the context routes are compared with their registrations at runtime; red cases return the original row while keeping the projection call |
 | 2 | The trust guides said a path shows in the dibs prompt and wherever you see the person | Accepted | Both guides and four more pages name the three places a path is sent and say a badge needs a path; the dibs pages say the prompt shows no path or trust score; a docs check reads every guide and concept page by sentence |
+
+### Round 3 (Codex, PR #355 at `24eca293`, pasted 2026-12-12 23:46 UTC): FAIL, 3 P1s
+
+Codex confirmed the round 2 fixes held for the dibs claims, and again listed the non-positional check, the switched-off
+provider and the two-conversation race as notes, not blockers. Under Step 5d a round 3 P1 goes to the maintainer: all
+three were checked against the code and brought to him, and he chose to fix all three (2026-12-12, "Fix all three").
+
+| # | Finding | Verdict | Fix |
+|---|---|---|---|
+| 1 | The curated home test left decisions and both responder-ask lists empty, so it checked only the request card | Accepted | The fixture seeds a decision of each kind and both ask lists, with extra columns, and the test asserts each is present; the response check now fails on any empty list unless the test names it, which made three more tests seed their empty lists (shared networks, a fading peer, the caller's skills) |
+| 2 | A required response test could be skipped and keep its title and call in the source | Accepted | The gate fails a contract test that uses any skip, focus or todo form; the helper fails a contract test file, at its end, when a response test the inventory requires of it did not run its check (a run narrowed by name is exempt) |
+| 3 | The trust guides put a badge on a match or provider offer, and read a missing badge as no connection | Accepted | Both guides and the trust-paths concept page say what each screen shows (badge in the feed and on a provider's page, the "How you're connected" panel on requests, offers and matches, the Trust Card from a match) and that a missing badge can also mean the connection can't be loaded; the docs check fails both claims on every guide and concept page |

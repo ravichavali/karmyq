@@ -1,4 +1,4 @@
-# Sprint 153 — Member privacy: PR #355 open, Codex PR review round 2 fixed, round 3 next
+# Sprint 153 — Member privacy: PR #355 open, Codex PR review round 3 fixed, narrow check next
 
 **Date**: 2026-12-12
 **Outcome so far**: Sprint 152 shipped (#352 `fa225e56`, #354 `a36684b1`, v11.126.0, deployed) and is archived. Scope
@@ -6,9 +6,10 @@ decisions D1–D5 and two add-ons approved by the maintainer. Codex round 1 fail
 failed revision 2 (4 P1s, 1 P2); round 3 failed revision 3 (2 P1s). Revision 4 fixes each finding by class.
 **Current state**: Tasks 1–14 are done and PR #355 is open. Codex's PR review round 1 (at `cd6a08e8`) failed with 9
 P1s, all fixed at `830691f6`; round 2 (at `830691f6`) failed with 2 P1s, both fixed by class (see *PR review round 2
-fixes and Step 5e sweeps*). This record is committed before the fixes are verified on the pushed head; that head's
-results go in the PR's Validation table. Codex PR review round 3 (Step 5d stop rule: PASS unless P1; a P1 in round 3
-goes to the maintainer) is next. The maintainer added D7
+fixes and Step 5e sweeps*); round 3 (at `24eca293`) failed with 3 P1s, which went to the maintainer under Step 5d, and
+he chose to fix all three (see *PR review round 3 fixes*). This record is committed before the fixes are verified on
+the pushed head; that head's results go in the PR's Validation table. A Codex narrow check of the round 3 fixes is
+next. The maintainer added D7
 (2026-12-12, "Add all"): further authorization fixes the Task 2 sweep found, in this PR, each written up only in the
 commit that fixes it. Merge and deploy wait for the maintainer.
 
@@ -24,7 +25,7 @@ commit that fixes it. Merge and deploy wait for the maintainer.
 | **Branch** | `feature/sprint-153-member-privacy`, cut from `origin/master` `a36684b1` |
 | **Base** | `origin/master` `a36684b1` (#354, v11.126.0), fetched 2026-12-12 |
 | **Active editor** | Claude (plans and implements), per the maintainer's 2026-12-11 decision, kept for this sprint |
-| **Reviewer role** | Codex: planning review passed (Step 5c); adversarial PR review now (Steps 5d, 5e), round 3 next. Read-only |
+| **Reviewer role** | Codex: planning review passed (Step 5c); adversarial PR review now (Steps 5d, 5e), narrow check of the round 3 fixes next. Read-only |
 | **Owned paths** | Planning: the spec, the plan, this handoff, the Sprint 152 archive. Execution: the plan's File Map |
 | **Shared resources needed** | ADR-111, allocated by the maintainer on 2026-12-12 (D6). The next free BUG number, read from `origin/master` immediately before use. The next minor version, read from `origin/master` at PR time (provisional v11.127.0) and rechecked before merge. Merge slots need the maintainer's authorization |
 
@@ -55,7 +56,7 @@ see it, in every service, and make the next leak of this kind a failing test.
    commit and update this handoff's task status (task, state, SHA, evidence) and say what you are waiting on. A
    mid-sprint pickup reads this handoff, never `git log`.
 
-**Next action**: the maintainer sends PR #355 to Codex for round 3 with the prompt given in the thread. A P1 in round 3 goes to the maintainer before any fix; otherwise record the notes. Merge and deploy wait for the maintainer's word.
+**Next action**: the maintainer sends PR #355 to Codex for a narrow check of the round 3 fixes with the prompt given in the thread. A new P1 goes to the maintainer before any fix; otherwise record the notes. Merge and deploy wait for the maintainer's word.
 
 ## Blockers and decisions
 
@@ -172,8 +173,10 @@ Copied verbatim from the spec.
 | Codex PR review round 1 | FAIL, 9 P1s, 1 note | `cd6a08e8` | spec, *PR review* |
 | PR review round 1 fixes | done | `9946efd1` (record), `830691f6` (fixes) | *PR review round 1 fixes and Step 5e sweeps* |
 | Codex PR review round 2 | FAIL, 2 P1s | `830691f6` | spec, *PR review* |
-| PR review round 2 fixes | done | this commit and the fix commit after it | *PR review round 2 fixes and Step 5e sweeps* |
-| Codex PR review round 3 | next | | |
+| PR review round 2 fixes | done | `442ddb99` (record), `24eca293` (fixes) | *PR review round 2 fixes and Step 5e sweeps* |
+| Codex PR review round 3 | FAIL, 3 P1s; the maintainer chose to fix all three | `24eca293` | spec, *PR review* |
+| PR review round 3 fixes | done | this commit and the fix commit after it | *PR review round 3 fixes* |
+| Codex narrow check of the round 3 fixes | next | | |
 
 ### Task 12 review findings
 
@@ -354,6 +357,38 @@ Review gates on the fixes (Step 5b), before commit:
 - Security review (by hand: the review command needs the repository as the session's start folder): the only runtime
   change is the `conversation` allowlist, used only by `projectConversation`, which replaces participants with the
   caller-aware projection; elsewhere it projects at `member` (id, name). No finding.
+### PR review round 3 fixes
+
+Codex round 3 (PR #355 at `24eca293`, pasted 2026-12-12 23:46 UTC): FAIL, 3 P1s. All three held against the code and
+went to the maintainer under Step 5d; he chose to fix all three (2026-12-12, "Fix all three").
+
+| # | Rule | Search | Fixed | Check | Gotcha |
+|---|---|---|---|---|---|
+| 1 | A response test covers every people-data output its read builds | every `R4 response` test in the nine contract files, run with empty lists treated as failures | curated home seeds a decision of each kind (match to finish, match to rate, dib, provider offer) and both responder-ask lists, with extra columns, and asserts each; relationship context seeds a shared-network person; trust memory seeds a fading and a nearly forgotten peer; curated legacy seeds the caller's skill | `responseOutsideAllowlists` fails on any empty array unless the test names it in `allowEmpty`; red case: decisions and both ask lists returned unprojected with the row spread fail the home test | people-data gotcha: *Making the proof cover every output* |
+| 2 | Every required response test runs its check | the nine contract files for skip, focus and todo forms (none) | the gate fails a contract test using `.skip`, `.only`, `.todo`, `.failing`, `xit`, `xtest`, `xdescribe`, `fit` or `fdescribe`; at the end of a contract file the helper fails when a response test the inventory requires of that file did not run its check (runs narrowed by `-t` exempt) | gate red cases for four forms; run red cases: one skipped curated case, the skipped R4 block in messaging, and the whole messaging file skipped each fail | same |
+| 3 | A guide says what each screen shows, and never reads a missing badge as no connection | every guide and concept page for `badge` with match or offer, and for missing-badge claims; the frontend: `RequestCard`, provider page (badge), `RelationshipContextPanel` on request page, offer form, `MyRequestsTab` match and `CommitmentsTab` provider offer, `TrustCard` on a Commitments match; `useTrustPath` returns null on error | `understanding-trust.md`, `trust-connections-guide.md`, `trust-paths.md`; pages regenerated | `sprint-153-trust-guide-claims` fails a badge on a match or offer and a missing badge read as no connection; both guides must name the Trust Card, the panel and the can't-be-loaded case; red cases use the old wordings | people-data gotcha: *Describing where people data shows* |
+
+Review gates on the fixes (Step 5b), before commit:
+
+- `/code-review` (high), nine findings, all fixed: a `-t` run across several files failed every contract file (the
+  run check now reads the name pattern from Jest's runner state, so it holds in every worker); the landing pages were
+  not yet regenerated; the guides said the panel appears only when a path is found (it always renders in context and
+  says when it can't load) and that every match shows it (only a proposed match on the requester's open request and a
+  pending provider offer do); `allowEmpty` excused any list with the same key (now full paths); the gotcha omitted
+  `xtest` and did not say nullable people objects are asserted by hand; the narrowing check matched properties and the
+  word "fit" (now anchored to Jest's globals, with a red case); the docs checks missed "without a badge", "missing
+  badge", "offer" and "matched" (widened, with red cases). Not taken: a drift check for the committed landing pages,
+  since the deploy build regenerates them (`sprint-149-build-regenerates-docs`).
+- `/simplify` (four reviewers): the helper reuses `ROOT` from `workspaces.ts` and the shared `RESPONSE_OPAQUE_KEYS`
+  (now exported; the empty-list walk skips opaque keys and leaves); the gate's file-level checks run once per file;
+  the memory test overrides only its peers; the curated fixture builds its decision row once. Not taken: a Jest
+  reporter that reads results across services in place of the source and run checks (needs per-service config and
+  CI wiring; the source check covers a wholly skipped file, which runs no hooks); one structured "which screen shows
+  what" table in place of the sentence checks (a larger docs change); a shared `readWith` helper across the gate's
+  existing red cases; folding the empty-list check into the shared walker (runtime package change).
+- Security review (by hand): the only non-test change is exporting `RESPONSE_OPAQUE_KEYS`, a constant already used
+  by the shared checker; no runtime behavior changes. No finding.
+
 ## Read inventory (Task 2, AC7)
 
 Searched at `e88243d`, every service, whatever middleware its mount uses:
