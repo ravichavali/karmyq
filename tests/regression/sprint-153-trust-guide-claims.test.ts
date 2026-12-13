@@ -82,11 +82,35 @@ const ALWAYS = /\b(always|every time|whenever|everywhere|in every case|in all (t
 const REQUEST_PAGE = /\b(a|the|any|each|every|your( own)?|their|this) request['’]s (own )?page\b|\brequest (detail )?page\b|\bopen (a|the|your( own)?|their) request\b/i;
 // Qualifiers that name whose request page, tied to the request phrase itself.
 const WHOSE_REQUEST = /someone else['’]s request|request (that )?you can offer( help)? on|request['’]s page has no panel/i;
+// A piece of text names the panel, or uses `word` for it on a page that names it.
+const namesPanel = (piece: string, text: string, word = /\bpanel\b/i) =>
+  PANEL_NAME.test(piece) || (PANEL_NAME.test(text) && word.test(piece));
 const panelPromiseClaims = (list: Page[]) => matchingSentences(list, (sentence, _file, text) =>
   sentence.split(/;\s+/).some((clause) =>
-    (PANEL_NAME.test(clause) || (PANEL_NAME.test(text) && /\bpanel\b/i.test(clause)))
+    namesPanel(clause, text)
     && ((ALWAYS.test(clause) && !/\bnot always\b/i.test(clause))
       || (REQUEST_PAGE.test(clause) && !WHOSE_REQUEST.test(clause)))));
+
+/**
+ * Codex second narrow check: when no path is found the panel still shows, with the service's no-path summary; it
+ * shows nothing only when the route returns no context (the viewer's own request, a directed request, a match or
+ * offer whose helper no longer reaches the request) or refuses. These are clauses that say the panel is hidden
+ * because there is no connection, or shows only when one is found. A sentence must name the panel (or say "panel"
+ * or "it" on a page that names it); a clause about a badge alone is left to the badge checks.
+ */
+const PANEL_SAYS_NO_PATH = /\bno (path|connection) (is|was) found, (it|the panel) says so|\bsays that no (path|connection) was found/gi;
+const PANEL_HIDDEN = /\b(shows? nothing|(is|stays?) hidden|hides|does(n['’]t| not) (show|appear))\b|\bno\b[^.]*\bpanel\b|\bunless\b/i;
+const NO_CONNECTION = /\bno (connection|path)\b|(n['’]t|\bnot) connected\b/i;
+// Wider than the semicolon split above: a hidden-panel claim often hides behind ", but" or ", and".
+const CLAUSE_SPLIT = /;\s+|,\s+(?:but|and|or)\s+|\s+but\s+/i;
+const PANEL_ONLY_IF_FOUND = /\b(appears|shows( up)?|is shown|displays)\s+only\s+(when|if)\b[^.]*\b(connect|path)/i;
+const panelHiddenMeansNoConnectionClaims = (list: Page[]) => matchingSentences(list, (sentence, _file, text) =>
+  namesPanel(sentence, text, /\b(panel|it)\b/i)
+  && sentence.split(CLAUSE_SPLIT).some((raw) => {
+    const clause = raw.replace(PANEL_SAYS_NO_PATH, '');
+    if (/\bbadges?\b/i.test(clause) && !/\bpanel\b/i.test(clause)) return false;
+    return (PANEL_HIDDEN.test(clause) && NO_CONNECTION.test(clause)) || PANEL_ONLY_IF_FOUND.test(clause);
+  }));
 
 describe('trust guides name only the places a path really shows (Sprint 153, Codex PR round 2)', () => {
   it('reads the guides and concept pages', () => {
@@ -113,11 +137,25 @@ describe('trust guides name only the places a path really shows (Sprint 153, Cod
     expect(panelPromiseClaims(pages)).toEqual([]);
   });
 
+  it('no page says the panel is hidden because there is no connection (Codex second narrow check)', () => {
+    expect(panelHiddenMeansNoConnectionClaims(pages)).toEqual([]);
+  });
+
   it('the panel rule the guides describe is the one the frontend has (Codex narrow check)', () => {
     // If either line changes, the guides' "own request's page has no panel" and "shows nothing" sentences need review.
     expect(read('apps/frontend/src/pages/requests/[id].tsx'))
       .toMatch(/viewer_relation === 'can_offer' && \(\s*<RelationshipContextPanel kind="request"/);
     expect(read('apps/frontend/src/components/relationships/RelationshipContextPanel.tsx')).toMatch(/if \(!data\) return null/);
+    // With no path, the panel still renders the service's summary, which says no path is visible.
+    expect(read('services/social-graph-service/src/services/relationshipContextService.ts')).toMatch(/No completed-help path is visible/);
+    expect(read('apps/frontend/src/components/relationships/RelationshipLens.tsx')).toMatch(/\{context\.summary\}/);
+    // The panel shows nothing only on these no-context answers and on 403/404; other failures show the unavailable note.
+    const contextDb = read('services/request-service/src/db/relationshipContextDb.ts');
+    // One type line plus four returns: the viewer's own request, a directed request, and a match or offer whose
+    // helper no longer reaches the request. A new no-context case needs the guides' list reviewed.
+    expect(contextDb.match(/kind: 'no_context'/g)).toHaveLength(5);
+    expect(contextDb).toMatch(/if \(result\.requesterId === viewerId\) return \{ kind: 'no_context' \}/);
+    expect(read('apps/frontend/src/hooks/useRelationshipContext.ts')).toMatch(/if \(status === undefined \|\| status >= 500\) setError\('unavailable'\)/);
   });
 
   it('both trust guides name the three contexts, what each screen shows, and why a badge can be missing', () => {
@@ -131,7 +169,8 @@ describe('trust guides name only the places a path really shows (Sprint 153, Cod
       expect(text).toMatch(/How you('|’)re connected/);
       expect(text).toMatch(/can('|’)t be loaded/i);
       expect(text).toMatch(/your own request('|’)s page has no panel/i);
-      expect(text).toMatch(/shows nothing when there('|’)s no connection to show/i);
+      expect(text).toMatch(/when no path is found, (it|the panel) says so/i);
+      expect(text).toMatch(/shows nothing on a request sent only to particular people/i);
       expect(text).toMatch(/no longer open to you/i);
     }
   });
@@ -195,6 +234,25 @@ describe('trust guides name only the places a path really shows (Sprint 153, Cod
         { file: 'trust-connections-guide.md', text: "A How you're connected panel shows on someone else's request you can offer help on. Your own request's page has no panel." },
       ];
       expect(panelPromiseClaims(fixed)).toEqual([]);
+    });
+
+    it('flags a hidden panel read as no connection, as the second narrow check found (Codex second narrow check)', () => {
+      const old = [
+        { file: 'understanding-trust.md', text: "The panel sums up how you're connected. It shows nothing when there's no connection to show, or when the request or offer is no longer open to you." },
+        { file: 'trust-connections-guide.md', text: "The How you're connected panel shows nothing when there's no connection to show or the request or offer is no longer open to you, and says so when it can't be loaded." },
+        { file: 'trust-paths.md', text: "When you decide on a helper's offer, a How you're connected panel shows them, unless there's no connection to show." },
+        { file: 'a.md', text: "If you aren't connected, the How you're connected panel is hidden." },
+        { file: 'b.md', text: "No How you're connected panel means no connection." },
+        { file: 'c.md', text: "The How you're connected panel appears only when a connection is found." },
+        { file: 'd.md', text: "The badge and the How you're connected panel stay hidden when you aren't connected." },
+        { file: 'e.md', text: "When no path is found, the How you're connected panel says so, but on a match it shows nothing if you aren't connected." },
+      ];
+      expect(panelHiddenMeansNoConnectionClaims(old).map((line) => line.split(':')[0])).toEqual(old.map((p) => p.file));
+      const fixed = [
+        { file: 'understanding-trust.md', text: "A badge appears only when a connection is found. The How you're connected panel sums up how you're connected, and when no path is found, it says so. It shows nothing on a request sent only to particular people." },
+        { file: 'trust-paths.md', text: "A How you're connected panel shows them, or says that no path was found." },
+      ];
+      expect(panelHiddenMeansNoConnectionClaims(fixed)).toEqual([]);
     });
 
     it('passes what the fixed pages say', () => {

@@ -45,9 +45,12 @@ it throws rather than passing, and a red case supplies the missing input.
 request in the feed, a match or provider offer between the two, a provider's page) and says what each screen shows: a
 badge on the feed's request card and on a provider's page; a "How you're connected" panel on the page of someone
 else's request the viewer can offer on (`viewer_relation === 'can_offer'`, never the requester's own page), the offer
-form, a proposed match on the requester's open request and a pending provider offer, which shows nothing when there is
-no context to show (204, 403, 404) and says when it can't be loaded; and a Trust Card from a match on the Commitments
-tab. Read each screen's mount condition before describing it: "always" is a claim about every viewer and state. A badge needs a path to be
+form, a proposed match on the requester's open request and a pending provider offer; and a Trust Card from a match
+on the Commitments tab. When no path is found the panel says so (the service's no-path summary). It shows nothing when
+the route returns no context (204: the viewer's own request, a directed request, or a match or offer whose helper or
+provider no longer reaches the request, which request-service checks against current membership, not the match's age),
+refuses (403, 404) or fails with another 4xx; it shows the unavailable note on a 5xx or a network failure. "No context"
+is not "no connection". Read each screen's mount condition before describing it: "always" is a claim about every viewer and state. A badge needs a path to be
 found, and it also stays hidden when the path can't be loaded, so no page may read a missing badge as no connection. The dibs suggestion never shows a path or a trust score. `tests/regression/sprint-153-trust-guide-claims.test.ts`
 reads every guide and concept page by sentence and fails a page that says otherwise.
 
