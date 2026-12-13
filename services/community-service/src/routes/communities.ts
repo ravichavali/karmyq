@@ -17,8 +17,9 @@ import {
   HTTP_STATUS
 } from '@karmyq/shared/utils/response';
 import { normalizeTags } from '../utils/tags';
-import { shapeMemberRows } from '../utils/memberVisibility';
-import { getLiveRole, isLiveAdmin } from '../utils/liveRole';
+import { shapeCommunityRow, shapeMemberRows } from '../utils/memberVisibility';
+import { getLiveRole, getLiveRoles, isLiveAdmin, type LiveRole } from '../utils/liveRole';
+import { shapePartyRow } from '../utils/partyDisclosure';
 import { RouteParams } from '@karmyq/shared/middleware/auth';
 
 const router = Router();
@@ -56,8 +57,13 @@ const MEMBERSHIP_CHANGED_MESSAGE = 'Your membership changed; please refresh and 
 const RETRYABLE_TX_CODES = new Set(['40P01', '40001']);
 
 /** ADR-062's existing-private-community answer: a pointer, never a join, request or token. */
-function sendPrivatePointer(res: Response, community: any, requestId: unknown) {
-  return sendSuccess(res, { community, existing: true, joined: false, message: PRIVATE_MATCH_MESSAGE },
+/**
+ * The private community a create matched, cut to the caller's live standing in it (R1, Sprint 153): a
+ * non-member gets the community's public fields, never its creator.
+ */
+async function sendPrivatePointer(res: Response, community: any, requestId: unknown, callerId: string | undefined) {
+  const shaped = shapeCommunityRow(community, await getLiveRole(community.id, callerId));
+  return sendSuccess(res, { community: shaped, existing: true, joined: false, message: PRIVATE_MATCH_MESSAGE },
     HTTP_STATUS.OK, { requestId: requestId as string });
 }
 
@@ -149,6 +155,15 @@ async function joinExistingPublic(q: TxQuery, communityId: string, userId: strin
   return (await assertWithinCapacity(q, communityId)).current_members;
 }
 
+/**
+ * R1/R4 (Sprint 153, ADR-111): each listed community is cut to the caller's live standing in it, so the
+ * creator's id and name reach only that community's members. One role query covers the whole page.
+ */
+async function shapeCommunityList(rows: Record<string, unknown>[], callerId: string | undefined) {
+  const roles = await getLiveRoles(rows.map((row) => row.id), callerId);
+  return rows.map((row) => shapeCommunityRow(row, roles.get(String(row.id)) ?? null));
+}
+
 // GET /communities - Get all communities (with optional filters, search, and discovery modes)
 router.get('/', async (req: any, res: Response) => {
   try {
@@ -230,7 +245,7 @@ router.get('/', async (req: any, res: Response) => {
             []
           );
           return sendSuccess(res, {
-            communities: fallbackResult.rows,
+            communities: await shapeCommunityList(fallbackResult.rows, req.user?.userId),
             count: fallbackResult.rowCount,
             total: fallbackResult.rowCount,
             fallback: true,
@@ -238,7 +253,7 @@ router.get('/', async (req: any, res: Response) => {
         }
 
         return sendSuccess(res, {
-          communities: result.rows,
+          communities: await shapeCommunityList(result.rows, req.user?.userId),
           count: result.rowCount,
           total: result.rowCount,
         }, HTTP_STATUS.OK, { requestId: req.id });
@@ -274,7 +289,7 @@ router.get('/', async (req: any, res: Response) => {
           [tagArray]
         );
         return sendSuccess(res, {
-          communities: result.rows,
+          communities: await shapeCommunityList(result.rows, req.user?.userId),
           count: result.rowCount,
           total: result.rowCount,
         }, HTTP_STATUS.OK, { requestId: req.id });
@@ -353,7 +368,7 @@ router.get('/', async (req: any, res: Response) => {
     );
 
     sendSuccess(res, {
-      communities: result.rows,
+      communities: await shapeCommunityList(result.rows, req.user?.userId),
       count: result.rowCount,
       total: result.rowCount, // In production, you'd do a separate COUNT query
     }, HTTP_STATUS.OK, { requestId: req.id });
@@ -390,8 +405,10 @@ router.get('/my/communities', async (req: Request, res: Response) => {
       [userId]
     );
 
+    // Sprint 153 (R4): each row goes out through the community allowlist at the caller's live role in it, read
+    // from the same active membership row the query joined.
     sendSuccess(res, {
-      communities: result.rows,
+      communities: result.rows.map((row: Record<string, unknown>) => shapeCommunityRow(row, ((row.role as LiveRole) ?? 'member'))),
       count: result.rowCount,
       total: result.rowCount,
     }, HTTP_STATUS.OK, { requestId: (req as any).id });
@@ -442,21 +459,25 @@ router.get('/:id', async (req: Request<RouteParams>, res: Response) => {
       return sendNotFound(res, 'Community not found', { requestId: (req as any).id });
     }
 
-    // Get members (active + pending); shapeMemberRows applies the BUG-062 email/pending rules
-    // against the caller's LIVE role.
+    // R1 (Sprint 153, ADR-111): the caller's LIVE role decides what they see. The community's own
+    // fields and member count are public; creator fields and member rows are for members, and a
+    // non-member sees only their own row (a pending applicant's request). shapeMemberRows applies the
+    // pending and per-audience rules.
     const callerId = (req as any).user?.userId as string | undefined;
-    const [callerRole, membersResult] = await Promise.all([getLiveRole(id, callerId), query(
+    const callerRole = await getLiveRole(id, callerId);
+    const membersResult = await query(
       `SELECT
         m.id, m.user_id, m.role, m.status, m.joined_at, m.join_request_message,
         u.name as user_name, u.email as user_email
       FROM communities.members m
       LEFT JOIN auth.users u ON m.user_id = u.id
       WHERE m.community_id = $1 AND m.status IN ('active', 'pending')
+        AND ($2::boolean OR m.user_id = $3)
       ORDER BY m.status DESC, m.joined_at ASC`,
-      [id]
-    )]);
+      [id, callerRole !== null, callerId ?? null]
+    );
 
-    const community = communityResult.rows[0];
+    const community: Record<string, any> = shapeCommunityRow(communityResult.rows[0], callerRole);
     community.members = shapeMemberRows(membersResult.rows, callerId, callerRole);
 
     // Size alert — computed from current_members, no background job needed
@@ -475,7 +496,9 @@ router.get('/:id', async (req: Request<RouteParams>, res: Response) => {
     );
     community.active_split_proposal = proposalRes.rows[0] ?? null;
 
-    community.active_fusion_proposal = await getActiveFusionProposalForCommunityRoute(id);
+    // D7: who proposed and accepted a fusion goes only to an admin of either party.
+    community.active_fusion_proposal = await shapePartyRow('fusion_proposal',
+      await getActiveFusionProposalForCommunityRoute(id), callerId);
 
     sendSuccess(res, community, HTTP_STATUS.OK, { requestId: (req as any).id });
   } catch (error: any) {
@@ -538,7 +561,7 @@ router.post('/', async (req: Request, res: Response) => {
 
       // Private communities require approval — don't auto-join, just point the caller at it.
       if (existing.access_type === 'private') {
-        return sendPrivatePointer(res, existing, (req as any).id);
+        return sendPrivatePointer(res, existing, (req as any).id, creator_id);
       }
 
       // Sprint 145 (BUG-108): join only as the caller's actual membership allows, decided on the
@@ -559,7 +582,7 @@ router.post('/', async (req: Request, res: Response) => {
           // The tentative write (if any) is rolled back; read the community again so the pointer's
           // count never includes the rolled-back member.
           const fresh = await query(`SELECT * FROM communities.communities WHERE id = $1`, [existing.id]);
-          return sendPrivatePointer(res, fresh.rows[0] ?? existing, requestId);
+          return sendPrivatePointer(res, fresh.rows[0] ?? existing, requestId, creator_id);
         }
         if (RETRYABLE_TX_CODES.has(error?.code)) {
           return sendError(res, 'ADMISSION_RETRY', 'The join could not complete because of a concurrent change; please try again',

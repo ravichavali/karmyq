@@ -2,6 +2,7 @@ import { Router, Response } from 'express';
 import pool from '../database/db';
 import { getLiveRole, isLiveAdmin } from '../utils/liveRole';
 import { publishEvent } from '../events/publisher';
+import { shapePartyRow } from '../utils/partyDisclosure';
 import { executeFusion } from '../services/fusionService';
 import {
   insertFusionProposal,
@@ -16,6 +17,8 @@ import {
 const router = Router();
 
 // Roles come from communities.members via ../utils/liveRole, never the JWT claim (BUG-069, ADR-102).
+// Every proposal a route returns goes through shapePartyRow: who proposed and accepted it reaches only an
+// admin of either party (Sprint 153, D7).
 
 function computeTally(votes: any[], totalMembers: number, quorumPct: number, approvalPct: number) {
   const votedCount = votes.length;
@@ -60,7 +63,7 @@ router.post('/:communityId/fusions', async (req: any, res: Response) => {
       mergedCommunityName: merged_community_name,
       rationale,
     });
-    res.status(201).json({ success: true, data: { proposal } });
+    res.status(201).json({ success: true, data: { proposal: await shapePartyRow('fusion_proposal', proposal, userId) } });
   } catch (err) {
     console.error('[fusions] create error:', err);
     res.status(500).json({ success: false, message: 'Failed to create fusion proposal' });
@@ -79,7 +82,7 @@ router.post('/:communityId/fusions/:fusionId/accept', async (req: any, res: Resp
 
   try {
     const updated = await updateFusionProposalStatus(fusionId, 'discussion', { accepted_by: userId });
-    res.json({ success: true, data: updated });
+    res.json({ success: true, data: await shapePartyRow('fusion_proposal', updated, userId) });
   } catch (err) {
     res.status(500).json({ success: false, message: 'Failed to accept proposal' });
   }
@@ -96,7 +99,7 @@ router.post('/:communityId/fusions/:fusionId/reject', async (req: any, res: Resp
 
   try {
     const updated = await updateFusionProposalStatus(fusionId, 'rejected');
-    res.json({ success: true, data: updated });
+    res.json({ success: true, data: await shapePartyRow('fusion_proposal', updated, req.user?.userId) });
   } catch (err) {
     res.status(500).json({ success: false, message: 'Failed to reject proposal' });
   }
@@ -118,11 +121,12 @@ router.get('/:communityId/fusions/:fusionId', async (req: any, res: Response) =>
   if ((await getLiveRole(inCommunity, userId)) === null) return res.status(403).json({ success: false, message: 'Must be an active member' });
 
   try {
-    const [votesA, votesB, membersA, membersB] = await Promise.all([
+    const [votesA, votesB, membersA, membersB, shaped] = await Promise.all([
       getFusionVotesForCommunity(fusionId, proposal.community_a_id),
       getFusionVotesForCommunity(fusionId, proposal.community_b_id),
       getFusionMemberCount(proposal.community_a_id),
       getFusionMemberCount(proposal.community_b_id),
+      shapePartyRow('fusion_proposal', proposal, userId),
     ]);
 
     const myVote = (isPartyA ? votesA : votesB).find((v: any) => v.user_id === userId)?.vote ?? null;
@@ -130,7 +134,7 @@ router.get('/:communityId/fusions/:fusionId', async (req: any, res: Response) =>
     res.json({
       success: true,
       data: {
-        proposal,
+        proposal: shaped,
         vote_tally_a: computeTally(votesA, membersA, proposal.quorum_pct, proposal.approval_pct),
         vote_tally_b: computeTally(votesB, membersB, proposal.quorum_pct, proposal.approval_pct),
         my_vote: myVote,
@@ -164,7 +168,7 @@ router.post('/:communityId/fusions/:fusionId/start-vote', async (req: any, res: 
     voting_ends_at: votingEndsAt,
   }).catch((err: any) => console.error('[fusions] fusion_vote_started publish failed:', err));
 
-  res.json({ success: true, data: updated });
+  res.json({ success: true, data: await shapePartyRow('fusion_proposal', updated, req.user?.userId) });
 });
 
 // POST /:communityId/fusions/:fusionId/vote — member casts vote

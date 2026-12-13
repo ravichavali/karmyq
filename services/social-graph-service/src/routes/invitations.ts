@@ -1,4 +1,5 @@
 import express, { Response } from 'express';
+import { projectPersonRow } from '@karmyq/shared/privacy/person-fields';
 import { pool } from '../config/database';
 import { logger } from '../config/logger';
 import { AuthenticatedRequest } from '@karmyq/shared/middleware/auth';
@@ -116,7 +117,9 @@ router.get('/', async (req: AuthenticatedRequest, res: Response) => {
     res.json({
       success: true,
       data: {
-        sent: sentResult.rows.map(row => ({
+        // Sprint 153 (R2, P5, R4): the caller is a party to each invitation listed (its inviter for `sent`,
+        // its invitee for `received`); each row passes the shared allowlist for that party.
+        sent: sentResult.rows.map(row => projectPersonRow('invitation_sent', ['self'], {
           id: row.id,
           invitation_code: row.invitation_code,
           invited_at: row.invited_at,
@@ -127,7 +130,7 @@ router.get('/', async (req: AuthenticatedRequest, res: Response) => {
             name: row.invitee_name,
           } : null,
         })),
-        received: receivedResult.rows.length > 0 ? {
+        received: receivedResult.rows.length > 0 ? projectPersonRow('invitation_received', ['self'], {
           id: receivedResult.rows[0].id,
           invitation_code: receivedResult.rows[0].invitation_code,
           invited_at: receivedResult.rows[0].invited_at,
@@ -136,7 +139,7 @@ router.get('/', async (req: AuthenticatedRequest, res: Response) => {
             id: receivedResult.rows[0].inviter_id,
             name: receivedResult.rows[0].inviter_name,
           },
-        } : null,
+        }) : null,
       },
     });
   } catch (error) {
@@ -195,7 +198,8 @@ router.get('/stats', async (req: AuthenticatedRequest, res: Response) => {
 
     res.json({
       success: true,
-      data: statsResult.rows[0],
+      // Sprint 153 (R4): the caller's own statistics, through the shared inviter_stats allowlist.
+      data: projectPersonRow('inviter_stats', ['self'], statsResult.rows[0]),
     });
   } catch (error) {
     logger.error('Error fetching inviter stats', error instanceof Error ? error : undefined);

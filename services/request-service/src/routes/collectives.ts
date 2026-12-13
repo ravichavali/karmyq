@@ -346,7 +346,10 @@ router.post('/:id/members', authMiddleware, async (req: AuthenticatedRequest, re
   try {
     const userId = req.user?.userId;
     const { id } = req.params;
-    const { provider_id, role = 'member' } = req.body;
+    const { provider_id } = req.body;
+    // Joining yourself is always as a plain member (Sprint 153, D7): a body role is ignored there. Only a
+    // collective admin adding another provider may name a role, and only one of the two the table knows.
+    let role = 'member';
 
     // If provider_id provided, verify caller is collective admin; otherwise use caller's own provider profile
     let resolvedProviderId = provider_id;
@@ -371,6 +374,11 @@ router.post('/:id/members', authMiddleware, async (req: AuthenticatedRequest, re
       if (adminCheck.rowCount === 0) {
         return res.status(403).json({ success: false, message: 'Only collective admins can add other providers' });
       }
+      const requested = req.body.role ?? 'member';
+      if (requested !== 'member' && requested !== 'admin') {
+        return res.status(400).json({ success: false, message: "role must be 'member' or 'admin'" });
+      }
+      role = requested;
     }
 
     await query(
@@ -383,7 +391,7 @@ router.post('/:id/members', authMiddleware, async (req: AuthenticatedRequest, re
     res.status(201).json({ success: true, message: 'Joined collective' });
   } catch (error: any) {
     (req as any).logger?.error('Error joining collective', error instanceof Error ? error : new Error(String(error)), { service: 'request-service' });
-    res.status(500).json({ success: false, message: 'Failed to join collective', error: error.message });
+    res.status(500).json({ success: false, message: 'Failed to join collective' });
   }
 });
 

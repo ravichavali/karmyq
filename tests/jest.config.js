@@ -35,6 +35,8 @@ module.exports = withWorkerCap({
   // prior build step. Fixes the Sprint 117 integration test failing to resolve @karmyq/shared.
   moduleNameMapper: {
     '^@karmyq/shared/projections/completed-exchange$': '<rootDir>/../packages/shared/src/projections/completedExchange.ts',
+    // Exports whose name differs from their file (gate: tests/regression/sprint-153-shared-export-mapping.test.ts).
+    '^@karmyq/shared/privacy/person-fields$': '<rootDir>/../packages/shared/src/privacy/personFields.ts',
     '^@karmyq/shared$': '<rootDir>/../packages/shared/index.ts',
   },
   verbose: true,

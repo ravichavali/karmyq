@@ -550,6 +550,36 @@ export const inventoryService = {
   replaceShares: (id: string, communityIds: string[]) => requestApi.put<{ shared_with: {id: string; name: string}[] }>(`/requests/inventory/items/${id}/shares`, { community_ids: communityIds }),
 };
 
+/**
+ * Sprint 153 (ADR-111, R3): the context that allows a connection path or trust card. request-service
+ * resolves the other party from it and answers the no-path response when the caller is not in it.
+ */
+export type PathContext =
+  | { kind: 'match'; requestId: string; matchId: string }
+  | { kind: 'provider-offer'; requestId: string; offerId: string }
+  | { kind: 'request'; requestId: string; communityId?: string }
+  | { kind: 'provider'; providerId: string }
+
+export function pathContextRoute(context: PathContext, kind: 'path' | 'trust-card'): string {
+  const id = encodeURIComponent
+  switch (context.kind) {
+    case 'match':
+      return `/requests/${id(context.requestId)}/matches/${id(context.matchId)}/${kind}`
+    case 'provider-offer':
+      return `/requests/${id(context.requestId)}/provider-offers/${id(context.offerId)}/${kind}`
+    case 'request':
+      // communityId: the community page showing the card, so the scope matches it (BUG-098-001).
+      return `/requests/${id(context.requestId)}/${kind}${context.communityId ? `?community_id=${id(context.communityId)}` : ''}`
+    case 'provider':
+      return `/providers/${id(context.providerId)}/${kind}`
+  }
+}
+
+export const pathContextService = {
+  getPath: (context: PathContext) => requestApi.get(pathContextRoute(context, 'path')),
+  getTrustCard: (context: PathContext) => requestApi.get(pathContextRoute(context, 'trust-card')),
+}
+
 export const requestService = {
   // UI Schemas (Server-Driven UI)
   getSchemas: () =>
@@ -959,17 +989,8 @@ export const socialGraphService = {
   getInviterStats: () =>
     socialGraphApi.get('/invitations/stats'),
 
-  // Sprint 98 (BUG-098-001): pass the active community context so the badge's path
-  // is scoped to the surface the user is looking at. Omitted => platform-wide scope.
-  getTrustPath: (targetUserId: string, communityId?: string) =>
-    socialGraphApi.get(`/paths/${targetUserId}`, {
-      headers: communityId ? { 'X-Community-ID': communityId } : {},
-    }),
-
-  getBatchTrustPaths: (targetUserIds: string[], communityId?: string) =>
-    socialGraphApi.post('/paths/batch', { target_user_ids: targetUserIds }, {
-      headers: communityId ? { 'X-Community-ID': communityId } : {},
-    }),
+  // Sprint 153 (ADR-111, R3): connection paths and trust cards are no longer read from social-graph
+  // by target person. Use pathContextService below, keyed by the context that allows them.
 
   // (Sprint 98 BUG-098-006: the unused getNetwork() wrapper for the legacy /network
   // endpoint was removed — all trust-graph surfaces use getTrustGraph* below.)

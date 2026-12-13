@@ -1,4 +1,7 @@
 import { notDirectedSql } from '../../db/directedAudience';
+import { requestReadableSql } from '../../db/eligibility';
+import { projectPersonRow } from '@karmyq/shared/privacy/person-fields';
+import { fetchBatchDegrees } from '../socialGraphContextClient';
 /**
  * Basic Feed Ranking Service
  *
@@ -10,9 +13,6 @@ import { notDirectedSql } from '../../db/directedAudience';
  */
 
 import { query } from '../../database/db';
-import axios from 'axios';
-
-const SOCIAL_GRAPH_API_URL = process.env.SOCIAL_GRAPH_API_URL || 'http://social-graph-service:3010';
 
 interface FeedRequest {
   request_id: string;
@@ -86,7 +86,6 @@ export class BasicFeedRanker {
   async generateFeed(
     userId: string,
     limit: number = 20,
-    authorizationHeader?: string
   ): Promise<FeedItem[]> {
     // Step 1: Fetch open requests from user's communities
     const requests = await this.fetchOpenRequests(userId);
@@ -97,7 +96,7 @@ export class BasicFeedRanker {
 
     // Step 2: Get social proximity data for all requesters
     const requesterIds = [...new Set(requests.map(r => r.requester_id))];
-    const proximityMap = await this.fetchSocialProximity(userId, requesterIds, authorizationHeader);
+    const proximityMap = await this.fetchSocialProximity(userId, requesterIds);
 
     // Step 3: Score and rank each request
     const scoredItems = requests.map(request => {
@@ -120,7 +119,8 @@ export class BasicFeedRanker {
       type: 'open_request',
       priority: item.score,
       created_at: item.request.created_at,
-      data: {
+      // Sprint 153 (R4, P6): the card goes out through the shared request-card allowlist.
+      data: projectPersonRow('request_card', ['member'], {
         request_id: item.request.request_id,
         title: item.request.title,
         description: item.request.description,
@@ -142,7 +142,7 @@ export class BasicFeedRanker {
         social_proximity: item.proximity ? {
           degrees: item.proximity.degrees_of_separation!
         } : undefined
-      }
+      }) as FeedItem['data'],
     }));
 
     return feedItems;
@@ -176,7 +176,10 @@ export class BasicFeedRanker {
       LEFT JOIN requests.matches m ON hr.id = m.request_id
       LEFT JOIN requests.help_offers ho ON m.offer_id = ho.id
       -- dibs_pending requests are excluded by the status = 'open' equality check
-      WHERE ${notDirectedSql('hr')} AND hr.status = 'open'
+      -- Sprint 153 (R1, P6): only requests the caller may read, open and unexpired, from communities the
+      -- caller is an active member of.
+      WHERE ${notDirectedSql('hr')} AND hr.status = 'open' AND hr.expired = FALSE
+        AND ${requestReadableSql('hr', '$1')}
         AND hr.requester_id != $1
         AND NOT EXISTS (
           SELECT 1
@@ -189,7 +192,7 @@ export class BasicFeedRanker {
         AND c.id IN (
           SELECT community_id
           FROM communities.members
-          WHERE user_id = $1
+          WHERE user_id = $1 AND status = 'active'
         )
       GROUP BY hr.id, u.name, c.id, c.name
       ORDER BY hr.created_at DESC
@@ -204,35 +207,23 @@ export class BasicFeedRanker {
   private async fetchSocialProximity(
     userId: string,
     targetUserIds: string[],
-    authorizationHeader?: string
   ): Promise<Map<string, SocialProximity>> {
     if (targetUserIds.length === 0) {
       return new Map();
     }
 
+    // Sprint 153 (ADR-111, R3): degrees come from social-graph's internal batch route, called with the service
+    // secret and the viewer's id, never the member's token. The targets are requesters of requests the viewer
+    // may read (fetchOpenRequests). Any failure ranks without proximity.
     try {
-      // Call social graph service batch endpoint
-      const response = await axios.post(
-        `${SOCIAL_GRAPH_API_URL}/paths/batch`,
-        { target_user_ids: targetUserIds },
-        {
-          headers: {
-            Authorization: authorizationHeader || ''
-          }
-        }
-      );
-
+      const degrees = await fetchBatchDegrees(userId, targetUserIds);
       const proximityMap = new Map<string, SocialProximity>();
-
-      if (response.data.success && Array.isArray(response.data.data)) {
-        response.data.data.forEach((item: SocialProximity) => {
-          proximityMap.set(item.target_user_id, item);
-        });
-      }
-
+      degrees.forEach((value, targetUserId) => {
+        proximityMap.set(targetUserId, { target_user_id: targetUserId, degrees_of_separation: value });
+      });
       return proximityMap;
     } catch (error) {
-      console.error('[BasicFeedRanker] Error fetching social proximity:', error);
+      console.error('[BasicFeedRanker] Social proximity unavailable:', error instanceof Error ? error.message : error);
       return new Map();
     }
   }

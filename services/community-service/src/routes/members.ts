@@ -47,9 +47,17 @@ router.get('/:communityId/members', async (req: Request, res: Response) => {
     const { status = 'active' } = req.query;
     const callerId = (req as any).user?.userId as string | undefined;
 
-    // BUG-062: only live admins/moderators may list non-active members; emails are admin-only.
-    // The default (active) list can never be forbidden, so its role lookup runs alongside the query.
-    const listMembers = () => query(
+    // R1 (Sprint 153, ADR-111): the member list is for live members. The caller's live role is read
+    // first, so a non-member's request never reads a member row; one answer (403) for a foreign,
+    // malformed or unknown community. BUG-062: only live admins/moderators list non-active members.
+    const callerRole: LiveRole = await getLiveRole(String(communityId), callerId);
+    if (!callerRole) {
+      return sendForbidden(res, 'Only members of this community can see its members', { requestId: (req as any).id });
+    }
+    if (status !== 'active' && !canSeeNonActiveMembers(callerRole)) {
+      return sendForbidden(res, 'Only community admins or moderators can list non-active members', { requestId: (req as any).id });
+    }
+    const result = await query(
       `SELECT
         m.id, m.user_id, m.role, m.status, m.joined_at,
         m.invited_by,
@@ -63,17 +71,6 @@ router.get('/:communityId/members', async (req: Request, res: Response) => {
       ORDER BY m.joined_at ASC`,
       [communityId, status]
     );
-    let callerRole: LiveRole;
-    let result: Awaited<ReturnType<typeof listMembers>>;
-    if (status === 'active') {
-      [callerRole, result] = await Promise.all([getLiveRole(String(communityId), callerId), listMembers()]);
-    } else {
-      callerRole = await getLiveRole(String(communityId), callerId);
-      if (!canSeeNonActiveMembers(callerRole)) {
-        return sendForbidden(res, 'Only community admins or moderators can list non-active members', { requestId: (req as any).id });
-      }
-      result = await listMembers();
-    }
 
     const rows = shapeMemberRows(result.rows, callerId, callerRole);
     res.json({
@@ -265,14 +262,17 @@ router.put('/:communityId/members/:userId', async (req: Request, res: Response) 
         values
       );
       if (plan.admits) await assertWithinCapacity(q, communityId);
-      return { member: updated.rows[0] };
+      return { member: updated.rows[0], callerRole };
     });
 
     if ('kind' in outcome) return sendRefusal(res, outcome);
 
+    // R2/R4 (Sprint 153): the updated row is cut to the caller's live audience, so a moderator who
+    // approves a join never receives who invited the member.
+    const [member] = outcome.member ? shapeMemberRows([outcome.member], caller, outcome.callerRole) : [undefined];
     res.json({
       success: true,
-      data: outcome.member,
+      data: member,
       message: 'Member updated successfully',
     });
   } catch (error: any) {

@@ -14,6 +14,7 @@ import {
   CommunityConfig,
 } from '../services/config-validator';
 import { publishEvent } from '../events/publisher';
+import { getLiveRole } from '../utils/liveRole';
 
 const router = Router();
 
@@ -134,7 +135,8 @@ router.put('/:id/config', async (req: Request, res: Response) => {
       });
     }
 
-    if (communityCheck.rows[0].creator_id !== userId) {
+    // Sprint 153 (R1): the founder acts only while still an active member; a founder who left keeps no authority.
+    if (communityCheck.rows[0].creator_id !== userId || !(await getLiveRole(communityId, userId))) {
       return res.status(403).json({
         success: false,
         message: 'Only the community founder can update configuration (Phase 1)',
@@ -369,7 +371,8 @@ router.post('/:id/config/copy-from/:source_community_id', async (req: Request, r
       });
     }
 
-    if (targetCommunityCheck.rows[0].creator_id !== userId) {
+    // Sprint 153 (R1): as above, the founder must still be an active member of the target community.
+    if (targetCommunityCheck.rows[0].creator_id !== userId || !(await getLiveRole(communityId, userId))) {
       return res.status(403).json({
         success: false,
         message: 'Only the community founder can update configuration',

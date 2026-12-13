@@ -6,6 +6,7 @@ import {
   type ContextLink,
   type ContextNode,
 } from '@karmyq/shared';
+import { projectPersonRow } from '@karmyq/shared/privacy/person-fields';
 import {
   getContextLinks,
   getPlatformShortestPath,
@@ -154,20 +155,22 @@ export async function buildRelationshipContext(
   const stableSelectedIds = [...selectedIds].sort();
   const [identities, communities, internalLinks] = await Promise.all([
     getPublicIdentities(stableSelectedIds, [viewerId, counterpartId]),
-    getVisibleCommunities(stableSelectedIds),
+    getVisibleCommunities(stableSelectedIds, viewerId),
     getContextLinks(stableSelectedIds),
   ]);
   const identityById = new Map(identities.map(person => [person.id, person]));
 
+  // Sprint 153 (R4): every person leaves through the shared relationship_context_node allowlist.
   const requireIdentity = (id: string): ContextIdentity => {
     const person = identityById.get(id);
     if (!person) throw new Error(`Active relationship identity unavailable: ${id}`);
-    return person;
+    return projectPersonRow('relationship_context_node', ['member'], { ...person }) as ContextIdentity;
   };
-  const contextNode = (id: string): ContextNode => ({
-    ...requireIdentity(id),
-    communities: communities.get(id) ?? [],
-  });
+  const contextNode = (id: string): ContextNode =>
+    projectPersonRow('relationship_context_node', ['member'], {
+      ...requireIdentity(id),
+      communities: communities.get(id) ?? [],
+    }) as ContextNode;
 
   const viewer = requireIdentity(viewerId);
   const counterpart = requireIdentity(counterpartId);

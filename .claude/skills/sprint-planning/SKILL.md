@@ -213,6 +213,10 @@ Validation ledger; otherwise run tests and record fresh evidence.
 
 The Task N-1 quality-gate task MUST list `/simplify`, `/code-review`, and `/security-review` as explicit steps with a verification line each. Standing CI security gates (dependency audit per ADR-059, code scanning per ADR-060) run automatically on push — the per-sprint `/security-review` is the human-level complement, not a replacement.
 
+The plan's PR-opening step MUST name `.github/pull_request_template.md`: the PR description fills in that
+template's headings, with the Validation ledger in it. A plan that only says "open the PR" leaves the description to
+memory (Sprint 153 planning review, round 2, finding 4).
+
 **TDD requirement — embed in the test task:**
 - Unit tests are written BEFORE implementation (TDD) — the task that creates the test file must precede the implementation task
 - **New sprint tests start in the CHANGED workspace's `tests/tdd/`** (e.g.

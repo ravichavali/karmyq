@@ -130,6 +130,11 @@ async function fetchRelationships(communityId: string, userId: string): Promise<
      FROM social_graph.trust_edges_live tel
      JOIN auth.users u
        ON u.id = CASE WHEN tel.user_id_a = $2 THEN tel.user_id_b ELSE tel.user_id_a END
+     -- Sprint 153 (R1): only peers who are still active members of this community.
+     JOIN communities.members pm
+       ON pm.community_id = tel.community_id
+      AND pm.user_id = u.id
+      AND pm.status = 'active'
      WHERE tel.community_id = $1
        AND (tel.user_id_a = $2 OR tel.user_id_b = $2)`,
     [communityId, userId]

@@ -46,6 +46,7 @@ When code implementing an ADR is deployed, update the status from `Accepted` →
 ## Index
 
 ### Core Architecture
+- [ADR-111: Member Data Disclosure](ADR-111-member-data-disclosure.md) — Accepted (Sprint 153: members-only people data, the inviter to admins and the parties, paths only in context, shared allowlists)
 - [ADR-107: Plain-Language Decision Records](ADR-107-plain-language-decision-records.md) — **Implemented** (Sprint 149: PR A v11.122.0 built the gate and converted 12 records; PR B converted the other 92, and the gate covers every ADR)
 - [ADR-105: Platform Admin Is a Granted Role, Separate from Community Admin](ADR-105-platform-admin-role.md) — Implemented
 - [ADR-103: Listings Trust the Authenticated Caller, "All" Is an Explicit Status, and a Security Fix Must Not Switch On Dormant Simulation](ADR-103-authenticated-listings-and-simulation-containment.md) — Implemented (Sprint 140 PR A, #334 `24bed69b`, v11.113.0, deployed 2026-11-11)
@@ -55,7 +56,7 @@ When code implementing an ADR is deployed, update the status from `Accepted` →
 - [ADR-099: Inventories and Directed Requests](ADR-099-inventories-and-directed-requests.md) — Implemented
 - [ADR-003: Multi-Tenant RLS Database Design](ADR-003-multi-tenant-rls.md) — Accepted
 - [ADR-004: Microservices Event-Driven Architecture](ADR-004-microservices-event-driven.md) — Implemented (amended by ADR-071 and ADR-101)
-- [ADR-006: Standardized API Response Format](ADR-006-standardized-api-response.md) — Accepted
+- [ADR-006: Standardized API Response Format](ADR-006-standardized-api-response.md) — Implemented (partial: shared helpers since `fa155827`; most routes still answer without them)
 - [ADR-074: Canonical Error Response Contract](ADR-074-canonical-error-response-contract.md) — Implemented (partial: shared helpers and middleware, Sprint 94, `4d3e7f20`; the direct-route sweep stays out of scope)
 - [ADR-007: Polymorphic Request System ("Everything App")](ADR-007-polymorphic-request-system.md) — Implemented (v9.0.0 - 2026-02-05)
 - [ADR-010: JWT-Based Multi-Community Authentication](ADR-010-jwt-multi-community-auth.md) — Implemented (amended by ADR-102)
@@ -87,8 +88,8 @@ When code implementing an ADR is deployed, update the status from `Accepted` →
 - [ADR-104: Agent Process Economy — Mechanical Checks Are Scripts, Judgment Runs Once per PR, and Context and Model Fit the Task](ADR-104-agent-process-economy.md) — Implemented
 
 ### Social Architecture
-- [ADR-016: Prestige-Based Recognition System](ADR-016-prestige-based-recognition.md) — Accepted (Phase 1 implemented — Sprint 14; Phase 2 planned)
-- [ADR-017: Cohort-Based Community Layers](ADR-017-cohort-based-community-layers.md) — Accepted
+- [ADR-016: Prestige-Based Recognition System](ADR-016-prestige-based-recognition.md) — Implemented (partial: Phase 1 badges, `6e5d4d7a` Sprint 14; Phase 2 and Phase 3 not built)
+- [ADR-017: Cohort-Based Community Layers](ADR-017-cohort-based-community-layers.md) — Implemented (partial: layer calculation, `ef3409a9` Sprint 16; layer benefits not built)
 - [ADR-018: Community Splitting Mechanics](ADR-018-community-splitting-mechanics.md) — Accepted (Phase 1 implemented Sprint 15)
 - [ADR-019: Referral Chain Trust System](ADR-019-referral-chain-trust.md) — Implemented (Phase 1 — invitation tracking and trust path integration)
 - [ADR-020: Trust-First Design Philosophy](ADR-020-trust-first-design.md) — Accepted

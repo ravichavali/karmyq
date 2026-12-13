@@ -7,6 +7,7 @@
 **Sprint**: 112 (contract) → 113 (UI defense-in-depth + two-user validation)
 **Version**: 11.18.0 → 11.19.0 → 11.20.0
 **Supersedes (partially)**: the graph-node numeric reputation contract from ADR-081
+**Amended**: 2026-12-12 (Sprint 153): identity and relationship fields join the disclosure boundary under [ADR-111](ADR-111-member-data-disclosure.md); see *Sprint 153 amendment*
 
 ## In plain words
 
@@ -18,7 +19,7 @@ What we did: the server now refuses to send another member's reputation numbers 
 
 What it means for you: you can see your own numbers and nobody else's.
 
-Does it still hold? Yes. The record is marked Implemented. A later record, [ADR-083](ADR-083-contextual-belonging-graph-rendering.md), kept it and changed how the network picture is drawn. An amendment dated 2026-09-14 changed one reply: when you are denied the community trust total, it now comes back empty instead of as an error.
+Does it still hold? Yes. The record is marked Implemented. A later record, [ADR-083](ADR-083-contextual-belonging-graph-rendering.md), kept it and changed how the network picture is drawn. An amendment dated 2026-09-14 changed one reply: when you are denied the community trust total, it now comes back empty instead of as an error. [ADR-111](ADR-111-member-data-disclosure.md), accepted in Sprint 153, adds people-level details to the same boundary: who the members are, who invited whom and how two people are linked.
 
 ## For builders
 
@@ -211,3 +212,20 @@ instead:
 
 The Sprint 113 description of those per-member 404s as expected during a client migration window is
 now historical: the migration is complete. Regression coverage: `apps/frontend/tests/regression/sprint-130-reputation-fanout.test.tsx`.
+
+### Sprint 153 amendment (2026-12-12): identity and relationship fields join the boundary
+
+[ADR-111](ADR-111-member-data-disclosure.md) extends this boundary from reputation numbers to people-level community
+data. Its rules R1–R4 apply beside the disclosure classes above, which keep their names:
+
+- The inventory (`tests/fixtures/reputation-disclosure-inventory.json`) lists the people-data reads: the member list,
+  community detail and list, the trust-graph and relationship-memory reads, relationship context, invitations, the
+  request-service context path and trust-card routes, the feed and the dibs candidate. Each non-internal entry carries
+  an `allowlist` field naming the `@karmyq/shared/privacy/person-fields` allowlists its rows go through. The sentinel
+  schema `person_fields_allowlist` marks a read whose contract test owns the audience assertions.
+- The gate (`tests/regression/reputation-disclosure-gate.test.ts`) fails when a GET registered under a people-data
+  root has no entry, when an in-scope entry names no allowlist, or when a named allowlist does not exist or is not used
+  by the service that projects the rows.
+- *Context-bound connection visibility* above is widened by ADR-084's Sprint 153 amendment: a path, though not the full
+  relationship view, also shows on a request the viewer can read and on a provider's page. social-graph's path, batch
+  and trust-card routes are `internal`; no public route takes a target person.

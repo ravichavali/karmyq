@@ -8,7 +8,7 @@ When you see a request in your feed, you want to know: *do I know this person?* 
 
 Think about how trust works in real life. You don't know a stranger — but if a friend vouches for them, you extend a little trust. If a friend-of-a-friend needs help, you're more likely to help than you would a completely random person.
 
-Karmyq makes those chains of connection visible. They appear as small badges in your feed, telling you how you're connected to whoever posted a request.
+Karmyq makes those chains of connection visible. Karmyq shows them in three contexts: an open request of theirs, a match or provider offer between you, and a provider's page. In your feed and on a provider's page they appear as a small badge, which appears only when a connection is found. When you decide on a helper's offer or a provider offer, or open someone else's request you can offer help on, a **How you're connected** panel shows them, or says that no path was found. It shows nothing on a request sent only to particular people, on some matches and offers (for example, once the helper or provider is no longer in the request's community), or once the request or offer is no longer open to you. A match on the **Commitments** tab opens a **Trust Card**.
 
 ---
 
@@ -44,7 +44,7 @@ The connection badge on a request tells you, at a glance, how close you are to t
 | Fellow community member | Same community, no direct exchange |
 | Joined through... | Connected by invitation chain |
 
-No badge means the connection is too distant to display — or doesn't exist yet.
+A missing badge has three possible causes: the connection is too distant to display, it doesn't exist yet, or it can't be loaded right now.
 
 ---
 

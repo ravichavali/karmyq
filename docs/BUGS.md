@@ -3105,7 +3105,7 @@ check so a ledgered-but-unapplied migration is caught.
 
 ---
 
-## BUG-113 · [2026-12-03] · open · low severity
+## BUG-113 · [2026-12-03] · fixed in Sprint 153 (ADR-111), not yet deployed · low severity
 
 Maintainer decision: defer the member-state "Sign in again" gap from Sprint 148 / PR #345.
 After a lost acceptance response, the full membership read can confirm membership and set
@@ -3117,6 +3117,9 @@ confirmed-join wording does not cover this remaining state accurately.
 Proposed fix: `(confirmed || recovery === 'member') ? '/login' : signInHref`, plus a regression test
 for that state. This is recorded as a known low-severity limitation, not fixed or tested as resolved
 in this PR. The confirmed-acceptance refresh-state fix remains in place.
+
+**Fixed (Sprint 153):** "Sign in again" goes to `/login` once membership is confirmed by either the acceptance
+response or the membership read. Test: `apps/frontend/tests/regression/sprint-153-bug-113-invite.test.tsx`.
 
 ---
 
@@ -3196,7 +3199,7 @@ accuracy audit (`docs/superpowers/research/2026-12-11-adr-accuracy-audit.md`, se
 
 ---
 
-## BUG-117 · [2026-12-11] · open, logged by Sprint 152, not scheduled · **proposed severity: MEDIUM** (proposed, maintainer to confirm)
+## BUG-117 · [2026-12-11] · fixed in Sprint 153 (ADR-111), not yet deployed · **proposed severity: MEDIUM** (proposed, maintainer to confirm)
 
 **Area:** community
 
@@ -3221,6 +3224,12 @@ said "every member"; the Sprint 152 PR A review (Codex) found that non-members g
   the inviter link is the part the record says is private. Either the record or the code is wrong;
   the maintainer decides which. The severity was raised from the first draft's LOW because the audience is any
   signed-in user.
+
+**Fixed (Sprint 153):** the maintainer chose the code (D2). The member list answers only live active members; others
+get 403 before any row is read. A member's inviter goes only to the member, the community's live admins and the two
+parties of the invitation; every member row goes through the shared member allowlist
+([ADR-111](adr/ADR-111-member-data-disclosure.md), R1, R2, R4), and ADR-019 is amended to match. Test:
+`services/community-service/tests/regression/sprint-153-member-privacy.test.ts`.
 
 ---
 
@@ -3262,5 +3271,145 @@ audit (section 2) and logged by Sprint 152.
   `:141-145`), so the carried weight is replaced. Resetting `last_interaction_at` also restarts the bond's decay.
   Present since `06ac3785` (Sprint 70).
 - **Why it matters:** merged communities lose the trust history the record says they keep, after one interaction.
+
+---
+
+## BUG-120 · [2026-12-12] · fixed in Sprint 153 (ADR-111), not yet deployed · **security (severity not yet triaged)**
+
+**Area:** community
+
+**A norm named its proposer and approvers to readers outside the community.** Found by the Sprint 153 read sweep.
+
+**Fixed (Sprint 153):** norm text, status and approval count stay open; the proposer and approvers go to live active members only (R1). Test: `services/community-service/tests/regression/sprint-153-community-reads.test.ts` (norms).
+
+---
+
+## BUG-121 · [2026-12-12] · fixed in Sprint 153 (ADR-111), not yet deployed · **security (severity not yet triaged)**
+
+**Area:** community
+
+**Community links and fusion proposals named the admins behind them to readers who were not admins of either community.** Found by the Sprint 153 read sweep.
+
+**Fixed (Sprint 153):** those people fields go only to a live admin of either party community, in reads and in write responses. Test: `services/community-service/tests/regression/sprint-153-community-reads.test.ts` (links, fusion proposal detail).
+
+---
+
+## BUG-122 · [2026-12-12] · fixed in Sprint 153 (ADR-111), not yet deployed · **security (severity not yet triaged)**
+
+**Area:** community
+
+**Creating a community whose name matched a private one pointed at that community together with its creator.** Found by the Sprint 153 read sweep.
+
+**Fixed (Sprint 153):** the pointer names the community and leaves out its creator unless the caller is a live member (R1). Test: `services/community-service/tests/regression/sprint-153-community-reads.test.ts` (create that matches a private community).
+
+---
+
+## BUG-123 · [2026-12-12] · fixed in Sprint 153 (ADR-111), not yet deployed · **security (severity not yet triaged)**
+
+**Area:** community
+
+**The staff member update answered with the whole member row, whatever the caller was allowed to see.** Found by the Sprint 153 read sweep.
+
+**Fixed (Sprint 153):** the response is cut to the caller's audience by the shared member allowlist (R2). Test: `services/community-service/tests/regression/sprint-153-community-reads.test.ts` (staff member update response).
+
+---
+
+## BUG-124 · [2026-12-12] · fixed in Sprint 153 (ADR-111), not yet deployed · **security (severity not yet triaged)**
+
+**Area:** community
+
+**Community detail and the community list carried creator fields and member rows for any signed-in caller.** Found by the Sprint 153 read sweep.
+
+**Fixed (Sprint 153):** community fields and counts stay open; creator fields and member rows follow the caller's live standing (R1). Test: `services/community-service/tests/regression/sprint-153-member-privacy.test.ts` (detail, list).
+
+---
+
+## BUG-125 · [2026-12-12] · fixed in Sprint 153 (ADR-111), not yet deployed · **security (severity not yet triaged)**
+
+**Area:** messaging
+
+**Conversation reads and writes did not check that the caller was one of the conversation's two parties.** Found by the Sprint 153 read sweep.
+
+**Fixed (Sprint 153):** every read, write and socket join requires the caller to be a party of the conversation's match, read from the match; create takes the parties from the match; the participant list carries the two parties only, with email on the caller's own entry (R4). Test: `services/messaging-service/tests/regression/sprint-153-conversation-parties.test.ts`, `sprint-153-participant-allowlist.test.ts`.
+
+---
+
+## BUG-126 · [2026-12-12] · fixed in Sprint 153 (ADR-111), not yet deployed · **security (severity not yet triaged)**
+
+**Area:** cleanup
+
+**Cleanup job routes accepted callers who were not platform admins.** Found by the Sprint 153 read sweep.
+
+**Fixed (Sprint 153):** they require a live platform admin, read at request time. Test: `services/cleanup-service/tests/regression/sprint-153-platform-admin-jobs.test.ts`.
+
+---
+
+## BUG-127 · [2026-12-12] · fixed in Sprint 153 (ADR-111), not yet deployed · **security (severity not yet triaged)**
+
+**Area:** request
+
+**Joining a collective request yourself could set a role other than member.** Found by the Sprint 153 read sweep.
+
+**Fixed (Sprint 153):** a self-join is always as a member. Test: `services/request-service/tests/regression/sprint-153-collective-self-join.test.ts`.
+
+---
+
+## BUG-128 · [2026-12-12] · fixed in Sprint 153 (ADR-111), not yet deployed · **security (severity not yet triaged)**
+
+**Area:** social-graph
+
+**Trust graphs and relationship memory could include people who were no longer active members of the community a tie belongs to; an unused network route did not check membership.** Found by the Sprint 153 read sweep.
+
+**Fixed (Sprint 153):** the community graph, the neighbourhood walk and relationship memory keep only active members of each tie's community, and go out through the shared allowlists (R1, R4, P7); the unused route is removed. Test: `services/social-graph-service/tests/regression/sprint-153-graph-membership.test.ts`.
+
+---
+
+## BUG-129 · [2026-12-12] · fixed in Sprint 153 (ADR-111), not yet deployed · **security (severity not yet triaged)**
+
+**Area:** social-graph
+
+**Relationship context listed communities the viewer was not in.** Found by the Sprint 153 read sweep.
+
+**Fixed (Sprint 153):** it lists only communities the viewer is an active member of (R1). Test: `services/social-graph-service/tests/regression/sprint-153-graph-membership.test.ts` (relationship-context community lists).
+
+---
+
+## BUG-130 · [2026-12-12] · fixed in Sprint 153 (ADR-111), not yet deployed · **security (severity not yet triaged)**
+
+**Area:** request
+
+**The feed could return requests the caller was not allowed to read.** Found by the Sprint 153 read sweep.
+
+**Fixed (Sprint 153):** it returns only open, unexpired requests the caller may read, from communities the caller is active in; each card goes through the request-card allowlist (R1, P6). Test: `services/request-service/tests/regression/sprint-153-request-reads.test.ts` (feed request read).
+
+---
+
+## BUG-131 · [2026-12-12] · fixed in Sprint 153 (ADR-111), not yet deployed · **security (severity not yet triaged)**
+
+**Area:** request
+
+**Curated community stories named a helper who was no longer an active member.** Found by the Sprint 153 read sweep.
+
+**Fixed (Sprint 153):** a helper is named only while an active member (R1). Test: `services/request-service/tests/regression/sprint-153-request-reads.test.ts` (community stories).
+
+---
+
+## BUG-132 · [2026-12-12] · fixed in Sprint 153 (ADR-111), not yet deployed · **security (severity not yet triaged)**
+
+**Area:** request
+
+**The dibs suggestion could draw candidates from communities the requester was not active in, and carried a connection path.** Found by the Sprint 153 read sweep.
+
+**Fixed (Sprint 153):** candidates and the nominee check use only the request's communities the requester is active in; the suggestion makes no path call and its path is always empty (R1, P4). Test: `services/request-service/tests/regression/sprint-153-request-reads.test.ts` (dibs candidate).
+
+---
+
+## BUG-133 · [2026-12-12] · fixed in Sprint 153 (ADR-111), not yet deployed · **security (severity not yet triaged)**
+
+**Area:** social-graph
+
+**Connection paths and trust cards could be read for any pair of members, with no reason to see them.** Found by the Sprint 153 read sweep.
+
+**Fixed (Sprint 153):** they are shown only where the viewer meets the person: the parties of a match or provider offer, the requester of an open request the viewer may read, and the owner of a provider profile. Anything else gets the no-path response. The path routes are service-to-service only (R3, P3). Test: `services/social-graph-service/tests/regression/sprint-153-internal-paths.test.ts`, `services/request-service/tests/regression/sprint-153-path-context.test.ts`.
 
 ---

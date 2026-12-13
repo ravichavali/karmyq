@@ -23,6 +23,7 @@ import {
   RelationshipContextUnavailableError,
 } from '../../src/services/socialGraphContextClient';
 import relationshipContextRouter from '../../src/routes/relationshipContext';
+import { R4_PROBE_KEY, responseOutsideAllowlists, routeOfTitle } from '../../../../tests/regression/helpers/r4-response';
 
 const REQUEST = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
 const MATCH = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb';
@@ -171,4 +172,52 @@ it('rejects malformed route IDs and exposes no arbitrary target-user route', asy
     'utf8',
   );
   expect(source).not.toMatch(/targetUserId|relationship-context\/:/);
+});
+
+// Sprint 153 (R4, Codex PR round 2): what each relationship-context route really sends. social-graph builds the
+// nodes through the relationship_context_node allowlist; request-service relays them through the strict shared
+// schema, which refuses a topology that carries any extra field rather than pass it on.
+describe('R4 response (Codex PR round 2)', () => {
+  const COMMUNITY = '33333333-3333-4333-8333-333333333333';
+  const node = (id: string, name: string) => ({ id, name, communities: [{ id: COMMUNITY, name: 'Garden' }] });
+  const fullTopology = {
+    ...topology,
+    // Codex PR round 3: every network list holds a person, so the check covers each one.
+    networks: { viewer: [node(VIEWER, 'Asha')], counterpart: [node(COUNTERPART, 'Ben')],
+      shared: [node('55555555-5555-4555-8555-555555555555', 'Cam')], truncated: false },
+  };
+  // The relationship-context schema's own structure; its people are the node allowlist's.
+  const envelope = ['viewer', 'counterpart', 'role', 'provider', 'serviceType', 'request', 'visibilityScope',
+    'reachability', 'path', 'scope', 'degrees', 'nodes', 'networks', 'shared', 'truncated', 'links', 'source',
+    'target', 'relationship_state', 'bond_depth', 'summary'];
+  const cases: Array<[string, string, () => void]> = [
+    ['R4 response: GET /requests/:requestId/relationship-context', `/requests/${REQUEST}/relationship-context`,
+      () => mockRequestPair.mockResolvedValue({ kind: 'ok', pair: memberPair })],
+    ['R4 response: GET /requests/:requestId/matches/:matchId/relationship-context',
+      `/requests/${REQUEST}/matches/${MATCH}/relationship-context`,
+      () => mockMatchPair.mockResolvedValue({ kind: 'ok', pair: memberPair })],
+    ['R4 response: GET /requests/:requestId/provider-offers/:offerId/relationship-context',
+      `/requests/${REQUEST}/provider-offers/${OFFER}/relationship-context`,
+      () => mockProviderPair.mockResolvedValue({ kind: 'ok', pair: { ...memberPair, provider: { serviceType: 'tutor' } } })],
+  ];
+
+  it.each(cases)('%s', async (title, url, seed) => {
+    seed();
+    mockTopology.mockResolvedValue(fullTopology as any);
+    const ok = await request(appFor()).get(url);
+    expect(ok.status).toBe(200);
+    expect(ok.body.data.networks.viewer).toHaveLength(1);
+    expect(ok.body.data.networks.shared).toHaveLength(1);
+    expect(responseOutsideAllowlists('request-service', routeOfTitle(title), ok.body, { viewer: { id: VIEWER, audiences: ['member'] }, envelope }))
+      .toEqual([]);
+
+    // A topology node with an extra field is refused, never relayed (the client's own parse answers 503 in
+    // service; with the client mocked, the route's strict parse answers 500).
+    const leaky = { ...fullTopology, networks: { ...fullTopology.networks,
+      viewer: [{ ...node(VIEWER, 'Asha'), email: 'leak@example.test', [R4_PROBE_KEY]: 'leak' }] } };
+    mockTopology.mockResolvedValue(leaky as any);
+    const refused = await request(appFor()).get(url);
+    expect(refused.status).toBeGreaterThanOrEqual(500);
+    expect(JSON.stringify(refused.body)).not.toContain(R4_PROBE_KEY);
+  });
 });

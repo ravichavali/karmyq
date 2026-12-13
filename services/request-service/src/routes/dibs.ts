@@ -17,8 +17,20 @@ import {
 } from '../db/dibsDb';
 import { getBestCandidate, getMutualAidBestCandidate } from '../services/dibsScoringService';
 import { deriveDibsReason, DibsReason } from '../services/dibsReason';
+import { projectPersonRow } from '@karmyq/shared/privacy/person-fields';
+import { activeRequestCommunitiesSql } from '../db/liveRole';
 
 const router = Router();
+
+/**
+ * Sprint 153 (R1): the request's communities in which the requester is an active member. Both the dibs
+ * suggestion and the nomination check draw candidates only from these, so a requester never learns about
+ * members of a community they are not in, and the two routes agree on who may be asked.
+ */
+async function requesterCommunityIds(requestId: string, requesterId: string): Promise<string[]> {
+  const result = await query(activeRequestCommunitiesSql('$1', '$2'), [requestId, requesterId]);
+  return result.rows.map((r: any) => r.community_id);
+}
 
 // ── GET /requests/:id/dibs-candidate ─────────────────────────────────────────
 //
@@ -47,12 +59,7 @@ router.get('/:id/dibs-candidate', authMiddleware, async (req: AuthenticatedReque
       return res.status(403).json({ success: false, message: 'Not authorized', error: 'FORBIDDEN' });
     }
 
-    // Get community IDs for this request
-    const communitiesResult = await query(
-      `SELECT community_id FROM requests.request_communities WHERE request_id = $1`,
-      [requestId]
-    );
-    const communityIds: string[] = communitiesResult.rows.map((r: any) => r.community_id);
+    const communityIds = await requesterCommunityIds(requestId, userId);
 
     // BUG-007: derive provider-vs-neighbor from the PERSISTED request_type so the GET
     // candidate framing can never disagree with the POST /dibs submit validation (which
@@ -65,7 +72,6 @@ router.get('/:id/dibs-candidate', authMiddleware, async (req: AuthenticatedReque
       ? await getBestCandidate(userId, communityIds, similarityKey)
       : await getMutualAidBestCandidate(userId, communityIds, similarityKey);
 
-    let trustPath: object | null = null;
     let relationshipContext: RelationshipContext | null = null;
     let reason: DibsReason | null = null;
 
@@ -76,45 +82,27 @@ router.get('/:id/dibs-candidate', authMiddleware, async (req: AuthenticatedReque
       // than recreating the rules. Same facet rules as POST /dibs.
       relationshipContext = await getRelationshipContext(userId, candidate.providerUserId, similarityKey);
       reason = deriveDibsReason(candidate.kind, relationshipContext);
-
-      try {
-        const controller = new AbortController();
-        const timeout = setTimeout(() => controller.abort(), 3000);
-        const pathRes = await fetch(
-          `${process.env.SOCIAL_GRAPH_API_URL || 'http://social-graph-service:3010'}/social-graph/paths/${candidate.providerUserId}`,
-          {
-            headers: { Authorization: req.headers.authorization || '' },
-            signal: controller.signal,
-          }
-        );
-        clearTimeout(timeout);
-        if (pathRes.ok) {
-          const pathData = await pathRes.json() as { success: boolean; data?: object };
-          if (pathData.success && pathData.data) {
-            trustPath = pathData.data;
-          }
-        }
-      } catch {
-        // Non-fatal — trust path is enhancement only
-      }
     }
 
-    // Sprint 112 (ADR-082): the dibs nudge shows WHO to ask + WHY (reason + relationship context +
-    // path structure), never the candidate's exact reputation. Strip BOTH trustScore and the derived
-    // ranking `score` — since score = trustScore*0.50 + … with a public formula, returning score plus
-    // its other inputs would let trustScore be reconstructed.
-    let safeCandidate: object | null = null;
-    if (candidate) {
-      const { trustScore: _omitTrustScore, score: _omitScore, ...rest } = candidate as unknown as Record<string, unknown>;
-      safeCandidate = { ...rest, trustPath, reason, relationshipContext };
-    }
+    // Sprint 112 (ADR-082): the dibs nudge shows WHO to ask + WHY, never the candidate's exact reputation.
+    // trustScore and the derived ranking `score` (score = trustScore*0.50 + … with a public formula) must
+    // never go out. Sprint 153 (R4): the shared dibs-candidate allowlist names what goes out and leaves both
+    // out. Sprint 153 (P4): no path call here (R3); `trustPath` stays, always null, for the existing client.
+    const safeCandidate = candidate
+      ? projectPersonRow('dibs_candidate', ['member'], {
+          ...(candidate as unknown as Record<string, unknown>),
+          trustPath: null,
+          reason,
+          relationshipContext,
+        })
+      : null;
     return res.json({
       success: true,
       data: safeCandidate,
     });
   } catch (err: any) {
     (req as any).logger?.error('[dibs] Error fetching dibs candidate', err instanceof Error ? err : new Error(String(err)), { service: 'request-service' });
-    return res.status(500).json({ success: false, message: 'Failed to fetch dibs candidate', error: err.message });
+    return res.status(500).json({ success: false, message: 'Failed to fetch dibs candidate' });
   }
 });
 
@@ -169,12 +157,7 @@ router.post('/:id/dibs', authMiddleware, async (req: AuthenticatedRequest, res: 
       });
     }
 
-    // Get community IDs for this request
-    const communitiesResult = await query(
-      `SELECT community_id FROM requests.request_communities WHERE request_id = $1`,
-      [requestId]
-    );
-    const communityIds: string[] = communitiesResult.rows.map((r: any) => r.community_id);
+    const communityIds = await requesterCommunityIds(requestId, userId);
 
     // Verify the nominee is eligible. BUG-007 (Option A): a non-service request is
     // a neighbor first-ask — validate against the mutual-aid candidate pool

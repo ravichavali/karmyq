@@ -3,7 +3,8 @@
 **Nav order**: 10
 
 **Date**: 2025-12-29
-**Status**: Accepted
+**Status**: Implemented (partial: layer calculation and the member-row field, `ef3409a9` Sprint 16; layer benefits and Phase 3 not built)
+**Amended**: 2026-12-12 (Sprint 153): status re-checked against the code at `a36684b1`; evidence in the status line and in *Status re-check (Sprint 153)* below
 **Deciders**: Development Team
 **Related**: ADR-003 (Multi-Tenant RLS), ADR-011 (Reputation Decay)
 
@@ -15,7 +16,7 @@ Why: the record says human communities naturally form layers like these, and tha
 
 What it means for you: you are never assigned a layer by hand. It follows from your activity over the last six months. The record says the calculation is visible to the member. The record says no stigma attaches to a layer, because it describes activity and does not judge anyone.
 
-Does it still hold? The record is marked Accepted. The part it describes as deployed is small. A layer label is calculated and shown to community admins, and it is for information only. The record lists perks for each layer, such as priority alerts and a stronger voice in decisions. It says layers change no notifications and no voting for now. Later steps are only planned.
+Does it still hold? Partly. The record is marked Implemented in part. A layer label is calculated for each member and sent with the member list. It is for information only, and no screen shows a member's layer today. The community list shows how many people are in the inner circle. The perks for each layer, such as priority alerts and a stronger voice in decisions, have not been built. [ADR-111](ADR-111-member-data-disclosure.md) limits the member list, layer included, to the community's active members.
 
 ## For builders
 
@@ -162,3 +163,12 @@ beside the `members` array, inside the standard `{ success, data }` envelope.
 - Dunbar's Number research (cognitive limit of ~150 stable relationships)
 - Social Brain Hypothesis
 - Anthropological studies of hunter-gatherer band sizes
+
+### Status re-check (Sprint 153)
+
+Re-read at `a36684b1` (2026-12-12). `ef3409a9` (Sprint 16) added `calculate_community_layer()` (migration 026) and the
+`layer` field on member rows. The *API Changes* section above describes a richer shape than the code returns: the
+member list returns `layer` on each row and no `layerCounts`, `interactionsPerMonth` or `layerSince`. No frontend
+component reads a member's layer; the community list shows `inner_circle_count`. No layer changes notifications or
+voting. From Sprint 153 the member row, `layer` included, goes only to the community's active members through the
+shared member allowlist ([ADR-111](ADR-111-member-data-disclosure.md)).

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { socialGraphApi } from '@/lib/api';
+import { pathContextService, type PathContext } from '@/lib/api';
 import MemberSkills from './skills/MemberSkills';
 
 interface TrustPathNode {
@@ -11,8 +11,10 @@ interface TrustPathNode {
 
 // Sprint 112 (ADR-082): the trust card shows authorized identity + connection structure only —
 // another member's karma and karma-derived trust tier are no longer disclosed.
+// Sprint 153 (ADR-111, R3): read through request-service for the context that allows it; outside a
+// context the card is empty (targetUser null, no path).
 interface TrustCardData {
-  targetUser: { id: string; name: string };
+  targetUser: { id: string; name: string } | null;
   trustPath: TrustPathNode[];
   invitationPath: TrustPathNode[] | null;
   degrees: number | null;
@@ -26,16 +28,18 @@ const pathTypeLabel: Record<string, string> = {
   invitation_chain: 'Connected through invitation chain',
 };
 
-export function TrustCard({ userId, onClose }: { userId: string; onClose: () => void }) {
+export function TrustCard({ userId, context, onClose }: { userId: string; context: PathContext; onClose: () => void }) {
   const [data, setData] = useState<TrustCardData | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    socialGraphApi.get(`/trust-card/${userId}`)
-      .then(res => setData(res.data))
+    pathContextService.getTrustCard(context)
+      .then(res => setData(res.data ?? null))
       .catch(() => setData(null))
       .finally(() => setLoading(false));
-  }, [userId]);
+    // The context's ids identify it; a new object with the same ids does not refetch.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [JSON.stringify(context)]);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40" onClick={onClose}>
@@ -49,7 +53,7 @@ export function TrustCard({ userId, onClose }: { userId: string; onClose: () => 
             <div className="h-4 bg-gray-200 rounded w-3/4" />
             <div className="h-16 bg-gray-100 rounded" />
           </div>
-        ) : data ? (
+        ) : data?.targetUser ? (
           <>
             <div className="flex items-center justify-between mb-4">
               <div>
@@ -120,6 +124,8 @@ export function TrustCard({ userId, onClose }: { userId: string; onClose: () => 
               <MemberSkills userId={userId} />
             </div>
           </>
+        ) : data ? (
+          <p className="text-sm text-gray-500">No connection to show here.</p>
         ) : (
           <p className="text-sm text-gray-500">Could not load trust information.</p>
         )}

@@ -10,7 +10,7 @@ The **Needs your response** band — the decisions you owe right now — lives a
 
 Below the band is the feed of open requests from your communities and trust network. Each card shows:
 
-- **Your relationship path** — the trust path leads the card, because the important question is "how are we connected?"
+- **Your relationship path** — when a connection is found, the trust path leads the card, because the important question is "how are we connected?"
 - **Who is asking** — the colored circle is the asker's initial; it reads "Asked by {name}" so it is never an unexplained avatar.
 - **The ask itself** — a plain title, requester, community, and humanized type label.
 - **The details** — type, urgency, community, and any request-specific information (pickup/drop-off for a ride, and so on).

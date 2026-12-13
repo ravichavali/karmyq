@@ -7,7 +7,7 @@ interface Norm {
   description: string
   rationale: string
   status: string
-  creator_name: string
+  creator_name?: string
   approval_count: number
   created_at: string
 }
@@ -162,7 +162,9 @@ export default function ActiveTab({
       {/* Active members */}
       <div className="flex justify-between items-center mb-4">
         <h3 className="text-xl font-semibold">
-          Members ({(community.members ?? []).filter((m: any) => m.status === 'active').length})
+          Members ({isMember || isAdminOrMod
+            ? (community.members ?? []).filter((m: any) => m.status === 'active').length
+            : community.current_members})
         </h3>
         {isAdminOrMod && (
           <button
@@ -174,8 +176,12 @@ export default function ActiveTab({
         )}
       </div>
 
-      {/* Non-admin: card view */}
-      {!isAdminOrMod && !community?.members ? (
+      {/* Sprint 153 (R1): a non-member gets the count and a join prompt, never the member list. */}
+      {!isMember && !isAdminOrMod ? (
+        <p className="p-4 bg-surface rounded-lg text-text-muted">
+          Join this community to see who&apos;s here.
+        </p>
+      ) : /* Non-admin: card view */ !isAdminOrMod && !community?.members ? (
         <div className="space-y-3">
           {[1, 2, 3].map(i => (
             <div key={i} className="p-4 bg-surface rounded-lg animate-pulse">
@@ -186,7 +192,7 @@ export default function ActiveTab({
         </div>
       ) : !isAdminOrMod ? (
         <div className="space-y-3">
-          {community.members.map((member) => (
+          {(community.members ?? []).map((member) => (
             <div key={member.id} className="flex items-center justify-between p-4 bg-surface rounded-lg">
               <div>
                 {/* S99-006: member emails are PII — only the admin/mod table below shows them. */}
@@ -339,7 +345,9 @@ export default function ActiveTab({
                       <div className="px-4 pb-4 border-t border-border pt-3">
                         {norm.rationale && <p className="text-sm text-text-muted mb-2">{norm.rationale}</p>}
                         <p className="text-xs text-text-subtle">
-                          Proposed by {norm.creator_name} &middot; {norm.approval_count} approval{norm.approval_count !== 1 ? 's' : ''}
+                          {/* Sprint 153 (R1): only members get who proposed a norm. */}
+                          {norm.creator_name && <>Proposed by {norm.creator_name} &middot; </>}
+                          {norm.approval_count} approval{norm.approval_count !== 1 ? 's' : ''}
                         </p>
                         {isMember && norm.status === 'proposed' && (
                           <button

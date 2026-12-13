@@ -52,10 +52,8 @@ describe('Completion rate display', () => {
 jest.mock('../../src/lib/api', () => ({
   // Sprint 133 PR B: TrustCard renders the partner's skills (MemberSkills).
   skillsService: { getUserSkills: jest.fn().mockResolvedValue({ data: [] }), endorse: jest.fn(), withdrawEndorsement: jest.fn() },
-  socialGraphApi: {
-    get: jest.fn(),
-    interceptors: { request: { use: jest.fn() }, response: { use: jest.fn() } },
-  },
+  // Sprint 153 (ADR-111): the card reads through request-service for its context.
+  pathContextService: { getTrustCard: jest.fn() },
   api: {
     get: jest.fn(),
     post: jest.fn(),
@@ -66,7 +64,7 @@ jest.mock('../../src/lib/api', () => ({
 
 const { TrustCard } = require('../../src/components/TrustCard');
 const { ProfileTagsSection } = require('../../src/components/ProfileTagsSection');
-const { socialGraphApi, api } = require('../../src/lib/api');
+const { pathContextService, api } = require('../../src/lib/api');
 
 describe('TrustCard', () => {
   beforeEach(() => {
@@ -75,8 +73,8 @@ describe('TrustCard', () => {
 
   it('shows loading state initially', () => {
     // Promise that never resolves — keeps component in loading state
-    (socialGraphApi.get as jest.Mock).mockReturnValue(new Promise(() => {}));
-    render(<TrustCard userId="user-123" onClose={() => {}} />);
+    (pathContextService.getTrustCard as jest.Mock).mockReturnValue(new Promise(() => {}));
+    render(<TrustCard userId="user-123" context={{ kind: 'match', requestId: 'r-1', matchId: 'm-1' }} onClose={() => {}} />);
     // Loading state shows animated placeholder elements
     expect(document.querySelector('.animate-pulse')).toBeTruthy();
   });
@@ -85,7 +83,7 @@ describe('TrustCard', () => {
   // original Sprint 38 expectation that "Trusted" renders now contradicts the intended contract. The fixture still
   // carries karma/trust_tier so this proves the card ignores them even if a response included them.
   it('renders the member and their connection after data loads, never a karma tier (ADR-082)', async () => {
-    (socialGraphApi.get as any).mockResolvedValue({
+    (pathContextService.getTrustCard as any).mockResolvedValue({
       data: {
         targetUser: { id: 'user-123', name: 'Alice', karma: 50, trust_tier: 'Trusted' },
         trustPath: [
@@ -98,7 +96,7 @@ describe('TrustCard', () => {
       },
     });
 
-    render(<TrustCard userId="user-123" onClose={() => {}} />);
+    render(<TrustCard userId="user-123" context={{ kind: 'match', requestId: 'r-1', matchId: 'm-1' }} onClose={() => {}} />);
 
     await waitFor(() => {
       // Header name appears as a heading
@@ -110,7 +108,7 @@ describe('TrustCard', () => {
   });
 
   it('shows "No direct connection" when trustPath has 0 or 1 node', async () => {
-    (socialGraphApi.get as any).mockResolvedValue({
+    (pathContextService.getTrustCard as any).mockResolvedValue({
       data: {
         targetUser: { id: 'user-456', name: 'Bob', karma: 5, trust_tier: 'Emerging' },
         trustPath: [],
@@ -120,7 +118,7 @@ describe('TrustCard', () => {
       },
     });
 
-    render(<TrustCard userId="user-456" onClose={() => {}} />);
+    render(<TrustCard userId="user-456" context={{ kind: 'match', requestId: 'r-1', matchId: 'm-1' }} onClose={() => {}} />);
 
     await waitFor(() => {
       expect(screen.getByText(/No direct connection found/)).toBeTruthy();
@@ -128,9 +126,9 @@ describe('TrustCard', () => {
   });
 
   it('shows error state when API call fails', async () => {
-    (socialGraphApi.get as any).mockRejectedValue(new Error('Network error'));
+    (pathContextService.getTrustCard as any).mockRejectedValue(new Error('Network error'));
 
-    render(<TrustCard userId="user-789" onClose={() => {}} />);
+    render(<TrustCard userId="user-789" context={{ kind: 'match', requestId: 'r-1', matchId: 'm-1' }} onClose={() => {}} />);
 
     await waitFor(() => {
       expect(screen.getByText(/Could not load trust information/)).toBeTruthy();
@@ -138,7 +136,7 @@ describe('TrustCard', () => {
   });
 
   it('calls onClose when backdrop is clicked', async () => {
-    (socialGraphApi.get as any).mockResolvedValue({
+    (pathContextService.getTrustCard as any).mockResolvedValue({
       data: {
         targetUser: { id: 'user-123', name: 'Alice', karma: 50, trust_tier: 'Trusted' },
         trustPath: [],
@@ -149,7 +147,7 @@ describe('TrustCard', () => {
     });
 
     const onClose = jest.fn();
-    render(<TrustCard userId="user-123" onClose={onClose} />);
+    render(<TrustCard userId="user-123" context={{ kind: 'match', requestId: 'r-1', matchId: 'm-1' }} onClose={onClose} />);
 
     // Click the backdrop (the fixed overlay div)
     const backdrop = document.querySelector('.fixed.inset-0') as HTMLElement;

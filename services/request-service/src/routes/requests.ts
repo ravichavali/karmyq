@@ -1,4 +1,5 @@
 import { notDirectedSql, directedAudienceSql, matchParticipantSql } from '../db/directedAudience';
+import { projectPersonRow, projectPersonRows } from '@karmyq/shared/privacy/person-fields';
 import { Router, Request, Response } from 'express';
 import { query, withTransaction } from '../database/db';
 import { closeProposals, lockRequest, markRequestCancelled } from '../db/requestStatus';
@@ -799,14 +800,12 @@ async function handleCuratedFeed(req: Request, res: Response): Promise<void> {
       return acc;
     }, {});
 
-    // Sprint 112 (ADR-082): the legacy feed returns scored objects verbatim. Strip the exact composite
-    // feedScore and its reconstruction-enabling component signals (priorInteractionScore, recencyScore)
-    // — with the public formula + readable weights they would let requester trust be solved. The
-    // server has already sorted by feedScore, so the ranked ORDER is the outward ranking signal.
-    const safeRequests = filteredRequests.map((r: any) => {
-      const { feedScore: _fs, priorInteractionScore: _pis, recencyScore: _rs, ...safe } = r;
-      return safe;
-    });
+    // Sprint 112 (ADR-082): the exact composite feedScore and its reconstruction-enabling component
+    // signals (priorInteractionScore, recencyScore) never leave — with the public formula + readable
+    // weights they would let requester trust be solved. The server has already sorted by feedScore, so
+    // the ranked ORDER is the outward ranking signal. Sprint 153 (R4): each row goes out through the
+    // shared curated_request allowlist, which lists neither those signals nor any other field.
+    const safeRequests = projectPersonRows('curated_request', filteredRequests, () => ['member']);
 
     sendSuccess(
       res,
@@ -856,7 +855,8 @@ async function handleCuratedFeed(req: Request, res: Response): Promise<void> {
  */
 function toRequestCardData(r: any): Record<string, unknown> {
   const communityId = (r.community_ids || '').split(',').filter(Boolean)[0] || '';
-  return {
+  // Sprint 153 (R4, P6; Codex PR round 1): the card goes out through the shared request-card allowlist.
+  return projectPersonRow('request_card', ['member'], {
     request_id: r.id,
     requester_id: r.requester_id,
     title: r.title,
@@ -880,7 +880,7 @@ function toRequestCardData(r: any): Record<string, unknown> {
     match_reason: Array.isArray(r.matchReasons) ? r.matchReasons.join(' · ') : '',
     trust_degree: r.trustDegrees ?? null,
     // Sprint 112 (ADR-082): requesterKarma/requesterTrustScore intentionally omitted (see above).
-  };
+  });
 }
 
 /**
@@ -1083,7 +1083,10 @@ export async function fetchDecisions(req: Request, userId: string): Promise<Unif
     (req as any).logger?.error('home-feed rate decisions failed', e instanceof Error ? e : new Error(String(e)), { service: 'request-service', step: 'home-decisions-rate' });
   }
 
-  return decisions.map(buildDecisionItem);
+  // Sprint 153 (R4; Codex PR round 1): each decision names the other party of the caller's own match, dib or
+  // offer, and goes out through the shared feed-decision allowlist.
+  return decisions.map((decision) =>
+    buildDecisionItem(projectPersonRow('feed_decision', ['member'], { ...decision }) as unknown as DecisionData));
 }
 
 /** Sprint 85 / ADR-066 — assemble + send the Dashboard Home unified feed ({ items }). */
@@ -1116,7 +1119,9 @@ interface OfferedAwaitingItem {
 }
 
 function mapOfferedAwaitingRow(row: any): OfferedAwaitingItem {
-  return {
+  // Sprint 153 (R4; Codex PR round 1): the caller is the responder on this proposed match; the shared
+  // responder-ask allowlist names what goes out.
+  return projectPersonRow('responder_ask', ['member'], {
     match_id: row.match_id,
     request_id: row.request_id,
     title: row.title,
@@ -1132,7 +1137,7 @@ function mapOfferedAwaitingRow(row: any): OfferedAwaitingItem {
     requirements: row.requirements || {},
     status: 'proposed',
     offered_at: row.offered_at,
-  };
+  }) as unknown as OfferedAwaitingItem;
 }
 
 /**
@@ -1323,7 +1328,10 @@ async function fetchCommunityPulse(communityId: string): Promise<CommunityPulse 
     openAsks: Number(row.open_requests_count) || 0,
     timeSensitive: Number(row.time_sensitive) || 0,
     recentJoins: Number(row.new_members_count) || 0,
-    recentHelpers: helpersResult.rows.map((h: any) => ({ name: h.name, count: Number(h.help_count) })),
+    // Sprint 153 (R1, R4; Codex PR round 1): active members only (the join above), through the shared allowlist.
+    recentHelpers: projectPersonRows('community_helper',
+      helpersResult.rows.map((h: any) => ({ name: h.name, count: Number(h.help_count) })), () => ['member']) as
+      { name: string; count: number }[],
   };
 }
 
@@ -1365,7 +1373,10 @@ async function respondCommunityFeed(
           new_members_count: pulse.recentJoins,
           open_requests_count: pulse.openAsks,
           ...(pulse.recentHelpers.length > 0
-            ? { recent_helpers: pulse.recentHelpers.map((h) => ({ name: h.name, help_count: h.count })) }
+            ? {
+                // Already projected through the community-helper allowlist in fetchCommunityPulse.
+                recent_helpers: pulse.recentHelpers.map((h) => ({ name: h.name, help_count: h.count })),
+              }
             : {}),
         })
       );
@@ -1381,6 +1392,11 @@ async function respondCommunityFeed(
          FROM requests.matches m
          JOIN requests.request_communities rc ON m.request_id = rc.request_id
          JOIN requests.help_requests hr ON m.request_id = hr.id
+         -- Sprint 153 (R1): name a helper only while they are an active member of this community.
+         JOIN communities.members mem
+           ON mem.community_id = rc.community_id
+          AND mem.user_id = m.responder_id
+          AND mem.status = 'active'
          JOIN auth.users u ON m.responder_id = u.id
          LEFT JOIN communities.communities c ON rc.community_id = c.id
          WHERE ${notDirectedSql('hr')} AND rc.community_id = $1 AND m.status = 'completed'
@@ -1395,7 +1411,8 @@ async function respondCommunityFeed(
          LIMIT 3`,
       [communityId]
     );
-    for (const s of storyResult.rows) {
+    // Sprint 153 (R4; Codex PR round 1): each source row goes through the shared story allowlist first.
+    for (const s of projectPersonRows('community_story', storyResult.rows, () => ['member']) as any[]) {
       const story: StoryData = {
         type: 'first_timer',
         title: `${s.helper_name} helped for the first time`,
@@ -1491,7 +1508,8 @@ router.get('/community/:communityId/open-asks', async (req: Request<RouteParams>
 
     // Map to the canonical request-card shape, scoped to THIS community. No match_score — this is a
     // browse view, not a scored feed — so the card simply omits the match signal.
-    const items = result.rows.map((r: any) => ({
+    // Sprint 153 (R4, P6; Codex PR round 1): each card through the shared request-card allowlist.
+    const items = result.rows.map((r: any) => projectPersonRow('request_card', ['member'], {
       request_id: r.id,
       requester_id: r.requester_id,
       title: r.title,

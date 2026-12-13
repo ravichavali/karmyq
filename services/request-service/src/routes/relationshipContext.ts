@@ -16,9 +16,9 @@ import {
   RelationshipContextUnavailableError,
   type RelationshipTopology,
 } from '../services/socialGraphContextClient';
+import { isUuid } from '../utils/uuid';
 
 const router = Router();
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function composeRelationshipContext(
   pair: ContextPair,
@@ -39,7 +39,7 @@ export function composeRelationshipContext(
 }
 
 function validIds(...ids: string[]): boolean {
-  return ids.every(id => UUID_RE.test(id));
+  return ids.every(isUuid);
 }
 
 async function respondWithContext(

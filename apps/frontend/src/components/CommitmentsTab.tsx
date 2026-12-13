@@ -115,7 +115,8 @@ export default function CommitmentsTab({ onDibsLoaded, communityId }: Commitment
   const [actioning, setActioning] = useState<string | null>(null)
   const [offerActioning, setOfferActioning] = useState<string | null>(null)
   const [currentUserId, setCurrentUserId] = useState<string>('')
-  const [selectedProfileUserId, setSelectedProfileUserId] = useState<string | null>(null)
+  // Sprint 153 (ADR-111, R3 C1): the trust card opens for the other party of this match.
+  const [selectedProfile, setSelectedProfile] = useState<{ userId: string; requestId: string; matchId: string } | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
   const [incoming, setIncoming] = useState<IncomingAsk[]>([])
   const [incomingError, setIncomingError] = useState('')
@@ -372,7 +373,7 @@ export default function CommitmentsTab({ onDibsLoaded, communityId }: Commitment
               {m.requester_id ? (
                 <button
                   className="font-medium text-primary hover:underline"
-                  onClick={() => setSelectedProfileUserId(m.requester_id!)}
+                  onClick={() => setSelectedProfile({ userId: m.requester_id!, requestId: m.request_id, matchId: m.id })}
                 >
                   {m.requester_name ?? 'community member'}
                 </button>
@@ -438,7 +439,7 @@ export default function CommitmentsTab({ onDibsLoaded, communityId }: Commitment
                   Helper:{' '}
                   <button
                     className="font-medium text-primary hover:underline"
-                    onClick={() => setSelectedProfileUserId(m.responder_id)}
+                    onClick={() => setSelectedProfile({ userId: m.responder_id, requestId: m.request_id, matchId: m.id })}
                   >
                     {m.responder_name}
                   </button>
@@ -704,10 +705,11 @@ export default function CommitmentsTab({ onDibsLoaded, communityId }: Commitment
         ) : null}
       </section>
 
-      {selectedProfileUserId && (
+      {selectedProfile && (
         <TrustCard
-          userId={selectedProfileUserId}
-          onClose={() => setSelectedProfileUserId(null)}
+          userId={selectedProfile.userId}
+          context={{ kind: 'match', requestId: selectedProfile.requestId, matchId: selectedProfile.matchId }}
+          onClose={() => setSelectedProfile(null)}
         />
       )}
     </div>

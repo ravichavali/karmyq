@@ -70,7 +70,7 @@ it('returns active identity and affiliation only, with no member metrics', async
     .mockResolvedValueOnce({ rows: [{ user_id: A, id: B, name: 'Garden Circle' }] });
 
   await expect(getPublicIdentities([A])).resolves.toEqual([{ id: A, name: 'Asha' }]);
-  await expect(getVisibleCommunities([A])).resolves.toEqual(
+  await expect(getVisibleCommunities([A], C) /* Sprint 153: communities the viewer shares */).resolves.toEqual(
     new Map([[A, [{ id: B, name: 'Garden Circle' }]]]),
   );
 

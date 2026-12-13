@@ -149,9 +149,7 @@ const ChatWindow: React.FC<ChatWindowProps> = ({ conversationId }) => {
           <h3 className="chat-title">
             {otherParticipants.map((p) => p.name).join(', ')}
           </h3>
-          <p className="chat-subtitle">
-            {otherParticipants.map((p) => p.email).join(', ')}
-          </p>
+          {/* Sprint 153: other parties' emails are not sent (R4), so there is no email subtitle. */}
         </div>
       </div>
 
@@ -243,12 +241,6 @@ const ChatWindow: React.FC<ChatWindowProps> = ({ conversationId }) => {
           font-size: 16px;
           font-weight: 600;
           color: var(--color-text);
-        }
-
-        .chat-subtitle {
-          margin: 4px 0 0 0;
-          font-size: 13px;
-          color: var(--color-text-muted);
         }
 
         .messages-container {

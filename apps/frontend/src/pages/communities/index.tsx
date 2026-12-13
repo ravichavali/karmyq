@@ -22,7 +22,8 @@ interface Community {
   current_members: number
   max_members: number
   access_type: 'public' | 'private'
-  creator_name: string
+  // Sprint 153 (R1): sent to active members only.
+  creator_name?: string
   created_at: string
   inner_circle_count: number
   active_community_count: number
@@ -703,7 +704,7 @@ export default function CommunitiesPage() {
                           <span>
                             {community.current_members} / {community.max_members} members
                           </span>
-                          <span>by {community.creator_name}</span>
+                          {community.creator_name && <span>by {community.creator_name}</span>}
                         </div>
 
                         <div className="w-full bg-border rounded-full h-1.5 mb-4">

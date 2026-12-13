@@ -7,12 +7,13 @@ import { logger } from './config/logger';
 import { pool } from './config/database';
 import invitationRoutes from './routes/invitations';
 import pathRoutes from './routes/paths';
-import networkRoutes from './routes/network';
 import trustCardRoutes from './routes/trustCard';
 import trustGraphRoutes from './routes/trustGraph';
 import trustDecayConfigRoutes from './routes/trustDecayConfig';
 import internalRelationshipContextRoutes from './routes/internalRelationshipContext';
+import { projectPersonRow } from '@karmyq/shared/privacy/person-fields';
 import { internalAuth } from './middleware/internalAuth';
+import { internalViewer } from './middleware/internalViewer';
 import { initEventSubscriber } from './events/subscriber';
 import { sendError, sendSuccess } from '@karmyq/shared';
 import { normalizeInvitationCode, INVITATION_INPUT_MESSAGE } from './services/invitationCode';
@@ -46,6 +47,19 @@ app.use(express.json());
 // `{}` default before any route destructures it. Must follow express.json().
 app.use(normalizeRequestBody);
 app.use(requestLoggingMiddleware(sharedLogger));
+
+// Service-to-service routes (nginx never proxies /internal/ from the public edge). They are mounted before
+// the IP-keyed global limiter and check the secret before any limiter: every call comes from request-service,
+// so an IP key would put the whole platform in one bucket (Sprint 153 code review). request-service has
+// already rate-limited each member before calling.
+// Relationship context: request-service derives both IDs after public request/offer authorization; fails
+// closed when INTERNAL_SECRET is unavailable.
+app.use('/internal/relationship-context', internalAuth, rateLimiters.readLight, internalRelationshipContextRoutes);
+// Sprint 153 (ADR-111, R3): paths, the feed's batch degrees and trust cards. request-service names the viewer
+// after placing them in a context; a member token reaches none of these. The limiter keys on that viewer.
+app.use('/internal/paths', internalAuth, internalViewer, rateLimiters.readLight, pathRoutes);
+app.use('/internal/trust-card', internalAuth, internalViewer, rateLimiters.readLight, trustCardRoutes);
+
 app.use(globalRateLimiter);
 
 // Health check (unauthenticated)
@@ -104,25 +118,18 @@ app.get('/invitations/validate/:code', rateLimiters.auth, async (req: Request, r
       communityId: invitation.community_id,
     });
 
-    return sendSuccess(res, {
+    // Sprint 153 (R2, P5, R4): a valid code holder counts as the invitee, a party to the invitation, so the
+    // preview names the inviter; the row passes the shared allowlist.
+    return sendSuccess(res, projectPersonRow('invitation_preview', ['member'], {
         inviter_name: invitation.inviter_name,
         community_id: invitation.community_id,
         community_name: invitation.community_name || 'Karmyq Community',
-    });
+    }));
   } catch (error) {
     logger.error('Error validating invitation', error instanceof Error ? error : undefined);
     return sendError(res, 'INTERNAL_ERROR', 'Failed to validate invitation code', 500);
   }
 });
-
-// Service-to-service only: request-service derives both IDs after public request/offer authorization.
-// This must remain before member JWT auth and fails closed when INTERNAL_SECRET is unavailable.
-app.use(
-  '/internal/relationship-context',
-  rateLimiters.readLight,
-  internalAuth,
-  internalRelationshipContextRoutes,
-);
 
 // All routes require authentication (except public endpoints above)
 // This POST-only quota must see IP identity before auth attaches req.user.
@@ -131,9 +138,6 @@ app.use(authMiddleware);
 
 // Routes
 app.use('/invitations', rateLimiters.standard, invitationRoutes);
-app.use('/paths', rateLimiters.readLight, pathRoutes);
-app.use('/network', rateLimiters.readLight, networkRoutes);
-app.use('/trust-card', rateLimiters.readLight, trustCardRoutes);
 app.use('/trust', rateLimiters.readLight, trustGraphRoutes);
 app.use('/trust', rateLimiters.readLight, trustDecayConfigRoutes);
 

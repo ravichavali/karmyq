@@ -5,6 +5,7 @@
 **Date**: 2026-06-30
 **Status**: Implemented (Sprint 116 PR A, `89ccf4d7`)
 **Amended**: 2026-12-11 (Sprint 152): status reconciled with the code; evidence in the status line and in `docs/superpowers/research/2026-12-11-adr-accuracy-audit.md`
+**Amended**: 2026-12-12 (Sprint 153): [ADR-111](ADR-111-member-data-disclosure.md) widens where a path shows and narrows relationship-context community lists; see *Sprint 153 amendment*
 **Deciders**: Karmyq maintainer
 **Related**: ADR-070, ADR-077, ADR-082, ADR-083
 
@@ -16,11 +17,11 @@ In the record's design, the view would show both people, the shortest chain of p
 
 Why it matters: a named connection can build confidence in helping a stranger. Open person search would turn that into a way to browse people.
 
-Two amendments followed. The Sprint 117 amendment (2026-07-02) says the demo should start from a fixed, truthful history, with the live story checked through ordinary APIs. The Sprint 129 amendment (2026-09-13) says the demo sign-in's refusal stays identical to the caller, but the server now logs the real reason.
+Two amendments followed. The Sprint 117 amendment (2026-07-02) starts the demo from a fixed, truthful history. The Sprint 129 amendment (2026-09-13) keeps the demo sign-in's refusal identical but logs the real reason.
 
 What it means for you: under this design, you would see this only in those help moments, and only the coarse history bands.
 
-Does it still hold? The record is marked Implemented: the view works this way today. [ADR-082](ADR-082-reputation-disclosure-boundary.md), dated earlier, keeps exact numbers private, and this record follows it. [ADR-077](ADR-077-trust-path-platform-topology.md) still keeps the path platform-wide. [ADR-085](ADR-085-invited-arrival-and-edge-lifecycle.md), dated later, builds paths from current connections between active members. [ADR-102](ADR-102-live-membership-authorization.md), dated later, re-checks current membership for access decisions.
+Does it still hold? The record is marked Implemented: the view works this way today. [ADR-082](ADR-082-reputation-disclosure-boundary.md), dated earlier, keeps exact numbers private, and this record follows it. [ADR-077](ADR-077-trust-path-platform-topology.md) still keeps the path platform-wide. [ADR-085](ADR-085-invited-arrival-and-edge-lifecycle.md), dated later, builds paths from current connections between active members. [ADR-102](ADR-102-live-membership-authorization.md), dated later, re-checks current membership for access decisions. [ADR-111](ADR-111-member-data-disclosure.md), accepted in Sprint 153, also shows a path on a request you can read and on a provider's page.
 
 ## For builders
 
@@ -181,3 +182,18 @@ the reason to the client; a test asserting only the response is what let this sh
 
 Covered by `services/auth-service/tests/tdd/sprint-129-demo-session-logging.test.ts`, which proves
 both halves by injection.
+
+### Sprint 153 amendment (2026-12-12): paths in more contexts, narrower affiliations
+
+[ADR-111](ADR-111-member-data-disclosure.md) decisions 3 and 8 amend this record:
+
+- A connection path or trust card, though not the full relationship view this record defines, also shows in two more
+  contexts: on an open, unexpired request the viewer may read by `requestReadableSql` (C2), and on a provider's public
+  page (C3). The match and provider-offer contexts (C1) need only that the viewer is one of the row's two parties, in
+  any status. request-service serves these on context routes (`services/request-service/src/routes/pathContext.ts`)
+  and answers every other pair with the no-path response.
+- social-graph serves path, batch and trust-card reads only under `/internal`, behind `internalAuth`, with the viewer
+  in `x-viewer-id`. No public route takes a target person, which is what *Decision* above already required of the
+  relationship view.
+- The community affiliations in a relationship context list only communities in which the viewer is an active member;
+  with no viewer the lists are empty. Each identity and node goes through the `relationship_context_node` allowlist.

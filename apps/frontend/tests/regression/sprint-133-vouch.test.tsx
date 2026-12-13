@@ -3,11 +3,11 @@ import { render, screen, fireEvent, waitFor, within } from '@testing-library/rea
 
 jest.mock('@/lib/api', () => ({
   skillsService: { getUserSkills: jest.fn(), endorse: jest.fn(), withdrawEndorsement: jest.fn() },
-  socialGraphApi: { get: jest.fn() },
+  pathContextService: { getTrustCard: jest.fn() },
 }));
 import MemberSkills from '@/components/skills/MemberSkills';
 import { TrustCard } from '@/components/TrustCard';
-import { skillsService, socialGraphApi } from '@/lib/api';
+import { skillsService, pathContextService } from '@/lib/api';
 
 const svc = skillsService as unknown as Record<'getUserSkills' | 'endorse' | 'withdrawEndorsement', jest.Mock>;
 const skill = (over: Record<string, unknown> = {}) => ({
@@ -18,7 +18,7 @@ const item = async (label = 'Carpentry') => (await screen.findByText(label)).clo
 beforeEach(() => {
   // Frontend Jest clears nothing between tests; reset so queued once-values cannot leak across tests.
   for (const fn of Object.values(svc)) fn.mockReset();
-  (socialGraphApi.get as jest.Mock).mockReset();
+  (pathContextService.getTrustCard as jest.Mock).mockReset();
   svc.endorse.mockResolvedValue({ data: { id: 'row-1', tag_id: 'tag-1', endorsee_id: 'caleb', created_at: '2026-10-13T00:00:00Z' } });
   svc.withdrawEndorsement.mockResolvedValue({ data: { withdrawn: true } });
 });
@@ -92,9 +92,9 @@ it('a failed vouch keeps the previous state and says so', async () => {
 });
 
 it('the trust card for a match partner shows their skills with the vouch control', async () => {
-  (socialGraphApi.get as jest.Mock).mockResolvedValue({ data: { targetUser: { id: 'caleb', name: 'Caleb' }, trustPath: [], degrees: null } });
+  (pathContextService.getTrustCard as jest.Mock).mockResolvedValue({ data: { targetUser: { id: 'caleb', name: 'Caleb' }, trustPath: [], degrees: null } });
   svc.getUserSkills.mockResolvedValue({ data: [skill({ can_endorse: true })] });
-  render(<TrustCard userId="caleb" onClose={() => undefined} />);
+  render(<TrustCard userId="caleb" context={{ kind: 'match', requestId: 'r-1', matchId: 'm-1' }} onClose={() => undefined} />);
   expect(await screen.findByRole('button', { name: 'Vouch for Carpentry' })).toBeInTheDocument();
   expect(svc.getUserSkills).toHaveBeenCalledWith('caleb');
 });

@@ -6,6 +6,21 @@
  * degrees, dates, counts, and the qualitative relationship state. A response full of zeroes cannot
  * prove a leak is absent — hence the deliberate sentinels.
  */
+// Sprint 153 (Codex PR round 2): the R4 response tests at the end call the real trust routes over mocked data.
+const mockPoolQuery = jest.fn();
+jest.mock('../../src/config/database', () => ({ pool: { query: (...a: unknown[]) => mockPoolQuery(...a) } }));
+jest.mock('../../src/config/logger', () => ({ logger: { info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() } }));
+jest.mock('../../src/services/trustEdgeService', () => ({
+  getTrustGraphForCommunity: jest.fn(), getTrustGraphAggregate: jest.fn(),
+}));
+jest.mock('../../src/database/trustEdgeDb', () => ({
+  getFullCommunityGraph: jest.fn(), getCommunityDepthGraph: jest.fn(), getTrustNeighborhood: jest.fn(),
+}));
+jest.mock('../../src/database/trustDecayConfigDb', () => ({
+  getDecayConfig: jest.fn(async () => ({ disappearanceThreshold: 0.5 })),
+  getGlobalDecayConfig: jest.fn(async () => ({ disappearanceThreshold: 0.5 })),
+}));
+
 import {
   projectPersonGraph,
   projectPersonNode,
@@ -16,6 +31,9 @@ import {
   relationshipState,
   toRelationshipState,
 } from '../../src/services/disclosureProjection';
+import express from 'express';
+import request from 'supertest';
+import { R4_PROBE_KEY, responseOutsideAllowlists } from '../../../../tests/regression/helpers/r4-response';
 import {
   SafeBelongingNodeSchema,
   SafeBelongingLinkSchema,
@@ -151,5 +169,89 @@ describe('cached path node projection (stale ≤7-day rows)', () => {
 
   it('passes non-array path through unchanged (null/no connection)', () => {
     expect(projectPathNodes(null)).toBeNull();
+  });
+});
+
+// ─── Sprint 153 (R4, Codex PR round 2): what each trust route really sends ────────────────────────────────
+// Every mocked node, link and peer row carries extra fields (reputation, an email and a probe column). Each
+// route must send only the fields its inventoried allowlists name, whatever its handler calls on the way.
+describe('R4 response (Codex PR round 2)', () => {
+  const SERVICE = 'social-graph-service';
+  const COMMUNITY = '33333333-3333-4333-8333-333333333333';
+  const trustEdgeService = jest.requireMock('../../src/services/trustEdgeService');
+  const trustEdgeDb = jest.requireMock('../../src/database/trustEdgeDb');
+  const extra = { trust_score: S_TRUST, karma: S_KARMA, email: 'leak@example.test', [R4_PROBE_KEY]: 'leak' };
+  const rawGraph = () => ({
+    nodes: [
+      { id: CALLER, user_id: CALLER, name: 'Caller', isCurrentUser: true, degrees_of_separation: 0, ...extra },
+      { id: PEER, user_id: PEER, name: 'Peer', isCurrentUser: false, degrees_of_separation: 1, ...extra },
+    ],
+    links: [{ source: CALLER, target: PEER, raw_weight: S_RAW, effective_weight: S_EFF, currentWeight: S_CURRENT,
+      decayTier: 'active', type: 'exchange', formed_at: new Date().toISOString(), [R4_PROBE_KEY]: 'leak' }],
+  });
+  const trustRouter = require('../../src/routes/trustGraph').default;
+  const app = () => {
+    const server = express();
+    server.use((req: any, _res, next) => { req.user = { userId: CALLER }; next(); });
+    server.use('/trust', trustRouter);
+    return server;
+  };
+
+  /** A remembered peer with extra columns the response must never carry. */
+  const peerRow = (current_weight: number) => ({ peer_id: PEER, peer_name: 'Peer', current_weight,
+    last_interaction_at: new Date(0).toISOString(), match_completed_count: 2, email: 'leak@example.test', [R4_PROBE_KEY]: 'leak' });
+
+  /** The remembered peers the default mock returns; the memory test sets one per list. */
+  let rememberedPeers: ReturnType<typeof peerRow>[] = [];
+  beforeEach(() => {
+    rememberedPeers = [peerRow(0.51)];
+    mockPoolQuery.mockReset();
+    mockPoolQuery.mockImplementation(async (sql: string) => {
+      if (/FROM communities\.members/.test(sql) && /SELECT 1/.test(sql)) return { rows: [{ '?column?': 1 }] };
+      if (/trust_edges_live/.test(sql)) return { rows: rememberedPeers };
+      if (/community_id/.test(sql)) return { rows: [{ community_id: COMMUNITY }] };
+      return { rows: [] };
+    });
+    trustEdgeService.getTrustGraphAggregate.mockResolvedValue(rawGraph());
+    trustEdgeService.getTrustGraphForCommunity.mockResolvedValue(rawGraph());
+    trustEdgeDb.getFullCommunityGraph.mockResolvedValue({ ...rawGraph(), meta: { totalActiveMembers: 2, truncated: false } });
+    trustEdgeDb.getTrustNeighborhood.mockResolvedValue({ ...rawGraph(), meta: { depth: 1, truncated: false } });
+  });
+
+  /** `rows` picks the people-data rows out of `data`; at least one must be there, or the check proves nothing. */
+  const check = async (url: string, route: string, envelope: string[], rows: (data: any) => unknown[] = (d) => d.nodes) => {
+    const res = await request(app()).get(url);
+    expect(res.status).toBe(200);
+    expect(rows(res.body.data).length).toBeGreaterThan(0);
+    expect(responseOutsideAllowlists(SERVICE, route, res.body, { viewer: { id: CALLER, audiences: ['member'] }, envelope })).toEqual([]);
+    return res;
+  };
+  const GRAPH = ['nodes', 'links'];
+
+  it('R4 response: GET /trust/graph', () => check('/trust/graph', '/trust/graph', GRAPH));
+  it('R4 response: GET /trust/graph/:communityId', () =>
+    check(`/trust/graph/${COMMUNITY}`, '/trust/graph/:communityId', GRAPH));
+  it('R4 response: GET /trust/graph/:communityId/full', () =>
+    check(`/trust/graph/${COMMUNITY}/full`, '/trust/graph/:communityId/full',
+      [...GRAPH, 'totalActiveMembers', 'truncated']));
+  it('R4 response: GET /trust/neighborhood/:userId', () =>
+    check(`/trust/neighborhood/${PEER}?depth=1`, '/trust/neighborhood/:userId', [...GRAPH, 'depth', 'truncated']));
+  it('R4 response: GET /trust/me/memory', async () => {
+    // Codex PR round 3: one fading and one nearly forgotten peer, so the check covers both lists.
+    rememberedPeers = [peerRow(0.7), peerRow(0.51)];
+    const res = await check(`/trust/me/memory?communityId=${COMMUNITY}`, '/trust/me/memory',
+      ['activeCount', 'fading', 'nearlyForgotten'], (d) => [...d.fading, ...d.nearlyForgotten]);
+    expect(res.body.data.fading).toHaveLength(1);
+    expect(res.body.data.nearlyForgotten).toHaveLength(1);
+  });
+  it('R4 response: GET /trust/relationships/fading', async () => {
+    mockPoolQuery.mockImplementation(async (sql: string) => {
+      if (/SELECT 1/.test(sql)) return { rows: [{ '?column?': 1 }] };
+      if (/trust_edges_live/.test(sql)) {
+        return { rows: [peerRow(0.55)] };
+      }
+      return { rows: [] };
+    });
+    await check(`/trust/relationships/fading?communityId=${COMMUNITY}`, '/trust/relationships/fading', [], (d) => d);
   });
 });

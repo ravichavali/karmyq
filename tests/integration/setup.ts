@@ -45,6 +45,8 @@ if (isDockerEnvironment) {
 // Common test environment variables
 process.env.NODE_ENV = 'test';
 process.env.JWT_SECRET = process.env.JWT_SECRET || 'test_jwt_secret_change_me';
+// Sprint 153 (ADR-111): the test stack's service secret for social-graph's internal routes (docker-compose.test.yml).
+process.env.INTERNAL_SECRET = process.env.INTERNAL_SECRET || 'test_internal_secret_change_me';
 process.env.JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '24h';
 
 // Increase timeout for integration tests (service-to-service calls)

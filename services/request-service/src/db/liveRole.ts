@@ -1,4 +1,5 @@
 import { query } from '../database/db';
+import { isUuid } from '../utils/uuid';
 
 /**
  * The caller's LIVE community role (BUG-069, ADR-102). Every authorization decision reads
@@ -11,9 +12,6 @@ import { query } from '../database/db';
  */
 export type LiveRole = 'admin' | 'moderator' | 'member' | null;
 type Role = Exclude<LiveRole, null>;
-
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const isUuid = (value: unknown): value is string => typeof value === 'string' && UUID_RE.test(value);
 
 export async function getLiveRole(communityId: unknown, userId: string | undefined): Promise<LiveRole> {
   if (!userId || !isUuid(communityId)) return null;
@@ -56,6 +54,17 @@ export async function isLivePlatformAdmin(userId: string | undefined): Promise<b
   const result = await query('SELECT 1 FROM auth.platform_admins WHERE user_id = $1 LIMIT 1', [userId]);
   return result.rows.length > 0;
 }
+
+/**
+ * Sprint 153 (R1): SQL selecting the request's communities in which `userParam` is an active member. One
+ * definition for the dibs candidate pool and the path-context scope, so both agree on who counts.
+ */
+export const activeRequestCommunitiesSql = (requestIdExpr: string, userParam: string) => `
+  SELECT rc.community_id
+  FROM requests.request_communities rc
+  JOIN communities.members vm
+    ON vm.community_id = rc.community_id AND vm.user_id = ${userParam} AND vm.status = 'active'
+  WHERE rc.request_id = ${requestIdExpr}`;
 
 /** An active row with one of `roles` in ANY community the request belongs to. */
 export async function hasLiveRoleInRequestCommunities(

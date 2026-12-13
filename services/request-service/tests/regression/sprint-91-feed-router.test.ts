@@ -58,7 +58,8 @@ describe('Sprint 91: request-service feed router', () => {
     const res = await request(buildApp()).get('/requests/feed?limit=5');
 
     expect(res.status).toBe(200);
-    expect(mockGenerateFeed).toHaveBeenCalledWith('viewer-1', 5, undefined);
+    // Sprint 153 (ADR-111): the member's token is no longer passed on; the ranker calls social-graph internally.
+    expect(mockGenerateFeed).toHaveBeenCalledWith('viewer-1', 5);
     expect(res.body).toEqual({
       success: true,
       data: { items: [item], count: 1 },

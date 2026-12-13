@@ -463,6 +463,11 @@ export async function getTrustGraphAggregate(
            SUM(te.raw_weight) AS raw_weight,
            SUM(te.current_weight) AS effective_weight
     FROM social_graph.trust_edges_live te
+    -- Sprint 153 (R1): a link is drawn only from a community where both its people are active members.
+    JOIN communities.members ma
+      ON ma.user_id = te.user_id_a AND ma.community_id = te.community_id AND ma.status = 'active'
+    JOIN communities.members mb
+      ON mb.user_id = te.user_id_b AND mb.community_id = te.community_id AND mb.status = 'active'
     WHERE te.community_id IN (SELECT community_id FROM user_communities)
       AND te.user_id_a IN (SELECT id FROM node_set)
       AND te.user_id_b IN (SELECT id FROM node_set)
@@ -664,6 +669,11 @@ export async function getTrustNeighborhood(
         ON m.user_id = (CASE WHEN tel.user_id_a = walk.user_id THEN tel.user_id_b ELSE tel.user_id_a END)
        AND m.community_id = tel.community_id
        AND m.status = 'active'
+      -- Sprint 153 (R1): the person walked from must be active in the tie's community too.
+      JOIN communities.members mw
+        ON mw.user_id = walk.user_id
+       AND mw.community_id = tel.community_id
+       AND mw.status = 'active'
       WHERE walk.depth < $3
     ),
     min_depth AS (

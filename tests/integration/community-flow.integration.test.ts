@@ -187,7 +187,8 @@ describe('Community Flow', () => {
       expect(joiner.role).toBe('member');
     });
 
-    it('should allow non-members to view members (public community)', async () => {
+    // Sprint 153 (ADR-111, R1): member data goes to live members only, public community or not.
+    it('should refuse the member list to a signed-in non-member (public community)', async () => {
       // Create a third user who is not a member
       const thirdUser = {
         email: `viewer-${Date.now()}@karmyq.test`,
@@ -205,10 +206,10 @@ describe('Community Flow', () => {
       const response = await request(COMMUNITY_SERVICE_URL)
         .get(`/communities/${testCommunityId}/members`)
         .set('Authorization', `Bearer ${viewerToken}`)
-        .expect(200);
+        .expect(403);
 
-      expect(response.body.success).toBe(true);
-      expect(response.body.data.length).toBe(2);
+      expect(response.body.success).toBe(false);
+      expect(response.body.data).toBeUndefined();
 
       // Cleanup viewer
       await pool.query('DELETE FROM auth.users WHERE id = $1', [viewerId]);

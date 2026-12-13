@@ -1,5 +1,5 @@
 import { Server, Socket } from 'socket.io';
-import { sendMessage, markMessagesAsRead } from '../services/messageService';
+import { sendMessage, isConversationParty } from '../services/messageService';
 import { redisClient, redisSubscriber } from '../config/redis';
 import * as crypto from 'crypto';
 
@@ -95,9 +95,19 @@ export function initializeMessageSocket(io: Server) {
       socket.emit('authenticated', { userId, message: 'Already authenticated via token' });
     });
 
-    socket.on('join_conversation', (conversationId: string) => {
-      socket.join(conversationId);
-      console.log(`Socket ${socket.id} joined conversation ${conversationId}`);
+    // Sprint 153 (D7): a socket joins a conversation's room, and so receives its messages, only when the
+    // caller is a party of the conversation's match. Async listener: errors are caught here.
+    socket.on('join_conversation', async (conversationId: string) => {
+      try {
+        if (!(await isConversationParty(conversationId, userId))) {
+          socket.emit('conversation_error', { conversationId, error: 'Not a participant in this conversation' });
+          return;
+        }
+        socket.join(conversationId);
+      } catch (error) {
+        console.error(`Failed to check conversation access for socket ${socket.id}:`, error);
+        socket.emit('conversation_error', { conversationId, error: 'Could not join the conversation' });
+      }
     });
 
     socket.on('leave_conversation', (conversationId: string) => {

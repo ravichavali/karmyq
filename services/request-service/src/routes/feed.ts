@@ -28,7 +28,7 @@ router.get('/', async (req: AuthenticatedRequest, res: Response) => {
     }
 
     const limit = parseInt(req.query.limit as string, 10) || 20;
-    const feed = await basicFeedRanker.generateFeed(userId, limit, req.headers.authorization);
+    const feed = await basicFeedRanker.generateFeed(userId, limit);
 
     return res.json({
       success: true,

@@ -37,19 +37,28 @@ member with no history and no ratings anywhere starts at a true zero.
 
 ## Reading the Trust Path
 
-When you see a request in your feed, a trust badge shows how you are connected to the person who posted it. For example:
+Karmyq looks for a connection only where you meet someone. That means an open request of theirs you can read, a match or provider offer between you, and their provider page. Each screen shows it in its own way:
 
-> **You → Maria (87 karma) → Alex**
+- **Your feed:** a small trust badge next to the name on their open request.
+- **Their provider page:** the same kind of badge under their bio.
+- **Someone else's request you can offer help on (its page and the form where you offer), a helper's offer on your open request, and a provider offer on your request:** a **How you're connected** panel. Your own request's page has no panel.
+- **The Commitments tab:** clicking the other person's name on a match opens their **Trust Card** (see below).
 
-This means you know Maria through a completed exchange, and Maria knows Alex. You are two degrees apart.
+A badge appears only when a connection is found. It also stays hidden when the connection can't be loaded right now, so a missing badge doesn't prove you have no connection. The panel sums up how you're connected, and when no path is found, it says so. It shows nothing on a request sent only to particular people, on some matches and offers (for example, once the helper or provider is no longer in the request's community), or once the request or offer is no longer open to you. When it can't be loaded, it says so. For example:
+
+> **You → Maria → Alex**
+
+This means you know Maria through a completed exchange, and Maria knows Alex. You are two degrees apart. A badge, panel or card shows names and the kind of connection, never anyone's karma.
 
 ## Opening the Trust Card
 
-Click the connection badge on any feed item to open the full Trust Card. It shows:
-- The person's trust tier and karma score
+On the **Commitments** tab, click the other person's name on a match to open their Trust Card. It shows:
+- Their name and how many steps apart you are
 - The full connection chain, step by step
 - How they joined your community (invitation chain), if different
 
+The card does not show another member's trust tier or karma.
+
 ## Why Member Profiles Stay Private
 
-Karmyq is a platform of relationships, not a browsable directory. You see trust information about someone only when there is a live connection between you — a match, a curated feed item. This is intentional. The trust path is earned through real interactions, not profile browsing.
+Karmyq is a platform of relationships, not a browsable directory. You see trust information about someone only where you meet them. That means a match or provider offer between you, an open request of theirs you can read, or their provider page. This is intentional. The trust path is earned through real interactions, not profile browsing.

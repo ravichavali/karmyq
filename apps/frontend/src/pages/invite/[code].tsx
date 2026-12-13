@@ -64,6 +64,8 @@ function InvitationFlow({ code }: { code: string | null }) {
   const [accountCreated, setAccountCreated] = useState(false);
   const [recovery, setRecovery] = useState<Recovery>('none');
   const [confirmed, setConfirmed] = useState<AcceptedInvitation | null>(null);
+  // Sprint 153 (BUG-113): membership confirmed by the membership read after a lost acceptance response.
+  const [membershipConfirmed, setMembershipConfirmed] = useState(false);
   const [retryAt, setRetryAt] = useState(0);
   const [now, setNow] = useState(Date.now());
   const busy = useRef(false);
@@ -135,6 +137,7 @@ function InvitationFlow({ code }: { code: string | null }) {
       if (!isCurrent(identity, operationCode)) return;
       if (!Array.isArray(response.data?.communities)) throw new Error('Invalid membership response');
       if (response.data.communities.some((community: { id: string }) => community.id === invitationInfo?.community_id)) {
+        setMembershipConfirmed(true);
         setRecovery('member'); setError('Your active membership is confirmed. Open the community to continue.');
       } else {
         setError("We couldn't confirm an active membership in this community. You can check again or explore communities.");
@@ -364,14 +367,14 @@ function InvitationFlow({ code }: { code: string | null }) {
               onClick={() => withAccount(async () => { router.push(`/communities/${invitationInfo?.community_id}`); })}
               className="btn-primary w-full">Open community</button>}
             {recovery !== 'none' && <div className="space-y-4 mt-4">
-              <Link href={confirmed ? '/login' : signInHref} className="block text-primary">Sign in again</Link>
+              <Link href={confirmed || membershipConfirmed ? '/login' : signInHref} className="block text-primary">Sign in again</Link>
               <button disabled={loading} onClick={() => router.push('/communities?welcome=true')}
                 className="text-primary">Explore communities</button>
             </div>}
             {account && <button disabled={loading} className="block mt-4 text-primary" onClick={() => {
               if (busy.current) return;
               clearAuthSession(); sessionStorage.removeItem(ARRIVAL_KEY);
-              setAccount(null); setAccountCreated(false); setConfirmed(null); setRecovery('none'); setError(''); setRetryAt(0);
+              setAccount(null); setAccountCreated(false); setConfirmed(null); setMembershipConfirmed(false); setRecovery('none'); setError(''); setRetryAt(0);
               // Providers cache identity on mount. Reload the same invitation after clearing it.
               window.location.reload();
             }}>Use a different account</button>}

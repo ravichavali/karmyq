@@ -2,8 +2,15 @@ import { Router, Request, Response } from 'express';
 import { query } from '../database/db';
 import { publishEvent } from '../events/publisher';
 import { sendUnauthorized } from '@karmyq/shared/utils/response';
+import { audiencesFor, projectPersonRow } from '@karmyq/shared/privacy/person-fields';
+import { getLiveRole } from '../utils/liveRole';
 
 const router = Router();
+
+/*
+ * R1 (Sprint 153, ADR-111): a norm's text, status and approval count are the community's public face; who
+ * proposed and who approved it are for its live members. The role is read live, never from the JWT claim.
+ */
 
 // GET /communities/:communityId/norms - Get all norms for a community
 router.get('/:communityId/norms', async (req: Request, res: Response) => {
@@ -36,11 +43,13 @@ router.get('/:communityId/norms', async (req: Request, res: Response) => {
       ORDER BY n.created_at DESC
     `;
 
-    const result = await query(queryText, params);
+    const callerId = (req as any).user?.userId as string | undefined;
+    const [result, callerRole] = await Promise.all([query(queryText, params), getLiveRole(communityId, callerId)]);
+    const audiences = audiencesFor(callerRole, false);
 
     res.json({
       success: true,
-      data: result.rows,
+      data: result.rows.map((norm: Record<string, unknown>) => projectPersonRow('norm', audiences, norm)),
       count: result.rowCount,
     });
   } catch (error: any) {
@@ -78,25 +87,31 @@ router.get('/:communityId/norms/:normId', async (req: Request, res: Response) =>
       });
     }
 
-    // Get approvals
-    const approvalsResult = await query(
-      `SELECT
-        na.id, na.approved_by, na.approved_at,
-        u.name as approver_name
-      FROM communities.norm_approvals na
-      LEFT JOIN auth.users u ON na.approved_by = u.id
-      WHERE na.norm_id = $1
-      ORDER BY na.approved_at ASC`,
-      [normId]
-    );
-
+    // Get approvals, and the caller's live role, together
+    const [approvalsResult, callerRole] = await Promise.all([
+      query(
+        `SELECT
+          na.id, na.approved_by, na.approved_at,
+          u.name as approver_name
+        FROM communities.norm_approvals na
+        LEFT JOIN auth.users u ON na.approved_by = u.id
+        WHERE na.norm_id = $1
+        ORDER BY na.approved_at ASC`,
+        [normId]
+      ),
+      getLiveRole(communityId, (req as any).user?.userId),
+    ]);
+    const audiences = audiencesFor(callerRole, false);
     const norm = normResult.rows[0];
-    norm.approvals = approvalsResult.rows;
+    // Approvers are people: members see them; anyone else sees only the count.
+    norm.approvals = callerRole
+      ? approvalsResult.rows.map((row: Record<string, unknown>) => projectPersonRow('norm_approval', audiences, row))
+      : [];
     norm.approval_count = approvalsResult.rowCount;
 
     res.json({
       success: true,
-      data: norm,
+      data: projectPersonRow('norm', audiences, norm),
     });
   } catch (error: any) {
     (req as any).logger?.error('Error fetching norm', error instanceof Error ? error : new Error(String(error)), { service: 'community-service', endpoint: 'GET /:communityId/norms/:normId' });
@@ -321,12 +336,8 @@ router.delete('/:communityId/norms/:normId', async (req: Request, res: Response)
       return sendUnauthorized(res, 'Authentication required');
     }
 
-    // Verify user is admin or creator
-    const memberCheck = await query(
-      `SELECT role FROM communities.members
-       WHERE community_id = $1 AND user_id = $2 AND status = 'active'`,
-      [communityId, user_id]
-    );
+    // Verify user is admin or creator (live role, ADR-102)
+    const liveRole = await getLiveRole(communityId, user_id);
 
     const normCheck = await query(
       `SELECT created_by FROM communities.norms
@@ -341,8 +352,10 @@ router.delete('/:communityId/norms/:normId', async (req: Request, res: Response)
       });
     }
 
-    const isAdmin = memberCheck.rowCount && memberCheck.rowCount > 0 && memberCheck.rows[0].role === 'admin';
-    const isCreator = normCheck.rows[0].created_by === user_id;
+    // Sprint 153 (R1): both branches need a live active membership; a former member who proposed the norm
+    // keeps no authority over it.
+    const isAdmin = liveRole === 'admin';
+    const isCreator = liveRole !== null && normCheck.rows[0].created_by === user_id;
 
     if (!isAdmin && !isCreator) {
       return res.status(403).json({

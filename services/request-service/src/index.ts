@@ -19,6 +19,7 @@ import adminSchemasRouter from './routes/admin-schemas';
 import adminActionsRouter from './routes/adminActions';
 import dibsRouter from './routes/dibs';
 import relationshipContextRouter from './routes/relationshipContext';
+import pathContextRouter, { PATH_CONTEXT_ROUTES } from './routes/pathContext';
 import { communityAdminAuth, platformAdminAuth, adminChainPaths } from './middleware/adminAuth';
 import { createLogger, requestLoggingMiddleware } from '@karmyq/shared/utils/logger';
 import {
@@ -72,6 +73,18 @@ app.get('/health', (req: any, res: Response) => {
     timestamp: new Date().toISOString(),
   }, 200, { requestId: req.id });
 });
+
+// Sprint 153 (ADR-111, R3): connection paths and trust cards, keyed by the context that allows them (a match
+// or offer party, a readable request, a provider). Member auth runs on exactly these routes, which must precede
+// the public /providers router and the /requests chains.
+app.get(
+  PATH_CONTEXT_ROUTES,
+  rateLimiters.readLight,
+  authMiddleware,
+  optionalTenantMiddleware,
+  dbContextMiddleware(pool),
+);
+app.use(pathContextRouter);
 
 // Schema endpoint (public — no auth required)
 // Serves UI schemas for the DynamicForm component

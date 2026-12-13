@@ -8,6 +8,24 @@ Next.js 16 web application (Pages Router) consuming all Karmyq backend services.
 
 ---
 
+## Sprint 153 — member privacy in the app (2026-12-12, ADR-111, BUG-113 fixed, pending deploy)
+
+- **Paths in context (R3).** `useTrustPath(context)` (`src/hooks/useTrustPath.ts`) takes a `PathContext` (a request,
+  a match, a provider offer or a provider profile) and reads request-service's context routes through
+  `pathContextRoute` in `src/lib/api.ts`. The request card asks for its request (with its `community_id`, so the
+  scope matches the community page, BUG-098-001), the provider page for the profile,
+  and the commitments trust card for its match. The social-graph path calls, the unused batch hook and the unused
+  offer item are gone. A context with no path gets the no-path response, so the badge stays hidden.
+- **Non-member community view (R1).** A non-member sees the count and a join prompt, with no member list. The steward,
+  "by", "invited by" and a norm's "Proposed by" lines render only when the API sends them; the chat has no email
+  subtitle (other parties' emails are not sent).
+- **BUG-113.** Once the membership read confirms membership after a lost acceptance response, "Sign in again" goes to
+  `/login`.
+- Tests: `tests/regression/sprint-153-path-contexts.test.tsx`, `sprint-153-community-nonmember.test.tsx`,
+  `sprint-153-bug-113-invite.test.tsx`.
+
+---
+
 ## Sprint 140 — offers "All" filter (2026-11-10, BUG-099)
 
 The offers page's **All** status option had an empty value, so the page sent no `status` and the request service's
@@ -483,7 +501,7 @@ Findings + evidence: `docs/bugs/sprint-99-release-experience-audit.md`.
 
 ## Sprint 98 Trust Truth Audit (2026-06-14, ADR-077)
 
-- **BUG-098-001 — trust-path community context.** `useTrustPath`/`useBatchTrustPaths` (`src/hooks/useTrustPath.ts`) now accept an optional `communityId` and pass it as `X-Community-ID` via `socialGraphService.getTrustPath/getBatchTrustPaths(id, communityId)` (`src/lib/api.ts`). `RequestCard` supplies the card's `data.community_id`, so a badge's path matches the visible surface; absent context = platform-wide. The localStorage `user` parse is guarded (`readCurrentUserId`) so a corrupt value can't crash the hook.
+- **BUG-098-001 — trust-path community context** (Sprint 153 moved paths to request-service's context routes; the request card now sends its `community_id` as `?community_id=`, which keeps this fix). `useTrustPath`/`useBatchTrustPaths` (`src/hooks/useTrustPath.ts`) now accept an optional `communityId` and pass it as `X-Community-ID` via `socialGraphService.getTrustPath/getBatchTrustPaths(id, communityId)` (`src/lib/api.ts`). `RequestCard` supplies the card's `data.community_id`, so a badge's path matches the visible surface; absent context = platform-wide. The localStorage `user` parse is guarded (`readCurrentUserId`) so a corrupt value can't crash the hook.
 - **BUG-098-005 — feed terminal state.** `UnifiedFeed` no longer shows "You're caught up" together with "Show more open requests"; "caught up" appears only after the feed is widened (`showingMoreOpen`). Onboarding workflow copy updated to match.
 - **BUG-098-006 — legacy `/network`.** Removed the unused `socialGraphService.getNetwork()` wrapper; all trust-graph surfaces use `getTrustGraph*`.
 - Relationship copy (DibsPrompt `community_connection`, ProviderCard "✓ In {community}") was already honest; the data-layer fixes make it true.

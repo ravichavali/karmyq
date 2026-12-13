@@ -28,6 +28,9 @@ export * from './src/schemas/reputationDisclosure';
 // Reciprocal request/offer relationship context (Sprint 116)
 export * from './src/schemas/relationshipContext';
 
+// Member data disclosure allowlists (Sprint 153 — ADR-111)
+export * from './src/privacy/personFields';
+
 // Fixture-only completed-exchange projection (Sprint 117 — curated demo reset)
 export * from './src/projections/completedExchange';
 export * from './src/projections/completedMatchStanding';

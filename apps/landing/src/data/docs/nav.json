@@ -477,6 +477,10 @@
           "href": "/docs/concepts/adr-086-scale-answers-one-question-per-zoom-level"
         },
         {
+          "label": "Member Data Disclosure",
+          "href": "/docs/concepts/adr-111-member-data-disclosure"
+        },
+        {
           "label": "— Community & Scale —",
           "href": "/docs/concepts",
           "divider": true

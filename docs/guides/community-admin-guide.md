@@ -92,6 +92,10 @@ From the **Requests** tab (admins only), you can browse all requests in your com
 
 ## Member Privacy: Who Sees Emails and Pending Requests
 
+**Only active members see the member list.** Someone who has not joined, or who has left, sees the community's
+description, counts and norms, but not who is in it. Who invited a member is shown to that member and to the
+community's admins; the person who sent the invitation sees it in their own invitations list.
+
 Member email addresses are visible to **community admins only**. On the People tab, admins see every
 member's email in an Email column; moderators and members see names and roles, and no Email column. Pending join
 requests, and the message someone wrote when asking to join, are visible to admins and moderators (who

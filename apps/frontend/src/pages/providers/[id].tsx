@@ -64,7 +64,8 @@ export default function ProviderDetailPage() {
   const [editing, setEditing] = useState(false)
   const [showWizard, setShowWizard] = useState(false)
   const isOwner = currentUser ? currentUser.id === provider?.user_id : false
-  const { trustPath } = useTrustPath(provider?.user_id ?? null, { enabled: !!currentUser && !isOwner })
+  // Sprint 153 (ADR-111, R3 C3): the path to a provider is read in the provider-profile context.
+  const { trustPath } = useTrustPath(provider?.id ? { kind: 'provider', providerId: provider.id } : null, { enabled: !!currentUser && !isOwner })
 
   useEffect(() => {
     const userStr = typeof window !== 'undefined' ? localStorage.getItem('user') : null

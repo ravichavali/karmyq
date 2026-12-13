@@ -14,7 +14,6 @@ jest.mock('../../services/social-graph-service/src/events/subscriber', () => ({ 
 jest.mock('../../services/social-graph-service/src/routes/paths', () => ({ __esModule: true, default: require('express').Router() }));
 jest.mock('../../services/social-graph-service/src/routes/trustCard', () => ({ __esModule: true, default: require('express').Router() }));
 jest.mock('../../services/social-graph-service/src/routes/trustGraph', () => ({ __esModule: true, default: require('express').Router() }));
-jest.mock('../../services/social-graph-service/src/routes/network', () => ({ __esModule: true, default: require('express').Router() }));
 jest.mock('../../services/social-graph-service/src/routes/trustDecayConfig', () => ({ __esModule: true, default: require('express').Router() }));
 jest.mock('../../services/social-graph-service/src/routes/internalRelationshipContext', () => ({ __esModule: true, default: require('express').Router() }));
 process.env.RATE_LIMIT_DISABLED = 'true';

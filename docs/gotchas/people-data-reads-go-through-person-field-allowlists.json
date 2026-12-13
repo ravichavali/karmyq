@@ -1,0 +1,22 @@
+{
+  "title": "People data (member rows, inviters, graph nodes, paths, trust cards) leaves a service only through the shared person-field allowlists, at the caller's live standing; a new field or route is hidden until someone adds it on purpose",
+  "owner": "ravichavali",
+  "created": "2026-12-12",
+  "scope": [
+    "packages/shared/src/privacy/personFields.ts",
+    "services/community-service/src/utils/memberVisibility.ts",
+    "services/request-service/src/routes/pathContext.ts",
+    "services/social-graph-service/src/services/disclosureProjection.ts",
+    "services/social-graph-service/src/middleware/internalViewer.ts",
+    "tests/regression/reputation-disclosure-gate.test.ts",
+    "tests/fixtures/reputation-disclosure-inventory.json",
+    "tests/regression/helpers/r4-response.ts",
+    "tests/regression/sprint-153-trust-guide-claims.test.ts"
+  ],
+  "verify": {
+    "file_matches": {
+      "path": "packages/shared/src/privacy/personFields.ts",
+      "pattern": "PERSON_FIELD_ALLOWLISTS"
+    }
+  }
+}

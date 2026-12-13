@@ -210,19 +210,25 @@ type Group = { key?: string; label: string; slugs: string[] };
 const ADR_109 = 'adr-109-knowledge-graph-impact-and-page-freshness';
 // Sprint 152 B11: ADR-110 (Nav order 3) lists first in Infrastructure, above ADR-109 (Nav order 5).
 const ADR_110 = 'adr-110-adr-and-demo-links-to-code';
+// Sprint 153: ADR-111 (Nav order 320) lists last in Trust & Reputation, after ADR-086 (Nav order 310).
+const ADR_111 = 'adr-111-member-data-disclosure';
 const NAV_TEXT = /Nav group|Nav order/;
 
 describe('Sprint 151 B5: the live ADR menu', () => {
   const expected = (NAV_BASELINE.groups as Group[]).map(group => ({
     label: group.label,
-    slugs: group.label === '— Infrastructure —' ? [ADR_110, ADR_109, ...group.slugs] : group.slugs,
+    slugs: group.label === '— Infrastructure —' ? [ADR_110, ADR_109, ...group.slugs]
+      : group.label === '— Trust & Reputation —' ? [...group.slugs, ADR_111]
+      : group.slugs,
   }));
   const live = () => (deriveAdrGroups() as Group[]).map(({ label, slugs }) => ({ label, slugs }));
 
-  it('equals the ee0840f4 menu plus ADR-110 then ADR-109 first in Infrastructure, above ADR-108', () => {
+  it('equals the ee0840f4 menu plus ADR-110 then ADR-109 first in Infrastructure, and ADR-111 last in Trust & Reputation', () => {
     expect(live()).toEqual(expected);
     const infrastructure = live().find(group => group.label === '— Infrastructure —')!;
     expect(infrastructure.slugs.slice(0, 3)).toEqual([ADR_110, ADR_109, 'adr-108-repository-knowledge-graph']);
+    const trust = live().find(group => group.label === '— Trust & Reputation —')!;
+    expect(trust.slugs.slice(-2)).toEqual(['adr-086-scale-answers-one-question-per-zoom-level', ADR_111]);
   });
 
   it('has teeth: ordering Foundation by ADR number does not match the baseline', () => {

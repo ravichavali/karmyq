@@ -20,6 +20,7 @@ import { initEventPublisher } from './events/publisher';
 import { sweepDeadTrustEdges } from './jobs/trustEdgeSweepJob';
 import { forgetExchangeContent } from './jobs/memoryRetentionJob';
 import pool from './database/db';
+import { isLivePlatformAdmin } from './middleware/platformAdmin';
 import { normalizeRequestBody } from '@karmyq/shared/middleware';
 
 dotenv.config({ quiet: true });
@@ -112,18 +113,10 @@ const adminAuthMiddleware = async (req: ExtendedRequest, res: Response, next: Ne
   try {
     const decoded = jwt.verify(token, JWT_SECRET!) as JwtPayload;
 
-    // Check if user is an admin in at least one community
-    const adminCheck = await pool.query(
-      `SELECT EXISTS(
-        SELECT 1 FROM communities.members
-        WHERE user_id = $1 AND role = 'admin' AND status = 'active'
-      ) as is_admin`,
-      [decoded.userId]
-    );
-
-    if (!adminCheck.rows[0]?.is_admin) {
+    // Platform-wide jobs need a platform admin, read live (Sprint 153, D7; ADR-105).
+    if (!(await isLivePlatformAdmin((sql, params) => pool.query(sql, params), decoded.userId))) {
       logger.warn('Non-admin user attempted to access admin endpoint', { userId: decoded.userId });
-      return sendForbidden(res, 'Admin privileges required', { requestId: req.id });
+      return sendForbidden(res, 'Platform admin privileges required', { requestId: req.id });
     }
 
     // Attach user info to request

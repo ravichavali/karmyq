@@ -25,6 +25,24 @@ export async function getLiveRole(communityId: unknown, userId: string | undefin
   return (result.rows[0].role ?? 'member') as LiveRole;
 }
 
+/**
+ * The caller's live roles in many communities at once (Sprint 153, ADR-111): one query for a list
+ * response, so each row can be shown at the caller's real standing in that community. Communities the
+ * caller is not an active member of are absent from the map (read as null). Malformed ids are dropped.
+ */
+export async function getLiveRoles(communityIds: unknown[], userId: string | undefined): Promise<Map<string, LiveRole>> {
+  const roles = new Map<string, LiveRole>();
+  const ids = [...new Set(communityIds.filter(isUuid).map((id) => String(id)))];
+  if (!userId || ids.length === 0) return roles;
+  const result = await query(
+    `SELECT community_id, role FROM communities.members
+     WHERE user_id = $1 AND status = 'active' AND community_id = ANY($2::uuid[])`,
+    [userId, ids]
+  );
+  for (const row of result.rows) roles.set(String(row.community_id), (row.role ?? 'member') as LiveRole);
+  return roles;
+}
+
 export async function isLiveAdmin(communityId: unknown, userId: string | undefined): Promise<boolean> {
   return (await getLiveRole(communityId, userId)) === 'admin';
 }

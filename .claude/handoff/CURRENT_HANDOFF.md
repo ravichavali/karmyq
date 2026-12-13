@@ -1,15 +1,19 @@
-# Sprint 152 — Knowledge graph C (re-scoped): PR A merged (#352); PR B open (#354), Codex rounds 1 to 3 fixed and checked, merge waits for the maintainer
+# Sprint 153 — Member privacy: PR #355 open, second narrow-check finding fixed, third narrow check next
 
 **Date**: 2026-12-12
-**Outcome so far**: scope decisions D1–D4 approved by the maintainer; spec, plan and this handoff at revision 11, with
-all Codex findings from rounds 1 to 8 accepted and fixed; PR A built (A1–A10), reviewed (rounds 1–3 and a narrow
-check, every P1 fixed) and merged; PR B built (B1–B14) and opened as #354.
-**Current state**: PR A (#352) was squash-merged to master as `fa225e56` on the maintainer's word ("Merge PR A",
-2026-12-11 22:34 UTC) and deployed. PR B is built (B1–B14) and open as #354 from
-`feature/sprint-152-knowledge-graph-c-links` (v11.126.0). Codex round 1 (4 P1s) and round 2 (3 P1s) are fixed, with the
-code review, security review and simplify gates re-run in full on the branch diff (*PR B review* below); waiting for
-Codex round 3 under `sprint-planning` Steps 5d and 5e. The head's verification evidence is in the PR description's *Validation* section. Merge and deploy
-wait for the maintainer.
+**Outcome so far**: Sprint 152 shipped (#352 `fa225e56`, #354 `a36684b1`, v11.126.0, deployed) and is archived. Scope
+decisions D1–D5 and two add-ons approved by the maintainer. Codex round 1 failed revision 1 (6 P1s, 2 P2s) and round 2
+failed revision 2 (4 P1s, 1 P2); round 3 failed revision 3 (2 P1s). Revision 4 fixes each finding by class.
+**Current state**: Tasks 1–14 are done and PR #355 is open. Codex's PR review round 1 (at `cd6a08e8`) failed with 9
+P1s, all fixed at `830691f6`; round 2 (at `830691f6`) failed with 2 P1s, both fixed by class (see *PR review round 2
+fixes and Step 5e sweeps*); round 3 (at `24eca293`) failed with 3 P1s, which went to the maintainer under Step 5d, and
+he chose to fix all three (see *PR review round 3 fixes*). Codex's narrow check of those fixes (at `209b76dc`) failed
+with 2 P1s, which went to the maintainer; he chose to fix both (see *Narrow-check fixes after PR review round 3*).
+The second narrow check (at `292f880c`) failed with 1 docs P1, which went to the maintainer; he chose to fix it (see
+*Second narrow-check fix*). This record is committed before the fix is verified on the pushed head; that head's
+results go in the PR's Validation table. A third Codex narrow check, of that fix only, is next. The maintainer added D7
+(2026-12-12, "Add all"): further authorization fixes the Task 2 sweep found, in this PR, each written up only in the
+commit that fixes it. Merge and deploy wait for the maintainer.
 
 > The handoff carries **state between sessions**. It is branch-local, so it can reserve nothing; see
 > `.claude/handoff/README.md` → *Parallel development rules* for how contended resources are allocated.
@@ -20,205 +24,485 @@ wait for the maintainer.
 
 | Field | Value |
 |---|---|
-| **Branch** | PR B: `feature/sprint-152-knowledge-graph-c-links`, cut from `origin/master` `fa225e56`. PR A: `feature/sprint-152-knowledge-graph-c`, merged as #352 |
-| **Base** | PR B: `origin/master` `fa225e56` (#352, v11.125.1), fetched 2026-12-11 22:40 UTC. PR A was based on `a39ae1f` (#351, v11.125.0) |
-| **Active editor** | Claude (planned and implemented PR A; now implements PR B), per the maintainer's 2026-12-11 decision |
-| **Reviewer role** | Codex: planning review done (approved 2026-12-11 18:58 UTC); PR #352 reviewed and merged; now adversarial review of PR B (#354). Read-only |
-| **Owned paths** | Planning: the spec, the plan, this handoff, the Sprint 151 archive. Execution: the plan's File Map |
-| **Shared resources needed** | ADR-110 (maintainer allocated it on 2026-12-11; recheck for a collision before creating it). Next free BUG numbers (BUG-116 on `a39ae1f`; recheck). Versions re-derived from `origin/master` at PR time. Merge slots need the maintainer's authorization |
+| **Branch** | `feature/sprint-153-member-privacy`, cut from `origin/master` `a36684b1` |
+| **Base** | `origin/master` `a36684b1` (#354, v11.126.0), fetched 2026-12-12 |
+| **Active editor** | Claude (plans and implements), per the maintainer's 2026-12-11 decision, kept for this sprint |
+| **Reviewer role** | Codex: planning review passed (Step 5c); adversarial PR review now (Steps 5d, 5e), a third narrow check, of the second narrow-check fix, next. Read-only |
+| **Owned paths** | Planning: the spec, the plan, this handoff, the Sprint 152 archive. Execution: the plan's File Map |
+| **Shared resources needed** | ADR-111, allocated by the maintainer on 2026-12-12 (D6). The next free BUG number, read from `origin/master` immediately before use. The next minor version, read from `origin/master` at PR time (provisional v11.127.0) and rechecked before merge. Merge slots need the maintainer's authorization |
 
 ## Goal and artifacts
 
-Put the ADR record straight where no judgment is needed, then link each ADR and curated demo story to the code and
-concepts it covers so the graph warns when they drift apart.
+Keep people-level community data (member lists, who invited whom, connection paths) for the people who have a reason to
+see it, in every service, and make the next leak of this kind a failing test.
 
-- [Design spec](../../docs/superpowers/specs/2026-12-11-sprint-152-knowledge-graph-c-design.md)
-- [Implementation plan](../../docs/superpowers/plans/2026-12-11-sprint-152-knowledge-graph-c.md)
-- Previous sprint record: [Sprint 151 handoff, archived as shipped](archive/2026-12-10-sprint-151-knowledge-graph-b-SHIPPED-v11.125.0.md)
-- Evidence source: the ADR accuracy audit of 2026-12-11 (checked against `ee0840f4`). Committed by PR A Task A2 as
-  `docs/superpowers/research/2026-12-11-adr-accuracy-audit.md` (O1 settled as public).
-- Arc: A (Sprint 150) → B (Sprint 151) → **C, re-scoped (this sprint)**, then site review + tokens → karmyq.org
-  redesign → community skins → belonging-graph redesign (`docs/IDEAS.md:1776`); an ADR-003 security sprint is to be
-  placed by the maintainer (D2).
+- [Design spec](../../docs/superpowers/specs/2026-12-12-sprint-153-member-privacy-design.md)
+- [Implementation plan](../../docs/superpowers/plans/2026-12-12-sprint-153-member-privacy.md)
+- Previous sprint record: [Sprint 152 handoff, archived as shipped](archive/2026-12-12-sprint-152-knowledge-graph-c-SHIPPED-v11.126.0.md)
+- Arc: Sprint 152 knowledge graph C (shipped) → **Sprint 153 member privacy (this sprint)** → Sprint 154 ADR-003
+  row-level security (proposed, not planned) → site review + tokens → karmyq.org redesign → community skins →
+  belonging-graph redesign (`docs/IDEAS.md`).
 
 ## Quick Start
 
 1. Read this handoff and [claude.md](../../claude.md). Confirm live state: `git fetch origin`, open PRs,
    `git log --oneline origin/master -3`, `git status -sb`.
-2. PR A (#352) is merged as `fa225e56`; do not reopen it. Reuse PR B's branch
-   `feature/sprint-152-knowledge-graph-c-links` (pushed); if it is missing, cut it from `origin/master`. Never branch off
-   a stale local master: unpushed local-master commits leak in via the squash-merge.
-3. PR B is open as #354 with every plan task done (*PR B execution ledger* below). Read the PR description for the
-   head's verification evidence and the build notes.
-4. When the maintainer pastes a Codex review, follow `sprint-planning` Steps 5d and 5e: verify each finding at the PR
-   head, name the rule it breaks, sweep the whole repo for that rule, add a check where feasible, record a gotcha
-   when it is a trap, rerun the affected gates, push, record the round and its sweep in this handoff, and update the
-   PR description's *Validation ledger*.
-5. Merge and deploy only on the maintainer's explicit word, then follow the `/deploy` skill.
+2. Reuse the existing task branch `feature/sprint-153-member-privacy` (pushed); if it is missing, `git fetch origin`
+   then `git switch -c feature/sprint-153-member-privacy origin/master`. Never branch off a stale local master:
+   unpushed local-master commits leak in via the squash-merge.
+3. Open plan: `docs/superpowers/plans/2026-12-12-sprint-153-member-privacy.md`
+4. Execution is finished (Tasks 1–14). Work now follows the PR review loop in the sprint-planning skill (Steps 5d,
+   5e): check each Codex finding against the code, sweep for siblings, fix in one push, re-run the checks on the new
+   head and give the maintainer the next Codex prompt.
+5. Checkpoint: after every group of at most 3 tasks, and before starting any long-running suite or subagent review,
+   commit and update this handoff's task status (task, state, SHA, evidence) and say what you are waiting on. A
+   mid-sprint pickup reads this handoff, never `git log`.
 
-**Next action**: the maintainer decides whether to merge #354 or send it to Codex once more (PASS unless a P1, Step
-5d). Merge and deploy wait for his word. No merge or deploy without the
-maintainer's word.
+**Next action**: the maintainer sends PR #355 to Codex for a third narrow check, of the second narrow-check fix only, with the prompt given in the thread. A new P1 goes to the maintainer before any fix; otherwise record the notes. Merge and deploy wait for the maintainer's word.
 
 ## Blockers and decisions
 
-- **Sprint 151 deployed.** Master CI/CD run
-  [48801928499](https://github.com/ravichavali/karmyq/actions/runs/48801928499) on `a39ae1f` completed with
-  `success` at 14:41 UTC, 14 of 14 jobs, *Deploy to Demo* included. karmyq.org was not readable from the planning
-  session; Task A1 records it.
-- **Maintainer decisions, 2026-12-11 (Claude Duet planning thread):**
-  - D1 sprint shape: Knowledge graph C re-scoped around the ADR audit (ADR and demo links to code, status fixes first).
-  - D2 possible code bugs: record the ADR-003, ADR-019, ADR-011/044 and ADR-058 findings; fix none; ADR-003 RLS gets
-    its own security sprint.
-  - D3 two PRs: PR A documentation only; PR B the graph work after PR A merges.
-  - D4 new ADR-110.
+- **Sprint 152 deployed.** Master CI/CD run
+  [48925734572](https://github.com/ravichavali/karmyq/actions/runs/48925734572) on `a36684b1` completed with
+  `success`, 14 of 14 jobs, *Deploy to Demo* included.
+- **Maintainer decisions, 2026-12-12 (Claude Duet planning thread):**
+  - D1 sprint shape: a privacy sprint now; ADR-003 in its own sprint next.
+  - D2 a member's inviter: visible to the member themself and the community's live admins.
+  - D3 non-members: member names and other people-level data become members-only; community details and norms stay
+    open.
+  - D4 public repository: the spec and plan describe the design and the rule, not a step-by-step way to use a gap.
+  - D5 connection paths: shown on an offer or match, on a request the viewer may read, and on provider pages; no
+    person-to-person path outside those contexts.
+  - Add-ons: BUG-113 fix; ADR-006, ADR-016 and ADR-017 status lines.
   - Roles: Claude plans and implements; Codex reviews.
-- **O1 settled:** the maintainer answered "Put them in the repo" on 2026-12-11 15:30 UTC. The audit is committed (A2) and ADR-003, ADR-019, ADR-011/044 and ADR-058 all get BUGS.md
-  entries (A5).
-- **Proposals (not maintainer-approved):** P1 symbol rules (resolved value imports); P2 status lead evidence and
-  14-day grace; P3 one caution sentence, linking IDEAS.md, instead of rewrites for stale Implemented ADRs; P4 one demo
-  link file. P5 replaced by O1, now settled. ADR-110 placed first in Infrastructure, above ADR-109.
-- **Left for the maintainer, not in this sprint:** ADR-033 (finish or retire the offer workflow); the audit's
-  substantive amendments; every section-2 code fix; dead-code deletion; shared metric definitions.
-- **Not authorized:** code, dependency or lockfile changes in PR A; dependency changes in PR B (version lines aside);
-  demo-data operations; live database, RLS or role changes; merge or deploy without the maintainer's explicit word;
-  `npm ci` in a cloud session without the maintainer's yes.
+- **Plan approval (D6, 2026-12-12 16:07 UTC):** the maintainer approved the plan with P2–P7, allocated ADR-111 for
+  "Member data disclosure" (P2), and said of P7: "the idea of trust graphs is to act as trust scaffold". He also
+  approved rewriting the branch's planning history into one commit.
+- **Approved proposals:** P2 new record ADR-111; P3 denials (403 for the member list; the existing no-path responses
+  for paths and trust cards); P4 remove the dibs suggestion's path call; P5 the two parties to an invitation see it, a
+  code holder counting as the invitee; P6 a readable request carries its own content; P7 graphs centred on another
+  member of the same community follow R1. P1 (steward name open) was withdrawn in revision 2 as against D3. See the
+  spec, *Proposals*.
+- **Not authorized:** schema, migration or dependency changes; demo-data operations; live database, RLS or role
+  changes; merge or deploy without the maintainer's explicit word; `npm ci` in a cloud session without the maintainer's
+  yes.
 
 ## Critical Implementation Notes
 
-Copied verbatim from the spec (sprint-planning skill; Codex R6-5).
+Copied verbatim from the spec.
 
-1. Claude implements; Codex reviews. Each PR stops at a clean, tested branch and an open PR. No merge or deploy
-   without the maintainer's explicit word. PR B starts only after PR A has merged and master CI/CD has passed.
-2. PR A changes documentation and generated landing JSON only, plus the test-data update in A3a (hashes, one
-   description sentence, one array, one test title) and one new regression test, `sprint-152-adr-record.test.ts`
-   (Codex R5-1). No product code, existing test logic, migration, dependency, RLS, role or demo data change. ADR-003's fix is to its words, not to the database.
-3. Every A3 status change cites evidence (commit, PR, version or replacing ADR) that the implementer re-reads at
-   `origin/master`; an audit line is a lead, not proof. If the evidence does not hold, leave that ADR unchanged and
-   record why in the ledger.
-4. Plain-words edits in A3 touch only sentences that state the status (P3). The ADR-107 format and readability gates
-   must pass on every changed ADR.
-5. Regenerate landing docs with `cd apps/landing && npm run generate-docs`; commit only the JSON for ADRs this PR
-   changed plus `concepts.json` / `nav.json` if they change. Restore environment-only churn (`architecture.json`,
-   `build.json`, `adr-022`; Sprint 151 ledger, Task 10). The ADR page directory is gitignored: stage with `git add -f`.
-6. BUG numbers and ADR-110 are rechecked for collisions (open PRs, `origin/master`) immediately before use.
-7. Evidence before inference (ADR-108 decision 2): link files and demo links are written by a person and reviewed on a
-   six-month schedule; the graph never derives `governs`, `realized-in` or `demonstrates` from names or prose.
-8. Every new check is advisory: a warning in `kg check`, a line in `feedback:check`, never a failure. Only malformed
-   link files are input errors (exit 1), as malformed `describes` sidecars are.
-9. `graph.json` never depends on the date or on Git history. Overdue reviews and `ADR_STATUS_SHIP_LEAD` are computed
-   by `kg check` against a printed `--as-of`, outside the graph.
-10. Error output follows ADR-109 D7: `<CODE> <path>:<line> (<type>)`, types from the allow-list in
-    `tests/knowledge-graph/errors.js`, never message text, key names or source excerpts.
-11. `feedback:check` stays advisory, reads link files through the dependency-free reader, and must not build the full
-    graph (ADR-109 critical note 8). Symbol checks therefore run only in `kg check`; `feedback:check` matches paths
-    and symbol files only.
-12. `scripts/service-context-hook.js` is not changed.
-13. The graph reads tracked files only (`git ls-files`); stage every new link file before a live `kg` run.
-14. Gotcha-style scopes are matched with `scopeMatches` (`scripts/gotcha-registry.js:476-480`), never a glob library.
-15. Verification commands never pipe a tested command into `head`/`tail` without capturing its exit status
-    (`claude.md:227`). Save the full log, then print the excerpt.
-16. Root graph tests start in `tests/regression/` per `tests/claude.md`; there is no service or app code change.
-17. In a cloud session, `npm ci` needs the maintainer's yes first, and `npm test` needs a local `redis-server`
-    (Sprint 151 ledger).
-18. Task order follows the sprint-planning skill's table (`.claude/skills/sprint-planning/SKILL.md:185-199`; Codex
-    R3-4, R4-3). Task N-3 is the closing docs work: in PR A, regenerating the landing pages for every changed ADR, the
-    page-hash fixture and its guard, and the IDEAS entry (A6; A3 and A4 edit the ADR text, which is PR A's core work);
-    in PR B, ADR-110, guides, the concept page, module notes and IDEAS (B11). Task N-2 is CONTEXT.md, `registry.json`
-    and the TDD integration test, plus the version bump, which must come before the gates so the reviews see it (Codex
-    R2-8) (A7, B12). Neither PR changes a service, a route or the registry, so CONTEXT.md and `registry.json` do not
-    apply; N-2 records that with `git diff --name-only origin/master...HEAD` showing no `services/*/CONTEXT.md` or
-    `registry.json` path. PR A's integration test is `tests/regression/sprint-152-adr-record.test.ts`, which builds
-    the live graph in process (`buildGraph(collectInputs(ROOT))`, as `sprint-151-adr-nav.test.ts:202` imports them) and
-    asserts each reconciled ADR's full Status line (`statusRaw`, so phase qualifiers and superseding targets count) and
-    each finding's Bug node and its BUGS.md section; it is written failing before the A3 and A5 edits
-    and run whole in A7 (Codex R5-1, R5-2). PR B's integration test
-    is `tests/regression/sprint-152-integration.test.ts`, written failing in B4 and extended, failing first, in B5 and
-    B8; B12 runs it whole. SDLC gates (`/simplify`, `/code-review`, `/security-review`,
-    process-reviewer) are task N-1 (A8, B13); final verification is task N and the only place `pre-commit-check` runs
-    (Codex R1-5) (A9, B14). Both plans are tagged `no-deploy`, so task N+1 (Merge + Deploy) is omitted: each PR stops
-    at opening the PR (A10, B15). Merge and deploy, when the maintainer authorizes them, follow the `/deploy` skill.
-    After the PR opens, the handoff is reconciled (`claude.md:319-325`) in one commit that records PR state only, and
-    final verification is re-run on that pushed head. Its evidence goes in the PR description's *Validation ledger*,
-    edited after the run, never in another commit, so the verified SHA stays the PR head (Codex R2-9, R3-1).
-19. O1 is settled as public: the audit report and all four BUGS.md entries are committed in PR A.
+1. Claude implements; Codex reviews. The sprint stops at a clean, tested branch and an open PR. No merge or deploy
+   without the maintainer's explicit word.
+2. Every visibility decision reads the caller's live role and status from `communities.members` through the existing
+   `getLiveRole` helpers or an equivalent live query, never the JWT `communities` claim.
+3. Fail closed everywhere: a missing role, an unresolved pair, a failed internal call, a timeout or an unknown audience
+   gives the narrower answer. The allowlist drops unknown fields; it never passes them through.
+4. A denied path or trust card returns exactly the no-path response (P3). No path is computed or read from the path
+   cache before the pair is resolved.
+5. request-service owns request visibility and resolves every path context. social-graph serves paths only on internal
+   routes and does not copy request-service's rules.
+6. Internal routes use internal auth only and never accept a user token in place of it. After this sprint no
+   server-side caller forwards a user's `Authorization` header to social-graph, and the internal secret goes only to
+   the allowlisted internal origins of `socialGraphContextClient.ts`.
+7. D4: committed text states rules, the reads to change and acceptance results, never how an unfixed read behaves,
+   and existing tests and gates are named without describing what they check today. A new gap is fixed before its BUG entry is written,
+   in the same PR.
+8. No schema change, migration, dependency change, demo-data operation or live database change. The only configuration
+   change is `INTERNAL_SECRET` for two services in `tests/docker-compose.test.yml`.
+9. New tests start in the changed workspace's `tests/tdd/` per `tests/claude.md`. CI's `npm test` runs only
+   `test:unit` and `test:regression`, and the root `posttest` promotion never runs (`.npmrc` sets
+   `ignore-scripts=true`), so each task moves its own new tests to the workspace's `tests/regression/` with `git mv`
+   once they pass. Never run `scripts/promote-tdd-tests.js` here: it would also move other sprints' passing `tdd/`
+   files. `packages/shared` tests go straight into `src/<area>/__tests__/`, which its `jest` runs. Cross-service tests
+   that need Postgres go in root `tests/integration/` named `*.integration.test.ts`, the only integration suite CI
+   runs. Each task that changes a read first records a live search for CI-run tests that cover it and updates them in
+   the same task. The planning search found these, at least:
+   - community-service: `tests/regression/sprint-133-member-email-admin-only.test.ts`;
+   - social-graph: `tests/regression/sprint-116-*`, `sprint-118-*`, `sprint-119-*`, `sprint-120-*`, `sprint-145-*`,
+     `sprint-147-*`, `sprint-148-*`, the invitation tests and the trust-graph tests (`sprint-65-*`, `sprint-74-*`,
+     `sprint-98-*`);
+   - request-service: `tests/unit/basicFeedRanker.test.ts`, `dibs-candidate-kind.test.ts`, and regression
+     `sprint-51-*`, `sprint-52-*`, `sprint-93-*`, `sprint-112-feed-dibs-privacy.test.ts`, `sprint-116-*` and
+     `sprint-132-directed-context.test.ts`;
+   - frontend: regression `sprint-134-pr-b-completed-exchange`, `sprint-39-provider-ux`, `sprint-40-admin-connectors`,
+     `sprint-85-unified-feed`, `sprint-119-trust-card-community`, `sprint-133-vouch` and `sprint-38-trust-profile`;
+   - root: `tests/integration/community-flow.integration.test.ts` and
+     `tests/integration/sprint-148-invitation-codes.integration.test.ts`, reviewed in each task that moves or removes a
+     social-graph route module the test names (Tasks 6 and 7).
+10. Verification commands never pipe a tested command into `head`/`tail` without capturing its exit status.
+11. In a cloud session, `npm ci` needs the maintainer's yes first, and `npm test` needs a local `redis-server`.
+12. Regenerate landing docs with `cd apps/landing && npm run generate-docs`; commit only the JSON for pages this PR
+    changed; restore environment-only churn (`architecture.json`, `build.json`, `adr-022`). Stage ADR pages with
+    `git add -f`.
+13. The maintainer allocated ADR-111 for P2 (D6); no agent picks another. BUG numbers and the version come from `origin/master`, rechecked
+    against open PRs immediately before use and again before merge.
+14. Task order follows the sprint-planning skill's table. The plan is tagged `no-deploy`: it stops at opening the PR;
+    a later merge follows the `/deploy` skill.
 
 ## Task and review state
 
-| Work | State | Evidence |
+| Item | State | SHA | Evidence |
+|---|---|---|---|
+| Sprint 152 archive | done | `16a3287` | archive file with shipped header |
+| Spec, plan, handoff rev 1 | done | `0bbc0f7` | Step 5b self-audit below |
+| Codex planning review round 1 | FAIL, 6 P1s, 2 P2s | `0bbc0f7` | spec, *Planning review* |
+| Spec, plan, handoff rev 2 | done | `95d05c2` | round-1 fixes and sweeps below |
+| Codex planning review round 2 | FAIL, 4 P1s, 1 P2 | `95d05c2` | spec, *Planning review* |
+| Spec, plan, handoff rev 3 | done | `354c024` | round-2 fixes and sweeps below |
+| Codex planning review round 3 | FAIL, 2 P1s | `354c024` | spec, *Planning review* |
+| Spec, plan, handoff rev 4 | done | `58c7bd0` | round-3 fixes and sweeps below |
+| Codex narrow check of the round-3 fixes | PASS, no P1 (one note, recorded) | `58c7bd0` | spec, *Planning review* |
+| Maintainer plan approval (P6, P7, ADR number) | approved with P6 and P7; ADR-111 | | D6 in the spec |
+| Planning history rewritten into one commit (maintainer, D6) | done | `e88243d` | revision SHAs above no longer resolve on the branch |
+| Task 1 baseline | done | `e88243d` (tested) | *Execution ledger* |
+| Task 2 inventory | done | `427bd07` | *Read inventory* below |
+| Task 3 shared allowlist | done | `427bd07` | *Execution ledger* |
+| Task 4 community-service member list, detail, list | done | `427bd07` | *Execution ledger* |
+| Task 5 norms, links, fusions, pointer, staff update | done | `379b61f` | *Execution ledger* |
+| Task 6 D7: messaging, cleanup jobs, collective joins | done | `0fd3009` | *Execution ledger* |
+| Task 6 rest: trust graphs, relationship context, feed, stories, dibs, invitations, `/network` | done | `1472ed1` | *Execution ledger* |
+| Task 7 paths and trust cards in context | done | `850b2a2` | *Execution ledger* |
+| Task 8 frontend and BUG-113 | done | `4e033ae` | *Execution ledger* |
+| Task 9 disclosure inventory and gate | done | `2ff1aa0` | *Execution ledger* |
+| Task 10 records and docs (ADR-111, amendments, bugs, gotcha, guides, IDEAS, skill, landing) | done | `d0fa57b` | *Execution ledger* |
+| Task 11 integration test (late), CONTEXT notes, registry checks, v11.127.0 | done | `5c4f46e` | *Execution ledger* |
+| Task 12 `/simplify` on the branch diff | done | `4b1a1d4` | *Task 12 review findings* below |
+| Task 12 `/code-review` (high) on the branch diff | done, 4 findings fixed | `a3efeb5` | *Task 12 review findings* below |
+| Task 12 security review on the branch diff | done, no finding at 0.8 or above | `0ca2a85` | *Task 12 review findings* below |
+| Task 12 process review (`.claude/agents/process-reviewer.md`) | FAIL at `0ca2a85` (three stale passages, handoff state); fixed; narrow re-check below | `056ef68` | *Task 12 review findings* below |
+| Task 13 final verification | done; the pre-commit check first failed (three new service files had no matching test), fixed with unit tests | `056ef68`, `c534a6e` | *Execution ledger* rows 13 |
+| Task 14 PR | this record committed first, then push, pre-commit re-run on that head, PR opened | `cd6a08e8` | PR body *Validation* |
+| Codex PR review round 1 | FAIL, 9 P1s, 1 note | `cd6a08e8` | spec, *PR review* |
+| PR review round 1 fixes | done | `9946efd1` (record), `830691f6` (fixes) | *PR review round 1 fixes and Step 5e sweeps* |
+| Codex PR review round 2 | FAIL, 2 P1s | `830691f6` | spec, *PR review* |
+| PR review round 2 fixes | done | `442ddb99` (record), `24eca293` (fixes) | *PR review round 2 fixes and Step 5e sweeps* |
+| Codex PR review round 3 | FAIL, 3 P1s; the maintainer chose to fix all three | `24eca293` | spec, *PR review* |
+| PR review round 3 fixes | done | this commit and the fix commit after it | *PR review round 3 fixes* |
+| Codex narrow check of the round 3 fixes | FAIL, 2 P1s; the maintainer chose to fix both | `209b76dc` | *Narrow-check fixes after PR review round 3* |
+| Narrow-check fixes | done | this commit and the fix commit after it | *Narrow-check fixes after PR review round 3* |
+| Second Codex narrow check, of the two narrow-check fixes | FAIL, 1 P1; the maintainer chose to fix it | `292f880c` | *Second narrow-check fix* |
+| Second narrow-check fix | done | this commit and the fix commit after it | *Second narrow-check fix* |
+| Third Codex narrow check, of the second narrow-check fix | next | | |
+
+### Task 12 review findings
+
+`/simplify` ran four reviewers (reuse, simplification, efficiency, altitude) on the code diff against `origin/master` (48 files). Fixed, each behaviour-neutral:
+
+| Finding | Fix | Sibling sweep (Step 5e) |
 |---|---|---|
-| Scope and decisions D1–D4 | Done | Maintainer answer "Go with all four", Claude Duet planning thread, 2026-12-11 06:48 PT |
-| Sprint 151 closeout archive | Done | This branch's first commit |
-| Spec + plan + handoff, revision 1 | Done | This branch's first commit |
-| Step 5b self-audit | Done by hand (no schema, migration, dependency or security-gate task, so no subagent pass): see *Self-audit* below | — |
-| Codex planning review round 1 | Done: FAIL, 9 findings, all accepted and fixed in revision 2 | Spec *Planning review*, round 1 table |
-| O1 public vs private record | Settled: public | Maintainer, 2026-12-11 15:30 UTC, planning thread |
-| Codex planning review round 2 (against `4f6cf91`) | Done: FAIL, 11 findings, all accepted and fixed in revision 4 | Spec *Planning review*, round 2 table |
-| Codex planning review round 3 (against `c701646`) | Done: FAIL, 6 findings, all accepted and fixed in revision 5 | Spec *Planning review*, round 3 table |
-| Codex planning review round 4 (against `e93596e`) | Done: FAIL, 5 findings, all accepted and fixed in revision 6 | Spec *Planning review*, round 4 table |
-| Codex planning review round 5 (against `fc07695`) | Done: FAIL, 5 findings, all accepted and fixed in revision 7 | Spec *Planning review*, round 5 table |
-| Codex planning review round 6 (against `2d23846`) | Done: FAIL, 5 findings, all accepted and fixed in revision 8 | Spec *Planning review*, round 6 table |
-| Codex planning review round 7 (against `fb37e93`) | Done: FAIL, 4 findings, all accepted and fixed in revision 9 | Spec *Planning review*, round 7 table |
-| Planning review practice made durable | Done: `sprint-planning` Step 5c, `AGENTS.md` standing rule, `claude.md` Session Workflow line | Maintainer, 2026-12-11 18:07 UTC; spec *Process change after round 7* |
-| Codex planning review round 8 (final, P1-only, against `c75fa7a`) | Done: FAIL, 3 P1s, all accepted and fixed in revision 11 | Spec *Planning review*, round 8 table |
-| Plan approval | Approved for build: "If these are not big issues, let's move forward with implementation. But track these." | Maintainer, 2026-12-11 18:58 UTC, planning thread |
-| PR A Tasks A1–A10 | Done: PR #352 open | PR description *Validation ledger*; *Execution ledger* below |
-| Codex PR review round 1 (against `e8a81201`) | Done: FAIL, 3 P1s, all accepted and fixed | *PR A review* below |
-| PR review practice made durable | Done: `sprint-planning` Step 5d, `AGENTS.md` standing rule, `claude.md` Session Workflow line | Maintainer, 2026-12-11 21:05 UTC ("yes." to making the round 2 prompt's rule part of the process) |
-| Codex PR review round 2 (against `1985d3b7`) | Done: FAIL, 2 P1s, both accepted and fixed in `960dc3db` | *PR A review* below |
-| Codex PR review round 3 (against `d155090f`, last round) | Done: FAIL, 2 P1s, both accepted and fixed in `7e67ccfa`; maintainer decides next | *PR A review* below |
-| Narrow Codex check of the round 3 fix (against `073d428c`, maintainer's choice) | Done: FAIL, 1 P1, accepted and fixed in `9df9b0c3`; maintainer decides next | *PR A review* below |
-| PR A merge | Done: squash-merged as `fa225e56`; master run 48891575678 passed, deploy health check passed | Maintainer, 2026-12-11 22:34 UTC ("Merge PR A") |
-| PR B Task B1 baseline | Done | *B1 baseline* below |
-| PR B Tasks B2–B15 | In progress | *PR B execution ledger* below |
+| request-service UUID regex copied in four files | `src/utils/uuid.ts` (`UUID_RE`, `isUuid`) used by `liveRole`, `pathContext`, `relationshipContext`, the social-graph client | request-service `src` now has one copy; `routes/inventory.ts` keeps its own validator (returns the value or throws, predates the sprint, out of scope); messaging and social-graph each have one |
+| "request's communities where the user is active" written twice (dibs, path context) | `activeRequestCommunitiesSql` in `db/liveRole.ts`, used by both | `hasLiveRoleInRequestCommunities` adds a role filter and stays; regression regexes now accept any alias |
+| social-graph internal call (timeout, transport error, `success` check) written three times | one private `callInternal` in `socialGraphContextClient.ts`; `axios.get`/`post` kept so existing mocks hold | no other internal caller in request-service |
+| dibs: a variable that is always null, and a hand strip of `trustScore`/`score` the allowlist already drops | one `projectPersonRow('dibs_candidate', …)` call with `trustPath: null` | the dibs allowlist test still fails a leaked `trustScore` |
+| trust card `targetUser` built by hand | projected through `trust_path_node` (same `id`, `name`) | no other hand-built person object in `pathContext.ts` |
+| `providerPathTarget` rebuilt `toTarget` | uses `toTarget` | all four resolvers use it |
+| `NO_PATH`, `NO_TRUST_CARD`, `NOT_PARTICIPANT_MESSAGE` exported with no outside users; a repeated falsy check in `getConversation` | un-exported; check removed | |
+| norm detail read the live role after two independent queries; `shapeNorm` one-line wrapper | role read in the same `Promise.all` as approvals; wrapper inlined | the norm list already ran them together |
+| fusion detail shaped the proposal after the tallies | shaping joins the tallies' `Promise.all` | |
+| `allowedPersonFields` rebuilt the union on every row | cached per type and audience list, frozen | |
+| ChatWindow's other-party email subtitle can never show (R4) | subtitle and its CSS removed | regression test still checks no subtitle |
+
+Skipped, with reason:
+- Norm `approvals` moved into the member allowlist: non-members would lose the key (shape change); the approval rows already project to nothing for them and the route sends `[]`.
+- Messaging parties-of-conversation join as one fragment, and the email decided only by the projection: the three uses sit on differently aliased joins, and the SQL `CASE` plus the projection is deliberate defence in depth (R4).
+- A `trust_edges_member_live` view: a schema change (not authorized). A shared fragment for the five hand-written member joins in social-graph is a candidate for a later cleanup.
+- Write routes passing a known admin flag to `shapePartyRow`, and `GET /communities/:id` reusing its role for the fusion: low traffic; one decision point read live is safer than a caller-supplied flag.
+- cleanup-service `isLivePlatformAdmin` signature: the service has no db module, so the query is injected on purpose.
+- social-graph `currentCommunityId` fallback and 401 guards in `paths.ts`/`trustCard.ts`: unreachable in production now, but older router-level tests (Sprints 118, 119) still drive the fallback; removing it means rewriting those tests outside this diff.
+- `pathContextRoute` un-export: the frontend regression test imports it.
+- `markMessagesAsRead` has no callers: dead before this sprint.
+- `ActiveTab` member count source: low confidence, behaviour question.
+
+`/code-review` (effort high) on `origin/master...HEAD`, four findings, all fixed:
+
+| Finding (broken rule) | Fix | Check added (red before, green after) | Sibling sweep (Step 5e) |
+|---|---|---|---|
+| Internal path, batch and trust-card mounts sat behind the IP-keyed global and `readLight` limiters; every call comes from request-service, so the whole platform shared one bucket and paths would vanish for everyone under load (a rate limit must key on the person it limits) | social-graph mounts all `/internal/` routes before `globalRateLimiter`, `internalAuth` (and `internalViewer`) before `readLight`, so the limiter keys on the viewer; nginx already refuses `/internal/` from the public edge | social-graph `tests/regression/sprint-153-internal-rate-limit.test.ts` | `/internal/relationship-context` had the same order since Sprint 116: moved too (still keyed on the caller, since it has no viewer header); no other service mounts `/internal/` routes |
+| The request card's badge lost its community scope (BUG-098-001): the C2 route picked the lowest-id shared community | C2 takes optional `?community_id=`, preferred only among the request's communities the viewer is active in (adds none); malformed is 400; `RequestCard` sends `data.community_id` | request-service `sprint-153-path-context` (two cases), frontend `sprint-153-path-contexts` | match, offer and provider contexts have no surface community in the client; the C1 cards show one pair, so lowest id stays |
+| Fusion vote computed an unused shaped proposal (my `/simplify` edit replaced both identical `Promise.all` blocks) | removed from the vote handler | tsc and community tests | the other `/simplify` replacements were checked for a second match: none |
+| A non-member saw "Proposed by  · N approvals" | the proposer part renders only when sent; `creator_name` optional in the type | frontend `sprint-153-community-nonmember` norm case | frontend person-name renders (`creator_name`, `invited_by_name`, `inviter_name`, approvers) are guarded or always sent |
+
+Security review on `origin/master...HEAD` at `a3efeb5`. The `/security-review` command refuses to start outside a git working directory (the session starts in the home folder), so the same review ran as a read-only agent on the repo. No finding at confidence 0.8 or above. Checked sound: every context resolver ties the pair to the URL ids and excludes self-pairs; `?community_id=` only reorders the viewer's own active request communities; no-context and upstream failure give the same frozen body; `internalAuth` compares digests in constant time and returns 503 without a secret; internal headers are built from resolver output only; every interpolated SQL fragment takes constants or placeholders; messaging reads, writes and the socket join require match-party status; community roles are read live; cleanup triggers need a live platform admin. Considered and dismissed:
+- Intermediate people and invitation-chain names in a context path or trust card: allowed by R2's stated exception (D5, approved in the plan).
+- The nginx `/internal/` block is case-sensitive while Express paths are not: the secret still gates every internal route; nginx is out of scope (spec keeps it unchanged); noted for a later hardening sprint.
+- No limiter before the secret check: the secret is high-entropy and nginx refuses `/internal/` at the edge.
+- Response timing with and without a context: reveals at most whether a request is open and readable, which the viewer can see anyway.
+- C1 at any status and C3 for any signed-in viewer: the approved design.
+- Messaging `/match/:matchId` 404 versus 403: on master already; match ids are random UUIDs.
+- The invitation preview naming the inviter to a code holder: P5, rate-limited.
+
+Process review (the repo's `process-reviewer` instructions, run as a read-only agent once on the full branch at `0ca2a85`, one `kg impact` run over 158 files): coverage and tiers PASS; same-HEAD evidence pending Task 13; FAIL on docs and handoff, fixed in this commit:
+- `services/social-graph-service/CONTEXT.md` still showed the feed calling the public `POST /paths/batch` with a `trust_score` back, and a manual-test curl to the retired `/paths/:id` with a user token: both now show the internal route and headers, degrees only. Remaining `/paths` mentions in that file are dated changelog entries.
+- `docs/ARCHITECTURE.md` still called BUG-117 a known leak: now fixed in Sprint 153, with the landing `architecture.json` line to match.
+- The concept pages and ADRs that `kg impact` reached through realizes links are now named in ledger row *10 search*.
+- Handoff title, current state, next action, the process-review row and the SHAs that read "this commit" are updated.
 
 ### Self-audit (Step 5b), revision 1
 
-- Citations re-opened at `a39ae1f`: `claude.md:164-165` (RLS sentence; the audit's `:159` had drifted),
-  `infrastructure/claude.md:76-77`, `packages/shared/middleware/dbContext.ts:32-37`, `docs/BUGS.md:1505`,
-  `scripts/gotcha-registry.js:476-480`, `tests/knowledge-graph/impact.js:229-241`, `documents.js:176-186` and `:703`,
-  `build.js:43`, `scripts/feedback-loop.js:129`, `scripts/generate-docs.ts:589-604`, `docs/IDEAS.md:1776`,
-  `claude.md:227`. Two drifted citations fixed in the spec (IDEAS line, `claude.md` line).
-- Config: no new test tier outside `tests/regression/` and the existing landing and `@karmyq/tests` suites, which CI
-  runs. No lifecycle script relied on (`ignore-scripts=true`).
-- Ordering: PR B depends on PR A's statuses (superseded ADRs for `DEMONSTRATES_TARGET_SUPERSEDED`; clean baseline for
-  `ADR_STATUS_SHIP_LEAD`), so PR B is cut after PR A merges. B2 (ontology, input discovery, `TOOL_MODULES`) precedes
-  every fixture test; B3 readers precede B4 and B8; B9 seeding follows every check it exercises. Each PR follows the skill's
-  table (revision 5, Codex R3-4): docs and ADR (N-3), integration check and version (N-2), gates (N-1), final
-  verification (N); both plans are tagged `no-deploy`, so N+1 is omitted and each PR stops at opening it. The handoff
-  commit after the PR opens records PR state only; the re-run's evidence goes in the PR description (Codex R3-1).
-- Fail-closed: each new warning has a red case and a paired positive in its task (AC2, AC3, AC8, AC9).
-- Claim scope: "every ADR" in B9 is enumerated from `ls docs/adr` at the branch head, and each ADR without a link file
-  is listed with a reason. Policy choices are marked P1–P4, pending; O1 settled as public.
-- Revision 2 re-opened at `a39ae1f`: `tests/knowledge-graph/io.js:31-46` and `:69` (`readSource`), `build.js:470-475`,
-  `tests/regression/helpers/kg-cli.ts:13-33` and `:77-82`, `tests/regression/sprint-151-adr-nav.test.ts:220`,
-  `:256-262` and `:265-272`, `docs/adr/ADR-003-multi-tenant-rls.md:57`, `:160`, `:179`, `claude.md:147`,
-  `.github/workflows/ci.yml:24`, `.claude/skills/sprint-planning/SKILL.md:193-199`, `tests/package.json:37`
-  (`test:regression`).
-- Revision 4 re-opened at `a39ae1f`: `tests/fixtures/sprint-151/adr-json-baseline.json:110` (ends at ADR-108),
-  `sprint-151-adr-nav.test.ts:271` and `:274`, `apps/mobile/tsconfig.json` (paths incl. `@/shared/*`),
-  `apps/mobile/app/(tabs)/feed.tsx:14-17`, `packages/shared/package.json` `typesVersions` (`utils/logger`,
-  `schemas/ui`) and `main`, `tests/knowledge-graph/cli.js:98-104`, `apps/frontend/src/lib/requestParser.ts:74`,
-  `apps/frontend/test-parser.js:15`, `claude.md:319-325`, `.claude/skills/sprint-planning/SKILL.md:185-199`.
-- Revision 5 re-opened at `a39ae1f`: `tests/knowledge-graph/errors.js:9` (`CODE_PATTERN`) and `:27` (`TYPES`),
-  `tests/regression/sprint-151-kg-hardening.test.ts:209-234` (closure from `scripts/kg-build.js` equals
-  `TOOL_MODULES`), `packages/shared/index.ts:15` (`export type { EventHandler } from`), `packages/shared/package.json`
-  `typesVersions` (19 keys, no wildcard; four `schemas/…` keys), the `**Sprint**:` lines of every ADR (ADR-079, ADR-081
-  and ADR-082 use arrows), the `no-deploy` tag form in the Sprint 84, 104 and 110 plans. No product file has a computed
-  `import()` or `require`.
-- Revision 6 re-opened at `a39ae1f`: `tests/knowledge-graph/cli.js:67-70` (`printWarning`, warning format),
-  `tests/knowledge-graph/errors.js:96-98` (`formatOperationalError`, D7), `packages/shared/package.json` top-level
-  `typesVersions` key `"*"`.
-- Revision 7 re-opened at `a39ae1f`: `tests/knowledge-graph/cli.js:74-88` (`printGraph`: counts and warnings, no node
-  ids), `tests/regression/helpers/kg-cli.ts:13-33` and `:77-92` (`kgFixture` copies `TOOL_MODULES` only),
-  `tests/regression/sprint-151-kg-describes.test.ts:446-462` (separate feedback module list and copied CLI),
-  `tests/knowledge-graph/documents.js:364-369` and `:536-539` (`adr:<n>` `status`; `bug:<id>` `severity`, `area`),
-  `tests/regression/sprint-151-adr-nav.test.ts:202` (`buildGraph`, `collectInputs` imported in process).
-- Revision 8 re-opened at `a39ae1f`: `scripts/gotcha-registry.js:422` (only local require: `lib/exemption-registry`) and
-  `:575-583` (exports `scopeMatches`, no side effect on load), `tests/knowledge-graph/documents.js:364-369` (`statusRaw`).
+Self-audit at `16a3287` + staged revision 1: 21 findings fixed (6 from the author's own pass, 15 from one
+fresh-context reviewer on the session model, each verified against the repo before it was applied). Classes: which
+test tiers CI runs; tests that pin the base behaviour; configuration the design needs; claims about current behaviour;
+D4 wording; smaller items (proposal count, `exports`/`typesVersions`, gotcha `.json`, inventory fields, the
+trust-questions mount, one citation range).
+
+### Round 1 fixes and Step 5e sweeps (revision 2)
+
+Each finding was checked against the code at `a36684b1` before it was fixed; the spec's *Planning review* table has the
+verdicts. Step 5e for each: the rule, the search used, what was fixed, the check that will fail if the rule breaks
+again, and the gotcha entry. Every check below is built during the sprint by the task named.
+
+| # | Rule | Search | Fixed | Check | Gotcha |
+|---|---|---|---|---|---|
+| 1 | Decisions bind proposals | each proposal read against D1–D5 | P1 withdrawn; R1 names creator fields; item 1, AC1, AC10 | AC1 test on detail and list (Task 4) | not a later-change trap; none |
+| 2 | R1 and R2 hold in every service | one sweep of every service's `src/index.ts` mounts and `src/routes/` for reads joining `auth.users`, `communities.members` or `auth.user_invitations`; then a fresh-context check | five reads named in item 2, then the feed's own read (fresh check); Task 2 lists the rest | AC7 tests per read (Tasks 5–6); the gate's sensitive roots gain the people-data roots, so a new read under them fails until classified (Task 9). A read under a brand-new root cannot be caught statically, since nothing in a route declares that it returns person data; the gotcha entry covers that gap | one entry for R1–R3, scoped to the changed routes and the shared allowlist (Task 10) |
+| 3 | D4: committed text states rules and results only | the three files read sentence by sentence for base behaviour and test expectations, twice (author, fresh check) | overview, D5, scope, P4, red cases, note 9, Task 11 | none feasible: wording; recorded here | none |
+| 4 | Every changed surface goes through `claude.md`'s docs loop | File Map against `claude.md:87-93` | `packages/shared/CONTEXT.md`, registry, `analyze:services`, `feedback:check` (Task 11); redesign removes the new dependency | `feedback:check` and `analyze:services` results recorded (Task 11) | none |
+| 5–6 | Shared resources are allocated, not derived | every mention of an ADR number, BUG number and version | P2, note 13, Tasks 1, 10, 11, 14 | none feasible: the README rule is a human allocation; recorded here | none |
+| 7 | A context names every table that records it | C1 against request-service's resolvers | C1 both offer flows; then C1 as a party check without the reachability tier (fresh check) | AC3 cases for both flows, both directions, directed requests (Task 7) | covered by the entry in row 2 |
+| 8 | Config claims name file, service and key | every compose mention | item 3 and note 8 name one key in one file for two services | test compose used by the integration suite (Task 11) | none |
+
+The fresh-context check before round 2 also found: request content in wider scopes needed a rule (now P6); the
+logged-out invitation preview needed a rule (now in P5 and item 2); the community-list citation covered one branch;
+`OfferItem.tsx` has no importer; four frontend tests mock the path API; no AC covered the frontend callers (now
+AC10). Revision 1's design had social-graph call request-service, the reverse of the existing dependency; revision 2
+follows the relationship-context pattern, which dropped one new route, one new client and one environment variable.
+
+### Round 2 fixes and Step 5e sweeps (revision 3)
+
+Each finding was checked against the code at `95d05c2` (base `a36684b1`) before it was fixed.
+
+| # | Rule | Search | Fixed | Check | Gotcha |
+|---|---|---|---|---|---|
+| 1 | Who may read a request is `requestReadableSql`, everywhere | every reference to reading a request, readable requests or request-service's rule in the three files | C2, ranker clause, feed read, item 3, P6, Task 7, AC3 | AC3 cases per audience the predicate admits (Task 7) | the R1–R3 entry names the predicate (Task 10) |
+| 2 | Every person row in an in-scope read is projected | every list of row types in the three files; `routes/norms.ts` and the other reads item 2 names | item 4 derives the set from Task 2 and names norm, request-card and dibs rows; deferral replaced; Task 3; AC5 | AC5 per row type (Task 3); gate binds each endpoint to an allowlist (Task 9) | covered by the R1–R3 entry |
+| 3 | Every current record that states a changed route, caller, limiter or visibility changes in the same PR | `git grep` over tracked `*.md` for the path, trust-card, batch and `/network` routes, relationship-context visibility and affiliations (ADR-084 added before round 3), `useTrustPath`, inviter and member-visibility wording, and guide text on paths and inviters; dated records excluded | spec docs list (social-graph README, ADR-034, 071, 077, 098, `DATA_FLOWS.md`, frontend and shared `CONTEXT.md`, seven more guides); Task 10 reruns and records the search | none feasible: no gate can tell a stale sentence; Task 10's recorded search stands in | the R1–R3 entry lists the records |
+| 4 | A PR body follows `.github/pull_request_template.md` | the sprint-planning skill, the handoff README and the plan for PR-opening steps | Task 14; the skill gains the template step (Task 10) | `pr-contract` CI already fails a PR without the sections | none: the CI check already catches it |
+| 5 | Existing tests and gates are named without describing what they check today | the three files for "checks", "asserts", "expects", "mocks" | note 9, Task 3, Task 9; note 7 now names gates | none feasible: wording | none |
+| 6 | Every current record of the context-bound rule changes with it | every ADR for path, trust-card, relationship-context, affiliation, `/network` and neighborhood wording | ADR-084 added to item 6, P2, AC9, docs list, File Map, Task 10; Task 10's search names the terms | none feasible: wording | the R1–R3 entry lists ADR-084 |
+| 7 | A task that moves or removes a module updates every CI-run test that names it | every test file naming `TrustCard`, `routes/network`, `routes/paths` or `routes/trustCard` | note 9 (Tasks 6 and 7; three frontend trust-card tests) | CI's integration and frontend regression suites fail on a stale mock or render | none |
+| 8 | Every read that takes a target person is placed under R1 or R3 | social-graph and request-service routes with a person id parameter or `center` | R3 bullet and P7; item 2; item 4 rows | AC7 red case for each route item 2 names (Task 6) | covered by the R1–R3 entry |
+
+Rows 6–8 came from a fresh-context check of revision 3, for P1s only, before round 3.
+
+### Round 3 fixes and Step 5e sweeps (revision 4)
+
+Each finding was checked against the code at `354c024` before it was fixed. The maintainer chose a narrow Codex check
+of these fixes in place of a round 4.
+
+| # | Rule | Search | Fixed | Check | Gotcha |
+|---|---|---|---|---|---|
+| 1 | Every social-graph read that returns people is placed under R1 or R3 | every `router.get` in `services/social-graph-service/src/routes/` and every `app.get` in its `src/index.ts` (the invitation preview at `:62`, placed by P5 and item 2) | R3 *Community graphs are not paths* lists `trustGraph.ts:197,211,246,303,397,422`; item 2; item 4; P7 narrowed; Task 6; AC7 | AC7 red case for each trust-graph read (Task 6); the gate's people-data roots include the trust graph (Task 9) | covered by the R1–R3 entry |
+| 2 | A red case is stated by the audience its rule permits | every red case and acceptance item in the three files | AC7; Task 6 | the AC7 red cases (Task 6) | none: wording |
+
+### PR review round 1 fixes and Step 5e sweeps
+
+Codex round 1 (PR #355 at `cd6a08e8`, pasted 2026-12-12 20:32 UTC): FAIL, 9 P1s and 1 note. Each finding was checked
+against the code at `cd6a08e8` before it was fixed; all nine held. The spec's *PR review* section has the finding list.
+
+| # | Rule | Search | Fixed | Check | Gotcha |
+|---|---|---|---|---|---|
+| 1 | Code scanning is green before review | the PR's checks | closed before the paste; *Code Scanning Gate (ADR-060)* re-ran green on `cd6a08e8` at 20:29 UTC | the gate on each push | none |
+| 2 | Every person row in R4's boundary goes out through a shared allowlist at its producer, nested rows included | every handler in the people-data roots, plus the request, community, messaging and social-graph helpers that build person rows (`grep -rn "requester_name\|creator_name\|inviter\|invitee\|sender\|helper" services/*/src`) | own community list (`community`), curated feed in every view (`curated_request`, `request_card`, `community_story`), feed decisions, pulse and activity helpers, open asks, offered and suggested ask previews (`responder_ask`), conversation and message rows and their senders, nested invitation parties, invitation stats (`inviter_stats`) | service regression tests assert exact keys and no email; the sprint-112 legacy curated test fails with the old destructure | existing allowlist gotcha |
+| 3 | The gate proves each inventoried read is bound to the projection it names | every in-scope inventory entry; every GET in each bound file; methodless registry strings | `tests/regression/helpers/person-binding.ts` follows each entry's handler chain to `projectPersonRow(s)` with its allowlist (nested types through `PERSON_NESTED_TYPES`); every GET in a bound file is inventoried or listed in `people_read_exemptions` with a reason; roots add norms, links, fusion detail, own communities, curated, pulse, open asks, offered asks and conversations; the name-anywhere and empty-allowlist checks are gone | seven red cases in the gate (projection removed, wrong audience, helper unreached, wrong allowlist handed down, unbound allowlist, new unexempted GET, methodless registry read) | none: the gate itself |
+| 4 | Every route that opens a match's conversation makes both parties participants | `getOrCreateConversation` and every caller; socket join | an existing conversation gets a missing party added (no write when both are there); a new one is inserted with both parties in one statement | `sprint-153-conversation-parties` | none |
+| 5 | Authority that a role grants needs live active membership in that role | norm archive, config changes and copies, every `creator_id`/`created_by` comparison in community-service routes | norm archive (admin or proposer) and founder config checks use live role | `sprint-153-community-reads` (former proposer and former founder refused) | none |
+| 6 | A path context accepts exactly what its page lets the viewer open | C1–C3 resolvers against their detail routes | C3 matches the provider detail query (no `is_active` filter); `DATA_FLOWS.md` names the target as the profile owner | `pathContextDb` unit and `sprint-153-path-context` | none |
+| 7 | An ADR amendment states the middleware order and key the code mounts | every ADR and CONTEXT passage on the path, trust-card and relationship-context limiters | ADR-098 amendment and plain section; page and baseline regenerated | landing ADR format gate, ADR byte baseline | none: wording |
+| 8 | A guide describes only screens that exist | both trust guides, searched for badge, tier, karma and click wording | `understanding-trust.md`, `trust-connections-guide.md`; pages regenerated | none feasible: no gate can tell a promised screen | none |
+| 9 | The handoff's state, Quick Start and next action match the branch | every passage that names a next step | title, current state, reviewer row, Quick Start item 4, next action, task table | process review on each handoff commit | none |
+
+Note (pre-existing race, two conversations for one match): a follow-up in `docs/IDEAS.md`; it needs a unique key, a
+migration this sprint does not take.
+
+Review gates on the fixes (Step 5b), before commit:
+
+- `/simplify`: the community-helper rows were projected twice, so they now go through the allowlist once, at the
+  pulse producer; the norm archive reads the shared `getLiveRole`; the participant audiences use `audiencesFor`; the
+  gate merges its two binding checks, caches source reads and keeps its helpers private. Not taken: per-item nested
+  audiences, a runtime sentinel check in place of source binding, and merging the request row types (each a larger
+  redesign than this round); a shared `ref` row type (the two names say what each row is).
+- `/code-review` (high), six findings: the gate counted a helper or projection named only in a comment (fixed:
+  comments are blanked and a hop must be called or handed on; red case added); a registry path with no leading slash
+  was skipped (fixed, red case); the match chat wrote on every read (fixed: it writes only when a party is missing);
+  `packages/shared/CONTEXT.md` lacked the new export (fixed). Not changed: the two-conversation race (pre-existing,
+  recorded); and C3 now accepting an inactive provider profile, which the reviewer would rather close by limiting the
+  profile page too. Round 1 finding 6 asked that C3 match the page, and limiting the page changes a read outside this
+  PR, so it is a question for the maintainer and Codex in round 2.
+- Security review of the fix diff: no finding at 0.8 or above; it rates the C3 inactive-profile point as a policy
+  question, not a bypass, since the profile page already shows that profile by id.
+
+R4 boundary decided here and recorded in the spec's *Explicitly out of scope*: request browse and detail, match, offer
+and provider reads, governance, activities, splits, stats and export keep their existing checks; each such read in a
+bound file is in the gate's exemption list with its reason, and the rest is a follow-up in `docs/IDEAS.md`.
+
+
+### PR review round 2 fixes and Step 5e sweeps
+
+Codex round 2 (PR #355 at `830691f6`, pasted 2026-12-12 22:17 UTC): FAIL, 2 P1s. Codex said the round 1 fixes held and
+that C3 accepting a switched-off provider profile is not a P1 (follow-up: change the profile page and C3 together).
+Both findings held against the code.
+
+| # | Rule | Search | Fixed | Check | Gotcha |
+|---|---|---|---|---|---|
+| 1 | The gate proves each read's response, not only a projection call | all 38 bound inventory entries, every branch of the curated feed (legacy, home, community) and dibs (neighbor, provider); the two loop-registered files | an `R4 response` service test per read and per `response_cases` item calls the real route over rows with extra columns and checks the body with `responseOutsideAllowlists` for a named viewer (audiences, and `self` fields only on the viewer's own row); the eight context routes are compared with `PATH_CONTEXT_ROUTES` at runtime; member reads also run as a plain member; the `conversation` allowlist names its participants (nested, id and name) | gate: title per read and case, a call per file, comments ignored, loop routes derived; helper: a titled test with no check fails, a check in another read's test throws; red cases: raw row returned with the projection call kept (community, trust memory, path context, curated legacy, messaging), another participant's email, admin fields shown to a member | people-data gotcha: *Proving what a read sends* |
+| 2 | A guide names only the places a path really shows | every guide and concept page (`badge`, `path`, `trust score`, `tier`, `wherever`, `dibs`); the dibs prompt UI | `understanding-trust.md`, `trust-connections-guide.md`, `trust-paths.md`, `dashboard-home.md`, `dibs-request.md`, `provider-dibs-guide.md` (three passages), `community-and-provider-two-facets.md` (table row); pages regenerated | `sprint-153-trust-guide-claims` reads by sentence, with the original wordings as red cases | people-data gotcha: *Describing where people data shows* |
+
+Review gates on the fixes (Step 5b), before commit:
+
+- `/simplify` (four reviewers): the checker reuses `allowedPersonFields`; the title prefix and `routeOfTitle` live in
+  the helper; the gate reuses `escape` from `person-binding.ts` and checks titles with plain string matches; the docs
+  check reads tracked files only; messaging's two route tests share `tests/helpers/routerRequest.ts`; a peer-row
+  factory; a redundant length check removed. Not taken: one shared assertion wrapper across nine files, and deriving
+  the relationship-context envelope from its zod schema (its strict parse is already tested).
+- `/code-review` (high), eight findings, all fixed: the checker accepted another person's `self`-only field and any
+  audience's field (now viewer- and owner-aware); `provider-dibs-guide.md` still claimed a trust tier; the docs check
+  missed wrapped and differently worded claims (now by sentence, original wordings as red cases; it found one more
+  page); a titled test with no check passed; commented-out titles counted; two non-empty guards could pass on empty
+  data; a stale comment on the `conversation` allowlist; a prototype key slipped past the unknown-type check.
+  Remaining limit, recorded: the check is not positional, so a field one listed row type permits passes in any object.
+- Security review (by hand: the review command needs the repository as the session's start folder): the only runtime
+  change is the `conversation` allowlist, used only by `projectConversation`, which replaces participants with the
+  caller-aware projection; elsewhere it projects at `member` (id, name). No finding.
+### PR review round 3 fixes
+
+Codex round 3 (PR #355 at `24eca293`, pasted 2026-12-12 23:46 UTC): FAIL, 3 P1s. All three held against the code and
+went to the maintainer under Step 5d; he chose to fix all three (2026-12-12, "Fix all three").
+
+| # | Rule | Search | Fixed | Check | Gotcha |
+|---|---|---|---|---|---|
+| 1 | A response test covers every people-data output its read builds | every `R4 response` test in the nine contract files, run with empty lists treated as failures | curated home seeds a decision of each kind (match to finish, match to rate, dib, provider offer) and both responder-ask lists, with extra columns, and asserts each; relationship context seeds a shared-network person; trust memory seeds a fading and a nearly forgotten peer; curated legacy seeds the caller's skill | `responseOutsideAllowlists` fails on any empty array unless the test names it in `allowEmpty`; red case: decisions and both ask lists returned unprojected with the row spread fail the home test | people-data gotcha: *Making the proof cover every output* |
+| 2 | Every required response test runs its check | the nine contract files for skip, focus and todo forms (none) | the gate fails a contract test using `.skip`, `.only`, `.todo`, `.failing`, `xit`, `xtest`, `xdescribe`, `fit` or `fdescribe`; at the end of a contract file the helper fails when a response test the inventory requires of that file did not run its check (runs narrowed by `-t` exempt) | gate red cases for four forms; run red cases: one skipped curated case, the skipped R4 block in messaging, and the whole messaging file skipped each fail | same |
+| 3 | A guide says what each screen shows, and never reads a missing badge as no connection | every guide and concept page for `badge` with match or offer, and for missing-badge claims; the frontend: `RequestCard`, provider page (badge), `RelationshipContextPanel` on request page, offer form, `MyRequestsTab` match and `CommitmentsTab` provider offer, `TrustCard` on a Commitments match; `useTrustPath` returns null on error | `understanding-trust.md`, `trust-connections-guide.md`, `trust-paths.md`; pages regenerated | `sprint-153-trust-guide-claims` fails a badge on a match or offer and a missing badge read as no connection; both guides must name the Trust Card, the panel and the can't-be-loaded case; red cases use the old wordings | people-data gotcha: *Describing where people data shows* |
+
+Review gates on the fixes (Step 5b), before commit:
+
+- `/code-review` (high), nine findings, all fixed: a `-t` run across several files failed every contract file (the
+  run check now reads the name pattern from Jest's runner state, so it holds in every worker); the landing pages were
+  not yet regenerated; the guides said the panel appears only when a path is found (the fix said it always renders in
+  context and says when it can't load, which the narrow check found wrong; see below) and that every match shows it (only a proposed match on the requester's open request and a
+  pending provider offer do); `allowEmpty` excused any list with the same key (now full paths); the gotcha omitted
+  `xtest` and did not say nullable people objects are asserted by hand; the narrowing check matched properties and the
+  word "fit" (now anchored to Jest's globals, with a red case); the docs checks missed "without a badge", "missing
+  badge", "offer" and "matched" (widened, with red cases). Not taken: a drift check for the committed landing pages,
+  since the deploy build regenerates them (`sprint-149-build-regenerates-docs`).
+- `/simplify` (four reviewers): the helper reuses `ROOT` from `workspaces.ts` and the shared `RESPONSE_OPAQUE_KEYS`
+  (now exported; the empty-list walk skips opaque keys and leaves); the gate's file-level checks run once per file;
+  the memory test overrides only its peers; the curated fixture builds its decision row once. Not taken: a Jest
+  reporter that reads results across services in place of the source and run checks (needs per-service config and
+  CI wiring; the source check covers a wholly skipped file, which runs no hooks); one structured "which screen shows
+  what" table in place of the sentence checks (a larger docs change); a shared `readWith` helper across the gate's
+  existing red cases; folding the empty-list check into the shared walker (runtime package change).
+- Security review (by hand): the only non-test change is exporting `RESPONSE_OPAQUE_KEYS`, a constant already used
+  by the shared checker; no runtime behavior changes. No finding.
+
+### Narrow-check fixes after PR review round 3
+
+Codex narrow check (PR #355 at `209b76dc`, pasted 2026-12-13 03:03 UTC): FAIL, 2 P1s. Both held against the code and
+went to the maintainer under Step 5d; he chose to fix both (2026-12-13, "Fix both"). Notes: the curated home vacuity
+finding and the badge and Trust Card wording were confirmed closed.
+
+| # | Rule | Search | Fixed | Check | Gotcha |
+|---|---|---|---|---|---|
+| 1 | A proof check fails closed: without an input it needs to decide, it throws | every early return and `?? ''` fallback in `r4-response.ts` and the gate (the gate's fallbacks already fail: a missing file reads as "checks no response") | the end-of-file run check throws when Jest gives no test file path (only a run Jest confirms as narrowed by `-t` is exempt) and when the path resolves outside the repo (both sides resolved natively through symlinks); the per-test check throws when Jest gives no test name; both checks are exported functions | gate red cases: no path, a narrowed run with no path, a path outside the repo, a file missing one owed title, no test name, a response test that checked nothing | people-data gotcha: *Making the proof cover every output* |
+| 2 | A guide says each screen's mount condition, not "always" | every guide and concept page for the panel with "always" or a request's page; the frontend: `requests/[id].tsx` mounts the panel only for `viewer_relation === 'can_offer'`, and the panel renders nothing on 204, 403 and 404 | `understanding-trust.md`, `trust-connections-guide.md`, `trust-paths.md`, the people-data gotcha; pages regenerated | `sprint-153-trust-guide-claims` fails a panel clause that says it always shows or puts it on a request's page without saying whose; both guides must say the requester's own page has no panel, that it shows nothing with no connection, and the no-longer-open case; a test pins the two frontend lines the guides describe; red cases: the four old sentences and six rewordings | people-data gotcha: *Describing where people data shows* |
+
+Review gates on the fixes (Step 5b), before commit:
+
+- `/code-review` (high), seven findings, all fixed: the panel check missed "your own request's page" and other
+  determiners (added, with red cases); its exemptions matched anywhere in the sentence (now tied to the request
+  phrase, with clauses split at semicolons); a bare "panel" counted on any page (now only on a page that names the
+  trust panel) and "whenever", "in all those places" were missed; the per-test no-name throw had no red case (now an
+  exported function with red cases); the trust-connections paragraph's list left out the request page; two pages left
+  out the no-longer-open case; the outside-repo test used a prefix match and compared unresolved paths.
+- `/simplify` (four reviewers): native realpath as elsewhere in the repo; both checks take the set of checked tests;
+  the outside-repo test is one comparison; the run check's red case names the owed titles as literals; the sentence
+  scanner passes the page text, so the panel check reads like its siblings; the new patterns use a character class
+  for apostrophes; the red-case expectation reads from its fixtures; a test pins the frontend lines the guides
+  describe. Not taken: replacing the panel sentence check with only positive statements (they would not catch a false
+  claim on another page); one rule "a file loading the helper must owe a response test" (the gate imports the helper
+  for its pure functions and owes none); a shared inside-the-repo helper in `workspaces.ts` (four existing copies, none
+  exported, outside this diff); a Jest reporter in place of the in-worker run check (as in round 3); the efficiency
+  nits (a few milliseconds).
+- Security review (by hand): only test helpers, tests and docs change; no runtime code. No finding.
+
+Correction from the second narrow check: rule 2's "shows nothing with no connection" was wrong; see the next section.
+
+### Second narrow-check fix
+
+Codex second narrow check (PR #355 at `292f880c`, pasted 2026-12-13 04:36 UTC): FAIL, 1 P1. It held against the code
+and went to the maintainer under Step 5d; he chose to fix it (2026-12-13, "Fix it"). Notes: the missing-Jest-input
+finding and the own-request page wording were confirmed closed.
+
+| # | Rule | Search | Fixed | Check | Gotcha |
+|---|---|---|---|---|---|
+| 1 | A guide tells "no path found" (the panel shows the no-path summary) apart from "no context" (the panel shows nothing) | every guide, concept page and gotcha sentence about the panel being hidden; the code: the request-service no-context branches (viewer's own request, directed request, a match or offer whose helper or provider no longer reaches the request, checked against current membership), the hook's status mapping (only 5xx or no status shows the unavailable note; 403, 404 and other 4xx show nothing) and the service's no-path summary | `understanding-trust.md`, `trust-connections-guide.md`, `trust-paths.md`, the people-data gotcha; pages regenerated | `sprint-153-trust-guide-claims` fails a panel clause (split at semicolons and ", but/and/or") that says the panel is hidden for lack of a connection or shows only when one is found; both guides must say the panel says so when no path is found and name the no-context cases; the source pin covers the no-path summary, the summary render, the count of no-context returns and the hook's mapping; red cases: the three old sentences and five rewordings | people-data gotcha: *Describing where people data shows* |
+
+Review gates on the fix (Step 5b), before commit:
+
+- `/code-review` (high), nine findings: fixed the guides' "older matches" (the cause is current reach, not age), a
+  positive "appears only when found" wording the check missed, the gotcha's silence on other 4xx, "no connection
+  found" where the panel can still name shared connections (now "no path"), clause-level exemption and badge skip,
+  the source pin for the no-context cases and the hook mapping, a broken list in the gotcha, and the spec row (below).
+  Left as is: the guides' "when it can't be loaded, it says so" (true for the failures a reader meets: server errors
+  and network failures; the gotcha names the 4xx exception).
+- `/simplify` (four reviewers): one `namesPanel` helper for both panel checks, a named clause splitter, shorter
+  hidden and not-connected patterns, and one count of no-context returns in place of per-branch pins. Not taken:
+  dropping the sentence check for positive pins alone (it would not catch a false claim on another page, the class
+  this finding is); pointing to the services' behavioural tests in place of source pins (the pins tie the guides to
+  the code they describe); one page holding the list (each guide is read on its own); a shared not-connected pattern
+  with the badge check (it would widen that check); the efficiency nit (milliseconds).
+- Security review (by hand): only tests and docs change; no runtime code. No finding.
+
+## Read inventory (Task 2, AC7)
+
+Searched at `e88243d`, every service, whatever middleware its mount uses:
+
+- `grep -rnE "(router|app)\.(get|post|put|patch|delete)\(" services/*/src --include=*.ts` (routes per service:
+  auth 34, cleanup 9, community 67, messaging 8, notification 11, reputation 30, request 95, social-graph 23;
+  geocoding and simulation serve none of their own) and each service's `src/index.ts` mounts.
+- `grep -rnE "invited_by|creator_id|created_by|proposed_by|accepted_by|approved_by|user_email|u\.email|u\.name" services/*/src`
+  for person fields in responses, then a read of each handler that returns one.
+- Socket handlers: `grep -rn "socket.on(" services/*/src`.
+
+| Service | Read | Verdict | Result after the fix (rule) |
+|---|---|---|---|
+| community | `GET /communities/:communityId/members` | fixed (Task 4) | 403 to a non-member; rows by live audience (R1, R2, R4) |
+| community | `GET /communities/:id` | fixed (Task 4) | community fields and count for anyone; creator fields and member rows for members; own row only for an applicant; fusion proposal's people fields to admins of either party (R1, R4, D7) |
+| community | `GET /communities` (default, geography, its fallback, interests) | fixed (Task 4) | creator fields only on communities the caller belongs to (R1, R4) |
+| community | `GET /communities/my/communities` | ok | the caller's own active communities |
+| community | norm list and norm detail | fixed (Task 5) | proposer and approvers for members (R1, R4) |
+| community | community links list and the link writes' responses | fixed (Task 5) | the approving admins' ids to admins of either party (R4, D7) |
+| community | fusion proposal detail and the proposal writes' responses | fixed (Task 5) | proposer and accepter ids to admins of either party (R4, D7) |
+| community | `POST /communities` when it matches a private community | fixed (Task 5) | the pointer carries the community's public fields at the caller's standing, never its creator (R1, R4) |
+| community | staff `PUT /communities/:communityId/members/:userId` response | fixed (Task 5) | the updated row at the caller's audience: a moderator gets no inviter or email (R2, R4) |
+| community | member export, stats | ok | live admin only |
+| community | activities, governance state, split detail | ok | live members only |
+| community | config, public configs, settings, trust questions | ok | no person rows |
+| social-graph | `GET /network` | removed (Task 6) | route, mount, registry and `CONTEXT.md` entry gone; no caller in `apps/` or `services/` |
+| social-graph | trust-graph reads (`trustGraph.ts`, `trustEdgeDb.ts`) | fixed (Task 6) | R1 and P7: the community aggregate, the neighbourhood walk and the relationship-memory and fading reads keep only people who are active members of the edge's community; nodes, links and memory peers go out through the shared allowlists. The ego graph and `/full` already filtered to active members (ok, unchanged) |
+| social-graph | invitation preview and list | fixed (Task 6) | the queries already met R2 with P5 (code holder as invitee; the list reads only the caller's own invitations); responses now go through the shared allowlists, so a column added later stays hidden |
+| social-graph | paths, batch, trust card | moved (Task 7) | social-graph serves them only under `/internal` behind internal auth, with the viewer and scope sent by request-service; the public mounts are gone. request-service serves them on the context routes (R3: match and provider-offer parties, the requester of a readable open request, provider profile owners) through the trust-path and trust-card allowlists, and the no-path response otherwise (P3). The feed ranker uses the internal batch route and forwards no user token |
+| social-graph | relationship context community lists | fixed (Task 6) | only communities the viewer is active in (R1); no viewer gives empty lists |
+| request | `GET /requests/feed` | fixed (Task 6) | readable requests only (`requestReadableSql`), open and unexpired, from communities the caller is an active member of; each card through the request-card allowlist (P6) |
+| request | curated community stories | fixed (Task 6) | a first-time helper is named only while an active member of the community |
+| request | `GET /requests/:id/dibs-candidate`, `POST /requests/:id/dibs` | fixed (Task 6) | candidates and the nominee check use only the request's communities the requester is active in; no path call, `trustPath` always null (R1, P4); the candidate goes out through the dibs-candidate allowlist; the GET error response no longer carries the internal message |
+| request | collectives provider listing, provider profile | ok | provider pages are public by design (C3) |
+| request | collective join | fixed (Task 6, D7) | joining yourself is always as a member; only a collective admin adding another provider names a role, `member` or `admin` |
+| messaging | conversation list, detail, messages, send, create, socket join | fixed (Task 6, D7) | only the two parties of the conversation's match (its request's requester and the responder), read from the match; participants list carries the parties only, with email on the caller's own entry; create takes the parties from the match, never the body |
+| cleanup | manual job routes | fixed (Task 6, D7) | live platform admin only (ADR-105); a community admin role grants nothing |
+| auth | `GET /users/:userId` | ok | no community data |
+| reputation | reads | ok | aggregates, or the caller's own |
+| notification | reads | ok | the caller's own |
+| simulation | demo session | ok | synthetic personas |
+
+Withheld until fixed: further items the sweep found, added by the maintainer as D7 ("Add all", 2026-12-12). Each is
+written into this table in the commit that fixes it (Tasks 5 and 6), because the repository is public.
 
 ## Carry-forward
 
+- From Sprint 152: the next sprint's first commit refreshes the handoff (done by this branch's archive commit).
+  One scheduled *Demo health* run on `fa225e56` failed (2026-12-11 23:42 UTC) and was not investigated; Task 1 checks
+  whether the next scheduled run on master passed.
 - From Sprint 151 (deferred by design): `describes:` sidecars for the hand-written landing pages (D9); MCP serving;
   the ADR-032 amendment; dynamic event publications in cleanup-service and request-service; the agent-framework audit
   (`docs/IDEAS.md`, 2026-12-09).
@@ -228,615 +512,62 @@ Copied verbatim from the spec (sprint-planning skill; Codex R6-5).
 - Carried, not re-verified: CodeQL alert #680 at `tests/regression/sprint-149-deploy-rollback-point.test.ts:63`; after
   every merge read `gh api 'repos/ravichavali/karmyq/code-scanning/alerts?state=open&ref=refs/heads/master'`. Human
   visual checks owed from Sprint 149 PR A. 37 known dead doc links in
-  `apps/landing/tests/regression/fixtures/sprint-149-known-dead-doc-links.json`. Open low bugs BUG-112, BUG-113.
-  Community-skins note: `ThemeContext.tsx` applies colour tokens without a contrast check.
+  `apps/landing/tests/regression/fixtures/sprint-149-known-dead-doc-links.json`. Open low bug BUG-112 (BUG-113 is in
+  this sprint). Community-skins note: `ThemeContext.tsx` applies colour tokens without a contrast check.
+  `tests/integration/social-graph.test.ts` does not match the integration suite's `*.integration.test.ts` pattern, so
+  CI never runs it. Left as is this sprint; retire or rename it later.
+  The Sprint 151 archive's relative links are one level too shallow (the 152 archive was fixed); fix when that file is
+  next touched.
+- From Task 7: `infrastructure/nginx/nginx.conf` still has shortcut locations for the retired public path, network and
+  trust-card routes; they now reach a 404 from the service. Left untouched this sprint (no infrastructure change);
+  remove them later. The internal routes take the viewer and scope as headers after internal auth rather than in a
+  body as the plan wording says; ADR-111 records this (Task 10).
 
 ## Verification references
 
-- 2026-12-11 14:50 UTC: `origin/master` = `a39ae1f`; open PRs: none; highest ADR on master ADR-109; highest BUG-115.
-- Planning commits (before A1) ran no tests: documentation only. Execution evidence is in the *Execution ledger*.
+- 2026-12-12: `origin/master` = `a36684b1`; open PRs: none; highest ADR on master ADR-110; ADR-111 allocated by the maintainer later that day (D6)
+  for this sprint.
+- Planning commits (before Task 1) run no tests: documentation only. Execution evidence goes in the *Execution ledger*.
 
 ## Execution ledger
 
-### A1 baseline (2026-12-11 19:00 UTC)
-
-- `origin/master` = `a39ae1f` (unchanged since planning); open PRs: none; `package.json` version 11.125.0.
-- Highest bug BUG-115; ADR-110 unused on master.
-- Sprint 151 deploy: CI/CD run 48801928499 succeeded, *Deploy to Demo* passed 2026-12-11 14:41 UTC. Sprint 150
-  (`ee0840f`) run 48679812325 deployed 00:33 UTC.
-- karmyq.org/docs could not be read from the cloud session (the network proxy returned 403), so the live build id and
-  ADR count are not recorded.
-- O1: maintainer, 2026-12-11 15:30 UTC: "Put them in the repo".
-- `npm ci` not run in the cloud session yet (critical note 17: needs the maintainer's yes), so the knowledge-graph build
-  and the vitest suites could not run at the time of A2–A3. The A3 test was written before the edits but could not be
-  shown failing; it is run in A7.
-
-### A2 audit file
-
-- `docs/superpowers/research/2026-12-11-adr-accuracy-audit.md`, copied from the audit with a header line naming
-  `ee0840f4` and D2; its one relative link is put in a code span so the doc-link gate does not rewrite it.
-
-### A3 status ledger
-
-Every row was verified at `a39ae1f` after `git fetch --unshallow`: each named commit is an ancestor of master, and the
-key file or line still holds.
-
-| ADR | Old status | Intended Status line | Evidence | Verified |
-|---|---|---|---|---|
-| ADR-001 | Accepted | Superseded by ADR-032 (Sprint 35 request wizard, `1841fd76`; the free-text location parser is no longer used) | `1841fd76` (2026-03-22, Sprint 35 Request Wizard, v9.10.0) is on master; `dashboard.tsx:15,257` renders `RequestWizard`; `requestParser` is imported only by `ExtractedDataChips.tsx`, which nothing imports | yes |
-| ADR-002 | Accepted | Implemented (in place before this record was written; amended by ADR-080) | `geocoding_cache` at `init.sql:2158`; `apps/frontend/src/lib/geocoding.ts` and `services/geocoding-service/src/geocodingService.js` exist; record added in `12b6ab08` (2025-12-29) after the service | yes |
-| ADR-003 | Accepted | Accepted | Status unchanged (A4 amends the text). The decision is in force as written policy: 26 `CREATE POLICY` statements and `ENABLE ROW LEVEL SECURITY` in `infrastructure/postgres/init.sql` (e.g. `:6772`, `:6788`); A4 re-verifies the isolation claims it amends | yes |
-| ADR-004 | Accepted | Implemented (amended by ADR-071 and ADR-101) | Bull publisher and consumer in `packages/shared/events/{publisher,consumer}.ts`; services in `services/registry.json` | yes |
-| ADR-005 | Accepted | Superseded by ADR-066 (dashboard redesigned in Sprint 34, `50879c89`, and Sprint 35, `1841fd76`) | `50879c89` (Sprint 34, v9.9.0) and `1841fd76` (Sprint 35) on master; ADR-066 Implemented; `LeftSidebar`/`RightSidebar` appear in pages only as a comment in `profile.tsx` | yes |
-| ADR-009 | Accepted | Implemented (partial: expiry and deletion since `62424be7`, v5.1.0; match and session limits not built; amended by ADR-069) | `62424be7` (2025-11-15, v5.1.0) on master; `cleanup-service/src/index.ts:281-310` cron jobs; ADR-069 exists | yes |
-| ADR-010 | Accepted | Implemented (amended by ADR-102) | `auth-service/src/routes/auth.ts:74` signs the token with a 1 h expiry | yes |
-| ADR-011 | Accepted | Implemented (`62424be7`, v5.1.0: a fixed six-month half-life; the per-community setting is not read) | `62424be7` (2025-11-15, ephemeral data and reputation decay, v5.1.0); `karmaService.ts:79` `getUserKarmaWithDecay` | yes |
-| ADR-012 | Accepted | Implemented | Socket.IO in `messaging-service/src/socket/messageHandler.ts`; SSE `text/event-stream` at `notification-service/src/routes/notifications.ts:54` | yes |
-| ADR-013 | Accepted | Implemented | root `package.json:7` workspaces and `:47` turbo; `turbo.json` exists | yes |
-| ADR-021 | Accepted | Superseded by ADR-022 (per-user trust-path limit, `160ca2e1`) and ADR-030 (community hop limit) | `160ca2e1` (2026-02-12) on master; no `default_trust_path_filter` in code; `community_configs` at `init.sql:1111` | yes |
-| ADR-022 | Accepted | Implemented (backend, `160ca2e1`, 2026-02-12) | `160ca2e1` on master; `resolveSourceTier` imported at `request-service/src/routes/requests.ts:26` | yes |
-| ADR-023 | Accepted | Deprecated (never built; the demo runs on one host) | no `/opt/karmyq` in `scripts/`, `.github/` or `infrastructure/`; `scripts/deploy.sh` deploys one demo host | yes |
-| ADR-027 | Accepted | Superseded by ADR-028 (multi-stage Dockerfiles since `2f088353`, 2026-01-20) | `2f088353` (2026-01-20) on master; `services/auth-service/Dockerfile` has an `AS builder` stage | yes |
-| ADR-028 | Accepted | Implemented (`4f716025`, 2026-01-23) | `4f716025` on master; `services/auth-service/Dockerfile:12,21` copies `packages/shared` | yes |
-| ADR-030 | Accepted | Implemented (Phase 1, `35b0ff63`, 2026-02-02) | `35b0ff63` (Community Configuration System Phase 1) on master; migration `011_community_configuration_system.sql`; `community_configs` at `init.sql:1111` | yes |
-| ADR-031 | Accepted | Implemented (backend, `160ca2e1`, 2026-02-12) | `160ca2e1` on master; `calculateFeedScore` used at `requests.ts:670,730` | yes |
-| ADR-032 | Accepted | Implemented (partial: Phases 1 and 2, `483ae889` and `e15ef5fc`; Phases 3 and 4 not built) | `483ae889` and `e15ef5fc` on master; `SchemaService.ts` and `pages/admin/schemas/index.tsx` exist | yes |
-| ADR-036 | Accepted | Implemented (`ba634616`, 2026-02-25) | `ba634616` on master; `POST /feedback` at `reputation-service/src/routes/reputation.ts:329` | yes |
-| ADR-041 | Accepted | Implemented (`89d2cbe2`, 2026-02-27) | `89d2cbe2` on master; `requests.provider_profiles` at `init.sql:2700` | yes |
-| ADR-053 | Accepted | Implemented (Sprint 64, `b637e7dc`, v9.40.0; amended by ADR-066) | `b637e7dc` on master; Community Pick badge at `RequestCard.tsx:122` | yes |
-| ADR-073 | Accepted | Implemented (Sprint 93, `1c843da6`, v11.2.0) | `1c843da6` (#80) on master; `shared_communities` at `request-service/src/routes/providers.ts:59-90` | yes |
-| ADR-074 | Accepted | Implemented (partial: shared helpers and middleware, Sprint 94, `4d3e7f20`; the direct-route sweep stays out of scope) | `4d3e7f20` (#82) on master; `INTERNAL_ERROR` at `packages/shared/utils/response.ts:322` | yes |
-| ADR-075 | Accepted | Implemented (Sprint 95, `bceb0343`, v11.4.0) | `bceb0343` (#83) on master; `apps/landing/src/app/{principles,how-it-works,research,join}/page.tsx` exist | yes |
-| ADR-076 | Accepted | Implemented (Sprint 96, `9fb3308a`, v11.5.0; review access Sprint 103, `124caea3`) | `9fb3308a` (#84) and `124caea3` (#96) on master; `/founding-circle` mounted at `auth-service/src/index.ts:67` | yes |
-| ADR-078 | Accepted | Implemented (Sprint 100, `4c2af914`, v11.9.0) | `4c2af914` (#89) on master; `reconcileMatchCompletedCommunities` called at `social-graph-service/src/events/subscriber.ts:83` | yes |
-| ADR-083 | Accepted | Implemented (Sprint 115, `e7880f00`, v11.22.0) | `e7880f00` (#125) on master; `components/graphs/CommunityRingGraph.tsx` exists | yes |
-| ADR-084 | Accepted | Implemented (Sprint 116 PR A, `89ccf4d7`) | `89ccf4d7` (#128) on master; `request-service/src/routes/relationshipContext.ts` and `RelationshipLens.tsx` exist | yes |
-| ADR-095 | Accepted | Implemented (Sprint 125, `f1197a17`) | `f1197a17` (#209) on master; `GET /community/:communityId` with `authMiddleware` at `providers.ts:110` | yes |
-| ADR-096 | Accepted | Implemented (Sprint 126, `9083a79a`) | `9083a79a` (#210) on master; advisory lock at `standingProjector.ts:87` | yes |
-| ADR-098 | Proposed | Implemented (Sprint 131, #257 `96ffa619`, v11.64.0) | `96ffa619` on master; `trust proxy` 1 in service entry points; `BUGS.md:1214` BUG-049 fixed and deployed v11.64.0 | yes |
-| ADR-102 | Implemented (Sprint 134 PR K v11.100.0 `dd585016`, deployed 2026-10-27, CI/CD 40441255956) | Implemented (Sprint 134 PR K v11.100.0 `dd585016`, deployed 2026-10-27, CI/CD 40441255956); Sprint 147 amendment Implemented (#344 `d00212f8`, v11.120.0, deployed 2026-12-02) | `d00212f8` on master; `invitationGeneration.ts:68` takes `FOR SHARE`; `BUGS.md:2928` deployed 2026-12-02, v11.120.0 | yes |
-| ADR-103 | Proposed (Sprint 140 PR A; becomes Implemented when deployed) | Implemented (Sprint 140 PR A, #334 `24bed69b`, v11.113.0, deployed 2026-11-11) | `24bed69b` on master; `BUGS.md:2742` BUG-100 fixed and deployed 2026-11-11 | yes |
-| ADR-106 | Implemented (Sprint 144, v11.117.0; deployed 2026-11-23) | Implemented (Sprint 144, v11.117.0; deployed 2026-11-23); Sprint 147 amendment Implemented (#344 `d00212f8`, v11.120.0, deployed 2026-12-02) | `d00212f8` on master; `community-service/src/routes/members.ts:211` answers `MEMBER_DIRECT_ADD_RETIRED`; `BUGS.md:2910` BUG-107 deployed | yes |
-| ADR-108 | Accepted | Implemented (Sprint 150, #350 `ee0840f`, v11.124.0, deployed 2026-12-11, CI/CD 48679812325) | `ee0840f` on master; CI/CD run 48679812325 success, Deploy to Demo success 2026-12-11 00:33 UTC | yes |
-| ADR-109 | Accepted | Implemented (Sprint 151, #351 `a39ae1f`, v11.125.0, deployed 2026-12-11, CI/CD 48801928499) | `a39ae1f` is master; CI/CD run 48801928499 success, Deploy to Demo success 2026-12-11 14:41 UTC | yes |
-
-Plain words: each reconciled ADR's own status sentence now states the new status. ADR-002, 009, 010, 011, 013, 022,
-030, 031, 032, 073 and 075 carry the sentence pointing to IDEAS.md for the claims that no longer match. 40 sentences
-in other ADRs that named a reconciled ADR as Accepted or Proposed were reworded to the new status. Ten plain-words
-sections were trimmed to stay under the 300-word cap (ADR-022, 030 and 031 again in A8, after the landing format gate measured 307, 302 and 310 words); `readability-check.js docs/adr` reports no findings.
-
-### A4 ADR-003 and module notes (re-verified at `a39ae1f`)
-
-- `grep -c "FORCE ROW LEVEL" infrastructure/postgres/init.sql` = 0.
-- Services connect as the bootstrap superuser: `infrastructure/docker/docker-compose.yml:9` (`POSTGRES_USER:
-  karmyq_user`) and `:86`, `:129` (`DATABASE_URL` as `karmyq_user`); the gotcha records the live demo's
-  `rolsuper`/`rolbypassrls` true (2026-12-03).
-- `packages/shared/middleware/dbContext.ts:32-37`: `set_config(..., true)` through `pool.query`, outside a transaction.
-- Edited: ADR-003 Amended line, plain words (policies exist but do not isolate; filter by community in the app;
-  BUG-116, BUG-055, gotcha), `:160` rejected-alternative reason, notes under the `:57` and `:179` examples;
-  `claude.md` *Database*; `infrastructure/claude.md` *Key Tables*. The remaining `communityMemberships` hits sit
-  under the Sprint 152 notes that call them the original design.
-
-### A5 bug entries
-
-| Finding | Bug | ADRs | Proposed severity | Area |
-|---|---|---|---|---|
-| Database isolation claim | BUG-116 | ADR-003 | medium | security |
-| Inviter shown to any signed-in user (first logged as "every member", low; corrected in review round 1) | BUG-117 | ADR-019 | medium | community |
-| Half-life setting saved but not read | BUG-118 | ADR-011, ADR-044 | low | reputation |
-| Fusion bond carry replaced on next interaction | BUG-119 | ADR-058 | low | community |
-
-All four are new open entries (BUG-115 was the highest); none extends an earlier entry. BUG-116 names the fixed
-BUG-055. Each `file:line` was re-read at `a39ae1f`. The bug rows were added to `sprint-152-adr-record` before
-BUGS.md was edited; the suite ran in A7 (78 passed).
-
-### A6 landing pages, fixture and IDEAS
-
-- IDEAS.md: `## [2026-12-11] architecture — Sprint 152 scope and the ADR audit's open items`, plus a dated note under
-  *Sprint C*. No user guide changes: PR A changes no behavior.
-- Landing page regeneration, the page-hash fixture and its guard needed `npm ci` (`generate-docs` runs through `tsx`).
-- `npm ci` run on the maintainer's yes (2026-12-11 19:15 UTC, "Run npm ci"), install scripts off per `.npmrc`, exit 0.
-  The cloud session has Node v22.23.5; `package.json` asks for >=24, so CI's Node 24 run is the authority.
-- A3/A5 red-before-green, shown after the fact: `sprint-152-adr-record.test.ts` copied onto a worktree at `1a55390`
-  (before any A3 edit) gives 75 failed, 3 passed of 78; on this branch 78 passed.
-- Landing pages regenerated once (`cd apps/landing && npm run generate-docs`, exit 0): 56 ADR pages changed, exactly
-  the 56 ADR files this PR edits; `concepts.json` committed; `architecture.json` and `build.json` churn restored.
-- Page-hash guard: a scratch `KARMYQ_DOCS_OUT_DIR` run (as `sprint-151-adr-nav.test.ts` does) is byte-identical to
-  every changed committed page, ADR-109 included (`cmp`); 55 fixture hashes changed, which equals the changed pages
-  with a baseline entry; the fixture still has 106 entries; the nav test differs from master only in its title.
-- Plan deviation: `tests/regression/sprint-150-kg-graph.test.ts` asserted the live graph still had ADR-032's
-  `ADR_STATUS_INDEX_MISMATCH`, which this PR removes. Its assertion now expects no mismatch in the live graph; the
-  detector stays covered on synthetic input by `sprint-150-kg-sources.test.ts:615`.
-
-### A7 integration check and version
-
-- `git diff --name-only origin/master...HEAD | grep -E '(^services/.*/CONTEXT\.md|registry\.json)$'` prints nothing.
-- Root suites `sprint-151-adr-nav`, `sprint-149-*`, `sprint-122-adr-060*`, `sprint-150-*`, `sprint-152-adr-record`:
-  8 suites, 279 tests passed.
-- `npm run kg -- check` exit 0; warnings versus master `a39ae1f`: `ADR_STATUS_INDEX_MISMATCH` 1 → 0, all other codes
-  unchanged (`BUG_SEVERITY_UNKNOWN` 94, `BUG_AREA_UNKNOWN` 115).
-- Version 11.125.0 → 11.125.1 (`package.json:3`, `package-lock.json:3,9`).
-
-### A8 quality gates
-
-- `npm test` at `3a76ec1f` (clean tree, local `redis-server`): exit 0, 27 of 27 turbo tasks, 22 cached from the run at
-  `0fc1874e`. That earlier run failed only `karmyq-landing#test`: the ADR format gate counted ADR-022, 030 and 031
-  over 300 words, fixed in `3a76ec1f`. Final uncached evidence is A9's.
-- `/code-review` (low, branch diff): no findings; every changed file is Markdown, JSON or a test.
-- `/security-review` could not run in this session (its runner looks for a git repository in the session's start
-  folder). Rubric applied by hand: no code, dependency, workflow or configuration change; no secret, password or
-  connection string in the added lines; BUG-116 publishes the RLS bypass, which the maintainer chose to make public
-  (O1) and which the existing gotcha already states. No findings.
-- `/simplify` rubric by hand: documentation and test data only; no reuse or simplification candidates.
-- process-reviewer rubric by hand, with one `kg impact` run (exit 0; 131 targets: 74 ADRs, 60 public pages, 6
-  gotchas, 0 services, no `DESCRIBES_TARGET_UNKNOWN`). All 56 changed ADR pages were regenerated; the six gotchas are
-  linked through `package.json` and are unaffected. The RLS gotcha still quotes the old `claude.md` sentence; recorded
-  in IDEAS.md for the ADR-003 security sprint. Tests: `sprint-152-adr-record` (78) covers every reconciled status and
-  each bug row; tier is root regression, as for the other ADR record suites.
-
-## PR A review
-
-### Round 1 (Codex, against `e8a81201`, pasted by the maintainer 2026-12-11 20:48 UTC): FAIL, 3 P1s, all accepted
-
-| # | Finding | Verified | Fix |
+| Task | SHA | Command | Result |
 |---|---|---|---|
-| R1-1 | ADR-003 still states the guarantee it corrects: plain words say the database "hides" other communities' rows; the builder section says RLS policies "enforce isolation" | Yes: both read as present fact | Plain words now say the record *wanted* the database to hide rows, and ADR-102's sentence no longer implies separation inside the database. Builder section: "were meant to enforce isolation" plus Sprint 152 notes under the policy, at the top of *Consequences*, and under the middleware chain (whose three functions do not exist in the code) |
-| R1-2 | BUG-117 says every *member* sees inviters; an authenticated non-member does too | Yes: `members.ts:43-81` checks the live role only for non-active lists; `optionalTenantMiddleware` passes non-members (`tenant.ts:118-123`); `shapeMemberRows` keeps `invited_by`/`invited_by_name` | BUG-117 rewritten (any signed-in user; proposed severity LOW → MEDIUM, maintainer to confirm); audit rows at its section 2 table and ADR-019 evidence carry a dated correction; `sprint-152-adr-record` row now expects `medium` |
-| R1-3 | Handoff Quick Start sent the next session into planning and Task A1 | Yes: steps 3–5 and *Next action* were planning-era (the *Next action* line was also cut off) | Quick Start, *Next action*, the title, *Current state*, the editor and reviewer rows, the task table and stale A5/A6 lines rewritten to the PR-review state |
-
-Same-class sweep (Step 5c), done before pushing:
-
-- Other docs that still said RLS isolates communities: `docs/ARCHITECTURE.md` (three places, rendered into
-  `architecture.json`) and `tests/README.md` (two lines; one also said the RLS test proves hidden rows, which it does
-  not assert). Fixed; BUG-116 and IDEAS list them.
-- Other ADRs whose plain words describe behavior a logged bug contradicts: ADR-019 (BUG-117), ADR-044 (BUG-118) and
-  ADR-058 (BUG-119) now name their bug in *Does it still hold?*, each with an `**Amended**` line; ADR-011 already said
-  so and now gives the number.
-  ADR-019's phase sentence was shortened after the landing format gate measured 319 words (cap 300).
-- Other bug entries' scope re-checked against the code at `a39ae1f`: BUG-116, BUG-118 and BUG-119 hold as written.
-- Rest of the handoff re-read for planning-era state; no other stale instruction found.
-
-### Round 2 (Codex, against `1985d3b7`, pasted by the maintainer 2026-12-11 21:16 UTC): FAIL, 2 P1s, both accepted
-
-| # | Finding | Verified | Fix (`960dc3db`) |
-|---|---|---|---|
-| R2-1 | `docs/ARCHITECTURE.md` still promised automatic, unbypassable filtering, showed a `community_id` column on `requests.help_requests`, an `X-Community-Context` header and a middleware recipe unlike the code; `claude.md` said every query filters by community | Yes: `init.sql:2528-2557` has no such column; `tenant.ts:21,47` reads `X-Community-ID`; `dbContext.ts:32-37` sets context outside a transaction; `auth.ts:38-46` reads memberships across communities | Multi-tenancy section rewritten to the code (real `karma_records` policy shown as not enforced, junction-table scoping, the real chain and what it does not do, deliberate cross-community reads); middleware example replaced (no `requireRole`; live role read in the handler); "Why RLS" marked as ADR-003's design; security, performance and convention lines and the diagram box corrected; `claude.md` qualified; landing page regenerated (content only) |
-| R2-2 | `tests/README.md` still presented the isolation and RLS suites as verifying enforcement | Yes: `tenant-isolation.test.ts:174-175,445-446` accept HTTP 200; `rls-policies.test.ts` reads `relrowsecurity` without asserting it and accepts zero or more rows | Both sections now list what the suites check and what they do not; best practices say to assert the denial and not to use RLS as proof; stronger tests tracked in IDEAS.md with the ADR-003 security sprint |
-
-Same-class sweep, done before pushing: current docs searched for `X-Community-Context`, `requireRole(`, "cannot be
-bypassed", "automatically filter" and similar. Remaining hits are ADR-003 (already carries a Sprint 152 note on its
-middleware chain), ADR-010 (middleware names listed in the audit and in IDEAS.md's substantive-amendments item, outside
-PR A's scope) and service `CONTEXT.md` files (generated or out of scope). The RLS gotcha's old quote stays tracked in
-IDEAS.md.
-
-### Round 3 (Codex, against `d155090f`, pasted by the maintainer 2026-12-11 21:47 UTC): FAIL, 2 P1s, both accepted
-
-| # | Finding | Verified | Fix (`7e67ccfa`) |
-|---|---|---|---|
-| R3-1 | The revised isolation guidance stated universal rules (every route checks membership, every query filters by community) that the code does not follow | Yes: `members.ts:68-80` returns the active list without a membership check (BUG-117); `auth.ts:38-46` reads memberships across communities on purpose | `docs/ARCHITECTURE.md` (design paragraph, `optionalTenantMiddleware` note, chain closing line, convention 5, "Why RLS" note) and ADR-003's plain words now scope the rules to queries and routes meant to touch one community's data, and name the deliberate exceptions and the BUG-117 gap; ADR-003 page regenerated and its hash updated |
-| R3-2 | `tests/README.md` overstated the suite: the list test also passes on 403, and no test deletes a community | Yes: `tenant-isolation.test.ts:129-158` accepts 403 and asserts only on 200; the delete test targets a request | The guide says list assertions run only on 200, names the update and request-deletion checks, and adds that tests return early (and pass) when setup fails and that the request-view test is skipped |
-
-Same-class sweep: the PR-edited docs were searched for "every query", "every route", "all queries" and "each query";
-the remaining hits are historical (the Sprint 152 correction note) or unrelated. `claude.md` already scopes its rule to
-"a query of one community's data".
-
-### Narrow check of the round 3 fix (Codex, against `073d428c`, pasted 2026-12-11 22:19 UTC): FAIL, 1 P1, accepted
-
-The maintainer chose a narrow check over merging. A first paste repeated round 3 word for word (Codex had reviewed the
-old head); the rerun confirmed `HEAD` was `073d428c`.
-
-| # | Finding | Verified | Fix (`9df9b0c3`) |
-|---|---|---|---|
-| C-1 | The architecture guide still made a membership check a rule for every route serving one community, but community details and norms are served to signed-in non-members too | Yes: `community-service/src/index.ts` mounts norms, members and other routers behind `optionalTenantMiddleware`; `GET /communities/:id` and the norms list check no membership | The rule now covers private or member-only routes; the guide names the open reads (details, norms, active member list) and keeps BUG-117 as the leak inside them (the inviter fields), in the design paragraph, the `optionalTenantMiddleware` note and convention 5 |
-
-## PR B execution ledger
-
-### B1 baseline (2026-12-11 22:45 UTC, `fa225e56`, v11.125.1)
-
-- PR A merged as `fa225e56`; master CI/CD run 48891575678 passed every job, deploy included ("Health check all
-  services" passed). Branch `feature/sprint-152-knowledge-graph-c-links` cut from `origin/master` `fa225e56`.
-- `npm run kg -- build`: exit 0; `graph.json` SHA-256 `a2485db0347b8145e3a97a1faa97d36289e2259117118036f33a7df53b8848f6`.
-- `npm run kg -- check`: exit 0; 800 nodes, 627 edges, 254 warnings: `ADR_RELATED_TARGET_MISSING` 1,
-  `BUG_AREA_UNKNOWN` 115, `BUG_SEVERITY_UNKNOWN` 94, `ENDPOINT_METHOD_UNKNOWN` 41, `EVENT_NAME_DYNAMIC` 2,
-  `GRAPH_ID_CONFLICT` 1.
-- Coverage: adrs 107, bugs 119, demoStories 14, describes 13, endpoints 206, events 39 (incomplete), gotchas 17,
-  publicPages 169, schemas 15, services 10; 9 of 10 families complete; describes reviews 0 overdue.
-- ADR-110 is free: no `docs/adr/ADR-110-*` on `origin/master` and no open PR adds one.
-
-### B2 edge, error types and input discovery (`b4f4c621`)
-
-- `realized-in` (ADR → Path) added to `docs/ontology.yaml` and the built-in edge table; the Sprint 150 edge pin test
-  gained the row. `schema.REALIZES` and `schema.DEMONSTRATES` added to the error type allow-list.
-- `listSources` reaches link files, the demo link file, product files (mobile directories included) and the
-  resolution config. Decision: product files and config are *scanner inputs* (`isScannerInput`); `collectInputs`
-  keeps them out of `paths`, so they never become nodes and `kg impact` keeps "not a graph source" for them unless a
-  scope reaches them (B5 adds `realized-in` scopes). A service source file stays an event source.
-- Live `graph.json` byte-identical to the B1 baseline; root regression 64 suites, 1610 tests passed.
-
-### B3 link-file readers
-
-- `scripts/lib/realizes.js` (`parseRealizes`, `adrPathFor`, `matchesLink`) and `scripts/lib/demonstrates.js`
-  (`parseDemonstrates`), dependency-free: `describes.js`, `exemption-registry.js`, `json-error-line.js` and
-  `scopeMatches`. Every problem is `{ code, type, line, field }` with a fixed label; entries carry their own line.
-- Demo link file shape (the spec left it open): `{ stories: { <expectation key>: [concept or ADR ids] }, owner,
-  checked, review_by }`, the same review window as a link file.
-- Not yet required by the graph, so not yet in `TOOL_MODULES`; B4 adds them when the build first requires them.
-
-### Process change: Step 5e, fix the class, not the line (2026-12-11 23:18 UTC)
-
-- The maintainer asked for a durable process fix after PR A, whose round 3 and narrow-check findings were siblings of
-  claims round 2 had flagged, and chose "Add it to PR B".
-- Added `sprint-planning` Step 5e (name the rule, sweep the whole repo, add a fail-safe check where feasible, record a
-  gotcha, list the sweep in the next prompt), with pointers in `AGENTS.md`, `claude.md` and `review-response` step 4a,
-  and a line in both review prompt templates asking the reviewer to check the sweep.
-- Sweep of this change: every place that describes the review loops (`git grep "Step 5c\|Step 5d\|review loop"`
-  outside archives). The handoff's Quick Start still described PR A's review and was rewritten for PR B.
-
-### B4 link files in the graph and the symbol scan
-
-- `documents.js` reads tracked link files (malformed or orphan: input error, D7 line), stores the link record on the
-  ADR node (`realizes: { source, owner, checked, review_by, symbols }`, only when a link file exists), adds
-  `realized-in` Path edges (shared Path nodes with gotcha scopes) and `governs` edges checked against merged nodes,
-  and a `realizes` coverage family. Warnings: `ADR_REALIZES_PATH_UNKNOWN`, `REALIZES_TARGET_UNKNOWN`.
-- `tests/knowledge-graph/symbols.js` (new, P1): reads product files and the resolution config only when a link file
-  names a symbol; `ADR_SYMBOL_MISSING`, `ADR_SYMBOL_UNREFERENCED`. Coverage notes are not in `graph.json`: `kg check`
-  prints their count, and `kg check --verbose` prints the scan cost and lists them.
-- `TOOL_MODULES` gained `scripts/lib/realizes.js` and `tests/knowledge-graph/symbols.js` (closure test passes).
-  `demonstrates.js` joins in B7, when the graph first requires it.
-- Live tree: `graph.json` changes only by the new empty `realizes` coverage entry (with it removed, the bytes hash to
-  the B1 baseline `a2485db…`); new hash `50869ce19b446c4f9000202e41058b5c253cf3c494fa7f7a1e7178bcd957aa7c`.
-  Completeness reads 10/11 (was 9/10).
-- Scan cost, measured by naming ADR-001's symbol against the live tree: 571 product files parsed in 413 ms (the spec's
-  549 on `a39ae1f` predates the mobile directories). Result: `ADR_SYMBOL_UNREFERENCED` for `parseRequestDescription`,
-  the spec's acceptance case. Coverage notes: 357, all `external-package` (a file importing a package outside the
-  workspace, as the spec words it); no unresolved or computed specifier in product code. Build note for review: that
-  count is large and says little, since an outside package cannot hide a workspace import.
-- Tests: `sprint-152-symbols` (45), graph block in `sprint-152-realizes`, routing block in `sprint-152-inputs`,
-  `sprint-152-integration` (edges, determinism, `--verbose` parsing and output). Kg suites 150-152: 531 passed.
-
-### B5 impact through realized-in and governs
-
-- `impact.js`: a path inside a `realized-in` scope resolves to its ADR (`via realizes`, start), beside owner and gotcha
-  scope; walk rows `ADR: governs F`, `Service: governs R`, `Concept: governs R`; `EDGE_STARTS` gains `realized-in` and
-  `governs` (from). First known limit now reads "ADRs without a link file are not shown as governing anything".
-- Existing Sprint 151 pins updated on purpose (walk-table signature list, edge-start table, "never reaches a governed
-  node from a service", the page-source case, the known-limit line); each now asserts the governs route by signature.
-- Step 5e sweep for the old rule "no `governs` producer": `.claude/agents/process-reviewer.md:29` and `claude.md:27`
-  (B10), `docs/guides/testing-guide.md:120` and ADR-109 decision 9 (B11, amendment). Everything else is archive.
-
-### B6 ADR status lead in `kg check`
-
-- `tests/knowledge-graph/status-merge.js`: `sprintNumbers` (the `**Sprint**:` header line only), `readFirstParentLog`
-  (shallow clone or any Git failure is a coverage gap; Git stderr captured), `statusLeads` (Proposed or Accepted ADRs;
-  `adr-id` rule, else `sprint-pr` rule; more than 14 days before `--as-of`; one lead per ADR listing every matching
-  short SHA). Joined `TOOL_MODULES`.
-- `cli.js`: `check` only prints `ADR status leads as of D: N lead(s)` or `...: coverage gap, <reason>`, then the leads
-  as warnings; leads join the grouped annotations. `build` never computes them, so graph.json is unchanged (pinned).
-- `sprint-152-status-merge.test.ts`: 27 tests over fixture repos (merge and squash subjects, 13/14/15 days, closed
-  statuses, sprint-pr wording, research sprint, BUG/ADR/other-sprint subjects, no Sprint line, two SHAs, second-parent
-  commit, shallow clone, no-commit repo, graph.json independence, no verdict words). Mutating `--first-parent` or the
-  grace comparison fails 2 tests.
-- Live: 3 leads as of 2026-12-11 (ADR-006, ADR-016, ADR-017, all `adr-id`), because PR A reconciled most statuses. CI
-  checks out shallow, so CI prints the coverage gap by design (spec B5); ci.yml unchanged.
-- kg suites (150, 151, 152): 567 passed.
-
-### B7 demo links and `kg demos`
-
-- `documents.js`: reads `docs/demo/curated-stories.demonstrates.json` (malformed when tracked is an input error with the
-  D7 line). Against the merged nodes: `DEMONSTRATES_STORY_UNKNOWN` (key names no curated story; no edges),
-  `DEMONSTRATES_TARGET_UNKNOWN` (no ADR or Concept; no edge), `DEMONSTRATES_TARGET_SUPERSEDED` (Superseded or Deprecated
-  ADR; the edge is kept so the stale link stays visible). New coverage family `demonstrates`.
-- `demos.js` (new) and `cli.js`: `kg demos [--json]` lists every story with its targets (sorted), concept pages (kind
-  concept, not guides) no story demonstrates, and a count of DEMONSTRATES_* warnings. Exit 0; other arguments exit 2.
-- `impact.js`: rows `ADR: demonstrates R`, `Concept: demonstrates R`; `EDGE_STARTS.demonstrates = 'to'`; new known limit
-  "demo stories missing from the demo link file are not shown as demonstrating anything". Sprint 151 pins (walk
-  signature list, edge-start table, synthetic-graph comment) and the B5 known-limit pin updated on purpose.
-- `demos.js` and `scripts/lib/demonstrates.js` joined `TOOL_MODULES`. Live: 14 stories, all unlinked until B9 seeds the
-  file; 34 concept pages undemonstrated; completeness now 11/12. kg suites: 575 passed.
-
-### B8 `feedback:check` warnings and link file reviews
-
-- `scripts/feedback-loop.js`: `readLinkFiles` (dependency-free `parseRealizes`), `detectRealizedChanges` (`matchesLink`:
-  a scope ending in `/` matches files under it, any other entry only itself), `generateRealizesReport` ("ADR-NNN
-  describes this code; check it still holds: <file> changed|is deleted (<link file>)"; unparseable link files by code
-  and line only), `generateLinkReviewReport` (printed every run). Paths escaped with the existing `oneLine`.
-- `kg check` and `kg build` print `ADR link file reviews as of D: N overdue` and `ADR_REALIZES_REVIEW_OVERDUE` warnings
-  (AC7 names kg check; build prints it too, like describes reviews). Never in graph.json (pinned).
-- `tests/regression/helpers/feedback-cli.ts`: the one module list plus `feedbackRepository`/`runFeedback`; the Sprint 151
-  describes suite now uses it; the B8 suite checks it equals the entry point's require closure, which never reaches
-  `tests/knowledge-graph/` (AC7a).
-- Tests: `sprint-152-feedback-realizes.test.ts` (16) and two integration cases. kg suites 590 passed; feedback, hooks
-  and readability suites 100 passed.
-- Build note: the demo link file has a review window too, but spec B4 names only ADR link files, so its overdue
-  listing is not built. Recorded for the PR description.
-
-### B9 seeded link files and demo links
-
-- 97 link files (`docs/adr/ADR-NNN-*.realizes.json`), owner ravichavali, checked 2026-12-11, review_by 2027-06-11. Seeded
-  from the audit's file citations and each ADR's own text, re-checked at the branch head (every path is tracked).
-  Paths name the implementation (routes, services, migrations, shared modules); tests, `init.sql` (except ADR-087) and
-  `scripts/deploy.sh` are left out so `feedback:check` stays quiet on unrelated edits. `governs` names the service
-  where the code sits in one or two services. Only ADR-001 names a symbol (AC2).
-- ADRs with no link file, and why:
-  - ADR-005: superseded by ADR-066; the sidebars and free-text box it decided are gone.
-  - ADR-008: superseded by ADR-005; the three-column layout is gone.
-  - ADR-014: testing process; the tooling it names is gone or covered by ADR-029, ADR-088 and ADR-104.
-  - ADR-020: design philosophy with no single code home.
-  - ADR-023: deprecated; the layout and scripts it decided were never built.
-  - ADR-027: superseded by ADR-028; it deferred work and has no code of its own.
-  - ADR-086: a product principle for each zoom level, applied across many screens with no single code home.
-  - ADR-088: test-tier process; its tooling is ADR-029's, which has the link file.
-  - ADR-091: agent process (verify before asserting); no code.
-  - ADR-092: licensing and manifesto audit; LICENSE and docs, no code.
-  - ADR-025 and ADR-026 do not exist; ADR-110 is written in B11 and gets its link file there.
-- `docs/demo/curated-stories.demonstrates.json`: all 14 curated expectations linked, each to one concept page and the
-  ADRs it shows. `kg demos`: 0 stories unlinked, 23 concept pages undemonstrated (listed by the report).
-- `kg check` after seeding: exit 0, 969 nodes, 947 edges, 255 warnings (was 254). The one new warning is
-  `ADR_SYMBOL_UNREFERENCED` for ADR-001's `parseRequestDescription` (AC2): a real finding, already in IDEAS.md as dead
-  code from the audit, so no new IDEAS line. No `ADR_REALIZES_PATH_UNKNOWN`, `REALIZES_TARGET_UNKNOWN` or
-  `DEMONSTRATES_*` warning. `realizes` and `demonstrates` families complete. kg suites: 590 passed.
-
-### B10 agent wiring
-
-- `.claude/agents/process-reviewer.md` step 3: governing ADRs are shown where a link file declares them; for each ADR
-  reached `via realizes`, ask whether it still holds, and amend or supersede it in the same PR.
-- `claude.md` and `AGENTS.md` bootstrap step 5: impact names governing ADRs only where a link file declares them.
-- Step 5e sweep of the old rule ("no `governs` producer"): these three fixed here; `docs/guides/testing-guide.md:120`
-  and ADR-109 decision 9 in B11; `docs/IDEAS.md:1169` is a dated log entry and stays as history.
-- `git diff --quiet origin/master -- scripts/service-context-hook.js`: exit 0 (AC13). Drift-gate, pre-commit and hook
-  suites: 83 passed.
-
-### B11 ADR-110 and docs
-
-- ADR number: `kg adrs` shows 109 highest; no remote branch has an `ADR-11x` file (checked every `origin/*` head).
-- `docs/adr/ADR-110-adr-and-demo-links-to-code.md` (Accepted, Nav order 3 so it lists above ADR-109) and its link file.
-  Readability check: no findings in its plain words. README index row and a Format paragraph on link files, plus step 5
-  in "Creating a New ADR"; `template.md` References names the link file or "No link file: <why>".
-- ADR-109 decision 9: one pointer sentence to ADR-110, nothing else.
-- Step 5e sweep finished: `docs/guides/testing-guide.md` (the old "no `governs` producer" line) and
-  `docs/concepts/how-karmyq-learns.md` ("no record states that yet", found by this sweep) now say governing ADRs come
-  from link files. The testing guide gained sections on link files (with a code table), demo links and `kg demos`, and
-  status leads. The concept sidecar gains `adr:110`.
-- `scripts/claude.md` and `tests/claude.md`: Sprint 152 modules, helpers, suites and fixtures.
-- `docs/IDEAS.md`: dated note in Sprint C; seeding findings (ADR-001 symbol, status leads for ADR-006/016/017, 23
-  undemonstrated concept pages, ten ADRs with no link file).
-- `sprint-151-adr-nav.test.ts`: the live-menu expectation now has ADR-110 then ADR-109 first in Infrastructure (the
-  one change the plan names).
-- Landing docs regenerated: committed `concepts.json`, `nav.json`, the ADR-109 and how-karmyq-learns pages, and the new
-  ADR-110 page (`git add -f`); `build.json` restored.
-- `kg check`: exit 0, 977 nodes, 958 edges, 255 warnings (same as after B9); realizes 98 records complete. Suites:
-  kg 150/151/152 590 passed; adr-plain-display, adr-nav, adr-record 147 passed; landing docs-generation and sprint-149
-  239 passed.
-
-### B12 integration and version
-
-- CONTEXT.md and `registry.json`: `git diff --name-only origin/master...HEAD | grep -E '(^services/.*/CONTEXT\.md|registry\.json)$'`
-  printed nothing (exit 1). No service, route or registry change.
-- `sprint-152-integration.test.ts` whole: exit 0, 20 passed (log saved outside the repository).
-- Live branch, every link file staged: `kg build` twice, both exit 0, `graph.json` byte-identical (AC12). `kg check`
-  exit 0, no input error, 977 nodes, 958 edges, 255 warnings, `ADR_SYMBOL_UNREFERENCED` for ADR-001 present (AC2).
-  `kg impact apps/frontend/src/lib/geocodingCache.ts`: `adr:002 via realizes`, then `adr:002 → governs →
-  service:geocoding-service` (AC4). `kg impact service:geocoding-service`: `← governs ← adr:002` and `adr:080` (AC5).
-  `kg demos`: exit 0, 14 stories, 0 with no link, 23 concept pages undemonstrated (AC10). `feedback:check` with a
-  staged one-line probe in `geocodingCache.ts`: exit 0, "ADR-002 describes this code; check it still holds" (AC6);
-  probe removed, tree clean after.
-- Version re-derived from `origin/master` `fa225e56` (11.125.1): minor bump to 11.126.0 (`package.json:3`,
-  `package-lock.json:3,9`).
-
-### B13 quality gates
-
-- The three skill gates below were partial; they are superseded by the PR B review round 1 re-runs (full code review, security review and simplify on the branch diff).
-- `npm test` at `35ca797d` (clean tree, local `redis-server` started for the run): exit 0, 27 of 27 turbo tasks, 24
-  cached; the tests workspace ran uncached (203 s). Final run is B14's.
-- `/code-review` (low, branch diff): no bugs in `feedback-loop.js`, `realizes.js`, `demonstrates.js`,
-  `status-merge.js`. Its path filter skipped `tests/knowledge-graph/`, so `symbols.js`, `cli.js`, `documents.js`,
-  `demos.js` and `impact.js` were reviewed by hand: no correctness finding. One build note: `originsOf` shares its
-  `seen` set across sibling `export *` branches, so a runtime symbol reached first through an `export type *` branch
-  and second through a value branch reads as type-only and warns `ADR_SYMBOL_UNREFERENCED`. That errs toward a
-  warning (fail-safe), no such chain exists in the tree, and it is left as a note.
-- `/security-review` could not run (its runner needs a git repository in the session's start folder, as in A8).
-  Rubric by hand: no dependency, workflow or configuration change (only the version lines); Git runs through
-  `execFileSync` with fixed arguments and no shell; no input is executed or imported; printed text carries only
-  validated identifiers, tracked paths, short SHAs and numbers, never a commit subject or file excerpt; GitHub
-  annotations stay escaped. One hardening change: `kg check`'s status leads read ADR text from the build's contained
-  reads (`inputs.files`) instead of a second `fs.readFileSync` (ADR-108 decision 3, readers enforce containment).
-- `/simplify` rubric by hand: the same change removes the second read. `matchesLink`'s symbol-file test is redundant
-  with the rule that a symbol's file sits under `paths`; kept as a cheap guard. No other candidate.
-- process-reviewer rubric by hand, one branch-wide `kg impact --json --stdin -z` (exit 0): 104 ADRs, 10 services (all
-  through walks), 12 concepts, 118 public pages, 8 gotchas, 14 demo stories. ADRs reached `via realizes` (the B10
-  rule): ADR-065 and ADR-075 (generated landing docs, regenerated by the generator; both still hold), ADR-109 (decision
-  9 pointer added in B11), ADR-110 (this record) and ADR-108. ADR-108 decision 8 said C's demo links were not
-  implemented and pointed only at ADR-109, so it gains one pointer sentence to ADR-110 and its page is regenerated.
-  Gotchas: `landing-docs-are-generated-never-authored` (pages regenerated, none hand-edited);
-  `license-gate-flags-claim-phrases-in-any-tracked-file` (license gate passed in `npm test`); the other six are
-  scoped to unchanged helpers or `package.json` and are unaffected.
-- After the changes: kg suites 590 passed; adr-plain-display, adr-nav, adr-record 147 passed; landing docs suites 239
-  passed.
-
-### B14 final verification
-
-- Type check: `npx tsc -p tests --noEmit` reports 67 errors, all in 13 files this branch does not touch (pre-existing;
-  no error in any `sprint-152-*`, helper or edited Sprint 151 suite). The root has no `type-check` script.
-- `bash scripts/pre-commit-check.sh` at `bda61093`, first run: `npm test` passed, then the script stopped (exit 1)
-  because the uncached landing tests regenerated `apps/landing/src/data/docs/build.json` (commit SHA and date only,
-  the known environment churn). Restored it as the script says and re-ran: exit 0, no output, tree clean after.
-- Acceptance contract:
-  - AC2: `sprint-152-realizes` fixture, plus the live `kg check` in B12 (warning present for ADR-001).
-  - AC3, AC3a: `sprint-152-symbols`. AC3b: `sprint-152-inputs`.
-  - AC4, AC5: `sprint-152-impact-governs`, plus the live impact runs in B12 (ADR-002 and geocoding-service).
-  - AC6, AC7, AC7a: `sprint-152-feedback-realizes` (AC7 also in `sprint-152-integration`), plus the live staged probe
-    in B12.
-  - AC8: `sprint-152-status-merge`. AC9, AC10: `sprint-152-demonstrates`, plus the live `kg demos` in B12.
-  - AC11: `sprint-152-realizes`. AC12: `sprint-152-status-merge` and `sprint-152-integration` (graph bytes identical
-    across as-of dates), plus the two live builds in B12.
-  - AC13: `git diff --quiet origin/master -- scripts/service-context-hook.js` exit 0 at `bda61093`.
-
-### Step 5e check for the rule this PR changes
-
-- Rule: current docs must not say that `governs` has no producer, or that impact never names a governing ADR, now that
-  ADR-110 link files produce `governs`. Sweep: `git grep -n -i "governs.*producer\|no record states"` over tracked
-  Markdown. Fixed: `process-reviewer.md`, `claude.md`, `AGENTS.md` (B10), the testing guide, the concept page and
-  ADR-109 decision 9's pointer (B11), ADR-108 decision 8's pointer (B13). Left as history: `docs/IDEAS.md:1169`,
-  `docs/superpowers/`, archived handoffs.
-- Check added: `sprint-152-impact-governs` "no current doc says `governs` has no producer" scans every tracked `.md`
-  outside those history paths for the three old sentences, with a teeth case per pattern, and passes ADR-109 only
-  while its ADR-110 pointer follows the old sentence. 11 passed.
-- No gotcha entry: the check fails loudly on the next stale sentence, and the rule lives in ADR-110.
-
-### B15 PR B opened
-
-- #354 opened 2026-12-12 against `master` at `7afd891e`, with the repository template and a *Validation* section;
-  subscribed to its activity. `npm test -- --force` at `7afd891e`: exit 0, 27 of 27 tasks, 0 cached. kg suites 593
-  passed. This handoff update is the only commit after it; the PR description records the re-check on the new head.
-
-## PR B review
-
-### CI: CodeQL alert 687 (high, `js/incomplete-sanitization`), on `7afd891e` and `07c05923`
-
-- Finding: `tests/knowledge-graph/symbols.js:191` built a tsconfig alias target with `target.replace('*', middle)`.
-  The Code Scanning Gate (ADR-060) blocked the PR on it; every other CI job passed. Verified: an import path holding
-  `$&` resolved to the wrong file, because `replace` reads `$&` in its second argument as a pattern.
-- Rule (Step 5e): input text never goes through `String.prototype.replace` as a string pattern or a string
-  replacement.
-- Fix: `substituteStar` slices around the first `*`, as TypeScript substitutes it. New test in
-  `tests/regression/sprint-152-symbols.test.ts` ("an alias copies a $ in the import path as written"), failing before
-  the fix and passing after.
-- Sweep: every `.replace(` added by the PR (`git diff fa225e56...HEAD -U0` over `*.js`, `*.ts`, `*.tsx`), then
-  `git grep -nE "\.replace\((['\"])[^'\"]*\1, *[a-zA-Z_][a-zA-Z_0-9.]*\)"` over the repository. The PR had this one
-  instance. Three on master, outside this PR and never flagged by CodeQL, take fixed constants
-  (`services/request-service/tests/regression/sprint-134-pr-k-live-role.test.ts:207`,
-  `services/request-service/tests/regression/sprint-141-platform-admin-gate.test.ts:103`,
-  `services/simulation-service/src/data/realistic-data.ts:708`); left as they are.
-- Check: CodeQL with the ADR-060 gate already fails on this class; no local CodeQL run is feasible.
-- Gotcha: `docs/gotchas/string-replace-with-input-text-fails-codeql-only-in-ci.md`, scoped to `scripts/lib/` and
-  `tests/knowledge-graph/`.
-
-### Round 1 (Codex, against `07c05923`, pasted by the maintainer 2026-12-12 00:28 UTC): FAIL, 4 P1s, all accepted
-
-| # | Finding | Verified at the head | Fix |
-|---|---|---|---|
-| R1-1 | Code scanning red: CodeQL alert 687 at `symbols.js:191` | Yes (section above) | `a043f5c5`, section above |
-| R1-2 | `/code-review` skipped the graph files, `/security-review` did not run and `/simplify` was a hand rubric, yet the PR body ticked all three | Yes: B13 records all three gaps | All three re-run on the full branch diff (below); PR description's gate record corrected |
-| R1-3 | `realizes.js` accepted Windows drive paths (`C:/Users/...`) in `paths` and `symbols.path` | Yes: both parsed clean | `bf3d4561`: `DRIVE_QUALIFIED = /^[A-Za-z]:/` rejected in `isRepoPath`; cases for `C:/`, `c:/`, `C:apps/...` and NUL in both fields; spec and testing guide state the rule |
-| R1-4 | The Step 5e governs check collapsed line breaks, then exempted all of ADR-109 once the pointer matched | Yes: a second stale sentence elsewhere in ADR-109 passed | `bf3d4561`: `staleHits` removes only decision 9's old sentence, from the one line starting `9. **Boundaries.** `, on the original text; teeth cases for a second stale sentence, a moved pointer, a renumbered decision and a duplicated line (12 pass) |
-
-Step 5e for each:
-
-- R1-1: rule, sweep, check and gotcha are in the CodeQL section above.
-- R1-2: rule: a gate is ticked only when it ran in full on the complete diff; a partial or hand run is written as
-  partial. Sweep: the PR description and every gate line in this handoff (A8 and B13 said the same thing in their own
-  text; only the PR body overstated it). Check: none is feasible for a PR body; the PR description now names each
-  gate's scope and method. A worktree at the branch head (`git worktree add`) lets the skills run inside a repository
-  from this kind of session, which is what blocked `/security-review` in A8 and B13.
-- R1-3: rule: a repo-relative path from an input file never carries a drive letter, a leading `/`, a backslash, NUL or
-  a `..` segment. Sweep: every path validator the PR adds or relies on (`git grep -n "startsWith('/')" -- scripts
-  tests/knowledge-graph`). `realizes.js` was the only gap; `io.js`, `impact.js` and `errors.js` already reject drives.
-  Follow-up, master code: `build.js` `pathIsAbsolute` rejects `C:/` but not `C:x`. Check: the new realizes cases.
-  Gotcha: none; the rule is now in the testing guide beside the link-file format.
-- R1-4: rule: an exemption names the exact text it excuses, checked on the original text, never a whole file. Sweep:
-  the check's other exclusions are history directories (`docs/superpowers/`, `.claude/handoff/`, `docs/IDEAS.md`,
-  `claude-sessions/`); a grep shows every hit there quotes the old rule as history. Check: the teeth test above.
-
-Gates re-run on the full branch diff (`fa225e56...HEAD`):
-
-- `/security-review` at `bf3d4561`, run from a worktree at the branch head so the skill built the diff itself; its
-  phases were done inline, without sub-tasks (the maintainer's no-subagent rule). No high or medium finding.
-- `/code-review high fa225e56...HEAD` (graph files included). Five findings; four were real and fixed in `8bb97daa`:
-  1. `feedback:check` lost a renamed file's old path, so `git mv` of a declared file was silent. `getStagedChanges`
-     keeps `from`; `deletedPaths` adds a rename's source (not a copy's) and both describes and realizes use it.
-     Sweep for the rule "a staged rename's old path counts as deleted wherever deletions are checked":
-     `git grep -n "name-status\|diff-filter\|status\[0\] === 'D'"`. `gotcha-check.js` reads only the destination
-     blob, which is right for a credential screen; `pre-commit-check.sh` uses `--no-renames`. No other place.
-  2. One unreadable scanner input (a tracked file deleted in the working tree, a symlink out of the repo) stopped the
-     whole graph. Scanner-only inputs that throw `SOURCE_READ_ERROR` or `UNSAFE_SOURCE_PATH` are skipped with an
-     `unreadable-source` note; a parse failure now leaves an `unparsed-source` note instead of being skipped silently.
-     Skipping can only add warnings. Graph sources still fail closed (the only other `readSource` call).
-  3. "A barrel that imports and then exports reads as unreferenced": did not reproduce. A probe showed the barrel's
-     own value import counts as a reference; only a type-only import of a runtime symbol warns, which is correct.
-     `export * as ns` and `import x = require` are not followed (fail-safe: they can only add a warning), and neither
-     appears in product code.
-  4. `sprintNumbers` read numbers from parenthesised prose and dropped ranges. It strips parenthesised notes (nested
-     too) and reads `N-M` / `N–M` ranges up to 20 sprints.
-  5. A non-ADR-stem link file (`README.realizes.json`) printed "null describes this code" and was skipped by the
-     graph, and the two `isRealizesPath` functions disagreed. Every `docs/adr/*.realizes.json` is now a link file;
-     one naming no tracked ADR is `KG_REALIZES_ORPHAN` in `kg check` and an orphan line in `feedback:check`.
-     Sweep for the rule "every file matching a family's name pattern is parsed or is an error, never skipped":
-     describes sidecars (`isSidecarPath`) still skip a dot-stem file such as `docs/concepts/.describes.json`. That is
-     Sprint 151 master code with no such file in the tree, so it is a follow-up, not changed here.
-- `/simplify` on the full branch diff (`eb3fca17`), done inline: `io.js` takes `DEMONSTRATES_PATH` from its one home
-  and stops re-exporting it and `isRealizesPath`; one `throwFirstProblem` helper in `documents.js`, whose dead
-  `!record` guards went with the single record lookup; `impact.js` resolves gotcha and link-file scopes in one loop.
-  Skipped: memoizing `originsOf` (the whole symbol scan is 571 files in about 630 ms) and the per-entry tracked-file
-  scan in `documents.js` (fast at this size).
-
-Lesson: the Sprint 127 gotcha clean-room test reads a fresh clone of HEAD, so it only sees committed changes. Its pins
-failed on `a043f5c5` because the new gotcha was first scoped to `scripts/`; pre-commit and focused runs before the
-commit missed it. Commit, then run it.
-
-Focused suites after all of the above: sprint-150, 151, 152 and the Sprint 127 gotcha suite, 719 passed at
-`8bb97daa`; sprint-150, 151, 152 and Sprint 133 event routes, 668 passed after `/simplify`. `kg check`: exit 0, 979
-nodes, 960 edges, 255 warnings, the same 3 status leads (ADR-006, ADR-016, ADR-017).
-
-### Round 2 (Codex, against `4c022a3b`, pasted by the maintainer 2026-12-12 02:02 UTC): FAIL, 3 P1s, all accepted
-
-Round 1's four P1s were confirmed fixed and CodeQL green. The three P1s are in the round 1 fix commits; all fixed in
-`d1a84df8`.
-
-| # | Finding | Verified at the head | Fix |
-|---|---|---|---|
-| R2-1 | The symbol scan noted `unparsed-source` only when analysis threw; TypeScript recovers from syntax errors, and a bad tsconfig or shared manifest was skipped silently | Yes: an importer with `const = ;` counted as a reference | `analyze` rejects any `parseDiagnostics`; `readConfig` notes a tsconfig with a parse `error` or a non-object, and a manifest that fails `JSON.parse` or is not an object. Syntax-error tests for importer, declaring file, tsconfig and manifest (malformed and `null`), each beside a valid control; 5 failed before |
-| R2-2 | `docs/adr/.realizes.json` (empty stem) was skipped, because `LINK_FILE` required a nonempty stem | Yes | `LINK_FILE` takes `[^/]*`; the empty stem is a case in the realizes orphan table and the feedback orphan listing; 2 failed before |
-| R2-3 | The code-review fix made unsafe or unreadable scanner-only inputs advisory, but `tests/claude.md` and ADR-108 still said unsafe reads exit 1 | Yes | Kept the advisory behaviour (code review asked for it) and recorded it: ADR-110 decision 3 says scanner inputs are not required inputs; ADR-108 decision 5, the testing guide's exit table and symbol-scan paragraph, `tests/claude.md` and `scripts/claude.md` name the exception beside their exit-1 rule; the spec's B1a line too. ADR-108 and ADR-110 pages regenerated |
-
-Step 5e for each:
-
-- R2-1: rule: a recovering parser's result is used only after its diagnostics are checked. Sweep:
-  `git grep -n "createSourceFile\|parseConfigFileTextToJson\|parseJsonText\|parseDocument("` over `scripts`,
-  `tests/knowledge-graph` and service sources. `events.js` and the demo manifest reader in `documents.js` already
-  check `parseDiagnostics`; the ontology YAML reader checks errors and warnings; the two `parseJsonText` calls in
-  `documents.js` read registry and gotcha JSON that `JSON.parse` has already validated. `symbols.js` was the only gap.
-  Live tree: no product file has a parse diagnostic (571 still parsed). Check: the new tests. Gotcha:
-  `typescript-parser-recovers-from-syntax-errors`, scoped to `tests/knowledge-graph/`.
-- R2-2: rule: a family's file-name pattern matches every name in its directory with that suffix, empty and dot stems
-  included. Sweep: the PR's name predicates (`isRealizesPath`; the demo link file is one exact path). Describes
-  sidecars (`scripts/lib/describes.js`, Sprint 151 master code) still skip an empty or dot stem; already a listed
-  follow-up, wording widened. Check: the new orphan cases.
-- R2-3: rule: every record of the graph's exit-code contract matches the code. Sweep:
-  `git grep -n -i -E "unsafe (path|read|link)|unreadable|exit(s)? 1|fail(s)? closed"` over current Markdown, plus
-  ADR-110, the concept page and both module notes. Fixed the five records above; `how-karmyq-learns.md` says
-  "malformed required input", which stays true now that scanner inputs are defined as not required. Check: new
-  `sprint-152-inputs` cases that each exit-1 record names the symbol-scan exception within the same passage, and
-  that ADR-110 decision 3 states it; all four record cases fail on the previous text.
-
-After the fixes: sprint-149 plain display, 150, 151, 152 and the Sprint 127 gotcha suite, 738 passed; landing docs
-suites 239 passed; `kg check` exit 0, 980 nodes, 961 edges (the new gotcha), 255 warnings, the same 3 status leads.
-
-### Round 3 (Codex, against `d567dd42`, pasted by the maintainer 2026-12-12 02:34 UTC): FAIL, 1 P1
-
-Codex confirmed the syntax-error and empty-stem fixes. One P1, accepted: the round 2 records said product files are
-scanner inputs whose read or parse failures leave notes, but `isScannerInput` (`io.js:54`) leaves out event sources
-(`.js`/`.ts` under `services/*/src/`, and `packages/shared/events/`). They are graph sources, and a failure there still
-exits 1. Under Step 5d a round 3 P1 goes to the maintainer; the maintainer said "Push it" (2026-12-12 02:47
-UTC) to the fix below.
-
-- Fix: ADR-110 decision 3, ADR-108 decision 5, the testing guide (exit table and symbol-scan paragraph), the spec,
-  `tests/claude.md`, `scripts/claude.md`, the `build.js` comments and the input-test name now say "read only by the
-  symbol scan" and name the event-source exception. ADR-108 and ADR-110 pages regenerated.
-- Step 5e. Rule: a rule stated for one input class names its overlap with another class. Sweep:
-  `git grep -n -i -E "product (source )?files?( and| or)? (resolution )?config|scanner inputs?"` over current docs,
-  code and tests; the remaining hits describe routing, beside the qualified sentence. Checks: each exit-1 record must
-  name "event source" beside its symbol-scan exception, ADR-110 decision 3 must keep event sources required, and the
-  guide and spec must name it beside the skip (6 cases, all failing on `d567dd42` text); a behaviour test pins that a
-  deleted service event source still throws `SOURCE_READ_ERROR`. Gotcha:
-  `service-sources-are-both-event-and-scanner-inputs`.
-- After the fix: graph suites 740 passed, landing docs suites 239, gotcha registry clean (20), `kg check` exit 0,
-  readability clean on ADR-108 and ADR-110.
-
-### Narrow check of the round 3 fix (Codex, against `9a9b682e`, pasted 2026-12-12 03:06 UTC): FAIL, 1 P1 (process)
-
-Codex found no defect in the fix. The P1: Step 5d rule 3 asks for `pre-commit-check` on the pushed head, and the
-ledger had it at `fb987a04`, before the handoff commit. Accepted. Rule broken: every ledger row names the pushed head.
-Sweep: every row of the PR's Validation ledger; several still named older commits. All were re-run on `9a9b682e`
-(full suite, pre-commit, `kg check`, `kg build` twice, impact, demos, `feedback:check` probe, hook diff, `tsc`,
-readability, CI), all passing. Lesson for the order of steps: commit the handoff's record of a round before final
-verification, so the verified commit is the head; this entry was committed first, and the ledger then re-run on it.
+| 1 baseline | `e88243d` | `npm ci`; `npm run hooks:install`; `npm test -- --force` (node 22.23.5 in the cloud session; engines asks >=24, warning only) | `npm ci` exit 0. Test run exit 1: 26 of 27 turbo tasks passed; the one failure, `tests/regression/sprint-149-deploy-rollback-point.test.ts`, compares the real working tree before and after its run, and the tree changed because Task 3 files were being written during the run. Re-run alone on a quiet tree: exit 0, 13 passed. The test run also rewrote `apps/landing/src/data/docs/build.json`; restored. |
+| 1 checks | | `gh api repos/ravichavali/karmyq/pulls?state=open`; `ls docs/adr` on `origin/master` | no open PRs; ADR-111 free (highest ADR-110) |
+| 3 red | | `cd packages/shared && npx jest src/privacy` | exit 1: module missing |
+| 3 green | | `cd packages/shared && npm run build && npx jest` | exit 0: 18 suites, 401 tests |
+| 4 red | | `cd services/community-service && npx jest tests/tdd/sprint-153-member-privacy.test.ts` | exit 1: 11 failed, 1 passed |
+| 4 green | | `npx jest tests/regression tests/unit tests/regression/sprint-153-member-privacy.test.ts`; `npx tsc --noEmit -p .` | exit 0: 594 passed; tsc exit 0. `sprint-133-member-email-admin-only` updated: a non-member now gets 403 on the list and no other rows on the detail |
+| 5 red | | `cd services/community-service && npx jest tests/tdd/sprint-153-community-reads.test.ts` against the Task 4 sources (`git stash push -- services/community-service/src`) | exit 1: 6 failed, 2 passed |
+| 5 green | `379b61f` | same file, then `git mv` to `tests/regression/`; `npx jest tests/regression tests/unit`; `npx tsc --noEmit -p .` | exit 0: 602 passed; tsc exit 0. `sprint-145-duplicate-create` fake pool gained the live-role read the pointer now makes |
+| 6 D7 red | | new tests against the previous sources (`git stash push -- <service>/src`): messaging `sprint-153-conversation-parties`, cleanup `sprint-153-platform-admin-jobs`, request `sprint-153-collective-self-join` | exit 1: messaging 6 failed, 2 passed (the passing participant-row case passes on old code only through its mock); cleanup 2 failed (source checks; the new helper stayed on disk); collectives 2 failed, 3 passed |
+| 6 D7 green | | each service `npx jest tests/regression tests/unit`; `npx tsc --noEmit -p .` | exit 0: messaging 14, cleanup 66 (7 skipped), request 882 (1 skipped); tsc exit 0 in all three. The directed-audience gate (`sprint-132-directed-audience-gate`) flagged the four messaging party queries that join `help_requests` for the requester id only; reviewed allowlist entries replace the two stale `routes/messages.ts` entries. First push stopped at the pre-push gate: the messaging test used an undeclared test package (rewritten to a local server and `fetch`) and the dotenv line pin moved one line in cleanup `index.ts` (pin updated); root regression then 70 suites, 1811 passed |
+| 6 rest red | | new tests against the previous sources (each changed source restored from `HEAD` in turn): social-graph `sprint-153-graph-membership`, `sprint-153-invitation-parties`; request `sprint-153-request-reads` | graph membership: 8 failed, 1 passed. Invitations: both pass on old code (the queries already met R2 and P5; the change adds the allowlist projection, recorded as a guard, not a fix). Request reads: feed, stories and the three dibs-candidate cases and the `POST /dibs` case failed for the expected reason; the feed-card allowlist case passes on old code (the mapping already named its fields; it now guards new columns) |
+| 6 rest green | | `packages/shared`: `npx jest src/privacy`, `npm run build`. Each service: `npx jest tests/unit tests/regression`; `npx tsc --noEmit -p .`. `tests`: `npm run test:regression` | exit 0: shared 100 in the privacy suite; request 888 (1 skipped); social-graph 370 (3 todo); root regression 70 suites, 1811 passed; tsc exit 0. Updated older tests: `sprint-52-trust-path` (the two path cases become one P4 case: no call, `trustPath` null), `sprint-116-relationship-context-db` (passes the viewer), `sprint-148-invitation-codes` integration (drops the retired `/network` mock). Critical note 9 tests all pass. Postgres is not running here, so DB-backed `tests/tdd` suites were not run |
+| 7 red | | new tests: social-graph `sprint-153-internal-paths`, request `sprint-153-path-context` | social-graph 11 failed for the expected reasons (public routes still served, internal routes missing); request: suite failed to load (context routes and client missing) |
+| 7 green | | `packages/shared`: `npx jest src/privacy`, `npm run build`. Each service: `npx jest tests/unit tests/regression`; `npx tsc --noEmit -p .`. `tests`: `npm run test:regression` | exit 0: shared 106 in the privacy suite; request 906 (1 skipped); social-graph 393 (3 todo); root regression 70 suites, 1829 passed; tsc exit 0. Recorded search for CI-run tests naming the moved routes (`git grep` over unit, regression and integration tests and shared `__tests__`): `tests/integration/social-graph.test.ts` (updated to the internal routes; not run, needs Docker, and outside CI's pattern), the disclosure gate (inventory and registry classifications moved, `/network` removed, the eight context routes added under a new `person_fields_allowlist` sentinel). Updated older tests: `basicFeedRanker` unit (UUID ids; internal batch call, no user token), `sprint-91-feed-router` (no authorization argument), `sprint-131-dotenv-quiet` (request-service dotenv line). Directed-surface allowlist gained the two party-check queries |
+| 8 red | | `cd apps/frontend && npx jest tests/tdd/sprint-153` (new: `sprint-153-path-contexts`, `sprint-153-community-nonmember`, `sprint-153-bug-113-invite`) | exit 1: 13 failed, 2 passed (the unconfirmed-membership sign-in link and the hero's steward guard already held; kept as guards) |
+| 8 green | | `cd apps/frontend && npx jest tests/unit tests/regression`; `npx tsc --noEmit -p .`; `tests`: `npm run test:regression` | exit 0: frontend 79 suites (76 before plus the three moved), 836 passed; tsc exit 0; root regression 70 suites, 1829 passed. Live searches: `OfferItem` had no importer, so it is deleted; `useBatchTrustPaths` and `getBatchTrustPaths` had no caller outside tests, so both are gone. Recorded search for CI-run tests naming `TrustCard`, `useTrustPath` or the removed wrappers: `sprint-38-trust-profile`, `sprint-119-trust-card-community`, `sprint-133-vouch` updated (the card reads its match context through request-service); `sprint-39`, `sprint-40`, `sprint-85`, `sprint-134` mock the card or hook and pass unchanged. The report-only `tests/tdd/sprint-98-trust-path-context` tested the removed social-graph wrapper and its community header, which request-service now chooses (R3), so it is deleted |
+| 9 red | | `cd tests && npx jest regression/reputation-disclosure-gate` with the new people-data describe and the old inventory and registry; social-graph `npx jest tests/tdd/sprint-153-relationship-context-allowlist`; messaging `npx jest tests/tdd/sprint-153-participant-allowlist` | gate exit 1: 10 failed, 169 passed (no allowlist bindings; `GET /communities`, `GET /invitations/validate/:code` and `GET /requests/feed` registered under people-data roots without entries; the red-case helpers saw the same gaps). Relationship-context allowlist: 1 failed (a column added to the identity read reached the response). Participant allowlist: 2 failed (another participant's email and an extra column reached the caller). Both allowlists were defined in Task 3 but not yet applied |
+| 9 green | | gate as above; messaging and social-graph `npx jest tests/unit tests/regression`; `npx tsc --noEmit -p .` in both; `tests`: `npm run test:regression` | exit 0: gate 243 passed; messaging 16; social-graph 394 (3 todo); tsc exit 0; root regression 70 suites, 1904 passed. Every non-internal inventory entry under a people-data root (member list, community detail and list, trust graph and neighbourhood, relationship memory and fading, relationship context, invitations, the context path and trust-card routes, the feed, the dibs candidate; 25 entries) names its shared allowlist; the gate checks each name exists and appears in the projecting service's source (`projected_by` for request-service's relayed relationship context). An empty allowlist (`/invitations/stats`) must ship a sample with no person keys. Every GET registered under a people-data root must be in the inventory; writes are not checked. New entries: community member list, detail and list, invitation preview, feed; registry `apis.provides` gained the member list and detail, which were missing. The `person_fields_allowlist` sentinel now covers every people-data read. Red cases in the gate: a fixture copy with the member list removed, a copy with the feed's allowlist removed, a registry copy with an unclassified member read added, and a write that must not be flagged |
+| 10 records | | `node scripts/readability-check.js` on the 11 changed or new ADRs; `npm run -s kg -- check` (clone unshallowed with `git fetch --unshallow` so status leads compute); `node scripts/gotcha-check.js --for packages/shared/src/privacy/personFields.ts services/request-service/src/routes/pathContext.ts` before and after the new entry | readability: no findings; plain words 242 to 300 words each; kg: 0 ADR status leads (ADR-006, 016, 017 cleared by their partial-Implemented statuses), no PUBLIC_OUTPUT_STALE after regeneration; gotcha-check named only the dotenv entry before, and the new people-data entry after |
+| 10 search | | `git grep` outside dated records for `/paths`, `/network`, `/trust-card`, inviter and member-list visibility, plus the spec's guide list | updated: ADR-034, 071, 077, 098 (path routes, the feed's caller, limiter mounts), ADR-019, 082, 084, `docs/DATA_FLOWS.md` (trust path flow), `docs/ARCHITECTURE.md` (open reads), `services/social-graph-service/README.md`, `community-admin-guide.md`, `understanding-trust.md`, `understanding-karma-guide.md`. Searched for visibility, path, inviter and dibs wording, no change needed: the other nine guides in the spec list, ADR-009, 012, 022, 031, 041, 050, 053, 054, 064, 068, 072, 081, 085, 103. Left as is: `infrastructure/nginx/nginx.conf` dead `/api/paths`, `/api/trust-card`, `/api/network` shortcuts (spec item 3 keeps nginx unchanged; follow-up in IDEAS), dated records (`docs/bugs/sprint-98-trust-truth-audit.md`, `docs/archive/`). `CONTEXT.md` files and `packages/shared/CONTEXT.md` mount list are Task 11. Added in Task 12 from the branch-wide `kg impact` run: concept pages `community-and-provider-two-facets` and `community-identity` and ADR-013, 028, 058, 062, 065, 075, 089, 097, 106 were read and need no change |
+| 10 green | | `tests`: `npx jest regression/sprint-149-adr-plain-display regression/sprint-151-adr-nav regression/sprint-152-adr-record regression/sprint-152-realizes regression/sprint-150-kg regression/sprint-127-gotcha`; `npm run test:regression` | ADR gates exit 0: 392 passed after three expected updates (the menu gains ADR-111 last in Trust & Reputation; `adr-json-baseline.json` hashes for the 10 amended pages, listed in `amendedBySprint153`; the Sprint 152 bug-record test accepts BUG-117 as fixed in Sprint 153). Root regression: 70 suites, 1903 of 1904 passed; the one failure, `sprint-139-prepush-tdd-report` ("Missing script" not in the stub's output), passed 8 of 8 on an immediate solo rerun; it spawns npm under load and is unrelated to this commit's files |
+| 10 push | | first push of `62c67724` and `5072c6b3`: the pre-push hook ran `apps/landing` tests | exit 1: `sprint-149-adr-format-gate` counts rendered words, and ADR-019 and ADR-077 had 302 (the local word split counted 299 and 300). Both trimmed; pages and their two baseline hashes regenerated; `cd apps/landing && npx jest`: 11 suites, 284 passed; root ADR gates 231 passed. Lesson for the sweep: after an ADR edit, run the landing ADR format gate, not a local word count |
+| 11 integration red | | new root `tests/integration/sprint-153-member-privacy.integration.test.ts` (AC1, AC2, AC3, AC4), run against the three services from `origin/master` `a36684b1` (a detached worktree), each started locally with `tsx` against a scratch Postgres 16 (`init.sql`) and Redis; no Docker in the cloud session | exit 1: 22 failed, 6 passed. The six that pass on master keep behaviour that was already right: a member's list, a member's detail, a member's own inviter, an admin's view of inviters, the preview naming the inviter to a code holder, and the invitation list keeping to its parties |
+| 11 integration green | | same file against the branch's services | exit 0: 28 passed. **Late:** the plan put this file in Tasks 4–7; it was missed there and written here. The red run above stands in for each task's own red run |
+| 11 integration whole | | `cd tests && npx jest --config jest.integration.config.js` against a local stack of the six services the CI compose starts (auth, community, request, reputation, notification, social-graph) | first run: 8 suites failed to run because root Jest could not resolve `@karmyq/shared/privacy/person-fields` (the subpath differs from its file; CI would have failed the same way on the PR), and `community-flow` still expected a non-member to read the member list. Both fixed; on a fresh database: 36 of 37 suites, 832 of 833 tests passed. The one failure, `sprint-133-pr-q-per-consumer-queues`, calls `docker inspect`, which this session lacks. A rerun on a reused database also failed `sprint-126-standing-backfill` on leftover rows; it passed on the fresh database |
+| 11 sweep | | broken rule: a change to who may read something updates every CI-run test that expects the old audience, and root Jest resolves every shared export. Searched `tests/integration/*.integration.test.ts` for member-list, creator, inviter, email, path and trust-card assertions, and every Jest config for shared subpath mappers | `community-flow` updated (a non-member now gets 403 and no rows); `jest.config.js` and `jest.integration.config.js` map `privacy/person-fields`, and the integration config maps `schemas/reputation-disclosure` (no importer yet, same gap). New gate `tests/regression/sprint-153-shared-export-mapping.test.ts`: red without the mapper entries, green with them. The people-data gotcha gains both lessons. `tests/integration/social-graph.test.ts` is outside CI's pattern (recorded in Task 7) |
+| 11 notes | | `CONTEXT.md` for community, social-graph, request, messaging, cleanup, shared (exports table and the limiter mount list) and frontend; registry dependency diff against `a36684b1`; `npm run analyze:services`; `npm run feedback:check` | notes updated; dependencies unchanged in all 10 services; analyze exit 0, no cycles, one existing drift (`jsonwebtoken` ^9.0.0 in simulation-service); feedback exit 0, no overdue reviews. `apps/frontend/.claude/API_CHANGES.md` does not exist, so nothing to update |
+| 11 version | | `git fetch origin master`; open PRs | `origin/master` still `a36684b1` (11.126.0), no open PRs: 11.127.0 in `package.json` and the lock's two root entries |
+| 12 simplify | `4b1a1d4` | service `jest tests/unit tests/regression` and `tsc --noEmit` in request, community, messaging, social-graph, shared (`src/privacy`), frontend (`tests/regression/sprint-153`); services restarted; `tests`: `jest --config jest.integration.config.js` sprint-153 and community-flow; `npm run test:regression`; `npm run -s kg -- check` | request 906 passed (1 skipped), community 602, messaging 16, social-graph 394, shared privacy 106, frontend 16, tsc clean; integration 41/41; root regression 1906 of 1907: `sprint-139-prepush-tdd-report` fails only inside the full run (its stub repo's npm output comes back empty) and passes alone (8/8), unrelated to these files; kg exit 0 |
+| 12 code review | `a3efeb5` | request, community, social-graph, frontend `jest tests/unit tests/regression` (frontend `tests/regression`) and `tsc --noEmit`; services restarted; sprint-153 and community-flow integration | request 908 passed (1 skipped), community 602, social-graph 397 (3 todo), frontend 774; tsc clean; integration 41/41 |
+| 12 landing docs | `0ca2a85` and `056ef68` | `cd apps/landing && npm run generate-docs` | `api.json` and six service pages pick up the Sprint 153 CONTEXT endpoint text (`0ca2a85`); this commit adds the social-graph page and the one `architecture.json` line for BUG-117. Commit stamps in `build.json` and the environment-built dependency graph in `architecture.json` were left as committed |
+| 13 tdd grep | `056ef68` | `git diff --name-only --diff-filter=d origin/master...HEAD \| grep '/tests/tdd/'` | prints nothing. Without the filter it prints one deletion, `apps/frontend/tests/tdd/sprint-98-trust-path-context.test.tsx`, removed on purpose in Task 8 (its wrapper is gone; BUG-098-001 is covered by the new sprint-153 tests) |
+| 13 typecheck | `056ef68` | `npx tsc --noEmit` in shared, community, request, social-graph, messaging, cleanup, reputation, frontend and landing (node 22.23.5) | exit 0 in all nine |
+| 13 full suite | `056ef68` | `npm test -- --force > /tmp/s153-final.log` | exit 0: 27 of 27 turbo tasks, 0 cached; root tests 261 s. Turbo `--force` does not clear Jest's own cache. The run rewrote the landing `build.json` stamps and the `architecture.json` dependency graph; both restored. Limitation: the integration suite runs only on the PR's CI; local integration evidence is rows 11 and 12 |
+| 13 pre-commit | `056ef68` | `bash scripts/pre-commit-check.sh > /tmp/s153-pcc.log` | exit 1: no matching test file or importing test for three new sources, `community-service/src/utils/partyDisclosure.ts`, `request-service/src/db/pathContextDb.ts`, `social-graph-service/src/middleware/internalViewer.ts` (each was tested only through its callers) |
+| 13 pre-commit fix | `c534a6e` | new unit tests `partyDisclosure.test.ts` (8), `pathContextDb.test.ts` (10), `internalViewer.test.ts` (5); each run alone, then once with its guard removed; then the pre-commit check | each passes; with the admin check loosened, `partyDisclosure` fails 1; with the requester-is-not-viewer guard removed, `pathContextDb` fails 1. Pre-commit exit 0, tree clean afterwards |
+| 13 sweep | `c534a6e` | broken rule: every new file under `services/*/src` has a test named for it or a test that imports it. The gate checks all new service sources at once, so its pass at `c534a6e` covers every sibling; `packages/shared` is outside the gate, and its one new file, `privacy/personFields.ts`, has `__tests__/personFields.test.ts`; `apps/frontend/src` adds no new file | no other gap. Lesson for the next sprint: run the pre-commit check at the end of each task that adds a service file, not only in Task 13 |
+| 14 version | | `git fetch origin master`; open PRs | `origin/master` still `a36684b1`, no open PRs: 11.127.0 stands |

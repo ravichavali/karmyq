@@ -44,7 +44,7 @@
       "slug": "adr-006-standardized-api-response",
       "number": "006",
       "title": "ADR-006: Standardized API Response Format",
-      "status": "accepted",
+      "status": "implemented",
       "description": "The record decided that every backend service would answer in one shared shape, called an envelope, built with shared helper functions. A successful answer has a success flag, the data and a small…",
       "filename": "ADR-006-standardized-api-response.md"
     },
@@ -124,7 +124,7 @@
       "slug": "adr-016-prestige-based-recognition",
       "number": "016",
       "title": "ADR-016: Prestige-Based Recognition System",
-      "status": "accepted",
+      "status": "implemented",
       "description": "We decided to recognise people for what they contribute, not for how many points they collect. Karma means points for giving and getting help. The record names five kinds of recognition: the…",
       "filename": "ADR-016-prestige-based-recognition.md"
     },
@@ -132,7 +132,7 @@
       "slug": "adr-017-cohort-based-community-layers",
       "number": "017",
       "title": "ADR-017: Cohort-Based Community Layers",
-      "status": "accepted",
+      "status": "implemented",
       "description": "We decided to sort the members of a community into three layers, based on how often they take part. The inner circle is 5 to 7 people who interact weekly or more. The active community is about 15 to…",
       "filename": "ADR-017-cohort-based-community-layers.md"
     },
@@ -597,7 +597,7 @@
       "number": "077",
       "title": "ADR-077: Trust Path Topology is Platform-Wide; Strength is Community-Scoped",
       "status": "implemented",
-      "description": "We decided that a chain of people who have helped each other counts wherever the help happened. Say you and a neighbor are linked through two friends. When the record was written, that link was…",
+      "description": "We decided that a chain of people who have helped each other counts wherever the help happened. Say you and a neighbor are linked through two friends. When the record was written, that link came…",
       "filename": "ADR-077-trust-path-platform-topology.md"
     },
     {
@@ -863,6 +863,14 @@
       "status": "accepted",
       "description": "We decided that each decision record, called an ADR (architecture decision record), can name the code it lives in. A small file beside the record lists those files and folders. It can also name…",
       "filename": "ADR-110-adr-and-demo-links-to-code.md"
+    },
+    {
+      "slug": "adr-111-member-data-disclosure",
+      "number": "111",
+      "title": "ADR-111: Member Data Disclosure",
+      "status": "accepted",
+      "description": "We decided who may see people-level details about a community. A community is like a village with a public square and private homes.",
+      "filename": "ADR-111-member-data-disclosure.md"
     }
   ]
 }
