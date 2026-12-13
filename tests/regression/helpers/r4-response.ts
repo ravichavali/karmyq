@@ -103,29 +103,54 @@ const currentTestName = (): string | undefined => jestState()?.currentTestName;
 
 /** Tests in which a response check ran; a test titled as a response test must be one of them. */
 const checkedIn = new Set<string>();
-afterEach(() => {
-  const name = currentTestName();
-  if (name?.includes(R4_TITLE_PREFIX) && !checkedIn.has(name)) {
+afterEach(() => assertResponseTestChecked(currentTestName(), checkedIn));
+
+/**
+ * The per-test check: a test titled as a response test must have checked a response. It fails closed (Codex narrow
+ * check): with no test name it can't tell, so it throws.
+ */
+export function assertResponseTestChecked(name: string | undefined, checked: ReadonlySet<string>): void {
+  if (!name) throw new Error('r4-response: Jest gave no test name; cannot tell whether this was a response test');
+  if (name.includes(R4_TITLE_PREFIX) && !checked.has(name)) {
     throw new Error(`"${name}" is a response test but checked no response with responseOutsideAllowlists`);
   }
-});
+}
 
 /**
  * Codex PR round 3: the root gate reads titles from source, so a skipped case would keep its title and call there.
  * At the end of a contract test file, every response test the inventory requires of it must have run its check.
  * A run narrowed to some tests by name (`-t`) is not a full run, so it is not held to this.
  */
-afterAll(() => {
-  const testPath = jestState()?.testPath;
-  if (!testPath || narrowedByName()) return;
-  const file = path.relative(ROOT, testPath).split(path.sep).join('/');
-  const ran = [...checkedIn];
+afterAll(() => assertRequiredResponseTestsRan({ testPath: jestState()?.testPath, narrowed: narrowedByName(), ran: checkedIn }));
+
+/**
+ * The end-of-file run check. It fails closed (Codex narrow check): when Jest gives no test file path, it can't tell
+ * which tests the file owes, so it throws. Only a run Jest confirms as narrowed by name (`-t`) is exempt.
+ */
+export function assertRequiredResponseTestsRan({ testPath, narrowed, ran }: { testPath?: string; narrowed: boolean; ran: ReadonlySet<string> }): void {
+  if (narrowed) return;
+  if (!testPath) throw new Error('r4-response: Jest gave no test file path; cannot tell which response tests this file owes');
+  // Both sides resolved through symlinks, so a symlinked checkout compares like for like.
+  const relative = path.relative(realPath(ROOT), realPath(testPath));
+  // A path outside the repo would match no inventory entry and so owe nothing; fail rather than pass.
+  if (relative.split(path.sep)[0] === '..' || path.isAbsolute(relative)) {
+    throw new Error(`r4-response: test file ${testPath} is outside the repo root ${ROOT}`);
+  }
+  const file = relative.split(path.sep).join('/');
   const missing = inventory.endpoints
     .filter((e) => e.binding && e.contract_test === file)
     .flatMap(responseTitlesOf)
-    .filter((title) => !ran.some((name) => name === title || name.endsWith(` ${title}`)));
+    .filter((title) => ![...ran].some((name) => name === title || name.endsWith(` ${title}`)));
   if (missing.length) throw new Error(`${file}: required response tests did not run a check: ${missing.join('; ')}`);
-});
+}
+
+/**
+ * A path with symlinks resolved (native, as Jest resolves its rootDir; see workspaces.ts on Windows short paths), or
+ * as given when it does not exist.
+ */
+const realPath = (p: string): string => {
+  try { return fs.realpathSync.native(p); } catch { return path.resolve(p); }
+};
 
 /** Whether Jest's runner holds a test-name pattern (`-t`, in any form, in any worker, or set in watch mode). */
 const narrowedByName = (): boolean => {

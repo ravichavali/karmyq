@@ -37,13 +37,17 @@ both responder-ask lists, every network list, both memory lists) and asserts eac
 todo test keeps its title and call in the source, so the gate fails a contract test that uses `.skip`, `.only`,
 `.todo`, `.failing`, `xit`, `xtest`, `xdescribe`, `fit` or `fdescribe`, and the helper fails a contract test file, at its end,
 when a response test the inventory requires of it did not run its check. A run narrowed by `-t` (read from Jest's
-runner state, so it holds in every worker) is not held to that.
+runner state, so it holds in every worker) is not held to that. A proof check fails closed (narrow check after
+round 3): when it lacks an input it needs to decide (Jest's test file path or test name, or a path inside the repo),
+it throws rather than passing, and a red case supplies the missing input.
 
 **Describing where people data shows:** a user guide names only the places a connection path is sent (an open
 request in the feed, a match or provider offer between the two, a provider's page) and says what each screen shows: a
-badge on the feed's request card and on a provider's page; a "How you're connected" panel on a request's page, the
-offer form, a proposed match on the requester's open request and a pending provider offer, which always renders there
-and says when it can't be loaded; and a Trust Card from a match on the Commitments tab. A badge needs a path to be
+badge on the feed's request card and on a provider's page; a "How you're connected" panel on the page of someone
+else's request the viewer can offer on (`viewer_relation === 'can_offer'`, never the requester's own page), the offer
+form, a proposed match on the requester's open request and a pending provider offer, which shows nothing when there is
+no context to show (204, 403, 404) and says when it can't be loaded; and a Trust Card from a match on the Commitments
+tab. Read each screen's mount condition before describing it: "always" is a claim about every viewer and state. A badge needs a path to be
 found, and it also stays hidden when the path can't be loaded, so no page may read a missing badge as no connection. The dibs suggestion never shows a path or a trust score. `tests/regression/sprint-153-trust-guide-claims.test.ts`
 reads every guide and concept page by sentence and fails a page that says otherwise.
 

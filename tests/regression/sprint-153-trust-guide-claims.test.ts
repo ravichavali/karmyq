@@ -20,7 +20,7 @@ const NEGATED_TRUST = /\b(never|not|no|without)\b[^.]*?(trust (badge|path|score|
  * `file:line sentence` for each sentence that `claims` matches. Sentences are read per paragraph, so a claim
  * wrapped over two lines is still one sentence; `line` is the paragraph's first line.
  */
-const matchingSentences = (list: Page[], claims: (sentence: string, file: string) => boolean): string[] =>
+const matchingSentences = (list: Page[], claims: (sentence: string, file: string, text: string) => boolean): string[] =>
   list.flatMap(({ file, text }) => {
     const out: string[] = [];
     const lines = text.split('\n');
@@ -29,7 +29,7 @@ const matchingSentences = (list: Page[], claims: (sentence: string, file: string
       if (i < lines.length && lines[i].trim() !== '') continue;
       const paragraph = lines.slice(start, i).map((l) => l.trim()).join(' ').replace(/\*\*|_/g, '');
       for (const sentence of paragraph.split(/(?<=[.!?])\s+/)) {
-        if (sentence && claims(sentence, file)) out.push(`${file}:${start + 1} ${sentence}`);
+        if (sentence && claims(sentence, file, text)) out.push(`${file}:${start + 1} ${sentence}`);
       }
       start = i + 1;
     }
@@ -70,6 +70,24 @@ const absenceProofClaims = (list: Page[]) => matchingSentences(list, (sentence) 
   && /no connection (was|is|has been) found|(aren('|’)t|are not|isn('|’)t|is not) connected|\bmeans\b|doesn('|’)t exist/i.test(sentence)
   && !/can('|’)t be loaded|cannot be loaded|couldn('|’)t be loaded|(isn('|’)t|is not) available|unavailable/i.test(sentence));
 
+/**
+ * Codex narrow check after round 3: the rule is still "a guide says what each screen shows", now for the panel. The
+ * panel mounts on a request's page only for a member who can offer on it (never the requester's own page), and it
+ * shows nothing when there is no context to show. These are clauses (split at semicolons) that say the panel always shows, or put it on
+ * a request's page without saying whose. A bare "panel" counts on a page that names the "How you're connected"
+ * panel; elsewhere the clause must name it.
+ */
+const PANEL_NAME = /how you['’]re connected|\b(connection|trust) panel\b/i;
+const ALWAYS = /\b(always|every time|whenever|everywhere|in every case|in all (those|these) places)\b/i;
+const REQUEST_PAGE = /\b(a|the|any|each|every|your( own)?|their|this) request['’]s (own )?page\b|\brequest (detail )?page\b|\bopen (a|the|your( own)?|their) request\b/i;
+// Qualifiers that name whose request page, tied to the request phrase itself.
+const WHOSE_REQUEST = /someone else['’]s request|request (that )?you can offer( help)? on|request['’]s page has no panel/i;
+const panelPromiseClaims = (list: Page[]) => matchingSentences(list, (sentence, _file, text) =>
+  sentence.split(/;\s+/).some((clause) =>
+    (PANEL_NAME.test(clause) || (PANEL_NAME.test(text) && /\bpanel\b/i.test(clause)))
+    && ((ALWAYS.test(clause) && !/\bnot always\b/i.test(clause))
+      || (REQUEST_PAGE.test(clause) && !WHOSE_REQUEST.test(clause)))));
+
 describe('trust guides name only the places a path really shows (Sprint 153, Codex PR round 2)', () => {
   it('reads the guides and concept pages', () => {
     expect(pages.length).toBeGreaterThan(20);
@@ -91,6 +109,17 @@ describe('trust guides name only the places a path really shows (Sprint 153, Cod
     expect(absenceProofClaims(pages)).toEqual([]);
   });
 
+  it('no page says the panel always shows, or puts it on a request page without saying whose (Codex narrow check)', () => {
+    expect(panelPromiseClaims(pages)).toEqual([]);
+  });
+
+  it('the panel rule the guides describe is the one the frontend has (Codex narrow check)', () => {
+    // If either line changes, the guides' "own request's page has no panel" and "shows nothing" sentences need review.
+    expect(read('apps/frontend/src/pages/requests/[id].tsx'))
+      .toMatch(/viewer_relation === 'can_offer' && \(\s*<RelationshipContextPanel kind="request"/);
+    expect(read('apps/frontend/src/components/relationships/RelationshipContextPanel.tsx')).toMatch(/if \(!data\) return null/);
+  });
+
   it('both trust guides name the three contexts, what each screen shows, and why a badge can be missing', () => {
     for (const file of ['docs/guides/understanding-trust.md', 'docs/guides/trust-connections-guide.md']) {
       const text = pages.find((p) => p.file === file)!.text;
@@ -101,6 +130,9 @@ describe('trust guides name only the places a path really shows (Sprint 153, Cod
       expect(text).toMatch(/Trust Card/);
       expect(text).toMatch(/How you('|’)re connected/);
       expect(text).toMatch(/can('|’)t be loaded/i);
+      expect(text).toMatch(/your own request('|’)s page has no panel/i);
+      expect(text).toMatch(/shows nothing when there('|’)s no connection to show/i);
+      expect(text).toMatch(/no longer open to you/i);
     }
   });
 
@@ -140,6 +172,29 @@ describe('trust guides name only the places a path really shows (Sprint 153, Cod
       ];
       expect(absenceProofClaims(reworded)).toHaveLength(2);
       expect(badgeOnDecisionClaims(reworded)).toEqual(['c.md:1 An offer you receive shows a trust badge.', 'd.md:1 Once you are matched, a badge shows the path.']);
+    });
+
+    it('flags the panel claims the narrow check found, and rewordings of them', () => {
+      const old = [
+        { file: 'understanding-trust.md', text: "The panel always appears in those places and sums up how you're connected; when it can't be loaded, it says so." },
+        { file: 'trust-connections-guide.md', text: "These screens show a How you're connected panel: a request's own page, the form where you offer help, a helper's offer on your open request, and a provider offer on your request." },
+        { file: 'trust-paths.md', text: "When you decide on a helper's offer or a provider offer, or open a request's page, a How you're connected panel shows them." },
+        { file: 'a.md', text: 'Every request page shows the connection panel.' },
+        { file: 'b.md', text: "You'll always see a How you're connected panel when you open a request." },
+        { file: 'c.md', text: "Your own request's page shows a How you're connected panel for each helper." },
+        { file: 'd.md', text: "A request's page shows the How you're connected panel; the feed has no panel." },
+        { file: 'e.md', text: "Every request page shows the How you're connected panel, so you can offer help with confidence." },
+        { file: 'f.md', text: "The How you're connected panel appears in all those places." },
+        { file: 'g.md', text: "Whenever you open an offer, the How you're connected panel shows." },
+      ];
+      expect(panelPromiseClaims(old).map((line) => line.split(':')[0])).toEqual(old.map((p) => p.file));
+      // Another product's panel on a page that never names the trust panel is not this claim.
+      expect(panelPromiseClaims([{ file: 'settings.md', text: 'The settings panel always shows your notification preferences.' }])).toEqual([]);
+      const fixed = [
+        { file: 'understanding-trust.md', text: "The panel sums up how you're connected. It shows nothing when there's no connection to show." },
+        { file: 'trust-connections-guide.md', text: "A How you're connected panel shows on someone else's request you can offer help on. Your own request's page has no panel." },
+      ];
+      expect(panelPromiseClaims(fixed)).toEqual([]);
     });
 
     it('passes what the fixed pages say', () => {

@@ -41,10 +41,10 @@ Karmyq looks for a connection only where you meet someone. That means an open re
 
 - **Your feed:** a small trust badge next to the name on their open request.
 - **Their provider page:** the same kind of badge under their bio.
-- **A request's own page, the form where you offer help, a helper's offer on your open request, and a provider offer on your request:** a **How you're connected** panel.
+- **Someone else's request you can offer help on (its page and the form where you offer), a helper's offer on your open request, and a provider offer on your request:** a **How you're connected** panel. Your own request's page has no panel.
 - **The Commitments tab:** clicking the other person's name on a match opens their **Trust Card** (see below).
 
-A badge appears only when a connection is found. It also stays hidden when the connection can't be loaded right now, so a missing badge doesn't prove you have no connection. The panel always appears in those places and sums up how you're connected; when it can't be loaded, it says so. For example:
+A badge appears only when a connection is found. It also stays hidden when the connection can't be loaded right now, so a missing badge doesn't prove you have no connection. The panel sums up how you're connected. It shows nothing when there's no connection to show, or when the request or offer is no longer open to you. When it can't be loaded, it says so. For example:
 
 > **You → Maria → Alex**
 

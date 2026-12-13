@@ -38,7 +38,7 @@ import {
   type PersonBinding,
   type ReadSource,
 } from './helpers/person-binding';
-import { responseOutsideAllowlists, responseTitlesOf } from './helpers/r4-response';
+import { assertRequiredResponseTestsRan, assertResponseTestChecked, responseOutsideAllowlists, responseTitlesOf } from './helpers/r4-response';
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const registry = JSON.parse(fs.readFileSync(path.join(ROOT, 'services/registry.json'), 'utf8'));
@@ -716,6 +716,30 @@ describe('reputation disclosure gate — people data is bound to a shared allowl
       const edited = `${readRepo(file)!}\nconst a = { description: 'a good fit', only: req.query.only, skip: options.skip };\n`;
       const read: ReadSource = (rel) => (rel === file ? edited : readRepo(rel));
       expect(findMissingResponseTests(entries, read)).toEqual([]);
+    });
+
+    it('fails closed when Jest gives no test file path, unless the run is narrowed by name (Codex narrow check)', () => {
+      expect(() => assertRequiredResponseTestsRan({ testPath: undefined, narrowed: false, ran: new Set() }))
+        .toThrow('Jest gave no test file path');
+      expect(() => assertRequiredResponseTestsRan({ testPath: undefined, narrowed: true, ran: new Set() })).not.toThrow();
+      expect(() => assertRequiredResponseTestsRan({ testPath: path.join(ROOT, '..', 'elsewhere.test.ts'), narrowed: false, ran: new Set() }))
+        .toThrow('outside the repo root');
+    });
+
+    it('fails a response test with no name, or one that checked no response (Codex narrow check)', () => {
+      expect(() => assertResponseTestChecked(undefined, new Set())).toThrow('Jest gave no test name');
+      expect(() => assertResponseTestChecked('R4 response: GET /match/:matchId', new Set())).toThrow('checked no response');
+      expect(() => assertResponseTestChecked('R4 response: GET /match/:matchId', new Set(['R4 response: GET /match/:matchId']))).not.toThrow();
+      expect(() => assertResponseTestChecked('an ordinary test', new Set())).not.toThrow();
+    });
+
+    it('fails a contract file whose required response tests did not run (Codex PR round 3)', () => {
+      const testPath = path.join(ROOT, 'services/messaging-service/tests/regression/sprint-153-participant-allowlist.test.ts');
+      const owed = ['/conversations', '/conversations/:conversationId', '/conversations/:conversationId/messages', '/match/:matchId']
+        .map((p) => `R4 response: GET ${p}`);
+      expect(() => assertRequiredResponseTestsRan({ testPath, narrowed: false, ran: new Set(owed.slice(1)) }))
+        .toThrow('required response tests did not run a check: R4 response: GET /conversations');
+      expect(() => assertRequiredResponseTestsRan({ testPath, narrowed: false, ran: new Set(owed.map((t) => `a describe block ${t}`)) })).not.toThrow();
     });
 
     it.each([

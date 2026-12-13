@@ -2,7 +2,7 @@
 
 When you scroll through your feed, you may see a small badge next to the name of the person who posted a request. These are **trust connection badges** — they tell you how this person is connected to you through your community network. A badge appears only when a connection is found.
 
-The badge is how your feed and a provider's page show a connection. Other screens show the same connection differently, for a match or provider offer between you and on a request's own page. These screens show a **How you're connected** panel: a request's own page, the form where you offer help, a helper's offer on your open request, and a provider offer on your request. The panel says so when it can't be loaded. On the **Commitments** tab, a match opens the other person's **Trust Card**.
+The badge is how your feed and a provider's page show a connection. Other screens show the same connection differently, for a match or provider offer between you and on someone else's request you can offer help on. Those screens show a **How you're connected** panel: the page of someone else's request you can offer help on, the form where you offer help, a helper's offer on your open request, and a provider offer on your request. Your own request's page has no panel. The panel shows nothing when there's no connection to show or the request or offer is no longer open to you, and says so when it can't be loaded. On the **Commitments** tab, a match opens the other person's **Trust Card**.
 
 ---
 

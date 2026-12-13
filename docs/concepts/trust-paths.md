@@ -8,7 +8,7 @@ When you see a request in your feed, you want to know: *do I know this person?* 
 
 Think about how trust works in real life. You don't know a stranger — but if a friend vouches for them, you extend a little trust. If a friend-of-a-friend needs help, you're more likely to help than you would a completely random person.
 
-Karmyq makes those chains of connection visible. Karmyq shows them in three contexts: an open request of theirs, a match or provider offer between you, and a provider's page. In your feed and on a provider's page they appear as a small badge, which appears only when a connection is found. When you decide on a helper's offer or a provider offer, or open a request's page, a **How you're connected** panel shows them. A match on the **Commitments** tab opens a **Trust Card**.
+Karmyq makes those chains of connection visible. Karmyq shows them in three contexts: an open request of theirs, a match or provider offer between you, and a provider's page. In your feed and on a provider's page they appear as a small badge, which appears only when a connection is found. When you decide on a helper's offer or a provider offer, or open someone else's request you can offer help on, a **How you're connected** panel shows them, unless there's no connection to show or the request or offer is no longer open to you. A match on the **Commitments** tab opens a **Trust Card**.
 
 ---
 
