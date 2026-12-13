@@ -1,4 +1,4 @@
-# Sprint 153 — Member privacy: PR #355 open, Codex narrow-check findings fixed, narrow check again next
+# Sprint 153 — Member privacy: PR #355 open, second narrow-check finding fixed, third narrow check next
 
 **Date**: 2026-12-12
 **Outcome so far**: Sprint 152 shipped (#352 `fa225e56`, #354 `a36684b1`, v11.126.0, deployed) and is archived. Scope
@@ -9,8 +9,9 @@ P1s, all fixed at `830691f6`; round 2 (at `830691f6`) failed with 2 P1s, both fi
 fixes and Step 5e sweeps*); round 3 (at `24eca293`) failed with 3 P1s, which went to the maintainer under Step 5d, and
 he chose to fix all three (see *PR review round 3 fixes*). Codex's narrow check of those fixes (at `209b76dc`) failed
 with 2 P1s, which went to the maintainer; he chose to fix both (see *Narrow-check fixes after PR review round 3*).
-This record is committed before the fixes are verified on the pushed head; that head's results go in the PR's
-Validation table. A second Codex narrow check, of these two fixes only, is next. The maintainer added D7
+The second narrow check (at `292f880c`) failed with 1 docs P1, which went to the maintainer; he chose to fix it (see
+*Second narrow-check fix*). This record is committed before the fix is verified on the pushed head; that head's
+results go in the PR's Validation table. A third Codex narrow check, of that fix only, is next. The maintainer added D7
 (2026-12-12, "Add all"): further authorization fixes the Task 2 sweep found, in this PR, each written up only in the
 commit that fixes it. Merge and deploy wait for the maintainer.
 
@@ -26,7 +27,7 @@ commit that fixes it. Merge and deploy wait for the maintainer.
 | **Branch** | `feature/sprint-153-member-privacy`, cut from `origin/master` `a36684b1` |
 | **Base** | `origin/master` `a36684b1` (#354, v11.126.0), fetched 2026-12-12 |
 | **Active editor** | Claude (plans and implements), per the maintainer's 2026-12-11 decision, kept for this sprint |
-| **Reviewer role** | Codex: planning review passed (Step 5c); adversarial PR review now (Steps 5d, 5e), a second narrow check of the round 3 fixes next. Read-only |
+| **Reviewer role** | Codex: planning review passed (Step 5c); adversarial PR review now (Steps 5d, 5e), a third narrow check, of the second narrow-check fix, next. Read-only |
 | **Owned paths** | Planning: the spec, the plan, this handoff, the Sprint 152 archive. Execution: the plan's File Map |
 | **Shared resources needed** | ADR-111, allocated by the maintainer on 2026-12-12 (D6). The next free BUG number, read from `origin/master` immediately before use. The next minor version, read from `origin/master` at PR time (provisional v11.127.0) and rechecked before merge. Merge slots need the maintainer's authorization |
 
@@ -57,7 +58,7 @@ see it, in every service, and make the next leak of this kind a failing test.
    commit and update this handoff's task status (task, state, SHA, evidence) and say what you are waiting on. A
    mid-sprint pickup reads this handoff, never `git log`.
 
-**Next action**: the maintainer sends PR #355 to Codex for a second narrow check, of the two narrow-check fixes only, with the prompt given in the thread. A new P1 goes to the maintainer before any fix; otherwise record the notes. Merge and deploy wait for the maintainer's word.
+**Next action**: the maintainer sends PR #355 to Codex for a third narrow check, of the second narrow-check fix only, with the prompt given in the thread. A new P1 goes to the maintainer before any fix; otherwise record the notes. Merge and deploy wait for the maintainer's word.
 
 ## Blockers and decisions
 
@@ -179,7 +180,9 @@ Copied verbatim from the spec.
 | PR review round 3 fixes | done | this commit and the fix commit after it | *PR review round 3 fixes* |
 | Codex narrow check of the round 3 fixes | FAIL, 2 P1s; the maintainer chose to fix both | `209b76dc` | *Narrow-check fixes after PR review round 3* |
 | Narrow-check fixes | done | this commit and the fix commit after it | *Narrow-check fixes after PR review round 3* |
-| Second Codex narrow check, of the two narrow-check fixes | next | | |
+| Second Codex narrow check, of the two narrow-check fixes | FAIL, 1 P1; the maintainer chose to fix it | `292f880c` | *Second narrow-check fix* |
+| Second narrow-check fix | done | this commit and the fix commit after it | *Second narrow-check fix* |
+| Third Codex narrow check, of the second narrow-check fix | next | | |
 
 ### Task 12 review findings
 
@@ -421,6 +424,34 @@ Review gates on the fixes (Step 5b), before commit:
   exported, outside this diff); a Jest reporter in place of the in-worker run check (as in round 3); the efficiency
   nits (a few milliseconds).
 - Security review (by hand): only test helpers, tests and docs change; no runtime code. No finding.
+
+Correction from the second narrow check: rule 2's "shows nothing with no connection" was wrong; see the next section.
+
+### Second narrow-check fix
+
+Codex second narrow check (PR #355 at `292f880c`, pasted 2026-12-13 04:36 UTC): FAIL, 1 P1. It held against the code
+and went to the maintainer under Step 5d; he chose to fix it (2026-12-13, "Fix it"). Notes: the missing-Jest-input
+finding and the own-request page wording were confirmed closed.
+
+| # | Rule | Search | Fixed | Check | Gotcha |
+|---|---|---|---|---|---|
+| 1 | A guide tells "no path found" (the panel shows the no-path summary) apart from "no context" (the panel shows nothing) | every guide, concept page and gotcha sentence about the panel being hidden; the code: the request-service no-context branches (viewer's own request, directed request, a match or offer whose helper or provider no longer reaches the request, checked against current membership), the hook's status mapping (only 5xx or no status shows the unavailable note; 403, 404 and other 4xx show nothing) and the service's no-path summary | `understanding-trust.md`, `trust-connections-guide.md`, `trust-paths.md`, the people-data gotcha; pages regenerated | `sprint-153-trust-guide-claims` fails a panel clause (split at semicolons and ", but/and/or") that says the panel is hidden for lack of a connection or shows only when one is found; both guides must say the panel says so when no path is found and name the no-context cases; the source pin covers the no-path summary, the summary render, the count of no-context returns and the hook's mapping; red cases: the three old sentences and five rewordings | people-data gotcha: *Describing where people data shows* |
+
+Review gates on the fix (Step 5b), before commit:
+
+- `/code-review` (high), nine findings: fixed the guides' "older matches" (the cause is current reach, not age), a
+  positive "appears only when found" wording the check missed, the gotcha's silence on other 4xx, "no connection
+  found" where the panel can still name shared connections (now "no path"), clause-level exemption and badge skip,
+  the source pin for the no-context cases and the hook mapping, a broken list in the gotcha, and the spec row (below).
+  Left as is: the guides' "when it can't be loaded, it says so" (true for the failures a reader meets: server errors
+  and network failures; the gotcha names the 4xx exception).
+- `/simplify` (four reviewers): one `namesPanel` helper for both panel checks, a named clause splitter, shorter
+  hidden and not-connected patterns, and one count of no-context returns in place of per-branch pins. Not taken:
+  dropping the sentence check for positive pins alone (it would not catch a false claim on another page, the class
+  this finding is); pointing to the services' behavioural tests in place of source pins (the pins tie the guides to
+  the code they describe); one page holding the list (each guide is read on its own); a shared not-connected pattern
+  with the badge check (it would widen that check); the efficiency nit (milliseconds).
+- Security review (by hand): only tests and docs change; no runtime code. No finding.
 
 ## Read inventory (Task 2, AC7)
 

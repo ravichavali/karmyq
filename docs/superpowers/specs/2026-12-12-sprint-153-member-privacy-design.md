@@ -505,4 +505,13 @@ who chose to fix both (2026-12-13, "Fix both").
 | # | Finding | Verdict | Fix |
 |---|---|---|---|
 | 1 | The end-of-file run check returned without checking when Jest gave no test file path | Accepted | The run check and the per-test check fail closed: no path, a path outside the repo, or no test name throws; only a run Jest confirms as narrowed by name is exempt; red cases supply each missing input |
-| 2 | The guides said the "How you're connected" panel always shows, including on a request's own page | Accepted | The three pages say the panel shows on someone else's request the viewer can offer on, never the requester's own page, and shows nothing with no connection or once the request or offer is no longer open; the docs check fails "always" and unqualified request-page panel claims, and a test pins the frontend lines they describe |
+| 2 | The guides said the "How you're connected" panel always shows, including on a request's own page | Accepted | The three pages say the panel shows on someone else's request the viewer can offer on, never the requester's own page, and shows nothing once the request or offer is no longer open (corrected by the second narrow check below); the docs check fails "always" and unqualified request-page panel claims, and a test pins the frontend lines they describe |
+
+### Second narrow check (Codex, PR #355 at `292f880c`, pasted 2026-12-13 04:36 UTC): FAIL, 1 P1
+
+Codex confirmed the missing-Jest-input finding and the own-request page wording closed. The P1 went to the maintainer,
+who chose to fix it (2026-12-13, "Fix it").
+
+| # | Finding | Verdict | Fix |
+|---|---|---|---|
+| 1 | The guides said the panel shows nothing when there is no connection; with no path it shows the no-path summary, and it shows nothing only when the route returns no context or refuses | Accepted | The three pages say the panel says so when no path is found, and name the no-context cases (a request sent only to particular people, some matches and offers, no longer open); the docs check fails a clause that reads a hidden panel as no connection, and a source pin ties the guides to the no-context returns, the no-path summary and the hook's status mapping |
