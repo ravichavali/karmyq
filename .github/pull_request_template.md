@@ -44,6 +44,7 @@ Typical rows: `npx tsc --noEmit` on affected packages, unit + regression, `npm r
 ## Quality gates
 
 - [ ] Tests pass (unit + regression)
+- [ ] `process-reviewer` run once on the full branch diff before opening the PR
 - [ ] `/simplify` run on the diff
 - [ ] `/code-review` run on the diff
 - [ ] `/security-review` run on the diff

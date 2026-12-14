@@ -81,7 +81,7 @@ Any assertion about how something works — a dependency's behavior, an API's sh
 
 This rule alone would have caught PR 4's headline failure and four of PR 5's five findings. In every case the answer was two functions further into a file already open.
 
-*Enforced by:* `CLAUDE.md` Discipline 5 ("Verify before you assert"), mirrored in `AGENTS.md`.
+*Enforced by:* `CLAUDE.md` Discipline 5 ("Verify before you assert").
 
 #### 2. A gate must be proven able to fail
 
