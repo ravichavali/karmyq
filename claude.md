@@ -340,9 +340,12 @@ Full rules and rationale: [Parallel development rules](.claude/handoff/README.md
 ### Shared checkout and agent lanes
 
 Follow [Workflow](CONTRIBUTING.md#workflow) and [One editor at a time](CONTRIBUTING.md#one-editor-at-a-time).
-Use feature branches, not Git worktrees. Use one branch and one PR per task. Stay within the paths
-assigned in the handoff or PR; when ownership is unclear, stay read-only. Agents do not push to
-another agent's branch or resolve cross-agent conflicts; ask the maintainer to reassign them.
+Check the checkout with `git branch --show-current` and `git status` before editing. In a shared
+checkout, commit or stash before handing it over, and never build on another agent's uncommitted
+work. Use feature branches, not Git worktrees. Use one branch and one PR per task. Stay within
+the paths assigned in the handoff or PR; when ownership is unclear, stay read-only. Agents do not
+push to another agent's branch or resolve cross-agent conflicts; ask the maintainer to reassign
+them.
 
 The maintainer approves scope, merge and deploy. Contributors never self-merge. Claude validates
 merge readiness and is the only agent that marks a sprint complete. Shared credentials do not

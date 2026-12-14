@@ -31,8 +31,8 @@ External contributors: fork first, then clone your fork.
    [`.github/pull_request_template.md`](.github/pull_request_template.md) — agents using
    `gh pr create`/API must copy it into `--body` (GitHub only auto-injects it in the web UI).
    The `pr-contract` check fails the PR if required sections are missing.
-5. A reviewer (maintainer/Claude) verifies the contract and merges. Contributor agents never
-   self-merge.
+5. A reviewer (maintainer/Claude) verifies the contract. The merge needs the maintainer's
+   approval; contributor agents never self-merge.
 
 ### One editor at a time
 

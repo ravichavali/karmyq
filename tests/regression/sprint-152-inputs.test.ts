@@ -186,8 +186,11 @@ describe('Sprint 152 B4 input routing', () => {
     const appDir = path.join(linked, path.dirname(PAGE));
     fs.rmSync(appDir, { recursive: true });
     fs.symlinkSync(outside, appDir, 'junction');
-    // Readable through the link, so the note comes from the containment check, not from a missing file.
+    // Readable through the link, and readSource rejects it as unsafe rather than unreadable: the note below records the
+    // containment check, not a missing file or a failed realpath (both would be SOURCE_READ_ERROR).
     expect(fs.readFileSync(path.join(linked, PAGE), 'utf8')).toBe('export default 1;\n');
+    const { readSource } = require('../knowledge-graph/io');
+    expect(() => readSource(linked, PAGE)).toThrow(expect.objectContaining({ code: 'UNSAFE_SOURCE_PATH' }));
     expect(collectInputs(linked).symbolScan.notes).toContainEqual({ path: PAGE, kind: 'unreadable-source' });
   });
 
