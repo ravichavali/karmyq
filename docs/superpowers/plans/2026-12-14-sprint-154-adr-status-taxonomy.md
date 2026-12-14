@@ -10,8 +10,8 @@
 
 | Paths | Work |
 | --- | --- |
-| scripts/kg-build.js, scripts/lib/adr-files.js and existing ADR reader | Locate and reuse the source extractor; add shared status rules alongside it only if no suitable module exists |
-| scripts/generate-docs.ts; apps/landing/src/app/docs/concepts/{page.tsx,[slug]/page.tsx} | Generate and render status descriptions; reuse existing docs navigation |
+| docs/ontology.yaml; tests/knowledge-graph/documents.js, build.js, cli.js | Reuse the vocabulary and diagnostics; extend `npm run kg -- adrs --json` and the validation entry point |
+| scripts/generate-docs.ts; apps/landing/src/app/docs/concepts/{page.tsx,[slug]/page.tsx} | Share the graph interpretation; render with apps/landing/src/components/docs/adrStatus.ts and existing navigation |
 | .github/workflows/ci.yml; tests/ and apps/landing/tests/ | Wire changed-record validation and exercise it in the appropriate suites |
 | docs/adr/{README.md,template.md}; docs/guides/testing-guide.md | Contributor legend and run instructions; update relevant checked-in generated docs via the generator |
 
@@ -23,11 +23,11 @@
 4. Codex owns planning and read-only PR review; Claude reviews the plan and owns implementation. Maintainer alone authorizes merge/deploy.
 
 ## Task 1: Verify branch, ownership and baseline
-- [ ] Reuse the sprint branch. Read local context, gotchas and baseline verification evidence. Verify PR #356 deployment before describing it as shipped. Verify Sprint 153 closeout records and bundle the owed changes already named in the handoff, without unrelated amendments.
+- [ ] Reuse the sprint branch. Read local context, gotchas and baseline verification evidence. Use the verified #356 deploy run in the handoff; keep live health evidence separate. Verify Sprint 153 closeout records and bundle the owed changes already named in the handoff, without unrelated amendments.
 - [ ] Check git status, base/head and version. Checkpoint after at most three tasks and before long runs.
 
 ## Task 2: Inventory and write red tests
-- [ ] Identify all current status forms and consumers, including graph ADR reporting, ship leads, index and generator. Resolve any additional lifecycle meaning with the maintainer.
+- [ ] Identify all current status forms and consumers, including graph ADR reporting, ship leads, index and generator. Do not implement until all three maintainer decisions in the spec are resolved.
 - [ ] Read tests/claude.md. Start focused tests in the changed workspace's TDD tier; promote through the documented workflow. Red cases: unknown changed status accepted, qualified status lost, or missing comparison mistaken for no changes.
 
 ## Task 3: Implement the shared vocabulary and CLI projection
@@ -35,15 +35,15 @@
 - [ ] Run focused graph and status-merge regression tests. Check valid qualified output and that ship leads remain advisory.
 
 ## Task 4: Enforce in CI
-- [ ] Add a local/CI invocation that takes a usable comparison base and matches PR change scope, including renamed ADRs. Inspect checkout depth and obtain the necessary comparison history through the existing workflow.
-- [ ] Exercise the real validation command with valid, invalid, untouched-legacy and missing-base cases. Record exit status and diagnostics; do not gate against a duplicate label list.
+- [ ] Implement the approved scope: whole corpus after legacy reconciliation, or changed ADRs including renames with an explicit comparison base and verified checkout history.
+- [ ] Exercise the real validation command with valid and invalid fixtures plus the scope-specific cases in the spec. Record exit status and diagnostics; do not gate against a duplicate label list.
 
 ## Task 5: Make it browseable
 - [ ] Wire the shared model into scripts/generate-docs.ts and existing public index/detail flow; update build inputs if the generator reads a new root input.
 - [ ] Run the landing production build and verify a qualified ADR and legend in the browser. Check that explicit successor navigation works and unsupported historical content still renders.
 
 ## Task 6: Update guides and records
-- [ ] Update the ADR index/template and testing guide. If a new architectural decision record is needed, obtain a maintainer-allocated number before creating it.
+- [ ] Update the ADR index/template and testing guide. Apply the approved ADR-108 amendment, or create the new ADR only with a maintainer-allocated number; update the index and regenerate.
 - [ ] Regenerate affected landing docs from source; run docs drift checks and inspect generated diffs for unrelated build-stamp changes.
 
 ## Task 7: Confirm contracts and integration coverage
@@ -56,7 +56,8 @@
 - [ ] /security-review: verify diff inputs and diagnostics; record findings and disposition.
 - [ ] Run process-reviewer once on the full branch diff before opening the PR.
 
-## Task 9: Final verification and PR
+## Task 9: Version bump, final verification and PR
+- [ ] Fetch current origin/master at release time, re-derive the sprint version, and update package.json and both root version entries in package-lock.json before final SHA verification.
 - [ ] Run scoped type checks, npm test -- --force and /pre-commit-check once at final verification; retain normal hooks. Record SHA, commands, exit status, cache and limitations.
 - [ ] Open one PR using .github/pull_request_template.md with the Validation ledger populated. Send Codex a Step 5d review packet at the pushed SHA. Round 1 full; rounds 2–3 P1-only. At a P1 in round 3 stop and escalate. Apply Step 5e between rounds; do not merge on PASS alone.
 
