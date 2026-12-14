@@ -16,17 +16,31 @@
    when the feature ships (`handoff`/`update-handoff` skill; framework: `.claude/handoff/README.md`).
    ⚠️ **With parallel lanes active it is a ROUTER**: its "Active lanes" table maps each branch to a
    `lane-<slug>.md`; read and update ONLY your lane's file.
-3. **Persistent memory** — `MEMORY.md` index + any matching memory file (advisory; verify
-   anything it names still exists).
+3. **Persistent memory, if present** — `MEMORY.md` index + any matching memory file (advisory;
+   verify what it names). Required workflow and decisions belong in tracked files, not private memory.
 4. **[`services/registry.json`](services/registry.json)** — services, ports, endpoints, events.
 5. **Local context** for the area you'll touch (see next section), then **one** run of
-   `npm run kg -- impact <path>...` for the paths you will touch. It lists the services, events,
+   `npm run kg -- impact <path>...` for the paths you will touch (see Setup if unavailable). It lists the services, events,
    ADRs, public pages and gotchas that recorded evidence connects to them, with every route's
    proof, per-path coverage and the graph's gaps ([ADR-109](docs/adr/ADR-109-knowledge-graph-impact-and-page-freshness.md)).
    It is advisory: it names an ADR as governing only where that ADR's link file declares it
    ([ADR-110](docs/adr/ADR-110-adr-and-demo-links-to-code.md)); for ADRs without one, governance stays your judgment.
 
 **Then summarize before coding:** active sprint, branch, blockers, recommended first action.
+
+### Setup: when a prerequisite is missing
+
+Identify the missing capability and use the repository's documented setup on the current surface.
+For a fresh checkout, see Development Disciplines → TDD framework for install and hooks. Verify
+the capability before resuming its dependent step. If Setup cannot provide it (for example, no
+shell on a GitHub-only surface), record the omitted check, why, and where it must run, then
+continue independent work. Don't retry the same unavailable capability in later steps or mark
+required checks as passed. For advisory graph impact, inspect the relevant paths, registry and
+ADRs directly and report “graph impact not run.” Graphify is optional, not a prerequisite.
+
+Open only the applicable checked-in [skill](.claude/skills/) and its relevant references. If a
+skill loader is unavailable, read the Markdown directly. If an external skill required for a step
+is missing, route that step through Setup rather than silently skipping it.
 
 **Chat cadence:** one fresh chat per sprint — the planning chat produces spec + plan + handoff
 (`sprint-planning` skill), the NEXT chat executes; same-PR polish/review follow-ups stay in the
@@ -311,7 +325,20 @@ re-derived from `origin/master` at merge time; **one maintainer-designated holde
 **ADR numbers allocated by the maintainer**, never self-assigned. Ask the maintainer before each
 demo data operation. Never "reserve" anything in a handoff — handoffs are branch-local. Split
 sprints on file-disjoint boundaries, never `packages/shared/` against a consumer of it.
-Memory lives outside the repo; sync it between machines.
+### Shared checkout and agent lanes
+
+Check the host with `uname -s`, and the checkout with `git branch --show-current` and
+`git status`. Use feature branches, not Git worktrees. In a shared checkout only one agent
+edits at a time; commit or stash before handing it off, and stay within the paths assigned in
+the handoff or PR. When ownership is unclear, stay read-only. Agents use
+`agent/<name>/<slug>` and do not push to another agent's branch or resolve cross-agent
+conflicts; ask the maintainer to reassign them. The maintainer approves scope, merge and deploy;
+contributors open PRs but never self-merge. Claude validates merge readiness and is the only
+agent that marks a sprint complete. Shared credentials do not confer merge authority.
+
+Use one branch and one PR per task. When opening a PR via CLI or API, fill every section of
+the [PR template](.github/pull_request_template.md); it is not applied automatically. Put
+task verification in the PR ledger and rolling session state in the handoff.
 Full rules and rationale: [`.claude/handoff/README.md`](.claude/handoff/README.md) → *Parallel
 development rules*.
 

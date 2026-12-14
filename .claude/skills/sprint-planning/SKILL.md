@@ -359,6 +359,13 @@ loop has the same aim as Step 5c: one review, one fix, one confirming pass. Spri
 reason it is written down: its first PR review found three real problems, and the maintainer asked
 that every later review say plainly what blocks a merge and what is a nitpick.
 
+Give a fresh reviewer a self-contained packet: repository and PR, exact head SHA, agreed scope
+and decisions (or tracked links), and the PR Validation ledger. For a plan review, link the
+committed plan, spec and handoff at the review SHA instead. Don't rely on prior chat or local
+memory. The reviewer confirms the SHA and follows [Setup](../../../claude.md#setup-when-a-prerequisite-is-missing)
+for missing capabilities. Report checks not run separately from findings; a read-only review
+does not certify an unrun gate. Keep the round rules in Steps 5c–5e.
+
 **Rules for the author (the implementing agent):**
 
 1. **Verify each finding first** (`review-response`: quote, verify against the code at the PR head
