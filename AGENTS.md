@@ -4,6 +4,6 @@ Start with the [Session Bootstrap](claude.md#-session-bootstrap-do-this-before-a
 in [claude.md](claude.md), the canonical Karmyq workflow. It routes you to the active handoff,
 Setup, local context, and verification rules. Follow it before editing.
 
-Read applicable [project skills](.claude/skills/) directly if your client does not load them.
+If your client has not loaded Superpowers but it is installed, first read `using-superpowers/SKILL.md` under `~/.claude/plugins/cache/claude-plugins-official/superpowers/*/skills/`; it sets the 1% threshold and links `references/codex-tools.md`.
 For cross-agent reviews, use [Steps 5c–5e](.claude/skills/sprint-planning/SKILL.md#step-5c-cross-agent-planning-review-loop)
-of the sprint-planning skill; do not infer review rules from this entry point.
+of the sprint-planning skill.

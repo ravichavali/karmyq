@@ -310,8 +310,9 @@ implementation-level text, each round reviewed that new text, and no round could
 4. **Keep spec, plan and handoff in sync** in the same commit: the handoff's critical notes are
    copied verbatim from the spec (Step 5), so a fix to one is a fix to all three.
 5. **Commit and push before every round.** The reviewer reads git, not your working tree: the
-   other agent may be on another machine, or share this tree and need it clean (`AGENTS.md` →
-   Topology). Commit and push the first draft before round 1 and each revision before it is
+   other agent may be on another machine, or share this tree and need it clean (`claude.md` →
+   [*Shared checkout and agent lanes*](../../../claude.md#shared-checkout-and-agent-lanes)).
+   Commit and push the first draft before round 1 and each revision before it is
    resubmitted, and name the head SHA in the review prompt. Step 6 is the final commit once the
    review passes.
 
@@ -330,11 +331,17 @@ implementation-level text, each round reviewed that new text, and no round could
 - **Code is reviewed in the PR.** The same reviewer reviews each PR's diff against the code; that
   is where test-level findings belong.
 
+Give plan reviewers the committed plan, spec and handoff at the review SHA. Do not rely on prior
+chat or private memory.
+
 **Review prompt template** (fill in the angle brackets; keep it a self-contained paste):
 
 ```text
 Review round <N> of the Sprint <NN> plan for <repo>, branch <branch> at <sha>.
-Read: <spec path>, <plan path>, .claude/handoff/CURRENT_HANDOFF.md, and the sprint process in
+Confirm the review SHA. Review read-only; make no changes.
+Follow claude.md#setup-when-a-prerequisite-is-missing for missing capabilities and report
+checks not run separately from findings.
+Read at that SHA: <spec path>, <plan path>, .claude/handoff/CURRENT_HANDOFF.md, and the sprint process in
 .claude/skills/sprint-planning/SKILL.md (Steps 4, 5, 5b, 5c, 5e).
 Earlier findings and their fixes are in the spec's planning-review table; do not re-raise a
 fixed finding unless the fix is wrong. Each fix lists its rule and sweep (Step 5e): check that the
@@ -359,12 +366,7 @@ loop has the same aim as Step 5c: one review, one fix, one confirming pass. Spri
 reason it is written down: its first PR review found three real problems, and the maintainer asked
 that every later review say plainly what blocks a merge and what is a nitpick.
 
-Give a fresh reviewer a self-contained packet: repository and PR, exact head SHA, agreed scope
-and decisions (or tracked links), and the PR Validation ledger. For a plan review, link the
-committed plan, spec and handoff at the review SHA instead. Don't rely on prior chat or local
-memory. The reviewer confirms the SHA and follows [Setup](../../../claude.md#setup-when-a-prerequisite-is-missing)
-for missing capabilities. Report checks not run separately from findings; a read-only review
-does not certify an unrun gate. Keep the round rules in Steps 5c–5e.
+Use the self-contained prompt below; do not rely on prior chat or private memory.
 
 **Rules for the author (the implementing agent):**
 
@@ -410,6 +412,9 @@ does not certify an unrun gate. Keep the round rules in Steps 5c–5e.
 ```text
 Review round <N> of <repo> PR #<n> (Sprint <NN> PR <X>), branch <branch> at <sha>. Read-only: make no
 changes and post no PR comments. Base: <base sha>. Diff: git diff <base>...<sha>.
+Confirm the PR head matches <sha>. Read the PR Validation ledger: <link>.
+Follow claude.md#setup-when-a-prerequisite-is-missing for missing capabilities and report
+checks not run separately from findings. A read-only review does not certify an unrun gate.
 What this PR may change: <scope from the plan>. Settled maintainer decisions: <list or spec path>.
 <Round 2+:> Round <N-1> findings and their fixes are in the handoff's PR review section and the PR
 description; do not re-raise them unless the fix is wrong. Each fix lists its rule and sweep (Step 5e):

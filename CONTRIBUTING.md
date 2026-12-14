@@ -4,9 +4,8 @@ Karmyq uses an **enforced multi-agent PR process**. AI agents (Claude, Codex) an
 maintainer work on branches in this repo; external contributors fork. Either way, the PR is
 the contract and nothing merges to `master` without review + green checks.
 
-**Canonical process:** [`AGENTS.md`](AGENTS.md) (entry point for every contributor, human or
-agent). **Source of truth for rules:** [`CLAUDE.md`](CLAUDE.md). If the two disagree,
-`CLAUDE.md` wins.
+**Canonical process:** [`claude.md`](claude.md). [`AGENTS.md`](AGENTS.md) is a thin entry point
+for agents that auto-load it.
 
 ## Quick start
 
