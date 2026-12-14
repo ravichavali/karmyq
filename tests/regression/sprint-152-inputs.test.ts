@@ -92,7 +92,7 @@ describe('Sprint 152 B1a input discovery', () => {
 describe('Sprint 152 B4 input routing', () => {
   /* eslint-disable @typescript-eslint/no-var-requires */
   const { buildGraph, collectInputs } = require('../knowledge-graph/build');
-  const { FILE_SYMLINKS, itWhen, kgFixture, put, stage } = require('./helpers/kg-cli');
+  const { kgFixture, put, stage } = require('./helpers/kg-cli');
   const { scratchDirs } = require('./helpers/workspaces');
   /* eslint-enable @typescript-eslint/no-var-requires */
   const scratch = scratchDirs();
@@ -175,15 +175,19 @@ describe('Sprint 152 B4 input routing', () => {
     expect(buildGraph(collectInputs(root)).diagnostics.map((item: { code: string }) => item.code)).toContain('ADR_SYMBOL_MISSING');
   });
 
-  // A file symlink needs the Windows symlink privilege; where the host lacks it this case is skipped by name (tests/claude.md).
-  itWhen(FILE_SYMLINKS)('a symlink out of the repository is skipped with a note', () => {
+  // readSource resolves the whole path, so linking the page's directory reaches the same containment check as linking the
+  // file, and a junction needs no Windows symlink privilege: this runs on every host (tests/claude.md).
+  test('a link out of the repository is skipped with a note', () => {
     const fs = require('fs');
     const path = require('path');
     const linked = fixture();
-    fs.rmSync(path.join(linked, PAGE));
     const outside = scratch.make('kg-outside-');
     fs.writeFileSync(path.join(outside, 'page.tsx'), 'export default 1;\n');
-    fs.symlinkSync(path.join(outside, 'page.tsx'), path.join(linked, PAGE));
+    const appDir = path.join(linked, path.dirname(PAGE));
+    fs.rmSync(appDir, { recursive: true });
+    fs.symlinkSync(outside, appDir, 'junction');
+    // Readable through the link, so the note comes from the containment check, not from a missing file.
+    expect(fs.readFileSync(path.join(linked, PAGE), 'utf8')).toBe('export default 1;\n');
     expect(collectInputs(linked).symbolScan.notes).toContainEqual({ path: PAGE, kind: 'unreadable-source' });
   });
 
