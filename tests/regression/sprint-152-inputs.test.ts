@@ -167,17 +167,30 @@ describe('Sprint 152 B4 input routing', () => {
     expect(() => collectInputs(root)).toThrow(expect.objectContaining({ code: 'SOURCE_READ_ERROR' }));
   });
 
-  test('a deleted declaring file reads as ADR_SYMBOL_MISSING; a symlink out of the repository is skipped with a note', () => {
+  test('a deleted declaring file reads as ADR_SYMBOL_MISSING', () => {
     const fs = require('fs');
     const path = require('path');
     const root = fixture();
     fs.rmSync(path.join(root, PARSER));
     expect(buildGraph(collectInputs(root)).diagnostics.map((item: { code: string }) => item.code)).toContain('ADR_SYMBOL_MISSING');
+  });
+
+  // readSource resolves the whole path, so linking the page's directory reaches the same containment check as linking the
+  // file, and a junction needs no Windows symlink privilege: this runs on every host (tests/claude.md).
+  test('a link out of the repository is skipped with a note', () => {
+    const fs = require('fs');
+    const path = require('path');
     const linked = fixture();
-    fs.rmSync(path.join(linked, PAGE));
     const outside = scratch.make('kg-outside-');
     fs.writeFileSync(path.join(outside, 'page.tsx'), 'export default 1;\n');
-    fs.symlinkSync(path.join(outside, 'page.tsx'), path.join(linked, PAGE));
+    const appDir = path.join(linked, path.dirname(PAGE));
+    fs.rmSync(appDir, { recursive: true });
+    fs.symlinkSync(outside, appDir, 'junction');
+    // Readable through the link, and readSource rejects it as unsafe rather than unreadable: the note below records the
+    // containment check, not a missing file or a failed realpath (both would be SOURCE_READ_ERROR).
+    expect(fs.readFileSync(path.join(linked, PAGE), 'utf8')).toBe('export default 1;\n');
+    const { readSource } = require('../knowledge-graph/io');
+    expect(() => readSource(linked, PAGE)).toThrow(expect.objectContaining({ code: 'UNSAFE_SOURCE_PATH' }));
     expect(collectInputs(linked).symbolScan.notes).toContainEqual({ path: PAGE, kind: 'unreadable-source' });
   });
 

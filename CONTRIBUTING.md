@@ -4,9 +4,8 @@ Karmyq uses an **enforced multi-agent PR process**. AI agents (Claude, Codex) an
 maintainer work on branches in this repo; external contributors fork. Either way, the PR is
 the contract and nothing merges to `master` without review + green checks.
 
-**Canonical process:** [`AGENTS.md`](AGENTS.md) (entry point for every contributor, human or
-agent). **Source of truth for rules:** [`CLAUDE.md`](CLAUDE.md). If the two disagree,
-`CLAUDE.md` wins.
+**Canonical process:** [`claude.md`](claude.md). [`AGENTS.md`](AGENTS.md) is a thin entry point
+for agents that auto-load it.
 
 ## Quick start
 
@@ -32,8 +31,8 @@ External contributors: fork first, then clone your fork.
    [`.github/pull_request_template.md`](.github/pull_request_template.md) — agents using
    `gh pr create`/API must copy it into `--body` (GitHub only auto-injects it in the web UI).
    The `pr-contract` check fails the PR if required sections are missing.
-5. A reviewer (maintainer/Claude) verifies the contract and merges. Contributor agents never
-   self-merge.
+5. A reviewer (maintainer/Claude) verifies the contract. The merge needs the maintainer's
+   approval; contributor agents never self-merge.
 
 ### One editor at a time
 

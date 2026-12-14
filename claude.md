@@ -2,9 +2,8 @@
 
 **Version**: see [`package.json`](package.json) (source of truth) | **Status**: Demo/Development
 
-> [`AGENTS.md`](AGENTS.md) is the cross-agent bootstrap (Codex, others) that bridges INTO this
-> file. **CLAUDE.md is the source of truth**; keep the two in sync when changing global rules.
-> Claude does not need to read AGENTS.md.
+> [`AGENTS.md`](AGENTS.md) is a thin entry into this file for agents that auto-load it.
+> State global rules here only. Claude does not need to read AGENTS.md.
 
 ---
 
@@ -16,11 +15,13 @@
    when the feature ships (`handoff`/`update-handoff` skill; framework: `.claude/handoff/README.md`).
    ⚠️ **With parallel lanes active it is a ROUTER**: its "Active lanes" table maps each branch to a
    `lane-<slug>.md`; read and update ONLY your lane's file.
-3. **Persistent memory** — `MEMORY.md` index + any matching memory file (advisory; verify
-   anything it names still exists).
+3. **Persistent memory, if present** — `MEMORY.md` index + any matching memory file (advisory;
+   verify what it names). See [Parallel development rules](.claude/handoff/README.md#parallel-development-rules)
+   for where memory lives and how to sync it. Required workflow and decisions belong in tracked
+   files, not private memory.
 4. **[`services/registry.json`](services/registry.json)** — services, ports, endpoints, events.
 5. **Local context** for the area you'll touch (see next section), then **one** run of
-   `npm run kg -- impact <path>...` for the paths you will touch. It lists the services, events,
+   `npm run kg -- impact <path>...` for the paths you will touch (see Setup if unavailable). It lists the services, events,
    ADRs, public pages and gotchas that recorded evidence connects to them, with every route's
    proof, per-path coverage and the graph's gaps ([ADR-109](docs/adr/ADR-109-knowledge-graph-impact-and-page-freshness.md)).
    It is advisory: it names an ADR as governing only where that ADR's link file declares it
@@ -28,7 +29,27 @@
 
 **Then summarize before coding:** active sprint, branch, blockers, recommended first action.
 
-**Chat cadence:** one fresh chat per sprint — the planning chat produces spec + plan + handoff
+### Setup: when a prerequisite is missing
+
+Identify the missing capability and use the repository's documented setup on the current surface.
+For a fresh checkout, see Development Disciplines → TDD framework for install and hooks. Verify
+the capability before resuming its dependent step. If Setup cannot provide it (for example, no
+shell on a GitHub-only surface), record the omitted check, why, and where it must run, then
+continue independent work. Don't retry the same unavailable capability in later steps or mark
+required checks as passed. For advisory graph impact, inspect the relevant paths, registry and
+ADRs directly and report “graph impact not run.” Graphify is optional, not a prerequisite.
+
+### Skills
+
+If there's even a 1% chance a skill applies, read it and follow it exactly, opening only its
+relevant references. Process skills (brainstorming, debugging, TDD) come before implementation
+skills. A user's explicit instruction outranks any skill.
+Project skills live in [`.claude/skills/`](.claude/skills/). If your client has no skill loader,
+read the applicable `SKILL.md` directly. If a required external skill is missing, follow Setup.
+
+### Chat cadence
+
+One fresh chat per sprint — the planning chat produces spec + plan + handoff
 (`sprint-planning` skill), the NEXT chat executes; same-PR polish/review follow-ups stay in the
 same chat. A long multi-PR sprint gets per-PR plan files and a fresh chat per PR; two agents on one
 sprint get one chat per agent branch; two machines on two sprints get one lane file per sprint.
@@ -112,6 +133,9 @@ gate (`tests/regression/doc-context-drift-gate.test.ts`).
       ADR's slug also goes in `ADR_GROUPS` in `scripts/generate-docs.ts` or the drift gate fails.
       Procedure: [`apps/claude.md`](apps/claude.md) → *Authoring docs*
 - [ ] ADR exists if architectural
+- [ ] Run [`process-reviewer`](.claude/agents/process-reviewer.md) once on the full branch diff before
+      opening the PR. Without an agent loader, read and apply that file directly or record the
+      check as not run under [Setup](#setup-when-a-prerequisite-is-missing).
 - [ ] SDLC gates on the branch diff: `/simplify`, `/code-review`, `/security-review` — findings
       resolved or dismissed with written justification. Effort calibrated to diff size: one
       `/simplify` pass per small PR; `/code-review` medium for small well-specified PRs, high for
@@ -311,9 +335,22 @@ re-derived from `origin/master` at merge time; **one maintainer-designated holde
 **ADR numbers allocated by the maintainer**, never self-assigned. Ask the maintainer before each
 demo data operation. Never "reserve" anything in a handoff — handoffs are branch-local. Split
 sprints on file-disjoint boundaries, never `packages/shared/` against a consumer of it.
-Memory lives outside the repo; sync it between machines.
-Full rules and rationale: [`.claude/handoff/README.md`](.claude/handoff/README.md) → *Parallel
-development rules*.
+Full rules and rationale: [Parallel development rules](.claude/handoff/README.md#parallel-development-rules).
+
+### Shared checkout and agent lanes
+
+Follow [Workflow](CONTRIBUTING.md#workflow) and [One editor at a time](CONTRIBUTING.md#one-editor-at-a-time).
+Check the checkout with `git branch --show-current` and `git status` before editing. In a shared
+checkout, commit or stash before handing it over, and never build on another agent's uncommitted
+work. Use feature branches, not Git worktrees. Use one branch and one PR per task. Stay within
+the paths assigned in the handoff or PR; when ownership is unclear, stay read-only. Agents do not
+push to another agent's branch or resolve cross-agent conflicts; ask the maintainer to reassign
+them.
+
+The maintainer approves scope, merge and deploy. Contributors never self-merge. Claude validates
+merge readiness and is the only agent that marks a sprint complete. Shared credentials do not
+confer merge authority. Put task verification in the PR Validation ledger and rolling session
+state in the handoff.
 
 ---
 
@@ -331,7 +368,8 @@ handoff saying "PR N NEXT" while PR N is already open or merged is a **blocking 
 check, what the handoff names as next, and any authorization still pending. It must agree with
 `CURRENT_HANDOFF.md`'s Quick Start; if the two differ, fix the handoff first. When the artifact
 is not yet reviewed, the next step is a **review by the other agent**, not execution: write that
-prompt for the reviewer (what to review, head SHA, what changed, read-only), labelled by audience.
+prompt for the reviewer using the [plan review packet](.claude/skills/sprint-planning/SKILL.md#step-5c-cross-agent-planning-review-loop)
+or [PR review packet](.claude/skills/sprint-planning/SKILL.md#step-5d-cross-agent-pr-review-loop), labelled by audience.
 A plan review follows `sprint-planning` → **Step 5c**: sweep for the same class of problem before
 each round, and from round 3 the reviewer prompt carries the P1-only stop rule.
 A PR review follows **Step 5d**: one full first round, then PASS unless a P1; the prompt names what

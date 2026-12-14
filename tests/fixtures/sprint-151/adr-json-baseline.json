@@ -1,5 +1,5 @@
 {
-  "description": "SHA-256 of every concepts/adr-*.json that scripts/generate-docs.ts wrote at the Sprint 151 base commit, run on that commit in a clean worktree. Sprint 151 B5 must reproduce every one byte for byte, except ADR-108, which this sprint amends with a pointer to ADR-109. The committed adr-022 output differs from a fresh run only because it was generated from a CRLF checkout; the graph freshness check normalizes line endings. Sprint 152 PR A reconciled ADR statuses and corrected ADR-003; the files listed in amendedBySprint152 carry the hashes of pages generated from the Sprint 152 PR A branch, as the guard in that sprint's handoff records. Sprint 153 amended the records in amendedBySprint153 for ADR-111 (status lines for ADR-006, 016 and 017; who sees the inviter, paths and allowlists elsewhere); those hashes are of pages generated from the Sprint 153 branch.",
+  "description": "SHA-256 of every concepts/adr-*.json that scripts/generate-docs.ts wrote at the Sprint 151 base commit, run on that commit in a clean worktree. Sprint 151 B5 must reproduce every one byte for byte, except ADR-108, which this sprint amends with a pointer to ADR-109. The committed adr-022 output differs from a fresh run only because it was generated from a CRLF checkout; the graph freshness check normalizes line endings. Sprint 152 PR A reconciled ADR statuses and corrected ADR-003; the files listed in amendedBySprint152 carry the hashes of pages generated from the Sprint 152 PR A branch, as the guard in that sprint's handoff records. Sprint 153 amended the records in amendedBySprint153 for ADR-111 (status lines for ADR-006, 016 and 017; who sees the inviter, paths and allowlists elsewhere); those hashes are of pages generated from the Sprint 153 branch. PR #356 (workflow portability) dropped ADR-091's stale \"mirrored in AGENTS.md\" from its Enforced-by line, because AGENTS.md no longer restates the rules; the file in amendedByPR356 carries the hash of the page generated from that branch.",
   "baseCommit": "ee0840f45d711323b22cb5b6bcf35fb7f4f966fc",
   "files": {
     "adr-001-natural-language-location-parsing.json": "e62873f304251662caf02cc6867c49c3d92aedbf9136e595519f2f58b8431427",
@@ -90,7 +90,7 @@
     "adr-088-test-tier-truthfulness.json": "8737024133bac19fa95fdb5e94b1391da05f559e2251494c3e683246e4402340",
     "adr-089-ts-jest-subpath-type-resolution.json": "8aac49b6483f4cbde4ab572b4c1a54d38134d81944160b1f5e7039408e2ad91d",
     "adr-090-container-runtime-floor.json": "d31aeffd6b6aee01420f22b2d00ac15d1ecb919344ae8630d44697bbe4537329",
-    "adr-091-verification-before-assertion.json": "7bcb903b508abc3d4d79f4aefdaed10c8f65569f25369af4f1938a96f3f527a1",
+    "adr-091-verification-before-assertion.json": "082357ccf744703f8c4c303bf6657e07fb5b25e6c8b8075347d4524612807e95",
     "adr-092-agpl-licensing-and-manifesto-audit.json": "bac3475e5d04f7317bff5f785d431ab8aa26d1e501d4bbee851015956e397187",
     "adr-093-federation-schema-reserved.json": "5cf83901f7b2fe665fd724cc779c6f48aa64b3e31fa40c8b133c0a1466d8a43c",
     "adr-094-generalized-exemption-registries.json": "e93335deff372f9b2424d09ba4d347e40057179c8078742ae8810907b53c0083",
@@ -179,5 +179,8 @@
     "adr-082-reputation-disclosure-boundary.json",
     "adr-084-context-bound-connection-visibility.json",
     "adr-098-trusted-proxy-and-rate-limit-keys.json"
+  ],
+  "amendedByPR356": [
+    "adr-091-verification-before-assertion.json"
   ]
 }

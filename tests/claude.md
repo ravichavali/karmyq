@@ -85,9 +85,12 @@ target grammar, resolution, the walk table, routes, coverage), `adrs.js` (the AD
 The Sprint 151 suites also start in `regression/`: `sprint-151-kg-hardening`, `-kg-describes`, `-kg-impact` and
 `-adr-nav`. Fixture repositories stage every input, including `docs/concepts/*.describes.json` sidecars and
 `docs/adr/nav-groups.json`. A fixture with neither the groups file nor any ADR navigation line skips navigation
-validation; once either exists, every ADR needs both lines. A fixture that needs a newline in a file name or a file symlink
-uses `itWhen(NEWLINE_FILE_NAMES)` or `itWhen(FILE_SYMLINKS)` from `regression/helpers/kg-cli.ts`, so a Windows host
-without the symlink privilege skips it by name; a directory link uses `symlinkSync(target, path, 'junction')`. `-adr-nav` regenerates the landing docs into a scratch
+validation; once either exists, every ADR needs both lines. A fixture that needs a newline in a file name uses
+`itWhen(NEWLINE_FILE_NAMES)` from `regression/helpers/kg-cli.ts`. For a link, prefer a directory link,
+`symlinkSync(target, path, 'junction')`, which needs no Windows symlink privilege: when the code under test resolves the
+whole path, linking a parent directory reaches the same check as linking the file (`sprint-152-inputs`, "a link out of
+the repository"). Only a fixture whose tracked file must itself be a link uses `itWhen(FILE_SYMLINKS)`, so a Windows host
+without the privilege skips it by name; #354's unguarded file symlink failed only there. `-adr-nav` regenerates the landing docs into a scratch
 directory and compares each ADR page with `fixtures/sprint-151/adr-json-baseline.json` (hashes of `ee0840f4`'s own
 output).
 
