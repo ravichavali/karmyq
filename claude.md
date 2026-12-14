@@ -38,9 +38,17 @@ continue independent work. Don't retry the same unavailable capability in later 
 required checks as passed. For advisory graph impact, inspect the relevant paths, registry and
 ADRs directly and report “graph impact not run.” Graphify is optional, not a prerequisite.
 
-Open only the applicable checked-in [skill](.claude/skills/) and its relevant references. If a
-skill loader is unavailable, read the Markdown directly. If an external skill required for a step
-is missing, route that step through Setup rather than silently skipping it.
+Skills are Markdown playbooks (`SKILL.md`). If there's even a 1% chance one applies, read it and
+follow it exactly, opening only its relevant references. Process skills (brainstorming, debugging,
+TDD) come before implementation skills. A user's explicit instruction outranks any skill.
+
+Find project skills in [`.claude/skills/`](.claude/skills/). If a skill loader is unavailable, read
+the Markdown directly. When the Superpowers plugin is installed for Claude Code, its skills live
+under `~/.claude/plugins/cache/claude-plugins-official/superpowers/*/skills/`: `brainstorming`,
+`test-driven-development`, `systematic-debugging`, `writing-plans`, `executing-plans`,
+`verification-before-completion`, and code-review skills. For Codex tool-name equivalents, see
+`using-superpowers/references/codex-tools.md` relative to that skills directory. If an external
+skill required for a step is missing, route that step through Setup rather than silently skipping it.
 
 **Chat cadence:** one fresh chat per sprint — the planning chat produces spec + plan + handoff
 (`sprint-planning` skill), the NEXT chat executes; same-PR polish/review follow-ups stay in the
@@ -126,6 +134,7 @@ gate (`tests/regression/doc-context-drift-gate.test.ts`).
       ADR's slug also goes in `ADR_GROUPS` in `scripts/generate-docs.ts` or the drift gate fails.
       Procedure: [`apps/claude.md`](apps/claude.md) → *Authoring docs*
 - [ ] ADR exists if architectural
+- [ ] Run `process-reviewer` once on the full branch diff before opening the PR
 - [ ] SDLC gates on the branch diff: `/simplify`, `/code-review`, `/security-review` — findings
       resolved or dismissed with written justification. Effort calibrated to diff size: one
       `/simplify` pass per small PR; `/code-review` medium for small well-specified PRs, high for
