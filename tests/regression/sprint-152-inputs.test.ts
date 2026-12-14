@@ -92,7 +92,7 @@ describe('Sprint 152 B1a input discovery', () => {
 describe('Sprint 152 B4 input routing', () => {
   /* eslint-disable @typescript-eslint/no-var-requires */
   const { buildGraph, collectInputs } = require('../knowledge-graph/build');
-  const { kgFixture, put, stage } = require('./helpers/kg-cli');
+  const { FILE_SYMLINKS, itWhen, kgFixture, put, stage } = require('./helpers/kg-cli');
   const { scratchDirs } = require('./helpers/workspaces');
   /* eslint-enable @typescript-eslint/no-var-requires */
   const scratch = scratchDirs();
@@ -167,12 +167,18 @@ describe('Sprint 152 B4 input routing', () => {
     expect(() => collectInputs(root)).toThrow(expect.objectContaining({ code: 'SOURCE_READ_ERROR' }));
   });
 
-  test('a deleted declaring file reads as ADR_SYMBOL_MISSING; a symlink out of the repository is skipped with a note', () => {
+  test('a deleted declaring file reads as ADR_SYMBOL_MISSING', () => {
     const fs = require('fs');
     const path = require('path');
     const root = fixture();
     fs.rmSync(path.join(root, PARSER));
     expect(buildGraph(collectInputs(root)).diagnostics.map((item: { code: string }) => item.code)).toContain('ADR_SYMBOL_MISSING');
+  });
+
+  // A file symlink needs the Windows symlink privilege; where the host lacks it this case is skipped by name (tests/claude.md).
+  itWhen(FILE_SYMLINKS)('a symlink out of the repository is skipped with a note', () => {
+    const fs = require('fs');
+    const path = require('path');
     const linked = fixture();
     fs.rmSync(path.join(linked, PAGE));
     const outside = scratch.make('kg-outside-');
