@@ -3,11 +3,14 @@ import {
   adrStatusClasses,
   adrStatusLabel,
   adrStatusSummary,
+  type AdrIndexEntry,
+  type StatusLegendRow,
 } from '@/components/docs/adrStatus';
-import { adrIndex } from '@/components/docs/adrIndex';
+import conceptsData from '@/data/docs/concepts.json';
 
 export default function ConceptsPage() {
-  const { concepts, statusLegend } = adrIndex;
+  const concepts = conceptsData.concepts as AdrIndexEntry[];
+  const statusLegend = conceptsData.statusLegend as StatusLegendRow[];
   const summary = adrStatusSummary(concepts, statusLegend);
 
   return (

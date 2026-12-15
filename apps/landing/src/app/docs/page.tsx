@@ -1,12 +1,13 @@
 import Link from 'next/link';
 import servicesData from '@/data/docs/services.json';
+import conceptsData from '@/data/docs/concepts.json';
 import apiData from '@/data/docs/api.json';
-import { adrStatusClasses, adrStatusLabel } from '@/components/docs/adrStatus';
-import { adrIndex } from '@/components/docs/adrIndex';
+import { adrStatusClasses, adrStatusLabel, type AdrIndexEntry, type StatusLegendRow } from '@/components/docs/adrStatus';
 
 export default function DocsOverview() {
   const { services } = servicesData;
-  const { concepts, statusLegend } = adrIndex;
+  const concepts = conceptsData.concepts as AdrIndexEntry[];
+  const statusLegend = conceptsData.statusLegend as StatusLegendRow[];
   const acceptedConcepts = concepts.filter(
     (c) => c.status === 'accepted' || c.status === 'implemented'
   );
