@@ -2,11 +2,12 @@ import Link from 'next/link';
 import servicesData from '@/data/docs/services.json';
 import conceptsData from '@/data/docs/concepts.json';
 import apiData from '@/data/docs/api.json';
-import { adrStatusClasses } from '@/components/docs/adrStatus';
+import { adrStatusClasses, adrStatusLabel, type AdrIndexEntry, type StatusLegendRow } from '@/components/docs/adrStatus';
 
 export default function DocsOverview() {
   const { services } = servicesData;
-  const { concepts } = conceptsData;
+  const concepts = conceptsData.concepts as AdrIndexEntry[];
+  const statusLegend = conceptsData.statusLegend as StatusLegendRow[];
   const acceptedConcepts = concepts.filter(
     (c) => c.status === 'accepted' || c.status === 'implemented'
   );
@@ -123,7 +124,7 @@ export default function DocsOverview() {
                 {concept.title}
               </span>
               <span className={`ml-auto text-xs px-2 py-0.5 rounded-full ${adrStatusClasses(concept.status)}`}>
-                {concept.status}
+                {adrStatusLabel(concept.status, statusLegend, concept.statusPartial)}
               </span>
             </div>
           </Link>

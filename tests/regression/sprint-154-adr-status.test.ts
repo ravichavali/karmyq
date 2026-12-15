@@ -5,7 +5,7 @@ import { kgFixture, put, runKgInProcess, stage } from './helpers/kg-cli';
 
 /* eslint-disable @typescript-eslint/no-var-requires */
 const {
-  ADR_LIFECYCLE, adrStatusVocabulary, normalizeAdrStatus, readAdrHeaderStatus,
+  ADR_LIFECYCLE, adrStatusLegend, adrStatusVocabulary, normalizeAdrStatus, readAdrHeaderStatus,
 } = require('../knowledge-graph/adr-status');
 const { buildGraph, collectInputs } = require('../knowledge-graph/build');
 const { adrReport, renderAdrReport } = require('../knowledge-graph/adrs');
@@ -170,5 +170,36 @@ describe('Sprint 154: the graph and the adrs report', () => {
     expect(result.status).toBe(1);
     expect(result.stderr).toMatch(/^Knowledge graph failed: /);
     expect(result.stdout).toBe('');
+  });
+});
+
+describe('Sprint 154: the ADR index Status Lifecycle legend parser', () => {
+  const table = (rows: string[]) =>
+    ['# ADRs', '', '## Status Lifecycle', '', '| Status | Meaning |', '|--------|---------|', ...rows, '', 'Trailing prose.', '', '## Index', '', '| **Other** | not a legend row |'].join('\n');
+  const rows = [
+    '| **Proposed** | Under discussion |',
+    '| **Accepted** | Decision made |',
+    '| **Implemented** | Code shipped |',
+    '| **Superseded** | Replaced by a newer ADR |',
+    '| **Deprecated** | No longer relevant |',
+  ];
+
+  it('returns one row per vocabulary status, in vocabulary order, with the meaning verbatim', () => {
+    expect(adrStatusLegend(table(rows), ADR_LIFECYCLE)).toEqual([
+      { status: 'proposed', label: 'Proposed', meaning: 'Under discussion' },
+      { status: 'accepted', label: 'Accepted', meaning: 'Decision made' },
+      { status: 'implemented', label: 'Implemented', meaning: 'Code shipped' },
+      { status: 'superseded', label: 'Superseded', meaning: 'Replaced by a newer ADR' },
+      { status: 'deprecated', label: 'Deprecated', meaning: 'No longer relevant' },
+    ]);
+    expect(adrStatusLegend(table([...rows].reverse()), [...ADR_LIFECYCLE].reverse()).map((row: { status: string }) => row.status))
+      .toEqual([...ADR_LIFECYCLE].reverse());
+  });
+
+  it('fails clearly for a missing row, a duplicate row, an unknown status and a missing section', () => {
+    expect(() => adrStatusLegend(table(rows.slice(1)), ADR_LIFECYCLE)).toThrow(/exactly one row for proposed/);
+    expect(() => adrStatusLegend(table([...rows, '| **Accepted** | again |']), ADR_LIFECYCLE)).toThrow(/exactly one row for accepted/);
+    expect(() => adrStatusLegend(table([...rows, '| **Frozen** | made up |']), ADR_LIFECYCLE)).toThrow(/frozen.*not in the vocabulary/);
+    expect(() => adrStatusLegend('# ADRs\n\n## Index\n', ADR_LIFECYCLE)).toThrow(/Status Lifecycle/);
   });
 });

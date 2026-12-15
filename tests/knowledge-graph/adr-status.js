@@ -59,6 +59,33 @@ function normalizeAdrStatus(raw, statuses = ADR_LIFECYCLE) {
   return result(base, detail, partial, base === 'superseded' ? successorNumbers(detail) : []);
 }
 
+// The public status legend: one row per vocabulary status, parsed from the `## Status Lifecycle` table of the ADR index
+// text. `label` is the bold-stripped status cell, `meaning` the second cell verbatim. A vocabulary status without exactly
+// one row, or a row naming a status outside the vocabulary, throws: a broken legend must fail the build, not render.
+function adrStatusLegend(readmeText, statuses = ADR_LIFECYCLE) {
+  const lines = splitLines(readmeText);
+  const start = lines.findIndex(line => /^##\s+Status Lifecycle\s*$/.test(line));
+  if (start < 0) throw new Error('ADR index has no "## Status Lifecycle" section');
+  const rows = [];
+  for (const line of lines.slice(start + 1)) {
+    if (SECTION_HEADING.test(line)) break;
+    const cells = /^\|(.+)\|\s*$/.exec(line.trim());
+    if (!cells) continue;
+    const [first, ...rest] = cells[1].split('|').map(cell => cell.trim());
+    const label = first.replace(/\*\*/g, '').trim();
+    if (!label || /^status$/i.test(label) || /^[-: ]+$/.test(label) || rest.length === 0) continue;
+    rows.push({ status: label.toLowerCase(), label, meaning: rest.join('|').trim() });
+  }
+  for (const row of rows) {
+    if (!statuses.includes(row.status)) throw new Error(`Status Lifecycle row "${row.label}": ${row.status} is not in the vocabulary`);
+  }
+  return statuses.map(status => {
+    const found = rows.filter(row => row.status === status);
+    if (found.length !== 1) throw new Error(`Status Lifecycle must have exactly one row for ${status}, found ${found.length}`);
+    return found[0];
+  });
+}
+
 // The validated `vocabularies.adrStatuses` of docs/ontology.yaml text. `yaml` is required here, not at load.
 function adrStatusVocabulary(yamlText) {
   const { parseDocument } = require('yaml');
@@ -78,4 +105,4 @@ function adrStatusVocabulary(yamlText) {
   return statuses;
 }
 
-module.exports = { ADR_LIFECYCLE, adrStatusVocabulary, normalizeAdrStatus, readAdrHeaderStatus, successorNumbers };
+module.exports = { ADR_LIFECYCLE, adrStatusLegend, adrStatusVocabulary, normalizeAdrStatus, readAdrHeaderStatus, successorNumbers };

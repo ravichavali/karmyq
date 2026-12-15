@@ -119,3 +119,203 @@ describe('built ADR page shows plain words first, builders folded', () => {
     expect(displayProblems(html, PLAIN_SENTENCE, BUILDERS_SENTENCE)).toEqual([]);
   });
 });
+
+// ─── Sprint 154 Task 5: ADR lifecycle status on the built docs pages ──────────────────────────────────────────
+// Expected values come from the sources, never a second hand-written label list: the legend is the shared parser
+// run on docs/adr/README.md, and the per-ADR facts are the generated concepts.json (the landing build regenerates
+// it before `next build`). The built HTML must carry each as TEXT: colour and grouping alone convey nothing.
+
+/* eslint-disable @typescript-eslint/no-var-requires */
+const { ADR_LIFECYCLE, adrStatusLegend } = require('../knowledge-graph/adr-status');
+/* eslint-enable @typescript-eslint/no-var-requires */
+
+interface LegendRow { status: string; label: string; meaning: string }
+interface ConceptEntry {
+  slug: string; number: string; status: string; statusDetail: string | null; statusPartial: boolean;
+  statusSuccessors: Array<{ number: string; slug: string; title: string }>;
+}
+
+const PARTIAL_MARKER = '(partial)';
+const readBuilt = (...parts: string[]): string | null => {
+  const file = path.join(REPO_ROOT, 'apps/landing/out/docs', ...parts, 'index.html');
+  return fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null;
+};
+const escapeHtml = (text: string): string =>
+  text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#x27;');
+const visibleText = (html: string): string => html.replace(/<!--[\s\S]*?-->/g, '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+// A link to a concept page whose class list holds `cls`: `card` is a list row, `underline` an in-page link; the sidebar
+// navigation links to every ADR too and carries neither.
+const linkPattern = (slug: string, cls: string): RegExp =>
+  new RegExp(`<a\\b[^>]*class="[^"]*\\b${cls}\\b[^"]*"[^>]*href="/docs/concepts/${slug}/?"[^>]*>([\\s\\S]*?)</a>`, 'g');
+
+/** The inner HTML of every card link to a concept page (list rows, not the sidebar), keyed by slug, in page order. */
+export function conceptLinks(html: string): Array<{ slug: string; inner: string }> {
+  const found: Array<{ slug: string; inner: string }> = [];
+  for (const match of html.matchAll(/<a\b[^>]*class="[^"]*\bcard\b[^"]*"[^>]*href="\/docs\/concepts\/(adr-[a-z0-9-]+)\/?"[^>]*>([\s\S]*?)<\/a>/g)) {
+    found.push({ slug: match[1], inner: match[2] });
+  }
+  return found;
+}
+
+/** The badge of a link: the last span's visible text. */
+export function badgeText(inner: string): string | null {
+  const spans = Array.from(inner.replace(/<!--[\s\S]*?-->/g, '').matchAll(/<span\b[^>]*>([^<]*)<\/span>/g));
+  return spans.length ? spans[spans.length - 1][1].trim() : null;
+}
+
+export function expectedLabel(legend: LegendRow[], entry: Pick<ConceptEntry, 'status' | 'statusPartial'>): string {
+  const label = legend.find(row => row.status === entry.status)?.label ?? entry.status;
+  return entry.statusPartial ? `${label} ${PARTIAL_MARKER}` : label;
+}
+
+/** Problems with the badges of the concept links on a page: each must read as the shared label, as text. */
+export function badgeProblems(html: string, legend: LegendRow[], concepts: ConceptEntry[]): string[] {
+  const problems: string[] = [];
+  const links = conceptLinks(html);
+  if (!links.length) problems.push('no concept links found');
+  for (const link of links) {
+    const entry = concepts.find(c => c.slug === link.slug);
+    if (!entry) { problems.push(`${link.slug}: not in concepts.json`); continue; }
+    const want = escapeHtml(expectedLabel(legend, entry));
+    const got = badgeText(link.inner);
+    if (got !== want) problems.push(`${link.slug}: badge is ${JSON.stringify(got)}, expected ${JSON.stringify(want)}`);
+  }
+  return problems;
+}
+
+/** Problems with the legend section: present, and every label and meaning visible as text. */
+export function legendProblems(html: string, legend: LegendRow[]): string[] {
+  const start = html.indexOf('id="status-legend"');
+  if (start < 0) return ['no status-legend section'];
+  const end = html.indexOf('</section>', start);
+  const text = visibleText(html.slice(start, end < 0 ? undefined : end));
+  const problems: string[] = [];
+  for (const row of legend) {
+    if (!text.includes(escapeHtml(row.label))) problems.push(`legend lacks label ${row.label}`);
+    if (!text.includes(escapeHtml(row.meaning))) problems.push(`legend lacks meaning of ${row.label}`);
+  }
+  return problems;
+}
+
+describe('Sprint 154 status display predicates (fixtures, no build needed)', () => {
+  const legend: LegendRow[] = [
+    { status: 'implemented', label: 'Implemented', meaning: 'Code shipped' },
+    { status: 'deprecated', label: 'Deprecated', meaning: "No longer relevant, isn't it" },
+  ];
+  const concepts = [
+    { slug: 'adr-006-x', number: '006', status: 'implemented', statusDetail: null, statusPartial: true, statusSuccessors: [] },
+    { slug: 'adr-023-y', number: '023', status: 'deprecated', statusDetail: null, statusPartial: false, statusSuccessors: [] },
+  ];
+  const link = (slug: string, badge: string) => `<a class="card" href="/docs/concepts/${slug}/"><p>t</p><span class="b">${badge}</span></a>`;
+
+  it('accepts badges that read as the shared label, with the partial marker as text', () => {
+    const html = link('adr-006-x', 'Implemented (partial)') + link('adr-023-y', '<!-- -->Deprecated');
+    expect(badgeProblems(html, legend, concepts)).toEqual([]);
+  });
+
+  it('reports a collapsed label, a missing partial marker and an unknown concept', () => {
+    const html = link('adr-006-x', 'implemented') + link('adr-023-y', 'other') + link('adr-999-z', 'x');
+    expect(badgeProblems(html, legend, concepts)).toEqual([
+      'adr-006-x: badge is "implemented", expected "Implemented (partial)"',
+      'adr-023-y: badge is "other", expected "Deprecated"',
+      'adr-999-z: not in concepts.json',
+    ]);
+    expect(badgeProblems('<p>nothing</p>', legend, concepts)).toEqual(['no concept links found']);
+  });
+
+  it('requires the legend section with every label and meaning, escaped as React escapes them', () => {
+    const good = '<section id="status-legend"><dl><dt>Implemented</dt><dd>Code shipped</dd><dt>Deprecated</dt><dd>No longer relevant, isn&#x27;t it</dd></dl></section>';
+    expect(legendProblems(good, legend)).toEqual([]);
+    expect(legendProblems('<p>no section</p>', legend)).toEqual(['no status-legend section']);
+    expect(legendProblems(good.replace('Code shipped', 'Shipped'), legend)).toEqual(['legend lacks meaning of Implemented']);
+  });
+});
+
+describe('Sprint 154: built docs pages show the shared ADR status taxonomy', () => {
+  const readme = fs.readFileSync(path.join(REPO_ROOT, 'docs/adr/README.md'), 'utf8');
+  const legend: LegendRow[] = adrStatusLegend(readme, ADR_LIFECYCLE);
+  const concepts: ConceptEntry[] = JSON.parse(
+    fs.readFileSync(path.join(REPO_ROOT, 'apps/landing/src/data/docs/concepts.json'), 'utf8'),
+  ).concepts;
+  const byNumber = (number: string): ConceptEntry => {
+    const found = concepts.filter(c => c.number === number);
+    expect(found).toHaveLength(1);
+    return found[0];
+  };
+  const built = (...parts: string[]): string | null => {
+    const html = readBuilt(...parts);
+    if (html === null && REQUIRE_BUILD) throw new Error(`built page missing: docs/${parts.join('/')}`);
+    return html;
+  };
+
+  it('docs home Key Decisions badges read as the shared label for each listed concept', () => {
+    const html = built();
+    if (html === null) return;
+    const section = html.slice(html.indexOf('Key Decisions'));
+    expect(conceptLinks(section).length).toBeGreaterThan(0);
+    expect(badgeProblems(section, legend, concepts)).toEqual([]);
+  });
+
+  it('the concepts index has the legend and shows each row as its shared label', () => {
+    const html = built('concepts');
+    if (html === null) return;
+    expect(legendProblems(html, legend)).toEqual([]);
+    expect(badgeProblems(html, legend, concepts)).toEqual([]);
+    const text = visibleText(html);
+    const partialCount = concepts.filter(c => c.statusPartial).length;
+    expect(partialCount).toBe(6);
+    expect(text).toContain(`${partialCount} partial`);
+    for (const row of legend) {
+      const count = concepts.filter(c => c.status === row.status).length;
+      if (count > 0) expect(text).toContain(`${count} ${row.label}`);
+    }
+  });
+
+  it('the concepts index names ADR-021 successors as plain text and shows ADR-023 as Deprecated', () => {
+    const html = built('concepts');
+    if (html === null) return;
+    const row = (number: string) => {
+      const entry = byNumber(number);
+      const links = Array.from(html.matchAll(linkPattern(entry.slug, 'card')));
+      expect(links).toHaveLength(1);
+      expect(links[0][1]).not.toMatch(/<a\b/);
+      return visibleText(links[0][1]);
+    };
+    const superseded = row('021');
+    for (const successor of byNumber('021').statusSuccessors) expect(superseded).toContain(`ADR-${successor.number}`);
+    expect(superseded).toContain('Superseded');
+    expect(row('023')).toContain('Deprecated');
+  });
+
+  it('a partially implemented ADR page shows the partial marker, its meaning and its raw qualifier text', () => {
+    const entry = byNumber('006');
+    const html = built('concepts', entry.slug);
+    if (html === null) return;
+    const text = visibleText(html);
+    expect(entry.statusPartial).toBe(true);
+    expect(text).toContain(`Implemented ${PARTIAL_MARKER}`);
+    expect(text).toContain(escapeHtml(legend.find(r => r.status === 'implemented')!.meaning));
+    expect(html).toMatch(/href="\/docs\/concepts\/?#status-legend"/);
+    expect(text).toContain('most service routes still answer without the helpers');
+  });
+
+  it('the ADR-021 page links both successor pages and the ADR-023 page shows Deprecated with its meaning', () => {
+    const superseded = byNumber('021');
+    const html = built('concepts', superseded.slug);
+    if (html !== null) {
+      expect(superseded.statusSuccessors.map(s => s.number)).toEqual(['022', '030']);
+      for (const successor of superseded.statusSuccessors) {
+        const hrefs = Array.from(html.matchAll(linkPattern(successor.slug, 'underline')));
+        expect(hrefs.length).toBeGreaterThan(0);
+        expect(visibleText(hrefs[0][1])).toContain(escapeHtml(successor.title));
+      }
+      expect(visibleText(html)).toContain(legend.find(r => r.status === 'superseded')!.meaning);
+    }
+    const deprecated = built('concepts', byNumber('023').slug);
+    if (deprecated !== null) {
+      const text = visibleText(deprecated);
+      expect(text).toContain('Deprecated');
+      expect(text).toContain(legend.find(r => r.status === 'deprecated')!.meaning);
+    }
+  });
+});

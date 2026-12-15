@@ -1,4 +1,31 @@
 {
+  "statusLegend": [
+    {
+      "status": "proposed",
+      "label": "Proposed",
+      "meaning": "Under discussion, not yet committed to"
+    },
+    {
+      "status": "accepted",
+      "label": "Accepted",
+      "meaning": "Decision made, implementation pending or in progress"
+    },
+    {
+      "status": "implemented",
+      "label": "Implemented",
+      "meaning": "Code shipped and deployed"
+    },
+    {
+      "status": "superseded",
+      "label": "Superseded",
+      "meaning": "Replaced by a newer ADR"
+    },
+    {
+      "status": "deprecated",
+      "label": "Deprecated",
+      "meaning": "No longer relevant"
+    }
+  ],
   "concepts": [
     {
       "slug": "adr-001-natural-language-location-parsing",
@@ -6,7 +33,16 @@
       "title": "ADR-001: Natural Language Parsing for Location Input",
       "status": "superseded",
       "description": "The record decided how you would name a place when you create a ride or event request. At first, you had to type an at sign (@) to see suggested places. The record says people do not type that…",
-      "filename": "ADR-001-natural-language-location-parsing.md"
+      "filename": "ADR-001-natural-language-location-parsing.md",
+      "statusDetail": "by ADR-032 (Sprint 35 request wizard, 1841fd76; the free-text location parser is no longer used)",
+      "statusPartial": false,
+      "statusSuccessors": [
+        {
+          "number": "032",
+          "slug": "adr-032-server-driven-ui-dynamic-schemas",
+          "title": "ADR-032: Server-Driven UI - Database-Driven Request Type Schemas"
+        }
+      ]
     },
     {
       "slug": "adr-002-geocoding-cache-architecture",
@@ -14,7 +50,10 @@
       "title": "ADR-002: 3-Tier Geocoding Cache Architecture",
       "status": "implemented",
       "description": "The record decided how Karmyq would quickly find a place on the map when you type an address into a request. It relies on Nominatim, a public address lookup service.",
-      "filename": "ADR-002-geocoding-cache-architecture.md"
+      "filename": "ADR-002-geocoding-cache-architecture.md",
+      "statusDetail": "(in place before this record was written; amended by ADR-080)",
+      "statusPartial": false,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-003-multi-tenant-rls",
@@ -22,7 +61,10 @@
       "title": "ADR-003: Multi-Tenant Row-Level Security (RLS) Database Design",
       "status": "accepted",
       "description": "The record decided to keep every community's data in one shared database. Each row that belongs to a community carries that community's ID. The record wanted the database itself to hide the rows of…",
-      "filename": "ADR-003-multi-tenant-rls.md"
+      "filename": "ADR-003-multi-tenant-rls.md",
+      "statusDetail": null,
+      "statusPartial": false,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-004-microservices-event-driven",
@@ -30,7 +72,10 @@
       "title": "ADR-004: Microservices Event-Driven Architecture",
       "status": "implemented",
       "description": "The record decided to build Karmyq as separate services, programs on our servers that each own one job. When it was written, it listed nine: sign-in, communities, requests, reputation…",
-      "filename": "ADR-004-microservices-event-driven.md"
+      "filename": "ADR-004-microservices-event-driven.md",
+      "statusDetail": "(amended by ADR-071 and ADR-101)",
+      "statusPartial": false,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-005-minimalist-dashboard",
@@ -38,7 +83,16 @@
       "title": "ADR-005: Minimalist Dashboard Design",
       "status": "superseded",
       "description": "The record chose a minimalist, action-focused dashboard. It calls the dashboard the main entry point after login. The main area would hold requests that match your skills, a quick box to post a…",
-      "filename": "ADR-005-minimalist-dashboard.md"
+      "filename": "ADR-005-minimalist-dashboard.md",
+      "statusDetail": "by ADR-066 (dashboard redesigned in Sprint 34, 50879c89, and Sprint 35, 1841fd76)",
+      "statusPartial": false,
+      "statusSuccessors": [
+        {
+          "number": "066",
+          "slug": "adr-066-unified-feed-model",
+          "title": "ADR-066: Unified Feed Model"
+        }
+      ]
     },
     {
       "slug": "adr-006-standardized-api-response",
@@ -46,7 +100,10 @@
       "title": "ADR-006: Standardized API Response Format",
       "status": "implemented",
       "description": "The record decided that every backend service would answer in one shared shape, called an envelope, built with shared helper functions. A successful answer has a success flag, the data and a small…",
-      "filename": "ADR-006-standardized-api-response.md"
+      "filename": "ADR-006-standardized-api-response.md",
+      "statusDetail": "(partial: shared helpers since fa155827, v6.1.0-alpha, and the web app unwraps the envelope; most service routes still answer without the helpers)",
+      "statusPartial": true,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-007-polymorphic-request-system",
@@ -54,7 +111,10 @@
       "title": "ADR-007: Polymorphic Request System (\"Everything App\")",
       "status": "implemented",
       "description": "The record decided that every kind of help request lives in one database table. The details that differ by kind go into one flexible field, stored as JSON (JavaScript Object Notation), a text data…",
-      "filename": "ADR-007-polymorphic-request-system.md"
+      "filename": "ADR-007-polymorphic-request-system.md",
+      "statusDetail": "(v9.0.0 - 2026-02-05)",
+      "statusPartial": false,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-008-three-column-dashboard",
@@ -62,7 +122,16 @@
       "title": "ADR-008: 3-Column Dashboard Layout (V7)",
       "status": "superseded",
       "description": "The record described a three-column dashboard, called V7. The left column showed your profile, karma, trust score and community picker. Karma means points for giving and getting help. A trust score…",
-      "filename": "ADR-008-three-column-dashboard.md"
+      "filename": "ADR-008-three-column-dashboard.md",
+      "statusDetail": "by ADR-005 (Minimalist Dashboard)",
+      "statusPartial": false,
+      "statusSuccessors": [
+        {
+          "number": "005",
+          "slug": "adr-005-minimalist-dashboard",
+          "title": "ADR-005: Minimalist Dashboard Design"
+        }
+      ]
     },
     {
       "slug": "adr-009-ephemeral-data",
@@ -70,7 +139,10 @@
       "title": "ADR-009: Ephemeral Data Design",
       "status": "implemented",
       "description": "The record decided that Karmyq would delete old data on a schedule. The cleanup service, the program that removes old data, would run at 2 every morning and delete data past its time limit. Each…",
-      "filename": "ADR-009-ephemeral-data.md"
+      "filename": "ADR-009-ephemeral-data.md",
+      "statusDetail": "(partial: expiry and deletion since 62424be7, v5.1.0; match and session limits not built; amended by ADR-069)",
+      "statusPartial": true,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-010-jwt-multi-community-auth",
@@ -78,7 +150,10 @@
       "title": "ADR-010: JWT-Based Multi-Community Authentication",
       "status": "implemented",
       "description": "When you sign in, the app gives you a token, a signed digital pass that proves who you are. The record decided to put every community you belong to, and your role in each, inside that one token. One…",
-      "filename": "ADR-010-jwt-multi-community-auth.md"
+      "filename": "ADR-010-jwt-multi-community-auth.md",
+      "statusDetail": "(amended by ADR-102)",
+      "statusPartial": false,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-011-reputation-decay",
@@ -86,7 +161,10 @@
       "title": "ADR-011: Reputation Decay System (Social Karma v2)",
       "status": "implemented",
       "description": "We decided that karma, points for giving and getting help, should fade over time. The fade follows a six-month half-life. Karma you earn today counts in full. After six months it counts for half…",
-      "filename": "ADR-011-reputation-decay.md"
+      "filename": "ADR-011-reputation-decay.md",
+      "statusDetail": "(62424be7, v5.1.0: a fixed six-month half-life; the per-community setting is not read)",
+      "statusPartial": false,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-012-realtime-communication",
@@ -94,7 +172,10 @@
       "title": "ADR-012: Real-Time Communication Stack (WebSocket + SSE)",
       "status": "implemented",
       "description": "The record decided how live updates would reach you, in two kinds. Chat goes both ways: you send messages and receive them as they arrive. Notifications go one way: our servers tell you that…",
-      "filename": "ADR-012-realtime-communication.md"
+      "filename": "ADR-012-realtime-communication.md",
+      "statusDetail": null,
+      "statusPartial": false,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-013-monorepo-turborepo",
@@ -102,7 +183,10 @@
       "title": "ADR-013: Monorepo with Turborepo",
       "status": "implemented",
       "description": "The record decided to keep all of Karmyq's code in one repository, called a monorepo, and to use a build tool named Turborepo. The repository holds the web app, the mobile app, the services and one…",
-      "filename": "ADR-013-monorepo-turborepo.md"
+      "filename": "ADR-013-monorepo-turborepo.md",
+      "statusDetail": null,
+      "statusPartial": false,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-014-testing-strategy",
@@ -110,7 +194,10 @@
       "title": "ADR-014: Testing Strategy (Integration + E2E + Unit)",
       "status": "accepted",
       "description": "This record is for contributors who write, run or review Karmyq's automated tests.",
-      "filename": "ADR-014-testing-strategy.md"
+      "filename": "ADR-014-testing-strategy.md",
+      "statusDetail": null,
+      "statusPartial": false,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-015-observability-stack",
@@ -118,7 +205,10 @@
       "title": "ADR-015: Observability Stack (Grafana/Loki/Prometheus)",
       "status": "implemented",
       "description": "We decided how the people who run Karmyq's servers, its operators, see what those servers are doing. Karmyq runs as many server programs. The record says we needed four things. They are one place…",
-      "filename": "ADR-015-observability-stack.md"
+      "filename": "ADR-015-observability-stack.md",
+      "statusDetail": null,
+      "statusPartial": false,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-016-prestige-based-recognition",
@@ -126,7 +216,10 @@
       "title": "ADR-016: Prestige-Based Recognition System",
       "status": "implemented",
       "description": "We decided to recognise people for what they contribute, not for how many points they collect. Karma means points for giving and getting help. The record names five kinds of recognition: the…",
-      "filename": "ADR-016-prestige-based-recognition.md"
+      "filename": "ADR-016-prestige-based-recognition.md",
+      "statusDetail": "(partial: Phase 1 badges, 6e5d4d7a Sprint 14, written since Sprint 134; Phase 2 and Phase 3 not built)",
+      "statusPartial": true,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-017-cohort-based-community-layers",
@@ -134,7 +227,10 @@
       "title": "ADR-017: Cohort-Based Community Layers",
       "status": "implemented",
       "description": "We decided to sort the members of a community into three layers, based on how often they take part. The inner circle is 5 to 7 people who interact weekly or more. The active community is about 15 to…",
-      "filename": "ADR-017-cohort-based-community-layers.md"
+      "filename": "ADR-017-cohort-based-community-layers.md",
+      "statusDetail": "(partial: layer calculation and the member-row field, ef3409a9 Sprint 16; layer benefits and Phase 3 not built)",
+      "statusPartial": true,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-018-community-splitting-mechanics",
@@ -142,7 +238,10 @@
       "title": "ADR-018: Community Splitting Mechanics",
       "status": "accepted",
       "description": "We decided that a community should split into smaller ones before it grows too big, at around 130 to 140 members. The record gives its reason. A community of more than about 150 people loses trust…",
-      "filename": "ADR-018-community-splitting-mechanics.md"
+      "filename": "ADR-018-community-splitting-mechanics.md",
+      "statusDetail": null,
+      "statusPartial": false,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-019-referral-chain-trust",
@@ -150,7 +249,10 @@
       "title": "ADR-019: Referral Chain Trust System",
       "status": "implemented",
       "description": "We decided that new members would be vouched for by existing members. The record's reason: open platforms attract bad actors.",
-      "filename": "ADR-019-referral-chain-trust.md"
+      "filename": "ADR-019-referral-chain-trust.md",
+      "statusDetail": "(Phase 1 — invitation tracking and trust path integration)",
+      "statusPartial": false,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-020-trust-first-design",
@@ -158,7 +260,10 @@
       "title": "ADR-020: Trust-First Design Philosophy",
       "status": "accepted",
       "description": "We decided to design Karmyq on trust first. We plan for the 99 percent of people who mean well, and we do not build around the 1 percent who might cheat. The record asks whether focusing on cheaters…",
-      "filename": "ADR-020-trust-first-design.md"
+      "filename": "ADR-020-trust-first-design.md",
+      "statusDetail": null,
+      "statusPartial": false,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-021-trust-path-filtering",
@@ -166,7 +271,21 @@
       "title": "ADR-021: Configurable Trust Path Filtering & Adaptive Trust Preferences",
       "status": "superseded",
       "description": "The record would let members choose how far out in their trust network they see requests and offers. A degree is one step along a chain of people.",
-      "filename": "ADR-021-trust-path-filtering.md"
+      "filename": "ADR-021-trust-path-filtering.md",
+      "statusDetail": "by ADR-022 (per-user trust-path limit, 160ca2e1) and ADR-030 (community hop limit)",
+      "statusPartial": false,
+      "statusSuccessors": [
+        {
+          "number": "022",
+          "slug": "adr-022-multi-tier-feed-architecture",
+          "title": "ADR-022: Multi-Tier Feed Architecture (Explore-Exploit Balance)"
+        },
+        {
+          "number": "030",
+          "slug": "adr-030-community-configuration-system",
+          "title": "ADR-030: Community Configuration System (Phase 1)"
+        }
+      ]
     },
     {
       "slug": "adr-022-multi-tier-feed-architecture",
@@ -174,7 +293,10 @@
       "title": "ADR-022: Multi-Tier Feed Architecture (Explore-Exploit Balance)",
       "status": "implemented",
       "description": "We would let a request reach three circles, meaning how far it travels. First, your communities, where requests always show. Second, your trust network: people beyond your communities, linked by a…",
-      "filename": "ADR-022-multi-tier-feed-architecture.md"
+      "filename": "ADR-022-multi-tier-feed-architecture.md",
+      "statusDetail": "(backend, 160ca2e1, 2026-02-12)",
+      "statusPartial": false,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-023-infrastructure-standardization",
@@ -182,7 +304,10 @@
       "title": "ADR-023: Infrastructure Standardization and Environment Management",
       "status": "deprecated",
       "description": "The record decided on one standard for setting up Karmyq's environments. An environment is one running copy of the system: development, staging for trials, or production. Under the record's six…",
-      "filename": "ADR-023-infrastructure-standardization.md"
+      "filename": "ADR-023-infrastructure-standardization.md",
+      "statusDetail": "(never built; the demo runs on one host)",
+      "statusPartial": false,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-024-synthetic-user-simulation",
@@ -190,7 +315,10 @@
       "title": "ADR-024: Synthetic User Simulation for Demo Environment",
       "status": "implemented",
       "description": "When the record was written, in January 2026, it decided to bring the demo site to life. Made-up accounts, run by a program called the simulation, would keep browsing, posting requests, offering…",
-      "filename": "ADR-024-synthetic-user-simulation.md"
+      "filename": "ADR-024-synthetic-user-simulation.md",
+      "statusDetail": "(amended Sprint 117 — hybrid deterministic baseline + ambient simulation)",
+      "statusPartial": false,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-027-docker-image-optimization-deferred",
@@ -198,7 +326,16 @@
       "title": "ADR-027: Docker Image Size Optimization (Deferred Technical Debt)",
       "status": "superseded",
       "description": "The record decided to put off making Karmyq's images smaller. An image packages a service, a program on our servers. It calls this intentional technical debt, work left for later, not an oversight.",
-      "filename": "ADR-027-docker-image-optimization-deferred.md"
+      "filename": "ADR-027-docker-image-optimization-deferred.md",
+      "statusDetail": "by ADR-028 (multi-stage Dockerfiles since 2f088353, 2026-01-20)",
+      "statusPartial": false,
+      "statusSuccessors": [
+        {
+          "number": "028",
+          "slug": "adr-028-npm-workspace-docker-build",
+          "title": "ADR-028: NPM Workspace Package for Shared Code in Docker"
+        }
+      ]
     },
     {
       "slug": "adr-028-npm-workspace-docker-build",
@@ -206,7 +343,10 @@
       "title": "ADR-028: NPM Workspace Package for Shared Code in Docker",
       "status": "implemented",
       "description": "We decided how Karmyq's shared code is built and packaged for Docker. Docker is the tool that runs each service, a program on our servers, in its own container. The record would make the shared code…",
-      "filename": "ADR-028-npm-workspace-docker-build.md"
+      "filename": "ADR-028-npm-workspace-docker-build.md",
+      "statusDetail": "(4f716025, 2026-01-23)",
+      "statusPartial": false,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-029-tdd-test-framework",
@@ -214,7 +354,10 @@
       "title": "ADR-029: Test-Driven Development (TDD) Framework",
       "status": "implemented",
       "description": "This record is for contributors who write, run or push Karmyq's automated tests.",
-      "filename": "ADR-029-tdd-test-framework.md"
+      "filename": "ADR-029-tdd-test-framework.md",
+      "statusDetail": null,
+      "statusPartial": false,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-030-community-configuration-system",
@@ -222,7 +365,10 @@
       "title": "ADR-030: Community Configuration System (Phase 1)",
       "status": "implemented",
       "description": "The record decided that each community would choose its own settings, such as: - a member cap, from 10 to 150 (default 150); - its own kinds of request; - how karma, points for giving and getting…",
-      "filename": "ADR-030-community-configuration-system.md"
+      "filename": "ADR-030-community-configuration-system.md",
+      "statusDetail": "(Phase 1, 35b0ff63, 2026-02-02)",
+      "statusPartial": false,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-031-unified-trust-scored-feed",
@@ -230,7 +376,10 @@
       "title": "ADR-031: Unified Trust-Scored Feed & Community Specialization",
       "status": "implemented",
       "description": "One feed would rank requests by four signals. They are skill match, trust distance (steps along a path, a chain of people), fit with community-chosen request types, and urgency. Feed items would…",
-      "filename": "ADR-031-unified-trust-scored-feed.md"
+      "filename": "ADR-031-unified-trust-scored-feed.md",
+      "statusDetail": "(backend, 160ca2e1, 2026-02-12)",
+      "statusPartial": false,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-032-server-driven-ui-dynamic-schemas",
@@ -238,7 +387,10 @@
       "title": "ADR-032: Server-Driven UI - Database-Driven Request Type Schemas",
       "status": "implemented",
       "description": "The record decided that the forms for kinds of request would be stored in the database, not written in code. It says adding a kind, such as dog walking, took weeks: code changes to the server, the…",
-      "filename": "ADR-032-server-driven-ui-dynamic-schemas.md"
+      "filename": "ADR-032-server-driven-ui-dynamic-schemas.md",
+      "statusDetail": "(partial: Phases 1 and 2, 483ae889 and e15ef5fc; Phases 3 and 4 not built)",
+      "statusPartial": true,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-033-offer-fulfillment-workflow",
@@ -246,7 +398,10 @@
       "title": "ADR-033: Offer Fulfillment Workflow",
       "status": "proposed",
       "description": "The record proposes that Karmyq would guide both people after a match is accepted. It says that, when written, a match's lifecycle ended at matched, with no help on what happens next. It proposes…",
-      "filename": "ADR-033-offer-fulfillment-workflow.md"
+      "filename": "ADR-033-offer-fulfillment-workflow.md",
+      "statusDetail": null,
+      "statusPartial": false,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-034-multi-layer-trust-computation",
@@ -254,7 +409,10 @@
       "title": "ADR-034: Multi-Layer Trust Path Computation",
       "status": "implemented",
       "description": "We decided to work out how you are connected to a person in three layers, and to show the strongest link found. First comes a chain of people who completed exchanges together, up to 4 steps long…",
-      "filename": "ADR-034-multi-layer-trust-computation.md"
+      "filename": "ADR-034-multi-layer-trust-computation.md",
+      "statusDetail": null,
+      "statusPartial": false,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-035-karma-allocation-trust-score-strategy",
@@ -262,7 +420,10 @@
       "title": "ADR-035: Karma Allocation Strategy and Trust Score Abstraction",
       "status": "implemented",
       "description": "We decided how karma is handed out. Karma means points for giving and getting help. Each finished exchange hands out one fixed pool of points, 15 by default. The pool does not grow when a request…",
-      "filename": "ADR-035-karma-allocation-trust-score-strategy.md"
+      "filename": "ADR-035-karma-allocation-trust-score-strategy.md",
+      "statusDetail": null,
+      "statusPartial": false,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-036-private-feedback-model",
@@ -270,7 +431,10 @@
       "title": "ADR-036: Private Feedback Model — Trust Without Rating Economies",
       "status": "implemented",
       "description": "We decided that feedback ratings stay private. After a finished exchange you can give a rating of one to five stars. The rating feeds the trust score, which shapes what appears in your feed and how…",
-      "filename": "ADR-036-private-feedback-model.md"
+      "filename": "ADR-036-private-feedback-model.md",
+      "statusDetail": "(ba634616, 2026-02-25)",
+      "statusPartial": false,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-037-multi-signal-trust-score",
@@ -278,7 +442,10 @@
       "title": "ADR-037: Multi-Signal Trust Score — Bonding Capital, Bridging Capital, and Community-Configurable Floors",
       "status": "implemented",
       "description": "We decided how Karmyq works out a person's trust score inside one community. The score now starts at 0, which means \"we know nothing yet\". It used to start at 50. A person earns trust from there…",
-      "filename": "ADR-037-multi-signal-trust-score.md"
+      "filename": "ADR-037-multi-signal-trust-score.md",
+      "statusDetail": null,
+      "statusPartial": false,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-038-cross-community-trust",
@@ -286,7 +453,10 @@
       "title": "ADR-038: Cross-Community Trust — Carry Model with Community-Configurable Decay",
       "status": "implemented",
       "description": "We decided that your good name can follow you a little way into a new community. Trust scores are worked out one community at a time. Without this, a trusted helper joins a new community at zero…",
-      "filename": "ADR-038-cross-community-trust.md"
+      "filename": "ADR-038-cross-community-trust.md",
+      "statusDetail": null,
+      "statusPartial": false,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-039-trust-score-decay-consistency",
@@ -294,7 +464,10 @@
       "title": "ADR-039: Trust Score Decay Consistency — Time-Weighted Signals",
       "status": "implemented",
       "description": "We decided that every input to the trust score should fade with time. When the record was written, the score had three inputs: finished exchanges, ratings and karma. Karma is the points currency…",
-      "filename": "ADR-039-trust-score-decay-consistency.md"
+      "filename": "ADR-039-trust-score-decay-consistency.md",
+      "statusDetail": null,
+      "statusPartial": false,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-040-community-trust-score",
@@ -302,7 +475,10 @@
       "title": "ADR-040: Community Trust Score",
       "status": "implemented",
       "description": "We decided that a community gets its own trust score, from 0 to 100, next to the personal trust score in ADR-037. It measures how reliably a community does mutual aid. It has three parts. Member…",
-      "filename": "ADR-040-community-trust-score.md"
+      "filename": "ADR-040-community-trust-score.md",
+      "statusDetail": null,
+      "statusPartial": false,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-041-two-layer-mutual-aid-services",
@@ -310,7 +486,10 @@
       "title": "ADR-041: Two-Layer Mutual Aid + Professional Services",
       "status": "implemented",
       "description": "The record decided that Karmyq would have two layers. Layer 1 is mutual aid, a gift economy. Members earn karma, points for giving and getting help, inside their communities. Layer 2 is professional…",
-      "filename": "ADR-041-two-layer-mutual-aid-services.md"
+      "filename": "ADR-041-two-layer-mutual-aid-services.md",
+      "statusDetail": "(89d2cbe2, 2026-02-27)",
+      "statusPartial": false,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-042-provider-trust-score",
@@ -318,7 +497,10 @@
       "title": "ADR-042: Provider Trust Score",
       "status": "implemented",
       "description": "We decided that a service provider's trust score is a whole number from 0 to 100. Star ratings count for 60 percent, with one to five stars stretched onto 0 to 100. Completion rate, how many…",
-      "filename": "ADR-042-provider-trust-score.md"
+      "filename": "ADR-042-provider-trust-score.md",
+      "statusDetail": null,
+      "statusPartial": false,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-043-three-score-model",
@@ -326,7 +508,10 @@
       "title": "ADR-043: Three-Score Model — Karma, Personal Trust, and Provider Trust",
       "status": "implemented",
       "description": "We decided that Karmyq keeps three separate reputation scores, and they do not feed into each other. Karma is a points currency earned by giving and receiving help. Personal trust is how much a…",
-      "filename": "ADR-043-three-score-model.md"
+      "filename": "ADR-043-three-score-model.md",
+      "statusDetail": null,
+      "statusPartial": false,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-044-community-trust-questionnaire",
@@ -334,7 +519,10 @@
       "title": "ADR-044: Community Trust Model Questionnaire",
       "status": "implemented",
       "description": "We decided that people starting a community should answer six plain questions, not set a long list of numbers. Founders found settings like \"trust depth weight 0.6\" hard to understand. The questions…",
-      "filename": "ADR-044-community-trust-questionnaire.md"
+      "filename": "ADR-044-community-trust-questionnaire.md",
+      "statusDetail": null,
+      "statusPartial": false,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-045-network-cohesion-score",
@@ -342,7 +530,10 @@
       "title": "ADR-045: Network Cohesion Score",
       "status": "implemented",
       "description": "We decided to give each community a second score, called network cohesion, from 0 to 100. It looks at the shape of who helps whom over the last 90 days. It checks four things. Does help flow both…",
-      "filename": "ADR-045-network-cohesion-score.md"
+      "filename": "ADR-045-network-cohesion-score.md",
+      "statusDetail": null,
+      "statusPartial": false,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-046-trust-model-evolution",
@@ -350,7 +541,10 @@
       "title": "ADR-046: Trust Model Evolution",
       "status": "implemented",
       "description": "We decided that the settings behind trust can adjust themselves to what really happens. Before, they stayed fixed after a community was set up. The record names these settings. One is how much…",
-      "filename": "ADR-046-trust-model-evolution.md"
+      "filename": "ADR-046-trust-model-evolution.md",
+      "statusDetail": null,
+      "statusPartial": false,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-047-community-evolution-engine",
@@ -358,7 +552,10 @@
       "title": "ADR-047: Community Evolution Engine",
       "status": "implemented",
       "description": "We decided that a community's trust settings can drift on their own, guided by how its members' own trust settings have changed. ADR-046 lets each member's settings adjust to their experience. This…",
-      "filename": "ADR-047-community-evolution-engine.md"
+      "filename": "ADR-047-community-evolution-engine.md",
+      "statusDetail": null,
+      "statusPartial": false,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-048-feed-ranking-v2",
@@ -366,7 +563,10 @@
       "title": "ADR-048: Feed Ranking v2 — 7-Signal Formula + Interaction Logging",
       "status": "implemented",
       "description": "We decided that feed ranking would add three signals to the four in ADR-031. The four are skill match, trust distance (steps along a path, a chain of people), community fit and urgency. Fit means…",
-      "filename": "ADR-048-feed-ranking-v2.md"
+      "filename": "ADR-048-feed-ranking-v2.md",
+      "statusDetail": null,
+      "statusPartial": false,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-049-error-visibility",
@@ -374,7 +574,10 @@
       "title": "ADR-049: Error Visibility — `error_type` Discriminator and `X-Request-Id` Convention",
       "status": "implemented",
       "description": "We decided how errors show up, both for the people who run Karmyq's servers, its operators, and for members who meet one. The record says operators could not tell user errors from system failures…",
-      "filename": "ADR-049-error-visibility.md"
+      "filename": "ADR-049-error-visibility.md",
+      "statusDetail": null,
+      "statusPartial": false,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-050-group-communities",
@@ -382,7 +585,10 @@
       "title": "ADR-050: Group Communities as a Distinct Community Type",
       "status": "implemented",
       "description": "We decided that communities come in two kinds. When the record was written, every community was a mutual aid network that coordinated help requests. The record adds a second kind, a group community…",
-      "filename": "ADR-050-group-communities.md"
+      "filename": "ADR-050-group-communities.md",
+      "statusDetail": null,
+      "statusPartial": false,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-051-explore-exploit-dibs",
@@ -390,7 +596,10 @@
       "title": "ADR-051: Explore/Exploit Two-Tier Dibs Candidate Selection",
       "status": "implemented",
       "description": "The record decided how Karmyq picks one person a requester can ask first. This private first chance to help, before a request goes public, is called dibs. Before, only people the requester had…",
-      "filename": "ADR-051-explore-exploit-dibs.md"
+      "filename": "ADR-051-explore-exploit-dibs.md",
+      "statusDetail": null,
+      "statusPartial": false,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-052-security-hardening",
@@ -398,7 +607,10 @@
       "title": "ADR-052: Security Hardening — OWASP Top 10 Baseline",
       "status": "implemented",
       "description": "We decided to close, in one sprint, every weakness Karmyq's first security review found. Each fix went where the weakness lived, with no change to the design. The fixes fall into six groups:",
-      "filename": "ADR-052-security-hardening.md"
+      "filename": "ADR-052-security-hardening.md",
+      "statusDetail": null,
+      "statusPartial": false,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-053-feed-design-philosophy",
@@ -406,7 +618,10 @@
       "title": "ADR-053: Feed Design Philosophy",
       "status": "implemented",
       "description": "The record decided that feeds would be work surfaces, not scroll surfaces. When it was written, these were the community Browse feed and the dashboard Active tab. The Browse feed would exist for one…",
-      "filename": "ADR-053-feed-design-philosophy.md"
+      "filename": "ADR-053-feed-design-philosophy.md",
+      "statusDetail": "(Sprint 64, b637e7dc, v9.40.0; amended by ADR-066)",
+      "statusPartial": false,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-054-trust-graph-architecture",
@@ -414,7 +629,10 @@
       "title": "ADR-054: Trust Graph Architecture",
       "status": "implemented",
       "description": "We decided that Karmyq should measure trust between two specific people, not just count how much good a person has done overall. Karma is a score you earn when someone marks your help as complete…",
-      "filename": "ADR-054-trust-graph-architecture.md"
+      "filename": "ADR-054-trust-graph-architecture.md",
+      "statusDetail": null,
+      "statusPartial": false,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-055-trust-governance-architecture",
@@ -422,7 +640,10 @@
       "title": "ADR-055: Trust-Based Governance Architecture",
       "status": "implemented",
       "description": "We decided that governance roles in a community, such as admin or moderator, are earned and not permanent. A role goes to someone whose trust is high enough, and the community's members confirm it…",
-      "filename": "ADR-055-trust-governance-architecture.md"
+      "filename": "ADR-055-trust-governance-architecture.md",
+      "statusDetail": null,
+      "statusPartial": false,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-056-intrinsic-trust-decay",
@@ -430,7 +651,10 @@
       "title": "ADR-056: Intrinsic Trust Decay (Interaction Half-Life)",
       "status": "implemented",
       "description": "We decided that a bond fades by itself as time passes. A bond is the connection between two members. It builds up when they help, endorse or thank each other, or go to the same events. Before this…",
-      "filename": "ADR-056-intrinsic-trust-decay.md"
+      "filename": "ADR-056-intrinsic-trust-decay.md",
+      "statusDetail": null,
+      "statusPartial": false,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-057-fission-mechanism",
@@ -438,7 +662,10 @@
       "title": "ADR-057: Community Fission Mechanism",
       "status": "implemented",
       "description": "We decided how a community splits in two. The record calls this fission. It is a governed process with four stages, so no admin can split a community alone.",
-      "filename": "ADR-057-fission-mechanism.md"
+      "filename": "ADR-057-fission-mechanism.md",
+      "statusDetail": null,
+      "statusPartial": false,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-058-fusion-mechanism",
@@ -446,7 +673,10 @@
       "title": "ADR-058: Fusion Mechanism",
       "status": "implemented",
       "description": "We decided how two communities can merge into one. The record calls this fusion. It is the reverse of splitting a community, and both sides must agree at every step.",
-      "filename": "ADR-058-fusion-mechanism.md"
+      "filename": "ADR-058-fusion-mechanism.md",
+      "statusDetail": null,
+      "statusPartial": false,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-059-dependency-security-gate",
@@ -454,7 +684,10 @@
       "title": "ADR-059: Dependency Vulnerability Remediation + Blocking CI Security Gate",
       "status": "implemented",
       "description": "Karmyq installs outside packages, code written by others. A security advisory is a public warning, rated low, moderate, high or critical, that a package version has a flaw an attacker could use.",
-      "filename": "ADR-059-dependency-security-gate.md"
+      "filename": "ADR-059-dependency-security-gate.md",
+      "statusDetail": null,
+      "statusPartial": false,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-060-code-scanning-gate",
@@ -462,7 +695,10 @@
       "title": "ADR-060: Code Scanning Remediation + Blocking CI Code-Scanning Gate",
       "status": "implemented",
       "description": "Code scanning is an automatic reader that looks through our own code for patterns attackers use. Each place it flags is an alert, rated by severity.",
-      "filename": "ADR-060-code-scanning-gate.md"
+      "filename": "ADR-060-code-scanning-gate.md",
+      "statusDetail": null,
+      "statusPartial": false,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-061-supply-chain-and-secrets-hardening",
@@ -470,7 +706,10 @@
       "title": "ADR-061: Supply-Chain & Secrets Hardening",
       "status": "implemented",
       "description": "Karmyq installs outside packages, code written by others. A package can carry an install script, a command it can run on your machine when installed. We chose these safeguards:",
-      "filename": "ADR-061-supply-chain-and-secrets-hardening.md"
+      "filename": "ADR-061-supply-chain-and-secrets-hardening.md",
+      "statusDetail": null,
+      "statusPartial": false,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-062-community-identity-idempotent-creation",
@@ -478,7 +717,10 @@
       "title": "ADR-062: Community Identity & Idempotent Creation",
       "status": "implemented",
       "description": "We decided that a community is identified by its name and its location, ignoring capital letters and spaces at either end. Two active communities cannot share both. Why: the record says the demo…",
-      "filename": "ADR-062-community-identity-idempotent-creation.md"
+      "filename": "ADR-062-community-identity-idempotent-creation.md",
+      "statusDetail": null,
+      "statusPartial": false,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-063-canonical-trust-metric-and-unified-graph",
@@ -486,7 +728,10 @@
       "title": "ADR-063: Canonical Decayed Trust Metric & Unified Graph Visualization",
       "status": "implemented",
       "description": "We decided two things about how Karmyq shows trust between people.",
-      "filename": "ADR-063-canonical-trust-metric-and-unified-graph.md"
+      "filename": "ADR-063-canonical-trust-metric-and-unified-graph.md",
+      "statusDetail": null,
+      "statusPartial": false,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-064-authorize-from-authenticated-identity",
@@ -494,7 +739,10 @@
       "title": "ADR-064: Authorize Mutations from Authenticated Identity, Not Client-Supplied IDs",
       "status": "implemented",
       "description": "We made it a standing rule: when you change something, our servers take who you are from your sign-in token, a signed pass. A user ID sent in the request could be anyone's, so under the rule it…",
-      "filename": "ADR-064-authorize-from-authenticated-identity.md"
+      "filename": "ADR-064-authorize-from-authenticated-identity.md",
+      "statusDetail": null,
+      "statusPartial": false,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-065-karmyq-org-and-com-domain-roles",
@@ -502,7 +750,10 @@
       "title": "ADR-065: Karmyq.org and Karmyq.com Domain Roles",
       "status": "implemented",
       "description": "We decided that our two websites do two different jobs. karmyq.org is the public home. It holds the manifesto, research, stories, documents and the invitation to the founding circle. karmyq.com is…",
-      "filename": "ADR-065-karmyq-org-and-com-domain-roles.md"
+      "filename": "ADR-065-karmyq-org-and-com-domain-roles.md",
+      "statusDetail": null,
+      "statusPartial": false,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-066-unified-feed-model",
@@ -510,7 +761,10 @@
       "title": "ADR-066: Unified Feed Model",
       "status": "implemented",
       "description": "We decided that every feed would share one list format, drawn in two views: Dashboard Home and the community feed. Items are requests you can fill, decisions you owe, and activity or story cards…",
-      "filename": "ADR-066-unified-feed-model.md"
+      "filename": "ADR-066-unified-feed-model.md",
+      "statusDetail": null,
+      "statusPartial": false,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-067-request-type-payload-vocabulary",
@@ -518,7 +772,10 @@
       "title": "ADR-067: `request_type` vs `payload_type` Vocabulary",
       "status": "implemented",
       "description": "We decided that a help request would carry two labels, not one. The kind (ride, service, event, borrow or generic) stays the broad label that members filter by. A new, finer label, the payload type…",
-      "filename": "ADR-067-request-type-payload-vocabulary.md"
+      "filename": "ADR-067-request-type-payload-vocabulary.md",
+      "statusDetail": null,
+      "statusPartial": false,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-068-community-page-information-architecture",
@@ -526,7 +783,10 @@
       "title": "ADR-068: Community Page Information Architecture (warm four-tab model)",
       "status": "implemented",
       "description": "We decided to cut the community page from about ten tabs to four, plus a fifth for group communities. Home and People are for everyone. How we're connected and Stewardship are for members…",
-      "filename": "ADR-068-community-page-information-architecture.md"
+      "filename": "ADR-068-community-page-information-architecture.md",
+      "statusDetail": null,
+      "statusPartial": false,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-069-data-retention-and-forgetting",
@@ -534,7 +794,10 @@
       "title": "ADR-069: Data Retention and Forgetting (content anonymization policy)",
       "status": "implemented",
       "description": "We decided that Karmyq should forget the words of old exchanges, not only fade bonds. Before this record, the free text of past requests and the messages in their conversations was kept forever…",
-      "filename": "ADR-069-data-retention-and-forgetting.md"
+      "filename": "ADR-069-data-retention-and-forgetting.md",
+      "statusDetail": null,
+      "statusPartial": false,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-070-visible-decay-model",
@@ -542,7 +805,10 @@
       "title": "ADR-070: Visible Decay Model (decay tiers + re-warming nudge)",
       "status": "implemented",
       "description": "We decided that members should be able to see a bond fade. A bond is the connection between two members. Under ADR-056, bonds already faded in the math. But a bond about to vanish looked the same as…",
-      "filename": "ADR-070-visible-decay-model.md"
+      "filename": "ADR-070-visible-decay-model.md",
+      "statusDetail": null,
+      "statusPartial": false,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-071-service-consolidation-feed-service",
@@ -550,7 +816,10 @@
       "title": "ADR-071: Fold Feed Service Into Request Service",
       "status": "implemented",
       "description": "We decided to remove the feed service, the separate program behind the feed, your list of requests and community activity. The request service, the program that handles help requests, now serves the…",
-      "filename": "ADR-071-service-consolidation-feed-service.md"
+      "filename": "ADR-071-service-consolidation-feed-service.md",
+      "statusDetail": null,
+      "statusPartial": false,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-072-dibs-scope",
@@ -558,7 +827,10 @@
       "title": "ADR-072: Dibs Scope — the Neighbor/Provider First-Ask Seam",
       "status": "implemented",
       "description": "Dibs (ADR-051) lets a requester privately give one trusted person first right to help before a request goes public. The record says it was designed for service providers. The record found that every…",
-      "filename": "ADR-072-dibs-scope.md"
+      "filename": "ADR-072-dibs-scope.md",
+      "statusDetail": null,
+      "statusPartial": false,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-073-provider-community-linkup",
@@ -566,7 +838,10 @@
       "title": "ADR-073: Provider↔Community Link-Up",
       "status": "implemented",
       "description": "The record decided that the community is the trust boundary, and every provider screen should say so. It would use a provider's own community memberships, with no new database table. It sets three…",
-      "filename": "ADR-073-provider-community-linkup.md"
+      "filename": "ADR-073-provider-community-linkup.md",
+      "statusDetail": "(Sprint 93, 1c843da6, v11.2.0)",
+      "statusPartial": false,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-074-canonical-error-response-contract",
@@ -574,7 +849,10 @@
       "title": "ADR-074: Canonical Error Response Contract",
       "status": "implemented",
       "description": "The record decided what an error reply from our application programming interface (API) looks like. It has a success flag set to false, a human-readable message and a plain-text error code. It may…",
-      "filename": "ADR-074-canonical-error-response-contract.md"
+      "filename": "ADR-074-canonical-error-response-contract.md",
+      "statusDetail": "(partial: shared helpers and middleware, Sprint 94, 4d3e7f20; the direct-route sweep stays out of scope)",
+      "statusPartial": true,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-075-karmyq-org-multi-route-relaunch",
@@ -582,7 +860,10 @@
       "title": "ADR-075: karmyq.org Multi-Route Relaunch",
       "status": "implemented",
       "description": "We decided to split the karmyq.org website into five pages, each with one job. Before, everything sat on one long page. The story, the principles, how it works, the research and the invitation all…",
-      "filename": "ADR-075-karmyq-org-multi-route-relaunch.md"
+      "filename": "ADR-075-karmyq-org-multi-route-relaunch.md",
+      "statusDetail": "(Sprint 95, bceb0343, v11.4.0)",
+      "statusPartial": false,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-076-founding-circle-intake",
@@ -590,7 +871,10 @@
       "title": "ADR-076: Founding-Circle Backend Intake",
       "status": "implemented",
       "description": "We decided to save join requests from karmyq.org in a list we own. Until now, the join form opened the visitor's own email program. A note only reached us if that program worked and the visitor…",
-      "filename": "ADR-076-founding-circle-intake.md"
+      "filename": "ADR-076-founding-circle-intake.md",
+      "statusDetail": "(Sprint 96, 9fb3308a, v11.5.0; review access Sprint 103, 124caea3)",
+      "statusPartial": false,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-077-trust-path-platform-topology",
@@ -598,7 +882,10 @@
       "title": "ADR-077: Trust Path Topology is Platform-Wide; Strength is Community-Scoped",
       "status": "implemented",
       "description": "We decided that a chain of people who have helped each other counts wherever the help happened. Say you and a neighbor are linked through two friends. When the record was written, that link came…",
-      "filename": "ADR-077-trust-path-platform-topology.md"
+      "filename": "ADR-077-trust-path-platform-topology.md",
+      "statusDetail": null,
+      "statusPartial": false,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-078-community-connection-reconciliation",
@@ -606,7 +893,10 @@
       "title": "ADR-078: Community Connection Reconciliation from `request_communities`",
       "status": "implemented",
       "description": "We decided how a finished exchange turns into a connection between two neighbors. The community page counts completed exchanges. The \"How we're connected\" view draws relationships. They should…",
-      "filename": "ADR-078-community-connection-reconciliation.md"
+      "filename": "ADR-078-community-connection-reconciliation.md",
+      "statusDetail": "(Sprint 100, 4c2af914, v11.9.0)",
+      "statusPartial": false,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-079-visual-design-system-v2",
@@ -614,7 +904,10 @@
       "title": "ADR-079: Karmyq Visual Design System v2 (finish the warm system + harden it into tokens)",
       "status": "implemented",
       "description": "We decided to finish the warm look the app already had. We also lock it into shared design settings, which the record calls tokens. Then pages cannot drift apart. A review scored four areas of the…",
-      "filename": "ADR-079-visual-design-system-v2.md"
+      "filename": "ADR-079-visual-design-system-v2.md",
+      "statusDetail": null,
+      "statusPartial": false,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-080-geocoding-cache-policy-boundary",
@@ -622,7 +915,10 @@
       "title": "ADR-080: Retain Geocoding Cache as External API Policy Boundary",
       "status": "implemented",
       "description": "We decided to keep the geocoding service, a small program on our servers that turns an address into a place on the map. It calls Nominatim, a public address lookup service, and applies that…",
-      "filename": "ADR-080-geocoding-cache-policy-boundary.md"
+      "filename": "ADR-080-geocoding-cache-policy-boundary.md",
+      "statusDetail": null,
+      "statusPartial": false,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-081-belonging-graph-system",
@@ -630,7 +926,10 @@
       "title": "ADR-081: Belonging Graph System — One Engine, One Language, One Explorer",
       "status": "implemented",
       "description": "We decided that every picture of how people belong to Karmyq should work the same way. Before, the app had six network pictures. They used different drawing styles and different code. Three unused…",
-      "filename": "ADR-081-belonging-graph-system.md"
+      "filename": "ADR-081-belonging-graph-system.md",
+      "statusDetail": null,
+      "statusPartial": false,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-082-reputation-disclosure-boundary",
@@ -638,7 +937,10 @@
       "title": "ADR-082: Reputation Disclosure Boundary",
       "status": "implemented",
       "description": "We decided that your exact reputation numbers are yours alone. Reputation numbers stay private: no other member can see them, and neither can an administrator. Karmyq may show how people and…",
-      "filename": "ADR-082-reputation-disclosure-boundary.md"
+      "filename": "ADR-082-reputation-disclosure-boundary.md",
+      "statusDetail": null,
+      "statusPartial": false,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-083-contextual-belonging-graph-rendering",
@@ -646,7 +948,10 @@
       "title": "ADR-083: Contextual Belonging Graph Rendering (Earned Structure)",
       "status": "implemented",
       "description": "We decided that the pictures of how people are connected should show only what we actually know. They should not invent patterns.",
-      "filename": "ADR-083-contextual-belonging-graph-rendering.md"
+      "filename": "ADR-083-contextual-belonging-graph-rendering.md",
+      "statusDetail": "(Sprint 115, e7880f00, v11.22.0)",
+      "statusPartial": false,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-084-context-bound-connection-visibility",
@@ -654,7 +959,10 @@
       "title": "ADR-084: Context-Bound Connection Visibility",
       "status": "implemented",
       "description": "We decided that you may see how two specific people are connected only while you are deciding whether to help. There are three such moments. You are about to offer on a reachable open request, you…",
-      "filename": "ADR-084-context-bound-connection-visibility.md"
+      "filename": "ADR-084-context-bound-connection-visibility.md",
+      "statusDetail": "(Sprint 116 PR A, 89ccf4d7)",
+      "statusPartial": false,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-085-invited-arrival-and-edge-lifecycle",
@@ -662,7 +970,10 @@
       "title": "ADR-085: Invited Arrival & the Edge Lifecycle",
       "status": "implemented",
       "description": "We decided that a new member's first minute should show their real place in the community, not a form and a list. A bond is a connection between two members. The invitation page becomes the main way…",
-      "filename": "ADR-085-invited-arrival-and-edge-lifecycle.md"
+      "filename": "ADR-085-invited-arrival-and-edge-lifecycle.md",
+      "statusDetail": null,
+      "statusPartial": false,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-086-scale-answers-one-question-per-zoom-level",
@@ -670,7 +981,10 @@
       "title": "ADR-086: Scale Answers — One Question per Zoom Level",
       "status": "implemented",
       "description": "We decided that each zoom level of the belonging graph should answer one question for the person looking. The graph is the picture of how members are connected. We may emphasize facts we already…",
-      "filename": "ADR-086-scale-answers-one-question-per-zoom-level.md"
+      "filename": "ADR-086-scale-answers-one-question-per-zoom-level.md",
+      "statusDetail": null,
+      "statusPartial": false,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-087-one-seed-path-init-sql-regeneration",
@@ -678,7 +992,10 @@
       "title": "ADR-087: One Seed Path — init.sql Regeneration",
       "status": "implemented",
       "description": "This record is for contributors who change Karmyq's database structure or development rows.",
-      "filename": "ADR-087-one-seed-path-init-sql-regeneration.md"
+      "filename": "ADR-087-one-seed-path-init-sql-regeneration.md",
+      "statusDetail": null,
+      "statusPartial": false,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-088-test-tier-truthfulness",
@@ -686,7 +1003,10 @@
       "title": "ADR-088: Test-Tier Truthfulness",
       "status": "implemented",
       "description": "This record is for contributors who write, run or review Karmyq's automated tests.",
-      "filename": "ADR-088-test-tier-truthfulness.md"
+      "filename": "ADR-088-test-tier-truthfulness.md",
+      "statusDetail": null,
+      "statusPartial": false,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-089-ts-jest-subpath-type-resolution",
@@ -694,7 +1014,10 @@
       "title": "ADR-089: ts-jest Cannot Read `exports` Maps — `typesVersions` Is the Contract",
       "status": "implemented",
       "description": "This record is for contributors who write or run tests that import Karmyq's shared code package.",
-      "filename": "ADR-089-ts-jest-subpath-type-resolution.md"
+      "filename": "ADR-089-ts-jest-subpath-type-resolution.md",
+      "statusDetail": null,
+      "statusPartial": false,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-090-container-runtime-floor",
@@ -702,7 +1025,10 @@
       "title": "ADR-090: The Container Runtime Floor Is Node 24, and It Is Enforced",
       "status": "implemented",
       "description": "We decided that every image Karmyq builds, the packaged form its programs run from, uses Node 24, the runtime that executes our server code. A blocking test enforces it. The service images had run…",
-      "filename": "ADR-090-container-runtime-floor.md"
+      "filename": "ADR-090-container-runtime-floor.md",
+      "statusDetail": null,
+      "statusPartial": false,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-091-verification-before-assertion",
@@ -710,7 +1036,10 @@
       "title": "ADR-091: Verification Before Assertion — the Sprint 122 review-loop retrospective",
       "status": "implemented",
       "description": "This record is for contributors, people or coding agents, who write or review plans, specs, handoffs and decision records. A handoff is the note passed between work sessions.",
-      "filename": "ADR-091-verification-before-assertion.md"
+      "filename": "ADR-091-verification-before-assertion.md",
+      "statusDetail": null,
+      "statusPartial": false,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-092-agpl-licensing-and-manifesto-audit",
@@ -718,7 +1047,10 @@
       "title": "ADR-092: AGPL-3.0-or-later, and the Manifesto Audit That Produced It",
       "status": "implemented",
       "description": "We decided to license Karmyq under AGPL-3.0-or-later: the Affero General Public License (AGPL), version 3 or any later version. The copyright line goes in the project's readme, not the license file…",
-      "filename": "ADR-092-agpl-licensing-and-manifesto-audit.md"
+      "filename": "ADR-092-agpl-licensing-and-manifesto-audit.md",
+      "statusDetail": null,
+      "statusPartial": false,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-093-federation-schema-reserved",
@@ -726,7 +1058,10 @@
       "title": "ADR-093: The `federation` Schema Is Reserved, Not Live",
       "status": "implemented",
       "description": "We decided to mark the federation schema, a named group of twelve database tables, as reserved: not live, not deleted. The tables describe separate Karmyq installations linking up. They include this…",
-      "filename": "ADR-093-federation-schema-reserved.md"
+      "filename": "ADR-093-federation-schema-reserved.md",
+      "statusDetail": null,
+      "statusPartial": false,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-094-generalized-exemption-registries",
@@ -734,7 +1069,10 @@
       "title": "ADR-094: Generalized Exemption Registries",
       "status": "implemented",
       "description": "An exemption is a written, expiring permission to ship while a known problem is open. A registry is the file that lists them. We decided that one shared checker tests what registries have in common…",
-      "filename": "ADR-094-generalized-exemption-registries.md"
+      "filename": "ADR-094-generalized-exemption-registries.md",
+      "statusDetail": null,
+      "statusPartial": false,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-095-authenticated-provider-directory-and-reach-gated-standing",
@@ -742,7 +1080,10 @@
       "title": "ADR-095: Authenticated Provider Directory and Reach-Gated Standing",
       "status": "implemented",
       "description": "The record decided two things about service providers. It is marked Implemented.",
-      "filename": "ADR-095-authenticated-provider-directory-and-reach-gated-standing.md"
+      "filename": "ADR-095-authenticated-provider-directory-and-reach-gated-standing.md",
+      "statusDetail": "(Sprint 125, f1197a17)",
+      "statusPartial": false,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-096-canonical-completed-match-standing-projection",
@@ -750,7 +1091,10 @@
       "title": "ADR-096: Canonical Completed-Match Standing Projection",
       "status": "implemented",
       "description": "We decided that your standing should come from one set of rules and one record. Standing means the karma and trust score built from finished exchanges. The record says three code paths each claimed…",
-      "filename": "ADR-096-canonical-completed-match-standing-projection.md"
+      "filename": "ADR-096-canonical-completed-match-standing-projection.md",
+      "statusDetail": "(Sprint 126, 9083a79a)",
+      "statusPartial": false,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-097-ecosystem-knowledge-registry",
@@ -758,7 +1102,10 @@
       "title": "ADR-097: Ecosystem Knowledge Registry",
       "status": "implemented",
       "description": "This record is for contributors who learn a lasting, practical fact about working on Karmyq and want the next person to have it.",
-      "filename": "ADR-097-ecosystem-knowledge-registry.md"
+      "filename": "ADR-097-ecosystem-knowledge-registry.md",
+      "statusDetail": null,
+      "statusPartial": false,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-098-trusted-proxy-and-rate-limit-keys",
@@ -766,7 +1113,10 @@
       "title": "ADR-098: Trusted Proxy Hop and Rate Limit Key Derivation",
       "status": "implemented",
       "description": "The record proposes how rate limits, caps on each caller's requests in a set time, would tell callers apart.",
-      "filename": "ADR-098-trusted-proxy-and-rate-limit-keys.md"
+      "filename": "ADR-098-trusted-proxy-and-rate-limit-keys.md",
+      "statusDetail": "(Sprint 131, #257 96ffa619, v11.64.0)",
+      "statusPartial": false,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-099-inventories-and-directed-requests",
@@ -774,7 +1124,10 @@
       "title": "ADR-099: Inventories and Directed Requests",
       "status": "implemented",
       "description": "The record decided three things. First, your profile's skill tags are the one place skills are kept, and matching reads only from them. A list of known skills and synonyms recognizes common ones…",
-      "filename": "ADR-099-inventories-and-directed-requests.md"
+      "filename": "ADR-099-inventories-and-directed-requests.md",
+      "statusDetail": "(Sprint 132: PR A v11.78.0, PR B v11.79.0, PR C v11.81.0; all deployed and smoke-tested by 2026-10-06)",
+      "statusPartial": false,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-100-skill-visibility-and-endorsements",
@@ -782,7 +1135,10 @@
       "title": "ADR-100: Skill Visibility and Endorsements",
       "status": "implemented",
       "description": "The record decided that your skills are shared by default with people who currently share an active community with you. You can turn that off, and you can always see your own skills. Only skill tags…",
-      "filename": "ADR-100-skill-visibility-and-endorsements.md"
+      "filename": "ADR-100-skill-visibility-and-endorsements.md",
+      "statusDetail": "(PR A v11.85.0 e7ff481d, deployed 2026-10-13; PR B v11.86.0 1291b1d4, deployed 2026-10-14)",
+      "statusPartial": false,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-101-per-consumer-event-queues",
@@ -790,7 +1146,10 @@
       "title": "ADR-101: Per-Consumer Event Queues",
       "status": "implemented",
       "description": "We decided that every event goes through one routing table, and each service that handles events gets its own queue. A service is one of our server programs. A queue is a waiting line of jobs…",
-      "filename": "ADR-101-per-consumer-event-queues.md"
+      "filename": "ADR-101-per-consumer-event-queues.md",
+      "statusDetail": "(Sprint 133 PR Q v11.88.0 36a9972f, deployed 2026-10-16, CI/CD 38948723833); amended Sprint 134 PR L (legacy handlers removed, reputation no longer a consumer) and Sprint 150 (dormant karma consumer retired)",
+      "statusPartial": false,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-102-live-membership-authorization",
@@ -798,7 +1157,10 @@
       "title": "ADR-102: Authorization Re-derives the Role from Live Membership",
       "status": "implemented",
       "description": "We decided that the app checks your current role in the database whenever it decides what you may do or see in a community. It does the same before you use a platform-wide tool. The sign-in token no…",
-      "filename": "ADR-102-live-membership-authorization.md"
+      "filename": "ADR-102-live-membership-authorization.md",
+      "statusDetail": "(Sprint 134 PR K v11.100.0 dd585016, deployed 2026-10-27, CI/CD 40441255956); Sprint 147 amendment Implemented (#344 d00212f8, v11.120.0, deployed 2026-12-02)",
+      "statusPartial": false,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-103-authenticated-listings-and-simulation-containment",
@@ -806,7 +1168,10 @@
       "title": "ADR-103: Listings Trust the Authenticated Caller, \"All\" Is an Explicit Status, and a Security Fix Must Not Switch On Dormant Simulation",
       "status": "implemented",
       "description": "The record proposes three rules. First, the list of your own communities would take your identity from your signed-in token and ignore any user ID the app sends. The record says that before this, a…",
-      "filename": "ADR-103-authenticated-listings-and-simulation-containment.md"
+      "filename": "ADR-103-authenticated-listings-and-simulation-containment.md",
+      "statusDetail": "(Sprint 140 PR A, #334 24bed69b, v11.113.0, deployed 2026-11-11)",
+      "statusPartial": false,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-104-agent-process-economy",
@@ -814,7 +1179,10 @@
       "title": "ADR-104: Agent Process Economy — Mechanical Checks Are Scripts, Judgment Runs Once per PR, and Context and Model Fit the Task",
       "status": "implemented",
       "description": "This record is for contributors, people and coding agents, who make and review changes to Karmyq.",
-      "filename": "ADR-104-agent-process-economy.md"
+      "filename": "ADR-104-agent-process-economy.md",
+      "statusDetail": "(part 1 shipped in PR #335, merged and deployed 2026-11-11 as edc867e9; parts 2–4 shipped in PR #336, merged 2026-11-12 as 06685ea4 and deployed by master CI/CD run 43262546443, 14/14 jobs including Deploy to Demo)",
+      "statusPartial": false,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-105-platform-admin-role",
@@ -822,7 +1190,10 @@
       "title": "ADR-105: Platform Admin Is a Granted Role, Separate from Community Admin",
       "status": "implemented",
       "description": "We decided that running a community does not make you an administrator of the whole platform. There are now two separate roles. A community admin looks after one community: its members, its settings…",
-      "filename": "ADR-105-platform-admin-role.md"
+      "filename": "ADR-105-platform-admin-role.md",
+      "statusDetail": "(Sprint 141, PR #337, merged 2026-11-12 as 898f23ba and deployed by master CI/CD run 43318586338 attempt 2, 14/14 jobs including Deploy to Demo; the demo grant is still owed, see Consequences)",
+      "statusPartial": false,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-106-database-owned-member-count",
@@ -830,7 +1201,10 @@
       "title": "ADR-106: Database-Owned Community Member Count",
       "status": "implemented",
       "description": "We decided that the database owns the number of members a community shows. A trigger, a database rule that runs by itself when members join, leave or change status, is the only writer of that…",
-      "filename": "ADR-106-database-owned-member-count.md"
+      "filename": "ADR-106-database-owned-member-count.md",
+      "statusDetail": "(Sprint 144, v11.117.0; deployed 2026-11-23); Sprint 147 amendment Implemented (#344 d00212f8, v11.120.0, deployed 2026-12-02)",
+      "statusPartial": false,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-107-plain-language-decision-records",
@@ -838,7 +1212,10 @@
       "title": "ADR-107: Plain-Language Decision Records",
       "status": "implemented",
       "description": "From now on, every decision record we write opens with a short section in plain words. It says what we decided, why it matters to people, what it means for you, and whether the decision still holds…",
-      "filename": "ADR-107-plain-language-decision-records.md"
+      "filename": "ADR-107-plain-language-decision-records.md",
+      "statusDetail": "(Sprint 149 PR B: all 104 earlier records converted; the format gate covers every ADR)",
+      "statusPartial": false,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-108-repository-knowledge-graph",
@@ -846,7 +1223,10 @@
       "title": "ADR-108: Repository Knowledge Graph",
       "status": "implemented",
       "description": "We decided to build a map of facts already written in the repository. It connects services, events, decisions, known problems, lessons, public pages and demonstration stories. Every connection…",
-      "filename": "ADR-108-repository-knowledge-graph.md"
+      "filename": "ADR-108-repository-knowledge-graph.md",
+      "statusDetail": "(Sprint 150, #350 ee0840f, v11.124.0, deployed 2026-12-11, CI/CD 48679812325)",
+      "statusPartial": false,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-109-knowledge-graph-impact-and-page-freshness",
@@ -854,7 +1234,10 @@
       "title": "ADR-109: Knowledge Graph Impact and Page Freshness",
       "status": "implemented",
       "description": "We decided to let the repository map from ADR-108 answer one question: what else might this change touch? You give it files or map entries. It lists the services, events, decisions, pages and…",
-      "filename": "ADR-109-knowledge-graph-impact-and-page-freshness.md"
+      "filename": "ADR-109-knowledge-graph-impact-and-page-freshness.md",
+      "statusDetail": "(Sprint 151, #351 a39ae1f, v11.125.0, deployed 2026-12-11, CI/CD 48801928499)",
+      "statusPartial": false,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-110-adr-and-demo-links-to-code",
@@ -862,15 +1245,21 @@
       "title": "ADR-110: ADR and Demo Links to Code",
       "status": "accepted",
       "description": "We decided that each decision record, called an ADR (architecture decision record), can name the code it lives in. A small file beside the record lists those files and folders. It can also name…",
-      "filename": "ADR-110-adr-and-demo-links-to-code.md"
+      "filename": "ADR-110-adr-and-demo-links-to-code.md",
+      "statusDetail": null,
+      "statusPartial": false,
+      "statusSuccessors": []
     },
     {
       "slug": "adr-111-member-data-disclosure",
       "number": "111",
       "title": "ADR-111: Member Data Disclosure",
-      "status": "accepted",
+      "status": "implemented",
       "description": "We decided who may see people-level details about a community. A community is like a village with a public square and private homes.",
-      "filename": "ADR-111-member-data-disclosure.md"
+      "filename": "ADR-111-member-data-disclosure.md",
+      "statusDetail": "(Sprint 153, #355 d1e9ad6f, v11.127.0, deployed 2026-12-13, CI/CD 49074191058)",
+      "statusPartial": false,
+      "statusSuccessors": []
     }
   ]
 }

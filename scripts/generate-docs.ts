@@ -412,11 +412,39 @@ export function buildAdrPage(
   return { slug, number, title, status, description, meta, plain, builders, content: rewritten, filename: file };
 }
 
+/**
+ * The index-only status taxonomy of one ADR (Sprint 154): the normalizer's detail and partial qualifier, and each
+ * successor number that matches exactly one generated ADR file other than the ADR itself (the rule the graph and
+ * `kg adrs` use). Per-ADR page JSON never carries these fields.
+ */
+export function adrIndexStatusFields(
+  raw: string,
+  file: string,
+  statuses: string[],
+  bySuccessorNumber: Map<number, Array<{ slug: string; title: string }>>,
+) {
+  const status = adrStatus.normalizeAdrStatus(adrStatus.readAdrHeaderStatus(adrNav.stripAdrNavLines(raw) as string).raw, statuses);
+  const own = adrFileNumber(file);
+  const statusSuccessors: Array<{ number: string; slug: string; title: string }> = [];
+  for (const successor of status.successors as string[]) {
+    const matches = bySuccessorNumber.get(Number(successor)) || [];
+    if (Number(successor) !== own && matches.length === 1) statusSuccessors.push({ number: successor, slug: matches[0].slug, title: matches[0].title });
+  }
+  return { statusDetail: (status.detail ?? null) as string | null, statusPartial: status.partial as boolean, statusSuccessors };
+}
+
+function adrFileNumber(file: string): number | null {
+  const match = /^ADR-(\d+)(?=[-.])/.exec(file);
+  return match ? Number(match[1]) : null;
+}
+
 function generateConcepts() {
   console.log('  Generating concepts from ADRs...');
   const adrDir = ADR_DIR;
   const files = listAdrFiles();
   const statuses = adrStatus.adrStatusVocabulary(fs.readFileSync(path.join(ROOT, 'docs', 'ontology.yaml'), 'utf8')) as string[];
+  // Throws before any output when the ADR index legend and the vocabulary disagree: a broken legend fails the build.
+  const statusLegend = adrStatus.adrStatusLegend(fs.readFileSync(path.join(adrDir, 'README.md'), 'utf8'), statuses) as Array<{ status: string; label: string; meaning: string }>;
 
   const concepts: Array<{
     slug: string;
@@ -425,19 +453,31 @@ function generateConcepts() {
     status: string;
     description: string;
     filename: string;
+    statusDetail: string | null;
+    statusPartial: boolean;
+    statusSuccessors: Array<{ number: string; slug: string; title: string }>;
   }> = [];
+  const pages: Array<{ page: ReturnType<typeof buildAdrPage>; raw: string; file: string }> = [];
+  const byNumber = new Map<number, Array<{ slug: string; title: string }>>();
 
   for (const file of files) {
     const raw = readFile(path.join(adrDir, file));
     if (!raw) continue;
     const page = buildAdrPage(raw, file, rw, statuses);
     writeJson(path.join(OUT_DIR, 'concepts', `${page.slug}.json`), page);
+    pages.push({ page, raw, file });
+    const number = adrFileNumber(file);
+    if (number !== null) byNumber.set(number, [...(byNumber.get(number) || []), { slug: page.slug, title: page.title }]);
+  }
+
+  for (const { page, raw, file } of pages) {
     const { slug, number, title, status, description, meta, plain, builders } = page;
-    concepts.push(conceptIndexEntry({ slug, number, title, status, description, filename: file, meta, plain, builders }));
+    const entry = conceptIndexEntry({ slug, number, title, status, description, filename: file, meta, plain, builders });
+    concepts.push({ ...entry, ...adrIndexStatusFields(raw, file, statuses, byNumber) });
   }
 
   // Write concept index
-  writeJson(path.join(OUT_DIR, 'concepts.json'), { concepts });
+  writeJson(path.join(OUT_DIR, 'concepts.json'), { statusLegend, concepts });
   return concepts;
 }
 
