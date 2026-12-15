@@ -8,9 +8,9 @@
 
 ## Maintainer decisions (2026-12-14)
 
-D1. Validate the whole tracked ADR corpus on every `kg check`. Missing or unknown header status blocks; index disagreement remains advisory.
+D1. Validate the whole tracked ADR corpus on every `kg check`. Missing or unknown header status blocks; index disagreement remains advisory. Clarification: this includes files with duplicate ADR numbers.
 D2. Partial is a structured qualifier on Implemented, not a sixth lifecycle label. Retain the five labels in `docs/ontology.yaml:62` and preserve raw status/detail.
-D3. Amend ADR-108 decisions 5 and 8 and its rejected-alternative discussion to record this narrow exception to advisory drift. Do not create a new ADR.
+D3. Amend ADR-108 decisions 5 and 8 and its rejected-alternative discussion to record this narrow exception to advisory drift. Do not create a new ADR. Clarification: amend In plain words to reflect the same exception.
 
 ## File map
 
@@ -45,7 +45,7 @@ D3. Amend ADR-108 decisions 5 and 8 and its rejected-alternative discussion to r
 **Files:** docs/ontology.yaml; tests/knowledge-graph/{documents,build,adrs,cli,status-merge}.js and new adr-status.js; tests/regression/helpers/kg-cli.ts; tests/regression/{sprint-150-kg-graph,sprint-152-status-merge}.test.ts.
 
 **Red case:** a partial qualifier is lost, a duplicate-number file disappears, or a second named successor is dropped.
-- [ ] Put the shared normalizer and ontology vocabulary loading in tests/knowledge-graph/adr-status.js, where YAML is declared. The generator imports the module at build time without its own YAML import or dependency changes. Add the relative module closure to TOOL_MODULES and run sprint-151-kg-hardening. Use the normalizer for header and index parsing. Accept the observed leading checkmark explicitly, preserve existing fields, expose structured partial, and resolve all explicit successors (ADR-021 → ADR-022 and ADR-030). Keep the per-file adrs inventory; preserve status-merge behavior.
+- [ ] Put the shared normalizer and ontology vocabulary loading in tests/knowledge-graph/adr-status.js, where YAML is declared. The generator imports the module without its own YAML dependency, and loads ontology vocabulary inside the generator function, never at module load. Run docs-generation, sprint-149-adr-format-gate, sprint-149-adr-split and sprint-149-doc-links under landing Jest to verify pure-helper imports. Add the relative module closure to TOOL_MODULES and run sprint-151-kg-hardening. Use the normalizer for header and index parsing. Accept the observed leading checkmark explicitly, preserve existing fields, expose structured partial, and resolve all explicit successors (ADR-021 → ADR-022 and ADR-030). Keep the per-file adrs inventory; preserve status-merge behavior.
 - [ ] Run focused graph and status-merge regression tests. Check valid qualified output and that ship leads remain advisory.
 
 ## Task 4: Enforce in CI

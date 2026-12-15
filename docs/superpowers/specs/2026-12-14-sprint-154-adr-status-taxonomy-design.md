@@ -1,7 +1,7 @@
 # Sprint 154: ADR status taxonomy — Design Spec
 
 **Date:** 2026-12-14
-**Status:** Scope approved; draft pending independent planning review
+**Status:** Ready to execute; planning review round 3 passed at 3d499b97 (0 P1, 5 build notes)
 **Branch:** feature/sprint-154-adr-status-taxonomy
 **Base:** bcf71b0c; v11.127.0 → proposed v11.128.0 (re-derive before release)
 
@@ -11,9 +11,9 @@ A public reader, contributor, agent, and CI can interpret the same ADR status co
 
 ## Maintainer decisions (2026-12-14)
 
-D1. Validate the whole tracked ADR corpus on every `kg check`. Missing or unknown header status in any tracked file blocks, including files with duplicate ADR numbers; index disagreement remains advisory.
+D1. Validate the whole tracked ADR corpus on every `kg check`. Missing or unknown header status blocks; index disagreement remains advisory. Clarification: this includes files with duplicate ADR numbers.
 D2. Partial is a structured qualifier on Implemented, not a sixth lifecycle label. Retain the five labels in `docs/ontology.yaml:62` and preserve raw status/detail.
-D3. Amend ADR-108 decisions 5 and 8 and its rejected-alternative discussion to record this narrow exception to advisory drift. Do not create a new ADR.
+D3. Amend ADR-108 decisions 5 and 8 and its rejected-alternative discussion to record this narrow exception to advisory drift. Do not create a new ADR. Clarification: amend In plain words to reflect the same exception.
 
 ## Design
 
@@ -83,3 +83,7 @@ Searches below are whole-tree `git grep` patterns (or exact history / file inven
 | P3-3: stale handoff state | Confirmed revision wording conflicts with review state. | `revision in progress\|verdict pending`; reconciled Quick Start and status; manual state check. |
 | P3-4: Quick Start omits Step 5 | Confirmed against sprint-planning review packet. | `Steps 4, 5b\|Step 5:`; include Step 5; manual packet check. |
 | P3-5: Turbo test not named | Confirmed in apps/claude.md and sprint-122 regression. | `sprint-122-turbo-test-inputs\|TURBO_ROOT`; explicitly require gate in Task 5. |
+
+### Round 3 — PASS at 3d499b97
+
+0 P1, 5 notes carried into the build; see the handoff. Planning review closed after three rounds.
