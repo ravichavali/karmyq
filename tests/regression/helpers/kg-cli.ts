@@ -154,7 +154,8 @@ export function runKgBothEnvironments(root: string, args: string[]): KgResult {
   const { ANNOTATION_CAP } = require('../../knowledge-graph/cli');
   const annotation = /^::warning[ :]/;
   expect(ci.stdout.split('\n').filter(line => annotation.test(line)).length).toBeLessThanOrEqual(ANNOTATION_CAP);
-  expect(ci.stdout.split('\n').filter(line => !annotation.test(line)).join('\n')).toBe(plain.stdout);
+  // Sprint 154: `kg check` adds one `::error` line per blocking finding; like the warnings, it is not part of the plain output.
+  expect(ci.stdout.split('\n').filter(line => !annotation.test(line) && !/^::error[ :]/.test(line)).join('\n')).toBe(plain.stdout);
   return plain;
 }
 

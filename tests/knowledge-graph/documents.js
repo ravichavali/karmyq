@@ -328,13 +328,33 @@ function scanDocuments({ rootDir, files, registry, gotchas, docRoutes, tracked, 
     const file = fileMap.get(filePath);
     if (!file || !fs.existsSync(path.join(rootDir, 'docs', 'adr', name))) continue;
     const numberMatch = /^ADR-(\d+)/i.exec(name);
-    if (!numberMatch) continue;
+    if (!numberMatch) {
+      // Sprint 154 (D1): a tracked ADR-*.md with no number is still part of the tracked corpus, so its header is checked.
+      const header = readAdrHeaderStatus(file.text);
+      const label = name.replace(/\.md$/i, '');
+      if (!header.declared) {
+        diagnostics.push(diagnostic('ADR_STATUS_HEADER_MISSING', `${label} has no status in its header`, [at(filePath, extractTitle(sourceLines(file.text), label).line)]));
+      } else if (normalizeAdrStatus(header.raw, adrStatuses).base === 'unknown') {
+        diagnostics.push(diagnostic('ADR_STATUS_UNKNOWN', `${label} header status is not a lifecycle status`, [at(filePath, header.line)]));
+      }
+      continue;
+    }
     const lines = sourceLines(file.text);
     const number = numberMatch[1].padStart(3, '0');
     const title = extractTitle(lines, name.replace(/\.md$/i, ''));
     const header = readAdrHeaderStatus(file.text);
     const status = normalizeAdrStatus(header.raw, adrStatuses);
     adrRecords.push({ name, filePath, number, lines, title, status, statusRaw: header.raw, statusLine: header.line, statusDeclared: header.declared });
+  }
+
+  // Sprint 154 (D1): both header diagnostics come from this one pass over every tracked record, BEFORE the unique-number
+  // filter, so either member of a duplicate-number pair is validated. `kg check` blocks on these two codes (cli.js).
+  for (const record of adrRecords) {
+    if (!record.statusDeclared) {
+      diagnostics.push(diagnostic('ADR_STATUS_HEADER_MISSING', `ADR-${record.number} has no status in its header`, [at(record.filePath, record.title.line)]));
+    } else if (record.status.base === 'unknown') {
+      diagnostics.push(diagnostic('ADR_STATUS_UNKNOWN', `ADR-${record.number} header status is not a lifecycle status`, [at(record.filePath, record.statusLine)]));
+    }
   }
 
   validateNavigation(fileMap, adrRecords);
@@ -387,7 +407,7 @@ function scanDocuments({ rootDir, files, registry, gotchas, docRoutes, tracked, 
       statusRaw: record.statusRaw,
       statusDetail: record.status.detail,
       statusPartial: record.status.partial,
-      statusSuccessors: record.status.successors.filter(number => (adrsByNumber.get(number) || []).length === 1),
+      statusSuccessors: record.status.successors.filter(number => number !== record.number && (adrsByNumber.get(number) || []).length === 1),
       ...(linked ? { realizes: {
         source: linked.file.path,
         owner: linked.link.owner,
@@ -396,9 +416,6 @@ function scanDocuments({ rootDir, files, registry, gotchas, docRoutes, tracked, 
         symbols: linked.link.symbols.map(symbol => ({ path: symbol.path, name: symbol.name })),
       } } : {}),
     }, [at(record.filePath, record.title.line), at(record.filePath, record.statusLine)]);
-    if (!record.statusDeclared) {
-      diagnostics.push(diagnostic('ADR_STATUS_HEADER_MISSING', `ADR-${record.number} has no status in its header`, [at(record.filePath, record.title.line)]));
-    }
     const indexed = adrIndex.get(record.number);
     if (indexed && indexed.base !== record.status.base) {
       diagnostics.push(diagnostic('ADR_STATUS_INDEX_MISMATCH',
@@ -458,6 +475,7 @@ function scanDocuments({ rootDir, files, registry, gotchas, docRoutes, tracked, 
       }
     }
     for (const number of record.status.successors) {
+      if (number === record.number) continue;
       const targets = adrsByNumber.get(number) || [];
       if (targets.length === 1) addEdge(`adr:${targets[0].number}`, 'supersedes', `adr:${record.number}`, at(record.filePath, record.statusLine));
     }

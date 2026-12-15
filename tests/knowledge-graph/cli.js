@@ -79,6 +79,23 @@ function overdueLinkFiles(graph, asOf) {
     }));
 }
 
+// Sprint 154 (D1): the only findings that make `kg check` exit 1. Every other diagnostic stays advisory.
+const BLOCKING_CODES = Object.freeze(['ADR_STATUS_HEADER_MISSING', 'ADR_STATUS_UNKNOWN']);
+
+// One stderr line per blocking finding (and, under GitHub Actions, one `::error` annotation). Returns the count.
+function reportBlocking(diagnostics, stdout, stderr, githubActions) {
+  const found = diagnostics.filter(item => BLOCKING_CODES.includes(item.code));
+  for (const item of found) {
+    const first = item.evidence[0];
+    stderr.write(`Knowledge graph check failed: ${item.code}${first ? ` ${singleLine(first.path)}:${first.line}` : ''}\n`);
+    if (githubActions) {
+      const location = first ? ` file=${escapeProperty(first.path)},line=${first.line}` : '';
+      stdout.write(`::error${location}::${escapeData(`${item.code} ${item.message}`)}\n`);
+    }
+  }
+  return found.length;
+}
+
 function printWarning(item, stdout) {
   const first = item.evidence[0];
   const location = first ? ` (${singleLine(first.path)}:${first.line})` : '';
@@ -283,6 +300,7 @@ function main(argv, {
     printGraph(graph, stdout, env.GITHUB_ACTIONS === 'true', parsed.asOf, status);
     printSymbolScan(inputs.symbolScan, stdout, parsed.verbose);
     if (argv[0] === 'build') stdout.write(`Wrote ${GRAPH_PATH}\n`);
+    if (argv[0] === 'check' && reportBlocking(graph.diagnostics, stdout, stderr, env.GITHUB_ACTIONS === 'true') > 0) return 1;
     return 0;
   } catch (error) {
     stderr.write(`Knowledge graph failed: ${formatOperationalError(error)}\n`);
@@ -291,6 +309,6 @@ function main(argv, {
 }
 
 module.exports = {
-  ANNOTATION_CAP, USAGE, adrStatusLeads, escapeData, escapeProperty, formatAnnotation, groupedAnnotations, main,
+  ANNOTATION_CAP, BLOCKING_CODES, USAGE, adrStatusLeads, escapeData, escapeProperty, formatAnnotation, groupedAnnotations, main,
   overdueLinkFiles, overdueReviews, parseGraphArgs, printGraph,
 };

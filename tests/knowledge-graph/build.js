@@ -330,9 +330,6 @@ function buildGraph(inputs) {
     if (node.type === 'Event' && !pattern.test(node.attributes.name) && !ontology.vocabularies.legacyEventNames.includes(node.attributes.name)) {
       diagnostics.push(warning('EVENT_NAME_INVALID', `Event name ${node.attributes.name} is outside the controlled vocabulary`, node.evidence));
     }
-    if (node.type === 'ADR' && node.attributes.status === 'unknown') {
-      diagnostics.push(warning('ADR_STATUS_UNKNOWN', `ADR ${node.attributes.number || node.id} has an unknown or missing header status`, node.evidence));
-    }
     if (node.type === 'Bug' && node.attributes.severity === 'unknown') {
       diagnostics.push(warning('BUG_SEVERITY_UNKNOWN', `${node.id} has no normalized severity`, node.evidence));
     }

@@ -40,7 +40,7 @@ function adrRecords(byNumber, texts, statuses) {
       records.push({
         path: file, number, line: header.line, status: status.base, statusRaw: header.raw, statusDetail: status.detail,
         statusPartial: status.partial,
-        statusSuccessors: status.successors.filter(successor => (byNumber.get(Number(successor)) || []).length === 1),
+        statusSuccessors: status.successors.filter(successor => Number(successor) !== number && (byNumber.get(Number(successor)) || []).length === 1),
       });
     }
   }
