@@ -8,7 +8,9 @@ const { adrReport, renderAdrReport } = require('./adrs');
 const { demoReport, renderDemoReport } = require('./demos');
 const { formatOperationalError, fsType, kgError, oneLine } = require('./errors');
 const { TargetError, impactOf, parseTargets, renderImpact, splitStdin } = require('./impact');
-const { GRAPH_PATH, trackedSources, writeGraph } = require('./io');
+const { GRAPH_PATH, readSource, trackedSources, writeGraph } = require('./io');
+const { adrStatusVocabulary } = require('./adr-status');
+const { listAdrFiles } = require('../../scripts/lib/adr-files');
 const { readFirstParentLog, statusLeads } = require('./status-merge');
 
 function escapeData(value) {
@@ -224,7 +226,13 @@ function runAdrs(args, { rootDir, stdout, stderr, listTracked }) {
     return 2;
   }
   try {
-    const report = adrReport(listTracked(rootDir));
+    const tracked = listTracked(rootDir);
+    const texts = new Map();
+    for (const file of listAdrFiles('.', { paths: tracked })) {
+      const repoPath = `docs/adr/${file}`;
+      if (/^ADR-\d+(?=[-.])/.test(file) && fs.existsSync(path.join(rootDir, repoPath))) texts.set(repoPath, readSource(rootDir, repoPath));
+    }
+    const report = adrReport(tracked, { texts, statuses: adrStatusVocabulary(readSource(rootDir, 'docs/ontology.yaml')) });
     stdout.write(args.length ? `${JSON.stringify(report, null, 2)}\n` : renderAdrReport(report));
     return 0;
   } catch (error) {

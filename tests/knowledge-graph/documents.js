@@ -11,8 +11,8 @@ const { DEMONSTRATES_PATH, parseDemonstrates } = require('../../scripts/lib/demo
 const { adrPathFor, isRealizesPath, parseRealizes } = require('../../scripts/lib/realizes');
 const { scopeMatches } = require('../../scripts/gotcha-registry');
 const { kgError } = require('./errors');
+const { ADR_LIFECYCLE, normalizeAdrStatus, readAdrHeaderStatus } = require('./adr-status');
 
-const ADR_STATUSES = ['proposed', 'accepted', 'implemented', 'superseded', 'deprecated'];
 const BUG_SEVERITIES = new Set(['critical', 'high', 'medium', 'low']);
 const BUG_AREAS = new Set([
   'security', 'auth', 'community', 'request', 'reputation', 'notification', 'messaging',
@@ -176,24 +176,13 @@ function cleanMarkdown(value) {
   return value.replace(/[\*_~`]/g, '').replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '').trim();
 }
 
-function normalizeAdrStatus(raw) {
-  const cleaned = cleanMarkdown(String(raw)).replace(/^[^A-Za-z]+/, '').replace(/\s+/g, ' ').trim();
-  const match = /^(partially\s+implemented|proposed|accepted|implemented|superseded|deprecated)\b(.*)$/i.exec(cleaned);
-  if (!match) return { base: 'unknown', detail: cleaned || null, raw: String(raw) };
-  const base = match[1].toLowerCase().replace(/\s+/g, ' ') === 'partially implemented'
-    ? 'implemented'
-    : match[1].toLowerCase();
-  const detail = match[2].replace(/^[\s:—–-]+/, '').trim() || null;
-  return { base, detail, raw: String(raw) };
-}
-
-function parseAdrIndex(text) {
+function parseAdrIndex(text, statuses = ADR_LIFECYCLE) {
   const result = new Map();
   sourceLines(text).forEach((line, index) => {
     const match = /^\s*-\s*\[ADR-(\d+)(?::\s*([^\]]+))?\]\(([^)]+)\)\s*(?:—\s*(.*))?$/.exec(line);
     if (!match) return;
     const suffix = match[4] || '';
-    const normalized = normalizeAdrStatus(suffix);
+    const normalized = normalizeAdrStatus(suffix, statuses);
     const cleaned = cleanMarkdown(suffix).replace(/^[^A-Za-z]+/, '');
     const statusMatch = /^(partially\s+implemented|proposed|accepted|implemented|superseded|deprecated)\b/i.exec(cleaned);
     result.set(match[1].padStart(3, '0'), {
@@ -279,7 +268,7 @@ function throwFirstProblem(filePath, problems) {
   throw kgError(first.code, { path: filePath, line: first.line, type: first.type, message: `${first.code}: ${filePath}` });
 }
 
-function scanDocuments({ rootDir, files, registry, gotchas, docRoutes, tracked }) {
+function scanDocuments({ rootDir, files, registry, gotchas, docRoutes, tracked, adrStatuses = ADR_LIFECYCLE }) {
   if (!registry || typeof registry !== 'object' || Array.isArray(registry) ||
     !registry.services || typeof registry.services !== 'object' || Array.isArray(registry.services)) {
     throw inputError('KG_REGISTRY_INVALID', 'services/registry.json');
@@ -343,13 +332,9 @@ function scanDocuments({ rootDir, files, registry, gotchas, docRoutes, tracked }
     const lines = sourceLines(file.text);
     const number = numberMatch[1].padStart(3, '0');
     const title = extractTitle(lines, name.replace(/\.md$/i, ''));
-    const firstSectionIndex = lines.findIndex(line => /^##\s+/.test(line));
-    const headerLines = firstSectionIndex < 0 ? lines : lines.slice(0, firstSectionIndex);
-    const statusIndex = headerLines.findIndex(line => /^\s*\*\*Status:?\*\*\s*:?/i.test(line));
-    const statusLine = statusIndex < 0 ? 1 : statusIndex + 1;
-    const statusRaw = statusIndex < 0 ? '' : lines[statusIndex].replace(/^\s*\*\*Status:?\*\*\s*:?\s*/i, '').trim();
-    const status = normalizeAdrStatus(statusRaw);
-    adrRecords.push({ name, filePath, number, lines, title, status, statusRaw, statusLine, statusDeclared: statusIndex >= 0 });
+    const header = readAdrHeaderStatus(file.text);
+    const status = normalizeAdrStatus(header.raw, adrStatuses);
+    adrRecords.push({ name, filePath, number, lines, title, status, statusRaw: header.raw, statusLine: header.line, statusDeclared: header.declared });
   }
 
   validateNavigation(fileMap, adrRecords);
@@ -367,7 +352,7 @@ function scanDocuments({ rootDir, files, registry, gotchas, docRoutes, tracked }
   }
 
   const indexFile = fileMap.get('docs/adr/README.md');
-  const adrIndex = indexFile ? parseAdrIndex(indexFile.text) : new Map();
+  const adrIndex = indexFile ? parseAdrIndex(indexFile.text, adrStatuses) : new Map();
   const adrByPath = new Map(adrRecords.map(record => [record.filePath, record]));
   const uniqueAdrRecords = adrRecords.filter(record => adrsByNumber.get(record.number).length === 1);
   // Sprint 152 B4 (ADR-110): `docs/adr/<ADR file stem>.realizes.json` link files. A malformed tracked link file, or one
@@ -401,6 +386,8 @@ function scanDocuments({ rootDir, files, registry, gotchas, docRoutes, tracked }
       status: record.status.base,
       statusRaw: record.statusRaw,
       statusDetail: record.status.detail,
+      statusPartial: record.status.partial,
+      statusSuccessors: record.status.successors.filter(number => (adrsByNumber.get(number) || []).length === 1),
       ...(linked ? { realizes: {
         source: linked.file.path,
         owner: linked.link.owner,
@@ -470,9 +457,8 @@ function scanDocuments({ rootDir, files, registry, gotchas, docRoutes, tracked }
         addEdge(`adr:${record.number}`, 'related-to', `adr:${target.number}`, evidence);
       }
     }
-    if (record.status.base === 'superseded' && record.status.detail) {
-      const match = /\bADR-(\d+)\b/i.exec(record.status.detail);
-      const targets = match ? adrsByNumber.get(match[1].padStart(3, '0')) || [] : [];
+    for (const number of record.status.successors) {
+      const targets = adrsByNumber.get(number) || [];
       if (targets.length === 1) addEdge(`adr:${targets[0].number}`, 'supersedes', `adr:${record.number}`, at(record.filePath, record.statusLine));
     }
   }

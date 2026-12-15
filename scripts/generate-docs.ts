@@ -92,6 +92,9 @@ export interface DocRoutes {
 
 const docLinks = require('./lib/doc-links');
 const docRoutes = require('./lib/doc-routes');
+// The one ADR status vocabulary and normalizer (Sprint 154). Plain JS with no top-level YAML dependency, so this stays a
+// pure-helper import; the vocabulary is read from docs/ontology.yaml inside generateConcepts, never at module load.
+const adrStatus = require('../tests/knowledge-graph/adr-status');
 
 const { GUIDE_ORDER, GUIDE_SLUGS } = docRoutes as { GUIDE_ORDER: string[]; GUIDE_SLUGS: Record<string, string> };
 
@@ -254,12 +257,6 @@ export function conceptIndexEntry<T extends { meta?: unknown; plain?: unknown; b
   return index;
 }
 
-/** Extract ADR status from content (Status: accepted, etc.) */
-function extractAdrStatus(content: string): string {
-  const match = content.match(/\*?\*?Status\*?\*?:\s*[^a-zA-Z]*(\w+)/i);
-  return match ? match[1].toLowerCase() : 'unknown';
-}
-
 /** Extract API endpoints from CONTEXT.md */
 function extractEndpoints(content: string): Array<{ method: string; path: string; description: string }> {
   const endpoints: Array<{ method: string; path: string; description: string }> = [];
@@ -396,13 +393,18 @@ function generateArchitecture() {
  * anything else is read, so no published field shows them and every other byte matches the earlier output.
  * `rewrite` is the link rewrite (injectable for tests).
  */
-export function buildAdrPage(raw: string, file: string, rewrite: (markdown: string, sourceRepoPath: string) => string = rw) {
+export function buildAdrPage(
+  raw: string,
+  file: string,
+  rewrite: (markdown: string, sourceRepoPath: string) => string = rw,
+  statuses: string[] = adrStatus.ADR_LIFECYCLE,
+) {
   const content = adrNav.stripAdrNavLines(raw) as string;
   const numberMatch = file.match(/ADR-(\d+)/);
   const number = numberMatch ? numberMatch[1] : '000';
   const slug = file.replace('.md', '').toLowerCase();
   const title = extractTitle(content, file.replace('.md', ''));
-  const status = extractAdrStatus(content);
+  const status = adrStatus.normalizeAdrStatus(adrStatus.readAdrHeaderStatus(content).raw, statuses).base as string;
   // The description is derived from the source text; plain/builders from one link rewrite of the whole ADR.
   const { description } = splitAdr(content);
   const rewritten = rewrite(content, `docs/adr/${file}`);
@@ -414,6 +416,7 @@ function generateConcepts() {
   console.log('  Generating concepts from ADRs...');
   const adrDir = ADR_DIR;
   const files = listAdrFiles();
+  const statuses = adrStatus.adrStatusVocabulary(fs.readFileSync(path.join(ROOT, 'docs', 'ontology.yaml'), 'utf8')) as string[];
 
   const concepts: Array<{
     slug: string;
@@ -427,7 +430,7 @@ function generateConcepts() {
   for (const file of files) {
     const raw = readFile(path.join(adrDir, file));
     if (!raw) continue;
-    const page = buildAdrPage(raw, file);
+    const page = buildAdrPage(raw, file, rw, statuses);
     writeJson(path.join(OUT_DIR, 'concepts', `${page.slug}.json`), page);
     const { slug, number, title, status, description, meta, plain, builders } = page;
     concepts.push(conceptIndexEntry({ slug, number, title, status, description, filename: file, meta, plain, builders }));

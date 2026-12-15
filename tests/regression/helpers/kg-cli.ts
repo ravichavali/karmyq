@@ -31,6 +31,7 @@ export const TOOL_MODULES = [
   'tests/knowledge-graph/events.js',
   'tests/knowledge-graph/documents.js',
   'tests/knowledge-graph/impact.js',
+  'tests/knowledge-graph/adr-status.js',
   'tests/knowledge-graph/adrs.js',
   'tests/knowledge-graph/symbols.js',
   'tests/knowledge-graph/status-merge.js',

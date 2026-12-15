@@ -585,7 +585,7 @@ describe('Sprint 150 document, schema, page and story extraction', () => {
 
   it('normalizes only canonical header statuses and preserves qualifiers', () => {
     expect(normalizeAdrStatus('✅ **Accepted** — phase 1 of 2')).toEqual({
-      base: 'accepted', detail: 'phase 1 of 2', raw: '✅ **Accepted** — phase 1 of 2',
+      base: 'accepted', detail: 'phase 1 of 2', raw: '✅ **Accepted** — phase 1 of 2', partial: false, successors: [],
     });
     expect(normalizeAdrStatus('**Partially Implemented** (phase 2 pending)')).toMatchObject({ base: 'implemented' });
     expect(normalizeAdrStatus('something-new')).toMatchObject({ base: 'unknown', raw: 'something-new' });

@@ -8,6 +8,7 @@ const { scanSymbols } = require('./symbols');
 const { attach, fsType, kgError } = require('./errors');
 const { scanEvents } = require('./events');
 const { scanDocuments } = require('./documents');
+const { ADR_LIFECYCLE } = require('./adr-status');
 const { loadRegistry: loadServiceRegistry } = require('../../scripts/generate-service-context');
 const { loadRegistry: loadGotchas, validateSchema: validateGotchaSchema } = require('../../scripts/gotcha-registry');
 const { buildDocRoutes } = require('../../scripts/lib/doc-routes');
@@ -46,7 +47,6 @@ const EDGE_TYPES = {
   demonstrates: { from: ['DemoStory'], to: ['Concept', 'ADR'] },
 };
 
-const ADR_STATUSES = ['proposed', 'accepted', 'implemented', 'superseded', 'deprecated'];
 const BUG_SEVERITIES = ['critical', 'high', 'medium', 'low', 'unknown'];
 const BUG_AREAS = [
   'security',
@@ -159,7 +159,7 @@ function validateOntology(value) {
     errors.push('vocabularies must be an object');
   } else {
     const vocab = value.vocabularies;
-    validateStringArray(vocab.adrStatuses, 'vocabularies.adrStatuses', errors, { allowed: ADR_STATUSES });
+    validateStringArray(vocab.adrStatuses, 'vocabularies.adrStatuses', errors, { allowed: ADR_LIFECYCLE });
     validateStringArray(vocab.bugSeverities, 'vocabularies.bugSeverities', errors, { allowed: BUG_SEVERITIES });
     validateStringArray(vocab.bugAreas, 'vocabularies.bugAreas', errors, { allowed: BUG_AREAS });
     if (typeof vocab.eventNamePattern !== 'string' || vocab.eventNamePattern.length === 0) {
@@ -552,7 +552,7 @@ function collectInputs(rootDir, { docRoutes } = {}) {
     }
   }
   const routes = docRoutes || docRoutesFor(rootDir, tracked);
-  const documents = scanDocuments({ rootDir, files, registry, gotchas, docRoutes: routes, tracked });
+  const documents = scanDocuments({ rootDir, files, registry, gotchas, docRoutes: routes, tracked, adrStatuses: ontology.vocabularies.adrStatuses });
   const symbolScan = scanLinkedSymbols(rootDir, { documents, files, scannerPaths, tracked });
   const eventFiles = files.filter(file => isEventSource(file.path));
   const eventFacts = scanEvents(eventFiles, ontology);

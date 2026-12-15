@@ -1,0 +1,81 @@
+'use strict';
+
+// Sprint 154 (ADR status taxonomy): the one ADR status vocabulary and normalizer. The graph builder, the `kg adrs`
+// report and the landing docs generator all read status through this module. It declares no top-level dependency:
+// the generator requires it without a YAML dependency of its own, and `adrStatusVocabulary` loads `yaml` lazily.
+
+const ADR_LIFECYCLE = Object.freeze(['proposed', 'accepted', 'implemented', 'superseded', 'deprecated']);
+
+const STATUS_LABEL = /^\s*\*\*Status:?\*\*\s*:?\s*/i;
+const SECTION_HEADING = /^##\s+/;
+// The one presentation prefix accepted before the lifecycle word: U+2705 (white heavy check mark), optionally with the
+// emoji variation selector. Any other leading character that is not a letter makes the status unknown.
+const CHECK_MARK_PREFIX = /^\u2705\uFE0F?\s*/u;
+const DECORATIVE_SYMBOLS = /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}]/gu;
+const PARTIAL_DETAIL = /^(?:\(partial|partial\s*[:),;\-\u2013\u2014])/i;
+
+const splitLines = text => String(text).replace(/\r\n?/g, '\n').split('\n');
+
+// The header is every line before the first `## ` heading. `line` is 1-based, and 1 when no status is declared.
+function readAdrHeaderStatus(text) {
+  const lines = splitLines(text);
+  const sectionIndex = lines.findIndex(line => SECTION_HEADING.test(line));
+  const header = sectionIndex < 0 ? lines : lines.slice(0, sectionIndex);
+  const index = header.findIndex(line => STATUS_LABEL.test(line));
+  if (index < 0) return { declared: false, raw: '', line: 1 };
+  return { declared: true, raw: lines[index].replace(STATUS_LABEL, '').trim(), line: index + 1 };
+}
+
+function successorNumbers(detail) {
+  let rest = detail || '';
+  for (let previous = null; previous !== rest;) {
+    previous = rest;
+    rest = rest.replace(/\([^()]*\)/g, ' ');
+  }
+  const found = [];
+  for (const match of rest.matchAll(/\bADR-(\d+)\b/gi)) {
+    const number = match[1].padStart(3, '0');
+    if (!found.includes(number)) found.push(number);
+  }
+  return found;
+}
+
+function normalizeAdrStatus(raw, statuses = ADR_LIFECYCLE) {
+  const text = String(raw);
+  const result = (base, detail, partial = false, successors = []) => ({ base, detail, raw: text, partial, successors });
+  let cleaned = text.replace(/[*_~`]/g, '').replace(/\s+/g, ' ').trim().replace(CHECK_MARK_PREFIX, '');
+  const firstIsLetter = /^[A-Za-z]/.test(cleaned);
+  cleaned = cleaned.replace(DECORATIVE_SYMBOLS, '').replace(/\s+/g, ' ').trim();
+  if (!firstIsLetter) return result('unknown', cleaned || null);
+  const words = [...statuses];
+  if (statuses.includes('implemented')) words.push('partially\\s+implemented');
+  const match = new RegExp(`^(${words.join('|')})\\b(.*)$`, 'i').exec(cleaned);
+  if (!match) return result('unknown', cleaned || null);
+  const label = match[1].toLowerCase().replace(/\s+/g, ' ');
+  const legacyPartial = label === 'partially implemented';
+  const base = legacyPartial ? 'implemented' : label;
+  const detail = match[2].replace(/^[\s:\u2014\u2013-]+/, '').trim() || null;
+  const partial = base === 'implemented' && (legacyPartial || (detail !== null && PARTIAL_DETAIL.test(detail)));
+  return result(base, detail, partial, base === 'superseded' ? successorNumbers(detail) : []);
+}
+
+// The validated `vocabularies.adrStatuses` of docs/ontology.yaml text. `yaml` is required here, not at load.
+function adrStatusVocabulary(yamlText) {
+  const { parseDocument } = require('yaml');
+  let document;
+  try {
+    document = parseDocument(String(yamlText), { uniqueKeys: true });
+  } catch {
+    throw new Error('Invalid ontology YAML (YAML_PARSE_FAILED)');
+  }
+  const issue = [...document.errors, ...document.warnings][0];
+  if (issue) throw new Error(`Invalid ontology YAML (${issue.code || 'YAML_PARSE_FAILED'})`);
+  const data = document.toJS();
+  const statuses = data && data.vocabularies && data.vocabularies.adrStatuses;
+  if (!Array.isArray(statuses) || statuses.length === 0) throw new Error('vocabularies.adrStatuses must be a non-empty array');
+  if (new Set(statuses).size !== statuses.length) throw new Error('vocabularies.adrStatuses entries must be unique');
+  if (statuses.some(entry => !ADR_LIFECYCLE.includes(entry))) throw new Error('vocabularies.adrStatuses contains an unknown vocabulary entry');
+  return statuses;
+}
+
+module.exports = { ADR_LIFECYCLE, adrStatusVocabulary, normalizeAdrStatus, readAdrHeaderStatus, successorNumbers };
