@@ -65,9 +65,10 @@ source statically: no service/demo imports, gotcha execution, database, Docker, 
 final pre-commit call `node scripts/kg-build.js check` without error suppression. See ADR-108.
 
 Sprint 151 (ADR-109) adds `impact` and `adrs` to the same launcher, and `--as-of YYYY-MM-DD` to `build`/`check`
-for overdue page reviews, which never enter `graph.json`. Exit 1 prints only
+for overdue page reviews, which never enter `graph.json`. An operational exit 1 prints only
 `Knowledge graph failed: <CODE> <path>:<line> (<type>)`, the type from the allow-list in
-`tests/knowledge-graph/errors.js`. Dependency-free helpers shared by the graph, the generator and `feedback:check`
+`tests/knowledge-graph/errors.js`; a header finding prints the summary and warnings, then one
+`Knowledge graph check failed:` line each. Dependency-free helpers shared by the graph, the generator and `feedback:check`
 live in `scripts/lib/`: `describes.js` (sidecar reader, review arithmetic), `adr-nav.js` (`nav-groups.json` and the
 two ADR navigation lines, `stripAdrNavLines`), `doc-links.js`, `doc-routes.js`, `tracked-files.js`,
 `json-error-line.js`. `generate-docs.ts` derives the ADR menu from `docs/adr/nav-groups.json` and the lines under

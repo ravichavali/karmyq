@@ -88,14 +88,14 @@ have different coverage from an untracked working-tree file.
 | 1 | An ADR header has no status or an unknown one (the next section), or a required source could not be read or parsed, Git enumeration failed, or a path was unsafe. A product file read only by the symbol scan, or resolution config, is not required: it is skipped with a coverage note instead. Service event sources stay required. | Fix the header or the operational problem. A header finding prints the usual summary and warnings first, then the stderr line below. An operational failure prints no summary. Neither writes a graph artifact. |
 | 2 | The command or arguments are unsupported. | Use `build` or `check` with at most one `--as-of YYYY-MM-DD`, or `impact` or `adrs` as below. |
 
-An exit-1 failure prints one line, in this form, and nothing from the failing file:
+An operational exit-1 failure prints one line in this form. It quotes nothing from the failing file:
 
 ```text
 Knowledge graph failed: <CODE> <path>:<line> (<type>)
 Knowledge graph failed: KG_INPUT_INVALID docs/ontology.yaml:12 (yaml.DUPLICATE_KEY)
 ```
 
-A blocking ADR header finding prints a different line to stderr, with the code, the file and the line:
+A blocking ADR header finding is not an operational failure. It prints the usual summary and warnings, then one line like this to stderr for each finding, with the code, the file and the line:
 
 ```text
 Knowledge graph check failed: <CODE> <path>:<line>
@@ -225,7 +225,11 @@ story demonstrates. Bad options exit 2.
 missing number. The line must open with one of five statuses: Proposed, Accepted, Implemented, Superseded or
 Deprecated. These come from `docs/ontology.yaml`, and the ADR index (`docs/adr/README.md`, "Status Lifecycle")
 gives each its public meaning. A qualifier may follow the label: `Implemented (partial: ...)` marks partial
-delivery, and `Superseded by ADR-NNN` names each replacement. A leading checkmark is ignored.
+delivery, and `Superseded by ADR-NNN` names each replacement. A leading checkmark is ignored. The detail counts
+as partial when it starts with the whole word `partial` or `partially`. A separator (`—`, `-`, `:`, `,`, `;`) and
+one opening parenthesis may come first. `partially amended by ADR-NNN` (also `superseded`, `replaced` or `revised`) is a
+note about another record, not partial delivery. One older form is still read: `Partially implemented` means
+Implemented, partial.
 
 Two findings block `check` with exit 1. `ADR_STATUS_HEADER_MISSING` means no status line, reported at the title line.
 `ADR_STATUS_UNKNOWN` means the status does not open with one of the five labels, reported at the status line. Under GitHub

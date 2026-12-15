@@ -45,8 +45,9 @@ When code implementing an ADR is deployed, update the status from `Accepted` →
 
 The `**Status**:` line in each record's header is the source the knowledge-graph check reads. It must open with one of the five labels above. Qualifiers go after the label:
 
-- `Implemented (partial: what is still open)` marks partial delivery. Partial is a note on Implemented, not a sixth status.
-- `Superseded by ADR-NNN` names the replacement. Name every replacement the same way.
+- `Implemented (partial: what is still open)` marks partial delivery. Partial is a note on Implemented, not a sixth status. The detail is partial when it starts with the whole word `partial` or `partially`, after any separator or one opening parenthesis. `partially amended by ADR-NNN` is a note about another record, not partial delivery.
+- `Partially implemented` is the one older form still read. It means Implemented, partial.
+- `Superseded by ADR-NNN` names the replacement. Name every replacement the same way. A number inside parentheses is a note, not a successor, and only a number that names exactly one ADR file becomes a link.
 - A leading ✅ is allowed and ignored.
 
 `npm run kg -- check` fails when a header has no status or opens with a word that is not one of the five labels. A header that disagrees with the line in this index is only a warning. Fix the header first, then the index line.

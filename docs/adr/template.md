@@ -1,7 +1,7 @@
 # ADR-XXX: [Short Title]
 
 **Status**: [Proposed | Accepted | Implemented | Superseded by ADR-YYY | Deprecated]
-<!-- Open the line with exactly one of these labels; `npm run kg -- check` fails otherwise. Qualifiers follow the label: `Implemented (partial: ...)` or `Superseded by ADR-YYY`. -->
+<!-- Open the line with exactly one of these labels; `npm run kg -- check` fails otherwise. Qualifiers follow the label: `Implemented (partial: ...)` or `Superseded by ADR-YYY`; the older `Partially implemented` is still read as Implemented, partial. -->
 **Date**: YYYY-MM-DD
 **Deciders**: [List of people involved in the decision]
 **Related**: [Links to related ADRs, issues, PRs]
