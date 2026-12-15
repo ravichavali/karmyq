@@ -46,7 +46,7 @@ When code implementing an ADR is deployed, update the status from `Accepted` →
 ## Index
 
 ### Core Architecture
-- [ADR-111: Member Data Disclosure](ADR-111-member-data-disclosure.md) — Accepted (Sprint 153: members-only people data, the inviter to admins and the parties, paths only in context, shared allowlists)
+- [ADR-111: Member Data Disclosure](ADR-111-member-data-disclosure.md) — Implemented (Sprint 153, #355 `d1e9ad6f`, v11.127.0, deployed 2026-12-13: members-only people data, the inviter to admins and the parties, paths only in context, shared allowlists)
 - [ADR-107: Plain-Language Decision Records](ADR-107-plain-language-decision-records.md) — **Implemented** (Sprint 149: PR A v11.122.0 built the gate and converted 12 records; PR B converted the other 92, and the gate covers every ADR)
 - [ADR-105: Platform Admin Is a Granted Role, Separate from Community Admin](ADR-105-platform-admin-role.md) — Implemented
 - [ADR-103: Listings Trust the Authenticated Caller, "All" Is an Explicit Status, and a Security Fix Must Not Switch On Dormant Simulation](ADR-103-authenticated-listings-and-simulation-containment.md) — Implemented (Sprint 140 PR A, #334 `24bed69b`, v11.113.0, deployed 2026-11-11)
