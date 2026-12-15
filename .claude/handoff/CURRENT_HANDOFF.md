@@ -3,7 +3,7 @@
 **Branch:** feature/sprint-154-adr-status-taxonomy from bcf71b0c. **Goal:** Make ADR lifecycle status browseable for people and queryable/checkable for agents using one vocabulary.
 **Ownership:** Codex plans and reviews the PR; Claude reviews the plan then owns implementation. Maintainer approved scope, not merge or deploy.
 **Arc:** Sprint 152 graph C → Sprint 153 member privacy → Sprint 154 ADR status taxonomy. ADR-003 tenant isolation is deferred without renumbering it.
-**State:** Implementation in progress (Claude, subagent-driven). Tasks 1–5 complete at 6f82dec3; next is Task 6 (guides, ADR-108 amendment, gotcha, regenerated docs). See *Execution checkpoints*. Planning round 3 PASS at 3d499b97 (0 P1). PR #356 merged at bcf71b0c; [run 49406034338](https://github.com/ravichavali/karmyq/actions/runs/49406034338) succeeded (14/14, including Deploy to Demo). Separate live smoke check not run. Previous #356 handoff is retained in the base commit.
+**State:** Implementation in progress (Claude, subagent-driven). Tasks 1–7 complete and the Task 8 /simplify pass is applied (832f9f9c). Next: Task 8 /code-review, /security-review, the final whole-branch review and process-reviewer; then Task 9. See *Execution checkpoints*. Planning round 3 PASS at 3d499b97 (0 P1). PR #356 merged at bcf71b0c; [run 49406034338](https://github.com/ravichavali/karmyq/actions/runs/49406034338) succeeded (14/14, including Deploy to Demo). Separate live smoke check not run. Previous #356 handoff is retained in the base commit.
 
 - [Design spec](../../docs/superpowers/specs/2026-12-14-sprint-154-adr-status-taxonomy-design.md)
 - [Implementation plan](../../docs/superpowers/plans/2026-12-14-sprint-154-adr-status-taxonomy.md)
@@ -71,6 +71,37 @@ Ledger (git-ignored, this machine): `.superpowers/sdd/2026-12-14-sprint-154-adr-
   - `statusDetail` is not rendered.
   - An unresolvable successor gets no fallback.
 - **For the maintainer:** ADR-110's header still says Accepted although #354 was deployed. Out of scope; noted only.
+
+**Checkpoint 3, after Tasks 6–7 and /simplify, at 832f9f9c:**
+- **Task 6, 7b084601 + 814f160c:** these files now state the one narrow blocking exception:
+  - ADR-108: In plain words, decisions 5 and 8, the rejected alternative, and an Amended line.
+  - The ADR index and template.
+  - The testing guide: command, statuses, examples, remediation and the exit table.
+  - `tests/claude.md`, `scripts/claude.md` and `how-karmyq-learns.md`.
+  - The gotcha, which keeps its review date (R11: a declarative verify check would be a false-green).
+
+  ADR-065, ADR-075 and ADR-107 still hold. The regenerated pages are adr-108, adr-111 and how-karmyq-learns. The review found the testing guide saying header findings print no summary; the fix round corrected it, and re-review marked it ADDRESSED.
+- **Task 7 (verification only), at 814f160c:**
+  - The landing build passed.
+  - The CI display gate (`REQUIRE_LANDING_BUILD=1`, `landing-production-css` and `sprint-149-adr-plain-display`) passed 33 tests.
+  - Root regression: 22 suites, 811 passed, 4 skipped. Landing regression: 11 suites, 284 passed.
+  - `kg check` exited 0 with 266 warnings; under `GITHUB_ACTIONS` it exited 0 with no `::error` lines.
+  - The branch diff touches no services, packages, infrastructure, workflows or package files, so no CONTEXT, registry, migration or dependency change is due.
+  - A branch-wide `feedback:check`, run in a scratch clone soft-reset to bcf71b0c, printed advisories only.
+- **/simplify, 4b266eeb + 832f9f9c:** four review angles were deduplicated into 11 behaviour-preserving fixes:
+  - one ADR read path for `kg adrs`
+  - one header-validation loop
+  - a `countOf` successor lookup
+  - shared fixture helpers, and `it.each` for the blocking cases
+  - a cached status regex
+  - removal of the unreachable fallback and of the dead `successorNumbers` export
+
+  Generator output, `kg check`, `kg adrs` (text and JSON), the `GITHUB_ACTIONS` check and `graph.json` are byte-identical before and after. A typed index module was reverted (R16) because a test could not load it.
+- **Deferred to the final review:**
+  - `testing-guide.md:79` still describes every exit 1 as a single line; it should say operational failures only.
+  - ADR-108 decision 5 makes two "one exception" claims.
+  - The concept page's sidecar `checked` date is still 2026-12-11.
+  - The index-parser vocabulary regex in `documents.js` (R15).
 
 ## Build notes from planning round 3
 
