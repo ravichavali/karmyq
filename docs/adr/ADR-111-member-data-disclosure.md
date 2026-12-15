@@ -22,7 +22,7 @@ For you, it means three things. If you are not a member, you see a community's d
 
 The server sends only the fields each person may see. Anything nobody allowed is dropped. So a new column added to a database query stays hidden until someone decides who may see it.
 
-This decision is current. It is accepted and not yet deployed.
+This decision is current and marked Implemented. It was deployed in Sprint 153.
 
 ## For builders
 
