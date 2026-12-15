@@ -142,7 +142,11 @@ const readBuilt = (...parts: string[]): string | null => {
 };
 const escapeHtml = (text: string): string =>
   text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#x27;');
-const visibleText = (html: string): string => html.replace(/<!--[\s\S]*?-->/g, '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+// Script and style bodies are not visible text. Next.js repeats each page's source markdown in an inline <script>
+// payload, so text found only there would pass a check meant for the rendered page.
+const visibleText = (html: string): string =>
+  html.replace(/<!--[\s\S]*?-->/g, '').replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, ' ')
+    .replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
 // A link to a concept page whose class list holds `cls`: `card` is a list row, `underline` an in-page link; the sidebar
 // navigation links to every ADR too and carries neither.
 const linkPattern = (slug: string, cls: string): RegExp =>
@@ -247,6 +251,9 @@ describe('Sprint 154 status display predicates (fixtures, no build needed)', () 
     expect(legendProblems(good, legend)).toEqual([]);
     expect(legendProblems('<p>no section</p>', legend)).toEqual(['no status-legend section']);
     expect(legendProblems(good.replace('Code shipped', 'Shipped'), legend)).toEqual(['legend lacks meaning of Implemented']);
+    // Text present only in a script payload is not shown to the reader.
+    const scriptOnly = good.replace('<dd>Code shipped</dd>', '<dd></dd><script>self.push("Code shipped")</script>');
+    expect(legendProblems(scriptOnly, legend)).toEqual(['legend lacks meaning of Implemented']);
   });
 });
 
