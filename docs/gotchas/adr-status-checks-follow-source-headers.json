@@ -1,0 +1,14 @@
+{
+  "title": "ADR status checks follow source headers, not deduplicated graph nodes",
+  "owner": "ravichavali",
+  "created": "2026-12-14",
+  "expires": "2027-06-14",
+  "scope": [
+    "tests/knowledge-graph/",
+    "scripts/generate-docs.ts",
+    "apps/landing/src/app/docs/",
+    "apps/landing/src/components/docs/adrStatus.ts",
+    "tests/regression/sprint-151-adr-nav.test.ts",
+    "docs/ontology.yaml"
+  ]
+}
