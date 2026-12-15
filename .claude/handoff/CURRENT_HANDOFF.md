@@ -3,7 +3,7 @@
 **Branch:** feature/sprint-154-adr-status-taxonomy from bcf71b0c. **Goal:** Make ADR lifecycle status browseable for people and queryable/checkable for agents using one vocabulary.
 **Ownership:** Codex plans and reviews the PR; Claude reviews the plan then owns implementation. Maintainer approved scope, not merge or deploy.
 **Arc:** Sprint 152 graph C → Sprint 153 member privacy → Sprint 154 ADR status taxonomy. ADR-003 tenant isolation is deferred without renumbering it.
-**State:** Implementation in progress (Claude, subagent-driven). Tasks 1–3 complete at 32f00568; next is Task 4 (kg check blocks bad headers). See *Execution checkpoints*. Planning round 3 PASS at 3d499b97 (0 P1). PR #356 merged at bcf71b0c; [run 49406034338](https://github.com/ravichavali/karmyq/actions/runs/49406034338) succeeded (14/14, including Deploy to Demo). Separate live smoke check not run. Previous #356 handoff is retained in the base commit.
+**State:** Implementation in progress (Claude, subagent-driven). Tasks 1–5 complete at 6f82dec3; next is Task 6 (guides, ADR-108 amendment, gotcha, regenerated docs). See *Execution checkpoints*. Planning round 3 PASS at 3d499b97 (0 P1). PR #356 merged at bcf71b0c; [run 49406034338](https://github.com/ravichavali/karmyq/actions/runs/49406034338) succeeded (14/14, including Deploy to Demo). Separate live smoke check not run. Previous #356 handoff is retained in the base commit.
 
 - [Design spec](../../docs/superpowers/specs/2026-12-14-sprint-154-adr-status-taxonomy-design.md)
 - [Implementation plan](../../docs/superpowers/plans/2026-12-14-sprint-154-adr-status-taxonomy.md)
@@ -38,13 +38,39 @@ D3. Amend ADR-108 decisions 5 and 8 and its rejected-alternative discussion to r
 
 ## Execution checkpoints
 
-Ledger (git-ignored, this machine): `.superpowers/sdd/2026-12-14-sprint-154-adr-status-taxonomy/progress.md`. It holds the baseline inventory, the pre-flight table and rulings R0–R9.
+Ledger (git-ignored, this machine): `.superpowers/sdd/2026-12-14-sprint-154-adr-status-taxonomy/progress.md`. It holds the baseline inventory, the pre-flight table and rulings R0–R10.
 
 **Checkpoint 1, after Tasks 1–3, at 32f00568:**
 - **Baseline at fd01428b:** `node scripts/kg-build.js check` exit 0, 266 warnings, zero ADR_STATUS_* findings. The 109 tracked headers are Implemented 96, Accepted 6, Superseded 5, Proposed 1, Deprecated 1. Six carry `(partial:`, ADR-007 has the leading ✅, and ADR-021 names ADR-022 and ADR-030.
 - **Task 1, 74d08a16 + 32f00568:** ADR-111 and its index entry now read Implemented. BUG-113/117 read "fixed in Sprint 153 (ADR-111), deployed 2026-12-13 (#355, v11.127.0)". The phrase "fixed in Sprint 153" is kept because the sprint-152-adr-record gate pins it. Evidence: #355 merged as d1e9ad6f, and master run 49074191058 passed 14/14, including Deploy to Demo. BUG-120–133 still read "not yet deployed": they were not named in the closeout, so the maintainer decides (R9).
 - **Task 2:** inventory done. Red tests are folded into Tasks 3–5 (R1).
-- **Task 3, 6373cead:** adds `tests/knowledge-graph/adr-status.js` (ADR_LIFECYCLE, readAdrHeaderStatus, normalizeAdrStatus, adrStatusVocabulary) behind the graph, `kg adrs --json` per-file `records` and the generator. Results: root suites 347 passed, 4 skipped; landing suites 216 passed; generator output byte-identical; kg check exit 0. Task review was clean after rulings. The Turbo inputs finding moves to Task 5, the self-successor edge to Task 4, and the cli.js duplication to /simplify.
+- **Task 3, 6373cead:** adds `tests/knowledge-graph/adr-status.js` (ADR_LIFECYCLE, readAdrHeaderStatus, normalizeAdrStatus, adrStatusVocabulary) behind the graph, `kg adrs --json` per-file `records` and the generator. Results: root suites 347 passed, 4 skipped; landing suites 216 passed; generator output byte-identical; kg check exit 0. Task review was clean after rulings. The self-successor edge moved to Task 4, and the cli.js duplication to /simplify. The Turbo inputs finding was first deferred to Task 5, but that was wrong: the pre-push hook failed `sprint-122-turbo-test-inputs` on it. It was fixed in 2b1d6792, which adds `docs/ontology.yaml` and `tests/knowledge-graph/adr-status.js` to the `karmyq-landing#build` inputs and names the YAML in the gate. Push #2 (fd01428b..2b1d6792): root suites 2026 passed, 4 skipped. The report-only TDD tiers were red in social-graph, tests, community and request; those failures were already there before this sprint.
+
+**Checkpoint 2, after Tasks 4–5, at 6f82dec3:**
+- **Task 4, b3b28b02 + e5ff102f:** `kg check` validates every tracked ADR header before deduplication. That covers duplicate-number files and also tracked ADR files with no number (R10). The helper `adrHeaderDiagnostic` in `documents.js` emits two codes:
+  - `ADR_STATUS_HEADER_MISSING` at the title line.
+  - `ADR_STATUS_UNKNOWN` at the status line.
+
+  On `check` only, each blocking finding prints `Knowledge graph check failed: <CODE> <path>:<line>` to stderr. Under `GITHUB_ACTIONS` it also prints `::error file=<path>,line=<n>::<CODE> <message>`. The exit code is 1. Index disagreement and every other warning still exit 0. Evidence: 18 suites, 621 passed, 4 skipped. A real-repository red demo (ADR-023 set to "Retired") exited 1 with `ADR_STATUS_UNKNOWN docs/adr/ADR-023-infrastructure-standardization.md:6`; after the restore, the check exited 0. The review found the unnumbered-file path untested; it was fixed in e5ff102f (red shown first) and re-review marked it ADDRESSED.
+- **Task 5, c8d77e94 + 6f82dec3:**
+  - The docs home and the concepts index show lifecycle labels.
+  - Status chips follow the legend order.
+  - A `#status-legend` section takes its meanings from the ADR index Status Lifecycle table.
+  - ADR detail pages show the badge, the meaning, a partial note and links to successors.
+  - `concepts.json` gains index-only `statusDetail`, `statusPartial` and `statusSuccessors` fields plus a top-level `statusLegend`.
+  - Per-ADR JSON is byte-identical apart from the ADR-111 source edit.
+  - The fix round (6f82dec3) moved successor resolution into one shared `resolveSuccessors` and normalizes each ADR once; re-review marked both findings ADDRESSED.
+  - Evidence: root suites 511 passed, 4 skipped; landing suites 291 passed; `tsc` exit 0; the production build passed; with `REQUIRE_LANDING_BUILD=1`, display tests passed 17/17 (5 were red against the old pages).
+  - A browser check on the static build showed the chips as 1 Proposed, 5 Accepted, 97 Implemented (6 partial), 5 Superseded and 1 Deprecated. ADR-021 links to ADR-022 and ADR-030, with no nested anchors.
+- **Controller fix 95b84a26:** ADR-111's plain-words line now matches its Implemented status. The generated adr-111 page is regenerated in Task 6.
+- **Deferred minors** (ledger; Task 8's final review triages them):
+  - There is no CRLF or odd-path escaping test.
+  - One `sprint-150-kg-graph` assertion checks only that a finding is absent.
+  - The display test's `beforeAll` has no timeout.
+  - One chip-count assertion matches a substring.
+  - `statusDetail` is not rendered.
+  - An unresolvable successor gets no fallback.
+- **For the maintainer:** ADR-110's header still says Accepted although #354 was deployed. Out of scope; noted only.
 
 ## Build notes from planning round 3
 
