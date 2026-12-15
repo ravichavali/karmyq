@@ -2,7 +2,7 @@
 **Nav group**: trust-reputation
 **Nav order**: 320
 
-**Status**: Accepted
+**Status**: Implemented (Sprint 153, #355 `d1e9ad6f`, v11.127.0, deployed 2026-12-13, CI/CD 49074191058)
 **Date**: 2026-12-12
 **Sprint**: 153 (Member privacy)
 **Deciders**: Maintainer (decisions D1–D7 and proposals P2–P7); Codex (planning and adversarial review); Claude (implementation)
@@ -22,7 +22,7 @@ For you, it means three things. If you are not a member, you see a community's d
 
 The server sends only the fields each person may see. Anything nobody allowed is dropped. So a new column added to a database query stays hidden until someone decides who may see it.
 
-This decision is current. It is accepted and not yet deployed.
+This decision is current and marked Implemented. It was deployed in Sprint 153.
 
 ## For builders
 

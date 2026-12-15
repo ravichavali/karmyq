@@ -8,7 +8,8 @@ const { adrReport, renderAdrReport } = require('./adrs');
 const { demoReport, renderDemoReport } = require('./demos');
 const { formatOperationalError, fsType, kgError, oneLine } = require('./errors');
 const { TargetError, impactOf, parseTargets, renderImpact, splitStdin } = require('./impact');
-const { GRAPH_PATH, trackedSources, writeGraph } = require('./io');
+const { GRAPH_PATH, readSource, trackedSources, writeGraph } = require('./io');
+const { adrStatusVocabulary } = require('./adr-status');
 const { readFirstParentLog, statusLeads } = require('./status-merge');
 
 function escapeData(value) {
@@ -75,6 +76,23 @@ function overdueLinkFiles(graph, asOf) {
       message: `ADR-${node.attributes.number}'s link file was due for review by ${node.attributes.realizes.review_by}`,
       evidence: [{ path: node.attributes.realizes.source, line: 1 }],
     }));
+}
+
+// Sprint 154 (D1): the only findings that make `kg check` exit 1. Every other diagnostic stays advisory.
+const BLOCKING_CODES = Object.freeze(['ADR_STATUS_HEADER_MISSING', 'ADR_STATUS_UNKNOWN']);
+
+// One stderr line per blocking finding (and, under GitHub Actions, one `::error` annotation). Returns the count.
+function reportBlocking(diagnostics, stdout, stderr, githubActions) {
+  const found = diagnostics.filter(item => BLOCKING_CODES.includes(item.code));
+  for (const item of found) {
+    // Both blocking codes come from `adrHeaderDiagnostic`, which always carries exactly one located evidence.
+    const [first] = item.evidence;
+    stderr.write(`Knowledge graph check failed: ${item.code} ${singleLine(first.path)}:${first.line}\n`);
+    if (githubActions) {
+      stdout.write(`::error file=${escapeProperty(first.path)},line=${first.line}::${escapeData(`${item.code} ${item.message}`)}\n`);
+    }
+  }
+  return found.length;
 }
 
 function printWarning(item, stdout) {
@@ -217,14 +235,18 @@ function runImpact(args, { rootDir, stdout, stderr, collect, readStdin }) {
   }
 }
 
-// Sprint 151 B6: ADR numbers from tracked filenames only; no graph build. `listTracked` is injectable for tests.
+// Sprint 151 B6: the ADR number report from tracked filenames, plus (Sprint 154) one status record per ADR file, which reads the
+// ADR texts and the ontology vocabulary; no graph build. `listTracked` is injectable for tests.
 function runAdrs(args, { rootDir, stdout, stderr, listTracked }) {
   if (!(args.length === 0 || (args.length === 1 && args[0] === '--json'))) {
     stderr.write(`${USAGE}\n`);
     return 2;
   }
   try {
-    const report = adrReport(listTracked(rootDir));
+    const tracked = listTracked(rootDir);
+    // An ADR file the index tracks but the disk lacks has no text, so it gets no record rather than a read error.
+    const readText = repoPath => (fs.existsSync(path.join(rootDir, repoPath)) ? readSource(rootDir, repoPath) : null);
+    const report = adrReport(tracked, { readText, statuses: adrStatusVocabulary(readSource(rootDir, 'docs/ontology.yaml')) });
     stdout.write(args.length ? `${JSON.stringify(report, null, 2)}\n` : renderAdrReport(report));
     return 0;
   } catch (error) {
@@ -275,6 +297,7 @@ function main(argv, {
     printGraph(graph, stdout, env.GITHUB_ACTIONS === 'true', parsed.asOf, status);
     printSymbolScan(inputs.symbolScan, stdout, parsed.verbose);
     if (argv[0] === 'build') stdout.write(`Wrote ${GRAPH_PATH}\n`);
+    if (argv[0] === 'check' && reportBlocking(graph.diagnostics, stdout, stderr, env.GITHUB_ACTIONS === 'true') > 0) return 1;
     return 0;
   } catch (error) {
     stderr.write(`Knowledge graph failed: ${formatOperationalError(error)}\n`);
@@ -283,6 +306,6 @@ function main(argv, {
 }
 
 module.exports = {
-  ANNOTATION_CAP, USAGE, adrStatusLeads, escapeData, escapeProperty, formatAnnotation, groupedAnnotations, main,
+  ANNOTATION_CAP, BLOCKING_CODES, USAGE, adrStatusLeads, escapeData, escapeProperty, formatAnnotation, groupedAnnotations, main,
   overdueLinkFiles, overdueReviews, parseGraphArgs, printGraph,
 };

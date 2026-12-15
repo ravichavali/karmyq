@@ -336,6 +336,7 @@ describe('Sprint 150 deterministic graph assembly', () => {
 
   test('emits named taxonomy and extraction-coverage warnings', () => {
     const input: any = compactInputs();
+    // Sprint 154: the ADR header diagnostics come from documents.js (before deduplication), not from the ADR node.
     input.documents.nodes.find((n: any) => n.id === 'adr:001').attributes.status = 'unknown';
     input.documents.nodes.find((n: any) => n.id === 'bug:BUG-001').attributes.severity = 'unknown';
     input.documents.nodes.find((n: any) => n.id === 'bug:BUG-001').attributes.area = 'unknown';
@@ -345,9 +346,10 @@ describe('Sprint 150 deterministic graph assembly', () => {
     input.eventFacts.unresolvedPublishes = [{ path: 'services/a/src/p.ts', line: 3, form: 'member call' }];
     const graph: any = buildGraph(input);
     expect(graph.diagnostics.map((d: any) => d.code)).toEqual(expect.arrayContaining([
-      'ADR_STATUS_UNKNOWN', 'BUG_AREA_UNKNOWN', 'BUG_SEVERITY_UNKNOWN', 'EVENT_NAME_DYNAMIC',
+      'BUG_AREA_UNKNOWN', 'BUG_SEVERITY_UNKNOWN', 'EVENT_NAME_DYNAMIC',
       'EVENT_NAME_INVALID', 'EVENT_PUBLISH_UNRESOLVED', 'UNCLASSIFIED_QUEUE_SITE',
     ]));
+    expect(graph.diagnostics.map((d: any) => d.code)).not.toContain('ADR_STATUS_UNKNOWN');
     expect(graph.diagnostics.find((d: any) => d.code === 'EVENT_PUBLISH_UNRESOLVED').evidence).toEqual([ev('services/a/src/p.ts', 3)]);
     expect(graph.coverage.find((c: any) => c.family === 'events').complete).toBe(false);
   });

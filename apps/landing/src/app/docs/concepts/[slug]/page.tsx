@@ -3,7 +3,13 @@ import fs from 'fs';
 import path from 'path';
 import Link from 'next/link';
 import MarkdownContent from '@/components/docs/MarkdownContent';
-import { adrStatusClasses } from '@/components/docs/adrStatus';
+import {
+  adrStatusClasses,
+  adrStatusLabel,
+  adrStatusMeaning,
+  type AdrIndexEntry,
+  type StatusLegendRow,
+} from '@/components/docs/adrStatus';
 import conceptsData from '@/data/docs/concepts.json';
 
 interface AdrDoc {
@@ -61,6 +67,10 @@ export default async function ConceptPage({ params }: { params: Promise<{ slug: 
   const { slug } = await params;
   const doc = getDoc(slug);
   if (!doc) notFound();
+  // The taxonomy (qualifier, successors, legend) is published in the concepts.json index only.
+  const entry = (conceptsData.concepts as AdrIndexEntry[]).find((c) => c.slug === slug);
+  const statusLegend = conceptsData.statusLegend as StatusLegendRow[];
+  const meaning = entry ? adrStatusMeaning(entry.status, statusLegend) : null;
 
   return (
     <div>
@@ -80,8 +90,40 @@ export default async function ConceptPage({ params }: { params: Promise<{ slug: 
             ADR-{doc.number}
           </span>
           <span className={`text-sm px-2 py-0.5 rounded-full ${adrStatusClasses(doc.status)}`}>
-            {doc.status}
+            {adrStatusLabel(doc.status, statusLegend, entry?.statusPartial ?? false)}
           </span>
+        </div>
+      )}
+
+      {isAdr(doc) && (
+        <div className="mb-4 text-sm text-karmyq-brown-700 space-y-1">
+          {meaning && <p>{`Status meaning: ${meaning}`}</p>}
+          {entry?.statusPartial && <p>Only part of this decision is implemented. The status line below says what remains.</p>}
+          {entry && entry.statusSuccessors.length > 0 && (
+            <div>
+              <p>Superseded by:</p>
+              <ul className="list-disc ml-5">
+                {entry.statusSuccessors.map((successor) => (
+                  <li key={successor.slug}>
+                    <Link
+                      href={`/docs/concepts/${successor.slug}`}
+                      className="text-karmyq-green-800 underline hover:text-karmyq-green-600 transition-colors"
+                    >
+                      {successor.title}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          <p>
+            <Link
+              href="/docs/concepts#status-legend"
+              className="text-karmyq-green-800 underline hover:text-karmyq-green-600 transition-colors"
+            >
+              What the statuses mean
+            </Link>
+          </p>
         </div>
       )}
 

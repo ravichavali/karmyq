@@ -3105,7 +3105,7 @@ check so a ledgered-but-unapplied migration is caught.
 
 ---
 
-## BUG-113 · [2026-12-03] · fixed in Sprint 153 (ADR-111), not yet deployed · low severity
+## BUG-113 · [2026-12-03] · fixed in Sprint 153 (ADR-111), deployed 2026-12-13 (#355, v11.127.0) · low severity
 
 Maintainer decision: defer the member-state "Sign in again" gap from Sprint 148 / PR #345.
 After a lost acceptance response, the full membership read can confirm membership and set
@@ -3199,7 +3199,7 @@ accuracy audit (`docs/superpowers/research/2026-12-11-adr-accuracy-audit.md`, se
 
 ---
 
-## BUG-117 · [2026-12-11] · fixed in Sprint 153 (ADR-111), not yet deployed · **proposed severity: MEDIUM** (proposed, maintainer to confirm)
+## BUG-117 · [2026-12-11] · fixed in Sprint 153 (ADR-111), deployed 2026-12-13 (#355, v11.127.0) · **proposed severity: MEDIUM** (proposed, maintainer to confirm)
 
 **Area:** community
 

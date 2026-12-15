@@ -146,6 +146,9 @@ describe('landing tasks that read repo-root sources never replay a stale result'
       '../../docs/ARCHITECTURE.md',
       '../../services/registry.json',
       '../../scripts/generate-docs.ts',
+      // Sprint 154: generateConcepts() reads the ADR status vocabulary from the ontology with fs, which the
+      // require walk below cannot see.
+      '../../docs/ontology.yaml',
       // Every local module generate-docs.ts requires (Sprint 151 H5 moved its link and route code to scripts/lib/).
       ...generatorModules().map((p) => `../../${p}`),
     ];

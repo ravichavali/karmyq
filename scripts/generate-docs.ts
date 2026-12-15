@@ -92,6 +92,9 @@ export interface DocRoutes {
 
 const docLinks = require('./lib/doc-links');
 const docRoutes = require('./lib/doc-routes');
+// The one ADR status vocabulary and normalizer (Sprint 154). Plain JS with no top-level YAML dependency, so this stays a
+// pure-helper import; the vocabulary is read from docs/ontology.yaml inside generateConcepts, never at module load.
+const adrStatus = require('../tests/knowledge-graph/adr-status');
 
 const { GUIDE_ORDER, GUIDE_SLUGS } = docRoutes as { GUIDE_ORDER: string[]; GUIDE_SLUGS: Record<string, string> };
 
@@ -254,12 +257,6 @@ export function conceptIndexEntry<T extends { meta?: unknown; plain?: unknown; b
   return index;
 }
 
-/** Extract ADR status from content (Status: accepted, etc.) */
-function extractAdrStatus(content: string): string {
-  const match = content.match(/\*?\*?Status\*?\*?:\s*[^a-zA-Z]*(\w+)/i);
-  return match ? match[1].toLowerCase() : 'unknown';
-}
-
 /** Extract API endpoints from CONTEXT.md */
 function extractEndpoints(content: string): Array<{ method: string; path: string; description: string }> {
   const endpoints: Array<{ method: string; path: string; description: string }> = [];
@@ -391,18 +388,38 @@ function generateArchitecture() {
 
 // ─── Concepts (ADRs) ─────────────────────────────────────────────────
 
+/** The shared normalizer's result for one ADR (`normalizeAdrStatus`). */
+export interface NormalizedAdrStatus {
+  base: string;
+  detail: string | null;
+  raw: string;
+  partial: boolean;
+  successors: string[];
+}
+
+/** The ADR's status, read once from its navigation-stripped text; the page and the index entry both derive from it. */
+export function readNormalizedStatus(raw: string, statuses: string[]): NormalizedAdrStatus {
+  const content = adrNav.stripAdrNavLines(raw) as string;
+  return adrStatus.normalizeAdrStatus(adrStatus.readAdrHeaderStatus(content).raw, statuses) as NormalizedAdrStatus;
+}
+
 /**
  * One ADR's published page. Sprint 151 B5 (ADR-109): the two navigation lines under the H1 are removed before
  * anything else is read, so no published field shows them and every other byte matches the earlier output.
  * `rewrite` is the link rewrite (injectable for tests).
  */
-export function buildAdrPage(raw: string, file: string, rewrite: (markdown: string, sourceRepoPath: string) => string = rw) {
+export function buildAdrPage(
+  raw: string,
+  file: string,
+  rewrite: (markdown: string, sourceRepoPath: string) => string = rw,
+  normalized: NormalizedAdrStatus = readNormalizedStatus(raw, adrStatus.ADR_LIFECYCLE),
+) {
   const content = adrNav.stripAdrNavLines(raw) as string;
   const numberMatch = file.match(/ADR-(\d+)/);
   const number = numberMatch ? numberMatch[1] : '000';
   const slug = file.replace('.md', '').toLowerCase();
   const title = extractTitle(content, file.replace('.md', ''));
-  const status = extractAdrStatus(content);
+  const status = normalized.base;
   // The description is derived from the source text; plain/builders from one link rewrite of the whole ADR.
   const { description } = splitAdr(content);
   const rewritten = rewrite(content, `docs/adr/${file}`);
@@ -410,10 +427,32 @@ export function buildAdrPage(raw: string, file: string, rewrite: (markdown: stri
   return { slug, number, title, status, description, meta, plain, builders, content: rewritten, filename: file };
 }
 
+/**
+ * The index-only status taxonomy of one ADR (Sprint 154), derived from the status already read for its page: the
+ * normalizer's detail and partial qualifier, and each successor the shared rule resolves (`resolveSuccessors`: exactly
+ * one ADR file, not the ADR itself). Per-ADR page JSON never carries these fields.
+ */
+export function adrIndexStatusFields(
+  normalized: NormalizedAdrStatus,
+  file: string,
+  filesByNumber: Map<number, Array<{ slug: string; title: string }>>,
+) {
+  const countOf = (number: number) => (filesByNumber.get(number) || []).length;
+  const resolved = adrStatus.resolveSuccessors(normalized.successors, adrStatus.adrFileNumber(file), countOf) as string[];
+  const statusSuccessors = resolved.map((number) => {
+    const target = (filesByNumber.get(Number(number)) as Array<{ slug: string; title: string }>)[0];
+    return { number, slug: target.slug, title: target.title };
+  });
+  return { statusDetail: normalized.detail ?? null, statusPartial: normalized.partial, statusSuccessors };
+}
+
 function generateConcepts() {
   console.log('  Generating concepts from ADRs...');
   const adrDir = ADR_DIR;
   const files = listAdrFiles();
+  const statuses = adrStatus.adrStatusVocabulary(fs.readFileSync(path.join(ROOT, 'docs', 'ontology.yaml'), 'utf8')) as string[];
+  // Throws before any output when the ADR index legend and the vocabulary disagree: a broken legend fails the build.
+  const statusLegend = adrStatus.adrStatusLegend(fs.readFileSync(path.join(adrDir, 'README.md'), 'utf8'), statuses) as Array<{ status: string; label: string; meaning: string }>;
 
   const concepts: Array<{
     slug: string;
@@ -422,19 +461,32 @@ function generateConcepts() {
     status: string;
     description: string;
     filename: string;
+    statusDetail: string | null;
+    statusPartial: boolean;
+    statusSuccessors: Array<{ number: string; slug: string; title: string }>;
   }> = [];
+  const pages: Array<{ page: ReturnType<typeof buildAdrPage>; normalized: NormalizedAdrStatus; file: string }> = [];
+  const byNumber = new Map<number, Array<{ slug: string; title: string }>>();
 
   for (const file of files) {
     const raw = readFile(path.join(adrDir, file));
     if (!raw) continue;
-    const page = buildAdrPage(raw, file);
+    const normalized = readNormalizedStatus(raw, statuses);
+    const page = buildAdrPage(raw, file, rw, normalized);
     writeJson(path.join(OUT_DIR, 'concepts', `${page.slug}.json`), page);
+    pages.push({ page, normalized, file });
+    const number = adrStatus.adrFileNumber(file) as number | null;
+    if (number !== null) byNumber.set(number, [...(byNumber.get(number) || []), { slug: page.slug, title: page.title }]);
+  }
+
+  for (const { page, normalized, file } of pages) {
     const { slug, number, title, status, description, meta, plain, builders } = page;
-    concepts.push(conceptIndexEntry({ slug, number, title, status, description, filename: file, meta, plain, builders }));
+    const entry = conceptIndexEntry({ slug, number, title, status, description, filename: file, meta, plain, builders });
+    concepts.push({ ...entry, ...adrIndexStatusFields(normalized, file, byNumber) });
   }
 
   // Write concept index
-  writeJson(path.join(OUT_DIR, 'concepts.json'), { concepts });
+  writeJson(path.join(OUT_DIR, 'concepts.json'), { statusLegend, concepts });
   return concepts;
 }
 

@@ -1937,3 +1937,11 @@ people-data response behind shared per-audience allowlists that the disclosure g
   conversation is used, so neither is shut out.
 - **Communities that choose to be fully private:** an option a community could pick, beyond the members-only people
   data every community now has. Not designed.
+
+---
+
+## [2026-12-14] skill-idea — Portable process CI follow-ups
+
+Extend the Dec. 9 framework audit later: one repo-native command and one behavior contract per deterministic check, runnable in local shells and CI without an agent integration. Prefer the existing Node CLI where structured parsing or portability matters; use a thin shell wrapper for orchestration when useful. Consider MCP only as an optional adapter with a concrete workflow benefit; compare setup friction, context cost, and reproducibility.
+
+Candidates: emit read-only Git/PR facts for handoff reconciliation and sprint orientation; improve pre-commit reporting so passing test names do not hide the actual failure; check for silently skipped named CI suites, ineffective lifecycle hooks, and mechanical migration or docs-drift checks after inspecting existing gates. Measure recurring work before adding a skill. Keep bug-label vocabulary, event naming, and ADR-003 tenant isolation separate from Sprint 154.

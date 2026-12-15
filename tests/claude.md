@@ -71,7 +71,7 @@ or needs a database, Docker, Redis or network. External fixture logs live outsid
 real clean-tree checks still apply.
 
 Run `npm run kg -- check` for a non-writing check and `npm run kg -- build` for the fixed ignored graph artifact.
-Semantic warnings exit 0; malformed/unreadable required input, failed Git inventory and unsafe paths exit 1;
+Semantic warnings exit 0, except that an ADR header with no status or an unknown one (`ADR_STATUS_HEADER_MISSING`, `ADR_STATUS_UNKNOWN`) exits 1 on `check` only (Sprint 154, ADR-108 decision 5); malformed/unreadable required input, failed Git inventory and unsafe paths exit 1;
 unsupported arguments exit 2. A product file read only by the symbol scan (not a service event source), or resolution
 config, is not required input: unreadable, unsafe or unparseable, it is skipped with a coverage note (ADR-110
 decision 3). New source
@@ -102,6 +102,8 @@ turns link files into `realized-in` and `governs` edges and demo links into `dem
 `regression/sprint-152-*`: `-inputs`, `-realizes`, `-symbols`, `-impact-governs`, `-status-merge`, `-demonstrates`,
 `-feedback-realizes`, `-adr-record` and `-integration`. Status-lead fixtures build their own Git history with dated
 commits; they never read this repository's log. `feedback:check` fixtures use `regression/helpers/feedback-cli.ts`.
+
+Sprint 154 adds `adr-status.js`, the one reader of ADR header statuses (lifecycle vocabulary, partial and successor qualifiers, the index legend). `documents.js` `adrHeaderDiagnostic` runs it on every tracked ADR file before deduplication. The suites are `regression/sprint-154-adr-status` (the module), `-kg-check` (the two blocking codes, exit status, stderr and `::error` output) and `-adr-parity` (graph, generator and `kg adrs` agree). The landing display suite is `apps/landing/tests/regression/sprint-154-adr-status-display.test.ts`.
 
 **Never trust a suspiciously-green Turbo run after a delete/rename.** Turbo misses cross-workspace
 test inputs — a `regression/*` test that reads `apps/landing` caches a stale pass while CI fails.

@@ -43,10 +43,19 @@ migrations, and links the full earlier text by commit. A trim never changes a de
 
 When code implementing an ADR is deployed, update the status from `Accepted` → `Implemented`.
 
+The `**Status**:` line in each record's header is the source the knowledge-graph check reads. It must open with one of the five labels above. Qualifiers go after the label:
+
+- `Implemented (partial: what is still open)` marks partial delivery. Partial is a note on Implemented, not a sixth status. The detail is partial when it starts with the whole word `partial` or `partially`, after any separator or one opening parenthesis. `partially amended by ADR-NNN` is a note about another record, not partial delivery.
+- `Partially implemented` is the one older form still read. It means Implemented, partial.
+- `Superseded by ADR-NNN` names the replacement. Name every replacement the same way. A number inside parentheses is a note, not a successor, and only a number that names exactly one ADR file becomes a link.
+- A leading ✅ is allowed and ignored.
+
+`npm run kg -- check` fails when a header has no status or opens with a word that is not one of the five labels. A header that disagrees with the line in this index is only a warning. Fix the header first, then the index line.
+
 ## Index
 
 ### Core Architecture
-- [ADR-111: Member Data Disclosure](ADR-111-member-data-disclosure.md) — Accepted (Sprint 153: members-only people data, the inviter to admins and the parties, paths only in context, shared allowlists)
+- [ADR-111: Member Data Disclosure](ADR-111-member-data-disclosure.md) — Implemented (Sprint 153, #355 `d1e9ad6f`, v11.127.0, deployed 2026-12-13: members-only people data, the inviter to admins and the parties, paths only in context, shared allowlists)
 - [ADR-107: Plain-Language Decision Records](ADR-107-plain-language-decision-records.md) — **Implemented** (Sprint 149: PR A v11.122.0 built the gate and converted 12 records; PR B converted the other 92, and the gate covers every ADR)
 - [ADR-105: Platform Admin Is a Granted Role, Separate from Community Admin](ADR-105-platform-admin-role.md) — Implemented
 - [ADR-103: Listings Trust the Authenticated Caller, "All" Is an Explicit Status, and a Security Fix Must Not Switch On Dormant Simulation](ADR-103-authenticated-listings-and-simulation-containment.md) — Implemented (Sprint 140 PR A, #334 `24bed69b`, v11.113.0, deployed 2026-11-11)

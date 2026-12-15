@@ -95,8 +95,8 @@ a database or run the demonstration.
 Use `npm run kg -- build` to write the local graph, or `npm run kg -- check` to inspect it without writing.
 Both commands report how complete each source family is. A warning such as
 `SERVICE_DEPENDENCY_UNKNOWN` means a named dependency is absent from the registry. It does not mean the
-tool guessed a replacement. The check reports these findings and exits successfully; malformed required
-input is an operational failure instead.
+tool guessed a replacement. The check reports these findings and exits successfully. Some problems stop it. Two examples are malformed required
+input and a decision record whose header has no status or an unrecognised one. The public status labels depend on that header.
 
 Warnings are an invitation to inspect evidence, not a verdict about history. A decision record's status does
 not prove deployment. A migration does not prove live database ownership. A notification template does not
