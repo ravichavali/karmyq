@@ -40,7 +40,9 @@
         "$TURBO_ROOT$/services/dependency-graph.md",
         "$TURBO_ROOT$/services/*/CONTEXT.md",
         "$TURBO_ROOT$/scripts/generate-docs.ts",
-        "$TURBO_ROOT$/scripts/lib/**"
+        "$TURBO_ROOT$/scripts/lib/**",
+        "$TURBO_ROOT$/docs/ontology.yaml",
+        "$TURBO_ROOT$/tests/knowledge-graph/adr-status.js"
       ]
     },
     "test:tdd": {
