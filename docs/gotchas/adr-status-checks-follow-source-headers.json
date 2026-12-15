@@ -9,6 +9,8 @@
     "apps/landing/src/app/docs/",
     "apps/landing/src/components/docs/adrStatus.ts",
     "tests/regression/sprint-151-adr-nav.test.ts",
+    "tests/regression/sprint-149-adr-plain-display.test.ts",
+    "apps/landing/tests/regression/sprint-154-adr-status-display.test.ts",
     "docs/ontology.yaml"
   ]
 }

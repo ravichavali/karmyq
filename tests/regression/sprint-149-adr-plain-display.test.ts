@@ -168,18 +168,25 @@ export function expectedLabel(legend: LegendRow[], entry: Pick<ConceptEntry, 'st
   return entry.statusPartial ? `${label} ${PARTIAL_MARKER}` : label;
 }
 
-/** Problems with the badges of the concept links on a page: each must read as the shared label, as text. */
-export function badgeProblems(html: string, legend: LegendRow[], concepts: ConceptEntry[]): string[] {
+/**
+ * Problems with the concept cards on a page: the page shows exactly the `expected` cards, in that order, and each badge
+ * reads as the shared label, as text. Checking only the cards found would pass a page that dropped one.
+ */
+export function badgeProblems(html: string, legend: LegendRow[], concepts: ConceptEntry[], expected: string[]): string[] {
   const problems: string[] = [];
   const links = conceptLinks(html);
   if (!links.length) problems.push('no concept links found');
+  const rendered = links.map(link => link.slug);
+  for (const slug of expected) if (!rendered.includes(slug)) problems.push(`${slug}: card missing`);
   for (const link of links) {
+    if (!expected.includes(link.slug)) { problems.push(`${link.slug}: unexpected card`); continue; }
     const entry = concepts.find(c => c.slug === link.slug);
     if (!entry) { problems.push(`${link.slug}: not in concepts.json`); continue; }
     const want = escapeHtml(expectedLabel(legend, entry));
     const got = badgeText(link.inner);
     if (got !== want) problems.push(`${link.slug}: badge is ${JSON.stringify(got)}, expected ${JSON.stringify(want)}`);
   }
+  if (!problems.length && rendered.join('\n') !== expected.join('\n')) problems.push(`cards are repeated or out of order: ${rendered.join(', ')}`);
   return problems;
 }
 
@@ -207,20 +214,32 @@ describe('Sprint 154 status display predicates (fixtures, no build needed)', () 
     { slug: 'adr-023-y', number: '023', status: 'deprecated', statusDetail: null, statusPartial: false, statusSuccessors: [] },
   ];
   const link = (slug: string, badge: string) => `<a class="card" href="/docs/concepts/${slug}/"><p>t</p><span class="b">${badge}</span></a>`;
+  const both = ['adr-006-x', 'adr-023-y'];
+  const good = link('adr-006-x', 'Implemented (partial)') + link('adr-023-y', '<!-- -->Deprecated');
 
   it('accepts badges that read as the shared label, with the partial marker as text', () => {
-    const html = link('adr-006-x', 'Implemented (partial)') + link('adr-023-y', '<!-- -->Deprecated');
-    expect(badgeProblems(html, legend, concepts)).toEqual([]);
+    expect(badgeProblems(good, legend, concepts, both)).toEqual([]);
   });
 
-  it('reports a collapsed label, a missing partial marker and an unknown concept', () => {
+  it('reports a collapsed label, a missing partial marker and an unexpected card', () => {
     const html = link('adr-006-x', 'implemented') + link('adr-023-y', 'other') + link('adr-999-z', 'x');
-    expect(badgeProblems(html, legend, concepts)).toEqual([
+    expect(badgeProblems(html, legend, concepts, both)).toEqual([
       'adr-006-x: badge is "implemented", expected "Implemented (partial)"',
       'adr-023-y: badge is "other", expected "Deprecated"',
-      'adr-999-z: not in concepts.json',
+      'adr-999-z: unexpected card',
     ]);
-    expect(badgeProblems('<p>nothing</p>', legend, concepts)).toEqual(['no concept links found']);
+    expect(badgeProblems('<p>nothing</p>', legend, concepts, [])).toEqual(['no concept links found']);
+    expect(badgeProblems(link('adr-999-z', 'x'), legend, concepts, ['adr-999-z'])).toEqual(['adr-999-z: not in concepts.json']);
+  });
+
+  it('reports a card that is missing while the others render, and a repeated or reordered card', () => {
+    expect(badgeProblems(link('adr-006-x', 'Implemented (partial)'), legend, concepts, both)).toEqual(['adr-023-y: card missing']);
+    expect(badgeProblems(good, legend, concepts, ['adr-023-y', 'adr-006-x'])).toEqual([
+      'cards are repeated or out of order: adr-006-x, adr-023-y',
+    ]);
+    expect(badgeProblems(good + link('adr-023-y', 'Deprecated'), legend, concepts, both)).toEqual([
+      'cards are repeated or out of order: adr-006-x, adr-023-y, adr-023-y',
+    ]);
   });
 
   it('requires the legend section with every label and meaning, escaped as React escapes them', () => {
@@ -248,26 +267,30 @@ describe('Sprint 154: built docs pages show the shared ADR status taxonomy', () 
     return html;
   };
 
-  it('docs home Key Decisions badges read as the shared label for each listed concept', () => {
+  // Which records are partial, and how many, is corpus content: completing one is a valid change, so nothing below
+  // names them. The rule is pinned on synthetic statuses (sprint-154-adr-status) and every published entry is checked
+  // against its own header (sprint-154-adr-parity); here each page must show exactly what concepts.json says.
+
+  it('docs home Key Decisions shows the first eight Accepted or Implemented records, each badge as the shared label', () => {
     const html = built();
     if (html === null) return;
     const section = html.slice(html.indexOf('Key Decisions'));
-    expect(conceptLinks(section).length).toBeGreaterThan(0);
-    expect(badgeProblems(section, legend, concepts)).toEqual([]);
+    // The section's contract (apps/landing/src/app/docs/page.tsx): the first eight such records, in index order.
+    const expected = concepts.filter(c => c.status === 'accepted' || c.status === 'implemented').slice(0, 8).map(c => c.slug);
+    expect(expected.length).toBeGreaterThan(0);
+    expect(badgeProblems(section, legend, concepts, expected)).toEqual([]);
   });
 
-  it('the concepts index has the legend and shows each row as its shared label', () => {
+  it('the concepts index has the legend, a card for every record with its shared label, and the summary counts', () => {
     const html = built('concepts');
     if (html === null) return;
     expect(legendProblems(html, legend)).toEqual([]);
-    expect(badgeProblems(html, legend, concepts)).toEqual([]);
+    expect(badgeProblems(html, legend, concepts, concepts.map(c => c.slug))).toEqual([]);
     const text = visibleText(html);
-    const partialCount = concepts.filter(c => c.statusPartial).length;
-    expect(partialCount).toBe(6);
-    expect(text).toContain(`${partialCount} partial`);
     for (const row of legend) {
       const count = concepts.filter(c => c.status === row.status).length;
-      if (count > 0) expect(text).toContain(`${count} ${row.label}`);
+      const partial = concepts.filter(c => c.status === row.status && c.statusPartial).length;
+      if (count > 0) expect(text).toContain(partial > 0 ? `${count} ${row.label} (${partial} partial)` : `${count} ${row.label}`);
     }
   });
 
@@ -287,16 +310,25 @@ describe('Sprint 154: built docs pages show the shared ADR status taxonomy', () 
     expect(row('023')).toContain('Deprecated');
   });
 
-  it('a partially implemented ADR page shows the partial marker, its meaning and its raw qualifier text', () => {
-    const entry = byNumber('006');
-    const html = built('concepts', entry.slug);
-    if (html === null) return;
-    const text = visibleText(html);
-    expect(entry.statusPartial).toBe(true);
-    expect(text).toContain(`Implemented ${PARTIAL_MARKER}`);
-    expect(text).toContain(escapeHtml(legend.find(r => r.status === 'implemented')!.meaning));
-    expect(html).toMatch(/href="\/docs\/concepts\/?#status-legend"/);
-    expect(text).toContain('most service routes still answer without the helpers');
+  it('every partially implemented ADR page shows the partial marker, its meaning and its raw qualifier text', () => {
+    const partials = concepts.filter(c => c.statusPartial);
+    if (!partials.length) console.warn('no partially implemented ADR in concepts.json - partial page display unchecked');
+    // The status line renders through markdown: code spans lose their backticks, links keep their text, and the
+    // whitespace around inline elements moves. Compare entity-decoded text with all whitespace removed.
+    const squash = (text: string): string => text.replace(/\s+/g, '');
+    const asText = (markdown: string): string => markdown.replace(/`/g, '').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1');
+    const decoded = (text: string): string =>
+      text.replace(/&#x27;|&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+    for (const entry of partials) {
+      const html = built('concepts', entry.slug);
+      if (html === null) return;
+      const text = visibleText(html);
+      expect(text).toContain(`Implemented ${PARTIAL_MARKER}`);
+      expect(text).toContain(escapeHtml(legend.find(r => r.status === 'implemented')!.meaning));
+      expect(html).toMatch(/href="\/docs\/concepts\/?#status-legend"/);
+      // The legacy `Partially implemented` form carries no qualifier text.
+      if (entry.statusDetail !== null) expect(squash(decoded(text))).toContain(squash(asText(entry.statusDetail)));
+    }
   });
 
   it('the ADR-021 page links both successor pages and the ADR-023 page shows Deprecated with its meaning', () => {

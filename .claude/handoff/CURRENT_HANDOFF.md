@@ -3,7 +3,7 @@
 **Branch:** feature/sprint-154-adr-status-taxonomy from bcf71b0c. **Goal:** Make ADR lifecycle status browseable for people and queryable/checkable for agents using one vocabulary.
 **Ownership:** Codex plans and reviews the PR; Claude reviews the plan then owns implementation. Maintainer approved scope, not merge or deploy.
 **Arc:** Sprint 152 graph C → Sprint 153 member privacy → Sprint 154 ADR status taxonomy. ADR-003 tenant isolation is deferred without renumbering it.
-**State:** Implementation complete. [PR #357](https://github.com/ravichavali/karmyq/pull/357) is open: v11.128.0, code verified at 3a07eb2a, with this handoff commit on top. **Next: Codex PR review, round 1**, at the pushed head (Quick Start). Merge and deploy are not authorized. See *Execution checkpoints*. Planning round 3 PASS at 3d499b97 (0 P1). PR #356 merged at bcf71b0c; [run 49406034338](https://github.com/ravichavali/karmyq/actions/runs/49406034338) succeeded (14/14, including Deploy to Demo). Separate live smoke check not run. Previous #356 handoff is retained in the base commit.
+**State:** Implementation complete. [PR #357](https://github.com/ravichavali/karmyq/pull/357) is open: v11.128.0. Codex PR review round 1 (at 091b1014) returned FAIL: 3 P1. All three were verified and fixed in the round-1 fix commit (see *PR review*). That commit carries this handoff, and its final verification is in the PR's Validation ledger. **Next: Codex PR review, round 2 (P1-only)**, at the pushed head (Quick Start). Merge and deploy are not authorized. See *Execution checkpoints*. Planning round 3 PASS at 3d499b97 (0 P1). PR #356 merged at bcf71b0c; [run 49406034338](https://github.com/ravichavali/karmyq/actions/runs/49406034338) succeeded (14/14, including Deploy to Demo). Separate live smoke check not run. Previous #356 handoff is retained in the base commit.
 
 - [Design spec](../../docs/superpowers/specs/2026-12-14-sprint-154-adr-status-taxonomy-design.md)
 - [Implementation plan](../../docs/superpowers/plans/2026-12-14-sprint-154-adr-status-taxonomy.md)
@@ -16,8 +16,8 @@ D3. Amend ADR-108 decisions 5 and 8 and its rejected-alternative discussion to r
 
 ## Quick Start
 
-1. **Codex: PR #357 review, round 1.** This is a full, read-only review at the pushed head of `feature/sprint-154-adr-status-taxonomy` (`git rev-parse origin/feature/sprint-154-adr-status-taxonomy`; the head is this handoff commit, and the code was verified at 3a07eb2a). Use the [Step 5d](../skills/sprint-planning/SKILL.md#step-5d-cross-agent-pr-review-loop) prompt as filled in under *PR review* below. Report every P1 in round 1; rounds 2–3 are P1-only. If a P1 is still open after round 3, stop and escalate to the maintainer.
-2. **Claude: one fix chat per round, on the same branch.** Verify each finding with `review-response`, sweep its whole class (Step 5e), and push. Re-run `npm test -- --force` and `bash scripts/pre-commit-check.sh` at the pushed head. Update the PR Validation ledger and the *PR review* section below.
+1. **Codex: PR #357 review, round 2 (P1-only).** This is a read-only review at the pushed head of `feature/sprint-154-adr-status-taxonomy` (`git rev-parse origin/feature/sprint-154-adr-status-taxonomy`). Use the round 2 prompt under *PR review* below. Return PASS unless there is a P1. If a P1 is still open after round 3, stop and escalate to the maintainer.
+2. **Claude: one fix chat per round, on the same branch.** Verify each finding with `review-response` and sweep its whole class (Step 5e). Then work in this order, so that the verified commit is the pushed commit: (a) commit the fixes and this handoff; (b) run final verification on that commit: `npm test -- --force`, `bash scripts/pre-commit-check.sh`, and the landing build with `REQUIRE_LANDING_BUILD=1` when display tests change; (c) push that same commit; (d) only then edit the PR Validation ledger, which changes no SHA. Record the round under *PR review* below.
 3. **A PASS is not a merge.** The maintainer authorizes the merge and the deploy separately. After merge, the `deploy` skill starts at Step 6 for closeout: archive this handoff and verify the demo deploy. No demo data operations.
 
 ## Critical Implementation Notes
@@ -129,8 +129,54 @@ Ledger (git-ignored, this machine): `.superpowers/sdd/2026-12-14-sprint-154-adr-
 
 ## PR review
 
-- **PR #357:** round 1 has not run yet. Record each round here: the finding, whether it was verified, the fix, and the Step 5e sweep.
-- **Round 1 prompt, for Codex** (from Step 5d; replace `<head>` with the pushed head SHA):
+- **Round 1 (Codex, at 091b1014): FAIL, 3 P1, 0 notes.** Claude verified all three against the code and fixed them in the round-1 fix commit. Each entry gives the rule and its Step 5e sweep.
+  1. **P1-1: the tests pinned the current partial ADRs.** Verified. `apps/landing/tests/regression/sprint-154-adr-status-display.test.ts` listed the six partial ADRs (006, 009, 016, 017, 032, 074). It also pinned ADR-006's qualifier and the statuses of ADR-104 and ADR-007. Separately, `tests/regression/sprint-149-adr-plain-display.test.ts` pinned the partial count to 6. Plan Task 5 names only ADR-021 and ADR-023 as examples.
+     - **Rule:** a test of the published statuses never names which ADRs hold a status that can still change.
+     - **Fix in the landing test:** it now checks two facts that hold for any corpus: only Implemented records are partial, and every successor resolves to an entry in the index. It keeps the plan's ADR-021 and ADR-023 examples, whose statuses are final.
+     - **Fix in the built-site gate:** it no longer pins the count. It checks each summary chip against counts taken from `concepts.json`. It checks the page of every partial ADR, not just ADR-006: the marker, the meaning, the legend link and the qualifier text.
+     - **Still covered elsewhere:** the partial rule stays pinned on made-up statuses in `sprint-154-adr-status`, and `sprint-154-adr-parity` checks every published entry against its own header.
+     - **Sweep:** `git grep` across `tests/regression`, `apps/landing/tests` and `services/*/tests` for status pins and `byNumber` or `entry` calls. The only live pins were the ones cited; every other ADR in a test is made up.
+     - **Check added:** none beyond the tests themselves. A check that detects live pins is not feasible.
+     - **Gotcha:** extended `docs/gotchas/adr-status-checks-follow-source-headers` and added both test files to its scope.
+  2. **P1-2: a missing card passed the page check.** Verified. `badgeProblems` in the sprint-149 test checked only the cards it found.
+     - **Rule:** a page check compares the cards it finds with the cards it expects.
+     - **Fix:** `badgeProblems` now takes the expected slugs. It reports a missing card, an unexpected card, and a card that is repeated or out of order. The docs home expects the first eight Accepted or Implemented records in index order; the concepts index expects every record. New fixture cases show each report firing.
+     - **Sweep:** every predicate in this PR's tests. `legendProblems` walks the legend rows it expects. The ADR-021 and ADR-023 row checks require exactly one card. The successor-link check walks the expected successors. `parityProblems` and `graphParityProblems` compare in both directions. No other instance.
+     - **Gotcha:** the same entry.
+  3. **P1-3: the final evidence was not at the pushed head.** Verified. Every final ledger row named 3a07eb2a, and the ledger said the handoff commit needed no re-run. That contradicts Step 5d rule 3 and `review-response`, where a docs-only commit also needs its own evidence.
+     - **Rule:** the final ledger rows name the pushed head.
+     - **Fix:** this round committed the fixes and this handoff first, ran final verification on that commit and pushed the same commit. Only then did it edit the PR body, which changes no SHA. Quick Start item 2 now states this order.
+     - **Sweep:** Step 5d rule 3 and `review-response` already state the rule. The PR template's *Changes after the tested commit* field invites skipping the re-run; changing its wording is left to the maintainer as out of scope.
+     - **Check added:** none. A check is not feasible in the repository, because the ledger lives in the PR body.
+- **Round 2 prompt, for Codex** (Step 5d, P1-only; replace `<head>` with the pushed head SHA):
+
+  ```text
+  Review round 2 of ravichavali/karmyq PR #357 (Sprint 154), branch feature/sprint-154-adr-status-taxonomy at <head>.
+  Read-only: make no changes and post no PR comments. Base: bcf71b0c. Diff: git diff bcf71b0c...<head>.
+  Confirm the PR head matches <head>. Read the PR Validation ledger: https://github.com/ravichavali/karmyq/pull/357.
+  Follow claude.md#setup-when-a-prerequisite-is-missing for missing capabilities and report checks not run
+  separately from findings. A read-only review does not certify an unrun gate.
+  What this PR may change: the ADR status taxonomy in docs/superpowers/plans/2026-12-14-sprint-154-adr-status-taxonomy.md
+  (Tasks 1–9), the Sprint 153 closeout records (ADR-111, BUG-113, BUG-117) and the version bump to v11.128.0.
+  Settled maintainer decisions: D1–D3 in docs/superpowers/specs/2026-12-14-sprint-154-adr-status-taxonomy-design.md.
+  Round 1 findings and their fixes are in the handoff's PR review section and the PR description; do not re-raise
+  them unless the fix is wrong. Each fix lists its rule and sweep (Step 5e): check that the sweep covers the whole
+  class, and report a missed sibling as a P1. The round 1 fix diff is git diff 091b1014...<head>.
+  Read the whole diff once and report every P1 this round. Check claims against the code, not other prose. Before
+  reporting a P1, search the PR for the same problem and list every instance in it.
+  P1 (blocks the merge): a record that states something false about the code; a code change that behaves wrongly;
+  a broken test, gate or CI check, or one that passes for the wrong reason; a missing or wrong process step
+  (handoff, Validation ledger, version, regenerated pages, docs); a change outside the PR's scope; a secret or
+  private detail.
+  Note, not a FAIL: accurate wording you would phrase differently; a citation a few lines off; a problem also on
+  master in a file the PR does not touch; more-test or restructure ideas; disagreement with a settled decision or
+  a proposed severity; historical text dated before a later fix.
+  Return PASS unless you find a P1; list notes under the PASS. For a FAIL, list only the P1s, each with file:line
+  at the head, the contradicting code or output, and the smallest fix.
+  End with one line: PASS or FAIL: <n> P1, then Notes: <n>.
+  ```
+
+- **Round 1 prompt, as sent** (kept for the record):
 
   ```text
   Review round 1 of ravichavali/karmyq PR #357 (Sprint 154), branch feature/sprint-154-adr-status-taxonomy at <head>.

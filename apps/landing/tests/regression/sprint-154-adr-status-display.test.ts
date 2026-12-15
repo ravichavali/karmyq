@@ -52,14 +52,18 @@ describe('generator output: the status legend and the index-only fields', () => 
     });
   });
 
-  it('pins the live corpus: partial ADRs, ADR-104, ADR-007, both ADR-021 successors, ADR-023', () => {
-    expect(index.concepts.filter((c) => c.statusPartial).map((c) => c.number)).toEqual(['006', '009', '016', '017', '032', '074']);
-    for (const number of ['006', '009', '016', '017', '032', '074']) expect(entry(number).status).toBe('implemented');
-    expect(entry('006').statusDetail).toBe(
-      '(partial: shared helpers since fa155827, v6.1.0-alpha, and the web app unwraps the envelope; most service routes still answer without the helpers)',
-    );
-    expect(entry('104')).toMatchObject({ status: 'implemented', statusPartial: false, statusSuccessors: [] });
-    expect(entry('007')).toMatchObject({ status: 'implemented', statusPartial: false, statusDetail: '(v9.0.0 - 2026-02-05)' });
+  // Which records are partial is corpus content, and completing one is a valid change, so no test names them. The
+  // partial rule is pinned on synthetic statuses in tests/regression/sprint-154-adr-status.test.ts, and every entry
+  // here is checked against its own ADR header by tests/regression/sprint-154-adr-parity.test.ts.
+  it('qualifies only Implemented records as partial and resolves every successor in the index', () => {
+    for (const c of index.concepts.filter((x) => x.statusPartial)) expect(c.status).toBe('implemented');
+    const bySlug = new Map(index.concepts.map((c) => [c.slug, c]));
+    for (const c of index.concepts) {
+      for (const s of c.statusSuccessors) expect(bySlug.get(s.slug)).toMatchObject({ number: s.number, title: s.title });
+    }
+  });
+
+  it('shows the plan examples, whose statuses are final: both ADR-021 successors and ADR-023 as Deprecated', () => {
     expect(entry('021').status).toBe('superseded');
     expect(entry('021').statusSuccessors).toEqual([
       { number: '022', slug: 'adr-022-multi-tier-feed-architecture', title: 'ADR-022: Multi-Tier Feed Architecture (Explore-Exploit Balance)' },
