@@ -40,6 +40,20 @@ function successorNumbers(detail) {
   return found;
 }
 
+// The status pattern depends only on the vocabulary, so it is compiled once per vocabulary.
+const statusPatterns = new Map();
+function statusPattern(statuses) {
+  const key = statuses.join('|');
+  let pattern = statusPatterns.get(key);
+  if (!pattern) {
+    const words = [...statuses];
+    if (statuses.includes('implemented')) words.push('partially\\s+implemented');
+    pattern = new RegExp(`^(${words.join('|')})\\b(.*)$`, 'i');
+    statusPatterns.set(key, pattern);
+  }
+  return pattern;
+}
+
 function normalizeAdrStatus(raw, statuses = ADR_LIFECYCLE) {
   const text = String(raw);
   const result = (base, detail, partial = false, successors = []) => ({ base, detail, raw: text, partial, successors });
@@ -47,9 +61,7 @@ function normalizeAdrStatus(raw, statuses = ADR_LIFECYCLE) {
   const firstIsLetter = /^[A-Za-z]/.test(cleaned);
   cleaned = cleaned.replace(DECORATIVE_SYMBOLS, '').replace(/\s+/g, ' ').trim();
   if (!firstIsLetter) return result('unknown', cleaned || null);
-  const words = [...statuses];
-  if (statuses.includes('implemented')) words.push('partially\\s+implemented');
-  const match = new RegExp(`^(${words.join('|')})\\b(.*)$`, 'i').exec(cleaned);
+  const match = statusPattern(statuses).exec(cleaned);
   if (!match) return result('unknown', cleaned || null);
   const label = match[1].toLowerCase().replace(/\s+/g, ' ');
   const legacyPartial = label === 'partially implemented';
@@ -61,9 +73,9 @@ function normalizeAdrStatus(raw, statuses = ADR_LIFECYCLE) {
 
 // The one successor rule (graph nodes and edges, `kg adrs` records, landing index entries): a successor number is kept
 // only when exactly one tracked ADR file carries it and it is not the ADR's own number; order is kept. `successors` are
-// the normalizer's zero-padded numbers, `ownNumber` a number, `fileCountByNumber` a Map from number to file count.
-function resolveSuccessors(successors, ownNumber, fileCountByNumber) {
-  return successors.filter(successor => Number(successor) !== Number(ownNumber) && fileCountByNumber.get(Number(successor)) === 1);
+// the normalizer's zero-padded numbers, `ownNumber` a number, `countOf(number)` the number of tracked files carrying it.
+function resolveSuccessors(successors, ownNumber, countOf) {
+  return successors.filter(successor => Number(successor) !== Number(ownNumber) && countOf(Number(successor)) === 1);
 }
 
 // The number of an `ADR-NNN-…` or `ADR-NNN.md` file name (a path's base name), or null for an unnumbered file.
@@ -119,5 +131,5 @@ function adrStatusVocabulary(yamlText) {
 }
 
 module.exports = {
-  ADR_LIFECYCLE, adrFileNumber, adrStatusLegend, adrStatusVocabulary, normalizeAdrStatus, readAdrHeaderStatus, resolveSuccessors, successorNumbers,
+  ADR_LIFECYCLE, adrFileNumber, adrStatusLegend, adrStatusVocabulary, normalizeAdrStatus, readAdrHeaderStatus, resolveSuccessors,
 };

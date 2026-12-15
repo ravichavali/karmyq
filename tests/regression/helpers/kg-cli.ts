@@ -74,6 +74,28 @@ export function stage(root: string, ...paths: string[]): void {
   execFileSync('git', ['add', '--', ...paths], { cwd: root });
 }
 
+/** One ADR file's text: a header with `status` (no Status line when null), then a plain-words section and `extra`. */
+export const adrText = (number: string, status: string | null, extra = ''): string =>
+  `# ADR-${number}: Title ${number}\n\n${status === null ? '' : `**Status**: ${status}\n`}**Date**: 2026-12-14\n\n## In plain words\n\nText.\n${extra}`;
+
+/**
+ * A scratch repository holding `files` (name to text) as tracked `docs/adr/` files, and `untracked` ones written but not
+ * staged. It has no commit: staged files only, so nothing built from it can read Git history.
+ */
+export function adrFixture(
+  make: (prefix: string) => string,
+  files: Record<string, string>,
+  untracked: Record<string, string> = {},
+): string {
+  const root = kgFixture(make);
+  for (const [name, text] of Object.entries(files)) {
+    put(root, `docs/adr/${name}`, text);
+    stage(root, `docs/adr/${name}`);
+  }
+  for (const [name, text] of Object.entries(untracked)) put(root, `docs/adr/${name}`, text);
+  return root;
+}
+
 export function kgFixture(make: (prefix: string) => string, { git = true } = {}): string {
   const root = make('kg-cli-');
   if (git) {
@@ -149,13 +171,13 @@ export function runKgBothEnvironments(root: string, args: string[]): KgResult {
   expect(plain.stdout).not.toMatch(/^::/m);
   expect(ci.status).toBe(plain.status);
   expect(ci.stderr).toBe(plain.stderr);
-  // `::warning file=…::` or, with no location (an evidence-less diagnostic, the H4 summary line), `::warning::`.
+  // Annotation lines are `::<command> file=…::…`, or `::<command>::…` with no location (an evidence-less diagnostic, the H4 summary line).
   // eslint-disable-next-line @typescript-eslint/no-var-requires
   const { ANNOTATION_CAP } = require('../../knowledge-graph/cli');
-  const annotation = /^::warning[ :]/;
-  expect(ci.stdout.split('\n').filter(line => annotation.test(line)).length).toBeLessThanOrEqual(ANNOTATION_CAP);
-  // Sprint 154: `kg check` adds one `::error` line per blocking finding; like the warnings, it is not part of the plain output.
-  expect(ci.stdout.split('\n').filter(line => !annotation.test(line) && !/^::error[ :]/.test(line)).join('\n')).toBe(plain.stdout);
+  const annotation = /^::[a-z]+[ :]/;
+  const lines = ci.stdout.split('\n');
+  expect(lines.filter(line => /^::warning[ :]/.test(line)).length).toBeLessThanOrEqual(ANNOTATION_CAP);
+  expect(lines.filter(line => !annotation.test(line)).join('\n')).toBe(plain.stdout);
   return plain;
 }
 

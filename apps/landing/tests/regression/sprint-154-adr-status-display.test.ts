@@ -41,6 +41,7 @@ describe('generator output: the status legend and the index-only fields', () => 
   it('statusLegend equals the ADR index Status Lifecycle table, in vocabulary order', () => {
     const readme = fs.readFileSync(path.join(ROOT, 'docs', 'adr', 'README.md'), 'utf8').replace(/\r\n/g, '\n');
     const section = readme.split('## Status Lifecycle')[1].split('\n## ')[0];
+    // Parsed here with its own pattern on purpose: an independent oracle for the generator's adrStatusLegend.
     const rows = Array.from(section.matchAll(/^\| \*\*(\w+)\*\* \| (.+) \|$/gm)).map((m) => ({
       status: m[1].toLowerCase(), label: m[1], meaning: m[2],
     }));

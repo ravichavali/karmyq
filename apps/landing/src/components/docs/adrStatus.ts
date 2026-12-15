@@ -32,18 +32,23 @@ export interface AdrSuccessor {
 
 export const PARTIAL_MARKER = 'partial';
 
+/** The legend row for a status, or undefined when the status is outside the legend. */
+function legendRow(status: string, legend: StatusLegendRow[]): StatusLegendRow | undefined {
+  return legend.find((row) => row.status === status);
+}
+
 /**
  * The visible status text: the legend label, plus a visible "(partial)" marker for a partially implemented ADR.
  * A status outside the legend shows as written. Colour never carries either fact.
  */
 export function adrStatusLabel(status: string, legend: StatusLegendRow[], partial = false): string {
-  const label = legend.find((row) => row.status === status)?.label ?? status;
+  const label = legendRow(status, legend)?.label ?? status;
   return partial ? `${label} (${PARTIAL_MARKER})` : label;
 }
 
 /** The legend's meaning for a status, or null when the status is outside the legend. */
 export function adrStatusMeaning(status: string, legend: StatusLegendRow[]): string | null {
-  return legend.find((row) => row.status === status)?.meaning ?? null;
+  return legendRow(status, legend)?.meaning ?? null;
 }
 
 export interface AdrStatusCount {

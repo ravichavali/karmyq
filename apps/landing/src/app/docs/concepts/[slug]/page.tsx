@@ -7,10 +7,8 @@ import {
   adrStatusClasses,
   adrStatusLabel,
   adrStatusMeaning,
-  type AdrIndexEntry,
-  type StatusLegendRow,
 } from '@/components/docs/adrStatus';
-import conceptsData from '@/data/docs/concepts.json';
+import { adrIndex } from '@/components/docs/adrIndex';
 
 interface AdrDoc {
   slug: string;
@@ -52,7 +50,7 @@ function getDoc(slug: string): DocPage | null {
 
 export function generateStaticParams() {
   // ADR slugs from concepts.json index
-  const adrSlugs = conceptsData.concepts.map((c) => ({ slug: c.slug }));
+  const adrSlugs = adrIndex.concepts.map((c) => ({ slug: c.slug }));
 
   // Non-ADR concept page slugs from the concepts/ directory
   const conceptSlugs = fs
@@ -68,8 +66,8 @@ export default async function ConceptPage({ params }: { params: Promise<{ slug: 
   const doc = getDoc(slug);
   if (!doc) notFound();
   // The taxonomy (qualifier, successors, legend) is published in the concepts.json index only.
-  const entry = (conceptsData.concepts as AdrIndexEntry[]).find((c) => c.slug === slug);
-  const statusLegend = conceptsData.statusLegend as StatusLegendRow[];
+  const { concepts, statusLegend } = adrIndex;
+  const entry = concepts.find((c) => c.slug === slug);
   const meaning = entry ? adrStatusMeaning(entry.status, statusLegend) : null;
 
   return (

@@ -412,8 +412,7 @@ export function buildAdrPage(
   raw: string,
   file: string,
   rewrite: (markdown: string, sourceRepoPath: string) => string = rw,
-  statuses: string[] = adrStatus.ADR_LIFECYCLE,
-  normalized: NormalizedAdrStatus = readNormalizedStatus(raw, statuses),
+  normalized: NormalizedAdrStatus = readNormalizedStatus(raw, adrStatus.ADR_LIFECYCLE),
 ) {
   const content = adrNav.stripAdrNavLines(raw) as string;
   const numberMatch = file.match(/ADR-(\d+)/);
@@ -438,8 +437,8 @@ export function adrIndexStatusFields(
   file: string,
   filesByNumber: Map<number, Array<{ slug: string; title: string }>>,
 ) {
-  const fileCounts = new Map<number, number>([...filesByNumber].map(([number, group]) => [number, group.length]));
-  const resolved = adrStatus.resolveSuccessors(normalized.successors, adrStatus.adrFileNumber(file), fileCounts) as string[];
+  const countOf = (number: number) => (filesByNumber.get(number) || []).length;
+  const resolved = adrStatus.resolveSuccessors(normalized.successors, adrStatus.adrFileNumber(file), countOf) as string[];
   const statusSuccessors = resolved.map((number) => {
     const target = (filesByNumber.get(Number(number)) as Array<{ slug: string; title: string }>)[0];
     return { number, slug: target.slug, title: target.title };
@@ -473,7 +472,7 @@ function generateConcepts() {
     const raw = readFile(path.join(adrDir, file));
     if (!raw) continue;
     const normalized = readNormalizedStatus(raw, statuses);
-    const page = buildAdrPage(raw, file, rw, statuses, normalized);
+    const page = buildAdrPage(raw, file, rw, normalized);
     writeJson(path.join(OUT_DIR, 'concepts', `${page.slug}.json`), page);
     pages.push({ page, normalized, file });
     const number = adrStatus.adrFileNumber(file) as number | null;

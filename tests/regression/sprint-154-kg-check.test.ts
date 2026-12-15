@@ -1,7 +1,7 @@
 import { existsSync } from 'fs';
 import { join } from 'path';
 import { scratchDirs } from './helpers/workspaces';
-import { kgFixture, put, runKgBothEnvironments, runKgInProcess, stage, subprocessIt } from './helpers/kg-cli';
+import { adrFixture, adrText as adr, put, runKgBothEnvironments, runKgInProcess, stage, subprocessIt } from './helpers/kg-cli';
 
 /* eslint-disable @typescript-eslint/no-var-requires */
 const { BLOCKING_CODES } = require('../knowledge-graph/cli');
@@ -11,111 +11,83 @@ const { buildGraph, collectInputs } = require('../knowledge-graph/build');
 const scratch = scratchDirs();
 afterAll(() => scratch.cleanup());
 
-const adr = (number: string, status: string | null) =>
-  `# ADR-${number}: Title ${number}\n\n${status === null ? '' : `**Status**: ${status}\n`}**Date**: 2026-12-14\n\n## In plain words\n\nText.\n`;
-
 // The fixture repository has no commit: staged files only, so nothing here can read Git history.
-function fixture(files: Record<string, string>, untracked: Record<string, string> = {}): string {
-  const root = kgFixture(prefix => scratch.make(prefix));
-  for (const [name, text] of Object.entries(files)) {
-    put(root, `docs/adr/${name}`, text);
-    stage(root, `docs/adr/${name}`);
-  }
-  for (const [name, text] of Object.entries(untracked)) put(root, `docs/adr/${name}`, text);
-  return root;
-}
+const fixture = (files: Record<string, string>, untracked: Record<string, string> = {}) =>
+  adrFixture(prefix => scratch.make(prefix), files, untracked);
 
 const blocking = (stderr: string) => stderr.split('\n').filter(Boolean);
+const failed = (code: string, location: string) => `Knowledge graph check failed: ${code} ${location}`;
+
+type BlockingCase = [name: string, files: Record<string, string>, stderrLines: string[], stdoutHas: string[]];
+type AdvisoryCase = [name: string, files: Record<string, string>, untracked: Record<string, string>, stdoutHas: string[]];
 
 describe('Sprint 154: kg check blocks on an ADR header status that is missing or unknown', () => {
   it('names the blocking codes once', () => {
     expect([...BLOCKING_CODES].sort()).toEqual(['ADR_STATUS_HEADER_MISSING', 'ADR_STATUS_UNKNOWN']);
   });
 
-  it('exits 0 with empty stderr for valid qualified headers', () => {
-    const root = fixture({
-      'ADR-001-a.md': adr('001', 'Implemented (partial: the cron half)'),
-      'ADR-002-b.md': adr('002', '✅ Implemented — shipped'),
-      'ADR-003-c.md': adr('003', 'Superseded by ADR-001 and ADR-002'),
-    });
-    const result = runKgBothEnvironments(root, ['check']);
+  // Each case runs with and without GITHUB_ACTIONS (the two must differ only by annotation lines), exits 1, and prints
+  // exactly these stderr lines.
+  it.each<BlockingCase>([
+    ['an unknown status, naming file and status line',
+      { 'ADR-001-a.md': adr('001', 'Accepted'), 'ADR-002-b.md': adr('002', 'Retired') },
+      [failed('ADR_STATUS_UNKNOWN', 'docs/adr/ADR-002-b.md:3')],
+      ['WARNING ADR_STATUS_UNKNOWN ADR-002 header status is not a lifecycle status (docs/adr/ADR-002-b.md:3)']],
+    ['a missing header, naming file and title line',
+      { 'ADR-001-a.md': adr('001', null) },
+      [failed('ADR_STATUS_HEADER_MISSING', 'docs/adr/ADR-001-a.md:1')],
+      ['WARNING ADR_STATUS_HEADER_MISSING ADR-001 has no status in its header (docs/adr/ADR-001-a.md:1)']],
+    // Validation precedes deduplication, so either member of a duplicate-number pair is named.
+    ['one unknown member of a duplicate pair',
+      { 'ADR-005-a.md': adr('005', 'Accepted'), 'ADR-005-b.md': adr('005', 'Retired') },
+      [failed('ADR_STATUS_UNKNOWN', 'docs/adr/ADR-005-b.md:3')],
+      ['WARNING ADR_NUMBER_DUPLICATE']],
+    ['one missing member of a duplicate pair',
+      { 'ADR-005-a.md': adr('005', null), 'ADR-005-b.md': adr('005', 'Accepted') },
+      [failed('ADR_STATUS_HEADER_MISSING', 'docs/adr/ADR-005-a.md:1')],
+      []],
+    // Diagnostics are ordered by code, then path (build.js), so the order is the graph's, not the file order.
+    ['both members of a duplicate pair',
+      { 'ADR-005-a.md': adr('005', 'Retired'), 'ADR-005-b.md': adr('005', null) },
+      [failed('ADR_STATUS_HEADER_MISSING', 'docs/adr/ADR-005-b.md:1'), failed('ADR_STATUS_UNKNOWN', 'docs/adr/ADR-005-a.md:3')],
+      []],
+    ['a tracked ADR file with no number and no status, at the title line',
+      { 'ADR-001-a.md': adr('001', 'Accepted'), 'ADR-foo.md': '# ADR foo\n\nNo header here.\n' },
+      [failed('ADR_STATUS_HEADER_MISSING', 'docs/adr/ADR-foo.md:1')],
+      []],
+    ['a tracked ADR file with no number and an unknown status, at the status line',
+      { 'ADR-001-a.md': adr('001', 'Accepted'), 'ADR-foo.md': '# ADR foo\n\n**Status**: Retired\n' },
+      [failed('ADR_STATUS_UNKNOWN', 'docs/adr/ADR-foo.md:3')],
+      []],
+  ])('exits 1 for %s', (_name, files, stderrLines, stdoutHas) => {
+    const result = runKgBothEnvironments(fixture(files), ['check']);
+    expect(result.status).toBe(1);
+    expect(blocking(result.stderr)).toEqual(stderrLines);
+    for (const text of stdoutHas) expect(result.stdout).toContain(text);
+  });
+
+  it.each<AdvisoryCase>([
+    ['valid qualified headers',
+      {
+        'ADR-001-a.md': adr('001', 'Implemented (partial: the cron half)'),
+        'ADR-002-b.md': adr('002', '✅ Implemented — shipped'),
+        'ADR-003-c.md': adr('003', 'Superseded by ADR-001 and ADR-002'),
+      }, {}, []],
+    ['a valid tracked ADR file with no number',
+      { 'ADR-foo.md': '# ADR foo\n\n**Status**: Accepted\n' }, {}, []],
+    ['an index mismatch alone (every other finding stays advisory)',
+      {
+        'README.md': '- [ADR-009: Wrong status](ADR-009-present.md) — **Implemented**\n',
+        'ADR-009-present.md': adr('009', 'Accepted'),
+      }, {}, ['WARNING ADR_STATUS_INDEX_MISMATCH']],
+    ['an untracked header-less ADR on disk',
+      { 'ADR-001-a.md': adr('001', 'Accepted') }, { 'ADR-002-disk.md': adr('002', null) }, ['WARNING ADR_DISK_ONLY']],
+  ])('exits 0 with empty stderr for %s', (_name, files, untracked, stdoutHas) => {
+    const result = runKgBothEnvironments(fixture(files, untracked), ['check']);
     expect(result.status).toBe(0);
     expect(result.stderr).toBe('');
     expect(result.stdout).not.toMatch(/ADR_STATUS_(UNKNOWN|HEADER_MISSING)/);
-  });
-
-  it('exits 1 naming file and status line for an unknown status', () => {
-    const root = fixture({ 'ADR-001-a.md': adr('001', 'Accepted'), 'ADR-002-b.md': adr('002', 'Retired') });
-    const result = runKgBothEnvironments(root, ['check']);
-    expect(result.status).toBe(1);
-    expect(blocking(result.stderr)).toEqual(['Knowledge graph check failed: ADR_STATUS_UNKNOWN docs/adr/ADR-002-b.md:3']);
-    expect(result.stdout).toContain('WARNING ADR_STATUS_UNKNOWN ADR-002 header status is not a lifecycle status (docs/adr/ADR-002-b.md:3)');
-  });
-
-  it('exits 1 naming file and title line for a missing header', () => {
-    const root = fixture({ 'ADR-001-a.md': adr('001', null) });
-    const result = runKgBothEnvironments(root, ['check']);
-    expect(result.status).toBe(1);
-    expect(blocking(result.stderr)).toEqual(['Knowledge graph check failed: ADR_STATUS_HEADER_MISSING docs/adr/ADR-001-a.md:1']);
-    expect(result.stdout).toContain('WARNING ADR_STATUS_HEADER_MISSING ADR-001 has no status in its header (docs/adr/ADR-001-a.md:1)');
-  });
-
-  it('validates before deduplication: one bad member of a duplicate pair is named, both bad are both named', () => {
-    const one = fixture({ 'ADR-005-a.md': adr('005', 'Accepted'), 'ADR-005-b.md': adr('005', 'Retired') });
-    const first = runKgBothEnvironments(one, ['check']);
-    expect(first.status).toBe(1);
-    expect(blocking(first.stderr)).toEqual(['Knowledge graph check failed: ADR_STATUS_UNKNOWN docs/adr/ADR-005-b.md:3']);
-    expect(first.stdout).toContain('WARNING ADR_NUMBER_DUPLICATE');
-
-    const missing = fixture({ 'ADR-005-a.md': adr('005', null), 'ADR-005-b.md': adr('005', 'Accepted') });
-    const second = runKgBothEnvironments(missing, ['check']);
-    expect(second.status).toBe(1);
-    expect(blocking(second.stderr)).toEqual(['Knowledge graph check failed: ADR_STATUS_HEADER_MISSING docs/adr/ADR-005-a.md:1']);
-
-    const both = fixture({ 'ADR-005-a.md': adr('005', 'Retired'), 'ADR-005-b.md': adr('005', null) });
-    const third = runKgBothEnvironments(both, ['check']);
-    expect(third.status).toBe(1);
-    expect(blocking(third.stderr)).toEqual([
-      // Diagnostics are ordered by code, then path (build.js), so the order is the graph's, not the file order.
-      'Knowledge graph check failed: ADR_STATUS_HEADER_MISSING docs/adr/ADR-005-b.md:1',
-      'Knowledge graph check failed: ADR_STATUS_UNKNOWN docs/adr/ADR-005-a.md:3',
-    ]);
-  });
-
-  it('validates a tracked ADR file that has no number: a missing status at the title line, an unknown one at the status line', () => {
-    const missing = fixture({ 'ADR-001-a.md': adr('001', 'Accepted'), 'ADR-foo.md': '# ADR foo\n\nNo header here.\n' });
-    const first = runKgBothEnvironments(missing, ['check']);
-    expect(first.status).toBe(1);
-    expect(blocking(first.stderr)).toEqual(['Knowledge graph check failed: ADR_STATUS_HEADER_MISSING docs/adr/ADR-foo.md:1']);
-
-    const unknown = fixture({ 'ADR-001-a.md': adr('001', 'Accepted'), 'ADR-foo.md': '# ADR foo\n\n**Status**: Retired\n' });
-    const second = runKgBothEnvironments(unknown, ['check']);
-    expect(second.status).toBe(1);
-    expect(blocking(second.stderr)).toEqual(['Knowledge graph check failed: ADR_STATUS_UNKNOWN docs/adr/ADR-foo.md:3']);
-
-    const valid = fixture({ 'ADR-foo.md': '# ADR foo\n\n**Status**: Accepted\n' });
-    const third = runKgBothEnvironments(valid, ['check']);
-    expect(third.status).toBe(0);
-    expect(third.stderr).toBe('');
-  });
-
-  it('keeps every other finding advisory: an index mismatch alone exits 0', () => {
-    const root = fixture({
-      'README.md': '- [ADR-009: Wrong status](ADR-009-present.md) — **Implemented**\n',
-      'ADR-009-present.md': adr('009', 'Accepted'),
-    });
-    const result = runKgBothEnvironments(root, ['check']);
-    expect(result.status).toBe(0);
-    expect(result.stderr).toBe('');
-    expect(result.stdout).toContain('WARNING ADR_STATUS_INDEX_MISMATCH');
-  });
-
-  it('leaves an untracked header-less ADR on disk advisory', () => {
-    const root = fixture({ 'ADR-001-a.md': adr('001', 'Accepted') }, { 'ADR-002-disk.md': adr('002', null) });
-    const result = runKgBothEnvironments(root, ['check']);
-    expect(result.status).toBe(0);
-    expect(result.stderr).toBe('');
-    expect(result.stdout).toContain('WARNING ADR_DISK_ONLY');
+    for (const text of stdoutHas) expect(result.stdout).toContain(text);
   });
 
   it('does not block build: a bad tracked header exits 0 and writes the graph', () => {

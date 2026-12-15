@@ -1,7 +1,7 @@
 import { join } from 'path';
 import { readFileSync } from 'fs';
 import { ROOT, scratchDirs } from './helpers/workspaces';
-import { kgFixture, put, runKgInProcess, stage } from './helpers/kg-cli';
+import { adrFixture, adrText as adr, kgFixture, put, runKgInProcess, stage } from './helpers/kg-cli';
 
 /* eslint-disable @typescript-eslint/no-var-requires */
 const {
@@ -13,9 +13,6 @@ const { adrReport, renderAdrReport } = require('../knowledge-graph/adrs');
 
 const scratch = scratchDirs();
 afterAll(() => scratch.cleanup());
-
-const adr = (number: string, status: string, extra = '') =>
-  `# ADR-${number}: Title ${number}\n\n**Status**: ${status}\n**Date**: 2026-12-14\n\n## In plain words\n\nText.\n${extra}`;
 
 describe('Sprint 154: the shared ADR status normalizer', () => {
   it('declares the lifecycle once, frozen', () => {
@@ -95,14 +92,7 @@ describe('Sprint 154: the ontology vocabulary', () => {
 });
 
 describe('Sprint 154: the graph and the adrs report', () => {
-  function fixture(files: Record<string, string>): string {
-    const root = kgFixture(prefix => scratch.make(prefix));
-    for (const [name, text] of Object.entries(files)) {
-      put(root, `docs/adr/${name}`, text);
-      stage(root, `docs/adr/${name}`);
-    }
-    return root;
-  }
+  const fixture = (files: Record<string, string>) => adrFixture(prefix => scratch.make(prefix), files);
 
   const graphOf = (root: string) => buildGraph(collectInputs(root));
   type GraphNode = { id: string; attributes: Record<string, unknown> };
@@ -206,13 +196,14 @@ describe('Sprint 154: the ADR index Status Lifecycle legend parser', () => {
 
 describe('Sprint 154: the one successor rule and ADR file number', () => {
   const counts = new Map<number, number>([[21, 1], [22, 1], [30, 1], [31, 2], [40, 1]]);
+  const countOf = (number: number) => counts.get(number) ?? 0;
 
   it('keeps only numbers carried by exactly one file, drops the ADR itself, keeps order', () => {
-    expect(resolveSuccessors(['030', '022', '040'], 21, counts)).toEqual(['030', '022', '040']);
-    expect(resolveSuccessors(['022', '021', '030'], 21, counts)).toEqual(['022', '030']);
-    expect(resolveSuccessors(['031', '022'], 21, counts)).toEqual(['022']);
-    expect(resolveSuccessors(['099', '022'], 21, counts)).toEqual(['022']);
-    expect(resolveSuccessors([], 21, counts)).toEqual([]);
+    expect(resolveSuccessors(['030', '022', '040'], 21, countOf)).toEqual(['030', '022', '040']);
+    expect(resolveSuccessors(['022', '021', '030'], 21, countOf)).toEqual(['022', '030']);
+    expect(resolveSuccessors(['031', '022'], 21, countOf)).toEqual(['022']);
+    expect(resolveSuccessors(['099', '022'], 21, countOf)).toEqual(['022']);
+    expect(resolveSuccessors([], 21, countOf)).toEqual([]);
   });
 
   it('reads the number from a file base name and returns null for an unnumbered file', () => {

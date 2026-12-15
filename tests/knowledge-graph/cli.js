@@ -10,7 +10,6 @@ const { formatOperationalError, fsType, kgError, oneLine } = require('./errors')
 const { TargetError, impactOf, parseTargets, renderImpact, splitStdin } = require('./impact');
 const { GRAPH_PATH, readSource, trackedSources, writeGraph } = require('./io');
 const { adrStatusVocabulary } = require('./adr-status');
-const { listAdrFiles } = require('../../scripts/lib/adr-files');
 const { readFirstParentLog, statusLeads } = require('./status-merge');
 
 function escapeData(value) {
@@ -86,11 +85,11 @@ const BLOCKING_CODES = Object.freeze(['ADR_STATUS_HEADER_MISSING', 'ADR_STATUS_U
 function reportBlocking(diagnostics, stdout, stderr, githubActions) {
   const found = diagnostics.filter(item => BLOCKING_CODES.includes(item.code));
   for (const item of found) {
-    const first = item.evidence[0];
-    stderr.write(`Knowledge graph check failed: ${item.code}${first ? ` ${singleLine(first.path)}:${first.line}` : ''}\n`);
+    // Both blocking codes come from `adrHeaderDiagnostic`, which always carries exactly one located evidence.
+    const [first] = item.evidence;
+    stderr.write(`Knowledge graph check failed: ${item.code} ${singleLine(first.path)}:${first.line}\n`);
     if (githubActions) {
-      const location = first ? ` file=${escapeProperty(first.path)},line=${first.line}` : '';
-      stdout.write(`::error${location}::${escapeData(`${item.code} ${item.message}`)}\n`);
+      stdout.write(`::error file=${escapeProperty(first.path)},line=${first.line}::${escapeData(`${item.code} ${item.message}`)}\n`);
     }
   }
   return found.length;
@@ -244,12 +243,9 @@ function runAdrs(args, { rootDir, stdout, stderr, listTracked }) {
   }
   try {
     const tracked = listTracked(rootDir);
-    const texts = new Map();
-    for (const file of listAdrFiles('.', { paths: tracked })) {
-      const repoPath = `docs/adr/${file}`;
-      if (/^ADR-\d+(?=[-.])/.test(file) && fs.existsSync(path.join(rootDir, repoPath))) texts.set(repoPath, readSource(rootDir, repoPath));
-    }
-    const report = adrReport(tracked, { texts, statuses: adrStatusVocabulary(readSource(rootDir, 'docs/ontology.yaml')) });
+    // An ADR file the index tracks but the disk lacks has no text, so it gets no record rather than a read error.
+    const readText = repoPath => (fs.existsSync(path.join(rootDir, repoPath)) ? readSource(rootDir, repoPath) : null);
+    const report = adrReport(tracked, { readText, statuses: adrStatusVocabulary(readSource(rootDir, 'docs/ontology.yaml')) });
     stdout.write(args.length ? `${JSON.stringify(report, null, 2)}\n` : renderAdrReport(report));
     return 0;
   } catch (error) {

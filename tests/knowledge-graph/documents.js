@@ -330,34 +330,31 @@ function scanDocuments({ rootDir, files, registry, gotchas, docRoutes, tracked, 
     diagnostics.push(diagnostic('PUBLIC_OUTPUT_MISSING', `Generated public output is missing for indexed ${name}`, [at(`apps/landing/src/data/docs/concepts/${name.replace(/\.md$/i, '').toLowerCase()}.json`)]));
   }
 
-  const adrRecords = [];
+  // Sprint 154 (D1): every tracked ADR-*.md is read once. `number` is null for a file with no number, which is still part
+  // of the tracked corpus, so its header is checked; every graph fact below uses the numbered records only.
+  const adrFiles = [];
   for (const name of indexedAdrNames) {
     const filePath = `docs/adr/${name}`;
     const file = fileMap.get(filePath);
     if (!file || !fs.existsSync(path.join(rootDir, 'docs', 'adr', name))) continue;
     const numberMatch = /^ADR-(\d+)/i.exec(name);
-    if (!numberMatch) {
-      // Sprint 154 (D1): a tracked ADR-*.md with no number is still part of the tracked corpus, so its header is checked.
-      const header = readAdrHeaderStatus(file.text);
-      const label = name.replace(/\.md$/i, '');
-      const found = adrHeaderDiagnostic(label, filePath, extractTitle(sourceLines(file.text), label).line, header, normalizeAdrStatus(header.raw, adrStatuses));
-      if (found) diagnostics.push(found);
-      continue;
-    }
     const lines = sourceLines(file.text);
-    const number = numberMatch[1].padStart(3, '0');
     const title = extractTitle(lines, name.replace(/\.md$/i, ''));
     const header = readAdrHeaderStatus(file.text);
-    const status = normalizeAdrStatus(header.raw, adrStatuses);
-    adrRecords.push({ name, filePath, number, lines, title, status, statusRaw: header.raw, statusLine: header.line, statusDeclared: header.declared });
+    adrFiles.push({
+      name, filePath, number: numberMatch ? numberMatch[1].padStart(3, '0') : null, lines, title, header,
+      status: normalizeAdrStatus(header.raw, adrStatuses),
+    });
   }
 
-  // Sprint 154 (D1): both header diagnostics come from this one pass over every tracked record, BEFORE the unique-number
-  // filter, so either member of a duplicate-number pair is validated. `kg check` blocks on these two codes (cli.js).
-  for (const record of adrRecords) {
-    const found = adrHeaderDiagnostic(`ADR-${record.number}`, record.filePath, record.title.line, { declared: record.statusDeclared, line: record.statusLine }, record.status);
+  // Both header diagnostics come from this one pass over every tracked file, BEFORE the unique-number filter, so either
+  // member of a duplicate-number pair is validated. `kg check` blocks on these two codes (cli.js).
+  for (const record of adrFiles) {
+    const label = record.number === null ? record.name.replace(/\.md$/i, '') : `ADR-${record.number}`;
+    const found = adrHeaderDiagnostic(label, record.filePath, record.title.line, record.header, record.status);
     if (found) diagnostics.push(found);
   }
+  const adrRecords = adrFiles.filter(record => record.number !== null);
 
   validateNavigation(fileMap, adrRecords);
 
@@ -376,7 +373,7 @@ function scanDocuments({ rootDir, files, registry, gotchas, docRoutes, tracked, 
   const indexFile = fileMap.get('docs/adr/README.md');
   const adrIndex = indexFile ? parseAdrIndex(indexFile.text, adrStatuses) : new Map();
   const adrByPath = new Map(adrRecords.map(record => [record.filePath, record]));
-  const adrFileCounts = new Map([...adrsByNumber].map(([number, group]) => [Number(number), group.length]));
+  const adrCountOf = number => (adrsByNumber.get(String(number).padStart(3, '0')) || []).length;
   const uniqueAdrRecords = adrRecords.filter(record => adrsByNumber.get(record.number).length === 1);
   // Sprint 152 B4 (ADR-110): `docs/adr/<ADR file stem>.realizes.json` link files. A malformed tracked link file, or one
   // whose stem names no ADR record (an untracked or deleted ADR file, `README.realizes.json`), is an input error,
@@ -407,10 +404,10 @@ function scanDocuments({ rootDir, files, registry, gotchas, docRoutes, tracked, 
       number: record.number,
       path: record.filePath,
       status: record.status.base,
-      statusRaw: record.statusRaw,
+      statusRaw: record.header.raw,
       statusDetail: record.status.detail,
       statusPartial: record.status.partial,
-      statusSuccessors: resolveSuccessors(record.status.successors, record.number, adrFileCounts),
+      statusSuccessors: resolveSuccessors(record.status.successors, record.number, adrCountOf),
       ...(linked ? { realizes: {
         source: linked.file.path,
         owner: linked.link.owner,
@@ -418,12 +415,12 @@ function scanDocuments({ rootDir, files, registry, gotchas, docRoutes, tracked, 
         review_by: linked.link.review_by,
         symbols: linked.link.symbols.map(symbol => ({ path: symbol.path, name: symbol.name })),
       } } : {}),
-    }, [at(record.filePath, record.title.line), at(record.filePath, record.statusLine)]);
+    }, [at(record.filePath, record.title.line), at(record.filePath, record.header.line)]);
     const indexed = adrIndex.get(record.number);
     if (indexed && indexed.base !== record.status.base) {
       diagnostics.push(diagnostic('ADR_STATUS_INDEX_MISMATCH',
         `ADR-${record.number} header is ${record.status.base} but its index entry is ${indexed.base}`,
-        [at(record.filePath, record.statusLine)]));
+        [at(record.filePath, record.header.line)]));
     }
   }
 
@@ -477,8 +474,8 @@ function scanDocuments({ rootDir, files, registry, gotchas, docRoutes, tracked, 
         addEdge(`adr:${record.number}`, 'related-to', `adr:${target.number}`, evidence);
       }
     }
-    for (const number of resolveSuccessors(record.status.successors, record.number, adrFileCounts)) {
-      addEdge(`adr:${adrsByNumber.get(number)[0].number}`, 'supersedes', `adr:${record.number}`, at(record.filePath, record.statusLine));
+    for (const number of resolveSuccessors(record.status.successors, record.number, adrCountOf)) {
+      addEdge(`adr:${adrsByNumber.get(number)[0].number}`, 'supersedes', `adr:${record.number}`, at(record.filePath, record.header.line));
     }
   }
 

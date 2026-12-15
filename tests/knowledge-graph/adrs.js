@@ -32,7 +32,7 @@ function ranges(numbers) {
 // resolved only against a tracked number that has exactly one file.
 function adrRecords(byNumber, texts, statuses) {
   const records = [];
-  const fileCounts = new Map([...byNumber].map(([number, files]) => [number, files.length]));
+  const countOf = number => (byNumber.get(number) || []).length;
   for (const [number, files] of byNumber) {
     for (const file of files) {
       if (!texts.has(file)) continue;
@@ -41,18 +41,20 @@ function adrRecords(byNumber, texts, statuses) {
       records.push({
         path: file, number, line: header.line, status: status.base, statusRaw: header.raw, statusDetail: status.detail,
         statusPartial: status.partial,
-        statusSuccessors: resolveSuccessors(status.successors, number, fileCounts),
+        statusSuccessors: resolveSuccessors(status.successors, number, countOf),
       });
     }
   }
   return records.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
 }
 
-// `tracked` is the full `git ls-files` list. `source` ({ texts, statuses }) adds `records`; without it the report is
-// the number report alone. Pure.
+// `tracked` is the full `git ls-files` list. `source` ({ readText, statuses }) adds `records`: `readText(repoPath)` returns a
+// numbered ADR file's text, or null when the file is not on disk (it is then skipped). Without `source` the report is the
+// number report alone.
 function adrReport(tracked, source = null) {
   const byNumber = new Map();
   const unnumbered = [];
+  const texts = new Map();
   for (const file of listAdrFiles('.', { paths: tracked })) {
     const number = adrFileNumber(file);
     if (number === null) {
@@ -60,7 +62,10 @@ function adrReport(tracked, source = null) {
       continue;
     }
     if (!byNumber.has(number)) byNumber.set(number, []);
-    byNumber.get(number).push(`docs/adr/${file}`);
+    const repoPath = `docs/adr/${file}`;
+    byNumber.get(number).push(repoPath);
+    const text = source ? source.readText(repoPath) : null;
+    if (text !== null && text !== undefined) texts.set(repoPath, text);
   }
   const numbers = [...byNumber.keys()].sort((a, b) => a - b);
   const highest = numbers.length ? numbers[numbers.length - 1] : null;
@@ -71,7 +76,7 @@ function adrReport(tracked, source = null) {
   const duplicates = numbers.filter(number => byNumber.get(number).length > 1)
     .map(number => ({ number, files: [...byNumber.get(number)].sort() }));
   const report = { numbers, highest, gaps, duplicates, unnumbered: unnumbered.sort(), caveat: CAVEAT };
-  if (source) report.records = adrRecords(byNumber, source.texts, source.statuses || ADR_LIFECYCLE);
+  if (source) report.records = adrRecords(byNumber, texts, source.statuses || ADR_LIFECYCLE);
   return report;
 }
 
