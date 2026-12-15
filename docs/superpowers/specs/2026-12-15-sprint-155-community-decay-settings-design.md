@@ -1,7 +1,8 @@
 # Sprint 155: Community decay settings that scoring honours — Design Spec
 
 **Date:** 2026-12-15
-**Status:** Draft for planning review round 1 (Step 5b self-audit applied: 13 findings, all confirmed and fixed)
+**Status:** Draft for planning review round 2 (Step 5b self-audit: 13 findings fixed; round 1: 7 P1 and 5 other
+findings, all confirmed and fixed; maintainer decisions D13 and D14 added)
 **Version:** v11.128.0 → v11.129.0 (re-derive from `origin/master` at merge time)
 **Branch:** `feature/sprint-155-community-decay-settings`, made from `chore/sprint-154-closeout` (`88f10483`), which is
 `origin/master` `ca81a827` plus the Sprint 154 closeout commit. That closeout commit rides with this sprint's PR.
@@ -39,16 +40,23 @@ column default.
 |---|---|
 | D1 | Main goal: BUG-118 and BUG-119. Ride-alongs: record status fixes, review rounds read the head's CI, PR template wording, CodeQL #680 code fix. One PR. The maintainer sizes sprints large on purpose. |
 | D2 | Karma: keep today's scoring and fix the data. A migration sets existing `karma_decay_half_life_days` values of 0 or NULL, and the column default, to 180 days. Scoring then honours the setting; 0 means no decay. |
-| D3 | `trust_decay_half_life_days` controls per-community **bond fading** (ADR-056), relabelled "Bond half-life". |
+| D3 | `trust_decay_half_life_days` controls per-community **bond fading** (ADR-056). (Its label, first "Bond half-life", is set by D14.) |
 | D4 | Bond scale: keep today's bonds and rescale. A migration sets each community's value to its bond fading today. Questionnaire answers move to the bond scale: present 30, seasonal 60, forever 180. |
 | D5 | Keep the Settings tab's "Reputation Decay" form and make it save the real karma setting, in days (unchecked = 0 = no decay; checked = 1 to 365). |
 | D6 | Any live admin may save karma decay from that form (its route's existing gate). The config editor stays creator-only. |
 | D7 | Fusion carries 70% of a bond's **present** strength, summed across both originals, with the clock started at the merge and the higher stability. The carried weight survives later interactions. |
 | D8 | Forward only: bonds merged before this fix are not repaired. |
 | D9 | The migration changes stored values on the demo at deploy. That needs the maintainer's authorization, which may come with the merge approval. |
-| D10 | Bond half-life is also editable in the Settings tab's decay form (30–365 days), by any live admin, through the same route as karma. This keeps today's permission: any live admin can set it now through `PUT /trust/decay-config`. |
+| D10 | The bond setting (D14) is also editable in the Settings tab's decay form (30–365 days), by any live admin, through the same route as karma. This keeps today's permission: any live admin can set it now through `PUT /trust/decay-config`. |
 | D11 | A community born from a split or a merge inherits its parents' **decay settings**. A split's children copy their parent. A parent with no config row counts as the platform defaults (karma 180, bonds 30). Other config fields stay on defaults. |
 | D12 | For a merge, each decay setting takes the **longer memory** of the two parents; karma 0 (no decay) counts as the longest. |
+| D13 | A config row this sprint creates is an **ordinary row, not listed**: the community's rules show (the defaults that already apply), the founder can use the config editor, the decay values are inherited or kept, community evolution stays off, and `visibility_mode` is `members_only`, so the community joins the public config list only if an admin chooses. |
+| D14 | The bond setting is labelled **"Bond fade time (days)"**: a bond with one interaction falls to about 37% (1/e) of its strength in that many days, and each interaction slows the fade. The formula is unchanged. |
+
+*Effective value* (used by D11, D12 and everything below): karma is the community's stored value when it has a row
+and the value is not NULL, else 180. Bonds are the community's stored value when it has a row and the value is not
+NULL, else the global `trust_decay_config` row's `base_half_life_days`, else 30. D11's "180/30" is this rule for a
+row-less parent; the global row holds 30 on the demo (`baselineWriter.ts:268-272`).
 
 **Sprint workflow (maintainer, 2026-12-15):** Claude plans. Codex reviews the plan, at most three rounds (Step 5c; a
 P1 still open after round 3 goes to the maintainer). Codex implements. Claude reviews the PR, at most three rounds
@@ -104,6 +112,23 @@ while the column default is on (`init.sql:1138`). Checked equal: the trust confi
 (an inner join, so no row means disabled, as the column default false does), and request types (`[]` and no row both
 mean no restriction, `services/request-service/src/routes/requests.ts:1864-1865`).
 
+**Row presence is behaviour too (D13).** Ordinary community creation inserts a config row
+(`services/community-service/src/routes/communities.ts:686-731`), so only fused, split and curated demo communities
+lack one. For them: `GET /communities/:id/config` returns 404 (`config.ts:69-74`); the config editor's PUT returns 404
+(`config.ts:153-158`); the community page's rules section is hidden (`ProfileTab.tsx:240`); `GET
+/communities/configs/public` inner-joins config rows and lists those with `visibility_mode` public or hybrid
+(`config.ts:533-543`; column default `public`, `init.sql:1115`); and copy-from refuses them as a source
+(`config.ts:391-396`). Copy-from is broken for every source today: it selects `c.visibility_mode` from
+`communities.communities` (`config.ts:384`), which has no such column. That is logged as BUG-135 and not fixed here.
+
+**Both decay columns are nullable** (`init.sql:1121`, `:1124`: no `NOT NULL`). A row can hold NULL, which is why every
+reader goes through the *effective value* rule.
+
+**The bond setting is not a half-life.** The view divides by it inside `exp()` (`init.sql:3002`), so a one-interaction
+bond is at e⁻¹ ≈ 37% after that many days. ADR-056 (`:46-52`, `:77-82`) and `docs/guides/interaction-half-life.md`
+(`:11-15`, `:25-30`, `:75`) call it a half-life and say the bond is "half as strong" after 30 days, which is false
+today. Karma's 180 days is a true half-life (`karmaService.ts:112`, `Math.pow(0.5, age / HALF_LIFE_MS)`).
+
 **The fusion carry (BUG-119).** `executeFusion` copies `raw_weight × 0.70` from `social_graph.trust_edges` with
 `last_interaction_at = NOW()` and zero counts, and `ON CONFLICT DO NOTHING` keeps one copy when a pair had a bond in
 both originals (`services/community-service/src/services/fusionService.ts:3`, `:104-121`). Every recompute sets
@@ -116,7 +141,19 @@ clock included (`services/community-service/src/services/fissionService.ts:300-3
 `services/social-graph-service/src/services/endorsementReconcile.ts:73-86`; `fusionService.ts:115`;
 `fissionService.ts:300`; the demo `baselineWriter.ts:323-325` and `:391-396`; the pure `computeRawWeight`
 (`trustEdgeDb.ts:86`), which the fixture projection `packages/shared/src/projections/completedExchange.ts` is locked
-to by `tests/tdd/sprint-117-projection-equivalence.test.ts`.
+to by `tests/tdd/sprint-117-projection-equivalence.test.ts` (a `tdd/` file, so CI's `npm test` never runs it).
+
+**`raw_weight` writers outside service source, left unchanged** (same search over `scripts/` and the migrations):
+- `20260525-trust-graph-foundation.sql:67-87` sets `raw_weight` from match counts, `ON CONFLICT … DO UPDATE`.
+- `20260605-split-carry-trust-karma-backfill.sql:17-23` copies `raw_weight` to split children, `ON CONFLICT DO NOTHING`.
+- `scripts/backfill-community-connections.sql:73-102` inserts new edges only (`ON CONFLICT DO NOTHING`), so carried
+  weight 0 and `raw_weight` = Σ stay consistent.
+
+The two migrations are safe because of where they run. The demo applies each migration once under the ledger
+(`scripts/apply-migrations.sh:74-92`), so they never run again over real bonds. CI replays them every run
+(`scripts/ci-apply-full-schema.sh`), but only over seed data that holds no carried bonds. Editing an applied migration
+is never done. The new gotcha (plan Task 10) names all three, so a later replay against populated data is a known
+trap.
 
 ---
 
@@ -126,6 +163,9 @@ to by `tests/tdd/sprint-117-projection-equivalence.test.ts`.
 
 - `karma_decay_half_life_days` is the one karma decay setting. 0 means no decay. NULL or a missing config row means the
   platform default, 180 days, held in one named constant in reputation-service.
+- At deploy, a community whose stored value is neither 0, NULL nor 180 (set by the questionnaire's 365/90/30 or the
+  config editor) starts decaying at its own value. That is D2's intent, not a regression; the migration
+  names each such community and its value in a notice, so the deploy record shows who changed.
 - `getUserKarmaWithDecay` and its trend helper take the community's half-life. The decay arithmetic becomes one pure
   function, `(records, halfLifeDays, nowMs)`, unit-tested with exact values; 0 returns undecayed sums.
 - The self summary (`GET /reputation/me/community-summary`) reports the community's effective `karma.half_life_days`
@@ -147,32 +187,38 @@ to by `tests/tdd/sprint-117-projection-equivalence.test.ts`.
 
 ### B. The Settings tab's decay form saves both real settings (D5, D6, D10)
 
-- `GET /communities/:communityId/settings` returns `karma_decay_half_life_days` and `trust_decay_half_life_days`, the
-  community's effective values: its config row's, else the platform defaults (180; the global bond row, else 30). It
-  stops returning `reputation_half_life_months`.
+- `GET /communities/:communityId/settings` (any active member, unchanged) returns `karma_decay_half_life_days` and
+  `trust_decay_half_life_days` as the community's *effective values*. It stops returning `reputation_half_life_months`.
 - `PATCH /communities/:communityId/settings` accepts `karma_decay_half_life_days` (integer 0–365) and
-  `trust_decay_half_life_days` (integer 30–365), the config validator's rules, and writes them to the community's
-  `community_configs` row under the route's existing live-admin check. It rejects `reputation_half_life_months`,
-  `karma_decay_enabled` and `karma_half_life_months` with a 400 naming the replacement, so a stale client fails loudly
-  instead of saving nothing.
+  `trust_decay_half_life_days` (integer 30–365), the config validator's rules, either or both, and writes them to the
+  community's `community_configs` row under the route's existing live-admin check. It rejects
+  `reputation_half_life_months`, `karma_decay_enabled` and `karma_half_life_months` with a 400 naming the replacement,
+  so a stale client fails loudly instead of saving nothing.
+- **A field the request omits keeps its effective value.** On an existing row the omitted column is not written. On a
+  community with no row, the created row takes the omitted field's effective value (karma 180; bonds the global row,
+  else 30), never a hard-coded 30. The route's lifetime settings (`communities.settings`) and the decay settings
+  (`community_configs`) are written in one transaction: a request with any invalid field writes nothing.
 - **A community with no config row** gets one on its first decay save, built by the shared row-creation rule (section
-  E), so the form works for merged, split and curated demo communities.
-- The form: a karma checkbox with a days input (1–365; unchecked saves 0) and a bond half-life input (30–365). It loads
-  the current values. It sends an explicit list of the fields it edits, never the spread GET object.
+  E, D13), so the form works for merged, split and curated demo communities.
+- The form: a karma checkbox with a days input (1–365; unchecked saves 0) and a "Bond fade time (days)" input
+  (30–365). It loads the effective values. It sends an explicit list of the fields it edits, never the spread GET
+  object.
 - The same PR does not fix the form's two lifetime fields the server has no column for (`match_ttl_days`,
   `session_ttl_days`; `settings.ts:91-97` destructures neither, and no migration creates them). They are logged as
   BUG-134.
 
-### C. Bond fading follows the community setting (D3, D4)
+### C. Bond fading follows the community setting (D3, D4, D14)
 
-- `trust_decay_half_life_days` becomes the community's **bond base half-life** (ADR-056's `half_life`).
-  `social_graph.trust_edges_live` reads it: community config value, then the global `trust_decay_config` row, then 30.
-  A community `trust_decay_config` row's `base_half_life_days` is no longer read: the migration copies each such value
-  into the community's config row first (*Data model*). Its `stability_growth_rate` and `disappearance_threshold` are
-  still read.
+- `trust_decay_half_life_days` becomes the community's **bond fade time** (ADR-056's `half_life`, which is a 1/e time
+  constant, not a half-life). `social_graph.trust_edges_live` reads its effective value: community config value, then
+  the global `trust_decay_config` row, then 30. The formula does not change. A community `trust_decay_config` row's
+  `base_half_life_days` is no longer read: the migration copies each such value into the community's config row first
+  (*Data model*). Its `stability_growth_rate` and `disappearance_threshold` are still read, with today's fallbacks
+  (`getDecayConfig`: community row, else global row; `trustGraph.ts:91-99` reads only the threshold and is unaffected).
 - `PUT /trust/decay-config/:communityId` rejects `baseHalfLifeDays` with a 400 naming the Settings form and the
   community config field, **after** its live-admin check, so a non-admin still gets 403 first. It still accepts the
-  other two. `GET /trust/decay-config/:communityId` reports the effective base half-life.
+  other two. Its response and `GET /trust/decay-config/:communityId` both report the effective `baseHalfLifeDays`,
+  never the legacy column the upsert returns today (`trustDecayConfigDb.ts:73-79`).
 - Path computation reads each edge's `current_weight` from `trust_edges_live`. `computeEffectiveWeight` and its
   six-month constant go, as ADR-056's builder note requires ("All `getTrustGraph*` functions must query
   `trust_edges_live`").
@@ -181,11 +227,11 @@ to by `tests/tdd/sprint-117-projection-equivalence.test.ts`.
   questionnaire's `generosity_memory` choices write trust values of 180 (forever), 60 (seasonal) and 30 (present). Karma
   values (365/90/30) are unchanged. The platform bond default (`?? 30.0` in
   `services/social-graph-service/src/database/trustDecayConfigDb.ts:36`, `:56`) becomes one named constant.
-- Labels: "Bond half-life (days)" in the config editor (`apps/frontend/src/components/CommunityConfigEditor.tsx:538-544`),
-  the field label map (`apps/frontend/src/lib/trust-model.ts:31`), the validation message
+- Labels (D14): "Bond fade time (days)" in the config editor (`apps/frontend/src/components/CommunityConfigEditor.tsx:538-544`),
+  the Settings form, the field label map (`apps/frontend/src/lib/trust-model.ts:31`), the validation message
   (`apps/frontend/src/lib/config-validation.ts:150-153`), the type comment (`apps/frontend/src/types/community-config.ts:47`)
-  and the community page. Help text: a bond with one interaction fades by half in this many days, and each new
-  interaction slows the fade.
+  and the community page. Help text: a bond with one interaction falls to about a third of its strength in this many
+  days, and each new interaction slows the fade. API and column names keep `trust_decay_half_life_days`.
 
 ### D. Fusion keeps the carried bond (BUG-119, D7, D8)
 
@@ -198,17 +244,22 @@ to by `tests/tdd/sprint-117-projection-equivalence.test.ts`.
 - Fission copies `carried_weight` with the rest of the bond.
 - Forward only: no migration repairs bonds merged earlier. BUG-119's entry says so.
 
-### E. Merged and split communities inherit decay settings (D11, D12)
+### E. Merged and split communities inherit decay settings (D11, D12, D13)
 
-- **Shared row-creation rule** (community-service, one function): creating a `community_configs` row for a community
-  that has none sets the two decay values it is given, sets `community_evolution_enabled = false`, and leaves every
-  other column at its column default. That equals the community's no-row behaviour on every field (see *Communities
-  with no config row*), so only the decay values change. The Settings save (section B), fission and fusion all use it.
+- **Shared row-creation rule** (community-service, one function, D13): creating a `community_configs` row for a
+  community that has none sets the two decay values it is given, `community_evolution_enabled = false` and
+  `visibility_mode = 'members_only'`, and leaves every other column at its column default. Every scoring and feed
+  reader then behaves as it did with no row (see *Communities with no config row*); only the decay values change. The
+  row-presence readers change as D13 decides: config GET returns the row, the community page shows its rules, the
+  founder's config editor saves, and `GET /communities/configs/public` still omits the community until an admin
+  makes it public or hybrid. The Settings save (section B), fission, fusion and the migration's bond step all use it.
+- **Inheritance reads effective values,** never stored columns, so a parent row holding NULL passes on what it uses
+  (karma 180; bonds the global row, else 30), not NULL.
 - **Fission:** if the parent has a config row, each child gets a row through the shared rule with the parent's two
-  decay values. If the parent has none, the children get none, which already means the platform defaults.
+  effective decay values. If the parent has none, the children get none, which already means the same values.
 - **Fusion:** if either original has a config row, the merged community gets one through the shared rule. Each decay
-  setting takes the longer memory of the two parents, where an original with no row counts as karma 180 and bonds 30,
-  and karma 0 beats any number of days. If neither has a row, the merged community gets none.
+  setting takes the longer memory of the two parents' effective values (an original with no row counts as its
+  effective values), and karma 0 beats any number of days. If neither has a row, the merged community gets none.
 - Out of scope: inheriting any other config field (D11).
 
 ### F. Ride-alongs
@@ -245,25 +296,28 @@ One migration, `infrastructure/postgres/migrations/20261216-community-decay-sett
 2. `trust_edges_live` is dropped (`DROP VIEW IF EXISTS`) and created again. **Not** `CREATE OR REPLACE`: the live view
    ends `stability, current_weight`, and inserting `carried_weight` before `current_weight` renames a column position,
    which replace refuses. The new view lists the table's columns in table order, `carried_weight` after `stability`,
-   then `current_weight`. Its half-life is `COALESCE(community config, global row, 30)`.
+   then `current_weight`. Its fade time is `COALESCE(community config value, global row, 30)`; the `exp()` formula is
+   unchanged.
 3. **Bond data step**, guarded to run only while the column default is not yet 30; when skipped it raises a notice
    saying so.
-   - For each community with a config row, the value becomes its effective bond half-life today: its own
-     `trust_decay_config.base_half_life_days`, else the global row's, else 30.
+   - For each community with a config row (including a NULL value), the value becomes its effective bond fade time
+     today: its own `trust_decay_config.base_half_life_days`, else the global row's, else 30.
    - For a community with its own `trust_decay_config` row but **no** config row, it creates a config row through the
-     same rule as section E (evolution off, other columns at defaults) holding that value, so the view keeps reading
-     it.
+     shared rule of section E (D13: evolution off, `members_only`, other columns at defaults) holding that value, so
+     the view keeps reading it.
    - Values are rounded to whole days and clamped to 30–365. Each community whose value changes by rounding or
      clamping is named in a `RAISE NOTICE`.
    - Then it sets the default to 30.
 4. **Karma data step**, guarded to run only while the column default is not yet 180; when skipped it raises a notice.
    It sets 0 and NULL values to 180, then sets the default to 180. A replay can never overwrite a later admin's
-   deliberate 0.
+   deliberate 0. Each community with any other value is named, with its value, in a notice: its karma starts
+   decaying at that value at deploy (D2).
 5. `config_templates`: each template's `config_json` gets karma 180 and trust 30.
 6. `trust_question_choices` (`generosity_memory`): the `config_delta` trust values become 180, 60 and 30.
 7. Drop both `reputation.calculate_decayed_karma` overloads, `(uuid, uuid)` and `(integer, timestamp with time zone,
    integer)`, with `DROP FUNCTION IF EXISTS`.
-8. Column comments state the meaning: karma 0 = no decay; trust = the bond base half-life.
+8. Column comments state the meaning: karma = a half-life in days, 0 = no decay; trust = the bond fade time in days
+   (a 1/e time constant, D14).
 
 **Seed data.** `infrastructure/postgres/init.sql` is the schema plus curated seed rows spliced in from
 `infrastructure/postgres/seed-data.sql` (`scripts/regenerate-init-sql.sh:172-174`), including the three template rows
@@ -272,15 +326,34 @@ has this migration in its ledger and never runs step 5. So `seed-data.sql`'s tem
 trust 30 in the same PR. `seed-data.sql` holds no questionnaire rows; that predates this sprint.
 
 **Replay.** CI rebuilds by replaying every migration over `init.sql` (`scripts/ci-apply-full-schema.sh`).
-- Steps 5 and 6 are **not** guarded. They set fixed values, so they run on every replay and keep CI's data equal to
-  the demo's after migration 011's template inserts and `20260404-trust-questions.sql`'s choice inserts re-run.
+- Steps 5 and 6 are **not** guarded. They set fixed values, so running them on every replay is safe. Step 6 must run
+  every time: `init.sql` seeds no questionnaire choices, so each replay of `20260404-trust-questions.sql:39-74` inserts
+  the old values into an empty table. Migration 011's template inserts do nothing on replay (`ON CONFLICT (name) DO
+  NOTHING`, `011_community_configuration_system.sql:119`, `:149`, `:177`), because the seeded rows already exist.
 - Replaying `20260526-interaction-halflife.sql:35` over the regenerated `init.sql` expands `te.*` to the table's
   columns, `carried_weight` included, followed by `current_weight`. That is the new view's exact column list, so its
   `CREATE OR REPLACE` succeeds. It brings back the old half-life source, and this file then drops and recreates the
   view.
 - Replaying `001_ephemeral_data_and_decay.sql:234` recreates `calculate_decayed_karma(uuid, uuid)` with
   `CREATE OR REPLACE`, and this file drops it again.
-- The integration test asserts the final view's column order and half-life source, and that neither function exists.
+- The integration test asserts the final view's column order and fade-time source, and that neither function exists.
+
+**Proving the data steps.** CI's database is already migrated before Jest runs (`.github/workflows/ci.yml:325-329`),
+so its defaults are 180 and 30 and both guarded steps skip. A test that only inserts rows and replays proves nothing.
+The root integration suite (serial: `maxWorkers: 1`, `tests/jest.integration.config.js:54`) therefore builds the
+pre-migration state itself, inside one transaction it rolls back:
+1. Drop the new view and `carried_weight`, restore the old defaults (0 and 90), recreate the old view from
+   `20260526-interaction-halflife.sql`'s own text, and create both dropped functions.
+2. Insert fixture rows with old values: karma 0, NULL, 90 and 180; bond values in config rows with and without a
+   community `trust_decay_config` row (one fractional, one above 365); a community with only a `trust_decay_config`
+   row; templates and choices at their old values.
+3. Run the migration file's exact text once, as the ledger applier does (`scripts/apply-migrations.sh:84-89` wraps it
+   in one transaction), and assert every value, every notice and the view's output for the same edges before and
+   after (acceptance 2–3).
+4. Make deliberate admin edits (karma 0, bond 45), run the file again as CI's untracked replay does, and assert that
+   nothing changed.
+
+CI's own replay over `init.sql` (`ci-apply-full-schema.sh --drift-check`) still covers the schema side on every run.
 
 `infrastructure/postgres/init.sql` is regenerated, never hand-edited, through `.github/workflows/regenerate-init-sql.yml`,
 because this Windows host has no Docker. See plan Task 3.
@@ -291,20 +364,22 @@ because this Windows host has no Docker. See plan Task 3.
 
 | Method, path | Change |
 |---|---|
-| `GET /communities/:communityId/settings` | Adds the effective `karma_decay_half_life_days` and `trust_decay_half_life_days`; drops `reputation_half_life_months`. |
-| `PATCH /communities/:communityId/settings` | Accepts `karma_decay_half_life_days` (0–365) and `trust_decay_half_life_days` (30–365) and writes `community_configs`, creating the row by the section E rule if missing. A retired field gets a 400. Live admin, unchanged. |
+| `GET /communities/:communityId/settings` | Adds the effective `karma_decay_half_life_days` and `trust_decay_half_life_days`; drops `reputation_half_life_months`. Active member, unchanged. |
+| `PATCH /communities/:communityId/settings` | Accepts `karma_decay_half_life_days` (0–365) and `trust_decay_half_life_days` (30–365), either or both, and writes `community_configs`, creating the row by the section E rule if missing; an omitted field keeps its effective value; one transaction with the lifetime settings. A retired field gets a 400. Live admin, unchanged. |
+| `GET /communities/:id/config`, `PUT /communities/:id/config` | Unchanged code. For a community that gains a row (D13) they return and save it instead of 404. |
 | `GET /communities/:communityId/settings/decay-preview` | Days: the community's value, or `?half_life_days=` 0–365; `half_life_months` goes. Admin, unchanged. |
 | `GET /communities/:id/export` | The settings block exports `karma_decay_half_life_days`. |
 | `GET /reputation/me/community-summary` | `karma.half_life_days` is the community's effective value (0 = no decay). |
-| `PUT /trust/decay-config/:communityId` | `baseHalfLifeDays` gets a 400 naming the community setting, after the live-admin check. |
+| `PUT /trust/decay-config/:communityId` | `baseHalfLifeDays` gets a 400 naming the community setting, after the live-admin check. An accepted PUT's response reports the effective `baseHalfLifeDays`. |
 | `GET /trust/decay-config/:communityId` | `baseHalfLifeDays` is the effective value the view uses. |
 
 Error responses follow ADR-074: `{ success: false, message, error: "CODE" }`.
 
 ## Frontend changes
 
-- `ProfileTab.tsx`: karma display shows no decay at 0, else "N day half-life"; "Bond half-life: N days" in place of
-  "Trust Decay"; the Settings form per section B.
+- `ProfileTab.tsx`: karma display shows no decay at 0, else "N day half-life"; "Bond fade time: N days" in place of
+  "Trust Decay"; the Settings form per section B. The rules section now renders for a community that gains a row
+  (D13).
 - `api.ts` `updateSettings` type, `useCommunityData.ts` settings type and fallbacks.
 - `profile.tsx:620`: the karma note states the community's effective half-life.
 - `CommunityConfigEditor.tsx`, `trust-model.ts`, `config-validation.ts`, `types/community-config.ts`, `new.tsx` (karma
@@ -314,18 +389,22 @@ Error responses follow ADR-074: `{ success: false, message, error: "CODE" }`.
 ## User guide and doc updates
 
 - Guides: `docs/guides/understanding-karma-guide.md` (`:31` says karma and the trust score decay at the community's
-  half-life; it becomes: karma at the community's karma half-life, bonds at its bond half-life, the trust score's
+  half-life; it becomes: karma at the community's karma half-life, bonds at its bond fade time, the trust score's
   rating fade a fixed six months), `community-admin-guide.md:63` and `admin-community-guide.md:207`, `:307` (the
-  Settings form, days, 0 = no decay, bond half-life, who may change them; the export field),
+  Settings form, days, 0 = no decay, bond fade time, who may change them; the export field),
   `community-trust-model-guide.md` (Q5 table on the bond scale), `fusion.md` (*What Gets Carried Over*: 70% of present
-  strength, summed per pair, kept through later interactions; the longer memory of the two decay settings),
-  `community-fission.md` (each child copies its parent's decay settings), `interaction-half-life.md:13`, `:75` (the
-  base half-life is the community's setting, default 30).
+  strength, summed per pair, kept through later interactions; the longer memory of the two decay settings; the merged
+  community's rules show and are not listed publicly, D13), `community-fission.md` (each child copies its parent's
+  decay settings), `interaction-half-life.md` (`:11-15`, `:25-30`, `:75`: the base value is a fade time, about 37%
+  after that many days, not "half as strong"; it is the community's setting, default 30; keep the guide's slug).
+- `services/cleanup-service/README.md:211-218`: the runbook queries `reputation_half_life_months` and calls the dropped
+  `calculate_decayed_karma`; replace both with the current settings query.
 - Concepts: `docs/concepts/trust-and-karma.md:21` ("6-month half-life") and `:84`, `reputation-decay.md:23-29` (karma
   and bonds, not "karma and trust scores"), `trust-questions.md:23`. `trust-score.md:67-71` describes the trust score's
   fade without a figure and stays.
-- ADR-112 (new), amendments to ADR-011, ADR-044, ADR-056, ADR-057 (children inherit the decay settings) and ADR-058,
-  and ADR-110 status.
+- ADR-112 (new), amendments to ADR-011, ADR-044, ADR-056 (the setting is the community's; it is a 1/e fade time, so
+  `:51-52` and the `:77-82` table's "half-life" wording is corrected), ADR-057 (children inherit the decay settings)
+  and ADR-058, and ADR-110 status.
 - Stale ADR-navigation instructions: `ADR_GROUPS` no longer exists. `scripts/generate-docs.ts:637-672`
   (`deriveAdrGroups`) builds the menu from each ADR's `Nav group` and `Nav order` lines and `docs/adr/nav-groups.json`.
   `claude.md:133`, `apps/claude.md:71` and `docs/gotchas/landing-docs-are-generated-never-authored.md:12-13` still say
@@ -333,7 +412,8 @@ Error responses follow ADR-074: `{ success: false, message, error: "CODE" }`.
 - Service `CONTEXT.md` for reputation-, community-, social-graph- and cleanup-service (including the
   `calculate_decayed_karma` entries at `services/cleanup-service/CONTEXT.md:150-156`, `:296-301`, `:452`);
   `services/registry.json` API entries for the changed routes; `docs/BUGS.md` (BUG-118 and BUG-119 fixed; BUG-120 to
-  BUG-133 deployed; BUG-134 new).
+  BUG-133 deployed; BUG-134 and BUG-135 new). social-graph-service's `CONTEXT.md:83`, `:99`, `:1035` describe the
+  base value as a half-life; they are corrected with the rest.
 - Landing pages are regenerated from these sources, never authored in `apps/landing/src/data/docs/`.
 
 ---
@@ -343,18 +423,21 @@ Error responses follow ADR-074: `{ success: false, message, error: "CODE" }`.
 1. **Migration shape.** No `BEGIN`/`COMMIT`; one `DO $migration$` block; replay-safe. The bond view is dropped and
    created again, never `CREATE OR REPLACE`d, with `carried_weight` after `stability` and before `current_weight`. The
    two per-community data steps are guarded on the column default not yet being the new value (30, 180), and raise a
-   notice when skipped. The template and questionnaire updates are not guarded, because CI's replay re-inserts the old
-   rows first. `seed-data.sql` changes with the templates. Run the `migration-validator` agent (or apply its file
-   directly) before committing. Regenerate `init.sql` through the workflow; never hand-edit it.
-2. **Today's behaviour is the baseline.** At deploy, no member's karma and no bond's strength changes: karma 180 days
-   (equal to today's `6 * 30` days), bonds at their current effective half-life. The only exception is a community whose
-   own bond value is fractional or outside 30–365; the migration rounds or clamps it and names it in a notice. Prove the
-   baseline with exact values before and after the migration on the same fixture rows.
+   notice when skipped. The template and questionnaire updates are not guarded: they set fixed values, and each CI
+   replay re-inserts the old questionnaire choices into an empty table first. `seed-data.sql` changes with the
+   templates. CI's database is already migrated, so the data steps are proved from a pre-migration state the root
+   integration suite builds itself (spec *Proving the data steps*). Run the `migration-validator` agent (or apply its
+   file directly) before committing. Regenerate `init.sql` through the workflow; never hand-edit it.
+2. **Today's behaviour is the baseline.** At deploy, no bond's strength changes, and karma stays at 180 days (equal to
+   today's `6 * 30` days) for every community whose stored value was 0 or NULL. Two exceptions, each named in a
+   migration notice: a community whose own bond value is fractional or outside 30–365 is rounded or clamped, and a
+   community whose stored karma value is anything else starts decaying at that value (D2). Prove the baseline with
+   exact values before and after the migration on the same fixture rows.
 3. **One store per setting.** Karma: `community_configs.karma_decay_half_life_days`. Bonds:
    `community_configs.trust_decay_half_life_days`. Nothing reads `communities.settings.reputation_half_life_months` or
    a community row's `trust_decay_config.base_half_life_days` after this PR. Each platform default is one named
    constant per workspace, equal to the column default.
-4. **0 means no decay for karma only.** Bond half-life has a floor of 30 (the column check); 0 is invalid there.
+4. **0 means no decay for karma only.** The bond fade time has a floor of 30 (the column check); 0 is invalid there.
 5. **`carried_weight` is part of every recompute.** Every writer listed under *Current state* includes it. The pure
    `computeRawWeight` takes it with no default. The fixture projection stays equivalent (its carried weight is 0).
 6. **Fusion writes one row per pair** from `trust_edges_live` `current_weight`, read inside the fusion transaction.
@@ -365,8 +448,9 @@ Error responses follow ADR-074: `{ success: false, message, error: "CODE" }`.
 8. **Retired fields fail loudly.** The settings PATCH rejects the three retired karma fields, and the decay-config PUT
    rejects `baseHalfLifeDays` (after its live-admin check), each with a 400 and an error code. The Settings form sends
    an explicit field list.
-9. **Live admin checks.** The settings routes already re-derive the admin role from `communities.members` on every
-   call (ADR-102). Keep that; never read the JWT `communities` claim for these decisions.
+9. **Live role checks.** The settings routes re-derive the caller's role from `communities.members` on every call: GET
+   needs an active member, PATCH and the decay preview an admin (ADR-102). Keep that; never read the JWT `communities`
+   claim for these decisions.
 10. **Every ADR edit changes its generated page hash.** `tests/regression/sprint-151-adr-nav.test.ts:273-280` compares
     the 106 ADR pages in `tests/fixtures/sprint-151/adr-json-baseline.json` with fresh output. Of the ADRs this PR
     edits, five are in that baseline: 011, 044, 056, 057 and 058. Rehash exactly those, list them under
@@ -392,14 +476,24 @@ Error responses follow ADR-074: `{ success: false, message, error: "CODE" }`.
     with `git mv` once green. Never run `scripts/promote-tdd-tests.js`, which moves other sprints' files, and
     `.npmrc` `ignore-scripts=true` stops `posttest`. Database behaviour is proved in root
     `tests/integration/*.integration.test.ts`, the only integration tier CI runs. Repo-wide gates go straight into root
-    `tests/regression/`.
+    `tests/regression/`. Mocked consumer checks (such as path computation reading `current_weight`) stay in workspace
+    tests; real view values are proved only in the root integration suite.
+    `tests/tdd/sprint-117-projection-equivalence.test.ts` belongs to another sprint and CI's `npm test` never runs it:
+    run it directly and record the run in the Validation ledger.
 13. **No demo data operation runs before merge.** The migration's data change runs at deploy, under D9's
     authorization. No read of demo data is authorized either.
-14. **A created config row must equal no row.** Every row this sprint creates (the Settings save, fission, fusion, the
-    migration's bond step) goes through the one row-creation rule. It sets the decay values and
-    `community_evolution_enabled = false`, and leaves the rest at column defaults. A test proves a created row reads
-    the same as no row for every field the readers listed under *Communities with no config row* read, decay values
-    aside.
+14. **A created config row follows D13.** Every row this sprint creates (the Settings save, fission, fusion, the
+    migration's bond step) goes through the one row-creation rule: the decay values, `community_evolution_enabled =
+    false`, `visibility_mode = 'members_only'`, the rest at column defaults. A test proves that every scoring and feed
+    reader listed under *Communities with no config row* reads a created row the same as no row, decay values aside,
+    and that the row-presence readers behave as D13 decides: config GET returns the row, and
+    `GET /communities/configs/public` does not list it.
+15. **Effective values everywhere.** Both decay columns are nullable. The Settings GET, inheritance, the merge
+    comparison and the decay-config responses use the *effective value* (karma: stored, else 180; bonds: stored, else
+    the global row, else 30), never the raw column. A PATCH that omits a field keeps that field's effective value.
+16. **The bond setting is a fade time, not a half-life (D14).** The view's `exp(-days / (stability × setting))` is
+    unchanged: at `days = setting` and stability 1 a bond is at e⁻¹ ≈ 36.79% of its raw weight. Every label, help text,
+    guide and ADR says so, and a test pins that exact value.
 
 ---
 
@@ -408,18 +502,27 @@ Error responses follow ADR-074: `{ success: false, message, error: "CODE" }`.
 1. A community set to a 30-day karma half-life shows 30 days, and its members' current karma and trend use 30 days. At
    0, karma does not decay and the page says so. With no config row, karma uses 180 days. Exact values are proved in
    unit tests on the pure function and in a root integration test against the database.
-2. A community set to a 60-day bond half-life has `trust_edges_live.current_weight` computed with 60 days, and a
-   30-day community with 30, for the same edge fixture.
-3. The migration preserves today's values. On fixture rows, karma 0 and NULL become 180; each community's trust value
-   becomes its effective bond half-life (its own row, the global row, 30); a community with its own bond row and no
-   config row gets a config row with that value and evolution off; a fractional or out-of-range value is rounded or
-   clamped and named. A replay changes no value and no schema, and the final view's column order is as specified.
-4. The Settings form loads both values and saves them to `community_configs`. It works for a community with no config
-   row, creating one that equals no row apart from the decay values. A non-admin gets 403; a retired field gets 400.
+2. For an edge with `raw_weight` 10, stability 1 and its last interaction exactly 60 days ago, `trust_edges_live`
+   gives `current_weight` 10 × e⁻¹ = 3.6788 (to four places) in a community whose bond fade time is 60, and 10 × e⁻² =
+   1.3534 in a 30-day community. An accepted decay-config PUT and the GET both report the effective value even when a
+   legacy community `trust_decay_config` row disagrees.
+3. The migration, run from the pre-migration state the integration suite builds (*Proving the data steps*), preserves
+   today's values: karma 0 and NULL become 180, and other karma values stay and are named; each community's trust value
+   becomes its effective bond fade time (its own row, the global row, 30); a community with its own bond row and no
+   config row gets a row by the D13 rule holding that value; a fractional or out-of-range value is rounded or clamped
+   and named. The view's output for the same edges is equal before and after. A replay after admin edits changes no
+   value and no schema, the final view's column order is as specified, and both functions are gone.
+4. The Settings form loads both effective values and saves them to `community_configs`. A karma-only save on a
+   community with no row, while the global bond row holds 45, creates a row with that karma and bond 45; on an existing
+   row it leaves the bond column untouched. The created row follows D13: config GET returns it, `/communities/configs/public`
+   does not list it, evolution is off. A non-admin gets 403; a retired field gets 400; a request with any invalid
+   field writes nothing, lifetime settings included.
 5. A fusion with a pair bonded in both originals produces one merged bond with `carried_weight = round2(0.70 ×
    (currentA + currentB))`. After one more interaction its `raw_weight` is that plus the interaction's weight.
-6. A split copies its parent's two decay values to each child. A merge takes the longer memory of each (karma 0 the
-   longest; a row-less parent counts as 180/30). Parents without rows produce children without rows.
+6. A split copies its parent's two effective decay values to each child: a parent row holding a NULL bond value,
+   while the global row holds 45, gives children 45. A merge takes the longer memory of each effective value (karma 0
+   the longest; a row-less parent counts as its effective values). Parents without rows produce children without rows.
+   Created rows follow D13.
 7. A root regression gate fails on each of these red cases, each demonstrated on a known-bad input:
    - a `raw_weight` recompute in `services/*/src` without `carried_weight` (the baseline writer's current formula);
    - the literal `6 * 30 * 24 * 60 * 60 * 1000` in reputation- or social-graph-service `src`;
@@ -428,8 +531,11 @@ Error responses follow ADR-074: `{ success: false, message, error: "CODE" }`.
    Its allowlist names exactly the permitted values, each with a reason: the named platform default constants, and
    `feedbackDb.ts`'s ADR-039 `halfLifeMonths = 6`, which is out of scope. The root integration test asserts each
    workspace's named default equals its column default in the migrated database.
-8. Records: BUG-118 and BUG-119 fixed; BUG-120 to BUG-133 deployed; BUG-134 logged; ADR-110 Implemented; ADR-112
-   Accepted in the PR (Implemented after deploy); no instruction names `ADR_GROUPS`.
+8. Records: BUG-118 and BUG-119 fixed; BUG-120 to BUG-133 deployed; BUG-134 and BUG-135 logged; ADR-110 Implemented;
+   ADR-112 Accepted in the PR (Implemented after deploy). No live instruction names `ADR_GROUPS`:
+   `git grep -n ADR_GROUPS -- claude.md AGENTS.md CONTRIBUTING.md apps/claude.md docs/gotchas .claude/skills .claude/agents scripts`
+   finds nothing. Archived handoffs, test fixtures, `docs/IDEAS.md` and sprint specs, plans and handoffs are history
+   and keep it.
 9. CodeQL's analysis of the PR head reports alert #680 fixed. The Step 5d text and the PR template carry the new rules.
 
 ## Out of scope
@@ -441,6 +547,8 @@ Error responses follow ADR-074: `{ success: false, message, error: "CODE" }`.
 - The Settings form's `match_ttl_days` and `session_ttl_days` fields (BUG-134).
 - Dropping `communities.settings.reputation_half_life_months` or `trust_decay_config.base_half_life_days`.
 - Seeding questionnaire rows in `seed-data.sql`.
+- Fixing the config copy-from route (BUG-135).
+- Changing the bond formula to a true half-life (D14).
 
 ---
 
@@ -461,14 +569,33 @@ One fresh-context reviewer on the session model, per Step 5b. Each finding was v
 | 6 | Unused DB function reads the retired column (P2) | Confirmed: `init.sql:611-626`; no service caller; cleanup CONTEXT documents it. | Fix: migration step 7 drops both overloads; CONTEXT entries updated. |
 | 7 | Hard-coded user-facing text missed (P2) | Confirmed: `profile.tsx:620`, `config-validation.ts:150-153`, `community-config.ts:47`. Sweep found `trust.tsx:124`, which is correct (ADR-039). | Fix: frontend changes list. |
 | 8 | Second regeneration is circular (P2) | Confirmed: dispatch seeds from the committed file (`regenerate-init-sql.yml:55-60`). | Fix: Task 3 restores `init.sql` from `origin/master` before any re-dispatch. |
-| 9 | `ADR_GROUPS` no longer exists (P2) | Confirmed: `generate-docs.ts:637-672`. Stale in `claude.md:133`, `apps/claude.md:71`, the landing-docs gotcha. | Fix: plan uses Nav lines; the three docs are corrected in Task 9. |
+| 9 | `ADR_GROUPS` no longer exists (P2) | Confirmed: `generate-docs.ts:637-672`. Stale in `claude.md:133`, `apps/claude.md:71`, the landing-docs gotcha. | Fix: plan uses Nav lines; the three docs are corrected in Task 10. |
 | 10 | Policy choices not covered (P2) | Confirmed: (a) row-less communities, (b) bond editor narrows, (c) rounding and row-less legacy bond rows. | (a) and (b) went to the maintainer: D10, D11, D12. (c) migration step 3 and note 2. Inventory of no-row fallbacks recorded under *Current state*; only evolution differs; note 14. |
 | 11 | Karma guard fails open (P3) | Confirmed: live default 0 (`init.sql:1121`). | Fix: guards on "not yet the new value", with a notice when skipped. |
 | 12 | Two loose citations (P3) | Confirmed. | Fixed: `settings.ts:91-97`, `trustEdge.test.ts:42-68`. |
-| 13 | Process items (P3) | Confirmed: Task 11 lacked per-gate verification lines; the prompt SHA is filled at send time. | Fix: Task 11 lines added. |
+| 13 | Process items (P3) | Confirmed: the gates task lacked per-gate verification lines; the prompt SHA is filled at send time. | Fix: Task 12 has a verification line per gate. |
 
 ### Cross-agent rounds
 
 | Round | SHA | Verdict | Findings | Fixes and sweeps |
 |---|---|---|---|---|
-| 1 | — | pending | — | — |
+| 1 | `bbd447c2` | FAIL, 7 P1 | 7 P1, 4 P2, 1 P3 group, 1 decision note; all confirmed | Below |
+| 2 | — | pending | — | — |
+
+Round 1 (Codex), each verified against the repo with `review-response`:
+
+| # | Finding (severity) | Verdict and evidence | Rule; sweep; fix |
+|---|---|---|---|
+| R1-1 | Task 13 reads PR CI before the PR exists (P1) | Confirmed: CI runs on pushes to master and on PRs only (`ci.yml:3-7`); the regeneration check runs on PRs (`regenerate-init-sql.yml:3-16`). | Rule: a PR-only check is read after the PR opens. Swept the plan for every read of CI, CodeQL or the regeneration run (Tasks 3, 9, 13). Fix: Task 13 is verify locally → push → open PR → read the PR head's runs → update ledger → review packet; Task 9 points there. |
+| R1-2 | A created config row changes non-decay behaviour (P1) | Confirmed: config GET/PUT 404 (`config.ts:69-74`, `:153-158`), public list (`config.ts:533-543`, default `public` `init.sql:1115`), rules section (`ProfileTab.tsx:240`), copy source (`config.ts:391-396`). Sweep found copy-from broken for all sources (`config.ts:384` selects a column `communities.communities` lacks): BUG-135. | Went to the maintainer: **D13** (ordinary row, `members_only`, evolution off). Rule: row presence is behaviour. Swept every `community_configs` reader in `services/`, `packages/shared/src` and the frontend (the list under *Row presence is behaviour too*). Fix: section E, note 14, acceptance 4 and 6; gotcha in Task 10. |
+| R1-3 | A one-field save can change the other setting (P1) | Confirmed: section B accepted either field; section E's rule needed both. | Rule: an omitted field keeps its effective value. Swept every writer of the two columns this sprint adds (Settings PATCH, fission, fusion, migration). Fix: section B, note 15, acceptance 4 (global row 45 case); one transaction with the lifetime settings. |
+| R1-4 | Inheritance leaves NULLs unresolved (P1) | Confirmed: both columns nullable (`init.sql:1121`, `:1124`). | Rule: every decay read uses the effective value. Swept readers: Settings GET, inheritance, merge comparison, decay-config GET/PUT, migration step 3. Fix: *Effective value* definition under the decisions, note 15, acceptance 6. |
+| R1-5 | Bond help text describes a different formula (P1) | Confirmed: `exp(-t/(s·h))` (`init.sql:3002`) gives e⁻¹ ≈ 37% at h; karma is a true half-life (`karmaService.ts:112`). | Went to the maintainer: **D14** ("Bond fade time"). Rule: displayed text matches the formula. Swept `half as strong|half-life|base half-life` in guides, ADRs, frontend and social-graph CONTEXT: ADR-056 `:51-52`, `:77-82`; `interaction-half-life.md:11-15`, `:25-30`, `:75`; CONTEXT `:83`, `:99`, `:1035`; frontend labels. Fix: section C labels, note 16, acceptance 2 pins 3.6788; gotcha in Task 10. |
+| R1-6 | Migration proof has no pre-migration start (P1) | Confirmed: CI migrates before Jest (`ci.yml:325-329`), so both guards skip. | Rule: a data step is proved from the state it was written for. Swept the other new tests for the same dependency (none). Fix: *Proving the data steps* (old state built and rolled back inside the serial root suite, `jest.integration.config.js:54`; ledger-style first run, then replay); note 1; acceptance 3; Task 3. |
+| R1-7 | process-reviewer can slip past PR opening; no graph-impact step (P1) | Confirmed: Task 12 fallback covered every gate; Step 4 and `claude.md` *Pre-Merge* require process-reviewer before the PR; bootstrap step 5 requires `npm run kg -- impact`. | Rule: required pre-PR steps run before the PR. Swept the plan and handoff Quick Start. Fix: Task 12 makes process-reviewer mandatory (file applied directly if no agent loader); Task 1 and the Quick Start run graph impact or record it as not run. |
+| R1-8 | Writer sweep misses SQL outside service source (P2) | Confirmed: `20260525…:67-87`, `20260605…:17-23`, `backfill-community-connections.sql:73-102`. | Fix: listed with why each is unchanged (ledger applies once; CI replays only seed data; the backfill inserts new edges only); the gotcha names them. |
+| R1-9 | Cleanup README runbook calls the dropped function (P2) | Confirmed: `services/cleanup-service/README.md:211-218`. | Fix: doc list and Task 10. Swept `docs/` and service READMEs for `calculate_decayed_karma` and `reputation_half_life_months` (this runbook, cleanup-service `CONTEXT.md` and community-service `CONTEXT.md:171`, all in the doc list). |
+| R1-10 | PUT returns the legacy base; reader inventory incomplete (P2) | Confirmed: `trustDecayConfigDb.ts:73-79`; `trustGraph.ts:91-99` reads only the threshold. | Fix: section C, API table, acceptance 2. |
+| R1-11 | Path-score proof tier conflict; projection test unrun (P2) | Confirmed: `trustEdge.test.ts` is a mocked unit test; `tests/tdd/` is outside `npm test` (`tests/package.json` scripts). | Fix: note 12 splits mocked checks from root-integration values and requires a direct run of the projection test; Tasks 6 and 7. |
+| R1-12 | Citations and sweep claims drift (P3) | Confirmed: note 9 said admin for GET (`settings.ts:22-34` is member-gated); the replay text said the template inserts reinsert (`011…:119`, `:149`, `:177` do nothing on conflict); self-audit rows 9 and 13 named old task numbers; the nav grep would match history. | Fix: note 9, *Replay*, rows 9 and 13, acceptance 8's scoped grep. |
+| Note | D2 preservation claim too broad | Confirmed: questionnaire karma values 365/90/30 start applying. | Fix: section A, migration step 4 notice, note 2 qualified. D2 unchanged. |

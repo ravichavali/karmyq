@@ -10,15 +10,15 @@ deploy; a merged community's bonds keep their carried strength; merged and split
 decay settings.
 
 **Architecture:** One migration adds `trust_edges.carried_weight`, points `trust_edges_live` at the community's bond
-half-life and writes today's effective values into the settings. Reputation-service, community-service,
-social-graph-service, cleanup-service and the frontend then read those settings instead of fixed constants, and one
-community-service rule creates every config row this sprint needs.
+fade time and writes today's effective values into the settings. Reputation-service, community-service,
+social-graph-service, cleanup-service and the frontend then read those settings' effective values instead of fixed
+constants, and one community-service rule (D13) creates every config row this sprint needs.
 
 **Tech stack:** the canonical stack in `claude.md` → *System Architecture*.
 
 **Spec:** [`docs/superpowers/specs/2026-12-15-sprint-155-community-decay-settings-design.md`](../specs/2026-12-15-sprint-155-community-decay-settings-design.md).
-It holds the maintainer decisions D1–D12, the verified current state with citations, the design (sections A–F) and
-the acceptance criteria. Read it first.
+It holds the maintainer decisions D1–D14, the *effective value* rule, the verified current state with citations, the
+design (sections A–F), *Proving the data steps* and the acceptance criteria. Read it first.
 
 ---
 
@@ -29,10 +29,10 @@ the acceptance criteria. Read it first.
 | File | Responsibility |
 |---|---|
 | `infrastructure/postgres/migrations/20261216-community-decay-settings.sql` | `carried_weight`, the view, guarded data steps, templates, questionnaire values, dropped functions, comments |
-| A community-service module for the shared config-row creation rule (spec section E), e.g. `services/community-service/src/services/decaySettings.ts` | Effective decay values, row creation, merge rule; used by the Settings save, fission and fusion |
+| A community-service module for the shared config-row creation rule (spec section E, D13), e.g. `services/community-service/src/services/decaySettings.ts` | Effective decay values, row creation, merge rule; used by the Settings save, fission and fusion |
 | `docs/adr/ADR-112-community-decay-settings.md` + `ADR-112-community-decay-settings.realizes.json` | The decision record and its ADR-110 link file |
-| `docs/gotchas/<slug>.md` (via the `learned` skill) | Every `raw_weight` recompute adds `carried_weight` |
-| `tests/integration/sprint-155-community-decay.integration.test.ts` | Database proof: view half-life and column order, migration data steps and replay, created row equals no row, fusion carry and inheritance, fission inheritance, karma read, named defaults equal column defaults |
+| Three `docs/gotchas/<slug>.md` entries (via the `learned` skill) | Every `raw_weight` recompute adds `carried_weight` (naming the three unchanged SQL writers); a community's config-row presence is behaviour; the bond setting is a 1/e fade time, not a half-life |
+| `tests/integration/sprint-155-community-decay.integration.test.ts` | Database proof: view fade time, exact value and column order; migration data steps from a built pre-migration state, then replay; created row per D13; single-field save; fusion carry and inheritance; fission inheritance with NULL parents; karma read; named defaults equal column defaults |
 | `tests/regression/sprint-155-decay-settings-gate.test.ts` | Repo-wide gate (spec acceptance 7) |
 | Workspace sprint tests under `services/{reputation,community,social-graph,cleanup}-service/tests/tdd/` and `apps/frontend/tests/tdd/` | Unit and route behaviour; `git mv` to `tests/regression/` once green |
 
@@ -45,9 +45,9 @@ the acceptance criteria. Read it first.
 | reputation-service `src/services/karmaService.ts`, a community decay reader beside `src/database/trustConfigDb.ts`, `src/utils/disclosureAuth.ts` | Karma half-life from the community setting; pure decay function; effective `half_life_days` |
 | community-service `src/routes/settings.ts`, `src/routes/export.ts`, `src/services/config-validator.ts`, `src/services/fusionService.ts`, `src/services/fissionService.ts` | Settings GET/PATCH, decay preview, export, defaults, fusion carry and inheritance, fission copy and inheritance |
 | social-graph-service `src/database/trustEdgeDb.ts`, `src/services/endorsementReconcile.ts`, `src/services/trustEdgeService.ts`, `src/services/pathComputation.ts`, `src/routes/trustDecayConfig.ts`, `src/database/trustDecayConfigDb.ts` | `carried_weight` in recomputes; path score from the view; decay-config route contract; named bond default |
-| cleanup-service `src/jobs/reputationDecayJob.ts` | Report reads the config setting |
+| cleanup-service `src/jobs/reputationDecayJob.ts`, `README.md:211-218` | Report reads the config setting; the runbook stops calling the dropped function |
 | simulation-service `src/fixtures/curatedDemo/baselineWriter.ts` | Baseline formula includes `carried_weight` |
-| frontend `src/components/community/tabs/ProfileTab.tsx`, `src/lib/api.ts`, `src/hooks/useCommunityData.ts`, `src/pages/profile.tsx`, `src/components/CommunityConfigEditor.tsx`, `src/lib/trust-model.ts`, `src/lib/config-validation.ts`, `src/types/community-config.ts`, `src/pages/communities/new.tsx`, `src/pages/communities/configs/public.tsx` | Form, labels, defaults, effective half-life text, "No decay" at 0 |
+| frontend `src/components/community/tabs/ProfileTab.tsx`, `src/lib/api.ts`, `src/hooks/useCommunityData.ts`, `src/pages/profile.tsx`, `src/components/CommunityConfigEditor.tsx`, `src/lib/trust-model.ts`, `src/lib/config-validation.ts`, `src/types/community-config.ts`, `src/pages/communities/new.tsx`, `src/pages/communities/configs/public.tsx` | Form, "Bond fade time" labels (D14), defaults, effective karma half-life text, "No decay" at 0 |
 | Existing tests listed in critical note 11, plus fusion and fission suites in `services/community-service/tests/regression/` | Updated to the new truth, coverage kept |
 | `docs/adr/ADR-011-…`, `ADR-044-…`, `ADR-056-…`, `ADR-057-…`, `ADR-058-…`, `ADR-110-…`, `docs/adr/README.md` | Amendments, statuses, the new ADR's index line |
 | `tests/fixtures/sprint-151/adr-json-baseline.json` | Rehash the five baseline ADR pages this PR edits (critical note 10) |
@@ -66,18 +66,21 @@ Copied verbatim from the spec.
 1. **Migration shape.** No `BEGIN`/`COMMIT`; one `DO $migration$` block; replay-safe. The bond view is dropped and
    created again, never `CREATE OR REPLACE`d, with `carried_weight` after `stability` and before `current_weight`. The
    two per-community data steps are guarded on the column default not yet being the new value (30, 180), and raise a
-   notice when skipped. The template and questionnaire updates are not guarded, because CI's replay re-inserts the old
-   rows first. `seed-data.sql` changes with the templates. Run the `migration-validator` agent (or apply its file
-   directly) before committing. Regenerate `init.sql` through the workflow; never hand-edit it.
-2. **Today's behaviour is the baseline.** At deploy, no member's karma and no bond's strength changes: karma 180 days
-   (equal to today's `6 * 30` days), bonds at their current effective half-life. The only exception is a community whose
-   own bond value is fractional or outside 30–365; the migration rounds or clamps it and names it in a notice. Prove the
-   baseline with exact values before and after the migration on the same fixture rows.
+   notice when skipped. The template and questionnaire updates are not guarded: they set fixed values, and each CI
+   replay re-inserts the old questionnaire choices into an empty table first. `seed-data.sql` changes with the
+   templates. CI's database is already migrated, so the data steps are proved from a pre-migration state the root
+   integration suite builds itself (spec *Proving the data steps*). Run the `migration-validator` agent (or apply its
+   file directly) before committing. Regenerate `init.sql` through the workflow; never hand-edit it.
+2. **Today's behaviour is the baseline.** At deploy, no bond's strength changes, and karma stays at 180 days (equal to
+   today's `6 * 30` days) for every community whose stored value was 0 or NULL. Two exceptions, each named in a
+   migration notice: a community whose own bond value is fractional or outside 30–365 is rounded or clamped, and a
+   community whose stored karma value is anything else starts decaying at that value (D2). Prove the baseline with
+   exact values before and after the migration on the same fixture rows.
 3. **One store per setting.** Karma: `community_configs.karma_decay_half_life_days`. Bonds:
    `community_configs.trust_decay_half_life_days`. Nothing reads `communities.settings.reputation_half_life_months` or
    a community row's `trust_decay_config.base_half_life_days` after this PR. Each platform default is one named
    constant per workspace, equal to the column default.
-4. **0 means no decay for karma only.** Bond half-life has a floor of 30 (the column check); 0 is invalid there.
+4. **0 means no decay for karma only.** The bond fade time has a floor of 30 (the column check); 0 is invalid there.
 5. **`carried_weight` is part of every recompute.** Every writer listed under *Current state* includes it. The pure
    `computeRawWeight` takes it with no default. The fixture projection stays equivalent (its carried weight is 0).
 6. **Fusion writes one row per pair** from `trust_edges_live` `current_weight`, read inside the fusion transaction.
@@ -88,8 +91,9 @@ Copied verbatim from the spec.
 8. **Retired fields fail loudly.** The settings PATCH rejects the three retired karma fields, and the decay-config PUT
    rejects `baseHalfLifeDays` (after its live-admin check), each with a 400 and an error code. The Settings form sends
    an explicit field list.
-9. **Live admin checks.** The settings routes already re-derive the admin role from `communities.members` on every
-   call (ADR-102). Keep that; never read the JWT `communities` claim for these decisions.
+9. **Live role checks.** The settings routes re-derive the caller's role from `communities.members` on every call: GET
+   needs an active member, PATCH and the decay preview an admin (ADR-102). Keep that; never read the JWT `communities`
+   claim for these decisions.
 10. **Every ADR edit changes its generated page hash.** `tests/regression/sprint-151-adr-nav.test.ts:273-280` compares
     the 106 ADR pages in `tests/fixtures/sprint-151/adr-json-baseline.json` with fresh output. Of the ADRs this PR
     edits, five are in that baseline: 011, 044, 056, 057 and 058. Rehash exactly those, list them under
@@ -115,14 +119,24 @@ Copied verbatim from the spec.
     with `git mv` once green. Never run `scripts/promote-tdd-tests.js`, which moves other sprints' files, and
     `.npmrc` `ignore-scripts=true` stops `posttest`. Database behaviour is proved in root
     `tests/integration/*.integration.test.ts`, the only integration tier CI runs. Repo-wide gates go straight into root
-    `tests/regression/`.
+    `tests/regression/`. Mocked consumer checks (such as path computation reading `current_weight`) stay in workspace
+    tests; real view values are proved only in the root integration suite.
+    `tests/tdd/sprint-117-projection-equivalence.test.ts` belongs to another sprint and CI's `npm test` never runs it:
+    run it directly and record the run in the Validation ledger.
 13. **No demo data operation runs before merge.** The migration's data change runs at deploy, under D9's
     authorization. No read of demo data is authorized either.
-14. **A created config row must equal no row.** Every row this sprint creates (the Settings save, fission, fusion, the
-    migration's bond step) goes through the one row-creation rule. It sets the decay values and
-    `community_evolution_enabled = false`, and leaves the rest at column defaults. A test proves a created row reads
-    the same as no row for every field the readers listed under *Communities with no config row* read, decay values
-    aside.
+14. **A created config row follows D13.** Every row this sprint creates (the Settings save, fission, fusion, the
+    migration's bond step) goes through the one row-creation rule: the decay values, `community_evolution_enabled =
+    false`, `visibility_mode = 'members_only'`, the rest at column defaults. A test proves that every scoring and feed
+    reader listed under *Communities with no config row* reads a created row the same as no row, decay values aside,
+    and that the row-presence readers behave as D13 decides: config GET returns the row, and
+    `GET /communities/configs/public` does not list it.
+15. **Effective values everywhere.** Both decay columns are nullable. The Settings GET, inheritance, the merge
+    comparison and the decay-config responses use the *effective value* (karma: stored, else 180; bonds: stored, else
+    the global row, else 30), never the raw column. A PATCH that omits a field keeps that field's effective value.
+16. **The bond setting is a fade time, not a half-life (D14).** The view's `exp(-days / (stability × setting))` is
+    unchanged: at `days = setting` and stability 1 a bond is at e⁻¹ ≈ 36.79% of its raw weight. Every label, help text,
+    guide and ADR says so, and a test pins that exact value.
 
 ---
 
@@ -136,27 +150,36 @@ Copied verbatim from the spec.
 - [ ] Read the local context for every workspace this sprint touches: `services/{reputation,community,social-graph,cleanup}-service/.claude/README.md`
   and `CONTEXT.md`, `apps/frontend/claude.md`, `infrastructure/claude.md`, `tests/claude.md`. Run
   `node scripts/gotcha-check.js --for <the file map's paths>` and read every gotcha it names.
+- [ ] Run `npm run kg -- impact <the file map's paths>` once (`claude.md` bootstrap step 5) and read the services,
+  events, ADRs, public pages and gotchas it names. If it cannot run on this client, follow `claude.md` *Setup*: inspect
+  the paths, `services/registry.json` and the ADRs directly, and record "graph impact not run" with the reason in the
+  handoff.
 - [ ] Run `npm test -- --force` once on the branch head before any change, and record the SHA, the exit status and any
   failure in the handoff as the baseline.
 
-**Acceptance:** the handoff names the baseline SHA and its result. **Red case:** none (baseline).
+**Acceptance:** the handoff names the baseline SHA and its result, and the graph-impact result or the reason it did not
+run. **Red case:** none (baseline).
 
 ## Task 2: Red tests first
 
 **Files:** the new test files in the file map; the existing tests named in critical note 11.
 
 - [ ] Write the failing tests for spec acceptance 1–6, in the tiers critical note 12 names: pure karma decay with exact
-  values (0, 30, 180, missing row); the settings GET/PATCH contract (admin 200 for both fields, non-admin 403, retired
-  field 400, out-of-range 400, a community with no config row gets one that reads like no row apart from the decay
-  values); fusion one-row-per-pair carry; `carried_weight` surviving `upsertTrustEdge` and the endorsement reconcile;
-  fission and fusion inheritance (copy; longer memory; karma 0 longest; row-less parent as 180/30; no rows in, no rows
-  out); the decay-config PUT 400 after the live-admin 403; the path score from the view; the frontend form (loads both
-  values, unchecked sends 0, payload asserted, admin-gated render shown and hidden, error fallback) and the labels
-  ("No decay", "Bond half-life").
-- [ ] Write the root integration test's cases (view half-life per community and column order, migration data steps
-  and replay guards, a created row equal to no row on every field critical note 14 names, fusion carry through a real
-  interaction, karma read from the config row, both functions dropped, each workspace's named default equal to its
-  column default) and the root regression gate.
+  values (0, 30, 180, missing row, NULL); the settings GET/PATCH contract (member GET, admin PATCH 200 for either field
+  or both, non-admin 403, retired field 400, out-of-range 400, an invalid field writes nothing including lifetime
+  settings, an omitted field keeps its effective value); fusion one-row-per-pair carry; `carried_weight` surviving
+  `upsertTrustEdge` and the endorsement reconcile; fission and fusion inheritance on effective values (copy; longer
+  memory; karma 0 longest; a parent row holding NULL; a row-less parent; no rows in, no rows out); the decay-config
+  PUT 400 after the live-admin 403, and an accepted PUT reporting the effective value; path computation reading
+  `current_weight` (mocked); the frontend form (loads both effective values, unchecked sends 0, payload asserted,
+  admin-gated render shown and hidden, error fallback) and the labels ("No decay", "Bond fade time").
+- [ ] Write the root integration test's cases: the view's exact value (spec acceptance 2: 3.6788 and 1.3534) and
+  column order; the migration from the pre-migration state the suite builds and rolls back (spec *Proving the data
+  steps*: first run as the ledger applier does, then replay after admin edits); a created row per D13 (every scoring
+  and feed reader equal to no row, config GET returns it, `/communities/configs/public` omits it, evolution off); a
+  karma-only save on a row-less community with the global bond row at 45; fusion carry through a real interaction;
+  karma read from the config row; both functions dropped; each workspace's named default equal to its column default.
+  Then the root regression gate.
 - [ ] Run each new test and confirm it fails for the expected reason, not a setup error.
 
 **Acceptance:** every new test is red for the behaviour it names. **Red cases (the gate):** the three in spec
@@ -170,7 +193,8 @@ acceptance 7, each shown failing on a known-bad input; and an allowlist entry wi
 `infrastructure/postgres/seed-data.sql`; `infrastructure/postgres/init.sql` (regenerated).
 
 - [ ] Write the migration exactly as the spec's *Data model* lists, items 1–8, under critical note 1. The bond step's
-  config-row creation for communities with only a `trust_decay_config` row follows the same rule as section E.
+  config-row creation for communities with only a `trust_decay_config` row follows the section E rule (D13). Both
+  guarded steps name every community they round, clamp or leave at a non-180 karma value in a notice.
 - [ ] Change `seed-data.sql`'s three template rows to karma 180 and trust 30.
 - [ ] Run the `migration-validator` agent on the file, or apply `.claude/agents/migration-validator.md` directly, and
   fix what it finds.
@@ -181,13 +205,16 @@ acceptance 7, each shown failing on a known-bad input; and an allowlist entry wi
   migration and seed change, run `gh workflow run regenerate-init-sql.yml --ref feature/sprint-155-community-decay-settings`,
   wait for the run, and download artifact `regenerated-init-sql` (`init.sql.generated`) into a fresh empty folder.
   Diff it against `infrastructure/postgres/init.sql`. Expect only: the column, the view (new column order and
-  half-life source), the two column defaults, the two dropped functions, the comments, the ledger row and the three
+  fade-time source), the two column defaults, the two dropped functions, the comments, the ledger row and the three
   template rows from `seed-data.sql`. Copy it over byte for byte, commit, and prove identity with `git hash-object`.
   If the migration or seed changes later (a review fix), restore `init.sql` from `origin/master` first, then repeat.
-  The PR's own run of the workflow, seeded from the base, makes the byte-for-byte check and is the arbiter.
+  The PR's own run of the workflow, seeded from the base, makes the byte-for-byte check once the PR exists (Task 13);
+  it is the arbiter.
 
-**Acceptance:** spec acceptance 3, proved by the integration test in CI. **Red cases:** a replay after an admin sets
-karma to 0 sets it back to 180; the replayed view's column order differs from the table's.
+**Acceptance:** spec acceptance 3, proved by the integration test in CI from the pre-migration state it builds, not
+from CI's already-migrated database. **Red cases:** the guarded steps never run in the test (the test must fail if no
+notice for a changed row appears); a replay after an admin sets karma to 0 sets it back to 180; the replayed view's
+column order differs from the table's.
 
 ## Task 4: Karma decay honours the setting
 
@@ -208,12 +235,14 @@ a fixture community, not a constant. **Red case:** a community at 30 days still 
 **Files:** community-service `settings.ts` (GET and PATCH) and the shared row-creation module; frontend
 `ProfileTab.tsx`, `api.ts`, `useCommunityData.ts`, `public.tsx`.
 
-- [ ] Implement spec section B and its frontend changes: both fields, the explicit field list, "No decay" at 0, and
-  the save creating a config row through the shared rule when the community has none.
+- [ ] Implement spec section B and its frontend changes: both fields, either or both per request, the omitted-field
+  rule, one transaction with the lifetime settings, the explicit field list, "No decay" at 0, and the save creating a
+  config row through the shared rule (D13) when the community has none.
 
 **Acceptance:** spec acceptance 4, and a frontend test per `apps/frontend/claude.md`'s minimum coverage (the payload
 is asserted, the admin-gated render is shown and hidden, the fetch has an error fallback). **Red cases:** saving the
-form leaves `community_configs` unchanged; saving it for a community with no row returns 404.
+form leaves `community_configs` unchanged; saving it for a community with no row returns 404; a karma-only save on a
+row-less community writes bond 30 while the global row holds 45; the created row appears in `/communities/configs/public`.
 
 **Checkpoint:** commit, then update the handoff task table.
 
@@ -225,13 +254,14 @@ form leaves `community_configs` unchanged; saving it for a community with no row
 11 that cover the decay-config PUT and `computeEffectiveWeight`.
 
 - [ ] Implement spec section C: the decay-config route contract (400 after the live-admin check), the effective value
-  on GET, the path score read from `trust_edges_live` with `computeEffectiveWeight` removed, the named bond default,
-  the bond-scale defaults, and the "Bond half-life" labels and help text. The view and the questionnaire and template
-  values come from Task 3.
+  on GET and in an accepted PUT's response, the path score read from `trust_edges_live` with `computeEffectiveWeight`
+  removed, the named bond default, the bond-scale defaults, and the "Bond fade time" labels and help text (D14). The
+  view and the questionnaire and template values come from Task 3.
 
 **Acceptance:** spec acceptance 2; the PUT with `baseHalfLifeDays` returns 400 and writes nothing; a non-admin still
-gets 403; the `trustEdge.test.ts` coverage now asserts the path score equals the view's `current_weight` for a fixture
-edge. **Red case:** a 60-day community's edge decays at 30.
+gets 403. Per critical note 12, the workspace `trustEdge.test.ts` coverage asserts with mocked rows that path
+computation uses the view's `current_weight`, and the root integration suite proves the view's real values.
+**Red cases:** a 60-day community's edge decays at 30; an accepted PUT reports the legacy column.
 
 ## Task 7: Fusion keeps the carried bond
 
@@ -239,10 +269,14 @@ edge. **Red case:** a 60-day community's edge decays at 30.
 `endorsementReconcile.ts`; simulation-service `baselineWriter.ts`; the existing tests in critical note 11 that call
 `computeRawWeight` or evaluate `rawWeightSql`; `tests/tdd/sprint-117-projection-equivalence.test.ts`.
 
-- [ ] Implement spec section D across every `raw_weight` writer the spec lists, under critical notes 5 and 6.
+- [ ] Implement spec section D across every `raw_weight` writer the spec lists in service source, under critical notes
+  5 and 6. The three SQL writers outside service source stay unchanged, for the reasons the spec gives.
+- [ ] Run the projection-equivalence test directly, since CI's `npm test` never runs `tdd/` files:
+  `npm exec --workspace=tests -- jest --runTestsByPath tdd/sprint-117-projection-equivalence.test.ts`. Record the run
+  in the Validation ledger.
 
-**Acceptance:** spec acceptance 5; the projection-equivalence test still passes with carried weight 0; the Task 2
-gate's `carried_weight` case is green. **Red case:** a fused bond's `raw_weight` after one interaction equals the
+**Acceptance:** spec acceptance 5; the projection-equivalence run passes with carried weight 0; the Task 2 gate's
+`carried_weight` case is green. **Red case:** a fused bond's `raw_weight` after one interaction equals the
 interaction's weight alone.
 
 **Checkpoint:** commit, then update the handoff task table.
@@ -251,10 +285,13 @@ interaction's weight alone.
 
 **Files:** community-service `fissionService.ts`, `fusionService.ts`, the shared row-creation module.
 
-- [ ] Implement spec section E inside the fission and fusion transactions, under critical note 14.
+- [ ] Implement spec section E inside the fission and fusion transactions, under critical notes 14 and 15: effective
+  values in, rows by the D13 rule out.
 
-**Acceptance:** spec acceptance 6. **Red cases:** a split child of a 30-day karma community decays on 180; a merge of
-a karma-0 and a 90-day community gets 90; a merged community created from two row-less parents gets a row.
+**Acceptance:** spec acceptance 6. **Red cases:** a split child of a 30-day karma community decays on 180; a split
+child of a parent row holding a NULL bond value gets NULL instead of the global row's 45; a merge of a karma-0 and a
+90-day community gets 90; a merged community created from two row-less parents gets a row; a created row is listed in
+`/communities/configs/public`.
 
 ## Task 9: Ride-alongs
 
@@ -271,7 +308,9 @@ a karma-0 and a 90-day community gets 90; a merged community created from two ro
   regression/sprint-149-deploy-rollback-point.test.ts`) before and after: same tests, same results.
 
 **Acceptance:** spec acceptance 8 (records part) and 9. CodeQL's PR analysis shows #680 fixed; that is read in Task 13
-after push. **Red case for F4:** a `-c` body that still contains an interpolated absolute path.
+once the PR is open (CI runs on PRs, `.github/workflows/ci.yml:3-7`, and its code-scanning gate job at `:118`
+reads the PR's CodeQL result). **Red case for F4:** a `-c` body that
+still contains an interpolated absolute path.
 
 ## Task 10: ADR, guides and landing docs
 
@@ -279,26 +318,35 @@ after push. **Red case for F4:** a `-c` body that still contains an interpolated
 ADR-107) and its `.realizes.json` link file; amendments to ADR-011, ADR-044, ADR-056, ADR-057, ADR-058;
 `docs/adr/README.md`; the guides and concepts in the spec's *User guide and doc updates*;
 `tests/fixtures/sprint-151/adr-json-baseline.json`; `claude.md`, `apps/claude.md`,
-`docs/gotchas/landing-docs-are-generated-never-authored.md`; a new gotcha in `docs/gotchas/`.
+`docs/gotchas/landing-docs-are-generated-never-authored.md`; `services/cleanup-service/README.md`; three new gotchas in
+`docs/gotchas/`.
 
-- [ ] ADR-112 records D2–D12 and the path-score correction. Status: Accepted in this PR. Give it `**Nav group**:` and
+- [ ] ADR-112 records D2–D14 and the path-score correction. Status: Accepted in this PR. Give it `**Nav group**:` and
   `**Nav order**:` lines (the menu is derived from them and `docs/adr/nav-groups.json` by `deriveAdrGroups`,
   `scripts/generate-docs.ts:637-656`; there is no `ADR_GROUPS` list) and an index line. Each amended ADR gets an
   `**Amended**` line, a corrected *Does it still hold?* paragraph and corrected builder text. ADR-058 and ADR-011 drop
-  their BUG-119 and BUG-118 caveats.
+  their BUG-119 and BUG-118 caveats. ADR-056's amendment also corrects its "half-life" wording (`:51-52`, the `:77-82`
+  table) to the 1/e fade time (D14).
 - [ ] Correct the three stale `ADR_GROUPS` instructions (`claude.md:133`, `apps/claude.md:71`, the landing-docs gotcha
   `:12-13`) to name the Nav lines and `nav-groups.json`. Archived handoffs and `tests/fixtures/sprint-151/adr-nav-baseline.json`'s
   description are history and stay.
-- [ ] Add a gotcha (the `learned` skill format, scoped to `services/social-graph-service/src/database/trustEdgeDb.ts`,
-  `services/community-service/src/services/fusionService.ts` and `services/simulation-service/src/fixtures/curatedDemo/baselineWriter.ts`):
-  every `raw_weight` recompute adds `carried_weight`, and the Task 2 gate is its machine check.
-- [ ] Update the guides and concepts. Regenerate the landing docs from source; revert unrelated build-stamp churn.
-  Rehash exactly the five ADR pages per critical note 10 and re-run `sprint-151-adr-nav`.
+- [ ] Add three gotchas (the `learned` skill format), each scoped to the paths that depend on it and naming its
+  machine check:
+  - every `raw_weight` recompute adds `carried_weight` (scoped to `trustEdgeDb.ts`, `endorsementReconcile.ts`,
+    `fusionService.ts`, `fissionService.ts`, `baselineWriter.ts`, the migrations folder and
+    `scripts/backfill-community-connections.sql`; names the three unchanged SQL writers and why; check: the Task 2 gate);
+  - a community's config-row presence is behaviour (scoped to community-service `routes/config.ts`, `routes/settings.ts`,
+    `fusionService.ts`, `fissionService.ts` and the row-creation module; lists the row-presence readers and D13; check:
+    the integration case for a created row);
+  - the bond setting is a 1/e fade time, not a half-life (scoped to the migrations folder, `trustDecayConfigDb.ts`,
+    `docs/guides/interaction-half-life.md` and ADR-056; check: the integration case pinning 3.6788).
+- [ ] Update the guides, concepts and the cleanup README runbook. Regenerate the landing docs from source; revert
+  unrelated build-stamp churn. Rehash exactly the five ADR pages per critical note 10 and re-run `sprint-151-adr-nav`.
 - [ ] Run `npm run kg -- check`: zero `ADR_STATUS_*` errors, and ADR-112's link file resolves.
 
 **Acceptance:** `sprint-151-adr-nav` passes with only the five listed pages rehashed; every guide claim matches the
-code; `git grep ADR_GROUPS` outside archives, fixtures and `docs/IDEAS.md` finds nothing. **Red case:** an ADR page
-hash changes for an ADR this PR did not edit.
+code; the scoped `ADR_GROUPS` grep in spec acceptance 8 finds nothing; `node scripts/gotcha-check.js --for` the scoped
+paths names the three new gotchas. **Red case:** an ADR page hash changes for an ADR this PR did not edit.
 
 **Checkpoint:** commit, then update the handoff task table.
 
@@ -308,12 +356,14 @@ hash changes for an ADR this PR did not edit.
 `docs/BUGS.md`.
 
 - [ ] Record each changed endpoint and contract from the spec's *API changes* table in the owning service's
-  `CONTEXT.md` and in `services/registry.json` `apis`. Note `carried_weight` and the view's half-life source in
-  social-graph-service's `CONTEXT.md`, the inheritance rule in community-service's, and remove the
+  `CONTEXT.md` and in `services/registry.json` `apis`. Note `carried_weight` and the view's fade-time source in
+  social-graph-service's `CONTEXT.md` (and correct its half-life wording at `:83`, `:99`, `:1035`), the inheritance
+  rule and D13 in community-service's (including the settings columns at `:171`), and remove the
   `calculate_decayed_karma` entries from cleanup-service's (`CONTEXT.md:150-156`, `:296-301`, `:452`).
 - [ ] `docs/BUGS.md`: BUG-118 and BUG-119 move to fixed in Sprint 155 (BUG-119 notes D8, forward only). Log BUG-134:
   the Settings form sends `match_ttl_days` and `session_ttl_days`, which no column stores (`settings.ts:91-97`
-  destructures neither), so they save nothing.
+  destructures neither), so they save nothing. Log BUG-135: config copy-from selects `c.visibility_mode` from
+  `communities.communities` (`config.ts:384`), which has no such column, so every copy fails. Neither is fixed here.
 - [ ] `git mv` each green sprint test from the workspace `tests/tdd/` to its `tests/regression/`. Run
   `npm run analyze:services` if dependencies changed, then `npm run feedback:check` and resolve what applies.
 
@@ -329,11 +379,14 @@ hash changes for an ADR this PR did not edit.
 - [ ] `/security-review`. Check in particular: the PATCH's admin gate and input bounds, the decay-config PUT gate and
   its 403-before-400 order, the migration's guards, the row-creation rule, and the CodeQL #680 change.
   **Verify:** the ledger lists each finding and its disposition, with the SHA reviewed.
-- [ ] Run `process-reviewer` once on the full branch diff (`.claude/agents/process-reviewer.md`).
-  **Verify:** its findings and dispositions are in the ledger.
+- [ ] Run `process-reviewer` once on the full branch diff **before the PR opens** (`claude.md` *Pre-Merge Checklist*;
+  sprint-planning Step 4). Without an agent loader, read `.claude/agents/process-reviewer.md` and apply it directly,
+  as the checklist says. Any client that can read files can do that, so it is not deferred to the PR review.
+  **Verify:** its findings and dispositions are in the ledger, with the SHA reviewed.
 
-If the implementing client has no equivalent for a gate, record it in the Validation ledger as not run, with the
-reason. Claude runs that gate in PR review round 1, and the merge waits for it.
+`/simplify`, `/code-review` and `/security-review` are Claude Code commands. A client without them runs its own
+equivalent review for each. If it has none, it records that gate in the Validation ledger as not run, with the
+reason; Claude runs it in PR review round 1, and the merge waits for it.
 
 ## Task 13: Final verification and PR
 
@@ -341,16 +394,21 @@ reason. Claude runs that gate in PR review round 1, and the merge waits for it.
 
 - [ ] Commit the handoff first, then verify. Fetch `origin/master`, re-derive the version (v11.129.0 if master is still
   v11.128.0), and update `package.json` and both root version entries in `package-lock.json`.
-- [ ] Run `tsc --noEmit` in each changed workspace, `npm test -- --force`, and `/pre-commit-check` (`bash
-  scripts/pre-commit-check.sh`) once, on the final head. Record the SHA, commands, exit status, cache state and
-  limitations.
-- [ ] Push, then read the head's CI: `gh run list --commit <sha>`, then `gh run view <id> --json conclusion,jobs` for
-  each run. Compare the job count with `.github/workflows/ci.yml`. Confirm the integration job ran the sprint-155
-  suite, the `regenerate-init-sql` PR run passed its byte-for-byte check, and CodeQL reports #680 fixed.
+- [ ] Run `tsc --noEmit` in each changed workspace, `npm test -- --force`, the projection-equivalence file directly
+  (Task 7), and `/pre-commit-check` (`bash scripts/pre-commit-check.sh`) once, on the final head. Record the SHA,
+  commands, exit status, cache state and limitations.
+- [ ] Push. CI does not run on a feature-branch push (`.github/workflows/ci.yml:3-7`: pushes to master and PRs only),
+  and the `init.sql` byte-for-byte check runs on PRs (`regenerate-init-sql.yml:3-16`), so open the PR next.
 - [ ] Open one PR. Its description fills in every heading of `.github/pull_request_template.md`, with the Validation
-  ledger. The description names the bundled closeout commit `88f10483` and the four ride-alongs, and states that the
-  migration changes demo data at deploy (D9).
-- [ ] Update the handoff's Quick Start to name the PR, then send Claude the Step 5d review packet at the pushed SHA.
+  ledger: local rows name the head SHA; CI rows read "pending" until the next step. The description names the bundled
+  closeout commit `88f10483` and the four ride-alongs, lists what the migration changes on the demo at deploy (D9:
+  karma 0/NULL → 180, communities with other karma values start decaying at them, bond values rescaled, created config
+  rows), and states that the merge needs that authorization.
+- [ ] Read the PR head's runs: `gh run list --commit <sha>`, then `gh run view <id> --json conclusion,jobs` for each.
+  Compare the job count with `.github/workflows/ci.yml`. Confirm the integration job ran the sprint-155 suite, the
+  `regenerate-init-sql` PR run passed its byte-for-byte check, and the code-scanning gate shows #680 fixed. Fix any
+  red, then update the ledger's CI rows to name the head.
+- [ ] Update the handoff's Quick Start to name the PR, then send Claude the Step 5d review packet at the PR head SHA.
 
 ## Task 14: Merge and deploy (only on the maintainer's explicit word)
 
