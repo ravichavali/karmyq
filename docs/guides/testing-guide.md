@@ -85,7 +85,7 @@ have different coverage from an untracked working-tree file.
 | Exit | Meaning | What to do |
 |---|---|---|
 | 0 | Extraction succeeded. There may be semantic warnings and incomplete families, but no blocking ADR header finding. | Read each warning and coverage line; do not equate exit 0 with no drift. |
-| 1 | An ADR header has no status or an unknown one (the next section), or a required source could not be read or parsed, Git enumeration failed, or a path was unsafe. A product file read only by the symbol scan, or resolution config, is not required: it is skipped with a coverage note instead. Service event sources stay required. | Fix the header or the operational problem. No success summary or graph artifact is produced. |
+| 1 | An ADR header has no status or an unknown one (the next section), or a required source could not be read or parsed, Git enumeration failed, or a path was unsafe. A product file read only by the symbol scan, or resolution config, is not required: it is skipped with a coverage note instead. Service event sources stay required. | Fix the header or the operational problem. A header finding prints the usual summary and warnings first, then the stderr line below. An operational failure prints no summary. Neither writes a graph artifact. |
 | 2 | The command or arguments are unsupported. | Use `build` or `check` with at most one `--as-of YYYY-MM-DD`, or `impact` or `adrs` as below. |
 
 An exit-1 failure prints one line, in this form, and nothing from the failing file:
