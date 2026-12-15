@@ -3,7 +3,7 @@
 **Branch:** feature/sprint-154-adr-status-taxonomy from bcf71b0c. **Goal:** Make ADR lifecycle status browseable for people and queryable/checkable for agents using one vocabulary.
 **Ownership:** Codex plans and reviews the PR; Claude reviews the plan then owns implementation. Maintainer approved scope, not merge or deploy.
 **Arc:** Sprint 152 graph C → Sprint 153 member privacy → Sprint 154 ADR status taxonomy. ADR-003 tenant isolation is deferred without renumbering it.
-**State:** Planning complete; round 3 PASS at 3d499b97 (0 P1). Ready for Claude implementation. All three maintainer decisions are settled below. PR #356 merged at bcf71b0c; [run 49406034338](https://github.com/ravichavali/karmyq/actions/runs/49406034338) succeeded (14/14, including Deploy to Demo). Separate live smoke check not run. Previous #356 handoff is retained in the base commit.
+**State:** Implementation in progress (Claude, subagent-driven). Tasks 1–3 complete at 32f00568; next is Task 4 (kg check blocks bad headers). See *Execution checkpoints*. Planning round 3 PASS at 3d499b97 (0 P1). PR #356 merged at bcf71b0c; [run 49406034338](https://github.com/ravichavali/karmyq/actions/runs/49406034338) succeeded (14/14, including Deploy to Demo). Separate live smoke check not run. Previous #356 handoff is retained in the base commit.
 
 - [Design spec](../../docs/superpowers/specs/2026-12-14-sprint-154-adr-status-taxonomy-design.md)
 - [Implementation plan](../../docs/superpowers/plans/2026-12-14-sprint-154-adr-status-taxonomy.md)
@@ -35,6 +35,16 @@ D3. Amend ADR-108 decisions 5 and 8 and its rejected-alternative discussion to r
 - Sprint 153 closeout owed by the next PR: verify and then mark ADR-111 Implemented in the ADR and index, and BUG-113/BUG-117 deployed in the bug log; regenerate affected pages. Preserve Sprint 153 archive.
 - Demo story rotation is a separate per-operation authorization; see issue #353. Workflow tooling and the remaining taxonomy work are captured in IDEAS.
 - Graph impact on planning paths ran successfully; it reported the scoped license gotcha and no substantive graph edges. Self-audit: planning review: 3 rounds, PASS at 3d499b97, 5 notes carried into the build. The leftover PR #356 worktree is unrelated and was not changed.
+
+## Execution checkpoints
+
+Ledger (git-ignored, this machine): `.superpowers/sdd/2026-12-14-sprint-154-adr-status-taxonomy/progress.md`. It holds the baseline inventory, the pre-flight table and rulings R0–R9.
+
+**Checkpoint 1, after Tasks 1–3, at 32f00568:**
+- **Baseline at fd01428b:** `node scripts/kg-build.js check` exit 0, 266 warnings, zero ADR_STATUS_* findings. The 109 tracked headers are Implemented 96, Accepted 6, Superseded 5, Proposed 1, Deprecated 1. Six carry `(partial:`, ADR-007 has the leading ✅, and ADR-021 names ADR-022 and ADR-030.
+- **Task 1, 74d08a16 + 32f00568:** ADR-111 and its index entry now read Implemented. BUG-113/117 read "fixed in Sprint 153 (ADR-111), deployed 2026-12-13 (#355, v11.127.0)". The phrase "fixed in Sprint 153" is kept because the sprint-152-adr-record gate pins it. Evidence: #355 merged as d1e9ad6f, and master run 49074191058 passed 14/14, including Deploy to Demo. BUG-120–133 still read "not yet deployed": they were not named in the closeout, so the maintainer decides (R9).
+- **Task 2:** inventory done. Red tests are folded into Tasks 3–5 (R1).
+- **Task 3, 6373cead:** adds `tests/knowledge-graph/adr-status.js` (ADR_LIFECYCLE, readAdrHeaderStatus, normalizeAdrStatus, adrStatusVocabulary) behind the graph, `kg adrs --json` per-file `records` and the generator. Results: root suites 347 passed, 4 skipped; landing suites 216 passed; generator output byte-identical; kg check exit 0. Task review was clean after rulings. The Turbo inputs finding moves to Task 5, the self-successor edge to Task 4, and the cli.js duplication to /simplify.
 
 ## Build notes from planning round 3
 
