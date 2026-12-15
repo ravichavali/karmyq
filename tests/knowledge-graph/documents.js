@@ -172,6 +172,14 @@ function diagnostic(code, message, evidence) {
   return { code, severity: 'warning', message, evidence: uniqueEvidence(evidence) };
 }
 
+// Sprint 154 (D1): the one place that turns an ADR header into its blocking diagnostic, for a numbered record and for a
+// tracked ADR-*.md with no number alike. `label` is `ADR-NNN` or the file stem. Null for a valid lifecycle status.
+function adrHeaderDiagnostic(label, filePath, titleLine, header, status) {
+  if (!header.declared) return diagnostic('ADR_STATUS_HEADER_MISSING', `${label} has no status in its header`, [at(filePath, titleLine)]);
+  if (status.base === 'unknown') return diagnostic('ADR_STATUS_UNKNOWN', `${label} header status is not a lifecycle status`, [at(filePath, header.line)]);
+  return null;
+}
+
 function cleanMarkdown(value) {
   return value.replace(/[\*_~`]/g, '').replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '').trim();
 }
@@ -332,11 +340,8 @@ function scanDocuments({ rootDir, files, registry, gotchas, docRoutes, tracked, 
       // Sprint 154 (D1): a tracked ADR-*.md with no number is still part of the tracked corpus, so its header is checked.
       const header = readAdrHeaderStatus(file.text);
       const label = name.replace(/\.md$/i, '');
-      if (!header.declared) {
-        diagnostics.push(diagnostic('ADR_STATUS_HEADER_MISSING', `${label} has no status in its header`, [at(filePath, extractTitle(sourceLines(file.text), label).line)]));
-      } else if (normalizeAdrStatus(header.raw, adrStatuses).base === 'unknown') {
-        diagnostics.push(diagnostic('ADR_STATUS_UNKNOWN', `${label} header status is not a lifecycle status`, [at(filePath, header.line)]));
-      }
+      const found = adrHeaderDiagnostic(label, filePath, extractTitle(sourceLines(file.text), label).line, header, normalizeAdrStatus(header.raw, adrStatuses));
+      if (found) diagnostics.push(found);
       continue;
     }
     const lines = sourceLines(file.text);
@@ -350,11 +355,8 @@ function scanDocuments({ rootDir, files, registry, gotchas, docRoutes, tracked, 
   // Sprint 154 (D1): both header diagnostics come from this one pass over every tracked record, BEFORE the unique-number
   // filter, so either member of a duplicate-number pair is validated. `kg check` blocks on these two codes (cli.js).
   for (const record of adrRecords) {
-    if (!record.statusDeclared) {
-      diagnostics.push(diagnostic('ADR_STATUS_HEADER_MISSING', `ADR-${record.number} has no status in its header`, [at(record.filePath, record.title.line)]));
-    } else if (record.status.base === 'unknown') {
-      diagnostics.push(diagnostic('ADR_STATUS_UNKNOWN', `ADR-${record.number} header status is not a lifecycle status`, [at(record.filePath, record.statusLine)]));
-    }
+    const found = adrHeaderDiagnostic(`ADR-${record.number}`, record.filePath, record.title.line, { declared: record.statusDeclared, line: record.statusLine }, record.status);
+    if (found) diagnostics.push(found);
   }
 
   validateNavigation(fileMap, adrRecords);

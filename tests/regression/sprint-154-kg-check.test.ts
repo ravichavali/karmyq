@@ -82,6 +82,23 @@ describe('Sprint 154: kg check blocks on an ADR header status that is missing or
     ]);
   });
 
+  it('validates a tracked ADR file that has no number: a missing status at the title line, an unknown one at the status line', () => {
+    const missing = fixture({ 'ADR-001-a.md': adr('001', 'Accepted'), 'ADR-foo.md': '# ADR foo\n\nNo header here.\n' });
+    const first = runKgBothEnvironments(missing, ['check']);
+    expect(first.status).toBe(1);
+    expect(blocking(first.stderr)).toEqual(['Knowledge graph check failed: ADR_STATUS_HEADER_MISSING docs/adr/ADR-foo.md:1']);
+
+    const unknown = fixture({ 'ADR-001-a.md': adr('001', 'Accepted'), 'ADR-foo.md': '# ADR foo\n\n**Status**: Retired\n' });
+    const second = runKgBothEnvironments(unknown, ['check']);
+    expect(second.status).toBe(1);
+    expect(blocking(second.stderr)).toEqual(['Knowledge graph check failed: ADR_STATUS_UNKNOWN docs/adr/ADR-foo.md:3']);
+
+    const valid = fixture({ 'ADR-foo.md': '# ADR foo\n\n**Status**: Accepted\n' });
+    const third = runKgBothEnvironments(valid, ['check']);
+    expect(third.status).toBe(0);
+    expect(third.stderr).toBe('');
+  });
+
   it('keeps every other finding advisory: an index mismatch alone exits 0', () => {
     const root = fixture({
       'README.md': '- [ADR-009: Wrong status](ADR-009-present.md) — **Implemented**\n',
