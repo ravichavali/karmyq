@@ -84,8 +84,8 @@ have different coverage from an untracked working-tree file.
 
 | Exit | Meaning | What to do |
 |---|---|---|
-| 0 | Extraction succeeded. There may be semantic warnings and incomplete families. | Read each warning and coverage line; do not equate exit 0 with no drift. |
-| 1 | A required source could not be read or parsed, Git enumeration failed, or a path was unsafe. A product file read only by the symbol scan, or resolution config, is not required: it is skipped with a coverage note instead. Service event sources stay required. | Fix the operational problem. No success summary or graph artifact is produced. |
+| 0 | Extraction succeeded. There may be semantic warnings and incomplete families, but no blocking ADR header finding. | Read each warning and coverage line; do not equate exit 0 with no drift. |
+| 1 | An ADR header has no status or an unknown one (the next section), or a required source could not be read or parsed, Git enumeration failed, or a path was unsafe. A product file read only by the symbol scan, or resolution config, is not required: it is skipped with a coverage note instead. Service event sources stay required. | Fix the header or the operational problem. No success summary or graph artifact is produced. |
 | 2 | The command or arguments are unsupported. | Use `build` or `check` with at most one `--as-of YYYY-MM-DD`, or `impact` or `adrs` as below. |
 
 An exit-1 failure prints one line, in this form, and nothing from the failing file:
@@ -93,6 +93,12 @@ An exit-1 failure prints one line, in this form, and nothing from the failing fi
 ```text
 Knowledge graph failed: <CODE> <path>:<line> (<type>)
 Knowledge graph failed: KG_INPUT_INVALID docs/ontology.yaml:12 (yaml.DUPLICATE_KEY)
+```
+
+A blocking ADR header finding prints a different line to stderr, with the code, the file and the line:
+
+```text
+Knowledge graph check failed: <CODE> <path>:<line>
 ```
 
 A part the tool cannot locate prints as a dash. The type comes from a fixed list, or reads "unclassified". The line
@@ -213,6 +219,28 @@ these links backward from an ADR or a concept.
 `npm run kg -- demos [--json]` lists every story with its links, the stories with no link, and the concept pages no
 story demonstrates. Bad options exit 2.
 
+### ADR header statuses: the one blocking check
+
+`npm run kg -- check` reads the `**Status**:` line of every tracked ADR file, including files with a duplicate or
+missing number. The line must open with one of five statuses: Proposed, Accepted, Implemented, Superseded or
+Deprecated. These come from `docs/ontology.yaml`, and the ADR index (`docs/adr/README.md`, "Status Lifecycle")
+gives each its public meaning. A qualifier may follow the label: `Implemented (partial: ...)` marks partial
+delivery, and `Superseded by ADR-NNN` names each replacement. A leading checkmark is ignored.
+
+Two findings block `check` with exit 1. `ADR_STATUS_HEADER_MISSING` means no status line, reported at the title line.
+`ADR_STATUS_UNKNOWN` means the status does not open with one of the five labels, reported at the status line. Under GitHub
+Actions each also prints `::error file=<path>,line=<n>::<CODE> <message>`. `build`, `impact`, `adrs` and `demos` do not
+block on them. A header that disagrees with the index (`ADR_STATUS_INDEX_MISMATCH`) stays a warning.
+
+```text
+**Status**: Implemented (partial: shared helpers shipped; most routes still bypass them)   <- passes
+**Status**: Done                                                                          <- ADR_STATUS_UNKNOWN
+```
+
+To fix a failure, edit that `**Status**:` line so it names one of the five labels, then re-run
+`npm run kg -- check`. `npm run kg -- adrs --json` lists each file's `status`, `statusRaw`, `statusDetail`,
+`statusPartial` and `statusSuccessors` under `records`.
+
 ### ADR status leads in `kg check`
 
 `kg check` prints `ADR status leads as of D: N lead(s)`. An `ADR_STATUS_SHIP_LEAD` fires when an ADR is Proposed or
@@ -236,7 +264,7 @@ leaves the unresolved declaration visible; it does not create a fake service or 
 
 The final pre-commit script invokes `node scripts/kg-build.js check` once after rejecting an unclean tree and
 before its mandatory `npm test`. Backend CI invokes the same command after `npm ci`. In GitHub Actions it also
-emits escaped warning annotations. Semantic warnings still exit 0; neither path uses `continue-on-error` or a
+emits escaped warning annotations, plus one `::error` annotation for each blocking ADR header finding. Other semantic warnings still exit 0; neither path uses `continue-on-error` or a
 shell error-suppression fallback. The Sprint 133 event-route test remains the separate **blocking**
 registry-event comparison, using the same scanner as graph extraction.
 

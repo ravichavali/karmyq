@@ -57,10 +57,10 @@ remove an unmatched exemption only after a valid report establishes that it no l
 main-guarded `tests/knowledge-graph/cli.js`, and releases the loader after synchronous completion. The tests
 workspace owns the implementation and its declared TypeScript/YAML parsers; no undeclared root parser import is
 allowed. `build` writes only ignored `docs/generated/knowledge-graph/graph.json`; `check` writes nothing. Both
-print family counts and completeness. Semantic drift exits 0, operational input/inventory/path failures exit 1,
+print family counts and completeness. Semantic drift exits 0, except two blocking ADR header findings (`ADR_STATUS_HEADER_MISSING`, `ADR_STATUS_UNKNOWN`) that exit 1 on `check` only and print `Knowledge graph check failed: <CODE> <path>:<line>` to stderr (Sprint 154), operational input/inventory/path failures exit 1,
 and unsupported arguments exit 2; an input read only by the symbol scan is skipped with a coverage note instead
 (ADR-110 decision 3); service event sources are graph sources and stay required. GitHub Actions output uses
-escaped warning annotations. The tool reads indexed
+escaped warning annotations, plus `::error` for the blocking header findings. The tool reads indexed
 source statically: no service/demo imports, gotcha execution, database, Docker, Redis or network. Backend CI and
 final pre-commit call `node scripts/kg-build.js check` without error suppression. See ADR-108.
 
@@ -117,7 +117,7 @@ intermediate plan commit. It compares the index to `git merge-base origin/master
 unavailable. It requires service CONTEXT updates for `src/` changes and tracked tests for new
 TS/TSX source, by matching basename or a quoted module-path import in indexed test content. It refuses
 unstaged tracked changes and untracked files, then invokes `node scripts/kg-build.js check` directly once.
-Its output is captured: graph warnings exit 0 and print nothing here (ADR-104: silent on success; run
+Its output is captured: graph warnings exit 0 and print nothing here, but a blocking ADR header finding (Sprint 154) is replayed like an operational failure (ADR-104: silent on success; run
 `npm run kg -- check` to read them), while an operational graph failure replays the captured output, preserves
 its nonzero status and stops before npm. The script then runs `npm test` with direct exit-status capture. It fails a passing run that left
 the tree changed (e.g. regenerated landing docs) or changed the index (a `git write-tree` snapshot
