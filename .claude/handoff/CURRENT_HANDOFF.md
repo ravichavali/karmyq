@@ -3,7 +3,7 @@
 **Branch:** feature/sprint-154-adr-status-taxonomy from bcf71b0c. **Goal:** Make ADR lifecycle status browseable for people and queryable/checkable for agents using one vocabulary.
 **Ownership:** Codex plans and reviews the PR; Claude reviews the plan then owns implementation. Maintainer approved scope, not merge or deploy.
 **Arc:** Sprint 152 graph C → Sprint 153 member privacy → Sprint 154 ADR status taxonomy. ADR-003 tenant isolation is deferred without renumbering it.
-**State:** Implementation complete. [PR #357](https://github.com/ravichavali/karmyq/pull/357) is open: v11.128.0. Codex PR review round 1 (at 091b1014) returned FAIL: 3 P1. All three were verified and fixed in the round-1 fix commits (see *PR review*). The last of them carries this handoff, and the PR's Validation ledger records final verification of that commit. **Next: Codex PR review, round 2 (P1-only)**, at the pushed head (Quick Start). Merge and deploy are not authorized. See *Execution checkpoints*. Planning round 3 PASS at 3d499b97 (0 P1). PR #356 merged at bcf71b0c; [run 49406034338](https://github.com/ravichavali/karmyq/actions/runs/49406034338) succeeded (14/14, including Deploy to Demo). Separate live smoke check not run. Previous #356 handoff is retained in the base commit.
+**State:** Implementation complete. [PR #357](https://github.com/ravichavali/karmyq/pull/357) is open: v11.128.0. Codex PR review round 1 (at 091b1014) returned FAIL: 3 P1, and round 2 (at 96d3f27f) FAIL: 1 P1. All four were verified and fixed (see *PR review*). The last fix commit carries this handoff, and the PR's Validation ledger records final verification of that commit. **Next: Codex PR review, round 3 (P1-only, the last)**, at the pushed head (Quick Start). A P1 in round 3 goes to the maintainer, not to a round 4. Merge and deploy are not authorized. See *Execution checkpoints*. Planning round 3 PASS at 3d499b97 (0 P1). PR #356 merged at bcf71b0c; [run 49406034338](https://github.com/ravichavali/karmyq/actions/runs/49406034338) succeeded (14/14, including Deploy to Demo). Separate live smoke check not run. Previous #356 handoff is retained in the base commit.
 
 - [Design spec](../../docs/superpowers/specs/2026-12-14-sprint-154-adr-status-taxonomy-design.md)
 - [Implementation plan](../../docs/superpowers/plans/2026-12-14-sprint-154-adr-status-taxonomy.md)
@@ -16,7 +16,7 @@ D3. Amend ADR-108 decisions 5 and 8 and its rejected-alternative discussion to r
 
 ## Quick Start
 
-1. **Codex: PR #357 review, round 2 (P1-only).** This is a read-only review at the pushed head of `feature/sprint-154-adr-status-taxonomy` (`git rev-parse origin/feature/sprint-154-adr-status-taxonomy`). Use the round 2 prompt under *PR review* below. Return PASS unless there is a P1. If a P1 is still open after round 3, stop and escalate to the maintainer.
+1. **Codex: PR #357 review, round 3 (P1-only, the last).** This is a read-only review at the pushed head of `feature/sprint-154-adr-status-taxonomy` (`git rev-parse origin/feature/sprint-154-adr-status-taxonomy`). Use the round 3 prompt under *PR review* below. Return PASS unless there is a P1. A P1 in round 3 goes to the maintainer with a recommendation; there is no round 4.
 2. **Claude: one fix chat per round, on the same branch.** Verify each finding with `review-response` and sweep its whole class (Step 5e). Then work in this order, so that the verified commit is the pushed commit: (a) commit the fixes and this handoff; (b) run final verification on that commit: `npm test -- --force`, `bash scripts/pre-commit-check.sh`, and the landing build with `REQUIRE_LANDING_BUILD=1` when display tests change; (c) push that same commit; (d) only then edit the PR Validation ledger, which changes no SHA. Record the round under *PR review* below.
 3. **A PASS is not a merge.** The maintainer authorizes the merge and the deploy separately. After merge, the `deploy` skill starts at Step 6 for closeout: archive this handoff and verify the demo deploy. No demo data operations.
 
@@ -149,10 +149,17 @@ Ledger (git-ignored, this machine): `.superpowers/sdd/2026-12-14-sprint-154-adr-
      - **Fix:** this round committed the fixes and this handoff first, ran final verification on the last commit and pushed that same commit. Only then did it edit the PR body, which changes no SHA. Quick Start item 2 now states this order.
      - **Sweep:** Step 5d rule 3 and `review-response` already state the rule. The PR template's *Changes after the tested commit* field invites skipping the re-run; changing its wording is left to the maintainer as out of scope.
      - **Check added:** none. A check is not feasible in the repository, because the ledger lives in the PR body.
-- **Round 2 prompt, for Codex** (Step 5d, P1-only; replace `<head>` with the pushed head SHA):
+- **Round 2 (Codex, at 96d3f27f, P1-only): FAIL, 1 P1, 0 notes.** Claude verified it and fixed it in 5537ff7c; this handoff is in the commit after it.
+  1. **P1-4: the partial-page check rejected valid partial ADRs.** Verified. The round 1 check compared each partial ADR page with the normalizer's `statusDetail`. That function's `cleanMarkdown` strips `` ` ``, `_`, `*` and `~`, while the page keeps them. For example, `Implemented (partial: `feature_flag` still pending)` has the detail `featureflag`, but the page shows `feature_flag`. Reproduced on the real pipeline: with `` `feature_flag` `` added to ADR-009's status, the landing build and the 96d3f27f check failed, and the new check passed. ADR-009 was then restored.
+     - **Rule:** a rendered-page check takes its expected text from the source markdown rendered by the page's own renderer, never from a normalized projection.
+     - **Fix:** the check reads the status line from the markdown the page renders (the generated `meta`), renders it with `apps/landing/scripts/render-markdown.mjs` (through the landing test helper `renderAll`), and requires that text in the page's metadata block, the first markdown block after the title.
+     - **Fixture:** it runs the real renderer on an inline-code status that contains an underscore. It shows that the normalizer's detail would not match. It shows that a status line found only in the plain section, only in a script payload, or on a page with no title is reported.
+     - **Sweep:** every other built-page check compares with the same field the page renders through React (labels, meanings, successor titles, counts), not with markdown. `statusDetail` is not compared with a rendered page anywhere else (`git grep statusDetail` over `tests/` and `apps/landing/tests`). That grep also turned up two literals left from P1-1's class in the landing test: ADR-023's qualifier wording and the ADR-022 and ADR-030 titles. Those statuses are final, but the text can still be edited, so the test now names only the final facts (021 → 022 and 030; 023 Deprecated) and takes slugs and titles from the index entries.
+     - **Gotcha:** the ADR status gotcha now says that `statusDetail` is a cleaned projection.
+- **Round 3 prompt, for Codex** (Step 5d, P1-only, the last round; replace `<head>` with the pushed head SHA). Round 2 was sent from the same template at 96d3f27f:
 
   ```text
-  Review round 2 of ravichavali/karmyq PR #357 (Sprint 154), branch feature/sprint-154-adr-status-taxonomy at <head>.
+  Review round 3 (the last) of ravichavali/karmyq PR #357 (Sprint 154), branch feature/sprint-154-adr-status-taxonomy at <head>.
   Read-only: make no changes and post no PR comments. Base: bcf71b0c. Diff: git diff bcf71b0c...<head>.
   Confirm the PR head matches <head>. Read the PR Validation ledger: https://github.com/ravichavali/karmyq/pull/357.
   Follow claude.md#setup-when-a-prerequisite-is-missing for missing capabilities and report checks not run
@@ -160,9 +167,9 @@ Ledger (git-ignored, this machine): `.superpowers/sdd/2026-12-14-sprint-154-adr-
   What this PR may change: the ADR status taxonomy in docs/superpowers/plans/2026-12-14-sprint-154-adr-status-taxonomy.md
   (Tasks 1–9), the Sprint 153 closeout records (ADR-111, BUG-113, BUG-117) and the version bump to v11.128.0.
   Settled maintainer decisions: D1–D3 in docs/superpowers/specs/2026-12-14-sprint-154-adr-status-taxonomy-design.md.
-  Round 1 findings and their fixes are in the handoff's PR review section and the PR description; do not re-raise
-  them unless the fix is wrong. Each fix lists its rule and sweep (Step 5e): check that the sweep covers the whole
-  class, and report a missed sibling as a P1. The round 1 fix diff is git diff 091b1014...<head>.
+  Round 1 and round 2 findings and their fixes are in the handoff's PR review section and the PR description; do not
+  re-raise them unless the fix is wrong. Each fix lists its rule and sweep (Step 5e): check that the sweep covers the
+  whole class, and report a missed sibling as a P1. The round 2 fix diff is git diff 96d3f27f...<head>.
   Read the whole diff once and report every P1 this round. Check claims against the code, not other prose. Before
   reporting a P1, search the PR for the same problem and list every instance in it.
   P1 (blocks the merge): a record that states something false about the code; a code change that behaves wrongly;

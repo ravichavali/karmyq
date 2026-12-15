@@ -63,15 +63,15 @@ describe('generator output: the status legend and the index-only fields', () => 
     }
   });
 
+  // Only the final facts are named: ADR-021 is superseded by ADR-022 and ADR-030, and ADR-023 is deprecated. Titles,
+  // slugs and qualifier wording can still be edited, so they come from the index entries themselves.
   it('shows the plan examples, whose statuses are final: both ADR-021 successors and ADR-023 as Deprecated', () => {
     expect(entry('021').status).toBe('superseded');
-    expect(entry('021').statusSuccessors).toEqual([
-      { number: '022', slug: 'adr-022-multi-tier-feed-architecture', title: 'ADR-022: Multi-Tier Feed Architecture (Explore-Exploit Balance)' },
-      { number: '030', slug: 'adr-030-community-configuration-system', title: 'ADR-030: Community Configuration System (Phase 1)' },
-    ]);
-    expect(entry('023')).toMatchObject({
-      status: 'deprecated', statusPartial: false, statusDetail: '(never built; the demo runs on one host)', statusSuccessors: [],
-    });
+    expect(entry('021').statusSuccessors).toEqual(['022', '030'].map((number) => {
+      const successor = entry(number);
+      return { number, slug: successor.slug, title: successor.title };
+    }));
+    expect(entry('023')).toMatchObject({ status: 'deprecated', statusPartial: false, statusSuccessors: [] });
   });
 
   it('adds the taxonomy to the index only: per-ADR files keep their exact keys', () => {
