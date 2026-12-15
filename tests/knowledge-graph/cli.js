@@ -235,7 +235,8 @@ function runImpact(args, { rootDir, stdout, stderr, collect, readStdin }) {
   }
 }
 
-// Sprint 151 B6: ADR numbers from tracked filenames only; no graph build. `listTracked` is injectable for tests.
+// Sprint 151 B6: the ADR number report from tracked filenames, plus (Sprint 154) one status record per ADR file, which reads the
+// ADR texts and the ontology vocabulary; no graph build. `listTracked` is injectable for tests.
 function runAdrs(args, { rootDir, stdout, stderr, listTracked }) {
   if (!(args.length === 0 || (args.length === 1 && args[0] === '--json'))) {
     stderr.write(`${USAGE}\n`);

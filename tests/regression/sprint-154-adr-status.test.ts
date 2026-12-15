@@ -5,7 +5,8 @@ import { adrFixture, adrText as adr, kgFixture, put, runKgInProcess, stage } fro
 
 /* eslint-disable @typescript-eslint/no-var-requires */
 const {
-  ADR_LIFECYCLE, adrFileNumber, adrStatusLegend, adrStatusVocabulary, normalizeAdrStatus, readAdrHeaderStatus, resolveSuccessors,
+  ADR_LIFECYCLE, adrFileNumber, adrStatusLegend, adrStatusVocabulary, leadingStatusLabel, normalizeAdrStatus, readAdrHeaderStatus,
+  resolveSuccessors,
 } = require('../knowledge-graph/adr-status');
 const { buildGraph, collectInputs } = require('../knowledge-graph/build');
 const { adrReport, renderAdrReport } = require('../knowledge-graph/adrs');
@@ -53,6 +54,41 @@ describe('Sprint 154: the shared ADR status normalizer', () => {
     expect(normalizeAdrStatus('Implemented (part 1 shipped; parts 2–4 shipped)').partial).toBe(false);
     expect(normalizeAdrStatus('Implemented (Phase 1, not partial)').partial).toBe(false);
     expect(normalizeAdrStatus('Accepted (partial: x)').partial).toBe(false);
+  });
+
+  it('reads a bare partial word after a separator or an opening parenthesis, but not a revision of the status', () => {
+    const partial = (raw: string) => normalizeAdrStatus(raw).partial;
+    expect(partial('Implemented — partial')).toBe(true);
+    expect(partial('Implemented: partial')).toBe(true);
+    expect(partial('Implemented - partially')).toBe(true);
+    expect(partial('Implemented, partial')).toBe(true);
+    expect(partial('Implemented; partial')).toBe(true);
+    expect(partial('Implemented (partial: x)')).toBe(true);
+    expect(partial('Implemented (partially, pending)')).toBe(true);
+    expect(partial('Partially implemented')).toBe(true);
+    expect(partial('Implemented (partially amended by ADR-102)')).toBe(false);
+    expect(partial('Implemented — partially superseded by ADR-9')).toBe(false);
+    expect(partial('Implemented (partial replaced)')).toBe(false);
+    expect(partial('Implemented — partial   revised')).toBe(false);
+    expect(partial('Implemented (partiality noted)')).toBe(false);
+    expect(partial('Implemented — impartial')).toBe(false);
+    expect(partial('Implemented')).toBe(false);
+  });
+
+  it('canonicalises a successor written with extra leading zeros to the three-digit file number', () => {
+    expect(normalizeAdrStatus('Superseded by ADR-0071').successors).toEqual(['071']);
+    expect(normalizeAdrStatus('Superseded by ADR-0071 and ADR-71 and ADR-5').successors).toEqual(['071', '005']);
+    expect(normalizeAdrStatus('Superseded by ADR-1234').successors).toEqual(['1234']);
+  });
+
+  it('names the leading status label as written, including the legacy partial form, or null', () => {
+    expect(leadingStatusLabel('Implemented (phases 1/2)', ADR_LIFECYCLE)).toBe('Implemented');
+    expect(leadingStatusLabel('**Partially  Implemented** (x)'.replace(/\*/g, ''), ADR_LIFECYCLE)).toBe('Partially  Implemented');
+    expect(leadingStatusLabel('- Accepted', ADR_LIFECYCLE)).toBe('Accepted');
+    expect(leadingStatusLabel('Retired', ADR_LIFECYCLE)).toBeNull();
+    expect(leadingStatusLabel('Deprecated', ['accepted'])).toBeNull();
+    expect(leadingStatusLabel('Partially implemented', ['accepted'])).toBeNull();
+    expect(leadingStatusLabel('', ADR_LIFECYCLE)).toBeNull();
   });
 
   it('lists every explicit successor outside parenthesised notes, padded, in order, once', () => {
@@ -128,6 +164,42 @@ describe('Sprint 154: the graph and the adrs report', () => {
       { path: 'docs/adr/ADR-002-first.md', number: 2, line: 3, status: 'implemented', statusRaw: 'Implemented (partial: x)', statusDetail: '(partial: x)', statusPartial: true, statusSuccessors: [] },
       { path: 'docs/adr/ADR-002-second.md', number: 2, line: 3, status: 'superseded', statusRaw: 'Superseded by ADR-001 and ADR-009', statusDetail: 'by ADR-001 and ADR-009', statusPartial: false, statusSuccessors: ['001'] },
     ]);
+  });
+
+  it('resolves a successor written with extra leading zeros: exit 0 and the supersedes edge', () => {
+    const root = fixture({
+      'ADR-001-old.md': adr('001', 'Superseded by ADR-0002'),
+      'ADR-002-new.md': adr('002', 'Accepted'),
+    });
+    const result = runKgInProcess(root, ['check']);
+    expect(result.status).toBe(0);
+    expect(result.stderr).toBe('');
+    const graph = graphOf(root);
+    expect(graph.edges.filter((e: GraphEdge) => e.type === 'supersedes').map((e: GraphEdge) => `${e.from}>${e.to}`)).toEqual(['adr:002>adr:001']);
+    expect(graph.nodes.find((n: GraphNode) => n.id === 'adr:001').attributes.statusSuccessors).toEqual(['002']);
+    const records = JSON.parse(runKgInProcess(root, ['adrs', '--json']).stdout).records;
+    expect(records[0].statusSuccessors).toEqual(['002']);
+  });
+
+  it('keeps an unnumbered ADR file in the adrs report records with a null number', () => {
+    const root = fixture({
+      'ADR-001-a.md': adr('001', 'Accepted'),
+      'ADR-foo.md': '# ADR foo\n\n**Status**: Implemented (partial: x)\n',
+    });
+    const report = JSON.parse(runKgInProcess(root, ['adrs', '--json']).stdout);
+    expect(report.unnumbered).toEqual(['docs/adr/ADR-foo.md']);
+    expect(report.records).toEqual([
+      { path: 'docs/adr/ADR-001-a.md', number: 1, line: 3, status: 'accepted', statusRaw: 'Accepted', statusDetail: null, statusPartial: false, statusSuccessors: [] },
+      { path: 'docs/adr/ADR-foo.md', number: null, line: 3, status: 'implemented', statusRaw: 'Implemented (partial: x)', statusDetail: '(partial: x)', statusPartial: true, statusSuccessors: [] },
+    ]);
+    expect(runKgInProcess(root, ['adrs']).stdout).toContain('Statuses: accepted 1, implemented 1');
+  });
+
+  it('numbers an ADR file the way adrs and the generator do: a name without a separator after the digits has no number', () => {
+    const root = fixture({ 'ADR-001-a.md': adr('001', 'Accepted'), 'ADR-021x.md': adr('021', 'Accepted') });
+    const graph = graphOf(root);
+    expect(graph.nodes.filter((n: GraphNode) => n.id.startsWith('adr:')).map((n: GraphNode) => n.id)).toEqual(['adr:001']);
+    expect(JSON.parse(runKgInProcess(root, ['adrs', '--json']).stdout).unnumbered).toEqual(['docs/adr/ADR-021x.md']);
   });
 
   it('adds one status line to the text report and leaves the number lines as they were', () => {

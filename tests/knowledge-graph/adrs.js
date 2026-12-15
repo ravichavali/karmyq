@@ -29,27 +29,28 @@ function ranges(numbers) {
 
 // Sprint 154: one record per tracked ADR file whose text was supplied, still per FILE so a duplicate number stays visible.
 // `texts` maps a repository path to its text; `statuses` is the ontology's ADR status vocabulary. A successor is
-// resolved only against a tracked number that has exactly one file.
-function adrRecords(byNumber, texts, statuses) {
+// resolved only against a tracked number that has exactly one file. A file with no number has `number: null`: `kg check`
+// validates its header and the landing index publishes it, so it is reported too.
+function adrRecords(byNumber, unnumbered, texts, statuses) {
   const records = [];
   const countOf = number => (byNumber.get(number) || []).length;
-  for (const [number, files] of byNumber) {
-    for (const file of files) {
-      if (!texts.has(file)) continue;
-      const header = readAdrHeaderStatus(texts.get(file));
-      const status = normalizeAdrStatus(header.raw, statuses);
-      records.push({
-        path: file, number, line: header.line, status: status.base, statusRaw: header.raw, statusDetail: status.detail,
-        statusPartial: status.partial,
-        statusSuccessors: resolveSuccessors(status.successors, number, countOf),
-      });
-    }
+  const files = unnumbered.map(file => [null, file]);
+  for (const [number, group] of byNumber) for (const file of group) files.push([number, file]);
+  for (const [number, file] of files) {
+    if (!texts.has(file)) continue;
+    const header = readAdrHeaderStatus(texts.get(file));
+    const status = normalizeAdrStatus(header.raw, statuses);
+    records.push({
+      path: file, number, line: header.line, status: status.base, statusRaw: header.raw, statusDetail: status.detail,
+      statusPartial: status.partial,
+      statusSuccessors: resolveSuccessors(status.successors, number, countOf),
+    });
   }
   return records.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
 }
 
-// `tracked` is the full `git ls-files` list. `source` ({ readText, statuses }) adds `records`: `readText(repoPath)` returns a
-// numbered ADR file's text, or null when the file is not on disk (it is then skipped). Without `source` the report is the
+// `tracked` is the full `git ls-files` list. `source` ({ readText, statuses }) adds `records`: `readText(repoPath)` returns an
+// ADR file's text, or null when the file is not on disk (it is then skipped). Without `source` the report is the
 // number report alone.
 function adrReport(tracked, source = null) {
   const byNumber = new Map();
@@ -57,13 +58,12 @@ function adrReport(tracked, source = null) {
   const texts = new Map();
   for (const file of listAdrFiles('.', { paths: tracked })) {
     const number = adrFileNumber(file);
-    if (number === null) {
-      unnumbered.push(`docs/adr/${file}`);
-      continue;
-    }
-    if (!byNumber.has(number)) byNumber.set(number, []);
     const repoPath = `docs/adr/${file}`;
-    byNumber.get(number).push(repoPath);
+    if (number === null) unnumbered.push(repoPath);
+    else {
+      if (!byNumber.has(number)) byNumber.set(number, []);
+      byNumber.get(number).push(repoPath);
+    }
     const text = source ? source.readText(repoPath) : null;
     if (text !== null && text !== undefined) texts.set(repoPath, text);
   }
@@ -76,7 +76,7 @@ function adrReport(tracked, source = null) {
   const duplicates = numbers.filter(number => byNumber.get(number).length > 1)
     .map(number => ({ number, files: [...byNumber.get(number)].sort() }));
   const report = { numbers, highest, gaps, duplicates, unnumbered: unnumbered.sort(), caveat: CAVEAT };
-  if (source) report.records = adrRecords(byNumber, texts, source.statuses || ADR_LIFECYCLE);
+  if (source) report.records = adrRecords(byNumber, unnumbered, texts, source.statuses || ADR_LIFECYCLE);
   return report;
 }
 

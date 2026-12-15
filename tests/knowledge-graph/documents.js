@@ -11,7 +11,7 @@ const { DEMONSTRATES_PATH, parseDemonstrates } = require('../../scripts/lib/demo
 const { adrPathFor, isRealizesPath, parseRealizes } = require('../../scripts/lib/realizes');
 const { scopeMatches } = require('../../scripts/gotcha-registry');
 const { kgError } = require('./errors');
-const { ADR_LIFECYCLE, normalizeAdrStatus, readAdrHeaderStatus, resolveSuccessors } = require('./adr-status');
+const { ADR_LIFECYCLE, adrFileNumber, adrNumberKey, leadingStatusLabel, normalizeAdrStatus, readAdrHeaderStatus, resolveSuccessors } = require('./adr-status');
 
 const BUG_SEVERITIES = new Set(['critical', 'high', 'medium', 'low']);
 const BUG_AREAS = new Set([
@@ -191,12 +191,11 @@ function parseAdrIndex(text, statuses = ADR_LIFECYCLE) {
     if (!match) return;
     const suffix = match[4] || '';
     const normalized = normalizeAdrStatus(suffix, statuses);
-    const cleaned = cleanMarkdown(suffix).replace(/^[^A-Za-z]+/, '');
-    const statusMatch = /^(partially\s+implemented|proposed|accepted|implemented|superseded|deprecated)\b/i.exec(cleaned);
-    result.set(match[1].padStart(3, '0'), {
+    const cleaned = cleanMarkdown(suffix);
+    result.set(adrNumberKey(match[1]), {
       path: match[3],
       label: match[2] ? match[2].trim() : null,
-      status: statusMatch ? statusMatch[1] : cleaned,
+      status: leadingStatusLabel(cleaned, statuses) ?? cleaned,
       statusRaw: suffix,
       base: normalized.base,
       detail: normalized.detail,
@@ -237,7 +236,7 @@ function relatedReferences(lines) {
       remainder = remainder.replace(match[0], ' ');
     }
     for (const match of remainder.matchAll(/\bADR-(\d+)\b/gi)) {
-      references.push({ label: match[0], target: null, number: match[1].padStart(3, '0'), line: index + 1 });
+      references.push({ label: match[0], target: null, number: adrNumberKey(match[1]), line: index + 1 });
     }
   });
   return references;
@@ -337,12 +336,12 @@ function scanDocuments({ rootDir, files, registry, gotchas, docRoutes, tracked, 
     const filePath = `docs/adr/${name}`;
     const file = fileMap.get(filePath);
     if (!file || !fs.existsSync(path.join(rootDir, 'docs', 'adr', name))) continue;
-    const numberMatch = /^ADR-(\d+)/i.exec(name);
+    const fileNumber = adrFileNumber(name);
     const lines = sourceLines(file.text);
     const title = extractTitle(lines, name.replace(/\.md$/i, ''));
     const header = readAdrHeaderStatus(file.text);
     adrFiles.push({
-      name, filePath, number: numberMatch ? numberMatch[1].padStart(3, '0') : null, lines, title, header,
+      name, filePath, number: fileNumber === null ? null : adrNumberKey(fileNumber), lines, title, header,
       status: normalizeAdrStatus(header.raw, adrStatuses),
     });
   }
@@ -373,7 +372,7 @@ function scanDocuments({ rootDir, files, registry, gotchas, docRoutes, tracked, 
   const indexFile = fileMap.get('docs/adr/README.md');
   const adrIndex = indexFile ? parseAdrIndex(indexFile.text, adrStatuses) : new Map();
   const adrByPath = new Map(adrRecords.map(record => [record.filePath, record]));
-  const adrCountOf = number => (adrsByNumber.get(String(number).padStart(3, '0')) || []).length;
+  const adrCountOf = number => (adrsByNumber.get(adrNumberKey(number)) || []).length;
   const uniqueAdrRecords = adrRecords.filter(record => adrsByNumber.get(record.number).length === 1);
   // Sprint 152 B4 (ADR-110): `docs/adr/<ADR file stem>.realizes.json` link files. A malformed tracked link file, or one
   // whose stem names no ADR record (an untracked or deleted ADR file, `README.realizes.json`), is an input error,
@@ -461,7 +460,7 @@ function scanDocuments({ rootDir, files, registry, gotchas, docRoutes, tracked, 
         target = candidates[0];
       }
       const referenceNumber = /\bADR-(\d+)\b/i.exec(reference.label);
-      if (referenceNumber && referenceNumber[1].padStart(3, '0') !== target.number) {
+      if (referenceNumber && adrNumberKey(referenceNumber[1]) !== target.number) {
         diagnostics.push(diagnostic('ADR_RELATED_TARGET_MISSING', `Related label and target identify different ADRs: ${reference.label}`, [evidence]));
         continue;
       }

@@ -12,7 +12,9 @@ const SECTION_HEADING = /^##\s+/;
 // emoji variation selector. Any other leading character that is not a letter makes the status unknown.
 const CHECK_MARK_PREFIX = /^\u2705\uFE0F?\s*/u;
 const DECORATIVE_SYMBOLS = /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}]/gu;
-const PARTIAL_DETAIL = /^(?:\(partial|partial\s*[:),;\-\u2013\u2014])/i;
+// The partial marker: after leading separators and one opening parenthesis, the whole word `partial` or `partially`,
+// unless the next word says the status itself was revised (`partially amended by ADR-102`).
+const PARTIAL_DETAIL = /^[\s\u2014\u2013\-:,;]*\(?\s*partial(?:ly)?\b(?!\s+(?:amended|superseded|replaced|revised)\b)/i;
 
 const splitLines = text => String(text).replace(/\r\n?/g, '\n').split('\n');
 
@@ -26,6 +28,11 @@ function readAdrHeaderStatus(text) {
   return { declared: true, raw: lines[index].replace(STATUS_LABEL, '').trim(), line: index + 1 };
 }
 
+// The one key an ADR number is looked up by: its three-digit zero-padded form, whatever zeros the text wrote.
+function adrNumberKey(number) {
+  return String(Number(number)).padStart(3, '0');
+}
+
 function successorNumbers(detail) {
   let rest = detail || '';
   for (let previous = null; previous !== rest;) {
@@ -34,7 +41,7 @@ function successorNumbers(detail) {
   }
   const found = [];
   for (const match of rest.matchAll(/\bADR-(\d+)\b/gi)) {
-    const number = match[1].padStart(3, '0');
+    const number = adrNumberKey(match[1]);
     if (!found.includes(number)) found.push(number);
   }
   return found;
@@ -52,6 +59,13 @@ function statusPattern(statuses) {
     statusPatterns.set(key, pattern);
   }
   return pattern;
+}
+
+// The status label an index entry starts with, as written (`Partially implemented` included), or null when it does not
+// start with a status of `statuses`. Leading characters that are not letters are skipped, as in the normalizer.
+function leadingStatusLabel(raw, statuses = ADR_LIFECYCLE) {
+  const match = statusPattern(statuses).exec(String(raw).replace(/^[^A-Za-z]+/, ''));
+  return match ? match[1] : null;
 }
 
 function normalizeAdrStatus(raw, statuses = ADR_LIFECYCLE) {
@@ -131,5 +145,6 @@ function adrStatusVocabulary(yamlText) {
 }
 
 module.exports = {
-  ADR_LIFECYCLE, adrFileNumber, adrStatusLegend, adrStatusVocabulary, normalizeAdrStatus, readAdrHeaderStatus, resolveSuccessors,
+  ADR_LIFECYCLE, adrFileNumber, adrNumberKey, adrStatusLegend, adrStatusVocabulary, leadingStatusLabel, normalizeAdrStatus,
+  readAdrHeaderStatus, resolveSuccessors,
 };
