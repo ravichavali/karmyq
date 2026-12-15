@@ -3,7 +3,7 @@
 **Branch:** feature/sprint-154-adr-status-taxonomy from bcf71b0c. **Goal:** Make ADR lifecycle status browseable for people and queryable/checkable for agents using one vocabulary.
 **Ownership:** Codex plans and reviews the PR; Claude reviews the plan then owns implementation. Maintainer approved scope, not merge or deploy.
 **Arc:** Sprint 152 graph C → Sprint 153 member privacy → Sprint 154 ADR status taxonomy. ADR-003 tenant isolation is deferred without renumbering it.
-**State:** Implementation in progress (Claude, subagent-driven). Tasks 1–7 complete and the Task 8 /simplify pass is applied (832f9f9c). Next: Task 8 /code-review, /security-review, the final whole-branch review and process-reviewer; then Task 9. See *Execution checkpoints*. Planning round 3 PASS at 3d499b97 (0 P1). PR #356 merged at bcf71b0c; [run 49406034338](https://github.com/ravichavali/karmyq/actions/runs/49406034338) succeeded (14/14, including Deploy to Demo). Separate live smoke check not run. Previous #356 handoff is retained in the base commit.
+**State:** Implementation complete. [PR #357](https://github.com/ravichavali/karmyq/pull/357) is open: v11.128.0, code verified at 3a07eb2a, with this handoff commit on top. **Next: Codex PR review, round 1**, at the pushed head (Quick Start). Merge and deploy are not authorized. See *Execution checkpoints*. Planning round 3 PASS at 3d499b97 (0 P1). PR #356 merged at bcf71b0c; [run 49406034338](https://github.com/ravichavali/karmyq/actions/runs/49406034338) succeeded (14/14, including Deploy to Demo). Separate live smoke check not run. Previous #356 handoff is retained in the base commit.
 
 - [Design spec](../../docs/superpowers/specs/2026-12-14-sprint-154-adr-status-taxonomy-design.md)
 - [Implementation plan](../../docs/superpowers/plans/2026-12-14-sprint-154-adr-status-taxonomy.md)
@@ -16,10 +16,9 @@ D3. Amend ADR-108 decisions 5 and 8 and its rejected-alternative discussion to r
 
 ## Quick Start
 
-1. In a fresh Claude chat, reuse `feature/sprint-154-adr-status-taxonomy`, open the [implementation plan](../../docs/superpowers/plans/2026-12-14-sprint-154-adr-status-taxonomy.md), and run `superpowers:subagent-driven-development` (recommended) or `superpowers:executing-plans`. Checkpoint after at most three tasks and before long tests or reviews; record task state, SHA and evidence.
-2. Start with `git status --short --branch` and `git rev-parse HEAD`; confirm the pushed execution SHA. Use the verified #356 deploy run, and keep any separate live health check distinct. No demo data operations.
-3. Execute Tasks 1–9 and incorporate the build notes below. Re-derive the release version in Task 9.
-4. Codex reviews the PR at a named pushed SHA: one full round, then P1-only, at most three rounds. Maintainer authorizes merge/deploy separately.
+1. **Codex: PR #357 review, round 1.** This is a full, read-only review at the pushed head of `feature/sprint-154-adr-status-taxonomy` (`git rev-parse origin/feature/sprint-154-adr-status-taxonomy`; the head is this handoff commit, and the code was verified at 3a07eb2a). Use the [Step 5d](../skills/sprint-planning/SKILL.md#step-5d-cross-agent-pr-review-loop) prompt as filled in under *PR review* below. Report every P1 in round 1; rounds 2–3 are P1-only. If a P1 is still open after round 3, stop and escalate to the maintainer.
+2. **Claude: one fix chat per round, on the same branch.** Verify each finding with `review-response`, sweep its whole class (Step 5e), and push. Re-run `npm test -- --force` and `bash scripts/pre-commit-check.sh` at the pushed head. Update the PR Validation ledger and the *PR review* section below.
+3. **A PASS is not a merge.** The maintainer authorizes the merge and the deploy separately. After merge, the `deploy` skill starts at Step 6 for closeout: archive this handoff and verify the demo deploy. No demo data operations.
 
 ## Critical Implementation Notes
 
@@ -32,7 +31,7 @@ D3. Amend ADR-108 decisions 5 and 8 and its rejected-alternative discussion to r
 
 - Preserve #356 open items (source: bcf71b0c handoff): uppercase links to claude.md in 19 files; a thin-AGENTS check; ADR JSON baseline growth (Task 5 handles only this sprint’s safe migration); maintainer decision on Codex worktree use; pre-commit failure-summary truncation; and the earlier unexplained red regression run that did not recur. No unrelated cleanup is authorized.
 
-- Sprint 153 closeout owed by the next PR: verify and then mark ADR-111 Implemented in the ADR and index, and BUG-113/BUG-117 deployed in the bug log; regenerate affected pages. Preserve Sprint 153 archive.
+- Sprint 153 closeout: done in this PR (Task 1, 74d08a16 + 32f00568; ADR-111 plain words 95b84a26). The ADR-111 page was regenerated and the Sprint 153 archive preserved. Still open for the maintainer: BUG-120–133 still read "not yet deployed" (R9), and ADR-110's header still says Accepted.
 - Demo story rotation is a separate per-operation authorization; see issue #353. Workflow tooling and the remaining taxonomy work are captured in IDEAS.
 - Graph impact on planning paths ran successfully; it reported the scoped license gotcha and no substantive graph edges. Self-audit: planning review: 3 rounds, PASS at 3d499b97, 5 notes carried into the build. The leftover PR #356 worktree is unrelated and was not changed.
 
@@ -102,6 +101,58 @@ Ledger (git-ignored, this machine): `.superpowers/sdd/2026-12-14-sprint-154-adr-
   - ADR-108 decision 5 makes two "one exception" claims.
   - The concept page's sidecar `checked` date is still 2026-12-11.
   - The index-parser vocabulary regex in `documents.js` (R15).
+
+  The final review fixed all four.
+
+**Checkpoint 4, the quality gates and release (Tasks 8–9), at 3a07eb2a:**
+- **/code-review (high):** two Important findings were accepted and fixed:
+  - CR-1: a successor written with leading zeros (`ADR-0071`) crashed the graph's edge lookup. Numbers now have one canonical key, `adrNumberKey`.
+  - CR-2: the partial rule. Partial now means the whole word `partial` or `partially`, after a separator or one `(`, and not followed by amended, superseded, replaced or revised. `Partially implemented` stays partial as the one documented legacy form.
+
+  Five nits were dismissed with reasons, which are in the PR body.
+- **/security-review:** no vulnerabilities. It checked workflow-command escaping, path containment, YAML parsing, XSS and dynamic regexes.
+- **Final whole-branch review (opus), verdict "with fixes":** it verified that graph nodes and `kg adrs` records agree on all 109 ADRs. One fix wave (b62596dd, 66c5b382) closed all 14 items, and re-review marked every one ADDRESSED:
+  - R15 was reversed: the index parser now uses the shared `leadingStatusLabel`.
+  - The parity test now also builds the graph.
+  - Unnumbered ADR files get `kg adrs` records with `number: null`.
+  - The graph numbers files with the shared `adrFileNumber`.
+  - Exit-1 wording in the docs is scoped to operational failures.
+  - ADR-108 wording, the concept page and its sidecar dates (2026-12-14 / 2027-06-14) were updated.
+- **process-reviewer:** code, tests and docs passed. Its two blockers were planned steps: the final full run at the head, and this handoff update. Notes N1 and N2 are fixed in 3a07eb2a. N4 (mentioning the amendment on ADR-108's index line) was skipped, because index text feeds `parseAdrIndex`.
+- **Release:** v11.128.0 (e6b74652). origin/master was re-fetched and is still bcf71b0c.
+- **Final verification at 3a07eb2a:**
+  - `npm test -- --force` exited 0: Turbo 27/27 tasks; root 75 suites, 2068 passed, 4 skipped; landing 291 passed.
+  - `bash scripts/pre-commit-check.sh` exited 0 and left the tree clean.
+  - The landing type check passed (`tsc` exit 0). The tests workspace `tsc` reports 66 errors, all in `e2e/` and `tdd/` files this branch does not touch.
+  - Push #5 (b5ad8901..3a07eb2a) ran the pre-push hook: root 2068 passed, 4 skipped. The TDD tiers are still red in the same four workspaces as before this sprint, and that tier reports only.
+- The PR body's Validation ledger lists every row with its SHA, cache state and limitation.
+
+## PR review
+
+- **PR #357:** round 1 has not run yet. Record each round here: the finding, whether it was verified, the fix, and the Step 5e sweep.
+- **Round 1 prompt, for Codex** (from Step 5d; replace `<head>` with the pushed head SHA):
+
+  ```text
+  Review round 1 of ravichavali/karmyq PR #357 (Sprint 154), branch feature/sprint-154-adr-status-taxonomy at <head>.
+  Read-only: make no changes and post no PR comments. Base: bcf71b0c. Diff: git diff bcf71b0c...<head>.
+  Confirm the PR head matches <head>. Read the PR Validation ledger: https://github.com/ravichavali/karmyq/pull/357.
+  Follow claude.md#setup-when-a-prerequisite-is-missing for missing capabilities and report checks not run
+  separately from findings. A read-only review does not certify an unrun gate.
+  What this PR may change: the ADR status taxonomy in docs/superpowers/plans/2026-12-14-sprint-154-adr-status-taxonomy.md
+  (Tasks 1–9), the Sprint 153 closeout records (ADR-111, BUG-113, BUG-117) and the version bump to v11.128.0.
+  Settled maintainer decisions: D1–D3 in docs/superpowers/specs/2026-12-14-sprint-154-adr-status-taxonomy-design.md.
+  Read the whole diff once and report every P1 this round. Check claims against the code, not other prose. Before
+  reporting a P1, search the PR for the same problem and list every instance in it.
+  P1 (blocks the merge): a record that states something false about the code; a code change that behaves wrongly;
+  a broken test, gate or CI check, or one that passes for the wrong reason; a missing or wrong process step
+  (handoff, Validation ledger, version, regenerated pages, docs); a change outside the PR's scope; a secret or
+  private detail.
+  Note, not a FAIL: accurate wording you would phrase differently; a citation a few lines off; a problem also on
+  master in a file the PR does not touch; more-test or restructure ideas; disagreement with a settled decision or
+  a proposed severity; historical text dated before a later fix.
+  Report every finding with its severity, file:line evidence and the smallest fix.
+  End with one line: PASS or FAIL: <n> P1, then Notes: <n>.
+  ```
 
 ## Build notes from planning round 3
 
