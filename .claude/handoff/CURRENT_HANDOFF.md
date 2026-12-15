@@ -1,9 +1,10 @@
-# Sprint 155: Community decay settings that scoring honours — PLANNING (review round 2 next)
+# Sprint 155: Community decay settings that scoring honours — PLANNING (review round 3 next)
 
 **Date:** 2026-12-15
 **Status:** spec, plan and handoff drafted by Claude, self-audited (Step 5b), and revised after Codex planning review
-round 1 (FAIL, 7 P1; all findings confirmed and fixed; maintainer decisions D13 and D14 added). Waiting for Codex
-planning review round 2. No code written.
+rounds 1 (FAIL, 7 P1; maintainer decisions D13 and D14) and 2 (FAIL, 6 P1 and 2 P2; maintainer decisions D15 and D16).
+Every finding was confirmed and fixed. Waiting for Codex planning review round 3, the last round, under the P1-only
+stop rule. No code written.
 **Branch:** `feature/sprint-155-community-decay-settings`, made from `chore/sprint-154-closeout` (`88f10483`), which
 is `origin/master` `ca81a827` plus the Sprint 154 closeout commit. That commit rides with this sprint's PR; name it in
 the PR body.
@@ -22,8 +23,8 @@ merged community's bonds keep their carried strength; merged and split communiti
 settings (BUG-118, BUG-119). Plus four ride-alongs.
 
 - **Spec:** [docs/superpowers/specs/2026-12-15-sprint-155-community-decay-settings-design.md](../../docs/superpowers/specs/2026-12-15-sprint-155-community-decay-settings-design.md)
-  (maintainer decisions D1–D14, the *effective value* rule, verified current state, design sections A–F, acceptance
-  1–9)
+  (maintainer decisions D1–D16, the *effective value* rule, verified current state, design sections A–G, acceptance
+  1–11)
 - **Plan:** [docs/superpowers/plans/2026-12-15-sprint-155-community-decay-settings.md](../../docs/superpowers/plans/2026-12-15-sprint-155-community-decay-settings.md)
   (14 tasks)
 
@@ -52,12 +53,14 @@ merged communities inherit their parents' decay settings (a row-less parent coun
 on the demo; other fields stay on defaults) · D12 a merge takes the longer memory of each setting (karma 0 counts as
 the longest) · D13 a created config row is an ordinary row, not listed: rules visible, config editor usable,
 evolution off, `members_only` · D14 the bond setting is labelled "Bond fade time": a 1/e time constant, not a
-half-life; formula unchanged. The full text is in the spec.
+half-life; formula unchanged · D15 a split child's founder (`creator_id`) is the admin promoted in it · D16 an empty
+`enabled_request_types` is valid and means no restriction (ADR-030 amended). The full text is in the spec.
 
 ## Quick Start
 
-**Now: Codex planning review round 2.** Paste the review prompt at the end of this file into Codex, with `<sha>` set
-to the branch head named in the chat that hands it over.
+**Now: Codex planning review round 3 (the last).** Paste the review prompt at the end of this file into Codex, with
+`<sha>` set to the branch head named in the chat that hands it over. PASS → Codex implements. A P1 still open after
+round 3 goes to the maintainer with a recommendation; there is no round 4.
 
 **After the review passes (Codex implementing):**
 
@@ -78,15 +81,18 @@ to the branch head named in the chat that hands it over.
    created again, never `CREATE OR REPLACE`d, with `carried_weight` after `stability` and before `current_weight`. The
    two per-community data steps are guarded on the column default not yet being the new value (30, 180), and raise a
    notice when skipped. The template and questionnaire updates are not guarded: they set fixed values, and each CI
-   replay re-inserts the old questionnaire choices into an empty table first. `seed-data.sql` changes with the
+   replay re-inserts the old questionnaire choices into an empty table first. The global-row step (2a) and the
+   `NOT NULL` step (4a) are not guarded either; both are idempotent. `seed-data.sql` changes with the
    templates. CI's database is already migrated, so the data steps are proved from a pre-migration state the root
    integration suite builds itself (spec *Proving the data steps*). Run the `migration-validator` agent (or apply its
    file directly) before committing. Regenerate `init.sql` through the workflow; never hand-edit it.
 2. **Today's behaviour is the baseline.** At deploy, no bond's strength changes, and karma stays at 180 days (equal to
-   today's `6 * 30` days) for every community whose stored value was 0 or NULL. Two exceptions, each named in a
-   migration notice: a community whose own bond value is fractional or outside 30–365 is rounded or clamped, and a
-   community whose stored karma value is anything else starts decaying at that value (D2). Prove the baseline with
-   exact values before and after the migration on the same fixture rows.
+   today's `6 * 30` days) for every community whose stored value was 0 or NULL. Three exceptions, each named in a
+   migration notice: a community whose own bond value is fractional or outside 30–365 is rounded or clamped; a global
+   bond value that is fractional or outside 30–365 is rounded or clamped, which moves every community that follows it;
+   and a community whose stored karma value is anything else starts decaying at that value (D2). The proof asserts
+   equal view output before and after for every representable value, and the exact new weight and its notice for
+   every rounded or clamped one (spec *Proving the data steps*).
 3. **One store per setting.** Karma: `community_configs.karma_decay_half_life_days`. Bonds:
    `community_configs.trust_decay_half_life_days`. Nothing reads `communities.settings.reputation_half_life_months` or
    a community row's `trust_decay_config.base_half_life_days` after this PR. Each platform default is one named
@@ -107,8 +113,9 @@ to the branch head named in the chat that hands it over.
    claim for these decisions.
 10. **Every ADR edit changes its generated page hash.** `tests/regression/sprint-151-adr-nav.test.ts:273-280` compares
     the 106 ADR pages in `tests/fixtures/sprint-151/adr-json-baseline.json` with fresh output. Of the ADRs this PR
-    edits, five are in that baseline: 011, 044, 056, 057 and 058. Rehash exactly those, list them under
+    edits, seven are in that baseline: 011, 030, 044, 056, 057, 058 and 066. Rehash exactly those, list them under
     `amendedBySprint155`, and keep the 106-file count. ADR-110 (Sprint 152) and ADR-112 are not in the baseline.
+    ADR-054 and ADR-070 use "half-life" only as the Sprint 68 feature name and are not edited.
 11. **Tests that pin old behaviour change with the code; don't delete coverage.**
     - `services/reputation-service/tests/regression/sprint-112-reputation-boundary.test.ts:114` pins `half_life_days`
       180.
@@ -126,6 +133,9 @@ to the branch head named in the chat that hands it over.
     - `apps/frontend/tests/regression/trust-model.test.ts:170-186` pins Q5's trust values 365/180/60, parsed from
       `20260404-trust-questions.sql`. It must assert the post-migration values, derived from this sprint's migration,
       never a hand copy.
+    - `services/community-service/tests/regression/config-validation.test.ts:172-185` expects `[]` to be rejected
+      (D16 makes it valid), and `:570-584` expects more than five errors from a config whose `[]` was one of them. The
+      first asserts `[]` is accepted; the second asserts the exact set of error fields.
 12. **Tier placement.** New tests start in the changed workspace's `tests/tdd/` and move to its `tests/regression/`
     with `git mv` once green. Never run `scripts/promote-tdd-tests.js`, which moves other sprints' files, and
     `.npmrc` `ignore-scripts=true` stops `posttest`. Database behaviour is proved in root
@@ -138,22 +148,33 @@ to the branch head named in the chat that hands it over.
     authorization. No read of demo data is authorized either.
 14. **A created config row follows D13.** Every row this sprint creates (the Settings save, fission, fusion, the
     migration's bond step) goes through the one row-creation rule: the decay values, `community_evolution_enabled =
-    false`, `visibility_mode = 'members_only'`, the rest at column defaults. A test proves that every scoring and feed
-    reader listed under *Communities with no config row* reads a created row the same as no row, decay values aside,
-    and that the row-presence readers behave as D13 decides: config GET returns the row, and
-    `GET /communities/configs/public` does not list it.
-15. **Effective values everywhere.** Both decay columns are nullable. The Settings GET, inheritance, the merge
-    comparison and the decay-config responses use the *effective value* (karma: stored, else 180; bonds: stored, else
-    the global row, else 30), never the raw column. A PATCH that omits a field keeps that field's effective value.
+    false`, `visibility_mode = 'members_only'`, the rest at column defaults (`enabled_request_types` stays `[]`, valid
+    under D16). A test proves that every scoring and feed reader listed under *Communities with no config row*
+    (standing backfill included) reads a created row the same as no row, decay values aside, and that the
+    row-presence readers behave as D13 decides: config GET returns the row, `GET /communities/configs/public` does
+    not list it, and the founder's config PUT of one unrelated field returns 200 and keeps `[]`. A split child's
+    founder is the admin promoted in it (D15), so the founder of **each** child passes that PUT.
+15. **Effective values everywhere.** The Settings GET, the self summary, the decay preview, the export, the cleanup
+    log report, inheritance, the merge comparison and the decay-config responses use the *effective value* (a row's
+    stored value; with no row, karma 180 and bonds the global row, else 30), never a raw `LEFT JOIN` column. A PATCH
+    that omits a field keeps that field's effective value.
 16. **The bond setting is a fade time, not a half-life (D14).** The view's `exp(-days / (stability × setting))` is
     unchanged: at `days = setting` and stability 1 a bond is at e⁻¹ ≈ 36.79% of its raw weight. Every label, help text,
-    guide and ADR says so, and a test pins that exact value.
+    code comment, guide, ADR and `CONTEXT.md` line on the spec's list says so, and a test pins that exact value. The
+    acceptance 7 gate fails if the formula or claim lines come back.
+17. **A stored decay value is always the effective value (section G).** The migration resolves every NULL, then makes
+    both decay columns `NOT NULL`; it rounds and clamps the global bond row to whole days from 30 to 365 and adds a
+    CHECK that keeps it there. Community creation stores an omitted decay field's effective value, never NULL. So the
+    config GET, the PUT's validation, the public list and the community page need no resolver of their own.
+18. **After a save the page reloads both copies.** A successful Settings save or config editor save refetches the
+    config and the settings; a failed one refetches nothing. Without it, a first save leaves the rules hidden and a
+    later editor save writes old decay values back.
 
 ## Task status
 
 | Task | State | SHA | Evidence |
 |---|---|---|---|
-| Planning (spec, plan, handoff) | drafted at `126652f4`; self-audit fixes at `bbd447c2`; round-1 fixes at the branch head | see branch head | Step 5b: 13 findings fixed; round 1: 7 P1 + 5 others fixed, D13 and D14 added |
+| Planning (spec, plan, handoff) | drafted at `126652f4`; self-audit fixes at `bbd447c2`; round-1 fixes at `90405253`; round-2 fixes at the branch head | see branch head | Step 5b: 13 findings fixed; round 1: 7 P1 + 5 others fixed, D13 and D14 added; round 2: 6 P1 + 2 P2 fixed, D15 and D16 added |
 | 1–14 | not started | — | — |
 
 ## Planning review
@@ -201,7 +222,29 @@ sweep and fix (Step 5e).
     citations, the replay rationale and the nav grep corrected.
   - Checks added: acceptance 2 pins 3.6788; acceptance 3 must fail if no notice appears; acceptance 4 covers the
     global-45 case; three gotchas in plan Task 10 (carried weight, row presence, fade time).
-- Round 2: pending.
+- **Round 2 (Codex) at `90405253`: FAIL, 6 P1 and 2 P2.** All eight findings were confirmed against the repo and
+  fixed; two needed the maintainer (D15, D16). Rule, sweep and fix per finding are in the spec's round-2 table. In
+  short:
+  - R2-1: the config GET, PUT, public list and community page read raw stored values, and community creation stores
+    an omitted decay field as NULL (`communities.ts:640-652`, `:686-731`) → spec section G: the migration resolves
+    NULLs and makes both decay columns `NOT NULL` (step 4a); creation stores effective values. The sweep of every
+    writer and reader added four row-less readers to note 15 (self summary, decay preview, export, cleanup report).
+  - R2-2: the global bond value is an unbounded `double precision` (`init.sql:2956`) → migration step 2a rounds and
+    clamps it to whole days 30–365 with a notice and adds a CHECK on the global row; the proof runs at 45, 45.5, 400.
+  - R2-3: a created row's `enabled_request_types` `[]` fails the validator (`config-validator.ts:137-141`) → **D16**
+    (`[]` valid, no restriction; ADR-030 amended). Every other column default passes the validator.
+  - R2-4: a split gives both children the executing admin as creator, who joins only one (`fissionService.ts:211-221`)
+    → **D15** (each child's founder is its promoted admin). Fusion has no gap.
+  - R2-5: both save handlers only alert (`ProfileTab.tsx:160-187`) → refetch config and settings after a successful
+    save (note 18, acceptance 11).
+  - R2-6: acceptance 3 demanded equal weights for rows built to change, and fixtures re-inserted rows CI holds → equal
+    where representable, exact where rounded or clamped; upserts on the unique keys.
+  - P2: standing backfill joins the no-row inventory; the D14 re-sweep found ADR-066, ADR-056's plain words, the whole
+    fade-time guide, the trust-model guide's Q5 header, three code comments and two more social-graph `CONTEXT.md`
+    lines. Seven baseline ADR pages are now rehashed (011, 030, 044, 056, 057, 058, 066).
+  - Checks added: the database refuses NULL decay values and an out-of-range global value; acceptance 7's gate gains a
+    formula case, red on 12 lines of today's tree; the row-presence gotcha now covers D15 and D16.
+- Round 3: pending (P1-only stop rule; the last round).
 
 ## PR review
 
@@ -230,38 +273,44 @@ Open items from the Sprint 154 closeout that this sprint does **not** take:
   `claude.md` bootstrap step 5 covers it, so it is left as a possible follow-up.
 - **For D9:** at deploy, communities whose stored karma value is not 0, NULL or 180 (questionnaire 365/90/30, or the
   config editor) start decaying at that value. The migration names them in notices. No demo data was read to count
-  them, since no demo read is authorized.
+  them, since no demo read is authorized. The migration also makes both decay columns `NOT NULL`, and rounds and
+  clamps the global bond row to whole days 30–365 if it is outside that (both code paths that write it write 30).
 
 The Sprint 154 record is archived at
 [archive/2026-12-15-sprint-154-adr-status-taxonomy-SHIPPED-v11.128.0.md](archive/2026-12-15-sprint-154-adr-status-taxonomy-SHIPPED-v11.128.0.md).
 
-## Next-chat prompt (for Codex: planning review round 2)
+## Next-chat prompt (for Codex: planning review round 3, the last)
 
 Written for: Codex, the plan reviewer.
 
 ```text
-Review round 2 of the Sprint 155 plan for ravichavali/karmyq, branch feature/sprint-155-community-decay-settings at <sha>.
+Review round 3 of the Sprint 155 plan for ravichavali/karmyq, branch feature/sprint-155-community-decay-settings at <sha>.
 Confirm the review SHA. Review read-only; make no changes.
 Follow claude.md#setup-when-a-prerequisite-is-missing for missing capabilities and report
 checks not run separately from findings.
 Read at that SHA: docs/superpowers/specs/2026-12-15-sprint-155-community-decay-settings-design.md,
 docs/superpowers/plans/2026-12-15-sprint-155-community-decay-settings.md, .claude/handoff/CURRENT_HANDOFF.md, and the
 sprint process in .claude/skills/sprint-planning/SKILL.md (Steps 4, 5, 5b, 5c, 5e).
-The maintainer decisions D1-D14 in the spec are settled, including two new ones from your round 1: D13 (a created
-config row is an ordinary row, members_only, evolution off) and D14 (the bond setting is labelled "Bond fade time",
-formula unchanged). Disagreement with a decision is a note, not a finding.
-Your round-1 findings and their fixes are in the spec's planning-review table (rows R1-1 to R1-12 and the D2 note),
-with the rule, sweep and fix for each (Step 5e). Do not re-raise a fixed finding unless the fix is wrong. Check that
-each sweep covers the whole class, and report a missed sibling. Sweeps to check in particular:
-- R1-2: every community_configs reader in services/, packages/shared/src and the frontend, sorted into readers that
-  read values (must equal no row) and readers that check whether a row exists (change as D13 says).
-- R1-3/R1-4: every place a decay value is read or written uses the effective-value rule (spec, under the decisions
-  table; note 15).
-- R1-5: every text calling the bond setting a half-life or saying "half as strong" (guides, ADRs, CONTEXT, frontend).
-- R1-6: the pre-migration fixture in "Proving the data steps" really reaches both guarded steps.
-- R1-8: raw_weight writers in scripts/ and the migrations, with the reason each stays unchanged.
-This is a full review (round 2 of at most 3). Severity: P1 = the plan would make the implementer build the wrong
-thing, break an existing test or gate, or skip a required process step. P2/P3 = anything smaller.
-Report every finding with its severity, file:line evidence and a suggested fix.
+The maintainer decisions D1-D16 in the spec are settled, including two new ones from your round 2: D15 (a split
+child's founder, creator_id, is the admin promoted in it) and D16 (an empty enabled_request_types is valid and means
+no restriction; ADR-030 is amended). Disagreement with a decision is a note, not a finding.
+Your round-1 and round-2 findings and their fixes are in the spec's planning-review tables (R1-1 to R1-12, R2-1 to
+R2-8), with the rule, sweep and fix for each (Step 5e). Do not re-raise a fixed finding unless the fix is wrong.
+Check that each sweep covers the whole class; a missed sibling that meets the P1 bar is a P1. Sweeps to check in
+particular:
+- R2-1: every writer and reader of the two decay columns. Spec section G and migration step 4a make both columns
+  NOT NULL and make community creation store effective values; note 15 lists the row-less readers.
+- R2-2: every source of an effective bond value fits the integer 30-365 column (migration step 2a and its CHECK on
+  the global trust_decay_config row).
+- R2-3/R2-4: a row this sprint creates passes every validator rule its routes apply (only [] failed), and every
+  community that gets a row has a founder who is a live member (fission D15; fusion unchanged).
+- R2-5: every write path on the community page refetches what it changed.
+- R2-6: every "equal before and after" claim is limited to values that cannot change, and no fixture inserts a row
+  CI's database already holds.
+- R2-8: the "half-life" text list under "The bond setting is not a half-life" and the acceptance 7 gate pattern.
+Severity: P1 = the plan would make the implementer build the wrong thing, break an existing test or gate, or skip a
+required process step. P2/P3 = anything smaller.
+This is round 3 of at most 3. Return PASS unless you find a P1. List P2/P3 items as notes under the PASS; they are
+handled during the build. For a FAIL, list only the P1s, each with file:line evidence and a suggested fix.
 End with one line: PASS or FAIL, and the count of P1s.
 ```
