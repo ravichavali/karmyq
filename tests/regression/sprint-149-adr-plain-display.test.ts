@@ -12,6 +12,7 @@
  */
 import fs from 'fs';
 import path from 'path';
+import { renderAll } from '../../apps/landing/tests/helpers/render-markdown';
 
 const REPO_ROOT = path.resolve(__dirname, '../..');
 const REQUIRE_BUILD = !!process.env.REQUIRE_LANDING_BUILD;
@@ -126,7 +127,7 @@ describe('built ADR page shows plain words first, builders folded', () => {
 // it before `next build`). The built HTML must carry each as TEXT: colour and grouping alone convey nothing.
 
 /* eslint-disable @typescript-eslint/no-var-requires */
-const { ADR_LIFECYCLE, adrStatusLegend } = require('../knowledge-graph/adr-status');
+const { ADR_LIFECYCLE, adrStatusLegend, normalizeAdrStatus } = require('../knowledge-graph/adr-status');
 /* eslint-enable @typescript-eslint/no-var-requires */
 
 interface LegendRow { status: string; label: string; meaning: string }
@@ -194,6 +195,38 @@ export function badgeProblems(html: string, legend: LegendRow[], concepts: Conce
   return problems;
 }
 
+// Rendered text compared with whitespace removed and entities decoded: tags around inline elements move whitespace.
+const squash = (text: string): string => text.replace(/\s+/g, '');
+const decoded = (text: string): string =>
+  text.replace(/&#x27;|&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+
+/** The status line of an ADR's metadata markdown, written `**Status**:` or `**Status:**`. */
+export function statusLine(markdown: string): string | undefined {
+  return markdown.split('\n').find(line => /^\*\*Status(\*\*:|:\*\*)/.test(line));
+}
+
+/** The metadata block of a built ADR page: the first markdown block after the title. */
+export function metaBlock(html: string): string | null {
+  const title = html.indexOf('</h1>');
+  const start = title < 0 ? -1 : html.indexOf('<div class="docs-prose">', title);
+  if (start < 0) return null;
+  const end = html.indexOf('</div>', start);
+  return html.slice(start, end < 0 ? undefined : end);
+}
+
+/**
+ * Problems showing an ADR's status line on its built page: the line, as the page's own markdown renderer renders it,
+ * must be visible text in the metadata block. The renderer is the oracle, never the status normalizer, which strips
+ * markdown characters the page keeps (`feature_flag` in a code span becomes `featureflag`).
+ */
+export function statusLineProblems(pageHtml: string, renderedStatus: string): string[] {
+  const block = metaBlock(pageHtml);
+  if (block === null) return ['no metadata block after the title'];
+  const want = squash(decoded(visibleText(renderedStatus)));
+  if (!want) return ['the rendered status line is empty'];
+  return squash(decoded(visibleText(block))).includes(want) ? [] : ['status line not shown in the metadata block'];
+}
+
 /** Problems with the legend section: present, and every label and meaning visible as text. */
 export function legendProblems(html: string, legend: LegendRow[]): string[] {
   const start = html.indexOf('id="status-legend"');
@@ -254,6 +287,27 @@ describe('Sprint 154 status display predicates (fixtures, no build needed)', () 
     // Text present only in a script payload is not shown to the reader.
     const scriptOnly = good.replace('<dd>Code shipped</dd>', '<dd></dd><script>self.push("Code shipped")</script>');
     expect(legendProblems(scriptOnly, legend)).toEqual(['legend lacks meaning of Implemented']);
+  });
+
+  it('finds the status line, rendered by the page renderer, in the metadata block: code spans and underscores kept', () => {
+    const status = 'Implemented (partial: `feature_flag` still pending)';
+    const markdown = `**Status**: ${status}`;
+    const rendered = renderAll({ status: markdown }).status;
+    expect(rendered).toContain('<code>feature_flag</code>');
+    const page = (meta: string, plain = '<p>plain words</p>') =>
+      `<h1>ADR-001: T</h1><div class="docs-prose">${meta}</div><div class="docs-prose">${plain}</div>`;
+    expect(statusLineProblems(page(rendered), rendered)).toEqual([]);
+    // The normalizer's detail drops the underscore, so it cannot be the expected text: the page would read as wrong.
+    const detail: string = normalizeAdrStatus(status).detail;
+    expect(detail).toBe('(partial: featureflag still pending)');
+    expect(squash(visibleText(page(rendered)))).not.toContain(squash(detail));
+    // Shown only in the plain section, only in a script payload, or with no title: each is reported.
+    const bare = '<p><strong>Status</strong>: Implemented</p>';
+    expect(statusLineProblems(page(bare, rendered), rendered)).toEqual(['status line not shown in the metadata block']);
+    expect(statusLineProblems(page(bare) + `<script>${rendered}</script>`, rendered)).toEqual(['status line not shown in the metadata block']);
+    expect(statusLineProblems(rendered, rendered)).toEqual(['no metadata block after the title']);
+    expect(statusLine(`**Date**: 2026-01-01\n${markdown}\n**Deciders**: x`)).toBe(markdown);
+    expect(statusLine('**Status:** Implemented (partial: x)')).toBe('**Status:** Implemented (partial: x)');
   });
 });
 
@@ -317,24 +371,28 @@ describe('Sprint 154: built docs pages show the shared ADR status taxonomy', () 
     expect(row('023')).toContain('Deprecated');
   });
 
-  it('every partially implemented ADR page shows the partial marker, its meaning and its raw qualifier text', () => {
+  it('every partially implemented ADR page shows the partial marker, its meaning and its status line', () => {
     const partials = concepts.filter(c => c.statusPartial);
     if (!partials.length) console.warn('no partially implemented ADR in concepts.json - partial page display unchecked');
-    // The status line renders through markdown: code spans lose their backticks, links keep their text, and the
-    // whitespace around inline elements moves. Compare entity-decoded text with all whitespace removed.
-    const squash = (text: string): string => text.replace(/\s+/g, '');
-    const asText = (markdown: string): string => markdown.replace(/`/g, '').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1');
-    const decoded = (text: string): string =>
-      text.replace(/&#x27;|&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
-    for (const entry of partials) {
-      const html = built('concepts', entry.slug);
-      if (html === null) return;
-      const text = visibleText(html);
+    const pages = partials.map(entry => ({ entry, html: built('concepts', entry.slug) }));
+    if (pages.some(page => page.html === null)) return;
+    // Each page's status line comes from the markdown the page itself renders (its generated `meta`, or `content` for
+    // a record without one), rendered by the page's own renderer.
+    const lines: Record<string, string> = {};
+    for (const { entry } of pages) {
+      const doc = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'apps/landing/src/data/docs/concepts', `${entry.slug}.json`), 'utf8'));
+      const line = statusLine(doc.meta ?? doc.content ?? '');
+      if (line === undefined) throw new Error(`${entry.slug}: no status line in its page markdown`);
+      expect(line).toMatch(/partial/i);
+      lines[entry.slug] = line;
+    }
+    const rendered = partials.length ? renderAll(lines) : {};
+    for (const { entry, html } of pages) {
+      const text = visibleText(html!);
       expect(text).toContain(`Implemented ${PARTIAL_MARKER}`);
       expect(text).toContain(escapeHtml(legend.find(r => r.status === 'implemented')!.meaning));
       expect(html).toMatch(/href="\/docs\/concepts\/?#status-legend"/);
-      // The legacy `Partially implemented` form carries no qualifier text.
-      if (entry.statusDetail !== null) expect(squash(decoded(text))).toContain(squash(asText(entry.statusDetail)));
+      expect(statusLineProblems(html!, rendered[entry.slug])).toEqual([]);
     }
   });
 
