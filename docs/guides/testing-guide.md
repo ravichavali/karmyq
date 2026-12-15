@@ -137,7 +137,9 @@ nothing either way, so whether it governs a change stays a reviewer's judgment.
 
 `npm run kg -- adrs` lists the ADR numbers in tracked filenames, the highest, the gaps and any duplicates
 (`--json` for machine output). It sees only this checkout: a free number here may be taken on an open branch.
-The maintainer allocates ADR numbers.
+The maintainer allocates ADR numbers. It also reads each tracked ADR and `docs/ontology.yaml`, and prints a
+`Statuses:` line that counts each lifecycle status. A malformed ontology is an operational failure (exit 1). The
+per-file status records are described under *ADR header statuses* below.
 
 ### Which pages explain what: `describes:` sidecars
 

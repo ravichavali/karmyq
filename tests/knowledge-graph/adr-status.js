@@ -62,7 +62,9 @@ function statusPattern(statuses) {
 }
 
 // The status label an index entry starts with, as written (`Partially implemented` included), or null when it does not
-// start with a status of `statuses`. Leading characters that are not letters are skipped, as in the normalizer.
+// start with a status of `statuses`. Any leading characters that are not letters are skipped here (the normalizer is
+// stricter: it strips only the decorative ✅ and treats any other leading non-letter as unknown). Only the index
+// entry's display `status` uses this; the index mismatch check compares the normalizer's `base`.
 function leadingStatusLabel(raw, statuses = ADR_LIFECYCLE) {
   const match = statusPattern(statuses).exec(String(raw).replace(/^[^A-Za-z]+/, ''));
   return match ? match[1] : null;
