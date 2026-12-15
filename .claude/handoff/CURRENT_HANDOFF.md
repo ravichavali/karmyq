@@ -1,7 +1,8 @@
 # Sprint 155: Community decay settings that scoring honours — PLANNING (review round 1 next)
 
 **Date:** 2026-12-15
-**Status:** spec, plan and handoff drafted by Claude; waiting for Codex planning review round 1. No code written.
+**Status:** spec, plan and handoff drafted by Claude and self-audited (Step 5b); waiting for Codex planning review
+round 1. No code written.
 **Branch:** `feature/sprint-155-community-decay-settings`, made from `chore/sprint-154-closeout` (`88f10483`), which
 is `origin/master` `ca81a827` plus the Sprint 154 closeout commit. That commit rides with this sprint's PR; name it in
 the PR body.
@@ -15,17 +16,18 @@ No other demo data operation, and no demo data read, is authorized.
 
 ## Sprint goal
 
-Every decay setting a community can see is the setting its scores use, with today's behaviour preserved at deploy,
-and a merged community's bonds keep their carried strength (BUG-118, BUG-119), plus four ride-alongs.
+Every decay setting a community can see is the setting its scores use, with today's behaviour preserved at deploy; a
+merged community's bonds keep their carried strength; merged and split communities inherit their parents' decay
+settings (BUG-118, BUG-119). Plus four ride-alongs.
 
 - **Spec:** [docs/superpowers/specs/2026-12-15-sprint-155-community-decay-settings-design.md](../../docs/superpowers/specs/2026-12-15-sprint-155-community-decay-settings-design.md)
-  (maintainer decisions D1–D9, verified current state, design, acceptance)
+  (maintainer decisions D1–D12, verified current state, design sections A–F, acceptance 1–9)
 - **Plan:** [docs/superpowers/plans/2026-12-15-sprint-155-community-decay-settings.md](../../docs/superpowers/plans/2026-12-15-sprint-155-community-decay-settings.md)
-  (13 tasks)
+  (14 tasks)
 
 ## Sprint workflow (maintainer, 2026-12-15)
 
-1. Claude plans (done: this commit).
+1. Claude plans (done, self-audited).
 2. Codex reviews the plan: at most three rounds, under `sprint-planning` Step 5c. Rounds 1–2 are full; round 3 is
    P1-only. A P1 still open after round 3 goes to the maintainer with a recommendation; there is no round 4.
 3. Codex implements the plan on this branch and opens the PR.
@@ -41,13 +43,16 @@ The maintainer sizes sprints large on purpose. Bundle what they pick; add nothin
 D1 scope and ride-alongs · D2 karma: migrate 0/NULL to 180 days, then honour it (0 = no decay) · D3 the trust setting
 drives bond fading, relabelled "Bond half-life" · D4 migrate each community's bond value to today's effective
 half-life; questionnaire answers 30/60/180 · D5 keep the Settings form and make it save, in days · D6 any live admin
-may save it there; the config editor stays creator-only · D7 fusion carries 70% of present strength, summed per pair
-· D8 forward only, with no repair of earlier merges · D9 the migration's demo data change needs authorization. The
-full text is in the spec.
+may save karma there; the config editor stays creator-only · D7 fusion carries 70% of present strength, summed per
+pair · D8 forward only, with no repair of earlier merges · D9 the migration's demo data change needs authorization ·
+D10 bond half-life is also editable in the Settings form by any live admin · D11 split and merged communities inherit
+their parents' decay settings (a row-less parent counts as 180/30; other fields stay on defaults) · D12 a merge takes
+the longer memory of each setting (karma 0 counts as the longest). The full text is in the spec.
 
 ## Quick Start
 
-**Now: Codex planning review round 1.** Paste the review prompt at the end of this file into Codex.
+**Now: Codex planning review round 1.** Paste the review prompt at the end of this file into Codex, with `<sha>` set
+to the branch head named in the chat that hands it over.
 
 **After the review passes (Codex implementing):**
 
@@ -63,14 +68,16 @@ full text is in the spec.
 
 ## Critical implementation notes (verbatim from the spec)
 
-1. **Migration shape.** No `BEGIN`/`COMMIT`; one `DO $migration$` block; replay-safe. The two per-community data steps
-   are guarded on the column's old default, so a replay never overwrites a later admin choice. The template and
-   questionnaire updates are not guarded, because CI's replay re-inserts the old rows first. `CREATE OR REPLACE VIEW` appends
-   `carried_weight` as the view's last column. Run the `migration-validator` agent (or apply its file directly)
-   before committing. Regenerate `init.sql` through the workflow; never hand-edit it.
+1. **Migration shape.** No `BEGIN`/`COMMIT`; one `DO $migration$` block; replay-safe. The bond view is dropped and
+   created again, never `CREATE OR REPLACE`d, with `carried_weight` after `stability` and before `current_weight`. The
+   two per-community data steps are guarded on the column default not yet being the new value (30, 180), and raise a
+   notice when skipped. The template and questionnaire updates are not guarded, because CI's replay re-inserts the old
+   rows first. `seed-data.sql` changes with the templates. Run the `migration-validator` agent (or apply its file
+   directly) before committing. Regenerate `init.sql` through the workflow; never hand-edit it.
 2. **Today's behaviour is the baseline.** At deploy, no member's karma and no bond's strength changes: karma 180 days
-   (equal to today's `6 * 30` days), bonds at their current effective half-life. Prove it with exact values before and
-   after the migration on the same fixture rows.
+   (equal to today's `6 * 30` days), bonds at their current effective half-life. The only exception is a community whose
+   own bond value is fractional or outside 30–365; the migration rounds or clamps it and names it in a notice. Prove the
+   baseline with exact values before and after the migration on the same fixture rows.
 3. **One store per setting.** Karma: `community_configs.karma_decay_half_life_days`. Bonds:
    `community_configs.trust_decay_half_life_days`. Nothing reads `communities.settings.reputation_half_life_months` or
    a community row's `trust_decay_config.base_half_life_days` after this PR. Each platform default is one named
@@ -84,16 +91,31 @@ full text is in the spec.
    trust-metric twin (`docs/gotchas/trust-metric-sql-has-a-typescript-twin.md`) is untouched. If a change reaches
    `getTrustMetrics` or `updateTrustScore`'s metric SQL, change `standingPreview.ts` in the same PR.
 8. **Retired fields fail loudly.** The settings PATCH rejects the three retired karma fields, and the decay-config PUT
-   rejects `baseHalfLifeDays`, each with a 400 and an error code. The Settings form sends an explicit field list.
+   rejects `baseHalfLifeDays` (after its live-admin check), each with a 400 and an error code. The Settings form sends
+   an explicit field list.
 9. **Live admin checks.** The settings routes already re-derive the admin role from `communities.members` on every
    call (ADR-102). Keep that; never read the JWT `communities` claim for these decisions.
 10. **Every ADR edit changes its generated page hash.** `tests/regression/sprint-151-adr-nav.test.ts:273-280` compares
-    every ADR page with `tests/fixtures/sprint-151/adr-json-baseline.json`. Rehash exactly the ADR pages this PR
-    changes (011, 044, 056, 058, 110), list them under `amendedBySprint155`, and keep the 106-file count. ADR-112 is
-    new and not in the baseline.
-11. **Tests that pin old values change with the code.** `services/reputation-service/tests/regression/sprint-112-reputation-boundary.test.ts:114`
-    pins `half_life_days` 180; `services/social-graph-service/tests/unit/trustEdge.test.ts:42-50` tests
-    `computeEffectiveWeight`. Update them to the new truth; don't delete coverage.
+    the 106 ADR pages in `tests/fixtures/sprint-151/adr-json-baseline.json` with fresh output. Of the ADRs this PR
+    edits, five are in that baseline: 011, 044, 056, 057 and 058. Rehash exactly those, list them under
+    `amendedBySprint155`, and keep the 106-file count. ADR-110 (Sprint 152) and ADR-112 are not in the baseline.
+11. **Tests that pin old behaviour change with the code; don't delete coverage.**
+    - `services/reputation-service/tests/regression/sprint-112-reputation-boundary.test.ts:114` pins `half_life_days`
+      180.
+    - `services/social-graph-service/tests/unit/trustEdge.test.ts:42-68` tests `computeEffectiveWeight`, and `:73-126`
+      calls `computeRawWeight` with two arguments.
+    - `services/social-graph-service/tests/regression/sprint-133-endorsement-reconcile.test.ts:54-65` evaluates
+      `rawWeightSql` and requires `/^[\d\s.()+*]+$/`, which a column name breaks.
+    - `services/social-graph-service/tests/regression/sprint-134-pr-k-live-role.test.ts:32`, `:87-92`: a PUT with
+      `baseHalfLifeDays` expects 200.
+    - `tests/integration/sprint-134-pr-k-live-admin-role.integration.test.ts:151` expects 200 and `:195-196` a stored
+      45. Keep the live-admin coverage with a field the PUT still accepts, and keep the stale-claim 403 ahead of the 400.
+    - `tests/tdd/sprint-117-demo-reset.integration.test.ts:310` calls `computeRawWeight` with two arguments; CI runs it
+      (`.github/workflows/ci.yml:361`).
+    - `tests/integration/sprint-134-community-export.integration.test.ts:121-124` pins the export's settings keys.
+    - `apps/frontend/tests/regression/trust-model.test.ts:170-186` pins Q5's trust values 365/180/60, parsed from
+      `20260404-trust-questions.sql`. It must assert the post-migration values, derived from this sprint's migration,
+      never a hand copy.
 12. **Tier placement.** New tests start in the changed workspace's `tests/tdd/` and move to its `tests/regression/`
     with `git mv` once green. Never run `scripts/promote-tdd-tests.js`, which moves other sprints' files, and
     `.npmrc` `ignore-scripts=true` stops `posttest`. Database behaviour is proved in root
@@ -101,19 +123,44 @@ full text is in the spec.
     `tests/regression/`.
 13. **No demo data operation runs before merge.** The migration's data change runs at deploy, under D9's
     authorization. No read of demo data is authorized either.
+14. **A created config row must equal no row.** Every row this sprint creates (the Settings save, fission, fusion, the
+    migration's bond step) goes through the one row-creation rule. It sets the decay values and
+    `community_evolution_enabled = false`, and leaves the rest at column defaults. A test proves a created row reads
+    the same as no row for every field the readers listed under *Communities with no config row* read, decay values
+    aside.
 
 ## Task status
 
 | Task | State | SHA | Evidence |
 |---|---|---|---|
-| Planning (spec, plan, handoff) | drafted | (this commit) | Step 5b self-audit: see below |
-| 1–13 | not started | — | — |
+| Planning (spec, plan, handoff) | drafted at `126652f4`; self-audit fixes in the next commit | see branch head | Step 5b: 13 findings, all confirmed and fixed |
+| 1–14 | not started | — | — |
 
 ## Planning review
 
-Self-audit and review rounds are recorded here and in the spec's *Planning review* table.
+Self-audit and review rounds are recorded here and in the spec's *Planning review* table, with each finding's rule,
+sweep and fix (Step 5e).
 
-- Step 5b self-audit: pending.
+- **Step 5b self-audit at `126652f4`: 13 findings fixed** (3 P1, 7 P2, 3 P3; all confirmed against the repo). One
+  fresh-context reviewer on the session model. Summary of the fixes and sweeps:
+  - P1 view replay: `20260526`'s `te.*` replays to the new column order, so the view is dropped and recreated in
+    table order (swept every migration naming the view: only `20260526` defines it; `20260605` mentions it in a
+    comment).
+  - P1 seed rows: `init.sql` carries `seed-data.sql`'s template rows; `seed-data.sql` joins the file map and Task 3
+    (swept `seed-data.sql`'s inserts: no questionnaire or bond-config rows).
+  - P1 existing tests: seven test files that pin the old behaviour are listed in note 11 (swept tests for
+    `computeRawWeight`, `rawWeightSql`, `baseHalfLifeDays`, `reputation_half_life_months`, `half_life_days`,
+    `trust_decay_half_life_days`).
+  - P2: note 10 names the five baseline ADR pages; the gate has exact red patterns and a reasoned allowlist; both
+    `calculate_decayed_karma` overloads are dropped and cleanup-service's CONTEXT updated; hard-coded text in
+    `profile.tsx`, `config-validation.ts` and `community-config.ts` is listed; Task 3 restores `init.sql` from
+    `origin/master` before any re-dispatch; `ADR_GROUPS` is gone, so Task 10 uses the Nav lines and fixes three stale
+    instructions (swept `git grep ADR_GROUPS`); policy gaps went to the maintainer as D10–D12, and the no-row
+    fallbacks were inventoried (only community evolution differs, hence note 14).
+  - P3: guards keyed on "not yet the new value" with notices; two citations corrected; Task 12 has a verification
+    line per gate.
+  - A citation re-check after the rewrite corrected three more lines (`config.ts:69-74`, `init.sql:1138`, the
+    `review-response` rule at line 64 already present) and widened the guide list (fission guide, ADR-057).
 - Round 1: pending.
 
 ## PR review
@@ -124,7 +171,7 @@ Not started. Claude reviews; every non-P1 finding is logged as a bug in `docs/BU
 
 Open items from the Sprint 154 closeout that this sprint does **not** take:
 
-- **CodeQL #680 triage** is due 2026-12-18 (two-week SLA). This sprint fixes it in code (ride-along E4) but likely
+- **CodeQL #680 triage** is due 2026-12-18 (two-week SLA). This sprint fixes it in code (ride-along F4) but likely
   merges later. The maintainer records the triage decision; agents never dismiss alerts.
 - **Demo health:** the scheduled demo-health workflow failed on 2026-12-12, 12-13 and 12-15. Issue #353 names the
   cause: the guided demo stories are close to deletion. Rotating them is a demo data operation and needs its own
@@ -137,7 +184,8 @@ Open items from the Sprint 154 closeout that this sprint does **not** take:
   - pre-commit failure-summary truncation
   - an earlier red regression run that did not recur
 - **New, found while planning:** the Settings form's `match_ttl_days` and `session_ttl_days` fields are saved nowhere.
-  Plan Task 10 logs this as BUG-134; it is not fixed this sprint.
+  Plan Task 11 logs this as BUG-134; it is not fixed this sprint. `docs/IDEAS.md:1165` (derive ADR grouping from the
+  ADRs) was done in Sprint 151 and can be marked so.
 
 The Sprint 154 record is archived at
 [archive/2026-12-15-sprint-154-adr-status-taxonomy-SHIPPED-v11.128.0.md](archive/2026-12-15-sprint-154-adr-status-taxonomy-SHIPPED-v11.128.0.md).
@@ -154,16 +202,17 @@ checks not run separately from findings.
 Read at that SHA: docs/superpowers/specs/2026-12-15-sprint-155-community-decay-settings-design.md,
 docs/superpowers/plans/2026-12-15-sprint-155-community-decay-settings.md, .claude/handoff/CURRENT_HANDOFF.md, and the
 sprint process in .claude/skills/sprint-planning/SKILL.md (Steps 4, 5, 5b, 5c, 5e).
-The maintainer decisions D1-D9 in the spec are settled; disagreement with them is a note, not a finding.
-Earlier findings and their fixes are in the spec's planning-review table; do not re-raise a
-fixed finding unless the fix is wrong. Each fix lists its rule and sweep (Step 5e): check that the
+The maintainer decisions D1-D12 in the spec are settled; disagreement with them is a note, not a finding.
+Earlier findings and their fixes are in the spec's planning-review table (a Step 5b self-audit, 13 findings);
+do not re-raise a fixed finding unless the fix is wrong. Each fix lists its rule and sweep (Step 5e): check that the
 sweep covers the whole class, and report a missed sibling.
 Severity: P1 = the plan would make the implementer build the wrong thing, break an existing test
 or gate, or skip a required process step. P2/P3 = anything smaller.
 Check especially: every file:line citation against the code; the migration's replay behaviour under
-scripts/apply-migrations.sh and scripts/ci-apply-full-schema.sh; that every raw_weight writer and every
-decay-setting reader is listed; that each new test lands in a tier CI runs; and that the plan reaches
-every acceptance criterion.
+scripts/apply-migrations.sh and scripts/ci-apply-full-schema.sh (view drop and recreate, the guards, the dropped
+functions, seed-data.sql); that every raw_weight writer and every decay-setting reader is listed; that the
+config-row creation rule really equals the no-row behaviour for every reader; that each new test lands in a tier CI
+runs; and that the plan reaches every acceptance criterion.
 Report every finding with its severity, file:line evidence and a suggested fix.
 End with one line: PASS or FAIL, and the count of P1s.
 ```
