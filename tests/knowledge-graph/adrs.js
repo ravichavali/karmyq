@@ -7,7 +7,7 @@ const { oneLine } = require('./errors');
 // number counts as occupied; allocation stays with the maintainer.
 
 const { listAdrFiles } = require('../../scripts/lib/adr-files');
-const { ADR_LIFECYCLE, normalizeAdrStatus, readAdrHeaderStatus } = require('./adr-status');
+const { ADR_LIFECYCLE, adrFileNumber, normalizeAdrStatus, readAdrHeaderStatus, resolveSuccessors } = require('./adr-status');
 
 const CAVEAT = 'Only this checkout is visible: a number free here may already be taken on an open branch. ' +
   'The maintainer allocates ADR numbers.';
@@ -32,6 +32,7 @@ function ranges(numbers) {
 // resolved only against a tracked number that has exactly one file.
 function adrRecords(byNumber, texts, statuses) {
   const records = [];
+  const fileCounts = new Map([...byNumber].map(([number, files]) => [number, files.length]));
   for (const [number, files] of byNumber) {
     for (const file of files) {
       if (!texts.has(file)) continue;
@@ -40,7 +41,7 @@ function adrRecords(byNumber, texts, statuses) {
       records.push({
         path: file, number, line: header.line, status: status.base, statusRaw: header.raw, statusDetail: status.detail,
         statusPartial: status.partial,
-        statusSuccessors: status.successors.filter(successor => Number(successor) !== number && (byNumber.get(Number(successor)) || []).length === 1),
+        statusSuccessors: resolveSuccessors(status.successors, number, fileCounts),
       });
     }
   }
@@ -53,12 +54,11 @@ function adrReport(tracked, source = null) {
   const byNumber = new Map();
   const unnumbered = [];
   for (const file of listAdrFiles('.', { paths: tracked })) {
-    const match = /^ADR-(\d+)(?=[-.])/.exec(file);
-    if (!match) {
+    const number = adrFileNumber(file);
+    if (number === null) {
       unnumbered.push(`docs/adr/${file}`);
       continue;
     }
-    const number = Number(match[1]);
     if (!byNumber.has(number)) byNumber.set(number, []);
     byNumber.get(number).push(`docs/adr/${file}`);
   }

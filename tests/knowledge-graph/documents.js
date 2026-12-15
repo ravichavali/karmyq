@@ -11,7 +11,7 @@ const { DEMONSTRATES_PATH, parseDemonstrates } = require('../../scripts/lib/demo
 const { adrPathFor, isRealizesPath, parseRealizes } = require('../../scripts/lib/realizes');
 const { scopeMatches } = require('../../scripts/gotcha-registry');
 const { kgError } = require('./errors');
-const { ADR_LIFECYCLE, normalizeAdrStatus, readAdrHeaderStatus } = require('./adr-status');
+const { ADR_LIFECYCLE, normalizeAdrStatus, readAdrHeaderStatus, resolveSuccessors } = require('./adr-status');
 
 const BUG_SEVERITIES = new Set(['critical', 'high', 'medium', 'low']);
 const BUG_AREAS = new Set([
@@ -376,6 +376,7 @@ function scanDocuments({ rootDir, files, registry, gotchas, docRoutes, tracked, 
   const indexFile = fileMap.get('docs/adr/README.md');
   const adrIndex = indexFile ? parseAdrIndex(indexFile.text, adrStatuses) : new Map();
   const adrByPath = new Map(adrRecords.map(record => [record.filePath, record]));
+  const adrFileCounts = new Map([...adrsByNumber].map(([number, group]) => [Number(number), group.length]));
   const uniqueAdrRecords = adrRecords.filter(record => adrsByNumber.get(record.number).length === 1);
   // Sprint 152 B4 (ADR-110): `docs/adr/<ADR file stem>.realizes.json` link files. A malformed tracked link file, or one
   // whose stem names no ADR record (an untracked or deleted ADR file, `README.realizes.json`), is an input error,
@@ -409,7 +410,7 @@ function scanDocuments({ rootDir, files, registry, gotchas, docRoutes, tracked, 
       statusRaw: record.statusRaw,
       statusDetail: record.status.detail,
       statusPartial: record.status.partial,
-      statusSuccessors: record.status.successors.filter(number => number !== record.number && (adrsByNumber.get(number) || []).length === 1),
+      statusSuccessors: resolveSuccessors(record.status.successors, record.number, adrFileCounts),
       ...(linked ? { realizes: {
         source: linked.file.path,
         owner: linked.link.owner,
@@ -476,10 +477,8 @@ function scanDocuments({ rootDir, files, registry, gotchas, docRoutes, tracked, 
         addEdge(`adr:${record.number}`, 'related-to', `adr:${target.number}`, evidence);
       }
     }
-    for (const number of record.status.successors) {
-      if (number === record.number) continue;
-      const targets = adrsByNumber.get(number) || [];
-      if (targets.length === 1) addEdge(`adr:${targets[0].number}`, 'supersedes', `adr:${record.number}`, at(record.filePath, record.statusLine));
+    for (const number of resolveSuccessors(record.status.successors, record.number, adrFileCounts)) {
+      addEdge(`adr:${adrsByNumber.get(number)[0].number}`, 'supersedes', `adr:${record.number}`, at(record.filePath, record.statusLine));
     }
   }
 

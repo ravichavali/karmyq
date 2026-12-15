@@ -59,6 +59,19 @@ function normalizeAdrStatus(raw, statuses = ADR_LIFECYCLE) {
   return result(base, detail, partial, base === 'superseded' ? successorNumbers(detail) : []);
 }
 
+// The one successor rule (graph nodes and edges, `kg adrs` records, landing index entries): a successor number is kept
+// only when exactly one tracked ADR file carries it and it is not the ADR's own number; order is kept. `successors` are
+// the normalizer's zero-padded numbers, `ownNumber` a number, `fileCountByNumber` a Map from number to file count.
+function resolveSuccessors(successors, ownNumber, fileCountByNumber) {
+  return successors.filter(successor => Number(successor) !== Number(ownNumber) && fileCountByNumber.get(Number(successor)) === 1);
+}
+
+// The number of an `ADR-NNN-…` or `ADR-NNN.md` file name (a path's base name), or null for an unnumbered file.
+function adrFileNumber(file) {
+  const match = /^ADR-(\d+)(?=[-.])/.exec(file);
+  return match ? Number(match[1]) : null;
+}
+
 // The public status legend: one row per vocabulary status, parsed from the `## Status Lifecycle` table of the ADR index
 // text. `label` is the bold-stripped status cell, `meaning` the second cell verbatim. A vocabulary status without exactly
 // one row, or a row naming a status outside the vocabulary, throws: a broken legend must fail the build, not render.
@@ -105,4 +118,6 @@ function adrStatusVocabulary(yamlText) {
   return statuses;
 }
 
-module.exports = { ADR_LIFECYCLE, adrStatusLegend, adrStatusVocabulary, normalizeAdrStatus, readAdrHeaderStatus, successorNumbers };
+module.exports = {
+  ADR_LIFECYCLE, adrFileNumber, adrStatusLegend, adrStatusVocabulary, normalizeAdrStatus, readAdrHeaderStatus, resolveSuccessors, successorNumbers,
+};

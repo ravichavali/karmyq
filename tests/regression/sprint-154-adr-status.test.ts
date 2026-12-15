@@ -5,7 +5,7 @@ import { kgFixture, put, runKgInProcess, stage } from './helpers/kg-cli';
 
 /* eslint-disable @typescript-eslint/no-var-requires */
 const {
-  ADR_LIFECYCLE, adrStatusLegend, adrStatusVocabulary, normalizeAdrStatus, readAdrHeaderStatus,
+  ADR_LIFECYCLE, adrFileNumber, adrStatusLegend, adrStatusVocabulary, normalizeAdrStatus, readAdrHeaderStatus, resolveSuccessors,
 } = require('../knowledge-graph/adr-status');
 const { buildGraph, collectInputs } = require('../knowledge-graph/build');
 const { adrReport, renderAdrReport } = require('../knowledge-graph/adrs');
@@ -201,5 +201,24 @@ describe('Sprint 154: the ADR index Status Lifecycle legend parser', () => {
     expect(() => adrStatusLegend(table([...rows, '| **Accepted** | again |']), ADR_LIFECYCLE)).toThrow(/exactly one row for accepted/);
     expect(() => adrStatusLegend(table([...rows, '| **Frozen** | made up |']), ADR_LIFECYCLE)).toThrow(/frozen.*not in the vocabulary/);
     expect(() => adrStatusLegend('# ADRs\n\n## Index\n', ADR_LIFECYCLE)).toThrow(/Status Lifecycle/);
+  });
+});
+
+describe('Sprint 154: the one successor rule and ADR file number', () => {
+  const counts = new Map<number, number>([[21, 1], [22, 1], [30, 1], [31, 2], [40, 1]]);
+
+  it('keeps only numbers carried by exactly one file, drops the ADR itself, keeps order', () => {
+    expect(resolveSuccessors(['030', '022', '040'], 21, counts)).toEqual(['030', '022', '040']);
+    expect(resolveSuccessors(['022', '021', '030'], 21, counts)).toEqual(['022', '030']);
+    expect(resolveSuccessors(['031', '022'], 21, counts)).toEqual(['022']);
+    expect(resolveSuccessors(['099', '022'], 21, counts)).toEqual(['022']);
+    expect(resolveSuccessors([], 21, counts)).toEqual([]);
+  });
+
+  it('reads the number from a file base name and returns null for an unnumbered file', () => {
+    expect(adrFileNumber('ADR-021-trust-path-filtering.md')).toBe(21);
+    expect(adrFileNumber('ADR-7.md')).toBe(7);
+    expect(adrFileNumber('ADR-021x.md')).toBeNull();
+    expect(adrFileNumber('README.md')).toBeNull();
   });
 });

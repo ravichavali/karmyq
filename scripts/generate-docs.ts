@@ -388,6 +388,21 @@ function generateArchitecture() {
 
 // ─── Concepts (ADRs) ─────────────────────────────────────────────────
 
+/** The shared normalizer's result for one ADR (`normalizeAdrStatus`). */
+export interface NormalizedAdrStatus {
+  base: string;
+  detail: string | null;
+  raw: string;
+  partial: boolean;
+  successors: string[];
+}
+
+/** The ADR's status, read once from its navigation-stripped text; the page and the index entry both derive from it. */
+export function readNormalizedStatus(raw: string, statuses: string[]): NormalizedAdrStatus {
+  const content = adrNav.stripAdrNavLines(raw) as string;
+  return adrStatus.normalizeAdrStatus(adrStatus.readAdrHeaderStatus(content).raw, statuses) as NormalizedAdrStatus;
+}
+
 /**
  * One ADR's published page. Sprint 151 B5 (ADR-109): the two navigation lines under the H1 are removed before
  * anything else is read, so no published field shows them and every other byte matches the earlier output.
@@ -398,13 +413,14 @@ export function buildAdrPage(
   file: string,
   rewrite: (markdown: string, sourceRepoPath: string) => string = rw,
   statuses: string[] = adrStatus.ADR_LIFECYCLE,
+  normalized: NormalizedAdrStatus = readNormalizedStatus(raw, statuses),
 ) {
   const content = adrNav.stripAdrNavLines(raw) as string;
   const numberMatch = file.match(/ADR-(\d+)/);
   const number = numberMatch ? numberMatch[1] : '000';
   const slug = file.replace('.md', '').toLowerCase();
   const title = extractTitle(content, file.replace('.md', ''));
-  const status = adrStatus.normalizeAdrStatus(adrStatus.readAdrHeaderStatus(content).raw, statuses).base as string;
+  const status = normalized.base;
   // The description is derived from the source text; plain/builders from one link rewrite of the whole ADR.
   const { description } = splitAdr(content);
   const rewritten = rewrite(content, `docs/adr/${file}`);
@@ -413,29 +429,22 @@ export function buildAdrPage(
 }
 
 /**
- * The index-only status taxonomy of one ADR (Sprint 154): the normalizer's detail and partial qualifier, and each
- * successor number that matches exactly one generated ADR file other than the ADR itself (the rule the graph and
- * `kg adrs` use). Per-ADR page JSON never carries these fields.
+ * The index-only status taxonomy of one ADR (Sprint 154), derived from the status already read for its page: the
+ * normalizer's detail and partial qualifier, and each successor the shared rule resolves (`resolveSuccessors`: exactly
+ * one ADR file, not the ADR itself). Per-ADR page JSON never carries these fields.
  */
 export function adrIndexStatusFields(
-  raw: string,
+  normalized: NormalizedAdrStatus,
   file: string,
-  statuses: string[],
-  bySuccessorNumber: Map<number, Array<{ slug: string; title: string }>>,
+  filesByNumber: Map<number, Array<{ slug: string; title: string }>>,
 ) {
-  const status = adrStatus.normalizeAdrStatus(adrStatus.readAdrHeaderStatus(adrNav.stripAdrNavLines(raw) as string).raw, statuses);
-  const own = adrFileNumber(file);
-  const statusSuccessors: Array<{ number: string; slug: string; title: string }> = [];
-  for (const successor of status.successors as string[]) {
-    const matches = bySuccessorNumber.get(Number(successor)) || [];
-    if (Number(successor) !== own && matches.length === 1) statusSuccessors.push({ number: successor, slug: matches[0].slug, title: matches[0].title });
-  }
-  return { statusDetail: (status.detail ?? null) as string | null, statusPartial: status.partial as boolean, statusSuccessors };
-}
-
-function adrFileNumber(file: string): number | null {
-  const match = /^ADR-(\d+)(?=[-.])/.exec(file);
-  return match ? Number(match[1]) : null;
+  const fileCounts = new Map<number, number>([...filesByNumber].map(([number, group]) => [number, group.length]));
+  const resolved = adrStatus.resolveSuccessors(normalized.successors, adrStatus.adrFileNumber(file), fileCounts) as string[];
+  const statusSuccessors = resolved.map((number) => {
+    const target = (filesByNumber.get(Number(number)) as Array<{ slug: string; title: string }>)[0];
+    return { number, slug: target.slug, title: target.title };
+  });
+  return { statusDetail: normalized.detail ?? null, statusPartial: normalized.partial, statusSuccessors };
 }
 
 function generateConcepts() {
@@ -457,23 +466,24 @@ function generateConcepts() {
     statusPartial: boolean;
     statusSuccessors: Array<{ number: string; slug: string; title: string }>;
   }> = [];
-  const pages: Array<{ page: ReturnType<typeof buildAdrPage>; raw: string; file: string }> = [];
+  const pages: Array<{ page: ReturnType<typeof buildAdrPage>; normalized: NormalizedAdrStatus; file: string }> = [];
   const byNumber = new Map<number, Array<{ slug: string; title: string }>>();
 
   for (const file of files) {
     const raw = readFile(path.join(adrDir, file));
     if (!raw) continue;
-    const page = buildAdrPage(raw, file, rw, statuses);
+    const normalized = readNormalizedStatus(raw, statuses);
+    const page = buildAdrPage(raw, file, rw, statuses, normalized);
     writeJson(path.join(OUT_DIR, 'concepts', `${page.slug}.json`), page);
-    pages.push({ page, raw, file });
-    const number = adrFileNumber(file);
+    pages.push({ page, normalized, file });
+    const number = adrStatus.adrFileNumber(file) as number | null;
     if (number !== null) byNumber.set(number, [...(byNumber.get(number) || []), { slug: page.slug, title: page.title }]);
   }
 
-  for (const { page, raw, file } of pages) {
+  for (const { page, normalized, file } of pages) {
     const { slug, number, title, status, description, meta, plain, builders } = page;
     const entry = conceptIndexEntry({ slug, number, title, status, description, filename: file, meta, plain, builders });
-    concepts.push({ ...entry, ...adrIndexStatusFields(raw, file, statuses, byNumber) });
+    concepts.push({ ...entry, ...adrIndexStatusFields(normalized, file, byNumber) });
   }
 
   // Write concept index
