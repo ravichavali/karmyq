@@ -117,9 +117,23 @@ out=$(npm test 2>&1)
 status=$?
 set -e
 if [[ "$status" != 0 ]]; then
+  # The full output is kept outside the checkout (so it cannot dirty the tree) and survives the exit trap.
+  log_dir="${TMPDIR:-/tmp}"
+  full_log=$(mktemp "${log_dir%/}/karmyq-precommit-npm-test.XXXXXX") || full_log=
+  [[ -z "$full_log" ]] || printf '%s\n' "$out" > "$full_log"
   printf 'FAIL: npm test exited %s.\n' "$status"
-  printf '%s\n' "$out" | awk '/FAIL|✕|failed|ERR!/ { if (n++ < 25) print }'
+  # Focused diagnostics (first 25 only), after dropping a Turbo "pkg:task: " prefix: Jest suite headers
+  # "FAIL <path>", failure blocks "● <suite> > <test>" ("● Console" is log output, not a failure), failed-test
+  # marks "✕", npm/Turbo "ERR!" and "Failed:" lines. Passing lines that merely contain "failed" never match.
+  printf '%s\n' "$out" | awk '
+    { line = $0; sub("^[@A-Za-z0-9_./-]+:[A-Za-z0-9_-]+: ", "", line) }
+    line ~ /^FAIL / || line ~ /^[[:space:]]*● / && line !~ /^[[:space:]]*● Console/ ||
+      line ~ /✕/ || line ~ /ERR!/ || line ~ /^[[:space:]]*Failed:/ { if (n++ < 25) print }'
+  # The last 15 lines are always shown, so a failure with no matching diagnostic still explains itself.
   printf '%s\n' "$out" | tail -15
+  # Print a path native tools can open: on Git Bash /tmp is not the Windows C:/tmp that Node and editors see.
+  if [[ -n "$full_log" ]] && command -v cygpath >/dev/null 2>&1; then full_log=$(cygpath -m "$full_log"); fi
+  if [[ -n "$full_log" ]]; then printf 'Full log: %s\n' "$full_log"; else printf 'Full log: unavailable (mktemp failed)\n'; fi
   exit "$status"
 fi
 
