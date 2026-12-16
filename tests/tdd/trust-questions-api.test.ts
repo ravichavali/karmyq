@@ -139,3 +139,6 @@ describe('GET /communities/trust-questions route handler', () => {
     }
   })
 })
+
+// Module scope: stops top-level declarations colliding across tdd files under tsc.
+export {}

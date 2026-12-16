@@ -92,3 +92,6 @@ describe('urgency filter row visibility', () => {
     expect(shouldShow('all', 'urgent')).toBe(true)
   })
 })
+
+// Module scope: stops top-level declarations colliding across tdd files under tsc.
+export {}

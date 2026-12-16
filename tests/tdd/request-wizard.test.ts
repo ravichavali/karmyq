@@ -89,3 +89,6 @@ describe('buildWizardPayload', () => {
   it('omits preferred_provider_id when not set', () =>
     expect(buildWizardPayload(base)).not.toHaveProperty('preferred_provider_id'))
 })
+
+// Module scope: stops top-level declarations colliding across tdd files under tsc.
+export {}

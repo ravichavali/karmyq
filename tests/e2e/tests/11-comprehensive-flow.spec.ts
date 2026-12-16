@@ -247,7 +247,7 @@ test.describe('Comprehensive User Flows', () => {
       await expect(page.locator('text=Need help moving a couch this Saturday')).toBeVisible()
 
       // Logout
-      await page.click('button:has-text("Logout")').or(page.click('a:has-text("Logout")')).catch(() => {})
+      await page.locator('button:has-text("Logout")').or(page.locator('a:has-text("Logout")')).first().click().catch(() => {})
 
       // Step 2: Helper offers to help
       const helperPage = await context.newPage()

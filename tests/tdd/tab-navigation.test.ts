@@ -78,3 +78,6 @@ describe('FAB visibility', () => {
     expect(shouldShowFab('profile')).toBe(false)
   })
 })
+
+// Module scope: stops top-level declarations colliding across tdd files under tsc.
+export {}

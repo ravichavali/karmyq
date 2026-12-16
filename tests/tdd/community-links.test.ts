@@ -218,3 +218,6 @@ describe('Community Links: Tier Ordering', () => {
     expect(sorted[sorted.length - 1].sourceTier).toBe('sister_community');
   });
 });
+
+// Module scope: stops top-level declarations colliding across tdd files under tsc.
+export {}
