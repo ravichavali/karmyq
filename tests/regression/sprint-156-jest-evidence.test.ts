@@ -1,0 +1,269 @@
+/**
+ * Sprint 156: a named CI suite that did not execute must turn the check red.
+ *
+ * scripts/check-jest-suite-evidence.js proves each EXPLICITLY requested path executed at least one
+ * test, from fresh Jest JSON. Expectations are the requested paths written once at the call site -
+ * never Jest discovery. Covered here (DB-free):
+ *  1. the pure checker over synthetic Jest JSON (missing sibling, skipped-only, load failure, wrong
+ *     file, duplicates, malformed/stale input, Windows vs POSIX path spellings);
+ *  2. real Jest in a temp directory outside the repo: a deleted suite beside a passing one;
+ *  3. the call sites (ci.yml landing step and scripts/run-destructive-reset-test.sh) pass one
+ *     declared path array to BOTH `--runTestsByPath` and the checker, and the reset step is bounded.
+ */
+import { spawnSync } from 'child_process';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+
+const REPO_ROOT = path.resolve(__dirname, '..', '..');
+const CHECKER = path.join(REPO_ROOT, 'scripts', 'check-jest-suite-evidence.js');
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const { checkEvidence } = require('../../scripts/check-jest-suite-evidence.js') as {
+  checkEvidence: (a: {
+    jsonText: string | null;
+    since: number;
+    cwd: string;
+    requested: string[];
+  }) => { ok: boolean; problems: string[] };
+};
+
+const CWD = '/repo/tests';
+const A = 'regression/a.test.ts';
+const B = 'regression/b.test.ts';
+
+type Assertion = { status: string };
+function suite(name: string, statuses: string[]) {
+  return { name, assertionResults: statuses.map((status): Assertion => ({ status })) };
+}
+function results(startTime: number, ...suites: ReturnType<typeof suite>[]) {
+  return JSON.stringify({ startTime, success: true, testResults: suites });
+}
+function check(jsonText: string | null, requested: string[], since = 1000, cwd = CWD) {
+  return checkEvidence({ jsonText, since, cwd, requested });
+}
+
+describe('checkEvidence (pure)', () => {
+  it('passes when every requested path executed at least one test', () => {
+    const r = check(
+      results(2000, suite('/repo/tests/regression/a.test.ts', ['passed']),
+        suite('/repo/tests/regression/b.test.ts', ['failed', 'pending'])),
+      [A, B]);
+    expect(r).toEqual({ ok: true, problems: [] });
+  });
+
+  it('fails naming a requested path that has no result while its sibling passed', () => {
+    const r = check(results(2000, suite('/repo/tests/regression/a.test.ts', ['passed'])), [A, B]);
+    expect(r.ok).toBe(false);
+    expect(r.problems).toEqual([`requested suite has no result (missing, deleted or not run): ${B}`]);
+  });
+
+  it('fails a suite whose tests were all skipped, pending or todo', () => {
+    const r = check(
+      results(2000, suite('/repo/tests/regression/a.test.ts', ['passed']),
+        suite('/repo/tests/regression/b.test.ts', ['pending', 'todo', 'skipped'])),
+      [A, B]);
+    expect(r.ok).toBe(false);
+    expect(r.problems).toEqual([`requested suite executed zero tests (skipped-only or failed to load): ${B}`]);
+  });
+
+  it('fails a suite that failed to load (no assertion results)', () => {
+    const r = check(
+      results(2000, suite('/repo/tests/regression/a.test.ts', ['passed']),
+        suite('/repo/tests/regression/b.test.ts', [])),
+      [A, B]);
+    expect(r.ok).toBe(false);
+    expect(r.problems).toEqual([`requested suite executed zero tests (skipped-only or failed to load): ${B}`]);
+  });
+
+  it('fails when the results hold a suite that was not requested (wrong file)', () => {
+    const r = check(
+      results(2000, suite('/repo/tests/regression/a.test.ts', ['passed']),
+        suite('/repo/tests/regression/other.test.ts', ['passed'])),
+      [A]);
+    expect(r.ok).toBe(false);
+    expect(r.problems).toEqual([
+      'results contain a suite that was not requested: /repo/tests/regression/other.test.ts',
+    ]);
+  });
+
+  it('fails a duplicated requested path', () => {
+    const r = check(results(2000, suite('/repo/tests/regression/a.test.ts', ['passed'])), [A, `./${A}`]);
+    expect(r.ok).toBe(false);
+    expect(r.problems).toEqual([`requested path is duplicated: ./${A}`]);
+  });
+
+  it('fails when no paths are requested', () => {
+    const r = check(results(2000, suite('/repo/tests/regression/a.test.ts', ['passed'])), []);
+    expect(r.ok).toBe(false);
+    expect(r.problems[0]).toBe('no suite paths were requested; nothing can be proven');
+  });
+
+  it('fails a missing, empty, malformed or non-Jest results file', () => {
+    expect(check(null, [A]).problems).toEqual(['Jest results file is missing (Jest did not write it)']);
+    expect(check('  \n', [A]).problems).toEqual(['Jest results file is empty']);
+    expect(check('{not json', [A]).problems[0]).toMatch(/^Jest results file is not valid JSON: /);
+    expect(check('{"hello":1}', [A]).problems[0]).toMatch(/^Jest results file is not Jest JSON output/);
+    expect(check('[]', [A]).ok).toBe(false);
+  });
+
+  it('fails results older than the freshness bound', () => {
+    const r = check(results(1500, suite('/repo/tests/regression/a.test.ts', ['passed'])), [A], 2000);
+    expect(r.ok).toBe(false);
+    expect(r.problems).toEqual([
+      'Jest results are stale: startTime 1500 is before the freshness bound 2000',
+    ]);
+  });
+
+  it('matches Windows-style absolute names against POSIX-style requested paths and vice versa', () => {
+    const winNames = results(2000,
+      suite('C:\\repo\\tests\\regression\\a.test.ts', ['passed']),
+      suite('c:\\repo\\tests\\regression\\b.test.ts', ['passed']));
+    // Windows Jest output, relative request, Windows cwd.
+    expect(check(winNames, [A, B], 1000, 'C:\\repo\\tests').ok).toBe(true);
+    // Windows Jest output, relative request, POSIX-spelled cwd without a drive.
+    expect(check(winNames, [A, B], 1000, '/repo/tests').ok).toBe(true);
+    // POSIX Jest output, backslash request.
+    const posix = results(2000, suite('/repo/tests/regression/a.test.ts', ['passed']));
+    expect(check(posix, ['regression\\a.test.ts'], 1000, '/repo/tests').ok).toBe(true);
+    // Absolute request spelled either way.
+    expect(check(posix, ['C:\\repo\\tests\\regression\\a.test.ts'], 1000, '/x').ok).toBe(true);
+    // Different file stays different.
+    expect(check(posix, ['regression\\z.test.ts'], 1000, '/repo/tests').ok).toBe(false);
+  });
+
+  it('keeps POSIX paths case-sensitive', () => {
+    const r = check(results(2000, suite('/repo/tests/regression/a.test.ts', ['passed'])),
+      ['regression/A.test.ts']);
+    expect(r.ok).toBe(false);
+  });
+});
+
+describe('real Jest in a temp directory (end to end)', () => {
+  let dir: string;
+  const jestBin = require.resolve('jest/bin/jest');
+
+  beforeAll(() => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'karmyq-jest-evidence-'));
+    fs.writeFileSync(path.join(dir, 'jest.config.js'),
+      "module.exports = { rootDir: __dirname, testEnvironment: 'node', testMatch: ['**/*.spec.js'] };\n");
+    fs.writeFileSync(path.join(dir, 'one.spec.js'), "test('one', () => { expect(1).toBe(1); });\n");
+    fs.writeFileSync(path.join(dir, 'two.spec.js'), "test('two', () => { expect(2).toBe(2); });\n");
+    fs.writeFileSync(path.join(dir, 'skipped.spec.js'), "test.skip('skipped', () => {});\n");
+  });
+  afterAll(() => {
+    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  });
+
+  function runJest(requested: string[], outName: string) {
+    const out = path.join(dir, outName);
+    fs.rmSync(out, { force: true });
+    const since = Date.now();
+    const jest = spawnSync(process.execPath,
+      [jestBin, '--config', path.join(dir, 'jest.config.js'), '--runTestsByPath', ...requested,
+        '--json', '--outputFile', out],
+      { cwd: dir, encoding: 'utf8', timeout: 120000 });
+    const checker = spawnSync(process.execPath,
+      [CHECKER, '--results', out, '--since', String(since), '--', ...requested],
+      { cwd: dir, encoding: 'utf8' });
+    return { jest, checker, out };
+  }
+
+  it('passes when every requested file is present and runs', () => {
+    const { jest, checker } = runJest(['one.spec.js', 'two.spec.js'], 'ok.json');
+    expect(jest.status).toBe(0);
+    expect(checker.stderr).toBe('');
+    expect(checker.status).toBe(0);
+    expect(checker.stdout).toContain('OK 2 requested suite(s)');
+  });
+
+  it('fails naming a deleted suite even though Jest passes on the sibling', () => {
+    const { jest, checker } = runJest(['one.spec.js', 'deleted.spec.js'], 'missing.json');
+    // Jest alone is NOT the safety net here: record what it does with the nonexistent path.
+    expect(typeof jest.status).toBe('number');
+    expect(checker.status).toBe(1);
+    expect(checker.stderr).toContain(
+      'requested suite has no result (missing, deleted or not run): deleted.spec.js');
+  });
+
+  it('fails a skipped-only suite that Jest itself reports as passing', () => {
+    const { jest, checker } = runJest(['one.spec.js', 'skipped.spec.js'], 'skipped.json');
+    expect(jest.status).toBe(0);
+    expect(checker.status).toBe(1);
+    expect(checker.stderr).toContain(
+      'requested suite executed zero tests (skipped-only or failed to load): skipped.spec.js');
+  });
+
+  it('fails stale results left by an earlier run', () => {
+    const { out } = runJest(['one.spec.js'], 'stale.json');
+    const later = Date.now() + 60000;
+    const checker = spawnSync(process.execPath,
+      [CHECKER, '--results', out, '--since', String(later), '--', 'one.spec.js'],
+      { cwd: dir, encoding: 'utf8' });
+    expect(checker.status).toBe(1);
+    expect(checker.stderr).toContain('Jest results are stale');
+  });
+
+  it('exits 2 on an invalid invocation', () => {
+    const checker = spawnSync(process.execPath, [CHECKER, '--', 'one.spec.js'], { encoding: 'utf8' });
+    expect(checker.status).toBe(2);
+  });
+});
+
+describe('named-suite call sites bind one declared path array to Jest and the checker', () => {
+  const ci = fs.readFileSync(path.join(REPO_ROOT, '.github/workflows/ci.yml'), 'utf8');
+  const resetScript = fs.readFileSync(path.join(REPO_ROOT, 'scripts/run-destructive-reset-test.sh'), 'utf8');
+
+  function declaredSuites(text: string): string[] {
+    const decls = [...text.matchAll(/^\s*SUITES=\(([^)]*)\)/gm)];
+    expect(decls).toHaveLength(1); // declared ONCE per call site
+    return decls[0][1].trim().split(/\s+/);
+  }
+  function expectBound(text: string) {
+    expect(text).toMatch(/--runTestsByPath\s+"\$\{SUITES\[@\]\}"/);
+    expect(text).toMatch(/check-jest-suite-evidence\.js[^\n]*--\s+"\$\{SUITES\[@\]\}"/);
+    expect(text).toMatch(/--json\s+--outputFile/);
+    expect(text).toMatch(/--since\s+"\$SINCE"/);
+    expect(text).not.toMatch(/--listTests/);
+    expect(text).not.toMatch(/--testPathPatterns/);
+  }
+
+  it('landing step names the exact pair', () => {
+    const start = ci.indexOf('- name: Verify landing production CSS and ADR display gate');
+    expect(start).toBeGreaterThan(-1);
+    const step = ci.slice(start, ci.indexOf('\n  # Integration tests', start));
+    expect(declaredSuites(step)).toEqual([
+      'regression/landing-production-css.test.ts',
+      'regression/sprint-149-adr-plain-display.test.ts',
+    ]);
+    expect(step).toMatch(/REQUIRE_LANDING_BUILD: '1'/);
+    expect(step).toContain('--verbose');
+    expectBound(step);
+    for (const p of declaredSuites(step)) {
+      expect(fs.existsSync(path.join(REPO_ROOT, 'tests', p))).toBe(true);
+    }
+  });
+
+  it('reset script names the exact destructive suite', () => {
+    expect(declaredSuites(resetScript)).toEqual(['destructive/sprint-117-demo-reset.integration.test.ts']);
+    expect(resetScript).toMatch(/--config jest\.destructive\.config\.js/);
+    expectBound(resetScript);
+    expect(fs.existsSync(path.join(REPO_ROOT, 'tests', 'destructive/sprint-117-demo-reset.integration.test.ts')))
+      .toBe(true);
+  });
+
+  it('reset CI step runs the script, bounded by timeout-minutes: 20, with the job teardown intact', () => {
+    const start = ci.indexOf('- name: Sprint 117 curated reset integration');
+    expect(start).toBeGreaterThan(-1);
+    const step = ci.slice(start, ci.indexOf('- name: Upload test results', start));
+    expect(step).toMatch(/timeout-minutes: 20\b/);
+    expect(step).toContain('bash scripts/run-destructive-reset-test.sh');
+    expect(ci).toMatch(/down -v/);
+  });
+
+  it('fails the step on either the Jest status or the checker status', () => {
+    for (const text of [resetScript, ci.slice(ci.indexOf('- name: Verify landing production CSS'))]) {
+      expect(text).toMatch(/\|\|\s*jest_status=\$\?/);
+      expect(text).toMatch(/\|\|\s*evidence_status=\$\?/);
+    }
+  });
+});
