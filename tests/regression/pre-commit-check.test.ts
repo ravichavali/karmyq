@@ -306,3 +306,74 @@ it('fails on npm errors even without a matching diagnostic line', () => {
   expect(r.status).toBe(3);
   expect(r.output).toContain('unexpected termination');
 });
+
+const logPathOf = (output: string) => {
+  const m = output.match(/^Full log: (.+)$/m);
+  expect(m).not.toBeNull();
+  return m![1].trim();
+};
+
+it('shows real failing Jest suites and blocks after abundant passing output that says "failed"', () => {
+  const f = fixture(`const p = [];
+    for (let i=0;i<60;i++) p.push('PASS tests/ok-' + i + '.test.ts');
+    for (let i=0;i<60;i++) p.push('    ✓ reports failed jobs ' + i + ' (3 ms)');
+    p.push('Tests: 0 failed, 60 passed');
+    p.push('@karmyq/tests:test: FAIL regression/real.test.ts (1.2 s)');
+    p.push('  ● Real suite › does the thing');
+    p.push('    expect(received).toBe(expected)');
+    for (let i=0;i<20;i++) p.push('padding-' + i);
+    p.push('Tests: 1 failed, 60 passed');
+    console.log(p.join('\\n'));
+    process.exit(5);`);
+  const r = f.run();
+  expect(r.status).toBe(5);
+  expect(r.output).toContain('FAIL regression/real.test.ts');
+  expect(r.output).toContain('● Real suite › does the thing');
+  expect(r.output).not.toContain('reports failed jobs 0');
+  expect(r.output).not.toContain('PASS tests/ok-0');
+  expect(r.output).not.toContain('Tests: 0 failed');
+  expect(r.output).toContain('Tests: 1 failed, 60 passed');
+});
+
+it('does not treat Jest console blocks as failures and skips passing lines', () => {
+  const f = fixture(`console.log(['  ● Console', '    console.log failed to connect', 'PASS tests/a.test.ts', 'FAIL tests/b.test.ts'].join('\\n'));
+    for (let i=0;i<30;i++) console.log('tail-' + i);
+    process.exit(1);`);
+  const r = f.run();
+  const head = r.output.split('Full log:')[0];
+  expect(head).toContain('FAIL tests/b.test.ts');
+  expect(head).not.toContain('● Console');
+});
+
+it('falls back to the last 15 lines when nothing matches and keeps the console bounded', () => {
+  const f = fixture(`for (let i=0;i<200;i++) console.log('line-' + i);
+    process.exit(4);`);
+  const r = f.run();
+  expect(r.status).toBe(4);
+  expect(r.output).toContain('line-199');
+  expect(r.output).toContain('line-185');
+  expect(r.output).not.toContain('line-184\n');
+  expect(r.output.trim().split(/\r?\n/).length).toBeLessThanOrEqual(43);
+});
+
+it('saves the complete log outside the checkout and prints its path', () => {
+  const f = fixture(`console.log('first-line');
+    for (let i=0;i<100;i++) console.log('FAIL case-' + i);
+    for (let i=0;i<20;i++) console.log('tail-' + i);
+    console.log('last-line');
+    process.exit(7);`);
+  const r = f.run();
+  expect(r.status).toBe(7);
+  const lines = r.output.trim().split(/\r?\n/);
+  expect(lines.length).toBeLessThanOrEqual(43);
+  const log = logPathOf(r.output);
+  expect(log.replace(/\\/g, '/').startsWith(f.cwd.replace(/\\/g, '/'))).toBe(false);
+  expect(existsSync(log)).toBe(true);
+  const saved = readFileSync(log, 'utf8').split(/\r?\n/).filter((l, i, a) => i < a.length - 1 || l !== '');
+  expect(saved.indexOf('first-line')).toBeGreaterThanOrEqual(0); // npm prints its own banner above it
+  expect(saved.indexOf('first-line')).toBeLessThan(5);
+  expect(saved[saved.length - 1]).toBe('last-line');
+  expect(saved.length).toBeGreaterThanOrEqual(122);
+  expect(saved.filter((l) => l.startsWith('FAIL case-')).length).toBe(100);
+  expect(f.git('status', '--porcelain').toString()).toBe('');
+});
