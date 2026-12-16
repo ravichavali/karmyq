@@ -3449,3 +3449,7 @@ Existing split children keep their recorded founder (D17). The executing admin o
 ## BUG-141 · [2026-12-16] · open · Landing docs-generation cleanup fails on Windows with EPERM
 
 In the pre-push hook at `86e0535d` (Sprint 155), `fs.rmSync(guard, { recursive: true, force: true })` at `apps/landing/tests/regression/docs-generation.test.ts:86` failed with `EPERM, Permission denied` on its scratch directory `apps/landing/tests/.outdir-guard-*`. The blocking landing test failed, the push failed, and the directory was left behind. The same test passed in the forced suite at the same SHA just before, and again on retry. Seen once, on the Windows box.
+
+## BUG-142 · [2026-12-16] · open · No repo-wide check for untyped PostgreSQL COALESCE binds
+
+PostgreSQL resolves an all-parameter COALESCE to text when no argument has a declared type. Sprint 155 fixed the decay settings upsert and checks its casts, but future SQL can repeat the mistake. Add a repository-wide gate with typed and uncast examples. Logged from PR #358 round 2 (N1).

@@ -6,6 +6,9 @@
     "services/community-service/src/services/decaySettings.ts"
   ],
   "verify": {
-    "path_exists": "services/community-service/tests/regression/sprint-155-decay-settings.test.ts"
+    "file_matches": {
+      "path": "services/community-service/src/services/decaySettings.ts",
+      "pattern": "COALESCE\\(\\$2::integer, \\$4::integer\\)"
+    }
   }
 }

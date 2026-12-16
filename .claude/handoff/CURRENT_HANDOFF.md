@@ -62,7 +62,7 @@ text is in the spec.
 
 ## Quick Start
 
-**Now: [PR #358](https://github.com/ravichavali/karmyq/pull/358), round 1 FAIL (4 P1s, 4 notes).** Round 1 fixes are below; use the PR ledger for exact-head evidence and pending maintainer dismissals. Task 14 waits for the maintainer.
+**Now: [PR #358](https://github.com/ravichavali/karmyq/pull/358) review PASS; waiting on the maintainer: CodeQL #709–#712 dismissal, D9 authorization, Task 14.** No further review round. Use the PR Validation ledger for the final head and checks.
 
 1. Read this handoff, then the spec, then the plan.
 2. Reuse `feature/sprint-155-community-decay-settings`. Run `git fetch origin`; if `origin/master` has moved past
@@ -192,7 +192,7 @@ text is in the spec.
 | 10 — ADR, guides and landing docs | implemented; focused gates passed | `86639dd6` | Generated landing docs, omitted unrelated stamps, rehashed exactly seven baseline pages and pinned ADR-112 navigation. Root decay gate and Sprint 151/153 docs checks passed. |
 | 11 — CONTEXT, registry, bugs and promotion | implemented; focused gates passed | `86639dd6` | Promoted six tests via git mv; documented APIs and BUG-135–138, marked BUG-118/119 fixed, and left BUG-134 unchanged. Feedback check 0; no service topology changed. |
 | 12 — Quality gates | direct reviews applied; release validation owed | `f863371a` reviewed; `41c69921` fixes | See review ledger below. Landing ADR format 139 tests passed; root docs/decay checks 124 passed. |
-| 13 — Final verification and PR | PR #358 open; round 1 FAIL, fixes in review | `cc222f19` reviewed | See PR review below and PR Validation ledger for the new head. |
+| 13 — Final verification and PR | Review PASS; waiting on the maintainer: CodeQL #709–#712 dismissal, D9 authorization, Task 14 | `34b2f087` reviewed | Two rounds, zero P1s in round 2; final-head checks in the PR Validation ledger. |
 | 14 — Merge and deploy | maintainer only | — | Do not merge or deploy. |
 
 ### Tasks 9–11 validation (carry into the PR Validation ledger)
@@ -445,6 +445,8 @@ sweep and fix (Step 5e).
 
 ## PR review
 
+Claude reviews; every non-P1 finding is logged as a bug in `docs/BUGS.md`.
+
 ### Round 1 — Claude: FAIL, 4 P1s, 4 notes at cc222f19
 
 | Finding (verified) | Rule and sweep | Fix and proof |
@@ -455,6 +457,14 @@ sweep and fix (Step 5e).
 | P1-4: “Quick Start (:65) says ‘No PR’ while #358 is open” | Handoff must match live PR. Compared PR head, local commits, Quick Start, Task 13, review and resume prompt. | Updated all four records; review against the actual pushed SHA. |
 
 Notes: N1 Linux Sprint 149 suite passed before and after (jobs 152836968561 and 153600053550, 13 identical assertions); N2 PR byte comparison passed (49848244813); N3 same-head Linux unit/regression job 153600053550; N4 cast-shape regression and gotcha added, real PostgreSQL proof remains CI.
+
+### Round 2 - Claude: PASS at 34b2f087, 0 P1, 3 notes
+
+All four round-1 fixes verified. Integration job 153652874260 ran 10 Sprint 155 tests, 38/38 root suites, and the separate Sprint 117 reset 2/2. Backend job 153647844624 ran 27/27 with zero cached. JavaScript analysis 2417772236 shows #708 absent and only #709–#712 pending. Reviewed ledger rows matched live evidence.
+
+- N1: fixed the gotcha verifier to match the casts in source; logged the repo-wide gate as BUG-142.
+- N2: corrected the historical 86e0535d attribution and use the final head's own backend CI count in the PR ledger.
+- N3: restored the non-P1 bug-record rule above.
 
 ## Carry-forward
 
@@ -487,6 +497,10 @@ Open items from the Sprint 154 closeout that this sprint does **not** take:
 The Sprint 154 record is archived at
 [archive/2026-12-15-sprint-154-adr-status-taxonomy-SHIPPED-v11.128.0.md](archive/2026-12-15-sprint-154-adr-status-taxonomy-SHIPPED-v11.128.0.md).
 
-## Next-chat prompt — Claude round 2
+## Next-chat prompt — maintainer Task 14 checklist
 
-Review PR #358 at the SHA in the PR Validation ledger. Read round 1 findings and sweeps above, all exact-head workflow jobs, and the pending CodeQL dispositions. Return PASS unless a P1 remains; do not re-raise a fixed finding unless the fix is wrong. No edits, dismissal, merge, deploy or demo access. Task 14 waits for the maintainer.
+- Confirm PR #358's final head and Validation ledger. Review ended after two rounds (PASS, 0 P1); no further round.
+- Verify #709–#712 are the only remaining alerts. Decide and record the four maintainer dismissals for repository-owned migration text executed by disposable tests. Never dismiss #680.
+- Refresh the Code Scanning Gate and verify all required exact-head jobs before merging.
+- Explicitly authorize the D9 demo data changes listed in the PR before permitting merge and deployment.
+- Only then perform Task 14 under the sprint plan and deploy workflow: verify master CI/CD and health, confirm #680 is closed on master, mark ADR-112 Implemented and archive this handoff.
