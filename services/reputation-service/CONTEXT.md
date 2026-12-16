@@ -1772,3 +1772,7 @@ module proves nothing about the client. Real-client coverage:
 Injections that turn it red: dropping the retry pin → C; `protocol: 2` → B and D; hiding the nested ioredis → A.
 
 No endpoint, payload, event, schema, key or TTL change.
+
+## Effective karma reporting (ADR-112)
+
+GET `/reputation/me/community-summary` reports `karma.half_life_days` for the community (180 if there is no config, 0 for no decay). The sum uses event-time decay and the endpoint keeps the existing ADR-082 audience rules.

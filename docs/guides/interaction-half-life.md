@@ -2,17 +2,17 @@
 
 > **The transaction fades. The relationship endures.**
 
-Every time you exchange help with someone on Karmyq, you strengthen a trust edge between you. But trust isn't a static number — it has a half-life. Connections that go quiet gradually fade. Connections that stay active grow stronger and last longer.
+Every time you exchange help with someone on Karmyq, you strengthen a trust edge between you. But trust isn't a static number — it fades over time. Connections that go quiet gradually fade. Connections that stay active grow stronger and last longer.
 
 ---
 
 ## What Is Interaction Half-Life?
 
-Interaction half-life is the time it takes for a trust connection to decay to half its current strength, assuming no new interactions.
+Bond fade time is the time in which a bond with stability one falls to about 37% of its strength, if there are no new interactions.
 
-By default, a single exchange has a half-life of **30 days**. After 30 days of silence, the connection is half as strong. After 90 days, it's below the visibility threshold and will eventually be removed.
+The default bond fade time is **30 days**. A community can set a different value. Whether a bond drops below the visibility threshold depends on its starting strength and stability.
 
-But here's the key: each new exchange **extends** the half-life of the connection. Repeat interactions don't just add weight — they add *stability*. A relationship with five exchanges has a half-life of over 60 days. One with twenty exchanges has a half-life measured in years.
+But here's the key: each new exchange **extends** the fade time of the connection. Repeat interactions don't just add weight — they add *stability*. A relationship with five exchanges has a fade time of over 60 days. One with twenty exchanges has a half-life measured in years.
 
 ---
 
@@ -22,9 +22,9 @@ Each trust connection has a hidden `stability` value that starts at 1.0. Every t
 
 1. The interaction is counted and contributes to the raw trust weight
 2. The stability score grows: `stability = stability × 1.20` (20% per interaction, by default)
-3. A higher stability means a longer effective half-life: `effective_half_life = stability × base_half_life`
+3. A higher stability means a longer effective fade time: `effective_fade_time = stability × bond_fade_time`
 
-| Interactions | Stability | Effective half-life |
+| Interactions | Stability | Effective fade time |
 |---|---|---|
 | 1 | 1.0 | 30 days |
 | 5 | ~2.1 | ~62 days |
@@ -44,7 +44,7 @@ Edges in your trust graph fade in opacity as they decay. A bright, fully opaque 
 The opacity formula: `opacity = 0.2 + (current_weight / raw_weight) × 0.8`
 
 - A fresh connection (just interacted): full opacity (1.0)
-- A connection that's halfway to its half-life: ~0.6 opacity
+- A connection that's halfway to its fade time: ~0.6 opacity
 - A nearly-faded connection: 0.2 opacity (minimum visible)
 
 **Reading edge opacity:** If you see many faint edges in your trust graph, it means those relationships are going quiet. Completing another exchange will instantly re-brighten the edge.
@@ -72,8 +72,8 @@ This keeps the platform lightweight and focused on active mutual aid, not histor
 
 Community admins can tune the decay parameters for their community via the admin panel or the decay config API:
 
-- **Base half-life** (default: 30 days): How quickly a single interaction fades
-- **Stability growth rate** (default: 20%): How much each interaction extends the half-life
+- **Bond fade time** (default: 30 days): How quickly a single interaction fades
+- **Stability growth rate** (default: 20%): How much each interaction extends the fade time
 - **Disappearance threshold** (default: 0.5): The weight below which a connection is swept away
 
 Communities with faster social cycles (high-activity neighborhood groups) may prefer shorter half-lives. Communities with slower rhythms (regional networks, professional associations) may prefer longer ones.
@@ -83,7 +83,7 @@ Communities with faster social cycles (high-activity neighborhood groups) may pr
 ## Summary
 
 - Trust connections are alive — they decay when dormant, strengthen when active
-- Each new interaction extends the connection's half-life (stability effect)
+- Each new interaction extends the connection's fade time (stability effect)
 - Fading edges in the trust graph are a signal, not a problem
 - Completed requests are deleted after 30 days; the relationship they created is not
 - The platform cleans up dead edges automatically via a nightly sweep job

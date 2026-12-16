@@ -3,6 +3,7 @@
 **Nav order**: 190
 
 **Status**: Implemented
+**Amended**: 2026-12-16 (Sprint 155): ADR-112 adds decay inheritance and makes each new child’s promoted admin its founder. Existing children keep their founders.
 **Date**: 2026-05-27
 **Sprint**: 69
 
@@ -16,7 +17,9 @@ First, size alerts appear at 120, 130 and 140 members, as a community nears abou
 
 What it means for you: as a member you get a vote, and you may be placed in one of the new communities. As an admin you can propose a split but not decide it. [ADR-082](ADR-082-reputation-disclosure-boundary.md) keeps exact trust numbers private to their owner. The record does not say vote weights are shown.
 
-Does it still hold? The record is marked Implemented. [ADR-018](ADR-018-community-splitting-mechanics.md) says this vote-based split is implemented. [ADR-102](ADR-102-live-membership-authorization.md), dated later, checks admin and member rights against current membership. It leaves the vote rules unchanged. The record says the weighting copies Sprint 67's governance votes. The Sprint 142 amendment to [ADR-055](ADR-055-trust-governance-architecture.md) later made those votes equal. It does not mention the split vote. No other later record changes it. The record lists limits. A second proposal for the same community is blocked after one has run. The vote deadline is stored but not enforced.
+Does it still hold? The record is marked Implemented. [ADR-018](ADR-018-community-splitting-mechanics.md) says this vote-based split is implemented. [ADR-102](ADR-102-live-membership-authorization.md), dated later, checks admin and member rights against current membership. It leaves the vote rules unchanged. The record says the weighting copies Sprint 67's governance votes. The Sprint 142 amendment to [ADR-055](ADR-055-trust-governance-architecture.md) later made those votes equal. It does not mention the split vote. ADR-112 changes decay inheritance and child founder ownership for new splits. The record lists limits. A second proposal for the same community is blocked after one has run. The vote deadline is stored but not enforced.
+
+ADR-112 adds decay inheritance and makes each new child’s promoted admin its founder. Existing children keep their founders.
 
 ## For builders
 

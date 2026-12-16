@@ -168,7 +168,7 @@
   email), `requests` and `matches` (non-directed asks linked through `request_communities`),
   `norms` (`approval_count` counted from `norm_approvals`), `settings` (the live columns:
   `request_ttl_days, offer_ttl_days, message_ttl_days, notification_ttl_days,
-  reputation_half_life_months, activity_types, updated_at`) and the ADR-082
+  karma_decay_half_life_days, trust_decay_half_life_days, activity_types, updated_at`) and the ADR-082
   `community_reputation_summary` (≥5 contributors). `/export/activity` has four integer counts per
   active member: Helps Given / Helps Received (completed matches as responder / on own asks),
   Requests Created / Requests Completed (own asks / own asks with status `completed`). The date
@@ -353,12 +353,12 @@ CREATE TABLE communities.community_configs (
     karma_split_helper INTEGER DEFAULT 60,
     karma_split_requestor INTEGER DEFAULT 40,
     base_karma_pool_per_request INTEGER DEFAULT 100,
-    karma_decay_half_life_days INTEGER DEFAULT 0,  -- 0 = no decay
+    karma_decay_half_life_days INTEGER NOT NULL DEFAULT 180,  -- 0 = no decay
 
     -- Trust Mechanics
     trust_depth_weight DECIMAL(3,2) DEFAULT 0.60,
     trust_breadth_weight DECIMAL(3,2) DEFAULT 0.40,
-    trust_decay_half_life_days INTEGER DEFAULT 90,
+    trust_decay_half_life_days INTEGER NOT NULL DEFAULT 30,
     trust_path_max_hops INTEGER DEFAULT 3,
     min_interactions_for_trust INTEGER DEFAULT 1,
 
@@ -2022,3 +2022,10 @@ on any `config()` that omits `quiet`.
 
 No endpoint, payload, event or schema change. `parse()` output is byte-identical between 16 and 17, and
 nothing here reads `config()`’s return value.
+
+## Community decay settings (ADR-112)
+
+- Active members can GET `/communities/:communityId/settings` for effective karma half-life and bond fade time in days. Live admins can PATCH either field (integer karma 0–365, bond 30–365) along with lifetime settings in one transaction. Omitted values are preserved; the retired months field returns 400.
+- Admin GET `/communities/:communityId/settings/decay-preview` uses effective karma days or a `half_life_days` override (0–365). Export includes `karma_decay_half_life_days`.
+- Config creation on PATCH, split, or fusion writes an ordinary row (`members_only`, evolution off) when needed; it enables config GET/PUT and stays out of the public configs list. Config PUT still requires a live founder. Empty `enabled_request_types` means no restriction on create and update. Both stored decay columns are NOT NULL; creation resolves omitted custom or template settings to the row-less effective values. Public config responses also return non-null values.
+- Split execution copies the parent's effective settings and records each promoted admin as the founder of their child. Existing split children keep their recorded founder. Fusion execution picks the longer memory for each setting (karma 0 never decays) and records one carried bond per pair.

@@ -84,7 +84,8 @@ The `**Status**:` line in each record's header is the source the knowledge-graph
 - [ADR-012: Real-Time Communication Stack (WebSocket + SSE)](ADR-012-realtime-communication.md) — Implemented
 
 ### Development & Operations
-- [ADR-110: ADR and Demo Links to Code](ADR-110-adr-and-demo-links-to-code.md) — Accepted
+- [ADR-110: ADR and Demo Links to Code](ADR-110-adr-and-demo-links-to-code.md) — Implemented
+- [ADR-112: Community Decay Settings](ADR-112-community-decay-settings.md) — Accepted
 - [ADR-109: Knowledge Graph Impact and Page Freshness](ADR-109-knowledge-graph-impact-and-page-freshness.md) — Implemented (Sprint 151, #351 `a39ae1f`, v11.125.0, deployed 2026-12-11, CI/CD 48801928499)
 - [ADR-108: Repository Knowledge Graph](ADR-108-repository-knowledge-graph.md) — Implemented (Sprint 150, #350 `ee0840f`, v11.124.0, deployed 2026-12-11, CI/CD 48679812325)
 - [ADR-014: Testing Strategy (Integration + E2E + Unit)](ADR-014-testing-strategy.md) — Accepted

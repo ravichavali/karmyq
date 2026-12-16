@@ -3233,7 +3233,7 @@ parties of the invitation; every member row goes through the shared member allow
 
 ---
 
-## BUG-118 · [2026-12-11] · open, logged by Sprint 152, not scheduled · **proposed severity: LOW** (proposed, maintainer to confirm)
+## BUG-118 · [2026-12-11] · fixed in Sprint 155 (not deployed) · **proposed severity: LOW** (proposed, maintainer to confirm)
 
 **Area:** reputation
 
@@ -3255,7 +3255,9 @@ parties of the invitation; every member row goes through the shared member allow
 
 ---
 
-## BUG-119 · [2026-12-11] · open, logged by Sprint 152, not scheduled · **proposed severity: LOW** (proposed, maintainer to confirm)
+## BUG-119 · [2026-12-11] · fixed in Sprint 155 (not deployed) · **proposed severity: LOW** (proposed, maintainer to confirm)
+
+**Sprint 155 fix:** Fusion carries the consolidated bond forward (D8); existing fusions are not repaired.
 
 **Area:** community
 
@@ -3274,7 +3276,7 @@ audit (section 2) and logged by Sprint 152.
 
 ---
 
-## BUG-120 · [2026-12-12] · fixed in Sprint 153 (ADR-111), not yet deployed · **security (severity not yet triaged)**
+## BUG-120 · [2026-12-12] · fixed in Sprint 153 (ADR-111), deployed 2026-12-13 (#355, v11.127.0) · **security (severity not yet triaged)**
 
 **Area:** community
 
@@ -3284,7 +3286,7 @@ audit (section 2) and logged by Sprint 152.
 
 ---
 
-## BUG-121 · [2026-12-12] · fixed in Sprint 153 (ADR-111), not yet deployed · **security (severity not yet triaged)**
+## BUG-121 · [2026-12-12] · fixed in Sprint 153 (ADR-111), deployed 2026-12-13 (#355, v11.127.0) · **security (severity not yet triaged)**
 
 **Area:** community
 
@@ -3294,7 +3296,7 @@ audit (section 2) and logged by Sprint 152.
 
 ---
 
-## BUG-122 · [2026-12-12] · fixed in Sprint 153 (ADR-111), not yet deployed · **security (severity not yet triaged)**
+## BUG-122 · [2026-12-12] · fixed in Sprint 153 (ADR-111), deployed 2026-12-13 (#355, v11.127.0) · **security (severity not yet triaged)**
 
 **Area:** community
 
@@ -3304,7 +3306,7 @@ audit (section 2) and logged by Sprint 152.
 
 ---
 
-## BUG-123 · [2026-12-12] · fixed in Sprint 153 (ADR-111), not yet deployed · **security (severity not yet triaged)**
+## BUG-123 · [2026-12-12] · fixed in Sprint 153 (ADR-111), deployed 2026-12-13 (#355, v11.127.0) · **security (severity not yet triaged)**
 
 **Area:** community
 
@@ -3314,7 +3316,7 @@ audit (section 2) and logged by Sprint 152.
 
 ---
 
-## BUG-124 · [2026-12-12] · fixed in Sprint 153 (ADR-111), not yet deployed · **security (severity not yet triaged)**
+## BUG-124 · [2026-12-12] · fixed in Sprint 153 (ADR-111), deployed 2026-12-13 (#355, v11.127.0) · **security (severity not yet triaged)**
 
 **Area:** community
 
@@ -3324,7 +3326,7 @@ audit (section 2) and logged by Sprint 152.
 
 ---
 
-## BUG-125 · [2026-12-12] · fixed in Sprint 153 (ADR-111), not yet deployed · **security (severity not yet triaged)**
+## BUG-125 · [2026-12-12] · fixed in Sprint 153 (ADR-111), deployed 2026-12-13 (#355, v11.127.0) · **security (severity not yet triaged)**
 
 **Area:** messaging
 
@@ -3334,7 +3336,7 @@ audit (section 2) and logged by Sprint 152.
 
 ---
 
-## BUG-126 · [2026-12-12] · fixed in Sprint 153 (ADR-111), not yet deployed · **security (severity not yet triaged)**
+## BUG-126 · [2026-12-12] · fixed in Sprint 153 (ADR-111), deployed 2026-12-13 (#355, v11.127.0) · **security (severity not yet triaged)**
 
 **Area:** cleanup
 
@@ -3344,7 +3346,7 @@ audit (section 2) and logged by Sprint 152.
 
 ---
 
-## BUG-127 · [2026-12-12] · fixed in Sprint 153 (ADR-111), not yet deployed · **security (severity not yet triaged)**
+## BUG-127 · [2026-12-12] · fixed in Sprint 153 (ADR-111), deployed 2026-12-13 (#355, v11.127.0) · **security (severity not yet triaged)**
 
 **Area:** request
 
@@ -3354,7 +3356,7 @@ audit (section 2) and logged by Sprint 152.
 
 ---
 
-## BUG-128 · [2026-12-12] · fixed in Sprint 153 (ADR-111), not yet deployed · **security (severity not yet triaged)**
+## BUG-128 · [2026-12-12] · fixed in Sprint 153 (ADR-111), deployed 2026-12-13 (#355, v11.127.0) · **security (severity not yet triaged)**
 
 **Area:** social-graph
 
@@ -3364,7 +3366,7 @@ audit (section 2) and logged by Sprint 152.
 
 ---
 
-## BUG-129 · [2026-12-12] · fixed in Sprint 153 (ADR-111), not yet deployed · **security (severity not yet triaged)**
+## BUG-129 · [2026-12-12] · fixed in Sprint 153 (ADR-111), deployed 2026-12-13 (#355, v11.127.0) · **security (severity not yet triaged)**
 
 **Area:** social-graph
 
@@ -3374,7 +3376,7 @@ audit (section 2) and logged by Sprint 152.
 
 ---
 
-## BUG-130 · [2026-12-12] · fixed in Sprint 153 (ADR-111), not yet deployed · **security (severity not yet triaged)**
+## BUG-130 · [2026-12-12] · fixed in Sprint 153 (ADR-111), deployed 2026-12-13 (#355, v11.127.0) · **security (severity not yet triaged)**
 
 **Area:** request
 
@@ -3384,7 +3386,7 @@ audit (section 2) and logged by Sprint 152.
 
 ---
 
-## BUG-131 · [2026-12-12] · fixed in Sprint 153 (ADR-111), not yet deployed · **security (severity not yet triaged)**
+## BUG-131 · [2026-12-12] · fixed in Sprint 153 (ADR-111), deployed 2026-12-13 (#355, v11.127.0) · **security (severity not yet triaged)**
 
 **Area:** request
 
@@ -3394,7 +3396,7 @@ audit (section 2) and logged by Sprint 152.
 
 ---
 
-## BUG-132 · [2026-12-12] · fixed in Sprint 153 (ADR-111), not yet deployed · **security (severity not yet triaged)**
+## BUG-132 · [2026-12-12] · fixed in Sprint 153 (ADR-111), deployed 2026-12-13 (#355, v11.127.0) · **security (severity not yet triaged)**
 
 **Area:** request
 
@@ -3404,7 +3406,7 @@ audit (section 2) and logged by Sprint 152.
 
 ---
 
-## BUG-133 · [2026-12-12] · fixed in Sprint 153 (ADR-111), not yet deployed · **security (severity not yet triaged)**
+## BUG-133 · [2026-12-12] · fixed in Sprint 153 (ADR-111), deployed 2026-12-13 (#355, v11.127.0) · **security (severity not yet triaged)**
 
 **Area:** social-graph
 
@@ -3419,3 +3421,19 @@ audit (section 2) and logged by Sprint 152.
 karmyq.org landing header: the "Karmyq" logo wordmark overlaps the "Story" nav link, and nav items and CTAs wrap onto two lines ("How it works", "Explore the live demo", "Join the Platform", "Join the Founding Circle") at a ~1700px-wide viewport. Seen in a screenshot from the maintainer.
 
 ---
+
+## BUG-135 · [2026-12-15] · open · Settings form shows unsaved TTL controls
+
+The Settings form historically sent `match_ttl_days` and `session_ttl_days`, but the settings PATCH handler never persisted them. Sprint 155 leaves the controls alone; changes still do not save.
+
+## BUG-136 · [2026-12-15] · open · Config copy selects a missing column
+
+The config copy-from handler in `services/community-service/src/routes/config.ts` selects `c.visibility_mode` from `communities.communities`, which has no such column, so the copy fails.
+
+## BUG-137 · [2026-12-15] · open · Some older split children have no live founder
+
+Existing split children keep their recorded founder (D17). The executing admin only joined one child, so the other child's config PUT founder gate can have no eligible caller. Address this with a future founder-succession decision.
+
+## BUG-138 · [2026-12-15] · open · Request wizard offers custom types the route rejects
+
+`RequestWizard.tsx` lists published custom-schema types, but `POST /requests` rejects non-built-in types before applying the community allowlist. Accepting those types belongs to ADR-032 Phase 4, not Sprint 155.

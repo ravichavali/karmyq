@@ -233,9 +233,9 @@ describe('BUG-114: the rollback point is recorded before the host is reset', () 
     fs.writeFileSync(stateFile(sb), sb.shaA + '\n')
     const r = run(
       'bash',
-      ['-c', 'source "$1"; read_rollback_point "$2"; echo "$DEPLOY_ROLLBACK_POINT"', '_', toPosix(LIB), toPosix(sb.host)],
+      ['-c', 'source "$ROLLBACK_LIB"; read_rollback_point "$1"; echo "$DEPLOY_ROLLBACK_POINT"', '_', toPosix(sb.host)],
       sb.host,
-      sandboxEnv(sb),
+      sandboxEnv(sb, { ROLLBACK_LIB: toPosix(LIB) }),
     )
     expect(r.code).toBe(0)
     expect(r.stdout.trim()).toBe(sb.shaA)
@@ -248,21 +248,21 @@ describe('BUG-114: the rollback point is recorded before the host is reset', () 
     git(sb.host, sandboxEnv(sb), 'reset', '--hard', 'origin/master')
     expect(fs.existsSync(stateFile(sb))).toBe(false)
     // `set -euo pipefail` makes a failed `source` abort; `declare -F` proves the lib defined the function.
-    const script = 'set -euo pipefail; source "$1"; declare -F read_rollback_point >/dev/null; read_rollback_point "$2"; echo "$DEPLOY_ROLLBACK_POINT"'
+    const script = 'set -euo pipefail; source "$ROLLBACK_LIB"; declare -F read_rollback_point >/dev/null; read_rollback_point "$1"; echo "$DEPLOY_ROLLBACK_POINT"'
     const r = run(
       'bash',
-      ['-c', script, '_', toPosix(LIB), toPosix(sb.host)],
+      ['-c', script, '_', toPosix(sb.host)],
       sb.host,
-      sandboxEnv(sb, { DEPLOY_ROLLBACK_POINT: sb.shaA }),
+      sandboxEnv(sb, { DEPLOY_ROLLBACK_POINT: sb.shaA, ROLLBACK_LIB: toPosix(LIB) }),
     )
     expect(r.code).toBe(0)
     expect(r.stdout.trim()).toBe(sb.shaA)
     // Bite proof: with the source path pointing at a missing file the same script must fail.
     const missing = run(
       'bash',
-      ['-c', script, '_', toPosix(path.join(sb.root, 'no-such-lib.sh')), toPosix(sb.host)],
+      ['-c', script, '_', toPosix(sb.host)],
       sb.host,
-      sandboxEnv(sb, { DEPLOY_ROLLBACK_POINT: sb.shaA }),
+      sandboxEnv(sb, { DEPLOY_ROLLBACK_POINT: sb.shaA, ROLLBACK_LIB: toPosix(path.join(sb.root, 'no-such-lib.sh')) }),
     )
     expect(missing.code).not.toBe(0)
     expect(missing.stdout.trim()).not.toBe(sb.shaA)
@@ -274,9 +274,9 @@ describe('BUG-114: the rollback point is recorded before the host is reset', () 
     git(sb.host, sandboxEnv(sb), 'reset', '--hard', 'origin/master')
     const r = run(
       'bash',
-      ['-c', 'source "$1"; read_rollback_point "$2"; echo "$DEPLOY_ROLLBACK_POINT"', '_', toPosix(LIB), toPosix(sb.host)],
+      ['-c', 'source "$ROLLBACK_LIB"; read_rollback_point "$1"; echo "$DEPLOY_ROLLBACK_POINT"', '_', toPosix(sb.host)],
       sb.host,
-      sandboxEnv(sb),
+      sandboxEnv(sb, { ROLLBACK_LIB: toPosix(LIB) }),
     )
     expect(r.code).toBe(0)
     expect(r.stdout.trim()).toBe(sb.shaB)
@@ -287,9 +287,9 @@ describe('BUG-114: the rollback point is recorded before the host is reset', () 
     fs.writeFileSync(stateFile(sb), 'not-a-commit\n')
     const r = run(
       'bash',
-      ['-c', 'source "$1"; read_rollback_point "$2"; echo "$DEPLOY_ROLLBACK_POINT"', '_', toPosix(LIB), toPosix(sb.host)],
+      ['-c', 'source "$ROLLBACK_LIB"; read_rollback_point "$1"; echo "$DEPLOY_ROLLBACK_POINT"', '_', toPosix(sb.host)],
       sb.host,
-      sandboxEnv(sb),
+      sandboxEnv(sb, { ROLLBACK_LIB: toPosix(LIB) }),
     )
     expect(r.code).toBe(0)
     expect(r.stdout.trim()).toBe(sb.shaA) // host HEAD in this sandbox is A
@@ -298,9 +298,9 @@ describe('BUG-114: the rollback point is recorded before the host is reset', () 
     fs.writeFileSync(stateFile(sb), 'not-a-commit\n')
     const r2 = run(
       'bash',
-      ['-c', 'source "$1"; read_rollback_point "$2" 2>&1 >/dev/null', '_', toPosix(LIB), toPosix(sb.host)],
+      ['-c', 'source "$ROLLBACK_LIB"; read_rollback_point "$1" 2>&1 >/dev/null', '_', toPosix(sb.host)],
       sb.host,
-      sandboxEnv(sb),
+      sandboxEnv(sb, { ROLLBACK_LIB: toPosix(LIB) }),
     )
     expect(r2.stdout).toMatch(/\[WARN\].*not-a-commit.*not a commit/)
     expect(fs.existsSync(stateFile(sb))).toBe(false)
@@ -315,9 +315,9 @@ describe('BUG-114: the rollback point is recorded before the host is reset', () 
     expect(touch.code).toBe(0)
     const r = run(
       'bash',
-      ['-c', 'source "$1"; read_rollback_point "$2" 2>"$3"; echo "$DEPLOY_ROLLBACK_POINT"', '_', toPosix(LIB), toPosix(sb.host), toPosix(path.join(sb.root, 'err.txt'))],
+      ['-c', 'source "$ROLLBACK_LIB"; read_rollback_point "$1" 2>"$2"; echo "$DEPLOY_ROLLBACK_POINT"', '_', toPosix(sb.host), toPosix(path.join(sb.root, 'err.txt'))],
       sb.host,
-      sandboxEnv(sb),
+      sandboxEnv(sb, { ROLLBACK_LIB: toPosix(LIB) }),
     )
     expect(r.code).toBe(0)
     expect(r.stdout.trim()).toBe(sb.shaB)

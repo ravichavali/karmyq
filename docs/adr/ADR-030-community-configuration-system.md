@@ -4,6 +4,7 @@
 
 **Status**: Implemented (Phase 1, `35b0ff63`, 2026-02-02)
 **Amended**: 2026-12-11 (Sprint 152): status reconciled with the code; evidence in the status line and in `docs/superpowers/research/2026-12-11-adr-accuracy-audit.md`
+**Amended**: 2026-12-16 (Sprint 155): ADR-112 treats an empty request-type list as unrestricted and stores both decay values as non-null days.
 **Date**: 2026-02-02
 **Context**: Community Service
 **Impact**: Critical - Defines foundation for trust, karma, and coordination mechanics
@@ -26,6 +27,8 @@ Why it matters: the record says all communities shared fixed rules, so none coul
 What it means for you: in this first phase, only a community's founder would change its settings; members could read them.
 
 Does it still hold? Partly. The first phase is marked Implemented. Parts of this record no longer match the code; they are listed for review in [IDEAS.md](../IDEAS.md). Later records:
+
+ADR-112 treats an empty request-type list as unrestricted and stores both decay values as non-null days.
 - [ADR-037](ADR-037-multi-signal-trust-score.md), Implemented, uses those weights without requiring them to add up to 1.
 - [ADR-047](ADR-047-community-evolution-engine.md), Implemented: the helper's karma share and, after three consecutive same-direction cycles, the step limit adjust by themselves, following members' own changes, on by default.
 - [ADR-035](ADR-035-karma-allocation-trust-score-strategy.md), Implemented: each finished exchange shares out a fixed pool of 15 karma by default; communities keep their split. [ADR-096](ADR-096-canonical-completed-match-standing-projection.md), Implemented, notes that this record's pool-size setting is ignored.
@@ -97,12 +100,12 @@ CREATE TABLE communities.community_configs (
     karma_split_helper INTEGER DEFAULT 60 CHECK (0-100),
     karma_split_requestor INTEGER DEFAULT 40 CHECK (-50 to 100),
     base_karma_pool_per_request INTEGER DEFAULT 100 CHECK (10-1000),
-    karma_decay_half_life_days INTEGER DEFAULT 0 CHECK (0-365),
+    karma_decay_half_life_days INTEGER NOT NULL DEFAULT 180 CHECK (0-365),
 
     -- Trust Mechanics
     trust_depth_weight DECIMAL(3,2) DEFAULT 0.60,
     trust_breadth_weight DECIMAL(3,2) DEFAULT 0.40,
-    trust_decay_half_life_days INTEGER DEFAULT 90 CHECK (30-365),
+    trust_decay_half_life_days INTEGER NOT NULL DEFAULT 30 CHECK (30-365),
     trust_path_max_hops INTEGER DEFAULT 3 CHECK (1-5),
     min_interactions_for_trust INTEGER DEFAULT 1 CHECK (1-10),
 
@@ -162,7 +165,7 @@ Comprehensive validation enforces:
 - Trust weights must sum to 1.0 (±0.001 tolerance)
 - Karma splits can sum to >100 or <100 (explicitly allowed)
 - Request type names must be `lowercase_underscore` format
-- At least 1 enabled request type required
+- An empty list means no community request-type restriction; nonempty entries still validate.
 - Karma multipliers between 0.5 and 2.0
 - All numeric fields within safe ranges
 

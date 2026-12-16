@@ -188,9 +188,42 @@
           "path": "/communities/my/communities",
           "description": "List the authenticated caller's active memberships in active communities, newest-joined first. Identity is the JWT userId only (Sprint 140, BUG-100); a legacy user_id query parameter is ignored, and a token without a user id is answered 401."
         },
-        "/communities/:id/config",
+        {
+          "method": "GET",
+          "path": "/communities/:communityId/settings",
+          "description": "Active member: effective karma half-life and bond fade time in days."
+        },
+        {
+          "method": "PATCH",
+          "path": "/communities/:communityId/settings",
+          "description": "Live admin: atomically update lifetime settings and either decay value; omitted values stay effective."
+        },
+        {
+          "method": "GET",
+          "path": "/communities/:communityId/settings/decay-preview",
+          "description": "Live admin: preview karma for effective days or a half_life_days override (0–365)."
+        },
+        {
+          "method": "GET",
+          "path": "/communities/:communityId/export",
+          "description": "Export settings including karma_decay_half_life_days."
+        },
+        {
+          "method": "GET",
+          "path": "/communities/:id/config",
+          "description": "Return the config row and non-null decay values if a row exists."
+        },
+        {
+          "method": "PUT",
+          "path": "/communities/:id/config",
+          "description": "Live founder only; empty enabled_request_types means no restriction."
+        },
         "/communities/config-templates",
-        "/communities/configs/public",
+        {
+          "method": "GET",
+          "path": "/communities/configs/public",
+          "description": "List public configs with non-null decay values."
+        },
         "/communities/:id/config/copy-from/:source_id",
         "/memberships",
         "GET /communities/:id/norms",
@@ -330,7 +363,7 @@
         {
           "method": "POST",
           "path": "/communities/:id/splits/:splitId/execute",
-          "description": "Admin executes an approved split: creates two child communities, moves members, creates split_origin link, marks parent as split."
+          "description": "Execute split: inherit effective decay settings; each promoted admin is founder of their child."
         },
         {
           "method": "POST",
@@ -1156,12 +1189,12 @@
         {
           "method": "GET",
           "path": "/trust/decay-config/:communityId",
-          "description": "Returns decay config for a community (falls back to global if no community-specific config exists)."
+          "description": "Effective bond fade time as baseHalfLifeDays."
         },
         {
           "method": "PUT",
           "path": "/trust/decay-config/:communityId",
-          "description": "Admin-only: update decay parameters for a specific community."
+          "description": "Live-admin check first; reject baseHalfLifeDays writes and direct callers to community settings. Return the effective value on success."
         }
       ],
       "dependencies": [

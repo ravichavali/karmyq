@@ -43,6 +43,8 @@ Either admin can execute the approved fusion. A new merged community is created 
 
 ## What Gets Carried Over
 
+A merged pair retains 70% of the sum of its present bond strength from both originals, even after later interactions. The merge uses the longer of each pair of community decay settings; zero karma decay counts as the longest. A config created by the merge is not listed publicly by default.
+
 | Item | Treatment |
 |------|----------|
 | Members | All active members from both communities join the merged community |

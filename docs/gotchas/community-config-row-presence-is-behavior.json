@@ -1,0 +1,18 @@
+{
+  "title": "A community config row changes visible behavior",
+  "owner": "ravichavali",
+  "created": "2026-12-16",
+  "scope": [
+    "services/community-service/src/routes/config.ts",
+    "services/community-service/src/routes/settings.ts",
+    "services/community-service/src/routes/communities.ts",
+    "services/community-service/src/services/config-validator.ts",
+    "services/community-service/src/services/fusionService.ts",
+    "services/community-service/src/services/fissionService.ts",
+    "services/community-service/src/services/decaySettings.ts",
+    "apps/frontend/src/lib/config-validation.ts"
+  ],
+  "verify": {
+    "path_exists": "tests/integration/sprint-155-community-decay.integration.test.ts"
+  }
+}

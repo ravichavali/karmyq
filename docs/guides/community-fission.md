@@ -120,3 +120,5 @@ Not in the current version. Assignment is determined by the admin (informed by t
 
 **Can the parent community be used after the split?**
 The parent is marked `split` and no longer receives new requests. It's an archive of the community's history.
+
+A new split child inherits both decay settings. Its promoted admin becomes its founder. The founder recorded for a child made before Sprint 155 does not change.

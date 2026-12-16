@@ -3,6 +3,7 @@
 **Nav order**: 180
 
 **Status**: Implemented
+**Amended**: 2026-12-16 (Sprint 155): ADR-112 keeps the exponential formula and moves the base fade time into the community config. The setting is a 1/e time constant.
 **Date**: 2026-05-26
 **Sprint**: 68
 
@@ -12,13 +13,15 @@
 
 We decided that a bond fades by itself as time passes. A bond is the connection between two members. It builds up when they help, endorse or thank each other, or go to the same events. Before this record, a bond's strength was a fixed number. A bond from a burst of activity years ago looked the same as one from last month.
 
-Now the strength is worked out each time it is read. It depends on how long ago the two last interacted. Time does the fading, so no nightly job has to do it. A half-life is the time it takes a bond to lose half its strength. By default, a bond with one interaction has a half-life of 30 days. The record says it fades out in about three months. Each new interaction slows the fading. After 5 interactions the half-life is 62 days, after 10 it is 155 days, and after 20 it is about 957 days. A bond with 20 interactions takes about 8 years of silence to fade out.
+The strength is calculated when it is read. After one base fade time, a bond with stability of one retains about 37% of its strength. Each new interaction slows the fade.
 
-What it means for you: if you step away, your bonds fade, and the ones with more shared history fade more slowly. If you are a community steward, the record says the half-life can be set for each community. So can the cutoff, the strength below which a cleanup job deletes a bond.
+What it means for you: if you step away, your bonds fade, and the ones with more shared history fade more slowly. If you are a community steward, you can set the bond fade time for each community. So can the cutoff, the strength below which a cleanup job deletes a bond.
 
 This is about bonds. It is not karma or the trust score, which fade under [ADR-011](ADR-011-reputation-decay.md) and [ADR-039](ADR-039-trust-score-decay-consistency.md).
 
 Does it still hold? The record is marked Implemented. It changed the fading rule that [ADR-054](ADR-054-trust-graph-architecture.md) first set. A later record, [ADR-070](ADR-070-visible-decay-model.md), shows the fading to members without changing it. [ADR-082](ADR-082-reputation-disclosure-boundary.md) later set what members see of other people's bonds: a state such as fading, not the exact numbers.
+
+ADR-112 keeps the exponential formula and moves the base fade time into the community config. The setting is a 1/e time constant.
 
 ## For builders
 
@@ -43,15 +46,15 @@ We wanted trust to reflect **recency** — not just history. The core design que
 We use a **PostgreSQL view** to compute trust decay intrinsically. The view `social_graph.trust_edges_live` evaluates the Ebbinghaus exponential formula on every read:
 
 ```
-current_weight = raw_weight × e^(-days_since_interaction / (stability × half_life))
+current_weight = raw_weight × e^(-days_since_interaction / (stability × bond_fade_time))
 ```
 
 Where:
 - `raw_weight` is the peak trust weight, accumulated from weighted interactions. It only grows, never decays.
-- `stability` starts at 1.0 and grows multiplicatively with each new interaction (`stability = stability × (1 + growth_rate)`). Higher stability = longer half-life.
-- `half_life` is read from `social_graph.trust_decay_config`, community-specific or global (default: 30 days).
+- `stability` starts at 1.0 and grows multiplicatively with each new interaction (`stability = stability × (1 + growth_rate)`). Higher stability = longer fade time.
+- `bond_fade_time` comes from the community config, then the global row, then 30 days.
 
-A `trust_decay_config` table allows per-community tuning of `base_half_life_days`, `stability_growth_rate`, and `disappearance_threshold`.
+A `trust_decay_config` table keeps per-community tuning of `stability_growth_rate` and `disappearance_threshold`, plus the global base fade time.
 
 ---
 
@@ -74,7 +77,7 @@ A `trust_decay_config` table allows per-community tuning of `base_half_life_days
 
 ### Decay Behavior (default config)
 
-| Interactions | Stability | Effective half-life | Disappears after silence |
+| Interactions | Stability | Effective fade time | Disappears after silence |
 |---|---|---|---|
 | 1 | 1.0 | 30 days | ~90 days |
 | 5 | 2.07 | 62 days | ~186 days |

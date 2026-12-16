@@ -160,9 +160,9 @@
       "number": "011",
       "title": "ADR-011: Reputation Decay System (Social Karma v2)",
       "status": "implemented",
-      "description": "We decided that karma, points for giving and getting help, should fade over time. The fade follows a six-month half-life. Karma you earn today counts in full. After six months it counts for half…",
+      "description": "We decided that karma, points for giving and getting help, should fade over time. The fade follows the community’s karma half-life, 180 days by default. After one half-life the contribution counts…",
       "filename": "ADR-011-reputation-decay.md",
-      "statusDetail": "(62424be7, v5.1.0: a fixed six-month half-life; the per-community setting is not read)",
+      "statusDetail": null,
       "statusPartial": false,
       "statusSuccessors": []
     },
@@ -1243,7 +1243,7 @@
       "slug": "adr-110-adr-and-demo-links-to-code",
       "number": "110",
       "title": "ADR-110: ADR and Demo Links to Code",
-      "status": "accepted",
+      "status": "implemented",
       "description": "We decided that each decision record, called an ADR (architecture decision record), can name the code it lives in. A small file beside the record lists those files and folders. It can also name…",
       "filename": "ADR-110-adr-and-demo-links-to-code.md",
       "statusDetail": null,
@@ -1258,6 +1258,17 @@
       "description": "We decided who may see people-level details about a community. A community is like a village with a public square and private homes.",
       "filename": "ADR-111-member-data-disclosure.md",
       "statusDetail": "(Sprint 153, #355 d1e9ad6f, v11.127.0, deployed 2026-12-13, CI/CD 49074191058)",
+      "statusPartial": false,
+      "statusSuccessors": []
+    },
+    {
+      "slug": "adr-112-community-decay-settings",
+      "number": "112",
+      "title": "ADR-112: Community Decay Settings",
+      "status": "accepted",
+      "description": "We decided that the decay settings a community sees should control how its karma and bonds actually fade. Karma is a record of giving and receiving help. A bond is the connection that grows when two…",
+      "filename": "ADR-112-community-decay-settings.md",
+      "statusDetail": null,
       "statusPartial": false,
       "statusSuccessors": []
     }

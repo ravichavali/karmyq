@@ -2,7 +2,7 @@
 **Nav group**: infrastructure
 **Nav order**: 3
 
-**Status**: Accepted
+**Status**: Implemented
 **Date**: 2026-12-11
 **Sprint**: 152 (Knowledge graph C)
 **Deciders**: Maintainer (scope, the re-scope around the ADR audit, and question O1); Codex (planning and adversarial review); Claude (implementation)
@@ -23,6 +23,9 @@ Every link is written by a person and checked by the tools. Nothing is guessed f
 This decision is current. It is accepted and not yet deployed.
 
 ## For builders
+
+Implemented in Sprint 152 PR B ([#354](https://github.com/ravichavali/karmyq/pull/354), `a36684b1`, v11.126.0).
+The [deployment](https://github.com/ravichavali/karmyq/actions/runs/48925734572) succeeded on 2026-12-12 at 03:49:57 UTC.
 
 ### Context
 

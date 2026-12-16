@@ -208,14 +208,14 @@ WHERE request_ttl_days < 30;
 
 **Check half-life settings**:
 ```sql
-SELECT community_id, reputation_half_life_months
-FROM community.settings
-WHERE reputation_half_life_months < 6;
+SELECT c.id, COALESCE(cc.karma_decay_half_life_days, 180) AS half_life_days
+FROM communities.communities c
+LEFT JOIN communities.community_configs cc ON cc.community_id = c.id;
 ```
 
 **Test decay calculation**:
 ```sql
-SELECT reputation.calculate_decayed_karma('user-uuid', 'community-uuid');
+-- Karma scores are computed by reputation-service using the scoped setting above.
 ```
 
 ## Related Documentation

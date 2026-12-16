@@ -481,6 +481,10 @@
           "href": "/docs/concepts/adr-111-member-data-disclosure"
         },
         {
+          "label": "Community Decay Settings",
+          "href": "/docs/concepts/adr-112-community-decay-settings"
+        },
+        {
           "label": "— Community & Scale —",
           "href": "/docs/concepts",
           "divider": true
