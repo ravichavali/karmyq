@@ -22,11 +22,14 @@ Fix BUG-139–141 and take two items from [portable process CI follow-ups](../..
 
 ## Design
 
-1. **Database boundary:** Remove database-bound reset coverage from ordinary TDD discovery, preserving dedicated CI and explicit local execution. Inventory DB-dependent TDD siblings and keep ordinary pre-push TDD DB-free. The reset entry point must validate a dedicated target before any connection or mutating fixture and use the same validated target for fixture and reset pools. Missing/invalid targets must fail explicit runs, not pass by skipping. Do not trust generic DATABASE_URL, dotenv, a port, or an arbitrary opt-in flag as proof. Bind execution to a disposable harness and its per-run DB identity/credentials with no permission on dev/demo. Preserve reset behavior coverage, not the production reset command's fixture stubs as a substitute for isolation.
-2. **Types:** Keep current source coverage. If separately installed E2E/load projects need their own TS project, type-check those sources in their owning project too, not by excluding them and declaring success. Fix errors at their source without disabling strictness or replacing types with casts. Wire equivalent local and CI checks.
-3. **Windows cleanup:** Preserve the scratch directory outside the allowed output root and the assertion that the sentinel survives. Bound retries for transient Windows deletion errors on the exact generated path only. Surface persistent errors with context and do not overwrite the primary assertion failure.
+1. **Database boundary (two layers):**
+   - **Selection; no connection.** Move the reset to `tests/destructive/sprint-117-demo-reset.integration.test.ts`; ignore `tests/destructive/` in default `tests/jest.config.js`, which also protects coverage, watch and direct Jest. Dedicated `tests/jest.destructive.config.js` does not use the generic dotenv setup. Require `KARMYQ_RESET_TEST_DATABASE_URL` and `KARMYQ_RESET_TEST_NONCE` before creating any Pool. Do not use `DATABASE_URL` as a fallback.
+   - **Proof; read only before any suite write.** After ordinary integration completes, provision a fresh nonce from the disposable Compose Postgres service itself (not a user-provided URL). Store it in a test-only marker table and pass it to the dedicated invocation independently of its URL. The suite reads and compares the marker before seeding or reset; missing table, missing/mismatched marker or read failure aborts. Do not auto-create the marker from the suite. Both fixture and reset pools use the validated URL. Close any proof connection on failure; bind CI and local provisioning to the isolated Compose service, not dev/demo. Fixed Compose credentials remain unchanged.
+   - This supersedes Sprint 140's exact-path decision; the reset remains last, after ordinary integration. Move the four read-only DB probes out of routine TDD into explicitly selectable DB-WIP paths (preserve instructions and coverage; do not promote unverified cases to blocking CI). Move the uninitialized admin-schema write suite with them; keep it explicitly marked WIP without initializing a default pool.
+2. **Types:** Fix root TDD script-scope collisions and browse-feed test fixtures. Define an E2E TypeScript project with DOM and Node/Playwright rather than Jest globals; keep existing E2E source coverage. Claude reported a 66-error baseline (57 E2E, 9 TDD); re-baseline before changes. Two maintainer choices remain pending: restore the missing E2E auth fixture (recommended) or explicitly retire the broken spec with a bug record; and whether/how to add separately installed E2E dependencies to the audited CI install surface. A separate CI install is not authorized by this plan without audit coverage, an explicitly declared TypeScript toolchain, and `npm ci --ignore-scripts`. Do not rely on hoisting. Implement independent root fixes while decisions are pending; do not claim full BUG-139 acceptance until resolved.
+3. **Windows cleanup:** Keep the out-of-root sentinel and use Node's bounded recursive `fs.rmSync` retry option for transient failures on the exact scratch path. Test persistent cleanup failure with and without a primary failure. Preserve the original assertion error and report the cleanup error as additional context, not as a replacement thrown from finally.
 4. **Failure reporting:** Keep existing exit/status semantics and staged-tree checks. On failure identify the failing task/suite and show diagnostic context rather than a cap on generic “failed” matches. Preserve the complete failed run output if focused extraction cannot identify a failure.
-5. **Named CI suite evidence:** Guard the dedicated reset suite and the two explicitly named landing regression suites (ci.yml:284); normal wildcard discovery is not a new exhaustive inventory. Reuse the actual runner selection for expected suite paths; validate a fresh machine-readable result from the same invocation, including exact normalized file identity and at least one executed test per expected suite. Missing/malformed, wrong file, skipped-only or stale results fail. Keep Jest failures blocking independently. Do not change CI security, deployment or required jobs.
+5. **Named CI suite evidence:** Declare the three intended paths at their CI call sites (the landing pair and dedicated reset), once per invocation. Pass those exact arguments to Jest with `--runTestsByPath` and to its result checker. Do not use `--listTests` to produce expectations. Require fresh parsed evidence that each requested path executed at least one test; missing, skipped-only, malformed, wrong-file or stale output fails. Jest failure still blocks independently. No change to CI security, deployment or required jobs.
 
 ## Data model and API
 
@@ -34,20 +37,34 @@ No schema, production data, API, event, or product UI changes. No dependency upg
 
 ## Acceptance
 
-- Default TDD and direct generic Jest cannot acquire an unsafe reset target; explicit execution without a verified disposable target fails before connection. Dedicated CI runs real reset assertions against an isolated database.
-- Root test code type-checks locally and in CI without losing E2E/TDD coverage.
+- The reset is absent from default discovery. Explicit execution with no dedicated target fails before any connection; missing/mismatched marker fails after a read-only check and before any write. The disposable CI step proves real reset assertions ran against the marked target.
+- Root test code type-checks locally and in CI. E2E coverage is retained or the previously unrunnable schema-management spec is retired only by explicit maintainer decision; no separate unaudited dependency install.
 - Landing sentinel test still detects unsafe output deletion; Windows repeated runs clean up, and persistent deletion errors fail visibly.
 - A failed suite is visible even after abundant passing output; wrapper exit behavior remains correct.
 - Removing or skipping an intended named suite turns the CI check red even when other suites pass.
 - Contributor docs explain commands, isolation, and failure evidence. Claude reviews the spec/plan before implementing; Codex reviews the PR. Maintainer controls merge/deploy.
 
+## User Guide & Doc Updates
+
+Amend ADR-029 unconditionally to describe the dedicated destructive tier and DB-WIP selection. Update the testing guide, test context/README, strict integration-typecheck gotcha, contributor and CI instructions, simulation context and relevant bug/idea records. Keep historical specs/handoffs as dated evidence. Log the live reset's environment-only marker and the separate test.yml fail-open integration step as follow-ups, not implementation scope.
+
 ## Critical implementation notes
 
-- Never exercise a reset on developer, demo, or production data, even to prove the red case. Use a DB-free negative check and a disposable positive fixture.
-- Keep broad TDD, explicit destructive integration and blocking integration selection distinct; a rename is not coverage unless CI still executes the suite.
-- Evidence checks fail closed and consume current runner output, not a second handwritten suite map. Do not use origin/master inside regression tests running in PR CI.
-- Pending verification is not a pass: capture exact commands, suite evidence and platform in the PR Validation ledger.
+- Reset isolation has two independent checks: default Jest excludes the reset directory; explicit Jest rejects a missing dedicated URL before Pool creation and rejects an absent or mismatched provisioning marker after read-only connection but before any fixture or reset write. Both pools use the same validated URL; never fall back to DATABASE_URL.
+- The reset runs last in CI via its dedicated config; ordinary integration, coverage, watch and TDD must not discover it. Negative proofs use mocks or selection only; CI's disposable database provides the positive proof.
+- Named suite expectations are the requested exact paths written once at the call site and passed to Jest with --runTestsByPath; do not derive them from Jest discovery.
+- Resolve review gates before committing the handoff and verifying the final head. Pending checks are not passes.
 
 ## Planning review
 
-Round 1 pending (Claude, after the Dec 17 5 PM Pacific renewal). No implementation or approval inferred from this document.
+| Round / head | Finding and verdict | Rule, sweep and correction |
+|---|---|---|
+| 1 / 273f1b70 — FAIL, 3 P1 | P1-1 confirmed: selection confused with DB identity proof | Search reset references, all Jest callers, dotenv, pools, Compose and production guard. Dedicated discovery/target variables precede pool construction; independent marker check precedes writes. Tasks 2–3 add negative controls and CI proof. Record the trap in the reset-target gotcha; live guard follow-up only. |
+| 1 | P1-2 confirmed: missing executable plan structure and scope | Sweep the Step 4 template, DB TDD files, reset references and tier docs. Add header, architecture, file map, per-task Files/red cases, and plan/handoff agreement. Historical records unchanged. |
+| 1 | P1-3 confirmed: verification preceded review changes and handoff commit | Sweep plan, handoff and review instructions for gate/commit/verification order. Separate review gates from exact-head final verification; verify ledger SHA before opening PR. |
+| 1 | P2-1 confirmed: discovery cannot be expectation | Search named Jest steps; require exact requested file paths and reject missing/deleted/skipped suites. |
+| 1 | P2-2 confirmed for planning: missing fixture and unsafe install need decisions | Inspect E2E manifest/import, compiler scope and install boundary. Record both decisions pending; keep independent root fixes. Diagnostic counts attributed to reviewer. |
+| 1 | P2-3 confirmed: prior tier decision not acknowledged | Sweep current tier docs plus historical Sprint 140 decision; amend ADR-029 and preserve explicit DB-WIP entry points. |
+| 1 | P2-4 confirmed: retry and error ordering | Sweep scratch cleanup paths; use native retry and test dual failures where this change owns cleanup. |
+| 1 | P2-5 confirmed: first head local; audit omitted | Record self-audit and deliver the reviewed revision by pushed exact SHA. No retrospective claim that round 1 was pushed. |
+| 1 | P3 notes carried | Log live marker/test.yml follow-ups; add /deploy, doc section and CI-only positive DB proof on this host. |
