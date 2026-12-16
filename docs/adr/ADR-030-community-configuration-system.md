@@ -26,9 +26,7 @@ Why it matters: the record says all communities shared fixed rules, so none coul
 
 What it means for you: in this first phase, only a community's founder would change its settings; members could read them.
 
-Does it still hold? Partly. The first phase is marked Implemented. Parts of this record no longer match the code; they are listed for review in [IDEAS.md](../IDEAS.md). Later records:
-
-ADR-112 treats an empty request-type list as unrestricted and stores both decay values as non-null days.
+Does it still hold? Partly. Phase one shipped. [ADR-112](ADR-112-community-decay-settings.md) allows unrestricted request types and stores both decay settings in days. See [IDEAS.md](../IDEAS.md) for unresolved gaps.
 - [ADR-037](ADR-037-multi-signal-trust-score.md), Implemented, uses those weights without requiring them to add up to 1.
 - [ADR-047](ADR-047-community-evolution-engine.md), Implemented: the helper's karma share and, after three consecutive same-direction cycles, the step limit adjust by themselves, following members' own changes, on by default.
 - [ADR-035](ADR-035-karma-allocation-trust-score-strategy.md), Implemented: each finished exchange shares out a fixed pool of 15 karma by default; communities keep their split. [ADR-096](ADR-096-canonical-completed-match-standing-projection.md), Implemented, notes that this record's pool-size setting is ignored.

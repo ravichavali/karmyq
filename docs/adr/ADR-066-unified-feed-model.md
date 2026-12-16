@@ -16,9 +16,7 @@ Why it matters: the record says three overlapping feeds showed the same request 
 
 What it means for you: what you owe comes first. The record binds four limits. The feed is designed to forget: it keeps no permanent public ledger of what members did. A bond (a connection between two members, built from help, endorsements, thanks and shared events) counts less as it goes unused. Match reasons (why a request suits you) explain a connection, not a scoreboard. Communities set their own weights.
 
-Does it still hold? Yes: the record is Implemented. Later records, all Implemented:
-
-ADR-112 clarifies that the live bond denominator uses the community bond fade time, not a mathematical half-life.
+Does it still hold? Yes. [ADR-112](ADR-112-community-decay-settings.md) uses the community bond fade time. Other implemented changes:
 
 - [ADR-067](ADR-067-request-type-payload-vocabulary.md): made request cards show details for categories it knows.
 - [ADR-068](ADR-068-community-page-information-architecture.md): community Home shows this feed.

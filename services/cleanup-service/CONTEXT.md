@@ -151,11 +151,6 @@ owns the completed-request lifecycle. The job file, its cron, and `/jobs/sweep-r
 communities.calculate_expires_at(community_id, entity_type, created_at)
   → Returns expiration timestamp based on community TTL settings
 
-karma scoring is owned by reputation-service
-  → Returns karma with exponential time decay applied (ADR-011).
-  ⚠️ NOT used by this service since Sprint 126 — it fed the removed trust-score formula.
-  Karma decay is applied at READ time by reputation-service; nothing here derives a score.
-  → Formula: karma * 0.5^(months_ago / half_life_months)
 ```
 
 ## Security (Sprint 54 — ADR-052)
@@ -300,13 +295,9 @@ Karma appears in this report as a configuration value, **not** because this
 service applies it — since Sprint 126 nothing here calls it.
 
 ```
-decayed_karma = Σ (karma_points * 0.5^(months_ago / half_life_months))
+decayed_karma = Σ (karma_points * 0.5^(age_days / half_life_days))
 
-Example (6-month half-life):
-- Karma earned today: 100 * 1.0 = 100 points
-- Karma from 6 months ago: 100 * 0.5 = 50 points
-- Karma from 12 months ago: 100 * 0.25 = 25 points
-- Karma from 18 months ago: 100 * 0.125 = 12.5 points
+For the 180-day default, 100 points count for 50 after 180 days. At 0 days, do not decay any record.
 ```
 
 ### 4. Activity Tracking
