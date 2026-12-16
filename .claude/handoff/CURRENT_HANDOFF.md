@@ -189,8 +189,16 @@ text is in the spec.
 | 5 — Settings and D16 | implemented; focused tests passed | `3add650b`, rechecked at `6f45efca` | Settings, frontend save/refresh, unrestricted validator and questionnaire cases exercised; DB path still unrun. |
 | 6 — Bond fading | implemented; focused tests passed | `3add650b`, rechecked at `6f45efca` | Live path consumer and decay-config PUT gate pass; real view still requires regenerated schema and PostgreSQL. |
 | 7–8 — Bond carry and inheritance | implemented; focused tests passed | `6f45efca` | Community 26, social graph 52, projection equivalence 4 tests passed. Integration unrun. |
-| 9 — Ride-alongs | unblocked by spec C3 (Claude); no Task 9 edits yet | `6f45efca` | GitHub confirms #680 open on base `ca81a827`, but the prescribed path parameterization already exists. |
-| 10–14 | not started | — | No push, workflow dispatch, or PR yet. |
+| 9 — Ride-alongs | implemented; Linux and CodeQL evidence owed | `af95a47c` | C3 passes only the lib path through ROLLBACK_LIB (including the missing-lib proof); assertions unchanged. Updated live Step 5d rules; the ship skill and bundle guidance mention review rounds but do not state the rules. |
+| 10 — ADR, guides and landing docs | implemented; focused gates passed | `86639dd6` | Generated landing docs, omitted unrelated stamps, rehashed exactly seven baseline pages and pinned ADR-112 navigation. Root decay gate and Sprint 151/153 docs checks passed. |
+| 11 — CONTEXT, registry, bugs and promotion | implemented; focused gates passed | `86639dd6` | Promoted six tests via git mv; documented APIs and BUG-135–138, marked BUG-118/119 fixed, and left BUG-134 unchanged. Feedback check 0; no service topology changed. |
+| 12–14 | pending | — | No PR yet; Task 14 waits for the maintainer. |
+
+### Tasks 9–11 validation (carry into the PR Validation ledger)
+
+- Focused Jest command (Sprint 155 decay gate, Sprint 151 ADR nav, CONTEXT drift and Sprint 153 guide claims) returned 0 with no Turbo cache. Earlier runs caught the exact navigation expectation and Windows line-ending differences; corrected source generation and fixture at `86639dd6`.
+- `npm run generate-docs --workspace=karmyq-landing`, `npm run kg -- check`, and `npm run feedback:check` returned 0. KG reported zero ADR status leads. Registry dependencies were not changed.
+- Not run: Linux before/after Sprint 149 rollback suite (Windows WSL launcher stalled at baseline); run both revisions on Linux. Not run: CodeQL #680 status on the final head; read PR CodeQL analysis, never dismiss. DB/replay and integration remain owed on disposable Linux CI. No demo read or operation.
 
 ### Tasks 3–9 validation evidence (carry into the PR Validation ledger)
 
