@@ -190,15 +190,15 @@ router.get('/:communityId/export', async (req: Request, res: Response) => {
     if (include.settings) {
       const settingsResult = await pool.query(`
         SELECT
-          request_ttl_days,
-          offer_ttl_days,
-          message_ttl_days,
-          notification_ttl_days,
+          settings.request_ttl_days,
+          settings.offer_ttl_days,
+          settings.message_ttl_days,
+          settings.notification_ttl_days,
           COALESCE(cc.karma_decay_half_life_days, $2) AS karma_decay_half_life_days,
-          activity_types,
+          settings.activity_types,
           settings.updated_at
         FROM communities.settings settings
-        LEFT JOIN communities.community_configs cc USING (community_id)
+        LEFT JOIN communities.community_configs cc ON cc.community_id = settings.community_id
         WHERE settings.community_id = $1
       `, [communityId, DEFAULT_KARMA_DECAY_DAYS]);
       exportData.settings = settingsResult.rows[0] || null;
