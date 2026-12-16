@@ -3,6 +3,7 @@
 **Nav order**: 150
 
 **Status**: Implemented
+**Amended**: 2026-12-16 (Sprint 155): ADR-112 clarifies that the live bond denominator uses the community bond fade time, not a mathematical half-life.
 **Date**: 2026-06-03
 **Sprint**: 85
 **Version**: 10.9.0
@@ -15,7 +16,7 @@ Why it matters: the record says three overlapping feeds showed the same request 
 
 What it means for you: what you owe comes first. The record binds four limits. The feed is designed to forget: it keeps no permanent public ledger of what members did. A bond (a connection between two members, built from help, endorsements, thanks and shared events) counts less as it goes unused. Match reasons (why a request suits you) explain a connection, not a scoreboard. Communities set their own weights.
 
-Does it still hold? Yes: the record is Implemented. Later records, all Implemented:
+Does it still hold? Yes. [ADR-112](ADR-112-community-decay-settings.md) uses the community bond fade time. Other implemented changes:
 
 - [ADR-067](ADR-067-request-type-payload-vocabulary.md): made request cards show details for categories it knows.
 - [ADR-068](ADR-068-community-page-information-architecture.md): community Home shows this feed.
@@ -103,9 +104,9 @@ These are not aspirations — they constrain the implementation and any future c
 1. **Designed to forget.** There is **no permanent public ledger of acts.** The feed surfaces
    *current* requests, decisions, and decayed relationship signal — never an append-only history of
    what a member has done. Feed history is relationship-shaped and time-decayed only.
-2. **Prior-interaction signal must read the half-life-decayed weight.**
+2. **Prior-interaction signal must read the decay-adjusted weight.**
    `feed_weight_prior_interaction` reads `social_graph.trust_edges_live.current_weight`
-   (`raw_weight × e^(-Δt / (stability·half_life))`, ADR-011 / `20260526-interaction-halflife`),
+   (`raw_weight × e^(-Δt / (stability·bond_fade_time))`, ADR-011 / `20260526-interaction-halflife`),
    **not** a raw interaction count. A fresh exchange ranks near the top; a long-dormant edge decays
    toward zero regardless of how many interactions once occurred. This is **verified in the curated
    handler** and unit-tested (two requesters with equal raw history but different recency rank

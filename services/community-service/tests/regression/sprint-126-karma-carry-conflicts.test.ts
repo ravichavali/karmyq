@@ -45,6 +45,9 @@ function makeFusionPool(calls: Call[]) {
           ],
         };
       }
+      if (/LEFT JOIN communities\.community_configs/i.test(sql)) {
+        return { rows: [{ hasConfig: false, karma_decay_half_life_days: 180, trust_decay_half_life_days: 30 }] };
+      }
       if (/SELECT description, location/i.test(sql)) {
         return {
           rows: [
@@ -91,6 +94,9 @@ function makeSplitPool(calls: Call[]) {
       }
       if (/SELECT id FROM communities\.members/i.test(sql)) {
         return { rows: [{ id: 'm-admin' }] };
+      }
+      if (/LEFT JOIN communities\.community_configs/i.test(sql)) {
+        return { rows: [{ hasConfig: false, karma_decay_half_life_days: 180, trust_decay_half_life_days: 30 }] };
       }
       if (/SELECT name, description, location/i.test(sql)) {
         return {

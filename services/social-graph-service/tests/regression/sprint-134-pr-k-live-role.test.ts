@@ -87,9 +87,21 @@ describe('PUT /trust/decay-config/:communityId', () => {
   it('writes for a live admin with an empty claim', async () => {
     claim = [];
     mocked.isLiveAdmin.mockResolvedValue(true);
-    const res = await request(app).put(`/trust/decay-config/${C}`).send(CONFIG);
+    const { stabilityGrowthRate, disappearanceThreshold } = CONFIG;
+    const changes = { stabilityGrowthRate, disappearanceThreshold };
+    const res = await request(app).put(`/trust/decay-config/${C}`).send(changes);
     expect(res.status).toBe(200);
-    expect(upsertDecayConfig).toHaveBeenCalledWith(C, CONFIG);
+    expect(res.body.data).toEqual(CONFIG);
+    expect(upsertDecayConfig).toHaveBeenCalledWith(C, expect.objectContaining(changes));
+  });
+  it('rejects the retired base fade time after the live-admin check', async () => {
+    claim = [];
+    mocked.isLiveAdmin.mockResolvedValue(true);
+    const res = await request(app).put(`/trust/decay-config/${C}`).send({ baseHalfLifeDays: 45 });
+    expect(mocked.isLiveAdmin).toHaveBeenCalledWith(C, U);
+    expect(res.status).toBe(400);
+    expect(res.body.error).toEqual(expect.any(String));
+    expect(upsertDecayConfig).not.toHaveBeenCalled();
   });
 });
 

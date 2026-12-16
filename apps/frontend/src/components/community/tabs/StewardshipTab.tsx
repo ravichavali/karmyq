@@ -28,6 +28,7 @@ interface Props {
   refetchCommunityCollectives: () => Promise<void>
   /** Sprint 125: lets the provider-services switch refresh the config it just wrote. */
   refetchConfig: () => Promise<void>
+  refetchSettings?: () => Promise<void>
   /** The sub-section a legacy deep link (`?tab=settings`, `?tab=fission`, …) resolved to. */
   initialSection?: StewardshipSection
 }
@@ -45,7 +46,7 @@ export default function StewardshipTab({
   config, settings, stats, loadingStats, communityCollectives,
   communityTrust, loadingTrust, networkMetrics,
   communityRequests, loadingRequests,
-  refetchCommunity, refetchCommunityRequests, refetchCommunityCollectives, refetchConfig,
+  refetchCommunity, refetchCommunityRequests, refetchCommunityCollectives, refetchConfig, refetchSettings,
   initialSection,
 }: Props) {
   const showSplit = isAdmin || community.active_split_proposal != null
@@ -129,6 +130,7 @@ export default function StewardshipTab({
             isAdmin={isAdmin} communityId={communityId}
             refetchCommunityCollectives={refetchCommunityCollectives}
             refetchConfig={refetchConfig}
+            refetchSettings={refetchSettings}
           />
         )}
       </div>

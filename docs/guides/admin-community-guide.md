@@ -204,7 +204,7 @@ of a different community, or a regular member gets "Only community admins can ex
 - The full member roster, including members who have left, with names, emails, roles, statuses and join dates
 - The community's requests and their matches
 - Norms, with how many members have approved each
-- Community settings (request, offer, message and notification lifetimes, reputation half-life, activity types)
+- Community settings (request, offer, message and notification lifetimes, karma half-life in days, activity types)
 
 The CSV version of the full export contains the member roster only. Use JSON for everything else. In CSV files,
 text that begins with `=`, `+`, `-` or `@` starts with an apostrophe, so a spreadsheet shows it as text instead of
@@ -304,7 +304,7 @@ The Schema Manager links appear only for platform admins.
 
 - **Split (helper/requestor):** How karma is divided between helpers and people who ask
 - **Karma multipliers by request type:** Applied automatically when a match completes — the base karma pool is scaled by the multiplier for that request type before distribution
-- **Decay rate (half-life):** How quickly reputation fades during inactivity
+- **Karma half-life and bond fade time:** Live admins can set both in Community Settings. Karma 0 means no decay; bond fade time is 30–365 days.
 
 ### Trust Mechanics
 

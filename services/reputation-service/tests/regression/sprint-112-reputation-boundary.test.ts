@@ -97,9 +97,13 @@ beforeEach(() => {
 
 describe('GET /reputation/me/community-summary — canonical self summary', () => {
   beforeEach(() => {
-    mockQuery.mockResolvedValue({ rows: [{ community_id: COMMUNITY, community_name: 'Maplewood', role: 'member' }] });
+    mockQuery.mockImplementation(async (sql: string) => ({
+      rows: /communities\.community_configs/i.test(sql)
+        ? [{ karma_decay_half_life_days: 30 }]
+        : [{ community_id: COMMUNITY, community_name: 'Maplewood', role: 'member' }],
+    }));
     mockGetTrustScore.mockResolvedValue({ user_id: SELF, community_id: COMMUNITY, score: 27, requests_completed: 1, offers_accepted: 2, avg_feedback_score: 4.5 });
-    mockGetKarmaWithDecay.mockResolvedValue({ karma: 40, trend: 'stable', recent_helps: 2, recent_requests: 1, last_updated: new Date('2026-06-24T00:00:00.000Z') });
+    mockGetKarmaWithDecay.mockResolvedValue({ karma: 40, half_life_days: 30, trend: 'stable', recent_helps: 2, recent_requests: 1, last_updated: new Date('2026-06-24T00:00:00.000Z') });
   });
 
   it('returns a schema-valid scoped summary for the authenticated caller', async () => {
@@ -111,7 +115,7 @@ describe('GET /reputation/me/community-summary — canonical self summary', () =
     expect(res.body.data.reputation.tier).toBe('active');
     expect(res.body.data.karma.current).toBe(40);
     expect(res.body.data.karma.trend).toBe('stable');
-    expect(res.body.data.karma.half_life_days).toBe(180);
+    expect(res.body.data.karma.half_life_days).toBe(30);
     expect(res.body.data.activity).toEqual({ recent_helps: 2, recent_requests: 1, window_days: 30 });
     expect(res.body.data.scope).toEqual({ type: 'community', community_id: COMMUNITY, community_name: 'Maplewood' });
   });

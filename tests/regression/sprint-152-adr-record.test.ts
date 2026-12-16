@@ -31,7 +31,7 @@ const STATUS: [string, string, string][] = [
   ['005', 'Superseded by ADR-066 (dashboard redesigned in Sprint 34, `50879c89`, and Sprint 35, `1841fd76`)', 'superseded'],
   ['009', 'Implemented (partial: expiry and deletion since `62424be7`, v5.1.0; match and session limits not built; amended by ADR-069)', 'implemented'],
   ['010', 'Implemented (amended by ADR-102)', 'implemented'],
-  ['011', 'Implemented (`62424be7`, v5.1.0: a fixed six-month half-life; the per-community setting is not read)', 'implemented'],
+  ['011', 'Implemented', 'implemented'],
   ['012', 'Implemented', 'implemented'],
   ['013', 'Implemented', 'implemented'],
   ['021', 'Superseded by ADR-022 (per-user trust-path limit, `160ca2e1`) and ADR-030 (community hop limit)', 'superseded'],
@@ -114,8 +114,8 @@ describe('Sprint 152 PR A: ADR statuses match the evidence', () => {
   });
 });
 
-// Sprint 153 fixed BUG-117 (ADR-111); the other three stay open until their own sprint.
-const FIXED_LATER: Record<string, RegExp> = { 'BUG-117': /\bfixed in Sprint 153\b/i };
+// Sprint 153 fixed BUG-117 (ADR-111); Sprint 155 fixed BUG-118 and BUG-119 (ADR-112). BUG-116 stays open.
+const FIXED_LATER: Record<string, RegExp> = { 'BUG-117': /\bfixed in Sprint 153\b/i, 'BUG-118': /\bfixed in Sprint 155\b/i, 'BUG-119': /\bfixed in Sprint 155\b/i };
 
 describe('Sprint 152 PR A: each audit finding is a bug record, open unless a later sprint fixed it', () => {
   const rows = BUGS.length ? BUGS : [['none', 'none', [], 'none', 'none'] as [string, string, string[], string, string]];

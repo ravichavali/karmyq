@@ -309,7 +309,8 @@ export default function ThrivingCommunitiesPage() {
                               <li>• Helper Split: {community.config.karma_split_helper}%</li>
                               <li>• Requestor Split: {community.config.karma_split_requestor}%</li>
                               <li>• Base Pool: {community.config.base_karma_pool_per_request}</li>
-                              <li>• Decay Half-Life: {community.config.karma_decay_half_life_days} days</li>
+                              <li>• Karma: {community.config.karma_decay_half_life_days === 0 ? 'No decay' : `${community.config.karma_decay_half_life_days}-day half-life`}</li>
+                              <li>• Bond fade time: {community.config.trust_decay_half_life_days} days</li>
                             </ul>
                           </div>
                           <div>

@@ -12,7 +12,7 @@
     "adr-008-three-column-dashboard.json": "e9d0c9574b841daec336296093c62e8dba63f07f9142e6e4b39d78fa72c3d2ed",
     "adr-009-ephemeral-data.json": "79a1b80f7a3a462680edd9a40be181883023ae85876b8dbe7659bedeacfcc163",
     "adr-010-jwt-multi-community-auth.json": "45fa9698ea19bae5a05bea71e8a77f1e023caa506e871dd2ad50fa0c0063a470",
-    "adr-011-reputation-decay.json": "3e423781d0df58fd47e36318ccaf3ca81f68b23979dd778fd22494409b57de76",
+    "adr-011-reputation-decay.json": "d6a70252d9da4ebac7db0dd4a055549b68bba56f7a1907692b124bbf6aa8f454",
     "adr-012-realtime-communication.json": "9dfd01bd418ccc38c5a83ef34ab6aa7056fbd777c721cb4f1d9b845425de9231",
     "adr-013-monorepo-turborepo.json": "b1c2942861e0b55fd3747127aff4366b41c77e34ce3bf05f077bfd949a2361d9",
     "adr-014-testing-strategy.json": "015c534fe1d232993153d4a9b2a33cfba63246f90595cc0dac84c2868b215eca",
@@ -29,7 +29,7 @@
     "adr-027-docker-image-optimization-deferred.json": "008e9753fb29c31f20f6bbde9c47349933aceac2b55d267a174410e92bffc8f2",
     "adr-028-npm-workspace-docker-build.json": "8ce977a2f24041ff0cbf1b7197dd5c8487808f0bb5237c8a3563e6a9d11e581a",
     "adr-029-tdd-test-framework.json": "6b05b5d087e0067cb64383e1915355408ca4aad5d8fac4f4bfad7d936253a8ea",
-    "adr-030-community-configuration-system.json": "f20ce4d87353abae54a63e6ab3ce33e29b571f442b332afb690268be1d62e1f8",
+    "adr-030-community-configuration-system.json": "ba26703ec46d5d815d8790d28044854d602cb73c7723ffaa82acb6a0feb86f90",
     "adr-031-unified-trust-scored-feed.json": "afc52e840f4404ae96e572d46e1c221a5594c5135c428102b3ab4cfd778976db",
     "adr-032-server-driven-ui-dynamic-schemas.json": "e43e4c0d5c623f11cf5bdeaadaf6e88b1225dcac23b54b5d96396184bcc832bc",
     "adr-033-offer-fulfillment-workflow.json": "466a0d3a4fa924871f42a87ae7cbee5bc0c5aff873870aeda86baa7b6602ce36",
@@ -43,7 +43,7 @@
     "adr-041-two-layer-mutual-aid-services.json": "5735dc95f023893229560ad765e56645659b8495b53f9598d92657f0f58a2777",
     "adr-042-provider-trust-score.json": "bbbc8b60c029dd6bcb4ca81fd0e752a956b4fdc554b8819479426ad40f699bfd",
     "adr-043-three-score-model.json": "d066d580362f0b1dcfed66b05ab88052e61d716847e728e6988f5e2c6ac4f728",
-    "adr-044-community-trust-questionnaire.json": "ea2b03796c7668ed958edb1336f5b58ecbc7b27fc91f41217fe6320d32995f25",
+    "adr-044-community-trust-questionnaire.json": "2d2aeeda0a60412ac1338556906cddfca98fea32304d4664ecda417f0171f76d",
     "adr-045-network-cohesion-score.json": "76c75e719b1599729cf03cfbbb49d1ec537b82b1e3c8813e20aab1526053a639",
     "adr-046-trust-model-evolution.json": "291310a7b8fe21d1a396b2b5ec49f4edb46f06046b8522dcd2111a6d8769702a",
     "adr-047-community-evolution-engine.json": "34b42e0240fcbf2eff5851b62551ca8d90dea0b6544f998ec03ed1f39f1c4bbc",
@@ -55,9 +55,9 @@
     "adr-053-feed-design-philosophy.json": "ea01fc80f525469f04bd1472ad344d37d4dbe74a65e05219205da9f0f6bc341e",
     "adr-054-trust-graph-architecture.json": "b92bb432e6b34fb985a8de0353567b4ad120bb9ac5e6ce28ac74217252edf89d",
     "adr-055-trust-governance-architecture.json": "10b74b4f49472d55d2ed8acce7669b1dd5f15c3d4046b1d99f922bd0cfe8a1f3",
-    "adr-056-intrinsic-trust-decay.json": "3f4be0f48b26836c9fd1eab2a49ed3c2a39c7d7a7a2515eba3be7b661e9dd4ff",
-    "adr-057-fission-mechanism.json": "26b4d19ec649d06d90e5d6ea6ce3408738f2098201084d97aa3d5009509aea6d",
-    "adr-058-fusion-mechanism.json": "0b50f6166d0e71a5a358fa1dab5861bed34e556c92c7ee1cc5d74f319405494b",
+    "adr-056-intrinsic-trust-decay.json": "b0b668baecedbc55705cf67090dcdb08ccf2893f0bc85780d83fc7eb8eca0788",
+    "adr-057-fission-mechanism.json": "76af559a91081c5dbc22dca1fa0a5100489d38b985a2690e808fa26ea7ae125e",
+    "adr-058-fusion-mechanism.json": "ed764de3c90cc50ea2a00aa9697d24e7d19fd77c678b7fc063c3279975ca9b80",
     "adr-059-dependency-security-gate.json": "15d2e902dcc772d50006601dc9c3a95db56d781148788762bfbaef182333332a",
     "adr-060-code-scanning-gate.json": "507e94ad141bab7ec64881ddaaab582da8ed197a40080a2da62eddee18f2905b",
     "adr-061-supply-chain-and-secrets-hardening.json": "b9cee132ea40e034b33510578dcf67c7f1e6cd7aec75377a59055f49b98992a7",
@@ -65,7 +65,7 @@
     "adr-063-canonical-trust-metric-and-unified-graph.json": "715b7b9e3583b196f600435077dfe87f4ed1bd79599c88b4dd45c2214cafd47f",
     "adr-064-authorize-from-authenticated-identity.json": "7a2e428039e73e9f13bc237f8bcf01ec144f6a3d3f28d3b61a9ee042198b1eb4",
     "adr-065-karmyq-org-and-com-domain-roles.json": "02d59b0ff96617cc252e2ed1f41c9c5283d863c1945e38304105eaa8aa52a425",
-    "adr-066-unified-feed-model.json": "c0dcbaa7c2a28b53a440c1ef51a3b7a4a6e7a93b70f66067a7dfbf6316ff3628",
+    "adr-066-unified-feed-model.json": "851bca7d15a0e2f894ade3630de7a99822cda7d5285e95b824e2b4ab0c8b3c5a",
     "adr-067-request-type-payload-vocabulary.json": "b44e02c0449438846ec0dd82b01c7bb03b7a8bb57027e7236d395dceaca71e8b",
     "adr-068-community-page-information-architecture.json": "932ed52349f53f40d723afcb1966adf4f1a8a29be5d94d8b2f659050a1d0bec3",
     "adr-069-data-retention-and-forgetting.json": "dc35db5f99624dda9b079d87bf2ecb1a095c16d56703b97fe9a8a26a9ce0011a",
@@ -182,5 +182,14 @@
   ],
   "amendedByPR356": [
     "adr-091-verification-before-assertion.json"
+  ],
+  "amendedBySprint155": [
+    "adr-011-reputation-decay.json",
+    "adr-030-community-configuration-system.json",
+    "adr-044-community-trust-questionnaire.json",
+    "adr-056-intrinsic-trust-decay.json",
+    "adr-057-fission-mechanism.json",
+    "adr-058-fusion-mechanism.json",
+    "adr-066-unified-feed-model.json"
   ]
 }

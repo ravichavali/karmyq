@@ -170,19 +170,14 @@ describe('Community Configuration Validation', () => {
       expect(result.isValid).toBe(true);
     });
 
-    it('should reject when enabled_request_types is empty', () => {
+    it('accepts an empty enabled_request_types list as unrestricted', () => {
       const config = {
         enabled_request_types: [],
       };
 
       const result = validateCommunityConfig(config);
-      expect(result.isValid).toBe(false);
-      expect(result.errors).toContainEqual(
-        expect.objectContaining({
-          field: 'enabled_request_types',
-          message: expect.stringContaining('at least 1'),
-        })
-      );
+      expect(result.isValid).toBe(true);
+      expect(result.errors).toEqual([]);
     });
 
     it('should reject karma_multiplier below 0.5', () => {
@@ -570,7 +565,7 @@ describe('Community Configuration Validation', () => {
       const config = {
         member_cap: 200, // Too high
         visibility_mode: 'invalid',
-        enabled_request_types: [], // Empty
+        enabled_request_types: [], // Unrestricted, not an error
         karma_split_helper: 150, // Too high
         trust_depth_weight: 0.8,
         trust_breadth_weight: 0.8, // Sum > 1.0
@@ -579,7 +574,9 @@ describe('Community Configuration Validation', () => {
 
       const result = validateCommunityConfig(config);
       expect(result.isValid).toBe(false);
-      expect(result.errors.length).toBeGreaterThan(5); // Multiple errors
+      expect(result.errors.map(error => error.field).sort()).toEqual([
+        'karma_split_helper', 'member_cap', 'trust_path_max_hops', 'trust_weights', 'visibility_mode',
+      ].sort());
     });
   });
 

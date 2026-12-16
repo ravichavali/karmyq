@@ -3,6 +3,7 @@ import { useRouter } from 'next/router'
 import Head from 'next/head'
 import Link from 'next/link'
 import { communityService } from '@/lib/api'
+import { DEFAULT_KARMA_DECAY_DAYS, DEFAULT_BOND_FADE_DAYS } from '@/lib/decay-settings'
 import Layout from '@/components/Layout'
 import dynamic from 'next/dynamic'
 
@@ -59,10 +60,10 @@ export default function NewCommunityPage() {
     karma_split_helper: 60,
     karma_split_requestor: 40,
     base_karma_pool_per_request: 100,
-    karma_decay_half_life_days: 0,
+    karma_decay_half_life_days: DEFAULT_KARMA_DECAY_DAYS,
     trust_depth_weight: 0.6,
     trust_breadth_weight: 0.4,
-    trust_decay_half_life_days: 180,
+    trust_decay_half_life_days: DEFAULT_BOND_FADE_DAYS,
     trust_path_max_hops: 3,
     min_interactions_for_trust: 1,
     request_approval_required: false,

@@ -50,7 +50,7 @@ This lets communities reflect their own values about what kinds of help they wan
 
 **Not a credit score.** A low karma balance doesn't mean you're a bad person — it might just mean you've needed more help than you've given lately.
 
-**Not permanent.** Karma decays over time if you're inactive. This keeps the system honest — past contributions matter, but recent participation matters more.
+**Can fade over time.** Karma usually counts less as contributions get older. Each community sets the half-life or can turn decay off.
 
 ---
 

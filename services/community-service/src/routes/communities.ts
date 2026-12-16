@@ -21,6 +21,7 @@ import { shapeCommunityRow, shapeMemberRows } from '../utils/memberVisibility';
 import { getLiveRole, getLiveRoles, isLiveAdmin, type LiveRole } from '../utils/liveRole';
 import { shapePartyRow } from '../utils/partyDisclosure';
 import { RouteParams } from '@karmyq/shared/middleware/auth';
+import { readDecaySettings } from '../services/decaySettings';
 
 const router = Router();
 
@@ -681,6 +682,14 @@ router.post('/', async (req: Request, res: Response) => {
     );
 
     const community = result.rows[0];
+    if (communityConfig.karma_decay_half_life_days == null || communityConfig.trust_decay_half_life_days == null) {
+      const defaults = await readDecaySettings(community.id);
+      communityConfig = {
+        ...communityConfig,
+        karma_decay_half_life_days: communityConfig.karma_decay_half_life_days ?? defaults.karma_decay_half_life_days,
+        trust_decay_half_life_days: communityConfig.trust_decay_half_life_days ?? defaults.trust_decay_half_life_days,
+      };
+    }
 
     // Create community configuration
     await query(

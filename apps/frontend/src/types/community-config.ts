@@ -44,7 +44,7 @@ export interface CommunityConfig {
   trust_depth_weight: number;
   /** Weight for trust breadth (network diversity) (0.0-1.0) */
   trust_breadth_weight: number;
-  /** Trust decay half-life in days (30-365) */
+  /** Bond fade time in days (30–365; a 1/e time constant). */
   trust_decay_half_life_days: number;
   /** Maximum hops for trust path calculation (1-5) */
   trust_path_max_hops: number;

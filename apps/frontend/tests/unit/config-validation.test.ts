@@ -61,10 +61,8 @@ describe('Request Types Validation', () => {
     expect(errors).toHaveLength(0)
   })
 
-  it('should fail when no request types provided', () => {
-    const errors = validateRequestTypes([])
-    expect(errors).toHaveLength(1)
-    expect(errors[0].message).toContain('At least one')
+  it('accepts an empty request-type list as unrestricted', () => {
+    expect(validateRequestTypes([])).toEqual([])
   })
 
   it('should fail when request type names are not unique', () => {
@@ -341,10 +339,7 @@ describe('Comprehensive Config Validation', () => {
     const result = validateCommunityConfig(invalidConfig)
     expect(result.valid).toBe(false)
 
-    const errorFields = result.errors.map(e => e.field)
-    expect(errorFields).toContain('member_cap')
-    expect(errorFields).toContain('karma_split_helper')
-    expect(errorFields).toContain('enabled_request_types')
+    expect(result.errors.map(e => e.field).sort()).toEqual(['karma_split_helper', 'member_cap'])
   })
 })
 

@@ -130,7 +130,7 @@ gate (`tests/regression/doc-context-drift-gate.test.ts`).
 - [ ] User guide + onboarding workflow updated for behavior/UI changes (`docs/guides/`,
       `apps/frontend/src/lib/onboarding/workflows.ts`)
 - [ ] Landing docs authored from the SOURCE, never `apps/landing/src/data/docs/` (generated); a new
-      ADR's slug also goes in `ADR_GROUPS` in `scripts/generate-docs.ts` or the drift gate fails.
+      ADR declares `Nav group` and `Nav order`, using the groups in `docs/adr/nav-groups.json`.
       Procedure: [`apps/claude.md`](apps/claude.md) → *Authoring docs*
 - [ ] ADR exists if architectural
 - [ ] Run [`process-reviewer`](.claude/agents/process-reviewer.md) once on the full branch diff before
@@ -372,7 +372,8 @@ prompt for the reviewer using the [plan review packet](.claude/skills/sprint-pla
 or [PR review packet](.claude/skills/sprint-planning/SKILL.md#step-5d-cross-agent-pr-review-loop), labelled by audience.
 A plan review follows `sprint-planning` → **Step 5c**: sweep for the same class of problem before
 each round, and from round 3 the reviewer prompt carries the P1-only stop rule.
-A PR review follows **Step 5d**: one full first round, then PASS unless a P1; the prompt names what
+A PR review follows **Step 5d**: read the workflows and required jobs on the exact PR head, not just the checks list;
+one full first round, then PASS unless a P1; the prompt names what
 blocks a merge and what is a note.
 Every review finding gets **Step 5e** before the next round: name the broken rule, sweep the whole
 repo for it, add a check where feasible, record a gotcha when it is a trap, and list the sweep in

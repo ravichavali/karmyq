@@ -17,6 +17,10 @@ const SEED_SQL = fs.readFileSync(
   path.join(__dirname, '../../../../infrastructure/postgres/migrations/20260404-trust-questions.sql'),
   'utf8',
 )
+const DECAY_SQL = fs.readFileSync(
+  path.join(__dirname, '../../../../infrastructure/postgres/migrations/20261216-community-decay-settings.sql'),
+  'utf8',
+)
 // A quoted SQL string, '' escapes included. Rows look like:
 //   question: ('who_is_this_for', 'Who is this community for?', 'This shapes…', 10),
 //   choice:   ('who_is_this_for', 'just_us', 'Just us…', 'Private…', '{"visibility_mode":"members_only",…}', 10),
@@ -37,6 +41,16 @@ function seededQuestions(): TrustQuestion[] {
   return [...questions.values()]
 }
 const QUESTIONS = seededQuestions()
+const bondQuestion = QUESTIONS.find(question => question.slug === 'generosity_memory')!
+const migratedBondValues = new Map(
+  Array.from(DECAY_SQL.matchAll(/\('(forever|seasonal|present)',\s*(\d+)\)/g),
+    ([, value, days]) => [value, Number(days)] as const),
+)
+for (const choice of bondQuestion.choices) {
+  const days = migratedBondValues.get(choice.value)
+  if (days === undefined) throw new Error(`Sprint 155 migration has no fade time for ${choice.value}`)
+  choice.config_delta.trust_decay_half_life_days = days
+}
 
 const SLUG = {
   q1: 'who_is_this_for',
@@ -168,22 +182,22 @@ describe('answersToConfig', () => {
   })
 
   // Q5
-  it('q5=forever → karma_decay=365, trust_decay=365', () => {
+  it('q5=forever → karma_decay=365, bond fade time=180', () => {
     const cfg = cfgFor({ ...BASE_ANSWERS, q5: 'forever' })
     expect(cfg.karma_decay_half_life_days).toBe(365)
-    expect(cfg.trust_decay_half_life_days).toBe(365)
-  })
-
-  it('q5=seasonal → karma_decay=90, trust_decay=180', () => {
-    const cfg = cfgFor({ ...BASE_ANSWERS, q5: 'seasonal' })
-    expect(cfg.karma_decay_half_life_days).toBe(90)
     expect(cfg.trust_decay_half_life_days).toBe(180)
   })
 
-  it('q5=present → karma_decay=30, trust_decay=60', () => {
+  it('q5=seasonal → karma_decay=90, bond fade time=60', () => {
+    const cfg = cfgFor({ ...BASE_ANSWERS, q5: 'seasonal' })
+    expect(cfg.karma_decay_half_life_days).toBe(90)
+    expect(cfg.trust_decay_half_life_days).toBe(60)
+  })
+
+  it('q5=present → karma_decay=30, bond fade time=30', () => {
     const cfg = cfgFor({ ...BASE_ANSWERS, q5: 'present' })
     expect(cfg.karma_decay_half_life_days).toBe(30)
-    expect(cfg.trust_decay_half_life_days).toBe(60)
+    expect(cfg.trust_decay_half_life_days).toBe(30)
   })
 
   // Q6

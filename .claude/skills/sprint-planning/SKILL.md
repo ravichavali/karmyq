@@ -376,7 +376,10 @@ Use the self-contained prompt below; do not rely on prior chat or private memory
    and the docs that make the same claim, for the same class of problem. Fix them all in one push.
 3. **Re-run on the pushed head.** Re-run the gates the fix touches, then final verification
    (`npm test -- --force`, `pre-commit-check`) on the pushed head, and update the PR description's
-   *Validation ledger* so every row names that head.
+   *Validation ledger* so every row names that head. For every workflow run on the head SHA, read
+   `gh run view <id> --json conclusion,jobs`, compare the required jobs with `.github/workflows/ci.yml`,
+   and record missing or red jobs as P1 unless the PR records a known external failure. See the
+   equivalent evidence check in [review-response](../review-response/SKILL.md).
 4. **Record each round** in the handoff's *PR review* section: finding, verified or not, fix, and
    the sweep's extra fixes. Update the handoff's Quick Start whenever the PR's state changes.
 5. **Name the head SHA in the prompt.** Commit and push before each round, as in Step 5c rule 5.
@@ -413,6 +416,9 @@ Use the self-contained prompt below; do not rely on prior chat or private memory
 Review round <N> of <repo> PR #<n> (Sprint <NN> PR <X>), branch <branch> at <sha>. Read-only: make no
 changes and post no PR comments. Base: <base sha>. Diff: git diff <base>...<sha>.
 Confirm the PR head matches <sha>. Read the PR Validation ledger: <link>.
+List the workflow runs for that head SHA; for every run read `gh run view <id> --json conclusion,jobs`.
+Compare the required jobs with .github/workflows/ci.yml. A missing or red required job is P1 unless
+the PR records it as a known external failure. Do not infer CI green from a passing checks list.
 Follow claude.md#setup-when-a-prerequisite-is-missing for missing capabilities and report
 checks not run separately from findings. A read-only review does not certify an unrun gate.
 What this PR may change: <scope from the plan>. Settled maintainer decisions: <list or spec path>.

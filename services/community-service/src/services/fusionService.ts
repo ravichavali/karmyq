@@ -1,4 +1,5 @@
 import { Pool } from 'pg';
+import { readDecaySettings, writeDecaySettings } from './decaySettings';
 
 const TRUST_CARRY_FACTOR = 0.70;
 
@@ -61,6 +62,17 @@ export async function executeFusion(proposalId: string, adminId: string, pool: P
        parent.community_type, parent.access_type, adminId]
     );
     const mergedId = mergedRes.rows[0].id;
+    const q = (sql: string, values?: unknown[]) => client.query(sql, values);
+    const firstDecay = await readDecaySettings(aId, q);
+    const secondDecay = await readDecaySettings(bId, q);
+    if (firstDecay.hasConfig || secondDecay.hasConfig) {
+      const firstKarma = firstDecay.karma_decay_half_life_days;
+      const secondKarma = secondDecay.karma_decay_half_life_days;
+      await writeDecaySettings(mergedId, {
+        karma_decay_half_life_days: firstKarma === 0 || secondKarma === 0 ? 0 : Math.max(firstKarma, secondKarma),
+        trust_decay_half_life_days: Math.max(firstDecay.trust_decay_half_life_days, secondDecay.trust_decay_half_life_days),
+      }, q);
+    }
 
     // 4. Collect all active members from both communities
     const membersRes = await client.query(
@@ -101,22 +113,31 @@ export async function executeFusion(proposalId: string, adminId: string, pool: P
       [mergedId]
     );
 
-    // 6. Copy trust edges (raw_weight × carry factor; stability carried as-is — it's the bond's
-    //    decay-resistance, not its strength — so trust_edges_live decay math is preserved).
+    // 6. Carry present strength once per pair and start its fade clock at the merge.
     const edgesRes = await client.query(
-      `SELECT user_id_a, user_id_b, raw_weight, stability
-       FROM social_graph.trust_edges
+      `SELECT user_id_a, user_id_b, current_weight, stability
+       FROM social_graph.trust_edges_live
        WHERE community_id = ANY($1)`,
       [[aId, bId]]
     );
+    const bonds = new Map<string, { a: string; b: string; strength: number; stability: number }>();
     for (const edge of edgesRes.rows) {
-      const [ua, ub] = [edge.user_id_a, edge.user_id_b].sort(); // enforce normalization
+      const [a, b] = [edge.user_id_a, edge.user_id_b].sort();
+      const key = `${a}:${b}`;
+      const existing = bonds.get(key);
+      bonds.set(key, {
+        a, b,
+        strength: (existing?.strength ?? 0) + Number(edge.current_weight),
+        stability: Math.max(existing?.stability ?? 0, Number(edge.stability)),
+      });
+    }
+    for (const bond of bonds.values()) {
+      const carried = Math.round(bond.strength * TRUST_CARRY_FACTOR * 100) / 100;
       await client.query(
         `INSERT INTO social_graph.trust_edges
-           (user_id_a, user_id_b, community_id, raw_weight, stability, last_interaction_at)
-         VALUES ($1, $2, $3, $4, $5, NOW())
-         ON CONFLICT (user_id_a, user_id_b, community_id) DO NOTHING`,
-        [ua, ub, mergedId, Math.round(parseFloat(edge.raw_weight) * TRUST_CARRY_FACTOR * 100) / 100, edge.stability]
+           (user_id_a, user_id_b, community_id, raw_weight, carried_weight, stability, last_interaction_at)
+         VALUES ($1, $2, $3, $4, $4, $5, NOW())`,
+        [bond.a, bond.b, mergedId, carried, bond.stability]
       );
     }
 

@@ -1,5 +1,7 @@
 import { pool } from '../config/database';
 
+export const DEFAULT_BOND_FADE_DAYS = 30;
+
 export interface DecayConfig {
   communityId: string | null;
   baseHalfLifeDays: number;
@@ -9,11 +11,15 @@ export interface DecayConfig {
 
 export async function getDecayConfig(communityId: string): Promise<DecayConfig> {
   const result = await pool.query(
-    `SELECT * FROM social_graph.trust_decay_config
-     WHERE community_id = $1 OR community_id IS NULL
-     ORDER BY community_id NULLS LAST
-     LIMIT 1`,
-    [communityId]
+    `SELECT $1::uuid AS community_id,
+            COALESCE(cc.trust_decay_half_life_days, global.base_half_life_days, $2) AS base_half_life_days,
+            COALESCE(local.stability_growth_rate, global.stability_growth_rate, 0.20) AS stability_growth_rate,
+            COALESCE(local.disappearance_threshold, global.disappearance_threshold, 0.5) AS disappearance_threshold
+     FROM (VALUES ($1::uuid)) AS requested(id)
+     LEFT JOIN communities.community_configs cc ON cc.community_id = requested.id
+     LEFT JOIN social_graph.trust_decay_config local ON local.community_id = requested.id
+     LEFT JOIN social_graph.trust_decay_config global ON global.community_id IS NULL`,
+    [communityId, DEFAULT_BOND_FADE_DAYS]
   );
   const row = result.rows[0];
   return {
@@ -33,48 +39,25 @@ export async function getGlobalDecayConfig(): Promise<DecayConfig> {
   const row = result.rows[0];
   return {
     communityId: null,
-    baseHalfLifeDays: row?.base_half_life_days ?? 30.0,
+    baseHalfLifeDays: row?.base_half_life_days ?? DEFAULT_BOND_FADE_DAYS,
     stabilityGrowthRate: row?.stability_growth_rate ?? 0.20,
     disappearanceThreshold: row?.disappearance_threshold ?? 0.5,
   };
 }
 
 export async function upsertDecayConfig(
-  communityId: string | null,
-  params: Partial<Omit<DecayConfig, 'communityId'>>
+  communityId: string,
+  params: Partial<Pick<DecayConfig, 'stabilityGrowthRate' | 'disappearanceThreshold'>>
 ): Promise<DecayConfig> {
-  const existing = communityId
-    ? await pool.query(
-        `SELECT * FROM social_graph.trust_decay_config WHERE community_id = $1`,
-        [communityId]
-      )
-    : await pool.query(
-        `SELECT * FROM social_graph.trust_decay_config WHERE community_id IS NULL`
-      );
-
-  const current = existing.rows[0] ?? {};
-  const baseHalfLifeDays = params.baseHalfLifeDays ?? current.base_half_life_days ?? 30.0;
-  const stabilityGrowthRate = params.stabilityGrowthRate ?? current.stability_growth_rate ?? 0.20;
-  const disappearanceThreshold = params.disappearanceThreshold ?? current.disappearance_threshold ?? 0.5;
-
-  const result = await pool.query(
+  await pool.query(
     `INSERT INTO social_graph.trust_decay_config
-       (community_id, base_half_life_days, stability_growth_rate, disappearance_threshold)
-     VALUES ($1, $2, $3, $4)
+       (community_id, stability_growth_rate, disappearance_threshold)
+     VALUES ($1, COALESCE($2, 0.20), COALESCE($3, 0.5))
      ON CONFLICT (community_id) DO UPDATE SET
-       base_half_life_days     = EXCLUDED.base_half_life_days,
-       stability_growth_rate   = EXCLUDED.stability_growth_rate,
-       disappearance_threshold = EXCLUDED.disappearance_threshold,
-       updated_at              = NOW()
-     RETURNING *`,
-    [communityId, baseHalfLifeDays, stabilityGrowthRate, disappearanceThreshold]
+       stability_growth_rate = COALESCE($2, trust_decay_config.stability_growth_rate),
+       disappearance_threshold = COALESCE($3, trust_decay_config.disappearance_threshold),
+       updated_at = NOW()`,
+    [communityId, params.stabilityGrowthRate ?? null, params.disappearanceThreshold ?? null]
   );
-
-  const row = result.rows[0];
-  return {
-    communityId: row.community_id,
-    baseHalfLifeDays: row.base_half_life_days,
-    stabilityGrowthRate: row.stability_growth_rate,
-    disappearanceThreshold: row.disappearance_threshold,
-  };
+  return getDecayConfig(communityId);
 }

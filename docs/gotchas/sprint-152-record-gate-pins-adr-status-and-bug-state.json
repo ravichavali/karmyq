@@ -1,0 +1,19 @@
+{
+  "title": "The Sprint 152 record gate pins 36 ADR status lines and four audit bugs' states: change the ADR header, its index row and the gate together",
+  "owner": "ravichavali",
+  "created": "2026-12-16",
+  "scope": [
+    "docs/adr/",
+    "docs/BUGS.md",
+    "tests/regression/sprint-152-adr-record.test.ts"
+  ],
+  "verify": {
+    "file_matches": {
+      "path": "tests/regression/sprint-152-adr-record.test.ts",
+      "pattern": "const FIXED_LATER: Record<string, RegExp>"
+    }
+  },
+  "see_also": [
+    "adr-status-checks-follow-source-headers"
+  ]
+}

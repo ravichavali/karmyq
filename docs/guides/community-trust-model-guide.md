@@ -56,13 +56,13 @@ This sets how karma is split between helpers and those who ask.
 
 ### 5. How long should acts of generosity be remembered?
 
-This controls how quickly karma and trust scores fade.
+This controls the karma half-life and bond fade time, in days.
 
-| Answer | Half-life |
-|--------|-----------|
-| **They echo forever** | Karma fades over a year (365 days). Long-term members carry their history. |
-| **For a season** | Karma fades over 3 months, trust over 6. Staying active keeps your standing. |
-| **We live in the present** | Karma fades over 30 days, trust over 60. What you did last month matters more than last year. |
+| Answer | Karma half-life | Bond fade time |
+|--------|-----------------|----------------|
+| **They echo forever** | 365 | 180 |
+| **For a season** | 90 | 60 |
+| **We live in the present** | 30 | 30 |
 
 ---
 

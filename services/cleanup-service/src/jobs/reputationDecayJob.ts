@@ -1,6 +1,8 @@
 import { query } from '../database/db';
 import { logger } from '../utils/logger';
 
+const DEFAULT_KARMA_DECAY_DAYS = 180;
+
 /**
  * Reputation Decay Job
  * Updates trust scores based on time-based karma decay
@@ -83,12 +85,13 @@ export async function generateDecayReport(): Promise<void> {
         AVG(EXTRACT(EPOCH FROM (CURRENT_TIMESTAMP - ts.last_activity_at)) / (30.44 * 24 * 60 * 60)) as avg_months_inactive,
         SUM(CASE WHEN ts.last_activity_at < CURRENT_TIMESTAMP - INTERVAL '6 months' THEN 1 ELSE 0 END) as inactive_6mo,
         SUM(CASE WHEN ts.last_activity_at < CURRENT_TIMESTAMP - INTERVAL '12 months' THEN 1 ELSE 0 END) as inactive_12mo,
-        cs.reputation_half_life_months
+        COALESCE(cc.karma_decay_half_life_days, $1) AS karma_decay_half_life_days
        FROM communities.communities c
        JOIN reputation.trust_scores ts ON c.id = ts.community_id
-       JOIN communities.settings cs ON c.id = cs.community_id
-       GROUP BY c.id, c.name, cs.reputation_half_life_months
-       ORDER BY avg_months_inactive DESC`
+       LEFT JOIN communities.community_configs cc ON c.id = cc.community_id
+       GROUP BY c.id, c.name, cc.karma_decay_half_life_days
+       ORDER BY avg_months_inactive DESC`,
+      [DEFAULT_KARMA_DECAY_DAYS]
     );
 
     logger.info('Reputation Decay Report', {
@@ -98,7 +101,7 @@ export async function generateDecayReport(): Promise<void> {
         avg_months_inactive: parseFloat(r.avg_months_inactive).toFixed(2),
         inactive_6mo: parseInt(r.inactive_6mo),
         inactive_12mo: parseInt(r.inactive_12mo),
-        half_life_months: r.reputation_half_life_months,
+        half_life_days: r.karma_decay_half_life_days,
       })),
     });
   } catch (error) {

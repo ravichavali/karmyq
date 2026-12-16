@@ -20,9 +20,6 @@ import {
 /** Aggregates are outward-safe only when they cover at least this many distinct active members. */
 export const MIN_AGGREGATE_COHORT = 5;
 
-/** Karma decay half-life used by getUserKarmaWithDecay (6 months ≈ 180 days, ADR-011). */
-const KARMA_HALF_LIFE_DAYS = 180;
-
 /**
  * Map a normalized 0–100 reputation score to the canonical self-facing tier. These bands are a
  * presentation choice (ADR-082); they never expose the underlying threshold to other members.
@@ -119,7 +116,7 @@ export async function getSelfCommunityReputation(
     karma: {
       current: karma.karma,
       trend: karma.trend,
-      half_life_days: KARMA_HALF_LIFE_DAYS,
+      half_life_days: karma.half_life_days,
       calculated_at: karmaCalculatedAt,
     },
     activity: {

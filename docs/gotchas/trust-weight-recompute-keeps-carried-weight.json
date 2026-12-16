@@ -1,0 +1,17 @@
+{
+  "title": "Trust weight recomputes keep carried weight",
+  "owner": "ravichavali",
+  "created": "2026-12-16",
+  "scope": [
+    "services/social-graph-service/src/database/trustEdgeDb.ts",
+    "services/social-graph-service/src/services/endorsementReconcile.ts",
+    "services/community-service/src/services/fusionService.ts",
+    "services/community-service/src/services/fissionService.ts",
+    "services/simulation-service/src/fixtures/curatedDemo/baselineWriter.ts",
+    "infrastructure/postgres/migrations/",
+    "scripts/backfill-community-connections.sql"
+  ],
+  "verify": {
+    "path_exists": "tests/regression/sprint-155-decay-settings-gate.test.ts"
+  }
+}

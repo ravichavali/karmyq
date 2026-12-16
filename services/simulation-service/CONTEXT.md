@@ -501,3 +501,7 @@ on any `config()` that omits `quiet`.
 
 No endpoint, payload, event or schema change. `parse()` output is byte-identical between 16 and 17, and
 nothing here reads `config()`’s return value.
+
+## Trust edge weight invariant (ADR-112)
+
+The baseline writer includes the existing carried contribution when it recomputes raw edge weight. Fresh inserts get zero carried weight from the schema default.

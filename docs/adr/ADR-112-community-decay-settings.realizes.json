@@ -1,0 +1,15 @@
+{
+  "paths": [
+    "infrastructure/postgres/migrations/20261216-community-decay-settings.sql",
+    "services/community-service/src/services/decaySettings.ts",
+    "services/community-service/src/routes/settings.ts",
+    "services/community-service/src/services/fissionService.ts",
+    "services/community-service/src/services/fusionService.ts",
+    "services/reputation-service/src/services/karmaService.ts",
+    "services/social-graph-service/src/services/pathComputation.ts",
+    "services/social-graph-service/src/database/trustEdgeDb.ts"
+  ],
+  "owner": "ravichavali",
+  "checked": "2026-12-16",
+  "review_by": "2027-06-16"
+}

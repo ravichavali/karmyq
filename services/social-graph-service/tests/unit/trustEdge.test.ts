@@ -4,9 +4,6 @@
  */
 
 import { normalizePair, computeRawWeight, InteractionCounts, InteractionWeights } from '../../src/database/trustEdgeDb';
-import { computeEffectiveWeight } from '../../src/services/trustEdgeService';
-
-const HALF_LIFE_MS = 6 * 30 * 24 * 60 * 60 * 1000;
 
 // --- normalizePair ---
 
@@ -37,37 +34,6 @@ describe('normalizePair', () => {
   });
 });
 
-// --- computeEffectiveWeight decay formula ---
-
-describe('computeEffectiveWeight', () => {
-  it('returns full raw_weight for brand-new interaction (age ≈ 0)', () => {
-    const now = new Date();
-    expect(computeEffectiveWeight(100, now)).toBeCloseTo(100, 5);
-  });
-
-  it('returns exactly half raw_weight at 6-month half-life', () => {
-    const sixMonthsAgo = new Date(Date.now() - HALF_LIFE_MS);
-    expect(computeEffectiveWeight(100, sixMonthsAgo)).toBeCloseTo(50, 1);
-  });
-
-  it('returns quarter raw_weight at 12 months (two half-lives)', () => {
-    const twelveMonthsAgo = new Date(Date.now() - 2 * HALF_LIFE_MS);
-    expect(computeEffectiveWeight(100, twelveMonthsAgo)).toBeCloseTo(25, 1);
-  });
-
-  it('returns 0 for raw_weight of 0 regardless of age', () => {
-    const old = new Date(Date.now() - 5 * HALF_LIFE_MS);
-    expect(computeEffectiveWeight(0, old)).toBe(0);
-  });
-
-  it('effective_weight is always <= raw_weight', () => {
-    const oneMonthAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
-    const result = computeEffectiveWeight(80, oneMonthAgo);
-    expect(result).toBeLessThanOrEqual(80);
-    expect(result).toBeGreaterThan(0);
-  });
-});
-
 // --- computeRawWeight ---
 
 describe('computeRawWeight', () => {
@@ -86,7 +52,7 @@ describe('computeRawWeight', () => {
       event: 3,
     };
     // 2×10 + 1×5 + 0×3 + 3×2 = 31
-    expect(computeRawWeight(counts, platformWeights)).toBe(31);
+    expect(computeRawWeight(counts, platformWeights, 0)).toBe(31);
   });
 
   it('uses community-specific weight override when provided', () => {
@@ -102,7 +68,7 @@ describe('computeRawWeight', () => {
       karma_given: 3,
       event: 2,
     };
-    expect(computeRawWeight(counts, customWeights)).toBe(15);
+    expect(computeRawWeight(counts, customWeights, 0)).toBe(15);
   });
 
   it('returns 0 for all-zero counts', () => {
@@ -112,7 +78,7 @@ describe('computeRawWeight', () => {
       karma_given: 0,
       event: 0,
     };
-    expect(computeRawWeight(zeroCounts, platformWeights)).toBe(0);
+    expect(computeRawWeight(zeroCounts, platformWeights, 0)).toBe(0);
   });
 
   it('counts each type independently', () => {
@@ -123,6 +89,6 @@ describe('computeRawWeight', () => {
       event: 5,
     };
     // 5×2 = 10
-    expect(computeRawWeight(counts, platformWeights)).toBe(10);
+    expect(computeRawWeight(counts, platformWeights, 0)).toBe(10);
   });
 });

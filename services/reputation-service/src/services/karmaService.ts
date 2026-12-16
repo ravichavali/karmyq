@@ -5,6 +5,20 @@ import { getTrustMetrics } from '../database/trustMetricsDb';
 import { getMaxOtherCommunityScore } from '../database/trustCarryDb';
 import { getCommunityTrustConfig } from '../database/trustConfigDb';
 import { getCachedEffectiveParams } from './effectiveParamsCache';
+import { getKarmaDecayDays } from '../database/communityDecayDb';
+
+const DAY_MS = 86_400_000;
+
+export function computeDecayedKarma(
+  records: { points: number; created_at: Date | string }[],
+  halfLifeDays: number,
+  nowMs: number,
+): number {
+  return records.reduce((total, record) => {
+    const age = nowMs - new Date(record.created_at).getTime();
+    return total + record.points * (halfLifeDays === 0 ? 1 : Math.pow(0.5, age / (halfLifeDays * DAY_MS)));
+  }, 0);
+}
 
 /**
  * Karma reads and the ADR-037 trust-score cache.
@@ -87,10 +101,12 @@ export async function getUserKarmaWithDecay(user_id: string, community_id: strin
   );
 
   const records = result.rows;
+  const half_life_days = await getKarmaDecayDays(community_id);
 
   if (records.length === 0) {
     return {
       karma: 0,
+      half_life_days,
       trend: 'stable' as const,
       recent_helps: 0,
       recent_requests: 0,
@@ -98,20 +114,15 @@ export async function getUserKarmaWithDecay(user_id: string, community_id: strin
     };
   }
 
-  // Apply exponential decay (6-month half-life)
-  const HALF_LIFE_MS = 6 * 30 * 24 * 60 * 60 * 1000; // 6 months in milliseconds
   const now = Date.now();
 
-  let totalKarma = 0;
+  const totalKarma = computeDecayedKarma(records, half_life_days, now);
   let recentHelps = 0;
   let recentRequests = 0;
-  const RECENT_THRESHOLD = 30 * 24 * 60 * 60 * 1000; // Last 30 days
+  const RECENT_THRESHOLD = 30 * DAY_MS;
 
   for (const record of records) {
     const age = now - new Date(record.created_at).getTime();
-    const decayFactor = Math.pow(0.5, age / HALF_LIFE_MS);
-    totalKarma += record.points * decayFactor;
-
     // Count recent activity (last 30 days, no decay)
     if (age < RECENT_THRESHOLD) {
       if (record.reason === 'Provided help') recentHelps++;
@@ -120,7 +131,12 @@ export async function getUserKarmaWithDecay(user_id: string, community_id: strin
   }
 
   // Calculate trend (compare karma from 7 days ago to now)
-  const karmaOneWeekAgo = await calculateKarmaAtTime(user_id, community_id, Date.now() - 7 * 24 * 60 * 60 * 1000);
+  const oneWeekAgo = now - 7 * DAY_MS;
+  const karmaOneWeekAgo = computeDecayedKarma(
+    records.filter(record => new Date(record.created_at).getTime() <= oneWeekAgo),
+    half_life_days,
+    oneWeekAgo,
+  );
   const change = totalKarma - karmaOneWeekAgo;
 
   let trend: 'growing' | 'stable' | 'declining';
@@ -130,37 +146,12 @@ export async function getUserKarmaWithDecay(user_id: string, community_id: strin
 
   return {
     karma: Math.round(totalKarma),
+    half_life_days,
     trend,
     recent_helps: recentHelps,
     recent_requests: recentRequests,
     last_updated: new Date()
   };
-}
-
-/**
- * Calculate karma at a specific point in time (for trend calculation)
- */
-async function calculateKarmaAtTime(user_id: string, community_id: string, timestamp: number): Promise<number> {
-  const result = await query(
-    `SELECT points, created_at
-     FROM reputation.karma_records
-     WHERE user_id = $1 AND community_id = $2`,
-    [user_id, community_id]
-  );
-
-  const HALF_LIFE_MS = 6 * 30 * 24 * 60 * 60 * 1000;
-  let totalKarma = 0;
-
-  for (const record of result.rows) {
-    const recordTime = new Date(record.created_at).getTime();
-    if (recordTime <= timestamp) {
-      const age = timestamp - recordTime;
-      const decayFactor = Math.pow(0.5, age / HALF_LIFE_MS);
-      totalKarma += record.points * decayFactor;
-    }
-  }
-
-  return totalKarma;
 }
 
 // Keep original function for backward compatibility (no decay)

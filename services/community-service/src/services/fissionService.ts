@@ -1,4 +1,5 @@
 import { Pool } from 'pg';
+import { readDecaySettings, writeDecaySettings } from './decaySettings';
 
 export interface TrustEdge {
   user_id_a: string;
@@ -267,6 +268,8 @@ export async function executeSplit(
       joinedAtByUser,
       trustEdges: trustEdgesRes.rows,
     };
+    const q = (sql: string, values?: unknown[]) => client.query(sql, values);
+    const decay = await readDecaySettings(communityId, q);
 
     // 6b. Finalize each child: promote one child-local admin, recompute current_members, and CARRY the
     //     members' existing relationships forward. executeSplit previously moved members but left their
@@ -277,6 +280,8 @@ export async function executeSplit(
     //       • karma records, so reputation doesn't reset on a split.
     for (const [childId, group] of [[childAId, groupA], [childBId, groupB]] as const) {
       const childAdminId = selectChildAdmin(group, selectionContext);
+      await client.query('UPDATE communities.communities SET creator_id = $2 WHERE id = $1', [childId, childAdminId]);
+      if (decay.hasConfig) await writeDecaySettings(childId, decay, q);
       await client.query(
         `INSERT INTO communities.members (community_id, user_id, role, status)
          VALUES ($1, $2, 'admin', 'active')
@@ -299,9 +304,9 @@ export async function executeSplit(
         await client.query(
           `INSERT INTO social_graph.trust_edges
              (user_id_a, user_id_b, community_id, match_completed_count, endorsement_count,
-              karma_given_count, event_count, raw_weight, stability, last_interaction_at)
+              karma_given_count, event_count, raw_weight, carried_weight, stability, last_interaction_at)
            SELECT user_id_a, user_id_b, $1, match_completed_count, endorsement_count,
-                  karma_given_count, event_count, raw_weight, stability, last_interaction_at
+                  karma_given_count, event_count, raw_weight, carried_weight, stability, last_interaction_at
            FROM social_graph.trust_edges
            WHERE community_id = $2 AND user_id_a = ANY($3::uuid[]) AND user_id_b = ANY($3::uuid[])
            ON CONFLICT (user_id_a, user_id_b, community_id) DO NOTHING`,

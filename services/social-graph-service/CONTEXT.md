@@ -80,13 +80,13 @@ social_graph.trust_edges (
   karma_given_count,
   event_count,
   raw_weight,                        -- peak weight (never decayed; grows with interactions)
-  stability,                         -- Sprint 68: multiplier for effective half-life (starts 1.0, grows 20%/interaction)
+  stability,                         -- Sprint 68: multiplier for effective fade time (starts 1.0, grows 20%/interaction)
   last_interaction_at,               -- used for Ebbinghaus decay computation
   created_at, updated_at
 )
 
 -- Sprint 68: Live view — computes current_weight via Ebbinghaus decay at query time
--- Formula: raw_weight × e^(-days_since_interaction / (stability × half_life))
+-- Formula: raw_weight × e^(-days_since_interaction / (stability × bond_fade_time))
 -- NEVER INSERT or UPDATE this view — it is read-only.
 social_graph.trust_edges_live (
   ... all trust_edges columns ...,
@@ -1032,8 +1032,8 @@ curl http://localhost:3010/internal/paths/$USER_B_ID \
 The trust decay model uses **intrinsic Ebbinghaus decay** computed live by a PostgreSQL view. No background job modifies trust weights — time and the view formula do all the work.
 
 - `raw_weight`: Peak accumulated weight. Only grows when a new interaction is recorded. Never decayed.
-- `stability`: Starts at 1.0. Grows by 20% per interaction: `stability = stability × 1.20`. A higher stability value produces a longer effective half-life.
-- `current_weight`: Computed by `trust_edges_live` at query time: `raw_weight × e^(-days / (stability × half_life))`
+- `stability`: Starts at 1.0. Grows by 20% per interaction: `stability = stability × 1.20`. A higher stability value produces a longer effective fade time.
+- `current_weight`: Computed by `trust_edges_live` at query time: `raw_weight × e^(-days / (stability × bond_fade_time))`
 - `trust_decay_config`: Per-community tuning table. A global row (`community_id = NULL`) acts as the platform default.
 
 All `getTrustGraph*` functions query `trust_edges_live`, never `trust_edges` directly.
@@ -1327,3 +1327,7 @@ must bump this manifest in the same PR. Range satisfaction alone could not enfor
 range by nesting a satisfying older copy under the workspace, which keeps a plain satisfaction check green.
 
 No endpoint, payload, event or schema change.
+
+## Community decay contract (ADR-112)
+
+The live view uses the community config's bond fade time, then the global trust-decay row, then 30 days. GET `/trust/decay-config/:communityId` returns that effective value as `baseHalfLifeDays`. PUT checks live admin membership first, rejects `baseHalfLifeDays` with 400 and directs callers to community settings; accepted writes report the same effective value. Raw weight recomputations add `carried_weight` to preserve consolidated fusion history. A new config row also enables existing row-presence branches; it is an ordinary `members_only` row with evolution off.

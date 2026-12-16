@@ -10,6 +10,7 @@ import TrustModelDiff from '@/components/TrustModelDiff'
 import { REQUEST_TYPES } from '@/components/requests/RequestTypeSelector'
 import type { Community, CommunitySettings } from '@/hooks/useCommunityData'
 import type { CommunityConfig } from '@/types/community-config'
+import { DEFAULT_KARMA_DECAY_DAYS } from '@/lib/decay-settings'
 
 const CommunityConfigEditor = dynamic(() => import('@/components/CommunityConfigEditor'), {
   loading: () => <div className="card p-6 text-center text-text-muted animate-pulse">Loading editor...</div>,
@@ -27,8 +28,8 @@ interface Props {
   isAdmin: boolean
   communityId: string
   refetchCommunityCollectives: () => Promise<void>
-  /** Sprint 125: optional — only the `providers` section needs to re-read what it just wrote. */
   refetchConfig?: () => Promise<void>
+  refetchSettings?: () => Promise<void>
 }
 
 function TrustEvolutionSection({ communityId }: { communityId: string }) {
@@ -108,7 +109,7 @@ function TrustEvolutionSection({ communityId }: { communityId: string }) {
 export default function ProfileTab({
   section, community, config, settings, stats, communityCollectives,
   currentUser, isAdmin, communityId,
-  refetchCommunityCollectives, refetchConfig,
+  refetchCommunityCollectives, refetchConfig, refetchSettings,
 }: Props) {
   const [editedConfig, setEditedConfig] = useState<CommunityConfig | null>(null)
   const [configErrors, setConfigErrors] = useState<Record<string, string>>({})
@@ -164,6 +165,7 @@ export default function ProfileTab({
     setConfigSaving(true)
     try {
       await communityService.updateConfig(communityId, editedConfig)
+      await Promise.all([refetchConfig?.(), refetchSettings?.()])
       setConfigErrors({})
       alert('Configuration saved successfully!')
     } catch (err: any) {
@@ -174,10 +176,18 @@ export default function ProfileTab({
   }
 
   const handleSaveSettings = async () => {
-    if (!currentUser || !editedSettings) return
+    if (!currentUser || !isAdmin || !editedSettings) return
     setSaving(true)
     try {
-      await communityService.updateSettings(communityId, { ...editedSettings, user_id: currentUser.id })
+      const {
+        request_ttl_days, offer_ttl_days, notification_ttl_days, message_ttl_days,
+        karma_decay_half_life_days, trust_decay_half_life_days,
+      } = editedSettings
+      await communityService.updateSettings(communityId, {
+        request_ttl_days, offer_ttl_days, notification_ttl_days, message_ttl_days,
+        karma_decay_half_life_days, trust_decay_half_life_days,
+      })
+      await Promise.all([refetchConfig?.(), refetchSettings?.()])
       alert('Settings saved successfully!')
     } catch (err: any) {
       alert(err.response?.data?.message || 'Failed to save settings')
@@ -283,7 +293,7 @@ export default function ProfileTab({
                     <span>{Math.round(config.trust_breadth_weight * 100)}% breadth</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-text-muted">Trust Decay:</span>
+                    <span className="text-text-muted">Bond fade time:</span>
                     <span className="font-medium text-text">{config.trust_decay_half_life_days} days</span>
                   </div>
                   <div className="flex justify-between">
@@ -615,7 +625,7 @@ export default function ProfileTab({
 
       <hr className="border-border" />
 
-      <div>
+      {isAdmin && <div>
         <button
           onClick={() => setShowAdvancedSettings(v => !v)}
           className="flex items-center gap-2 text-sm font-medium text-text-muted hover:text-text"
@@ -655,24 +665,35 @@ export default function ProfileTab({
                 <div className="flex items-center gap-3">
                   <input
                     type="checkbox" id="karma_decay"
-                    checked={editedSettings.karma_decay_enabled}
-                    onChange={(e) => setEditedSettings({ ...editedSettings, karma_decay_enabled: e.target.checked })}
+                    checked={editedSettings.karma_decay_half_life_days > 0}
+                    onChange={(e) => setEditedSettings({
+                      ...editedSettings, karma_decay_half_life_days: e.target.checked ? DEFAULT_KARMA_DECAY_DAYS : 0,
+                    })}
                     className="w-5 h-5 rounded"
                   />
                   <label htmlFor="karma_decay" className="font-medium">Enable karma decay</label>
                 </div>
-                {editedSettings.karma_decay_enabled && (
+                {editedSettings.karma_decay_half_life_days > 0 ? (
                   <div className="ml-8">
-                    <label className="block text-sm font-medium text-text-muted mb-1">Decay half-life (months)</label>
+                    <label htmlFor="karma_decay_days" className="block text-sm font-medium text-text-muted mb-1">Karma half-life (days)</label>
                     <input
+                      id="karma_decay_days"
                       type="number"
-                      value={editedSettings.karma_half_life_months}
-                      onChange={(e) => setEditedSettings({ ...editedSettings, karma_half_life_months: parseInt(e.target.value) || 6 })}
+                      value={editedSettings.karma_decay_half_life_days}
+                      onChange={(e) => setEditedSettings({ ...editedSettings, karma_decay_half_life_days: Number(e.target.value) || 1 })}
                       className="w-32 px-4 py-2 border border-border rounded"
-                      min="1" max="24"
+                      min="1" max="365"
                     />
                   </div>
-                )}
+                ) : <p>No decay</p>}
+                <div>
+                  <label htmlFor="bond_fade_days" className="block text-sm font-medium text-text-muted mb-1">Bond fade time (days)</label>
+                  <input id="bond_fade_days" type="number" min="30" max="365"
+                    className="w-32 px-4 py-2 border border-border rounded"
+                    value={editedSettings.trust_decay_half_life_days}
+                    onChange={(e) => setEditedSettings({ ...editedSettings, trust_decay_half_life_days: Number(e.target.value) })}
+                  />
+                </div>
               </div>
             </div>
             <div className="flex justify-end gap-3">
@@ -683,7 +704,7 @@ export default function ProfileTab({
             </div>
           </div>
         )}
-      </div>
+      </div>}
     </div>
   )
 }

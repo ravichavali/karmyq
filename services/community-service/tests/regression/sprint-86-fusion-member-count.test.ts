@@ -23,6 +23,9 @@ function makeMockPool(calls: Array<{ sql: string; params: any[] }>, proposalStat
       if (/SELECT \* FROM communities\.fusion_proposals/i.test(sql)) {
         return { rows: [{ id: PROPOSAL_ID, status: proposalStatus, community_a_id: A_ID, community_b_id: B_ID, merged_community_name: 'Merged' }] };
       }
+      if (/LEFT JOIN communities\.community_configs/i.test(sql)) {
+        return { rows: [{ hasConfig: false, karma_decay_half_life_days: 180, trust_decay_half_life_days: 30 }] };
+      }
       if (/SELECT description, location/i.test(sql)) {
         return { rows: [{ description: 'd', location: 'l', category: 'c', community_type: 'mutual_aid', access_type: 'public' }] };
       }

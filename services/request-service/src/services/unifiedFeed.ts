@@ -91,7 +91,7 @@ export function normalizeMatchScore(raw: number | null | undefined): number | nu
 /**
  * Prior-interaction signal from the *decayed* trust-edge weight ("designed to forget",
  * ADR-066 promise). `current_weight` from `social_graph.trust_edges_live` is
- * `raw_weight × e^(-Δt / (stability·half_life))`, so a fresh completed match (raw_weight ≈ 10)
+ * `raw_weight × e^(-Δt / (stability·bond_fade_time))`, so a fresh completed match (raw_weight ≈ 10)
  * maps to ~100 and a long-dormant edge decays toward 0 regardless of how many raw interactions
  * once occurred. Ranking therefore reflects relationship *shape*, not raw history.
  */

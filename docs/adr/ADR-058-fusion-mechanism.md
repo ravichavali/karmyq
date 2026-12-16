@@ -3,7 +3,8 @@
 **Nav order**: 200
 
 **Status**: Implemented
-**Amended**: 2026-12-11 (Sprint 152): plain words now name the open bug BUG-119 in `docs/BUGS.md`; the decision is unchanged
+**Amended**: 2026-12-11 (Sprint 152): plain words noted the then-open bond carry bug in `docs/BUGS.md`; the decision is unchanged
+**Amended**: 2026-12-16 (Sprint 155): ADR-112 sums each pair’s present strength before applying 70%, and preserves the carried contribution during future interactions. Earlier fusions are not repaired.
 **Date**: 2026-05-27
 **Deciders**: Ravi Chavali
 
@@ -11,11 +12,11 @@
 
 We decided how two communities can merge into one. The record calls this fusion. It is the reverse of splitting a community, and both sides must agree at every step.
 
-One admin proposes the merge. The admin of the other community accepts or rejects it. The two admins can talk it over. Then each community votes on its own. Each vote is weighted by trust. Each community needs at least 60% of its members to vote, and at least 60% of the weighted votes to be yes. If both pass, either admin runs the merge. The result is a new community with all members, and with the trust and karma from both originals. The two originals stay on record as merged. Trust between members carries over at 70% of its weight.
+One admin proposes the merge. The admin of the other community accepts or rejects it. The two admins can talk it over. Then each community votes on its own. Each vote is weighted by trust. Each community needs at least 60% of its members to vote, and at least 60% of the weighted votes to be yes. If both pass, either admin runs the merge. The result is a new community with all members, and with the trust and karma from both originals. The two originals stay on record as merged. Each pair carries 70% of the sum of its present bond strength; later interactions preserve that contribution.
 
 What it means for you: if your community is asked to merge, you get a vote. Neither community merges unless its own vote passes. If both pass, every active member moves to the new community, including members who voted no. If you are an admin, you can propose or accept, but your community's members decide.
 
-Does it still hold? The record is marked Implemented. One part does not hold: the next interaction recomputes a carried bond and drops its 70% weight. Our bug list records this as BUG-119 in [BUGS.md](../BUGS.md). [ADR-102](ADR-102-live-membership-authorization.md), dated later, checks admin and member rights against current membership. It leaves the vote rules unchanged. No other later record changes it.
+Does it still hold? Yes, with the Sprint 155 changes in [ADR-112](ADR-112-community-decay-settings.md). ADR-112 sums each pair’s present strength before applying 70%, and preserves the carried contribution during future interactions. Earlier fusions are not repaired.
 
 ## For builders
 
@@ -37,7 +38,7 @@ Fusion is bilateral and consensual at every step:
 
 On execution:
 - All active members are added to the merged community.
-- Trust edges from both originals are copied with 0.70 carry factor (maintains normalization constraint: `user_id_a < user_id_b`).
+- One edge is written per normalized pair. It stores 70% of summed present weight as both raw and carried weight, uses the higher stability, and starts fading at the merge.
 - Karma records from both communities are copied into the merged community.
 - Original communities receive `status='merged'`.
 - Two `fusion_origin` community_links are created: (merged↔A) and (merged↔B).

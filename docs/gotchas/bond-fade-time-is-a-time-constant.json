@@ -1,0 +1,17 @@
+{
+  "title": "Bond fade time is a 1/e time constant",
+  "owner": "ravichavali",
+  "created": "2026-12-16",
+  "scope": [
+    "infrastructure/postgres/migrations/",
+    "services/social-graph-service/src/database/trustDecayConfigDb.ts",
+    "docs/guides/interaction-half-life.md",
+    "docs/adr/ADR-056-intrinsic-trust-decay.md",
+    "docs/adr/ADR-066-unified-feed-model.md",
+    "services/request-service/src/routes/requests.ts",
+    "services/request-service/src/services/unifiedFeed.ts"
+  ],
+  "verify": {
+    "path_exists": "tests/regression/sprint-155-decay-settings-gate.test.ts"
+  }
+}

@@ -28,7 +28,7 @@ Reflects your standing in the community's social graph.
 
 ## Karma Decay
 
-Both your karma and trust score decay when you're inactive. The decay rate is set by your community (the half-life).
+Your community sets your karma half-life and your bond fade time separately. The trust score’s feedback ratings still use a fixed six-month half-life.
 
 As long as you're participating, decay doesn't apply. If you take a break and come back, your score will have dropped — but it's fully recoverable through normal participation.
 

@@ -9,9 +9,7 @@ To add a concept page:
 3. Regenerate, then verify the produced page and nav entry.
 
 To add an **ADR**, the nav list is a different one: write `docs/adr/ADR-{NNN}-{slug}.md`, index it
-in `docs/adr/README.md`, and add the slug to a group in **`ADR_GROUPS`**. An ADR that is not in any
-`ADR_GROUPS` group generates a page with **no nav entry at all** — the generator does not fall back
-to listing it. Observed 2026-09-04: ADR-097 generated cleanly and still failed the drift gate.
+in `docs/adr/README.md` and declare Nav group and Nav order using `docs/adr/nav-groups.json`.
 
 Missing any of these lists fails the doc-context drift gate.
 

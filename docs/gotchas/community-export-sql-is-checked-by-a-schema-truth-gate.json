@@ -1,0 +1,15 @@
+{
+  "title": "community-service export.ts SQL is parsed by a schema-truth gate: qualify every column in a joined query and join with ON, not USING",
+  "owner": "ravichavali",
+  "created": "2026-12-16",
+  "scope": [
+    "services/community-service/src/routes/export.ts",
+    "services/community-service/tests/regression/sprint-134-export-schema-truth.test.ts"
+  ],
+  "verify": {
+    "file_matches": {
+      "path": "services/community-service/tests/regression/sprint-134-export-schema-truth.test.ts",
+      "pattern": "services/community-service/src/routes/export\\.ts"
+    }
+  }
+}

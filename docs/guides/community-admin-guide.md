@@ -60,7 +60,7 @@ a type is published, you enable it here like a built-in one. Community admins do
 ### Karma Mechanics
 
 - **Split (helper/requestor):** How karma is divided between helpers and people who ask
-- **Decay rate (half-life):** How quickly reputation fades during inactivity
+- **Karma half-life and bond fade time:** Live admins can set both in Community Settings. Karma 0 means no decay; bond fade time is 30–365 days.
 
 ### Trust Mechanics
 

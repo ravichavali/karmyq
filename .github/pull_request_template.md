@@ -30,7 +30,7 @@ Typical rows: `npx tsc --noEmit` on affected packages, unit + regression, `npm r
 |---|---|---|---|---|---|
 |  |  |  |  |  |  |
 
-**Changes after the tested commit:** <!-- "None", or the SHAs and whether each needs a re-run. -->
+**Changes after the tested commit:** <!-- "None", or list each later SHA and the fresh run on the final head that covers it. -->
 
 ## Docs updated
 

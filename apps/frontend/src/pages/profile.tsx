@@ -216,6 +216,7 @@ export default function ProfilePage() {
         setKarmaData({
           karma: summary.karma?.current ?? 0,
           trend: summary.karma?.trend ?? null,
+          half_life_days: summary.karma?.half_life_days,
           recent_helps: summary.activity?.recent_helps ?? 0,
           recent_requests: summary.activity?.recent_requests ?? 0,
         })
@@ -617,7 +618,9 @@ export default function ProfilePage() {
 
                   <div className="mt-4 p-4 bg-primary-light border border-primary-medium rounded-lg">
                     <p className="text-sm text-primary-dark">
-                      💡 <strong>About Karma:</strong> Your karma decays over time (6-month half-life) to reflect recent contributions.
+                      💡 <strong>About Karma:</strong> {karmaData.half_life_days === 0
+                        ? 'Your karma does not fade in this community.'
+                        : `Your karma fades with a ${karmaData.half_life_days}-day half-life.`}
                       Keep helping others to maintain and grow your score!
                     </p>
                   </div>

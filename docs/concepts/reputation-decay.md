@@ -20,9 +20,9 @@ Decay solves these problems by making reputation reflect your *current* relation
 
 ## How Decay Works
 
-Karma and trust scores decay on a half-life model — similar to how radioactive decay works in physics.
+Karma uses its community’s half-life. Bonds use a separate fade time: at that interval, a bond with stability one retains about 37% of its strength. The trust score’s rating fade is unchanged.
 
-A community with a **30-day half-life** means that after 30 days of inactivity, your score is half of what it was. After another 30 days, it's half again. The curve is gradual — you don't fall off a cliff after a week — but sustained absence has a real effect.
+A community with a **30-day half-life** means that after 30 days of inactivity, your karma contribution counts for half as much. After another 30 days, it's half again. The curve is gradual — you don't fall off a cliff after a week — but sustained absence has a real effect.
 
 Communities configure their own decay rate:
 - **Short half-life (15–30 days):** Fast-moving community that values recent activity.

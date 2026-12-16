@@ -18,7 +18,7 @@ Karmyq tracks three reputation signals as you participate on the platform. They 
 
 Karma is the unit of exchange within mutual-aid communities. When a match completes, both the helper and the requester earn karma points from a shared pool. The split is configurable per community (typically 60% to the helper, 40% to the requester).
 
-Karma decays over time with a 6-month half-life. This means recent contributions count more than old ones. A member who helped ten neighbours last month has more active karma than one who helped ten neighbours three years ago — even if their raw totals are the same.
+Karma decays over time using your community’s half-life (180 days by default), unless that community disables decay. This means recent contributions count more than old ones. A member who helped ten neighbours last month has more active karma than one who helped ten neighbours three years ago — even if their raw totals are the same.
 
 **Karma answers**: *How much have you contributed to this community, recently?*
 

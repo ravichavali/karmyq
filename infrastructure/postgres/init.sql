@@ -605,80 +605,6 @@ END;
 $$;
 
 --
--- Name: calculate_decayed_karma(uuid, uuid); Type: FUNCTION; Schema: reputation; Owner: -
---
-
-CREATE FUNCTION reputation.calculate_decayed_karma(p_user_id uuid, p_community_id uuid) RETURNS integer
-    LANGUAGE plpgsql
-    AS $$
-DECLARE
-    v_total_karma INTEGER := 0;
-    v_half_life_months INTEGER;
-    v_record RECORD;
-    v_months_ago NUMERIC;
-    v_decay_factor NUMERIC;
-BEGIN
-    -- Get half-life setting from community
-    SELECT reputation_half_life_months INTO v_half_life_months
-    FROM communities.settings
-    WHERE community_id = p_community_id;
-
-    -- Default to 6 months if not set
-    IF v_half_life_months IS NULL THEN
-        v_half_life_months := 6;
-    END IF;
-
-    -- Calculate decayed karma for all records
-    FOR v_record IN
-        SELECT points, created_at
-        FROM reputation.karma_records
-        WHERE user_id = p_user_id AND community_id = p_community_id
-    LOOP
-        -- Calculate how many months ago this karma was earned
-        v_months_ago := EXTRACT(EPOCH FROM (CURRENT_TIMESTAMP - v_record.created_at)) / (30.44 * 24 * 60 * 60);
-
-        -- Calculate decay factor using exponential decay formula
-        -- decay_factor = 0.5^(months_ago / half_life_months)
-        v_decay_factor := POWER(0.5, v_months_ago / v_half_life_months);
-
-        -- Add decayed karma to total
-        v_total_karma := v_total_karma + ROUND(v_record.points * v_decay_factor);
-    END LOOP;
-
-    RETURN GREATEST(v_total_karma, 0); -- Never negative
-END;
-$$;
-
---
--- Name: FUNCTION calculate_decayed_karma(p_user_id uuid, p_community_id uuid); Type: COMMENT; Schema: reputation; Owner: -
---
-
-COMMENT ON FUNCTION reputation.calculate_decayed_karma(p_user_id uuid, p_community_id uuid) IS 'Calculate user karma with exponential time-based decay';
-
---
--- Name: calculate_decayed_karma(integer, timestamp with time zone, integer); Type: FUNCTION; Schema: reputation; Owner: -
---
-
-CREATE FUNCTION reputation.calculate_decayed_karma(original_karma integer, earned_date timestamp with time zone, half_life_months integer DEFAULT 6) RETURNS numeric
-    LANGUAGE plpgsql IMMUTABLE
-    AS $$
-DECLARE
-    months_elapsed NUMERIC;
-    decay_factor NUMERIC;
-BEGIN
-    -- Calculate months since karma was earned
-    months_elapsed := EXTRACT(EPOCH FROM (NOW() - earned_date)) / (30.44 * 24 * 60 * 60);
-
-    -- Calculate decay factor using exponential decay formula
-    -- decay_factor = 2^(-months_elapsed / half_life_months)
-    decay_factor := POWER(2, -months_elapsed / half_life_months);
-
-    -- Return decayed karma
-    RETURN decay_factor;
-END;
-$$;
-
---
 -- Name: set_offer_expires_at(); Type: FUNCTION; Schema: requests; Owner: -
 --
 
@@ -1118,10 +1044,10 @@ CREATE TABLE communities.community_configs (
     karma_split_helper integer DEFAULT 60,
     karma_split_requestor integer DEFAULT 40,
     base_karma_pool_per_request integer DEFAULT 100,
-    karma_decay_half_life_days integer DEFAULT 0,
+    karma_decay_half_life_days integer DEFAULT 180 NOT NULL,
     trust_depth_weight numeric(3,2) DEFAULT 0.60,
     trust_breadth_weight numeric(3,2) DEFAULT 0.40,
-    trust_decay_half_life_days integer DEFAULT 90,
+    trust_decay_half_life_days integer DEFAULT 30 NOT NULL,
     trust_path_max_hops integer DEFAULT 3,
     min_interactions_for_trust integer DEFAULT 1,
     request_approval_required boolean DEFAULT false,
@@ -1208,7 +1134,7 @@ COMMENT ON COLUMN communities.community_configs.karma_split_requestor IS 'Percen
 -- Name: COLUMN community_configs.karma_decay_half_life_days; Type: COMMENT; Schema: communities; Owner: -
 --
 
-COMMENT ON COLUMN communities.community_configs.karma_decay_half_life_days IS '0 = no decay (bankable), >0 = decay with this half-life';
+COMMENT ON COLUMN communities.community_configs.karma_decay_half_life_days IS 'Karma half-life in days; 0 disables decay.';
 
 --
 -- Name: COLUMN community_configs.trust_depth_weight; Type: COMMENT; Schema: communities; Owner: -
@@ -1221,6 +1147,12 @@ COMMENT ON COLUMN communities.community_configs.trust_depth_weight IS 'Weight gi
 --
 
 COMMENT ON COLUMN communities.community_configs.trust_breadth_weight IS 'Weight given to network diversity (0.0-1.0, must sum to 1.0 with depth)';
+
+--
+-- Name: COLUMN community_configs.trust_decay_half_life_days; Type: COMMENT; Schema: communities; Owner: -
+--
+
+COMMENT ON COLUMN communities.community_configs.trust_decay_half_life_days IS 'Bond fade time in days (a 1/e time constant).';
 
 --
 -- Name: COLUMN community_configs.feed_weight_skill_match; Type: COMMENT; Schema: communities; Owner: -
@@ -2957,7 +2889,8 @@ CREATE TABLE social_graph.trust_decay_config (
     stability_growth_rate double precision DEFAULT 0.20 NOT NULL,
     disappearance_threshold double precision DEFAULT 0.5 NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
-    updated_at timestamp with time zone DEFAULT now() NOT NULL
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT trust_decay_config_global_fade_time_check CHECK (((community_id IS NOT NULL) OR (((base_half_life_days >= (30)::double precision) AND (base_half_life_days <= (365)::double precision)) AND (base_half_life_days = round(base_half_life_days)))))
 );
 
 --
@@ -2978,6 +2911,7 @@ CREATE TABLE social_graph.trust_edges (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     stability double precision DEFAULT 1.0 NOT NULL,
+    carried_weight double precision DEFAULT 0 NOT NULL,
     CONSTRAINT trust_edges_normalized CHECK (((user_id_a)::text < (user_id_b)::text))
 );
 
@@ -2999,14 +2933,11 @@ CREATE VIEW social_graph.trust_edges_live AS
     te.created_at,
     te.updated_at,
     te.stability,
-    (te.raw_weight * exp(((((- EXTRACT(epoch FROM (now() - te.last_interaction_at))) / 86400.0))::double precision / (te.stability * COALESCE(( SELECT trust_decay_config.base_half_life_days
-           FROM social_graph.trust_decay_config
-          WHERE (trust_decay_config.community_id = te.community_id)
-         LIMIT 1), ( SELECT trust_decay_config.base_half_life_days
-           FROM social_graph.trust_decay_config
-          WHERE (trust_decay_config.community_id IS NULL)
-         LIMIT 1), (30.0)::double precision))))) AS current_weight
-   FROM social_graph.trust_edges te;
+    te.carried_weight,
+    (te.raw_weight * exp(((((- EXTRACT(epoch FROM (now() - te.last_interaction_at))) / 86400.0))::double precision / (te.stability * COALESCE((cc.trust_decay_half_life_days)::double precision, global.base_half_life_days, (30)::double precision))))) AS current_weight
+   FROM ((social_graph.trust_edges te
+     LEFT JOIN communities.community_configs cc ON ((cc.community_id = te.community_id)))
+     LEFT JOIN social_graph.trust_decay_config global ON ((global.community_id IS NULL)));
 
 --
 -- Name: device_push_tokens device_push_tokens_pkey; Type: CONSTRAINT; Schema: auth; Owner: -
@@ -7143,9 +7074,9 @@ INSERT INTO auth.skill_vocabulary (slug, label, synonyms) VALUES
 ON CONFLICT (slug) DO NOTHING;
 
 INSERT INTO communities.config_templates (name, description, config_json) VALUES
-('Cohousing Default', 'High-trust, balanced participation, relationship-focused', '{"member_cap": 150, "visibility_mode": "public", "outsider_response_allowed": true, "enabled_request_types": [{"name": "meal_share", "description": "Share meals or cooking", "karma_multiplier": 1.0}, {"name": "tool_borrow", "description": "Borrow tools or equipment", "karma_multiplier": 0.8}, {"name": "ride_share", "description": "Share rides or transportation", "karma_multiplier": 1.2}, {"name": "childcare", "description": "Help with childcare or babysitting", "karma_multiplier": 1.5}], "karma_split_helper": 60, "karma_split_requestor": 40, "base_karma_pool_per_request": 100, "karma_decay_half_life_days": 0, "trust_depth_weight": 0.6, "trust_breadth_weight": 0.4, "trust_decay_half_life_days": 180, "trust_path_max_hops": 3, "min_interactions_for_trust": 1, "request_approval_required": false, "new_member_karma_lockout_days": 0, "join_approval_required": true, "joining_counts_as_interaction": true, "feed_weight_skill_match": 0.40, "feed_weight_trust_distance": 0.25, "feed_weight_community_relevance": 0.20, "feed_weight_urgency": 0.15}'::jsonb),
-('Neighborhood Cautious', 'Boundary-conscious, helper-focused, gradual trust-building', '{"member_cap": 100, "visibility_mode": "members_only", "outsider_response_allowed": false, "enabled_request_types": [{"name": "skill_share", "description": "Share skills or expertise", "karma_multiplier": 1.0}, {"name": "errand_help", "description": "Help with errands or tasks", "karma_multiplier": 0.9}, {"name": "pet_sitting", "description": "Pet sitting or care", "karma_multiplier": 1.1}], "karma_split_helper": 80, "karma_split_requestor": 20, "base_karma_pool_per_request": 100, "karma_decay_half_life_days": 0, "trust_depth_weight": 0.7, "trust_breadth_weight": 0.3, "trust_decay_half_life_days": 90, "trust_path_max_hops": 2, "min_interactions_for_trust": 3, "request_approval_required": true, "new_member_karma_lockout_days": 7, "join_approval_required": true, "joining_counts_as_interaction": false, "feed_weight_skill_match": 0.30, "feed_weight_trust_distance": 0.35, "feed_weight_community_relevance": 0.20, "feed_weight_urgency": 0.15}'::jsonb),
-('Experimental Reciprocal', 'Experimental gift economy with equal karma split', '{"member_cap": 50, "visibility_mode": "hybrid", "outsider_response_allowed": false, "enabled_request_types": [{"name": "general_help", "description": "General help or support", "karma_multiplier": 1.0}], "karma_split_helper": 50, "karma_split_requestor": 50, "base_karma_pool_per_request": 100, "karma_decay_half_life_days": 0, "trust_depth_weight": 0.5, "trust_breadth_weight": 0.5, "trust_decay_half_life_days": 30, "trust_path_max_hops": 3, "min_interactions_for_trust": 1, "request_approval_required": false, "new_member_karma_lockout_days": 0, "join_approval_required": false, "joining_counts_as_interaction": true, "feed_weight_skill_match": 0.35, "feed_weight_trust_distance": 0.20, "feed_weight_community_relevance": 0.30, "feed_weight_urgency": 0.15}'::jsonb)
+('Cohousing Default', 'High-trust, balanced participation, relationship-focused', '{"member_cap": 150, "visibility_mode": "public", "outsider_response_allowed": true, "enabled_request_types": [{"name": "meal_share", "description": "Share meals or cooking", "karma_multiplier": 1.0}, {"name": "tool_borrow", "description": "Borrow tools or equipment", "karma_multiplier": 0.8}, {"name": "ride_share", "description": "Share rides or transportation", "karma_multiplier": 1.2}, {"name": "childcare", "description": "Help with childcare or babysitting", "karma_multiplier": 1.5}], "karma_split_helper": 60, "karma_split_requestor": 40, "base_karma_pool_per_request": 100, "karma_decay_half_life_days": 180, "trust_depth_weight": 0.6, "trust_breadth_weight": 0.4, "trust_decay_half_life_days": 30, "trust_path_max_hops": 3, "min_interactions_for_trust": 1, "request_approval_required": false, "new_member_karma_lockout_days": 0, "join_approval_required": true, "joining_counts_as_interaction": true, "feed_weight_skill_match": 0.40, "feed_weight_trust_distance": 0.25, "feed_weight_community_relevance": 0.20, "feed_weight_urgency": 0.15}'::jsonb),
+('Neighborhood Cautious', 'Boundary-conscious, helper-focused, gradual trust-building', '{"member_cap": 100, "visibility_mode": "members_only", "outsider_response_allowed": false, "enabled_request_types": [{"name": "skill_share", "description": "Share skills or expertise", "karma_multiplier": 1.0}, {"name": "errand_help", "description": "Help with errands or tasks", "karma_multiplier": 0.9}, {"name": "pet_sitting", "description": "Pet sitting or care", "karma_multiplier": 1.1}], "karma_split_helper": 80, "karma_split_requestor": 20, "base_karma_pool_per_request": 100, "karma_decay_half_life_days": 180, "trust_depth_weight": 0.7, "trust_breadth_weight": 0.3, "trust_decay_half_life_days": 30, "trust_path_max_hops": 2, "min_interactions_for_trust": 3, "request_approval_required": true, "new_member_karma_lockout_days": 7, "join_approval_required": true, "joining_counts_as_interaction": false, "feed_weight_skill_match": 0.30, "feed_weight_trust_distance": 0.35, "feed_weight_community_relevance": 0.20, "feed_weight_urgency": 0.15}'::jsonb),
+('Experimental Reciprocal', 'Experimental gift economy with equal karma split', '{"member_cap": 50, "visibility_mode": "hybrid", "outsider_response_allowed": false, "enabled_request_types": [{"name": "general_help", "description": "General help or support", "karma_multiplier": 1.0}], "karma_split_helper": 50, "karma_split_requestor": 50, "base_karma_pool_per_request": 100, "karma_decay_half_life_days": 180, "trust_depth_weight": 0.5, "trust_breadth_weight": 0.5, "trust_decay_half_life_days": 30, "trust_path_max_hops": 3, "min_interactions_for_trust": 1, "request_approval_required": false, "new_member_karma_lockout_days": 0, "join_approval_required": false, "joining_counts_as_interaction": true, "feed_weight_skill_match": 0.35, "feed_weight_trust_distance": 0.20, "feed_weight_community_relevance": 0.30, "feed_weight_urgency": 0.15}'::jsonb)
 ON CONFLICT (name) DO NOTHING;
 
 INSERT INTO social_graph.interaction_weights (community_id, interaction_type, weight) VALUES
@@ -7237,5 +7168,6 @@ INSERT INTO public.schema_migrations (migration_name) VALUES
   ('20261112-governance-quorum.sql'),
   ('20261115-governance-nomination-lifecycle.sql'),
   ('20261119-community-member-count-trigger.sql'),
-  ('20261202-invitation-code-hardening.sql')
+  ('20261202-invitation-code-hardening.sql'),
+  ('20261216-community-decay-settings.sql')
 ON CONFLICT (migration_name) DO NOTHING;

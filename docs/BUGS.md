@@ -3233,7 +3233,7 @@ parties of the invitation; every member row goes through the shared member allow
 
 ---
 
-## BUG-118 · [2026-12-11] · open, logged by Sprint 152, not scheduled · **proposed severity: LOW** (proposed, maintainer to confirm)
+## BUG-118 · [2026-12-11] · fixed in Sprint 155 (not deployed) · **proposed severity: LOW** (proposed, maintainer to confirm)
 
 **Area:** reputation
 
@@ -3255,7 +3255,9 @@ parties of the invitation; every member row goes through the shared member allow
 
 ---
 
-## BUG-119 · [2026-12-11] · open, logged by Sprint 152, not scheduled · **proposed severity: LOW** (proposed, maintainer to confirm)
+## BUG-119 · [2026-12-11] · fixed in Sprint 155 (not deployed) · **proposed severity: LOW** (proposed, maintainer to confirm)
+
+**Sprint 155 fix:** Fusion carries the consolidated bond forward (D8); existing fusions are not repaired.
 
 **Area:** community
 
@@ -3274,7 +3276,7 @@ audit (section 2) and logged by Sprint 152.
 
 ---
 
-## BUG-120 · [2026-12-12] · fixed in Sprint 153 (ADR-111), not yet deployed · **security (severity not yet triaged)**
+## BUG-120 · [2026-12-12] · fixed in Sprint 153 (ADR-111), deployed 2026-12-13 (#355, v11.127.0) · **security (severity not yet triaged)**
 
 **Area:** community
 
@@ -3284,7 +3286,7 @@ audit (section 2) and logged by Sprint 152.
 
 ---
 
-## BUG-121 · [2026-12-12] · fixed in Sprint 153 (ADR-111), not yet deployed · **security (severity not yet triaged)**
+## BUG-121 · [2026-12-12] · fixed in Sprint 153 (ADR-111), deployed 2026-12-13 (#355, v11.127.0) · **security (severity not yet triaged)**
 
 **Area:** community
 
@@ -3294,7 +3296,7 @@ audit (section 2) and logged by Sprint 152.
 
 ---
 
-## BUG-122 · [2026-12-12] · fixed in Sprint 153 (ADR-111), not yet deployed · **security (severity not yet triaged)**
+## BUG-122 · [2026-12-12] · fixed in Sprint 153 (ADR-111), deployed 2026-12-13 (#355, v11.127.0) · **security (severity not yet triaged)**
 
 **Area:** community
 
@@ -3304,7 +3306,7 @@ audit (section 2) and logged by Sprint 152.
 
 ---
 
-## BUG-123 · [2026-12-12] · fixed in Sprint 153 (ADR-111), not yet deployed · **security (severity not yet triaged)**
+## BUG-123 · [2026-12-12] · fixed in Sprint 153 (ADR-111), deployed 2026-12-13 (#355, v11.127.0) · **security (severity not yet triaged)**
 
 **Area:** community
 
@@ -3314,7 +3316,7 @@ audit (section 2) and logged by Sprint 152.
 
 ---
 
-## BUG-124 · [2026-12-12] · fixed in Sprint 153 (ADR-111), not yet deployed · **security (severity not yet triaged)**
+## BUG-124 · [2026-12-12] · fixed in Sprint 153 (ADR-111), deployed 2026-12-13 (#355, v11.127.0) · **security (severity not yet triaged)**
 
 **Area:** community
 
@@ -3324,7 +3326,7 @@ audit (section 2) and logged by Sprint 152.
 
 ---
 
-## BUG-125 · [2026-12-12] · fixed in Sprint 153 (ADR-111), not yet deployed · **security (severity not yet triaged)**
+## BUG-125 · [2026-12-12] · fixed in Sprint 153 (ADR-111), deployed 2026-12-13 (#355, v11.127.0) · **security (severity not yet triaged)**
 
 **Area:** messaging
 
@@ -3334,7 +3336,7 @@ audit (section 2) and logged by Sprint 152.
 
 ---
 
-## BUG-126 · [2026-12-12] · fixed in Sprint 153 (ADR-111), not yet deployed · **security (severity not yet triaged)**
+## BUG-126 · [2026-12-12] · fixed in Sprint 153 (ADR-111), deployed 2026-12-13 (#355, v11.127.0) · **security (severity not yet triaged)**
 
 **Area:** cleanup
 
@@ -3344,7 +3346,7 @@ audit (section 2) and logged by Sprint 152.
 
 ---
 
-## BUG-127 · [2026-12-12] · fixed in Sprint 153 (ADR-111), not yet deployed · **security (severity not yet triaged)**
+## BUG-127 · [2026-12-12] · fixed in Sprint 153 (ADR-111), deployed 2026-12-13 (#355, v11.127.0) · **security (severity not yet triaged)**
 
 **Area:** request
 
@@ -3354,7 +3356,7 @@ audit (section 2) and logged by Sprint 152.
 
 ---
 
-## BUG-128 · [2026-12-12] · fixed in Sprint 153 (ADR-111), not yet deployed · **security (severity not yet triaged)**
+## BUG-128 · [2026-12-12] · fixed in Sprint 153 (ADR-111), deployed 2026-12-13 (#355, v11.127.0) · **security (severity not yet triaged)**
 
 **Area:** social-graph
 
@@ -3364,7 +3366,7 @@ audit (section 2) and logged by Sprint 152.
 
 ---
 
-## BUG-129 · [2026-12-12] · fixed in Sprint 153 (ADR-111), not yet deployed · **security (severity not yet triaged)**
+## BUG-129 · [2026-12-12] · fixed in Sprint 153 (ADR-111), deployed 2026-12-13 (#355, v11.127.0) · **security (severity not yet triaged)**
 
 **Area:** social-graph
 
@@ -3374,7 +3376,7 @@ audit (section 2) and logged by Sprint 152.
 
 ---
 
-## BUG-130 · [2026-12-12] · fixed in Sprint 153 (ADR-111), not yet deployed · **security (severity not yet triaged)**
+## BUG-130 · [2026-12-12] · fixed in Sprint 153 (ADR-111), deployed 2026-12-13 (#355, v11.127.0) · **security (severity not yet triaged)**
 
 **Area:** request
 
@@ -3384,7 +3386,7 @@ audit (section 2) and logged by Sprint 152.
 
 ---
 
-## BUG-131 · [2026-12-12] · fixed in Sprint 153 (ADR-111), not yet deployed · **security (severity not yet triaged)**
+## BUG-131 · [2026-12-12] · fixed in Sprint 153 (ADR-111), deployed 2026-12-13 (#355, v11.127.0) · **security (severity not yet triaged)**
 
 **Area:** request
 
@@ -3394,7 +3396,7 @@ audit (section 2) and logged by Sprint 152.
 
 ---
 
-## BUG-132 · [2026-12-12] · fixed in Sprint 153 (ADR-111), not yet deployed · **security (severity not yet triaged)**
+## BUG-132 · [2026-12-12] · fixed in Sprint 153 (ADR-111), deployed 2026-12-13 (#355, v11.127.0) · **security (severity not yet triaged)**
 
 **Area:** request
 
@@ -3404,7 +3406,7 @@ audit (section 2) and logged by Sprint 152.
 
 ---
 
-## BUG-133 · [2026-12-12] · fixed in Sprint 153 (ADR-111), not yet deployed · **security (severity not yet triaged)**
+## BUG-133 · [2026-12-12] · fixed in Sprint 153 (ADR-111), deployed 2026-12-13 (#355, v11.127.0) · **security (severity not yet triaged)**
 
 **Area:** social-graph
 
@@ -3413,3 +3415,41 @@ audit (section 2) and logged by Sprint 152.
 **Fixed (Sprint 153):** they are shown only where the viewer meets the person: the parties of a match or provider offer, the requester of an open request the viewer may read, and the owner of a provider profile. Anything else gets the no-path response. The path routes are service-to-service only (R3, P3). Test: `services/social-graph-service/tests/regression/sprint-153-internal-paths.test.ts`, `services/request-service/tests/regression/sprint-153-path-context.test.ts`.
 
 ---
+
+## BUG-134 · [2026-12-15] · open
+
+karmyq.org landing header: the "Karmyq" logo wordmark overlaps the "Story" nav link, and nav items and CTAs wrap onto two lines ("How it works", "Explore the live demo", "Join the Platform", "Join the Founding Circle") at a ~1700px-wide viewport. Seen in a screenshot from the maintainer.
+
+---
+
+## BUG-135 · [2026-12-15] · open · Settings form shows unsaved TTL controls
+
+The Settings form historically sent `match_ttl_days` and `session_ttl_days`, but the settings PATCH handler never persisted them. Sprint 155 leaves the controls alone; changes still do not save.
+
+## BUG-136 · [2026-12-15] · open · Config copy selects a missing column
+
+The config copy-from handler in `services/community-service/src/routes/config.ts` selects `c.visibility_mode` from `communities.communities`, which has no such column, so the copy fails.
+
+## BUG-137 · [2026-12-15] · open · Some older split children have no live founder
+
+Existing split children keep their recorded founder (D17). The executing admin only joined one child, so the other child's config PUT founder gate can have no eligible caller. Address this with a future founder-succession decision.
+
+## BUG-138 · [2026-12-15] · open · Request wizard offers custom types the route rejects
+
+`RequestWizard.tsx` lists published custom-schema types, but `POST /requests` rejects non-built-in types before applying the community allowlist. Accepting those types belongs to ADR-032 Phase 4, not Sprint 155.
+
+## BUG-139 · [2026-12-16] · open · Root tests workspace never type-checks clean
+
+`tsc --noEmit -p tests/tsconfig.json` exits 2 with 66 errors in files no recent sprint touched: Playwright specs under `tests/e2e/` (`tsconfig.json` includes `**/*.ts`) and older `tests/tdd/` files. No CI job type-checks this workspace (`.github/workflows/ci.yml:74-78` covers shared, auth, community, messaging and mobile). So "`tsc` in each changed workspace" can never pass here, and the one local compile check for root integration tests, which cannot run without a database but which ts-jest type-checks strictly in CI, is buried in unrelated errors. Found while resolving Sprint 155 Task 13 (spec correction C5); until fixed, compare errors by file against the branch diff.
+
+## BUG-140 · [2026-12-16] · open · Pre-push TDD phase runs a destructive reset against the default dev database
+
+`.husky/pre-push:93` runs every workspace's TDD tier on every push, whatever the database settings. Root `tests/tdd/sprint-117-demo-reset.integration.test.ts` calls `executeReset({ apply: true })` (`:357`) with the reset's fingerprint, backup and lock stubbed (`:65-67`). Its database is `tests/setup.ts:54`'s default, `localhost:5432/karmyq_db`, the local development database of `.env.example:10`. `setup.ts` sets it before the test file loads, so the file's own default (`:44`), the disposable compose database on port 5433, is never used; and `setup.ts:12-13` would first load a `DATABASE_URL` from `.env.demo` or `.env.production`. On a machine with the local development stack running, a push would run the curated reset's destructive path against that database. Inferred from the code, not reproduced: nothing listens on 5432 on the Windows box, where all 22 kept hook logs show the file refused at its first read. The community, request and social-graph TDD tiers also connect to 5432 by default. Found while resolving Sprint 155 Task 13 (spec correction C7).
+
+## BUG-141 · [2026-12-16] · open · Landing docs-generation cleanup fails on Windows with EPERM
+
+In the pre-push hook at `86e0535d` (Sprint 155), `fs.rmSync(guard, { recursive: true, force: true })` at `apps/landing/tests/regression/docs-generation.test.ts:86` failed with `EPERM, Permission denied` on its scratch directory `apps/landing/tests/.outdir-guard-*`. The blocking landing test failed, the push failed, and the directory was left behind. The same test passed in the forced suite at the same SHA just before, and again on retry. Seen once, on the Windows box.
+
+## BUG-142 · [2026-12-16] · open · No repo-wide check for untyped PostgreSQL COALESCE binds
+
+PostgreSQL resolves an all-parameter COALESCE to text when no argument has a declared type. Sprint 155 fixed the decay settings upsert and checks its casts, but future SQL can repeat the mistake. Add a repository-wide gate with typed and uncast examples. Logged from PR #358 round 2 (N1).

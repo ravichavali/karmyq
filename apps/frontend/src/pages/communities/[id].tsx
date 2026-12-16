@@ -28,7 +28,7 @@ export default function CommunityDetailPage() {
     community, loading, error, currentUser, norms, config, settings,
     stats, loadingStats, communityTrust, loadingTrust, networkMetrics,
     communityRequests, loadingRequests, communityCollectives,
-    refetchCommunity, refetchNorms, refetchConfig, refetchStats, refetchCommunityTrust, refetchNetworkMetrics,
+    refetchCommunity, refetchNorms, refetchConfig, refetchSettings, refetchStats, refetchCommunityTrust, refetchNetworkMetrics,
     refetchCommunityRequests, refetchCommunityCollectives,
   } = useCommunityData(communityId)
 
@@ -307,6 +307,7 @@ export default function CommunityDetailPage() {
               refetchCommunityRequests={refetchCommunityRequests}
               refetchCommunityCollectives={refetchCommunityCollectives}
               refetchConfig={refetchConfig}
+              refetchSettings={refetchSettings}
               initialSection={stewardshipSection}
             />
           )}

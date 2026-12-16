@@ -3,20 +3,21 @@
 **Nav order**: 110
 
 **Date**: 2025-12-29
-**Status**: Implemented (`62424be7`, v5.1.0: a fixed six-month half-life; the per-community setting is not read)
+**Status**: Implemented
 **Amended**: 2026-12-11 (Sprint 152): status reconciled with the code; evidence in the status line and in `docs/superpowers/research/2026-12-11-adr-accuracy-audit.md`
+**Amended**: 2026-12-16 (Sprint 155): ADR-112 makes the community karma setting effective (default 180 days; 0 disables decay). ADR-039 still governs the separate trust rating fade.
 **Deciders**: Development Team
 **Related**: services/reputation-service, docs/DEVELOPMENT_ROADMAP.md
 
 ## In plain words
 
-We decided that karma, points for giving and getting help, should fade over time. The fade follows a six-month half-life. Karma you earn today counts in full. After six months it counts for half. After a year it counts for a quarter.
+We decided that karma, points for giving and getting help, should fade over time. The fade follows the community’s karma half-life, 180 days by default. After one half-life the contribution counts for half. A setting of zero keeps all of it.
 
 Why it matters: the record worries about early joiners ruling forever, quiet members keeping high scores, and people hoarding karma. It wants recent helpfulness to count more than old help.
 
 What it means for you: if you are a member, you keep your place by taking part, not by living on old points. The record admits a downside. People may ask "where did my karma go?" If you are a community steward, the record says each community can switch decay on or off and change the half-life.
 
-Does it still hold? The record is marked Implemented, with a fixed six-month half-life. A community's own decay setting is stored but not used; our bug list records this as BUG-118 in [BUGS.md](../BUGS.md). Parts of this record no longer match the code; they are listed for review in [IDEAS.md](../IDEAS.md). A later record, [ADR-039](ADR-039-trust-score-decay-consistency.md), is marked Implemented. It says the six-month decay was already built for karma. It extends the same idea to the other trust inputs.
+Does it still hold? Yes, with the Sprint 155 changes in [ADR-112](ADR-112-community-decay-settings.md). ADR-112 makes the community karma setting effective (default 180 days; 0 disables decay). ADR-039 still governs the separate trust rating fade.
 
 ## For builders
 
@@ -34,7 +35,7 @@ We needed a system where **recent helpfulness matters more than past contributio
 
 ### Decision
 
-**Time-based karma decay with 6-month half-life.**
+**Time-based karma decay using the community’s half-life; see ADR-112.**
 
 #### Decay Formula
 
@@ -67,7 +68,7 @@ WHERE user_id = $1 AND community_id = $2;
 ```javascript
 {
   karma_decay_enabled: true,
-  karma_half_life_months: 6  // Communities can adjust
+  karma_decay_half_life_days: 180  // 0 disables decay
 }
 ```
 

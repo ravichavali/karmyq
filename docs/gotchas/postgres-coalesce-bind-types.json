@@ -1,0 +1,14 @@
+{
+  "title": "Type all-parameter PostgreSQL COALESCE arguments",
+  "owner": "ravichavali",
+  "created": "2026-12-16",
+  "scope": [
+    "services/community-service/src/services/decaySettings.ts"
+  ],
+  "verify": {
+    "file_matches": {
+      "path": "services/community-service/src/services/decaySettings.ts",
+      "pattern": "COALESCE\\(\\$2::integer, \\$4::integer\\)"
+    }
+  }
+}

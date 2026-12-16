@@ -68,9 +68,7 @@ source lists in `scripts/generate-docs.ts` instead.
   the slug to the ordering arrays in `scripts/generate-docs.ts` (`CONCEPT_ORDER` **and** one of
   `whyKarmyq` / `howItWorks`), then regenerate. Missing either list fails the drift gate.
 - **ADR** — write `docs/adr/ADR-{NNN}-{slug}.md`, index it in `docs/adr/README.md`, **and add the
-  slug to a group in `ADR_GROUPS`** in `scripts/generate-docs.ts`, then regenerate. The generator
-  does *not* fall back to listing an ungrouped ADR: it emits the page with **no nav entry**, and the
-  drift gate fails. ⚠️ `apps/landing/src/data/docs/` is gitignored but ~122 of its files are
+  navigation metadata using **Nav group** and **Nav order** from `docs/adr/nav-groups.json`, then regenerate. ⚠️ `apps/landing/src/data/docs/` is gitignored but ~122 of its files are
   tracked, so a newly generated page is invisible to `git status` and needs `git add -f`.
   **Shape (ADR-107):** start from `docs/adr/template.md`: `# ADR-NNN: Title`, the metadata lines, then exactly two
   `##` sections, `## In plain words` (100 to 250 words, hard cap 300, no headings/code/tables) and `## For builders`

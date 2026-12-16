@@ -322,7 +322,7 @@ export async function applyEndorsementCounts(client: PoolClient, baseline: Compi
     const result = await client.query(
       `UPDATE social_graph.trust_edges SET
          endorsement_count = $1::int,
-         raw_weight = match_completed_count * $2::float8 + $1::int * $3::float8 + karma_given_count * $4::float8 + event_count * $5::float8
+         raw_weight = carried_weight + match_completed_count * $2::float8 + $1::int * $3::float8 + karma_given_count * $4::float8 + event_count * $5::float8
        WHERE user_id_a = $6 AND user_id_b = $7 AND community_id = $8`,
       [entry.count, w.match_completed, w.endorsement, w.karma_given, w.event, entry.userIdA, entry.userIdB, entry.communityId],
     );
@@ -393,7 +393,7 @@ async function insertProjections(client: PoolClient, baseline: CompiledDemoBasel
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $7)
          ON CONFLICT (user_id_a, user_id_b, community_id) DO UPDATE SET
            match_completed_count = EXCLUDED.match_completed_count,
-           raw_weight = EXCLUDED.raw_weight,
+           raw_weight = social_graph.trust_edges.carried_weight + EXCLUDED.raw_weight,
            stability = EXCLUDED.stability,
            last_interaction_at = EXCLUDED.last_interaction_at`,
         [edge.userIdA, edge.userIdB, edge.communityId, edge.matchCompletedCount, edge.rawWeight, edge.stability, edge.lastInteractionAt, edge.firstInteractionAt],
