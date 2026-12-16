@@ -62,7 +62,9 @@ text is in the spec.
 
 ## Quick Start
 
-**Now: Codex applies correction C7 (a check before each push), then finishes Task 13.** C4 to C6 are applied (`76a8ac4e`, `0b4d88a7`, `86e0535d`), and the forced suite passed 27/27 at `86e0535d`. Codex stopped before the push hook's TDD phase because the prompt forbade running a root integration test locally. Claude verified that the phase reaches no database on this machine, reworded the limit to name the hazard and its check (spec C7; Task 13 ledger below), and logged BUG-140 and BUG-141. No PR, workflow dispatch, demo access, or deployment yet; Task 14 waits for the maintainer.
+**Now: [PR #358](https://github.com/ravichavali/karmyq/pull/358) is open.** Sprint 155 ends at Task 13.
+Read the PR Validation ledger on the exact GitHub head before Claude's Step 5d review. Task 14 waits for the maintainer;
+no merge, deployment or demo access authorized.
 
 1. Read this handoff, then the spec, then the plan.
 2. Reuse `feature/sprint-155-community-decay-settings`. Run `git fetch origin`; if `origin/master` has moved past
@@ -192,7 +194,7 @@ text is in the spec.
 | 10 — ADR, guides and landing docs | implemented; focused gates passed | `86639dd6` | Generated landing docs, omitted unrelated stamps, rehashed exactly seven baseline pages and pinned ADR-112 navigation. Root decay gate and Sprint 151/153 docs checks passed. |
 | 11 — CONTEXT, registry, bugs and promotion | implemented; focused gates passed | `86639dd6` | Promoted six tests via git mv; documented APIs and BUG-135–138, marked BUG-118/119 fixed, and left BUG-134 unchanged. Feedback check 0; no service topology changed. |
 | 12 — Quality gates | direct reviews applied; release validation owed | `f863371a` reviewed; `41c69921` fixes | See review ledger below. Landing ADR format 139 tests passed; root docs/decay checks 124 passed. |
-| 13 — Final verification and PR | C4 to C6 applied; C7 issued; Codex resumes | `7780700a` | Master still `ca81a827` (11.128.0); branch at 11.129.0. At `86e0535d`: forced suite 27/27, none cached; projection equivalence 4/4; pre-commit exit 0. The first hook push failed on a Windows EPERM in landing cleanup (BUG-141); the retry was stopped before the TDD phase (C7). No push or PR. |
+| 13 — Final verification and PR | PR #358 open; final-head CI validation pending | `cc222f19` opened | Schema regenerated and committed; see PR Validation ledger for the final head, CI jobs and alert #680. |
 | 14 — Merge and deploy | maintainer only | — | Do not merge or deploy. |
 
 ### Tasks 9–11 validation (carry into the PR Validation ledger)
@@ -211,6 +213,9 @@ text is in the spec.
 | Process reviewer (protocol applied directly, `f863371a`) | Full-branch review: six promoted workspace tests, root invariant gate and DB integration assertions cover different failure modes. Branch-wide KG impact returned 0 (126 paths); checked service CONTEXT, API registry, governing ADRs and affected guidance. Landing format failures fixed and rerun; same-final-HEAD forced suite/pre-commit and CI remain release gates, not claimed passed. |
 
 ### Task 13 blocker and validation ledger
+
+- PR #358 opened at cc222f19 after a clean pre-commit exit 0 and normal hook 27/27. Before this push both DB variables were unset, both env files absent, and no ports 5432/5433 listening. Advisory TDD 19/23, four DB-backed failures. C3 Linux before/after still not run here; disposable Linux replay passed on manual workflow, and PR byte-compare, root integration and #680 must be read on the final head. The PR ledger holds final-head evidence so it can be updated without invalidating the head.
+
 
 - C7 resumed at clean a5fe7344; fresh fetch confirms master ca81a827 (11.128.0), release remains 11.129.0. Documentation-only changes since the 86e0535d forced suite and projection check; reused those results. At 0a7448cf, pre-commit exited 0, and same-shell push preflight confirmed both DB variables unset, both env files absent, and no listeners on 5432/5433. Normal hook 27/27 required tasks (25 cached, run 3NYxcILmlhBzgyHg2jUyikQooKG); advisory TDD 19/23 with four DB-backed tasks failing. Push succeeded. Workflow 49844349724 passed determinism, fresh DB boot, migration ledger and replay drift checks; byte comparison skipped on dispatch by design. Committed the verified artifact byte-for-byte. Final PR-head coverage and CodeQL remain pending.
 
