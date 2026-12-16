@@ -32,18 +32,27 @@ function removeDir(target: string, rm: (p: string, o: fs.RmOptions) => void = fs
 }
 
 // Runs body, then cleanup. A cleanup failure after a body failure is attached to the ORIGINAL error
-// (message + `cleanupError`) and the original is rethrown; with no body failure the cleanup error is thrown.
+// (message + stack + `cleanupError`) and the original is rethrown; with no body failure the cleanup error is
+// thrown. Synchronous bodies only: a Promise-returning body is rejected rather than cleaned up early.
 function runThenCleanup<T>(body: () => T, cleanup: () => void): T {
   let result: T;
   try {
     result = body();
+    if (result && typeof (result as any).then === 'function') {
+      throw new TypeError('runThenCleanup supports synchronous bodies only');
+    }
   } catch (primary) {
     try {
       cleanup();
     } catch (cleanupError) {
+      const note = `\n(additionally, cleanup failed: ${(cleanupError as Error).message})`;
       if (primary instanceof Error) {
-        primary.message += `\n(additionally, cleanup failed: ${(cleanupError as Error).message})`;
+        // Jest prints error.stack (captured at construction), so message alone would be invisible.
+        primary.message += note;
+        if (primary.stack) primary.stack += note;
         (primary as any).cleanupError = cleanupError;
+      } else {
+        console.error(`cleanup failed while handling a non-Error failure:${note}`);
       }
     }
     throw primary;
@@ -114,7 +123,36 @@ describe('scratch cleanup helpers', () => {
     expect(caught).toBe(primary);
     expect(caught.message).toContain('expected 1 to be 2');
     expect(caught.message).toContain('EPERM: persistent');
+    // Jest renders error.stack, so the cleanup text must be in the stack too.
+    expect(caught.stack).toContain('expected 1 to be 2');
+    expect(caught.stack).toContain('cleanup failed: EPERM: persistent');
     expect(caught.cleanupError).toBeInstanceOf(Error);
+  });
+
+  test('a non-Error primary is rethrown as is and the cleanup failure is logged, not dropped', () => {
+    const spy = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      let caught: unknown;
+      try {
+        runThenCleanup(
+          () => {
+            throw 'boom';
+          },
+          () => removeDir('/x', failingRm),
+        );
+      } catch (e) {
+        caught = e;
+      }
+      expect(caught).toBe('boom');
+      expect(spy).toHaveBeenCalledTimes(1);
+      expect(String(spy.mock.calls[0][0])).toContain('EPERM: persistent');
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  test('a Promise-returning body is rejected (synchronous bodies only)', () => {
+    expect(() => runThenCleanup(() => Promise.resolve(1), jest.fn())).toThrow(/synchronous bodies only/);
   });
 
   test('a body failure with successful cleanup is rethrown unchanged', () => {
