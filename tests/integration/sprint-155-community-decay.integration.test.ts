@@ -119,7 +119,7 @@ describe('Sprint 155 migration on disposable integration PostgreSQL', () => {
       const before = await weight(representable);
 
       const notices: string[] = [];
-      const recordNotice = (notice: { message: string }) => notices.push(notice.message);
+      const recordNotice = (notice: { message?: string }) => { if (notice.message !== undefined) notices.push(notice.message); };
       client.on('notice', recordNotice);
       try { await client.query(migration); } finally { client.off('notice', recordNotice); }
 
@@ -175,7 +175,7 @@ describe('Sprint 155 Settings against the integration stack', () => {
   const admin = randomUUID();
   const community = randomUUID();
   const olderChild = randomUUID();
-  const ids = [community, olderChild];
+  const ids: string[] = [community, olderChild];
   let originalGlobal: number | undefined;
   let globalChanged = false;
   const api = request(ServiceUrls.COMMUNITY);
