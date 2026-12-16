@@ -3413,3 +3413,9 @@ audit (section 2) and logged by Sprint 152.
 **Fixed (Sprint 153):** they are shown only where the viewer meets the person: the parties of a match or provider offer, the requester of an open request the viewer may read, and the owner of a provider profile. Anything else gets the no-path response. The path routes are service-to-service only (R3, P3). Test: `services/social-graph-service/tests/regression/sprint-153-internal-paths.test.ts`, `services/request-service/tests/regression/sprint-153-path-context.test.ts`.
 
 ---
+
+## BUG-134 · [2026-12-15] · open
+
+karmyq.org landing header: the "Karmyq" logo wordmark overlaps the "Story" nav link, and nav items and CTAs wrap onto two lines ("How it works", "Explore the live demo", "Join the Platform", "Join the Founding Circle") at a ~1700px-wide viewport. Seen in a screenshot from the maintainer.
+
+---
