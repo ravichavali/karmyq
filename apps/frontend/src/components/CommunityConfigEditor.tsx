@@ -536,11 +536,11 @@ export default function CommunityConfigEditor({
               </div>
             </div>
             <InputField
-              label="Trust Decay Half-Life (Days)"
+              label="Bond fade time (days)"
               field="trust_decay_half_life_days"
               min={30}
               max={365}
-              helpText="Days for trust to decay to 50% without interaction"
+              helpText="A one-interaction bond falls to about 37% after this many days. Each new interaction slows the fade."
             />
             <InputField
               label="Trust Path Max Hops"

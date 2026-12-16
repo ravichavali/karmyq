@@ -4,9 +4,6 @@
  */
 
 import { normalizePair, computeRawWeight, InteractionCounts, InteractionWeights } from '../../src/database/trustEdgeDb';
-import { computeEffectiveWeight } from '../../src/services/trustEdgeService';
-
-const HALF_LIFE_MS = 6 * 30 * 24 * 60 * 60 * 1000;
 
 // --- normalizePair ---
 
@@ -34,37 +31,6 @@ describe('normalizePair', () => {
     const backward = normalizePair(y, x);
     expect(forward.userIdA).toBe(backward.userIdA);
     expect(forward.userIdB).toBe(backward.userIdB);
-  });
-});
-
-// --- computeEffectiveWeight decay formula ---
-
-describe('computeEffectiveWeight', () => {
-  it('returns full raw_weight for brand-new interaction (age ≈ 0)', () => {
-    const now = new Date();
-    expect(computeEffectiveWeight(100, now)).toBeCloseTo(100, 5);
-  });
-
-  it('returns exactly half raw_weight at 6-month half-life', () => {
-    const sixMonthsAgo = new Date(Date.now() - HALF_LIFE_MS);
-    expect(computeEffectiveWeight(100, sixMonthsAgo)).toBeCloseTo(50, 1);
-  });
-
-  it('returns quarter raw_weight at 12 months (two half-lives)', () => {
-    const twelveMonthsAgo = new Date(Date.now() - 2 * HALF_LIFE_MS);
-    expect(computeEffectiveWeight(100, twelveMonthsAgo)).toBeCloseTo(25, 1);
-  });
-
-  it('returns 0 for raw_weight of 0 regardless of age', () => {
-    const old = new Date(Date.now() - 5 * HALF_LIFE_MS);
-    expect(computeEffectiveWeight(0, old)).toBe(0);
-  });
-
-  it('effective_weight is always <= raw_weight', () => {
-    const oneMonthAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
-    const result = computeEffectiveWeight(80, oneMonthAgo);
-    expect(result).toBeLessThanOrEqual(80);
-    expect(result).toBeGreaterThan(0);
   });
 });
 

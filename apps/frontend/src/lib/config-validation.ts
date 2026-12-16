@@ -43,15 +43,6 @@ export function validateTrustWeights(
 export function validateRequestTypes(types: RequestType[]): ValidationError[] {
   const errors: ValidationError[] = []
 
-  // Must have at least one request type
-  if (types.length === 0) {
-    errors.push({
-      field: 'enabled_request_types',
-      message: 'At least one request type is required'
-    })
-    return errors
-  }
-
   // Check for uniqueness
   const names = types.map(t => t.name)
   const uniqueNames = new Set(names)
@@ -150,7 +141,7 @@ export function validateNumericFields(config: CommunityConfig): ValidationError[
   if (config.trust_decay_half_life_days < 30 || config.trust_decay_half_life_days > 365) {
     errors.push({
       field: 'trust_decay_half_life_days',
-      message: `Trust decay must be between 30 and 365 days (got ${config.trust_decay_half_life_days})`
+      message: `Bond fade time must be between 30 and 365 days (got ${config.trust_decay_half_life_days})`
     })
   }
 

@@ -1,13 +1,27 @@
 import { Router, Request, Response } from 'express';
-import { query } from '../database/db';
+import { query, withTransaction } from '../database/db';
+import { readDecaySettings, writeDecaySettings } from '../services/decaySettings';
 
 const router = Router();
+type Params = { communityId: string };
+const lifetimeColumns = 'id, community_id, request_ttl_days, offer_ttl_days, message_ttl_days, notification_ttl_days, activity_types, created_at, updated_at';
+
+async function getSettings(communityId: string, q = query) {
+  const { rows } = await q(`SELECT ${lifetimeColumns} FROM communities.settings WHERE community_id = $1`, [communityId]);
+  let settings = rows[0];
+  if (!settings) {
+    await q('INSERT INTO communities.settings (community_id) VALUES ($1) ON CONFLICT DO NOTHING', [communityId]);
+    settings = (await q(`SELECT ${lifetimeColumns} FROM communities.settings WHERE community_id = $1`, [communityId])).rows[0];
+  }
+  const { hasConfig, ...decay } = await readDecaySettings(communityId, q);
+  return { ...settings, ...decay };
+}
 
 /**
  * GET /communities/:communityId/settings
  * Get community TTL and decay settings
  */
-router.get('/:communityId/settings', async (req: Request, res: Response) => {
+router.get('/:communityId/settings', async (req: Request<Params>, res: Response) => {
   try {
     const { communityId } = req.params;
     const userId = (req as any).user?.userId;
@@ -33,42 +47,9 @@ router.get('/:communityId/settings', async (req: Request, res: Response) => {
       });
     }
 
-    // Get settings (will exist due to trigger on community creation)
-    const result = await query(
-      `SELECT
-        s.id,
-        s.community_id,
-        s.request_ttl_days,
-        s.offer_ttl_days,
-        s.message_ttl_days,
-        s.notification_ttl_days,
-        s.reputation_half_life_months,
-        s.activity_types,
-        s.created_at,
-        s.updated_at
-      FROM communities.settings s
-      WHERE s.community_id = $1`,
-      [communityId]
-    );
-
-    if (result.rowCount === 0) {
-      // Create default settings if they don't exist
-      const createResult = await query(
-        `INSERT INTO communities.settings (community_id)
-         VALUES ($1)
-         RETURNING *`,
-        [communityId]
-      );
-
-      return res.json({
-        success: true,
-        data: createResult.rows[0],
-      });
-    }
-
     res.json({
       success: true,
-      data: result.rows[0],
+      data: await getSettings(communityId),
     });
   } catch (error: any) {
     (req as any).logger?.error('Error fetching community settings', error instanceof Error ? error : new Error(String(error)), { service: 'community-service' });
@@ -84,7 +65,7 @@ router.get('/:communityId/settings', async (req: Request, res: Response) => {
  * PATCH /communities/:communityId/settings
  * Update community TTL and decay settings (admin only)
  */
-router.patch('/:communityId/settings', async (req: Request, res: Response) => {
+router.patch('/:communityId/settings', async (req: Request<Params>, res: Response) => {
   try {
     const { communityId } = req.params;
     const userId = (req as any).user?.userId;
@@ -93,7 +74,8 @@ router.patch('/:communityId/settings', async (req: Request, res: Response) => {
       offer_ttl_days,
       message_ttl_days,
       notification_ttl_days,
-      reputation_half_life_months,
+      karma_decay_half_life_days,
+      trust_decay_half_life_days,
       activity_types,
     } = req.body;
 
@@ -131,14 +113,22 @@ router.patch('/:communityId/settings', async (req: Request, res: Response) => {
       }
     }
 
-    // Validate reputation half life (1-24 months)
-    if (reputation_half_life_months !== undefined) {
-      if (typeof reputation_half_life_months !== 'number' ||
-          reputation_half_life_months < 1 ||
-          reputation_half_life_months > 24) {
+    const retired = ['reputation_half_life_months', 'karma_half_life_months', 'karma_decay_enabled'];
+    if (retired.some(field => Object.prototype.hasOwnProperty.call(req.body, field))) {
+      return res.status(400).json({
+        success: false,
+        error: 'RETIRED_DECAY_SETTING',
+        message: 'Set karma_decay_half_life_days instead (0 means no decay).',
+      });
+    }
+    const decay = { karma_decay_half_life_days, trust_decay_half_life_days };
+    for (const [field, value] of Object.entries(decay)) {
+      const minimum = field === 'karma_decay_half_life_days' ? 0 : 30;
+      if (value !== undefined && (typeof value !== 'number' || !Number.isInteger(value) || value < minimum || value > 365)) {
         return res.status(400).json({
           success: false,
-          message: 'reputation_half_life_months must be between 1 and 24',
+          error: 'INVALID_DECAY_SETTING',
+          message: `${field} must be an integer from ${minimum} to 365 days`,
         });
       }
     }
@@ -183,37 +173,35 @@ router.patch('/:communityId/settings', async (req: Request, res: Response) => {
       updates.push(`notification_ttl_days = $${paramCount++}`);
       values.push(notification_ttl_days);
     }
-    if (reputation_half_life_months !== undefined) {
-      updates.push(`reputation_half_life_months = $${paramCount++}`);
-      values.push(reputation_half_life_months);
-    }
     if (activity_types !== undefined) {
       updates.push(`activity_types = $${paramCount++}`);
       values.push(JSON.stringify(activity_types));
     }
 
-    if (updates.length === 0) {
+    const updatesDecay = Object.values(decay).some(value => value !== undefined);
+    if (updates.length === 0 && !updatesDecay) {
       return res.status(400).json({
         success: false,
         message: 'No valid fields to update',
       });
     }
 
-    values.push(communityId);
-
-    // Upsert settings
-    const result = await query(
-      `INSERT INTO communities.settings (community_id, ${updates.map(u => u.split(' = ')[0]).join(', ')})
-       VALUES ($${paramCount}, ${values.slice(0, -1).map((_, i) => `$${i + 1}`).join(', ')})
-       ON CONFLICT (community_id) DO UPDATE SET
-       ${updates.join(', ')}
-       RETURNING *`,
-      values
-    );
+    const data = await withTransaction(async q => {
+      if (updates.length > 0) {
+        await q(
+          `INSERT INTO communities.settings (community_id, ${updates.map(u => u.split(' = ')[0]).join(', ')})
+           VALUES ($${paramCount}, ${values.map((_, i) => `$${i + 1}`).join(', ')})
+           ON CONFLICT (community_id) DO UPDATE SET ${updates.join(', ')}`,
+          [...values, communityId],
+        );
+      }
+      if (updatesDecay) await writeDecaySettings(communityId, decay, q);
+      return getSettings(communityId, q);
+    });
 
     res.json({
       success: true,
-      data: result.rows[0],
+      data,
       message: 'Community settings updated successfully',
     });
   } catch (error: any) {
@@ -230,11 +218,11 @@ router.patch('/:communityId/settings', async (req: Request, res: Response) => {
  * GET /communities/:communityId/settings/decay-preview
  * Preview what the decay effect would be for different half-life values
  */
-router.get('/:communityId/settings/decay-preview', async (req: Request, res: Response) => {
+router.get('/:communityId/settings/decay-preview', async (req: Request<Params>, res: Response) => {
   try {
     const { communityId } = req.params;
     const userId = (req as any).user?.userId;
-    const { half_life_months = 6 } = req.query;
+    const { half_life_days } = req.query;
 
     if (!userId) {
       return res.status(401).json({
@@ -257,25 +245,25 @@ router.get('/:communityId/settings/decay-preview', async (req: Request, res: Res
       });
     }
 
-    const halfLife = parseInt(half_life_months as string, 10) || 6;
-
-    // Calculate decay preview for different time periods
-    const decayPreview = await query(
-      `SELECT
-        100 AS original_karma,
-        ROUND(100 * reputation.calculate_decayed_karma(100, NOW() - INTERVAL '1 month', $1)) AS after_1_month,
-        ROUND(100 * reputation.calculate_decayed_karma(100, NOW() - INTERVAL '3 months', $1)) AS after_3_months,
-        ROUND(100 * reputation.calculate_decayed_karma(100, NOW() - INTERVAL '6 months', $1)) AS after_6_months,
-        ROUND(100 * reputation.calculate_decayed_karma(100, NOW() - INTERVAL '12 months', $1)) AS after_12_months`,
-      [halfLife]
-    );
+    if (half_life_days !== undefined &&
+        (typeof half_life_days !== 'string' || !/^\d+$/.test(half_life_days) || Number(half_life_days) > 365)) {
+      return res.status(400).json({
+        success: false,
+        error: 'INVALID_KARMA_DECAY_DAYS',
+        message: 'half_life_days must be an integer from 0 to 365',
+      });
+    }
+    const halfLife = half_life_days === undefined
+      ? (await readDecaySettings(communityId)).karma_decay_half_life_days
+      : Number(half_life_days);
+    const at = (days: number) => halfLife === 0 ? 100 : Math.round(100 * Math.pow(0.5, days / halfLife));
 
     res.json({
       success: true,
       data: {
-        half_life_months: halfLife,
-        decay_preview: decayPreview.rows[0],
-        explanation: `With a ${halfLife}-month half-life, karma decays by 50% every ${halfLife} months of inactivity`,
+        half_life_days: halfLife,
+        decay_preview: { original_karma: 100, after_30_days: at(30), after_90_days: at(90), after_180_days: at(180), after_360_days: at(360) },
+        explanation: halfLife === 0 ? 'Karma does not fade.' : `Karma has a ${halfLife}-day half-life.`,
       },
     });
   } catch (error: any) {

@@ -11,8 +11,9 @@ it('reports the same effective karma setting scoring uses, including zero', asyn
     { ...community, karma_decay_half_life_days: 0, reputation_half_life_months: 6 },
   ] });
   await generateDecayReport();
-  expect(query).toHaveBeenCalledWith(expect.stringMatching(/LEFT JOIN communities\.community_configs/i));
-  expect(query).not.toHaveBeenCalledWith(expect.stringMatching(/reputation_half_life_months/));
+  const [statement] = (query as jest.Mock).mock.calls[0];
+  expect(statement).toMatch(/LEFT JOIN communities\.community_configs/i);
+  expect(statement).not.toMatch(/reputation_half_life_months/);
   expect(logger.info).toHaveBeenCalledWith('Reputation Decay Report', {
     communities: [expect.objectContaining({ community: 'Fixture', half_life_days: 0 })],
   });

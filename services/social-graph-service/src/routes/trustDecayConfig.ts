@@ -45,9 +45,15 @@ router.put('/decay-config/:communityId', async (req: Request<RouteParams>, res: 
       return res.status(403).json({ success: false, message: 'Admin privileges required' });
     }
 
-    const { baseHalfLifeDays, stabilityGrowthRate, disappearanceThreshold } = req.body;
+    if (Object.prototype.hasOwnProperty.call(req.body, 'baseHalfLifeDays')) {
+      return res.status(400).json({
+        success: false,
+        error: 'RETIRED_DECAY_SETTING',
+        message: 'Set trust_decay_half_life_days in Community Settings to change bond fade time.',
+      });
+    }
+    const { stabilityGrowthRate, disappearanceThreshold } = req.body;
     const config = await upsertDecayConfig(communityId, {
-      baseHalfLifeDays,
       stabilityGrowthRate,
       disappearanceThreshold,
     });

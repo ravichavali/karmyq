@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { communityService, requestService, reputationService, collectiveService } from '@/lib/api'
 import type { CommunityConfig } from '@/types/community-config'
+import { DEFAULT_KARMA_DECAY_DAYS, DEFAULT_BOND_FADE_DAYS } from '@/lib/decay-settings'
 
 export interface Member {
   id: string
@@ -22,8 +23,8 @@ export interface CommunitySettings {
   notification_ttl_days: number
   message_ttl_days: number
   session_ttl_days: number
-  karma_decay_enabled: boolean
-  karma_half_life_months: number
+  karma_decay_half_life_days: number
+  trust_decay_half_life_days: number
 }
 
 export interface SplitProposalSummary {
@@ -137,7 +138,7 @@ export function useCommunityData(communityId: string | undefined) {
       setSettings({
         request_ttl_days: 60, offer_ttl_days: 60, match_ttl_days: 90,
         notification_ttl_days: 30, message_ttl_days: 90, session_ttl_days: 30,
-        karma_decay_enabled: true, karma_half_life_months: 6,
+        karma_decay_half_life_days: DEFAULT_KARMA_DECAY_DAYS, trust_decay_half_life_days: DEFAULT_BOND_FADE_DAYS,
       })
     }
   }
@@ -209,6 +210,7 @@ export function useCommunityData(communityId: string | undefined) {
     // Without it, an admin enabling provider services saw no Providers section until a full page
     // reload — the config is fetched once on mount and the Home gate reads it.
     refetchConfig: fetchConfig,
+    refetchSettings: fetchSettings,
     stats, loadingStats,
     communityTrust, loadingTrust,
     networkMetrics,

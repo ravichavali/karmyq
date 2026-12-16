@@ -28,7 +28,7 @@ export const FIELD_LABELS: Partial<Record<keyof CommunityConfig, string>> = {
   karma_decay_half_life_days: 'Karma Decay (days)',
   trust_depth_weight: 'Trust Depth Weight',
   trust_breadth_weight: 'Trust Breadth Weight',
-  trust_decay_half_life_days: 'Trust Decay (days)',
+  trust_decay_half_life_days: 'Bond fade time (days)',
   trust_path_max_hops: 'Trust Path Hops',
   min_interactions_for_trust: 'Min Interactions for Trust',
   request_approval_required: 'Request Approval Required',

@@ -4,6 +4,7 @@
  * Validates community configuration objects against the defined rules.
  * Used by API endpoints before persisting configs to the database.
  */
+import { DEFAULT_BOND_FADE_DAYS, DEFAULT_KARMA_DECAY_DAYS } from './decaySettings';
 
 import { PROVIDER_SERVICE_TYPES } from '@karmyq/shared/schemas/providers';
 
@@ -134,11 +135,6 @@ export function validateCommunityConfig(config: Partial<CommunityConfig>): Valid
         field: 'enabled_request_types',
         message: 'enabled_request_types must be an array',
       });
-    } else if (config.enabled_request_types.length === 0) {
-      errors.push({
-        field: 'enabled_request_types',
-        message: 'enabled_request_types must have at least 1 type',
-      });
     } else {
       config.enabled_request_types.forEach((type, index) => {
         // Validate name
@@ -250,7 +246,7 @@ export function validateCommunityConfig(config: Partial<CommunityConfig>): Valid
     }
   }
 
-  // Trust Decay Half-Life Validation
+  // Bond fade time validation (the stored field retains its original name).
   if (config.trust_decay_half_life_days !== undefined) {
     if (typeof config.trust_decay_half_life_days !== 'number' || config.trust_decay_half_life_days < 30 || config.trust_decay_half_life_days > 365) {
       errors.push({
@@ -335,10 +331,10 @@ export function getDefaultConfig(): CommunityConfig {
     karma_split_helper: 60,
     karma_split_requestor: 40,
     base_karma_pool_per_request: 100,
-    karma_decay_half_life_days: 0,
+    karma_decay_half_life_days: DEFAULT_KARMA_DECAY_DAYS,
     trust_depth_weight: 0.6,
     trust_breadth_weight: 0.4,
-    trust_decay_half_life_days: 180,
+    trust_decay_half_life_days: DEFAULT_BOND_FADE_DAYS,
     trust_path_max_hops: 3,
     min_interactions_for_trust: 1,
     request_approval_required: false,

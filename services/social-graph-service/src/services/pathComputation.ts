@@ -2,7 +2,6 @@ import { pool } from '../config/database';
 import { logger } from '../config/logger';
 import { getTrustEdge } from '../database/trustEdgeDb';
 import { getPublicIdentities } from '../database/relationshipContextDb';
-import { computeEffectiveWeight } from './trustEdgeService';
 
 export interface TrustPath {
   degrees: number;
@@ -250,7 +249,7 @@ export async function computeShortestPath(
     try {
       const edgeRow = await getTrustEdge(pathUserIds[i], pathUserIds[i + 1], communityId);
       if (edgeRow) {
-        trustScore += computeEffectiveWeight(edgeRow.raw_weight, edgeRow.last_interaction_at);
+        trustScore += edgeRow.current_weight;
       }
     } catch {
       // Trust edge not found or table not yet available — contribute 0

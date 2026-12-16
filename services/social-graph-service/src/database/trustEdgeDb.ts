@@ -12,6 +12,7 @@ export interface TrustEdgeRow {
   karma_given_count: number;
   event_count: number;
   raw_weight: number;
+  carried_weight: number;
   stability: number;
   last_interaction_at: Date;
   created_at: Date;
@@ -219,10 +220,10 @@ export async function upsertTrustEdge(params: {
   });
 }
 
-export async function getTrustEdge(userA: string, userB: string, communityId: string): Promise<TrustEdgeRow | null> {
+export async function getTrustEdge(userA: string, userB: string, communityId: string): Promise<TrustEdgeLiveRow | null> {
   const { userIdA, userIdB } = normalizePair(userA, userB);
   const result = await pool.query(
-    `SELECT * FROM social_graph.trust_edges
+    `SELECT * FROM social_graph.trust_edges_live
      WHERE user_id_a = $1 AND user_id_b = $2 AND community_id = $3`,
     [userIdA, userIdB, communityId]
   );

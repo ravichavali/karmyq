@@ -1,0 +1,2 @@
+export const DEFAULT_KARMA_DECAY_DAYS = 180
+export const DEFAULT_BOND_FADE_DAYS = 30

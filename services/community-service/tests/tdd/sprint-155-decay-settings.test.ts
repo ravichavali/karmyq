@@ -5,8 +5,7 @@ import settingsRouter from '../../src/routes/settings';
 const mockQuery = jest.fn();
 jest.mock('../../src/database/db', () => ({
   query: (...args: unknown[]) => mockQuery(...args),
-  withTransaction: (run: (client: { query: typeof mockQuery }) => unknown) =>
-    run({ query: mockQuery }),
+  withTransaction: (run: (query: typeof mockQuery) => unknown) => run(mockQuery),
 }));
 
 const communityId = '20000000-0000-4000-8000-000000000001';
@@ -31,9 +30,7 @@ beforeEach(() => {
   mockQuery.mockImplementation(async (sql: string) => {
     if (/FROM communities\.members/i.test(sql)) return { rows: [{ role }], rowCount: 1 };
     if (/FROM communities\.settings/i.test(sql)) {
-      const row = /karma_decay_half_life_days/i.test(sql)
-        ? { community_id: communityId, ...decay }
-        : { community_id: communityId, reputation_half_life_months: 6 };
+      const row = { community_id: communityId, request_ttl_days: 60 };
       return { rows: [row], rowCount: 1 };
     }
     if (/social_graph\.trust_decay_config/i.test(sql)) {

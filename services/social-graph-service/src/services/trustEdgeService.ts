@@ -8,13 +8,6 @@ import {
   TrustLink,
 } from '../database/trustEdgeDb';
 
-const HALF_LIFE_MS = 6 * 30 * 24 * 60 * 60 * 1000; // 6 months
-
-export function computeEffectiveWeight(rawWeight: number, lastInteractionAt: Date): number {
-  const ageMs = Date.now() - lastInteractionAt.getTime();
-  return rawWeight * Math.pow(0.5, ageMs / HALF_LIFE_MS);
-}
-
 export async function processMatchCompleted(params: {
   requesterId: string;
   responderId: string;

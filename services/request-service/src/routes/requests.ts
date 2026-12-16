@@ -579,7 +579,7 @@ async function handleCuratedFeed(req: Request, res: Response): Promise<void> {
     // edge), and recency — none of which is another member's exact reputation.
 
     // Batch prior-interaction lookup — the DECAYED edge weight (ADR-066 "designed to forget").
-    // We read social_graph.trust_edges_live.current_weight (raw_weight × e^(-Δt/(stability·half_life)),
+    // We read social_graph.trust_edges_live.current_weight (raw_weight × e^(-Δt/(stability·bond_fade_time)),
     // a VIEW — never written here) instead of the binary social_graph.connections.type, so feed
     // ranking reflects relationship *shape* (recency-decayed), not raw interaction history. Edges are
     // per-community and normalized (user_id_a < user_id_b); we take the member's strongest live edge

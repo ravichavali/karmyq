@@ -314,9 +314,8 @@ export const communityService = {
     notification_ttl_days?: number;
     message_ttl_days?: number;
     session_ttl_days?: number;
-    karma_decay_enabled?: boolean;
-    karma_half_life_months?: number;
-    user_id: string;
+    karma_decay_half_life_days?: number;
+    trust_decay_half_life_days?: number;
   }) =>
     communityApi.patch(`/communities/${communityId}/settings`, data),
 
