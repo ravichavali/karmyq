@@ -1,3 +1,5 @@
+// DB-WIP (Sprint 156): needs a migrated Postgres and writes through this service's pool; never run by a routine script.
+// Run explicitly against a disposable database: cd services/social-graph-service && npm run test:db-wip
 /**
  * Sprint 100 / ADR-078 — a completed match must produce a connection AND a per-community trust edge
  * for EVERY community the request belongs to, derived from `requests.request_communities` and NOT

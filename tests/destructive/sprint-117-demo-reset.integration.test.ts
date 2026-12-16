@@ -5,9 +5,14 @@
  * different anchors and proves: historical semantic IDs are stable across resets; every relative
  * timestamp shifts by exactly the anchor delta; the second reset re-runs cleanly (idempotent);
  * every managed base table is classified (no drift); FK integrity holds without disabling
- * constraints; and no request is overdue-but-unflagged. Locally without Docker this remains a TDD
- * prerequisite (it fails fast on connection); in CI's migrated Postgres it is a blocking gate that
- * executes the destructive path twice before the live demo ever runs it.
+ * constraints; and no request is overdue-but-unflagged. In CI's migrated Postgres it is a blocking gate
+ * that executes the destructive path twice before the live demo ever runs it.
+ *
+ * Sprint 156: DESTRUCTIVE. It truncates every managed schema, so it lives in tests/destructive/, which
+ * default Jest ignores, and runs only through jest.destructive.config.js against a database provisioned
+ * for it (scripts/run-destructive-reset-test.sh). The dedicated setup validates the provisioning marker
+ * and points DATABASE_URL at the validated target; this suite re-checks the marker in beforeAll, so
+ * bypassing the setup still fails closed before any seed or reset write.
  *
  * Sprint 133 PR D adds the skills layer and standing offers. After EVERY reset it proves, with
  * production code rather than a mirror (plan Critical Notes 4 and 9):
@@ -40,8 +45,10 @@ import type { CompiledDemoBaseline } from '../../services/simulation-service/src
 import { computeRawWeight, getInteractionWeightsForCommunity, normalizePair } from '../../services/social-graph-service/src/database/trustEdgeDb';
 import { reconcileEndorsementPairLocked } from '../../services/social-graph-service/src/services/endorsementReconcile';
 import { activeMemberSql, skillVisibleToSql } from '../../services/auth-service/src/db/skillVisibility';
+import { validateResetTarget } from './resetTarget';
 
-const DATABASE_URL = process.env.DATABASE_URL || 'postgresql://karmyq_test:test_password@localhost:5433/karmyq_test';
+// Set by destructive/setup.ts to the validated target. No fallback: this suite never picks a target.
+const DATABASE_URL = process.env.DATABASE_URL as string;
 
 interface ResetProbe {
   userIds: string[];
@@ -394,6 +401,15 @@ async function applyToTestDb(anchor: Date): Promise<ResetProbe> {
 }
 
 describe('Sprint 117 full demo reset', () => {
+  beforeAll(async () => {
+    // Fail closed if the dedicated setup was bypassed: re-read the marker (read-only) and require that
+    // the target this suite is about to wipe is the one the marker validated.
+    const validated = await validateResetTarget(process.env);
+    if (DATABASE_URL !== validated) {
+      throw new Error('DATABASE_URL is not the validated reset target; refusing to run the destructive suite.');
+    }
+  });
+
   it('applies twice with stable historical IDs and a shifted anchor', async () => {
     const first = await applyToTestDb(new Date('2026-07-02T12:00:00Z'));
     const second = await applyToTestDb(new Date('2026-08-02T12:00:00Z'));

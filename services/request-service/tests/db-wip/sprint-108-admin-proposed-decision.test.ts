@@ -1,3 +1,5 @@
+// DB-WIP (Sprint 156): needs a migrated Postgres and writes through this service's pool; never run by a routine script.
+// Run explicitly against a disposable database: cd services/request-service && npm run test:db-wip
 /**
  * Sprint 108 — admin-proposed responder matches are canonical decisions; self-offers are not.
  *

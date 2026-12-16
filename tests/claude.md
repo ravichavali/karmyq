@@ -141,6 +141,32 @@ runners against the same database concurrently.
 
 Or use the shared dev DB: `cd infrastructure/docker && docker-compose up -d postgres redis`.
 
+### Destructive tier and DB-WIP paths (Sprint 156)
+
+**`destructive/`** holds the Sprint 117 curated-reset suite, which truncates every managed schema. Default
+`jest.config.js` ignores the directory, so direct Jest, `--watch`, `--coverage` and the tier scripts never
+discover it, and `jest.integration.config.js` roots at `integration/` only. Only
+`jest.destructive.config.js` selects it. That config is standalone: no `tests/setup.ts` (which dotenv-loads
+demo env and defaults `DATABASE_URL` to the dev database) and no inherited ignore. Its `destructive/setup.ts`
+requires `KARMYQ_RESET_TEST_DATABASE_URL` and `KARMYQ_RESET_TEST_NONCE` before any connection, checks the nonce
+against a runtime-only marker table (`karmyq_reset_test.provisioning_marker`, outside `MANAGED_SCHEMAS`,
+migrations and `init.sql`) with one read-only SELECT, then sets `DATABASE_URL` to the validated URL and clears
+`DB_HOST/PORT/NAME/USER/PASSWORD`. `DATABASE_URL` is never a target fallback; the suite re-checks the marker in
+its own `beforeAll`. Never run it by hand against a real database.
+
+```bash
+npm run test:destructive   # bash ../scripts/run-destructive-reset-test.sh — Compose postgres-test only
+```
+
+The script provisions a fresh nonce through the Compose service, so the **positive proof is CI's disposable
+database** (the last integration step, after normal integration). Locally, `regression/sprint-156-reset-isolation.test.ts`
+proves the negative side with mocks and selection only.
+
+**`tests/db-wip/`** (community, social-graph and request services) holds DB-writing WIP suites moved out of
+`tests/tdd/` so the routine TDD tier (and the pre-push hook) cannot write to a default pool. No routine script,
+bare `jest`, watch or coverage run lists them; `npm run test:db-wip` in each service selects exactly that
+directory, against a disposable migrated Postgres. They are WIP: not blocking CI, not auto-promoted.
+
 ### e2e and load are separate npm projects
 
 ```bash
