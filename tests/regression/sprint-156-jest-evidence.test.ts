@@ -264,6 +264,8 @@ describe('named-suite call sites bind one declared path array to Jest and the ch
     for (const text of [resetScript, ci.slice(ci.indexOf('- name: Verify landing production CSS'))]) {
       expect(text).toMatch(/\|\|\s*jest_status=\$\?/);
       expect(text).toMatch(/\|\|\s*evidence_status=\$\?/);
+      // The Jest status must still fail the step (the checker counts failed tests as executed), then the checker's.
+      expect(text).toMatch(/\[ "\$jest_status" -eq 0 \] \|\| exit "\$jest_status"\s*\n\s*exit "\$evidence_status"/);
     }
   });
 });

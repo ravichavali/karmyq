@@ -33,7 +33,7 @@ function removeDir(target: string, rm: (p: string, o: fs.RmOptions) => void = fs
 
 // Runs body, then cleanup. A cleanup failure after a body failure is attached to the ORIGINAL error
 // (message + stack + `cleanupError`) and the original is rethrown; with no body failure the cleanup error is
-// thrown. Synchronous bodies only: a Promise-returning body is rejected rather than cleaned up early.
+// thrown. Synchronous bodies only: a Promise-returning body throws a TypeError, which makes the misuse loud; cleanup has already run by then.
 function runThenCleanup<T>(body: () => T, cleanup: () => void): T {
   let result: T;
   try {

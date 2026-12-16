@@ -34,11 +34,13 @@ function fixture(testBody = "console.log('successful test output');") {
   git('add', '.');
   git('commit', '-qm', 'fixture');
   git('update-ref', 'refs/remotes/origin/master', 'HEAD');
+  // The script keeps its full npm log under TMPDIR; give each fixture its own, removed with the scratch dirs.
+  const tmp = dirs.make('karmyq-precommit-tmp-').replace(/\\/g, '/');
   const run = (environment: NodeJS.ProcessEnv = {}) => {
     // Supply POSIX utilities when launched from PowerShell; bare bash there can resolve to WSL.
     const r = spawnSync(posixShell(), ['-c', 'export PATH="/usr/bin:$PATH"; exec "${BASH:-bash}" "$1"', 'precommit', join(ROOT, 'scripts/pre-commit-check.sh').replace(/\\/g, '/')], {
       cwd, encoding: 'utf8', env: {
-        ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', KG_FIXTURE_LOG: kgLog, ...environment,
+        ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', KG_FIXTURE_LOG: kgLog, TMPDIR: tmp, ...environment,
       },
     });
     if (r.error) throw r.error;
@@ -46,7 +48,7 @@ function fixture(testBody = "console.log('successful test output');") {
   };
   let revision = 0;
   const context = () => { put('services/example/CONTEXT.md', `updated ${++revision}\n`); git('add', 'services/example/CONTEXT.md'); };
-  return { cwd, git, put, run, context, kgLog };
+  return { cwd, git, put, run, context, kgLog, tmp };
 }
 
 // ADR-104: the script is silent on success, so graph warnings are captured, not printed. They stay readable through
@@ -345,6 +347,25 @@ it('does not treat Jest console blocks as failures and skips passing lines', () 
   expect(head).not.toContain('● Console');
 });
 
+it('prints every failing suite header even when one suite has 30 failure blocks first, and skips the Next.js legend', () => {
+  const f = fixture(`const p = ['karmyq-landing:build: ● (SSG) prerendered as static content', 'FAIL tests/first.test.ts'];
+    for (let i=0;i<30;i++) p.push('  ● First suite › case ' + i);
+    p.push('FAIL tests/second.test.ts');
+    p.push('  ● Second suite › case');
+    for (let i=0;i<20;i++) p.push('tail-' + i);
+    console.log(p.join('\\n'));
+    process.exit(2);`);
+  const r = f.run();
+  expect(r.status).toBe(2);
+  const head = r.output.split('Full log:')[0];
+  expect(head).toContain('FAIL tests/first.test.ts');
+  expect(head).toContain('FAIL tests/second.test.ts');
+  expect(head).not.toContain('(SSG)');
+  expect(head).toContain('● First suite › case 0');
+  expect(head).not.toContain('● First suite › case 29');
+  expect(r.output.trim().split(/\r?\n/).length).toBeLessThanOrEqual(43);
+});
+
 it('falls back to the last 15 lines when nothing matches and keeps the console bounded', () => {
   const f = fixture(`for (let i=0;i<200;i++) console.log('line-' + i);
     process.exit(4);`);
@@ -352,7 +373,7 @@ it('falls back to the last 15 lines when nothing matches and keeps the console b
   expect(r.status).toBe(4);
   expect(r.output).toContain('line-199');
   expect(r.output).toContain('line-185');
-  expect(r.output).not.toContain('line-184\n');
+  expect(r.output).not.toMatch(/line-184\r?\n/);
   expect(r.output.trim().split(/\r?\n/).length).toBeLessThanOrEqual(43);
 });
 
@@ -368,6 +389,7 @@ it('saves the complete log outside the checkout and prints its path', () => {
   expect(lines.length).toBeLessThanOrEqual(43);
   const log = logPathOf(r.output);
   expect(log.replace(/\\/g, '/').startsWith(f.cwd.replace(/\\/g, '/'))).toBe(false);
+  expect(log.replace(/\\/g, '/').startsWith(f.tmp)).toBe(true);
   expect(existsSync(log)).toBe(true);
   const saved = readFileSync(log, 'utf8').split(/\r?\n/).filter((l, i, a) => i < a.length - 1 || l !== '');
   expect(saved.indexOf('first-line')).toBeGreaterThanOrEqual(0); // npm prints its own banner above it

@@ -120,15 +120,23 @@ if [[ "$status" != 0 ]]; then
   # The full output is kept outside the checkout (so it cannot dirty the tree) and survives the exit trap.
   log_dir="${TMPDIR:-/tmp}"
   full_log=$(mktemp "${log_dir%/}/karmyq-precommit-npm-test.XXXXXX") || full_log=
-  [[ -z "$full_log" ]] || printf '%s\n' "$out" > "$full_log"
+  [[ -z "$full_log" ]] || printf '%s\n' "$out" > "$full_log" || true
   printf 'FAIL: npm test exited %s.\n' "$status"
-  # Focused diagnostics (first 25 only), after dropping a Turbo "pkg:task: " prefix: Jest suite headers
-  # "FAIL <path>", failure blocks "● <suite> > <test>" ("● Console" is log output, not a failure), failed-test
-  # marks "✕", npm/Turbo "ERR!" and "Failed:" lines. Passing lines that merely contain "failed" never match.
+  # Focused diagnostics (25 lines in total), after dropping a Turbo "pkg:task: " prefix. Jest suite headers
+  # "FAIL <path>" print first, so a suite with many failure blocks cannot push another suite's header out; then
+  # failure blocks "● <suite> > <test>" ("● Console" is log output and "● (SSG)" is the Next.js legend, neither a
+  # failure), failed-test marks "✕", npm/Turbo "ERR!" and "Failed:" lines. Passing lines that merely contain
+  # "failed" never match.
   printf '%s\n' "$out" | awk '
     { line = $0; sub("^[@A-Za-z0-9_./-]+:[A-Za-z0-9_-]+: ", "", line) }
-    line ~ /^FAIL / || line ~ /^[[:space:]]*● / && line !~ /^[[:space:]]*● Console/ ||
-      line ~ /✕/ || line ~ /ERR!/ || line ~ /^[[:space:]]*Failed:/ { if (n++ < 25) print }'
+    line ~ /^FAIL / { if (nf++ < 25) fails[nf] = line; next }
+    (line ~ /^[[:space:]]*● / && line !~ /^[[:space:]]*● (Console|\()/) ||
+      line ~ /✕/ || line ~ /ERR!/ || line ~ /^[[:space:]]*Failed:/ { other[++no] = line }
+    END {
+      shown = nf < 25 ? nf : 25
+      for (i = 1; i <= shown; i++) print fails[i]
+      for (i = 1; i <= no && shown + i <= 25; i++) print other[i]
+    }'
   # The last 15 lines are always shown, so a failure with no matching diagnostic still explains itself.
   printf '%s\n' "$out" | tail -15
   # Print a path native tools can open: on Git Bash /tmp is not the Windows C:/tmp that Node and editors see.

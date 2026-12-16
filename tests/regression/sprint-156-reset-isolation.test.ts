@@ -93,12 +93,18 @@ describe('Sprint 156: reset suite selection', () => {
     expect(listed).toEqual([norm(path.join(TESTS_DIR, RESET_REL))]);
   });
 
+  it('the dedicated config keeps the fail-closed setup file wired in', () => {
+    expect(fs.readFileSync(path.join(TESTS_DIR, 'jest.destructive.config.js'), 'utf8'))
+      .toMatch(/setupFiles:\s*\[\s*'<rootDir>\/destructive\/setup\.ts'\s*\]/);
+  });
+
   it('a real dedicated run with no dedicated target fails closed before the suite loads', () => {
     const args = ['--config', 'jest.destructive.config.js', '--runTestsByPath', RESET_REL, '--runInBand'];
     for (const env of [safeEnv(), safeEnv({ KARMYQ_RESET_TEST_NONCE: NONCE }), safeEnv({ KARMYQ_RESET_TEST_DATABASE_URL: DISPOSABLE_URL })]) {
       const r = runJest(TESTS_DIR, args, env);
       expect(r.status).not.toBe(0);
       expect(r.output).toContain('KARMYQ_RESET_TEST_');
+      expect(r.output).toContain('Test suite failed to run'); // a setup-file failure, not the suite's own beforeAll
       expect(r.output).not.toMatch(/Tests:\s+\d+ passed/);
     }
   });
