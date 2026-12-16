@@ -989,17 +989,17 @@
         {
           "method": "GET",
           "path": "/trust/graph/:communityId",
-          "description": "Ego-network for the calling user in a specific community — calling user + direct neighbors + edges among them (Sprint 67 rewrite). Returns the calling user's ego-centric neighborhood, never the ful"
+          "description": "Ego-network for the calling user in a specific community — calling user + direct neighbors + edges among them (Sprint 67 rewrite). Returns the calling user's ego-centric neighborhood, never the full"
         },
         {
           "method": "GET",
           "path": "/trust/graph/:communityId/full",
-          "description": "Full community trust graph (Sprint 74) — up to 149 **neutrally selected** non-caller active members, UNION the calling user (always included), plus every edge between that member set. Sprint 115 (A"
+          "description": "Full community trust graph (Sprint 74) — up to 149 **neutrally selected** non-caller active members, UNION the calling user (always included), plus every edge between that member set. Sprint 115 (AD"
         },
         {
           "method": "GET",
           "path": "/trust/neighborhood/:userId",
-          "description": "Sprint 111 (ADR-081) — privacy-scoped recursive ego-neighborhood backing the full-page `/network` explorer. Walks `trust_edges_live` outward from `:userId` and returns each reachable person with th"
+          "description": "Sprint 111 (ADR-081) — privacy-scoped recursive ego-neighborhood backing the full-page `/network` explorer. Walks `trust_edges_live` outward from `:userId` and returns each reachable person with the"
         },
         {
           "method": "GET",
