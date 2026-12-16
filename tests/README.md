@@ -25,11 +25,17 @@ tests/
 │   ├── load-test.ts                      # Load test runner
 │   └── README.md                         # Load test docs
 ├── unit/                 # Unit tests (future)
+├── destructive/          # Curated-reset suite; only `npm run test:destructive` runs it (see claude.md)
 ├── jest.config.js        # Jest configuration
 ├── setup.ts              # Test setup and globals
 ├── package.json          # Test dependencies
-└── tsconfig.json         # TypeScript config for tests
+└── tsconfig.json         # TypeScript config for tests (excludes e2e/ and load/)
 ```
+
+Type-check this project with `npm run type-check --workspace=tests` from the repo root. `e2e/` and `load/` have their own
+`tsconfig.json`, checked locally only. The reset suite in `destructive/` truncates every managed schema: run it only
+through `npm run test:destructive`, which uses the disposable Compose database. Never run it by hand against another
+database. Full rules: [`claude.md`](claude.md).
 
 ## Prerequisites
 

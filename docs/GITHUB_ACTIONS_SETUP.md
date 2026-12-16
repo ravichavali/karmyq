@@ -191,10 +191,18 @@ SKIP_TESTS=1 ./scripts/deploy.sh
 - **Main CI/CD**: `.github/workflows/ci.yml`
   - Handles production deployments on push to master
   - Runs tests, builds, deploys
+  - Lint job type-checks `packages/shared`, auth, community and messaging services, `apps/mobile` and the root `tests`
+    project (`npm run type-check --workspace=tests`). E2E and load projects are checked locally only.
+  - The integration job ends with "Sprint 117 curated reset integration" (`bash scripts/run-destructive-reset-test.sh`,
+    20-minute timeout). It provisions a marker in the job's disposable database, runs the suite from `tests/destructive/`,
+    and fails if the suite did not execute.
+  - The landing build job runs the production CSS and ADR display suites by exact path and checks they executed
+    (`scripts/check-jest-suite-evidence.js`).
 
 - **Tests**: `.github/workflows/test.yml`
   - Runs on PRs and all branches
-  - Unit + integration tests
+  - Unit + integration tests. Its integration step ends with `|| echo ...`, so a failure there does not fail the
+    workflow (BUG-146); `ci.yml` is the blocking gate.
 
 - **E2E Tests**: `.github/workflows/e2e-tests.yml`
   - End-to-end testing

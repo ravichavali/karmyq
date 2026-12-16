@@ -139,9 +139,10 @@ Knobs identified:
 
 The end-to-end "completed match → distinct pulse count + visible connection" flow is covered by the
 two **service-level** DB-backed tests rather than a single cross-service root test:
-- `services/request-service/tests/tdd/sprint-100-pulse-truth.test.ts` — distinct-helper count + open-asks reachability.
-- `services/social-graph-service/tests/tdd/sprint-100-connection-reconcile.test.ts` — completed match → connection + per-community trust edge (no payload `community_id`).
-- `services/community-service/tests/tdd/sprint-100-split-reexecute.test.ts` — BUG-010 active-only uniqueness.
+- `services/request-service/tests/db-wip/sprint-100-pulse-truth.test.ts` — distinct-helper count + open-asks reachability.
+- `services/social-graph-service/tests/db-wip/sprint-100-connection-reconcile.test.ts` — completed match → connection + per-community trust edge (no payload `community_id`).
+- `services/community-service/tests/db-wip/sprint-100-split-reexecute.test.ts` — BUG-010 active-only uniqueness.
+  (Sprint 156 moved these three from `tests/tdd/` to `tests/db-wip/`; run them with `npm run test:db-wip`.)
 - Frontend: `sprint-100-empty-state`, `sprint-100-request-card-clickable`, `sprint-100-g1-offered-band` (all green locally).
 
 A single cross-workspace root `tests/tdd/` test was deliberately **not** added: per

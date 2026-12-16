@@ -437,7 +437,8 @@ stable across resets. Skill X for the opt-out proof is `bookkeeping`, held by Am
   `social_graph.interaction_weights` (community row beats global row, default 1.0) and sets
   `endorsement_count` and `raw_weight` in one `UPDATE` per pair; it throws unless exactly one edge row is
   updated.
-- **CI proof:** `tests/tdd/sprint-117-demo-reset.integration.test.ts` runs social-graph's real
+- **CI proof:** `tests/destructive/sprint-117-demo-reset.integration.test.ts` (Sprint 156: moved from `tests/tdd/`; run
+  only through `npm run test:destructive` against a provisioned disposable database, never by generic Jest) runs social-graph's real
   `reconcileEndorsementPairLocked` in dry run under the pair lock after each of the two resets and expects
   no planned writes, checks `raw_weight` against the formula and the exact pair counts by identity, and
   includes a negative case (bump a count, expect a planned update).

@@ -15,6 +15,7 @@ and follow the same tier rules. `npm test` at the repo root is `turbo run test` 
 | `regression/` | **YES** | nothing |
 | `tdd/` | no — reports only | nothing |
 | `integration/` | blocks *if* a DB is reachable | Postgres |
+| `destructive/` | CI step only; never in routine runs | disposable Compose Postgres, via `npm run test:destructive` |
 | `performance/` | no | **running services** (3001/3002) |
 | `e2e/` | no | running app; separate npm project |
 | `load/` | no | running app; `load-test.ts` |
@@ -167,11 +168,31 @@ proves the negative side with mocks and selection only.
 bare `jest`, watch or coverage run lists them; `npm run test:db-wip` in each service selects exactly that
 directory, against a disposable migrated Postgres. They are WIP: not blocking CI, not auto-promoted.
 
+### Type-checking the root tests project (Sprint 156, BUG-139)
+
+`npm run type-check --workspace=tests` is `tsc --noEmit` on `tests/tsconfig.json` and exits 0. CI's lint job runs it. The
+project excludes `e2e/` and `load/`, so a type error in a test ts-jest compiles strictly (including the integration and
+destructive suites that cannot run without a database) shows up here without a database.
+
+### Named-suite evidence
+
+CI steps that name suites declare the paths once and pass them to both `jest --runTestsByPath ... --json --outputFile`
+and `scripts/check-jest-suite-evidence.js` (usage in `docs/guides/testing-guide.md`). `regression/sprint-156-jest-evidence.test.ts`
+holds the checker's cases and a structural gate on the two call sites.
+
 ### e2e and load are separate npm projects
 
 ```bash
-cd tests/e2e  && npm install && npx playwright test   # specs in e2e/tests/ and e2e/admin/
+cd tests/e2e  && npm install && npx playwright test   # specs in e2e/tests/
 cd tests/load && npm install && npm test              # npx ts-node load-test.ts
+```
+
+Each has its own `tsconfig.json`, checked **locally only** (CI does not run them; it needs an audited
+`npm ci --ignore-scripts` install, deferred 2026-12-16, BUG-144):
+
+```bash
+(cd tests/e2e && node ../../node_modules/typescript/bin/tsc --noEmit -p tsconfig.json)   # e2e install has no tsc; uses root TypeScript
+(cd tests/load && ./node_modules/.bin/tsc --noEmit -p tsconfig.json)
 ```
 
 `load-test.ts` is **not k6** — it is a k6-*style* harness that runs natively on Node. Tune it with

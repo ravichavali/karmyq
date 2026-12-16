@@ -67,7 +67,13 @@ why a branch-local file can record work but never reserve it.
 ```bash
 npm test            # unit + regression (must pass)
 npm run test:tdd    # WIP tests (informational)
+npm run type-check --workspace=tests   # root tests project; CI runs it
 ```
+
+Tests that write to a database do not live in `tdd/`. The curated-reset suite runs only through
+`cd tests && npm run test:destructive` (disposable Compose database; CI runs it too), and DB-writing WIP suites run with
+`npm run test:db-wip` inside their service. See [the testing guide](docs/guides/testing-guide.md). If
+`/pre-commit-check` fails, it prints the likely failures and a `Full log:` path with the complete output.
 
 `npm test` runs at most 4 workspaces at once with 2 Jest workers each, sized so a small machine
 does not time tests out under load. On a bigger machine, raise both:

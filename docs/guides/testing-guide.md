@@ -17,6 +17,8 @@ Most workspaces (services and apps) keep their tests under `tests/` in one of fo
 | Regression | `tests/regression/` | Locked-in behavior. Once a test lands here, breaking it is a breaking change. |
 | TDD | `tests/tdd/` | Work-in-progress. Allowed to fail. Write-tests-first lives here. |
 | Integration | `tests/integration/` | Requires a real database (`infrastructure/docker`). |
+| Destructive | `tests/destructive/` | The curated-reset suite, which truncates every managed schema. Runs only through `npm run test:destructive`, against a database provisioned for it. |
+| DB-WIP | `services/*/tests/db-wip/` | Work-in-progress suites that write to a database. Run on purpose with `npm run test:db-wip` in that workspace. |
 
 **Two workspaces do not use that directory layout, and both are legitimate:**
 
@@ -386,13 +388,58 @@ Sprint 140 PR A repaired and promoted **eleven** WIP suites this way: eight fron
 Each was repaired to the *current* contract (a later deliberate change, cited in the test, made the old
 expectation stale), never to whatever the code happened to output.
 
-**Twenty WIP suites are still red, on purpose.** They need infrastructure or a rewrite-versus-retire decision,
-so they stay visible in `tests/tdd/` for a separately planned PR B instead of being moved somewhere that never
-runs. Moving a test into a tier CI does not execute is retirement by another name: today **required CI runs
-only root `tests/integration/`**, and the service `tests/integration/` directories are not part of it.
-`tests/tdd/sprint-117-demo-reset.integration.test.ts` deliberately stays at its exact path: CI invokes that
-file directly and **last**, because it wipes and rebuilds the database. On a Windows box without PostgreSQL
-`npm run test:tdd` therefore still exits nonzero; read *which* suites fail rather than the exit code.
+**Some WIP suites are still red, on purpose.** They need infrastructure or a rewrite-versus-retire decision,
+so they stay in a visible folder instead of being moved somewhere that never runs. Moving a test into a tier CI
+does not execute is retirement by another name: today **required CI runs only root `tests/integration/`** plus
+the named suites below, and the service `tests/integration/` directories are not part of it.
+
+**Tests that write to a database stay out of `tdd/` (Sprint 156).** The pre-push hook runs every workspace's
+`tdd/` tier, so a DB-writing suite there could write to your default database on a push. Two folders hold them:
+
+- **`tests/destructive/`** holds the Sprint 117 curated-reset suite. Default Jest ignores the folder. Only
+  `cd tests && npm run test:destructive` selects it. That script needs the Compose test database up
+  (`npm run test:integration:setup`), creates a one-time marker in it, and the suite reads the marker back before
+  it writes anything. It refuses to run without that marker, so a generic Jest run cannot reach it. Never point it
+  at a real database. CI runs it as the last integration step. Details: [`tests/claude.md`](../../tests/claude.md).
+- **`services/<name>/tests/db-wip/`** (community, social-graph and request services) holds 14 WIP suites that
+  write to a database. Run `npm run test:db-wip` in that workspace, against a disposable, migrated Postgres. No routine
+  script, pre-push run, watch or coverage run lists them. They never block and are never auto-promoted.
+
+On a Windows box without PostgreSQL `npm run test:tdd` can still exit nonzero; read *which* suites fail rather than
+the exit code.
+
+## Checks you can run on the root tests project
+
+```bash
+npm run type-check --workspace=tests                                   # root tests project; CI lint job runs this too
+(cd tests/e2e && node ../../node_modules/typescript/bin/tsc --noEmit -p tsconfig.json)   # local only
+(cd tests/load && ./node_modules/.bin/tsc --noEmit -p tsconfig.json)                      # local only
+```
+
+The root project excludes `e2e/` and `load/`, which have their own `tsconfig.json`. CI does not type-check those two
+yet. It would need an audited install (BUG-144 in `docs/BUGS.md`). Run them yourself when you edit those folders.
+
+## Proof that a named CI suite ran
+
+A required CI step that names its suites also checks that they ran. It declares the paths once, passes the same list to
+`npx jest --runTestsByPath ... --json --outputFile <file>` and to the checker:
+
+```bash
+node scripts/check-jest-suite-evidence.js --results <jest-json-file> --since <epoch ms> -- <path>...
+```
+
+It exits 0 only if every requested suite ran at least one test. Otherwise it exits 1 and prints one
+`check-jest-suite-evidence: FAIL` line per problem. The problems are a missing, empty or stale results file, a suite with no
+result or zero tests, and a suite nobody requested. Jest's own exit status still decides test failures. The step exits
+with Jest's status if it is nonzero, otherwise the checker's. Two steps use it: the landing production CSS and ADR
+display gate in `ci.yml`, and `scripts/run-destructive-reset-test.sh`.
+
+## When `/pre-commit-check` fails
+
+The script is silent on success. On a failed `npm test` it prints `FAIL: npm test exited <status>.` and up to 25 lines
+that look like real failures (Jest `FAIL ` suite lines, `●` failure blocks, `✕`, `ERR!`). Then it prints the last 15
+lines and a line `Full log: <path>`. Open that file for the complete output. It sits in your temp directory and is
+kept after a failure. Nothing deletes it for you.
 
 ## Two known flakes — not bugs, don't debug them
 
