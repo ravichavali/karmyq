@@ -221,6 +221,7 @@ describe('Sprint 155 Settings against the integration stack', () => {
       } else if (globalChanged) {
         await pool.query('UPDATE social_graph.trust_decay_config SET base_half_life_days=$1 WHERE community_id IS NULL', [originalGlobal]);
       }
+      await pool.query('DELETE FROM requests.help_requests WHERE requester_id=ANY($1::uuid[])', [[founder, admin]]);
       await pool.query('DELETE FROM communities.communities WHERE id=ANY($1::uuid[])', [ids]);
       await pool.query('DELETE FROM auth.users WHERE id=ANY($1::uuid[])', [[founder, admin]]);
     } finally {
@@ -251,6 +252,15 @@ describe('Sprint 155 Settings against the integration stack', () => {
     expect(edited.status).toBe(200);
     const after = await api.get(config(community)).set('Authorization', token);
     expect(after.body.data.config).toMatchObject({ member_cap: 100, enabled_request_types: [], trust_decay_half_life_days: 45 });
+    const generic = await request(ServiceUrls.REQUEST).post('/requests').set('Authorization', token).send({
+      community_id: community,
+      request_type: 'generic',
+      title: 'Sprint 155 unrestricted request',
+      description: 'An empty community allowlist imposes no restriction on a valid request type.',
+      urgency: 'medium',
+    });
+    expect(generic.status).toBe(201);
+    expect(generic.body.data.request_type).toBe('generic');
   });
 
   it('keeps an older split child’s founder and existing founder-only gate when its admin saves decay', async () => {
