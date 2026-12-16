@@ -62,7 +62,7 @@ text is in the spec.
 
 ## Quick Start
 
-**Now: Codex applies correction C5, then resumes Task 13.** C4 is applied at `76a8ac4e`. The root `tests` type check found two type errors in this sprint's integration test, which CI's ts-jest would refuse to compile; Claude confirmed them, logged the 66 unrelated errors as BUG-139 and corrected the plan (spec C5; Task 13 ledger below). No PR, workflow dispatch, demo access, or deployment yet; Task 14 waits for the maintainer.
+**Now: Task 13 stopped at the export-schema regression (see ledger).** C4 is applied at `76a8ac4e`. The root `tests` type check found two type errors in this sprint's integration test, which CI's ts-jest would refuse to compile; Claude confirmed them, logged the 66 unrelated errors as BUG-139 and corrected the plan (spec C5; Task 13 ledger below). No PR, workflow dispatch, demo access, or deployment yet; Task 14 waits for the maintainer.
 
 1. Read this handoff, then the spec, then the plan.
 2. Reuse `feature/sprint-155-community-decay-settings`. Run `git fetch origin`; if `origin/master` has moved past
@@ -211,6 +211,12 @@ text is in the spec.
 | Process reviewer (protocol applied directly, `f863371a`) | Full-branch review: six promoted workspace tests, root invariant gate and DB integration assertions cover different failure modes. Branch-wide KG impact returned 0 (126 paths); checked service CONTEXT, API registry, governing ADRs and affected guidance. Landing format failures fixed and rerun; same-final-HEAD forced suite/pre-commit and CI remain release gates, not claimed passed. |
 
 ### Task 13 blocker and validation ledger
+
+- C5 applied at `0b4d88a7`. Master fetched at `ca81a827` (11.128.0); branch version stays 11.129.0. Eight changed app/service no-emit checks exited 0; root tests exited 2 with exactly 66 BUG-139 diagnostics, zero overlapping changed files.
+- Forced `npm test -- --force --summarize` on `0b4d88a7` exited 1 (0 cached; 13/25 successful). Failed: community-service test, Sprint 134 export-schema-truth :140. The Task 5 export SQL at export.ts :191–201 leaves TTL/activity columns unqualified and uses JOIN USING, which the existing schema gate parses as an unqualified table. Proposed correction: qualify the settings projections and use an explicit ON equality; keep the schema gate strict. Stop per maintainer instruction.
+- Passed Turbo builds: shared, cleanup, simulation, social graph, auth, community, messaging, notification, reputation and request. Passed Turbo test tasks: mobile, shared and geocoding. Other tasks did not complete successfully and are not certified. Turbo summary: `3NYhhUtKkw3jITKqgyrrKHmGcYl.json`. Restored only generated landing stamps.
+- Not run this head: direct projection equivalence, final pre-commit, normal push hook (preceding forced suite failed). No push or PR; Task 3 workflow, Linux C3 before/after, disposable DB replay/integration, PR ledger and exact-head CodeQL #680 verification remain owed. No demo access.
+
 
 - C4 committed at `76a8ac4e`: direct Jest passed 78/78; reverting only the old index line in the working tree after the commit failed the exact ADR-011 index assertion (77 passed, one failed); restored the file. No landing regeneration or hashes needed for C4.
 - Fetched `origin/master`: still `ca81a827`, version 11.128.0; branch version remains 11.129.0. At `76a8ac4e`, no-emit type checks passed for frontend, landing, community, reputation, request, social graph, cleanup and simulation. Root tests workspace exited 2. Sprint 155's integration test at :123 passes a notice listener requiring a message when pg permits undefined; :320 pushes string IDs into an array inferred as UUID-template strings at :178. Root tsc also reports unrelated existing test errors, e.g. e2e/admin/schema-management.spec.ts:1. Task 13 requires each changed workspace typecheck; stopped per maintainer instruction without changing the test or gate.
