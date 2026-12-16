@@ -212,7 +212,7 @@ text is in the spec.
 
 ### Task 13 blocker and validation ledger
 
-- C7 resumed at clean a5fe7344; fresh fetch confirms master ca81a827 (11.128.0), release remains 11.129.0. Documentation-only changes since the 86e0535d forced suite and projection check; reused those results. Final pre-commit and per-attempt C7 preflight evidence pending.
+- C7 resumed at clean a5fe7344; fresh fetch confirms master ca81a827 (11.128.0), release remains 11.129.0. Documentation-only changes since the 86e0535d forced suite and projection check; reused those results. At 0a7448cf, pre-commit exited 0, and same-shell push preflight confirmed both DB variables unset, both env files absent, and no listeners on 5432/5433. Normal hook 27/27 required tasks (25 cached, run 3NYxcILmlhBzgyHg2jUyikQooKG); advisory TDD 19/23 with four DB-backed tasks failing. Push succeeded. Workflow 49844349724 passed determinism, fresh DB boot, migration ledger and replay drift checks; byte comparison skipped on dispatch by design. Committed the verified artifact byte-for-byte. Final PR-head coverage and CodeQL remain pending.
 
 - C6 at `86e0535d`: Sprint 134 export gate passed 12/12; community-service no-emit exited 0. Master remains `ca81a827` at 11.128.0, branch stays at 11.129.0. init.sql Git blob matched master before the push attempt.
 - At clean `86e0535d`, forced `npm test -- --force --continue --summarize` passed 27/27 (12 builds, 15 tests, zero cached; summary `3NYmNABvWDe5JAhKggOVzuNXNCA.json`). Root regression: 76 suites passed, 2083 passed and 4 skipped. Restored generated landing stamps. Direct projection equivalence passed 4/4. Pre-commit check exited 0.
