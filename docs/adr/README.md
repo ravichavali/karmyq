@@ -80,7 +80,7 @@ The `**Status**:` line in each record's header is the source the knowledge-graph
 ### Data & Infrastructure
 - [ADR-106: Database-Owned Community Member Count](ADR-106-database-owned-member-count.md) — Implemented (Sprint 144, v11.117.0; deployed 2026-11-23); Sprint 147 amendment Implemented (#344 `d00212f8`, v11.120.0, deployed 2026-12-02)
 - [ADR-009: Ephemeral Data Design](ADR-009-ephemeral-data.md) — Implemented (partial: expiry and deletion since `62424be7`, v5.1.0; match and session limits not built; amended by ADR-069)
-- [ADR-011: Reputation Decay System](ADR-011-reputation-decay.md) — Implemented (`62424be7`, v5.1.0: a fixed six-month half-life; the per-community setting is not read)
+- [ADR-011: Reputation Decay System](ADR-011-reputation-decay.md) — Implemented
 - [ADR-012: Real-Time Communication Stack (WebSocket + SSE)](ADR-012-realtime-communication.md) — Implemented
 
 ### Development & Operations
