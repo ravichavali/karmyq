@@ -52,7 +52,7 @@ describe('Sprint 134 PR K: admin gates read live membership, not the JWT claim (
       fusions: await q('SELECT id, status FROM communities.fusion_proposals WHERE $1 IN (community_a_id, community_b_id) ORDER BY id', [C]),
       splits: await q('SELECT id, status FROM communities.split_proposals WHERE community_id=$1 ORDER BY id', [C]),
       links: await q('SELECT status FROM requests.collective_community_links WHERE collective_id=$1', [collective]),
-      decay: await q('SELECT base_half_life_days FROM social_graph.trust_decay_config WHERE community_id=$1', [C]),
+      decay: await q('SELECT stability_growth_rate FROM social_graph.trust_decay_config WHERE community_id=$1', [C]),
       evolution: await q('SELECT community_evolution_enabled, cross_community_prior FROM communities.community_configs WHERE community_id=$1', [C]),
       questions: await q('SELECT COUNT(*)::int AS n FROM communities.trust_questions', []),
     };
@@ -148,7 +148,7 @@ describe('Sprint 134 PR K: admin gates read live membership, not the JWT claim (
     ['P2 evolution history', ServiceUrls.REPUTATION, 'get', () => `/reputation/community/${C}/evolution/history`, undefined, 200],
     ['P2 evolution summary', ServiceUrls.REPUTATION, 'get', () => `/reputation/community/${C}/evolution/summary`, undefined, 200],
     ['P2 evolution toggle (enabled missing)', ServiceUrls.REPUTATION, 'put', () => `/reputation/community/${C}/evolution/toggle`, {}, 400],
-    ['S1 decay config write', ServiceUrls.SOCIAL_GRAPH, 'put', () => `/trust/decay-config/${C}`, { baseHalfLifeDays: 45 }, 200],
+    ['S1 decay config write', ServiceUrls.SOCIAL_GRAPH, 'put', () => `/trust/decay-config/${C}`, { stabilityGrowthRate: 0.45 }, 200],
   ];
 
   it('covers all 31 routes PR K fixed: 8 platform rows and 23 community rows', () => {
@@ -192,8 +192,8 @@ describe('Sprint 134 PR K: admin gates read live membership, not the JWT claim (
     expect(row).toEqual({ is_boosted: false, urgency: 'urgent' }); // boosted, then unboosted; urgent set
     expect((await pool.query('SELECT status FROM requests.collective_community_links WHERE collective_id=$1', [collective])).rows)
       .toEqual([{ status: 'inactive' }]); // linked, then unlinked
-    expect((await pool.query('SELECT base_half_life_days FROM social_graph.trust_decay_config WHERE community_id=$1', [C])).rows)
-      .toEqual([{ base_half_life_days: 45 }]);
+    expect((await pool.query('SELECT stability_growth_rate FROM social_graph.trust_decay_config WHERE community_id=$1', [C])).rows)
+      .toEqual([{ stability_growth_rate: 0.45 }]);
   });
 
   it.each([

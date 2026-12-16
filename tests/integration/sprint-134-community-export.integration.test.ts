@@ -119,8 +119,8 @@ describe('Sprint 134 PR A community export against the live schema (BUG-063)', (
     expect(ids(data.matches)).toEqual([matches.completed, matches.proposed].sort());
     expect(data.norms.map((n: { id: string; approval_count: number }) => [n.id, n.approval_count])).toEqual([[normC, 2]]);
     expect(Object.keys(data.settings).sort()).toEqual([
-      'activity_types', 'message_ttl_days', 'notification_ttl_days', 'offer_ttl_days',
-      'reputation_half_life_months', 'request_ttl_days', 'updated_at',
+      'activity_types', 'karma_decay_half_life_days', 'message_ttl_days', 'notification_ttl_days',
+      'offer_ttl_days', 'request_ttl_days', 'updated_at',
     ]);
     expect(data.settings.request_ttl_days).toBe(11);
     expect(data).not.toHaveProperty('community_reputation_summary');

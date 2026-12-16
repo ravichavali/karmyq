@@ -1,0 +1,84 @@
+import express from 'express';
+import request from 'supertest';
+import settingsRouter from '../../src/routes/settings';
+
+const mockQuery = jest.fn();
+jest.mock('../../src/database/db', () => ({
+  query: (...args: unknown[]) => mockQuery(...args),
+  withTransaction: (run: (client: { query: typeof mockQuery }) => unknown) =>
+    run({ query: mockQuery }),
+}));
+
+const communityId = '20000000-0000-4000-8000-000000000001';
+const userId = '10000000-0000-4000-8000-000000000001';
+const endpoint = `/communities/${communityId}/settings`;
+let role: 'admin' | 'member';
+
+const app = express();
+app.use(express.json());
+app.use((req, _res, next) => {
+  Object.assign(req, { user: { userId, communities: [{ id: communityId, role: 'admin' }] } });
+  next();
+});
+app.use('/communities', settingsRouter);
+
+const decay = { karma_decay_half_life_days: 0, trust_decay_half_life_days: 45 };
+const writeCalls = () => mockQuery.mock.calls.filter(([sql]) => /\b(?:INSERT INTO|UPDATE) communities\./i.test(sql));
+
+beforeEach(() => {
+  role = 'admin';
+  mockQuery.mockReset();
+  mockQuery.mockImplementation(async (sql: string) => {
+    if (/FROM communities\.members/i.test(sql)) return { rows: [{ role }], rowCount: 1 };
+    if (/FROM communities\.settings/i.test(sql)) {
+      const row = /karma_decay_half_life_days/i.test(sql)
+        ? { community_id: communityId, ...decay }
+        : { community_id: communityId, reputation_half_life_months: 6 };
+      return { rows: [row], rowCount: 1 };
+    }
+    if (/social_graph\.trust_decay_config/i.test(sql)) {
+      return { rows: [{ base_half_life_days: 45, ...decay }], rowCount: 1 };
+    }
+    return { rows: [], rowCount: 0 };
+  });
+});
+
+it('lets an active member read the effective decay settings without a retired field', async () => {
+  role = 'member';
+  const response = await request(app).get(endpoint);
+  expect(response.status).toBe(200);
+  expect(response.body.data).toMatchObject(decay);
+  expect(response.body.data).not.toHaveProperty('reputation_half_life_months');
+});
+
+it.each([
+  { karma_decay_half_life_days: 0 },
+  { trust_decay_half_life_days: 60 },
+  { karma_decay_half_life_days: 180, trust_decay_half_life_days: 365 },
+])('lets a live admin PATCH %j into the config store', async (body) => {
+  const response = await request(app).patch(endpoint).send(body);
+  expect(response.status).toBe(200);
+  expect(writeCalls().some(([sql]) => /communities\.community_configs/.test(sql))).toBe(true);
+});
+
+it('refuses a member with a stale admin claim before writing decay values', async () => {
+  role = 'member';
+  const response = await request(app).patch(endpoint).send(decay);
+  expect(response.status).toBe(403);
+  expect(writeCalls()).toHaveLength(0);
+});
+
+it.each([
+  { reputation_half_life_months: 6 },
+  { karma_half_life_months: 6 },
+  { karma_decay_enabled: true },
+  { karma_decay_half_life_days: -1 },
+  { karma_decay_half_life_days: 30.5 },
+  { trust_decay_half_life_days: 29 },
+  { trust_decay_half_life_days: 366 },
+])('rejects %j without also writing a valid TTL field', async (body) => {
+  const response = await request(app).patch(endpoint).send({ request_ttl_days: 40, ...body });
+  expect(response.status).toBe(400);
+  expect(response.body.error).toEqual(expect.any(String));
+  expect(writeCalls()).toHaveLength(0);
+});

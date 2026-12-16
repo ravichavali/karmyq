@@ -53,7 +53,7 @@ describe('planEndorsementWrites (reconcile, never increment)', () => {
 describe('in-place raw_weight expression', () => {
   it('evaluates to computeRawWeight over the row columns, for every weight position', () => {
     const weights = { match_completed: 1.5, endorsement: 0.75, karma_given: 0.2, event: 3 };
-    const columns = { match_completed_count: 4, endorsement_count: 2, karma_given_count: 7, event_count: 1 };
+    const columns = { match_completed_count: 4, endorsement_count: 2, karma_given_count: 7, event_count: 1, carried_weight: 10.5 };
     const params = rawWeightParams(weights);
     let expr = rawWeightSql(1).split('::float8').join('');
     params.forEach((value, i) => { expr = expr.split(`$${i + 1}`).join(`(${value})`); });
@@ -61,8 +61,11 @@ describe('in-place raw_weight expression', () => {
     expect(expr).toMatch(/^[\d\s.()+*]+$/);
     // eslint-disable-next-line no-new-func
     const evaluated = new Function(`return ${expr}`)();
-    expect(evaluated).toBeCloseTo(computeRawWeight(
-      { match_completed: 4, endorsement: 2, karma_given: 7, event: 1 }, weights), 10);
+    const counts = { match_completed: 4, endorsement: 2, karma_given: 7, event: 1 };
+    const expected = 10.5 + 6 + 1.5 + 1.4 + 3;
+    expect(evaluated).toBeCloseTo(expected, 10);
+    expect(Reflect.apply(computeRawWeight, undefined, [counts, weights, columns.carried_weight]))
+      .toBeCloseTo(expected, 10);
   });
 
   it('types every weight parameter float8: integer * unknown would bind a fractional weight as integer', () => {

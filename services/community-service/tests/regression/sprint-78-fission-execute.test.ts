@@ -83,6 +83,7 @@ describe('Sprint 78 — executeSplit child finalization', () => {
     trustCarries.forEach((c) => expect(c.params[1]).toBe(COMMUNITY_ID)); // copied FROM the parent
     // must carry `stability` (Sprint 68 half-life) — omitting it resets stable bonds to the 1.0 default
     trustCarries.forEach((c) => expect(c.sql).toMatch(/stability/));
+    trustCarries.forEach((c) => expect(c.sql.match(/\bcarried_weight\b/g) ?? []).toHaveLength(2));
     // each child scoped to exactly its assigned group
     const childAGroup = trustCarries.find((c) => c.params[0] === CHILD_A)!.params[2];
     const childBGroup = trustCarries.find((c) => c.params[0] === CHILD_B)!.params[2];
@@ -96,6 +97,17 @@ describe('Sprint 78 — executeSplit child finalization', () => {
     expect(karmaCarries).toHaveLength(2);
     expect(karmaCarries.map((c) => c.params[0]).sort()).toEqual([CHILD_A, CHILD_B].sort());
     karmaCarries.forEach((c) => expect(c.params[1]).toBe(COMMUNITY_ID));
+  });
+
+  it('assigns each child the same founder as its promoted live admin', async () => {
+    const calls: Array<{ sql: string; params: any[] }> = [];
+    await executeSplit(PROPOSAL_ID, ADMIN_ID, makeMockPool(calls));
+    const childInserts = calls.filter(({ sql }) => /INSERT INTO communities\.communities/i.test(sql));
+    // The service can set the founder in the insert or in an update in the same transaction.
+    const founderUpdates = calls.filter(({ sql }) => /UPDATE communities\.communities\s+(?:\w+\s+)?SET creator_id/i.test(sql));
+    const founderWrites = [...childInserts, ...founderUpdates];
+    expect(founderWrites.some(({ params }) => params.includes('u1'))).toBe(true);
+    expect(founderWrites.some(({ params }) => params.includes('u2'))).toBe(true);
   });
 
   it('refuses to execute a proposal that is not approved', async () => {
