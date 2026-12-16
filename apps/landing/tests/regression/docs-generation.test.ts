@@ -25,6 +25,33 @@ let trackedBuildBefore: string | null = null;
 
 const readIfExists = (file: string): string | null => (fs.existsSync(file) ? fs.readFileSync(file, 'utf-8') : null);
 
+// Recursive removal with Node's bounded native retry (EPERM/EBUSY on Windows while a handle is still
+// closing). `rm` is injectable so the persistent-failure paths can be tested without breaking the real fs.
+function removeDir(target: string, rm: (p: string, o: fs.RmOptions) => void = fs.rmSync): void {
+  rm(target, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+}
+
+// Runs body, then cleanup. A cleanup failure after a body failure is attached to the ORIGINAL error
+// (message + `cleanupError`) and the original is rethrown; with no body failure the cleanup error is thrown.
+function runThenCleanup<T>(body: () => T, cleanup: () => void): T {
+  let result: T;
+  try {
+    result = body();
+  } catch (primary) {
+    try {
+      cleanup();
+    } catch (cleanupError) {
+      if (primary instanceof Error) {
+        primary.message += `\n(additionally, cleanup failed: ${(cleanupError as Error).message})`;
+        (primary as any).cleanupError = cleanupError;
+      }
+    }
+    throw primary;
+  }
+  cleanup();
+  return result;
+}
+
 // Run doc generation before all tests
 beforeAll(() => {
   trackedBuildBefore = readIfExists(path.join(TRACKED_DOCS_DIR, 'build.json'));
@@ -35,7 +62,73 @@ beforeAll(() => {
   });
 });
 
-afterAll(() => fs.rmSync(DOCS_DIR, { recursive: true, force: true }));
+afterAll(() => removeDir(DOCS_DIR));
+
+// BUG-141: Windows intermittently fails a recursive removal with EPERM. Cleanup retries a bounded number of
+// times, and a cleanup failure must never replace the assertion error the body threw.
+describe('scratch cleanup helpers', () => {
+  const failingRm = jest.fn((_target: string, _opts?: fs.RmOptions) => {
+    throw new Error('EPERM: persistent');
+  });
+  beforeEach(() => failingRm.mockClear());
+
+  test('removeDir asks rmSync for a bounded recursive retry on the exact path', () => {
+    const rm = jest.fn();
+    removeDir('/some/scratch', rm);
+    expect(rm).toHaveBeenCalledTimes(1);
+    expect(rm).toHaveBeenCalledWith('/some/scratch', {
+      recursive: true,
+      force: true,
+      maxRetries: 5,
+      retryDelay: 100,
+    });
+  });
+
+  test('removeDir lets a persistent failure surface', () => {
+    expect(() => removeDir('/some/scratch', failingRm)).toThrow('EPERM: persistent');
+  });
+
+  test('runThenCleanup returns the body result and cleans up once', () => {
+    const cleanup = jest.fn();
+    expect(runThenCleanup(() => 42, cleanup)).toBe(42);
+    expect(cleanup).toHaveBeenCalledTimes(1);
+  });
+
+  test('a persistent cleanup failure with no primary failure fails visibly', () => {
+    expect(() => runThenCleanup(() => 1, () => removeDir('/x', failingRm))).toThrow('EPERM: persistent');
+  });
+
+  test('a persistent cleanup failure keeps the primary error and reports the cleanup error as context', () => {
+    const primary = new Error('expected 1 to be 2');
+    let caught: any;
+    try {
+      runThenCleanup(
+        () => {
+          throw primary;
+        },
+        () => removeDir('/x', failingRm),
+      );
+    } catch (e) {
+      caught = e;
+    }
+    expect(caught).toBe(primary);
+    expect(caught.message).toContain('expected 1 to be 2');
+    expect(caught.message).toContain('EPERM: persistent');
+    expect(caught.cleanupError).toBeInstanceOf(Error);
+  });
+
+  test('a body failure with successful cleanup is rethrown unchanged', () => {
+    const primary = new Error('plain');
+    const cleanup = jest.fn();
+    expect(() =>
+      runThenCleanup(() => {
+        throw primary;
+      }, cleanup),
+    ).toThrow(primary);
+    expect(primary.message).toBe('plain');
+    expect(cleanup).toHaveBeenCalledTimes(1);
+  });
+});
 
 describe('Doc generation writes to the requested directory only', () => {
   test('the scratch directory holds build.json and the tracked copy is untouched', () => {
@@ -72,19 +165,20 @@ describe('KARMYQ_DOCS_OUT_DIR is refused outside the OS temp directory', () => {
     const guard = fs.mkdtempSync(path.join(LANDING_DIR, 'tests', '.outdir-guard-'));
     const sentinel = path.join(guard, 'sentinel.txt');
     fs.writeFileSync(sentinel, 'must survive');
-    try {
-      expect(() =>
-        execSync('npm run generate-docs', {
-          cwd: LANDING_DIR,
-          stdio: 'pipe',
-          env: { ...process.env, KARMYQ_DOCS_OUT_DIR: guard },
-        }),
-      ).toThrow();
-      expect(fs.readFileSync(sentinel, 'utf-8')).toBe('must survive');
-      expect(fs.readdirSync(guard)).toEqual(['sentinel.txt']);
-    } finally {
-      fs.rmSync(guard, { recursive: true, force: true });
-    }
+    runThenCleanup(
+      () => {
+        expect(() =>
+          execSync('npm run generate-docs', {
+            cwd: LANDING_DIR,
+            stdio: 'pipe',
+            env: { ...process.env, KARMYQ_DOCS_OUT_DIR: guard },
+          }),
+        ).toThrow();
+        expect(fs.readFileSync(sentinel, 'utf-8')).toBe('must survive');
+        expect(fs.readdirSync(guard)).toEqual(['sentinel.txt']);
+      },
+      () => removeDir(guard),
+    );
   });
 });
 
