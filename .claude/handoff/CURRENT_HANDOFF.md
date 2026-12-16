@@ -62,9 +62,7 @@ text is in the spec.
 
 ## Quick Start
 
-**Now: [PR #358](https://github.com/ravichavali/karmyq/pull/358) is open.** Sprint 155 ends at Task 13.
-Read the PR Validation ledger on the exact GitHub head before Claude's Step 5d review. Task 14 waits for the maintainer;
-no merge, deployment or demo access authorized.
+**Now: [PR #358](https://github.com/ravichavali/karmyq/pull/358), round 1 FAIL (4 P1s, 4 notes).** Round 1 fixes are below; use the PR ledger for exact-head evidence and pending maintainer dismissals. Task 14 waits for the maintainer.
 
 1. Read this handoff, then the spec, then the plan.
 2. Reuse `feature/sprint-155-community-decay-settings`. Run `git fetch origin`; if `origin/master` has moved past
@@ -194,7 +192,7 @@ no merge, deployment or demo access authorized.
 | 10 — ADR, guides and landing docs | implemented; focused gates passed | `86639dd6` | Generated landing docs, omitted unrelated stamps, rehashed exactly seven baseline pages and pinned ADR-112 navigation. Root decay gate and Sprint 151/153 docs checks passed. |
 | 11 — CONTEXT, registry, bugs and promotion | implemented; focused gates passed | `86639dd6` | Promoted six tests via git mv; documented APIs and BUG-135–138, marked BUG-118/119 fixed, and left BUG-134 unchanged. Feedback check 0; no service topology changed. |
 | 12 — Quality gates | direct reviews applied; release validation owed | `f863371a` reviewed; `41c69921` fixes | See review ledger below. Landing ADR format 139 tests passed; root docs/decay checks 124 passed. |
-| 13 — Final verification and PR | PR #358 open; final-head CI validation pending | `cc222f19` opened | Schema regenerated and committed; see PR Validation ledger for the final head, CI jobs and alert #680. |
+| 13 — Final verification and PR | PR #358 open; round 1 FAIL, fixes in review | `cc222f19` reviewed | See PR review below and PR Validation ledger for the new head. |
 | 14 — Merge and deploy | maintainer only | — | Do not merge or deploy. |
 
 ### Tasks 9–11 validation (carry into the PR Validation ledger)
@@ -447,7 +445,16 @@ sweep and fix (Step 5e).
 
 ## PR review
 
-Not started. Claude reviews; every non-P1 finding is logged as a bug in `docs/BUGS.md`.
+### Round 1 — Claude: FAIL, 4 P1s, 4 notes at cc222f19
+
+| Finding (verified) | Rule and sweep | Fix and proof |
+|---|---|---|
+| P1-1: “PostgreSQL resolves it to text” at decaySettings.ts:30; CI split/fusion type error and Settings 500s | Type bind-only expressions. Tracked TS/SQL search for all-parameter COALESCE found only this statement; Settings, split and fusion share it. | Cast all four integer bind parameters. Focused regression now rejects missing casts; disposable CI is the execution proof. Gotcha: postgres-coalesce-bind-types. |
+| P1-2: “blocked by three non-cascading FKs” at integration afterAll | Clear non-cascading dependents before parent fixtures. Swept schema FKs and test writes: fusion, split and karma require deletion; assignments cascade, no trust scores written. | Delete proposals in both tables by all three related community IDs, then karma by community. CI runs fixture teardown. |
+| P1-3: “#708-#712 js/sql-injection (high)” | Use fixed schema identifiers for fixture DDL. Swept all five exact-head alerts: catalog-sourced constraint is unnecessary; the other four sinks execute tracked migration text. | Fixed constraint drop plus assertion no legacy check remains. Preserve migration proof. #709–712 pending maintainer disposition; no dismissals. |
+| P1-4: “Quick Start (:65) says ‘No PR’ while #358 is open” | Handoff must match live PR. Compared PR head, local commits, Quick Start, Task 13, review and resume prompt. | Updated all four records; review against the actual pushed SHA. |
+
+Notes: N1 Linux Sprint 149 suite passed before and after (jobs 152836968561 and 153600053550, 13 identical assertions); N2 PR byte comparison passed (49848244813); N3 same-head Linux unit/regression job 153600053550; N4 cast-shape regression and gotcha added, real PostgreSQL proof remains CI.
 
 ## Carry-forward
 
@@ -480,46 +487,6 @@ Open items from the Sprint 154 closeout that this sprint does **not** take:
 The Sprint 154 record is archived at
 [archive/2026-12-15-sprint-154-adr-status-taxonomy-SHIPPED-v11.128.0.md](archive/2026-12-15-sprint-154-adr-status-taxonomy-SHIPPED-v11.128.0.md).
 
-## Next-chat prompt (for Codex: implementation, resuming Task 13)
+## Next-chat prompt — Claude round 2
 
-Written for: Codex, the implementer.
-
-```text
-Resume Sprint 155 for ravichavali/karmyq on branch feature/sprint-155-community-decay-settings at <sha>.
-Confirm the branch head is <sha> and git status is clean before you edit anything.
-Your push-hook blocker is resolved. Claude verified that the hook's TDD phase reaches no database on this machine: all
-22 kept hook logs show the Sprint 117 reset file refused at its first read. Claude reworded the hard limit you stopped
-on so that it names the hazard and the check. Read the spec's "Implementation corrections" C7, plan Task 13 (the C7
-lines) and the handoff's Task 13 ledger first. C7 changes no code, no gate, no hook and no TDD selection.
-Your evidence at 86e0535d stands: C6, the forced suite 27/27 with none cached, projection equivalence 4/4, and
-pre-commit exit 0 (that script prints only failures, so an empty log is a pass). The commits since are documentation
-only, so do not repeat the forced suite unless origin/master has moved.
-Finish Task 13:
-- git fetch origin; if origin/master moved past ca81a827, merge it in with a merge commit, re-derive the version, and
-  run npm test -- --force --continue --summarize again.
-- Update the handoff's Task 13 ledger and commit it. Then run bash scripts/pre-commit-check.sh once on the clean
-  final head, and record the SHA and exit status.
-- Before each push attempt, in the shell that pushes, check: DATABASE_URL and POSTGRES_HOST are unset; neither
-  .env.demo nor .env.production exists at the repository root; and
-  Get-NetTCPConnection -State Listen -LocalPort 5432,5433 -ErrorAction SilentlyContinue returns nothing.
-  If any check fails, stop and report. Record the check in the ledger.
-- Push through the normal pre-push hook (never --no-verify, never SKIP_PREPUSH). Its TDD phase reports only:
-  database-backed tdd files failing with connect ECONNREFUSED are expected and are not a stop. If landing's
-  docs-generation test fails again with EPERM on its apps/landing/tests/.outdir-guard-* directory (BUG-141), remove
-  only that directory, confirm git status is clean, and retry once; a second failure is a stop.
-- Then the Task 3 init.sql workflow, the PR and the CI reads, as the plan says.
-If the plan contradicts the code or a gate again, stop and report it with file:line evidence. Decisions D1-D17 are
-settled; do not reopen them.
-Follow claude.md#setup-when-a-prerequisite-is-missing for missing capabilities. Record each check not run, why, and
-where it must run, in the handoff and the PR's Validation ledger. Never mark one as passed. Still owed on Linux CI:
-the C3 rollback suite before/after, DB replay and the root integration suites.
-Hard limits: no demo data operation and no demo read (note 13); never run a root integration suite on purpose
-(npm run test:integration, or Jest on tests/integration/ or on an *.integration.test.ts file), and never run a test
-command with DATABASE_URL or POSTGRES_HOST set: there is no verified disposable database here, and those suites run
-in Linux CI. The normal hook's TDD phase is allowed once the check before the push passes. init.sql is regenerated
-only through the workflow (Task 3); never run scripts/promote-tdd-tests.js; no dependency added or upgraded (the
-version bump is the only package.json change); no push to master, no force-push, no merge; never dismiss CodeQL #680.
-Finish at Task 13. Open one PR, read the CI runs on its head (run conclusion and job count, not only the checks list)
-and whether #680 is fixed in its CodeQL analysis, update the Validation ledger, update the handoff's Quick Start to
-name the PR, and end with the Step 5d review packet for Claude at the PR head SHA. Task 14 waits for the maintainer.
-```
+Review PR #358 at the SHA in the PR Validation ledger. Read round 1 findings and sweeps above, all exact-head workflow jobs, and the pending CodeQL dispositions. Return PASS unless a P1 remains; do not re-raise a fixed finding unless the fix is wrong. No edits, dismissal, merge, deploy or demo access. Task 14 waits for the maintainer.

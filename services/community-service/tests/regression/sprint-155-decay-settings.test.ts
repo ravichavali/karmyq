@@ -83,8 +83,11 @@ it.each([
 
 it('preserves zero karma days and leaves the omitted bond value to the upsert', async () => {
   await writeDecaySettings(communityId, { karma_decay_half_life_days: 0 }, mockQuery);
+  expect(writeCalls()[0][0]).toContain('COALESCE($2::integer, $4::integer)');
+  expect(writeCalls()[0][0]).toContain('COALESCE($3::integer, (');
+  expect(writeCalls()[0][0]).toContain(')::integer, $5::integer)');
   expect(writeCalls()).toEqual([[
-    expect.stringContaining('trust_decay_half_life_days = COALESCE($3, community_configs.trust_decay_half_life_days)'),
+    expect.stringContaining('trust_decay_half_life_days = COALESCE($3::integer, community_configs.trust_decay_half_life_days)'),
     [communityId, 0, null, 180, 30],
   ]]);
 });

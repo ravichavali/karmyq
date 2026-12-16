@@ -83,13 +83,12 @@ describe('Sprint 155 migration on disposable integration PostgreSQL', () => {
           ALTER COLUMN trust_decay_half_life_days DROP NOT NULL,
           ALTER COLUMN karma_decay_half_life_days SET DEFAULT 0,
           ALTER COLUMN trust_decay_half_life_days SET DEFAULT 90`);
+      await client.query(`ALTER TABLE social_graph.trust_decay_config
+        DROP CONSTRAINT IF EXISTS trust_decay_config_global_fade_time_check`);
       const { rows: checks } = await client.query(`SELECT conname FROM pg_constraint
         WHERE conrelid = 'social_graph.trust_decay_config'::regclass AND contype = 'c'
           AND pg_get_constraintdef(oid) LIKE '%base_half_life_days%'`);
-      for (const { conname } of checks) {
-        const name = String(conname).replace(/"/g, '""');
-        await client.query(`ALTER TABLE social_graph.trust_decay_config DROP CONSTRAINT "${name}"`);
-      }
+      expect(checks).toEqual([]);
       await client.query(legacyView());
       const oldEphemeral = sql('001_ephemeral_data_and_decay.sql');
       const oldFunction = oldEphemeral.match(/CREATE OR REPLACE FUNCTION reputation\.calculate_decayed_karma\([\s\S]*?\$\$ LANGUAGE plpgsql;/);
@@ -221,6 +220,13 @@ describe('Sprint 155 Settings against the integration stack', () => {
       } else if (globalChanged) {
         await pool.query('UPDATE social_graph.trust_decay_config SET base_half_life_days=$1 WHERE community_id IS NULL', [originalGlobal]);
       }
+      await pool.query(`DELETE FROM communities.fusion_proposals
+        WHERE community_a_id=ANY($1::uuid[]) OR community_b_id=ANY($1::uuid[])
+          OR merged_community_id=ANY($1::uuid[])`, [ids]);
+      await pool.query(`DELETE FROM communities.split_proposals
+        WHERE community_id=ANY($1::uuid[]) OR child_community_a_id=ANY($1::uuid[])
+          OR child_community_b_id=ANY($1::uuid[])`, [ids]);
+      await pool.query('DELETE FROM reputation.karma_records WHERE community_id=ANY($1::uuid[])', [ids]);
       await pool.query('DELETE FROM requests.help_requests WHERE requester_id=ANY($1::uuid[])', [[founder, admin]]);
       await pool.query('DELETE FROM communities.communities WHERE id=ANY($1::uuid[])', [ids]);
       await pool.query('DELETE FROM auth.users WHERE id=ANY($1::uuid[])', [[founder, admin]]);

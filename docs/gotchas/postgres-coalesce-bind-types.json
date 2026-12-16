@@ -1,0 +1,11 @@
+{
+  "title": "Type all-parameter PostgreSQL COALESCE arguments",
+  "owner": "ravichavali",
+  "created": "2026-12-16",
+  "scope": [
+    "services/community-service/src/services/decaySettings.ts"
+  ],
+  "verify": {
+    "path_exists": "services/community-service/tests/regression/sprint-155-decay-settings.test.ts"
+  }
+}

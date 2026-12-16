@@ -27,12 +27,12 @@ export async function writeDecaySettings(communityId: string, patch: Partial<Dec
   await q(
     `INSERT INTO communities.community_configs
        (community_id, karma_decay_half_life_days, trust_decay_half_life_days, community_evolution_enabled, visibility_mode)
-     VALUES ($1, COALESCE($2, $4), COALESCE($3, (
+     VALUES ($1, COALESCE($2::integer, $4::integer), COALESCE($3::integer, (
        SELECT base_half_life_days FROM social_graph.trust_decay_config WHERE community_id IS NULL
-     )::integer, $5), false, 'members_only')
+     )::integer, $5::integer), false, 'members_only')
      ON CONFLICT (community_id) DO UPDATE SET
-       karma_decay_half_life_days = COALESCE($2, community_configs.karma_decay_half_life_days),
-       trust_decay_half_life_days = COALESCE($3, community_configs.trust_decay_half_life_days),
+       karma_decay_half_life_days = COALESCE($2::integer, community_configs.karma_decay_half_life_days),
+       trust_decay_half_life_days = COALESCE($3::integer, community_configs.trust_decay_half_life_days),
        updated_at = NOW()`,
     [communityId, karma, bond, DEFAULT_KARMA_DECAY_DAYS, DEFAULT_BOND_FADE_DAYS],
   );
