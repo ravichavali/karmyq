@@ -2,7 +2,17 @@
 
 **Date:** 2026-12-16
 **Branch:** feature/sprint-156-verification-reliability, based on origin/master 46e2ca0b
-**Status:** Planning complete: Claude round 3 PASS, 0 P1. D1 retires the never-run schema-management E2E spec; D2 limits CI type-checking to the root test project and keeps E2E/load checks local-only. No implementation yet.
+**Status:** Executing (Claude, SDD, started 2026-12-16 at the maintainer's invocation). Tasks 1–3 done; Task 4 next. D1 retires the never-run schema-management E2E spec; D2 limits CI type-checking to the root test project and keeps E2E/load checks local-only.
+
+## Execution progress (checkpoint 1, 2026-12-16)
+
+| Task | State | Commits | Evidence |
+|---|---|---|---|
+| 1 Baseline | done | — | 66 type errors = 28 + 29 + 9 (22 of the 29 DOM-global, 7 implicit-any/`.or`); reset was in default + TDD discovery; CI runs no TDD tier |
+| 2+3 Reset isolation + DB-WIP | done, review clean | f5f6201e (RED), ba7e440f | `npm test` 27/27 exit 0 at ba7e440f; dedicated no-target run fails closed; reset script/CI step first run is CI's (no Docker here) |
+
+Scope expansion (recorded for the PR body): DB-WIP move widened from 5 to 14 workspace files — nine more TDD files write through import-time service pools with no skip guard, and the File Map binds "keep the ordinary hook DB-free in its TDD phase". Per-workspace `test:db-wip` scripts select them explicitly. Parked minors for the final fix wave: pin the sprint-131 worker-cap gate's capped list by name (it counts today).
+Local SDD ledger (git-ignored, this machine): `.superpowers/sdd/2026-12-16-sprint-156-verification-reliability/progress.md`.
 **Roles:** Codex planned; Claude reviewed and implements after the December 17, 5 PM Pacific renewal; Codex reviews the implementation. Maintainer controls merge/deploy.
 
 ## Goal
@@ -14,7 +24,7 @@ Make routine verification safe for developer data and ensure its results name fa
 
 ## Quick Start
 
-1. After December 17, 5 PM Pacific, Claude opens a fresh execution chat in Karmyq on `feature/sprint-156-verification-reliability`. Run `git status -sb` and `git rev-parse HEAD`; confirm the pushed closeout head and clean or understood state. Reuse this branch.
+1. (Execution started 2026-12-16; resume from "Execution progress" above.) After December 17, 5 PM Pacific, Claude opens a fresh execution chat in Karmyq on `feature/sprint-156-verification-reliability`. Run `git status -sb` and `git rev-parse HEAD`; confirm the pushed closeout head and clean or understood state. Reuse this branch.
 2. Read this handoff, the linked spec and plan. Invoke `superpowers:subagent-driven-development`.
 3. Start at **Task 1**: bootstrap, read scoped context/gotchas, run graph impact for the file map, and capture baselines without executing reset. Apply D1/D2 and build notes at their tasks, not before.
 4. Checkpoint at most every three tasks and before long verification or review. Record state/SHA/evidence. Claude opens the PR for Codex review after final exact-head verification. No merge/deploy or demo data authorization.
