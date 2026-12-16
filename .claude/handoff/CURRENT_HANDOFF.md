@@ -212,6 +212,8 @@ text is in the spec.
 
 ### Task 13 blocker and validation ledger
 
+- C7 resumed at clean a5fe7344; fresh fetch confirms master ca81a827 (11.128.0), release remains 11.129.0. Documentation-only changes since the 86e0535d forced suite and projection check; reused those results. Final pre-commit and per-attempt C7 preflight evidence pending.
+
 - C6 at `86e0535d`: Sprint 134 export gate passed 12/12; community-service no-emit exited 0. Master remains `ca81a827` at 11.128.0, branch stays at 11.129.0. init.sql Git blob matched master before the push attempt.
 - At clean `86e0535d`, forced `npm test -- --force --continue --summarize` passed 27/27 (12 builds, 15 tests, zero cached; summary `3NYmNABvWDe5JAhKggOVzuNXNCA.json`). Root regression: 76 suites passed, 2083 passed and 4 skipped. Restored generated landing stamps. Direct projection equivalence passed 4/4. Pre-commit check exited 0.
 - First normal push hook exited 1 (26/27, 25 cached; summary `3NYoHWtekAXTx5zPSw055zmHeT8.json`): landing docs-generation :86 hit Windows EPERM cleaning its scratch directory. Removed only that leftover. Retry passed that landing test, then was interrupted during root regressions before the TDD phase.
