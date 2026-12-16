@@ -178,11 +178,11 @@ describe('real Jest in a temp directory (end to end)', () => {
 
   it('fails naming a deleted suite even though Jest passes on the sibling', () => {
     const { jest, checker } = runJest(['one.spec.js', 'deleted.spec.js'], 'missing.json');
-    // Jest alone is NOT the safety net here: record what it does with the nonexistent path.
+    // Jest alone is NOT the safety net here: Jest reports a deleted path as a zero-assertion suite result.
     expect(typeof jest.status).toBe('number');
     expect(checker.status).toBe(1);
     expect(checker.stderr).toContain(
-      'requested suite has no result (missing, deleted or not run): deleted.spec.js');
+      'requested suite executed zero tests (skipped-only or failed to load): deleted.spec.js');
   });
 
   it('fails a skipped-only suite that Jest itself reports as passing', () => {

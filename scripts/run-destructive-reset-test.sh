@@ -9,7 +9,8 @@
 # read-only before any write. The marker schema/table must match tests/destructive/resetTarget.ts
 # (pinned by tests/regression/sprint-156-reset-isolation.test.ts); it is never in a migration,
 # init.sql or TABLE_POLICY. Prerequisite: `docker compose -f tests/docker-compose.test.yml up -d`
-# with postgres-test healthy. Exit status is Jest's.
+# with postgres-test healthy. Exit status is Jest's, or the evidence checker's when Jest passed
+# but a named suite did not execute (scripts/check-jest-suite-evidence.js).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -25,9 +26,25 @@ DELETE FROM karmyq_reset_test.provisioning_marker;
 INSERT INTO karmyq_reset_test.provisioning_marker (nonce) VALUES (:'nonce');
 SQL
 
+# The suite path is declared ONCE and handed to both Jest (--runTestsByPath) and the evidence
+# checker, so a deleted or skipped reset suite cannot pass silently (never derived from discovery).
+SUITES=(destructive/sprint-117-demo-reset.integration.test.ts)
+RESULTS_DIR="$(mktemp -d)"
+trap 'rm -rf "$RESULTS_DIR"' EXIT
+RESULTS="$RESULTS_DIR/jest-results.json"
+SINCE="$(node -e "process.stdout.write(String(Date.now()))")"
+
 cd "$ROOT/tests"
+jest_status=0
 KARMYQ_RESET_TEST_DATABASE_URL="postgresql://karmyq_test:test_password@localhost:5433/karmyq_test" \
 KARMYQ_RESET_TEST_NONCE="$NONCE" \
   npx jest --config jest.destructive.config.js \
-    --runTestsByPath destructive/sprint-117-demo-reset.integration.test.ts \
-    --runInBand --forceExit
+    --runTestsByPath "${SUITES[@]}" \
+    --runInBand --forceExit --json --outputFile "$RESULTS" || jest_status=$?
+
+evidence_status=0
+node "$ROOT/scripts/check-jest-suite-evidence.js" --results "$RESULTS" --since "$SINCE" -- "${SUITES[@]}" \
+  || evidence_status=$?
+
+[ "$jest_status" -eq 0 ] || exit "$jest_status"
+exit "$evidence_status"

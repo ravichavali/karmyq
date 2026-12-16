@@ -1,0 +1,204 @@
+#!/usr/bin/env node
+/**
+ * Sprint 156: prove that every explicitly named Jest suite actually EXECUTED.
+ *
+ * A named-suite CI step (the landing pair, the dedicated destructive reset) must go red when an
+ * intended suite is deleted, renamed or skipped - even when its siblings pass. `jest --testPathPatterns`
+ * (a regex) silently matches nothing for a deleted file, so the call site instead declares the exact
+ * paths ONCE, passes them to `jest --runTestsByPath ... --json --outputFile <file>` and to this checker.
+ * Expectations are the requested paths, never Jest discovery (`--listTests`).
+ *
+ * The checker judges EXECUTION evidence, not pass/fail: Jest's own exit status still decides test
+ * failures, and the call site must fail on either.
+ *
+ * Jest JSON shape relied on (verified against @jest/test-result 30.x `formatTestResults`,
+ * node_modules/@jest/test-result/build/index.js and index.d.ts FormattedTestResults):
+ *   { startTime: <epoch ms Jest started>, testResults: [{ name: <ABSOLUTE test file path>,
+ *     assertionResults: [{ status: 'passed'|'failed'|'pending'|'skipped'|'todo'|'focused'|'disabled' }] }] }
+ * A suite that fails to load has an empty assertionResults. A test counts as executed when its status
+ * is `passed` or `failed`.
+ *
+ * CLI:   node check-jest-suite-evidence.js --results <file> --since <epoch ms> [--cwd <dir>] -- <path>...
+ * Exit:  0 every requested path executed >= 1 test
+ *        1 evidence problem(s), one line each on stderr
+ *        2 invalid invocation (missing --results/--since, unknown flag)
+ * --cwd is the directory the requested paths are relative to (Jest's cwd); default process.cwd().
+ * --since is captured by the call site just before Jest starts; results whose startTime is older are stale.
+ */
+'use strict';
+
+const fs = require('fs');
+
+const EXECUTED_STATUSES = new Set(['passed', 'failed']);
+
+/** Normalize to a comparable key: forward slashes, no drive letter, no `.`/`..`; flag if it had a drive. */
+function normalizePath(p) {
+  let s = String(p).replace(/\\/g, '/');
+  let win = false;
+  const drive = /^([A-Za-z]):(?=\/|$)/.exec(s);
+  if (drive) {
+    win = true;
+    s = s.slice(2);
+  }
+  // Collapse `.`, `..` and duplicate slashes without touching the host filesystem.
+  const absolute = s.startsWith('/');
+  const out = [];
+  for (const part of s.split('/')) {
+    if (part === '' || part === '.') continue;
+    if (part === '..') {
+      if (out.length && out[out.length - 1] !== '..') out.pop();
+      else if (!absolute) out.push('..');
+      continue;
+    }
+    out.push(part);
+  }
+  return { path: (absolute ? '/' : '') + out.join('/'), win, absolute };
+}
+
+/** Absolute comparable form of a requested path, resolved against the Jest cwd. */
+function resolveRequested(requested, cwd) {
+  const r = normalizePath(requested);
+  if (r.absolute || r.win) return r;
+  const base = normalizePath(cwd);
+  const joined = normalizePath(`${base.path}/${r.path}`);
+  return { path: joined.path, win: base.win, absolute: true };
+}
+
+function sameFile(a, b) {
+  if (a.win || b.win) return a.path.toLowerCase() === b.path.toLowerCase();
+  return a.path === b.path;
+}
+
+function fmt(p) {
+  return String(p).replace(/\\/g, '/');
+}
+
+/**
+ * Pure check. `jsonText` is the raw results file text (null when the file is missing).
+ * Returns { ok, problems: string[] }.
+ */
+function checkEvidence({ jsonText, since, cwd, requested }) {
+  const problems = [];
+  const paths = Array.isArray(requested) ? requested : [];
+
+  if (paths.length === 0) problems.push('no suite paths were requested; nothing can be proven');
+  const seen = new Set();
+  for (const p of paths) {
+    const key = resolveRequested(p, cwd).path.toLowerCase();
+    if (seen.has(key)) problems.push(`requested path is duplicated: ${fmt(p)}`);
+    seen.add(key);
+  }
+
+  if (jsonText === null || jsonText === undefined) {
+    problems.push('Jest results file is missing (Jest did not write it)');
+    return { ok: false, problems };
+  }
+  if (String(jsonText).trim() === '') {
+    problems.push('Jest results file is empty');
+    return { ok: false, problems };
+  }
+  let results;
+  try {
+    results = JSON.parse(jsonText);
+  } catch (err) {
+    problems.push(`Jest results file is not valid JSON: ${err.message}`);
+    return { ok: false, problems };
+  }
+  if (!results || typeof results !== 'object' || !Array.isArray(results.testResults) ||
+      typeof results.startTime !== 'number') {
+    problems.push('Jest results file is not Jest JSON output (needs numeric startTime and a testResults array)');
+    return { ok: false, problems };
+  }
+  if (typeof since === 'number' && results.startTime < since) {
+    problems.push(
+      `Jest results are stale: startTime ${results.startTime} is before the freshness bound ${since}`);
+    return { ok: false, problems };
+  }
+
+  const entries = results.testResults.map((tr) => ({
+    key: normalizePath(tr && tr.name),
+    name: tr && tr.name,
+    assertions: Array.isArray(tr && tr.assertionResults) ? tr.assertionResults : [],
+  }));
+
+  const requestedKeys = paths.map((p) => ({ raw: p, key: resolveRequested(p, cwd) }));
+
+  for (const { raw, key } of requestedKeys) {
+    const matches = entries.filter((e) => sameFile(e.key, key));
+    if (matches.length === 0) {
+      problems.push(`requested suite has no result (missing, deleted or not run): ${fmt(raw)}`);
+      continue;
+    }
+    const executed = matches.some((e) => e.assertions.some((a) => EXECUTED_STATUSES.has(a && a.status)));
+    if (!executed) {
+      problems.push(`requested suite executed zero tests (skipped-only or failed to load): ${fmt(raw)}`);
+    }
+  }
+
+  for (const e of entries) {
+    if (!requestedKeys.some(({ key }) => sameFile(e.key, key))) {
+      problems.push(`results contain a suite that was not requested: ${fmt(e.name)}`);
+    }
+  }
+
+  return { ok: problems.length === 0, problems };
+}
+
+function parseArgs(argv) {
+  const opts = { results: null, since: null, cwd: process.cwd(), requested: [] };
+  let i = 0;
+  for (; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === '--') {
+      opts.requested = argv.slice(i + 1);
+      return opts;
+    }
+    if (a === '--results' || a === '--since' || a === '--cwd') {
+      const v = argv[++i];
+      if (v === undefined) throw new Error(`${a} needs a value`);
+      if (a === '--results') opts.results = v;
+      else if (a === '--cwd') opts.cwd = v;
+      else {
+        if (!/^\d+$/.test(v)) throw new Error('--since must be an epoch millisecond integer');
+        opts.since = Number(v);
+      }
+      continue;
+    }
+    throw new Error(`unknown argument: ${a}`);
+  }
+  return opts;
+}
+
+function main(argv) {
+  let opts;
+  try {
+    opts = parseArgs(argv);
+    if (!opts.results) throw new Error('--results <file> is required');
+    if (opts.since === null) throw new Error('--since <epoch ms> is required');
+  } catch (err) {
+    console.error(`check-jest-suite-evidence: ${err.message}`);
+    console.error('usage: check-jest-suite-evidence.js --results <file> --since <epoch ms> [--cwd <dir>] -- <path>...');
+    return 2;
+  }
+  let jsonText = null;
+  try {
+    jsonText = fs.readFileSync(opts.results, 'utf8');
+  } catch (err) {
+    if (err.code !== 'ENOENT') jsonText = ''; // unreadable counts as unusable
+  }
+  const { ok, problems } = checkEvidence({
+    jsonText, since: opts.since, cwd: opts.cwd, requested: opts.requested,
+  });
+  if (!ok) {
+    for (const p of problems) console.error(`check-jest-suite-evidence: FAIL ${p}`);
+    return 1;
+  }
+  console.log(`check-jest-suite-evidence: OK ${opts.requested.length} requested suite(s) each executed at least one test`);
+  return 0;
+}
+
+if (require.main === module) {
+  process.exitCode = main(process.argv.slice(2));
+}
+
+module.exports = { checkEvidence, normalizePath, main };

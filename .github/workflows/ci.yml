@@ -282,7 +282,21 @@ jobs:
       - name: Verify landing production CSS and ADR display gate
         env:
           REQUIRE_LANDING_BUILD: '1'
-        run: cd tests && npx jest --testPathPatterns 'regression/(landing-production-css|sprint-149-adr-plain-display)' --verbose
+        # Sprint 156: exact paths, declared once, passed to Jest (--runTestsByPath) and to the evidence
+        # checker. A deleted/skipped suite fails even when its sibling passes; a path-pattern regex
+        # would silently match nothing for a deleted file.
+        run: |
+          SUITES=(regression/landing-production-css.test.ts regression/sprint-149-adr-plain-display.test.ts)
+          RESULTS="${RUNNER_TEMP:-$(mktemp -d)}/landing-jest-results.json"
+          rm -f "$RESULTS"
+          SINCE="$(node -e "process.stdout.write(String(Date.now()))")"
+          cd tests
+          jest_status=0
+          npx jest --runTestsByPath "${SUITES[@]}" --verbose --json --outputFile "$RESULTS" || jest_status=$?
+          evidence_status=0
+          node ../scripts/check-jest-suite-evidence.js --results "$RESULTS" --since "$SINCE" -- "${SUITES[@]}" || evidence_status=$?
+          [ "$jest_status" -eq 0 ] || exit "$jest_status"
+          exit "$evidence_status"
 
   # Integration tests
   test-integration:
