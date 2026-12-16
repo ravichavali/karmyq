@@ -62,9 +62,8 @@ text is in the spec.
 
 ## Quick Start
 
-**Now: Codex resumes Task 2.** Its blocker is resolved: Claude verified the contradiction and corrected the plan
-(spec *Implementation corrections* C1 and C2; no decision changed). Read the Task 2 evidence below, then continue.
-Planning is closed: three review rounds ran, and the maintainer settled round 3's P1s (D17).
+**Now: implementation paused at Task 9 (F4).** The CodeQL alert is open, but the specific path interpolation the
+plan tells us to remove is not in the test. Read the Task 9 evidence below before continuing. No sprint decision changed.
 
 1. Read this handoff, then the spec, then the plan.
 2. Reuse `feature/sprint-155-community-decay-settings`. Run `git fetch origin`; if `origin/master` has moved past
@@ -186,7 +185,28 @@ Planning is closed: three review rounds ran, and the maintainer settled round 3'
 | 1 — Branch, context and baseline | complete; baseline red/incomplete on Windows | `daac26830f7aea8a3431bcea5b2f06b7061bb24f` (tested head) | Clean at start; fetched `origin/master` at `ca81a827`, closeout `88f10483` is an ancestor. Gotcha discovery found 9; graph impact exited 0. Baseline: exit 1, 26/27 Turbo tasks successful, 0 cached. |
 | 2 — Red tests | C1 implemented; database execution deferred | `ab674bb1` (red suite `48c3fed2`) | The integration suite now posts a supported generic request after the founder saves a config with `[]`. PostgreSQL/HTTP integration execution still requires the disposable CI stack. |
 | 3 — Migration and seed | SQL and seed checkpointed; generated artifact pending | `ab674bb1` | Applied migration-validator checklist directly (qualified objects, no new FKs, guarded drops/DDL, one DO block). No executable PostgreSQL check yet. The mandated regeneration workflow waits for the first permitted push after the red root gate passes. |
-| 4–14 | in progress | — | Continuing independent local work so the red gate can be made green without bypassing hooks. |
+| 4 — Karma decay | implemented; focused tests passed | `3add650b` | Reputation decay and summary: 37 passed; cleanup report: 1 passed. |
+| 5 — Settings and D16 | implemented; focused tests passed | `3add650b`, rechecked at `6f45efca` | Settings, frontend save/refresh, unrestricted validator and questionnaire cases exercised; DB path still unrun. |
+| 6 — Bond fading | implemented; focused tests passed | `3add650b`, rechecked at `6f45efca` | Live path consumer and decay-config PUT gate pass; real view still requires regenerated schema and PostgreSQL. |
+| 7–8 — Bond carry and inheritance | implemented; focused tests passed | `6f45efca` | Community 26, social graph 52, projection equivalence 4 tests passed. Integration unrun. |
+| 9 — Ride-alongs | blocked on F4 contradiction; no Task 9 edits | `6f45efca` | GitHub confirms #680 open on base `ca81a827`, but the prescribed path parameterization already exists. |
+| 10–14 | not started | — | No push, workflow dispatch, or PR yet. |
+
+### Tasks 3–9 validation evidence (carry into the PR Validation ledger)
+
+- Focused Jest suite results above are local execution, not PR CI. The root decay gate returned 1 with 8/9 cases
+  passing: carry, fixed decay, retired identifiers and all planted cases pass; only the legacy bond wording in
+  docs remains red (Tasks 10–11). No push was attempted.
+- PostgreSQL, migration replay and data preservation checks were not run locally: no verified disposable database.
+  Regenerate `init.sql` only with the Task 3 workflow after a permitted push; run replay and the root integration
+  suites in Linux CI. No demo data was accessed. Final suite/type-check/PR validation has not been reached.
+- F4 contradiction: the open CodeQL alert at `tests/regression/sprint-149-deploy-rollback-point.test.ts:63` is on
+  `execFileSync(cmd, args, …)`. The concrete shell commands already put filesystem paths in argument slots
+  (`:236`, `:254–263`, `:277–301`, `:314–318`); the heredoc path at `:150` passes extracted YAML source as
+  the body, not a body with interpolated absolute paths. The plan's proposed substitution therefore does not
+  identify an actual change in this checkout. Resolve the alert's source-to-sink path or explicitly defer F4 before
+  changing the test harness. Do not infer the alert was fixed. The standalone before/after check was not rerun:
+  Task 1's Windows run stalled in WSL Bash; run the unchanged and revised test under Linux once F4 is clarified.
 
 ### Task 1 validation evidence (carry into the PR Validation ledger)
 
