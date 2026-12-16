@@ -62,8 +62,9 @@ text is in the spec.
 
 ## Quick Start
 
-**Now: Codex resumes Task 9.** The F4 blocker is resolved: Claude traced the alert's data flow and corrected F4 (spec
-*Implementation corrections* C3). Read the Task 9 evidence below, then continue. No sprint decision changed.
+**Now: Task 13 release verification.** Tasks 9–12 are checkpointed. Run the normal pre-push hook, dispatch the
+Task 3 init.sql workflow after a successful push, then finish final-head verification and open one PR. No demo
+access or deployment; Task 14 waits for the maintainer.
 
 1. Read this handoff, then the spec, then the plan.
 2. Reuse `feature/sprint-155-community-decay-settings`. Run `git fetch origin`; if `origin/master` has moved past
@@ -192,13 +193,24 @@ text is in the spec.
 | 9 — Ride-alongs | implemented; Linux and CodeQL evidence owed | `af95a47c` | C3 passes only the lib path through ROLLBACK_LIB (including the missing-lib proof); assertions unchanged. Updated live Step 5d rules; the ship skill and bundle guidance mention review rounds but do not state the rules. |
 | 10 — ADR, guides and landing docs | implemented; focused gates passed | `86639dd6` | Generated landing docs, omitted unrelated stamps, rehashed exactly seven baseline pages and pinned ADR-112 navigation. Root decay gate and Sprint 151/153 docs checks passed. |
 | 11 — CONTEXT, registry, bugs and promotion | implemented; focused gates passed | `86639dd6` | Promoted six tests via git mv; documented APIs and BUG-135–138, marked BUG-118/119 fixed, and left BUG-134 unchanged. Feedback check 0; no service topology changed. |
-| 12–14 | pending | — | No PR yet; Task 14 waits for the maintainer. |
+| 12 — Quality gates | direct reviews applied; release validation owed | `f863371a` reviewed; `41c69921` fixes | See review ledger below. Landing ADR format 139 tests passed; root docs/decay checks 124 passed. |
+| 13 — Final verification and PR | underway | — | Master fetched at `ca81a827` (11.128.0). Local push attempt ran the normal hook and exposed ADR format failures, since fixed. |
+| 14 — Merge and deploy | maintainer only | — | Do not merge or deploy. |
 
 ### Tasks 9–11 validation (carry into the PR Validation ledger)
 
 - Focused Jest command (Sprint 155 decay gate, Sprint 151 ADR nav, CONTEXT drift and Sprint 153 guide claims) returned 0 with no Turbo cache. Earlier runs caught the exact navigation expectation and Windows line-ending differences; corrected source generation and fixture at `86639dd6`.
 - `npm run generate-docs --workspace=karmyq-landing`, `npm run kg -- check`, and `npm run feedback:check` returned 0. KG reported zero ADR status leads. Registry dependencies were not changed.
 - Not run: Linux before/after Sprint 149 rollback suite (Windows WSL launcher stalled at baseline); run both revisions on Linux. Not run: CodeQL #680 status on the final head; read PR CodeQL analysis, never dismiss. DB/replay and integration remain owed on disposable Linux CI. No demo read or operation.
+
+### Task 12 review ledger
+
+| Gate | Evidence and disposition |
+|---|---|
+| Simplify (direct equivalent, `f863371a`) | Retained one shared community effective-value helper for Settings, creation, fission and fusion; no additional runtime abstraction justified. Shortened amended ADR summaries and removed the retired cleanup formula duplicate at `41c69921`. |
+| Code review (direct equivalent, `f863371a`) | Live bond view, restart of fusion timestamps, carry across recalculation, row-less projection and D17 behavior inspected against ADR-112. Fixed the unconditional karma-fade claim and clarified config visibility in the fusion guide at `41c69921`. Landing gate 139 passed; root doc and decay gates 124 passed, both direct Jest/no Turbo. |
+| Security review (direct equivalent, `f863371a`) | Settings validates integer ranges after the live-admin check and writes transactionally; social graph PUT denies nonadmins before the retired field check. D15 changes only newly created children and D17 retains earlier founders. Constraints, replay guards, D16 and C3 reviewed. Runtime migration proof and final CodeQL still owed; no dismissals. |
+| Process reviewer (protocol applied directly, `f863371a`) | Full-branch review: six promoted workspace tests, root invariant gate and DB integration assertions cover different failure modes. Branch-wide KG impact returned 0 (126 paths); checked service CONTEXT, API registry, governing ADRs and affected guidance. Landing format failures fixed and rerun; same-final-HEAD forced suite/pre-commit and CI remain release gates, not claimed passed. |
 
 ### Tasks 3–9 validation evidence (carry into the PR Validation ledger)
 
