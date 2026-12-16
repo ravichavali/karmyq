@@ -62,9 +62,7 @@ text is in the spec.
 
 ## Quick Start
 
-**Now: Task 13 release verification.** Tasks 9–12 are checkpointed. Run the normal pre-push hook, dispatch the
-Task 3 init.sql workflow after a successful push, then finish final-head verification and open one PR. No demo
-access or deployment; Task 14 waits for the maintainer.
+**Now: Task 13 blocked by a plan/test conflict.** The normal pre-push hook found a Sprint 152 gate that requires the opposite of the Task 10/11 record changes. See the Task 13 evidence below. No PR, workflow dispatch, demo access, or deployment; Task 14 waits for the maintainer.
 
 1. Read this handoff, then the spec, then the plan.
 2. Reuse `feature/sprint-155-community-decay-settings`. Run `git fetch origin`; if `origin/master` has moved past
@@ -194,7 +192,7 @@ access or deployment; Task 14 waits for the maintainer.
 | 10 — ADR, guides and landing docs | implemented; focused gates passed | `86639dd6` | Generated landing docs, omitted unrelated stamps, rehashed exactly seven baseline pages and pinned ADR-112 navigation. Root decay gate and Sprint 151/153 docs checks passed. |
 | 11 — CONTEXT, registry, bugs and promotion | implemented; focused gates passed | `86639dd6` | Promoted six tests via git mv; documented APIs and BUG-135–138, marked BUG-118/119 fixed, and left BUG-134 unchanged. Feedback check 0; no service topology changed. |
 | 12 — Quality gates | direct reviews applied; release validation owed | `f863371a` reviewed; `41c69921` fixes | See review ledger below. Landing ADR format 139 tests passed; root docs/decay checks 124 passed. |
-| 13 — Final verification and PR | underway | — | Master fetched at `ca81a827` (11.128.0). Local push attempt ran the normal hook and exposed ADR format failures, since fixed. |
+| 13 — Final verification and PR | blocked by plan/test conflict | `d2bab238` | Master fetched at `ca81a827` (11.128.0); release bumped to 11.129.0. Normal hook exposed three stale record assertions. No push or PR. |
 | 14 — Merge and deploy | maintainer only | — | Do not merge or deploy. |
 
 ### Tasks 9–11 validation (carry into the PR Validation ledger)
@@ -211,6 +209,13 @@ access or deployment; Task 14 waits for the maintainer.
 | Code review (direct equivalent, `f863371a`) | Live bond view, restart of fusion timestamps, carry across recalculation, row-less projection and D17 behavior inspected against ADR-112. Fixed the unconditional karma-fade claim and clarified config visibility in the fusion guide at `41c69921`. Landing gate 139 passed; root doc and decay gates 124 passed, both direct Jest/no Turbo. |
 | Security review (direct equivalent, `f863371a`) | Settings validates integer ranges after the live-admin check and writes transactionally; social graph PUT denies nonadmins before the retired field check. D15 changes only newly created children and D17 retains earlier founders. Constraints, replay guards, D16 and C3 reviewed. Runtime migration proof and final CodeQL still owed; no dismissals. |
 | Process reviewer (protocol applied directly, `f863371a`) | Full-branch review: six promoted workspace tests, root invariant gate and DB integration assertions cover different failure modes. Branch-wide KG impact returned 0 (126 paths); checked service CONTEXT, API registry, governing ADRs and affected guidance. Landing format failures fixed and rerun; same-final-HEAD forced suite/pre-commit and CI remain release gates, not claimed passed. |
+
+### Task 13 blocker and validation ledger
+
+- Normal pre-push attempt on `f863371a`, using Git for Windows Bash, exited 1 (24/27 tasks successful, 10 cached; root regressions 75 suites passed, one failed). There was no remote update. It found `tests/regression/sprint-152-adr-record.test.ts` failing: line 34 requires ADR-011's old claim that per-community karma is not read (assertion :97); lines 118 and 128 require BUG-118 and BUG-119 to stay open. This conflicts with plan :389 and :432 and the records in ADR-011 :6 and BUGS.md :3236 and :3258. Stop per maintainer instruction. Suggested plan correction: update the exact ADR-011 status expectation and add fixed-in-Sprint-155 expectations for BUG-118 and BUG-119; do not weaken the remaining assertions.
+- The same hook found three landing ADR word-count failures, since fixed at `41c69921` (direct landing gate 139 passed, focused root docs 124 passed). The hook did run the after version of the C3 rollback suite under Git Bash successfully; matched before/after coverage is still owed on Linux.
+- The pre-commit checklist on `ce998009` stopped with four findings: missing request/simulation CONTEXT updates and no direct test imports of the two new decay helpers. All four addressed at `ca1c33cd`; direct community (13) and reputation (10) helper regressions passed. Full pre-commit rerun still owed.
+- Not run on the release head: changed-workspace no-emit type checks, forced all-workspace suite, direct projection equivalence rerun and final pre-commit. Run on the eventual final clean head after the contradiction is resolved. The PR does not exist, so its Validation ledger, exact-head Linux integration and replay, init.sql workflow artifact and byte comparison, and CodeQL #680 verification are all still owed. No hook bypass, push, demo read or operation.
 
 ### Tasks 3–9 validation evidence (carry into the PR Validation ledger)
 
