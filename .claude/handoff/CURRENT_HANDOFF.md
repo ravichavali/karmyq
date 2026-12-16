@@ -62,8 +62,8 @@ text is in the spec.
 
 ## Quick Start
 
-**Now: implementation paused at Task 9 (F4).** The CodeQL alert is open, but the specific path interpolation the
-plan tells us to remove is not in the test. Read the Task 9 evidence below before continuing. No sprint decision changed.
+**Now: Codex resumes Task 9.** The F4 blocker is resolved: Claude traced the alert's data flow and corrected F4 (spec
+*Implementation corrections* C3). Read the Task 9 evidence below, then continue. No sprint decision changed.
 
 1. Read this handoff, then the spec, then the plan.
 2. Reuse `feature/sprint-155-community-decay-settings`. Run `git fetch origin`; if `origin/master` has moved past
@@ -189,7 +189,7 @@ plan tells us to remove is not in the test. Read the Task 9 evidence below befor
 | 5 — Settings and D16 | implemented; focused tests passed | `3add650b`, rechecked at `6f45efca` | Settings, frontend save/refresh, unrestricted validator and questionnaire cases exercised; DB path still unrun. |
 | 6 — Bond fading | implemented; focused tests passed | `3add650b`, rechecked at `6f45efca` | Live path consumer and decay-config PUT gate pass; real view still requires regenerated schema and PostgreSQL. |
 | 7–8 — Bond carry and inheritance | implemented; focused tests passed | `6f45efca` | Community 26, social graph 52, projection equivalence 4 tests passed. Integration unrun. |
-| 9 — Ride-alongs | blocked on F4 contradiction; no Task 9 edits | `6f45efca` | GitHub confirms #680 open on base `ca81a827`, but the prescribed path parameterization already exists. |
+| 9 — Ride-alongs | unblocked by spec C3 (Claude); no Task 9 edits yet | `6f45efca` | GitHub confirms #680 open on base `ca81a827`, but the prescribed path parameterization already exists. |
 | 10–14 | not started | — | No push, workflow dispatch, or PR yet. |
 
 ### Tasks 3–9 validation evidence (carry into the PR Validation ledger)
@@ -207,6 +207,14 @@ plan tells us to remove is not in the test. Read the Task 9 evidence below befor
   identify an actual change in this checkout. Resolve the alert's source-to-sink path or explicitly defer F4 before
   changing the test harness. Do not infer the alert was fixed. The standalone before/after check was not rerun:
   Task 1's Windows run stalled in WSL Bash; run the unchanged and revised test under Linux once F4 is clarified.
+- **Resolved (Claude, spec C3):** confirmed. The SARIF of the master analysis (`ca81a827`, CodeQL 2.27.7) traces
+  `path.resolve(__dirname, '..', '..')` (`:21`) through `LIB` and `toPosix` into the `bash -c` argument arrays at
+  `:236`, `:254` and `:277`. CodeQL counts every element of a `bash -c` argument array as shell input, positional
+  arguments included, so the existing `"$1"` is what it flags. F4 now passes the lib path in the spawn's environment
+  (`sandboxEnv(sb, { ROLLBACK_LIB: toPosix(LIB) })`, scripts `source "$ROLLBACK_LIB"`), which keeps D1's code fix.
+  Claude also reran the focused suites at `9762b921`: community 84, social graph 52, reputation 37, cleanup 1 and
+  frontend 75 passed (community included `config-validation` and `sprint-77-idempotent-create`); the root gate
+  fails only its bond-wording test, on the ADR-056/066, guide and social-graph `CONTEXT.md` lines Task 10 rewrites.
 
 ### Task 1 validation evidence (carry into the PR Validation ledger)
 
@@ -221,9 +229,9 @@ plan tells us to remove is not in the test. Read the Task 9 evidence below befor
 - Task 13 must verify alert #680 directly against the CodeQL analysis for the exact PR head, separately from the
   code-scanning gate result. A green gate alone does not establish that #680 was fixed.
 - Separate working-tree edit observed during the baseline: `docs/BUGS.md` uses BUG-134 for a landing-header report.
-  It was left untouched. Resolved by spec C2: this sprint's bugs moved to BUG-135 to BUG-138. Do not commit or
-  stage the landing-header entry; its owner decides where it lands. If it is still uncommitted when Task 11 needs
-  `docs/BUGS.md`, ask the maintainer before staging that file.
+  It was left untouched. Resolved by spec C2: this sprint's bugs moved to BUG-135 to BUG-138. Claude committed the
+  landing-header entry at `9762b921` with the maintainer's approval; it rides with this PR, and `docs/BUGS.md` is
+  clean for Task 11.
 
 ### Task 2 validation evidence (carry into the PR Validation ledger)
 
@@ -342,8 +350,8 @@ Not started. Claude reviews; every non-P1 finding is logged as a bug in `docs/BU
 
 Open items from the Sprint 154 closeout that this sprint does **not** take:
 
-- **CodeQL #680 triage** is due 2026-12-18 (two-week SLA). This sprint fixes it in code (ride-along F4) but likely
-  merges later. The maintainer records the triage decision; agents never dismiss alerts.
+- **CodeQL #680 triage** is due 2026-12-18 (two-week SLA). This sprint fixes it in code (ride-along F4, corrected by
+  C3: a false positive in substance, since the flagged path is passed to bash as data) but likely merges later. The maintainer records the triage decision; agents never dismiss alerts.
 - **Demo health:** the scheduled demo-health workflow failed on 2026-12-12, 12-13 and 12-15. Issue #353 names the
   cause: the guided demo stories are close to deletion. Rotating them is a demo data operation and needs its own
   authorization.
@@ -358,7 +366,7 @@ Open items from the Sprint 154 closeout that this sprint does **not** take:
   (BUG-135), config copy-from selects a column `communities.communities` lacks, so every copy fails (BUG-136), and
   split children made before this sprint have a founder who never joined one of them (BUG-137, D17). Found at
   Task 2: the request wizard lists custom-schema types that `POST /requests` refuses (BUG-138, spec C1). Plan Task 11
-  logs all four; none is fixed this sprint. BUG-134 is a separate, uncommitted landing-header entry (spec C2). `docs/IDEAS.md:1165` (derive ADR grouping from the ADRs) was
+  logs all four; none is fixed this sprint. BUG-134 is the landing-header entry, committed at `9762b921` with the maintainer's approval (spec C2). `docs/IDEAS.md:1165` (derive ADR grouping from the ADRs) was
   done in Sprint 151 and can be marked so. The sprint-planning skill's Quick Start template has no graph-impact step;
   `claude.md` bootstrap step 5 covers it, so it is left as a possible follow-up.
 - **For D9:** at deploy, communities whose stored karma value is not 0, NULL or 180 (questionnaire 365/90/30, or the
@@ -369,30 +377,31 @@ Open items from the Sprint 154 closeout that this sprint does **not** take:
 The Sprint 154 record is archived at
 [archive/2026-12-15-sprint-154-adr-status-taxonomy-SHIPPED-v11.128.0.md](archive/2026-12-15-sprint-154-adr-status-taxonomy-SHIPPED-v11.128.0.md).
 
-## Next-chat prompt (for Codex: implementation, resuming Task 2)
+## Next-chat prompt (for Codex: implementation, resuming Task 9)
 
 Written for: Codex, the implementer.
 
 ```text
 Resume Sprint 155 for ravichavali/karmyq on branch feature/sprint-155-community-decay-settings at <sha>.
-Confirm the branch head is <sha>. git status must show only docs/BUGS.md modified: that is a separate landing-header
-entry (BUG-134). Leave it unstaged and untouched.
-Your Task 2 blocker is resolved. Claude confirmed it and corrected the plan; no decision changed. Read the spec's
-"Implementation corrections" (C1, C2) and the handoff's Task 2 evidence first:
-- C1: acceptance 4 and plan Task 2 now use a `generic` request as the positive control after the founder's `[]`
-  save. Update the red integration case in tests/integration/sprint-155-community-decay.integration.test.ts to match.
-  Do not change request validation; accepting custom-schema types is out of scope (BUG-138, ADR-032 Phase 4).
-- C2: this sprint's bugs are now BUG-135 to BUG-138 (Task 11). If a number is taken when Task 11 runs, use the next
-  free one and update every reference. If BUG-134 is still uncommitted when Task 11 needs docs/BUGS.md, ask the
-  maintainer before staging that file.
+Confirm the branch head is <sha> and git status is clean before you edit anything.
+Your Task 9 blocker is resolved. Claude traced alert #680's data flow and corrected F4; no decision changed. Read the
+spec's "Implementation corrections" C3, the corrected F4 in section F, and the handoff's Task 9 evidence first:
+- CodeQL flags the positional argument itself: it counts every element of a `bash -c` argument array as shell input.
+  The source is REPO_ROOT = path.resolve(__dirname, ...) reaching toPosix(LIB) at :236, :254, :277, :290, :301, :318.
+- Fix: pass the lib path in the spawn's environment, sandboxEnv(sb, { ROLLBACK_LIB: toPosix(LIB) }), and have each
+  script source "$ROLLBACK_LIB"; the missing-lib bite proof (:261-266) passes its path the same way. Assertions do
+  not change. This host stalls on the file (Task 1), so record the before/after run as owed on Linux; Task 13 reads
+  #680 on the PR head. If that analysis still reports #680, stop: dismissal is the maintainer's call.
+BUG-134 (the landing header) is committed at 9762b921 and rides with this PR. This sprint's bugs are BUG-135 to
+BUG-138 (Task 11).
 Decisions D1-D17 are settled; do not reopen them. If the code contradicts the plan again, stop and report it with
 file:line evidence.
 Follow claude.md#setup-when-a-prerequisite-is-missing for missing capabilities. Record each check not run, why, and
 where it must run, in the handoff and the PR's Validation ledger. Never mark one as passed.
-Finish Task 2, then work Tasks 3-13 in order. After each group of at most three tasks, commit, then update the
-handoff's task table (task, state, SHA, evidence). Your commits are local only so far. The red root gate
-(tests/regression/sprint-155-decay-settings-gate.test.ts) fails the pre-push hook until the code lands, so push once
-it is green, and never with --no-verify.
+Finish Task 9, then work Tasks 10-13 in order. After each group of at most three tasks, commit, then update the
+handoff's task table (task, state, SHA, evidence). Your commits are local only so far. The root gate
+(tests/regression/sprint-155-decay-settings-gate.test.ts) fails only on the bond wording Task 10 rewrites; push once
+the pre-push hook passes, never with --no-verify, then run the Task 3 init.sql workflow.
 Hard limits: no demo data operation and no demo read (note 13); init.sql is regenerated only through the workflow
 (Task 3); never run scripts/promote-tdd-tests.js; no dependency added or upgraded (Task 13's version bump is the only
 package.json change); no push to master, no force-push, no merge.

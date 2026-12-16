@@ -4,7 +4,7 @@
 **Status:** Planning closed for implementation (Step 5b self-audit: 13 findings fixed; round 1: 7 P1 and 5 other
 findings, all confirmed and fixed, maintainer decisions D13 and D14 added; round 2: 6 P1 and 2 P2, all confirmed and
 fixed, maintainer decisions D15 and D16 added; round 3, the last: 2 P1, one confirmed and one confirmed with a lower
-severity, both fixed, maintainer decision D17 added; implementation corrections C1 and C2 at Task 2, no decision changed)
+severity, both fixed, maintainer decision D17 added; implementation corrections C1 and C2 at Task 2 and C3 at Task 9, no decision changed)
 **Version:** v11.128.0 → v11.129.0 (re-derive from `origin/master` at merge time)
 **Branch:** `feature/sprint-155-community-decay-settings`, made from `chore/sprint-154-closeout` (`88f10483`), which is
 `origin/master` `ca81a827` plus the Sprint 154 closeout commit. That closeout commit rides with this sprint's PR.
@@ -382,9 +382,15 @@ trap.
 3. **PR template.** `.github/pull_request_template.md:33` ("whether each needs a re-run") becomes wording that requires
    a fresh run on the final head for any commit after the tested one, naming each SHA and the run that covers it.
 4. **CodeQL #680** (`js/shell-command-injection-from-environment`, "This shell command depends on an uncontrolled
-   absolute path", `tests/regression/sprint-149-deploy-rollback-point.test.ts:63`). Absolute paths reach the
-   `bash -c` body. Fix: pass every path to `bash` as a positional argument (`"$1"`), as the test already does at
-   `:314`, never interpolated into the `-c` script. The test's assertions do not change.
+   absolute path", `tests/regression/sprint-149-deploy-rollback-point.test.ts:63`). The source is `REPO_ROOT`,
+   `path.resolve(__dirname, '..', '..')` (`:21`), which reaches `bash -c` as the positional argument
+   `toPosix(LIB)` (`:23`; `:236`, `:254`, `:277`, `:290`, `:301`, `:318`). CodeQL counts every element of a
+   `bash -c` argument array as shell input, positional arguments included, so the quoted `"$1"` is flagged although
+   bash reads it as data (C3). Fix: pass the lib path in the spawn's environment instead,
+   `sandboxEnv(sb, { ROLLBACK_LIB: toPosix(LIB) })`, and have each script `source "$ROLLBACK_LIB"`; the missing-lib
+   bite proof (`:261-266`) passes its path the same way. CodeQL does not treat the `env` option as shell input. The
+   test's assertions do not change. If the PR's analysis still reports #680, stop: dismissing it is the
+   maintainer's call.
 
 ### G. A stored decay value is always the value scoring uses
 
@@ -838,10 +844,11 @@ Round 3 (Codex) at `6d3d2bfd`, each verified against the repo with `review-respo
 
 ### Implementation corrections
 
-Codex stopped at Task 2 and reported a contradiction between the plan and the code (`9ed66746`). Claude verified it and
-fixed the plan. No decision changed.
+Codex stopped twice and reported a contradiction between the plan and the code: at Task 2 (`9ed66746`) and at Task 9
+(`c52c32e1`). Claude verified each and fixed the plan. No decision changed.
 
 | # | Problem | Verdict and evidence | Rule; sweep; fix |
 |---|---|---|---|
 | C1 | Acceptance 4 and plan Task 2 said a custom-schema request type is still accepted after a `[]` save, but the request route refuses every non-built-in type first | Confirmed: `requests.ts:1786` runs `validateRequest`, the shared discriminated union of the five built-in types (`packages/shared/src/schemas/requests/index.ts:48-54`, `:104`), before it reads the community list at `:1864-1875`. Run against the current `packages/shared/dist`, `generic` passes and `sprint_155_custom` fails with "Invalid discriminator value". The wizard still lists published custom schemas (`RequestWizard.tsx:71-88`). | Rule: verify before you assert. The claim about which types the route accepts was read from the allowlist alone, not the route's whole path. Sweep: every statement in the spec, plan and handoff about which types `[]` admits (*Current state*, section E, acceptance 4, plan Task 2, the handoff's Task 2 evidence) and every request-type gate in `requests.ts` (only `:1786` and `:1864`). No production code depends on the claim. Fix: those passages now say `[]` adds no community restriction, and acceptance 4 uses a `generic` request as the positive control. D16 is unchanged. BUG-138 (Task 11) logs the wizard offering types the route refuses; accepting them is out of scope (ADR-032 Phase 4). Check: acceptance 4's `generic` request. |
 | C2 | The planned bug IDs collided: a separate uncommitted entry in the working tree's `docs/BUGS.md` took BUG-134 (the landing header) before Task 11 ran | Confirmed: `git diff docs/BUGS.md` adds `BUG-134` for the landing header; `origin/master`'s last entry is BUG-133. | Rule: a plan does not reserve shared IDs; the first one written keeps its number. Sweep: every BUG-134 to BUG-136 in the spec, plan and handoff (the only files that name them). Fix: this sprint's bugs moved to BUG-135 to BUG-137, and C1 adds BUG-138. If a number is taken when Task 11 runs, Task 11 uses the next free one and updates every reference. The landing-header entry was left untouched. |
+| C3 | F4 said absolute paths are interpolated into the `bash -c` body and told the implementer to pass them as positional arguments; they already are, and the alert stays open | Confirmed: every `-c` script in the file is a constant or the `ci.yml` heredoc, and paths go in as `"$1"`/`"$2"`. The SARIF of the master analysis (`ca81a827`, CodeQL 2.27.7) traces `path.resolve(__dirname, '..', '..')` (`:21`) through `LIB` and `toPosix` into the argument arrays at `:236`, `:254` and `:277`, then `args` (`:56`) to `execFileSync` (`:63`). The query's sink includes every element of a `bash`/`sh -c` argument array (`isIndirectCommandArgument` in `IndirectCommandArgument.qll`; `isSinkWithHighlight` in `ShellCommandInjectionFromEnvironmentQuery.qll`); its sources are `__dirname`, `process.cwd()`, `process.execPath` and path-resolving calls. Sandbox paths from `path.join(os.tmpdir(), …)` are not sources, so they are not flagged. | Rule: mechanism claims are traced to source. F4 was written from the alert's one-line message, not its data flow. Sweep: every statement of the F4 mechanism (spec F4, plan Task 9 and its red case, the handoff's Task 9 evidence) and every `bash -c` call in the test (`:150`, `:204`, `:208`, `:236`, `:254`, `:263`, `:277`, `:290`, `:301`, `:314`, `:318`); only `toPosix(LIB)` carries a source. Fix: F4 now passes the lib path in the environment, keeping D1's code fix. The alert is a false positive in substance; the change moves the path to a channel the query does not model as shell input. Check: the PR head's CodeQL analysis reports #680 fixed (Task 13); the test file gives the same results before and after, run on Linux. |

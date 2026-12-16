@@ -362,13 +362,16 @@ not its recorded founder (D17: no repair, no broader gate).
   -- .claude claude.md AGENTS.md CONTRIBUTING.md` and update every place that states the round rules, or list the
   places left alone and why.
 - [ ] PR template: spec F3.
-- [ ] CodeQL #680: spec F4. Run the test file directly (`npm exec --workspace=tests -- jest --runTestsByPath
+- [ ] CodeQL #680: spec F4, as corrected by C3: pass the lib path in the spawn's environment (`ROLLBACK_LIB`), not
+  in any `bash -c` argument array. Run the test file directly (`npm exec --workspace=tests -- jest --runTestsByPath
   regression/sprint-149-deploy-rollback-point.test.ts`) before and after: same tests, same results.
 
 **Acceptance:** spec acceptance 8 (records part) and 9. CodeQL's PR analysis shows #680 fixed; that is read in Task 13
 once the PR is open (CI runs on PRs, `.github/workflows/ci.yml:3-7`, and its code-scanning gate job at `:118`
-reads the PR's CodeQL result). **Red case for F4:** a `-c` body that
-still contains an interpolated absolute path.
+reads the PR's CodeQL result). **Check for F4:** no local red case exists, since
+CodeQL is the only arbiter. `git grep -n "toPosix(LIB)" -- tests/regression/sprint-149-deploy-rollback-point.test.ts`
+finds it only inside a `sandboxEnv` call. The before/after runs match on Linux (Task 1 found the file stalls in this
+Windows host's WSL Bash), and Task 13 reads #680 fixed on the PR head.
 
 ## Task 10: ADR, guides and landing docs
 
