@@ -8,7 +8,7 @@ const left = 'person-a';
 const right = 'person-b';
 
 function fusionPool(parents: { community_id: string; karma_decay_half_life_days: number; trust_decay_half_life_days: number }[]) {
-  const query = jest.fn(async (sql: string, _params: unknown[] = []) => {
+  const query = jest.fn(async (sql: string, params: unknown[] = []) => {
     if (/FROM communities\.fusion_proposals/i.test(sql)) {
       return { rows: [{ status: 'approved', community_a_id: a, community_b_id: b, merged_community_name: merged }] };
     }
@@ -22,7 +22,11 @@ function fusionPool(parents: { community_id: string; karma_decay_half_life_days:
         { community_id: b, user_id_a: left, user_id_b: right, raw_weight: 90, current_weight: 6.5, stability: 2 },
       ] };
     }
-    if (/FROM communities\.community_configs/i.test(sql)) return { rows: parents };
+    if (/LEFT JOIN communities\.community_configs/i.test(sql)) {
+      const parent = parents.find(row => row.community_id === params[0]);
+      const effective = parent ?? { karma_decay_half_life_days: 180, trust_decay_half_life_days: 45 };
+      return { rows: [{ ...effective, hasConfig: Boolean(parent) }] };
+    }
     if (/FROM social_graph\.trust_decay_config/i.test(sql)) return { rows: [{ base_half_life_days: 45 }] };
     return { rows: [] };
   });

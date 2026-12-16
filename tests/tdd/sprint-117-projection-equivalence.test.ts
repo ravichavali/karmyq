@@ -66,7 +66,7 @@ describe('Sprint 117 projection equivalence with production math', () => {
     const projected = projectCompletedExchanges(twoCompletedEvents('community-a'), projectionConfig({ configs }));
     expect(projected.trustEdges[0].rawWeight).toBe(computeRawWeight({
       match_completed: 2, endorsement: 0, karma_given: 0, event: 0,
-    }, weights));
+    }, weights, 0));
     expect(projected.allocationsByMatch[0]).toEqual(
       allocateCompletedMatchKarma(withAsOf(configs), 100, 'generic'),
     );

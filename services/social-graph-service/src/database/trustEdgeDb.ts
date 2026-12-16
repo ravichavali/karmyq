@@ -84,9 +84,9 @@ export function normalizePair(userA: string, userB: string): { userIdA: string; 
   return { userIdA: userB, userIdB: userA };
 }
 
-export function computeRawWeight(counts: InteractionCounts, weights: InteractionWeights): number {
+export function computeRawWeight(counts: InteractionCounts, weights: InteractionWeights, carriedWeight: number): number {
   return (
-    counts.match_completed * weights.match_completed +
+    carriedWeight + counts.match_completed * weights.match_completed +
     counts.endorsement * weights.endorsement +
     counts.karma_given * weights.karma_given +
     counts.event * weights.event
@@ -132,7 +132,7 @@ export async function getInteractionWeightsForCommunity(communityId: string, db:
  */
 export function rawWeightSql(offset: number): string {
   // ::float8 matters: `integer * $n` would infer $n as integer and reject a fractional weight such as 2.5.
-  return `match_completed_count * $${offset}::float8 + endorsement_count * $${offset + 1}::float8 + karma_given_count * $${offset + 2}::float8 + event_count * $${offset + 3}::float8`;
+  return `carried_weight + match_completed_count * $${offset}::float8 + endorsement_count * $${offset + 1}::float8 + karma_given_count * $${offset + 2}::float8 + event_count * $${offset + 3}::float8`;
 }
 
 export function rawWeightParams(weights: InteractionWeights): number[] {

@@ -310,7 +310,7 @@ async function assertSkillsAndOffersLayer(pool: Pool, baseline: CompiledDemoBase
     const expected = computeRawWeight({
       match_completed: r.match_completed_count, endorsement: r.endorsement_count,
       karma_given: r.karma_given_count, event: r.event_count,
-    }, w);
+    }, w, 0);
     expect({ edge: `${r.user_id_a}|${r.user_id_b}|${r.community_id}`, raw: Number(r.raw_weight.toFixed(9)) })
       .toEqual({ edge: `${r.user_id_a}|${r.user_id_b}|${r.community_id}`, raw: Number(expected.toFixed(9)) });
   }

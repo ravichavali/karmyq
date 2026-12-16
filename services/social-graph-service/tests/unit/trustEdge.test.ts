@@ -52,7 +52,7 @@ describe('computeRawWeight', () => {
       event: 3,
     };
     // 2×10 + 1×5 + 0×3 + 3×2 = 31
-    expect(computeRawWeight(counts, platformWeights)).toBe(31);
+    expect(computeRawWeight(counts, platformWeights, 0)).toBe(31);
   });
 
   it('uses community-specific weight override when provided', () => {
@@ -68,7 +68,7 @@ describe('computeRawWeight', () => {
       karma_given: 3,
       event: 2,
     };
-    expect(computeRawWeight(counts, customWeights)).toBe(15);
+    expect(computeRawWeight(counts, customWeights, 0)).toBe(15);
   });
 
   it('returns 0 for all-zero counts', () => {
@@ -78,7 +78,7 @@ describe('computeRawWeight', () => {
       karma_given: 0,
       event: 0,
     };
-    expect(computeRawWeight(zeroCounts, platformWeights)).toBe(0);
+    expect(computeRawWeight(zeroCounts, platformWeights, 0)).toBe(0);
   });
 
   it('counts each type independently', () => {
@@ -89,6 +89,6 @@ describe('computeRawWeight', () => {
       event: 5,
     };
     // 5×2 = 10
-    expect(computeRawWeight(counts, platformWeights)).toBe(10);
+    expect(computeRawWeight(counts, platformWeights, 0)).toBe(10);
   });
 });

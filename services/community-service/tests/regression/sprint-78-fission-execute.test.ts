@@ -25,6 +25,9 @@ function makeMockPool(calls: Array<{ sql: string; params: any[] }>, proposalStat
       if (/SELECT id FROM communities\.members/i.test(sql)) {
         return { rows: [{ id: 'm-admin' }] }; // admin is a member of parent
       }
+      if (/LEFT JOIN communities\.community_configs/i.test(sql)) {
+        return { rows: [{ hasConfig: false, karma_decay_half_life_days: 180, trust_decay_half_life_days: 30 }] };
+      }
       if (/SELECT name, description, location/i.test(sql)) {
         return { rows: [{ name: 'Parent', description: 'd', location: 'l', category: 'c', community_type: 'mutual_aid', access_type: 'public' }] };
       }
