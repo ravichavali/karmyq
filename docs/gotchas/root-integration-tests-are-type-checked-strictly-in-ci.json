@@ -1,0 +1,18 @@
+{
+  "title": "CI compiles root integration tests strictly with ts-jest, but the tests workspace never type-checks clean: check the files you change by name",
+  "owner": "ravichavali",
+  "created": "2026-12-16",
+  "scope": [
+    "tests/integration/",
+    "tests/tdd/",
+    "tests/tsconfig.json",
+    "tests/jest.config.js",
+    "tests/jest.integration.config.js"
+  ],
+  "verify": {
+    "file_matches": {
+      "path": "tests/tsconfig.json",
+      "pattern": "\"strict\": true"
+    }
+  }
+}

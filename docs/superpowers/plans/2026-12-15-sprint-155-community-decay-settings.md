@@ -485,9 +485,14 @@ reason; Claude runs it in PR review round 1, and the merge waits for it.
   there, no error in a file this branch changes; C5 fixes
   `tests/integration/sprint-155-community-decay.integration.test.ts:122` and `:178`), `npm test -- --force --continue` (without `--continue` the root
   `turbo run test` stops at the first failing task, C6), the projection-equivalence file directly
-  (Task 7), and `/pre-commit-check` (`bash scripts/pre-commit-check.sh`) once, on the final head. Record the SHA,
+  (Task 7), and `/pre-commit-check` (`bash scripts/pre-commit-check.sh`) once, on the final head (it prints only
+  failures, so a pass is an empty log and exit 0, C7). Record the SHA,
   commands, exit status, cache state and limitations.
-- [ ] Push. CI does not run on a feature-branch push (`.github/workflows/ci.yml:3-7`: pushes to master and PRs only),
+- [ ] Push through the normal pre-push hook, never with `--no-verify` or `SKIP_PREPUSH`. Before each attempt, confirm
+  that `DATABASE_URL` and `POSTGRES_HOST` are unset, that neither `.env.demo` nor `.env.production` exists at the
+  repository root, and that nothing listens on port 5432 or 5433; if any check fails, stop and report (C7). The
+  hook's TDD phase then reaches no database, and its connection failures are expected. CI does not run on a
+  feature-branch push (`.github/workflows/ci.yml:3-7`: pushes to master and PRs only),
   and the `init.sql` byte-for-byte check runs on PRs (`regenerate-init-sql.yml:3-16`), so open the PR next.
 - [ ] Open one PR. Its description fills in every heading of `.github/pull_request_template.md`, with the Validation
   ledger: local rows name the head SHA; CI rows read "pending" until the next step. The description names the bundled
