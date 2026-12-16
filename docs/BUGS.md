@@ -3437,3 +3437,7 @@ Existing split children keep their recorded founder (D17). The executing admin o
 ## BUG-138 · [2026-12-15] · open · Request wizard offers custom types the route rejects
 
 `RequestWizard.tsx` lists published custom-schema types, but `POST /requests` rejects non-built-in types before applying the community allowlist. Accepting those types belongs to ADR-032 Phase 4, not Sprint 155.
+
+## BUG-139 · [2026-12-16] · open · Root tests workspace never type-checks clean
+
+`tsc --noEmit -p tests/tsconfig.json` exits 2 with 66 errors in files no recent sprint touched: Playwright specs under `tests/e2e/` (`tsconfig.json` includes `**/*.ts`) and older `tests/tdd/` files. No CI job type-checks this workspace (`.github/workflows/ci.yml:74-78` covers shared, auth, community, messaging and mobile). So "`tsc` in each changed workspace" can never pass here, and the one local compile check for root integration tests, which cannot run without a database but which ts-jest type-checks strictly in CI, is buried in unrelated errors. Found while resolving Sprint 155 Task 13 (spec correction C5); until fixed, compare errors by file against the branch diff.

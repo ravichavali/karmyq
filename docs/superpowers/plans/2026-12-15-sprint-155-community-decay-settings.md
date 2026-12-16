@@ -479,7 +479,9 @@ reason; Claude runs it in PR review round 1, and the merge waits for it.
 
 - [ ] Commit the handoff first, then verify. Fetch `origin/master`, re-derive the version (v11.129.0 if master is still
   v11.128.0), and update `package.json` and both root version entries in `package-lock.json`.
-- [ ] Run `tsc --noEmit` in each changed workspace, `npm test -- --force`, the projection-equivalence file directly
+- [ ] Run `tsc --noEmit` in each changed workspace (the root `tests` workspace is red before this branch, BUG-139:
+  there, no error in a file this branch changes; C5 fixes
+  `tests/integration/sprint-155-community-decay.integration.test.ts:122` and `:178`), `npm test -- --force`, the projection-equivalence file directly
   (Task 7), and `/pre-commit-check` (`bash scripts/pre-commit-check.sh`) once, on the final head. Record the SHA,
   commands, exit status, cache state and limitations.
 - [ ] Push. CI does not run on a feature-branch push (`.github/workflows/ci.yml:3-7`: pushes to master and PRs only),
