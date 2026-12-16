@@ -62,7 +62,7 @@ text is in the spec.
 
 ## Quick Start
 
-**Now: Codex applies correction C6, then resumes Task 13.** C4 and C5 are applied (`76a8ac4e`, `0b4d88a7`). The forced suite failed on the Sprint 134 export schema-truth gate, a code defect from Task 4; Claude confirmed it, ran the whole suite with `--continue` (the only failure on the branch) and corrected the plan (spec C6; Task 13 ledger below). No PR, workflow dispatch, demo access, or deployment yet; Task 14 waits for the maintainer.
+**Now: Task 13 stopped before the normal hook’s TDD phase (see ledger).** C4 and C5 are applied (`76a8ac4e`, `0b4d88a7`). The forced suite failed on the Sprint 134 export schema-truth gate, a code defect from Task 4; Claude confirmed it, ran the whole suite with `--continue` (the only failure on the branch) and corrected the plan (spec C6; Task 13 ledger below). No PR, workflow dispatch, demo access, or deployment yet; Task 14 waits for the maintainer.
 
 1. Read this handoff, then the spec, then the plan.
 2. Reuse `feature/sprint-155-community-decay-settings`. Run `git fetch origin`; if `origin/master` has moved past
@@ -211,6 +211,13 @@ text is in the spec.
 | Process reviewer (protocol applied directly, `f863371a`) | Full-branch review: six promoted workspace tests, root invariant gate and DB integration assertions cover different failure modes. Branch-wide KG impact returned 0 (126 paths); checked service CONTEXT, API registry, governing ADRs and affected guidance. Landing format failures fixed and rerun; same-final-HEAD forced suite/pre-commit and CI remain release gates, not claimed passed. |
 
 ### Task 13 blocker and validation ledger
+
+- C6 at `86e0535d`: Sprint 134 export gate passed 12/12; community-service no-emit exited 0. Master remains `ca81a827` at 11.128.0, branch stays at 11.129.0. init.sql Git blob matched master before the push attempt.
+- At clean `86e0535d`, forced `npm test -- --force --continue --summarize` passed 27/27 (12 builds, 15 tests, zero cached; summary `3NYmNABvWDe5JAhKggOVzuNXNCA.json`). Root regression: 76 suites passed, 2083 passed and 4 skipped. Restored generated landing stamps. Direct projection equivalence passed 4/4. Pre-commit check exited 0.
+- First normal push hook exited 1 (26/27, 25 cached; summary `3NYoHWtekAXTx5zPSw055zmHeT8.json`): landing docs-generation :86 hit Windows EPERM cleaning its scratch directory. Removed only that leftover. Retry passed that landing test, then was interrupted during root regressions before the TDD phase.
+- **Hard-limit conflict:** the normal hook invokes root `npm run test:tdd` unconditionally at .husky/pre-push:93, even with the DB env unset. Root package.json:20 invokes all Turbo TDD tasks; tests/package.json:38 and tests/jest.config.js:6 select the Sprint 117 root integration test in tdd/. That test constructs a database connection (test :44, :355) and invokes reset with apply:true (:357). No verified disposable database; the maintainer forbids running root integration locally. Stopped before this phase, without bypassing the hook. Resolve by making local TDD reporting exclude integration suites while retaining the separate Linux CI coverage.
+- Not run: complete retry hook, Task 3 workflow and artifact, Linux C3 before/after, disposable DB replay and root integration, PR validation/CodeQL #680, Claude packet. No branch push, PR, local root integration or demo access.
+
 
 - C5 applied at `0b4d88a7`. Master fetched at `ca81a827` (11.128.0); branch version stays 11.129.0. Eight changed app/service no-emit checks exited 0; root tests exited 2 with exactly 66 BUG-139 diagnostics, zero overlapping changed files.
 - Forced `npm test -- --force --summarize` on `0b4d88a7` exited 1 (0 cached; 13/25 successful). Failed: community-service test, Sprint 134 export-schema-truth :140. The Task 5 export SQL at export.ts :191–201 leaves TTL/activity columns unqualified and uses JOIN USING, which the existing schema gate parses as an unqualified table. Proposed correction: qualify the settings projections and use an explicit ON equality; keep the schema gate strict. Stop per maintainer instruction.
