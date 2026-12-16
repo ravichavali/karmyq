@@ -1,9 +1,9 @@
-# Sprint 156: Safe, trustworthy verification — planning review round 3 pending
+# Sprint 156: Safe, trustworthy verification — ready to execute
 
 **Date:** 2026-12-16
 **Branch:** feature/sprint-156-verification-reliability, based on origin/master 46e2ca0b
-**Status:** Scope approved: BUG-139–141 plus pre-commit failure diagnostics and named CI suite evidence. Claude round 1 FAIL (3 P1), round 2 FAIL (1 P1); revisions prepared for P1-only round 3. No implementation.
-**Roles:** Codex plans → Claude reviews plan → Claude implements → Codex reviews PR. Claude work after renewal Dec 17, 5 PM Pacific. E2E fixture disposition and audited E2E/load install boundary remain pending; see the spec. Maintainer controls merge/deploy.
+**Status:** Planning complete: Claude round 3 PASS, 0 P1. D1 retires the never-run schema-management E2E spec; D2 limits CI type-checking to the root test project and keeps E2E/load checks local-only. No implementation yet.
+**Roles:** Codex planned; Claude reviewed and implements after the December 17, 5 PM Pacific renewal; Codex reviews the implementation. Maintainer controls merge/deploy.
 
 ## Goal
 
@@ -14,10 +14,10 @@ Make routine verification safe for developer data and ensure its results name fa
 
 ## Quick Start
 
-1. Claude: read this handoff, then the spec and plan at the committed branch head; review only, not implementation. Follow sprint-planning Steps 5b, 5c and 5e.
-2. Run `git rev-parse HEAD` and `git status -sb`; confirm the review SHA, read-only. Fetch the named branch if reviewing on another checkout. Do not branch from local master.
-3. After plan PASS, Claude opens a fresh execution chat on the same branch, reads the plan and scoped local context, then runs one graph impact on final file-map paths. Invoke superpowers:subagent-driven-development or superpowers:executing-plans. Checkpoint after at most three tasks and before long runs/review; record task/state/SHA/evidence.
-4. Codex reviews the implementation at the PR head. No merge or demo data work authorized by this handoff.
+1. After December 17, 5 PM Pacific, Claude opens a fresh execution chat in Karmyq on `feature/sprint-156-verification-reliability`. Run `git status -sb` and `git rev-parse HEAD`; confirm the pushed closeout head and clean or understood state. Reuse this branch.
+2. Read this handoff, the linked spec and plan. Invoke `superpowers:subagent-driven-development`.
+3. Start at **Task 1**: bootstrap, read scoped context/gotchas, run graph impact for the file map, and capture baselines without executing reset. Apply D1/D2 and build notes at their tasks, not before.
+4. Checkpoint at most every three tasks and before long verification or review. Record state/SHA/evidence. Claude opens the PR for Codex review after final exact-head verification. No merge/deploy or demo data authorization.
 
 ## Critical implementation notes
 
@@ -26,16 +26,19 @@ Make routine verification safe for developer data and ensure its results name fa
 - Named suite expectations are the requested exact paths written once at the call site and passed to Jest with --runTestsByPath; do not derive them from Jest discovery.
 - Resolve review gates before committing the handoff and verifying the final head. Pending checks are not passes.
 
-**Step 5b self-audit (round 3 revision of 62986c2c):** checked the ADR-104 output contract and existing regression fixture, catalog marker placement, service-import pool wiring, E2E/load dependency manifests and file map. Dedicated Jest discovery with/without an ignore was verified in earlier rounds; no suite or database ran. No dependency edits are authorized in this draft; if authorized later, run the fresh-context audit before proceeding with the affected design.
+**Step 5b self-audit:** planning review: 3 rounds, PASS at 1a7428ff, 4 build notes; maintainer decisions D1/D2 applied 2026-12-16
+
+## Build notes from Claude's round 3 (non-blocking)
+
+1. Use a CommonJS async function export for Jest setupFiles: TypeScript `export = async () => {...}` or equivalent .js. Whether a TypeScript default export is awaited is UNVERIFIED; a real dedicated run with no target must fail, not pass.
+2. Update the pre-commit fixture to use real `FAIL tests/x.test.ts` headers, `●` failure blocks and passing lines containing “failed.” Keep the existing 43-line bound; header + 25 diagnostics + 15 tail lines + log path totals at most 42.
+3. Save the complete failure log in a temp directory outside the checkout so it does not dirty the tree. Print the path.
+4. Bound the dedicated reset CI step with `timeout-minutes: 20`, as for ordinary integration, after wiring marker provisioning and the evidence wrapper.
 
 ## Carry-forward
 
 Sprint 155 appears on local origin/master at 46e2ca0b (#358); live deploy and alert state unverified. The prior record is retained under [archive](archive/2026-12-16-sprint-155-community-decay-settings-merge-record.md); its pre-merge instructions are historical, not current actions. BUG-134–138, BUG-142 and broader Ideas tooling are outside Sprint 156. The archive retains the prior demo-health and alert leads; re-verify separately rather than assume they are current.
 
-## Next-chat prompt — Claude, P1-only planning review round 3
+## Next-chat prompt — Claude execution
 
-Review round 3 of Sprint 156 for Karmyq on feature/sprint-156-verification-reliability at the pushed SHA supplied in the review message. Confirm the SHA. Review read-only, no changes. Follow claude.md Setup for missing capabilities and report checks not run separately.
-
-Read the spec, plan and handoff at that SHA, and sprint-planning Steps 4, 5, 5b, 5c and 5e. Earlier findings and fixes are in the spec's planning-review table. Do not re-raise a fixed finding unless the fix is wrong. Check each rule and sweep for missed siblings: bounded diagnostics and ADR-104's existing test; unmanaged runtime marker and import-time pool wiring; separate E2E/load dependency boundaries; file map and both Sprint 140 reversals.
-
-Return PASS unless you find a P1: a wrong build, broken test/gate or skipped required process. On PASS list P2/P3 items only as implementation notes. On FAIL report only P1s with file:line evidence and the smallest fix. End PASS or FAIL and P1 count. Do not implement yet.
+After the December 17, 5 PM Pacific renewal, execute Sprint 156 on `feature/sprint-156-verification-reliability` at the pushed closeout SHA. First run `git status -sb` and `git rev-parse HEAD`, then follow this handoff and open the linked plan. Invoke `superpowers:subagent-driven-development` and start Task 1. Planning review is closed (PASS at 1a7428ff); apply D1/D2 and the four build notes during implementation. Checkpoint with evidence and open the PR for Codex review; keep E2E/load ledger rows local-only. No merge, deploy, or demo data operations without maintainer authorization.

@@ -7,7 +7,7 @@
 
 **Architecture:** An isolated reset runner validates a Compose-owned marker before any write; the normal test tier cannot discover the reset. Explicit Jest suite evidence, project-correct type-checking, and focused failure output use the existing CI and hooks.
 
-**Tech stack:** [Repository architecture](../../../claude.md#system-architecture). Read the [design](../specs/2026-12-16-sprint-156-verification-reliability-design.md). Claude implements only after review PASS; Codex reviews the PR.
+**Tech stack:** [Repository architecture](../../../claude.md#system-architecture). Read the [design](../specs/2026-12-16-sprint-156-verification-reliability-design.md). Claude implements after the recorded round 3 PASS; Codex reviews the PR.
 
 ## File Map
 
@@ -42,19 +42,19 @@
 
 **Files:** Create tests/regression/sprint-156-reset-isolation.test.ts; read tests/jest.config.js, planned tests/destructive/resetTarget.ts and tests/destructive/setup.ts, and tests/tdd/sprint-117-demo-reset.integration.test.ts.
 
-- [ ] Prove ordinary direct/watch/coverage/TDD config paths exclude reset, and dedicated exact-path discovery includes it. No target or generic-only input fails before Pool creation; absent/wrong nonce fails after SELECT with zero writes. Positive mocked control confirms valid marker releases setup and every pool, including the actual service import-time path, uses the same validated URL even with inherited dev configuration.
+- [ ] Prove ordinary direct/watch/coverage/TDD config paths exclude reset, and dedicated exact-path discovery includes it. A real dedicated run with no target must fail (not pass with setup skipped); no target or generic-only input fails before Pool creation; absent/wrong nonce fails after SELECT with zero writes. Positive mocked control confirms valid marker releases setup and every pool, including the actual service import-time path, uses the same validated URL even with inherited dev configuration.
 
 ## Task 3: Implement isolation and preserve DB-WIP coverage
 
 **Files:** Create tests/jest.destructive.config.js, tests/destructive/resetTarget.ts, tests/destructive/setup.ts and scripts/run-destructive-reset-test.sh; move tests/tdd/sprint-117-demo-reset.integration.test.ts to tests/destructive/; modify tests/jest.config.js, tests/package.json, .github/workflows/ci.yml, tests/docker-compose.test.yml as needed; read .husky/pre-push; update tests/claude.md.
 
-- [ ] Provision the marker only from Compose, after normal integration, run dedicated reset last. Move community-service tests/tdd/sprint-67-governance.test.ts, social-graph-service tests/tdd/sprint-66-trust-graph-visualization.test.ts, sprint-67-ego-network.test.ts and sprint-68-halflife.test.ts, and request-service tests/tdd/admin-schemas-api.test.ts to each workspace's tests/db-wip/. Preserve explicit manual invocations; no default DB connection or newly active admin writes. Keep normal conditional integration unchanged. Red: routine TDD rediscovers a moved file, dedicated Jest inherits the ignore and selects nothing, marker placement intersects managed schema policy, any pool can reach an inherited dev target, or any service import or fixture/reset write happens before validation.
+- [ ] Export the async Jest setup as CommonJS (`export = async () => {...}` or equivalent .js), not an unverified TS default export. Provision the marker only from Compose, after normal integration, run dedicated reset last. Move community-service tests/tdd/sprint-67-governance.test.ts, social-graph-service tests/tdd/sprint-66-trust-graph-visualization.test.ts, sprint-67-ego-network.test.ts and sprint-68-halflife.test.ts, and request-service tests/tdd/admin-schemas-api.test.ts to each workspace's tests/db-wip/. Preserve explicit manual invocations; no default DB connection or newly active admin writes. Keep normal conditional integration unchanged. Red: routine TDD rediscovers a moved file, dedicated Jest inherits the ignore and selects nothing, marker placement intersects managed schema policy, any pool can reach an inherited dev target, or any service import or fixture/reset write happens before validation.
 
 ## Task 4: Restore type-checking
 
-**Files:** tests/tsconfig.json; tests/tdd diagnostic sources (resolve from baseline); create tests/e2e/tsconfig.json and tests/load/tsconfig.json; tests/e2e/admin/schema-management.spec.ts and tests/e2e/package.json/package-lock.json and tests/load/package.json/package-lock.json only per pending decisions; .github/workflows/ci.yml.
+**Files:** tests/tsconfig.json; tests/tdd diagnostic sources (resolve from baseline); create tests/e2e/tsconfig.json and tests/load/tsconfig.json; delete tests/e2e/admin/schema-management.spec.ts; .github/workflows/ci.yml.
 
-- [ ] Fix global collision and browse-feed fixtures; separate E2E DOM/types and load Node types without hiding errors. Maintainer must resolve fixture and audited install decisions in spec. A bad type in a supported project must fail its check. Prove root coverage in a clean CI-shaped install without nested E2E/load node_modules; run each separate project with its declared locked dependencies only when authorized. If dependency edits are approved, run the Step 5b fresh-context pass before continuing the affected design. Preserve compiler file coverage; no new install without documented audit coverage.
+- [ ] Apply D1: delete the never-run schema-management spec and use a repo-wide `rg` search (including tracked docs) for orphaned file/fixture references; reconcile live references in Task 9 without rewriting historical records. Retirement removes 28 of 66 baseline errors, E2E DOM types address the other 29 E2E errors, and root TDD fixes cover 9. Apply D2: exclude `e2e/` and `load/` from the root test TS project, type-check the root project in CI's lint job, and check the separate configs locally against existing installs. Record the separate checks as local-only. No CI nested install or dependency changes. Red: root types fail clean-CI lint, or local E2E/load projects silently lose intended files.
 
 ## Task 5: Fix Windows cleanup
 
@@ -66,7 +66,7 @@
 
 **Files:** scripts/pre-commit-check.sh; extend tests/regression/pre-commit-check.test.ts.
 
-- [ ] Extend the existing fixture cases for noisy passing output, real suite/block diagnostics, capped output and no-match fallback. Preserve status and tree checks. Red: generic successes crowd out failures, console exceeds 25 focused lines plus 15 tail lines, or the printed temporary log is missing or incomplete.
+- [ ] Extend the existing fixture with real `FAIL tests/x.test.ts`, `●` failure blocks and passing lines that contain “failed”; keep the existing 43-line bound including the log-path line and prove the no-match fallback. Save the full log in a temp directory outside the repository. Preserve status and tree checks. Red: generic successes crowd out failures, console exceeds 25 focused lines plus 15 tail lines, or the printed temporary log is missing or incomplete.
 
 ## Task 7: Prove named suite evidence
 
@@ -78,13 +78,13 @@
 
 **Files:** .github/workflows/ci.yml; scripts/run-destructive-reset-test.sh; scripts/check-jest-suite-evidence.js.
 
-- [ ] Use the landing pair and dedicated reset's exact file args both as --runTestsByPath input and expectations. Red: either landing file missing with sibling passing or reset not executed must fail. Retain runner exit, caps and teardown.
+- [ ] Use the landing pair and dedicated reset's exact file args both as --runTestsByPath input and expectations. Red: either landing file missing with sibling passing or reset not executed must fail. Retain runner exit and teardown, and set the dedicated reset step to `timeout-minutes: 20`.
 
 ## Task 9: Update docs and dispositions
 
-**Files:** docs/adr/ADR-029-tdd-test-framework.md; docs/adr/ADR-104-agent-process-economy.md; scripts/claude.md; docs/guides/testing-guide.md; tests/claude.md; tests/README.md; CONTRIBUTING.md; docs/GITHUB_ACTIONS_SETUP.md; services/simulation-service/CONTEXT.md; docs/gotchas/root-integration-tests-are-type-checked-strictly-in-ci.md and .json (update title and include destructive path); create docs/gotchas/reset-tests-require-disposable-db-marker.md and .json; docs/BUGS.md; docs/IDEAS.md.
+**Files:** docs/adr/ADR-029-tdd-test-framework.md; docs/adr/ADR-104-agent-process-economy.md; docs/adr/ADR-105-platform-admin-role.md; scripts/claude.md; docs/guides/testing-guide.md; tests/claude.md; tests/README.md; CONTRIBUTING.md; docs/GITHUB_ACTIONS_SETUP.md; services/simulation-service/CONTEXT.md; docs/gotchas/root-integration-tests-are-type-checked-strictly-in-ci.md and .json (update title and include destructive path); create docs/gotchas/reset-tests-require-disposable-db-marker.md and .json; docs/BUGS.md; docs/IDEAS.md.
 
-- [ ] Replace live path/tier references, amend ADR-029 and ADR-104, log follow-ups without implementing them and run feedback:check. Red: a contributor following the documented commands selects reset through generic Jest, or named CI proof differs from docs. Preserve historical references.
+- [ ] Replace live path/tier references, amend ADR-029 and ADR-104, append a dated ADR-105 consequence note (Sprint 156 retires the spec instead of adding a fixture), and log D1 at the next free BUG number as retired, not fixed. Close BUG-139 only after root lint and local type-check pass; add a separate E2E/load CI follow-up for the audited install deferred Dec 16. Log other follow-ups without implementing them and run feedback:check. Red: a contributor following the documented commands selects reset through generic Jest, or named CI proof differs from docs. Preserve historical references.
 
 ## Task 10: Resolve review gates (N−1)
 
@@ -96,10 +96,10 @@
 
 **Files:** .claude/handoff/CURRENT_HANDOFF.md; .github/pull_request_template.md.
 
-- [ ] Commit resolved fixes and ready-for-PR handoff first. On that exact head run type-check, forced unit+regression, direct checks and /pre-commit-check; capture Windows evidence and CI test-integration as positive disposable DB proof (no demo-host DB without maintainer approval). Open PR from template with SHA-specific Validation ledger and ask Codex to review that head. Red: ledger SHA differs, suite missing or gate unrun claimed as passing. Any later fix or docs commit requires exact-head re-verification and ledger refresh.
+- [ ] Commit resolved fixes and ready-for-PR handoff first. On that exact head run type-check, forced unit+regression, direct checks and /pre-commit-check; record E2E/load checks in the Validation ledger as local-only; capture Windows evidence and CI test-integration as positive disposable DB proof (no demo-host DB without maintainer approval). Open PR from template with SHA-specific Validation ledger and ask Codex to review that head. Red: ledger SHA differs, suite missing or gate unrun claimed as passing. Any later fix or docs commit requires exact-head re-verification and ledger refresh.
 
 ## After the implementation tasks: release and closeout
 
 Follow /deploy after maintainer merge/deploy approval. Verify required jobs at exact PR head and deployed master, re-derive version before release, and reconcile the handoff without claiming unverified deploy health. No demo data operations are authorized. Run Step 5d/5e for Codex PR review and revisions.
 
-Checkpoint after at most three tasks and before long verification/review; record state/SHA/evidence. New repo-wide gates go in root regression. Pending maintainer choices are scoped to E2E fixture and audited E2E/load installation; continue independent tasks.
+Checkpoint after at most three tasks and before long verification/review; record state/SHA/evidence. New repo-wide gates go in root regression. D1/D2 are final: retire the never-run E2E spec, and leave audited CI installs and CI type-checks for E2E/load to the follow-up. The dependency lane stays closed.
