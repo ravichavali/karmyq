@@ -62,7 +62,7 @@ text is in the spec.
 
 ## Quick Start
 
-**Now: Task 13 stopped at the export-schema regression (see ledger).** C4 is applied at `76a8ac4e`. The root `tests` type check found two type errors in this sprint's integration test, which CI's ts-jest would refuse to compile; Claude confirmed them, logged the 66 unrelated errors as BUG-139 and corrected the plan (spec C5; Task 13 ledger below). No PR, workflow dispatch, demo access, or deployment yet; Task 14 waits for the maintainer.
+**Now: Codex applies correction C6, then resumes Task 13.** C4 and C5 are applied (`76a8ac4e`, `0b4d88a7`). The forced suite failed on the Sprint 134 export schema-truth gate, a code defect from Task 4; Claude confirmed it, ran the whole suite with `--continue` (the only failure on the branch) and corrected the plan (spec C6; Task 13 ledger below). No PR, workflow dispatch, demo access, or deployment yet; Task 14 waits for the maintainer.
 
 1. Read this handoff, then the spec, then the plan.
 2. Reuse `feature/sprint-155-community-decay-settings`. Run `git fetch origin`; if `origin/master` has moved past
@@ -180,7 +180,7 @@ text is in the spec.
 
 | Task | State | SHA | Evidence |
 |---|---|---|---|
-| Planning (spec, plan, handoff) | closed: drafted at `126652f4`; self-audit fixes at `bbd447c2`; round-1 fixes at `90405253`; round-2 fixes at `6d3d2bfd`; round-3 fixes at `daac2683`; implementation corrections C1 and C2 after `9ed66746`, C3 after `c52c32e1`, C4 after `604416b0`, C5 after `1e5a8c4d` | `daac2683` | Step 5b: 13 findings fixed; round 1: 7 P1 + 5 others fixed, D13 and D14 added; round 2: 6 P1 + 2 P2 fixed, D15 and D16 added; round 3: 2 P1 fixed, D17 added |
+| Planning (spec, plan, handoff) | closed: drafted at `126652f4`; self-audit fixes at `bbd447c2`; round-1 fixes at `90405253`; round-2 fixes at `6d3d2bfd`; round-3 fixes at `daac2683`; implementation corrections C1 and C2 after `9ed66746`, C3 after `c52c32e1`, C4 after `604416b0`, C5 after `1e5a8c4d`, C6 after `0a3df348` | `daac2683` | Step 5b: 13 findings fixed; round 1: 7 P1 + 5 others fixed, D13 and D14 added; round 2: 6 P1 + 2 P2 fixed, D15 and D16 added; round 3: 2 P1 fixed, D17 added |
 | 1 — Branch, context and baseline | complete; baseline red/incomplete on Windows | `daac26830f7aea8a3431bcea5b2f06b7061bb24f` (tested head) | Clean at start; fetched `origin/master` at `ca81a827`, closeout `88f10483` is an ancestor. Gotcha discovery found 9; graph impact exited 0. Baseline: exit 1, 26/27 Turbo tasks successful, 0 cached. |
 | 2 — Red tests | C1 implemented; database execution deferred | `ab674bb1` (red suite `48c3fed2`) | The integration suite now posts a supported generic request after the founder saves a config with `[]`. PostgreSQL/HTTP integration execution still requires the disposable CI stack. |
 | 3 — Migration and seed | SQL and seed checkpointed; generated artifact pending | `ab674bb1` | Applied migration-validator checklist directly (qualified objects, no new FKs, guarded drops/DDL, one DO block). No executable PostgreSQL check yet. The mandated regeneration workflow waits for the first permitted push after the red root gate passes. |
@@ -192,7 +192,7 @@ text is in the spec.
 | 10 — ADR, guides and landing docs | implemented; focused gates passed | `86639dd6` | Generated landing docs, omitted unrelated stamps, rehashed exactly seven baseline pages and pinned ADR-112 navigation. Root decay gate and Sprint 151/153 docs checks passed. |
 | 11 — CONTEXT, registry, bugs and promotion | implemented; focused gates passed | `86639dd6` | Promoted six tests via git mv; documented APIs and BUG-135–138, marked BUG-118/119 fixed, and left BUG-134 unchanged. Feedback check 0; no service topology changed. |
 | 12 — Quality gates | direct reviews applied; release validation owed | `f863371a` reviewed; `41c69921` fixes | See review ledger below. Landing ADR format 139 tests passed; root docs/decay checks 124 passed. |
-| 13 — Final verification and PR | C4 applied (`76a8ac4e`); C5 issued; Codex resumes | `1e5a8c4d` | Master still `ca81a827` (11.128.0); branch at 11.129.0. C4 gate 78/78 with its red proof. Eight workspaces type-check clean; root `tests` stopped on two Sprint 155 errors (C5) and 66 older ones (BUG-139). No push or PR. |
+| 13 — Final verification and PR | C4 and C5 applied; C6 issued; Codex resumes | `0a3df348` | Master still `ca81a827` (11.128.0); branch at 11.129.0. Type checks clean by C5's rule. Full forced suite with `--continue` at `0a3df348`: 26/27 tasks, one failing test (the export gate, C6). No push or PR. |
 | 14 — Merge and deploy | maintainer only | — | Do not merge or deploy. |
 
 ### Tasks 9–11 validation (carry into the PR Validation ledger)
@@ -216,6 +216,18 @@ text is in the spec.
 - Forced `npm test -- --force --summarize` on `0b4d88a7` exited 1 (0 cached; 13/25 successful). Failed: community-service test, Sprint 134 export-schema-truth :140. The Task 5 export SQL at export.ts :191–201 leaves TTL/activity columns unqualified and uses JOIN USING, which the existing schema gate parses as an unqualified table. Proposed correction: qualify the settings projections and use an explicit ON equality; keep the schema gate strict. Stop per maintainer instruction.
 - Passed Turbo builds: shared, cleanup, simulation, social graph, auth, community, messaging, notification, reputation and request. Passed Turbo test tasks: mobile, shared and geocoding. Other tasks did not complete successfully and are not certified. Turbo summary: `3NYhhUtKkw3jITKqgyrrKHmGcYl.json`. Restored only generated landing stamps.
 - Not run this head: direct projection equivalence, final pre-commit, normal push hook (preceding forced suite failed). No push or PR; Task 3 workflow, Linux C3 before/after, disposable DB replay/integration, PR ledger and exact-head CodeQL #680 verification remain owed. No demo access.
+- **Resolved (Claude, spec C6):** confirmed; a code defect, not a plan conflict. `export.ts:191-203` (Task 4,
+  `3add650b`) joins `community_configs cc USING (community_id)` with five bare `communities.settings` columns; the
+  Sprint 134 gate (`sprint-134-export-schema-truth.test.ts:140`) reports seven problems, including `USING` read as an
+  unqualified table. Codex's run stopped at this task because the root `test` script has no `--continue`. Claude ran
+  `npm test -- --force --continue --summarize` at `0a3df348`: 26/27 Turbo tasks passed, 0 cached; this is the only
+  failing test in any workspace (root `tests` 76 suites, 2083 tests; community-service 622 of 623 tests). Summary
+  `.turbo/runs/3NYjgoV5dqZKIjHFfqG7xrV39QZ.json`; the generated landing stamps were restored. Fix: qualify the five
+  columns with the existing `settings` alias and join `ON cc.community_id = settings.community_id`; exported keys are
+  unchanged. Dry run with the fix in the working tree: gate 12/12, community-service `tsc --noEmit` exit 0; restored.
+  The fix changes code, so the final head still needs the full forced suite, the projection-equivalence file, the
+  pre-commit check and the normal hook. The query predates `f863371a`, so it is the likely third unexplained task in
+  that hook's 24/27 run.
 
 
 - C4 committed at `76a8ac4e`: direct Jest passed 78/78; reverting only the old index line in the working tree after the commit failed the exact ADR-011 index assertion (77 passed, one failed); restored the file. No landing regeneration or hashes needed for C4.
@@ -443,32 +455,31 @@ Written for: Codex, the implementer.
 ```text
 Resume Sprint 155 for ravichavali/karmyq on branch feature/sprint-155-community-decay-settings at <sha>.
 Confirm the branch head is <sha> and git status is clean before you edit anything.
-Your type-check blocker is resolved. Claude confirmed both Sprint 155 errors, logged the 66 unrelated ones as BUG-139
-and corrected Task 13's check; no decision changed. Read the spec's "Implementation corrections" C5, plan Task 13 (the
-C5 lines) and the handoff's Task 13 ledger first. Apply C5 as one commit, in
-tests/integration/sprint-155-community-decay.integration.test.ts:
-- :122 becomes: const recordNotice = (notice: { message?: string }) => { if (notice.message !== undefined)
-  notices.push(notice.message); };  (pg types NoticeMessage.message as string | undefined)
-- :178 becomes: const ids: string[] = [community, olderChild];  (randomUUID() otherwise narrows the array, and :320
-  pushes plain strings)
-These are not cosmetic: ts-jest type-checks this file under tests/tsconfig.json (strict) and throws on diagnostics,
-so CI's root integration job would refuse to compile it. Change nothing else in the file.
-- Check: node node_modules/typescript/bin/tsc --noEmit -p tests/tsconfig.json still exits 2 (BUG-139), with no error in
-  any file that git diff --name-only origin/master...HEAD lists. The 66 others are BUG-139, not yours to fix. Every
-  other changed workspace must exit 0.
-Then resume Task 13 in order: re-derive the version from origin/master (it was ca81a827, 11.128.0; merge it in with a
-merge commit if it moved), the forced all-workspace suite, the projection-equivalence file directly, and the final
-pre-commit check on the clean final head; then the normal pre-push hook (never --no-verify, never SKIP_PREPUSH), push,
-and the Task 3 init.sql workflow. Record which Turbo tasks run and pass.
-If the code or a gate contradicts the plan again, stop and report it with file:line evidence. Decisions D1-D17 are
+Your export-gate blocker is resolved. Claude confirmed it is a defect in the Task 4 export query, not a plan conflict,
+and ran the whole suite with --continue: it is the only failing test on the branch. Read the spec's "Implementation
+corrections" C6, plan Tasks 4 and 13 (the C6 lines) and the handoff's Task 13 ledger first. Apply C6 as one commit, in
+services/community-service/src/routes/export.ts, the settings export query (:191-203):
+- prefix request_ttl_days, offer_ttl_days, message_ttl_days, notification_ttl_days and activity_types with the
+  existing settings alias (settings.request_ttl_days, ...);
+- replace USING (community_id) with ON cc.community_id = settings.community_id.
+Keep the COALESCE line, the settings alias, the WHERE clause and the parameters as they are. Do not change the gate.
+- Check: npm exec --workspace=karmyq-community-service -- jest --runInBand --runTestsByPath
+  tests/regression/sprint-134-export-schema-truth.test.ts passes 12/12 (Claude's dry run did), and
+  node node_modules/typescript/bin/tsc --noEmit -p services/community-service/tsconfig.json exits 0.
+Then resume Task 13 on the new head: re-derive the version from origin/master (it was ca81a827, 11.128.0; merge it in
+with a merge commit if it moved), npm test -- --force --continue --summarize (without --continue Turbo stops at the
+first failing task; restore the generated landing stamps afterwards), the projection-equivalence file directly, and the
+final pre-commit check on the clean final head; then the normal pre-push hook (never --no-verify, never SKIP_PREPUSH),
+push, and the Task 3 init.sql workflow. Record which Turbo tasks run and pass.
+If the plan contradicts the code or a gate again, stop and report it with file:line evidence. Decisions D1-D17 are
 settled; do not reopen them.
 Follow claude.md#setup-when-a-prerequisite-is-missing for missing capabilities. Record each check not run, why, and
 where it must run, in the handoff and the PR's Validation ledger. Never mark one as passed. Still owed on Linux CI:
 the C3 rollback suite before/after, DB replay and the root integration suites.
 Hard limits: no demo data operation and no demo read (note 13); never run a root integration test locally
-(no verified disposable database here; they run in Linux CI); init.sql is regenerated only through the workflow (Task 3); never run
-scripts/promote-tdd-tests.js; no dependency added or upgraded (the version bump is the only package.json change); no
-push to master, no force-push, no merge; never dismiss CodeQL #680.
+(no verified disposable database here; they run in Linux CI); init.sql is regenerated only through the workflow (Task 3);
+never run scripts/promote-tdd-tests.js; no dependency added or upgraded (the version bump is the only package.json
+change); no push to master, no force-push, no merge; never dismiss CodeQL #680.
 Finish at Task 13. Open one PR, read the CI runs on its head (run conclusion and job count, not only the checks list)
 and whether #680 is fixed in its CodeQL analysis, update the Validation ledger, update the handoff's Quick Start to
 name the PR, and end with the Step 5d review packet for Claude at the PR head SHA. Task 14 waits for the maintainer.

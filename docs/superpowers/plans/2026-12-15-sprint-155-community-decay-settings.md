@@ -267,7 +267,9 @@ accepted after the migration.
 - [ ] Implement spec section A: one pure decay function, the community's half-life read per call (0 = undecayed, no
   row = the named 180-day default), the trend helper on the same value, the effective `half_life_days` in the
   self summary and the profile page's note, the preview in days without `calculate_decayed_karma`, the report and
-  export on `karma_decay_half_life_days`, each giving 180 for a row-less community (critical note 15), and
+  export on `karma_decay_half_life_days` (the export's SQL is checked by
+  `services/community-service/tests/regression/sprint-134-export-schema-truth.test.ts`: qualify every column of a
+  joined query and join with `ON`, C6), each giving 180 for a row-less community (critical note 15), and
   new-community defaults of 180 in the validator and the form.
 
 **Acceptance:** spec acceptance 1. The updated `sprint-112-reputation-boundary` test asserts the effective value for
@@ -481,7 +483,8 @@ reason; Claude runs it in PR review round 1, and the merge waits for it.
   v11.128.0), and update `package.json` and both root version entries in `package-lock.json`.
 - [ ] Run `tsc --noEmit` in each changed workspace (the root `tests` workspace is red before this branch, BUG-139:
   there, no error in a file this branch changes; C5 fixes
-  `tests/integration/sprint-155-community-decay.integration.test.ts:122` and `:178`), `npm test -- --force`, the projection-equivalence file directly
+  `tests/integration/sprint-155-community-decay.integration.test.ts:122` and `:178`), `npm test -- --force --continue` (without `--continue` the root
+  `turbo run test` stops at the first failing task, C6), the projection-equivalence file directly
   (Task 7), and `/pre-commit-check` (`bash scripts/pre-commit-check.sh`) once, on the final head. Record the SHA,
   commands, exit status, cache state and limitations.
 - [ ] Push. CI does not run on a feature-branch push (`.github/workflows/ci.yml:3-7`: pushes to master and PRs only),
