@@ -62,7 +62,7 @@ text is in the spec.
 
 ## Quick Start
 
-**Now: Codex applies correction C4, then resumes Task 13.** The Sprint 152 gate pinned the records Tasks 10 and 11 changed; Claude confirmed the conflict, found a third stale record (ADR-011's index line) and corrected the plan (spec C4; Task 13 ledger below). No PR, workflow dispatch, demo access, or deployment yet; Task 14 waits for the maintainer.
+**Now: Task 13 stopped at the root tests workspace type check (see ledger).** The Sprint 152 gate pinned the records Tasks 10 and 11 changed; Claude confirmed the conflict, found a third stale record (ADR-011's index line) and corrected the plan (spec C4; Task 13 ledger below). No PR, workflow dispatch, demo access, or deployment yet; Task 14 waits for the maintainer.
 
 1. Read this handoff, then the spec, then the plan.
 2. Reuse `feature/sprint-155-community-decay-settings`. Run `git fetch origin`; if `origin/master` has moved past
@@ -211,6 +211,11 @@ text is in the spec.
 | Process reviewer (protocol applied directly, `f863371a`) | Full-branch review: six promoted workspace tests, root invariant gate and DB integration assertions cover different failure modes. Branch-wide KG impact returned 0 (126 paths); checked service CONTEXT, API registry, governing ADRs and affected guidance. Landing format failures fixed and rerun; same-final-HEAD forced suite/pre-commit and CI remain release gates, not claimed passed. |
 
 ### Task 13 blocker and validation ledger
+
+- C4 committed at `76a8ac4e`: direct Jest passed 78/78; reverting only the old index line in the working tree after the commit failed the exact ADR-011 index assertion (77 passed, one failed); restored the file. No landing regeneration or hashes needed for C4.
+- Fetched `origin/master`: still `ca81a827`, version 11.128.0; branch version remains 11.129.0. At `76a8ac4e`, no-emit type checks passed for frontend, landing, community, reputation, request, social graph, cleanup and simulation. Root tests workspace exited 2. Sprint 155's integration test at :123 passes a notice listener requiring a message when pg permits undefined; :320 pushes string IDs into an array inferred as UUID-template strings at :178. Root tsc also reports unrelated existing test errors, e.g. e2e/admin/schema-management.spec.ts:1. Task 13 requires each changed workspace typecheck; stopped per maintainer instruction without changing the test or gate.
+- Forced suite started by the validation command but was interrupted after identifying the Sprint 155 type failures; no full result or Turbo task totals. Rerun on the final clean head along with projection equivalence, final pre-commit and the normal push hook. No push or workflow dispatch, so schema regeneration, disposable Linux replay/integration, Linux C3 before/after, PR Validation ledger and exact-head CodeQL #680 remain owed. No demo access.
+
 
 - Normal pre-push attempt on `f863371a`, using Git for Windows Bash, exited 1 (24/27 tasks successful, 10 cached; root regressions 75 suites passed, one failed). There was no remote update. It found `tests/regression/sprint-152-adr-record.test.ts` failing: line 34 requires ADR-011's old claim that per-community karma is not read (assertion :97); lines 118 and 128 require BUG-118 and BUG-119 to stay open. This conflicts with plan :389 and :432 and the records in ADR-011 :6 and BUGS.md :3236 and :3258. Stop per maintainer instruction. Suggested plan correction: update the exact ADR-011 status expectation and add fixed-in-Sprint-155 expectations for BUG-118 and BUG-119; do not weaken the remaining assertions.
 - **Resolved (Claude, spec C4):** confirmed, with one addition. `tests/regression/sprint-152-adr-record.test.ts:34`
