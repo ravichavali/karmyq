@@ -3477,3 +3477,10 @@ Sprint 156 made the test-suite reset prove its target with a provisioned marker.
 ## BUG-146 · [2026-12-16] · open · test.yml integration step cannot fail the workflow
 
 `.github/workflows/test.yml:75` runs `npm run test:integration || echo "No integration tests configured"`, so a failing integration run passes that step (the lint steps at `:62` and `:103` fail open the same way). `ci.yml` is the blocking gate, which limits the harm, but `test.yml` shows green for a red integration run. Follow-up only: logged by Sprint 156, not changed.
+
+## BUG-147 · [2026-12-16] · open · Other routes still reach a developer database with DATABASE_URL set
+
+Found by the Sprint 156 final review (same mechanism as BUG-140). Two routes, not introduced by Sprint 156 and not closed by it. Follow-up only: docs-only in Sprint 156.
+
+- **Root tests workspace, non-routine runs.** `tests` watch, coverage and a bare `cd tests && npx jest` discover every `integration/*.integration.test.ts` (`tests/jest.config.js:6`, `testMatch: ['**/*.test.ts']`, only `destructive/` ignored at `:8`). `tests/setup.ts:54` sets `DATABASE_URL` to the dev database (`localhost:5432/karmyq_db`) before each file's own 5433 fallback (for example `tests/integration/auth-flow.integration.test.ts:19-20`) is read, so fixture-writing suites run against the dev database.
+- **Cleanup and request services, direct `npm test`.** With `DATABASE_URL` set, `cd services/cleanup-service && npm test` runs the global `forgetExchangeContent()` (`services/cleanup-service/src/jobs/memoryRetentionJob.ts:62`) through the regression suite `sprint-90-forgetting-integration` (gated on `DATABASE_URL` at `:22`). The request-service suite `sprint-90-retention-policy` (`:79`) is gated the same way. Between them they update every aged completed request and its messages and delete expired requests. Under Turbo this is safe only because Turbo's strict env mode strips `DATABASE_URL` from the task (`turbo.json` lists no pass-through).

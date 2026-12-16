@@ -320,7 +320,7 @@ The framework has been validated by successful pushes with all unit + regression
 
 ### Implementation History
 
-**2026-12-16 (Sprint 156, BUG-140)**: two tests that write to a database no longer live in the routine WIP tier.
+**2026-12-16 (Sprint 156, BUG-140)**: two kinds of tests that write to a database (the reset suite and 14 DB-WIP suites, 15 in all) no longer live in the routine WIP tier.
 This supersedes two Sprint 140 choices: the exact-path rule that kept `tests/tdd/sprint-117-demo-reset.integration.test.ts`
 where CI named it, and leaving red WIP suites visible in routine `tdd/`. The pre-push hook runs every workspace's
 `tdd/` tier, and the reset suite truncates every managed schema, so a push could wipe a developer's default database.

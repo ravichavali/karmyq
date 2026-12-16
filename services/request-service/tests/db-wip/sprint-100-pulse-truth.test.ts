@@ -1,5 +1,6 @@
 // DB-WIP (Sprint 156): needs a migrated Postgres and writes through this service's pool; never run by a routine script.
-// Run explicitly against a disposable database: cd services/request-service && npm run test:db-wip
+// Run only against the disposable test DB (start it: cd tests && npm run test:integration:setup), from services/request-service:
+// DATABASE_URL=postgresql://karmyq_test:test_password@localhost:5433/karmyq_test npm run test:db-wip (no explicit DATABASE_URL = the shell's value or a dev fallback)
 /**
  * Sprint 100 / F1 — Community pulse must tell the truth (integration).
  *

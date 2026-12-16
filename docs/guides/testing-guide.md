@@ -18,7 +18,7 @@ Most workspaces (services and apps) keep their tests under `tests/` in one of fo
 | TDD | `tests/tdd/` | Work-in-progress. Allowed to fail. Write-tests-first lives here. |
 | Integration | `tests/integration/` | Requires a real database (`infrastructure/docker`). |
 | Destructive | `tests/destructive/` | The curated-reset suite, which truncates every managed schema. Runs only through `npm run test:destructive`, against a database provisioned for it. |
-| DB-WIP | `services/*/tests/db-wip/` | Work-in-progress suites that write to a database. Run on purpose with `npm run test:db-wip` in that workspace. |
+| DB-WIP | `services/*/tests/db-wip/` | Work-in-progress suites that write to a database. Run on purpose with `npm run test:db-wip` in that workspace, with an explicit disposable `DATABASE_URL` (see below). |
 
 **Two workspaces do not use that directory layout, and both are legitimate:**
 
@@ -394,7 +394,7 @@ does not execute is retirement by another name: today **required CI runs only ro
 the named suites below, and the service `tests/integration/` directories are not part of it.
 
 **Tests that write to a database stay out of `tdd/` (Sprint 156).** The pre-push hook runs every workspace's
-`tdd/` tier, so a DB-writing suite there could write to your default database on a push. Two folders hold them:
+`tdd/` tier, so a DB-writing suite there could write to your default database on a push. Two folders hold them. This does not make every other tier safe: other routes that can reach a dev database with `DATABASE_URL` set are open and logged in BUG-147.
 
 - **`tests/destructive/`** holds the Sprint 117 curated-reset suite. Default Jest ignores the folder. Only
   `cd tests && npm run test:destructive` selects it. That script needs the Compose test database up
@@ -402,7 +402,8 @@ the named suites below, and the service `tests/integration/` directories are not
   it writes anything. It refuses to run without that marker, so a generic Jest run cannot reach it. Never point it
   at a real database. CI runs it as the last integration step. Details: [`tests/claude.md`](../../tests/claude.md).
 - **`services/<name>/tests/db-wip/`** (community, social-graph and request services) holds 14 WIP suites that
-  write to a database. Run `npm run test:db-wip` in that workspace, against a disposable, migrated Postgres. No routine
+  write to a database. Start the Compose test database (`cd tests && npm run test:integration:setup`), then run
+  `DATABASE_URL=postgresql://karmyq_test:test_password@localhost:5433/karmyq_test npm run test:db-wip` in that workspace. Without an explicit `DATABASE_URL` these suites use whatever your shell has set, or a dev-database fallback. No routine
   script, pre-push run, watch or coverage run lists them. They never block and are never auto-promoted.
 
 On a Windows box without PostgreSQL `npm run test:tdd` can still exit nonzero; read *which* suites fail rather than

@@ -124,8 +124,8 @@ its nonzero status and stops before npm. The script then runs `npm test` with di
 the tree changed (e.g. regenerated landing docs) or changed the index (a `git write-tree` snapshot
 taken before npm), listing the paths and a `git restore --source=<snapshot>` recovery command
 (restoring from HEAD would discard work staged before the run). With no graph warnings, success is
-silent; on failure it prints `FAIL: npm test exited <status>.`, up to 25 focused diagnostic lines (Jest `FAIL ` suite headers, `●` failure
-blocks except `● Console`, `✕`, `ERR!`, `Failed:`; a Turbo `pkg:task: ` prefix is ignored for matching), the final 15 lines
+silent; on failure it prints `FAIL: npm test exited <status>.`, up to 25 focused diagnostic lines (Jest `FAIL ` suite headers first, then `●` failure
+blocks except `● Console` and the Next.js `● (SSG)` legend, `✕`, `ERR!`, `Failed:`; a Turbo `pkg:task: ` prefix is ignored for matching), the final 15 lines
 and `Full log: <path>` (at most 42 console lines). The full stdout and stderr are saved by `mktemp` under `${TMPDIR:-/tmp}`, outside
 the checkout, kept after a failure, never created on success, and not pruned (ADR-104 Sprint 156 amendment). It does not
 run `feedback:check`; the installed git pre-commit hook owns that. Regression fixtures in
