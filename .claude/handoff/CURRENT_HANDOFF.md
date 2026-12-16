@@ -214,6 +214,11 @@ no merge, deployment or demo access authorized.
 
 ### Task 13 blocker and validation ledger
 
+- PR #358 actual head cc222f197ca663f695042fb955416e7c865e9863: pipeline 49848244827 failed (8 jobs, 4 passed, 2 failed, 2 skipped). Integration ran Sprint 155, 37 suites passed/one failed: Settings cases 500 at test :235/:269; split/fusion report integer column vs text expression (decaySettings.ts :30); cleanup :225 violates fusion proposal FK. Sprint 117 dedicated reset step skipped after integration failure. Code scanning gate failed on new high alerts #708–712 at sprint-155 integration :91, :93, :98, :124 and :155, including execution of migration text required by the data-step proof. Stop; do not suppress or dismiss findings.
+- PR regeneration run 49848244813 success (one job): replay and byte comparison both passed. PR Contract 49848244834 success (one job); Tests 49848244731 success (three jobs). CodeQL 49848232823 success (two jobs); JS analysis 2417180203 on cc222f19 reports no #680 instance on refs/pull/358/head. C3 Linux before/after not run; exact-head follow-up verification owed after fixes.
+- Local documentation-only PR Quick Start commit 71ebf40a: C7 checks passed before pre-commit; canceled that check on finding the PR blocker; no push started at this SHA. Current PR Validation ledger records cc222f19, not the local handoff SHA. No demo access, merge or dismissal.
+
+
 - PR #358 opened at cc222f19 after a clean pre-commit exit 0 and normal hook 27/27. Before this push both DB variables were unset, both env files absent, and no ports 5432/5433 listening. Advisory TDD 19/23, four DB-backed failures. C3 Linux before/after still not run here; disposable Linux replay passed on manual workflow, and PR byte-compare, root integration and #680 must be read on the final head. The PR ledger holds final-head evidence so it can be updated without invalidating the head.
 
 
