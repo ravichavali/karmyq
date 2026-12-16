@@ -1,3 +1,4 @@
+import { getKarmaDecayDays } from '../../src/database/communityDecayDb';
 import { getUserKarmaWithDecay } from '../../src/services/karmaService';
 import * as karmaService from '../../src/services/karmaService';
 
@@ -62,3 +63,11 @@ it('uses the same half-life for the current score and the week-ago comparison', 
     trend: 'declining',
   });
 });
+
+it.each([[[], 180], [[{ karma_decay_half_life_days: 0 }], 0]])(
+  'distinguishes a missing config from disabled decay',
+  async (rows, expected) => {
+    mockQuery.mockResolvedValueOnce({ rows });
+    await expect(getKarmaDecayDays(communityId)).resolves.toBe(expected);
+  },
+);

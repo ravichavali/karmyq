@@ -1,6 +1,7 @@
 import express from 'express';
 import request from 'supertest';
 import settingsRouter from '../../src/routes/settings';
+import { writeDecaySettings } from '../../src/services/decaySettings';
 
 const mockQuery = jest.fn();
 jest.mock('../../src/database/db', () => ({
@@ -78,4 +79,12 @@ it.each([
   expect(response.status).toBe(400);
   expect(response.body.error).toEqual(expect.any(String));
   expect(writeCalls()).toHaveLength(0);
+});
+
+it('preserves zero karma days and leaves the omitted bond value to the upsert', async () => {
+  await writeDecaySettings(communityId, { karma_decay_half_life_days: 0 }, mockQuery);
+  expect(writeCalls()).toEqual([[
+    expect.stringContaining('trust_decay_half_life_days = COALESCE($3, community_configs.trust_decay_half_life_days)'),
+    [communityId, 0, null, 180, 30],
+  ]]);
 });

@@ -3785,3 +3785,7 @@ on any `config()` that omits `quiet`.
 
 No endpoint, payload, event or schema change. `parse()` output is byte-identical between 16 and 17, and
 nothing here reads `config()`’s return value.
+
+## Bond fade in the unified feed (ADR-112)
+
+The prior-interaction ranking signal reads the live community bond weight. Its formula still uses a 1/e fade time, not a half-life; community settings determine the effective fade time.
