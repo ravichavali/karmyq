@@ -13,10 +13,10 @@
 
 | Files | Responsibility |
 |---|---|
-| tests/jest.destructive.config.js; tests/destructive/sprint-117-demo-reset.integration.test.ts | Dedicated reset selection and two-layer target validation (move the current suite). |
+| tests/jest.destructive.config.js; tests/destructive/resetTarget.ts; tests/destructive/setup.ts; tests/destructive/sprint-117-demo-reset.integration.test.ts | Dedicated reset selection and two-layer target validation (move the current suite). |
 | tests/regression/sprint-156-reset-isolation.test.ts; scripts/run-destructive-reset-test.sh | DB-free discovery and guard tests; Compose-owned marker provisioning and dedicated invocation. |
-| tests/db-wip/README.md; tests/e2e/tsconfig.json | Explicit DB-WIP commands and separate browser type context. |
-| tests/regression/sprint-156-pre-commit-report.test.ts; tests/regression/sprint-156-jest-evidence.test.ts; scripts/check-jest-suite-evidence.js | Diagnostic and execution-evidence contracts. |
+| tests/e2e/tsconfig.json; tests/load/tsconfig.json | Separate browser and load type contexts. |
+| tests/regression/pre-commit-check.test.ts; tests/regression/sprint-156-jest-evidence.test.ts; scripts/check-jest-suite-evidence.js | Diagnostic and execution-evidence contracts. |
 | docs/gotchas/reset-tests-require-disposable-db-marker.md and .json | Selection versus database proof trap. |
 | tests/jest.config.js; tests/package.json; tests/docker-compose.test.yml; .github/workflows/ci.yml | Default exclusion; isolated reset and named-suite exact-path CI entry points. |
 | .husky/pre-push; community, social-graph and request workspace test paths listed in Task 3 | Keep the ordinary hook DB-free in its TDD phase; preserve DB-WIP selection. |
@@ -27,7 +27,7 @@
 
 ## Critical implementation notes
 
-- Reset isolation has two independent checks: default Jest excludes the reset directory; explicit Jest rejects a missing dedicated URL before Pool creation and rejects an absent or mismatched provisioning marker after read-only connection but before any fixture or reset write. Both pools use the same validated URL; never fall back to DATABASE_URL.
+- Reset isolation has two independent checks: default Jest excludes the reset directory; explicit Jest rejects a missing dedicated URL before Pool creation and rejects an absent or mismatched provisioning marker after read-only connection but before any fixture or reset write. Every reachable pool uses the validated URL. Dedicated Jest setup validates before any service import, then assigns DATABASE_URL and clears DB_HOST, DB_PORT, DB_NAME, DB_USER and DB_PASSWORD; DATABASE_URL is output only, never a target fallback. Provision the marker at run time in its own schema outside MANAGED_SCHEMAS; never add it to migrations, init.sql or TABLE_POLICY.
 - The reset runs last in CI via its dedicated config; ordinary integration, coverage, watch and TDD must not discover it. Negative proofs use mocks or selection only; CI's disposable database provides the positive proof.
 - Named suite expectations are the requested exact paths written once at the call site and passed to Jest with --runTestsByPath; do not derive them from Jest discovery.
 - Resolve review gates before committing the handoff and verifying the final head. Pending checks are not passes.
@@ -40,21 +40,21 @@
 
 ## Task 2: Write reset target and discovery regressions
 
-**Files:** Create tests/regression/sprint-156-reset-isolation.test.ts; read tests/jest.config.js and tests/tdd/sprint-117-demo-reset.integration.test.ts.
+**Files:** Create tests/regression/sprint-156-reset-isolation.test.ts; read tests/jest.config.js, planned tests/destructive/resetTarget.ts and tests/destructive/setup.ts, and tests/tdd/sprint-117-demo-reset.integration.test.ts.
 
-- [ ] Prove ordinary direct/watch/coverage/TDD config paths exclude reset, and dedicated exact-path discovery includes it. No target or generic-only input fails before Pool creation; absent/wrong nonce fails after SELECT with zero writes. Positive mocked control confirms valid marker permits writes with the same URL for both pools.
+- [ ] Prove ordinary direct/watch/coverage/TDD config paths exclude reset, and dedicated exact-path discovery includes it. No target or generic-only input fails before Pool creation; absent/wrong nonce fails after SELECT with zero writes. Positive mocked control confirms valid marker releases setup and every pool, including the actual service import-time path, uses the same validated URL even with inherited dev configuration.
 
 ## Task 3: Implement isolation and preserve DB-WIP coverage
 
-**Files:** Create tests/jest.destructive.config.js and scripts/run-destructive-reset-test.sh; move tests/tdd/sprint-117-demo-reset.integration.test.ts to tests/destructive/; modify tests/jest.config.js, tests/package.json, .github/workflows/ci.yml, tests/docker-compose.test.yml as needed; read .husky/pre-push; create tests/db-wip/README.md.
+**Files:** Create tests/jest.destructive.config.js, tests/destructive/resetTarget.ts, tests/destructive/setup.ts and scripts/run-destructive-reset-test.sh; move tests/tdd/sprint-117-demo-reset.integration.test.ts to tests/destructive/; modify tests/jest.config.js, tests/package.json, .github/workflows/ci.yml, tests/docker-compose.test.yml as needed; read .husky/pre-push; update tests/claude.md.
 
-- [ ] Provision the marker only from Compose, after normal integration, run dedicated reset last. Move community-service tests/tdd/sprint-67-governance.test.ts, social-graph-service tests/tdd/sprint-66-trust-graph-visualization.test.ts, sprint-67-ego-network.test.ts and sprint-68-halflife.test.ts, and request-service tests/tdd/admin-schemas-api.test.ts to each workspace's tests/db-wip/. Preserve explicit manual invocations; no default DB connection or newly active admin writes. Keep normal conditional integration unchanged. Red: routine TDD rediscovers any moved file or the dedicated CI case disappears.
+- [ ] Provision the marker only from Compose, after normal integration, run dedicated reset last. Move community-service tests/tdd/sprint-67-governance.test.ts, social-graph-service tests/tdd/sprint-66-trust-graph-visualization.test.ts, sprint-67-ego-network.test.ts and sprint-68-halflife.test.ts, and request-service tests/tdd/admin-schemas-api.test.ts to each workspace's tests/db-wip/. Preserve explicit manual invocations; no default DB connection or newly active admin writes. Keep normal conditional integration unchanged. Red: routine TDD rediscovers a moved file, dedicated Jest inherits the ignore and selects nothing, marker placement intersects managed schema policy, any pool can reach an inherited dev target, or any service import or fixture/reset write happens before validation.
 
 ## Task 4: Restore type-checking
 
-**Files:** tests/tsconfig.json; tests/tdd diagnostic sources (resolve from baseline); create tests/e2e/tsconfig.json; tests/e2e/admin/schema-management.spec.ts and tests/e2e/package.json/package-lock.json only per pending decisions; .github/workflows/ci.yml.
+**Files:** tests/tsconfig.json; tests/tdd diagnostic sources (resolve from baseline); create tests/e2e/tsconfig.json and tests/load/tsconfig.json; tests/e2e/admin/schema-management.spec.ts and tests/e2e/package.json/package-lock.json and tests/load/package.json/package-lock.json only per pending decisions; .github/workflows/ci.yml.
 
-- [ ] Fix global collision and browse-feed fixtures; separate E2E DOM/types without hiding errors. Maintainer must resolve fixture and audited install decisions in spec. A bad type in a supported project must fail its check. Preserve compiler file coverage; no new install without documented audit coverage.
+- [ ] Fix global collision and browse-feed fixtures; separate E2E DOM/types and load Node types without hiding errors. Maintainer must resolve fixture and audited install decisions in spec. A bad type in a supported project must fail its check. Prove root coverage in a clean CI-shaped install without nested E2E/load node_modules; run each separate project with its declared locked dependencies only when authorized. If dependency edits are approved, run the Step 5b fresh-context pass before continuing the affected design. Preserve compiler file coverage; no new install without documented audit coverage.
 
 ## Task 5: Fix Windows cleanup
 
@@ -64,9 +64,9 @@
 
 ## Task 6: Fix pre-commit diagnostics
 
-**Files:** scripts/pre-commit-check.sh; create tests/regression/sprint-156-pre-commit-report.test.ts.
+**Files:** scripts/pre-commit-check.sh; extend tests/regression/pre-commit-check.test.ts.
 
-- [ ] Write red cases for many passing lines before a real failure, and a failure without recognized suite summary. Preserve runner exit and tree checks; output must identify failure or retain full fallback diagnostics.
+- [ ] Extend the existing fixture cases for noisy passing output, real suite/block diagnostics, capped output and no-match fallback. Preserve status and tree checks. Red: generic successes crowd out failures, console exceeds 25 focused lines plus 15 tail lines, or the printed temporary log is missing or incomplete.
 
 ## Task 7: Prove named suite evidence
 
@@ -82,9 +82,9 @@
 
 ## Task 9: Update docs and dispositions
 
-**Files:** docs/adr/ADR-029-tdd-test-framework.md; docs/guides/testing-guide.md; tests/claude.md; tests/README.md; CONTRIBUTING.md; docs/GITHUB_ACTIONS_SETUP.md; services/simulation-service/CONTEXT.md; docs/gotchas/root-integration-tests-are-type-checked-strictly-in-ci.md; create docs/gotchas/reset-tests-require-disposable-db-marker.md and .json; docs/BUGS.md; docs/IDEAS.md.
+**Files:** docs/adr/ADR-029-tdd-test-framework.md; docs/adr/ADR-104-agent-process-economy.md; scripts/claude.md; docs/guides/testing-guide.md; tests/claude.md; tests/README.md; CONTRIBUTING.md; docs/GITHUB_ACTIONS_SETUP.md; services/simulation-service/CONTEXT.md; docs/gotchas/root-integration-tests-are-type-checked-strictly-in-ci.md and .json (update title and include destructive path); create docs/gotchas/reset-tests-require-disposable-db-marker.md and .json; docs/BUGS.md; docs/IDEAS.md.
 
-- [ ] Replace live path/tier references, amend ADR-029, log follow-ups without implementing them and run feedback:check. Red: a contributor following the documented commands selects reset through generic Jest, or named CI proof differs from docs. Preserve historical references.
+- [ ] Replace live path/tier references, amend ADR-029 and ADR-104, log follow-ups without implementing them and run feedback:check. Red: a contributor following the documented commands selects reset through generic Jest, or named CI proof differs from docs. Preserve historical references.
 
 ## Task 10: Resolve review gates (N−1)
 
@@ -102,4 +102,4 @@
 
 Follow /deploy after maintainer merge/deploy approval. Verify required jobs at exact PR head and deployed master, re-derive version before release, and reconcile the handoff without claiming unverified deploy health. No demo data operations are authorized. Run Step 5d/5e for Codex PR review and revisions.
 
-Checkpoint after at most three tasks and before long verification/review; record state/SHA/evidence. New repo-wide gates go in root regression. Pending maintainer choices are scoped to E2E fixture and audited installation; continue independent tasks.
+Checkpoint after at most three tasks and before long verification/review; record state/SHA/evidence. New repo-wide gates go in root regression. Pending maintainer choices are scoped to E2E fixture and audited E2E/load installation; continue independent tasks.
