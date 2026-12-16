@@ -62,8 +62,8 @@ text is in the spec.
 
 ## Quick Start
 
-**Now: Task 1 is recorded; Task 2 is next.** Read the baseline and limitations below before writing the red tests.
-Planning is closed: three review rounds ran, and the maintainer settled round 3's P1s (D17); there is no round 4.
+**Now: Task 2 is checkpointed and blocked on a plan/code contradiction.** Read the Task 2 evidence below before
+continuing. Planning is closed: three review rounds ran, and the maintainer settled round 3's P1s (D17).
 
 1. Read this handoff, then the spec, then the plan.
 2. Reuse `feature/sprint-155-community-decay-settings`. Run `git fetch origin`; if `origin/master` has moved past
@@ -183,7 +183,8 @@ Planning is closed: three review rounds ran, and the maintainer settled round 3'
 |---|---|---|---|
 | Planning (spec, plan, handoff) | closed: drafted at `126652f4`; self-audit fixes at `bbd447c2`; round-1 fixes at `90405253`; round-2 fixes at `6d3d2bfd`; round-3 fixes at the branch head | see branch head | Step 5b: 13 findings fixed; round 1: 7 P1 + 5 others fixed, D13 and D14 added; round 2: 6 P1 + 2 P2 fixed, D15 and D16 added; round 3: 2 P1 fixed, D17 added |
 | 1 — Branch, context and baseline | complete; baseline red/incomplete on Windows | `daac26830f7aea8a3431bcea5b2f06b7061bb24f` (tested head) | Clean at start; fetched `origin/master` at `ca81a827`, closeout `88f10483` is an ancestor. Gotcha discovery found 9; graph impact exited 0. Baseline: exit 1, 26/27 Turbo tasks successful, 0 cached. |
-| 2–14 | not started | — | — |
+| 2 — Red tests | partial; blocked on custom-request acceptance | `48c3fed2` | Local focused tests show the expected red; integration suites discovered, not executed. |
+| 3–14 | not started | — | — |
 
 ### Task 1 validation evidence (carry into the PR Validation ledger)
 
@@ -199,6 +200,25 @@ Planning is closed: three review rounds ran, and the maintainer settled round 3'
   code-scanning gate result. A green gate alone does not establish that #680 was fixed.
 - Separate working-tree edit observed during the baseline: `docs/BUGS.md` uses BUG-134 for a landing-header report.
   It was left untouched. Reconcile that ID collision before Task 11; the plan assigns BUG-134 to settings TTLs.
+
+### Task 2 validation evidence (carry into the PR Validation ledger)
+
+- Focused Jest runs (`--runInBand --runTestsByPath`) on the staged-equivalent tests at the Task 2 checkpoint produced
+  the expected reds for Settings GET/PATCH, D16 in both validators, fusion/fission, karma scoring and summary,
+  bond path scoring, carry recomputes, the decay-config route/read/write, cleanup reporting and the Settings UI.
+  The root decay regression gate saw all four live violations and passed its five planted-input/allowlist checks.
+- Not run: PostgreSQL/HTTP integration assertions, including migration replay, because this Windows surface has no
+  Docker/psql and no verified disposable test stack. Jest `--listTests` found all three touched integration suites;
+  discovery is not execution. Run them in the disposable Linux CI test stack. The Q5 post-migration questionnaire
+  fixture still needs wiring once the migration SQL exists. No demo data was accessed.
+- Blocking contradiction: plan Task 2 and spec acceptance 4 say a custom-schema request type is accepted after
+  saving `enabled_request_types: []`. The request route validates the type before consulting community config
+  (`services/request-service/src/routes/requests.ts:1786` vs. `:1864`). The shared discriminated union
+  (`packages/shared/src/schemas/requests/index.ts:48`, `:104`) accepts only five built-in type IDs. Direct
+  validation accepted `generic` and rejected `sprint_155_custom` as an invalid discriminator. No request schema
+  behavior or Sprint decision was changed. Recommend a positive-control request using a supported type while
+  verifying that `[]` imposes no additional community restriction, unless a dynamic request-validation change is
+  explicitly intended and scoped by the maintainer.
 
 ## Planning review
 
