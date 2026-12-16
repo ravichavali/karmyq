@@ -57,13 +57,14 @@ evolution off, `members_only` · D14 the bond setting is labelled "Bond fade tim
 half-life; formula unchanged · D15 a split child's founder (`creator_id`) is the admin promoted in it · D16 an empty
 `enabled_request_types` is valid and means no restriction (ADR-030 amended), in both validators · D17 split children
 made before this PR keep their recorded founder: no repair, no broader gate, so where that founder is not a member
-the config editor stays unusable, as today, while any live admin still sets the decay settings (BUG-136). The full
+the config editor stays unusable, as today, while any live admin still sets the decay settings (BUG-137). The full
 text is in the spec.
 
 ## Quick Start
 
-**Now: Task 2 is checkpointed and blocked on a plan/code contradiction.** Read the Task 2 evidence below before
-continuing. Planning is closed: three review rounds ran, and the maintainer settled round 3's P1s (D17).
+**Now: Codex resumes Task 2.** Its blocker is resolved: Claude verified the contradiction and corrected the plan
+(spec *Implementation corrections* C1 and C2; no decision changed). Read the Task 2 evidence below, then continue.
+Planning is closed: three review rounds ran, and the maintainer settled round 3's P1s (D17).
 
 1. Read this handoff, then the spec, then the plan.
 2. Reuse `feature/sprint-155-community-decay-settings`. Run `git fetch origin`; if `origin/master` has moved past
@@ -181,9 +182,9 @@ continuing. Planning is closed: three review rounds ran, and the maintainer sett
 
 | Task | State | SHA | Evidence |
 |---|---|---|---|
-| Planning (spec, plan, handoff) | closed: drafted at `126652f4`; self-audit fixes at `bbd447c2`; round-1 fixes at `90405253`; round-2 fixes at `6d3d2bfd`; round-3 fixes at the branch head | see branch head | Step 5b: 13 findings fixed; round 1: 7 P1 + 5 others fixed, D13 and D14 added; round 2: 6 P1 + 2 P2 fixed, D15 and D16 added; round 3: 2 P1 fixed, D17 added |
+| Planning (spec, plan, handoff) | closed: drafted at `126652f4`; self-audit fixes at `bbd447c2`; round-1 fixes at `90405253`; round-2 fixes at `6d3d2bfd`; round-3 fixes at `daac2683`; implementation corrections C1 and C2 after `9ed66746` | `daac2683` | Step 5b: 13 findings fixed; round 1: 7 P1 + 5 others fixed, D13 and D14 added; round 2: 6 P1 + 2 P2 fixed, D15 and D16 added; round 3: 2 P1 fixed, D17 added |
 | 1 — Branch, context and baseline | complete; baseline red/incomplete on Windows | `daac26830f7aea8a3431bcea5b2f06b7061bb24f` (tested head) | Clean at start; fetched `origin/master` at `ca81a827`, closeout `88f10483` is an ancestor. Gotcha discovery found 9; graph impact exited 0. Baseline: exit 1, 26/27 Turbo tasks successful, 0 cached. |
-| 2 — Red tests | partial; blocked on custom-request acceptance | `48c3fed2` | Local focused tests show the expected red; integration suites discovered, not executed. |
+| 2 — Red tests | partial; unblocked by spec C1 (Claude) | `48c3fed2`; C1/C2 plan fix after `9ed66746` | Local focused tests show the expected red; integration suites discovered, not executed. |
 | 3–14 | not started | — | — |
 
 ### Task 1 validation evidence (carry into the PR Validation ledger)
@@ -199,7 +200,9 @@ continuing. Planning is closed: three review rounds ran, and the maintainer sett
 - Task 13 must verify alert #680 directly against the CodeQL analysis for the exact PR head, separately from the
   code-scanning gate result. A green gate alone does not establish that #680 was fixed.
 - Separate working-tree edit observed during the baseline: `docs/BUGS.md` uses BUG-134 for a landing-header report.
-  It was left untouched. Reconcile that ID collision before Task 11; the plan assigns BUG-134 to settings TTLs.
+  It was left untouched. Resolved by spec C2: this sprint's bugs moved to BUG-135 to BUG-138. Do not commit or
+  stage the landing-header entry; its owner decides where it lands. If it is still uncommitted when Task 11 needs
+  `docs/BUGS.md`, ask the maintainer before staging that file.
 
 ### Task 2 validation evidence (carry into the PR Validation ledger)
 
@@ -219,6 +222,12 @@ continuing. Planning is closed: three review rounds ran, and the maintainer sett
   behavior or Sprint decision was changed. Recommend a positive-control request using a supported type while
   verifying that `[]` imposes no additional community restriction, unless a dynamic request-validation change is
   explicitly intended and scoped by the maintainer.
+- **Resolved (Claude, spec C1):** confirmed. `validateRequest` (`requests.ts:1786`) refuses any type outside the five
+  built-in types before the community list is read (`:1864-1875`); rerun against the current `packages/shared/dist`,
+  `generic` passes and `sprint_155_custom` fails on the discriminator. Acceptance 4 and plan Task 2 now use a
+  `generic` request as the positive control: `[]` adds no community restriction. D16 is unchanged. The wizard lists
+  published custom-schema types the route refuses (`RequestWizard.tsx:71-88`): Task 11 logs that as BUG-138, and
+  accepting them stays out of scope (ADR-032 Phase 4). Update the red integration case to match.
 
 ## Planning review
 
@@ -251,7 +260,7 @@ sweep and fix (Step 5e).
   - R1-1: CI and the `init.sql` check run only on PRs, so plan Task 13 now opens the PR before reading CI.
   - R1-2: a created config row changes the config GET/PUT, the rules section and the public list → **D13** (ordinary
     row, `members_only`, evolution off). The sweep of every `community_configs` reader found copy-from broken for all
-    sources (BUG-135, logged, not fixed).
+    sources (BUG-136, logged, not fixed).
   - R1-3 and R1-4: an omitted PATCH field and a NULL parent value both resolve through one *effective value* rule
     (note 15).
   - R1-5: the bond setting is a 1/e fade time, not a half-life → **D14** ("Bond fade time"). The sweep found the same
@@ -295,7 +304,7 @@ sweep and fix (Step 5e).
     (`config.ts:138-139`). Nothing regresses, since the gate runs before the row lookup and already refuses every
     caller there. A repair cannot be exact: the split record stores no promoted admin (`init.sql:1541-1560`), a
     child's members share one `joined_at`, and splits before Sprint 103 promoted none. → **D17** (keep the recorded
-    founder; no repair, no broader gate; BUG-136). The sweep of every community writer found no other community whose
+    founder; no repair, no broader gate; BUG-137). The sweep of every community writer found no other community whose
     founder never joined it. Check: acceptance 6's existing-child case, where the PUT stays 403 after the row exists.
   - R3-2, confirmed with a lower severity: the frontend's `config-validation.ts:46-53` also rejects `[]`, and its unit
     test pins it (`config-validation.test.ts:64-68`, `:333-349`). No production file imports the module, so the plan
@@ -325,9 +334,10 @@ Open items from the Sprint 154 closeout that this sprint does **not** take:
   - pre-commit failure-summary truncation
   - an earlier red regression run that did not recur
 - **New, found while planning:** the Settings form's `match_ttl_days` and `session_ttl_days` fields are saved nowhere
-  (BUG-134), config copy-from selects a column `communities.communities` lacks, so every copy fails (BUG-135), and
-  split children made before this sprint have a founder who never joined one of them (BUG-136, D17). Plan Task 11
-  logs all three; none is fixed this sprint. `docs/IDEAS.md:1165` (derive ADR grouping from the ADRs) was
+  (BUG-135), config copy-from selects a column `communities.communities` lacks, so every copy fails (BUG-136), and
+  split children made before this sprint have a founder who never joined one of them (BUG-137, D17). Found at
+  Task 2: the request wizard lists custom-schema types that `POST /requests` refuses (BUG-138, spec C1). Plan Task 11
+  logs all four; none is fixed this sprint. BUG-134 is a separate, uncommitted landing-header entry (spec C2). `docs/IDEAS.md:1165` (derive ADR grouping from the ADRs) was
   done in Sprint 151 and can be marked so. The sprint-planning skill's Quick Start template has no graph-impact step;
   `claude.md` bootstrap step 5 covers it, so it is left as a possible follow-up.
 - **For D9:** at deploy, communities whose stored karma value is not 0, NULL or 180 (questionnaire 365/90/30, or the
@@ -338,31 +348,33 @@ Open items from the Sprint 154 closeout that this sprint does **not** take:
 The Sprint 154 record is archived at
 [archive/2026-12-15-sprint-154-adr-status-taxonomy-SHIPPED-v11.128.0.md](archive/2026-12-15-sprint-154-adr-status-taxonomy-SHIPPED-v11.128.0.md).
 
-## Next-chat prompt (for Codex: implementation)
+## Next-chat prompt (for Codex: implementation, resuming Task 2)
 
 Written for: Codex, the implementer.
 
 ```text
-Implement Sprint 155 for ravichavali/karmyq on branch feature/sprint-155-community-decay-settings, starting at <sha>.
-Confirm the branch head is <sha> and git status is clean before you edit anything.
-Planning is closed: three review rounds ran, and the maintainer settled the last one with D17. Decisions D1-D17 in the
-spec are settled; do not reopen them. If the code contradicts the plan, stop and report the contradiction with
-file:line evidence instead of improvising a design.
-Read in order: claude.md; .claude/handoff/CURRENT_HANDOFF.md (Quick Start and Critical implementation notes);
-docs/superpowers/specs/2026-12-15-sprint-155-community-decay-settings-design.md;
-docs/superpowers/plans/2026-12-15-sprint-155-community-decay-settings.md.
+Resume Sprint 155 for ravichavali/karmyq on branch feature/sprint-155-community-decay-settings at <sha>.
+Confirm the branch head is <sha>. git status must show only docs/BUGS.md modified: that is a separate landing-header
+entry (BUG-134). Leave it unstaged and untouched.
+Your Task 2 blocker is resolved. Claude confirmed it and corrected the plan; no decision changed. Read the spec's
+"Implementation corrections" (C1, C2) and the handoff's Task 2 evidence first:
+- C1: acceptance 4 and plan Task 2 now use a `generic` request as the positive control after the founder's `[]`
+  save. Update the red integration case in tests/integration/sprint-155-community-decay.integration.test.ts to match.
+  Do not change request validation; accepting custom-schema types is out of scope (BUG-138, ADR-032 Phase 4).
+- C2: this sprint's bugs are now BUG-135 to BUG-138 (Task 11). If a number is taken when Task 11 runs, use the next
+  free one and update every reference. If BUG-134 is still uncommitted when Task 11 needs docs/BUGS.md, ask the
+  maintainer before staging that file.
+Decisions D1-D17 are settled; do not reopen them. If the code contradicts the plan again, stop and report it with
+file:line evidence.
 Follow claude.md#setup-when-a-prerequisite-is-missing for missing capabilities. Record each check not run, why, and
 where it must run, in the handoff and the PR's Validation ledger. Never mark one as passed.
-Work plan Tasks 1-13 in order. After each group of at most three tasks, commit, then update the handoff's task table
-(task, state, SHA, evidence).
+Finish Task 2, then work Tasks 3-13 in order. After each group of at most three tasks, commit, then update the
+handoff's task table (task, state, SHA, evidence). Your commits are local only so far. The red root gate
+(tests/regression/sprint-155-decay-settings-gate.test.ts) fails the pre-push hook until the code lands, so push once
+it is green, and never with --no-verify.
 Hard limits: no demo data operation and no demo read (note 13); init.sql is regenerated only through the workflow
 (Task 3); never run scripts/promote-tdd-tests.js; no dependency added or upgraded (Task 13's version bump is the only
 package.json change); no push to master, no force-push, no merge.
-Round 3 changed two things to watch:
-- Both request-type validators accept [] (D16): community-service config-validator.ts and frontend
-  lib/config-validation.ts (Task 5; note 11 lists four assertions to update).
-- Split children made before this PR keep their recorded founder (D17; note 14; acceptance 6's existing-child case).
-  Task 11 logs BUG-136.
 Finish at Task 13. Open one PR, read the CI runs on its head, update the ledger, update the handoff's Quick Start to
 name the PR, and end with the Step 5d review packet for Claude at the PR head SHA. Task 14 waits for the maintainer.
 ```

@@ -209,8 +209,8 @@ run. **Red case:** none (baseline).
   steps*: first run as the ledger applier does with the global row at 45, reruns from a savepoint at 45.5 and 400,
   then replay after admin edits); the database refusing NULL decay values and a global value of 400 or 45.5; a created
   row per D13 (every scoring and feed reader equal to no row, config GET returns it, `/communities/configs/public`
-  omits it, evolution off, the founder's unrelated config PUT 200 with `[]` kept and a custom-schema request still
-  accepted); a karma-only save on a row-less community with the global bond row at 45; `POST /communities` omitting
+  omits it, evolution off, the founder's unrelated config PUT 200 with `[]` kept and a `generic` request still
+  accepted, since `[]` adds no community restriction and the route refuses non-built-in types first, spec C1); a karma-only save on a row-less community with the global bond row at 45; `POST /communities` omitting
   both decay fields; a split with the founder of each child saving the config editor; an existing split child (its
   `creator_id` a non-member, an active admin, no row) whose admin's Settings save creates its row while the config
   PUT stays 403 for that admin and the recorded founder (D17); fusion carry through a real
@@ -426,13 +426,17 @@ changes for an ADR this PR did not edit.
   inheritance rule, D13, D15, D16 and the `NOT NULL` decay columns in community-service's (including the settings
   columns at `:171` and the config DDL snippet at `:361`), and remove the
   `calculate_decayed_karma` entries from cleanup-service's (`CONTEXT.md:150-156`, `:296-301`, `:452`).
-- [ ] `docs/BUGS.md`: BUG-118 and BUG-119 move to fixed in Sprint 155 (BUG-119 notes D8, forward only). Log BUG-134:
+- [ ] `docs/BUGS.md`: BUG-118 and BUG-119 move to fixed in Sprint 155 (BUG-119 notes D8, forward only). Log BUG-135:
   the Settings form sends `match_ttl_days` and `session_ttl_days`, which no column stores (`settings.ts:91-97`
-  destructures neither), so they save nothing. Log BUG-135: config copy-from selects `c.visibility_mode` from
-  `communities.communities` (`config.ts:384`), which has no such column, so every copy fails. Log BUG-136: split
+  destructures neither), so they save nothing. Log BUG-136: config copy-from selects `c.visibility_mode` from
+  `communities.communities` (`config.ts:384`), which has no such column, so every copy fails. Log BUG-137: split
   children made before Sprint 155 keep the executing admin as founder, who joined only one of them, so in the other
   child nobody passes the config editor's founder gate (`config.ts:138-139`); D17 leaves it for a later
-  founder-succession decision. None of the three is fixed here.
+  founder-succession decision. Log BUG-138: the request wizard lists published custom-schema types
+  (`apps/frontend/src/components/RequestWizard.tsx:71-88`), but `POST /requests` refuses every type outside the five
+  built-in types with 400 before it reads the community's list (`requests.ts:1786`; ADR-032 Phase 4 is not built;
+  spec C1). None of the four is fixed here. BUG-134 is the separate landing-header entry (spec C2); if a number is
+  taken when this task runs, use the next free one and update every reference in the spec, plan and handoff.
 - [ ] `git mv` each green sprint test from the workspace `tests/tdd/` to its `tests/regression/`. Run
   `npm run analyze:services` if dependencies changed, then `npm run feedback:check` and resolve what applies.
 
