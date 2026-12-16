@@ -62,7 +62,7 @@ text is in the spec.
 
 ## Quick Start
 
-**Now: Task 13 blocked by a plan/test conflict.** The normal pre-push hook found a Sprint 152 gate that requires the opposite of the Task 10/11 record changes. See the Task 13 evidence below. No PR, workflow dispatch, demo access, or deployment; Task 14 waits for the maintainer.
+**Now: Codex applies correction C4, then resumes Task 13.** The Sprint 152 gate pinned the records Tasks 10 and 11 changed; Claude confirmed the conflict, found a third stale record (ADR-011's index line) and corrected the plan (spec C4; Task 13 ledger below). No PR, workflow dispatch, demo access, or deployment yet; Task 14 waits for the maintainer.
 
 1. Read this handoff, then the spec, then the plan.
 2. Reuse `feature/sprint-155-community-decay-settings`. Run `git fetch origin`; if `origin/master` has moved past
@@ -180,7 +180,7 @@ text is in the spec.
 
 | Task | State | SHA | Evidence |
 |---|---|---|---|
-| Planning (spec, plan, handoff) | closed: drafted at `126652f4`; self-audit fixes at `bbd447c2`; round-1 fixes at `90405253`; round-2 fixes at `6d3d2bfd`; round-3 fixes at `daac2683`; implementation corrections C1 and C2 after `9ed66746` | `daac2683` | Step 5b: 13 findings fixed; round 1: 7 P1 + 5 others fixed, D13 and D14 added; round 2: 6 P1 + 2 P2 fixed, D15 and D16 added; round 3: 2 P1 fixed, D17 added |
+| Planning (spec, plan, handoff) | closed: drafted at `126652f4`; self-audit fixes at `bbd447c2`; round-1 fixes at `90405253`; round-2 fixes at `6d3d2bfd`; round-3 fixes at `daac2683`; implementation corrections C1 and C2 after `9ed66746`, C3 after `c52c32e1`, C4 after `604416b0` | `daac2683` | Step 5b: 13 findings fixed; round 1: 7 P1 + 5 others fixed, D13 and D14 added; round 2: 6 P1 + 2 P2 fixed, D15 and D16 added; round 3: 2 P1 fixed, D17 added |
 | 1 — Branch, context and baseline | complete; baseline red/incomplete on Windows | `daac26830f7aea8a3431bcea5b2f06b7061bb24f` (tested head) | Clean at start; fetched `origin/master` at `ca81a827`, closeout `88f10483` is an ancestor. Gotcha discovery found 9; graph impact exited 0. Baseline: exit 1, 26/27 Turbo tasks successful, 0 cached. |
 | 2 — Red tests | C1 implemented; database execution deferred | `ab674bb1` (red suite `48c3fed2`) | The integration suite now posts a supported generic request after the founder saves a config with `[]`. PostgreSQL/HTTP integration execution still requires the disposable CI stack. |
 | 3 — Migration and seed | SQL and seed checkpointed; generated artifact pending | `ab674bb1` | Applied migration-validator checklist directly (qualified objects, no new FKs, guarded drops/DDL, one DO block). No executable PostgreSQL check yet. The mandated regeneration workflow waits for the first permitted push after the red root gate passes. |
@@ -192,7 +192,7 @@ text is in the spec.
 | 10 — ADR, guides and landing docs | implemented; focused gates passed | `86639dd6` | Generated landing docs, omitted unrelated stamps, rehashed exactly seven baseline pages and pinned ADR-112 navigation. Root decay gate and Sprint 151/153 docs checks passed. |
 | 11 — CONTEXT, registry, bugs and promotion | implemented; focused gates passed | `86639dd6` | Promoted six tests via git mv; documented APIs and BUG-135–138, marked BUG-118/119 fixed, and left BUG-134 unchanged. Feedback check 0; no service topology changed. |
 | 12 — Quality gates | direct reviews applied; release validation owed | `f863371a` reviewed; `41c69921` fixes | See review ledger below. Landing ADR format 139 tests passed; root docs/decay checks 124 passed. |
-| 13 — Final verification and PR | blocked by plan/test conflict | `d2bab238` | Master fetched at `ca81a827` (11.128.0); release bumped to 11.129.0. Normal hook exposed three stale record assertions. No push or PR. |
+| 13 — Final verification and PR | C4 issued; Codex resumes | `d2bab238` | Master fetched at `ca81a827` (11.128.0); release bumped to 11.129.0. Normal hook exposed three stale record assertions; C4 corrects them and the stale ADR-011 index line. No push or PR. |
 | 14 — Merge and deploy | maintainer only | — | Do not merge or deploy. |
 
 ### Tasks 9–11 validation (carry into the PR Validation ledger)
@@ -213,6 +213,19 @@ text is in the spec.
 ### Task 13 blocker and validation ledger
 
 - Normal pre-push attempt on `f863371a`, using Git for Windows Bash, exited 1 (24/27 tasks successful, 10 cached; root regressions 75 suites passed, one failed). There was no remote update. It found `tests/regression/sprint-152-adr-record.test.ts` failing: line 34 requires ADR-011's old claim that per-community karma is not read (assertion :97); lines 118 and 128 require BUG-118 and BUG-119 to stay open. This conflicts with plan :389 and :432 and the records in ADR-011 :6 and BUGS.md :3236 and :3258. Stop per maintainer instruction. Suggested plan correction: update the exact ADR-011 status expectation and add fixed-in-Sprint-155 expectations for BUG-118 and BUG-119; do not weaken the remaining assertions.
+- **Resolved (Claude, spec C4):** confirmed, with one addition. `tests/regression/sprint-152-adr-record.test.ts:34`
+  pins ADR-011's old status in the header (`:97`) and the index (`:104`); `:118`/`:128` require BUG-118 and BUG-119
+  to read "open". Codex's Task 10 dropped the caveat from the header only: `docs/adr/README.md:83` still says "the
+  per-community setting is not read". `kg check` compares base status only (`tests/knowledge-graph/documents.js:419`)
+  and Jest stopped at `:97`, so neither showed it. Fix: README:83 reads `Implemented`; the gate's ADR-011 row becomes
+  `'Implemented'`; `FIXED_LATER` gains `/\bfixed in Sprint 155\b/i` for both bugs. No page hash changes (README index
+  rows do not feed the landing docs, `scripts/generate-docs.ts:455`). Proof before the fix: a read-only probe of the
+  live graph, using the gate's own inputs, gives header `Implemented`, both bugs matching the new pattern, both bug
+  sections still naming their ADRs and Sprint 152, and no `ADR_STATUS_INDEX_MISMATCH`. Sweep: only the Sprint 152 gate
+  pins live ADR status text or bug state; of the nine ADRs this branch edits, only ADR-011's index line differs in
+  substance. C3 rechecked: `toPosix(LIB)` occurs only inside `sandboxEnv` calls (`:238`, `:256`, `:279`, `:292`,
+  `:303`, `:320`). Unverified: which three Turbo tasks were not successful in the 24/27 hook run (`.turbo/runs` holds
+  no summary of it); the final-head hook run answers it.
 - The same hook found three landing ADR word-count failures, since fixed at `41c69921` (direct landing gate 139 passed, focused root docs 124 passed). The hook did run the after version of the C3 rollback suite under Git Bash successfully; matched before/after coverage is still owed on Linux.
 - The pre-commit checklist on `ce998009` stopped with four findings: missing request/simulation CONTEXT updates and no direct test imports of the two new decay helpers. All four addressed at `ca1c33cd`; direct community (13) and reputation (10) helper regressions passed. Full pre-commit rerun still owed.
 - Not run on the release head: changed-workspace no-emit type checks, forced all-workspace suite, direct projection equivalence rerun and final pre-commit. Run on the eventual final clean head after the contradiction is resolved. The PR does not exist, so its Validation ledger, exact-head Linux integration and replay, init.sql workflow artifact and byte comparison, and CodeQL #680 verification are all still owed. No hook bypass, push, demo read or operation.
@@ -402,34 +415,42 @@ Open items from the Sprint 154 closeout that this sprint does **not** take:
 The Sprint 154 record is archived at
 [archive/2026-12-15-sprint-154-adr-status-taxonomy-SHIPPED-v11.128.0.md](archive/2026-12-15-sprint-154-adr-status-taxonomy-SHIPPED-v11.128.0.md).
 
-## Next-chat prompt (for Codex: implementation, resuming Task 9)
+## Next-chat prompt (for Codex: implementation, resuming Task 13)
 
 Written for: Codex, the implementer.
 
 ```text
 Resume Sprint 155 for ravichavali/karmyq on branch feature/sprint-155-community-decay-settings at <sha>.
 Confirm the branch head is <sha> and git status is clean before you edit anything.
-Your Task 9 blocker is resolved. Claude traced alert #680's data flow and corrected F4; no decision changed. Read the
-spec's "Implementation corrections" C3, the corrected F4 in section F, and the handoff's Task 9 evidence first:
-- CodeQL flags the positional argument itself: it counts every element of a `bash -c` argument array as shell input.
-  The source is REPO_ROOT = path.resolve(__dirname, ...) reaching toPosix(LIB) at :236, :254, :277, :290, :301, :318.
-- Fix: pass the lib path in the spawn's environment, sandboxEnv(sb, { ROLLBACK_LIB: toPosix(LIB) }), and have each
-  script source "$ROLLBACK_LIB"; the missing-lib bite proof (:261-266) passes its path the same way. Assertions do
-  not change. This host stalls on the file (Task 1), so record the before/after run as owed on Linux; Task 13 reads
-  #680 on the PR head. If that analysis still reports #680, stop: dismissal is the maintainer's call.
-BUG-134 (the landing header) is committed at 9762b921 and rides with this PR. This sprint's bugs are BUG-135 to
-BUG-138 (Task 11).
-Decisions D1-D17 are settled; do not reopen them. If the code contradicts the plan again, stop and report it with
-file:line evidence.
+Your Task 13 blocker is resolved. Claude confirmed the Sprint 152 gate conflict and corrected the plan; no decision
+changed. Read the spec's "Implementation corrections" C4, plan Tasks 10-11 (the C4 lines) and the handoff's Task 13
+ledger first. Apply C4 as one commit:
+- docs/adr/README.md:83: ADR-011's index line ends "— Implemented", the same text as its header. Your Task 10 change
+  dropped the caveat from the header only, so the index still says "the per-community setting is not read".
+  README index rows do not feed the landing docs (scripts/generate-docs.ts:455 reads only the Status Lifecycle
+  table), so no page is regenerated or rehashed.
+- tests/regression/sprint-152-adr-record.test.ts:34: the ADR-011 row becomes ['011', 'Implemented', 'implemented'].
+- :117-118: FIXED_LATER gains 'BUG-118' and 'BUG-119', each /\bfixed in Sprint 155\b/i, and the comment says Sprint
+  155 fixed them (ADR-112) and BUG-116 stays open. Remove or loosen no other assertion.
+- Run it directly: npm exec --workspace=@karmyq/tests -- jest --runInBand --runTestsByPath
+  regression/sprint-152-adr-record.test.ts. Then prove it can fail: after the C4 commit exists, restore README:83's
+  old text uncommitted, see "ADR-011 has the same status in the README index" fail, then git checkout -- the file.
+  Never restore before committing.
+Then resume Task 13 in order: re-derive the version from origin/master (it was ca81a827, 11.128.0; merge it in with
+a merge commit if it moved), the changed-workspace no-emit type checks, the forced all-workspace suite and the final
+pre-commit check on the clean final head, then the normal pre-push hook (never --no-verify, never SKIP_PREPUSH), push,
+and the Task 3 init.sql workflow. Record which Turbo tasks run and pass; the last hook run's 24/27 left three
+unexplained.
+If the code or a gate contradicts the plan again, stop and report it with file:line evidence. Decisions D1-D17 are
+settled; do not reopen them.
 Follow claude.md#setup-when-a-prerequisite-is-missing for missing capabilities. Record each check not run, why, and
-where it must run, in the handoff and the PR's Validation ledger. Never mark one as passed.
-Finish Task 9, then work Tasks 10-13 in order. After each group of at most three tasks, commit, then update the
-handoff's task table (task, state, SHA, evidence). Your commits are local only so far. The root gate
-(tests/regression/sprint-155-decay-settings-gate.test.ts) fails only on the bond wording Task 10 rewrites; push once
-the pre-push hook passes, never with --no-verify, then run the Task 3 init.sql workflow.
+where it must run, in the handoff and the PR's Validation ledger. Never mark one as passed. Still owed on Linux CI:
+the C3 rollback suite before/after, DB replay and the root integration suites.
 Hard limits: no demo data operation and no demo read (note 13); init.sql is regenerated only through the workflow
-(Task 3); never run scripts/promote-tdd-tests.js; no dependency added or upgraded (Task 13's version bump is the only
-package.json change); no push to master, no force-push, no merge.
-Finish at Task 13. Open one PR, read the CI runs on its head, update the ledger, update the handoff's Quick Start to
-name the PR, and end with the Step 5d review packet for Claude at the PR head SHA. Task 14 waits for the maintainer.
+(Task 3); never run scripts/promote-tdd-tests.js; no dependency added or upgraded (the version bump is the only
+package.json change); no push to master, no force-push, no merge; never dismiss CodeQL #680.
+Finish at Task 13. Open one PR, read the CI runs on its head (run conclusion and job count, not only the checks
+list) and whether #680 is fixed in its CodeQL analysis, update the Validation ledger, update the handoff's Quick
+Start to name the PR, and end with the Step 5d review packet for Claude at the PR head SHA. Task 14 waits for the
+maintainer.
 ```

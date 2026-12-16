@@ -377,7 +377,7 @@ Windows host's WSL Bash), and Task 13 reads #680 fixed on the PR head.
 
 **Files:** `docs/adr/ADR-112-community-decay-settings.md` (from `docs/adr/template.md`, `## In plain words` first per
 ADR-107) and its `.realizes.json` link file; amendments to ADR-011, ADR-030, ADR-044, ADR-056, ADR-057, ADR-058,
-ADR-066; `docs/adr/README.md`; the guides and concepts in the spec's *User guide and doc updates*;
+ADR-066; `docs/adr/README.md`; `tests/regression/sprint-152-adr-record.test.ts` (C4); the guides and concepts in the spec's *User guide and doc updates*;
 `tests/fixtures/sprint-151/adr-json-baseline.json`; `claude.md`, `apps/claude.md`,
 `docs/gotchas/landing-docs-are-generated-never-authored.md`; `services/cleanup-service/README.md`; three new gotchas in
 `docs/gotchas/`.
@@ -386,7 +386,9 @@ ADR-066; `docs/adr/README.md`; the guides and concepts in the spec's *User guide
   `**Nav group**:` and `**Nav order**:` lines (the menu is derived from them and `docs/adr/nav-groups.json` by
   `deriveAdrGroups`, `scripts/generate-docs.ts:637-656`; there is no `ADR_GROUPS` list) and an index line. Each
   amended ADR gets an `**Amended**` line, a corrected *Does it still hold?* paragraph and corrected builder text.
-  ADR-058 and ADR-011 drop their BUG-119 and BUG-118 caveats. ADR-056's amendment corrects its "half-life" wording
+  ADR-058 and ADR-011 drop their BUG-119 and BUG-118 caveats. ADR-011's index line in `docs/adr/README.md` drops it
+  too and reads `Implemented`, like the header, and the Sprint 152 gate's ADR-011 row
+  (`tests/regression/sprint-152-adr-record.test.ts:34`) becomes `'Implemented'` (C4). ADR-056's amendment corrects its "half-life" wording
   (`:15`, `:17`, `:46`, `:51-54`, the `:77-82` table) to the 1/e fade time (D14), keeping its title. ADR-030's
   replaces `:165` with D16 and records the `NOT NULL` decay columns. ADR-057's records D15 and D17. ADR-066's corrects
   `:106-108`.
@@ -421,7 +423,7 @@ changes for an ADR this PR did not edit.
 ## Task 11: CONTEXT, registry, bugs and promotion
 
 **Files:** `services/{reputation,community,social-graph,cleanup}-service/CONTEXT.md`; `services/registry.json`;
-`docs/BUGS.md`.
+`docs/BUGS.md`; `tests/regression/sprint-152-adr-record.test.ts` (C4).
 
 - [ ] Record each changed endpoint and contract from the spec's *API changes* table in the owning service's
   `CONTEXT.md` and in `services/registry.json` `apis`. Note `carried_weight` and the view's fade-time source in
@@ -429,7 +431,9 @@ changes for an ADR this PR did not edit.
   inheritance rule, D13, D15, D16 and the `NOT NULL` decay columns in community-service's (including the settings
   columns at `:171` and the config DDL snippet at `:361`), and remove the
   `calculate_decayed_karma` entries from cleanup-service's (`CONTEXT.md:150-156`, `:296-301`, `:452`).
-- [ ] `docs/BUGS.md`: BUG-118 and BUG-119 move to fixed in Sprint 155 (BUG-119 notes D8, forward only). Log BUG-135:
+- [ ] `docs/BUGS.md`: BUG-118 and BUG-119 move to fixed in Sprint 155 (BUG-119 notes D8, forward only). The Sprint
+  152 gate's `FIXED_LATER` (`tests/regression/sprint-152-adr-record.test.ts:118`) gains `/\bfixed in Sprint 155\b/i`
+  for both, and its comment at `:117` says so; no other assertion changes (C4). Log BUG-135:
   the Settings form sends `match_ttl_days` and `session_ttl_days`, which no column stores (`settings.ts:91-97`
   destructures neither), so they save nothing. Log BUG-136: config copy-from selects `c.visibility_mode` from
   `communities.communities` (`config.ts:384`), which has no such column, so every copy fails. Log BUG-137: split
@@ -443,7 +447,9 @@ changes for an ADR this PR did not edit.
 - [ ] `git mv` each green sprint test from the workspace `tests/tdd/` to its `tests/regression/`. Run
   `npm run analyze:services` if dependencies changed, then `npm run feedback:check` and resolve what applies.
 
-**Acceptance:** `tests/regression/doc-context-drift-gate.test.ts` passes; no sprint test is left in a `tdd/` folder.
+**Acceptance:** `tests/regression/doc-context-drift-gate.test.ts` and `tests/regression/sprint-152-adr-record.test.ts`
+pass; no sprint test is left in a `tdd/` folder. **Red case (C4):** ADR-011's old index text at `docs/adr/README.md:83`
+fails the gate's "same status in the README index" case.
 
 ## Task 12: SDLC quality gates
 
