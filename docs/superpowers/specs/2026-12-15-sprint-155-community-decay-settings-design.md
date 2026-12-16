@@ -1,9 +1,10 @@
 # Sprint 155: Community decay settings that scoring honours — Design Spec
 
 **Date:** 2026-12-15
-**Status:** Draft for planning review round 3 (Step 5b self-audit: 13 findings fixed; round 1: 7 P1 and 5 other
+**Status:** Planning closed for implementation (Step 5b self-audit: 13 findings fixed; round 1: 7 P1 and 5 other
 findings, all confirmed and fixed, maintainer decisions D13 and D14 added; round 2: 6 P1 and 2 P2, all confirmed and
-fixed, maintainer decisions D15 and D16 added)
+fixed, maintainer decisions D15 and D16 added; round 3, the last: 2 P1, one confirmed and one confirmed with a lower
+severity, both fixed, maintainer decision D17 added)
 **Version:** v11.128.0 → v11.129.0 (re-derive from `origin/master` at merge time)
 **Branch:** `feature/sprint-155-community-decay-settings`, made from `chore/sprint-154-closeout` (`88f10483`), which is
 `origin/master` `ca81a827` plus the Sprint 154 closeout commit. That closeout commit rides with this sprint's PR.
@@ -55,6 +56,7 @@ column default.
 | D14 | The bond setting is labelled **"Bond fade time (days)"**: a bond with one interaction falls to about 37% (1/e) of its strength in that many days, and each interaction slows the fade. The formula is unchanged. |
 | D15 | A split child's **founder** (`creator_id`) is the admin the split promotes in that child. For the child the executing admin joins, that is still the executing admin. The other child's founder gate, displayed creator and member-list creator protection move to its promoted admin. No gate is broadened and no membership is added. |
 | D16 | An empty `enabled_request_types` list is **valid and means no restriction**, as the column default, the request route and the karma projection already read it. The config validator accepts it at creation and on PUT; ADR-030's "at least 1 enabled request type" rule is amended. |
+| D17 | **Split children that exist before this PR keep their recorded founder.** Their `creator_id` is the executing admin, who joined only one of the two children. In the other child nobody passes the config editor's founder gate, today or after this PR. When such a child gets a config row, its rules show, and any live admin sets both decay settings in the Settings form (D6, D10). Its config editor stays unusable, as it is today. D13's promise that the founder can use the config editor holds where the founder is a live member. No data is repaired, and no gate is broadened. BUG-136 records the gap for a later founder-succession decision. |
 
 *Effective value* (used by D11, D12 and everything below): after this sprint's migration both decay columns are
 `NOT NULL` (section G), so a community with a config row uses its stored value. A community with no row uses karma 180
@@ -134,7 +136,11 @@ lack one. For them: `GET /communities/:id/config` returns 404 (`config.ts:69-74`
 update and validates the result (`config.ts:146-182`, `config-validator.ts:380-389`). The column default for
 `enabled_request_types` is `'[]'` (`init.sql:1117`), and the validator rejects an empty list (`config-validator.ts:137-141`,
 ADR-030 `:165`). Every other column default passes the validator (feed weights have no sum rule, `:293-313`). The
-editor keeps `[]` on an ordinary field edit (`handleFieldChange` spreads the raw config,
+frontend carries a second copy of the rule: `validateRequestTypes` rejects `[]` (`apps/frontend/src/lib/config-validation.ts:46-53`,
+reached through `validateCommunityConfig` `:220`), and its unit test pins that rejection
+(`apps/frontend/tests/unit/config-validation.test.ts:64-68`, and `:333-349` expects `enabled_request_types` among the
+error fields). No production file imports that module (`git grep config-validation -- apps/frontend/src` finds
+nothing), so it blocks no save today. The editor keeps `[]` on an ordinary field edit (`handleFieldChange` spreads the raw config,
 `apps/frontend/src/components/CommunityConfigEditor.tsx:90-101`); only an edit in its request-types section writes its
 normalised list of the five built-in types (`:104-123`, `:47-61`), which the request route then enforces
 (`requests.ts:1864-1875`), so a custom-schema request type would be refused.
@@ -148,6 +154,15 @@ admin (`fusionService.ts:57-95`). `creator_id` is otherwise read by the copy-fro
 name in community responses (`communities.ts:199-207` and siblings), the config-editor render
 (`ProfileTab.tsx:504-550`) and the member list's creator protection
 (`apps/frontend/src/components/community/tabs/ActiveTab.tsx:235-266`).
+
+Split children that already exist keep this gap (D17). The split record does not store which admin was promoted
+(`communities.split_proposals`, `init.sql:1541-1560`), and every member row of a child is inserted in the split
+transaction with the same `joined_at` (`fissionService.ts:230-238`; column default `CURRENT_TIMESTAMP`,
+`init.sql:1421`). Splits made before Sprint 103 promoted no child admin at all (`selectChildAdmin` arrived in
+`124caea3`). Every other community has a founder who joined it as an admin: ordinary creation
+(`communities.ts:733-737`), fusion (`fusionService.ts:57-95`) and the curated demo (its creator is the community's first
+admin membership, `services/simulation-service/src/fixtures/curatedDemo/compiler.ts:532-538`). A founder who later left
+loses the gate by the Sprint 153 rule (`config.ts:138-139`), which is deliberate and unchanged.
 
 **Both decay columns are nullable** (`init.sql:1121`, `:1124`: no `NOT NULL`). NULL reaches them through community
 creation: the route validates a custom config, whose checks skip an omitted field, and then inserts the omitted field
@@ -322,16 +337,22 @@ trap.
   community that has none sets the two decay values it is given, `community_evolution_enabled = false` and
   `visibility_mode = 'members_only'`, and leaves every other column at its column default. Every scoring and feed
   reader then behaves as it did with no row (see *Communities with no config row*); only the decay values change. The
-  row-presence readers change as D13 decides: config GET returns the row, the community page shows its rules, the
-  founder's config editor saves, and `GET /communities/configs/public` still omits the community until an admin
-  makes it public or hybrid. The Settings save (section B), fission, fusion and the migration's bond step all use it.
+  row-presence readers change as D13 decides: config GET returns the row, the community page shows its rules, a
+  founder who is a live member saves in the config editor, and `GET /communities/configs/public` still omits the
+  community until an admin makes it public or hybrid. The Settings save (section B), fission, fusion and the migration's bond step all use it.
 - **A created row is savable by its founder.** Its `enabled_request_types` stays `[]`, which D16 makes valid, so the
   founder's first editor save passes the validator, and an edit that does not touch request types keeps `[]`: the
   community still accepts every request type, custom-schema types included. Every other column default already
-  passes the validator (*Current state*).
+  passes the validator (*Current state*). Both copies of the rule accept `[]`: community-service's
+  `config-validator.ts` and the frontend's `config-validation.ts`, which keep checking a nonempty list's entries.
 - **A split child's founder is its promoted admin (D15).** Fission sets each child's `creator_id` to the admin it
   promotes there, inside the split transaction. The executing admin's own child keeps them; the other child gets
   its own promoted admin. Each child then has a founder who is a live member and passes the config PUT's existing gate.
+- **Split children made before this PR keep their recorded founder (D17).** Nothing rewrites their `creator_id`. When
+  one gets a config row (a live admin's Settings save, or the migration's bond step), its rules show and its decay
+  settings stay editable in the Settings form. Where its recorded founder is not a live member, the config PUT refuses
+  every caller with 403, exactly as it does today: the founder gate runs before the row lookup (`config.ts:138-158`).
+  BUG-136 records this.
 - **Inheritance reads effective values,** never a raw `LEFT JOIN` column: a parent with a row passes on its stored
   values, and a row-less parent counts as karma 180 and bonds the global row, else 30.
 - **Fission:** if the parent has a config row, each child gets a row through the shared rule with the parent's two
@@ -494,7 +515,7 @@ because this Windows host has no Docker. See plan Task 3.
 |---|---|
 | `GET /communities/:communityId/settings` | Adds the effective `karma_decay_half_life_days` and `trust_decay_half_life_days`; drops `reputation_half_life_months`. Active member, unchanged. |
 | `PATCH /communities/:communityId/settings` | Accepts `karma_decay_half_life_days` (0–365) and `trust_decay_half_life_days` (30–365), either or both, and writes `community_configs`, creating the row by the section E rule if missing; an omitted field keeps its effective value; one transaction with the lifetime settings. A retired field gets a 400. Live admin, unchanged. |
-| `GET /communities/:id/config`, `PUT /communities/:id/config` | Route code unchanged. For a community that gains a row (D13) they return and save it instead of 404. The PUT's validator accepts `enabled_request_types: []`, meaning no restriction (D16). Stored decay values are never NULL (section G). |
+| `GET /communities/:id/config`, `PUT /communities/:id/config` | Route code unchanged. For a community that gains a row (D13) they return and save it instead of 404. The PUT's validator accepts `enabled_request_types: []`, meaning no restriction (D16). Stored decay values are never NULL (section G). The PUT's founder gate is unchanged: a split child made before this PR keeps its recorded founder (D17). |
 | `POST /communities` | A decay field the custom config or template omits is stored as its effective value for a row-less community, never NULL (section G). A custom config with `enabled_request_types: []` is accepted (D16). |
 | `GET /communities/configs/public` | Code unchanged; its decay values are never NULL (section G). |
 | `POST /communities/:communityId/splits/:splitId/execute` | Each child's `creator_id` is the admin promoted in it (D15); each child copies the parent's effective decay values (section E). |
@@ -517,6 +538,7 @@ Error responses follow ADR-074: `{ success: false, message, error: "CODE" }`.
 - `profile.tsx:620`: the karma note states the community's effective half-life.
 - `CommunityConfigEditor.tsx`, `trust-model.ts`, `config-validation.ts`, `types/community-config.ts`, `new.tsx` (karma
   default 180, bond default 30), `communities/configs/public.tsx`: labels, defaults, 0 shown as no decay.
+  `config-validation.ts`'s `validateRequestTypes` also accepts `[]` (D16), keeping its checks on a nonempty list.
 - `reputation/trust.tsx:124` stays: it describes ADR-039's rating fade, which this sprint leaves at six months.
 
 ## User guide and doc updates
@@ -528,7 +550,8 @@ Error responses follow ADR-074: `{ success: false, message, error: "CODE" }`.
   `community-trust-model-guide.md` (Q5 table on the bond scale), `fusion.md` (*What Gets Carried Over*: 70% of present
   strength, summed per pair, kept through later interactions; the longer memory of the two decay settings; the merged
   community's rules show and are not listed publicly, D13), `community-fission.md` (each child copies its parent's
-  decay settings; each child's founder is the admin promoted in it, D15), `interaction-half-life.md` throughout
+  decay settings; each child's founder is the admin promoted in it, D15; children split earlier keep the executing
+  admin as founder, D17), `interaction-half-life.md` throughout
   (every line on the list under *The bond setting is not a half-life*: the base value is a fade time, about 37% after
   that many days, not "half as strong"; it is the community's setting, default 30; keep the guide's title and slug),
   and `community-trust-model-guide.md:61` (the Q5 column header becomes the bond fade time).
@@ -540,7 +563,8 @@ Error responses follow ADR-074: `{ success: false, message, error: "CODE" }`.
 - ADR-112 (new), amendments to ADR-011, ADR-030 (an empty `enabled_request_types` means no restriction and is valid,
   D16, replacing `:165`; both decay columns are `NOT NULL`), ADR-044, ADR-056 (the setting is the community's; it is a
   1/e fade time, so `:15`, `:17`, `:46`, `:51-54` and the `:77-82` table's "half-life" wording is corrected),
-  ADR-057 (children inherit the decay settings; each child's founder is its promoted admin, D15), ADR-058, and
+  ADR-057 (children inherit the decay settings; each child's founder is its promoted admin, D15; earlier children keep
+  their recorded founder, D17), ADR-058, and
   ADR-066 (`:106-108`: the prior-interaction signal reads the fade-time-decayed weight; the denominator is the
   community's bond fade time), and ADR-110 status.
 - Stale ADR-navigation instructions: `ADR_GROUPS` no longer exists. `scripts/generate-docs.ts:637-672`
@@ -550,9 +574,9 @@ Error responses follow ADR-074: `{ success: false, message, error: "CODE" }`.
 - Service `CONTEXT.md` for reputation-, community-, social-graph- and cleanup-service (including the
   `calculate_decayed_karma` entries at `services/cleanup-service/CONTEXT.md:150-156`, `:296-301`, `:452`);
   `services/registry.json` API entries for the changed routes; `docs/BUGS.md` (BUG-118 and BUG-119 fixed; BUG-120 to
-  BUG-133 deployed; BUG-134 and BUG-135 new). social-graph-service's `CONTEXT.md:83`, `:89`, `:99`, `:1035-1036` describe the
-  base value as a half-life; they are corrected with the rest. community-service's `CONTEXT.md` records D15, D16 and
-  the `NOT NULL` decay columns, and its config DDL snippet (`:361`, default 90) shows the new defaults.
+  BUG-133 deployed; BUG-134, BUG-135 and BUG-136 new). social-graph-service's `CONTEXT.md:83`, `:89`, `:99`, `:1035-1036` describe the
+  base value as a half-life; they are corrected with the rest. community-service's `CONTEXT.md` records D15, D16, D17
+  and the `NOT NULL` decay columns, and its config DDL snippet (`:361`, default 90) shows the new defaults.
 - Landing pages are regenerated from these sources, never authored in `apps/landing/src/data/docs/`.
 
 ---
@@ -618,6 +642,9 @@ Error responses follow ADR-074: `{ success: false, message, error: "CODE" }`.
     - `services/community-service/tests/regression/config-validation.test.ts:172-185` expects `[]` to be rejected
       (D16 makes it valid), and `:570-584` expects more than five errors from a config whose `[]` was one of them. The
       first asserts `[]` is accepted; the second asserts the exact set of error fields.
+    - `apps/frontend/tests/unit/config-validation.test.ts:64-68` expects the frontend validator to reject `[]`, and
+      `:333-349` expects `enabled_request_types` among the error fields. The first asserts `[]` is accepted; the second
+      asserts the exact set of error fields (`member_cap`, `karma_split_helper`).
 12. **Tier placement.** New tests start in the changed workspace's `tests/tdd/` and move to its `tests/regression/`
     with `git mv` once green. Never run `scripts/promote-tdd-tests.js`, which moves other sprints' files, and
     `.npmrc` `ignore-scripts=true` stops `posttest`. Database behaviour is proved in root
@@ -635,7 +662,10 @@ Error responses follow ADR-074: `{ success: false, message, error: "CODE" }`.
     (standing backfill included) reads a created row the same as no row, decay values aside, and that the
     row-presence readers behave as D13 decides: config GET returns the row, `GET /communities/configs/public` does
     not list it, and the founder's config PUT of one unrelated field returns 200 and keeps `[]`. A split child's
-    founder is the admin promoted in it (D15), so the founder of **each** child passes that PUT.
+    founder is the admin promoted in it (D15), so the founder of **each** child passes that PUT. A split child made
+    before this PR keeps its recorded founder (D17): when a live admin's Settings save gives it a row, its rules show,
+    and where that founder is not a live member the config PUT still returns 403 to every caller, as it does today. No
+    gate is broadened.
 15. **Effective values everywhere.** The Settings GET, the self summary, the decay preview, the export, the cleanup
     log report, inheritance, the merge comparison and the decay-config responses use the *effective value* (a row's
     stored value; with no row, karma 180 and bonds the global row, else 30), never a raw `LEFT JOIN` column. A PATCH
@@ -684,7 +714,10 @@ Error responses follow ADR-074: `{ success: false, message, error: "CODE" }`.
    merging it with an original at bond 30 gives 45. Parents without rows produce children without rows.
    Created rows follow D13. Each split child's `creator_id` is the admin promoted in it (D15): the executing admin
    for the child they join, the other child's promoted admin for the other, and that founder's config PUT returns
-   200 in **both** children.
+   200 in **both** children. A split child that exists before the split code changes (fixture: `creator_id` is a user
+   who is not a member of it, and the child has an active admin and no row) keeps that `creator_id` (D17). Its
+   admin's Settings save creates its row by the D13 rule and its config GET returns the row, while the config PUT
+   returns 403 to that admin and to the recorded founder, as before the save.
 7. A root regression gate fails on each of these red cases, each demonstrated on a known-bad input:
    - a `raw_weight` recompute in `services/*/src` without `carried_weight` (the baseline writer's current formula);
    - the literal `6 * 30 * 24 * 60 * 60 * 1000` in reputation- or social-graph-service `src`;
@@ -697,7 +730,7 @@ Error responses follow ADR-074: `{ success: false, message, error: "CODE" }`.
    Its allowlist names exactly the permitted values, each with a reason: the named platform default constants, and
    `feedbackDb.ts`'s ADR-039 `halfLifeMonths = 6`, which is out of scope. The root integration test asserts each
    workspace's named default equals its column default in the migrated database.
-8. Records: BUG-118 and BUG-119 fixed; BUG-120 to BUG-133 deployed; BUG-134 and BUG-135 logged; ADR-110 Implemented;
+8. Records: BUG-118 and BUG-119 fixed; BUG-120 to BUG-133 deployed; BUG-134, BUG-135 and BUG-136 logged; ADR-110 Implemented;
    ADR-112 Accepted in the PR (Implemented after deploy). No live instruction names `ADR_GROUPS`:
    `git grep -n ADR_GROUPS -- claude.md AGENTS.md CONTRIBUTING.md apps/claude.md docs/gotchas .claude/skills .claude/agents scripts`
    finds nothing. Archived handoffs, test fixtures, `docs/IDEAS.md` and sprint specs, plans and handoffs are history
@@ -724,6 +757,7 @@ Error responses follow ADR-074: `{ success: false, message, error: "CODE" }`.
 - Seeding questionnaire rows in `seed-data.sql`.
 - Fixing the config copy-from route (BUG-135).
 - Changing the bond formula to a true half-life (D14).
+- Changing the founder of split children made before this PR, or founder succession in general (D17, BUG-136).
 
 ---
 
@@ -756,7 +790,7 @@ One fresh-context reviewer on the session model, per Step 5b. Each finding was v
 |---|---|---|---|---|
 | 1 | `bbd447c2` | FAIL, 7 P1 | 7 P1, 4 P2, 1 P3 group, 1 decision note; all confirmed | Below |
 | 2 | `90405253` | FAIL, 6 P1 | 6 P1, 2 P2; all confirmed; D15 and D16 from the maintainer | Below the round-1 table |
-| 3 | — | pending (P1-only stop rule) | — | — |
+| 3 | `6d3d2bfd` | FAIL, 2 P1 (the last round) | 2 P1: one confirmed, one confirmed with a lower severity; D17 from the maintainer | Below the round-2 table; under the maintainer's rule there is no round 4 |
 
 Round 1 (Codex), each verified against the repo with `review-response`:
 
@@ -788,3 +822,10 @@ Round 2 (Codex) at `90405253`, each verified against the repo with `review-respo
 | R2-6 | The migration proof demands equality for rows designed to change; fixture inserts collide (P1) | Confirmed: acceptance 3 required equal output while the fixture held 45.5 and 400; templates and choices have unique keys (`init.sql:3268`, `:3422`), and the global row a unique index (`20260526…:24-25`). | Rule: a preservation proof asserts equality only where nothing should change, and the exact change elsewhere; a fixture never re-inserts a row the database holds. Swept every "equal before and after" claim (note 2, acceptance 3, *Proving the data steps*, plan Task 3) and every fixture row CI already holds (global row, templates, choices). Fix: all four rewritten; upserts on the unique keys. |
 | R2-7 | Reader inventory omits standing backfill (P2) | Confirmed: `standingBackfillService.ts:203-209`, `:336-345`, `:241-248`; equivalent to no row (`completedMatchStanding.ts:186`). | Fix: added to *Communities with no config row* and so to note 14's equivalence test. Swept `git grep -l community_configs` over service `src` and shared: every file is now on the inventory. `relationshipContextDb.ts`, `trustGraph.ts` and `trustEdgeSweepJob.ts` read only `disappearance_threshold`. |
 | R2-8 | D14 sweep misses ADR-066 (P2) | Confirmed: ADR-066 `:106-108`; also `requests.ts:582`, `unifiedFeed.ts:94`. | Rule: displayed text matches the formula. Re-swept with `git grep -i -E "half[_ -]?life"` over docs, service source, `CONTEXT.md`, `README.md` and the frontend. Further siblings: ADR-056 `:15`, `:17`; the guide `:5`, `:9`, `:47`, `:76`, `:86`; trust-model guide `:61`; `config-validator.ts:253`; social-graph `CONTEXT.md:89`, `:1036`. Fix: the list under *The bond setting is not a half-life*; ADR-066 amended; seven baseline pages to rehash (note 10). Check: acceptance 7's gate, red on 12 lines today. |
+
+Round 3 (Codex) at `6d3d2bfd`, each verified against the repo with `review-response`:
+
+| # | Finding (severity) | Verdict and evidence | Rule; sweep; fix |
+|---|---|---|---|
+| R3-1 | D15 covers new splits only, so a row created for an existing split child can still have no founder who passes the config PUT (P1) | Confirmed: existing children keep `creator_id` = the executing admin (`fissionService.ts:211-221`), who joined one child; the PUT needs creator and live member (`config.ts:138-139`). A Settings save or the migration's bond step can give such a child a row. No regression: the gate runs before the row lookup (`config.ts:138-158`), so every caller gets 403 there today too. Repair is not mechanical: the split record stores no promoted admin (`init.sql:1541-1560`), a child's members share one `joined_at` (`fissionService.ts:230-238`), and splits before Sprint 103 (`124caea3`) promoted none. | Went to the maintainer: **D17** (keep the recorded founder; limit D13's promise to a founder who is a live member; no repair, no broader gate; BUG-136). Rule: every community that can gain a row this sprint has a founder who is a live member, or the spec says it does not. Swept every community writer (`INSERT INTO communities.communities` in service `src`: creation `communities.ts:676` with the creator added as admin `:733-737`; fusion `fusionService.ts:57`, all members joined and the creator admin; fission `:211`, `:219`, D15; curated demo `baselineWriter.ts:132`, creator = first admin membership, `compiler.ts:532-538`) and every path that gives an existing community a row (Settings save, migration bond step). Only pre-PR split children lack a founder who joined; a founder who later left is the deliberate Sprint 153 rule. Fix: D17, *Current state*, section E, API table, note 14, acceptance 6 (an existing-child fixture), out of scope, BUG-136, ADR-057, the fission guide, community-service `CONTEXT.md`, the row-presence gotcha. Check: the acceptance 6 case that the PUT stays 403 in an existing child after its row is created, so no gate is broadened. |
+| R3-2 | D16's sweep missed the frontend validator and its unit test (P1) | Confirmed with a lower severity: `apps/frontend/src/lib/config-validation.ts:46-53` rejects `[]`, and `apps/frontend/tests/unit/config-validation.test.ts:64-68`, `:333-349` pin it. No production file imports the module (`git grep config-validation -- apps/frontend/src` finds nothing; `497068a4` is its only commit), so the plan as written broke no test and no user path. It did leave two copies of a settled rule disagreeing. | Rule: every copy of a validation rule states the decided rule (D16). Swept `git grep -i -E "at least (one\|1) (enabled )?request type\|request type is required\|enabled_request_types[^;]{0,40}length\|requestTypes?\.length *(===\|<\|==) *0"` over service `src`, shared, frontend, mobile, ADRs, guides, concepts and service `CONTEXT.md`, and every test holding `enabled_request_types: []`. Found the two validators (service, planned; frontend, missed) and ADR-030 `:165` (planned). The page's own checks (`new.tsx:125-145`, `ProfileTab.tsx:152-158`) do not reject `[]`; the editor's last-type guard (`CommunityConfigEditor.tsx:343`) only stops a click from emptying the list; every other test with `[]` treats it as no restriction. Fix: section E and the frontend list say both validators accept `[]`; note 11 lists the frontend test's two assertions; plan Task 5 changes both validators. Check: the updated frontend unit test. |

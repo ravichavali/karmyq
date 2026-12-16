@@ -1,15 +1,16 @@
-# Sprint 155: Community decay settings that scoring honours — PLANNING (review round 3 next)
+# Sprint 155: Community decay settings that scoring honours — PLANNING CLOSED (Codex implements next)
 
 **Date:** 2026-12-15
 **Status:** spec, plan and handoff drafted by Claude, self-audited (Step 5b), and revised after Codex planning review
-rounds 1 (FAIL, 7 P1; maintainer decisions D13 and D14) and 2 (FAIL, 6 P1 and 2 P2; maintainer decisions D15 and D16).
-Every finding was confirmed and fixed. Waiting for Codex planning review round 3, the last round, under the P1-only
-stop rule. No code written.
+rounds 1 (FAIL, 7 P1; maintainer decisions D13 and D14), 2 (FAIL, 6 P1 and 2 P2; maintainer decisions D15 and D16)
+and 3, the last (FAIL, 2 P1; maintainer decision D17). Every finding was confirmed and fixed. Under the maintainer's
+rule there is no round 4: the round-3 P1s went to the maintainer, who decided D17. Codex implements next. No code
+written.
 **Branch:** `feature/sprint-155-community-decay-settings`, made from `chore/sprint-154-closeout` (`88f10483`), which
 is `origin/master` `ca81a827` plus the Sprint 154 closeout commit. That commit rides with this sprint's PR; name it in
 the PR body.
 **Version:** v11.128.0 → v11.129.0 (re-derive from `origin/master` at merge time).
-**Editor:** Claude (planning). **Next editor:** Codex (plan review, read-only), then Codex (implementation).
+**Editor:** Claude (planning). **Next editor:** Codex (implementation).
 **Authorization pending:**
 - Merge, which waits for the maintainer's explicit word.
 - D9: the migration changes stored values on the demo at deploy. This may be authorized together with the merge.
@@ -23,7 +24,7 @@ merged community's bonds keep their carried strength; merged and split communiti
 settings (BUG-118, BUG-119). Plus four ride-alongs.
 
 - **Spec:** [docs/superpowers/specs/2026-12-15-sprint-155-community-decay-settings-design.md](../../docs/superpowers/specs/2026-12-15-sprint-155-community-decay-settings-design.md)
-  (maintainer decisions D1–D16, the *effective value* rule, verified current state, design sections A–G, acceptance
+  (maintainer decisions D1–D17, the *effective value* rule, verified current state, design sections A–G, acceptance
   1–11)
 - **Plan:** [docs/superpowers/plans/2026-12-15-sprint-155-community-decay-settings.md](../../docs/superpowers/plans/2026-12-15-sprint-155-community-decay-settings.md)
   (14 tasks)
@@ -54,15 +55,15 @@ on the demo; other fields stay on defaults) · D12 a merge takes the longer memo
 the longest) · D13 a created config row is an ordinary row, not listed: rules visible, config editor usable,
 evolution off, `members_only` · D14 the bond setting is labelled "Bond fade time": a 1/e time constant, not a
 half-life; formula unchanged · D15 a split child's founder (`creator_id`) is the admin promoted in it · D16 an empty
-`enabled_request_types` is valid and means no restriction (ADR-030 amended). The full text is in the spec.
+`enabled_request_types` is valid and means no restriction (ADR-030 amended), in both validators · D17 split children
+made before this PR keep their recorded founder: no repair, no broader gate, so where that founder is not a member
+the config editor stays unusable, as today, while any live admin still sets the decay settings (BUG-136). The full
+text is in the spec.
 
 ## Quick Start
 
-**Now: Codex planning review round 3 (the last).** Paste the review prompt at the end of this file into Codex, with
-`<sha>` set to the branch head named in the chat that hands it over. PASS → Codex implements. A P1 still open after
-round 3 goes to the maintainer with a recommendation; there is no round 4.
-
-**After the review passes (Codex implementing):**
+**Now: Codex implements.** Paste the implementation prompt at the end of this file into Codex. Planning is closed:
+three review rounds ran, and the maintainer settled round 3's P1s (D17); there is no round 4.
 
 1. Read this handoff, then the spec, then the plan.
 2. Reuse `feature/sprint-155-community-decay-settings`. Run `git fetch origin`; if `origin/master` has moved past
@@ -136,6 +137,9 @@ round 3 goes to the maintainer with a recommendation; there is no round 4.
     - `services/community-service/tests/regression/config-validation.test.ts:172-185` expects `[]` to be rejected
       (D16 makes it valid), and `:570-584` expects more than five errors from a config whose `[]` was one of them. The
       first asserts `[]` is accepted; the second asserts the exact set of error fields.
+    - `apps/frontend/tests/unit/config-validation.test.ts:64-68` expects the frontend validator to reject `[]`, and
+      `:333-349` expects `enabled_request_types` among the error fields. The first asserts `[]` is accepted; the second
+      asserts the exact set of error fields (`member_cap`, `karma_split_helper`).
 12. **Tier placement.** New tests start in the changed workspace's `tests/tdd/` and move to its `tests/regression/`
     with `git mv` once green. Never run `scripts/promote-tdd-tests.js`, which moves other sprints' files, and
     `.npmrc` `ignore-scripts=true` stops `posttest`. Database behaviour is proved in root
@@ -153,7 +157,10 @@ round 3 goes to the maintainer with a recommendation; there is no round 4.
     (standing backfill included) reads a created row the same as no row, decay values aside, and that the
     row-presence readers behave as D13 decides: config GET returns the row, `GET /communities/configs/public` does
     not list it, and the founder's config PUT of one unrelated field returns 200 and keeps `[]`. A split child's
-    founder is the admin promoted in it (D15), so the founder of **each** child passes that PUT.
+    founder is the admin promoted in it (D15), so the founder of **each** child passes that PUT. A split child made
+    before this PR keeps its recorded founder (D17): when a live admin's Settings save gives it a row, its rules show,
+    and where that founder is not a live member the config PUT still returns 403 to every caller, as it does today. No
+    gate is broadened.
 15. **Effective values everywhere.** The Settings GET, the self summary, the decay preview, the export, the cleanup
     log report, inheritance, the merge comparison and the decay-config responses use the *effective value* (a row's
     stored value; with no row, karma 180 and bonds the global row, else 30), never a raw `LEFT JOIN` column. A PATCH
@@ -174,7 +181,7 @@ round 3 goes to the maintainer with a recommendation; there is no round 4.
 
 | Task | State | SHA | Evidence |
 |---|---|---|---|
-| Planning (spec, plan, handoff) | drafted at `126652f4`; self-audit fixes at `bbd447c2`; round-1 fixes at `90405253`; round-2 fixes at the branch head | see branch head | Step 5b: 13 findings fixed; round 1: 7 P1 + 5 others fixed, D13 and D14 added; round 2: 6 P1 + 2 P2 fixed, D15 and D16 added |
+| Planning (spec, plan, handoff) | closed: drafted at `126652f4`; self-audit fixes at `bbd447c2`; round-1 fixes at `90405253`; round-2 fixes at `6d3d2bfd`; round-3 fixes at the branch head | see branch head | Step 5b: 13 findings fixed; round 1: 7 P1 + 5 others fixed, D13 and D14 added; round 2: 6 P1 + 2 P2 fixed, D15 and D16 added; round 3: 2 P1 fixed, D17 added |
 | 1–14 | not started | — | — |
 
 ## Planning review
@@ -244,7 +251,22 @@ sweep and fix (Step 5e).
     lines. Seven baseline ADR pages are now rehashed (011, 030, 044, 056, 057, 058, 066).
   - Checks added: the database refuses NULL decay values and an out-of-range global value; acceptance 7's gate gains a
     formula case, red on 12 lines of today's tree; the row-presence gotcha now covers D15 and D16.
-- Round 3: pending (P1-only stop rule; the last round).
+- **Round 3 (Codex) at `6d3d2bfd`: FAIL, 2 P1, the last round.** Both were verified against the repo and fixed.
+  Rule, sweep and fix per finding are in the spec's round-3 table. Under the maintainer's rule the P1s went to the
+  maintainer, not to a round 4:
+  - R3-1, confirmed: D15 fixes new splits only. A split child made before this PR keeps the executing admin as
+    founder, who joined only the other child, so a row created for it has no founder who passes the config PUT
+    (`config.ts:138-139`). Nothing regresses, since the gate runs before the row lookup and already refuses every
+    caller there. A repair cannot be exact: the split record stores no promoted admin (`init.sql:1541-1560`), a
+    child's members share one `joined_at`, and splits before Sprint 103 promoted none. → **D17** (keep the recorded
+    founder; no repair, no broader gate; BUG-136). The sweep of every community writer found no other community whose
+    founder never joined it. Check: acceptance 6's existing-child case, where the PUT stays 403 after the row exists.
+  - R3-2, confirmed with a lower severity: the frontend's `config-validation.ts:46-53` also rejects `[]`, and its unit
+    test pins it (`config-validation.test.ts:64-68`, `:333-349`). No production file imports the module, so the plan
+    as written broke nothing, but two copies of the D16 rule disagreed. Plan Task 5 now changes both validators, and
+    note 11 lists the frontend assertions. The sweep of every request-types validator and every `[]` test fixture
+    found no other copy.
+- Planning review: 3 rounds, closed by the maintainer's D17 after round 3 at `6d3d2bfd`; no P2/P3 notes carried.
 
 ## PR review
 
@@ -267,8 +289,9 @@ Open items from the Sprint 154 closeout that this sprint does **not** take:
   - pre-commit failure-summary truncation
   - an earlier red regression run that did not recur
 - **New, found while planning:** the Settings form's `match_ttl_days` and `session_ttl_days` fields are saved nowhere
-  (BUG-134), and config copy-from selects a column `communities.communities` lacks, so every copy fails (BUG-135).
-  Plan Task 11 logs both; neither is fixed this sprint. `docs/IDEAS.md:1165` (derive ADR grouping from the ADRs) was
+  (BUG-134), config copy-from selects a column `communities.communities` lacks, so every copy fails (BUG-135), and
+  split children made before this sprint have a founder who never joined one of them (BUG-136, D17). Plan Task 11
+  logs all three; none is fixed this sprint. `docs/IDEAS.md:1165` (derive ADR grouping from the ADRs) was
   done in Sprint 151 and can be marked so. The sprint-planning skill's Quick Start template has no graph-impact step;
   `claude.md` bootstrap step 5 covers it, so it is left as a possible follow-up.
 - **For D9:** at deploy, communities whose stored karma value is not 0, NULL or 180 (questionnaire 365/90/30, or the
@@ -279,38 +302,31 @@ Open items from the Sprint 154 closeout that this sprint does **not** take:
 The Sprint 154 record is archived at
 [archive/2026-12-15-sprint-154-adr-status-taxonomy-SHIPPED-v11.128.0.md](archive/2026-12-15-sprint-154-adr-status-taxonomy-SHIPPED-v11.128.0.md).
 
-## Next-chat prompt (for Codex: planning review round 3, the last)
+## Next-chat prompt (for Codex: implementation)
 
-Written for: Codex, the plan reviewer.
+Written for: Codex, the implementer.
 
 ```text
-Review round 3 of the Sprint 155 plan for ravichavali/karmyq, branch feature/sprint-155-community-decay-settings at <sha>.
-Confirm the review SHA. Review read-only; make no changes.
-Follow claude.md#setup-when-a-prerequisite-is-missing for missing capabilities and report
-checks not run separately from findings.
-Read at that SHA: docs/superpowers/specs/2026-12-15-sprint-155-community-decay-settings-design.md,
-docs/superpowers/plans/2026-12-15-sprint-155-community-decay-settings.md, .claude/handoff/CURRENT_HANDOFF.md, and the
-sprint process in .claude/skills/sprint-planning/SKILL.md (Steps 4, 5, 5b, 5c, 5e).
-The maintainer decisions D1-D16 in the spec are settled, including two new ones from your round 2: D15 (a split
-child's founder, creator_id, is the admin promoted in it) and D16 (an empty enabled_request_types is valid and means
-no restriction; ADR-030 is amended). Disagreement with a decision is a note, not a finding.
-Your round-1 and round-2 findings and their fixes are in the spec's planning-review tables (R1-1 to R1-12, R2-1 to
-R2-8), with the rule, sweep and fix for each (Step 5e). Do not re-raise a fixed finding unless the fix is wrong.
-Check that each sweep covers the whole class; a missed sibling that meets the P1 bar is a P1. Sweeps to check in
-particular:
-- R2-1: every writer and reader of the two decay columns. Spec section G and migration step 4a make both columns
-  NOT NULL and make community creation store effective values; note 15 lists the row-less readers.
-- R2-2: every source of an effective bond value fits the integer 30-365 column (migration step 2a and its CHECK on
-  the global trust_decay_config row).
-- R2-3/R2-4: a row this sprint creates passes every validator rule its routes apply (only [] failed), and every
-  community that gets a row has a founder who is a live member (fission D15; fusion unchanged).
-- R2-5: every write path on the community page refetches what it changed.
-- R2-6: every "equal before and after" claim is limited to values that cannot change, and no fixture inserts a row
-  CI's database already holds.
-- R2-8: the "half-life" text list under "The bond setting is not a half-life" and the acceptance 7 gate pattern.
-Severity: P1 = the plan would make the implementer build the wrong thing, break an existing test or gate, or skip a
-required process step. P2/P3 = anything smaller.
-This is round 3 of at most 3. Return PASS unless you find a P1. List P2/P3 items as notes under the PASS; they are
-handled during the build. For a FAIL, list only the P1s, each with file:line evidence and a suggested fix.
-End with one line: PASS or FAIL, and the count of P1s.
+Implement Sprint 155 for ravichavali/karmyq on branch feature/sprint-155-community-decay-settings, starting at <sha>.
+Confirm the branch head is <sha> and git status is clean before you edit anything.
+Planning is closed: three review rounds ran, and the maintainer settled the last one with D17. Decisions D1-D17 in the
+spec are settled; do not reopen them. If the code contradicts the plan, stop and report the contradiction with
+file:line evidence instead of improvising a design.
+Read in order: claude.md; .claude/handoff/CURRENT_HANDOFF.md (Quick Start and Critical implementation notes);
+docs/superpowers/specs/2026-12-15-sprint-155-community-decay-settings-design.md;
+docs/superpowers/plans/2026-12-15-sprint-155-community-decay-settings.md.
+Follow claude.md#setup-when-a-prerequisite-is-missing for missing capabilities. Record each check not run, why, and
+where it must run, in the handoff and the PR's Validation ledger. Never mark one as passed.
+Work plan Tasks 1-13 in order. After each group of at most three tasks, commit, then update the handoff's task table
+(task, state, SHA, evidence).
+Hard limits: no demo data operation and no demo read (note 13); init.sql is regenerated only through the workflow
+(Task 3); never run scripts/promote-tdd-tests.js; no dependency added or upgraded (Task 13's version bump is the only
+package.json change); no push to master, no force-push, no merge.
+Round 3 changed two things to watch:
+- Both request-type validators accept [] (D16): community-service config-validator.ts and frontend
+  lib/config-validation.ts (Task 5; note 11 lists four assertions to update).
+- Split children made before this PR keep their recorded founder (D17; note 14; acceptance 6's existing-child case).
+  Task 11 logs BUG-136.
+Finish at Task 13. Open one PR, read the CI runs on its head, update the ledger, update the handoff's Quick Start to
+name the PR, and end with the Step 5d review packet for Claude at the PR head SHA. Task 14 waits for the maintainer.
 ```
