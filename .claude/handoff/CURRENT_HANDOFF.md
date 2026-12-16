@@ -2,14 +2,17 @@
 
 **Date:** 2026-12-16
 **Branch:** feature/sprint-156-verification-reliability, based on origin/master 46e2ca0b
-**Status:** Executing (Claude, SDD, started 2026-12-16 at the maintainer's invocation). Tasks 1–3 done; Task 4 next. D1 retires the never-run schema-management E2E spec; D2 limits CI type-checking to the root test project and keeps E2E/load checks local-only.
+**Status:** Executing (Claude, SDD, started 2026-12-16 at the maintainer's invocation). Tasks 1–6 done; Tasks 7+8 (named-suite evidence) next, then 9 (docs), 10 (review gates), 11 (PR). D1 retires the never-run schema-management E2E spec; D2 limits CI type-checking to the root test project and keeps E2E/load checks local-only.
 
-## Execution progress (checkpoint 1, 2026-12-16)
+## Execution progress (checkpoint 2, 2026-12-16)
 
 | Task | State | Commits | Evidence |
 |---|---|---|---|
 | 1 Baseline | done | — | 66 type errors = 28 + 29 + 9 (22 of the 29 DOM-global, 7 implicit-any/`.or`); reset was in default + TDD discovery; CI runs no TDD tier |
 | 2+3 Reset isolation + DB-WIP | done, review clean | f5f6201e (RED), ba7e440f | `npm test` 27/27 exit 0 at ba7e440f; dedicated no-target run fails closed; reset script/CI step first run is CI's (no Docker here) |
+| 4 Type-checking (D1/D2) | done, review clean | 4b7bb09e | root `tests` tsc 0 errors, now in CI lint (`npm run type-check --workspace=tests`); E2E/load tsconfigs 0 errors locally (local-only; E2E uses the root TypeScript 5.9.3 binary); schema-management spec retired; sprint-122 gate lists `tests` |
+| 5 Windows cleanup (BUG-141) | done, review clean after 1 fix round | 93d9a769, 1495e34a | bounded `rmSync` retry at both sites; cleanup error appended to the primary's stack (visible in Jest output); real suite 5× green on Windows before the fix round |
+| 6 Pre-commit diagnostics | done, review clean | 78df3087 (RED), 4fa356ee | Turbo-prefix-aware `FAIL`/`●`/`✕`/`ERR!`/`Failed:` matching, ≤25 + 15 + log path; full log kept at `${TMPDIR:-/tmp}/karmyq-precommit-npm-test.*`; `npm test` 27/27 exit 0 |
 
 Scope expansion (recorded for the PR body): DB-WIP move widened from 5 to 14 workspace files — nine more TDD files write through import-time service pools with no skip guard, and the File Map binds "keep the ordinary hook DB-free in its TDD phase". Per-workspace `test:db-wip` scripts select them explicitly. Parked minors for the final fix wave: pin the sprint-131 worker-cap gate's capped list by name (it counts today).
 Local SDD ledger (git-ignored, this machine): `.superpowers/sdd/2026-12-16-sprint-156-verification-reliability/progress.md`.
