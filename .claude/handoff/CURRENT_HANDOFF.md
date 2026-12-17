@@ -1,9 +1,9 @@
-# Sprint 156: Safe, trustworthy verification — PR #360, round 2 fixes pushed, Codex round 3 next
+# Sprint 156: Safe, trustworthy verification — PR #360, round 3 fixes pushed, scoped Codex check next
 
 **Date:** 2026-12-17
 **Branch:** feature/sprint-156-verification-reliability, based on origin/master 46e2ca0b
 **PR:** #360 (open).
-**Status:** Implementation complete (Claude, SDD, Tasks 1–11). Codex PR review round 1 returned FAIL: 5 P1, Notes: 2; round 2 (at 96ec996f) returned FAIL: 3 P1, Notes: 0. Claude fixed all of them in the commits listed under *PR review* below. This handoff is in the last of those commits, and the PR's Validation ledger names the pushed head. **Next: Codex PR review, round 3 (Step 5d).**
+**Status:** Implementation complete (Claude, SDD, Tasks 1–11). Codex PR review round 1 returned FAIL: 5 P1, Notes: 2; round 2 (at 96ec996f) returned FAIL: 3 P1, Notes: 0; round 3 (at e02599e8) returned FAIL: 1 P1, Notes: 0. Claude fixed all of them in the commits listed under *PR review* below. This handoff is in the last of those commits, and the PR's Validation ledger names the pushed head. Round 3 still had a P1, so Step 5d's hard cap applied: the maintainer chose (2026-12-17) a scoped Codex check of the round 3 diff instead of a full round 4. **Next: that scoped check.**
 **Version:** v11.129.0 on master. The release bump is re-derived from origin/master at merge (expected v11.130.0).
 **Roles:** Codex planned. Claude reviewed the plan and implemented it (started 2026-12-16 at the maintainer's explicit invocation, ahead of the planned post-renewal start). Codex reviews the PR. The maintainer controls merge and deploy.
 **Authorization pending:** merge and deploy. No demo data operation is needed or authorized.
@@ -51,16 +51,16 @@ Make routine verification safe for developer data, and make its results name fai
 ## Quick Start
 
 1. Find the PR with `gh pr list --head feature/sprint-156-verification-reliability` (#360). Read its head SHA and Validation ledger. The ledger's SHA must equal the PR head.
-2. **Codex:** review round 3 with the next-chat prompt below. It is read-only: make no changes and post no comments.
-3. **Claude, after the review:** follow Step 5d's author rules. Verify each finding (`review-response`), sweep the class (Step 5e), push the fixes, re-verify the pushed head, refresh the ledger, and record the round in the *PR review* section here.
+2. **Codex:** the scoped check of the round 3 diff, with the next-chat prompt below. It is read-only: make no changes and post no comments.
+3. **Claude, after the check:** a PASS goes to the maintainer for merge. A P1 is verified (`review-response`) and brought to the maintainer with a recommendation; the hard cap allows no further round without their word.
 4. Merge and deploy only on the maintainer's explicit word, then follow `/deploy`. No demo data operations.
 
 ## Critical implementation notes
 
 - Reset isolation has two independent checks. First, default Jest excludes the reset directory. Second, the dedicated setup rejects a missing URL before any pool exists, and rejects an absent or mismatched marker after a read-only SELECT, before any write. It then assigns `DATABASE_URL` and clears `DB_*`. The marker schema sits outside `MANAGED_SCHEMAS`, migrations and `init.sql`.
-- Named-suite steps declare their exact paths once and pass them to both `jest --runTestsByPath` and the checker. A failing Jest status still fails the step. The checker compares Windows drive letters when both paths name one, puts a root-relative path on the cwd's drive (or UNC share), and keeps UNC paths apart from drive paths.
+- Named-suite steps declare their exact paths once and pass them to both `jest --runTestsByPath` and the checker. A failing Jest status still fails the step. The checker compares Windows drive letters when both paths name one, puts a root-relative path on the cwd's drive (or UNC share), and keeps UNC paths apart from drive paths. A UNC root is `\\server\share`, both names, as on Windows: `..` never removes it, and a join onto a root adds no slash. The regression checks the checker against `path.win32.resolve` (gotcha `hand-written-path-checks-get-roots-wrong`).
 - The DB-WIP configs reuse the reset guard (`tests/destructive/setup.ts`) as their first setup file; both runners provision the marker through `scripts/lib/disposable-db-marker.sh`. `run-db-wip-tests.sh` passes Jest only an allowlist of filtering and reporting arguments, because Jest's CLI can replace `setupFiles`, the config or its selection; both runners unset `DATABASE_URL`/`DB_*`. Only CI exercises that helper against a real database (the reset step), so a broken helper shows there first.
-- `pre-commit-check.sh` refuses a `TMPDIR` that is missing or inside the checkout, before the graph check and npm, and prints a log path only for a log written in full. Its own TMPDIR entries are `karmyq-precommit-check.*` (scratch, removed on exit) and `karmyq-precommit-npm-test.*` (kept on failure); other tools share TMPDIR, so tests count only those.
+- `pre-commit-check.sh` refuses a `TMPDIR` that is missing or inside the checkout (a checkout at a root, such as a `subst` drive, included), before the graph check and npm, and prints a log path only for a log written in full. Its own TMPDIR entries are `karmyq-precommit-check.*` (scratch, removed on exit) and `karmyq-precommit-npm-test.*` (kept on failure); other tools share TMPDIR, so tests count only those.
 
 ## Carry-forward
 
@@ -96,30 +96,39 @@ forced row, and the Quality gates checkbox restates that row.
 | P1-2 | `check-jest-suite-evidence.js:74` left a root-relative path drive-less, so `/repo/tests/a.test.ts` on a `C:` cwd matched `D:` evidence. CONFIRMED: the reviewer's repro returns true at 96ec996f. | A root-relative path takes the cwd's drive, or its UNC `//server/share` root. A UNC path keeps its leading `//`, so the new inheritance cannot turn `\\server\share\x` into `C:\server\share\x` (b8f85cc0). | Rule: a partial path inherits exactly what Windows gives it. The drive-less Windows forms: relative (round 1), root-relative (this fix), UNC (kept apart), drive-relative `C:foo` (never matches, fails closed). The PR's other path comparison, `pre-commit-check.sh` containment, resolves both sides physically (`pwd -P`, then `cygpath -m`), so it never compares a partial path. |
 | P1-3 | The PR's Quality gates said unit + regression passed "forced at the head", while the ledger's forced row was exit 1 with four tasks unfinished. CONFIRMED. | The forced run is redone to completion on the pushed head and recorded in the ledger; the checkbox restates that row's outcome. | Rule: a checkbox or summary claims only what a ledger row at the head shows. Every Quality gates line and every verification claim in this handoff re-read against the ledger. No mechanical check: the pr-contract gate reads headers only and the ledger is free text. No gotcha: not a hidden mechanism; the ledger already held the truth. |
 
-## Next-chat prompt — Codex PR review (round 3)
+**Round 3 (Codex, at e02599e8): FAIL, 1 P1, 0 notes.** All six exact-head workflow runs were green, with both
+named-suite `OK` lines. The finding was verified before fixing. Fixes: 6227022b, 59fcf6cb and the commit carrying this
+handoff (the gotcha). Round 3 still had a P1, so Step 5d's hard cap applied; the maintainer chose a scoped Codex check of
+the round 3 diff instead of a full round 4, and approved the gotcha (2026-12-17).
 
-Written for: Codex, reviewing the PR.
+| # | Finding (verified at e02599e8) | Fix | Sweep (Step 5e) |
+|---|---|---|---|
+| P1-1 | `check-jest-suite-evidence.js:60` let `..` remove a UNC server or share: cwd `//server/share/dir` with `../../other/a.test.ts` accepted `//server/other/a.test.ts` (another share) and rejected the right file. CONFIRMED: the reviewer's case, plus absolute UNC requests and result names. | `split()` takes `//server/share` as the root, verbatim, and `..` stops there (6227022b). | Rule: a path's root (a drive, a UNC server and share, `/`) is kept exactly: `..` never removes it, a path is UNC only with both names, and a join onto a root adds no separator. Search: a script comparing the checker with `path.win32.resolve` for every drive or UNC cwd and 20 requests, then `git grep` across the repo for `"$x/"*` prefix tests and hand-written `..` handling. Siblings found and fixed: (a) a relative path joined onto a root (`C:\`, `/`) became `//name` and read as UNC, so `C:\` with `server/share/a.test.ts` accepted `\\server\share\a.test.ts` (6227022b); (b) `\\server` with no share read as UNC, where Windows puts it on the drive (6227022b); (c) `pre-commit-check.sh` containment: a checkout at a root (`subst K:`, `/`) made the pattern `K://*`, so a TMPDIR inside it was accepted (59fcf6cb). Round 2's sweep said that containment "never compares a partial path"; that is true, but it missed this root edge. Not affected: `generate-docs.ts` `resolveOutDir` uses `path.relative`; `doc-links.js`, `realizes.js` and the knowledge graph reject `..` in repo-relative paths, and none is in this PR. Checks: the oracle table in `sprint-156-jest-evidence` (134 mismatches against e02599e8's checker, none now), the reviewer's case and siblings (a) and (b), and two shimmed root-checkout cases in `pre-commit-check.test.ts` (exit 9, npm ran, before the fix; refused after). Gotcha: `hand-written-path-checks-get-roots-wrong`. |
+
+## Next-chat prompt — Codex scoped check of the round 3 fixes
+
+Written for: Codex, confirming the round 3 fixes.
 
 ```text
-Review round 3 of the karmyq PR #360 (Sprint 156, verification reliability), branch
+Scoped check of the karmyq PR #360 round 3 fixes (Sprint 156, verification reliability), branch
 feature/sprint-156-verification-reliability. Find its head with `gh pr view 360 --json headRefOid` and use it as <sha>.
-Read-only: make no changes and post no PR comments. Base: 46e2ca0b. Diff: git diff 46e2ca0b...<sha>.
-Confirm the PR head matches the SHA in the PR's Validation ledger.
+Read-only: make no changes and post no PR comments. Round 3 reviewed e02599e8 and found 1 P1. Step 5d's hard cap
+applied, and the maintainer chose this scoped check instead of a full round 4.
+Scope: git diff e02599e8...<sha>. Earlier rounds are settled; raise something outside this diff only if a
+round 3 change broke it. Confirm the PR head matches the SHA in the PR's Validation ledger.
 List the workflow runs for that head SHA; for every run read `gh run view <id> --json conclusion,jobs`.
 Compare the required jobs with .github/workflows/ci.yml. A missing or red required job is P1 unless
 the PR records it as a known external failure. Do not infer CI green from a passing checks list.
 In test-integration, the "Sprint 117 curated reset integration" step must show
 `check-jest-suite-evidence: OK 1 requested suite(s)`; the landing named-suite step must show `OK 2 requested suite(s)`.
+Check: (1) the P1 fix in scripts/check-jest-suite-evidence.js; (2) its rule and sweep in the handoff's PR review,
+Round 3: a missed sibling of that rule anywhere in the PR is a P1; (3) the new tests in
+tests/regression/sprint-156-jest-evidence.test.ts and tests/regression/pre-commit-check.test.ts can fail and do not
+pass for the wrong reason; (4) the gotcha, scripts/claude.md, the handoff and the Validation ledger state only what
+the code and the runs show.
 Follow claude.md#setup-when-a-prerequisite-is-missing for missing capabilities and report
 checks not run separately from findings. A read-only review does not certify an unrun gate.
-What this PR may change: the plan docs/superpowers/plans/2026-12-16-sprint-156-verification-reliability.md and
-its spec, plus the recorded scope expansion (DB-WIP 5 → 14 files), the final-review/gate fixes and the round 1
-and round 2 fixes listed in the PR body. Settled maintainer decisions: D1 and D2 in the spec.
-Round 1 and round 2 findings and their fixes are in the handoff's PR review section and the PR description;
-do not re-raise them unless the fix is wrong. Each fix lists its rule and sweep (Step 5e): check that the sweep
-covers the whole class, and report a missed sibling as a P1.
-Read the whole diff once and report every P1 this round. Check claims against the code, not other
-prose. Before reporting a P1, search the PR for the same problem and list every instance in it.
+Settled maintainer decisions: D1 and D2 in the spec docs/superpowers/specs/2026-12-16-sprint-156-verification-reliability-design.md.
 P1 (blocks the merge): a record that states something false about the code; a code change that
 behaves wrongly; a broken test, gate or CI check, or one that passes for the wrong reason; a missing
 or wrong process step (handoff, Validation ledger, version, regenerated pages, docs); a change

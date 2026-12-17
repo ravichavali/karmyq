@@ -1,0 +1,17 @@
+{
+  "title": "Hand-written path comparison gets roots wrong: test it against Node's own path resolution",
+  "owner": "ravichavali",
+  "created": "2026-12-17",
+  "scope": [
+    "scripts/check-jest-suite-evidence.js",
+    "scripts/pre-commit-check.sh",
+    "tests/regression/sprint-156-jest-evidence.test.ts",
+    "tests/regression/pre-commit-check.test.ts"
+  ],
+  "verify": {
+    "file_matches": {
+      "path": "tests/regression/sprint-156-jest-evidence.test.ts",
+      "pattern": "path\\.win32\\.resolve\\(cwd, requested\\)"
+    }
+  }
+}
