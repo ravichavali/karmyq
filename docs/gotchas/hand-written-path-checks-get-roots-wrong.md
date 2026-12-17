@@ -9,7 +9,7 @@ Windows path with a POSIX one, test it against `path.win32.resolve`.
 
 - **Drive:** `C:\` keeps its drive. A root-relative `\repo\x` is on the current directory's drive.
 - **UNC:** `\\server\share` is the whole root. `..` never removes the server or the share. A path is UNC only when it
-  names both: Windows resolves `\\server` alone to `C:\server`.
+  names both: Windows resolves `\\server` alone to `\server` on the current drive, such as `C:\server`.
 - **POSIX `/`, and a drive root `C:/`:** these already end in `/`. Appending another gives `//`, which a lexical
   check then reads as UNC, or as a prefix that nothing starts with.
 
@@ -27,10 +27,12 @@ Two review rounds found five root bugs in two files:
 - `scripts/pre-commit-check.sh`, round 3: a checkout at a root (a `subst K:` drive, or `/`) made the containment
   pattern `K://*`, so a TMPDIR inside the checkout was accepted.
 
-Each one passed tests written from the author's own idea of Windows paths. The fix that held was a table in
-`tests/regression/sprint-156-jest-evidence.test.ts`. For every cwd that names a drive or a UNC share, and every
-request, the checker must accept exactly the file `path.win32.resolve(cwd, requested)` names, and reject it on another
-share, server or drive. Against the round 2 checker the table reports 134 mismatches.
+Each one passed the tests of its round, which were written from the author's own idea of Windows paths. The checker
+is now guarded by a table in
+`tests/regression/sprint-156-jest-evidence.test.ts`. For seven cwds that name a drive or a UNC share and twenty
+requests, on both platforms, the checker must accept exactly the file `path.win32.resolve(cwd, requested)` names, and
+reject it on another share, server or drive. Against the round 2 checker the table reports 132 mismatches: 34 false
+accepts and 98 false rejects.
 
 ## What to do
 
