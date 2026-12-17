@@ -1,0 +1,10 @@
+{
+  "title": "Moving or renaming a file can resurface dismissed CodeQL findings on master",
+  "owner": "ravichavali",
+  "created": "2026-12-17",
+  "expires": "2027-03-17",
+  "scope": [
+    ".github/workflows/ci.yml",
+    "tests/destructive/"
+  ]
+}
