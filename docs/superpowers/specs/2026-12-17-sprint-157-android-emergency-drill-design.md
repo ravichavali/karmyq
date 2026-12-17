@@ -1,7 +1,7 @@
 # Sprint 157: Android emergency drill — Design Spec
 
 **Date:** 2026-12-17
-**Status:** Scope selected; Step 5c review pending
+**Status:** Planning review complete: PASS at `147884fe`; execution decisions pending
 **Product branch:** `feature/sprint-157-android-emergency-drill`
 **Verified base:** `84fb2e805fccd3ed961747faed752e6b4d9642c7`, v11.130.0. Derive each release from then-current master; do not reserve a version.
 
@@ -29,7 +29,7 @@ No production schema, endpoint, registry, or permission changes. Proposed drill-
 
 ## SLA-first dependency PR
 
-Plan remediation of open Dependabot alerts #195 (6.x, patched floor 6.3.2) and #196 (7.x, patched floor 7.8.6), checked via GitHub REST on Dec 17. [PR #359](https://github.com/ravichavali/karmyq/pull/359) is not the implementation vehicle. Its inspected head `112b8e0c` is rejected: [CI run 50139252511](https://github.com/ravichavali/karmyq/actions/runs/50139252511) failed the existing minimatch floor and the candidate diff removes all 26 `libc` fields. PR A starts fresh from live master: patch the ten runtime `semver` nodes (nine 6.x and one 7.x; not `@types/semver`), the two manifest ranges, and their two lockfile range mirrors. Preserve all other lock metadata and keys. Add a semver floor to the existing lock regression table; the ADR-059 high/critical gate does not prove medium alert closure (`scripts/audit-exemptions.js:232`). Keep #359 unchanged pending maintainer decision.
+Plan remediation of open Dependabot alerts #195 (6.x, patched floor 6.3.2) and #196 (7.x, patched floor 7.8.6), checked via GitHub REST on Dec 17. [PR #359](https://github.com/ravichavali/karmyq/pull/359) is not the implementation vehicle. Its inspected head `112b8e0c` is rejected: [CI run 50139252511](https://github.com/ravichavali/karmyq/actions/runs/50139252511) failed the existing minimatch floor and the candidate diff removes all 26 `libc` fields. PR A starts fresh from live master: patch the ten locked `semver` copies (nine 6.x and one 7.x; not `@types/semver`), the two manifest ranges, and their two lockfile range mirrors. Preserve all other lock metadata and keys. For the final PR A head only, also allow the release bump in exactly root `package.json` `version`, top-level `package-lock.json` `version`, and `package-lock.json` `packages[""].version`. Compare both the splice commit and the final head with their verified master base; require all three final release values to agree. PR A updates the current handoff for the semver lane without taking the Sprint 156 archive or gotcha; PR B retains those records and reconciles PR A’s validated outcomes into its handoff. Add a semver floor to the existing lock regression table; the ADR-059 high/critical gate does not prove medium alert closure (`scripts/audit-exemptions.js:232`). Keep #359 unchanged pending maintainer decision.
 
 Do not count on the Android PR by Dec 30. Target dependency handoff by Dec 22 and maintainer review by Dec 23, leaving remediation buffer; these are proposed checkpoints, not commitments. If tooling, review availability, or candidate closure is uncertain at the Dec 22 checkpoint, surface a separate maintainer decision on how to meet the SLA. Dependency execution needs a separate execution turn; no implementation in this planning chat.
 
@@ -56,4 +56,7 @@ Add a source guide in `docs/guides/android-emergency-drill.md` covering isolated
 | 1 | P2-5: “No AsyncStorage/SQLite in apps/mobile/package.json” | Confirmed: only SecureStore declared in this category. | Pick and prove bounded storage; any new dependency waits for PR A and uses refreshed lock base. |
 | 1 | P2-6: “Step 4 format: per-task Files + verification command” | Confirmed against sprint-planning Step 4. | All tasks list targets and verification; three review gates get separate evidence lines. |
 | 1 | P3: demo date, audit SHA, note 5, local Android release build | Confirmed: archive :63 records 8.3 days on Dec 17; round 1 reviewed 8cdff5c6. | Restore maintainer item, label actual audited snapshot, remove status from shared note, require local release evidence; EAS only on approval. |
-| 2 | Pending | Not run | Full review. |
+| 2 · 147884fe | P2-1: Lock allowlist vs release bump | Confirmed: handoff README :83 and release precedent `89f3595d`. | Spec, plan, handoff and lock gotcha distinguish splice and final-head allowlists; compare both and verify release version agreement. |
+| 2 · 147884fe | P2-2: PR A handoff | Confirmed: master handoff still calls #360 open and says to merge. | PR A gets a truthful dependency-lane handoff; PR B preserves the reviewed product plan and incorporates confirmed PR A status on synchronization. No archive or gotcha moved to PR A. |
+| 2 · 147884fe | Five build notes | Nonblocking. | Copy terminology, full header and policy-specific red test addressed here; add future scope at Task 5; retain the existing lock gotcha rather than split it. |
+| **Final** | **PASS: 0 P1; two rounds, no round 3** | Claude, read-only at `147884fe`. | Both P2 fixes are in the Step 6 commit containing this table. |

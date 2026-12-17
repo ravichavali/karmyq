@@ -1,17 +1,17 @@
-# Sprint 157: Android emergency drill — planning review pending
+# Sprint 157: Android emergency drill — planning finalized
 
 **Date:** 2026-12-17
 **Branch:** `feature/sprint-157-android-emergency-drill` from verified v11.130.0 master, `84fb2e80`.
 **Goal:** Prove Android offline check-in, peer receipt and reconnect recovery in a test-only simulation; clear both semver alerts in a separate SLA-first PR.
 **Status:** Planning only. No implementation, push, merge, deploy or demo operations.
-**Planning review:** Round 2 pending; fresh Claude Duet packet linked below.
+**Planning review:** Complete; no round 3.
 
-**Step 5b self-audit:** The resulting round-1 snapshot was `8cdff5c6` (five draft findings fixed). **Step 5c:** Round 1 at `8cdff5c6`: FAIL, 1 P1. Findings verified and swept in the revision containing this handoff; round 2 is pending.
+**Step 5b self-audit:** Round-1 snapshot `8cdff5c6` (five draft findings fixed). **Planning review:** 2 rounds, PASS at `147884fe`, 2 P2 fixed in the Step 6 commit containing this handoff, 5 P3 build notes recorded below.
 
 ## Quick Start
 
-1. Read this handoff, [design](../../docs/superpowers/specs/2026-12-17-sprint-157-android-emergency-drill-design.md), [plan](../../docs/superpowers/plans/2026-12-17-sprint-157-android-emergency-drill.md), and [Duet review packet](../../docs/superpowers/plans/2026-12-17-sprint-157-android-emergency-drill-duet-review.md). Run Step 5c before building; no prior chat or private memory required.
-2. Separate execution follows review: reconcile live master and #359. Keep the dependency PR independent and prioritize its December 30 deadline; reuse the existing Android task branch, never branch off stale local master.
+1. Read this handoff, [design](../../docs/superpowers/specs/2026-12-17-sprint-157-android-emergency-drill-design.md), [plan](../../docs/superpowers/plans/2026-12-17-sprint-157-android-emergency-drill.md), and [Duet review packet](../../docs/superpowers/plans/2026-12-17-sprint-157-android-emergency-drill-duet-review.md). Step 5c is complete; the packet is retained as the reviewed round-2 record, not an invitation for another round.
+2. Start in a fresh execution chat at Task 1. Reconcile live master and #359; prioritize independent PR A ahead of the December 30 SLA. Reuse the existing Android task branch, never branch off stale local master.
 3. Execute the plan with `superpowers:subagent-driven-development` or `superpowers:executing-plans`. Checkpoint after at most three tasks and before long tests or reviews: commit, update task/state/SHA/evidence here, and say what is pending.
 4. Maintenance approval for release remains separate. No demo story rotation and no work on the four Sprint 156 self-check notes.
 
@@ -22,6 +22,13 @@
 Maintainer item only: the archived Dec 17 check estimated demo story deletion around Dec 25 (8.3 days remaining then); verify separately before any authorized action. No rotation in Sprint 157.
 
 Android release policy is pending: prefer exclusion from release artifacts; a navigation guard proves only reachability. Storage choice is pending Task 1; any new dependency waits for PR A to land. Android simulation now; actual BLE/LoRa hardware unavailable; iPhone after Android real-transport validation. No capability claims from the advisory graph: it returned gaps for the mobile targets. No previous Persistent context section existed in the Sprint 156 post-merge handoff.
+
+## Execution decisions and build notes
+
+- Maintainer decisions pending: Android release policy (artifact absence vs unreachable), disposition of #359, ADR number, and authorization to push PR A. PR A can be prepared independently of Android’s release-policy decision once execution starts.
+- PR A replaces master’s stale #360 handoff with accurate dependency-lane progress; PR B carries the Sprint 156 archive and CodeQL gotcha and reconciles verified PR A outcomes into the Android handoff when incorporating master.
+- Verify PR A’s splice against the base, then verify its final head allowing only the same splice plus root manifest version and the two lockfile release-version fields. No wider lock regeneration or metadata churn.
+- Five nonblocking build notes: say ten locked copies (three are dev-only); use the completed Step 4 header; apply the selected release policy to the red test; add the mobile feature directory to the gotcha once it exists; keep the libc/allowlist lesson in the existing scoped gotcha unless there is a later need to split it.
 
 ## Critical Implementation Notes
 
