@@ -34,18 +34,22 @@ const path = require('path');
 const EXECUTED_STATUSES = new Set(['passed', 'failed']);
 
 /**
- * Split a path into { path, drive, win, absolute }: forward slashes, the drive letter moved to `drive`
- * (null when there is none), no `.`/`..`; win = had a drive.
+ * Split a path into { path, drive, win, absolute, unc }: forward slashes, the drive letter moved to `drive`
+ * (null when there is none), no `.`/`..`; win = had a drive or is UNC. A UNC path (`\\server\share\...`)
+ * keeps its leading `//`, so it never equals a root-relative `/server/share/...` on some drive.
  */
 function split(p) {
   let s = String(p).replace(/\\/g, '/');
   let win = false;
   let driveLetter = null;
   const drive = /^([A-Za-z]):(?=\/|$)/.exec(s);
+  const unc = !drive && /^\/\/[^/]/.test(s);
   if (drive) {
     win = true;
     driveLetter = drive[1];
     s = s.slice(2);
+  } else if (unc) {
+    win = true;
   }
   // Collapse `.`, `..` and duplicate slashes without touching the host filesystem.
   const absolute = s.startsWith('/');
@@ -59,13 +63,15 @@ function split(p) {
     }
     out.push(part);
   }
-  return { path: (absolute ? '/' : '') + out.join('/'), drive: driveLetter, win, absolute };
+  return { path: (unc ? '//' : absolute ? '/' : '') + out.join('/'), drive: driveLetter, win, absolute, unc };
 }
 
 /**
  * THE comparable form of a path: forward slashes, resolved against `cwd` when relative, `.`/`..`
  * collapsed, the drive letter kept as a `c:` prefix when the path (or the cwd it is relative to) has
- * one, and lower-cased when the platform is win32 or the path is Windows-style. Windows filesystems
+ * one, and lower-cased when the platform is win32 or the path is Windows-style. A root-relative path
+ * (`\repo\a.test.ts`) is on the cwd's drive, or under the cwd's UNC `//server/share`, as Windows
+ * resolves it; with a drive-less cwd it stays drive-less. Windows filesystems
  * are case-insensitive, so a drive-less cwd on win32 must still match Jest's `C:\...` names;
  * POSIX CI paths never carry a drive letter and stay case-sensitive. Compare keys with sameFile.
  */
@@ -74,6 +80,10 @@ function key(p, cwd, platform) {
   if (!r.absolute && !r.win) {
     const base = split(cwd);
     r = { path: split(`${base.path}/${r.path}`).path, drive: base.drive, win: base.win };
+  } else if (!r.drive && !r.unc) {
+    const base = split(cwd);
+    if (base.drive) r = { path: r.path, drive: base.drive, win: true };
+    else if (base.unc) r = { path: base.path.split('/').slice(0, 4).join('/') + r.path, drive: null, win: true };
   }
   const k = (r.drive ? `${r.drive}:` : '') + r.path;
   return r.win || platform === 'win32' ? k.toLowerCase() : k;

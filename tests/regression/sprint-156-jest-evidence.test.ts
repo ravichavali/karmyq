@@ -5,7 +5,8 @@
  * test, from fresh Jest JSON. Expectations are the requested paths written once at the call site -
  * never Jest discovery. Covered here (DB-free):
  *  1. the pure checker over synthetic Jest JSON (missing sibling, skipped-only, load failure, wrong
- *     file, duplicates, malformed/stale input, Windows vs POSIX path spellings, drive letters);
+ *     file, duplicates, malformed/stale input, Windows vs POSIX path spellings, drive letters,
+ *     root-relative and UNC paths);
  *  2. real Jest in a temp directory outside the repo: a deleted suite beside a passing one;
  *  3. the call sites (ci.yml landing step and scripts/run-destructive-reset-test.sh) pass one
  *     declared path array to BOTH `--runTestsByPath` and the checker, and the reset step is bounded.
@@ -177,6 +178,49 @@ describe('checkEvidence (pure)', () => {
       1000, '/x', 'win32').problems).toEqual([
       'requested suite has no result (missing, deleted or not run): C:/repo/tests/regression/a.test.ts',
     ]);
+  });
+
+  // PR #360 round 2, P1-2: a root-relative path used to stay drive-less, so it matched evidence on any drive.
+  it('puts a root-relative path on the cwd\'s drive: evidence on another drive is a different file', () => {
+    const onD = results(2000, suite('D:/repo/tests/a.test.ts', ['passed']));
+    for (const platform of ['win32', 'linux']) {
+      for (const requested of ['/repo/tests/a.test.ts', '\\repo\\tests\\a.test.ts']) {
+        expect(check(onD, [requested], 1000, 'C:/repo/tests', platform)).toEqual({
+          ok: false,
+          problems: [
+            'requested suite has no result (missing, deleted or not run): /repo/tests/a.test.ts',
+            'results contain a suite that was not requested: D:/repo/tests/a.test.ts',
+          ],
+        });
+      }
+    }
+    // A root-relative result name is on the cwd's drive too.
+    expect(check(results(2000, suite('/repo/tests/a.test.ts', ['passed'])), ['D:/repo/tests/a.test.ts'], 1000,
+      'C:/repo/tests', 'win32').ok).toBe(false);
+    // On the cwd's own drive it is the same file, so naming it both ways is a duplicate; on another drive it is not.
+    const onC = results(2000, suite('C:\\repo\\tests\\a.test.ts', ['passed']));
+    expect(check(onC, ['/repo/tests/a.test.ts'], 1000, 'C:/repo/tests', 'win32')).toEqual({ ok: true, problems: [] });
+    expect(check(onC, ['/repo/tests/a.test.ts', 'c:/repo/tests/a.test.ts'], 1000, 'C:/repo/tests', 'win32').problems)
+      .toEqual(['requested path is duplicated: c:/repo/tests/a.test.ts']);
+    expect(check(onD, ['/repo/tests/a.test.ts', 'D:/repo/tests/a.test.ts'], 1000, 'C:/repo/tests', 'win32').problems)
+      .toEqual(['requested suite has no result (missing, deleted or not run): /repo/tests/a.test.ts']);
+    // A drive-less cwd names no drive, so the one-sided rule still applies, as for a relative path.
+    expect(check(onD, ['/repo/tests/a.test.ts'], 1000, '/repo/tests', 'win32')).toEqual({ ok: true, problems: [] });
+  });
+
+  it('keeps a UNC path apart from a root-relative path on a drive', () => {
+    const unc = results(2000, suite('\\\\server\\share\\repo\\a.test.ts', ['passed']));
+    // A UNC request is not C:\server\share\..., nor a drive-less /server/share/...
+    expect(check(results(2000, suite('C:\\server\\share\\repo\\a.test.ts', ['passed'])),
+      ['\\\\server\\share\\repo\\a.test.ts'], 1000, 'C:/x', 'win32').ok).toBe(false);
+    expect(check(unc, ['/server/share/repo/a.test.ts'], 1000, 'C:/x', 'win32').ok).toBe(false);
+    expect(check(unc, ['/server/share/repo/a.test.ts'], 1000, '/x', 'win32').ok).toBe(false);
+    // The same UNC path matches in either slash and case; on a UNC cwd, relative and root-relative requests land
+    // under its share.
+    expect(check(unc, ['//SERVER/share/repo/a.test.ts'], 1000, 'C:/x', 'win32')).toEqual({ ok: true, problems: [] });
+    expect(check(unc, ['a.test.ts'], 1000, '\\\\server\\share\\repo', 'win32')).toEqual({ ok: true, problems: [] });
+    expect(check(unc, ['/repo/a.test.ts'], 1000, '\\\\server\\share\\other', 'win32')).toEqual({ ok: true, problems: [] });
+    expect(check(unc, ['/repo/a.test.ts'], 1000, '\\\\server\\other\\repo', 'win32').ok).toBe(false);
   });
 
   it('treats Windows-style paths that differ only in case as the same file (a duplicate)', () => {
