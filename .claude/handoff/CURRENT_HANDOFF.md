@@ -1,12 +1,12 @@
-# Sprint 156: Safe, trustworthy verification — PR #360, round 3 fixes pushed, scoped Codex check next
+# Sprint 156: Safe, trustworthy verification — PR #360 reviewed (PASS), merge and deploy approved, v11.130.0
 
 **Date:** 2026-12-17
 **Branch:** feature/sprint-156-verification-reliability, based on origin/master 46e2ca0b
 **PR:** #360 (open).
-**Status:** Implementation complete (Claude, SDD, Tasks 1–11). Codex PR review round 1 returned FAIL: 5 P1, Notes: 2; round 2 (at 96ec996f) returned FAIL: 3 P1, Notes: 0; round 3 (at e02599e8) returned FAIL: 1 P1, Notes: 0. Claude fixed all of them in the commits listed under *PR review* below. This handoff is in the last of those commits, and the PR's Validation ledger names the pushed head. Round 3 still had a P1, so Step 5d's hard cap applied: the maintainer chose (2026-12-17) a scoped Codex check of the round 3 diff instead of a full round 4. **Next: that scoped check.**
-**Version:** v11.129.0 on master. The release bump is re-derived from origin/master at merge (expected v11.130.0).
+**Status:** Implementation complete (Claude, SDD, Tasks 1–11). Codex PR review round 1 returned FAIL: 5 P1, Notes: 2; round 2 (at 96ec996f) returned FAIL: 3 P1, Notes: 0; round 3 (at e02599e8) returned FAIL: 1 P1, Notes: 0. Claude fixed all of them in the commits listed under *PR review* below. This handoff is in the last of those commits, and the PR's Validation ledger names the pushed head. Round 3 still had a P1, so Step 5d's hard cap applied: the maintainer chose (2026-12-17) a scoped Codex check of the round 3 diff instead of a full round 4. That check returned **PASS, 0 P1** at d307c31d. The maintainer approved merge, deploy and cleanup on 2026-12-17. The commit carrying this handoff adds only the release bump and this handoff. **Next: merge (branch protection requires one approving review, so the merge needs the maintainer or an `--admin` override with its own authorization), then the post-merge closeout below.**
+**Version:** v11.130.0 on this branch, bumped from origin/master's v11.129.0 at merge time (origin/master unchanged at 46e2ca0b).
 **Roles:** Codex planned. Claude reviewed the plan and implemented it (started 2026-12-16 at the maintainer's explicit invocation, ahead of the planned post-renewal start). Codex reviews the PR. The maintainer controls merge and deploy.
-**Authorization pending:** merge and deploy. No demo data operation is needed or authorized.
+**Authorization:** merge, deploy and cleanup approved (2026-12-17). An `--admin` override needs its own explicit authorization. No demo data operation is authorized: rotating the demo stories (below) needs its own approval.
 
 ## What shipped on the branch
 
@@ -40,6 +40,9 @@
 - BUG-146: test.yml fails open.
 - BUG-147: two open routes for direct runs (root tests watch/coverage/bare Jest; direct cleanup-service `npm test`). Its third route, `test:db-wip`, is closed in this PR (rounds 1 and 2).
 - BUG-148: 124 broken relative links in 23 older archived handoffs, from the archive `mv` (the procedure now says to rewrite them).
+- The author's self-check of the round 3 diff left four non-blocking notes, unfixed to keep the reviewed head: (1) the gotcha counts rounds 2–3 (five root bugs); round 1's dropped drive letter was one too; (2) the PR body's "One table for the whole class" row guards only the checker; sweep (c) has its own cases; (3) the ledger's "All 4 success" row predates the body-edit PR Contract run, which also passed; (4) the oracle table's platform loop adds no coverage, since every cwd in it is Windows-style.
+- **Demo health (needs the maintainer):** the scheduled check failed on 2026-12-17: both demo stories are 8.3 days from deletion (threshold 14). Rotating them (`rotate:demo-stories`) is a demo data operation and needs its own approval. Unrelated to this PR; the deploy does not touch those rows.
+- **Dependencies (needs the maintainer):** Dependabot #359 (`semver`) is open, and master has two medium alerts for it; the SLA ends 2026-12-30.
 
 ## Goal
 
@@ -51,9 +54,9 @@ Make routine verification safe for developer data, and make its results name fai
 ## Quick Start
 
 1. Find the PR with `gh pr list --head feature/sprint-156-verification-reliability` (#360). Read its head SHA and Validation ledger. The ledger's SHA must equal the PR head.
-2. **Codex:** the scoped check of the round 3 diff, with the next-chat prompt below. It is read-only: make no changes and post no comments.
-3. **Claude, after the check:** a PASS goes to the maintainer for merge. A P1 is verified (`review-response`) and brought to the maintainer with a recommendation; the hard cap allows no further round without their word.
-4. Merge and deploy only on the maintainer's explicit word, then follow `/deploy`. No demo data operations.
+2. If #360 is still open: merge only on the maintainer's word (approved 2026-12-17); `--admin` needs its own authorization.
+3. **Post-merge closeout (Claude):** follow `/deploy` from Step 6 with the next-chat prompt below. Its records ride on a new branch from origin/master with the next PR; never a docs-only master push.
+4. No demo data operation without the maintainer's explicit, per-operation approval.
 
 ## Critical implementation notes
 
@@ -106,38 +109,29 @@ the round 3 diff instead of a full round 4, and approved the gotcha (2026-12-17)
 |---|---|---|---|
 | P1-1 | `check-jest-suite-evidence.js:60` let `..` remove a UNC server or share: cwd `//server/share/dir` with `../../other/a.test.ts` accepted `//server/other/a.test.ts` (another share) and rejected the right file. CONFIRMED: the reviewer's case, plus absolute UNC requests and result names. | `split()` takes `//server/share` as the root, verbatim, and `..` stops there (6227022b). | Rule: a path's root (a drive, a UNC server and share, `/`) is kept exactly: `..` never removes it, a path is UNC only with both names, and a join onto a root adds no separator. Search: a scratch script comparing the checker with `path.win32.resolve` over drive and UNC cwds and requests (now the regression's table: 7 cwds, 20 requests, both platforms), then `git grep` across the repo for `"$x/"*` prefix tests and hand-written `..` handling. Siblings found and fixed: (a) a relative path joined onto a root (`C:\`, `/`) became `//name` and read as UNC, so `C:\` with `server/share/a.test.ts` accepted `\\server\share\a.test.ts` (6227022b); (b) `\\server` with no share read as UNC, where Windows puts it on the drive (6227022b); (c) `pre-commit-check.sh` containment: a checkout at a root (`subst K:`, `/`) made the pattern `K://*`, so a TMPDIR inside it was accepted (59fcf6cb). Round 2's sweep said that containment "never compares a partial path"; that is true, but it missed this root edge. Not affected: `generate-docs.ts` `resolveOutDir` uses `path.relative`; `doc-links.js`, `realizes.js` and the knowledge graph reject `..` in repo-relative paths, and none is in this PR. Checks: the oracle table in `sprint-156-jest-evidence` (132 mismatches against e02599e8's checker, 34 false accepts and 98 false rejects; none now), the reviewer's case and siblings (a) and (b), and two shimmed root-checkout cases in `pre-commit-check.test.ts` (exit 9, npm ran, before the fix; refused after). Gotcha: `hand-written-path-checks-get-roots-wrong`. |
 
-## Next-chat prompt — Codex scoped check of the round 3 fixes
+**Scoped check (Codex, at d307c31d): PASS, 0 P1.** Codex reproduced the UNC fix, ran the four new regression cases,
+and read all five exact-head workflow runs and both named-suite `OK` lines. Claude's own read-only self-check of the
+same diff also passed and left four non-blocking notes (Follow-ups). They were left unfixed so the reviewed head
+stays unchanged. PR review: 3 rounds plus a scoped check, PASS at d307c31d. The commit carrying this handoff adds only
+the v11.130.0 bump and this handoff.
 
-Written for: Codex, confirming the round 3 fixes.
+## Next-chat prompt — post-merge closeout
+
+Written for: Claude, in a fresh chat after PR #360 merges.
 
 ```text
-Scoped check of the karmyq PR #360 round 3 fixes (Sprint 156, verification reliability), branch
-feature/sprint-156-verification-reliability. Find its head with `gh pr view 360 --json headRefOid` and use it as <sha>.
-Read-only: make no changes and post no PR comments. Round 3 reviewed e02599e8 and found 1 P1. Step 5d's hard cap
-applied, and the maintainer chose this scoped check instead of a full round 4.
-Scope: git diff e02599e8...<sha>. Earlier rounds are settled; raise something outside this diff only if a
-round 3 change broke it. Confirm the PR head matches the SHA in the PR's Validation ledger.
-List the workflow runs for that head SHA; for every run read `gh run view <id> --json conclusion,jobs`.
-Compare the required jobs with .github/workflows/ci.yml. A missing or red required job is P1 unless
-the PR records it as a known external failure. Do not infer CI green from a passing checks list.
-In test-integration, the "Sprint 117 curated reset integration" step must show
-`check-jest-suite-evidence: OK 1 requested suite(s)`; the landing named-suite step must show `OK 2 requested suite(s)`.
-Check: (1) the P1 fix in scripts/check-jest-suite-evidence.js; (2) its rule and sweep in the handoff's PR review,
-Round 3: a missed sibling of that rule anywhere in the PR is a P1; (3) the new tests in
-tests/regression/sprint-156-jest-evidence.test.ts and tests/regression/pre-commit-check.test.ts can fail and do not
-pass for the wrong reason; (4) the gotcha, scripts/claude.md, the handoff and the Validation ledger state only what
-the code and the runs show.
-Follow claude.md#setup-when-a-prerequisite-is-missing for missing capabilities and report
-checks not run separately from findings. A read-only review does not certify an unrun gate.
-Settled maintainer decisions: D1 and D2 in the spec docs/superpowers/specs/2026-12-16-sprint-156-verification-reliability-design.md.
-P1 (blocks the merge): a record that states something false about the code; a code change that
-behaves wrongly; a broken test, gate or CI check, or one that passes for the wrong reason; a missing
-or wrong process step (handoff, Validation ledger, version, regenerated pages, docs); a change
-outside the PR's scope; a secret or private detail.
-Note, not a FAIL: accurate wording you would phrase differently; a citation a few lines off; a
-problem also on master in a file the PR does not touch; more-test or restructure ideas; disagreement
-with a settled decision or a proposed severity; historical text dated before a later fix.
-Return PASS unless you find a P1; list notes under the PASS. For a FAIL, list only the P1s, each with
-file:line at the head, the contradicting code or output, and the smallest fix.
-End with one line: PASS or FAIL: <n> P1, then Notes: <n>.
+Post-merge closeout of karmyq PR #360 (Sprint 156, verification reliability, v11.130.0). Read claude.md, then
+.claude/handoff/CURRENT_HANDOFF.md. Follow the deploy skill from Step 6:
+1. `gh pr view 360 --json state,mergeCommit,mergedAt`: state MERGED; take the full merge SHA.
+2. The CI/CD Pipeline run for that SHA: `gh run view <id> --json conclusion,jobs`. Judge it by its conclusion and
+   job count, deploy job included, not by the checks list. If it failed, read the logs; no automatic rollback runs.
+3. Read the open CodeQL alerts on master and the merge commit's analysis; report them, never dismiss them yourself.
+4. Probe the demo with `node -e` against POST https://karmyq.com/api/auth/login (/health is not exposed).
+5. On a new branch from origin/master: archive this handoff with its relative links rewritten
+   (.claude/handoff/README.md), record the merge SHA and the verified run, and check whether any ADR this sprint
+   amended (ADR-029, ADR-104, ADR-105) needs a status change. These records ride with the next PR; never push
+   docs-only to master.
+Waiting on the maintainer, not to be started without their word: rotating the demo stories (demo-health on
+2026-12-17: 8.3 days from deletion, threshold 14; a demo data operation); Dependabot #359 and the two medium
+`semver` alerts on master (SLA 2026-12-30); the four self-check notes in Follow-ups.
 ```
