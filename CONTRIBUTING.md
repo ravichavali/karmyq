@@ -70,9 +70,9 @@ npm run test:tdd    # WIP tests (informational)
 npm run type-check --workspace=tests   # root tests project; CI runs it
 ```
 
-Tests that write to a database do not live in `tdd/`. The curated-reset suite runs only through
-`cd tests && npm run test:destructive` (disposable Compose database; CI runs it too), and DB-writing WIP suites run with
-`npm run test:db-wip` inside their service, with an explicit disposable `DATABASE_URL` (see the testing guide). See [the testing guide](docs/guides/testing-guide.md). If
+Tests that need a database do not live in `tdd/`. The curated-reset suite runs only through
+`cd tests && npm run test:destructive` (disposable Compose database; CI runs it too), and the DB-dependent WIP suites run with
+`npm run test:db-wip` inside their service, against the same disposable Compose database, which both scripts mark before the suites will start. See [the testing guide](docs/guides/testing-guide.md). If
 `/pre-commit-check` fails, it prints the likely failures and a `Full log:` path with the complete output.
 
 `npm test` runs at most 4 workspaces at once with 2 Jest workers each, sized so a small machine

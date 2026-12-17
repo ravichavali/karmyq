@@ -23,10 +23,10 @@ Every decay setting a community can see is the setting its scores use, with toda
 merged community's bonds keep their carried strength; merged and split communities inherit their parents' decay
 settings (BUG-118, BUG-119). Plus four ride-alongs.
 
-- **Spec:** [docs/superpowers/specs/2026-12-15-sprint-155-community-decay-settings-design.md](../../docs/superpowers/specs/2026-12-15-sprint-155-community-decay-settings-design.md)
+- **Spec:** [docs/superpowers/specs/2026-12-15-sprint-155-community-decay-settings-design.md](../../../docs/superpowers/specs/2026-12-15-sprint-155-community-decay-settings-design.md)
   (maintainer decisions D1–D17, the *effective value* rule, verified current state, design sections A–G, acceptance
   1–11)
-- **Plan:** [docs/superpowers/plans/2026-12-15-sprint-155-community-decay-settings.md](../../docs/superpowers/plans/2026-12-15-sprint-155-community-decay-settings.md)
+- **Plan:** [docs/superpowers/plans/2026-12-15-sprint-155-community-decay-settings.md](../../../docs/superpowers/plans/2026-12-15-sprint-155-community-decay-settings.md)
   (14 tasks)
 
 ## Sprint workflow (maintainer, 2026-12-15)
@@ -495,7 +495,7 @@ Open items from the Sprint 154 closeout that this sprint does **not** take:
   clamps the global bond row to whole days 30–365 if it is outside that (both code paths that write it write 30).
 
 The Sprint 154 record is archived at
-[archive/2026-12-15-sprint-154-adr-status-taxonomy-SHIPPED-v11.128.0.md](archive/2026-12-15-sprint-154-adr-status-taxonomy-SHIPPED-v11.128.0.md).
+[archive/2026-12-15-sprint-154-adr-status-taxonomy-SHIPPED-v11.128.0.md](2026-12-15-sprint-154-adr-status-taxonomy-SHIPPED-v11.128.0.md).
 
 ## Next-chat prompt — maintainer Task 14 checklist
 

@@ -269,7 +269,8 @@ When a feature is complete, you can archive the handoff:
 mv .claude/handoff/CURRENT_HANDOFF.md .claude/handoff/archive/2026-02-15-server-driven-ui.md
 ```
 
-This keeps the handoff history for reference.
+This keeps the handoff history for reference. The archived file sits one directory deeper, so rewrite its relative
+links: `../../docs/...` becomes `../../../docs/...`, and `archive/<file>` becomes `<file>` (BUG-148).
 
 ## Integration with CLAUDE.md
 

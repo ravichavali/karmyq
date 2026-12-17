@@ -99,7 +99,7 @@ recorded in `~/.karmyq-deploy-rollback-point` before its reset (the host's HEAD 
 restore, revert the merge on master through a PR. ⚠️ Manual edge: a manual `deploy.sh` run that crosses this
 change has the old script re-exec the new one without the exported value, so the new one reports HEAD as the
 rollback point and finds no state file) · `update-service-tdd-docs.js` · `add-tdd-scripts.js` ·
-`check-jest-suite-evidence.js` (Sprint 156: `--results <jest-json> --since <epoch ms> [--cwd <dir Jest ran in>] -- <path>...`; exit 0 when every requested suite ran at least one test, exit 1 with `check-jest-suite-evidence: FAIL ...` lines, exit 2 for bad usage; judges execution only, Jest's exit status still decides failures) · `run-destructive-reset-test.sh` (Sprint 156: `npm run test:destructive`; provisions a marker in the Compose `postgres-test` database, runs `tests/jest.destructive.config.js`, then the evidence checker) · `check-storage.sh` · `clean-docker-logs.sh` · `setup-log-rotation.sh` · `start-dev-services.sh` ·
+`check-jest-suite-evidence.js` (Sprint 156: `--results <jest-json> --since <epoch ms> [--cwd <dir Jest ran in>] -- <path>...`; exit 0 when every requested suite ran at least one test, exit 1 with `check-jest-suite-evidence: FAIL ...` lines, exit 2 for bad usage; judges execution only, Jest's exit status still decides failures; a Windows drive letter is compared when both paths name one, so `C:` and `D:` are different files) · `run-destructive-reset-test.sh` (Sprint 156: `npm run test:destructive`; provisions a marker in the Compose `postgres-test` database, runs `tests/jest.destructive.config.js`, then the evidence checker) · `run-db-wip-tests.sh` (Sprint 156: `npm run test:db-wip` in community-, request- and social-graph-service; provisions the same marker and runs that service's `jest.db-wip.config.js`, whose first setup file is the reset guard `tests/destructive/setup.ts`; extra arguments go to Jest) · `lib/disposable-db-marker.sh` (sourced by both runners: `provision_disposable_db_marker` writes a fresh nonce through the Compose service and prints it; `DISPOSABLE_DB_URL` is the Compose URL) · `check-storage.sh` · `clean-docker-logs.sh` · `setup-log-rotation.sh` · `start-dev-services.sh` ·
 `test-all.{sh,bat}` / `test-local.{sh,bat}`.
 
 **Deleted in Sprint 131 PR B2: `update-service-deps.js`.** It stripped a hardcoded `HOISTED_DEPS`
@@ -126,8 +126,11 @@ taken before npm), listing the paths and a `git restore --source=<snapshot>` rec
 (restoring from HEAD would discard work staged before the run). With no graph warnings, success is
 silent; on failure it prints `FAIL: npm test exited <status>.`, up to 25 focused diagnostic lines (Jest `FAIL ` suite headers first, then `●` failure
 blocks except `● Console` and the Next.js `● (SSG)` legend, `✕`, `ERR!`, `npm error `, Turbo's ` ERROR  run failed`, `Failed:`; a Turbo `pkg:task: ` prefix is ignored for matching), the final 15 lines
-and `Full log: <path>` (at most 42 console lines). The full stdout and stderr are saved by `mktemp` under `${TMPDIR:-/tmp}`, outside
-the checkout, kept after a failure, never created on success, and not pruned (ADR-104 Sprint 156 amendment). It does not
+and `Full log: <path>` (at most 42 console lines). The full stdout and stderr are saved by `mktemp` under `${TMPDIR:-/tmp}`,
+kept after a failure, never created on success, and not pruned (ADR-104 Sprint 156 amendment); the path is printed only for a
+log written in full, else `Full log: unavailable (mktemp failed|write failed)`. Its scratch directory (`karmyq-precommit-check.*`)
+lives there too, so before anything else the script refuses a `TMPDIR` that is not a directory or whose physical path (links
+resolved, `cygpath -m` on Git Bash, case-folded when `core.ignorecase` is true) is inside the checkout. It does not
 run `feedback:check`; the installed git pre-commit hook owns that. Regression fixtures in
 `tests/regression/pre-commit-check.test.ts` inject each violation in disposable Git repos.
 

@@ -17,10 +17,15 @@ default Jest run fixed *who runs it*. It does not prove *which database it hits*
   `tests/setup.ts` defaults `DATABASE_URL` to the dev database and loads `.env.demo`, so the dedicated config does not
   use it.
 - **Keep the marker out of the schema.** `karmyq_reset_test.provisioning_marker` is created at run time by
-  `scripts/run-destructive-reset-test.sh`. It must stay outside `MANAGED_SCHEMAS`, the migrations, `init.sql` and
-  `TABLE_POLICY`, or the reset would wipe it, or a real database would carry it.
+  `scripts/lib/disposable-db-marker.sh`, which both runners source. It must stay outside `MANAGED_SCHEMAS`, the
+  migrations, `init.sql` and `TABLE_POLICY`, or the reset would wipe it, or a real database would carry it.
 - **Select it only by an explicit config.** `tests/jest.config.js` ignores `destructive/`. Only
   `tests/jest.destructive.config.js` lists it, through `npm run test:destructive`.
+- **Guard every explicit config that reaches a database, not only the destructive one.** Moving a suite out of the
+  default run and giving it a script of its own is a new entry point, and it needs the same guard. The services'
+  `jest.db-wip.config.js` files run `tests/destructive/setup.ts` as their first setup file, and `npm run test:db-wip`
+  (`scripts/run-db-wip-tests.sh`) provisions the marker. Sprint 156 first shipped them without it (PR #360 review
+  round 1).
 
 ## What this does not cover
 

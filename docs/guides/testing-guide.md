@@ -18,7 +18,7 @@ Most workspaces (services and apps) keep their tests under `tests/` in one of fo
 | TDD | `tests/tdd/` | Work-in-progress. Allowed to fail. Write-tests-first lives here. |
 | Integration | `tests/integration/` | Requires a real database (`infrastructure/docker`). |
 | Destructive | `tests/destructive/` | The curated-reset suite, which truncates every managed schema. Runs only through `npm run test:destructive`, against a database provisioned for it. |
-| DB-WIP | `services/*/tests/db-wip/` | Work-in-progress suites that write to a database. Run on purpose with `npm run test:db-wip` in that workspace, with an explicit disposable `DATABASE_URL` (see below). |
+| DB-WIP | `services/*/tests/db-wip/` | Work-in-progress suites that need a database (most write to it). Run on purpose with `npm run test:db-wip` in that workspace, against the Compose test database only (see below). |
 
 **Two workspaces do not use that directory layout, and both are legitimate:**
 
@@ -393,8 +393,8 @@ so they stay in a visible folder instead of being moved somewhere that never run
 does not execute is retirement by another name: today **required CI runs only root `tests/integration/`** plus
 the named suites below, and the service `tests/integration/` directories are not part of it.
 
-**Tests that write to a database stay out of `tdd/` (Sprint 156).** The pre-push hook runs every workspace's
-`tdd/` tier, so a DB-writing suite there could write to your default database on a push. Two folders hold them. This does not make every other tier safe: other routes that can reach a dev database with `DATABASE_URL` set are open and logged in BUG-147.
+**Tests that need a database stay out of `tdd/` (Sprint 156).** The pre-push hook runs every workspace's
+`tdd/` tier, so a suite there that writes to a database could write to your default database on a push. Two folders hold them. This does not make every other tier safe: other routes that can reach a dev database with `DATABASE_URL` set are open and logged in BUG-147.
 
 - **`tests/destructive/`** holds the Sprint 117 curated-reset suite. Default Jest ignores the folder. Only
   `cd tests && npm run test:destructive` selects it. That script needs the Compose test database up
@@ -402,9 +402,11 @@ the named suites below, and the service `tests/integration/` directories are not
   it writes anything. It refuses to run without that marker, so a generic Jest run cannot reach it. Never point it
   at a real database. CI runs it as the last integration step. Details: [`tests/claude.md`](../../tests/claude.md).
 - **`services/<name>/tests/db-wip/`** (community, social-graph and request services) holds 14 WIP suites that
-  write to a database. Start the Compose test database (`cd tests && npm run test:integration:setup`), then run
-  `DATABASE_URL=postgresql://karmyq_test:test_password@localhost:5433/karmyq_test npm run test:db-wip` in that workspace. Without an explicit `DATABASE_URL` these suites use whatever your shell has set, or a dev-database fallback. No routine
-  script, pre-push run, watch or coverage run lists them. They never block and are never auto-promoted.
+  need a database. Nine write to it, four only read, and one has no database setup yet. Start the Compose test
+  database (`cd tests && npm run test:integration:setup`), then run `npm run test:db-wip` in that workspace. Like
+  the reset script, it creates a one-time marker in that database. The suites refuse to start unless they read it
+  back, so a `DATABASE_URL` in your shell is never used. No routine script, pre-push run, watch or coverage run
+  lists them. They never block and are never auto-promoted.
 
 On a Windows box without PostgreSQL `npm run test:tdd` can still exit nonzero; read *which* suites fail rather than
 the exit code.
@@ -443,7 +445,9 @@ display gate in `ci.yml`, and `scripts/run-destructive-reset-test.sh`.
 The script is silent on success. On a failed `npm test` it prints `FAIL: npm test exited <status>.` and up to 25 lines
 that look like real failures (Jest `FAIL ` suite lines, `●` failure blocks, `✕`, `ERR!`). Then it prints the last 15
 lines and a line `Full log: <path>`. Open that file for the complete output. It sits in your temp directory and is
-kept after a failure. Nothing deletes it for you.
+kept after a failure. Nothing deletes it for you. If the log could not be written in full, that line reads
+`Full log: unavailable (<reason>)` instead. The script refuses to start when `TMPDIR` is not a directory or is
+inside the checkout. A link that leads into the checkout counts as inside. Files there would dirty the tree it checks.
 
 ## Two known flakes — not bugs, don't debug them
 

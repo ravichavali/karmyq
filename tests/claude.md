@@ -159,18 +159,23 @@ its own `beforeAll`. Never run it by hand against a real database.
 npm run test:destructive   # bash ../scripts/run-destructive-reset-test.sh — Compose postgres-test only
 ```
 
-The script provisions a fresh nonce through the Compose service, so the **positive proof is CI's disposable
-database** (the last integration step, after normal integration). Locally, `regression/sprint-156-reset-isolation.test.ts`
-proves the negative side with mocks and selection only.
+The script provisions a fresh nonce through the Compose service (`scripts/lib/disposable-db-marker.sh`), so the
+**positive proof is CI's disposable database** (the last integration step, after normal integration). Locally,
+`regression/sprint-156-reset-isolation.test.ts` proves the negative side with mocks and selection only.
 
-**`tests/db-wip/`** (community, social-graph and request services) holds DB-writing WIP suites moved out of
-`tests/tdd/` so the routine TDD tier (and the pre-push hook) cannot write to a default pool. No routine script,
-bare `jest`, watch or coverage run lists them; `npm run test:db-wip` in each service selects exactly that
-directory through its own `jest.db-wip.config.js` (spreads the default config, overrides `testMatch` and
-`testPathIgnorePatterns`, so it keeps the worker cap and any later ignore in the default config stays out of its way). Start the Compose test DB (`cd tests && npm run test:integration:setup`), then run
-`DATABASE_URL=postgresql://karmyq_test:test_password@localhost:5433/karmyq_test npm run test:db-wip` in the service. Without an explicit `DATABASE_URL` they use the shell's value or a dev fallback (four files default to the dev DB). They are WIP: not blocking CI, not auto-promoted.
+**`tests/db-wip/`** (community, social-graph and request services) holds 14 DB-dependent WIP suites moved out of
+`tests/tdd/` so the routine TDD tier (and the pre-push hook) cannot reach a default database: nine write through
+service pools, four are read-only probes that build their own pool, and one admin suite never initialises its
+pool. No routine script, bare `jest`, watch or coverage run lists them. Each service's `jest.db-wip.config.js`
+selects exactly that directory (it spreads the default config and overrides `testMatch` and
+`testPathIgnorePatterns`, so it keeps the worker cap and any later ignore in the default config stays out of its
+way), and its first `setupFiles` entry is the same `destructive/setup.ts` guard: a run without a provisioned
+marker is refused before any suite or service module loads, and `DATABASE_URL`/`DB_*` from the shell are never a
+target. Start the Compose test DB (`cd tests && npm run test:integration:setup`), then run `npm run test:db-wip`
+in the service: `scripts/run-db-wip-tests.sh` provisions the marker and passes the Compose URL. They are WIP: not
+blocking CI, not auto-promoted.
 
-**Turbo's strict env mode stripping `DATABASE_URL` is load-bearing.** It is why the routine tiers cannot reach a developer database; adding `DATABASE_URL` to `turbo.json` pass-through env would reopen that route. Direct runs outside Turbo (`cd tests && npx jest`, watch, coverage, `cd services/cleanup-service && npm test`) are not protected: see BUG-147.
+**Turbo's strict env mode stripping `DATABASE_URL` is load-bearing.** It is why the routine tiers cannot reach a developer database; adding `DATABASE_URL` to `turbo.json` pass-through env would reopen that route. Direct runs outside Turbo (`cd tests && npx jest`, watch, coverage, `cd services/cleanup-service && npm test`) are not protected: see BUG-147 (its explicit `test:db-wip` route is closed by the guard above).
 
 ### Type-checking the root tests project (Sprint 156, BUG-139)
 
