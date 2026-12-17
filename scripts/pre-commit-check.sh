@@ -3,7 +3,31 @@
 set -e
 
 cd "$(git rev-parse --show-toplevel)"
-check_tmp=$(mktemp -d)
+
+# Scratch files and the failure log live under TMPDIR, which must be outside this checkout: a file
+# there would dirty the tree this gate checks (ADR-104). Compare physical paths, so a link into the
+# checkout cannot hide it; on Git Bash in their Windows form (its /tmp is a mount of the Windows temp
+# folder), case-folded when Git records a case-insensitive filesystem.
+temp_root="${TMPDIR:-/tmp}"
+if ! temp_real=$(cd "$temp_root" 2>/dev/null && pwd -P); then
+  printf 'FAIL: TMPDIR (%s) is not a directory.\n' "$temp_root"
+  exit 1
+fi
+checkout_real=$(pwd -P)
+if command -v cygpath >/dev/null 2>&1; then
+  temp_real=$(cygpath -m "$temp_real")
+  checkout_real=$(cygpath -m "$checkout_real")
+fi
+if [[ "$(git config --bool core.ignorecase 2>/dev/null || true)" == true ]]; then
+  temp_real=$(printf '%s' "$temp_real" | tr '[:upper:]' '[:lower:]')
+  checkout_real=$(printf '%s' "$checkout_real" | tr '[:upper:]' '[:lower:]')
+fi
+case "$temp_real/" in
+  "$checkout_real/"*)
+    printf 'FAIL: TMPDIR (%s) is inside this checkout; point it outside the checkout before verification.\n' "$temp_root"
+    exit 1;;
+esac
+check_tmp=$(mktemp -d "${temp_root%/}/karmyq-precommit-check.XXXXXX")
 trap 'rm -rf "$check_tmp"' EXIT
 
 # Files, not process substitutions: a failed git command must stop the gate.
@@ -117,10 +141,17 @@ out=$(npm test 2>&1)
 status=$?
 set -e
 if [[ "$status" != 0 ]]; then
-  # The full output is kept outside the checkout (so it cannot dirty the tree) and survives the exit trap.
-  log_dir="${TMPDIR:-/tmp}"
-  full_log=$(mktemp "${log_dir%/}/karmyq-precommit-npm-test.XXXXXX") || full_log=
-  [[ -z "$full_log" ]] || printf '%s\n' "$out" > "$full_log" || true
+  # The full output is kept under TMPDIR, checked above to be outside the checkout, and survives the exit
+  # trap. A path is printed only for a log that was written in full; otherwise it is removed.
+  log_note=
+  if ! full_log=$(mktemp "${temp_root%/}/karmyq-precommit-npm-test.XXXXXX" 2>/dev/null); then
+    full_log=
+    log_note='mktemp failed'
+  elif ! { printf '%s\n' "$out" > "$full_log"; } 2>/dev/null; then
+    rm -f -- "$full_log" 2>/dev/null || true
+    full_log=
+    log_note='write failed'
+  fi
   printf 'FAIL: npm test exited %s.\n' "$status"
   # Focused diagnostics (25 lines in total), after dropping a Turbo "pkg:task: " prefix. Jest suite headers
   # "FAIL <path>" print first, so a suite with many failure blocks cannot push another suite's header out; then
@@ -143,7 +174,7 @@ if [[ "$status" != 0 ]]; then
   printf '%s\n' "$out" | tail -15
   # Print a path native tools can open: on Git Bash /tmp is not the Windows C:/tmp that Node and editors see.
   if [[ -n "$full_log" ]] && command -v cygpath >/dev/null 2>&1; then full_log=$(cygpath -m "$full_log"); fi
-  if [[ -n "$full_log" ]]; then printf 'Full log: %s\n' "$full_log"; else printf 'Full log: unavailable (mktemp failed)\n'; fi
+  if [[ -n "$full_log" ]]; then printf 'Full log: %s\n' "$full_log"; else printf 'Full log: unavailable (%s)\n' "$log_note"; fi
   exit "$status"
 fi
 

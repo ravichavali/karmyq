@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from 'child_process';
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'fs';
 import { dirname, join } from 'path';
 import { ROOT, posixShell, scratchDirs } from './helpers/workspaces';
 
@@ -34,7 +34,8 @@ function fixture(testBody = "console.log('successful test output');") {
   git('add', '.');
   git('commit', '-qm', 'fixture');
   git('update-ref', 'refs/remotes/origin/master', 'HEAD');
-  // The script keeps its full npm log under TMPDIR; give each fixture its own, removed with the scratch dirs.
+  // The script keeps its scratch files and full npm log under TMPDIR; give each fixture its own, removed with
+  // the scratch dirs.
   const tmp = dirs.make('karmyq-precommit-tmp-').replace(/\\/g, '/');
   const run = (environment: NodeJS.ProcessEnv = {}) => {
     // Supply POSIX utilities when launched from PowerShell; bare bash there can resolve to WSL.
@@ -88,12 +89,80 @@ it('rejects an untracked file before invoking the knowledge graph check', () => 
   expect(existsSync(f.kgLog)).toBe(false);
 });
 
+// The script's own TMPDIR entries: its scratch directory (karmyq-precommit-check.*) and the failure log
+// (karmyq-precommit-npm-test.*). Other tools share the directory (Linux CI's npm left node-compile-cache
+// there, PR #360 round 1), so only these count.
+const ownEntries = (dir: string) => readdirSync(dir).filter((name) => name.startsWith('karmyq-precommit-'));
+
 it('is silent when npm passes and leaves no full log behind', () => {
-  const f = fixture();
+  // The test run drops a foreign cache into TMPDIR, as npm does on Linux, on every host.
+  const f = fixture("require('fs').mkdirSync(require('path').join(process.env.TMPDIR, 'foreign-tool-cache'));");
   expect(f.run()).toEqual({ status: 0, output: '' });
-  // The full npm log exists only on failure (scripts/claude.md, ADR-104): a pass leaves this TMPDIR empty,
-  // including the script's own scratch directory.
-  expect(readdirSync(f.tmp)).toEqual([]);
+  expect(readdirSync(f.tmp)).toContain('foreign-tool-cache');
+  // The full npm log exists only on failure (scripts/claude.md, ADR-104), and the exit trap removes the
+  // scratch directory: a pass leaves none of the script's own entries in TMPDIR.
+  expect(ownEntries(f.tmp)).toEqual([]);
+});
+
+// TMPDIR must resolve outside the checkout, or the scratch files and the log would dirty the tree under test.
+// Every case refuses before the graph check and npm run (exit 9 would mean npm ran) and creates nothing.
+describe('rejects a TMPDIR that is not a directory outside the checkout', () => {
+  const refused = (f: ReturnType<typeof fixture>, tmpdir: string, message: string) => {
+    const r = f.run({ TMPDIR: tmpdir });
+    expect(r.status).toBe(1);
+    expect(r.output).toContain(message);
+    expect(existsSync(f.kgLog)).toBe(false);
+    expect(f.git('status', '--porcelain').toString()).toBe('');
+  };
+
+  it('inside the checkout', () => {
+    const f = fixture('process.exit(9);');
+    const inside = join(f.cwd, 'scratch');
+    mkdirSync(inside);
+    refused(f, inside, 'is inside this checkout');
+    expect(readdirSync(inside)).toEqual([]);
+  });
+
+  it('a link outside the checkout that resolves inside it', () => {
+    const f = fixture('process.exit(9);');
+    const inside = join(f.cwd, 'scratch');
+    mkdirSync(inside);
+    // A directory link (a junction on Windows) needs no symlink privilege.
+    const link = join(dirs.make('karmyq-precommit-link-'), 'tmp');
+    symlinkSync(inside, link, 'junction');
+    refused(f, link, 'is inside this checkout');
+    expect(readdirSync(inside)).toEqual([]);
+  });
+
+  // Windows and default macOS volumes are case-insensitive; elsewhere the spelling names another directory.
+  const caseInsensitive = existsSync(ROOT.toUpperCase()) && existsSync(ROOT.toLowerCase());
+  (caseInsensitive ? it : it.skip)('inside the checkout, spelled in another case (case-insensitive hosts only)', () => {
+    const f = fixture('process.exit(9);');
+    const inside = join(f.cwd, 'scratch');
+    mkdirSync(inside);
+    refused(f, inside.toUpperCase(), 'is inside this checkout');
+  });
+
+  it('missing', () => {
+    const f = fixture('process.exit(9);');
+    refused(f, join(f.tmp, 'missing'), 'is not a directory');
+  });
+});
+
+it('reports an unwritable full log as unavailable, never as a path, and keeps the npm status', () => {
+  // Make the log's mktemp return a path whose directory does not exist, so only the write fails. Bash picks
+  // up the function from BASH_ENV when started as bash (Linux), or as an exported function when the launch
+  // shell is Git Bash's sh, which ignores BASH_ENV; dash drops BASH_FUNC_ variables, so both are set.
+  const f = fixture("console.log('FAIL tests/x.test.ts'); process.exit(7);");
+  const shim = `mktemp() { case "$*" in *karmyq-precommit-npm-test.*) printf '%s\\n' "$TMPDIR/no-such-dir/karmyq-precommit-npm-test.x";; *) command mktemp "$@";; esac; }`;
+  const shimFile = join(dirs.make('karmyq-precommit-shim-'), 'shim.sh');
+  writeFileSync(shimFile, `${shim}\n`);
+  const r = f.run({ BASH_ENV: shimFile.replace(/\\/g, '/'), 'BASH_FUNC_mktemp%%': shim.replace(/^mktemp\(\) /, '() ') });
+  expect(r.status).toBe(7);
+  expect(r.output).toContain('FAIL tests/x.test.ts');
+  expect(r.output).toContain('Full log: unavailable (write failed)');
+  expect(r.output.match(/^Full log: .*$/gm)).toEqual(['Full log: unavailable (write failed)']);
+  expect(ownEntries(f.tmp)).toEqual([]);
 });
 
 it('fails closed when origin/master is unavailable', () => {
