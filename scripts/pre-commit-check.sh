@@ -22,6 +22,9 @@ if [[ "$(git config --bool core.ignorecase 2>/dev/null || true)" == true ]]; the
   temp_real=$(printf '%s' "$temp_real" | tr '[:upper:]' '[:lower:]')
   checkout_real=$(printf '%s' "$checkout_real" | tr '[:upper:]' '[:lower:]')
 fi
+# A root (`/`, `K:/`) already ends in `/`; appending another would give `//`, which nothing starts with.
+temp_real=${temp_real%/}
+checkout_real=${checkout_real%/}
 case "$temp_real/" in
   "$checkout_real/"*)
     printf 'FAIL: TMPDIR (%s) is inside this checkout; point it outside the checkout before verification.\n' "$temp_root"

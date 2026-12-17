@@ -147,6 +147,27 @@ describe('rejects a TMPDIR that is not a directory outside the checkout', () => 
     const f = fixture('process.exit(9);');
     refused(f, join(f.tmp, 'missing'), 'is not a directory');
   });
+
+  // PR #360 round 3 (Step 5e sibling of P1-1): a checkout at a root (a `subst K:` drive, or `/`) resolves to a path
+  // ending in `/`, so `$checkout_real/` was `K://` and matched no TMPDIR inside it. Shims make the checkout resolve
+  // to the root and TMPDIR to a folder under it, on any host; both are set as for the mktemp shim below.
+  it.each([['a drive root', 'K:/', 'K:/tmp'], ['the POSIX root', '/', '/tmp']])(
+    'inside a checkout at %s', (_label, root, inside) => {
+      const f = fixture('process.exit(9);');
+      const pwd = `pwd() { case "$(builtin pwd)" in *karmyq-precommit-tmp-*) printf '%s\\n' '${inside}';; *) printf '%s\\n' '${root}';; esac; }`;
+      const cygpath = `cygpath() { printf '%s\\n' "$2"; }`;
+      const shimFile = join(dirs.make('karmyq-precommit-shim-'), 'shim.sh');
+      writeFileSync(shimFile, `${pwd}\n${cygpath}\n`);
+      const r = f.run({
+        BASH_ENV: shimFile.replace(/\\/g, '/'),
+        'BASH_FUNC_pwd%%': pwd.replace(/^pwd\(\) /, '() '),
+        'BASH_FUNC_cygpath%%': cygpath.replace(/^cygpath\(\) /, '() '),
+      });
+      expect(r.status).toBe(1);
+      expect(r.output).toContain('is inside this checkout');
+      expect(existsSync(f.kgLog)).toBe(false);
+      expect(ownEntries(f.tmp)).toEqual([]);
+    });
 });
 
 it('reports an unwritable full log as unavailable, never as a path, and keeps the npm status', () => {
