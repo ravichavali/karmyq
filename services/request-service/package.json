@@ -14,7 +14,7 @@
     "test:integration": "jest tests/integration",
     "test:regression": "jest tests/regression --passWithNoTests",
     "test:tdd": "jest tests/tdd --passWithNoTests",
-    "test:db-wip": "jest --config jest.db-wip.config.js"
+    "test:db-wip": "bash ../../scripts/run-db-wip-tests.sh"
   },
   "dependencies": {
     "@karmyq/shared": "*",

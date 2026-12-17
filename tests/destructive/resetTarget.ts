@@ -1,13 +1,15 @@
 /**
- * Sprint 156: the guard for the destructive Sprint 117 reset suite.
+ * Sprint 156: the guard for the destructive Sprint 117 reset suite and the services' DB-WIP suites.
  *
  * Dependency-light on purpose (only `pg`): it runs from Jest `setupFiles`, before any service
- * import. The suite truncates every managed schema, so it runs only against a database that was
- * provisioned for it. Two inputs, both explicit, neither derived from the generic dev config:
+ * import. The reset suite truncates every managed schema and the DB-WIP suites read and write
+ * through service pools, so they run only against a database that was provisioned for them.
+ * Two inputs, both explicit, neither derived from the generic dev config:
  *   KARMYQ_RESET_TEST_DATABASE_URL  the target
  *   KARMYQ_RESET_TEST_NONCE         proof it was provisioned: it must equal the single row of the
- *                                   runtime-only marker table, which scripts/run-destructive-reset-test.sh
- *                                   creates through the disposable Compose Postgres service
+ *                                   runtime-only marker table, which scripts/lib/disposable-db-marker.sh
+ *                                   creates through the disposable Compose Postgres service for
+ *                                   scripts/run-destructive-reset-test.sh and scripts/run-db-wip-tests.sh
  * `DATABASE_URL` and `DB_*` are never read here. The check is one read-only SELECT; a missing
  * table, row or match, or any read error, throws. Nothing here creates the marker.
  */
@@ -46,9 +48,9 @@ export async function validateResetTarget(
   const nonce = (env[RESET_TEST_NONCE_ENV] ?? '').trim();
   if (!url || !nonce) {
     throw new Error(
-      `The destructive reset suite needs ${RESET_TEST_URL_ENV} and ${RESET_TEST_NONCE_ENV}; ` +
-      'run it with scripts/run-destructive-reset-test.sh against the disposable Compose database. ' +
-      'DATABASE_URL and DB_* are never used as a target.',
+      `This suite needs ${RESET_TEST_URL_ENV} and ${RESET_TEST_NONCE_ENV}; run it through its runner ` +
+      '(`npm run test:destructive` in tests/, or `npm run test:db-wip` in a service), which provisions ' +
+      'the disposable Compose database. DATABASE_URL and DB_* are never used as a target.',
     );
   }
   const client = clientFactory(url);

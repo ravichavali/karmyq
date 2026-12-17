@@ -1,6 +1,6 @@
 // DB-WIP (Sprint 156): needs a migrated Postgres and writes through this service's pool; never run by a routine script.
-// Run only against the disposable test DB (start it: cd tests && npm run test:integration:setup), from services/request-service:
-// DATABASE_URL=postgresql://karmyq_test:test_password@localhost:5433/karmyq_test npm run test:db-wip (no explicit DATABASE_URL = the shell's value or a dev fallback)
+// Run only with `npm run test:db-wip` from services/request-service, after starting the disposable test DB (cd tests && npm run test:integration:setup).
+// The runner provisions that DB; the config's setup guard (tests/destructive/setup.ts) refuses any other target, DATABASE_URL included.
 /**
  * Sprint 97 / BUG-097-002 — Community pulse must only name helpers who are active members of the
  * community whose pulse is being rendered (integration).

@@ -10,7 +10,8 @@
  *  4. after validation every reachable pool (including social-graph's import-time one) uses the
  *     validated URL even with an inherited dev configuration;
  *  5. the marker lives outside the managed schemas, migrations and init.sql;
- *  6. DB-writing WIP suites live in `tests/db-wip/`, which no routine script discovers.
+ *  6. DB-dependent WIP suites live in `tests/db-wip/`, which no routine script discovers, and their
+ *     explicit config runs the same guard first, so an unprovisioned target is refused there too.
  * The positive proof (real reset assertions against the marked database) is CI's disposable Postgres.
  *
  * Every spawned Jest run points DATABASE_URL and DB_* at an unreachable address so a bug in the
@@ -18,6 +19,7 @@
  */
 import { spawnSync } from 'child_process';
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
 
 import { JEST_BIN, ROOT, TEST_FILE_RE } from './helpers/workspaces';
@@ -271,16 +273,30 @@ describe('Sprint 156: marker placement and provisioning', () => {
     expect(fs.readFileSync(path.join(REPO, 'infrastructure/postgres/init.sql'), 'utf8')).not.toContain(MARKER_SCHEMA);
   });
 
-  it('the provisioning script uses the same schema/table, the Compose service, and the dedicated config', () => {
-    const script = fs.readFileSync(path.join(REPO, 'scripts/run-destructive-reset-test.sh'), 'utf8');
-    expect(script).toContain('set -euo pipefail');
-    expect(script).toContain(`${MARKER_SCHEMA}.${MARKER_TABLE}`);
-    expect(script).toContain('docker-compose.test.yml');
-    expect(script).toContain('postgres-test');
-    expect(script).toContain('jest.destructive.config.js');
-    expect(script).toContain(RESET_TEST_URL_ENV);
-    expect(script).toContain(RESET_TEST_NONCE_ENV);
-    expect(script).toContain('localhost:5433/karmyq_test');
+  it('the shared provisioner writes the same schema/table through the Compose service, and fails on error', () => {
+    const lib = fs.readFileSync(path.join(REPO, 'scripts/lib/disposable-db-marker.sh'), 'utf8');
+    expect(lib).toContain(`${MARKER_SCHEMA}.${MARKER_TABLE}`);
+    expect(lib).toContain('docker-compose.test.yml');
+    expect(lib).toContain('exec -T postgres-test');
+    expect(lib).toContain('ON_ERROR_STOP=1');
+    expect(lib).toMatch(/<<'SQL' \|\| return 1/); // a failed psql fails the runner's NONCE assignment
+    expect(lib).toContain('DISPOSABLE_DB_URL="postgresql://karmyq_test:test_password@localhost:5433/karmyq_test"');
+  });
+
+  it.each([
+    ['scripts/run-destructive-reset-test.sh', 'jest.destructive.config.js'],
+    ['scripts/run-db-wip-tests.sh', 'jest.db-wip.config.js'],
+  ])('%s provisions through the shared helper and passes only the provisioned target to %s', (rel, config) => {
+    const script = fs.readFileSync(path.join(REPO, rel), 'utf8');
+    const code = script.split('\n').filter(l => !l.trim().startsWith('#')).join('\n');
+    expect(code).toContain('set -euo pipefail');
+    expect(code).toContain('. "$ROOT/scripts/lib/disposable-db-marker.sh"');
+    expect(code).toContain('NONCE="$(provision_disposable_db_marker "$ROOT")"');
+    expect(code).toContain(`--config ${config}`);
+    expect(code).toContain(`${RESET_TEST_URL_ENV}="$DISPOSABLE_DB_URL"`);
+    expect(code).toContain(`${RESET_TEST_NONCE_ENV}="$NONCE"`);
+    // The shell's DATABASE_URL never reaches the target: no bare DATABASE_URL (the dedicated name contains it).
+    expect(code.match(/(^|[^A-Z_])DATABASE_URL/g)).toBeNull();
   });
 
   it('CI runs the reset only through the script, last, with a timeout and no DATABASE_URL on that step', () => {
@@ -361,11 +377,9 @@ describe('Sprint 156: DB-WIP suites are not routine', () => {
     // (a) the default config's own listing, one spawn: it bounds every routine script (see (c)).
     expect(listTests(dir, []).filter(f => f.includes('/tests/db-wip/'))).toEqual([]);
 
-    // (b) the explicit script lists exactly the moved files, one spawn.
-    const dbWip: string = pkg.scripts['test:db-wip'];
-    expect(dbWip).toBeDefined();
-    const jestArgs = dbWip.replace(/^jest\s*/, '').split(/\s+/).filter(Boolean);
-    expect(listTests(dir, jestArgs).sort()).toEqual(expected);
+    // (b) the explicit script runs the guarded runner, whose config lists exactly the moved files, one spawn.
+    expect(pkg.scripts['test:db-wip']).toBe('bash ../../scripts/run-db-wip-tests.sh');
+    expect(listTests(dir, ['--config', 'jest.db-wip.config.js']).sort()).toEqual(expected);
 
     // (c) every routine script is statically bound to the default config, so (a) bounds all of them.
     // With the config fixed, positional patterns, --coverage, --watch and --passWithNoTests can only
@@ -375,6 +389,33 @@ describe('Sprint 156: DB-WIP suites are not routine', () => {
       const cmd: string | undefined = pkg.scripts[script];
       if (cmd === undefined) continue;
       expect({ script, problem: routineScriptProblem(cmd) }).toEqual({ script, problem: null });
+    }
+  });
+
+  // PR #360 round 1, P1-2: the explicit DB-WIP entry point runs the reset guard before any suite or service
+  // module loads. A real run with DATABASE_URL set (to an unreachable address) and no provisioned target is
+  // refused suite by suite, with zero tests executed: DATABASE_URL alone is never a target.
+  it.each(workspaces)('$name: the DB-WIP config runs the guard first and refuses an unprovisioned target', ({ name, moved }) => {
+    const dir = path.join(REPO, 'services', name);
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const config = require(path.join(dir, 'jest.db-wip.config.js'));
+    expect(norm(config.setupFiles[0])).toBe(norm(path.join(TESTS_DIR, 'destructive/setup.ts')));
+
+    const out = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'karmyq-db-wip-guard-')), 'results.json');
+    try {
+      for (const env of [safeEnv(), safeEnv({ [RESET_TEST_URL_ENV]: DISPOSABLE_URL })]) {
+        const r = runJest(dir, ['--config', 'jest.db-wip.config.js', '--runInBand', '--json', '--outputFile', out], env);
+        expect(r.status).not.toBe(0);
+        const results = JSON.parse(fs.readFileSync(out, 'utf8'));
+        expect(results.numTotalTests).toBe(0);
+        expect(results.testResults.map((t: { name: string }) => path.basename(t.name)).sort()).toEqual([...moved].sort());
+        for (const t of results.testResults) {
+          expect(t.status).toBe('failed');
+          expect(t.message).toContain('KARMYQ_RESET_TEST_');
+        }
+      }
+    } finally {
+      fs.rmSync(path.dirname(out), { recursive: true, force: true });
     }
   });
 
