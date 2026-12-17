@@ -15,7 +15,7 @@
     "test:integration": "jest tests/integration",
     "test:regression": "jest tests/regression --passWithNoTests",
     "test:tdd": "jest tests/tdd --passWithNoTests",
-    "test:db-wip": "jest tests/db-wip --testPathIgnorePatterns=/node_modules/"
+    "test:db-wip": "jest --config jest.db-wip.config.js"
   },
   "dependencies": {
     "@karmyq/shared": "*",

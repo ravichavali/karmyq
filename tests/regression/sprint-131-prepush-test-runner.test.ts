@@ -456,8 +456,11 @@ describe('the Jest worker cap', () => {
     // Sprint 156: the dedicated destructive config also pins one worker.
     expect(pinned).toEqual(['tests/jest.destructive.config.js', 'tests/jest.integration.config.js']);
     expect(testing.length).toBeGreaterThan(10); // discovery found the real workspaces
-    // one default config per workspace but geocoding, plus request-service's explicit DB-WIP config (Sprint 156)
-    expect(capped).toHaveLength(testing.length - 1 + 1);
+    // one default config per workspace but geocoding (it has none, see `serial`), plus every explicit DB-WIP
+    // config (Sprint 156), each of which must carry the cap too: they spread the capped default config.
+    const dbWipConfigs = capped.filter((c) => c.endsWith('/jest.db-wip.config.js'));
+    expect(dbWipConfigs.length).toBeGreaterThan(0);
+    expect(capped).toHaveLength(testing.length - 1 + dbWipConfigs.length);
   }, 120_000);
 
   it('the config check fails for a jest config that does not apply the cap', async () => {

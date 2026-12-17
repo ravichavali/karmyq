@@ -166,7 +166,8 @@ proves the negative side with mocks and selection only.
 **`tests/db-wip/`** (community, social-graph and request services) holds DB-writing WIP suites moved out of
 `tests/tdd/` so the routine TDD tier (and the pre-push hook) cannot write to a default pool. No routine script,
 bare `jest`, watch or coverage run lists them; `npm run test:db-wip` in each service selects exactly that
-directory. Start the Compose test DB (`cd tests && npm run test:integration:setup`), then run
+directory through its own `jest.db-wip.config.js` (spreads the default config, overrides `testMatch` and
+`testPathIgnorePatterns`, so it keeps the worker cap and any later ignore in the default config stays out of its way). Start the Compose test DB (`cd tests && npm run test:integration:setup`), then run
 `DATABASE_URL=postgresql://karmyq_test:test_password@localhost:5433/karmyq_test npm run test:db-wip` in the service. Without an explicit `DATABASE_URL` they use the shell's value or a dev fallback (four files default to the dev DB). They are WIP: not blocking CI, not auto-promoted.
 
 **Turbo's strict env mode stripping `DATABASE_URL` is load-bearing.** It is why the routine tiers cannot reach a developer database; adding `DATABASE_URL` to `turbo.json` pass-through env would reopen that route. Direct runs outside Turbo (`cd tests && npx jest`, watch, coverage, `cd services/cleanup-service && npm test`) are not protected: see BUG-147.
@@ -207,7 +208,7 @@ Each has its own `tsconfig.json`, checked **locally only** (CI does not run them
 
 - `testMatch: ['**/*.test.ts']` with `roots: ['<rootDir>']` — the routine tiers share one config and the
   tier scripts select by path pattern. Two exceptions: `tests/jest.destructive.config.js` (the reset suite) and
-  `services/request-service/jest.db-wip.config.js` (DB-WIP).
+  each service's `jest.db-wip.config.js` (DB-WIP: community, social-graph and request services).
 - `moduleNameMapper` resolves `@karmyq/shared` to **TypeScript source**, not `dist/`, so
   cross-workspace imports work without a prior build. If you add a shared subpath import that
   fails to resolve here, add it to that map — don't build `dist/` to work around it.

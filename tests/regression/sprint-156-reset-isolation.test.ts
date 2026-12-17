@@ -20,6 +20,7 @@ import { spawnSync } from 'child_process';
 import fs from 'fs';
 import path from 'path';
 
+import { JEST_BIN, ROOT, TEST_FILE_RE } from './helpers/workspaces';
 import {
   MARKER_SCHEMA,
   MARKER_TABLE,
@@ -32,8 +33,7 @@ import {
 import { MANAGED_SCHEMAS, TABLE_POLICY } from '../../services/simulation-service/src/fixtures/curatedDemo/tablePolicy';
 
 const TESTS_DIR = path.resolve(__dirname, '..');
-const REPO = path.resolve(TESTS_DIR, '..');
-const JEST_BIN = require.resolve('jest/bin/jest');
+const REPO = ROOT;
 const RESET_REL = 'destructive/sprint-117-demo-reset.integration.test.ts';
 const UNREACHABLE = 'postgresql://nobody:nothing@127.0.0.1:1/unreachable';
 const DEV_URL = 'postgresql://karmyq_user:karmyq_password_dev@localhost:5432/karmyq_db';
@@ -64,15 +64,19 @@ function runJest(cwd: string, args: string[], env: NodeJS.ProcessEnv) {
 function listTests(cwd: string, args: string[]): string[] {
   const r = runJest(cwd, [...args, '--listTests'], safeEnv());
   expect(r.status).toBe(0);
-  return r.output.split(/\r?\n/).map(l => norm(l.trim())).filter(l => l.endsWith('.ts') || l.endsWith('.tsx'));
+  return r.output.split(/\r?\n/).map(l => norm(l.trim())).filter(l => TEST_FILE_RE.test(l));
 }
+
+/** The default `tests/` listing is identical for every caller, so spawn Jest for it once. */
+let defaultListing: string[] | undefined;
+const defaultTestsListing = () => (defaultListing ??= listTests(TESTS_DIR, []));
 
 describe('Sprint 156: reset suite selection', () => {
   jest.setTimeout(300_000);
 
   it('default config, coverage and the TDD pattern never discover destructive/, and a direct path selects nothing', () => {
     const resetAbs = norm(path.join(TESTS_DIR, RESET_REL));
-    const all = listTests(TESTS_DIR, []);
+    const all = defaultTestsListing();
     expect(all.length).toBeGreaterThan(10); // the listing itself works
     expect(all.filter(f => f.includes('/tests/destructive/'))).toEqual([]);
     expect(all).not.toContain(resetAbs);
@@ -252,7 +256,6 @@ describe('Sprint 156: setup releases the suite and routes every pool to the vali
       jest.dontMock('pg');
       for (const k of Object.keys(process.env)) if (!(k in saved)) delete process.env[k];
       Object.assign(process.env, saved);
-      for (const k of ['DB_HOST', 'DB_PORT', 'DB_NAME', 'DB_USER', 'DB_PASSWORD']) if (!(k in saved)) delete process.env[k];
     }
   });
 });
@@ -294,6 +297,22 @@ describe('Sprint 156: marker placement and provisioning', () => {
   });
 });
 
+const ROUTINE_SCRIPTS = ['test', 'test:unit', 'test:regression', 'test:tdd', 'test:integration', 'test:coverage', 'test:watch'];
+const SELECTION_FLAGS = ['db-wip', '--config', '--testPathIgnorePatterns', '--rootDir', '--roots', '--testMatch',
+  '--testRegex', '--selectProjects', '--projects'];
+
+/** null when a routine script keeps the default config's selection; otherwise why it does not. */
+function routineScriptProblem(cmd: string): string | null {
+  const chain = cmd.split('&&').map(p => p.trim());
+  if (chain.every(p => /^npm run \S+$/.test(p))) {
+    const bad = chain.map(p => p.slice('npm run '.length)).filter(n => !ROUTINE_SCRIPTS.includes(n));
+    return bad.length ? `chains to a non-routine script: ${bad.join(', ')}` : null;
+  }
+  if (!/^jest(\s|$)/.test(cmd)) return 'is neither a routine npm chain nor a jest call';
+  const hit = SELECTION_FLAGS.find(t => cmd.includes(t)) ?? (/(^|\s)-c(\s|=|$)/.test(cmd) ? '-c' : undefined);
+  return hit ? `carries selection token ${hit}` : null;
+}
+
 describe('Sprint 156: DB-WIP suites are not routine', () => {
   jest.setTimeout(300_000);
   const workspaces: Array<{ name: string; moved: string[] }> = [
@@ -325,7 +344,7 @@ describe('Sprint 156: DB-WIP suites are not routine', () => {
     },
   ];
 
-  it.each(workspaces)('$name: routine scripts never list tests/db-wip, the moved files are gone from tests/tdd, and test:db-wip lists exactly them', ({ name, moved }) => {
+  it.each(workspaces)('$name: a bare listing never lists tests/db-wip, the moved files are gone from tests/tdd, and test:db-wip lists exactly them', ({ name, moved }) => {
     const dir = path.join(REPO, 'services', name);
     for (const f of moved) {
       expect(fs.existsSync(path.join(dir, 'tests/tdd', f))).toBe(false);
@@ -334,29 +353,46 @@ describe('Sprint 156: DB-WIP suites are not routine', () => {
     const pkg = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8'));
     const expected = moved.map(f => norm(path.join(dir, 'tests/db-wip', f))).sort();
 
-    // The three-line spawn is shared: every routine script, then the explicit one.
-    const routine = ['test', 'test:unit', 'test:regression', 'test:tdd', 'test:integration', 'test:watch', 'test:coverage'];
-    for (const script of routine) {
-      const cmd: string | undefined = pkg.scripts[script];
-      if (!cmd || script === 'test') continue; // `test` is `npm run test:unit && npm run test:regression`
-      expect(cmd).not.toContain('db-wip');
-      const jestArgs = cmd.replace(/^jest\s*/, '').split(/\s+/).filter(a => a && a !== '--watch');
-      const listed = listTests(dir, [...jestArgs, '--passWithNoTests']);
-      expect(listed.filter(f => f.includes('/tests/db-wip/'))).toEqual([]);
-    }
-    expect(pkg.scripts.test).toBe('npm run test:unit && npm run test:regression');
-    // bare `jest` (what test:watch and coverage expand to)
+    // (a) the default config's own listing, one spawn: it bounds every routine script (see (c)).
     expect(listTests(dir, []).filter(f => f.includes('/tests/db-wip/'))).toEqual([]);
 
+    // (b) the explicit script lists exactly the moved files, one spawn.
     const dbWip: string = pkg.scripts['test:db-wip'];
     expect(dbWip).toBeDefined();
     const jestArgs = dbWip.replace(/^jest\s*/, '').split(/\s+/).filter(Boolean);
     expect(listTests(dir, jestArgs).sort()).toEqual(expected);
+
+    // (c) every routine script is statically bound to the default config, so (a) bounds all of them.
+    // With the config fixed, positional patterns, --coverage, --watch and --passWithNoTests can only
+    // NARROW what the bare listing in (a) returned; nothing here can widen it. What could widen it is
+    // naming another config or overriding selection or ignore options, which the check below rejects.
+    for (const script of ROUTINE_SCRIPTS) {
+      const cmd: string | undefined = pkg.scripts[script];
+      if (cmd === undefined) continue;
+      expect({ script, problem: routineScriptProblem(cmd) }).toEqual({ script, problem: null });
+    }
+  });
+
+  it('the routine-script check can fail', () => {
+    expect(routineScriptProblem('jest tests/unit --passWithNoTests')).toBeNull();
+    expect(routineScriptProblem('npm run test:unit && npm run test:regression')).toBeNull();
+    for (const bad of [
+      'jest tests/db-wip',
+      'jest tests/unit --testPathIgnorePatterns=/node_modules/',
+      'jest --config jest.db-wip.config.js',
+      'jest -c jest.db-wip.config.js',
+      'jest --roots tests/db-wip',
+      'jest --testMatch **/*.test.ts',
+      'npm run test:db-wip',
+      'node scripts/other.js',
+    ]) {
+      expect(routineScriptProblem(bad)).not.toBeNull();
+    }
   });
 
   it('the root tests workspace and root test script never discover db-wip files', () => {
     const rootPkg = JSON.parse(fs.readFileSync(path.join(REPO, 'tests/package.json'), 'utf8'));
     for (const script of Object.keys(rootPkg.scripts)) expect(rootPkg.scripts[script]).not.toContain('db-wip');
-    expect(listTests(TESTS_DIR, []).filter(f => f.includes('/db-wip/'))).toEqual([]);
+    expect(defaultTestsListing().filter(f => f.includes('/db-wip/'))).toEqual([]);
   });
 });
