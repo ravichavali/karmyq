@@ -172,7 +172,9 @@ selects exactly that directory (it spreads the default config and overrides `tes
 way), and its first `setupFiles` entry is the same `destructive/setup.ts` guard: a run without a provisioned
 marker is refused before any suite or service module loads, and `DATABASE_URL`/`DB_*` from the shell are never a
 target. Start the Compose test DB (`cd tests && npm run test:integration:setup`), then run `npm run test:db-wip`
-in the service: `scripts/run-db-wip-tests.sh` provisions the marker and passes the Compose URL. They are WIP: not
+in the service: `scripts/run-db-wip-tests.sh` provisions the marker and passes the Compose URL. It passes Jest only
+filtering and reporting arguments (a path pattern, `-t`, `--json`, ...) and refuses the rest before provisioning:
+Jest's CLI can replace `setupFiles`, the config or its selection, which would drop the guard. They are WIP: not
 blocking CI, not auto-promoted.
 
 **Turbo's strict env mode stripping `DATABASE_URL` is load-bearing.** It is why the routine tiers cannot reach a developer database; adding `DATABASE_URL` to `turbo.json` pass-through env would reopen that route. Direct runs outside Turbo (`cd tests && npx jest`, watch, coverage, `cd services/cleanup-service && npm test`) are not protected: see BUG-147 (its explicit `test:db-wip` route is closed by the guard above).

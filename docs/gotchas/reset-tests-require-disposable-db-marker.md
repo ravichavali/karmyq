@@ -26,6 +26,11 @@ default Jest run fixed *who runs it*. It does not prove *which database it hits*
   `jest.db-wip.config.js` files run `tests/destructive/setup.ts` as their first setup file, and `npm run test:db-wip`
   (`scripts/run-db-wip-tests.sh`) provisions the marker. Sprint 156 first shipped them without it (PR #360 review
   round 1).
+- **A wrapper must not forward arbitrary arguments to a guarded config.** A guard in `setupFiles` is only as strong
+  as the command line: Jest's CLI accepts `--setupFiles`, `-c`/`--config`, `--projects`, `--moduleNameMapper` and
+  more, and each can drop or replace it. `scripts/run-db-wip-tests.sh` passes only an allowlist of filtering and
+  reporting arguments and refuses the rest before provisioning; it also unsets `DATABASE_URL` and `DB_*`, so a
+  dropped guard cannot inherit the shell's target (PR #360 review round 2). The reset runner forwards nothing.
 
 ## What this does not cover
 

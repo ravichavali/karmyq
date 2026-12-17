@@ -404,8 +404,10 @@ the named suites below, and the service `tests/integration/` directories are not
 - **`services/<name>/tests/db-wip/`** (community, social-graph and request services) holds 14 WIP suites that
   need a database. Nine write to it, four only read, and one has no database setup yet. Start the Compose test
   database (`cd tests && npm run test:integration:setup`), then run `npm run test:db-wip` in that workspace. Like
-  the reset script, it creates a one-time marker in that database. The suites refuse to start unless they read it
-  back, so a `DATABASE_URL` in your shell is never used. No routine script, pre-push run, watch or coverage run
+  the reset script, it creates a one-time marker in that database. To narrow the run, pass a test path pattern or
+  `-t <name>` after `--`. The script accepts only Jest's filtering and reporting options. It refuses any other,
+  because some Jest options would switch off the marker check. The suites refuse to start unless they read the
+  marker back, so a `DATABASE_URL` in your shell is never used. No routine script, pre-push run, watch or coverage run
   lists them. They never block and are never auto-promoted.
 
 On a Windows box without PostgreSQL `npm run test:tdd` can still exit nonzero; read *which* suites fail rather than
