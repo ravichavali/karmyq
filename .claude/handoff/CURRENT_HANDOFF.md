@@ -70,7 +70,10 @@ Sprint 155 is on origin/master at 46e2ca0b (#358). Its live deploy and alert sta
 
 **Round 1 (Codex, at 6761273e): FAIL, 5 P1, 2 notes.** Exact-head CI run 49952305398 failed in backend
 unit/regression, so landing, integration and image build were skipped and neither named-suite step ran.
-All seven were verified before fixing. Fixes: caca7e86, e68fa7bb, 7769b953, 82f09ebf, b31bc198 and this handoff.
+All seven were verified before fixing. Fixes: caca7e86, e68fa7bb, 7769b953, 82f09ebf, b31bc198 and the commit
+carrying this handoff. Final verification then caught one regression of the P1-5 rewording: ADR-029's plain section
+reached 302 words, over the landing ADR format gate's 300 (`apps/landing/tests/regression/sprint-149-adr-format-gate.test.ts`).
+The same last commit rewords it ("database-dependent tests") and regenerates the page and its baseline hash.
 
 | # | Finding (verified at 6761273e) | Fix | Sweep (Step 5e) |
 |---|---|---|---|

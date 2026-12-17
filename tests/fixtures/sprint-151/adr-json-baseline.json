@@ -28,7 +28,7 @@
     "adr-024-synthetic-user-simulation.json": "cbc7b29c4fd46ebe730b9e5c8b0d911dbb2627249b19e7c643f0a59a5d71d272",
     "adr-027-docker-image-optimization-deferred.json": "008e9753fb29c31f20f6bbde9c47349933aceac2b55d267a174410e92bffc8f2",
     "adr-028-npm-workspace-docker-build.json": "8ce977a2f24041ff0cbf1b7197dd5c8487808f0bb5237c8a3563e6a9d11e581a",
-    "adr-029-tdd-test-framework.json": "45285a21118539c8eb120be0e10eedcddcf31a3138ff42c352ad3772226d5f08",
+    "adr-029-tdd-test-framework.json": "02d16cf78d650561247af3394c5444b8fc6b5b4f8b8807d56a620891a2648ac6",
     "adr-030-community-configuration-system.json": "ba26703ec46d5d815d8790d28044854d602cb73c7723ffaa82acb6a0feb86f90",
     "adr-031-unified-trust-scored-feed.json": "afc52e840f4404ae96e572d46e1c221a5594c5135c428102b3ab4cfd778976db",
     "adr-032-server-driven-ui-dynamic-schemas.json": "e43e4c0d5c623f11cf5bdeaadaf6e88b1225dcac23b54b5d96396184bcc832bc",
