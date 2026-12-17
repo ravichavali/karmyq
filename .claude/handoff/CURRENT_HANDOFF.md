@@ -1,57 +1,95 @@
-# Sprint 156: Safe, trustworthy verification — ready to execute
+# Sprint 156: Safe, trustworthy verification — implemented, PR open for Codex review
 
-**Date:** 2026-12-16
+**Date:** 2026-12-17
 **Branch:** feature/sprint-156-verification-reliability, based on origin/master 46e2ca0b
-**Status:** Executing (Claude, SDD, started 2026-12-16 at the maintainer's invocation). Tasks 1–6 done; Tasks 7+8 (named-suite evidence) next, then 9 (docs), 10 (review gates), 11 (PR). D1 retires the never-run schema-management E2E spec; D2 limits CI type-checking to the root test project and keeps E2E/load checks local-only.
+**Status:** Implementation complete (Claude, SDD, Tasks 1–11). The final whole-branch review (opus) and its one fix wave are closed. All four review gates are resolved. Claude opens the PR from the exact head that this handoff's commit precedes; the PR's Validation ledger names that head. **Next: Codex PR review, round 1 (Step 5d).**
+**Version:** v11.129.0 on master. The release bump is re-derived from origin/master at merge (expected v11.130.0).
+**Roles:** Codex planned. Claude reviewed the plan and implemented it (started 2026-12-16 at the maintainer's explicit invocation, ahead of the planned post-renewal start). Codex reviews the PR. The maintainer controls merge and deploy.
+**Authorization pending:** merge and deploy. No demo data operation is needed or authorized.
 
-## Execution progress (checkpoint 2, 2026-12-16)
+## What shipped on the branch
 
-| Task | State | Commits | Evidence |
-|---|---|---|---|
-| 1 Baseline | done | — | 66 type errors = 28 + 29 + 9 (22 of the 29 DOM-global, 7 implicit-any/`.or`); reset was in default + TDD discovery; CI runs no TDD tier |
-| 2+3 Reset isolation + DB-WIP | done, review clean | f5f6201e (RED), ba7e440f | `npm test` 27/27 exit 0 at ba7e440f; dedicated no-target run fails closed; reset script/CI step first run is CI's (no Docker here) |
-| 4 Type-checking (D1/D2) | done, review clean | 4b7bb09e | root `tests` tsc 0 errors, now in CI lint (`npm run type-check --workspace=tests`); E2E/load tsconfigs 0 errors locally (local-only; E2E uses the root TypeScript 5.9.3 binary); schema-management spec retired; sprint-122 gate lists `tests` |
-| 5 Windows cleanup (BUG-141) | done, review clean after 1 fix round | 93d9a769, 1495e34a | bounded `rmSync` retry at both sites; cleanup error appended to the primary's stack (visible in Jest output); real suite 5× green on Windows before the fix round |
-| 6 Pre-commit diagnostics | done, review clean | 78df3087 (RED), 4fa356ee | Turbo-prefix-aware `FAIL`/`●`/`✕`/`ERR!`/`Failed:` matching, ≤25 + 15 + log path; full log kept at `${TMPDIR:-/tmp}/karmyq-precommit-npm-test.*`; `npm test` 27/27 exit 0 |
+| Task | Commits | Evidence summary |
+|---|---|---|
+| 1 Baseline | (none) | 66 type errors (28 + 29 + 9). The reset suite was in default and TDD discovery. CI ran no TDD tier. |
+| 2+3 Reset isolation + DB-WIP | f5f6201e (RED), ba7e440f | Reset moved to `tests/destructive/`, with a dedicated config, a marker-checking setup and `scripts/run-destructive-reset-test.sh`. 14 DB-writing TDD suites moved to `services/*/tests/db-wip/`. |
+| 4 Type-checking (D1/D2) | 4b7bb09e | `npm run type-check --workspace=tests` runs in the CI lint job. The E2E and load tsconfigs are checked locally only. The never-run schema-management spec is retired. |
+| 5 Windows cleanup (BUG-141) | 93d9a769, 1495e34a | Bounded `rmSync` retry. A cleanup error is appended to the primary failure's message and stack. |
+| 6 Pre-commit diagnostics | 78df3087 (RED), 4fa356ee | Prints `FAIL` headers first, then `●`/`✕`/npm/Turbo error lines, capped at 25 plus the last 15 lines, then the path of the full log. |
+| 7+8 Named-suite evidence | 40ec8b06 (RED), 702d147d | `scripts/check-jest-suite-evidence.js`, bound to CI's landing pair and to the dedicated reset step. |
+| 9 Docs and dispositions | ca78dea7, 3cbc4749, 06061eef, 03d396bf | ADR-029, ADR-104 and ADR-105 amended. Two gotchas. BUG-139/140 fixed, BUG-141 mitigated, BUG-143 retired, BUG-144–146 logged. |
+| Final review fix wave | b3bbb46c, 8f15ff88, 0e67e84a, 0f29c595 | Opus review: "With fixes", 0 Critical. I1, I2 and M1–M8 fixed, and the scoped re-review confirmed all ADDRESSED. BUG-147 logged. |
+| 10 Review gates | ca04711e, 14f2be5a, 5d0d14dc, a4e33abc, d4ab499d, 91143327, 5198c547, 81879ab1 | process-reviewer PASS. /simplify: 13 items fixed, skips justified. /code-review (high): 6 nits, 5 fixed, the stale handoff fixed here. /security-review: none. Landing pages regenerated for the changed sources. |
+| 11 Handoff, verification, PR | this commit, then the PR | Exact-head verification is recorded in the PR's Validation ledger. |
 
-Scope expansion (recorded for the PR body): DB-WIP move widened from 5 to 14 workspace files — nine more TDD files write through import-time service pools with no skip guard, and the File Map binds "keep the ordinary hook DB-free in its TDD phase". Per-workspace `test:db-wip` scripts select them explicitly. Parked minors for the final fix wave: pin the sprint-131 worker-cap gate's capped list by name (it counts today).
-Local SDD ledger (git-ignored, this machine): `.superpowers/sdd/2026-12-16-sprint-156-verification-reliability/progress.md`.
-**Roles:** Codex planned; Claude reviewed and implements after the December 17, 5 PM Pacific renewal; Codex reviews the implementation. Maintainer controls merge/deploy.
+### Decisions a reviewer needs
+
+- **Scope expansion (recorded in the PR body):** the DB-WIP move grew from the plan's 5 files to 14. Nine more TDD files write through import-time service pools with no skip guard, and the File Map binds "keep the ordinary hook DB-free in its TDD phase".
+- **DB-WIP selection:** each of the three workspaces has a `jest.db-wip.config.js` and a `test:db-wip` script. The default configs ignore `tests/db-wip/`.
+- **D1/D2 (maintainer, final):** the never-run E2E spec is retired. CI type-checks the root test project only. E2E and load checks stay local-only (BUG-144).
+- **Positive proof of the disposable database is CI's alone.** The "Sprint 117 curated reset integration" step must print `check-jest-suite-evidence: OK 1 requested suite(s)`. This box has no Docker, so the local negative proofs use mocks and selection only.
+- **Regenerated landing pages:** the six pages whose sources changed are committed. The `architecture.json` and `build.json` diffs were local build metadata, so they were left out.
+- **Turbo's strict env mode stripping `DATABASE_URL` is load-bearing.** Direct runs outside Turbo are not protected (BUG-147).
+
+### Follow-ups (not in this PR)
+
+- BUG-142 (pre-existing).
+- BUG-144: E2E/load audited CI install and type-check.
+- BUG-145: the live reset guard is env-only.
+- BUG-146: test.yml fails open.
+- BUG-147: open routes for direct runs, including explicit `test:db-wip` with no target guard.
 
 ## Goal
 
-Make routine verification safe for developer data and ensure its results name failures and prove required suites ran.
+Make routine verification safe for developer data, and make its results name failures and prove that the required suites ran.
 
 - [Design spec](../../docs/superpowers/specs/2026-12-16-sprint-156-verification-reliability-design.md)
 - [Implementation plan](../../docs/superpowers/plans/2026-12-16-sprint-156-verification-reliability.md)
 
 ## Quick Start
 
-1. (Execution started 2026-12-16; resume from "Execution progress" above.) After December 17, 5 PM Pacific, Claude opens a fresh execution chat in Karmyq on `feature/sprint-156-verification-reliability`. Run `git status -sb` and `git rev-parse HEAD`; confirm the pushed closeout head and clean or understood state. Reuse this branch.
-2. Read this handoff, the linked spec and plan. Invoke `superpowers:subagent-driven-development`.
-3. Start at **Task 1**: bootstrap, read scoped context/gotchas, run graph impact for the file map, and capture baselines without executing reset. Apply D1/D2 and build notes at their tasks, not before.
-4. Checkpoint at most every three tasks and before long verification or review. Record state/SHA/evidence. Claude opens the PR for Codex review after final exact-head verification. No merge/deploy or demo data authorization.
+1. Find the PR with `gh pr list --head feature/sprint-156-verification-reliability`. Read its head SHA and Validation ledger. The ledger's SHA must equal the PR head.
+2. **Codex:** review round 1 with the next-chat prompt below. It is read-only: make no changes and post no comments.
+3. **Claude, after the review:** follow Step 5d's author rules. Verify each finding (`review-response`), sweep the class (Step 5e), push the fixes, re-verify the pushed head, refresh the ledger, and record the round in a *PR review* section here.
+4. Merge and deploy only on the maintainer's explicit word, then follow `/deploy`. No demo data operations.
 
 ## Critical implementation notes
 
-- Reset isolation has two independent checks: default Jest excludes the reset directory; explicit Jest rejects a missing dedicated URL before Pool creation and rejects an absent or mismatched provisioning marker after read-only connection but before any fixture or reset write. Every reachable pool uses the validated URL. Dedicated Jest setup validates before any service import, then assigns DATABASE_URL and clears DB_HOST, DB_PORT, DB_NAME, DB_USER and DB_PASSWORD; DATABASE_URL is output only, never a target fallback. Provision the marker at run time in its own schema outside MANAGED_SCHEMAS; never add it to migrations, init.sql or TABLE_POLICY.
-- The reset runs last in CI via its dedicated config; ordinary integration, coverage, watch and TDD must not discover it. Negative proofs use mocks or selection only; CI's disposable database provides the positive proof.
-- Named suite expectations are the requested exact paths written once at the call site and passed to Jest with --runTestsByPath; do not derive them from Jest discovery.
-- Resolve review gates before committing the handoff and verifying the final head. Pending checks are not passes.
-
-**Step 5b self-audit:** planning review: 3 rounds, PASS at 1a7428ff, 4 build notes; maintainer decisions D1/D2 applied 2026-12-16
-
-## Build notes from Claude's round 3 (non-blocking)
-
-1. Use a CommonJS async function export for Jest setupFiles: TypeScript `export = async () => {...}` or equivalent .js. Whether a TypeScript default export is awaited is UNVERIFIED; a real dedicated run with no target must fail, not pass.
-2. Update the pre-commit fixture to use real `FAIL tests/x.test.ts` headers, `●` failure blocks and passing lines containing “failed.” Keep the existing 43-line bound; header + 25 diagnostics + 15 tail lines + log path totals at most 42.
-3. Save the complete failure log in a temp directory outside the checkout so it does not dirty the tree. Print the path.
-4. Bound the dedicated reset CI step with `timeout-minutes: 20`, as for ordinary integration, after wiring marker provisioning and the evidence wrapper.
+- Reset isolation has two independent checks. First, default Jest excludes the reset directory. Second, the dedicated setup rejects a missing URL before any pool exists, and rejects an absent or mismatched marker after a read-only SELECT, before any write. It then assigns `DATABASE_URL` and clears `DB_*`. The marker schema sits outside `MANAGED_SCHEMAS`, migrations and `init.sql`.
+- Named-suite steps declare their exact paths once and pass them to both `jest --runTestsByPath` and the checker. A failing Jest status still fails the step.
 
 ## Carry-forward
 
-Sprint 155 appears on local origin/master at 46e2ca0b (#358); live deploy and alert state unverified. The prior record is retained under [archive](archive/2026-12-16-sprint-155-community-decay-settings-merge-record.md); its pre-merge instructions are historical, not current actions. BUG-134–138, BUG-142 and broader Ideas tooling are outside Sprint 156. The archive retains the prior demo-health and alert leads; re-verify separately rather than assume they are current.
+Sprint 155 is on origin/master at 46e2ca0b (#358). Its live deploy and alert state are unverified here. The prior record is kept under [archive](archive/2026-12-16-sprint-155-community-decay-settings-merge-record.md) and rides with this PR; its pre-merge instructions are historical. BUG-134–138 and broader Ideas tooling are outside Sprint 156.
 
-## Next-chat prompt — Claude execution
+## Next-chat prompt — Codex PR review (round 1)
 
-After the December 17, 5 PM Pacific renewal, execute Sprint 156 on `feature/sprint-156-verification-reliability` at the pushed closeout SHA. First run `git status -sb` and `git rev-parse HEAD`, then follow this handoff and open the linked plan. Invoke `superpowers:subagent-driven-development` and start Task 1. Planning review is closed (PASS at 1a7428ff); apply D1/D2 and the four build notes during implementation. Checkpoint with evidence and open the PR for Codex review; keep E2E/load ledger rows local-only. No merge, deploy, or demo data operations without maintainer authorization.
+Written for: Codex, reviewing the PR.
+
+```text
+Review round 1 of the karmyq PR for Sprint 156 (verification reliability), branch
+feature/sprint-156-verification-reliability. Find it with `gh pr list --head feature/sprint-156-verification-reliability`
+and use its head SHA as <sha>. Read-only: make no changes and post no PR comments. Base: 46e2ca0b.
+Diff: git diff 46e2ca0b...<sha>. Confirm the PR head matches the SHA in the PR's Validation ledger.
+List the workflow runs for that head SHA; for every run read `gh run view <id> --json conclusion,jobs`.
+Compare the required jobs with .github/workflows/ci.yml. A missing or red required job is P1 unless
+the PR records it as a known external failure. Do not infer CI green from a passing checks list.
+In test-integration, the "Sprint 117 curated reset integration" step must show
+`check-jest-suite-evidence: OK 1 requested suite(s)`; the landing named-suite step must show `OK 2 requested suite(s)`.
+Follow claude.md#setup-when-a-prerequisite-is-missing for missing capabilities and report
+checks not run separately from findings. A read-only review does not certify an unrun gate.
+What this PR may change: the plan docs/superpowers/plans/2026-12-16-sprint-156-verification-reliability.md and
+its spec, plus the recorded scope expansion (DB-WIP 5 → 14 files) and the final-review/gate fixes listed in
+the PR body. Settled maintainer decisions: D1 and D2 in the spec.
+Read the whole diff once and report every P1 this round. Check claims against the code, not other
+prose. Before reporting a P1, search the PR for the same problem and list every instance in it.
+P1 (blocks the merge): a record that states something false about the code; a code change that
+behaves wrongly; a broken test, gate or CI check, or one that passes for the wrong reason; a missing
+or wrong process step (handoff, Validation ledger, version, regenerated pages, docs); a change
+outside the PR's scope; a secret or private detail.
+Note, not a FAIL: accurate wording you would phrase differently; a citation a few lines off; a
+problem also on master in a file the PR does not touch; more-test or restructure ideas; disagreement
+with a settled decision or a proposed severity; historical text dated before a later fix.
+Report every finding with its severity, file:line evidence and the smallest fix.
+End with one line: PASS or FAIL: <n> P1, then Notes: <n>.
+```
