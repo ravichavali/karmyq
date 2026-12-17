@@ -20,3 +20,9 @@ fails it every week.
 
 When adding that ignore list, **generate it from or verify it against the gate's `SDK_PINNED` map**.
 A hand-copied YAML list is a shadow map and will drift.
+
+## Security updates can also re-resolve unrelated lock metadata
+
+PR #359 at `112b8e0c` added two nested minimatch 10.2.6 copies (mobile and cleanup-service), failing the existing minimatch floor in run 50139252511. Its lockfile diff removed all 26 libc fields from that base. A defensible deepmerge dev-flag adjustment does not make the rest acceptable.
+
+For a surgical patch, compare against the exact base: assert unchanged package keys and unrelated fields (including the full libc path/value map), then run strict clean install and the real floor regression. Prove the comparison rejects missing metadata and added unrelated nodes. ADR-059 evaluates only high/critical; for a medium advisory, verify the affected locked copies with a test that fails on the vulnerable base and confirm alert state after release.
