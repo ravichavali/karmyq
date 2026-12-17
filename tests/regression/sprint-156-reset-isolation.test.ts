@@ -300,6 +300,9 @@ describe('Sprint 156: marker placement and provisioning', () => {
 const ROUTINE_SCRIPTS = ['test', 'test:unit', 'test:regression', 'test:tdd', 'test:integration', 'test:coverage', 'test:watch'];
 const SELECTION_FLAGS = ['db-wip', '--config', '--testPathIgnorePatterns', '--rootDir', '--roots', '--testMatch',
   '--testRegex', '--selectProjects', '--projects'];
+/** Jest's yargs accepts kebab aliases (--test-path-ignore-patterns): compare flags with hyphens dropped, case-insensitively. */
+const flagName = (t: string) => t.split('=')[0].replace(/-/g, '').toLowerCase();
+const SELECTION_FLAG_NAMES = new Set(SELECTION_FLAGS.filter(t => t.startsWith('--')).map(flagName));
 
 /** null when a routine script keeps the default config's selection; otherwise why it does not. */
 function routineScriptProblem(cmd: string): string | null {
@@ -309,7 +312,9 @@ function routineScriptProblem(cmd: string): string | null {
     return bad.length ? `chains to a non-routine script: ${bad.join(', ')}` : null;
   }
   if (!/^jest(\s|$)/.test(cmd)) return 'is neither a routine npm chain nor a jest call';
-  const hit = SELECTION_FLAGS.find(t => cmd.includes(t)) ?? (/(^|\s)-c(\s|=|$)/.test(cmd) ? '-c' : undefined);
+  const hit = (cmd.includes('db-wip') ? 'db-wip' : undefined) ??
+    cmd.split(/\s+/).find(t => t.startsWith('--') && SELECTION_FLAG_NAMES.has(flagName(t))) ??
+    (/(^|\s)-c(\s|=|$)/.test(cmd) ? '-c' : undefined);
   return hit ? `carries selection token ${hit}` : null;
 }
 
@@ -382,6 +387,11 @@ describe('Sprint 156: DB-WIP suites are not routine', () => {
       'jest --config jest.db-wip.config.js',
       'jest -c jest.db-wip.config.js',
       'jest --roots tests/db-wip',
+      'jest tests/unit --test-path-ignore-patterns=/node_modules/',
+      'jest --test-match **/*.test.ts',
+      'jest --root-dir tests/db-wip',
+      'jest --test-regex db-wip',
+      'jest --select-projects a',
       'jest --testMatch **/*.test.ts',
       'npm run test:db-wip',
       'node scripts/other.js',

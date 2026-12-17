@@ -339,8 +339,8 @@ other button to throw an error message.
 `fetchOfferedAwaiting()` predicate that powers Home's `offeredAwaiting` count and preview. Helping
 loads that endpoint and renders an explicit **Offers awaiting requester** section, so Home's
 **View all in Helping** link points to rows the user can find. Tests:
-`services/request-service/tests/tdd/sprint-107-offered-awaiting-truth.test.ts` (DB-backed; local run
-blocked without PostgreSQL) and
+`services/request-service/tests/db-wip/sprint-107-offered-awaiting-truth.test.ts` (moved in Sprint 156 from
+`tests/tdd/`; DB-backed; local run blocked without PostgreSQL) and
 `apps/frontend/tests/tdd/sprint-107-offered-awaiting-helping.test.tsx`.
 
 The "You've offered to help" section seems to have wrong info — I couldn't find these asks in Helping.
@@ -3480,7 +3480,8 @@ Sprint 156 made the test-suite reset prove its target with a provisioned marker.
 
 ## BUG-147 · [2026-12-16] · open · Other routes still reach a developer database with DATABASE_URL set
 
-Found by the Sprint 156 final review (same mechanism as BUG-140). Two routes, not introduced by Sprint 156 and not closed by it. Follow-up only: docs-only in Sprint 156.
+Found by the Sprint 156 final review (same mechanism as BUG-140). Three routes, not introduced by Sprint 156 and not closed by it. Follow-up only: docs-only in Sprint 156.
 
 - **Root tests workspace, non-routine runs.** `tests` watch, coverage and a bare `cd tests && npx jest` discover every `integration/*.integration.test.ts` (`tests/jest.config.js:6`, `testMatch: ['**/*.test.ts']`, only `destructive/` ignored at `:8`). `tests/setup.ts:54` sets `DATABASE_URL` to the dev database (`localhost:5432/karmyq_db`) before each file's own 5433 fallback (for example `tests/integration/auth-flow.integration.test.ts:19-20`) is read, so fixture-writing suites run against the dev database.
 - **Cleanup and request services, direct `npm test`.** With `DATABASE_URL` set, `cd services/cleanup-service && npm test` runs the global `forgetExchangeContent()` (`services/cleanup-service/src/jobs/memoryRetentionJob.ts:62`) through the regression suite `sprint-90-forgetting-integration` (gated on `DATABASE_URL` at `:22`). That job is global: it updates every aged completed request and its messages, and deletes expired requests past their window, in every community. The request-service suite `sprint-90-retention-policy` (`:79`) is gated the same way; it writes and then deletes its own fixture users, community and requests in the target database. Under Turbo this is safe only because Turbo's strict env mode strips `DATABASE_URL` from the task (`turbo.json` lists no pass-through).
+- **Explicit `npm run test:db-wip` has no target guard.** In community-, social-graph- and request-service the script runs `jest.db-wip.config.js` (comment at `:3` only asks for a disposable `DATABASE_URL`). Nothing enforces it: the suites write through the service pool to whatever `DATABASE_URL` (community `src/database/db.ts:10`, request `src/database/db.ts:10`) or `DB_*` (social-graph `src/config/database.ts:4-10`) the shell carries, and four files fall back to the dev database at `localhost:5432` (`services/community-service/tests/db-wip/sprint-67-governance.test.ts:7`, `services/social-graph-service/tests/db-wip/sprint-66-trust-graph-visualization.test.ts:7`, `sprint-67-ego-network.test.ts:7`, `sprint-68-halflife.test.ts:7`). The docs name the disposable target but nothing checks it. Follow-up: a `setupFiles` guard in the three `jest.db-wip.config.js` files, modelled on `tests/destructive/setup.ts:9-12` (validate the target before any service module imports its pool).
