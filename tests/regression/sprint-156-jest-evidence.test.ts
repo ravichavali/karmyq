@@ -12,11 +12,10 @@
  */
 import { spawnSync } from 'child_process';
 import fs from 'fs';
-import os from 'os';
 import path from 'path';
+import { JEST_BIN, ROOT, scratchDirs } from './helpers/workspaces';
 
-const REPO_ROOT = path.resolve(__dirname, '..', '..');
-const CHECKER = path.join(REPO_ROOT, 'scripts', 'check-jest-suite-evidence.js');
+const CHECKER = path.join(ROOT, 'scripts', 'check-jest-suite-evidence.js');
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { checkEvidence } = require('../../scripts/check-jest-suite-evidence.js') as {
   checkEvidence: (a: {
@@ -136,30 +135,42 @@ describe('checkEvidence (pure)', () => {
       ['regression/A.test.ts']);
     expect(r.ok).toBe(false);
   });
+
+  it('does not report POSIX paths that differ only in case as duplicates', () => {
+    const r = check(results(2000, suite('/repo/tests/regression/a.test.ts', ['passed']),
+      suite('/repo/tests/regression/A.test.ts', ['passed'])),
+    [A, 'regression/A.test.ts']);
+    expect(r).toEqual({ ok: true, problems: [] });
+  });
+
+  it('treats Windows-style paths that differ only in case as the same file (a duplicate)', () => {
+    const r = check(results(2000, suite('C:\\repo\\tests\\regression\\a.test.ts', ['passed'])),
+      ['C:\\repo\\tests\\regression\\a.test.ts', 'c:\\REPO\\tests\\regression\\A.test.ts']);
+    expect(r.ok).toBe(false);
+    expect(r.problems).toEqual(['requested path is duplicated: c:/REPO/tests/regression/A.test.ts']);
+  });
 });
 
 describe('real Jest in a temp directory (end to end)', () => {
+  const scratch = scratchDirs();
   let dir: string;
-  const jestBin = require.resolve('jest/bin/jest');
 
   beforeAll(() => {
-    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'karmyq-jest-evidence-'));
+    dir = scratch.make('karmyq-jest-evidence-');
     fs.writeFileSync(path.join(dir, 'jest.config.js'),
       "module.exports = { rootDir: __dirname, testEnvironment: 'node', testMatch: ['**/*.spec.js'] };\n");
     fs.writeFileSync(path.join(dir, 'one.spec.js'), "test('one', () => { expect(1).toBe(1); });\n");
     fs.writeFileSync(path.join(dir, 'two.spec.js'), "test('two', () => { expect(2).toBe(2); });\n");
     fs.writeFileSync(path.join(dir, 'skipped.spec.js'), "test.skip('skipped', () => {});\n");
   });
-  afterAll(() => {
-    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
-  });
+  afterAll(() => scratch.cleanup());
 
   function runJest(requested: string[], outName: string) {
     const out = path.join(dir, outName);
     fs.rmSync(out, { force: true });
     const since = Date.now();
     const jest = spawnSync(process.execPath,
-      [jestBin, '--config', path.join(dir, 'jest.config.js'), '--runTestsByPath', ...requested,
+      [JEST_BIN, '--config', path.join(dir, 'jest.config.js'), '--runTestsByPath', ...requested,
         '--json', '--outputFile', out],
       { cwd: dir, encoding: 'utf8', timeout: 120000 });
     const checker = spawnSync(process.execPath,
@@ -203,6 +214,15 @@ describe('real Jest in a temp directory (end to end)', () => {
     expect(checker.stderr).toContain('Jest results are stale');
   });
 
+  it('reports an unreadable results file by its error code, not as empty', () => {
+    // A directory is readable as a path but not as a file: EISDIR on every platform.
+    const checker = spawnSync(process.execPath,
+      [CHECKER, '--results', dir, '--since', '0', '--', 'one.spec.js'], { cwd: dir, encoding: 'utf8' });
+    expect(checker.status).toBe(1);
+    expect(checker.stderr).toContain('FAIL Jest results file is unreadable (EISDIR)');
+    expect(checker.stderr).not.toContain('is empty');
+  });
+
   it('exits 2 on an invalid invocation', () => {
     const checker = spawnSync(process.execPath, [CHECKER, '--', 'one.spec.js'], { encoding: 'utf8' });
     expect(checker.status).toBe(2);
@@ -210,8 +230,8 @@ describe('real Jest in a temp directory (end to end)', () => {
 });
 
 describe('named-suite call sites bind one declared path array to Jest and the checker', () => {
-  const ci = fs.readFileSync(path.join(REPO_ROOT, '.github/workflows/ci.yml'), 'utf8');
-  const resetScript = fs.readFileSync(path.join(REPO_ROOT, 'scripts/run-destructive-reset-test.sh'), 'utf8');
+  const ci = fs.readFileSync(path.join(ROOT, '.github/workflows/ci.yml'), 'utf8');
+  const resetScript = fs.readFileSync(path.join(ROOT, 'scripts/run-destructive-reset-test.sh'), 'utf8');
 
   function declaredSuites(text: string): string[] {
     const decls = [...text.matchAll(/^\s*SUITES=\(([^)]*)\)/gm)];
@@ -239,7 +259,7 @@ describe('named-suite call sites bind one declared path array to Jest and the ch
     expect(step).toContain('--verbose');
     expectBound(step);
     for (const p of declaredSuites(step)) {
-      expect(fs.existsSync(path.join(REPO_ROOT, 'tests', p))).toBe(true);
+      expect(fs.existsSync(path.join(ROOT, 'tests', p))).toBe(true);
     }
   });
 
@@ -247,7 +267,7 @@ describe('named-suite call sites bind one declared path array to Jest and the ch
     expect(declaredSuites(resetScript)).toEqual(['destructive/sprint-117-demo-reset.integration.test.ts']);
     expect(resetScript).toMatch(/--config jest\.destructive\.config\.js/);
     expectBound(resetScript);
-    expect(fs.existsSync(path.join(REPO_ROOT, 'tests', 'destructive/sprint-117-demo-reset.integration.test.ts')))
+    expect(fs.existsSync(path.join(ROOT, 'tests', 'destructive/sprint-117-demo-reset.integration.test.ts')))
       .toBe(true);
   });
 

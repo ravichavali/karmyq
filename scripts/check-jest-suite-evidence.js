@@ -31,8 +31,8 @@ const fs = require('fs');
 
 const EXECUTED_STATUSES = new Set(['passed', 'failed']);
 
-/** Normalize to a comparable key: forward slashes, no drive letter, no `.`/`..`; flag if it had a drive. */
-function normalizePath(p) {
+/** Split a path into { path, win, absolute }: forward slashes, no drive letter, no `.`/`..`; win = had a drive. */
+function split(p) {
   let s = String(p).replace(/\\/g, '/');
   let win = false;
   const drive = /^([A-Za-z]):(?=\/|$)/.exec(s);
@@ -55,18 +55,18 @@ function normalizePath(p) {
   return { path: (absolute ? '/' : '') + out.join('/'), win, absolute };
 }
 
-/** Absolute comparable form of a requested path, resolved against the Jest cwd. */
-function resolveRequested(requested, cwd) {
-  const r = normalizePath(requested);
-  if (r.absolute || r.win) return r;
-  const base = normalizePath(cwd);
-  const joined = normalizePath(`${base.path}/${r.path}`);
-  return { path: joined.path, win: base.win, absolute: true };
-}
-
-function sameFile(a, b) {
-  if (a.win || b.win) return a.path.toLowerCase() === b.path.toLowerCase();
-  return a.path === b.path;
+/**
+ * THE comparable form of a path: forward slashes, resolved against `cwd` when relative, `.`/`..`
+ * collapsed, drive letter dropped, and lower-cased exactly when the path is Windows-style (it had a
+ * drive letter, or it is relative to a cwd that has one). Equal keys mean the same file.
+ */
+function key(p, cwd) {
+  let r = split(p);
+  if (!r.absolute && !r.win) {
+    const base = split(cwd);
+    r = { path: split(`${base.path}/${r.path}`).path, win: base.win };
+  }
+  return r.win ? r.path.toLowerCase() : r.path;
 }
 
 function fmt(p) {
@@ -82,11 +82,11 @@ function checkEvidence({ jsonText, since, cwd, requested }) {
   const paths = Array.isArray(requested) ? requested : [];
 
   if (paths.length === 0) problems.push('no suite paths were requested; nothing can be proven');
+  const requestedKeys = paths.map((p) => ({ raw: p, key: key(p, cwd) }));
   const seen = new Set();
-  for (const p of paths) {
-    const key = resolveRequested(p, cwd).path.toLowerCase();
-    if (seen.has(key)) problems.push(`requested path is duplicated: ${fmt(p)}`);
-    seen.add(key);
+  for (const { raw, key: k } of requestedKeys) {
+    if (seen.has(k)) problems.push(`requested path is duplicated: ${fmt(raw)}`);
+    seen.add(k);
   }
 
   if (jsonText === null || jsonText === undefined) {
@@ -116,15 +116,13 @@ function checkEvidence({ jsonText, since, cwd, requested }) {
   }
 
   const entries = results.testResults.map((tr) => ({
-    key: normalizePath(tr && tr.name),
+    key: key(tr && tr.name, cwd),
     name: tr && tr.name,
     assertions: Array.isArray(tr && tr.assertionResults) ? tr.assertionResults : [],
   }));
 
-  const requestedKeys = paths.map((p) => ({ raw: p, key: resolveRequested(p, cwd) }));
-
-  for (const { raw, key } of requestedKeys) {
-    const matches = entries.filter((e) => sameFile(e.key, key));
+  for (const { raw, key: k } of requestedKeys) {
+    const matches = entries.filter((e) => e.key === k);
     if (matches.length === 0) {
       problems.push(`requested suite has no result (missing, deleted or not run): ${fmt(raw)}`);
       continue;
@@ -136,7 +134,7 @@ function checkEvidence({ jsonText, since, cwd, requested }) {
   }
 
   for (const e of entries) {
-    if (!requestedKeys.some(({ key }) => sameFile(e.key, key))) {
+    if (!seen.has(e.key)) {
       problems.push(`results contain a suite that was not requested: ${fmt(e.name)}`);
     }
   }
@@ -184,7 +182,10 @@ function main(argv) {
   try {
     jsonText = fs.readFileSync(opts.results, 'utf8');
   } catch (err) {
-    if (err.code !== 'ENOENT') jsonText = ''; // unreadable counts as unusable
+    if (err.code !== 'ENOENT') {
+      console.error(`check-jest-suite-evidence: FAIL Jest results file is unreadable (${err.code || err.message}): ${fmt(opts.results)}`);
+      return 1;
+    }
   }
   const { ok, problems } = checkEvidence({
     jsonText, since: opts.since, cwd: opts.cwd, requested: opts.requested,
@@ -201,4 +202,4 @@ if (require.main === module) {
   process.exitCode = main(process.argv.slice(2));
 }
 
-module.exports = { checkEvidence, normalizePath, main };
+module.exports = { checkEvidence };

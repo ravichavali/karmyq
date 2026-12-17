@@ -29,7 +29,7 @@ export interface ResetProofClient {
   query(sql: string): Promise<{ rows: Array<{ nonce?: unknown }> }>;
   end(): Promise<unknown>;
 }
-export type ResetProofClientFactory = (connectionString: string) => ResetProofClient;
+type ResetProofClientFactory = (connectionString: string) => ResetProofClient;
 
 const defaultFactory: ResetProofClientFactory = (connectionString) =>
   new Client({
