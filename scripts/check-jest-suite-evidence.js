@@ -36,28 +36,34 @@ const EXECUTED_STATUSES = new Set(['passed', 'failed']);
 /**
  * Split a path into { path, drive, win, absolute, unc }: forward slashes, the drive letter moved to `drive`
  * (null when there is none), no `.`/`..`; win = had a drive or is UNC. A UNC path (`\\server\share\...`)
- * keeps its leading `//`, so it never equals a root-relative `/server/share/...` on some drive.
+ * keeps its leading `//`, so it never equals a root-relative `/server/share/...` on some drive, and its
+ * `server/share` is its root: kept verbatim, never removed by `..`, as Windows resolves it. As on Windows,
+ * a path is UNC only when it names both a server and a share: `\\server` alone is root-relative.
  */
 function split(p) {
   let s = String(p).replace(/\\/g, '/');
   let win = false;
   let driveLetter = null;
   const drive = /^([A-Za-z]):(?=\/|$)/.exec(s);
-  const unc = !drive && /^\/\/[^/]/.test(s);
+  const uncRoot = drive ? null : /^\/\/([^/]+)\/+([^/]+)/.exec(s);
+  const unc = Boolean(uncRoot);
+  const out = [];
   if (drive) {
     win = true;
     driveLetter = drive[1];
     s = s.slice(2);
   } else if (unc) {
     win = true;
+    out.push(uncRoot[1], uncRoot[2]);
+    s = s.slice(uncRoot[0].length);
   }
+  const rootLength = out.length;
   // Collapse `.`, `..` and duplicate slashes without touching the host filesystem.
-  const absolute = s.startsWith('/');
-  const out = [];
+  const absolute = unc || s.startsWith('/');
   for (const part of s.split('/')) {
     if (part === '' || part === '.') continue;
     if (part === '..') {
-      if (out.length && out[out.length - 1] !== '..') out.pop();
+      if (out.length > rootLength && out[out.length - 1] !== '..') out.pop();
       else if (!absolute) out.push('..');
       continue;
     }
@@ -79,7 +85,9 @@ function key(p, cwd, platform) {
   let r = split(p);
   if (!r.absolute && !r.win) {
     const base = split(cwd);
-    r = { path: split(`${base.path}/${r.path}`).path, drive: base.drive, win: base.win };
+    // A join adds no root: onto `/` it adds no slash (`//name` would read as UNC), onto an empty path none at all.
+    const joined = !base.path || base.path.endsWith('/') ? base.path + r.path : `${base.path}/${r.path}`;
+    r = { path: split(joined).path, drive: base.drive, win: base.win };
   } else if (!r.drive && !r.unc) {
     const base = split(cwd);
     if (base.drive) r = { path: r.path, drive: base.drive, win: true };

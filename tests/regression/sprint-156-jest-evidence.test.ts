@@ -6,7 +6,7 @@
  * never Jest discovery. Covered here (DB-free):
  *  1. the pure checker over synthetic Jest JSON (missing sibling, skipped-only, load failure, wrong
  *     file, duplicates, malformed/stale input, Windows vs POSIX path spellings, drive letters,
- *     root-relative and UNC paths);
+ *     root-relative and UNC paths, and `..` and joins checked against path.win32.resolve);
  *  2. real Jest in a temp directory outside the repo: a deleted suite beside a passing one;
  *  3. the call sites (ci.yml landing step and scripts/run-destructive-reset-test.sh) pass one
  *     declared path array to BOTH `--runTestsByPath` and the checker, and the reset step is bounded.
@@ -221,6 +221,56 @@ describe('checkEvidence (pure)', () => {
     expect(check(unc, ['a.test.ts'], 1000, '\\\\server\\share\\repo', 'win32')).toEqual({ ok: true, problems: [] });
     expect(check(unc, ['/repo/a.test.ts'], 1000, '\\\\server\\share\\other', 'win32')).toEqual({ ok: true, problems: [] });
     expect(check(unc, ['/repo/a.test.ts'], 1000, '\\\\server\\other\\repo', 'win32').ok).toBe(false);
+  });
+
+  // PR #360 round 3, P1-1: `..` removed a UNC path's server or share, so `../../other` from //server/share/dir
+  // accepted //server/other (another share) and rejected the right file. Siblings of the same class: a join onto a
+  // drive root (`C:\` + `server/share/x`) read as UNC `//server/share/x`, and `\\server` with no share read as UNC.
+  it('keeps a UNC path\'s server and share against `..`, as Windows does', () => {
+    const one = (name: string) => results(2000, suite(name, ['passed']));
+    expect(check(one('//server/share/other/a.test.ts'), ['../../other/a.test.ts'], 1000, '//server/share/dir', 'win32'))
+      .toEqual({ ok: true, problems: [] });
+    expect(check(one('//server/other/a.test.ts'), ['../../other/a.test.ts'], 1000, '//server/share/dir', 'win32').ok)
+      .toBe(false);
+    // The same on the result side and for an absolute request.
+    expect(check(one('\\\\server\\share\\dir\\..\\..\\other\\a.test.ts'), ['//server/share/other/a.test.ts'], 1000,
+      'C:/x', 'win32')).toEqual({ ok: true, problems: [] });
+    expect(check(one('//server/other/a.test.ts'), ['//server/share/../other/a.test.ts'], 1000, 'C:/x', 'win32').ok)
+      .toBe(false);
+    // A relative request joined onto a root stays on that root.
+    expect(check(one('\\\\server\\share\\a.test.ts'), ['server/share/a.test.ts'], 1000, 'C:\\', 'win32').ok).toBe(false);
+    expect(check(one('C:\\server\\share\\a.test.ts'), ['server/share/a.test.ts'], 1000, 'C:\\', 'win32'))
+      .toEqual({ ok: true, problems: [] });
+    expect(check(one('/a.test.ts'), ['a.test.ts'], 1000, '/')).toEqual({ ok: true, problems: [] });
+  });
+
+  it('accepts exactly the file path.win32.resolve names, and no sibling on another share, server or drive', () => {
+    // Only cwds that name a drive or a UNC share: Node fills a drive-less cwd from the host's own cwd.
+    const cwds = ['C:/repo/tests', 'C:\\repo', 'C:/', '//server/share/dir', '\\\\server\\share',
+      '//server//share/a/b', '//SERVER/Share/dir'];
+    const requests = ['a.test.ts', '../a.test.ts', '../../x/a.test.ts', '../../../../a.test.ts', './b/../a.test.ts',
+      'server/share/a.test.ts', '/a.test.ts', '/../a.test.ts', '\\x\\..\\..\\a.test.ts', '//server', '//server/',
+      '///server/share/a.test.ts', '//server/share/a.test.ts', '//server/share/../a.test.ts',
+      '//server/share/../../other/a.test.ts', '\\\\server\\share\\d\\..\\..\\a.test.ts', '//host/a.test.ts',
+      'D:/a.test.ts', 'D:/../../a.test.ts', 'C:\\x\\..\\..\\a.test.ts'];
+    const mismatches: string[] = [];
+    for (const platform of ['win32', 'linux']) {
+      for (const cwd of cwds) {
+        for (const requested of requests) {
+          const truth = path.win32.resolve(cwd, requested);
+          const unc = /^\\\\([^\\]+)\\([^\\]+)(.*)$/.exec(truth);
+          const drive = /^([A-Za-z]):(.*)$/.exec(truth);
+          const siblings = unc
+            ? [`\\\\${unc[1]}\\elsewhere${unc[3]}`, `\\\\elsewhere\\${unc[2]}${unc[3]}`, `\\\\${unc[1]}${unc[3]}`,
+              `C:\\${unc[1]}\\${unc[2]}${unc[3]}`]
+            : [`${drive![1].toUpperCase() === 'Y' ? 'Z' : 'Y'}:${drive![2]}`, `\\\\server\\share${drive![2]}`];
+          const run = (name: string) => check(results(2000, suite(name, ['passed'])), [requested], 1000, cwd, platform).ok;
+          if (!run(truth)) mismatches.push(`${platform} ${cwd} + ${requested}: rejects ${truth}`);
+          for (const s of siblings.filter(run)) mismatches.push(`${platform} ${cwd} + ${requested}: accepts ${s}`);
+        }
+      }
+    }
+    expect(mismatches).toEqual([]);
   });
 
   it('treats Windows-style paths that differ only in case as the same file (a duplicate)', () => {
