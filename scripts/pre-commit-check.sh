@@ -125,13 +125,15 @@ if [[ "$status" != 0 ]]; then
   # Focused diagnostics (25 lines in total), after dropping a Turbo "pkg:task: " prefix. Jest suite headers
   # "FAIL <path>" print first, so a suite with many failure blocks cannot push another suite's header out; then
   # failure blocks "● <suite> > <test>" ("● Console" is log output and "● (SSG)" is the Next.js legend, neither a
-  # failure), failed-test marks "✕", npm/Turbo "ERR!" and "Failed:" lines. Passing lines that merely contain
+  # failure), failed-test marks "✕", npm "ERR!" (npm 6) and "npm error " (npm 7+, Node 24's npm 11), Turbo's
+  # " ERROR  run failed:" line, and "Failed:" lines. Passing lines that merely contain
   # "failed" never match.
   printf '%s\n' "$out" | awk '
     { line = $0; sub("^[@A-Za-z0-9_./-]+:[A-Za-z0-9_-]+: ", "", line) }
     line ~ /^FAIL / { if (nf++ < 25) fails[nf] = line; next }
     (line ~ /^[[:space:]]*● / && line !~ /^[[:space:]]*● (Console|\()/) ||
-      line ~ /✕/ || line ~ /ERR!/ || line ~ /^[[:space:]]*Failed:/ { other[++no] = line }
+      line ~ /✕/ || line ~ /ERR!/ || line ~ /^npm error / ||
+      line ~ /^[[:space:]]*ERROR  run failed/ || line ~ /^[[:space:]]*Failed:/ { other[++no] = line }
     END {
       shown = nf < 25 ? nf : 25
       for (i = 1; i <= shown; i++) print fails[i]

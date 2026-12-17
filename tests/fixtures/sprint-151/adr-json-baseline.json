@@ -103,7 +103,7 @@
     "adr-101-per-consumer-event-queues.json": "4de76ffaf8453a6106eb841862d132897017f419e803c40d22f09fbf9041beee",
     "adr-102-live-membership-authorization.json": "f640095260b8e567d43cf9857ef6597de91620097d09aaf86faee2277a9e97f6",
     "adr-103-authenticated-listings-and-simulation-containment.json": "400e84343bc77d66b61a39c4ac7ae4f8d31dc87532f47f18331d0a4c175085d7",
-    "adr-104-agent-process-economy.json": "8a41dd39a2c81bbefd447c9ea2502e06157dfa192da3921d548852dace6870a5",
+    "adr-104-agent-process-economy.json": "cdd2e3ae2a5048639eff53418312d1c160559777f9ca8a9a06a161664b66a012",
     "adr-105-platform-admin-role.json": "f655ec9e797e859ed1134bc5fe208b8eec1e50de307c78d00a4d6a1dc3c87867",
     "adr-106-database-owned-member-count.json": "6dadb0d77fa6cf9662a20304a4ef8281e118f573fb8b472901858ed97192de35",
     "adr-107-plain-language-decision-records.json": "2b03de708fcec9d3406d7167ca8bd649bd64dafc3d2fb77a5cac44169a85febc",

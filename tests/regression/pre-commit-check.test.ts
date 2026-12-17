@@ -370,6 +370,23 @@ it('prints every failing suite header even when one suite has 30 failure blocks 
   expect(r.output.trim().split(/\r?\n/).length).toBeLessThanOrEqual(43);
 });
 
+it('shows npm 7+ "npm error" and Turbo " ERROR  run failed" lines that sit before the last 15 lines', () => {
+  const f = fixture(`console.log('npm error Missing script: "nope"');
+    console.log(' ERROR  run failed: command  exited (1)');
+    console.log('karmyq-x:test: npm error code ELIFECYCLE');
+    console.log('PASS tests/passing line');
+    for (let i=0;i<40;i++) console.log('tail-' + i);
+    process.exit(1);`);
+  const r = f.run();
+  expect(r.status).toBe(1);
+  const head = r.output.split('Full log:')[0];
+  expect(head.split(/\r?\n/).filter((l) => l.startsWith('tail-')).length).toBe(15);
+  expect(head).toContain('npm error Missing script: "nope"');
+  expect(head).toContain(' ERROR  run failed: command  exited (1)');
+  expect(head).toContain('npm error code ELIFECYCLE'); // Turbo prefix stripped before matching
+  expect(head).not.toContain('PASS tests/passing line');
+});
+
 it('falls back to the last 15 lines when nothing matches and keeps the console bounded', () => {
   const f = fixture(`for (let i=0;i<200;i++) console.log('line-' + i);
     process.exit(4);`);
