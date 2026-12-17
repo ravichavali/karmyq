@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from 'child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'fs';
 import { dirname, join } from 'path';
 import { ROOT, posixShell, scratchDirs } from './helpers/workspaces';
 
@@ -88,8 +88,12 @@ it('rejects an untracked file before invoking the knowledge graph check', () => 
   expect(existsSync(f.kgLog)).toBe(false);
 });
 
-it('is silent when npm passes', () => {
-  expect(fixture().run()).toEqual({ status: 0, output: '' });
+it('is silent when npm passes and leaves no full log behind', () => {
+  const f = fixture();
+  expect(f.run()).toEqual({ status: 0, output: '' });
+  // The full npm log exists only on failure (scripts/claude.md, ADR-104): a pass leaves this TMPDIR empty,
+  // including the script's own scratch directory.
+  expect(readdirSync(f.tmp)).toEqual([]);
 });
 
 it('fails closed when origin/master is unavailable', () => {

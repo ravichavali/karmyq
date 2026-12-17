@@ -183,8 +183,10 @@ The old failure output matched any line containing "failed", so passing test nam
 hide the real failure. `scripts/pre-commit-check.sh` now prints, in order, when `npm test` fails:
 
 1. `FAIL: npm test exited <status>.`
-2. Up to 25 focused lines, after stripping a Turbo `pkg:task: ` prefix for matching only: a Jest suite header
-   (`FAIL `), a failure block (`● `, except `● Console`), a line with `✕` or `ERR!`, or a line starting `Failed:`.
+2. Up to 25 focused lines, after stripping a Turbo `pkg:task: ` prefix for matching only. Jest suite headers
+   (`FAIL `) print first, so a suite with many failure blocks cannot push another suite's header out; then failure
+   blocks (`● `, except `● Console` and the Next.js `● (SSG)` legend), lines with `✕` or `ERR!`, and lines starting
+   `Failed:`.
 3. The last 15 lines, always, so a failure that matches nothing still explains itself.
 4. `Full log: <path>`, or `Full log: unavailable (mktemp failed)`.
 

@@ -10,6 +10,7 @@
     "forceConsistentCasingInFileNames": true,
     "resolveJsonModule": true,
     "moduleResolution": "node",
+    "moduleDetection": "force",
     "types": ["jest", "node"]
   },
   "include": ["**/*.ts"],
