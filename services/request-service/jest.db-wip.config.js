@@ -1,0 +1,14 @@
+// Sprint 156: explicit selection of the DB-dependent WIP suites (tests/db-wip/). The default config's
+// testMatch never lists this directory, so routine scripts cannot discover it; this config does.
+// Run it only through `npm run test:db-wip` (scripts/run-db-wip-tests.sh), which provisions the disposable
+// Compose database. The first setup file, tests/destructive/setup.ts, runs before any suite or service module
+// loads: it refuses a target without a matching provisioning marker, then points DATABASE_URL at the validated
+// URL and clears DB_*. DATABASE_URL and DB_* from the shell are never a target.
+const path = require('path');
+const base = require('./jest.config');
+
+module.exports = {
+  ...base,
+  testMatch: ['<rootDir>/tests/db-wip/**/*.test.ts'],
+  setupFiles: [path.join(__dirname, '../../tests/destructive/setup.ts'), ...(base.setupFiles || [])],
+};

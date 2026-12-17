@@ -56,6 +56,7 @@ const EXPECTED_WORKSPACES = [
   'services/auth-service',
   'services/community-service',
   'services/messaging-service',
+  'tests',
 ];
 
 const STEP_NAME = 'Run TypeScript type check';

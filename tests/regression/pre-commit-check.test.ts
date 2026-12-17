@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from 'child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'fs';
 import { dirname, join } from 'path';
 import { ROOT, posixShell, scratchDirs } from './helpers/workspaces';
 
@@ -34,11 +34,14 @@ function fixture(testBody = "console.log('successful test output');") {
   git('add', '.');
   git('commit', '-qm', 'fixture');
   git('update-ref', 'refs/remotes/origin/master', 'HEAD');
+  // The script keeps its scratch files and full npm log under TMPDIR; give each fixture its own, removed with
+  // the scratch dirs.
+  const tmp = dirs.make('karmyq-precommit-tmp-').replace(/\\/g, '/');
   const run = (environment: NodeJS.ProcessEnv = {}) => {
     // Supply POSIX utilities when launched from PowerShell; bare bash there can resolve to WSL.
     const r = spawnSync(posixShell(), ['-c', 'export PATH="/usr/bin:$PATH"; exec "${BASH:-bash}" "$1"', 'precommit', join(ROOT, 'scripts/pre-commit-check.sh').replace(/\\/g, '/')], {
       cwd, encoding: 'utf8', env: {
-        ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', KG_FIXTURE_LOG: kgLog, ...environment,
+        ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', KG_FIXTURE_LOG: kgLog, TMPDIR: tmp, ...environment,
       },
     });
     if (r.error) throw r.error;
@@ -46,7 +49,7 @@ function fixture(testBody = "console.log('successful test output');") {
   };
   let revision = 0;
   const context = () => { put('services/example/CONTEXT.md', `updated ${++revision}\n`); git('add', 'services/example/CONTEXT.md'); };
-  return { cwd, git, put, run, context, kgLog };
+  return { cwd, git, put, run, context, kgLog, tmp };
 }
 
 // ADR-104: the script is silent on success, so graph warnings are captured, not printed. They stay readable through
@@ -86,8 +89,101 @@ it('rejects an untracked file before invoking the knowledge graph check', () => 
   expect(existsSync(f.kgLog)).toBe(false);
 });
 
-it('is silent when npm passes', () => {
-  expect(fixture().run()).toEqual({ status: 0, output: '' });
+// The script's own TMPDIR entries: its scratch directory (karmyq-precommit-check.*) and the failure log
+// (karmyq-precommit-npm-test.*). Other tools share the directory (Linux CI's npm left node-compile-cache
+// there, PR #360 round 1), so only these count.
+const ownEntries = (dir: string) => readdirSync(dir).filter((name) => name.startsWith('karmyq-precommit-'));
+
+it('is silent when npm passes and leaves no full log behind', () => {
+  // The test run drops a foreign cache into TMPDIR, as npm does on Linux, on every host.
+  const f = fixture("require('fs').mkdirSync(require('path').join(process.env.TMPDIR, 'foreign-tool-cache'));");
+  expect(f.run()).toEqual({ status: 0, output: '' });
+  expect(readdirSync(f.tmp)).toContain('foreign-tool-cache');
+  // The full npm log exists only on failure (scripts/claude.md, ADR-104), and the exit trap removes the
+  // scratch directory: a pass leaves none of the script's own entries in TMPDIR.
+  expect(ownEntries(f.tmp)).toEqual([]);
+});
+
+// TMPDIR must resolve outside the checkout, or the scratch files and the log would dirty the tree under test.
+// Every case refuses before the graph check and npm run (exit 9 would mean npm ran) and creates nothing.
+describe('rejects a TMPDIR that is not a directory outside the checkout', () => {
+  const refused = (f: ReturnType<typeof fixture>, tmpdir: string, message: string) => {
+    const r = f.run({ TMPDIR: tmpdir });
+    expect(r.status).toBe(1);
+    expect(r.output).toContain(message);
+    expect(existsSync(f.kgLog)).toBe(false);
+    expect(f.git('status', '--porcelain').toString()).toBe('');
+  };
+
+  it('inside the checkout', () => {
+    const f = fixture('process.exit(9);');
+    const inside = join(f.cwd, 'scratch');
+    mkdirSync(inside);
+    refused(f, inside, 'is inside this checkout');
+    expect(readdirSync(inside)).toEqual([]);
+  });
+
+  it('a link outside the checkout that resolves inside it', () => {
+    const f = fixture('process.exit(9);');
+    const inside = join(f.cwd, 'scratch');
+    mkdirSync(inside);
+    // A directory link (a junction on Windows) needs no symlink privilege.
+    const link = join(dirs.make('karmyq-precommit-link-'), 'tmp');
+    symlinkSync(inside, link, 'junction');
+    refused(f, link, 'is inside this checkout');
+    expect(readdirSync(inside)).toEqual([]);
+  });
+
+  const caseInsensitive = existsSync(ROOT.toUpperCase()) && existsSync(ROOT.toLowerCase());
+  // Skipped by name on case-sensitive hosts (Linux CI): there the other spelling names a different directory.
+  (caseInsensitive ? it : it.skip)('inside the checkout, spelled in another case (case-insensitive hosts only)', () => {
+    const f = fixture('process.exit(9);');
+    const inside = join(f.cwd, 'scratch');
+    mkdirSync(inside);
+    refused(f, inside.toUpperCase(), 'is inside this checkout');
+  });
+
+  it('missing', () => {
+    const f = fixture('process.exit(9);');
+    refused(f, join(f.tmp, 'missing'), 'is not a directory');
+  });
+
+  // PR #360 round 3 (Step 5e sibling of P1-1): a checkout at a root (a `subst K:` drive, or `/`) resolves to a path
+  // ending in `/`, so `$checkout_real/` was `K://` and matched no TMPDIR inside it. Shims make the checkout resolve
+  // to the root and TMPDIR to a folder under it, on any host; both are set as for the mktemp shim below.
+  it.each([['a drive root', 'K:/', 'K:/tmp'], ['the POSIX root', '/', '/tmp']])(
+    'inside a checkout at %s', (_label, root, inside) => {
+      const f = fixture('process.exit(9);');
+      const pwd = `pwd() { case "$(builtin pwd)" in *karmyq-precommit-tmp-*) printf '%s\\n' '${inside}';; *) printf '%s\\n' '${root}';; esac; }`;
+      const cygpath = `cygpath() { printf '%s\\n' "$2"; }`;
+      const shimFile = join(dirs.make('karmyq-precommit-shim-'), 'shim.sh');
+      writeFileSync(shimFile, `${pwd}\n${cygpath}\n`);
+      const r = f.run({
+        BASH_ENV: shimFile.replace(/\\/g, '/'),
+        'BASH_FUNC_pwd%%': pwd.replace(/^pwd\(\) /, '() '),
+        'BASH_FUNC_cygpath%%': cygpath.replace(/^cygpath\(\) /, '() '),
+      });
+      expect(r.status).toBe(1);
+      expect(r.output).toContain('is inside this checkout');
+      expect(existsSync(f.kgLog)).toBe(false);
+      expect(ownEntries(f.tmp)).toEqual([]);
+    });
+});
+
+it('reports an unwritable full log as unavailable, never as a path, and keeps the npm status', () => {
+  // Make the log's mktemp return a path whose directory does not exist, so only the write fails. Bash picks
+  // up the function from BASH_ENV when started as bash (Linux), or as an exported function when the launch
+  // shell is Git Bash's sh, which ignores BASH_ENV; dash drops BASH_FUNC_ variables, so both are set.
+  const f = fixture("console.log('FAIL tests/x.test.ts'); process.exit(7);");
+  const shim = `mktemp() { case "$*" in *karmyq-precommit-npm-test.*) printf '%s\\n' "$TMPDIR/no-such-dir/karmyq-precommit-npm-test.x";; *) command mktemp "$@";; esac; }`;
+  const shimFile = join(dirs.make('karmyq-precommit-shim-'), 'shim.sh');
+  writeFileSync(shimFile, `${shim}\n`);
+  const r = f.run({ BASH_ENV: shimFile.replace(/\\/g, '/'), 'BASH_FUNC_mktemp%%': shim.replace(/^mktemp\(\) /, '() ') });
+  expect(r.status).toBe(7);
+  expect(r.output).toContain('FAIL tests/x.test.ts');
+  expect(r.output).toContain('Full log: unavailable (write failed)');
+  expect(r.output.match(/^Full log: .*$/gm)).toEqual(['Full log: unavailable (write failed)']);
+  expect(ownEntries(f.tmp)).toEqual([]);
 });
 
 it('fails closed when origin/master is unavailable', () => {
@@ -305,4 +401,112 @@ it('fails on npm errors even without a matching diagnostic line', () => {
   const r = f.run();
   expect(r.status).toBe(3);
   expect(r.output).toContain('unexpected termination');
+});
+
+const logPathOf = (output: string) => {
+  const m = output.match(/^Full log: (.+)$/m);
+  expect(m).not.toBeNull();
+  return m![1].trim();
+};
+
+it('shows real failing Jest suites and blocks after abundant passing output that says "failed"', () => {
+  const f = fixture(`const p = [];
+    for (let i=0;i<60;i++) p.push('PASS tests/ok-' + i + '.test.ts');
+    for (let i=0;i<60;i++) p.push('    ✓ reports failed jobs ' + i + ' (3 ms)');
+    p.push('Tests: 0 failed, 60 passed');
+    p.push('@karmyq/tests:test: FAIL regression/real.test.ts (1.2 s)');
+    p.push('  ● Real suite › does the thing');
+    p.push('    expect(received).toBe(expected)');
+    for (let i=0;i<20;i++) p.push('padding-' + i);
+    p.push('Tests: 1 failed, 60 passed');
+    console.log(p.join('\\n'));
+    process.exit(5);`);
+  const r = f.run();
+  expect(r.status).toBe(5);
+  expect(r.output).toContain('FAIL regression/real.test.ts');
+  expect(r.output).toContain('● Real suite › does the thing');
+  expect(r.output).not.toContain('reports failed jobs 0');
+  expect(r.output).not.toContain('PASS tests/ok-0');
+  expect(r.output).not.toContain('Tests: 0 failed');
+  expect(r.output).toContain('Tests: 1 failed, 60 passed');
+});
+
+it('does not treat Jest console blocks as failures and skips passing lines', () => {
+  const f = fixture(`console.log(['  ● Console', '    console.log failed to connect', 'PASS tests/a.test.ts', 'FAIL tests/b.test.ts'].join('\\n'));
+    for (let i=0;i<30;i++) console.log('tail-' + i);
+    process.exit(1);`);
+  const r = f.run();
+  const head = r.output.split('Full log:')[0];
+  expect(head).toContain('FAIL tests/b.test.ts');
+  expect(head).not.toContain('● Console');
+});
+
+it('prints every failing suite header even when one suite has 30 failure blocks first, and skips the Next.js legend', () => {
+  const f = fixture(`const p = ['karmyq-landing:build: ● (SSG) prerendered as static content', 'FAIL tests/first.test.ts'];
+    for (let i=0;i<30;i++) p.push('  ● First suite › case ' + i);
+    p.push('FAIL tests/second.test.ts');
+    p.push('  ● Second suite › case');
+    for (let i=0;i<20;i++) p.push('tail-' + i);
+    console.log(p.join('\\n'));
+    process.exit(2);`);
+  const r = f.run();
+  expect(r.status).toBe(2);
+  const head = r.output.split('Full log:')[0];
+  expect(head).toContain('FAIL tests/first.test.ts');
+  expect(head).toContain('FAIL tests/second.test.ts');
+  expect(head).not.toContain('(SSG)');
+  expect(head).toContain('● First suite › case 0');
+  expect(head).not.toContain('● First suite › case 29');
+  expect(r.output.trim().split(/\r?\n/).length).toBeLessThanOrEqual(43);
+});
+
+it('shows npm 7+ "npm error" and Turbo " ERROR  run failed" lines that sit before the last 15 lines', () => {
+  const f = fixture(`console.log('npm error Missing script: "nope"');
+    console.log(' ERROR  run failed: command  exited (1)');
+    console.log('karmyq-x:test: npm error code ELIFECYCLE');
+    console.log('PASS tests/passing line');
+    for (let i=0;i<40;i++) console.log('tail-' + i);
+    process.exit(1);`);
+  const r = f.run();
+  expect(r.status).toBe(1);
+  const head = r.output.split('Full log:')[0];
+  expect(head.split(/\r?\n/).filter((l) => l.startsWith('tail-')).length).toBe(15);
+  expect(head).toContain('npm error Missing script: "nope"');
+  expect(head).toContain(' ERROR  run failed: command  exited (1)');
+  expect(head).toContain('npm error code ELIFECYCLE'); // Turbo prefix stripped before matching
+  expect(head).not.toContain('PASS tests/passing line');
+});
+
+it('falls back to the last 15 lines when nothing matches and keeps the console bounded', () => {
+  const f = fixture(`for (let i=0;i<200;i++) console.log('line-' + i);
+    process.exit(4);`);
+  const r = f.run();
+  expect(r.status).toBe(4);
+  expect(r.output).toContain('line-199');
+  expect(r.output).toContain('line-185');
+  expect(r.output).not.toMatch(/line-184\r?\n/);
+  expect(r.output.trim().split(/\r?\n/).length).toBeLessThanOrEqual(43);
+});
+
+it('saves the complete log outside the checkout and prints its path', () => {
+  const f = fixture(`console.log('first-line');
+    for (let i=0;i<100;i++) console.log('FAIL case-' + i);
+    for (let i=0;i<20;i++) console.log('tail-' + i);
+    console.log('last-line');
+    process.exit(7);`);
+  const r = f.run();
+  expect(r.status).toBe(7);
+  const lines = r.output.trim().split(/\r?\n/);
+  expect(lines.length).toBeLessThanOrEqual(43);
+  const log = logPathOf(r.output);
+  expect(log.replace(/\\/g, '/').startsWith(f.cwd.replace(/\\/g, '/'))).toBe(false);
+  expect(log.replace(/\\/g, '/').startsWith(f.tmp)).toBe(true);
+  expect(existsSync(log)).toBe(true);
+  const saved = readFileSync(log, 'utf8').split(/\r?\n/).filter((l, i, a) => i < a.length - 1 || l !== '');
+  expect(saved.indexOf('first-line')).toBeGreaterThanOrEqual(0); // npm prints its own banner above it
+  expect(saved.indexOf('first-line')).toBeLessThan(5);
+  expect(saved[saved.length - 1]).toBe('last-line');
+  expect(saved.length).toBeGreaterThanOrEqual(122);
+  expect(saved.filter((l) => l.startsWith('FAIL case-')).length).toBe(100);
+  expect(f.git('status', '--porcelain').toString()).toBe('');
 });

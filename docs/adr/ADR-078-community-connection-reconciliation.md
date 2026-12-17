@@ -107,7 +107,7 @@ one of them.
   `services/social-graph-service/src/services/trustEdgeService.ts`
   (`reconcileMatchCompletedCommunities`); the backfill is `scripts/backfill-community-connections.sql`
   (one-time, idempotent, not a migration).
-- Tests: `services/social-graph-service/tests/tdd/sprint-100-connection-reconcile.test.ts`.
+- Tests: `services/social-graph-service/tests/db-wip/sprint-100-connection-reconcile.test.ts` (moved from `tests/tdd/` in Sprint 156).
 - Rollback: revert the subscriber/service change; the backfilled rows are valid edges and can stay.
 
 ### References

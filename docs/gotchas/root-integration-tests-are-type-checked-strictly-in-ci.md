@@ -1,26 +1,36 @@
-# CI compiles root integration tests strictly, but the tests workspace never type-checks clean
+# CI compiles root integration and destructive tests strictly, and they cannot run without a database: type-check the project
 
-A root integration test needs PostgreSQL. That covers `tests/integration/` and the Sprint 117 reset file in
-`tests/tdd/`. On a machine without a database these tests never run, and `npm test` never compiles them. CI compiles
-them under `strict`, and a type error fails the whole suite before any test runs. Locally there is one way to catch
-that, and it is easy to miss.
+A root test that needs PostgreSQL never runs on a machine without one, and `npm test` never compiles it. That covers
+`tests/integration/` and the reset suite in `tests/destructive/` (moved from `tests/tdd/` in Sprint 156). CI compiles
+them under `strict`, and a type error fails the whole suite before any test runs. Locally one command catches that.
 
 ## Why CI is strict
 
 - **Strict config.** ts-jest 29.4.12 finds `tests/tsconfig.json`, which sets `"strict": true`. It lays the inline
-  `tsconfig` options from `tests/jest.integration.config.js:42-44` and `tests/jest.config.js:7-13` over that file
-  (`_resolveTsConfig` in `node_modules/ts-jest/dist/legacy/config/config-set.js`).
+  `tsconfig` options from `tests/jest.integration.config.js` and `tests/jest.config.js` over that file
+  (`_resolveTsConfig` in `node_modules/ts-jest/dist/legacy/config/config-set.js`). The standalone
+  `tests/jest.destructive.config.js` reuses the default config's `transform`, so it compiles the same way.
 - **Errors fail the suite.** Diagnostics are on unless a config turns them off (`options.diagnostics ?? true`), and
   they throw (`throws: !diagnosticsOpt.warnOnly`).
 - **Full type-checking.** Neither config sets `diagnostics` or `isolatedModules`, so ts-jest type-checks each file
   in full.
 
-## Why the local check is easy to miss
+## The local check (fixed in Sprint 156, BUG-139)
 
-`node node_modules/typescript/bin/tsc --noEmit -p tests/tsconfig.json` already exits 2 before any change. It reports
-66 errors in files no recent sprint touched: Playwright specs under `tests/e2e/`, which the workspace's `**/*.ts`
-include picks up, and older `tests/tdd/` files (BUG-139). No CI job type-checks this workspace. So a clean `tsc` run
-is never possible here, and a new error is lost among the old ones.
+```
+npm run type-check --workspace=tests
+```
+
+It is `tsc --noEmit` on `tests/tsconfig.json`, which excludes `e2e/` and `load/`. It exits 0, and CI's lint job runs the
+same command. Any error it prints is yours: fix it before you push. Before Sprint 156 it exited 2 with 66 errors,
+mostly Playwright specs and old `tdd/` files, so a new error was lost among them.
+
+`tests/e2e/` and `tests/load/` have their own `tsconfig.json` and are checked locally only (BUG-144):
+
+```
+cd tests/e2e && node ../../node_modules/typescript/bin/tsc --noEmit -p tsconfig.json
+cd tests/load && ./node_modules/.bin/tsc --noEmit -p tsconfig.json
+```
 
 ## What happened
 
@@ -33,9 +43,3 @@ implementation correction C5):
   plain `string` id into it failed.
 
 Neither test could run locally, so the CI integration job would have failed to compile the suite.
-
-## What to do
-
-Run the workspace check, and require zero errors in the files your branch changes. Filter its output by path against
-`git diff --name-only origin/master...HEAD`. Compare the total error count before and after your change: the two
-should differ only by the errors you fixed. Once BUG-139 is fixed, a plain exit 0 is the check.

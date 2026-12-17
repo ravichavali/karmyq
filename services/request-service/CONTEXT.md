@@ -3356,7 +3356,7 @@ CREATE TABLE auth.user_interests (
   surfaces and did not list the same awaiting rows explicitly. `GET /requests/offered-awaiting` now
   exposes the canonical predicate directly with a larger item limit for Helping. The endpoint is
   registered before `/:id` and returns `{ count, items }` from the same distinct-open-ask helper as
-  Home. Test: `tests/tdd/sprint-107-offered-awaiting-truth.test.ts`.
+  Home. Test: `tests/db-wip/sprint-107-offered-awaiting-truth.test.ts` (Sprint 156: moved from `tests/tdd/`; DB-writing WIP, run with `npm run test:db-wip`).
 
 **Sprint 106 — Post-Facelift Correctness & Link-Up (v11.14.0, branch `feature/sprint-106-correctness-linkup`):**
 
@@ -3390,7 +3390,7 @@ CREATE TABLE auth.user_interests (
   mem.community_id = rc.community_id AND mem.user_id = m.responder_id AND mem.status='active'`, and
   the `exchanges_completed_week` (`helpedThisWeek`) count joins the same active-member subset
   (member-only semantics) so the headline count can never exceed the named member helpers. Verified
-  read-only against the demo DB. Test: `tests/tdd/sprint-97-community-pulse.test.ts`.
+  read-only against the demo DB. Test: `tests/db-wip/sprint-97-community-pulse.test.ts` (Sprint 156: moved from `tests/tdd/`; run with `npm run test:db-wip`).
 
 **Sprint 93 — Provider↔Community Link-Up (v11.2.0, branch `feature/sprint-93-provider-linkup`):**
 

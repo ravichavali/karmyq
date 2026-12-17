@@ -1,3 +1,6 @@
+// DB-WIP (Sprint 156): needs a migrated Postgres; a read-only probe through its own pool. Never run by a routine script.
+// Run only with `npm run test:db-wip` from services/community-service, after starting the disposable test DB (cd tests && npm run test:integration:setup).
+// The runner provisions that DB; the config's setup guard (tests/destructive/setup.ts) refuses any other target, DATABASE_URL included.
 import { Pool } from 'pg';
 
 const pool = new Pool({

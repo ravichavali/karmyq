@@ -339,8 +339,8 @@ other button to throw an error message.
 `fetchOfferedAwaiting()` predicate that powers Home's `offeredAwaiting` count and preview. Helping
 loads that endpoint and renders an explicit **Offers awaiting requester** section, so Home's
 **View all in Helping** link points to rows the user can find. Tests:
-`services/request-service/tests/tdd/sprint-107-offered-awaiting-truth.test.ts` (DB-backed; local run
-blocked without PostgreSQL) and
+`services/request-service/tests/db-wip/sprint-107-offered-awaiting-truth.test.ts` (moved in Sprint 156 from
+`tests/tdd/`; DB-backed; local run blocked without PostgreSQL) and
 `apps/frontend/tests/tdd/sprint-107-offered-awaiting-helping.test.tsx`.
 
 The "You've offered to help" section seems to have wrong info — I couldn't find these asks in Helping.
@@ -3438,18 +3438,54 @@ Existing split children keep their recorded founder (D17). The executing admin o
 
 `RequestWizard.tsx` lists published custom-schema types, but `POST /requests` rejects non-built-in types before applying the community allowlist. Accepting those types belongs to ADR-032 Phase 4, not Sprint 155.
 
-## BUG-139 · [2026-12-16] · open · Root tests workspace never type-checks clean
+## BUG-139 · [2026-12-16] · fixed in Sprint 156 (not deployed) · Root tests workspace never type-checks clean
 
 `tsc --noEmit -p tests/tsconfig.json` exits 2 with 66 errors in files no recent sprint touched: Playwright specs under `tests/e2e/` (`tsconfig.json` includes `**/*.ts`) and older `tests/tdd/` files. No CI job type-checks this workspace (`.github/workflows/ci.yml:74-78` covers shared, auth, community, messaging and mobile). So "`tsc` in each changed workspace" can never pass here, and the one local compile check for root integration tests, which cannot run without a database but which ts-jest type-checks strictly in CI, is buried in unrelated errors. Found while resolving Sprint 155 Task 13 (spec correction C5); until fixed, compare errors by file against the branch diff.
 
-## BUG-140 · [2026-12-16] · open · Pre-push TDD phase runs a destructive reset against the default dev database
+**Fixed (Sprint 156, `4b7bb09e`), for the root tests project:** `tests/tsconfig.json` now excludes `e2e/` and `load/`, five `tdd/` files got module scope, and `npm run type-check --workspace=tests` (`tsc --noEmit`) exits 0 locally (checked 2026-12-16). CI's lint job runs that step (`.github/workflows/ci.yml:79`), and `tests/regression/sprint-122-ci-type-check-gate.test.ts` lists the workspace. `e2e/` and `load/` each got their own `tsconfig.json` and type-check clean locally; CI does not run them (BUG-144). The never-run `schema-management.spec.ts` that caused part of the noise was retired (BUG-143).
+
+## BUG-140 · [2026-12-16] · fixed in Sprint 156 (not deployed) · Pre-push TDD phase runs a destructive reset against the default dev database
 
 `.husky/pre-push:93` runs every workspace's TDD tier on every push, whatever the database settings. Root `tests/tdd/sprint-117-demo-reset.integration.test.ts` calls `executeReset({ apply: true })` (`:357`) with the reset's fingerprint, backup and lock stubbed (`:65-67`). Its database is `tests/setup.ts:54`'s default, `localhost:5432/karmyq_db`, the local development database of `.env.example:10`. `setup.ts` sets it before the test file loads, so the file's own default (`:44`), the disposable compose database on port 5433, is never used; and `setup.ts:12-13` would first load a `DATABASE_URL` from `.env.demo` or `.env.production`. On a machine with the local development stack running, a push would run the curated reset's destructive path against that database. Inferred from the code, not reproduced: nothing listens on 5432 on the Windows box, where all 22 kept hook logs show the file refused at its first read. The community, request and social-graph TDD tiers also connect to 5432 by default. Found while resolving Sprint 155 Task 13 (spec correction C7).
 
-## BUG-141 · [2026-12-16] · open · Landing docs-generation cleanup fails on Windows with EPERM
+**Fixed (Sprint 156, `f5f6201e`, `ba7e440f`):** the reset suite moved to `tests/destructive/`, which default Jest ignores. Only `tests/jest.destructive.config.js` selects it, through `npm run test:destructive`. The suite needs `KARMYQ_RESET_TEST_DATABASE_URL` plus a nonce that matches a marker table the script writes into the disposable Compose database, read read-only before any write. It never falls back to `DATABASE_URL`. The 14 other DB-dependent WIP suites (nine write, four only read, one never initialises its pool) moved to `tests/db-wip/` in their services, behind the same marker guard (PR #360 review round 1). CI runs the reset as the last integration step. See ADR-029's Sprint 156 amendment and `docs/gotchas/reset-tests-require-disposable-db-marker.md`. Not covered here: the live demo reset has its own, environment-only guard (BUG-145).
+
+## BUG-141 · [2026-12-16] · fixed in Sprint 156 (mitigated, not deployed) · Landing docs-generation cleanup fails on Windows with EPERM
 
 In the pre-push hook at `86e0535d` (Sprint 155), `fs.rmSync(guard, { recursive: true, force: true })` at `apps/landing/tests/regression/docs-generation.test.ts:86` failed with `EPERM, Permission denied` on its scratch directory `apps/landing/tests/.outdir-guard-*`. The blocking landing test failed, the push failed, and the directory was left behind. The same test passed in the forced suite at the same SHA just before, and again on retry. Seen once, on the Windows box.
+
+**Fixed (mitigated) in Sprint 156 (`93d9a769`, `1495e34a`):** the test's two cleanup sites now use `removeDir` (recursive `rmSync` with `maxRetries: 5`, `retryDelay: 100`). If the body failed and cleanup also fails, the original error is rethrown with the cleanup failure added to its message and stack, so Jest shows both. A cleanup-only failure now fails the test. The EPERM is intermittent, so five green Windows runs do not prove it is gone. This closes it as mitigated: a bounded retry, and a persistent failure is now visible.
 
 ## BUG-142 · [2026-12-16] · open · No repo-wide check for untyped PostgreSQL COALESCE binds
 
 PostgreSQL resolves an all-parameter COALESCE to text when no argument has a declared type. Sprint 155 fixed the decay settings upsert and checks its casts, but future SQL can repeat the mistake. Add a repository-wide gate with typed and uncast examples. Logged from PR #358 round 2 (N1).
+
+## BUG-143 · [2026-12-16] · retired in Sprint 156 (not fixed) · Admin schema-management e2e spec never ran
+
+`tests/e2e/admin/schema-management.spec.ts` imported `./fixtures/auth`, a file that was never committed (introduced in `e15ef5fc`). The spec also sat outside Playwright's `testDir` (`./tests`, `tests/e2e/playwright.config.ts:13`), so no run ever reached it. ADR-105 listed it as needing a platform-admin fixture.
+
+**Retired, not fixed (Sprint 156, D1, `4b7bb09e`):** the maintainer chose to delete the spec instead of adding a fixture. The behavior it described has no replacement test; a future admin e2e test starts fresh. **Orphan sweep (2026-12-16):** `git grep` for `schema-management.spec` and `e2e/admin` across tracked files, excluding generated landing docs, finds only dated records (earlier specs, plans, the sprint 141/142/155 handoffs in the archive, this sprint's own spec and plan) and ADR-105's consequence line, which now carries a dated retirement note. The generated landing copy of ADR-105 changes by regeneration, not by hand.
+
+## BUG-144 · [2026-12-16] · open · E2E and load projects are not type-checked in CI
+
+`tests/e2e` and `tests/load` have their own `tsconfig.json` and type-check clean locally (`tests/claude.md`), but no CI step runs them. Doing so needs an install of each project, and `ci.yml` has none. The maintainer deferred an audited `npm ci --ignore-scripts` install on 2026-12-16. Follow-up only: nothing implemented in Sprint 156.
+
+## BUG-145 · [2026-12-16] · open · The live demo reset guard is environment-only
+
+Sprint 156 made the test-suite reset prove its target with a provisioned marker. The live (demo) reset still decides by environment (`DEMO_RESET_MARKER` and related settings), not by a marker row provisioned in the target database. A mis-set environment variable can point it at the wrong database. Follow-up only: not part of Sprint 156, and the tests-side marker must stay out of the migrations and `init.sql`, so a live marker needs its own design.
+
+## BUG-146 · [2026-12-16] · open · test.yml integration step cannot fail the workflow
+
+`.github/workflows/test.yml:75` runs `npm run test:integration || echo "No integration tests configured"`, so a failing integration run passes that step (the lint steps at `:62` and `:103` fail open the same way). `ci.yml` is the blocking gate, which limits the harm, but `test.yml` shows green for a red integration run. Follow-up only: logged by Sprint 156, not changed.
+
+## BUG-147 · [2026-12-16] · open · Other routes still reach a developer database with DATABASE_URL set
+
+Found by the Sprint 156 final review (same mechanism as BUG-140). Three routes. The first two were not introduced by Sprint 156 and are not closed by it (follow-up only). The third is new in Sprint 156 and was closed in the same PR (review round 1).
+
+- **Root tests workspace, non-routine runs.** `tests` watch, coverage and a bare `cd tests && npx jest` discover every `integration/*.integration.test.ts` (`tests/jest.config.js:6`, `testMatch: ['**/*.test.ts']`, only `destructive/` ignored at `:8`). `tests/setup.ts:54` sets `DATABASE_URL` to the dev database (`localhost:5432/karmyq_db`) before each file's own 5433 fallback (for example `tests/integration/auth-flow.integration.test.ts:19-20`) is read, so fixture-writing suites run against the dev database.
+- **Cleanup and request services, direct `npm test`.** With `DATABASE_URL` set, `cd services/cleanup-service && npm test` runs the global `forgetExchangeContent()` (`services/cleanup-service/src/jobs/memoryRetentionJob.ts:62`) through the regression suite `sprint-90-forgetting-integration` (gated on `DATABASE_URL` at `:22`). That job is global: it updates every aged completed request and its messages, and deletes expired requests past their window, in every community. The request-service suite `sprint-90-retention-policy` (`:79`) is gated the same way; it writes and then deletes its own fixture users, community and requests in the target database. Under Turbo this is safe only because Turbo's strict env mode strips `DATABASE_URL` from the task (`turbo.json` lists no pass-through).
+- **Explicit `npm run test:db-wip` had no target guard. Closed in Sprint 156 (PR #360 review round 1):** `test:db-wip` now runs `scripts/run-db-wip-tests.sh`, which provisions the reset suite's marker in the Compose database, and each `jest.db-wip.config.js` runs `tests/destructive/setup.ts` as its first setup file, so a run without a matching marker is refused before any suite or service module loads and `DATABASE_URL`/`DB_*` from the shell are never a target (`tests/regression/sprint-156-reset-isolation.test.ts`, "refuses an unprovisioned target"). As found: in community-, social-graph- and request-service the script ran `jest.db-wip.config.js` (comment at `:3` only asked for a disposable `DATABASE_URL`). Nothing enforced it: the suites write through the service pool to whatever `DATABASE_URL` the shell carries (community `src/database/db.ts:10`, request `src/database/db.ts:10`, social-graph `src/config/database.ts:4-6`), and social-graph falls back to `DB_*` when it is unset (`src/config/database.ts:9-14`), and four files fall back to the dev database at `localhost:5432` (`services/community-service/tests/db-wip/sprint-67-governance.test.ts:7`, `services/social-graph-service/tests/db-wip/sprint-66-trust-graph-visualization.test.ts:7`, `sprint-67-ego-network.test.ts:7`, `sprint-68-halflife.test.ts:7`). The docs named the disposable target but nothing checked it. The fix is the `setupFiles` guard this entry proposed, reusing `tests/destructive/setup.ts` itself rather than a copy. Review round 2 found that the runner still forwarded every argument to Jest, whose CLI accepts `--setupFiles`, `-c` and `--projects`. Any of them could drop the guard while the shell's `DATABASE_URL` stayed in place. The runner now passes only filtering and reporting arguments, refuses the rest before provisioning, and unsets `DATABASE_URL`/`DB_*` (`sprint-156-reset-isolation`, "passes only allowlisted Jest arguments"). A hand-typed `npx jest --config jest.db-wip.config.js --setupFiles ...` bypasses the runner by choice and stays a direct run, like the routes above.
+
+## BUG-148 · [2026-12-16] · open · Archived handoffs keep relative links from their old location
+
+`.claude/handoff/README.md` archives a handoff with a plain `mv` into `archive/`, one directory deeper. Links written for the old location break: `../../docs/...` needs one more `../`, and `archive/<file>` becomes a plain `<file>`. Found by Codex in PR #360 review round 1 (the Sprint 155 record, fixed in that PR). A sweep on 2026-12-16 found 124 broken relative links in 23 older archives, all already on master. Sprint 156 adds the rewrite step to the README's archiving section. Follow-up: a check over archived handoffs and a one-time repair of the 23 files.

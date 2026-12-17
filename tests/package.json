@@ -6,6 +6,7 @@
   "private": true,
   "scripts": {
     "test": "npm run test:unit && npm run test:regression",
+    "type-check": "tsc --noEmit",
     "test:watch": "jest --watch",
     "test:coverage": "jest --coverage",
     "test:integration": "jest --config jest.integration.config.js",
@@ -14,6 +15,7 @@
     "test:integration:logs": "docker compose -f docker-compose.test.yml logs -f",
     "test:integration:run": "docker compose -f docker-compose.test.yml run --rm test-runner",
     "test:integration:full": "npm run test:integration:setup && npm run test:integration && npm run test:integration:teardown",
+    "test:destructive": "bash ../scripts/run-destructive-reset-test.sh",
     "test:unit": "jest --testPathPatterns=unit/ --passWithNoTests",
     "test:auth": "jest integration/auth.test.ts",
     "test:tenant": "jest integration/tenant-isolation.test.ts",

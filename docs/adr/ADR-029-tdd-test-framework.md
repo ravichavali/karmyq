@@ -19,6 +19,7 @@ What it means for you: before a push, a hook (a script git runs for you) blocks 
 Does it still hold? The record is marked Implemented.
 - [ADR-088](ADR-088-test-tier-truthfulness.md) (Implemented) amends it and does not replace it. It requires a passing run to prove the current code was tested. It made Turbo, the tool that caches test runs, notice changed tests, and made the promotion script look inside the apps folders. It names two gaps it left open, one being that the script cannot see most frontend tests. The tiers and push rules stand.
 - The record's history notes that a 2026-11-09 change made the hook report the real result of work-in-progress tests. It also stopped failing work-in-progress tests from blocking a push in two services.
+- Sprint 156 moved database-dependent tests out of that folder.
 - [ADR-061](ADR-061-supply-chain-and-secrets-hardening.md) (Implemented) stopped the hooks installing automatically. After cloning, you install them yourself with one command. What the hook does is unchanged.
 
 ## For builders
@@ -318,6 +319,25 @@ The framework has been validated by successful pushes with all unit + regression
 **Core Tenant Reminder**: Going forward, we should NEVER skip the unit + regression suite. That is a core tenant of our TDD framework.
 
 ### Implementation History
+
+**2026-12-16 (Sprint 156, BUG-140)**: two kinds of tests that need a database (the reset suite and 14 DB-WIP suites, 15 in all) no longer live in the routine WIP tier.
+This supersedes two Sprint 140 choices: the exact-path rule that kept `tests/tdd/sprint-117-demo-reset.integration.test.ts`
+where CI named it, and leaving red WIP suites visible in routine `tdd/`. The pre-push hook runs every workspace's
+`tdd/` tier, and the reset suite truncates every managed schema, so a push could wipe a developer's default database.
+- **Destructive tier.** The reset suite is now `tests/destructive/sprint-117-demo-reset.integration.test.ts`. The
+  default `tests/jest.config.js` ignores `destructive/`. Only the standalone `tests/jest.destructive.config.js`
+  selects it, through `npm run test:destructive` (`scripts/run-destructive-reset-test.sh`). The script provisions a
+  fresh marker in the disposable Compose database. The suite reads it back (read-only) before any write, and it never
+  falls back to `DATABASE_URL`. CI runs the script as the last integration step. Details: `tests/claude.md`.
+- **DB-WIP selection.** 14 DB-dependent WIP suites moved from `tdd/` to `tests/db-wip/` in community-service (2),
+  social-graph-service (4) and request-service (8): nine write through service pools, four are read-only probes and
+  one admin suite never initialises its pool. Each workspace selects them with `npm run test:db-wip`
+  (`scripts/run-db-wip-tests.sh`), which provisions the same marker in the disposable Compose database; the
+  workspace's `jest.db-wip.config.js` runs the reset suite's guard first, so a target without the marker is refused
+  before any suite loads and `DATABASE_URL` is never a target. No routine script, pre-push run, watch or coverage
+  run lists them. They are not blocking and not auto-promoted. The plan named five files; a controller ruling
+  during execution widened the move to all 14 (scope expansion).
+- **Tiers unchanged.** Unit and regression still block. Other `tdd/` suites keep reporting and promoting as before.
 
 **2026-11-09 (Sprint 139, BUG-076 + BUG-092)**: the "reports only, never blocks" tier now does both halves of
 that promise. **Reports truthfully (BUG-076):** the hook ran `npm run test:tdd 2>&1 | tail -20` inside an `if`, so

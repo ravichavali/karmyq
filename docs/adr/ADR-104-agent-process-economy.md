@@ -57,7 +57,8 @@ None of the remedies may weaken what the process guarantees: the four SDLC gates
 it also covers earlier commits on the branch, and it fails closed when that base is missing. It
 requires a service `CONTEXT.md` update for `src/` changes and a tracked test for new TS/TSX
 source, then runs `npm test`, capturing the exit status directly. On success it prints nothing; on
-failure it prints at most 25 matching diagnostic lines plus the last 15 lines of the log.
+failure it prints focused diagnostics, the last 15 lines and the path of a saved full log (see the Sprint 156
+amendment under Verification).
 
 - `/pre-commit-check` runs before the final commit of a task or PR, not after every intermediate
   plan commit.
@@ -175,3 +176,24 @@ trade-off is that Codex and Kimi ignore both `.claude/agents/` and `model:`.
 - `tests/regression/doc-context-drift-gate.test.ts`: this ADR's index and nav entries. No test
   validates the relocation pointers or the preserved section content.
 - The ledger in the PR's `## Validation` section records the commits these tests ran on.
+
+### Amendment (2026-12-16, Sprint 156)
+
+The old failure output matched any line containing "failed", so passing test names could fill the 25-line budget and
+hide the real failure. `scripts/pre-commit-check.sh` now prints, in order, when `npm test` fails:
+
+1. `FAIL: npm test exited <status>.`
+2. Up to 25 focused lines, after stripping a Turbo `pkg:task: ` prefix for matching only. Jest suite headers
+   (`FAIL `) print first, so a suite with many failure blocks cannot push another suite's header out; then failure
+   blocks (`● `, except `● Console` and the Next.js `● (SSG)` legend), lines with `✕`, `ERR!`, a leading `npm error ` (npm 7+), Turbo's ` ERROR  run failed` line, and lines
+   starting `Failed:`.
+3. The last 15 lines, always, so a failure that matches nothing still explains itself.
+4. `Full log: <path>` only for a log written in full, otherwise `Full log: unavailable (mktemp failed)` or
+   `Full log: unavailable (write failed)`, and a partly written log is removed.
+
+The console budget did not grow: at most 42 lines, and `tests/regression/pre-commit-check.test.ts` asserts at most 43.
+The exit status is still npm's, and a passing run is still silent. The full log holds all stdout and stderr. It is made
+with `mktemp` under `${TMPDIR:-/tmp}`, kept after a failure, never created on success, and not pruned. Delete old logs
+yourself. The script's scratch directory lives there too. Before anything else the script checks that `TMPDIR` is a
+directory outside the checkout, comparing physical paths so a link into the checkout is caught. It refuses to start
+otherwise, because its files there would dirty the tree it checks (PR #360 review round 1).

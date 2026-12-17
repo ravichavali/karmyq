@@ -4,6 +4,8 @@ module.exports = withWorkerCap({
   testEnvironment: 'node',
   roots: ['<rootDir>'],
   testMatch: ['**/*.test.ts'],
+  // Sprint 156: the destructive reset suite runs only through jest.destructive.config.js (see destructive/).
+  testPathIgnorePatterns: ['/node_modules/', '<rootDir>/destructive/'],
   transform: {
     '^.+\\.tsx?$': ['ts-jest', {
       tsconfig: {

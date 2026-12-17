@@ -117,7 +117,9 @@ curated reset the operator re-grants. That step is documented, not automated.
 - **The founding-circle reviewer gate stays separate.** It is an env allowlist plus a DB check in auth-service
   (`routes/foundingCircle.ts`). Folding it into `auth.platform_admins` is recorded in `docs/IDEAS.md`.
 - The e2e spec `tests/e2e/admin/schema-management.spec.ts` (not run in CI) needs a platform-admin fixture before it can
-  pass again.
+  pass again. *Update 2026-12-16 (Sprint 156):* the spec was retired (deleted), not repaired. Its `./fixtures/auth`
+  import was never committed, and the file sat outside Playwright's `testDir`, so it had never run. No fixture was
+  added. A future admin e2e test starts from a new spec and fixture.
 
 ### Alternatives Considered
 

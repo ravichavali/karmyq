@@ -118,7 +118,7 @@ export function scratchDirs(): { make: (prefix: string) => string; cleanup: () =
       return d;
     },
     cleanup: () => {
-      for (const d of made.splice(0)) rmSync(d, { recursive: true, force: true });
+      for (const d of made.splice(0)) rmSync(d, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
     },
   };
 }

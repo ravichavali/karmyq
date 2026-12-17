@@ -1,4 +1,4 @@
-import { test as base } from '@playwright/test';
+import { test as base, type Page } from '@playwright/test';
 import * as dotenv from 'dotenv';
 
 dotenv.config({ quiet: true });
@@ -10,7 +10,7 @@ dotenv.config({ quiet: true });
  */
 
 type AuthFixtures = {
-  authenticatedPage: any;
+  authenticatedPage: Page;
   testUser: {
     email: string;
     password: string;

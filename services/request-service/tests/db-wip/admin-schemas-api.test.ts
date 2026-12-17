@@ -1,3 +1,6 @@
+// DB-WIP (Sprint 156): WIP with TODO stubs; no default pool is initialised here. Never run by a routine script.
+// Run only with `npm run test:db-wip` from services/request-service, after starting the disposable test DB (cd tests && npm run test:integration:setup).
+// The runner provisions that DB; the config's setup guard (tests/destructive/setup.ts) refuses any other target, DATABASE_URL included.
 /**
  * TDD Tests: Admin Schema API (CRUD Operations)
  *

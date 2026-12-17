@@ -5,6 +5,8 @@ module.exports = withWorkerCap({
   testEnvironment: 'node',
   roots: ['<rootDir>/tests'],
   testMatch: ['**/*.test.ts'],
+  // Sprint 156: DB-dependent WIP suites live in tests/db-wip/ and are selected only by `npm run test:db-wip`.
+  testPathIgnorePatterns: ['/node_modules/', '<rootDir>/tests/db-wip/'],
   collectCoverageFrom: [
     'src/**/*.ts',
     '!src/index.ts', // Exclude main entry point

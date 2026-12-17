@@ -1,13 +1,15 @@
 {
-  "title": "CI compiles root integration tests strictly with ts-jest, but the tests workspace never type-checks clean: check the files you change by name",
+  "title": "CI compiles root integration and destructive tests strictly with ts-jest, and they cannot run without a database: run the tests project type-check",
   "owner": "ravichavali",
   "created": "2026-12-16",
   "scope": [
     "tests/integration/",
+    "tests/destructive/",
     "tests/tdd/",
     "tests/tsconfig.json",
     "tests/jest.config.js",
-    "tests/jest.integration.config.js"
+    "tests/jest.integration.config.js",
+    "tests/jest.destructive.config.js"
   ],
   "verify": {
     "file_matches": {

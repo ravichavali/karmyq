@@ -1,0 +1,22 @@
+{
+  "title": "Keeping a destructive test out of the default run is not proof of which database it hits: it needs a provisioned marker read before any write",
+  "owner": "ravichavali",
+  "created": "2026-12-16",
+  "scope": [
+    "tests/destructive/",
+    "tests/jest.config.js",
+    "tests/jest.destructive.config.js",
+    "scripts/run-destructive-reset-test.sh",
+    "scripts/run-db-wip-tests.sh",
+    "scripts/lib/disposable-db-marker.sh",
+    "services/community-service/jest.db-wip.config.js",
+    "services/request-service/jest.db-wip.config.js",
+    "services/social-graph-service/jest.db-wip.config.js"
+  ],
+  "verify": {
+    "file_matches": {
+      "path": "tests/jest.config.js",
+      "pattern": "<rootDir>/destructive/"
+    }
+  }
+}

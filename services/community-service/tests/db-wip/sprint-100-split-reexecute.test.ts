@@ -1,3 +1,6 @@
+// DB-WIP (Sprint 156): needs a migrated Postgres and writes through this service's pool; never run by a routine script.
+// Run only with `npm run test:db-wip` from services/community-service, after starting the disposable test DB (cd tests && npm run test:integration:setup).
+// The runner provisions that DB; the config's setup guard (tests/destructive/setup.ts) refuses any other target, DATABASE_URL included.
 /**
  * Sprint 100 / BUG-010 (G2) — a community must be splittable more than once (integration).
  *

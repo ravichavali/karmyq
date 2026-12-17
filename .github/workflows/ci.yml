@@ -76,6 +76,7 @@ jobs:
           npm run type-check --workspace=services/community-service
           npm run type-check --workspace=services/messaging-service
           npm run type-check --workspace=apps/mobile
+          npm run type-check --workspace=tests
 
       - name: Run linter
         run: npm run lint --if-present || echo "⚠️  Linter found issues but continuing (non-blocking)"
@@ -281,7 +282,21 @@ jobs:
       - name: Verify landing production CSS and ADR display gate
         env:
           REQUIRE_LANDING_BUILD: '1'
-        run: cd tests && npx jest --testPathPatterns 'regression/(landing-production-css|sprint-149-adr-plain-display)' --verbose
+        # Sprint 156: exact paths, declared once, passed to Jest (--runTestsByPath) and to the evidence
+        # checker. A deleted/skipped suite fails even when its sibling passes; a path-pattern regex
+        # would silently match nothing for a deleted file.
+        run: |
+          SUITES=(regression/landing-production-css.test.ts regression/sprint-149-adr-plain-display.test.ts)
+          RESULTS="${RUNNER_TEMP:-$(mktemp -d)}/landing-jest-results.json"
+          rm -f "$RESULTS"
+          SINCE="$(node -e "process.stdout.write(String(Date.now()))")"
+          cd tests
+          jest_status=0
+          npx jest --runTestsByPath "${SUITES[@]}" --verbose --json --outputFile "$RESULTS" || jest_status=$?
+          evidence_status=0
+          node ../scripts/check-jest-suite-evidence.js --results "$RESULTS" --since "$SINCE" -- "${SUITES[@]}" || evidence_status=$?
+          [ "$jest_status" -eq 0 ] || exit "$jest_status"
+          exit "$evidence_status"
 
   # Integration tests
   test-integration:
@@ -340,8 +355,8 @@ jobs:
           DOCKER_ENV: test
           # Jest runs on the HOST here, not inside the compose network, so `DOCKER_ENV: test` alone
           # leaves these unset (integration/setup.ts only fills them in for the non-Docker branch).
-          # Postgres is published on 5433 and Redis on 6380 by docker-compose.test.yml. The Sprint
-          # 117 step below already declares DATABASE_URL for the same reason.
+          # Postgres is published on 5433 and Redis on 6380 by docker-compose.test.yml. (The Sprint 117
+          # reset step below takes its own dedicated target from scripts/run-destructive-reset-test.sh.)
           #
           # REDIS_URL matters more than it looks: reputation-service's effectiveParamsCache is
           # Redis-backed, and an unreachable Redis does not fail fast — ioredis retries, so every
@@ -353,17 +368,16 @@ jobs:
 
       # Sprint 117: the curated full-reset destructive path must execute (twice) in migrated
       # Postgres before it can ever run against the live demo. Placed LAST so the full wipe does
-      # not perturb the integration suite above. Runs the single file directly (not the whole tdd
-      # tier) so unrelated WIP tests cannot mask or fail this gate.
+      # not perturb the integration suite above. Sprint 156: it lives in tests/destructive/ (default
+      # Jest ignores it) and runs only through the dedicated config; the script provisions a fresh
+      # marker in THIS job's disposable Compose database, which the suite re-reads before any write.
       - name: Sprint 117 curated reset integration
-        run: |
-          cd tests
-          npx jest tdd/sprint-117-demo-reset.integration.test.ts --runInBand --forceExit
+        timeout-minutes: 20
+        run: bash scripts/run-destructive-reset-test.sh
         env:
           NODE_ENV: test
           DOCKER_ENV: test
           DEMO_RESET_MARKER: karmyq-demo-reset-v1
-          DATABASE_URL: postgresql://karmyq_test:test_password@localhost:5433/karmyq_test
 
       - name: Upload test results
         if: always()

@@ -94,7 +94,7 @@ Maria Elena Reyes (`c5b0ba91…`, `maria.reyes@test.karmyq.com`) responder-match
 - A *new* proposal insert (default `status='discussion'`) **succeeds** (rolled-back repro confirmed) — creation is not the failure.
 - The failure is **execute**: [`fissionService.ts:261-266`](../../services/community-service/src/services/fissionService.ts) sets the proposal `status='executed'`. Because an `executed` row **already exists** for this community (from the 06-01 split), this creates a second `(446c2c65, 'executed')` row → **`23505` unique-constraint violation** → `ROLLBACK` → route returns **500 "Failed to execute split."** A community can therefore only ever be split **once**.
 
-**Decision:** Replace the over-strict full unique index with a **partial** unique index that guards only *active* proposals: `UNIQUE (community_id) WHERE status NOT IN ('executed','rejected')`. This still prevents two concurrent in-flight proposals (preserves the create 409) and aligns with `getActiveSplitProposal`'s existing `status NOT IN ('executed','rejected')` predicate, while allowing a community to split again after a prior split/merge. **Schema change → migration** (`infrastructure/postgres/migrations/20260615-split-proposal-active-unique.sql`) + DB-backed regression test reproducing the second-execute collision (`services/community-service/tests/tdd/sprint-100-split-reexecute.test.ts`).
+**Decision:** Replace the over-strict full unique index with a **partial** unique index that guards only *active* proposals: `UNIQUE (community_id) WHERE status NOT IN ('executed','rejected')`. This still prevents two concurrent in-flight proposals (preserves the create 409) and aligns with `getActiveSplitProposal`'s existing `status NOT IN ('executed','rejected')` predicate, while allowing a community to split again after a prior split/merge. **Schema change → migration** (`infrastructure/postgres/migrations/20260615-split-proposal-active-unique.sql`) + DB-backed regression test reproducing the second-execute collision (`services/community-service/tests/db-wip/sprint-100-split-reexecute.test.ts`).
 
 **Migration dry-run (2026-06-15, rolled back against live data):** `DROP CONSTRAINT` + `CREATE UNIQUE INDEX … WHERE status NOT IN ('executed','rejected')` both apply cleanly. Pre-check confirmed **0 communities have 2+ active proposals**, so the partial index builds without violation. After deploy, the stuck `approved` proposal on 446c2c65 (06-08) becomes executable again.
 
@@ -139,9 +139,10 @@ Knobs identified:
 
 The end-to-end "completed match → distinct pulse count + visible connection" flow is covered by the
 two **service-level** DB-backed tests rather than a single cross-service root test:
-- `services/request-service/tests/tdd/sprint-100-pulse-truth.test.ts` — distinct-helper count + open-asks reachability.
-- `services/social-graph-service/tests/tdd/sprint-100-connection-reconcile.test.ts` — completed match → connection + per-community trust edge (no payload `community_id`).
-- `services/community-service/tests/tdd/sprint-100-split-reexecute.test.ts` — BUG-010 active-only uniqueness.
+- `services/request-service/tests/db-wip/sprint-100-pulse-truth.test.ts` — distinct-helper count + open-asks reachability.
+- `services/social-graph-service/tests/db-wip/sprint-100-connection-reconcile.test.ts` — completed match → connection + per-community trust edge (no payload `community_id`).
+- `services/community-service/tests/db-wip/sprint-100-split-reexecute.test.ts` — BUG-010 active-only uniqueness.
+  (Sprint 156 moved these three from `tests/tdd/` to `tests/db-wip/`; run them with `npm run test:db-wip`.)
 - Frontend: `sprint-100-empty-state`, `sprint-100-request-card-clickable`, `sprint-100-g1-offered-band` (all green locally).
 
 A single cross-workspace root `tests/tdd/` test was deliberately **not** added: per
