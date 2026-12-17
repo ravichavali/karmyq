@@ -134,8 +134,8 @@ describe('rejects a TMPDIR that is not a directory outside the checkout', () => 
     expect(readdirSync(inside)).toEqual([]);
   });
 
-  // Windows and default macOS volumes are case-insensitive; elsewhere the spelling names another directory.
   const caseInsensitive = existsSync(ROOT.toUpperCase()) && existsSync(ROOT.toLowerCase());
+  // Skipped by name on case-sensitive hosts (Linux CI): there the other spelling names a different directory.
   (caseInsensitive ? it : it.skip)('inside the checkout, spelled in another case (case-insensitive hosts only)', () => {
     const f = fixture('process.exit(9);');
     const inside = join(f.cwd, 'scratch');
