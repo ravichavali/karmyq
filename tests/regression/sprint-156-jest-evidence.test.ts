@@ -5,7 +5,7 @@
  * test, from fresh Jest JSON. Expectations are the requested paths written once at the call site -
  * never Jest discovery. Covered here (DB-free):
  *  1. the pure checker over synthetic Jest JSON (missing sibling, skipped-only, load failure, wrong
- *     file, duplicates, malformed/stale input, Windows vs POSIX path spellings);
+ *     file, duplicates, malformed/stale input, Windows vs POSIX path spellings, drive letters);
  *  2. real Jest in a temp directory outside the repo: a deleted suite beside a passing one;
  *  3. the call sites (ci.yml landing step and scripts/run-destructive-reset-test.sh) pass one
  *     declared path array to BOTH `--runTestsByPath` and the checker, and the reset step is bounded.
@@ -153,6 +153,30 @@ describe('checkEvidence (pure)', () => {
       suite('/repo/tests/regression/A.test.ts', ['passed'])),
     [A, 'regression/A.test.ts']);
     expect(r).toEqual({ ok: true, problems: [] });
+  });
+
+  it('keeps the drive when both sides name one: a suite on another drive is a different file', () => {
+    const onD = results(2000, suite('D:\\repo\\tests\\regression\\a.test.ts', ['passed']));
+    // A relative request on a C: cwd (PR #360 round 1, P1-3: this used to pass).
+    for (const platform of ['win32', 'linux']) {
+      expect(check(onD, [A], 1000, 'C:/repo/tests', platform)).toEqual({
+        ok: false,
+        problems: [
+          `requested suite has no result (missing, deleted or not run): ${A}`,
+          'results contain a suite that was not requested: D:/repo/tests/regression/a.test.ts',
+        ],
+      });
+    }
+    // An absolute request on C: against a D: result.
+    expect(check(onD, ['C:\\repo\\tests\\regression\\a.test.ts'], 1000, '/x', 'win32').ok).toBe(false);
+    // The same drive in another case is still the same file, and a drive-less side still matches.
+    expect(check(onD, [A], 1000, 'd:/repo/tests', 'win32')).toEqual({ ok: true, problems: [] });
+    expect(check(onD, [A], 1000, '/repo/tests', 'win32')).toEqual({ ok: true, problems: [] });
+    // Two requests on different drives are not duplicates.
+    expect(check(onD, ['C:\\repo\\tests\\regression\\a.test.ts', 'D:\\repo\\tests\\regression\\a.test.ts'],
+      1000, '/x', 'win32').problems).toEqual([
+      'requested suite has no result (missing, deleted or not run): C:/repo/tests/regression/a.test.ts',
+    ]);
   });
 
   it('treats Windows-style paths that differ only in case as the same file (a duplicate)', () => {

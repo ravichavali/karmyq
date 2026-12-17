@@ -33,13 +33,18 @@ const path = require('path');
 
 const EXECUTED_STATUSES = new Set(['passed', 'failed']);
 
-/** Split a path into { path, win, absolute }: forward slashes, no drive letter, no `.`/`..`; win = had a drive. */
+/**
+ * Split a path into { path, drive, win, absolute }: forward slashes, the drive letter moved to `drive`
+ * (null when there is none), no `.`/`..`; win = had a drive.
+ */
 function split(p) {
   let s = String(p).replace(/\\/g, '/');
   let win = false;
+  let driveLetter = null;
   const drive = /^([A-Za-z]):(?=\/|$)/.exec(s);
   if (drive) {
     win = true;
+    driveLetter = drive[1];
     s = s.slice(2);
   }
   // Collapse `.`, `..` and duplicate slashes without touching the host filesystem.
@@ -54,23 +59,39 @@ function split(p) {
     }
     out.push(part);
   }
-  return { path: (absolute ? '/' : '') + out.join('/'), win, absolute };
+  return { path: (absolute ? '/' : '') + out.join('/'), drive: driveLetter, win, absolute };
 }
 
 /**
  * THE comparable form of a path: forward slashes, resolved against `cwd` when relative, `.`/`..`
- * collapsed, drive letter dropped, and lower-cased when the platform is win32 or the path is
- * Windows-style (it had a drive letter, or it is relative to a cwd that has one). Windows filesystems
+ * collapsed, the drive letter kept as a `c:` prefix when the path (or the cwd it is relative to) has
+ * one, and lower-cased when the platform is win32 or the path is Windows-style. Windows filesystems
  * are case-insensitive, so a drive-less cwd on win32 must still match Jest's `C:\...` names;
- * POSIX CI paths never carry a drive letter and stay case-sensitive. Equal keys mean the same file.
+ * POSIX CI paths never carry a drive letter and stay case-sensitive. Compare keys with sameFile.
  */
 function key(p, cwd, platform) {
   let r = split(p);
   if (!r.absolute && !r.win) {
     const base = split(cwd);
-    r = { path: split(`${base.path}/${r.path}`).path, win: base.win };
+    r = { path: split(`${base.path}/${r.path}`).path, drive: base.drive, win: base.win };
   }
-  return r.win || platform === 'win32' ? r.path.toLowerCase() : r.path;
+  const k = (r.drive ? `${r.drive}:` : '') + r.path;
+  return r.win || platform === 'win32' ? k.toLowerCase() : k;
+}
+
+/** A key's drive prefix. A key with a drive is always lower-cased, so the prefix is too. */
+const DRIVE_PREFIX = /^[a-z]:/;
+
+/**
+ * Same file: equal keys, or equal paths when exactly one side names a drive (the other side's drive
+ * is unknown, such as a drive-less cwd). When both sides name a drive, the drives must agree:
+ * `C:\repo\a.test.ts` and `D:\repo\a.test.ts` are different files.
+ */
+function sameFile(a, b) {
+  if (a === b) return true;
+  const aDrive = DRIVE_PREFIX.test(a);
+  if (aDrive === DRIVE_PREFIX.test(b)) return false;
+  return a.replace(DRIVE_PREFIX, '') === b.replace(DRIVE_PREFIX, '');
 }
 
 function fmt(p) {
@@ -87,11 +108,11 @@ function checkEvidence({ jsonText, since, cwd, requested, platform = process.pla
 
   if (paths.length === 0) problems.push('no suite paths were requested; nothing can be proven');
   const requestedKeys = paths.map((p) => ({ raw: p, key: key(p, cwd, platform) }));
-  const seen = new Set();
-  for (const { raw, key: k } of requestedKeys) {
-    if (seen.has(k)) problems.push(`requested path is duplicated: ${fmt(raw)}`);
-    seen.add(k);
-  }
+  requestedKeys.forEach(({ raw, key: k }, i) => {
+    if (requestedKeys.slice(0, i).some((earlier) => sameFile(earlier.key, k))) {
+      problems.push(`requested path is duplicated: ${fmt(raw)}`);
+    }
+  });
 
   if (jsonText === null || jsonText === undefined) {
     problems.push('Jest results file is missing (Jest did not write it)');
@@ -126,7 +147,7 @@ function checkEvidence({ jsonText, since, cwd, requested, platform = process.pla
   }));
 
   for (const { raw, key: k } of requestedKeys) {
-    const matches = entries.filter((e) => e.key === k);
+    const matches = entries.filter((e) => sameFile(e.key, k));
     if (matches.length === 0) {
       problems.push(`requested suite has no result (missing, deleted or not run): ${fmt(raw)}`);
       continue;
@@ -138,7 +159,7 @@ function checkEvidence({ jsonText, since, cwd, requested, platform = process.pla
   }
 
   for (const e of entries) {
-    if (!seen.has(e.key)) {
+    if (!requestedKeys.some((r) => sameFile(r.key, e.key))) {
       problems.push(`results contain a suite that was not requested: ${fmt(e.name)}`);
     }
   }
