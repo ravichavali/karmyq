@@ -23,11 +23,13 @@
  *        1 evidence problem(s), one line each on stderr
  *        2 invalid invocation (missing --results/--since, unknown flag)
  * --cwd is the directory the requested paths are relative to (Jest's cwd); default process.cwd().
+ * A relative --cwd resolves against process.cwd(). Pass the directory Jest ran in.
  * --since is captured by the call site just before Jest starts; results whose startTime is older are stale.
  */
 'use strict';
 
 const fs = require('fs');
+const path = require('path');
 
 const EXECUTED_STATUSES = new Set(['passed', 'failed']);
 
@@ -57,16 +59,18 @@ function split(p) {
 
 /**
  * THE comparable form of a path: forward slashes, resolved against `cwd` when relative, `.`/`..`
- * collapsed, drive letter dropped, and lower-cased exactly when the path is Windows-style (it had a
- * drive letter, or it is relative to a cwd that has one). Equal keys mean the same file.
+ * collapsed, drive letter dropped, and lower-cased when the platform is win32 or the path is
+ * Windows-style (it had a drive letter, or it is relative to a cwd that has one). Windows filesystems
+ * are case-insensitive, so a drive-less cwd on win32 must still match Jest's `C:\...` names;
+ * POSIX CI paths never carry a drive letter and stay case-sensitive. Equal keys mean the same file.
  */
-function key(p, cwd) {
+function key(p, cwd, platform) {
   let r = split(p);
   if (!r.absolute && !r.win) {
     const base = split(cwd);
     r = { path: split(`${base.path}/${r.path}`).path, win: base.win };
   }
-  return r.win ? r.path.toLowerCase() : r.path;
+  return r.win || platform === 'win32' ? r.path.toLowerCase() : r.path;
 }
 
 function fmt(p) {
@@ -77,12 +81,12 @@ function fmt(p) {
  * Pure check. `jsonText` is the raw results file text (null when the file is missing).
  * Returns { ok, problems: string[] }.
  */
-function checkEvidence({ jsonText, since, cwd, requested }) {
+function checkEvidence({ jsonText, since, cwd, requested, platform = process.platform }) {
   const problems = [];
   const paths = Array.isArray(requested) ? requested : [];
 
   if (paths.length === 0) problems.push('no suite paths were requested; nothing can be proven');
-  const requestedKeys = paths.map((p) => ({ raw: p, key: key(p, cwd) }));
+  const requestedKeys = paths.map((p) => ({ raw: p, key: key(p, cwd, platform) }));
   const seen = new Set();
   for (const { raw, key: k } of requestedKeys) {
     if (seen.has(k)) problems.push(`requested path is duplicated: ${fmt(raw)}`);
@@ -116,7 +120,7 @@ function checkEvidence({ jsonText, since, cwd, requested }) {
   }
 
   const entries = results.testResults.map((tr) => ({
-    key: key(tr && tr.name, cwd),
+    key: key(tr && tr.name, cwd, platform),
     name: tr && tr.name,
     assertions: Array.isArray(tr && tr.assertionResults) ? tr.assertionResults : [],
   }));
@@ -155,7 +159,7 @@ function parseArgs(argv) {
       const v = argv[++i];
       if (v === undefined) throw new Error(`${a} needs a value`);
       if (a === '--results') opts.results = v;
-      else if (a === '--cwd') opts.cwd = v;
+      else if (a === '--cwd') opts.cwd = path.resolve(v);
       else {
         if (!/^\d+$/.test(v)) throw new Error('--since must be an epoch millisecond integer');
         opts.since = Number(v);

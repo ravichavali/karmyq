@@ -99,7 +99,7 @@ recorded in `~/.karmyq-deploy-rollback-point` before its reset (the host's HEAD 
 restore, revert the merge on master through a PR. ⚠️ Manual edge: a manual `deploy.sh` run that crosses this
 change has the old script re-exec the new one without the exported value, so the new one reports HEAD as the
 rollback point and finds no state file) · `update-service-tdd-docs.js` · `add-tdd-scripts.js` ·
-`check-jest-suite-evidence.js` (Sprint 156: `--results <jest-json> --since <epoch ms> -- <path>...`; exit 0 when every requested suite ran at least one test, exit 1 with `check-jest-suite-evidence: FAIL ...` lines, exit 2 for bad usage; judges execution only, Jest's exit status still decides failures) · `run-destructive-reset-test.sh` (Sprint 156: `npm run test:destructive`; provisions a marker in the Compose `postgres-test` database, runs `tests/jest.destructive.config.js`, then the evidence checker) · `check-storage.sh` · `clean-docker-logs.sh` · `setup-log-rotation.sh` · `start-dev-services.sh` ·
+`check-jest-suite-evidence.js` (Sprint 156: `--results <jest-json> --since <epoch ms> [--cwd <dir Jest ran in>] -- <path>...`; exit 0 when every requested suite ran at least one test, exit 1 with `check-jest-suite-evidence: FAIL ...` lines, exit 2 for bad usage; judges execution only, Jest's exit status still decides failures) · `run-destructive-reset-test.sh` (Sprint 156: `npm run test:destructive`; provisions a marker in the Compose `postgres-test` database, runs `tests/jest.destructive.config.js`, then the evidence checker) · `check-storage.sh` · `clean-docker-logs.sh` · `setup-log-rotation.sh` · `start-dev-services.sh` ·
 `test-all.{sh,bat}` / `test-local.{sh,bat}`.
 
 **Deleted in Sprint 131 PR B2: `update-service-deps.js`.** It stripped a hardcoded `HOISTED_DEPS`
@@ -125,7 +125,7 @@ the tree changed (e.g. regenerated landing docs) or changed the index (a `git wr
 taken before npm), listing the paths and a `git restore --source=<snapshot>` recovery command
 (restoring from HEAD would discard work staged before the run). With no graph warnings, success is
 silent; on failure it prints `FAIL: npm test exited <status>.`, up to 25 focused diagnostic lines (Jest `FAIL ` suite headers first, then `●` failure
-blocks except `● Console` and the Next.js `● (SSG)` legend, `✕`, `ERR!`, `Failed:`; a Turbo `pkg:task: ` prefix is ignored for matching), the final 15 lines
+blocks except `● Console` and the Next.js `● (SSG)` legend, `✕`, `ERR!`, `npm error `, Turbo's ` ERROR  run failed`, `Failed:`; a Turbo `pkg:task: ` prefix is ignored for matching), the final 15 lines
 and `Full log: <path>` (at most 42 console lines). The full stdout and stderr are saved by `mktemp` under `${TMPDIR:-/tmp}`, outside
 the checkout, kept after a failure, never created on success, and not pruned (ADR-104 Sprint 156 amendment). It does not
 run `feedback:check`; the installed git pre-commit hook owns that. Regression fixtures in

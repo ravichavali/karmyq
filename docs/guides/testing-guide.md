@@ -426,8 +426,11 @@ A required CI step that names its suites also checks that they ran. It declares 
 `npx jest --runTestsByPath ... --json --outputFile <file>` and to the checker:
 
 ```bash
-node scripts/check-jest-suite-evidence.js --results <jest-json-file> --since <epoch ms> -- <path>...
+node scripts/check-jest-suite-evidence.js --results <jest-json-file> --since <epoch ms> --cwd <dir Jest ran in> -- <path>...
 ```
+
+`--cwd` is the directory the requested paths are relative to. A relative `--cwd` resolves against the directory you run
+the checker from, and the default is that directory too, so run it from the directory Jest ran in or pass `--cwd`.
 
 It exits 0 only if every requested suite ran at least one test. Otherwise it exits 1 and prints one
 `check-jest-suite-evidence: FAIL` line per problem. The problems are a missing, empty or stale results file, a suite with no

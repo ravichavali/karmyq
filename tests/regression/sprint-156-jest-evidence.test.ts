@@ -23,6 +23,7 @@ const { checkEvidence } = require('../../scripts/check-jest-suite-evidence.js') 
     since: number;
     cwd: string;
     requested: string[];
+    platform?: string;
   }) => { ok: boolean; problems: string[] };
 };
 
@@ -37,8 +38,9 @@ function suite(name: string, statuses: string[]) {
 function results(startTime: number, ...suites: ReturnType<typeof suite>[]) {
   return JSON.stringify({ startTime, success: true, testResults: suites });
 }
-function check(jsonText: string | null, requested: string[], since = 1000, cwd = CWD) {
-  return checkEvidence({ jsonText, since, cwd, requested });
+// `platform` is pinned (default 'linux') so every case means the same on a Windows host and on Linux CI.
+function check(jsonText: string | null, requested: string[], since = 1000, cwd = CWD, platform = 'linux') {
+  return checkEvidence({ jsonText, since, cwd, requested, platform });
 }
 
 describe('checkEvidence (pure)', () => {
@@ -113,7 +115,7 @@ describe('checkEvidence (pure)', () => {
     ]);
   });
 
-  it('matches Windows-style absolute names against POSIX-style requested paths and vice versa', () => {
+  it('matches Windows-style absolute names against POSIX-style requested paths', () => {
     const winNames = results(2000,
       suite('C:\\repo\\tests\\regression\\a.test.ts', ['passed']),
       suite('c:\\repo\\tests\\regression\\b.test.ts', ['passed']));
@@ -121,7 +123,7 @@ describe('checkEvidence (pure)', () => {
     expect(check(winNames, [A, B], 1000, 'C:\\repo\\tests').ok).toBe(true);
     // Windows Jest output, relative request, POSIX-spelled cwd without a drive.
     expect(check(winNames, [A, B], 1000, '/repo/tests').ok).toBe(true);
-    // POSIX Jest output, backslash request.
+    // POSIX Jest output, backslash request (relative to a drive-less cwd).
     const posix = results(2000, suite('/repo/tests/regression/a.test.ts', ['passed']));
     expect(check(posix, ['regression\\a.test.ts'], 1000, '/repo/tests').ok).toBe(true);
     // Absolute request spelled either way.
@@ -134,6 +136,16 @@ describe('checkEvidence (pure)', () => {
     const r = check(results(2000, suite('/repo/tests/regression/a.test.ts', ['passed'])),
       ['regression/A.test.ts']);
     expect(r.ok).toBe(false);
+  });
+
+  it('on win32 a drive-less cwd request matches a C:\\ Jest name that differs in case', () => {
+    const names = results(2000, suite('C:\\Users\\X\\Tests\\Regression\\a.test.ts', ['passed']));
+    expect(check(names, ['Regression/a.test.ts'], 1000, '/Users/x/tests', 'win32'))
+      .toEqual({ ok: true, problems: [] });
+    // Windows is case-insensitive, POSIX is not: the same spellings fail when the platform is linux.
+    expect(check(names, ['Regression/a.test.ts'], 1000, '/Users/x/tests', 'linux').ok).toBe(false);
+    // A genuinely different file still fails on win32.
+    expect(check(names, ['Regression/b.test.ts'], 1000, '/Users/x/tests', 'win32').ok).toBe(false);
   });
 
   it('does not report POSIX paths that differ only in case as duplicates', () => {
@@ -221,6 +233,16 @@ describe('real Jest in a temp directory (end to end)', () => {
     expect(checker.status).toBe(1);
     expect(checker.stderr).toContain('FAIL Jest results file is unreadable (EISDIR)');
     expect(checker.stderr).not.toContain('is empty');
+  });
+
+  it('resolves a relative --cwd against the process cwd', () => {
+    const { out } = runJest(['one.spec.js'], 'rel.json');
+    const since = String(Date.now() - 600000);
+    const checker = spawnSync(process.execPath,
+      [CHECKER, '--results', out, '--since', since, '--cwd', '.', '--', 'one.spec.js'],
+      { cwd: dir, encoding: 'utf8' });
+    expect(checker.stderr).toBe('');
+    expect(checker.status).toBe(0);
   });
 
   it('exits 2 on an invalid invocation', () => {
