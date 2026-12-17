@@ -22,7 +22,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 
-import { JEST_BIN, ROOT, TEST_FILE_RE } from './helpers/workspaces';
+import { JEST_BIN, ROOT, TEST_FILE_RE, posixShell, scratchDirs } from './helpers/workspaces';
 import {
   MARKER_SCHEMA,
   MARKER_TABLE,
@@ -295,8 +295,12 @@ describe('Sprint 156: marker placement and provisioning', () => {
     expect(code).toContain(`--config ${config}`);
     expect(code).toContain(`${RESET_TEST_URL_ENV}="$DISPOSABLE_DB_URL"`);
     expect(code).toContain(`${RESET_TEST_NONCE_ENV}="$NONCE"`);
-    // The shell's DATABASE_URL never reaches the target: no bare DATABASE_URL (the dedicated name contains it).
-    expect(code.match(/(^|[^A-Z_])DATABASE_URL/g)).toBeNull();
+    // The shell's target never reaches Jest: it is unset before provisioning, and no other line names a bare
+    // DATABASE_URL (the dedicated name contains it).
+    const unset = 'unset DATABASE_URL DB_HOST DB_PORT DB_NAME DB_USER DB_PASSWORD';
+    expect(code).toContain(unset);
+    expect(code.indexOf(unset)).toBeLessThan(code.indexOf('provision_disposable_db_marker "$ROOT"'));
+    expect(code.replace(unset, '').match(/(^|[^A-Z_])DATABASE_URL/g)).toBeNull();
   });
 
   it('CI runs the reset only through the script, last, with a timeout and no DATABASE_URL on that step', () => {
@@ -445,5 +449,82 @@ describe('Sprint 156: DB-WIP suites are not routine', () => {
     const rootPkg = JSON.parse(fs.readFileSync(path.join(REPO, 'tests/package.json'), 'utf8'));
     for (const script of Object.keys(rootPkg.scripts)) expect(rootPkg.scripts[script]).not.toContain('db-wip');
     expect(defaultTestsListing().filter(f => f.includes('/db-wip/'))).toEqual([]);
+  });
+});
+
+// PR #360 round 2, P1-1: Jest's CLI can replace the DB-WIP config's setupFiles (and so the guard), the config itself
+// or its selection. The real runner, started from a service directory with fake `docker` and `npx` first on PATH,
+// refuses any argument off its allowlist before provisioning (neither fake is called), and passes allowed arguments
+// to Jest unchanged, with the shell's DATABASE_URL and DB_* unset.
+describe('Sprint 156: run-db-wip-tests.sh passes only allowlisted Jest arguments', () => {
+  const dirs = scratchDirs();
+  afterAll(dirs.cleanup);
+  const RUNNER = norm(path.join(REPO, 'scripts/run-db-wip-tests.sh'));
+  const SERVICE = path.join(REPO, 'services/community-service');
+
+  function runRunner(args: string[]) {
+    const bin = dirs.make('karmyq-db-wip-bin-');
+    const calls = path.join(bin, 'calls.log');
+    const shim = (body: string) => `#!/usr/bin/env bash\n${body}\n`;
+    // docker drains psql's here-document and succeeds; npx records its argv and the target environment.
+    fs.writeFileSync(path.join(bin, 'docker'), shim('cat >/dev/null; echo "docker $*" >> "$CALLS"'), { mode: 0o755 });
+    fs.writeFileSync(path.join(bin, 'npx'), shim(
+      '{ printf "npx"; printf " [%s]" "$@"; echo; ' +
+      'echo "DATABASE_URL=${DATABASE_URL-unset} DB_HOST=${DB_HOST-unset} TARGET=$KARMYQ_RESET_TEST_DATABASE_URL"; } >> "$CALLS"'), { mode: 0o755 });
+    // A Windows drive path would split PATH at its colon, so Git Bash gets the POSIX form.
+    const r = spawnSync(posixShell(), ['-c',
+      'b=$(cygpath -u "$1" 2>/dev/null || printf %s "$1"); export PATH="$b:/usr/bin:$PATH"; shift; exec "${BASH:-bash}" "$@"',
+      'runner', norm(bin), RUNNER, ...args], { cwd: SERVICE, env: { ...safeEnv(), CALLS: norm(calls) }, encoding: 'utf8' });
+    if (r.error) throw r.error;
+    const log = fs.existsSync(calls) ? fs.readFileSync(calls, 'utf8').split(/\r?\n/).filter(Boolean) : [];
+    return { status: r.status, stderr: r.stderr, calls: log };
+  }
+
+  it.each([
+    [['--setupFiles', 'x.js']],
+    [['--setupFiles=x.js']],
+    [['--setup-files', 'x.js']],
+    [['--setupFilesAfterEnv', 'x.js']],
+    [['-c', 'jest.config.js']],
+    [['--config', 'jest.config.js']],
+    [['--config=jest.config.js']],
+    [['--projects', '.']],
+    [['--selectProjects', 'a']],
+    [['--rootDir', '.']],
+    [['--roots', 'tests']],
+    [['--testMatch', '**/*.ts']],
+    [['--testPathIgnorePatterns', 'x']],
+    [['--moduleNameMapper', '{}']],
+    [['--transform', '{}']],
+    [['--preset', 'x']],
+    [['--runner', 'x']],
+    [['--testRunner', 'x']],
+    [['--testEnvironment', 'x']],
+    [['--globalSetup', 'x']],
+    [['--reporters', 'x']],
+    [['-it', 'x']], // short-flag group: -i plus -t
+    [['-t', '--setupFiles', 'x.js']], // a value flag cannot swallow a flag
+    [['--testPathPatterns', 'a', '--setupFiles', 'x.js']],
+    [['--outputFile']], // a value flag needs its value
+    [['--', '--setupFiles', 'x.js']],
+    [['sprint-67', '--verbose=false']],
+  ])('refuses %j before provisioning', (args) => {
+    const r = runRunner(args);
+    expect(r.status).toBe(2);
+    expect(r.stderr).toContain('run-db-wip-tests: ');
+    expect(r.calls).toEqual([]);
+  });
+
+  it('passes allowed filtering and reporting arguments to Jest unchanged, with the shell target unset', () => {
+    const args = ['sprint-67', '-t', 'governance', '--testNamePattern=x', '--testPathPatterns', 'db-wip', '--testPathPatterns=y',
+      '--runTestsByPath', '--listTests', '-i', '--runInBand', '--forceExit', '--detectOpenHandles', '--verbose', '--silent',
+      '--json', '--outputFile', 'out.json', '--outputFile=o.json'];
+    const r = runRunner(args);
+    expect(r.stderr).not.toContain('run-db-wip-tests: ');
+    expect(r.status).toBe(0);
+    expect(r.calls).toHaveLength(3);
+    expect(r.calls[0]).toMatch(/^docker compose -f \S+\/tests\/docker-compose\.test\.yml exec -T postgres-test psql /);
+    expect(r.calls[1]).toBe(`npx ${['jest', '--config', 'jest.db-wip.config.js', ...args].map(a => `[${a}]`).join(' ')}`);
+    expect(r.calls[2]).toBe(`DATABASE_URL=unset DB_HOST=unset TARGET=${DISPOSABLE_URL}`);
   });
 });

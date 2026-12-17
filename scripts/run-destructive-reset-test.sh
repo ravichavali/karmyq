@@ -16,6 +16,9 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # shellcheck source=lib/disposable-db-marker.sh
 . "$ROOT/scripts/lib/disposable-db-marker.sh"
 
+# The shell's target never reaches Jest, even before the setup assigns the validated URL.
+unset DATABASE_URL DB_HOST DB_PORT DB_NAME DB_USER DB_PASSWORD
+
 NONCE="$(provision_disposable_db_marker "$ROOT")"
 
 # The suite path is declared ONCE and handed to both Jest (--runTestsByPath) and the evidence
