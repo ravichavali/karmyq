@@ -3,7 +3,7 @@
 **Date:** 2026-12-17
 **Branch:** `feature/sprint-157-android-emergency-drill` from verified v11.130.0 master, `84fb2e80`.
 **Goal:** Prove Android offline check-in, peer receipt and reconnect recovery in a test-only simulation; clear both semver alerts in a separate SLA-first PR.
-**Status:** Planning only. No implementation, push, merge, deploy or demo operations.
+**Status:** Planning complete; execution not started (next: Task 1). Pushing PR A, merging, deploying and demo operations each still need maintainer authorization.
 **Planning review:** Complete; no round 3.
 
 **Step 5b self-audit:** Round-1 snapshot `8cdff5c6` (five draft findings fixed). **Planning review:** 2 rounds, PASS at `147884fe`, 2 P2 fixed in the Step 6 commit containing this handoff, 5 P3 build notes recorded below.
@@ -29,6 +29,17 @@ Android release policy is pending: prefer exclusion from release artifacts; a na
 - PR A replaces master’s stale #360 handoff with accurate dependency-lane progress; PR B carries the Sprint 156 archive and CodeQL gotcha and reconciles verified PR A outcomes into the Android handoff when incorporating master.
 - Verify PR A’s splice against the base, then verify its final head allowing only the same splice plus root manifest version and the two lockfile release-version fields. No wider lock regeneration or metadata churn.
 - Five nonblocking build notes: say ten locked copies (three are dev-only); use the completed Step 4 header; apply the selected release policy to the red test; add the mobile feature directory to the gotcha once it exists; keep the libc/allowlist lesson in the existing scoped gotcha unless there is a later need to split it.
+
+## Remote pickup (cloud session or another machine)
+
+Everything below was private to the Windows box until this section; nothing here needs prior chat or memory.
+
+- **Get the branch:** `git fetch origin feature/sprint-157-android-emergency-drill` then `git switch feature/sprint-157-android-emergency-drill`. Confirm the head contains this section. Run `uname -s` first: `claude.md` → *Host environments* covers Windows and macOS only; on Linux neither workaround set applies.
+- **What a cloud (Linux) session can do:** PR A — Task 1's dependency bullets, Task 2, Task 3 up to the maintainer's merge decision, and Tasks 9–10 for PR A. It cannot do the Android work (Task 1's mobile bullet, Tasks 4–8 acceptance): that needs Android SDK, `adb`, two emulators and a local release build, which exist only on a machine set up for it. Record those as not run under `claude.md` → *Setup*; do not mark them passed.
+- **A cloud container is ephemeral:** commits that are not pushed are lost when it is reclaimed. PR A's push is still pending maintainer authorization; get it before starting Task 2 in a cloud session.
+- **Dependency lane:** ownership is never inferred; ask the maintainer who holds it before the first manifest edit (`.claude/handoff/README.md:146-157`). The last designation known to the planning machine was Claude (maintainer, 2026-09-27), held only in that machine's private memory: UNVERIFIED here. Record the confirmed holder and date in this handoff.
+- **Lock splice method:** in a scratch copy of every workspace manifest and the lock, `npm update <pkg> --package-lock-only` is what actually moves a nested copy (Sprint 122 archive :682); splice only the intended entries onto the base lock, keeping base key order, and check each changed field against `npm view semver@<version> --json`. Prove with `npx -y npm@<CI npm> ci` **and** an `npm ls --all` invalid-entry set identical to the base (Sprint 130 archive :270, Sprint 131 archive :80). `npm ci` never writes the lockfile, so an unchanged lock after it proves manifest/lock agreement and tarball integrity, not that the splice matches what npm would write; the node-by-node diff and registry check prove that. A Dependabot-style re-resolve also flipped `deepmerge` `dev` in #359; leave it out of the splice.
+- **CI's npm differs by job** (master run 50138545710): 11.19.1 for unit + regression, lint and landing; 11.21.3 for the security audit and integration jobs. Prove strict `npm ci` with both, and re-read the versions from the latest master run (each job's "Environment details") before relying on them.
 
 ## Critical Implementation Notes
 
