@@ -10,7 +10,8 @@
  * plugin, so no copy of either is exempt any more (see below). Sprint 147 Task 0 (advisories published
  * 2026-11-28 to 2026-12-01) moved engine.io to 6.6.13, every ws copy to its line's patched release, minimatch
  * to 11.0.10 and cross-spawn to 7.1.2 (ADR-059, Sprint 147 amendment). Its second commit raised glob to
- * ^14.0.6 (bounded to the 14 line), node-forge to 1.4.4 and terser to 5.51.4.
+ * ^14.0.6 (bounded to the 14 line), node-forge to 1.4.4 and terser to 5.51.4. Sprint 157 PR A moved every
+ * semver copy to its line's patched release (6.3.2, 7.8.6) by lock nodes alone.
  */
 import semver from 'semver';
 import { read } from './helpers/workspaces';
@@ -103,6 +104,10 @@ describe('D9 security override pins', () => {
     ['ws', { 5: '5.2.8', 6: '6.2.7', 7: '7.5.14', 8: '8.23.0' }],
     // GHSA-6jpm-p5cq-9q44 (moderate): < 4.8.2, 5.x < 5.51.3.
     ['terser', { 4: '4.8.2', 5: '5.51.3' }],
+    // Dependabot #195 (6.x, patched 6.3.2) and #196 (7.x, patched 7.8.6), Sprint 157 PR A. Nine 6.x copies are nested under
+    // parents declaring ^6.3.1 (Babel, two ESLint plugins, node-exports-info); the hoisted copy is 7.x. @types/semver is
+    // a separate package.
+    ['semver', { 6: '6.3.2', 7: '7.8.6' }],
   ] as [string, Record<number, string>][])('every locked %s copy is on a patched release of its line', (name, patchedByMajor) => {
     const copies = lockedCopies(name);
     expect(copies).not.toEqual([]);
