@@ -3,7 +3,7 @@
 **Date:** 2026-12-18
 **Branch:** `claude/confident-einstein-ixhogw`, from origin/master `84fb2e80` (v11.130.0).
 **PR:** PR A (opened from this branch; its Validation ledger names the exact head).
-**Status:** Plan Tasks 1–2 done for PR A; Task 9–10 gates recorded below and in the PR's Validation ledger.
+**Status:** Plan Tasks 1–2 and the Task 9 gates done for PR A (below); Task 10 final-head evidence goes in the PR's Validation ledger.
 **Version:** v11.131.0 on this branch, a minor bump from origin/master's v11.130.0. Re-derive it from `origin/master` at merge time.
 **SLA:** Dependabot #195 (semver 6.x, patched 6.3.2) and #196 (7.x, patched 7.8.6), both moderate, due **2026-12-30**. Dependency handoff target Dec 22; maintainer review target Dec 23.
 
@@ -37,7 +37,7 @@ All 6.x parents (five `@babel/*` packages, `babel-plugin-polyfill-corejs2`, `esl
 - **Toolchain:** CI uses Node 24.x; master run 50138545710 jobs report npm 11.19.1 (unit + regression, lint, landing) and 11.21.3 (security audit, integration). Local proof used Node v24.22.3 (official tarball, SHA-256 verified) with npm 11.19.1, and `npx npm@11.21.3`.
 - **What npm would write:** in a scratch copy of every workspace manifest and the lock, `npm update semver --package-lock-only` (npm 11.19.1) changed exactly the 10 copies × 3 fields and the 2 ranges, plus `deepmerge` `dev: true`, which the splice leaves out. It kept all 26 `libc` fields. The spliced values equal npm's and `npm view semver@6.3.2 / @7.8.6`.
 - **Red → green:** the new row failed on the unchanged lock, listing all 10 paths (17 other tests passed); 18/18 pass after the splice.
-- **Scoped differential check** (splice mode, against the base): PASS, 32 changed fields, all allowed; identical key set and order; identical 26-entry `libc` path/value map. Negative controls on disposable copies all FAIL as intended: a removed `libc` field, an added nested `minimatch`, the `deepmerge` flip, and a release bump in splice mode. Final-head mode (allows only root `package.json` `version`, lock `version` and `packages[""].version`, all equal to the derived release): see the PR's Validation ledger.
+- **Scoped differential check** (splice mode, against the base): PASS, 32 changed fields, all allowed; identical key set and order; identical 26-entry `libc` path/value map. Negative controls on disposable copies all FAIL as intended: a removed `libc` field, an added nested `minimatch`, the `deepmerge` flip, and a release bump in splice mode. Final-head mode (allows only root `package.json` `version`, lock `version` and `packages[""].version`, all equal to the derived release): PASS for v11.131.0, 33 changed fields, 26 `libc`, 1844 keys (lock unchanged since `7a7d9ae`).
 - **Strict install:** `npm ci --engine-strict` with npm 11.21.3 and with 11.19.1: both succeeded, lock byte-identical afterwards. `npm ls --all` invalid-entry set identical to a clean origin/master worktree (11 entries: color-string, ms, picomatch). Installed tree: nine `semver@6.3.2`, one `semver@7.8.6`.
 - **Audit:** `node scripts/audit-exemptions.js`: ADR-059 gate clean, 0 high/critical (it does not cover these moderate alerts; the regression row does).
 - **Alerts:** `repos/.../dependabot/alerts/{195,196}` returns HTTP 403 to this session's integration. Alert closure must be read by the maintainer, or with a token that can read Dependabot alerts, after merge and indexing. A merged PR is not alert closure.
@@ -48,6 +48,8 @@ All 6.x parents (five `@babel/*` packages, `babel-plugin-polyfill-corejs2`, `esl
 - **process-reviewer:** PASS with notes. Fixed: Babel parent count, graph-impact line, landing churn. Kept: no assertion on the `^7.8.6` manifest ranges (the lock floor is what the alerts need; the differential check covers the ranges); no ADR-059 amendment (moderate alerts, lock nodes only, no policy or override change).
 - **Graph impact** (`npm run kg -- impact` on the branch diff, run by process-reviewer): no CONTEXT, ADR or public-page hits; gotchas only, none needing an edit.
 - **/simplify** (reuse, simplification, efficiency, altitude): no code findings. Applied: test row comment cut to one line, duplicate "not authorized" in Status removed. Kept: the sprint sentence in the suite header (that docblock records each sprint by convention) and the verification detail here (this cloud container is ephemeral, so the handoff is the durable record).
+- **/code-review** (medium, at `a7f437a`): one finding, fixed. The handoff had dropped the open Sprint 156 maintainer items, which are now under *Carried from Sprint 156*.
+- **/security-review:** no findings. Every changed `resolved` is the registry tarball and every `integrity` matches `npm view`. No new packages, no git, URL or file specifiers, no install scripts.
 
 ## Not run here (claude.md → Setup)
 
@@ -58,6 +60,11 @@ All 6.x parents (five `@babel/*` packages, `babel-plugin-polyfill-corejs2`, `esl
 1. Finish the Task 9–10 gates on PR A and record them in the PR's Validation ledger.
 2. Maintainer: review PR A, then decide merge and deploy (`/deploy`). After deploy, re-query #195/#196 and record their actual state here or in PR B.
 3. **PR B** (`feature/sprint-157-android-emergency-drill`, product): starts at plan Task 4 on an Android-capable machine. It carries the Sprint 156 archive and CodeQL gotcha, and reconciles PR A's verified outcome into its handoff.
+
+## Carried from Sprint 156 (still open; not PR A work)
+
+- **Demo stories:** the 2026-12-17 demo-health check put both demo stories 8.3 days from deletion (threshold 14), so about **2026-12-25**. Rotating them (`rotate:demo-stories`) is a demo data operation and needs the maintainer's own approval. Not verified again here.
+- **Follow-ups:** BUG-144 to BUG-147 (see `docs/BUGS.md`) and the four Sprint 156 self-check notes stay out of Sprint 157. The Sprint 156 merge record and CodeQL rename gotcha land with PR B.
 
 ## Pending maintainer decisions
 
