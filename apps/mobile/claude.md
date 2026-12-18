@@ -14,6 +14,8 @@ components/        InlineChat.tsx, QuickCreate.tsx
 config/  hooks/  utils/  assets/
 services/          api.ts (base client), notifications.ts
 store/             auth.ts — the single Zustand store
+features/emergency-drill/  test-only Android drill (Sprint 157, ADR-113); never imported from app/
+index.js           package `main`: loads the drill only when __DEV__ and EXPO_PUBLIC_KARMYQ_DRILL=1, else expo-router/entry
 tests/
 ```
 
@@ -28,6 +30,13 @@ hand-rolled with `@expo/vector-icons`; state is the one Zustand store in `store/
 
 ## Recent changes
 
+- **Sprint 157 PR B (2026-12-18): Android emergency drill, test-only** ([ADR-113](../../docs/adr/ADR-113-android-emergency-drill-release-exclusion.md);
+  [guide](../../docs/guides/android-emergency-drill.md)). `main` is now `./index.js`. Metro folds `__DEV__` to false in a
+  release transform before collecting dependencies, so the drill `require` is dropped from release bundles even with the
+  flag set. Keep it a plain `require` inside that one `if`, and never import the drill from `app/`.
+  `tests/regression/emergency-drill-release.test.ts` builds a real `export:embed --dev false` bundle and checks the
+  marker is absent, with a positive control. Drill records use `expo-secure-store` (no new dependency) and are saved
+  before any receipt. Native APK inspection and two-emulator acceptance were not run in the cloud container.
 - **Sprint 146 (2026-11-25, v11.119.0; Expo drift #329): nine SDK-managed pins move one or more patches to the live
   SDK 57 map** (captured 2026-11-24: Expo 57.0.34, Router 57.0.32). The lock moves 31 hoisted nodes, spliced in place:
   the nine plus 22 that their published manifests require, headed by `@expo/cli` 57.0.35. The `apps/mobile` workspace

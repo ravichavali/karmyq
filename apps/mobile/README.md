@@ -185,6 +185,13 @@ apps/mobile/
 └── assets/               # Images, fonts, etc.
 ```
 
+### Emergency drill (test-only)
+
+`features/emergency-drill/` holds a simulated Android drill for offline check-ins. `index.js` (the package `main`)
+loads it only in a development build with `EXPO_PUBLIC_KARMYQ_DRILL=1`; release builds never contain it. See the
+[Android Emergency Drill guide](../../docs/guides/android-emergency-drill.md) and
+[ADR-113](../../docs/adr/ADR-113-android-emergency-drill-release-exclusion.md).
+
 ## Key Features Implementation
 
 ### Push Notifications

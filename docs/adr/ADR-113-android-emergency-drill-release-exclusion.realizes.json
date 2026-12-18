@@ -1,0 +1,10 @@
+{
+  "paths": [
+    "apps/mobile/index.js",
+    "apps/mobile/features/emergency-drill/",
+    "apps/mobile/tests/regression/emergency-drill-release.test.ts"
+  ],
+  "owner": "ravichavali",
+  "checked": "2026-12-18",
+  "review_by": "2027-06-18"
+}
