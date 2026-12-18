@@ -1,7 +1,7 @@
 # Sprint 157 PR A: semver alerts #195/#196 — merged and deployed (v11.131.0)
 
 **Date:** 2026-12-18
-**Branch:** `claude/confident-einstein-ixhogw`, merged up to master `db32aed3` for this post-merge record (no PR; PR B takes it in when it incorporates master).
+**Branch:** `claude/confident-einstein-ixhogw`, merged up to master `db32aed3` for this post-merge record (no PR). This record is **not on master**: PR B must merge `origin/claude/confident-einstein-ixhogw` as well as master to carry it, or reconcile the handoff by hand.
 **PR:** [#361](https://github.com/ravichavali/karmyq/pull/361), head `ccd7e99e`, squash-merged by Claude on 2026-12-18 at the maintainer's explicit request ("merge PR 361 and run /deploy") as `db32aed3`. Master's tree equals the reviewed head. The Validation ledger is in the PR body.
 **Status:** PR A shipped. [CI/CD run 50207461677](https://github.com/ravichavali/karmyq/actions/runs/50207461677) for `db32aed3`: success on attempt 1, 14/14 jobs, including Deploy to Demo and its *Health check all services* step (read 2026-12-18). Alert closure **not yet verified** (see below).
 **Version:** v11.131.0 on master.
