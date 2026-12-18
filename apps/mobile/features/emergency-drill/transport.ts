@@ -6,7 +6,7 @@
  * exercises the path the drill really uses.
  */
 import {
-  assertDrillMessage,
+  isDrillMessage,
   isPeerReceipt,
   isSyncConfirmation,
   type DrillMessage,
@@ -76,14 +76,9 @@ export function createHttpRelay(
         `${root}/messages?recipient=${encodeURIComponent(recipient)}`,
       )) as { messages?: unknown } | null;
       const messages = Array.isArray(body?.messages) ? body.messages : [];
-      return messages.filter((m): m is DrillMessage => {
-        try {
-          assertDrillMessage(m);
-          return m.recipient === recipient;
-        } catch {
-          return false;
-        }
-      });
+      return messages
+        .filter(isDrillMessage)
+        .filter((m) => m.recipient === recipient);
     },
     async submitReceipt(receipt) {
       await request(fetchImpl, `${root}/receipts`, {

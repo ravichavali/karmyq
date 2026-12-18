@@ -23,10 +23,10 @@ export class DrillInbox {
     private readonly clock: () => string,
   ) {}
 
-  static async open(
+  static open(
     kv: DrillKeyValue,
     options: { self: string; clock?: () => string },
-  ): Promise<DrillInbox> {
+  ): DrillInbox {
     return new DrillInbox(
       new RecordCollection<InboxRecord>(kv, "inbox"),
       options.self,

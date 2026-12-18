@@ -25,7 +25,22 @@ const http = require("node:http");
 const ID_PATTERN = /^[A-Za-z0-9._-]{8,64}$/;
 const PARTICIPANT_PATTERN = /^[A-Za-z0-9._-]{1,64}$/;
 const MAX_BODY_BYTES = 16 * 1024;
+/** Switches and one-shot faults, set through `set()` or `POST /control`. */
+const FLAGS = [
+  "relayOnline",
+  "sinkOnline",
+  "dropNextReceipt",
+  "dropNextSinkResponse",
+];
 const MAX_RECORDS = 500;
+
+function isTimestamp(value) {
+  return (
+    typeof value === "string" &&
+    value.length <= 40 &&
+    !Number.isNaN(Date.parse(value))
+  );
+}
 
 function isCheckIn(value) {
   return (
@@ -38,8 +53,7 @@ function isCheckIn(value) {
     PARTICIPANT_PATTERN.test(value.sender) &&
     typeof value.recipient === "string" &&
     PARTICIPANT_PATTERN.test(value.recipient) &&
-    typeof value.createdAt === "string" &&
-    value.createdAt.length <= 40
+    isTimestamp(value.createdAt)
   );
 }
 
@@ -51,8 +65,7 @@ function isReceipt(value) {
     ID_PATTERN.test(value.messageId) &&
     typeof value.recipient === "string" &&
     PARTICIPANT_PATTERN.test(value.recipient) &&
-    typeof value.receivedAt === "string" &&
-    value.receivedAt.length <= 40
+    isTimestamp(value.receivedAt)
   );
 }
 
@@ -219,12 +232,16 @@ async function startDrillFixture(options = {}) {
     return send(res, 404, { error: "NOT_FOUND" });
   }
 
+  /** Applies only known boolean flags; anything else in `patch` is ignored. */
+  function set(patch) {
+    for (const key of FLAGS) {
+      if (typeof patch?.[key] === "boolean") state[key] = patch[key];
+    }
+  }
+
   function snapshot() {
     return {
-      relayOnline: state.relayOnline,
-      sinkOnline: state.sinkOnline,
-      dropNextReceipt: state.dropNextReceipt,
-      dropNextSinkResponse: state.dropNextSinkResponse,
+      ...Object.fromEntries(FLAGS.map((key) => [key, state[key]])),
       pending: [...state.pending.values()],
       receipts: [...state.receipts.values()],
       sink: [...state.sink.values()],
@@ -236,15 +253,7 @@ async function startDrillFixture(options = {}) {
     if (req.method === "GET" && url.pathname === "/state")
       return send(res, 200, snapshot());
     if (req.method === "POST" && url.pathname === "/control") {
-      const body = (await readJson(req)) ?? {};
-      for (const key of [
-        "relayOnline",
-        "sinkOnline",
-        "dropNextReceipt",
-        "dropNextSinkResponse",
-      ]) {
-        if (typeof body[key] === "boolean") state[key] = body[key];
-      }
+      set(await readJson(req));
       return send(res, 200, snapshot());
     }
     return send(res, 404, { error: "NOT_FOUND" });
@@ -275,18 +284,7 @@ async function startDrillFixture(options = {}) {
     relayUrl: `http://${host}:${relayPort}`,
     sinkUrl: `http://${host}:${sinkPort}`,
     controlUrl: controlPort === null ? null : `http://${host}:${controlPort}`,
-    setRelayOnline(online) {
-      state.relayOnline = online;
-    },
-    setSinkOnline(online) {
-      state.sinkOnline = online;
-    },
-    dropNextReceipt() {
-      state.dropNextReceipt = true;
-    },
-    dropNextSinkResponse() {
-      state.dropNextSinkResponse = true;
-    },
+    set,
     sinkRecords() {
       return [...state.sink.values()];
     },

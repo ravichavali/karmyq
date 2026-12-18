@@ -5,11 +5,6 @@
 export * from "./model";
 export { DrillOutbox } from "./outbox";
 export { DrillInbox } from "./inbox";
-export { MemoryKeyValue, MAX_RECORDS, type DrillKeyValue } from "./storage";
-export {
-  createHttpRelay,
-  createHttpSink,
-  type DrillRelay,
-  type DrillSink,
-} from "./transport";
-export { runRecipientCycle, runSenderCycle, type CycleReport } from "./cycle";
+export { MemoryKeyValue, type DrillKeyValue } from "./storage";
+export { createHttpRelay, createHttpSink } from "./transport";
+export { runRecipientCycle, runSenderCycle } from "./cycle";

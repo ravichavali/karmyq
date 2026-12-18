@@ -79,21 +79,23 @@ function isTimestamp(value: unknown): value is string {
   );
 }
 
+export function isDrillMessage(value: unknown): value is DrillMessage {
+  const m = value as Partial<DrillMessage> | null;
+  return (
+    !!m &&
+    isValidId(m.id) &&
+    m.kind === CHECK_IN_KIND &&
+    isParticipant(m.sender) &&
+    isParticipant(m.recipient) &&
+    isTimestamp(m.createdAt)
+  );
+}
+
 /** Rejects anything that is not a well-formed check-in; used on every message that crosses the relay. */
 export function assertDrillMessage(
   value: unknown,
 ): asserts value is DrillMessage {
-  const m = value as Partial<DrillMessage> | null;
-  if (
-    !m ||
-    !isValidId(m.id) ||
-    m.kind !== CHECK_IN_KIND ||
-    !isParticipant(m.sender) ||
-    !isParticipant(m.recipient) ||
-    !isTimestamp(m.createdAt)
-  ) {
-    throw new Error("Not a drill check-in");
-  }
+  if (!isDrillMessage(value)) throw new Error("Not a drill check-in");
 }
 
 export function isPeerReceipt(value: unknown): value is PeerReceipt {

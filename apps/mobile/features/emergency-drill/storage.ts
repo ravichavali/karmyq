@@ -73,18 +73,11 @@ export class RecordCollection<T> {
 
   /** Records the index lists. A record whose index write never landed was never reported as stored. */
   async list(): Promise<T[]> {
-    const records: T[] = [];
-    for (const id of await this.readIndex()) {
-      const record = await this.get(id);
-      if (record) records.push(record);
-    }
-    return records;
-  }
-
-  async has(id: string): Promise<boolean> {
-    return (
-      (await this.readIndex()).includes(id) && (await this.get(id)) !== null
+    const ids = await this.readIndex();
+    const records: (T | null)[] = await Promise.all(
+      ids.map((id) => this.get(id)),
     );
+    return records.filter((record): record is T => record !== null);
   }
 }
 

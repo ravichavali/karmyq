@@ -18,11 +18,6 @@ import {
   type DrillKeyValue,
 } from "./storage";
 
-export interface DrillClockOptions {
-  clock?: () => string;
-  newId?: () => string;
-}
-
 type Evidence = "relayAcceptedAt" | "peerReceivedAt" | "syncedAt";
 
 export class DrillOutbox {
@@ -34,10 +29,10 @@ export class DrillOutbox {
     private readonly newId: () => string,
   ) {}
 
-  static async open(
+  static open(
     kv: DrillKeyValue,
-    options: DrillClockOptions = {},
-  ): Promise<DrillOutbox> {
+    options: { clock?: () => string; newId?: () => string } = {},
+  ): DrillOutbox {
     return new DrillOutbox(
       new RecordCollection<OutboxRecord>(kv, "outbox"),
       options.clock ?? (() => new Date().toISOString()),

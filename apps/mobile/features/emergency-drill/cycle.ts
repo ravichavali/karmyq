@@ -8,15 +8,13 @@ import type { DrillOutbox } from "./outbox";
 import type { DrillRelay, DrillSink } from "./transport";
 
 export interface CycleReport {
-  submitted: number;
-  receipts: number;
+  /** Check-ins the sink confirmed in this pass. */
   synced: number;
-  received: number;
   errors: string[];
 }
 
 function emptyReport(): CycleReport {
-  return { submitted: 0, receipts: 0, synced: 0, received: 0, errors: [] };
+  return { synced: 0, errors: [] };
 }
 
 function describe(error: unknown): string {
@@ -36,7 +34,6 @@ export async function runSenderCycle(
     try {
       await relay.submit(record.message);
       await outbox.applyRelayAccepted(record.message.id);
-      report.submitted += 1;
     } catch (error) {
       report.errors.push(
         `relay submit ${record.message.id}: ${describe(error)}`,
@@ -48,7 +45,6 @@ export async function runSenderCycle(
     try {
       for (const receipt of await relay.fetchReceipts(sender)) {
         await outbox.applyPeerReceipt(receipt);
-        report.receipts += 1;
       }
     } catch (error) {
       report.errors.push(`relay receipts: ${describe(error)}`);
@@ -82,9 +78,7 @@ export async function runRecipientCycle(
   }
   for (const message of messages) {
     try {
-      const receipt = await inbox.receive(message);
-      report.received += 1;
-      await relay.submitReceipt(receipt);
+      await relay.submitReceipt(await inbox.receive(message));
     } catch (error) {
       report.errors.push(`receive ${message.id}: ${describe(error)}`);
     }

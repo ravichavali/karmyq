@@ -216,8 +216,7 @@ describe("Sprint 157 emergency drill: the spec's outage sequence over the local 
     const sink = createHttpSink(fixture.sinkUrl);
 
     // 1. Queue while the relay and the sink are both unreachable.
-    fixture.setRelayOnline(false);
-    fixture.setSinkOnline(false);
+    fixture.set({ relayOnline: false, sinkOnline: false });
     let outbox = await openOutbox(senderKv);
     const { message } = await outbox.queueCheckIn({
       sender: SENDER,
@@ -229,13 +228,13 @@ describe("Sprint 157 emergency drill: the spec's outage sequence over the local 
 
     // 2. Restart the sender, then bring up only the local peer relay. The sink stays down.
     outbox = await openOutbox(senderKv);
-    fixture.setRelayOnline(true);
+    fixture.set({ relayOnline: true });
     await runSenderCycle(outbox, relay, sink);
     expect(senderStage((await outbox.list())[0])).toBe("accepted-by-simulator");
 
     // 3. The recipient stores it, but the relay drops its first receipt.
     const inbox = await openInbox(recipientKv);
-    fixture.dropNextReceipt();
+    fixture.set({ dropNextReceipt: true });
     await runRecipientCycle(inbox, relay);
     await runSenderCycle(outbox, relay, sink);
     expect((await outbox.list())[0].peerReceivedAt).toBeNull();
@@ -247,8 +246,7 @@ describe("Sprint 157 emergency drill: the spec's outage sequence over the local 
     expect(await (await openInbox(recipientKv)).list()).toHaveLength(1);
 
     // 5. Restore the sink and drop its first response: stored, but not confirmed to the sender.
-    fixture.setSinkOnline(true);
-    fixture.dropNextSinkResponse();
+    fixture.set({ sinkOnline: true, dropNextSinkResponse: true });
     const lost = await runSenderCycle(outbox, relay, sink);
     expect(lost.errors.length).toBeGreaterThan(0);
     expect((await outbox.list())[0].syncedAt).toBeNull();
@@ -267,7 +265,7 @@ describe("Sprint 157 emergency drill: the spec's outage sequence over the local 
   it("never reports synced while the sink is down, even with the relay up", async () => {
     const outbox = await openOutbox(new MemoryKeyValue());
     await outbox.queueCheckIn({ sender: SENDER, recipient: RECIPIENT });
-    fixture.setSinkOnline(false);
+    fixture.set({ sinkOnline: false });
     const report = await runSenderCycle(
       outbox,
       createHttpRelay(fixture.relayUrl),

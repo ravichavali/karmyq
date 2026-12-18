@@ -14,6 +14,7 @@ import {
   senderStage,
   type InboxRecord,
   type OutboxRecord,
+  type SenderStage,
 } from "./model";
 import { DrillOutbox } from "./outbox";
 import { secureStoreKeyValue } from "./secure-store-kv";
@@ -28,11 +29,13 @@ const FIXTURE_HOST =
   process.env.EXPO_PUBLIC_KARMYQ_DRILL_FIXTURE_HOST ?? "10.0.2.2";
 const relay = createHttpRelay(`http://${FIXTURE_HOST}:8787`);
 const sink = createHttpSink(`http://${FIXTURE_HOST}:8788`);
+const outbox = DrillOutbox.open(secureStoreKeyValue);
+const inbox = DrillInbox.open(secureStoreKeyValue, { self: TEST_RECIPIENT });
 const CYCLE_MS = 3000;
 
 type Role = "sender" | "recipient";
 
-const STAGE_LABEL: Record<ReturnType<typeof senderStage>, string> = {
+const STAGE_LABEL: Record<SenderStage, string> = {
   queued: "Queued on this device",
   "accepted-by-simulator": "Accepted by the simulated relay",
   "peer-received": "Received by the test recipient",
@@ -44,21 +47,25 @@ export default function DrillApp() {
   const [outboxRecords, setOutboxRecords] = useState<OutboxRecord[]>([]);
   const [inboxRecords, setInboxRecords] = useState<InboxRecord[]>([]);
   const [lastError, setLastError] = useState<string | null>(null);
-  const outbox = useRef<DrillOutbox | null>(null);
-  const inbox = useRef<DrillInbox | null>(null);
+  /** True while a pass runs, so a slow relay cannot stack passes on top of each other. */
+  const running = useRef(false);
 
   const refresh = useCallback(async () => {
-    outbox.current ??= await DrillOutbox.open(secureStoreKeyValue);
-    inbox.current ??= await DrillInbox.open(secureStoreKeyValue, {
-      self: TEST_RECIPIENT,
-    });
-    const report =
-      role === "sender"
-        ? await runSenderCycle(outbox.current, relay, sink)
-        : await runRecipientCycle(inbox.current, relay);
-    setLastError(report.errors[0] ?? null);
-    setOutboxRecords(await outbox.current.list());
-    setInboxRecords(await inbox.current.list());
+    if (running.current) return;
+    running.current = true;
+    try {
+      if (role === "sender") {
+        const report = await runSenderCycle(outbox, relay, sink);
+        setLastError(report.errors[0] ?? null);
+        setOutboxRecords(await outbox.list());
+      } else {
+        const report = await runRecipientCycle(inbox, relay);
+        setLastError(report.errors[0] ?? null);
+        setInboxRecords(await inbox.list());
+      }
+    } finally {
+      running.current = false;
+    }
   }, [role]);
 
   useEffect(() => {
@@ -71,11 +78,11 @@ export default function DrillApp() {
 
   const queue = async () => {
     try {
-      outbox.current ??= await DrillOutbox.open(secureStoreKeyValue);
-      await outbox.current.queueCheckIn({
+      await outbox.queueCheckIn({
         sender: TEST_SENDER,
         recipient: TEST_RECIPIENT,
       });
+      setOutboxRecords(await outbox.list());
       await refresh();
     } catch (error) {
       setLastError(`Not queued: ${String(error)}`);
