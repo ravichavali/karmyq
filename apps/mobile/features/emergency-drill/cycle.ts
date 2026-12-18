@@ -27,8 +27,20 @@ export async function runSenderCycle(
   sink: DrillSink,
 ): Promise<CycleReport> {
   const report = emptyReport();
-  const records = await outbox.list();
 
+  // Collect receipts first, so a check-in the recipient already has is not offered to the relay again.
+  const senders = new Set((await outbox.list()).map((r) => r.message.sender));
+  for (const sender of senders) {
+    try {
+      for (const receipt of await relay.fetchReceipts(sender)) {
+        await outbox.applyPeerReceipt(receipt);
+      }
+    } catch (error) {
+      report.errors.push(`relay receipts: ${describe(error)}`);
+    }
+  }
+
+  const records = await outbox.list();
   for (const record of records) {
     // Relay acceptance is not delivery: keep offering the check-in until its peer receipt arrives, so a relay
     // that restarts and forgets it cannot strand it. The inbox stores a repeat once.
@@ -40,16 +52,6 @@ export async function runSenderCycle(
       report.errors.push(
         `relay submit ${record.message.id}: ${describe(error)}`,
       );
-    }
-  }
-
-  for (const sender of new Set(records.map((r) => r.message.sender))) {
-    try {
-      for (const receipt of await relay.fetchReceipts(sender)) {
-        await outbox.applyPeerReceipt(receipt);
-      }
-    } catch (error) {
-      report.errors.push(`relay receipts: ${describe(error)}`);
     }
   }
 

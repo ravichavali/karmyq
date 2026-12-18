@@ -34,8 +34,8 @@ hand-rolled with `@expo/vector-icons`; state is the one Zustand store in `store/
   [guide](../../docs/guides/android-emergency-drill.md)). `main` is now `./index.js`. Metro folds `__DEV__` to false in a
   release transform before collecting dependencies, so the drill `require` is dropped from release bundles even with the
   flag set. Keep it a plain `require` inside that one `if`, and never import the drill from `app/`.
-  `tests/regression/emergency-drill-release.test.ts` builds a real `export:embed --dev false` bundle and checks the
-  marker is absent, with a positive control. Drill records use `expo-secure-store` (no new dependency) and are saved
+  `tests/regression/emergency-drill-release.test.ts` builds a real `export:embed --dev false` bundle and checks its
+  source map lists no drill file and its text has no marker, with positive controls. Drill records use `expo-secure-store` (no new dependency) and are saved
   before any receipt. Native APK inspection and two-emulator acceptance were not run in the cloud container.
 - **Sprint 146 (2026-11-25, v11.119.0; Expo drift #329): nine SDK-managed pins move one or more patches to the live
   SDK 57 map** (captured 2026-11-24: Expo 57.0.34, Router 57.0.32). The lock moves 31 hoisted nodes, spliced in place:

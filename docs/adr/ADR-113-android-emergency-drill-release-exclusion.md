@@ -14,7 +14,7 @@ We built a practice drill for emergencies. One test phone sends an "I'm safe" me
 
 We decided the drill must never ship inside the Android app that members install. Hiding a screen is not enough, because the code would still be inside the app. Instead, the app's starting file loads the drill only in a developer build with a drill switch turned on. When the release app is built, the build tool removes that branch, so the drill's code is left out.
 
-A test proves this. It builds a release bundle with the drill switch on, and checks that the drill's marker text is missing. It also builds the drill on its own and checks the marker is there, so the check cannot pass by accident.
+A test checks this. It builds a release bundle with the drill switch on. Then it reads the list of files the bundle tool put in it, and no drill file may be there. It also builds the drill on its own and the transport file alone. The list must find them both times, so the check cannot pass by accident.
 
 For you, this means the app you install has no drill in it. Developers turn the drill on by hand.
 
@@ -33,7 +33,7 @@ The maintainer chose between two policies on 2026-12-18: exclude the drill from 
 1. **Release builds exclude the drill.** Unreachable-but-packaged is not acceptable for test-only code.
 2. **One gate entry.** `apps/mobile/package.json` `main` is `./index.js`. It requires `./features/emergency-drill/entry` only when `__DEV__ && process.env.EXPO_PUBLIC_KARMYQ_DRILL === "1"`, and `expo-router/entry` otherwise. Nothing under `app/` imports the drill.
 3. **The exclusion relies on Metro constant folding.** In a non-dev transform Metro replaces `__DEV__` with `false` and folds the condition before it collects dependencies, so the drill `require` never enters the release graph, even with the flag set. The `require` stays a plain `require` so the folding applies.
-4. **A release-bundle test is the arbiter.** `apps/mobile/tests/regression/emergency-drill-release.test.ts` resolves the Android entry the way the release build does (`expo/scripts/resolveAppEntry`), runs `expo export:embed --platform android --dev false` with `EXPO_PUBLIC_KARMYQ_DRILL=1`, with and without minification (a Hermes release passes `--minify false`), and checks each bundle has `expo-router` and lacks the drill marker. A positive control bundles the drill entry and checks the marker is present.
+4. **A release-bundle test is the arbiter.** `apps/mobile/tests/regression/emergency-drill-release.test.ts` resolves the Android entry the way the release build does (`expo/scripts/resolveAppEntry`), runs `expo export:embed --platform android --dev false` with `EXPO_PUBLIC_KARMYQ_DRILL=1`, with and without minification (a Hermes release passes `--minify false`), and reads each bundle's source map, which lists every module Metro put in the bundle. Each must include `expo-router` and no file under `features/emergency-drill/`, and the bundle text must lack the drill marker. Positive controls bundle the drill entry (with and without minification) and the transport file alone, and check the module list finds them, so a shipped import of any drill file fails the test even without the drill screen.
 5. **The drill labels itself.** Every drill screen carries `karmyq-emergency-drill:simulated-transport` and a "Simulated drill" banner. It uses only generated identities and stores records with `expo-secure-store`, so it adds no dependency.
 
 ### Consequences

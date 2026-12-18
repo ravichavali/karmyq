@@ -8,17 +8,22 @@
  * Turning the sink off leaves the relay working, and the other way round. A third, optional control server
  * switches them and injects faults while two emulators run the drill.
  *
- * Everything binds to 127.0.0.1 by default; an Android emulator reaches it as 10.0.2.2. State is in memory only
- * and holds generated drill identities, never real member data. This file is not bundled into the app: nothing
+ * Everything binds to 127.0.0.1 by default; an Android emulator reaches it as 10.0.2.2. The relay's state is in
+ * memory, so a restart forgets what it held, as a real relay may. The sink writes each record to its file before it
+ * confirms, so a confirmation survives a restart. All of it holds generated drill identities, never real member data. This file is not bundled into the app: nothing
  * under app/ or the drill's own entry imports it.
  *
  * Run:  node apps/mobile/features/emergency-drill/fixture/server.js
- *       (DRILL_RELAY_PORT, DRILL_SINK_PORT, DRILL_CONTROL_PORT override 8787, 8788, 8789)
+ *       (DRILL_RELAY_PORT, DRILL_SINK_PORT, DRILL_CONTROL_PORT override 8787, 8788, 8789;
+ *        DRILL_SINK_FILE overrides the sink's file, by default karmyq-drill-sink.json in the system temp folder)
  */
 "use strict";
 
 const { Buffer } = require("node:buffer");
+const fs = require("node:fs");
 const http = require("node:http");
+const os = require("node:os");
+const path = require("node:path");
 
 // Mirrors model.ts: IDs double as SecureStore keys. Kept in sync by the drill's regression tests, which run the
 // app's own validation against messages this fixture returns.
@@ -124,8 +129,41 @@ function close(server) {
   });
 }
 
+/** Reads the sink's saved records; a missing file is an empty sink. */
+function loadSinkRecords(file) {
+  let text;
+  try {
+    text = fs.readFileSync(file, "utf8");
+  } catch (error) {
+    if (error.code === "ENOENT") return new Map();
+    throw error;
+  }
+  const records = JSON.parse(text);
+  if (!Array.isArray(records))
+    throw new Error(`${file} is not a drill sink file`);
+  return new Map(records.map((record) => [record.messageId, record]));
+}
+
+/** Writes the whole sink and flushes it to disk before returning, so a confirmation sent after it is durable. */
+function saveSinkRecords(file, records) {
+  const temp = `${file}.${process.pid}.tmp`;
+  const fd = fs.openSync(temp, "w");
+  try {
+    fs.writeFileSync(fd, JSON.stringify([...records.values()]));
+    fs.fsyncSync(fd);
+  } finally {
+    fs.closeSync(fd);
+  }
+  fs.renameSync(temp, file);
+}
+
 async function startDrillFixture(options = {}) {
   const host = options.host ?? "127.0.0.1";
+  // Without a file of the caller's own, the sink still writes before it confirms, to a folder removed on close.
+  const ownSinkDir = options.sinkFile
+    ? null
+    : fs.mkdtempSync(path.join(os.tmpdir(), "karmyq-drill-sink-"));
+  const sinkFile = options.sinkFile ?? path.join(ownSinkDir, "sink.json");
   const state = {
     relayOnline: true,
     sinkOnline: true,
@@ -136,8 +174,15 @@ async function startDrillFixture(options = {}) {
     /** Receipts by message ID, kept for the sender to collect (it applies them idempotently). */
     receipts: new Map(),
     /** The sink's records by message ID: one per logical check-in, however often it is retried. */
-    sink: new Map(),
+    sink: loadSinkRecords(sinkFile),
+    /** Each injected fault as it fires, so the drill's later passes cannot hide that it happened. */
+    events: [],
   };
+
+  function recordEvent(type, messageId) {
+    if (state.events.length >= MAX_RECORDS) state.events.shift();
+    state.events.push({ type, messageId, at: new Date().toISOString() });
+  }
 
   async function relay(req, res) {
     if (!state.relayOnline) return dropConnection(req);
@@ -149,7 +194,12 @@ async function startDrillFixture(options = {}) {
       if (!state.pending.has(message.id) && state.pending.size >= MAX_RECORDS) {
         return send(res, 507, { error: "RELAY_FULL" });
       }
-      // No de-duplication here on purpose: a retransmission reaches the inbox again, which must de-duplicate.
+      // A check-in the recipient has already receipted is not held again: its receipt waits for the sender.
+      if (state.receipts.has(message.id)) {
+        return send(res, 202, { accepted: true, messageId: message.id });
+      }
+      // Otherwise no de-duplication here on purpose: a retransmission reaches the inbox again, which must
+      // de-duplicate.
       state.pending.set(message.id, message);
       return send(res, 202, { accepted: true, messageId: message.id });
     }
@@ -167,15 +217,16 @@ async function startDrillFixture(options = {}) {
       if (state.dropNextReceipt) {
         // Lost in transit: the recipient sees success, the relay keeps the check-in pending and redelivers it.
         state.dropNextReceipt = false;
+        recordEvent("receipt-dropped", receipt.messageId);
+        return send(res, 200, { ok: true });
+      }
+      // A late or repeated receipt never replaces the one already held for the sender.
+      if (state.receipts.has(receipt.messageId)) {
+        state.pending.delete(receipt.messageId);
         return send(res, 200, { ok: true });
       }
       const message = state.pending.get(receipt.messageId);
-      if (!message) {
-        // A late or repeated receipt never replaces the one already held for the sender.
-        return state.receipts.has(receipt.messageId)
-          ? send(res, 200, { ok: true })
-          : send(res, 404, { error: "NOT_PENDING" });
-      }
+      if (!message) return send(res, 404, { error: "NOT_PENDING" });
       if (message.recipient !== receipt.recipient) {
         return send(res, 403, { error: "NOT_THE_RECIPIENT" });
       }
@@ -220,11 +271,14 @@ async function startDrillFixture(options = {}) {
         if (state.sink.size >= MAX_RECORDS)
           return send(res, 507, { error: "SINK_FULL" });
         record = { messageId: id, message, storedAt: new Date().toISOString() };
-        state.sink.set(id, record);
+        const next = new Map(state.sink).set(id, record);
+        saveSinkRecords(sinkFile, next); // on disk before any confirmation leaves
+        state.sink = next;
       }
       if (state.dropNextSinkResponse) {
         // Stored, but the confirmation never reaches the sender: its retry must not create a second record.
         state.dropNextSinkResponse = false;
+        recordEvent("sink-response-dropped", id);
         return dropConnection(req);
       }
       return send(res, 200, {
@@ -251,6 +305,7 @@ async function startDrillFixture(options = {}) {
       pending: [...state.pending.values()],
       receipts: [...state.receipts.values()],
       sink: [...state.sink.values()],
+      events: [...state.events],
     };
   }
 
@@ -294,6 +349,7 @@ async function startDrillFixture(options = {}) {
     relayUrl: `http://${host}:${relayPort}`,
     sinkUrl: `http://${host}:${sinkPort}`,
     controlUrl: controlPort === null ? null : `http://${host}:${controlPort}`,
+    sinkFile,
     set,
     sinkRecords() {
       return [...state.sink.values()];
@@ -301,6 +357,7 @@ async function startDrillFixture(options = {}) {
     state: snapshot,
     async close() {
       await Promise.all(servers.map(close));
+      if (ownSinkDir) fs.rmSync(ownSinkDir, { recursive: true, force: true });
     },
   };
 }
@@ -318,10 +375,15 @@ if (require.main === module) {
     relayPort: port("DRILL_RELAY_PORT", 8787),
     sinkPort: port("DRILL_SINK_PORT", 8788),
     controlPort: port("DRILL_CONTROL_PORT", 8789),
+    sinkFile:
+      process.env.DRILL_SINK_FILE ??
+      path.join(os.tmpdir(), "karmyq-drill-sink.json"),
   }).then((fixture) => {
     console.log("Emergency drill fixture (SIMULATED transport, local only)");
     console.log(`  relay   ${fixture.relayUrl}`);
-    console.log(`  sink    ${fixture.sinkUrl}`);
+    console.log(
+      `  sink    ${fixture.sinkUrl}  (records in ${fixture.sinkFile})`,
+    );
     console.log(`  control ${fixture.controlUrl}  (GET /state, POST /control)`);
     process.on("SIGINT", () => fixture.close().then(() => process.exit(0)));
   });

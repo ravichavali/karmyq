@@ -9,6 +9,9 @@
  * in `features/emergency-drill/fixture/`, reached over HTTP through the same adapters the Android drill uses.
  * Identities are generated fixtures; no real member data is read.
  */
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from "fs";
+import { tmpdir } from "os";
+import { join, resolve } from "path";
 import {
   DrillInbox,
   DrillOutbox,
@@ -313,6 +316,102 @@ describe("Sprint 157 emergency drill: the spec's outage sequence over the local 
     expect((await outbox.list())[0].peerReceivedAt).toBe(receipt.receivedAt);
   });
 
+  it("keeps the first receipt when the check-in is offered again and a later receipt follows", async () => {
+    const outbox = await openOutbox(new MemoryKeyValue());
+    const inbox = await openInbox(new MemoryKeyValue());
+    const relay = createHttpRelay(fixture.relayUrl);
+    const sink = createHttpSink(fixture.sinkUrl);
+    const { message } = await outbox.queueCheckIn({
+      sender: SENDER,
+      recipient: RECIPIENT,
+    });
+    await runSenderCycle(outbox, relay, sink);
+    await runRecipientCycle(inbox, relay);
+    const [first] = fixture.state().receipts;
+
+    // The sender offers the check-in again before it has collected that receipt, then a different receipt
+    // for the same message reaches the relay.
+    await relay.submit(message);
+    await relay.submitReceipt({
+      messageId: message.id,
+      recipient: RECIPIENT,
+      receivedAt: "2026-12-19T09:00:00.000Z",
+    });
+
+    expect(fixture.state().pending).toHaveLength(0);
+    expect(fixture.state().receipts).toEqual([first]);
+    await runSenderCycle(outbox, relay, sink);
+    expect((await outbox.list())[0].peerReceivedAt).toBe(first.receivedAt);
+  });
+
+  it("keeps a confirmed sync record when the fixture restarts", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "karmyq-drill-sink-"));
+    try {
+      const sinkFile = join(dir, "sink.json");
+      await fixture.close();
+      fixture = await startDrillFixture({
+        host: "127.0.0.1",
+        relayPort: 0,
+        sinkPort: 0,
+        controlPort: null,
+        sinkFile,
+      });
+      const relayPort = Number(new URL(fixture.relayUrl).port);
+      const sinkPort = Number(new URL(fixture.sinkUrl).port);
+      const relay = createHttpRelay(fixture.relayUrl);
+      const sink = createHttpSink(fixture.sinkUrl);
+      const outbox = await openOutbox(new MemoryKeyValue());
+      await outbox.queueCheckIn({ sender: SENDER, recipient: RECIPIENT });
+      await runSenderCycle(outbox, relay, sink);
+      const [confirmed] = fixture.sinkRecords();
+      expect((await outbox.list())[0].syncedAt).toBe(confirmed.storedAt);
+
+      await fixture.close();
+      fixture = await startDrillFixture({
+        host: "127.0.0.1",
+        relayPort,
+        sinkPort,
+        controlPort: null,
+        sinkFile,
+      });
+      expect(fixture.sinkRecords()).toEqual([confirmed]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("records each injected fault, so a later pass cannot hide that it happened", async () => {
+    const outbox = await openOutbox(new MemoryKeyValue());
+    const inbox = await openInbox(new MemoryKeyValue());
+    const relay = createHttpRelay(fixture.relayUrl);
+    const sink = createHttpSink(fixture.sinkUrl);
+    const { message } = await outbox.queueCheckIn({
+      sender: SENDER,
+      recipient: RECIPIENT,
+    });
+    fixture.set({ sinkOnline: false });
+    await runSenderCycle(outbox, relay, sink);
+    fixture.set({ dropNextReceipt: true });
+    await runRecipientCycle(inbox, relay);
+    await runRecipientCycle(inbox, relay);
+    fixture.set({ sinkOnline: true, dropNextSinkResponse: true });
+    await runSenderCycle(outbox, relay, sink);
+    await runSenderCycle(outbox, relay, sink);
+
+    expect(senderStage((await outbox.list())[0])).toBe("synced");
+    expect(
+      fixture
+        .state()
+        .events.map((e: { type: string; messageId: string }) => [
+          e.type,
+          e.messageId,
+        ]),
+    ).toEqual([
+      ["receipt-dropped", message.id],
+      ["sink-response-dropped", message.id],
+    ]);
+  });
+
   it("never reports synced while the sink is down, even with the relay up", async () => {
     const outbox = await openOutbox(new MemoryKeyValue());
     await outbox.queueCheckIn({ sender: SENDER, recipient: RECIPIENT });
@@ -326,5 +425,43 @@ describe("Sprint 157 emergency drill: the spec's outage sequence over the local 
     expect(report.errors.some((e: string) => /sync/i.test(e))).toBe(true);
     expect((await outbox.list())[0].syncedAt).toBeNull();
     expect(fixture.sinkRecords()).toHaveLength(0);
+  });
+});
+
+describe("Sprint 157 emergency drill: reaches nothing but the local test relay and sync store", () => {
+  const DRILL = resolve(__dirname, "../../features/emergency-drill");
+  // An allowlist, so a new import stays out until someone adds it here on purpose.
+  const APP_IMPORTS = new Set([
+    "react",
+    "react-native",
+    "expo",
+    "expo-secure-store",
+  ]);
+
+  function imports(file: string): string[] {
+    const source = readFileSync(file, "utf8");
+    const found = [
+      ...source.matchAll(/\bfrom\s+["']([^"']+)["']/g),
+      ...source.matchAll(/\brequire\(\s*["']([^"']+)["']\s*\)/g),
+      ...source.matchAll(/\bimport\(\s*["']([^"']+)["']\s*\)/g),
+    ];
+    return found.map((m) => m[1]);
+  }
+
+  it("the drill's app files import only React Native, Expo SecureStore and each other", () => {
+    const files = readdirSync(DRILL).filter((f) => /\.(ts|tsx|js)$/.test(f));
+    expect(files.length).toBeGreaterThan(5);
+    const outside = files.flatMap((f) =>
+      imports(join(DRILL, f))
+        .filter((spec) => !spec.startsWith("./") && !APP_IMPORTS.has(spec))
+        .map((spec) => `${f}: ${spec}`),
+    );
+    expect(outside).toEqual([]);
+  });
+
+  it("the fixture server uses only Node's own modules", () => {
+    const specs = imports(join(DRILL, "fixture/server.js"));
+    expect(specs.length).toBeGreaterThan(0);
+    expect(specs.filter((spec) => !spec.startsWith("node:"))).toEqual([]);
   });
 });
