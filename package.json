@@ -1,6 +1,6 @@
 {
   "name": "karmyq",
-  "version": "11.130.0",
+  "version": "11.131.0",
   "license": "AGPL-3.0-or-later",
   "private": true,
   "description": "Community Mutual Aid Platform - Privacy-First Community Health Platform",
@@ -42,7 +42,7 @@
     "prettier": "^3.9.6",
     "react": "19.2.3",
     "react-dom": "19.2.3",
-    "semver": "^7.8.5",
+    "semver": "^7.8.6",
     "tsx": "^4.23.13",
     "turbo": "^2.10.12"
   },
