@@ -68,18 +68,21 @@ Check each item before you start. If one is missing, record the drill as **not r
 
    ```bash
    curl -s -X POST localhost:8789/control -H 'content-type: application/json' -d '{"relayOnline":false,"sinkOnline":false}'
+   curl -s -X POST localhost:8789/control -H 'content-type: application/json' -d '{"relayOnline":true,"dropNextReceipt":true}'
    curl -s localhost:8789/state
    ```
+
+   Set `dropNextReceipt` in the same call that turns the relay on. B stores the check-in and sends its receipt in the
+   same cycle, so setting it later is too late for this check-in.
 
    | Step | Do this | You should see |
    |---|---|---|
    | 1 | Relay and sync store off. Queue a check-in on A. | A shows **Queued on this device**. |
    | 2 | Restart the app on A. | The check-in is still there, still **Queued on this device**. |
-   | 3 | Relay on, sync store still off. | A moves to **Accepted by the simulated relay**, then B lists the check-in. |
-   | 4 | Set `dropNextReceipt` to true before B's next cycle. | B still holds one copy. A does not yet show a receipt. |
-   | 5 | Wait for the next cycles. | B resends its receipt; A shows **Received by the test recipient**. B still holds one copy. |
-   | 6 | Sync store on, with `dropNextSinkResponse` true. | The first sync reply is lost; A stays **Received by the test recipient**. |
-   | 7 | Wait for the retry. | A shows **Received and synced**. `GET /state` lists one sync record for the check-in. |
+   | 3 | In one control call, turn the relay on and set `dropNextReceipt` to true. Leave the sync store off. | A moves to **Accepted by the simulated relay**, then B lists the check-in. A shows no receipt yet, because the relay lost B's first one. |
+   | 4 | Wait for the next cycles. | The relay delivers the check-in again. B still holds one copy and resends its receipt. A shows **Received by the test recipient**. |
+   | 5 | Sync store on, with `dropNextSinkResponse` true. | The first sync reply is lost; A stays **Received by the test recipient**. |
+   | 6 | Wait for the retry. | A shows **Received and synced**. `GET /state` lists one sync record for the check-in. |
 
    The app runs a cycle every 3 seconds, so allow a few seconds between steps.
 
@@ -93,6 +96,13 @@ Each stage on the sender means something different. Do not read one as another.
 - **Received and synced:** the sync store confirmed the record. A sync never counts as a peer receipt.
 
 Under each check-in, "Relay accepted", "Peer receipt" and "Sync confirmed" show when each was first reached. Those times never change once set.
+
+## Start again
+
+Each phone keeps at most 25 check-ins per role, across restarts. Clear the drill's records before a fresh run, or when A
+says the drill storage is full. On both emulators, open Android Settings, then Apps, then the app running the drill,
+then Storage, and choose Clear storage. If the relay restarts while A waits for a receipt, A offers the check-in again
+on its next cycle.
 
 ## Record the result
 

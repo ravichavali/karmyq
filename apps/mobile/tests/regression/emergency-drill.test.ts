@@ -262,6 +262,57 @@ describe("Sprint 157 emergency drill: the spec's outage sequence over the local 
     expect(await (await openInbox(recipientKv)).list()).toHaveLength(1);
   });
 
+  it("resends a check-in the relay accepted but lost before the recipient fetched it", async () => {
+    const senderKv = new MemoryKeyValue();
+    const recipientKv = new MemoryKeyValue();
+    const relayPort = Number(new URL(fixture.relayUrl).port);
+    const sinkPort = Number(new URL(fixture.sinkUrl).port);
+    const relay = createHttpRelay(fixture.relayUrl);
+    const sink = createHttpSink(fixture.sinkUrl);
+    const outbox = await openOutbox(senderKv);
+    await outbox.queueCheckIn({ sender: SENDER, recipient: RECIPIENT });
+    await runSenderCycle(outbox, relay, sink);
+    expect(senderStage((await outbox.list())[0])).toBe("accepted-by-simulator");
+
+    // The relay restarts and forgets what it held. Acceptance was never a peer receipt.
+    await fixture.close();
+    fixture = await startDrillFixture({
+      host: "127.0.0.1",
+      relayPort,
+      sinkPort,
+      controlPort: null,
+    });
+
+    // A pass may first hit a connection the old relay dropped; the drill retries on its next pass, as here.
+    await runSenderCycle(outbox, relay, sink);
+    await runSenderCycle(outbox, relay, sink);
+    expect(fixture.state().pending).toHaveLength(1);
+    await runRecipientCycle(await openInbox(recipientKv), relay);
+    await runSenderCycle(outbox, relay, sink);
+    expect((await outbox.list())[0].peerReceivedAt).not.toBeNull();
+    expect(await (await openInbox(recipientKv)).list()).toHaveLength(1);
+  });
+
+  it("keeps a stored receipt when the same receipt arrives again late", async () => {
+    const outbox = await openOutbox(new MemoryKeyValue());
+    const inbox = await openInbox(new MemoryKeyValue());
+    const relay = createHttpRelay(fixture.relayUrl);
+    const sink = createHttpSink(fixture.sinkUrl);
+    const { message } = await outbox.queueCheckIn({
+      sender: SENDER,
+      recipient: RECIPIENT,
+    });
+    await runSenderCycle(outbox, relay, sink);
+    await runRecipientCycle(inbox, relay);
+
+    // A repeat of the receipt the relay already holds, e.g. a retry after a timed-out response.
+    const receipt = await inbox.receive(message);
+    await relay.submitReceipt(receipt);
+
+    await runSenderCycle(outbox, relay, sink);
+    expect((await outbox.list())[0].peerReceivedAt).toBe(receipt.receivedAt);
+  });
+
   it("never reports synced while the sink is down, even with the relay up", async () => {
     const outbox = await openOutbox(new MemoryKeyValue());
     await outbox.queueCheckIn({ sender: SENDER, recipient: RECIPIENT });

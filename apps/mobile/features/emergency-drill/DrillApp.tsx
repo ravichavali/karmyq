@@ -49,20 +49,24 @@ export default function DrillApp() {
   const [lastError, setLastError] = useState<string | null>(null);
   /** True while a pass runs, so a slow relay cannot stack passes on top of each other. */
   const running = useRef(false);
+  /** The role on screen now; a pass started under another role drops its results. */
+  const currentRole = useRef(role);
+  useEffect(() => {
+    currentRole.current = role;
+  }, [role]);
 
   const refresh = useCallback(async () => {
     if (running.current) return;
     running.current = true;
     try {
-      if (role === "sender") {
-        const report = await runSenderCycle(outbox, relay, sink);
-        setLastError(report.errors[0] ?? null);
-        setOutboxRecords(await outbox.list());
-      } else {
-        const report = await runRecipientCycle(inbox, relay);
-        setLastError(report.errors[0] ?? null);
-        setInboxRecords(await inbox.list());
-      }
+      const report =
+        role === "sender"
+          ? await runSenderCycle(outbox, relay, sink)
+          : await runRecipientCycle(inbox, relay);
+      if (currentRole.current !== role) return;
+      setLastError(report.errors[0] ?? null);
+      if (role === "sender") setOutboxRecords(await outbox.list());
+      else setInboxRecords(await inbox.list());
     } finally {
       running.current = false;
     }
@@ -82,10 +86,15 @@ export default function DrillApp() {
         sender: TEST_SENDER,
         recipient: TEST_RECIPIENT,
       });
+    } catch (error) {
+      setLastError(`Not queued: ${String(error)}`);
+      return;
+    }
+    try {
       setOutboxRecords(await outbox.list());
       await refresh();
     } catch (error) {
-      setLastError(`Not queued: ${String(error)}`);
+      setLastError(`Queued, but the pass failed: ${String(error)}`);
     }
   };
 

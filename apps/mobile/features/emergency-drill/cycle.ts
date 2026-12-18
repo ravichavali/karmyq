@@ -30,7 +30,9 @@ export async function runSenderCycle(
   const records = await outbox.list();
 
   for (const record of records) {
-    if (record.relayAcceptedAt || record.peerReceivedAt) continue;
+    // Relay acceptance is not delivery: keep offering the check-in until its peer receipt arrives, so a relay
+    // that restarts and forgets it cannot strand it. The inbox stores a repeat once.
+    if (record.peerReceivedAt) continue;
     try {
       await relay.submit(record.message);
       await outbox.applyRelayAccepted(record.message.id);

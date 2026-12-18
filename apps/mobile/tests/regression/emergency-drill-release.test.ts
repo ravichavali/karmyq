@@ -8,7 +8,8 @@
  *
  * Three cases:
  *   1. the release entry is `index.js`, the only file that can load the drill;
- *   2. a release bundle of that entry, built WITH the drill flag set, does not contain the drill's marker;
+ *   2. a release bundle of that entry, built WITH the drill flag set, does not contain the drill's marker, with and
+ *      without minification (a Hermes release passes --minify false);
  *   3. positive control: the same command bundling the drill's own entry does contain it, so case 2 can fail.
  *
  * This proves the JavaScript bundle. Building and inspecting a signed APK needs the Android SDK and is recorded
@@ -50,7 +51,11 @@ function resolveAndroidEntry(): string {
   ).trim();
 }
 
-function releaseBundle(entryFile: string, env: Record<string, string>): string {
+function releaseBundle(
+  entryFile: string,
+  env: Record<string, string>,
+  minify: "true" | "false" = "false",
+): string {
   const out = mkdtempSync(join(tmpdir(), "karmyq-drill-release-"));
   try {
     const bundle = join(out, "index.android.bundle");
@@ -64,7 +69,7 @@ function releaseBundle(entryFile: string, env: Record<string, string>): string {
         "--dev",
         "false",
         "--minify",
-        "true",
+        minify,
         "--reset-cache",
         "--entry-file",
         entryFile,
@@ -86,12 +91,15 @@ describe("Sprint 157 emergency drill: excluded from the Android release bundle (
     expect(resolveAndroidEntry()).toBe(join(MOBILE_ROOT, "index.js"));
   });
 
-  it(
-    "a release bundle of the app entry, built with the drill flag set, leaves the drill out",
-    () => {
-      const bundle = releaseBundle(resolveAndroidEntry(), {
-        EXPO_PUBLIC_KARMYQ_DRILL: "1",
-      });
+  // A Hermes release bundles with --minify false; check both so the exclusion does not depend on the minifier.
+  it.each(["false", "true"] as const)(
+    "a release bundle of the app entry (minify %s), built with the drill flag set, leaves the drill out",
+    (minify) => {
+      const bundle = releaseBundle(
+        resolveAndroidEntry(),
+        { EXPO_PUBLIC_KARMYQ_DRILL: "1" },
+        minify,
+      );
       expect(bundle).toContain("expo-router"); // it is the real app bundle, not an empty one
       expect(bundle.includes(DRILL_BUILD_MARKER)).toBe(false);
     },

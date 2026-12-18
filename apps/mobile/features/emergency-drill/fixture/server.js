@@ -170,7 +170,13 @@ async function startDrillFixture(options = {}) {
         return send(res, 200, { ok: true });
       }
       const message = state.pending.get(receipt.messageId);
-      if (message && message.recipient !== receipt.recipient) {
+      if (!message) {
+        // A late or repeated receipt never replaces the one already held for the sender.
+        return state.receipts.has(receipt.messageId)
+          ? send(res, 200, { ok: true })
+          : send(res, 404, { error: "NOT_PENDING" });
+      }
+      if (message.recipient !== receipt.recipient) {
         return send(res, 403, { error: "NOT_THE_RECIPIENT" });
       }
       if (
@@ -181,7 +187,7 @@ async function startDrillFixture(options = {}) {
       }
       state.receipts.set(receipt.messageId, {
         ...receipt,
-        sender: message?.sender ?? null,
+        sender: message.sender,
       });
       state.pending.delete(receipt.messageId);
       return send(res, 200, { ok: true });
