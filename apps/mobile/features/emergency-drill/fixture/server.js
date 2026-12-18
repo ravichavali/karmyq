@@ -195,12 +195,14 @@ function flushFolder(dir, platform = process.platform) {
   }
 }
 
-/** Flushes the parent of each folder that mkdir just made, from `last` up to `first`, so a new folder survives a power loss too. */
-function flushNewFolders(first, last) {
-  const top = path.resolve(first);
-  for (let dir = path.resolve(last); ; dir = path.dirname(dir)) {
-    flushFolder(path.dirname(dir));
-    if (dir === top || path.dirname(dir) === dir) return;
+/**
+ * Flushes `dir` and every folder above it, so the path to a sink file survives a power loss even when an earlier
+ * start made a folder and stopped before flushing it.
+ */
+function flushFolderChain(dir) {
+  for (let current = path.resolve(dir); ; current = path.dirname(current)) {
+    flushFolder(current);
+    if (path.dirname(current) === current) return;
   }
 }
 
@@ -244,14 +246,15 @@ function claimSinkFile(file) {
 
 async function startDrillFixture(options = {}) {
   const host = options.host ?? "127.0.0.1";
-  // Without a file of the caller's own, the sink still writes before it confirms, to a folder removed on close.
+  // Without a file of the caller's own, the sink still writes before it confirms, to a temporary folder removed on
+  // close. That folder is not flushed: nothing in it is meant to outlive the fixture, let alone a power loss.
   const ownSinkDir = options.sinkFile
     ? null
     : fs.mkdtempSync(path.join(os.tmpdir(), "karmyq-drill-sink-"));
   const sinkFile = options.sinkFile ?? path.join(ownSinkDir, "sink.json");
   const sinkDir = path.dirname(sinkFile);
-  const madeFrom = fs.mkdirSync(sinkDir, { recursive: true, mode: 0o700 });
-  if (madeFrom) flushNewFolders(madeFrom, sinkDir);
+  fs.mkdirSync(sinkDir, { recursive: true, mode: 0o700 });
+  if (!ownSinkDir) flushFolderChain(sinkDir);
   const release = claimSinkFile(sinkFile);
   try {
     return await serve(options, host, sinkFile, ownSinkDir, release);

@@ -128,7 +128,7 @@ the acceptance condition.
    fixture prints its path. On start it checks that the file is in the drill's format. It does not check who wrote it.
    Only one fixture can use the file at a time: a second one refuses to start while `sink.json.lock` exists. A
    fixture removes only its own lock when it stops. If a fixture crashed, its lock stays: check that no fixture is
-   running, delete `sink.json.lock` and start again. The fixture also flushes any folder it makes for the file. On
+   running, delete `sink.json.lock` and start again. On each start the fixture also flushes the file's folder and every folder above it. On
    Windows the file itself is flushed, but a folder cannot be. There a power cut could undo the last write or a
    newly made folder.
 

@@ -500,30 +500,53 @@ describe("Sprint 157 emergency drill: the spec's outage sequence over the local 
     }
   });
 
-  it("flushes each folder it makes for the sync file, so a first confirmation survives a power loss", async () => {
+  it("flushes the sync file's folder and every folder above it on each start, except on Windows", async () => {
     const dir = mkdtempSync(join(tmpdir(), "karmyq-drill-sink-"));
+    const sinkFile = join(dir, "a", "b", "sink.json");
+    const chain = [resolve(dir, "a", "b"), resolve(dir, "a"), resolve(dir)];
     const realOpen = nodeFs.openSync;
-    const flushed: string[] = [];
+    const realFsync = nodeFs.fsyncSync;
+    const paths = new Map<number, string>();
+    let flushed: string[] = [];
     const open = jest
       .spyOn(nodeFs, "openSync")
       .mockImplementation((file: any, flags?: any, mode?: any) => {
-        if (flags === "r") flushed.push(resolve(String(file)));
-        return realOpen(file, flags, mode);
+        const fd = realOpen(file, flags, mode);
+        paths.set(fd, resolve(String(file)));
+        return fd;
       });
-    let made: Awaited<ReturnType<typeof startDrillFixture>> | undefined;
-    try {
-      made = await startDrillFixture({
+    const fsync = jest.spyOn(nodeFs, "fsyncSync").mockImplementation((fd) => {
+      if (nodeFs.fstatSync(fd).isDirectory()) flushed.push(paths.get(fd as number) ?? "?");
+      return realFsync(fd);
+    });
+    const platform = Object.getOwnPropertyDescriptor(process, "platform")!;
+    const start = () =>
+      startDrillFixture({
         host: "127.0.0.1",
         relayPort: 0,
         sinkPort: 0,
         controlPort: null,
-        sinkFile: join(dir, "a", "b", "sink.json"),
+        sinkFile,
       });
-      // "a" is an entry in dir, and "b" an entry in "a".
-      expect(flushed).toEqual(expect.arrayContaining([resolve(dir), resolve(dir, "a")]));
+    try {
+      // A fresh path: each new folder's entry is flushed in the folder above it.
+      await (await start()).close();
+      expect(flushed).toEqual(expect.arrayContaining(chain));
+
+      // The folders already exist, as after a start that stopped before flushing: they are flushed again.
+      flushed = [];
+      await (await start()).close();
+      expect(flushed).toEqual(expect.arrayContaining(chain));
+
+      // Windows cannot flush a folder, so none is tried there.
+      flushed = [];
+      Object.defineProperty(process, "platform", { ...platform, value: "win32" });
+      await (await start()).close();
+      expect(flushed).toEqual([]);
     } finally {
+      Object.defineProperty(process, "platform", platform);
       open.mockRestore();
-      await made?.close();
+      fsync.mockRestore();
       rmSync(dir, { recursive: true, force: true });
     }
   });
