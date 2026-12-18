@@ -101,7 +101,8 @@ needs runs on your computer, and an emulator reaches your computer at `10.0.2.2`
 
    Repeat with the second emulator's serial. If the image has no `nc`, record the emulator check as not run.
 4. The drill sends requests only from `transport.ts`, to the relay and sync store at the fixture host. Regression
-   tests parse each drill file. They fail if a file imports anything other than React Native, Expo, SecureStore or a
+   tests parse every file in the drill's app folder. They fail if the folder holds anything but TypeScript or
+   JavaScript files, including the `.jsx` and `.tsx` kinds that hold screen markup. They fail if a file imports anything other than React Native, Expo, SecureStore or a
    path that resolves inside the drill folder (the fixture excluded). They also fail if any drill file other than
    `transport.ts` names `fetch`, `XMLHttpRequest`, `WebSocket` or `EventSource` in its code. They cannot stop a wrong
    fixture host, so steps 1 to 3 are what keep the app's server out of reach. If you set
@@ -125,9 +126,11 @@ the acceptance condition.
    relay might, so a restart forgets them. The sync store writes each record to a file before it confirms it, so a
    confirmed record survives a restart. The file is `apps/mobile/features/emergency-drill/fixture/.drill-data/sink.json`, which git ignores. The
    fixture prints its path. On start it checks that the file is in the drill's format. It does not check who wrote it.
-   Only one fixture can use the file at a time: a second one refuses to start while `sink.json.lock` names a running
-   process. If a fixture crashed, the next one takes over its lock. On Windows the file itself is flushed, but the
-   rename that replaces it is not, so a power cut could undo the last write.
+   Only one fixture can use the file at a time: a second one refuses to start while `sink.json.lock` exists. A
+   fixture removes only its own lock when it stops. If a fixture crashed, its lock stays: check that no fixture is
+   running, delete `sink.json.lock` and start again. The fixture also flushes any folder it makes for the file. On
+   Windows the file itself is flushed, but a folder cannot be. There a power cut could undo the last write or a
+   newly made folder.
 
 2. Start Metro with the drill turned on, then open the installed app on both emulators:
 
@@ -185,7 +188,7 @@ Under each check-in, "Relay accepted", "Peer receipt" and "Sync confirmed" show 
 Each phone keeps at most 25 check-ins per role, across restarts. Clear the drill's records before a fresh run, or when A
 says the drill storage is full. On both emulators, open Android Settings, then Apps, then the app running the drill,
 then Storage, and choose Clear storage. Then stop the fixture and delete its sync store file (the path it printed at
-start). If the relay restarts while A waits for a receipt, A offers the check-in again on its next cycle.
+start), and its `.lock` file if a crashed fixture left one. If the relay restarts while A waits for a receipt, A offers the check-in again on its next cycle.
 
 ## Record the result
 

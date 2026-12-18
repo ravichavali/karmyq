@@ -21,6 +21,7 @@
 "use strict";
 
 const { Buffer } = require("node:buffer");
+const crypto = require("node:crypto");
 const fs = require("node:fs");
 const http = require("node:http");
 const os = require("node:os");
@@ -194,42 +195,51 @@ function flushFolder(dir, platform = process.platform) {
   }
 }
 
-function isRunning(pid) {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (error) {
-    return error.code === "EPERM";
+/** Flushes the parent of each folder that mkdir just made, from `last` up to `first`, so a new folder survives a power loss too. */
+function flushNewFolders(first, last) {
+  const top = path.resolve(first);
+  for (let dir = path.resolve(last); ; dir = path.dirname(dir)) {
+    flushFolder(path.dirname(dir));
+    if (dir === top || path.dirname(dir) === dir) return;
   }
 }
 
 /**
  * Claims the sink file for one fixture, so a second fixture on other ports cannot overwrite records the first
- * has confirmed. Returns the release function. A claim left by a process that has stopped is taken over.
+ * has confirmed. Returns the release function, which works once and removes the lock only while it still holds
+ * this claim. A lock left by a fixture that crashed is never taken over: whoever runs the drill checks that no
+ * fixture is running and deletes it.
  */
 function claimSinkFile(file) {
   const lock = `${file}.lock`;
-  for (let attempt = 0; attempt < 2; attempt += 1) {
-    try {
-      const fd = fs.openSync(lock, "wx", 0o600);
-      try {
-        fs.writeFileSync(fd, String(process.pid));
-      } finally {
-        fs.closeSync(fd);
-      }
-      return () => fs.rmSync(lock, { force: true });
-    } catch (error) {
-      if (error.code !== "EEXIST") throw error;
-      const owner = Number(fs.readFileSync(lock, "utf8"));
-      if (!Number.isInteger(owner) || owner <= 0 || isRunning(owner)) {
-        throw new Error(
-          `${file} is in use by another drill fixture (${lock}); stop it, or delete the lock if none is running`,
-        );
-      }
-      fs.rmSync(lock, { force: true });
-    }
+  const claim = `${process.pid} ${crypto.randomUUID()}`;
+  let fd;
+  try {
+    fd = fs.openSync(lock, "wx", 0o600);
+  } catch (error) {
+    if (error.code !== "EEXIST") throw error;
+    throw new Error(
+      `${file} is in use by another drill fixture (${lock}). If no drill fixture is running, delete the lock and start again.`,
+    );
   }
-  throw new Error(`could not claim ${file}`);
+  try {
+    fs.writeFileSync(fd, claim);
+  } finally {
+    fs.closeSync(fd);
+  }
+  let held = true;
+  return () => {
+    if (!held) return;
+    held = false;
+    let current;
+    try {
+      current = fs.readFileSync(lock, "utf8");
+    } catch (error) {
+      if (error.code === "ENOENT") return;
+      throw error;
+    }
+    if (current === claim) fs.rmSync(lock, { force: true });
+  };
 }
 
 async function startDrillFixture(options = {}) {
@@ -239,7 +249,9 @@ async function startDrillFixture(options = {}) {
     ? null
     : fs.mkdtempSync(path.join(os.tmpdir(), "karmyq-drill-sink-"));
   const sinkFile = options.sinkFile ?? path.join(ownSinkDir, "sink.json");
-  fs.mkdirSync(path.dirname(sinkFile), { recursive: true, mode: 0o700 });
+  const sinkDir = path.dirname(sinkFile);
+  const madeFrom = fs.mkdirSync(sinkDir, { recursive: true, mode: 0o700 });
+  if (madeFrom) flushNewFolders(madeFrom, sinkDir);
   const release = claimSinkFile(sinkFile);
   try {
     return await serve(options, host, sinkFile, ownSinkDir, release);

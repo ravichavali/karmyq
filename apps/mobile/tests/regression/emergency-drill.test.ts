@@ -15,6 +15,7 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "fs";
 import { tmpdir } from "os";
@@ -473,18 +474,57 @@ describe("Sprint 157 emergency drill: the spec's outage sequence over the local 
       await expect(startDrillFixture(options(sinkFile))).rejects.toThrow(
         /in use by another drill fixture/,
       );
-      await fixture.close();
+      const first = fixture;
+      await first.close();
       fixture = await startDrillFixture(options(sinkFile));
+
+      // Closing the first fixture again must not release the second one's claim.
+      await first.close();
+      await expect(startDrillFixture(options(sinkFile))).rejects.toThrow(
+        /in use by another drill fixture/,
+      );
       await fixture.close();
 
-      // A claim left by a fixture that stopped without closing is taken over.
+      // A lock left by a fixture that crashed is never taken over: the person running the drill deletes it.
       const gone = spawnSync(process.execPath, ["-e", ""]).pid;
       writeFileSync(`${sinkFile}.lock`, String(gone));
+      await expect(startDrillFixture(options(sinkFile))).rejects.toThrow(
+        /If no drill fixture is running, delete the lock/,
+      );
+      rmSync(`${sinkFile}.lock`);
       fixture = await startDrillFixture(options(sinkFile));
     } finally {
       await fixture.close();
       rmSync(dir, { recursive: true, force: true });
       fixture = await startDrillFixture({ ...options(""), sinkFile: undefined });
+    }
+  });
+
+  it("flushes each folder it makes for the sync file, so a first confirmation survives a power loss", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "karmyq-drill-sink-"));
+    const realOpen = nodeFs.openSync;
+    const flushed: string[] = [];
+    const open = jest
+      .spyOn(nodeFs, "openSync")
+      .mockImplementation((file: any, flags?: any, mode?: any) => {
+        if (flags === "r") flushed.push(resolve(String(file)));
+        return realOpen(file, flags, mode);
+      });
+    let made: Awaited<ReturnType<typeof startDrillFixture>> | undefined;
+    try {
+      made = await startDrillFixture({
+        host: "127.0.0.1",
+        relayPort: 0,
+        sinkPort: 0,
+        controlPort: null,
+        sinkFile: join(dir, "a", "b", "sink.json"),
+      });
+      // "a" is an entry in dir, and "b" an entry in "a".
+      expect(flushed).toEqual(expect.arrayContaining([resolve(dir), resolve(dir, "a")]));
+    } finally {
+      open.mockRestore();
+      await made?.close();
+      rmSync(dir, { recursive: true, force: true });
     }
   });
 
@@ -658,7 +698,13 @@ describe("Sprint 157 emergency drill: reaches nothing but the local test relay a
   // Every app file, in any subfolder, except the fixture, which never runs on the phone.
   const appFiles = (readdirSync(DRILL, { recursive: true }) as string[])
     .map((f) => f.split("\\").join("/"))
-    .filter((f) => /\.(ts|tsx|js)$/.test(f) && !f.startsWith("fixture/"));
+    .filter((f) => !f.startsWith("fixture/") && statSync(join(DRILL, f)).isFile());
+  const CODE = /\.(ts|tsx|js|jsx|mjs|cjs)$/;
+
+  it("reads every file in the drill's app folder", () => {
+    // A file of another kind would escape both checks below, so it must be added here first.
+    expect(appFiles.filter((f) => !CODE.test(f))).toEqual([]);
+  });
 
   it("the drill's app files import only React Native, Expo SecureStore and each other", () => {
     expect(appFiles.length).toBeGreaterThan(5);
