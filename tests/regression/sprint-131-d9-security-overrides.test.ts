@@ -104,9 +104,7 @@ describe('D9 security override pins', () => {
     ['ws', { 5: '5.2.8', 6: '6.2.7', 7: '7.5.14', 8: '8.23.0' }],
     // GHSA-6jpm-p5cq-9q44 (moderate): < 4.8.2, 5.x < 5.51.3.
     ['terser', { 4: '4.8.2', 5: '5.51.3' }],
-    // Dependabot #195 (6.x, patched 6.3.2) and #196 (7.x, patched 7.8.6), Sprint 157 PR A. Nine 6.x copies are nested under
-    // parents declaring ^6.3.1 (Babel, two ESLint plugins, node-exports-info); the hoisted copy is 7.x. @types/semver is
-    // a separate package.
+    // Dependabot #195/#196 (moderate): nine 6.x copies nested under ^6.3.1 parents; the hoisted copy is 7.x.
     ['semver', { 6: '6.3.2', 7: '7.8.6' }],
   ] as [string, Record<number, string>][])('every locked %s copy is on a patched release of its line', (name, patchedByMajor) => {
     const copies = lockedCopies(name);

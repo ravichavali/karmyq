@@ -3,7 +3,7 @@
 **Date:** 2026-12-18
 **Branch:** `claude/confident-einstein-ixhogw`, from origin/master `84fb2e80` (v11.130.0).
 **PR:** PR A (opened from this branch; its Validation ledger names the exact head).
-**Status:** Plan Tasks 1–2 done for PR A, Task 9–10 gates in progress (see *Verification*). Merge and deploy are not authorized.
+**Status:** Plan Tasks 1–2 done for PR A; Task 9–10 gates recorded below and in the PR's Validation ledger.
 **Version:** v11.131.0 on this branch, a minor bump from origin/master's v11.130.0. Re-derive it from `origin/master` at merge time.
 **SLA:** Dependabot #195 (semver 6.x, patched 6.3.2) and #196 (7.x, patched 7.8.6), both moderate, due **2026-12-30**. Dependency handoff target Dec 22; maintainer review target Dec 23.
 
@@ -26,9 +26,10 @@
 | Commit | Change |
 |---|---|
 | `8d78d90c` | Nine nested `semver` 6.3.1 → 6.3.2 and hoisted 7.8.5 → 7.8.6 (`version`, `resolved`, `integrity` only, from `npm view`); root and `tests` devDependency ranges `^7.8.5` → `^7.8.6` and their two lock mirrors; semver row `{ 6: '6.3.2', 7: '7.8.6' }` in the per-major table of `tests/regression/sprint-131-d9-security-overrides.test.ts`. |
-| the commit carrying this handoff | Release bump to v11.131.0 (three fields) and this handoff. |
+| `7a7d9ae` | Release bump to v11.131.0 (three fields) and this handoff. |
+| the commit carrying this line | Review-gate fixes: shorter test comment, handoff corrections and gate results. |
 
-All 6.x parents (five Babel packages, `eslint-plugin-import`, `eslint-plugin-react`, `node-exports-info`) declare `^6.3.1`, so no override is needed. Three of the nine 6.x copies are dev-only. `@types/semver` is untouched.
+All 6.x parents (five `@babel/*` packages, `babel-plugin-polyfill-corejs2`, `eslint-plugin-import`, `eslint-plugin-react`, `node-exports-info`) declare `^6.3.1`, so no override is needed. Three of the nine 6.x copies are dev-only. `@types/semver` is untouched.
 
 ## Verification (2026-12-18, Linux cloud container)
 
@@ -41,10 +42,16 @@ All 6.x parents (five Babel packages, `eslint-plugin-import`, `eslint-plugin-rea
 - **Audit:** `node scripts/audit-exemptions.js`: ADR-059 gate clean, 0 high/critical (it does not cover these moderate alerts; the regression row does).
 - **Alerts:** `repos/.../dependabot/alerts/{195,196}` returns HTTP 403 to this session's integration. Alert closure must be read by the maintainer, or with a token that can read Dependabot alerts, after merge and indexing. A merged PR is not alert closure.
 
+## Review gates (Task 9)
+
+- **Testing:** `npm test -- --force` at `7a7d9ae` (clean tree, Node 24.22.3, npm 11.19.1): exit 0, Turbo 27/27 tasks, 0 cached, no failing suite. Its generated landing churn (`build.json`, CRLF→LF `trust-questions.json`) was discarded, not committed. The final head's `pre-commit-check.sh` result is in the PR's Validation ledger.
+- **process-reviewer:** PASS with notes. Fixed: Babel parent count, graph-impact line, landing churn. Kept: no assertion on the `^7.8.6` manifest ranges (the lock floor is what the alerts need; the differential check covers the ranges); no ADR-059 amendment (moderate alerts, lock nodes only, no policy or override change).
+- **Graph impact** (`npm run kg -- impact` on the branch diff, run by process-reviewer): no CONTEXT, ADR or public-page hits; gotchas only, none needing an edit.
+- **/simplify** (reuse, simplification, efficiency, altitude): no code findings. Applied: test row comment cut to one line, duplicate "not authorized" in Status removed. Kept: the sprint sentence in the suite header (that docblock records each sprint by convention) and the verification detail here (this cloud container is ephemeral, so the handoff is the durable record).
+
 ## Not run here (claude.md → Setup)
 
 - **Android (plan Task 1 mobile bullet, Tasks 4–8):** no Android SDK, `adb` or emulators in this container (`ANDROID_HOME` unset, no `adb`). They must run on a machine set up for Android. Not marked passed.
-- **Graph impact:** not run; the touched paths are the root manifests, lock, and one root regression suite.
 
 ## Next action
 
