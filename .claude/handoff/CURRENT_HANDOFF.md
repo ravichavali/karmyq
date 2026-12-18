@@ -1,10 +1,10 @@
-# Sprint 157 PR A: semver alerts #195/#196 (dependency lane)
+# Sprint 157 PR A: semver alerts #195/#196 — merged and deployed (v11.131.0)
 
 **Date:** 2026-12-18
-**Branch:** `claude/confident-einstein-ixhogw`, from origin/master `84fb2e80` (v11.130.0).
-**PR:** PR A (opened from this branch; its Validation ledger names the exact head).
-**Status:** Plan Tasks 1–2 and the Task 9 gates done for PR A (below); Task 10 final-head evidence goes in the PR's Validation ledger.
-**Version:** v11.131.0 on this branch, a minor bump from origin/master's v11.130.0. Re-derive it from `origin/master` at merge time.
+**Branch:** `claude/confident-einstein-ixhogw`, merged up to master `db32aed3` for this post-merge record (no PR; PR B takes it in when it incorporates master).
+**PR:** [#361](https://github.com/ravichavali/karmyq/pull/361), head `ccd7e99e`, squash-merged by Claude on 2026-12-18 at the maintainer's explicit request ("merge PR 361 and run /deploy") as `db32aed3`. Master's tree equals the reviewed head. The Validation ledger is in the PR body.
+**Status:** PR A shipped. [CI/CD run 50207461677](https://github.com/ravichavali/karmyq/actions/runs/50207461677) for `db32aed3`: success on attempt 1, 14/14 jobs, including Deploy to Demo and its *Health check all services* step (read 2026-12-18). Alert closure **not yet verified** (see below).
+**Version:** v11.131.0 on master.
 **SLA:** Dependabot #195 (semver 6.x, patched 6.3.2) and #196 (7.x, patched 7.8.6), both moderate, due **2026-12-30**. Dependency handoff target Dec 22; maintainer review target Dec 23.
 
 ## Ownership and authorization (maintainer, 2026-12-18)
@@ -57,8 +57,8 @@ All 6.x parents (five `@babel/*` packages, `babel-plugin-polyfill-corejs2`, `esl
 
 ## Next action
 
-1. Finish the Task 9–10 gates on PR A and record them in the PR's Validation ledger.
-2. Maintainer: review PR A, then decide merge and deploy (`/deploy`). After deploy, re-query #195/#196 and record their actual state here or in PR B.
+1. **Maintainer (before Dec 30):** confirm Dependabot #195/#196 are closed on master (this session gets HTTP 403 on the alerts API). A merged PR is not alert closure. If either is still open, name the path it reports. Also read the open CodeQL alerts on master, which this session also gets 403 on.
+2. **Maintainer:** decide #359. Its change is now superseded by #361.
 3. **PR B** (`feature/sprint-157-android-emergency-drill`, product): starts at plan Task 4 on an Android-capable machine. It carries the Sprint 156 archive and CodeQL gotcha, and reconciles PR A's verified outcome into its handoff.
 
 ## Carried from Sprint 156 (still open; not PR A work)
@@ -68,7 +68,6 @@ All 6.x parents (five `@babel/*` packages, `babel-plugin-polyfill-corejs2`, `esl
 
 ## Pending maintainer decisions
 
-- Merge and deploy of PR A.
-- #359 disposition after PR A lands.
+- #359 disposition (superseded by #361).
 - Android release policy (artifact absence vs unreachable), ADR number (PR B).
-- If PR A is not on track by Dec 22, escalate before the Dec 30 SLA.
+- Dependency lane: PR A is done. Release the lane, or name the next holder.
