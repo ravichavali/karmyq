@@ -259,6 +259,10 @@ async function startDrillFixture(options = {}) {
     if (req.method === "GET" && url.pathname === "/state")
       return send(res, 200, snapshot());
     if (req.method === "POST" && url.pathname === "/control") {
+      // A JSON content type cannot be sent cross-origin without a preflight, so a web page cannot flip these.
+      if (!/^application\/json\b/i.test(req.headers["content-type"] ?? "")) {
+        return send(res, 415, { error: "JSON_REQUIRED" });
+      }
       set(await readJson(req));
       return send(res, 200, snapshot());
     }
