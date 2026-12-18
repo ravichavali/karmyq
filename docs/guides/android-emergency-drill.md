@@ -44,6 +44,8 @@ Check each item before you start. If one is missing, record the drill as **not r
 - [ ] Nothing else is listening on ports 8787, 8788 or 8789.
 - [ ] The app is built and installed on both emulators while you are still online (step 2 below), because the first
   Android build downloads its tools.
+- [ ] The sync store starts empty: delete `apps/mobile/features/emergency-drill/fixture/.drill-data/sink.json` if an
+  earlier run left it. The store keeps records across restarts, so old ones would spoil this run's count.
 
 ### Cut off the internet and the app server
 
@@ -60,8 +62,11 @@ needs runs on your computer, and an emulator reaches your computer at `10.0.2.2`
    ```
 
    Repeat with the second emulator's serial from `adb devices`.
-3. The drill's code talks only to the relay and the sync store. A regression test fails if a drill file imports
-   anything other than React Native, Expo SecureStore or its own folder. So it has no way to reach the app's server.
+3. The drill sends requests only from `transport.ts`, to the relay and sync store at the fixture host. Regression
+   tests fail if a drill file imports anything beyond React Native, Expo, SecureStore or its own folder. They also
+   fail if any other drill file makes a network call. These tests cannot stop a wrong fixture host. Steps 1 and 2 are what keep
+   the app's server out of reach. If you set `EXPO_PUBLIC_KARMYQ_DRILL_FIXTURE_HOST`, point it only at the computer
+   running the fixture.
 4. Step 3 of the outage sequence shows the relay is reachable. A only shows **Accepted by the simulated relay**
    after the emulator reached the relay at `10.0.2.2`.
 

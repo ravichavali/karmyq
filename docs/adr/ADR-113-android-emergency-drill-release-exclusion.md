@@ -16,7 +16,7 @@ We decided the drill must never ship inside the Android app that members install
 
 A test checks this. It builds a release bundle with the drill switch on. Then it reads the list of files the bundle tool put in it, and no drill file may be there. It also builds the drill on its own and the transport file alone. The list must find them both times, so the check cannot pass by accident.
 
-For you, this means the app you install has no drill in it. Developers turn the drill on by hand.
+For you, this means the release app's JavaScript leaves the drill out. A built Android package has not been checked yet. Developers turn the drill on by hand.
 
 Does it still hold? Accepted for Sprint 157. The bundle check runs in tests. Checking a full Android package (APK) needs the Android tools, which were not available when this was written.
 
@@ -38,7 +38,7 @@ The maintainer chose between two policies on 2026-12-18: exclude the drill from 
 
 ### Consequences
 
-- Positive: the shipped app contains no drill code, and a test fails if a change brings it back.
+- Positive: the release JavaScript bundle contains no drill module, and a test fails if a change brings one back.
 - Positive: developers need only an environment variable to run the drill.
 - Negative: the release test runs a real Metro export, which takes seconds and a warm cache.
 - Negative: the test checks the JavaScript bundle, not a signed APK. Inspecting a Gradle release APK needs the Android SDK and is recorded as not run until a machine with it runs the check. The Gradle build resolves `main` through Expo's template; that was not run here either.

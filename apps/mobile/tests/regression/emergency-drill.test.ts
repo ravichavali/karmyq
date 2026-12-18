@@ -10,7 +10,13 @@
  * Identities are generated fixtures; no real member data is read.
  */
 import { execFileSync } from "child_process";
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from "fs";
+import {
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "fs";
 import { tmpdir } from "os";
 import { join, resolve } from "path";
 import {
@@ -342,6 +348,15 @@ describe("Sprint 157 emergency drill: the spec's outage sequence over the local 
 
     expect(fixture.state().pending).toHaveLength(0);
     expect(fixture.state().receipts).toEqual([first]);
+    // Someone other than the recipient cannot answer for it, before or after the first receipt.
+    await expect(
+      relay.submitReceipt({
+        messageId: message.id,
+        recipient: "drill-test-someone-c",
+        receivedAt: "2026-12-19T09:01:00.000Z",
+      }),
+    ).rejects.toThrow(/403/);
+    expect(fixture.state().receipts).toEqual([first]);
     await runSenderCycle(outbox, relay, sink);
     expect((await outbox.list())[0].peerReceivedAt).toBe(first.receivedAt);
   });
@@ -358,8 +373,6 @@ describe("Sprint 157 emergency drill: the spec's outage sequence over the local 
         controlPort: null,
         sinkFile,
       });
-      const relayPort = Number(new URL(fixture.relayUrl).port);
-      const sinkPort = Number(new URL(fixture.sinkUrl).port);
       const relay = createHttpRelay(fixture.relayUrl);
       const sink = createHttpSink(fixture.sinkUrl);
       const outbox = await openOutbox(new MemoryKeyValue());
@@ -371,12 +384,34 @@ describe("Sprint 157 emergency drill: the spec's outage sequence over the local 
       await fixture.close();
       fixture = await startDrillFixture({
         host: "127.0.0.1",
-        relayPort,
-        sinkPort,
+        relayPort: 0,
+        sinkPort: 0,
         controlPort: null,
         sinkFile,
       });
       expect(fixture.sinkRecords()).toEqual([confirmed]);
+      expect(readdirSync(dir)).toEqual(["sink.json"]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("refuses to start from a sync file it did not write", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "karmyq-drill-sink-"));
+    try {
+      const sinkFile = join(dir, "sink.json");
+      for (const text of ["[null]", '[{"messageId":"x"}]', "{}"]) {
+        writeFileSync(sinkFile, text);
+        await expect(
+          startDrillFixture({
+            host: "127.0.0.1",
+            relayPort: 0,
+            sinkPort: 0,
+            controlPort: null,
+            sinkFile,
+          }),
+        ).rejects.toThrow(/not a drill sink file/);
+      }
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -446,19 +481,43 @@ describe("Sprint 157 emergency drill: reaches nothing but the local test relay a
       ...source.matchAll(/\bfrom\s+["']([^"']+)["']/g),
       ...source.matchAll(/\brequire\(\s*["']([^"']+)["']\s*\)/g),
       ...source.matchAll(/\bimport\(\s*["']([^"']+)["']\s*\)/g),
+      ...source.matchAll(/^\s*import\s+["']([^"']+)["']/gm),
     ];
     return found.map((m) => m[1]);
   }
 
+  // Every app file, in any subfolder, except the fixture, which never runs on the phone.
+  const appFiles = (readdirSync(DRILL, { recursive: true }) as string[])
+    .map((f) => f.split("\\").join("/"))
+    .filter((f) => /\.(ts|tsx|js)$/.test(f) && !f.startsWith("fixture/"));
+
   it("the drill's app files import only React Native, Expo SecureStore and each other", () => {
-    const files = readdirSync(DRILL).filter((f) => /\.(ts|tsx|js)$/.test(f));
-    expect(files.length).toBeGreaterThan(5);
-    const outside = files.flatMap((f) =>
+    expect(appFiles.length).toBeGreaterThan(5);
+    const outside = appFiles.flatMap((f) =>
       imports(join(DRILL, f))
-        .filter((spec) => !spec.startsWith("./") && !APP_IMPORTS.has(spec))
+        .filter(
+          (spec) =>
+            !(spec.startsWith("./") && !spec.startsWith("./fixture")) &&
+            !APP_IMPORTS.has(spec),
+        )
         .map((spec) => `${f}: ${spec}`),
     );
     expect(outside).toEqual([]);
+  });
+
+  it("only transport.ts makes network calls", () => {
+    const callers = appFiles.filter(
+      (f) =>
+        f !== "transport.ts" &&
+        /\bfetch\b|XMLHttpRequest|WebSocket|EventSource/.test(
+          // Text inside quotes, such as an error message, is not a call.
+          readFileSync(join(DRILL, f), "utf8").replace(
+            /(["'`])(?:\\.|(?!\1)[^\\])*\1/g,
+            '""',
+          ),
+        ),
+    );
+    expect(callers).toEqual([]);
   });
 
   it("the fixture server uses only Node's own modules", () => {

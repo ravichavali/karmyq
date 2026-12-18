@@ -143,22 +143,44 @@ function loadSinkRecords(file) {
     throw error;
   }
   const records = JSON.parse(text);
-  if (!Array.isArray(records))
-    throw new Error(`${file} is not a drill sink file`);
+  const valid =
+    Array.isArray(records) &&
+    records.length <= MAX_RECORDS &&
+    records.every(
+      (record) =>
+        record !== null &&
+        typeof record === "object" &&
+        ID_PATTERN.test(record.messageId) &&
+        isCheckIn(record.message) &&
+        record.message.id === record.messageId,
+    );
+  if (!valid) throw new Error(`${file} is not a drill sink file`);
   return new Map(records.map((record) => [record.messageId, record]));
 }
 
 /** Writes the whole sink and flushes it to disk before returning, so a confirmation sent after it is durable. */
 function saveSinkRecords(file, records) {
   const temp = `${file}.${process.pid}.tmp`;
-  const fd = fs.openSync(temp, "w");
   try {
-    fs.writeFileSync(fd, JSON.stringify([...records.values()]));
-    fs.fsyncSync(fd);
-  } finally {
-    fs.closeSync(fd);
+    const fd = fs.openSync(temp, "w", 0o600);
+    try {
+      fs.writeFileSync(fd, JSON.stringify([...records.values()]));
+      fs.fsyncSync(fd);
+    } finally {
+      fs.closeSync(fd);
+    }
+    fs.renameSync(temp, file);
+  } catch (error) {
+    fs.rmSync(temp, { force: true });
+    throw error;
   }
-  fs.renameSync(temp, file);
+  // Flush the folder too, so the rename itself survives a power loss.
+  const dir = fs.openSync(path.dirname(file), "r");
+  try {
+    fs.fsyncSync(dir);
+  } finally {
+    fs.closeSync(dir);
+  }
 }
 
 async function startDrillFixture(options = {}) {
@@ -168,6 +190,7 @@ async function startDrillFixture(options = {}) {
     ? null
     : fs.mkdtempSync(path.join(os.tmpdir(), "karmyq-drill-sink-"));
   const sinkFile = options.sinkFile ?? path.join(ownSinkDir, "sink.json");
+  fs.mkdirSync(path.dirname(sinkFile), { recursive: true, mode: 0o700 });
   const state = {
     relayOnline: true,
     sinkOnline: true,
@@ -195,12 +218,12 @@ async function startDrillFixture(options = {}) {
       const message = await readJson(req);
       if (!isCheckIn(message))
         return send(res, 400, { error: "INVALID_CHECK_IN" });
-      if (!state.pending.has(message.id) && state.pending.size >= MAX_RECORDS) {
-        return send(res, 507, { error: "RELAY_FULL" });
-      }
       // A check-in the recipient has already receipted is not held again: its receipt waits for the sender.
       if (state.receipts.has(message.id)) {
         return send(res, 202, { accepted: true, messageId: message.id });
+      }
+      if (!state.pending.has(message.id) && state.pending.size >= MAX_RECORDS) {
+        return send(res, 507, { error: "RELAY_FULL" });
       }
       // Otherwise no de-duplication here on purpose: a retransmission reaches the inbox again, which must
       // de-duplicate.
@@ -225,7 +248,11 @@ async function startDrillFixture(options = {}) {
         return send(res, 200, { ok: true });
       }
       // A late or repeated receipt never replaces the one already held for the sender.
-      if (state.receipts.has(receipt.messageId)) {
+      const held = state.receipts.get(receipt.messageId);
+      if (held) {
+        if (held.recipient !== receipt.recipient) {
+          return send(res, 403, { error: "NOT_THE_RECIPIENT" });
+        }
         state.pending.delete(receipt.messageId);
         return send(res, 200, { ok: true });
       }
@@ -375,7 +402,6 @@ if (require.main === module) {
       throw new Error(`${name} must be a port number`);
     return value;
   };
-  fs.mkdirSync(path.dirname(DEFAULT_SINK_FILE), { recursive: true, mode: 0o700 });
   startDrillFixture({
     relayPort: port("DRILL_RELAY_PORT", 8787),
     sinkPort: port("DRILL_SINK_PORT", 8788),
