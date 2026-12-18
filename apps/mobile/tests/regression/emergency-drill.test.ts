@@ -9,6 +9,7 @@
  * in `features/emergency-drill/fixture/`, reached over HTTP through the same adapters the Android drill uses.
  * Identities are generated fixtures; no real member data is read.
  */
+import { execFileSync } from "child_process";
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from "fs";
 import { tmpdir } from "os";
 import { join, resolve } from "path";
@@ -26,6 +27,7 @@ import {
 // The fixture is plain Node so it can run beside two emulators without a build step.
 const {
   startDrillFixture,
+  DEFAULT_SINK_FILE,
   // eslint-disable-next-line @typescript-eslint/no-require-imports
 } = require("../../features/emergency-drill/fixture/server");
 
@@ -463,5 +465,20 @@ describe("Sprint 157 emergency drill: reaches nothing but the local test relay a
     const specs = imports(join(DRILL, "fixture/server.js"));
     expect(specs.length).toBeGreaterThan(0);
     expect(specs.filter((spec) => !spec.startsWith("node:"))).toEqual([]);
+  });
+
+  // CodeQL (ADR-060 gate) blocks a file path read from the environment or a fixed name in the temp folder.
+  it("the fixture keeps its sync records in a fixed, git-ignored folder beside it", () => {
+    expect(DEFAULT_SINK_FILE).toBe(join(DRILL, "fixture/.drill-data/sink.json"));
+    expect(() =>
+      execFileSync("git", ["check-ignore", "-q", DEFAULT_SINK_FILE], {
+        cwd: DRILL,
+      }),
+    ).not.toThrow();
+    const source = readFileSync(join(DRILL, "fixture/server.js"), "utf8");
+    expect(source).not.toMatch(/process\.env\.\w*FILE/);
+    expect(source.match(/tmpdir\(\)/g) ?? []).toHaveLength(
+      source.match(/mkdtempSync\(path\.join\(os\.tmpdir\(\)/g)?.length ?? 0,
+    );
   });
 });

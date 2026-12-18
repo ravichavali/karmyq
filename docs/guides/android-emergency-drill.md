@@ -79,7 +79,8 @@ the acceptance condition.
    It listens on `127.0.0.1` only. An emulator reaches it at `10.0.2.2`, which is the app's default. Set
    `EXPO_PUBLIC_KARMYQ_DRILL_FIXTURE_HOST` if your setup differs. The relay keeps its messages in memory, as a real
    relay might, so a restart forgets them. The sync store writes each record to a file before it confirms it, so a
-   confirmed record survives a restart. The fixture prints the file's path; set `DRILL_SINK_FILE` to choose another.
+   confirmed record survives a restart. The file is `apps/mobile/features/emergency-drill/fixture/.drill-data/sink.json`, which git ignores. The
+   fixture prints its path.
 
 2. Start the app with the drill turned on, and open it on both emulators:
 

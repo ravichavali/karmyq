@@ -15,7 +15,8 @@
  *
  * Run:  node apps/mobile/features/emergency-drill/fixture/server.js
  *       (DRILL_RELAY_PORT, DRILL_SINK_PORT, DRILL_CONTROL_PORT override 8787, 8788, 8789;
- *        DRILL_SINK_FILE overrides the sink's file, by default karmyq-drill-sink.json in the system temp folder)
+ *        the sink's file is DEFAULT_SINK_FILE, in a git-ignored folder beside this file; no setting moves it,
+ *        so the path never comes from outside input, see docs/gotchas/fixture-file-paths-from-env-or-temp-fail-codeql.md)
  */
 "use strict";
 
@@ -28,6 +29,9 @@ const path = require("node:path");
 // Mirrors model.ts: IDs double as SecureStore keys. Kept in sync by the drill's regression tests, which run the
 // app's own validation against messages this fixture returns.
 const ID_PATTERN = /^[A-Za-z0-9._-]{8,64}$/;
+
+/** Where the command-line fixture keeps confirmed sync records between runs. Git ignores the folder. */
+const DEFAULT_SINK_FILE = path.join(__dirname, ".drill-data", "sink.json");
 const PARTICIPANT_PATTERN = /^[A-Za-z0-9._-]{1,64}$/;
 const MAX_BODY_BYTES = 16 * 1024;
 /** Switches and one-shot faults, set through `set()` or `POST /control`. */
@@ -362,7 +366,7 @@ async function startDrillFixture(options = {}) {
   };
 }
 
-module.exports = { startDrillFixture };
+module.exports = { startDrillFixture, DEFAULT_SINK_FILE };
 
 if (require.main === module) {
   const port = (name, fallback) => {
@@ -371,13 +375,12 @@ if (require.main === module) {
       throw new Error(`${name} must be a port number`);
     return value;
   };
+  fs.mkdirSync(path.dirname(DEFAULT_SINK_FILE), { recursive: true, mode: 0o700 });
   startDrillFixture({
     relayPort: port("DRILL_RELAY_PORT", 8787),
     sinkPort: port("DRILL_SINK_PORT", 8788),
     controlPort: port("DRILL_CONTROL_PORT", 8789),
-    sinkFile:
-      process.env.DRILL_SINK_FILE ??
-      path.join(os.tmpdir(), "karmyq-drill-sink.json"),
+    sinkFile: DEFAULT_SINK_FILE,
   }).then((fixture) => {
     console.log("Emergency drill fixture (SIMULATED transport, local only)");
     console.log(`  relay   ${fixture.relayUrl}`);
