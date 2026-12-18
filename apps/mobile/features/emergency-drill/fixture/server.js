@@ -133,7 +133,7 @@ function close(server) {
   });
 }
 
-/** Reads the sink's saved records; a missing file is an empty sink. */
+/** Reads the sink's saved records; a missing file is an empty sink. Checks the format only, not who wrote it. */
 function loadSinkRecords(file) {
   let text;
   try {
@@ -152,13 +152,15 @@ function loadSinkRecords(file) {
         typeof record === "object" &&
         ID_PATTERN.test(record.messageId) &&
         isCheckIn(record.message) &&
-        record.message.id === record.messageId,
-    );
-  if (!valid) throw new Error(`${file} is not a drill sink file`);
+        record.message.id === record.messageId &&
+        isTimestamp(record.storedAt),
+    ) &&
+    new Set(records.map((record) => record.messageId)).size === records.length;
+  if (!valid) throw new Error(`${file} is not in the drill sink format`);
   return new Map(records.map((record) => [record.messageId, record]));
 }
 
-/** Writes the whole sink and flushes it to disk before returning, so a confirmation sent after it is durable. */
+/** Writes the whole sink and flushes it to disk before returning, so a confirmation sent after it survives a restart (and a power loss, except on Windows: see flushFolder). */
 function saveSinkRecords(file, records) {
   const temp = `${file}.${process.pid}.tmp`;
   try {
@@ -174,13 +176,60 @@ function saveSinkRecords(file, records) {
     fs.rmSync(temp, { force: true });
     throw error;
   }
-  // Flush the folder too, so the rename itself survives a power loss.
-  const dir = fs.openSync(path.dirname(file), "r");
+  flushFolder(path.dirname(file));
+}
+
+/**
+ * Flushes a folder, so a rename in it survives a power loss. Windows cannot open a folder to flush it (EPERM):
+ * there the file's own flush and the atomic rename stand, and a power loss just after a confirmation could
+ * still undo the rename.
+ */
+function flushFolder(dir, platform = process.platform) {
+  if (platform === "win32") return;
+  const fd = fs.openSync(dir, "r");
   try {
-    fs.fsyncSync(dir);
+    fs.fsyncSync(fd);
   } finally {
-    fs.closeSync(dir);
+    fs.closeSync(fd);
   }
+}
+
+function isRunning(pid) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return error.code === "EPERM";
+  }
+}
+
+/**
+ * Claims the sink file for one fixture, so a second fixture on other ports cannot overwrite records the first
+ * has confirmed. Returns the release function. A claim left by a process that has stopped is taken over.
+ */
+function claimSinkFile(file) {
+  const lock = `${file}.lock`;
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      const fd = fs.openSync(lock, "wx", 0o600);
+      try {
+        fs.writeFileSync(fd, String(process.pid));
+      } finally {
+        fs.closeSync(fd);
+      }
+      return () => fs.rmSync(lock, { force: true });
+    } catch (error) {
+      if (error.code !== "EEXIST") throw error;
+      const owner = Number(fs.readFileSync(lock, "utf8"));
+      if (!Number.isInteger(owner) || owner <= 0 || isRunning(owner)) {
+        throw new Error(
+          `${file} is in use by another drill fixture (${lock}); stop it, or delete the lock if none is running`,
+        );
+      }
+      fs.rmSync(lock, { force: true });
+    }
+  }
+  throw new Error(`could not claim ${file}`);
 }
 
 async function startDrillFixture(options = {}) {
@@ -191,6 +240,17 @@ async function startDrillFixture(options = {}) {
     : fs.mkdtempSync(path.join(os.tmpdir(), "karmyq-drill-sink-"));
   const sinkFile = options.sinkFile ?? path.join(ownSinkDir, "sink.json");
   fs.mkdirSync(path.dirname(sinkFile), { recursive: true, mode: 0o700 });
+  const release = claimSinkFile(sinkFile);
+  try {
+    return await serve(options, host, sinkFile, ownSinkDir, release);
+  } catch (error) {
+    release();
+    if (ownSinkDir) fs.rmSync(ownSinkDir, { recursive: true, force: true });
+    throw error;
+  }
+}
+
+async function serve(options, host, sinkFile, ownSinkDir, release) {
   const state = {
     relayOnline: true,
     sinkOnline: true,
@@ -368,12 +428,18 @@ async function startDrillFixture(options = {}) {
     http.createServer(handler(relay)),
     http.createServer(handler(sink)),
   ];
-  const relayPort = await listen(servers[0], options.relayPort ?? 8787, host);
-  const sinkPort = await listen(servers[1], options.sinkPort ?? 8788, host);
-  let controlPort = null;
-  if (options.controlPort !== null) {
+  if (options.controlPort !== null)
     servers.push(http.createServer(handler(control)));
-    controlPort = await listen(servers[2], options.controlPort ?? 8789, host);
+  let relayPort, sinkPort;
+  let controlPort = null;
+  try {
+    relayPort = await listen(servers[0], options.relayPort ?? 8787, host);
+    sinkPort = await listen(servers[1], options.sinkPort ?? 8788, host);
+    if (servers[2])
+      controlPort = await listen(servers[2], options.controlPort ?? 8789, host);
+  } catch (error) {
+    await Promise.all(servers.filter((s) => s.listening).map(close));
+    throw error;
   }
 
   return {
@@ -388,12 +454,13 @@ async function startDrillFixture(options = {}) {
     state: snapshot,
     async close() {
       await Promise.all(servers.map(close));
+      release();
       if (ownSinkDir) fs.rmSync(ownSinkDir, { recursive: true, force: true });
     },
   };
 }
 
-module.exports = { startDrillFixture, DEFAULT_SINK_FILE };
+module.exports = { startDrillFixture, DEFAULT_SINK_FILE, flushFolder };
 
 if (require.main === module) {
   const port = (name, fallback) => {

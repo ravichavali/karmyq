@@ -9,7 +9,7 @@
  * in `features/emergency-drill/fixture/`, reached over HTTP through the same adapters the Android drill uses.
  * Identities are generated fixtures; no real member data is read.
  */
-import { execFileSync } from "child_process";
+import { execFileSync, spawnSync } from "child_process";
 import {
   mkdtempSync,
   readdirSync,
@@ -18,7 +18,8 @@ import {
   writeFileSync,
 } from "fs";
 import { tmpdir } from "os";
-import { join, resolve } from "path";
+import { dirname, isAbsolute, join, relative, resolve } from "path";
+import * as ts from "typescript";
 import {
   DrillInbox,
   DrillOutbox,
@@ -31,6 +32,9 @@ import {
   type DrillMessage,
 } from "../../features/emergency-drill";
 // The fixture is plain Node so it can run beside two emulators without a build step.
+// The fixture's own fs module: an `import * as fs` here would be a copy, and a spy on it would not reach the fixture.
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const nodeFs: typeof import("fs") = require("node:fs");
 const {
   startDrillFixture,
   DEFAULT_SINK_FILE,
@@ -390,17 +394,44 @@ describe("Sprint 157 emergency drill: the spec's outage sequence over the local 
         sinkFile,
       });
       expect(fixture.sinkRecords()).toEqual([confirmed]);
-      expect(readdirSync(dir)).toEqual(["sink.json"]);
+      // No temp file is left behind; the lock is the running fixture's claim on the file.
+      expect(readdirSync(dir).sort()).toEqual(["sink.json", "sink.json.lock"]);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
   });
 
-  it("refuses to start from a sync file it did not write", async () => {
+  it("refuses to start from a sync file in the wrong format", async () => {
     const dir = mkdtempSync(join(tmpdir(), "karmyq-drill-sink-"));
     try {
       const sinkFile = join(dir, "sink.json");
-      for (const text of ["[null]", '[{"messageId":"x"}]', "{}"]) {
+      // Start from a real record, then break one thing at a time.
+      await fixture.close();
+      fixture = await startDrillFixture({
+        host: "127.0.0.1",
+        relayPort: 0,
+        sinkPort: 0,
+        controlPort: null,
+        sinkFile,
+      });
+      const outbox = await openOutbox(new MemoryKeyValue());
+      await outbox.queueCheckIn({ sender: SENDER, recipient: RECIPIENT });
+      await runSenderCycle(
+        outbox,
+        createHttpRelay(fixture.relayUrl),
+        createHttpSink(fixture.sinkUrl),
+      );
+      await fixture.close();
+      const [record] = JSON.parse(readFileSync(sinkFile, "utf8"));
+      const broken = [
+        "[null]",
+        '[{"messageId":"x"}]',
+        "{}",
+        JSON.stringify([{ ...record, storedAt: undefined }]),
+        JSON.stringify([{ ...record, storedAt: "yesterday" }]),
+        JSON.stringify([record, { ...record, storedAt: new Date(0).toISOString() }]),
+      ];
+      for (const text of broken) {
         writeFileSync(sinkFile, text);
         await expect(
           startDrillFixture({
@@ -410,10 +441,80 @@ describe("Sprint 157 emergency drill: the spec's outage sequence over the local 
             controlPort: null,
             sinkFile,
           }),
-        ).rejects.toThrow(/not a drill sink file/);
+        ).rejects.toThrow(/not in the drill sink format/);
       }
+      writeFileSync(sinkFile, JSON.stringify([record]));
+      fixture = await startDrillFixture({
+        host: "127.0.0.1",
+        relayPort: 0,
+        sinkPort: 0,
+        controlPort: null,
+        sinkFile,
+      });
+      expect(fixture.sinkRecords()).toEqual([record]);
     } finally {
       rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("lets only one fixture write a sync file, even on other ports", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "karmyq-drill-sink-"));
+    const options = (sinkFile: string) => ({
+      host: "127.0.0.1",
+      relayPort: 0,
+      sinkPort: 0,
+      controlPort: null,
+      sinkFile,
+    });
+    try {
+      const sinkFile = join(dir, "sink.json");
+      await fixture.close();
+      fixture = await startDrillFixture(options(sinkFile));
+      await expect(startDrillFixture(options(sinkFile))).rejects.toThrow(
+        /in use by another drill fixture/,
+      );
+      await fixture.close();
+      fixture = await startDrillFixture(options(sinkFile));
+      await fixture.close();
+
+      // A claim left by a fixture that stopped without closing is taken over.
+      const gone = spawnSync(process.execPath, ["-e", ""]).pid;
+      writeFileSync(`${sinkFile}.lock`, String(gone));
+      fixture = await startDrillFixture(options(sinkFile));
+    } finally {
+      await fixture.close();
+      rmSync(dir, { recursive: true, force: true });
+      fixture = await startDrillFixture({ ...options(""), sinkFile: undefined });
+    }
+  });
+
+  it("confirms on Windows, where a folder cannot be flushed", async () => {
+    const realFsync = nodeFs.fsyncSync;
+    const platform = Object.getOwnPropertyDescriptor(process, "platform")!;
+    const fsync = jest.spyOn(nodeFs, "fsyncSync").mockImplementation((fd) => {
+      if (nodeFs.fstatSync(fd).isDirectory()) {
+        throw Object.assign(new Error("EPERM: operation not permitted, fsync"), {
+          code: "EPERM",
+        });
+      }
+      return realFsync(fd);
+    });
+    Object.defineProperty(process, "platform", { value: "win32" });
+    try {
+      const outbox = await openOutbox(new MemoryKeyValue());
+      await outbox.queueCheckIn({ sender: SENDER, recipient: RECIPIENT });
+      await runSenderCycle(
+        outbox,
+        createHttpRelay(fixture.relayUrl),
+        createHttpSink(fixture.sinkUrl),
+      );
+      const [confirmed] = fixture.sinkRecords();
+      expect(confirmed).toBeDefined();
+      expect((await outbox.list())[0].syncedAt).toBe(confirmed.storedAt);
+      expect(fsync).toHaveBeenCalled();
+    } finally {
+      Object.defineProperty(process, "platform", platform);
+      fsync.mockRestore();
     }
   });
 
@@ -475,15 +576,83 @@ describe("Sprint 157 emergency drill: reaches nothing but the local test relay a
     "expo-secure-store",
   ]);
 
+  // Parsed, not pattern-matched, so text in strings and comments is ignored and code inside a template literal is not.
+  function parse(file: string): ts.SourceFile {
+    return ts.createSourceFile(
+      file,
+      readFileSync(file, "utf8"),
+      ts.ScriptTarget.Latest,
+      true,
+      file.endsWith(".tsx") ? ts.ScriptKind.TSX : undefined,
+    );
+  }
+
+  function walk(node: ts.Node, visit: (node: ts.Node) => void): void {
+    visit(node);
+    node.forEachChild((child) => walk(child, visit));
+  }
+
+  /** Every module a file loads: import and export declarations, require() and import(). A non-literal target is "<dynamic>". */
   function imports(file: string): string[] {
-    const source = readFileSync(file, "utf8");
-    const found = [
-      ...source.matchAll(/\bfrom\s+["']([^"']+)["']/g),
-      ...source.matchAll(/\brequire\(\s*["']([^"']+)["']\s*\)/g),
-      ...source.matchAll(/\bimport\(\s*["']([^"']+)["']\s*\)/g),
-      ...source.matchAll(/^\s*import\s+["']([^"']+)["']/gm),
-    ];
-    return found.map((m) => m[1]);
+    const found: string[] = [];
+    const target = (node: ts.Node | undefined) =>
+      found.push(
+        node && ts.isStringLiteralLike(node) ? node.text : "<dynamic>",
+      );
+    walk(parse(file), (node) => {
+      if (
+        (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) &&
+        node.moduleSpecifier
+      ) {
+        target(node.moduleSpecifier);
+      } else if (
+        ts.isCallExpression(node) &&
+        (node.expression.kind === ts.SyntaxKind.ImportKeyword ||
+          (ts.isIdentifier(node.expression) &&
+            node.expression.text === "require"))
+      ) {
+        target(node.arguments[0]);
+      } else if (
+        ts.isImportEqualsDeclaration(node) &&
+        ts.isExternalModuleReference(node.moduleReference)
+      ) {
+        target(node.moduleReference.expression);
+      }
+    });
+    return found;
+  }
+
+  /** True when a relative import resolves inside the drill's app folder (not its fixture). */
+  function staysInDrill(file: string, spec: string): boolean {
+    if (!spec.startsWith(".")) return false;
+    const where = relative(DRILL, resolve(dirname(join(DRILL, file)), spec))
+      .split("\\")
+      .join("/");
+    return (
+      where !== "" &&
+      !where.startsWith("..") &&
+      !isAbsolute(where) &&
+      where !== "fixture" &&
+      !where.startsWith("fixture/")
+    );
+  }
+
+  const NETWORK = new Set(["fetch", "XMLHttpRequest", "WebSocket", "EventSource"]);
+
+  /** Code (not strings or comments) that names a network API, as an identifier or as globalThis["fetch"]. */
+  function networkUses(file: string): string[] {
+    const found: string[] = [];
+    walk(parse(file), (node) => {
+      if (ts.isIdentifier(node) && NETWORK.has(node.text)) found.push(node.text);
+      if (
+        ts.isElementAccessExpression(node) &&
+        ts.isStringLiteralLike(node.argumentExpression) &&
+        NETWORK.has(node.argumentExpression.text)
+      ) {
+        found.push(node.argumentExpression.text);
+      }
+    });
+    return found;
   }
 
   // Every app file, in any subfolder, except the fixture, which never runs on the phone.
@@ -495,28 +664,17 @@ describe("Sprint 157 emergency drill: reaches nothing but the local test relay a
     expect(appFiles.length).toBeGreaterThan(5);
     const outside = appFiles.flatMap((f) =>
       imports(join(DRILL, f))
-        .filter(
-          (spec) =>
-            !(spec.startsWith("./") && !spec.startsWith("./fixture")) &&
-            !APP_IMPORTS.has(spec),
-        )
+        .filter((spec) => !staysInDrill(f, spec) && !APP_IMPORTS.has(spec))
         .map((spec) => `${f}: ${spec}`),
     );
     expect(outside).toEqual([]);
   });
 
-  it("only transport.ts makes network calls", () => {
-    const callers = appFiles.filter(
-      (f) =>
-        f !== "transport.ts" &&
-        /\bfetch\b|XMLHttpRequest|WebSocket|EventSource/.test(
-          // Text inside quotes, such as an error message, is not a call.
-          readFileSync(join(DRILL, f), "utf8").replace(
-            /(["'`])(?:\\.|(?!\1)[^\\])*\1/g,
-            '""',
-          ),
-        ),
-    );
+  it("only transport.ts names a network API in its code", () => {
+    expect(networkUses(join(DRILL, "transport.ts"))).toContain("fetch");
+    const callers = appFiles
+      .filter((f) => f !== "transport.ts")
+      .flatMap((f) => networkUses(join(DRILL, f)).map((use) => `${f}: ${use}`));
     expect(callers).toEqual([]);
   });
 

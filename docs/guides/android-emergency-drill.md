@@ -42,10 +42,28 @@ Check each item before you start. If one is missing, record the drill as **not r
 - [ ] Two emulators created and booted (`adb devices` lists two).
 - [ ] Node 24 and `npm ci` done at the repo root.
 - [ ] Nothing else is listening on ports 8787, 8788 or 8789.
-- [ ] The app is built and installed on both emulators while you are still online (step 2 below), because the first
-  Android build downloads its tools.
+- [ ] The Karmyq backend is stopped on your computer. Stop the local stack with
+  `docker compose -f infrastructure/docker/docker-compose.yml down`, and stop any service you started by hand. This
+  also frees port 8081, which Metro needs.
+- [ ] The drill app is installed on both emulators ("Install the app" below). Do it while you are still online,
+  because the first Android build downloads its tools.
 - [ ] The sync store starts empty: delete `apps/mobile/features/emergency-drill/fixture/.drill-data/sink.json` if an
   earlier run left it. The store keeps records across restarts, so old ones would spoil this run's count.
+
+### Install the app on both emulators
+
+Do this once, while you are still online. Expo picks an emulator by its virtual device name, not its `adb` serial.
+Print each name with `adb -s emulator-5554 emu avd name` (and the second serial), then use those names:
+
+```bash
+cd apps/mobile
+EXPO_PUBLIC_KARMYQ_DRILL=1 npx expo run:android --device <first emulator name> --no-bundler
+EXPO_PUBLIC_KARMYQ_DRILL=1 npx expo run:android --device <second emulator name> --no-bundler
+```
+
+Each command builds a debug app and installs it on that emulator. A debug app loads its JavaScript from Metro on your
+computer, which step 2 of the run starts. The first build creates `apps/mobile/android/`. Do not commit that folder.
+These install steps have not been run yet (Sprint 157 had no Android SDK), so record any change you need.
 
 ### Cut off the internet and the app server
 
@@ -62,12 +80,33 @@ needs runs on your computer, and an emulator reaches your computer at `10.0.2.2`
    ```
 
    Repeat with the second emulator's serial from `adb devices`.
-3. The drill sends requests only from `transport.ts`, to the relay and sync store at the fixture host. Regression
-   tests fail if a drill file imports anything beyond React Native, Expo, SecureStore or its own folder. They also
-   fail if any other drill file makes a network call. These tests cannot stop a wrong fixture host. Steps 1 and 2 are what keep
-   the app's server out of reach. If you set `EXPO_PUBLIC_KARMYQ_DRILL_FIXTURE_HOST`, point it only at the computer
-   running the fixture.
-4. Step 3 of the outage sequence shows the relay is reachable. A only shows **Accepted by the simulated relay**
+3. Confirm no Karmyq backend answers on your computer. With the network off, an emulator's only route out is your
+   computer at `10.0.2.2`, so a port with nothing listening here cannot answer either emulator. Every line must say
+   `no answer`:
+
+   ```bash
+   for port in 3000 3001 3002 3003 3004 3005 3006 3008 3009 3010 3011 3100 5000 8080; do
+     curl -s -o /dev/null -m 3 "http://127.0.0.1:$port/" && echo "$port answered" || echo "$port no answer"
+   done
+   ```
+
+   Then check from each emulator, if its image has `nc` (`adb -s emulator-5554 shell which nc` prints a path). Once
+   the fixture is running (step 1 of the run), the first command must print an `HTTP/1.1 200` line and the second
+   must print nothing:
+
+   ```bash
+   adb -s emulator-5554 shell "printf 'GET /state HTTP/1.0\r\n\r\n' | nc -w 3 10.0.2.2 8789 | head -n 1"
+   adb -s emulator-5554 shell "printf 'GET / HTTP/1.0\r\n\r\n' | nc -w 3 10.0.2.2 3001 | head -n 1"
+   ```
+
+   Repeat with the second emulator's serial. If the image has no `nc`, record the emulator check as not run.
+4. The drill sends requests only from `transport.ts`, to the relay and sync store at the fixture host. Regression
+   tests parse each drill file. They fail if a file imports anything other than React Native, Expo, SecureStore or a
+   path that resolves inside the drill folder (the fixture excluded). They also fail if any drill file other than
+   `transport.ts` names `fetch`, `XMLHttpRequest`, `WebSocket` or `EventSource` in its code. They cannot stop a wrong
+   fixture host, so steps 1 to 3 are what keep the app's server out of reach. If you set
+   `EXPO_PUBLIC_KARMYQ_DRILL_FIXTURE_HOST`, point it only at the computer running the fixture.
+5. Step 3 of the outage sequence shows the relay is reachable. A only shows **Accepted by the simulated relay**
    after the emulator reached the relay at `10.0.2.2`.
 
 If you cannot take your computer offline, record the drill as run **with internet available**. It then does not meet
@@ -85,15 +124,19 @@ the acceptance condition.
    `EXPO_PUBLIC_KARMYQ_DRILL_FIXTURE_HOST` if your setup differs. The relay keeps its messages in memory, as a real
    relay might, so a restart forgets them. The sync store writes each record to a file before it confirms it, so a
    confirmed record survives a restart. The file is `apps/mobile/features/emergency-drill/fixture/.drill-data/sink.json`, which git ignores. The
-   fixture prints its path.
+   fixture prints its path. On start it checks that the file is in the drill's format. It does not check who wrote it.
+   Only one fixture can use the file at a time: a second one refuses to start while `sink.json.lock` names a running
+   process. If a fixture crashed, the next one takes over its lock. On Windows the file itself is flushed, but the
+   rename that replaces it is not, so a power cut could undo the last write.
 
-2. Start the app with the drill turned on, and open it on both emulators:
+2. Start Metro with the drill turned on, then open the installed app on both emulators:
 
    ```bash
-   EXPO_PUBLIC_KARMYQ_DRILL=1 npm run android --workspace=apps/mobile
+   cd apps/mobile
+   EXPO_PUBLIC_KARMYQ_DRILL=1 npx expo start --offline --clear
    ```
 
-   Every drill screen shows a "Simulated drill" banner. If you do not see it, you are in the normal app.
+   The debug app on each emulator loads from Metro at `10.0.2.2:8081`. Every drill screen shows a "Simulated drill" banner. If you do not see it, you are in the normal app.
 
 3. On the first emulator pick **Test sender A**. On the second pick **Test recipient B**.
 
