@@ -72,8 +72,10 @@ Check each item before you start. If one is missing, record the drill as **not r
    curl -s localhost:8789/state
    ```
 
-   Set `dropNextReceipt` in the same call that turns the relay on. B stores the check-in and sends its receipt in the
-   same cycle, so setting it later is too late for this check-in.
+   Set each fault in the same call that turns its part on: `dropNextReceipt`
+   with the relay, and `dropNextSinkResponse` with the sync store. B stores the
+   check-in and sends its receipt in the same cycle, so setting a fault later
+   is too late for this check-in.
 
    | Step | Do this | You should see |
    |---|---|---|
@@ -81,7 +83,7 @@ Check each item before you start. If one is missing, record the drill as **not r
    | 2 | Restart the app on A. | The check-in is still there, still **Queued on this device**. |
    | 3 | In one control call, turn the relay on and set `dropNextReceipt` to true. Leave the sync store off. | A moves to **Accepted by the simulated relay**, then B lists the check-in. A shows no receipt yet, because the relay lost B's first one. |
    | 4 | Wait for the next cycles. | The relay delivers the check-in again. B still holds one copy and resends its receipt. A shows **Received by the test recipient**. |
-   | 5 | Sync store on, with `dropNextSinkResponse` true. | The first sync reply is lost; A stays **Received by the test recipient**. |
+   | 5 | In one control call, turn the sync store on and set `dropNextSinkResponse` to true. | The first sync reply is lost; A stays **Received by the test recipient**. |
    | 6 | Wait for the retry. | A shows **Received and synced**. `GET /state` lists one sync record for the check-in. |
 
    The app runs a cycle every 3 seconds, so allow a few seconds between steps.
@@ -93,7 +95,7 @@ Each stage on the sender means something different. Do not read one as another.
 - **Queued on this device:** saved on this phone. Nothing has left it.
 - **Accepted by the simulated relay:** the local relay took it. The recipient may not have it yet.
 - **Received by the test recipient:** the recipient saved it and sent a receipt back.
-- **Received and synced:** the sync store confirmed the record. A sync never counts as a peer receipt.
+- **Received and synced:** the recipient's receipt arrived and the sync store confirmed the record. A sync never counts as a peer receipt, so a check-in the sync store has but the recipient hasn't receipted stays at the earlier stage.
 
 Under each check-in, "Relay accepted", "Peer receipt" and "Sync confirmed" show when each was first reached. Those times never change once set.
 
