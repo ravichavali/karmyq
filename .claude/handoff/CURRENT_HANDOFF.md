@@ -18,7 +18,8 @@
 |---|---|---|
 | Android release policy | **Exclusion:** the drill is not packaged in the release Android app, proven by inspecting the built release artifact. The maintainer chose it on 2026-12-18: "I'd choose exclusion: the drill is only for testing, and keeping it out of the release artifact is a stronger guarantee than hiding the entry point." | PR B task thread |
 | ADR number for the drill's release-isolation decision | **ADR-113.** The maintainer said "Next available number as ADR is fine" (2026-12-18). ADR-112 is the highest on master `db32aed3`; no open PR and no default-branch file uses ADR-113 (checked 2026-12-18). | PR B task thread |
-| Dependency-lane holder after PR A, and whether the drill may declare `expo-file-system` | **Pending**, asked 2026-12-18. PR A's handoff named Claude as holder for PR A only. No manifest or lock edit until answered. | — |
+| Dependency-lane holder after PR A, and whether the drill may declare `expo-file-system` | **Not needed.** Asked 2026-12-18; the maintainer then said "Any small decisions, please feel free to take". The drill stores its records with `expo-secure-store`, which `apps/mobile` already declares, so PR B edits no dependency or lockfile entry and holds no dependency lane. | PR B task thread |
+| Change `apps/mobile` `main` from `expo-router/entry` to `./index.js` (the release-exclusion entry) | **Yes** (maintainer, 2026-12-18). The lock's `packages["apps/mobile"]` records no `main`, so the lock is unchanged. | PR B task thread |
 | PR B push and PR opening | Authorized; merge and deploy are not | Sprint 157 PR B request, 2026-12-18 |
 
 ## PR A outcome (verified facts brought from `origin/claude/confident-einstein-ixhogw` @ `6d17ca3`)
@@ -45,7 +46,11 @@ Still open, not Sprint 157 work:
 | 1–3 (PR A lane) | Done in PR A | `db32aed3` | PR #361 ledger; run 50207461677 |
 | 1 (mobile bullet) | Partly. No Android SDK, `adb`, emulators or `/dev/kvm` in this container (`ANDROID_HOME` unset, `which adb` empty, 2026-12-18): emulator and native release-build checks are **not run**. Storage: only `expo-secure-store` is declared; `expo-file-system` 57.0.7 is in the lock through `expo` but undeclared. | — | — |
 | 4 (merge master) | Merge commit made; handoff resolved by hand | the merge commit carrying this table | `git log --oneline origin/master..HEAD` |
-| 4 (red tests) | Next | — | — |
+| 4 (red tests) | Done. Behaviour tests 9/9 failed against empty stubs; release test failed on entry (resolved `node_modules/expo-router/entry.js`) and on the missing positive-control entry. Violation demo: with `main` = `./index.js` but the `__DEV__` guard removed, the release-bundle test fails. | checkpoint commit | `apps/mobile/tests/regression/emergency-drill*.test.ts` |
+| 5 (drill core: storage, outbox, inbox, transports, cycles, fixture) | Done. 9/9 behaviour tests green, including the full outage sequence over the HTTP fixture. Five mutations each caught then restored: ack before write, sink duplicates, evidence overwrite, false sync, dedup losing first receipt time. | checkpoint commit | `npm test --workspace=apps/mobile -- emergency-drill` |
+| 6 (release exclusion entry) | Done. Release test 3/3: resolved Android entry is `apps/mobile/index.js`; a `expo export:embed --dev false` bundle built with `EXPO_PUBLIC_KARMYQ_DRILL=1` contains `expo-router` and not the drill marker; the drill entry bundle contains it. Manual release bundle 2.5 MB, zero hits for the marker, "Simulated drill" or the test identity. Mobile `tsc --noEmit` exit 0. **Not run:** native Gradle release APK inspection (no Android SDK here); the Gradle entry resolution matches Expo's template but is unverified here. | checkpoint commit | same |
+| 7 (Android drill UI) | Code done (`DrillApp.tsx`: simulation banner, test roles, stages and evidence times). **Two-emulator acceptance not run** (no SDK, `adb` or `/dev/kvm`). The milestone is not certified. | checkpoint commit | — |
+| 8 (guide, ADR-113, context docs) | Next | — | — |
 
 ## Execution decisions and build notes
 

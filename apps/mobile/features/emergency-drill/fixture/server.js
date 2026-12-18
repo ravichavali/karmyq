@@ -1,0 +1,320 @@
+#!/usr/bin/env node
+/**
+ * Local test fixture for the Android emergency drill (Sprint 157, ADR-113).
+ *
+ * Two independent HTTP servers on the developer's machine:
+ *   - a SIMULATED peer relay (not Bluetooth, not LoRa, no range), and
+ *   - an isolated drill sync sink that upserts by message ID, standing in for "the server is back".
+ * Turning the sink off leaves the relay working, and the other way round. A third, optional control server
+ * switches them and injects faults while two emulators run the drill.
+ *
+ * Everything binds to 127.0.0.1 by default; an Android emulator reaches it as 10.0.2.2. State is in memory only
+ * and holds generated drill identities, never real member data. This file is not bundled into the app: nothing
+ * under app/ or the drill's own entry imports it.
+ *
+ * Run:  node apps/mobile/features/emergency-drill/fixture/server.js
+ *       (DRILL_RELAY_PORT, DRILL_SINK_PORT, DRILL_CONTROL_PORT override 8787, 8788, 8789)
+ */
+"use strict";
+
+const { Buffer } = require("node:buffer");
+const http = require("node:http");
+
+// Mirrors model.ts: IDs double as SecureStore keys. Kept in sync by the drill's regression tests, which run the
+// app's own validation against messages this fixture returns.
+const ID_PATTERN = /^[A-Za-z0-9._-]{8,64}$/;
+const PARTICIPANT_PATTERN = /^[A-Za-z0-9._-]{1,64}$/;
+const MAX_BODY_BYTES = 16 * 1024;
+const MAX_RECORDS = 500;
+
+function isCheckIn(value) {
+  return (
+    !!value &&
+    typeof value === "object" &&
+    typeof value.id === "string" &&
+    ID_PATTERN.test(value.id) &&
+    value.kind === "im-safe" &&
+    typeof value.sender === "string" &&
+    PARTICIPANT_PATTERN.test(value.sender) &&
+    typeof value.recipient === "string" &&
+    PARTICIPANT_PATTERN.test(value.recipient) &&
+    typeof value.createdAt === "string" &&
+    value.createdAt.length <= 40
+  );
+}
+
+function isReceipt(value) {
+  return (
+    !!value &&
+    typeof value === "object" &&
+    typeof value.messageId === "string" &&
+    ID_PATTERN.test(value.messageId) &&
+    typeof value.recipient === "string" &&
+    PARTICIPANT_PATTERN.test(value.recipient) &&
+    typeof value.receivedAt === "string" &&
+    value.receivedAt.length <= 40
+  );
+}
+
+function readJson(req) {
+  return new Promise((resolve, reject) => {
+    let size = 0;
+    const chunks = [];
+    req.on("data", (chunk) => {
+      size += chunk.length;
+      if (size > MAX_BODY_BYTES) {
+        reject(Object.assign(new Error("Body too large"), { status: 413 }));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on("end", () => {
+      try {
+        resolve(
+          chunks.length
+            ? JSON.parse(Buffer.concat(chunks).toString("utf8"))
+            : null,
+        );
+      } catch {
+        reject(Object.assign(new Error("Invalid JSON"), { status: 400 }));
+      }
+    });
+    req.on("error", reject);
+  });
+}
+
+function send(res, status, body) {
+  res.writeHead(status, { "Content-Type": "application/json" });
+  res.end(JSON.stringify(body));
+}
+
+/** An unreachable endpoint: the connection drops with no response, as it would during an outage. */
+function dropConnection(req) {
+  req.socket.destroy();
+}
+
+function listen(server, port, host) {
+  return new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(port, host, () => {
+      server.off("error", reject);
+      resolve(server.address().port);
+    });
+  });
+}
+
+function close(server) {
+  return new Promise((resolve) => {
+    server.closeAllConnections?.();
+    server.close(() => resolve());
+  });
+}
+
+async function startDrillFixture(options = {}) {
+  const host = options.host ?? "127.0.0.1";
+  const state = {
+    relayOnline: true,
+    sinkOnline: true,
+    dropNextReceipt: false,
+    dropNextSinkResponse: false,
+    /** Check-ins the relay holds until their recipient's receipt arrives. */
+    pending: new Map(),
+    /** Receipts by message ID, kept for the sender to collect (it applies them idempotently). */
+    receipts: new Map(),
+    /** The sink's records by message ID: one per logical check-in, however often it is retried. */
+    sink: new Map(),
+  };
+
+  async function relay(req, res) {
+    if (!state.relayOnline) return dropConnection(req);
+    const url = new URL(req.url, "http://fixture");
+    if (req.method === "POST" && url.pathname === "/messages") {
+      const message = await readJson(req);
+      if (!isCheckIn(message))
+        return send(res, 400, { error: "INVALID_CHECK_IN" });
+      if (!state.pending.has(message.id) && state.pending.size >= MAX_RECORDS) {
+        return send(res, 507, { error: "RELAY_FULL" });
+      }
+      // No de-duplication here on purpose: a retransmission reaches the inbox again, which must de-duplicate.
+      state.pending.set(message.id, message);
+      return send(res, 202, { accepted: true, messageId: message.id });
+    }
+    if (req.method === "GET" && url.pathname === "/messages") {
+      const recipient = url.searchParams.get("recipient");
+      const messages = [...state.pending.values()].filter(
+        (m) => m.recipient === recipient,
+      );
+      return send(res, 200, { messages });
+    }
+    if (req.method === "POST" && url.pathname === "/receipts") {
+      const receipt = await readJson(req);
+      if (!isReceipt(receipt))
+        return send(res, 400, { error: "INVALID_RECEIPT" });
+      if (state.dropNextReceipt) {
+        // Lost in transit: the recipient sees success, the relay keeps the check-in pending and redelivers it.
+        state.dropNextReceipt = false;
+        return send(res, 200, { ok: true });
+      }
+      const message = state.pending.get(receipt.messageId);
+      if (message && message.recipient !== receipt.recipient) {
+        return send(res, 403, { error: "NOT_THE_RECIPIENT" });
+      }
+      if (
+        !state.receipts.has(receipt.messageId) &&
+        state.receipts.size >= MAX_RECORDS
+      ) {
+        return send(res, 507, { error: "RELAY_FULL" });
+      }
+      state.receipts.set(receipt.messageId, {
+        ...receipt,
+        sender: message?.sender ?? null,
+      });
+      state.pending.delete(receipt.messageId);
+      return send(res, 200, { ok: true });
+    }
+    if (req.method === "GET" && url.pathname === "/receipts") {
+      const sender = url.searchParams.get("sender");
+      const receipts = [...state.receipts.values()]
+        .filter((r) => r.sender === sender)
+        .map(({ messageId, recipient, receivedAt }) => ({
+          messageId,
+          recipient,
+          receivedAt,
+        }));
+      return send(res, 200, { receipts });
+    }
+    return send(res, 404, { error: "NOT_FOUND" });
+  }
+
+  async function sink(req, res) {
+    if (!state.sinkOnline) return dropConnection(req);
+    const url = new URL(req.url, "http://fixture");
+    const match = /^\/checkins\/([^/]+)$/.exec(url.pathname);
+    if (req.method === "PUT" && match) {
+      const id = decodeURIComponent(match[1]);
+      const message = await readJson(req);
+      if (!isCheckIn(message) || message.id !== id)
+        return send(res, 400, { error: "INVALID_CHECK_IN" });
+      let record = state.sink.get(id);
+      if (!record) {
+        if (state.sink.size >= MAX_RECORDS)
+          return send(res, 507, { error: "SINK_FULL" });
+        record = { messageId: id, message, storedAt: new Date().toISOString() };
+        state.sink.set(id, record);
+      }
+      if (state.dropNextSinkResponse) {
+        // Stored, but the confirmation never reaches the sender: its retry must not create a second record.
+        state.dropNextSinkResponse = false;
+        return dropConnection(req);
+      }
+      return send(res, 200, {
+        messageId: record.messageId,
+        storedAt: record.storedAt,
+      });
+    }
+    if (req.method === "GET" && url.pathname === "/checkins") {
+      return send(res, 200, { checkins: [...state.sink.values()] });
+    }
+    return send(res, 404, { error: "NOT_FOUND" });
+  }
+
+  function snapshot() {
+    return {
+      relayOnline: state.relayOnline,
+      sinkOnline: state.sinkOnline,
+      dropNextReceipt: state.dropNextReceipt,
+      dropNextSinkResponse: state.dropNextSinkResponse,
+      pending: [...state.pending.values()],
+      receipts: [...state.receipts.values()],
+      sink: [...state.sink.values()],
+    };
+  }
+
+  async function control(req, res) {
+    const url = new URL(req.url, "http://fixture");
+    if (req.method === "GET" && url.pathname === "/state")
+      return send(res, 200, snapshot());
+    if (req.method === "POST" && url.pathname === "/control") {
+      const body = (await readJson(req)) ?? {};
+      for (const key of [
+        "relayOnline",
+        "sinkOnline",
+        "dropNextReceipt",
+        "dropNextSinkResponse",
+      ]) {
+        if (typeof body[key] === "boolean") state[key] = body[key];
+      }
+      return send(res, 200, snapshot());
+    }
+    return send(res, 404, { error: "NOT_FOUND" });
+  }
+
+  function handler(route) {
+    return (req, res) => {
+      route(req, res).catch((error) => {
+        if (!res.headersSent && !req.socket.destroyed)
+          send(res, error.status ?? 500, { error: error.message });
+      });
+    };
+  }
+
+  const servers = [
+    http.createServer(handler(relay)),
+    http.createServer(handler(sink)),
+  ];
+  const relayPort = await listen(servers[0], options.relayPort ?? 8787, host);
+  const sinkPort = await listen(servers[1], options.sinkPort ?? 8788, host);
+  let controlPort = null;
+  if (options.controlPort !== null) {
+    servers.push(http.createServer(handler(control)));
+    controlPort = await listen(servers[2], options.controlPort ?? 8789, host);
+  }
+
+  return {
+    relayUrl: `http://${host}:${relayPort}`,
+    sinkUrl: `http://${host}:${sinkPort}`,
+    controlUrl: controlPort === null ? null : `http://${host}:${controlPort}`,
+    setRelayOnline(online) {
+      state.relayOnline = online;
+    },
+    setSinkOnline(online) {
+      state.sinkOnline = online;
+    },
+    dropNextReceipt() {
+      state.dropNextReceipt = true;
+    },
+    dropNextSinkResponse() {
+      state.dropNextSinkResponse = true;
+    },
+    sinkRecords() {
+      return [...state.sink.values()];
+    },
+    state: snapshot,
+    async close() {
+      await Promise.all(servers.map(close));
+    },
+  };
+}
+
+module.exports = { startDrillFixture };
+
+if (require.main === module) {
+  const port = (name, fallback) => {
+    const value = Number(process.env[name] ?? fallback);
+    if (!Number.isInteger(value) || value < 0 || value > 65535)
+      throw new Error(`${name} must be a port number`);
+    return value;
+  };
+  startDrillFixture({
+    relayPort: port("DRILL_RELAY_PORT", 8787),
+    sinkPort: port("DRILL_SINK_PORT", 8788),
+    controlPort: port("DRILL_CONTROL_PORT", 8789),
+  }).then((fixture) => {
+    console.log("Emergency drill fixture (SIMULATED transport, local only)");
+    console.log(`  relay   ${fixture.relayUrl}`);
+    console.log(`  sink    ${fixture.sinkUrl}`);
+    console.log(`  control ${fixture.controlUrl}  (GET /state, POST /control)`);
+    process.on("SIGINT", () => fixture.close().then(() => process.exit(0)));
+  });
+}

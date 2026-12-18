@@ -3,5 +3,5 @@
   "owner": "ravichavali",
   "created": "2026-12-17",
   "expires": "2027-06-17",
-  "scope": ["apps/mobile/tests/", "apps/mobile/app/", "apps/mobile/jest.config.js", "apps/mobile/package.json"]
+  "scope": ["apps/mobile/tests/", "apps/mobile/app/", "apps/mobile/jest.config.js", "apps/mobile/package.json", "apps/mobile/features/emergency-drill/", "apps/mobile/index.js"]
 }
