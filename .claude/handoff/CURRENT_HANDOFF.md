@@ -1,50 +1,61 @@
-# Sprint 157: Android emergency drill — planning finalized
+# Sprint 157 PR B: Android emergency drill — executing
 
-**Date:** 2026-12-17
-**Branch:** `feature/sprint-157-android-emergency-drill` from verified v11.130.0 master, `84fb2e80`.
-**Goal:** Prove Android offline check-in, peer receipt and reconnect recovery in a test-only simulation; clear both semver alerts in a separate SLA-first PR.
-**Status:** Planning complete; execution not started (next: Task 1). Pushing PR A, merging, deploying and demo operations each still need maintainer authorization.
-**Planning review:** Complete; no round 3.
-
-**Step 5b self-audit:** Round-1 snapshot `8cdff5c6` (five draft findings fixed). **Planning review:** 2 rounds, PASS at `147884fe`, 2 P2 fixed in the Step 6 commit containing this handoff, 5 P3 build notes recorded below.
+**Date:** 2026-12-18
+**Branch:** `feature/sprint-157-android-emergency-drill`, planned from v11.130.0 (`84fb2e80`), now merged up to master `db32aed3` (v11.131.0, PR A) with a merge commit.
+**Goal:** Prove Android offline check-in, peer receipt and reconnect recovery in a test-only simulation. PR A (the semver alerts) has shipped separately.
+**Status:** Executing plan Task 4 in a Linux cloud container. Opening PR B is authorized; merging, deploying and demo data operations are not.
+**Planning review:** Complete (PASS at `147884fe`, two rounds); see the design's review table.
 
 ## Quick Start
 
-1. Read this handoff, [design](../../docs/superpowers/specs/2026-12-17-sprint-157-android-emergency-drill-design.md), [plan](../../docs/superpowers/plans/2026-12-17-sprint-157-android-emergency-drill.md), and [Duet review packet](../../docs/superpowers/plans/2026-12-17-sprint-157-android-emergency-drill-duet-review.md). Step 5c is complete; the packet is retained as the reviewed round-2 record, not an invitation for another round.
-2. Start in a fresh execution chat at Task 1. Reconcile live master and #359; prioritize independent PR A ahead of the December 30 SLA. Reuse the existing Android task branch, never branch off stale local master.
-3. Execute the plan with `superpowers:subagent-driven-development` or `superpowers:executing-plans`. Checkpoint after at most three tasks and before long tests or reviews: commit, update task/state/SHA/evidence here, and say what is pending.
-4. Maintenance approval for release remains separate. No demo story rotation and no work on the four Sprint 156 self-check notes.
+1. Read this handoff, the [design](../../docs/superpowers/specs/2026-12-17-sprint-157-android-emergency-drill-design.md), the [plan](../../docs/superpowers/plans/2026-12-17-sprint-157-android-emergency-drill.md) and the [Duet review packet](../../docs/superpowers/plans/2026-12-17-sprint-157-android-emergency-drill-duet-review.md) (kept as the reviewed round-2 record, not an invitation for another round).
+2. Continue at the task named in *Progress* below. Checkpoint after at most three tasks and before long tests or reviews: commit, then update task, state, SHA and evidence here.
+3. The Android acceptance (two emulators, local release build) needs a machine with the Android SDK, `adb` and hardware acceleration. A cloud container records those checks as not run under `claude.md` → *Setup* and never marks them passed.
 
-## Carry-forward
+## Maintainer decisions
 
-[PR #360](https://github.com/ravichavali/karmyq/pull/360) shipped v11.130.0; deployment run 50138545710 succeeded on attempt 2. [Verified archive](archive/2026-12-17-sprint-156-verification-reliability-merge-record.md) and [CodeQL rename gotcha](../../docs/gotchas/codeql-dismissals-can-resurface-after-file-renames.md) came from local `docs/sprint-156-post-merge` commits `400659b1` and `1fb01a10`, carried locally as `4e28cdd0` and `6127674e`. Product PR only; no docs-only PR. #359 is open but rejected at `112b8e0c`; ask the maintainer whether to close it. PR A is a surgical semver splice from live master; alerts #195 and #196 remain open as last verified. If the dependency lane is not on track by Dec 22, escalate before the Dec 30 SLA.
+| Decision | Answer | Source |
+|---|---|---|
+| Android release policy | **Exclusion:** the drill is not packaged in the release Android app, proven by inspecting the built release artifact. The maintainer chose it on 2026-12-18: "I'd choose exclusion: the drill is only for testing, and keeping it out of the release artifact is a stronger guarantee than hiding the entry point." | PR B task thread |
+| ADR number for the drill's release-isolation decision | **ADR-113.** The maintainer said "Next available number as ADR is fine" (2026-12-18). ADR-112 is the highest on master `db32aed3`; no open PR and no default-branch file uses ADR-113 (checked 2026-12-18). | PR B task thread |
+| Dependency-lane holder after PR A, and whether the drill may declare `expo-file-system` | **Pending**, asked 2026-12-18. PR A's handoff named Claude as holder for PR A only. No manifest or lock edit until answered. | — |
+| PR B push and PR opening | Authorized; merge and deploy are not | Sprint 157 PR B request, 2026-12-18 |
 
-Maintainer item only: the archived Dec 17 check estimated demo story deletion around Dec 25 (8.3 days remaining then); verify separately before any authorized action. No rotation in Sprint 157.
+## PR A outcome (verified facts brought from `origin/claude/confident-einstein-ixhogw` @ `6d17ca3`)
 
-Android release policy is pending: prefer exclusion from release artifacts; a navigation guard proves only reachability. Storage choice is pending Task 1; any new dependency waits for PR A to land. Android simulation now; actual BLE/LoRa hardware unavailable; iPhone after Android real-transport validation. No capability claims from the advisory graph: it returned gaps for the mobile targets. No previous Persistent context section existed in the Sprint 156 post-merge handoff.
+- [PR #361](https://github.com/ravichavali/karmyq/pull/361), head `ccd7e99e`, squash-merged as `db32aed3` (v11.131.0) on 2026-12-18 at the maintainer's request. It moved nine nested `semver` 6.3.1 → 6.3.2 and the hoisted 7.8.5 → 7.8.6, raised the two `^7.8.6` ranges and their lock mirrors, and added the semver row to `tests/regression/sprint-131-d9-security-overrides.test.ts`. Its Validation ledger is in the PR body.
+- [CI/CD run 50207461677](https://github.com/ravichavali/karmyq/actions/runs/50207461677) for `db32aed3`: success, 14/14 jobs, including Deploy to Demo and its health check (read by the PR A session). The live site was not checked independently.
+- **Dependabot alerts #195/#196 (SLA 2026-12-30): closure NOT verified.** `GET repos/ravichavali/karmyq/dependabot/alerts/{195,196}` returns HTTP 403 to this session too (2026-12-18). A merged PR is not alert closure; the maintainer must read them.
+- **Open CodeQL alerts on master: NOT verified.** `GET .../code-scanning/alerts` also returns HTTP 403 here (2026-12-18).
+- **#359:** now **closed, not merged**, by `dependabot[bot]` at 2026-12-18T02:14:25Z (read 2026-12-18; head still `112b8e0c`). Dependabot closing its PR is not alert closure. No maintainer action is left on it unless they want it reopened.
+- PR A's own post-merge record stays on `origin/claude/confident-einstein-ixhogw`; this section carries its facts to master with PR B.
+
+## Carry-forward from Sprint 156
+
+[PR #360](https://github.com/ravichavali/karmyq/pull/360) shipped v11.130.0 (`84fb2e80`); deployment run 50138545710 succeeded on attempt 2. The [verified archive](archive/2026-12-17-sprint-156-verification-reliability-merge-record.md) and [CodeQL rename gotcha](../../docs/gotchas/codeql-dismissals-can-resurface-after-file-renames.md) ride with PR B as commits `4e28cdd0` and `6127674e` (local carries of `docs/sprint-156-post-merge` commits `400659b1` and `1fb01a10`). That branch and those two commits are not on GitHub (checked 2026-12-18), so the content check against them is **not run** here; it must be done on the machine that holds them.
+
+Still open, not Sprint 157 work:
+- **Demo stories:** the 2026-12-17 demo-health check put both stories 8.3 days from deletion, so about **2026-12-25**. Rotating them is a demo data operation that needs the maintainer's own approval. Not verified again here.
+- BUG-144 to BUG-147 (`docs/BUGS.md`) and the four Sprint 156 self-check notes stay out of Sprint 157.
+
+## Progress
+
+| Task | State | SHA | Evidence |
+|---|---|---|---|
+| 1–3 (PR A lane) | Done in PR A | `db32aed3` | PR #361 ledger; run 50207461677 |
+| 1 (mobile bullet) | Partly. No Android SDK, `adb`, emulators or `/dev/kvm` in this container (`ANDROID_HOME` unset, `which adb` empty, 2026-12-18): emulator and native release-build checks are **not run**. Storage: only `expo-secure-store` is declared; `expo-file-system` 57.0.7 is in the lock through `expo` but undeclared. | — | — |
+| 4 (merge master) | Merge commit made; handoff resolved by hand | the merge commit carrying this table | `git log --oneline origin/master..HEAD` |
+| 4 (red tests) | Next | — | — |
 
 ## Execution decisions and build notes
 
-- Maintainer decisions pending: Android release policy (artifact absence vs unreachable), disposition of #359, ADR number, and authorization to push PR A. PR A can be prepared independently of Android’s release-policy decision once execution starts.
-- PR A replaces master’s stale #360 handoff with accurate dependency-lane progress; PR B carries the Sprint 156 archive and CodeQL gotcha and reconciles verified PR A outcomes into the Android handoff when incorporating master.
-- Verify PR A’s splice against the base, then verify its final head allowing only the same splice plus root manifest version and the two lockfile release-version fields. No wider lock regeneration or metadata churn.
-- Five nonblocking build notes: say ten locked copies (three are dev-only); use the completed Step 4 header; apply the selected release policy to the red test; add the mobile feature directory to the gotcha once it exists; keep the libc/allowlist lesson in the existing scoped gotcha unless there is a later need to split it.
-
-## Remote pickup (cloud session or another machine)
-
-Everything below was private to the Windows box until this section; nothing here needs prior chat or memory.
-
-- **Get the branch:** `git fetch origin feature/sprint-157-android-emergency-drill` then `git switch feature/sprint-157-android-emergency-drill`. Confirm the head contains this section. Run `uname -s` first: `claude.md` → *Host environments* covers Windows and macOS only; on Linux neither workaround set applies.
-- **What a cloud (Linux) session can do:** PR A — Task 1's dependency bullets, Task 2, Task 3 up to the maintainer's merge decision, and Tasks 9–10 for PR A. It cannot do the Android work (Task 1's mobile bullet, Tasks 4–8 acceptance): that needs Android SDK, `adb`, two emulators and a local release build, which exist only on a machine set up for it. Record those as not run under `claude.md` → *Setup*; do not mark them passed.
-- **A cloud container is ephemeral:** commits that are not pushed are lost when it is reclaimed. PR A's push is still pending maintainer authorization; get it before starting Task 2 in a cloud session.
-- **Dependency lane:** ownership is never inferred; ask the maintainer who holds it before the first manifest edit (`.claude/handoff/README.md:146-157`). The last designation known to the planning machine was Claude (maintainer, 2026-09-27), held only in that machine's private memory: UNVERIFIED here. Record the confirmed holder and date in this handoff.
-- **Lock splice method:** in a scratch copy of every workspace manifest and the lock, `npm update <pkg> --package-lock-only` is what actually moves a nested copy (Sprint 122 archive :682); splice only the intended entries onto the base lock, keeping base key order, and check each changed field against `npm view semver@<version> --json`. Prove with `npx -y npm@<CI npm> ci` **and** an `npm ls --all` invalid-entry set identical to the base (Sprint 130 archive :270, Sprint 131 archive :80). `npm ci` never writes the lockfile, so an unchanged lock after it proves manifest/lock agreement and tarball integrity, not that the splice matches what npm would write; the node-by-node diff and registry check prove that. A Dependabot-style re-resolve also flipped `deepmerge` `dev` in #359; leave it out of the splice.
-- **CI's npm differs by job** (master run 50138545710): 11.19.1 for unit + regression, lint and landing; 11.21.3 for the security audit and integration jobs. Prove strict `npm ci` with both, and re-read the versions from the latest master run (each job's "Environment details") before relying on them.
+- Five nonblocking build notes from planning: say ten locked copies (done in PR A); use the completed Step 4 header; apply the selected release policy to the red test; add the mobile feature directory to the gotcha once it exists; keep the libc/allowlist lesson in the existing scoped gotcha.
+- Android simulation only; actual BLE/LoRa hardware is unavailable; iPhone after Android real-transport validation. No capability claims from the advisory graph: it returned gaps for the mobile targets.
 
 ## Critical Implementation Notes
 
-1. Android first. Use generated test identities only; never read real member data, location, credentials, or demo data. Resolve the release exclusion policy and prove its mechanism before writing drill code.
+1. Android first. Use generated test identities only; never read real member data, location, credentials, or demo data. The release exclusion mechanism is proven before drill code ships.
 2. Simulated transport is not Bluetooth, LoRa, or proof of range. Use two Android app instances and a local test relay; blocking internet and server access must not block the test relay. Label the simulation in the UI.
 3. Persist before acknowledging receipt. Use stable message IDs and an idempotent drill sync sink; a lost response must not produce another logical record. Relay acceptance is not peer receipt, and peer receipt is not sync completion.
-4. Keep the dependency PR independent and first. Reject #359 at 112b8e0c; splice from live master and preserve unrelated lock metadata. Carry Sprint 156 closeout commits only with the product PR. Verify alert closure separately.
-5. No push, merge, deploy, or demo operation is authorized by this packet.
+4. Carry Sprint 156 closeout commits only with the product PR. Verify alert closure separately.
+5. Opening PR B is authorized. No merge, deploy or demo operation is.
