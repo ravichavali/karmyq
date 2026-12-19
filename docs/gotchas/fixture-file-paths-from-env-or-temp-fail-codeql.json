@@ -4,7 +4,8 @@
   "created": "2026-12-18",
   "scope": [
     "apps/mobile/features/emergency-drill/fixture/",
-    "packages/"
+    "packages/",
+    "services/community-service/src/routes/"
   ],
   "verify": {
     "file_matches": {
