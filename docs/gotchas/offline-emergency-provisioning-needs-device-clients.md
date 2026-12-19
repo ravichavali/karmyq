@@ -1,0 +1,7 @@
+# Offline emergency provisioning needs both device clients
+
+An emergency enrollment route cannot make a radio credential usable by itself. The admin's **mobile device** must hold the signing/channel authority, prove possession, sign a current admin-key bundle and member credential, and wrap the channel key to that member device's encryption public key. The member's mobile device must create signing and encryption keys, sign explicit consent, fetch its own envelope and pin the authenticated admin bundle before it can verify peers offline. The web community editor has no device-key custody.
+
+The service stores public keys, consent proof, signed credentials and opaque encrypted envelopes. It never holds plaintext channel or private keys. The enrolled phone unwraps its own channel key only in protected memory to configure its paired node; no key-display or log screen is part of the feature. Removing a member/admin or changing community lineage must mark the policy as requiring a new admin-device-led epoch/key; the backend cannot rotate a key it does not hold. Old offline key holders remain a residual risk. Each Meshtastic node also holds its configured channel key, so node loss is key exposure.
+
+Before claiming an end-to-end path, test enrollment with payloads produced by the mobile client, fail on missing consent or stale bundles, and check explicit region/private-channel readback on a fake node. Physical-device and radio evidence remains separate. See the Sprint 158 spec and plan for the selected policy.

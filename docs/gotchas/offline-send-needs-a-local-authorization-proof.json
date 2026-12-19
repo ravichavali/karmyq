@@ -1,0 +1,7 @@
+{
+  "title": "An online backend gate cannot stop an offline radio send without a locally verifiable authorization",
+  "owner": "ravichavali",
+  "created": "2026-12-19",
+  "expires": "2027-06-19",
+  "scope": ["apps/mobile/", "packages/", "services/community-service/"]
+}

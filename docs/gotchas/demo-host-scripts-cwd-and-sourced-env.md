@@ -65,3 +65,7 @@ So a script that recreates a container must reproduce both, or it will:
 Assert the critical variables are non-empty after sourcing and refuse rather than deploy a silently
 misconfigured service. And note that a plain `docker restart` re-runs the container with its
 *original* environment — recreating (`up -d --force-recreate`) is what picks up republished values.
+
+The same `scripts/deploy.sh` run also invokes `scripts/apply-migrations.sh` against the sourced
+demo database. A deploy request that includes a schema change must name that migration effect and
+target explicitly; a request to merge or activate a gate does not authorize a demo deploy.

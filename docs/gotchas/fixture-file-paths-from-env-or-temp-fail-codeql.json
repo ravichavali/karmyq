@@ -3,7 +3,8 @@
   "owner": "ravichavali",
   "created": "2026-12-18",
   "scope": [
-    "apps/mobile/features/emergency-drill/fixture/"
+    "apps/mobile/features/emergency-drill/fixture/",
+    "packages/"
   ],
   "verify": {
     "file_matches": {

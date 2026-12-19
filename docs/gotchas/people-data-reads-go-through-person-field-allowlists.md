@@ -20,6 +20,11 @@ Three rules follow, and each has a failing test behind it:
 its allowlist. `tests/regression/reputation-disclosure-gate.test.ts` fails when a GET route under a people-data root
 has no entry, or when an entry's allowlist is not used in the service's source.
 
+Sprint 158 emergency enrollment illustrates the boundary: a member's own credential/envelope can be returned to
+that member, while an admin list of pending members or key holders is people data. Add the emergency root to the
+gate's `PEOPLE_DATA_ROOTS`, return counts/caller-own readiness by default, and inventory any admin person rows
+before exposing them. Otherwise the new route can fall outside a root the gate recognizes.
+
 **Proving what a read sends (PR review round 2):** a projection call in the handler is not proof; the handler can
 still return the original row. Each inventoried read also has a service test titled `R4 response: GET <path>` (one
 per entry in the inventory's `response_cases`) that calls the real route over rows carrying extra columns and checks

@@ -5,6 +5,7 @@
   "scope": [
     "packages/shared/src/privacy/personFields.ts",
     "services/community-service/src/utils/memberVisibility.ts",
+    "services/community-service/",
     "services/request-service/src/routes/pathContext.ts",
     "services/social-graph-service/src/services/disclosureProjection.ts",
     "services/social-graph-service/src/middleware/internalViewer.ts",

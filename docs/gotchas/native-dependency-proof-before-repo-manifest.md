@@ -1,0 +1,5 @@
+# Native dependency proof precedes the repository manifest edit
+
+A new React Native native module cannot be built in the repository before it is declared and installed, yet Sprint 158 requires maintainer approval **before** the first repository manifest or lockfile edit. Break the circle with a disposable scratch copy outside the branch: inspect exact versions, peer ranges, provenance and licensing there, and record JS export, prebuild configuration and any Android/iOS native build that the available toolchains can run. A scratch build never becomes repo state or a release claim.
+
+Present the exact proposed manifest and parsed lock delta, and identify any native proof that was not run. If native proof is missing, the maintainer chooses whether partial evidence is enough before repository edits. After approval, edit manifests surgically, splice the lockfile and run strict `npm ci`. `claude.md` forbids `npm install --workspace` and lockfile regeneration because they churn unrelated pins.

@@ -9,7 +9,8 @@
     "tests/tsconfig.json",
     "tests/jest.config.js",
     "tests/jest.integration.config.js",
-    "tests/jest.destructive.config.js"
+    "tests/jest.destructive.config.js",
+    "services/community-service/"
   ],
   "verify": {
     "file_matches": {

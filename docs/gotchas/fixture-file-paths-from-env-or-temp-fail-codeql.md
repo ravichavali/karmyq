@@ -14,3 +14,7 @@ Observed in Sprint 157 (PR #362, alerts 719 to 723): the drill fixture's sync st
 
 `apps/mobile/tests/regression/emergency-drill.test.ts` checks the drill fixture for both. The `verify` check watches
 the premise: if the CI workflow loses its Code Scanning Gate, revisit this entry.
+
+The same path rule applies to a Sprint 158 local radio gateway's bounded persistence. Plan a fixed private path
+under the gateway's own directory, or a private `mkdtemp` directory for tests; do not reintroduce an env-selected
+write path or fixed temp filename merely because the new process is under `packages/` instead of the drill fixture.
