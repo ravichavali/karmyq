@@ -146,3 +146,6 @@ services/version-drift.md
 
 # Playwright MCP scratch artifacts (page/console dumps)
 .playwright-mcp/
+
+# Android emergency drill fixture: confirmed sync records between runs (ADR-113)
+apps/mobile/features/emergency-drill/fixture/.drill-data/

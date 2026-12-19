@@ -10,6 +10,9 @@ To add a concept page:
 
 To add an **ADR**, the nav list is a different one: write `docs/adr/ADR-{NNN}-{slug}.md`, index it
 in `docs/adr/README.md` and declare Nav group and Nav order using `docs/adr/nav-groups.json`.
+A new ADR also changes the live ADR menu, so add it in the same PR to the expected menu in
+`tests/regression/sprint-151-adr-nav.test.ts`, at the place its Nav group and Nav order put it (Sprint 157 missed this
+until the full suite ran).
 
 Missing any of these lists fails the doc-context drift gate.
 

@@ -1,0 +1,14 @@
+{
+  "title": "A file path from an environment variable or a fixed temp-folder name passes local checks and fails CodeQL in CI",
+  "owner": "ravichavali",
+  "created": "2026-12-18",
+  "scope": [
+    "apps/mobile/features/emergency-drill/fixture/"
+  ],
+  "verify": {
+    "file_matches": {
+      "path": ".github/workflows/ci.yml",
+      "pattern": "Code Scanning Gate"
+    }
+  }
+}
