@@ -3,5 +3,5 @@
   "owner": "ravichavali",
   "created": "2026-12-19",
   "expires": "2027-06-19",
-  "scope": ["apps/mobile/app.json", "apps/mobile/", ".github/workflows/ci.yml"]
+  "scope": ["apps/mobile/app.json", "apps/mobile/index.js", "apps/mobile/features/", ".github/workflows/ci.yml"]
 }

@@ -1,0 +1,7 @@
+{
+  "title": "A backend-signed offline lease needs secret-file custody, client pinning and a rotation transition",
+  "owner": "ravichavali",
+  "created": "2026-12-19",
+  "expires": "2027-06-19",
+  "scope": ["services/community-service/src/routes/", "apps/mobile/features/", "packages/shared/src/", "scripts/deploy.sh"]
+}

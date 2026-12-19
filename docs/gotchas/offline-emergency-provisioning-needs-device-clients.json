@@ -3,5 +3,5 @@
   "owner": "ravichavali",
   "created": "2026-12-19",
   "expires": "2027-06-19",
-  "scope": ["apps/mobile/", "services/community-service/", "packages/shared/"]
+  "scope": ["apps/mobile/features/", "services/community-service/src/routes/", "packages/shared/src/"]
 }
