@@ -2,7 +2,7 @@
 **Nav group**: infrastructure
 **Nav order**: 320
 
-**Status**: Accepted
+**Status**: Implemented (partial: the native release APK is not inspected; Sprint 157, #362 `85fe6671`, v11.132.0, merged 2026-12-19, CI/CD 50435422792)
 **Date**: 2026-12-18
 **Sprint**: 157
 **Deciders**: Karmyq maintainer
@@ -18,7 +18,7 @@ A test checks this. It builds a release bundle with the drill switch on. Then it
 
 For you, this means the release app's JavaScript leaves the drill out. A built Android package has not been checked yet. Developers turn the drill on by hand.
 
-Does it still hold? Accepted for Sprint 157. The bundle check runs in tests. Checking a full Android package (APK) needs the Android tools, which were not available when this was written.
+Does it still hold? Yes: it shipped in Sprint 157 (v11.132.0), and the bundle check runs in every test run. Checking a full Android package (APK) needs the Android tools, which were not available when this was written.
 
 ## For builders
 

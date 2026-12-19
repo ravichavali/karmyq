@@ -1276,11 +1276,11 @@
       "slug": "adr-113-android-emergency-drill-release-exclusion",
       "number": "113",
       "title": "ADR-113: Android Emergency Drill Release Exclusion",
-      "status": "accepted",
+      "status": "implemented",
       "description": "We built a practice drill for emergencies. One test phone sends an \"I'm safe\" message. A second test phone receives it and sends a receipt back. A small server on a developer's computer stands in…",
       "filename": "ADR-113-android-emergency-drill-release-exclusion.md",
-      "statusDetail": null,
-      "statusPartial": false,
+      "statusDetail": "(partial: the native release APK is not inspected; Sprint 157, #362 85fe6671, v11.132.0, merged 2026-12-19, CI/CD 50435422792)",
+      "statusPartial": true,
       "statusSuccessors": []
     }
   ]
