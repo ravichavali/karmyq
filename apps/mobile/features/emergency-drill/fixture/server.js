@@ -247,7 +247,8 @@ function claimSinkFile(file) {
 async function startDrillFixture(options = {}) {
   const host = options.host ?? "127.0.0.1";
   // Without a file of the caller's own, the sink still writes before it confirms, to a temporary folder removed on
-  // close. That folder is not flushed: nothing in it is meant to outlive the fixture, let alone a power loss.
+  // close. Each write still flushes that folder (outside Windows), but the folders above it are not flushed at start:
+  // nothing in it is meant to outlive the fixture, so it is outside the power-loss guarantee.
   const ownSinkDir = options.sinkFile
     ? null
     : fs.mkdtempSync(path.join(os.tmpdir(), "karmyq-drill-sink-"));

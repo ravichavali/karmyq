@@ -503,23 +503,40 @@ describe("Sprint 157 emergency drill: the spec's outage sequence over the local 
   it("flushes the sync file's folder and every folder above it on each start, except on Windows", async () => {
     const dir = mkdtempSync(join(tmpdir(), "karmyq-drill-sink-"));
     const sinkFile = join(dir, "a", "b", "sink.json");
-    const chain = [resolve(dir, "a", "b"), resolve(dir, "a"), resolve(dir)];
+    // Every folder from the sink file's folder up to the root.
+    const chain: string[] = [];
+    for (let d = resolve(dir, "a", "b"); ; d = dirname(d)) {
+      chain.push(d);
+      if (dirname(d) === d) break;
+    }
+    // Folder opens and flushes are faked, so the result does not depend on the platform running the test
+    // (a real Windows host cannot open a folder at all).
     const realOpen = nodeFs.openSync;
     const realFsync = nodeFs.fsyncSync;
-    const paths = new Map<number, string>();
+    const realClose = nodeFs.closeSync;
+    const folders = new Map<number, string>();
+    let nextFd = 1_000_000;
     let flushed: string[] = [];
     const open = jest
       .spyOn(nodeFs, "openSync")
       .mockImplementation((file: any, flags?: any, mode?: any) => {
-        const fd = realOpen(file, flags, mode);
-        paths.set(fd, resolve(String(file)));
-        return fd;
+        if (flags === "r" && nodeFs.statSync(file).isDirectory()) {
+          const fd = nextFd++;
+          folders.set(fd, resolve(String(file)));
+          return fd;
+        }
+        return realOpen(file, flags, mode);
       });
     const fsync = jest.spyOn(nodeFs, "fsyncSync").mockImplementation((fd) => {
-      if (nodeFs.fstatSync(fd).isDirectory()) flushed.push(paths.get(fd as number) ?? "?");
-      return realFsync(fd);
+      const folder = folders.get(fd as number);
+      if (folder) flushed.push(folder);
+      else realFsync(fd);
+    });
+    const close = jest.spyOn(nodeFs, "closeSync").mockImplementation((fd) => {
+      if (!folders.delete(fd as number)) realClose(fd);
     });
     const platform = Object.getOwnPropertyDescriptor(process, "platform")!;
+    const as = (value: string) => Object.defineProperty(process, "platform", { ...platform, value });
     const start = () =>
       startDrillFixture({
         host: "127.0.0.1",
@@ -529,7 +546,8 @@ describe("Sprint 157 emergency drill: the spec's outage sequence over the local 
         sinkFile,
       });
     try {
-      // A fresh path: each new folder's entry is flushed in the folder above it.
+      // A fresh path on Linux: each new folder's entry is flushed in the folder above it, up to the root.
+      as("linux");
       await (await start()).close();
       expect(flushed).toEqual(expect.arrayContaining(chain));
 
@@ -540,13 +558,14 @@ describe("Sprint 157 emergency drill: the spec's outage sequence over the local 
 
       // Windows cannot flush a folder, so none is tried there.
       flushed = [];
-      Object.defineProperty(process, "platform", { ...platform, value: "win32" });
+      as("win32");
       await (await start()).close();
       expect(flushed).toEqual([]);
     } finally {
       Object.defineProperty(process, "platform", platform);
       open.mockRestore();
       fsync.mockRestore();
+      close.mockRestore();
       rmSync(dir, { recursive: true, force: true });
     }
   });
