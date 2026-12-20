@@ -378,14 +378,21 @@ describe("screens", () => {
     );
   });
 
-  it("offers the saved communities after a cold start with no internet, and forgets a preparation the live settings no longer match (Codex narrow check)", () => {
+  it("offers the saved communities after a cold start with no internet, and forgets a preparation the live settings no longer match (Codex narrow checks)", () => {
     const src = screen("index.tsx");
-    const list = src.slice(
+    // The saved list is read from the phone and shown without waiting for the server's list.
+    const saved = src.slice(
       src.indexOf("const listCommunities ="),
+      src.indexOf("const askServer ="),
+    );
+    expect(saved).toContain("preparedStore.list(who)");
+    expect(saved).not.toContain("api.");
+    const server = src.slice(
+      src.indexOf("const askServer ="),
       src.indexOf("void listCommunities()"),
     );
-    expect(list).toContain("api.getCommunities()");
-    expect(list).toContain("preparedStore.list(who)");
+    expect(server).toContain("api.getCommunities()");
+    expect(src).toMatch(/void listCommunities\(\);\s*void askServer\(\);/);
     const load = src.slice(
       src.indexOf("const load = useCallback("),
       src.indexOf("const refresh = useCallback("),
@@ -393,8 +400,24 @@ describe("screens", () => {
     expect(load).toContain("userId: who");
     expect(load).toContain("setPolicy(saved.policy)");
     expect(load).toContain("!preparedMatchesLive(saved, live)");
-    expect(load).toContain("preparedStore.forget(id)");
-    expect(load).toContain("dropSession()");
+    // Both invalidations stop radio work before the first wait on cleanup (Codex second narrow check).
+    const branches = load.split("invalidatePreparation();").slice(1);
+    expect(branches).toHaveLength(2);
+    for (const b of branches)
+      expect(
+        b.indexOf("await preparedStore.forget(who, id)"),
+      ).toBeGreaterThanOrEqual(0);
+    const invalidate = src.slice(
+      src.indexOf("const invalidatePreparation ="),
+      src.indexOf("/** The saved preparation first"),
+    );
+    expect(invalidate).toContain("selection.invalidatePreparation()");
+    expect(invalidate).toContain("dropSession()");
+    const start = src.slice(
+      src.indexOf("const start = async"),
+      src.indexOf("const connect ="),
+    );
+    expect(start).toContain("const stillCurrent = selection.snapshot()");
     const login = readFileSync(
       join(__dirname, "../../app/(auth)/login.tsx"),
       "utf8",
@@ -405,6 +428,9 @@ describe("screens", () => {
     const auth = readFileSync(join(__dirname, "../../store/auth.ts"), "utf8");
     // The remembered member goes with the token on sign-out and on a refused token.
     expect(auth.match(/deleteItem\(SIGNED_IN_USER_KEY\)/g)).toHaveLength(2);
+    // The app opens on the sign-in screen at once (nothing waits for the check), and the check is bounded.
+    expect(auth).toMatch(/isLoading: false,\s*error: null,/);
+    expect(auth).toContain("signal: controller.signal");
   });
 
   it("shows the server's refusal and lets an admin set the region, places and the switch", () => {

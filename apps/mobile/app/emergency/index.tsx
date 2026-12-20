@@ -123,24 +123,31 @@ export default function EmergencyRadioScreen() {
     [user],
   );
 
-  // With no internet the community list comes from this member's saved preparations (Codex narrow check).
+  // The saved list shows at once, read from the phone; the server's list replaces it when it answers, so
+  // a request that is slow to fail never holds the screen (Codex narrow checks).
   useEffect(() => {
     let cancelled = false;
+    let fromServer = false;
     const listCommunities = async () => {
+      const who = await viewer();
+      const saved = who ? await preparedStore.list(who) : [];
+      if (cancelled || fromServer) return;
+      setCommunities(saved.map((e) => ({ id: e.communityId, name: e.name })));
+    };
+    const askServer = async () => {
       try {
         const r = await api.getCommunities();
         if (cancelled) return;
+        fromServer = true;
         setCommunities(
           (r.data?.data ?? []).map((c: any) => ({ id: c.id, name: c.name })),
         );
       } catch {
-        const who = await viewer();
-        const saved = who ? await preparedStore.list(who) : [];
-        if (cancelled) return;
-        setCommunities(saved.map((e) => ({ id: e.communityId, name: e.name })));
+        // No server: the saved list stays.
       }
     };
     void listCommunities();
+    void askServer();
     return () => {
       cancelled = true;
     };
@@ -159,12 +166,22 @@ export default function EmergencyRadioScreen() {
     setReceived([]);
   }, []);
 
+  /**
+   * The saved preparation no longer holds: stop everything built on it now, before any await, so a
+   * session still opening is refused when it finishes (Codex second narrow check).
+   */
+  const invalidatePreparation = useCallback(() => {
+    selection.invalidatePreparation();
+    dropSession();
+    setPrepared(null);
+  }, [dropSession, selection]);
+
   /** The saved preparation first (works with no internet), then the live policy if the server answers. */
   const load = useCallback(
     async (id: string, token: number) => {
       let saved: Prepared | null = null;
+      const who = await viewer();
       try {
-        const who = await viewer();
         saved = who
           ? await loadPrepared(
               {
@@ -199,12 +216,11 @@ export default function EmergencyRadioScreen() {
         if (!selection.isCurrent(token)) return;
         const status = e?.response?.status;
         // The server answered that this member may not use the community: nothing saved is used again.
-        if (saved && (status === 403 || status === 404)) {
-          await preparedStore.forget(id).catch(() => undefined);
-          if (!selection.isCurrent(token)) return;
-          dropSession();
-          setPrepared(null);
+        if (saved && who && (status === 403 || status === 404)) {
+          invalidatePreparation();
           saved = null;
+          await preparedStore.forget(who, id).catch(() => undefined);
+          if (!selection.isCurrent(token)) return;
         }
         setPolicy(saved?.policy ?? null);
         setOffline(Boolean(saved));
@@ -216,17 +232,16 @@ export default function EmergencyRadioScreen() {
       if (!selection.isCurrent(token)) return;
       // A preparation from another key epoch, or settings that changed since, is forgotten, not used
       // beside the live settings (Codex narrow check). The member can prepare again while online.
-      if (saved && !preparedMatchesLive(saved, live)) {
-        await preparedStore.forget(id).catch(() => undefined);
+      if (saved && who && !preparedMatchesLive(saved, live)) {
+        invalidatePreparation();
+        await preparedStore.forget(who, id).catch(() => undefined);
         if (!selection.isCurrent(token)) return;
-        dropSession();
-        setPrepared(null);
       }
       setPolicy(live);
       setOffline(false);
       setError(null);
     },
-    [keys, selection, viewer, dropSession],
+    [keys, selection, viewer, invalidatePreparation],
   );
 
   /** Re-read the session's own community and epoch lists, if that session is still the one on screen. */
@@ -315,13 +330,13 @@ export default function EmergencyRadioScreen() {
 
   const findRadios = async () => {
     if (!prepared) return;
-    const token = pickToken.current;
+    const current = selection.snapshot();
     try {
       const found = await discoverRadios(
         { gates: RELEASE_GATES, lease: prepared.lease, now: nowSeconds },
         createRnBleAdapter,
       );
-      if (selection.isCurrent(token)) setRadios(found);
+      if (current()) setRadios(found);
     } catch (e: any) {
       Alert.alert("Couldn't look for radios", e?.message ?? "");
     }
@@ -348,12 +363,14 @@ export default function EmergencyRadioScreen() {
   ) => {
     if (!prepared) return;
     const token = pickToken.current;
+    // Current means: the same community pick and the same saved preparation (Codex narrow checks).
+    const stillCurrent = selection.snapshot();
     try {
       // The session is handed to the screen before its first resend, so a switch can close it; a
       // session it replaces (a gateway reconnect) is closed (Codex narrow check).
       const s = await adoptSession(
         () => open(sessionInput(prepared, token)),
-        () => selection.isCurrent(token),
+        stillCurrent,
         (opened) => {
           const previous = sessionRef.current;
           if (previous && previous !== opened)

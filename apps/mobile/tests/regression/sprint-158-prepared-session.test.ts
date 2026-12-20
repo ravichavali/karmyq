@@ -379,7 +379,7 @@ describe("a cold start with no internet, and live settings that moved on (Codex 
       { communityId: w.C.toLowerCase(), name: "Elm Street", userId: USER },
     ]);
     expect(await after.list(randomUUID())).toEqual([]);
-    await store.forget(w.C);
+    await store.forget(USER, w.C);
     expect(await after.list(USER)).toEqual([]);
     expect(
       await loadPrepared(
@@ -393,6 +393,33 @@ describe("a cold start with no internet, and live settings that moved on (Codex 
         { communityId: w.C, deviceId: w.deviceId, userId: USER },
       ),
     ).toBeNull();
+  });
+
+  it("keeps one record per member and community, so two members on one phone keep their own (Codex second narrow check)", async () => {
+    const { w, kv, store } = await prepared();
+    const other = "22222222-2222-4222-8222-222222222222";
+    const mine = await store.load(USER, w.C);
+    await store.save({ ...mine!, userId: other, name: "Elm Street (other)" });
+    expect((await store.load(USER, w.C))!.userId).toBe(USER);
+    expect((await store.load(other, w.C))!.userId).toBe(other);
+    expect(await store.list(USER)).toHaveLength(1);
+    expect(await store.list(other)).toHaveLength(1);
+    await store.forget(other, w.C);
+    expect(await store.load(other, w.C)).toBeNull();
+    expect(await store.list(other)).toEqual([]);
+    expect(await new PreparedSessionStore(kv).list(USER)).toHaveLength(1);
+    expect(
+      await loadPrepared(
+        {
+          keys: w.memberKeys,
+          store,
+          gates: OPEN,
+          releaseKey: w.releasePub,
+          now: NOW + 60,
+        },
+        { communityId: w.C, deviceId: w.deviceId, userId: USER },
+      ),
+    ).not.toBeNull();
   });
 
   it("a member still signed in is known with no internet; after sign-out nobody is", async () => {

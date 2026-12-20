@@ -124,6 +124,30 @@ describe("member screen session rules (Codex round 3)", () => {
     expect(calls).toEqual(["retry started", "close"]);
   });
 
+  it("a session still opening when the saved preparation stops holding is closed, not adopted (Codex second narrow check)", async () => {
+    const selection = new CommunitySelection();
+    selection.select();
+    const { s, calls } = fakeSession();
+    let finishOpen: () => void = () => undefined;
+    const installed: unknown[] = [];
+    const opening = adoptSession(
+      () =>
+        new Promise<SessionLike>((resolve) => {
+          finishOpen = () => resolve(s);
+        }),
+      selection.snapshot(),
+      (x) => installed.push(x),
+    );
+    // The live settings no longer match the saved preparation: the screen invalidates it first.
+    selection.invalidatePreparation();
+    finishOpen();
+    expect(await opening).toBeNull();
+    expect(calls).toEqual(["close"]);
+    expect(installed).toEqual([]);
+    // Work started after the invalidation, on the same pick, is current again.
+    expect(selection.snapshot()()).toBe(true);
+  });
+
   it("reconnects Bluetooth and then resends; a gateway session must be opened again", async () => {
     const ble = fakeSession("ble");
     await resumeSession(ble.s);

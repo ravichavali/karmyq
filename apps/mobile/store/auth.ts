@@ -28,6 +28,9 @@ const API_URL = API_CONFIG.AUTH_URL;
  */
 export const SIGNED_IN_USER_KEY = "userId";
 
+/** How long the start-up sign-in check waits for the server before treating it as unreachable. */
+export const AUTH_CHECK_TIMEOUT_MS = 15_000;
+
 async function rememberSignedInUser(user: { id: string } | undefined) {
   if (user?.id) await storage.setItem(SIGNED_IN_USER_KEY, String(user.id));
 }
@@ -99,9 +102,19 @@ export const useAuthStore = create<AuthState>((set) => ({
         return;
       }
 
-      const response = await fetch(`${API_URL}/auth/verify`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
+      // Bounded, so a server that never answers is treated like no network: the token stays and the
+      // emergency radio entry on the sign-in screen keeps working (Sprint 158, Codex narrow check).
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), AUTH_CHECK_TIMEOUT_MS);
+      let response: Response;
+      try {
+        response = await fetch(`${API_URL}/auth/verify`, {
+          headers: { Authorization: `Bearer ${token}` },
+          signal: controller.signal,
+        });
+      } finally {
+        clearTimeout(timer);
+      }
 
       if (response.ok) {
         const data = await response.json();

@@ -52,8 +52,10 @@ export interface Prepared {
   savedAt: number;
 }
 
-const keyFor = (communityId: string) =>
-  `karmyq.emergency.v1.prepared.${communityId.toLowerCase()}`;
+// One record per member and community, so two members preparing the same community on one phone keep
+// their own (Codex second narrow check).
+const keyFor = (userId: string, communityId: string) =>
+  `karmyq.emergency.v1.prepared.${encodeURIComponent(String(userId))}.${communityId.toLowerCase()}`;
 const INDEX_KEY = "karmyq.emergency.v1.prepared-index";
 
 /** One entry of the offline community list. */
@@ -68,11 +70,11 @@ export class PreparedSessionStore {
 
   async save(r: Omit<StoredPrepared, "v">): Promise<void> {
     await this.kv.setItem(
-      keyFor(r.communityId),
+      keyFor(r.userId, r.communityId),
       JSON.stringify({ v: 2, ...r }),
     );
     const rest = (await this.index()).filter(
-      (e) => e.communityId !== r.communityId,
+      (e) => !(e.communityId === r.communityId && e.userId === r.userId),
     );
     await this.writeIndex([
       ...rest,
@@ -80,12 +82,18 @@ export class PreparedSessionStore {
     ]);
   }
 
-  async load(communityId: string): Promise<StoredPrepared | null> {
-    const text = await this.kv.getItem(keyFor(communityId));
+  async load(
+    userId: string,
+    communityId: string,
+  ): Promise<StoredPrepared | null> {
+    const text = await this.kv.getItem(keyFor(userId, communityId));
     if (!text) return null;
     try {
       const r = JSON.parse(text) as StoredPrepared;
-      return r && r.v === 2 && r.communityId === communityId.toLowerCase()
+      return r &&
+        r.v === 2 &&
+        r.communityId === communityId.toLowerCase() &&
+        r.userId === String(userId)
         ? r
         : null;
     } catch {
@@ -99,10 +107,13 @@ export class PreparedSessionStore {
   }
 
   /** Remove a saved preparation, for example when the server says it no longer holds. */
-  async forget(communityId: string): Promise<void> {
+  async forget(userId: string, communityId: string): Promise<void> {
     const id = communityId.toLowerCase();
-    await this.kv.deleteItem(keyFor(id));
-    const rest = (await this.index()).filter((e) => e.communityId !== id);
+    const who = String(userId);
+    await this.kv.deleteItem(keyFor(who, id));
+    const rest = (await this.index()).filter(
+      (e) => !(e.communityId === id && e.userId === who),
+    );
     await this.writeIndex(rest);
   }
 
@@ -221,7 +232,7 @@ export async function loadPrepared(
   p: { communityId: string; deviceId: string; userId: string },
 ): Promise<Prepared | null> {
   if (!deps.releaseKey) return null;
-  const r = await deps.store.load(p.communityId);
+  const r = await deps.store.load(p.userId, p.communityId);
   if (!r) return null;
   try {
     return await check(r, { ...deps, releaseKey: deps.releaseKey }, p);

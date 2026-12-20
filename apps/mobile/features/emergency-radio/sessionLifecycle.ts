@@ -24,15 +24,29 @@ export interface SessionLike {
   };
 }
 
-/** Numbers each community pick; work started for an older pick is stale. */
+/**
+ * Numbers each community pick, and each time the saved preparation stops holding (Codex second narrow
+ * check). Work started for an older pick, or on a preparation that has since been invalidated, is stale.
+ */
 export class CommunitySelection {
   private token = 0;
+  private preparation = 0;
   select(): number {
     this.token += 1;
     return this.token;
   }
   isCurrent(token: number): boolean {
     return token === this.token;
+  }
+  /** The saved preparation no longer holds: radio work started on it is stale from now on. */
+  invalidatePreparation(): void {
+    this.preparation += 1;
+  }
+  /** A check that stays true only while both the pick and the preparation are the ones current now. */
+  snapshot(): () => boolean {
+    const token = this.token;
+    const preparation = this.preparation;
+    return () => token === this.token && preparation === this.preparation;
   }
 }
 

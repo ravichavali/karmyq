@@ -330,6 +330,39 @@ describe("sending and receiving", () => {
     await expect(t.send(new Uint8Array(20))).rejects.toThrow(/not connected/);
   });
 
+  it.each([["region"], ["channel"]])(
+    "a close while the %s write is out stops before the next radio operation (Codex second narrow check)",
+    async (kind) => {
+      const state = { ...good(), acceptsAdmin: true };
+      const r = fakeRadio(state);
+      const t = await open(r);
+      r.drop();
+      // The radio comes back on another region and channel, so the reconnect writes the region, then the channel.
+      state.region = "EU_868";
+      state.channelName = "LongFast";
+      state.psk = Uint8Array.of(1);
+      const realWrite = r.adapter.write;
+      let closed = false;
+      r.adapter.write = async (id, svc, chr, data) => {
+        await realWrite.call(r.adapter, id, svc, chr, data);
+        if (!closed && r.calls[r.calls.length - 1] === `write:${kind}`) {
+          closed = true;
+          await t.close();
+        }
+      };
+      const before = r.calls.length;
+      await expect(t.reconnect()).rejects.toThrow(/closed/);
+      const after = r.calls.slice(before);
+      const at = after.indexOf(`write:${kind}`);
+      expect(at).toBeGreaterThanOrEqual(0);
+      // Nothing more was written to the radio after the close.
+      expect(after.slice(at + 1).filter((c) => c.startsWith("write:"))).toEqual(
+        [],
+      );
+      expect(t.isConnected).toBe(false);
+    },
+  );
+
   it("passes on private-app frames from the community channel only", async () => {
     const r = fakeRadio(good());
     const got: Uint8Array[] = [];

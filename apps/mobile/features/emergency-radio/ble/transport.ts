@@ -227,10 +227,14 @@ export class BleRadioTransport implements RadioTransport {
         channelName: name,
         channelKey: psk,
       } = this.community;
-      if (seen.region !== region)
+      // Checked after every wait: a close while a write is out stops before the next radio operation
+      // (Codex second narrow check).
+      if (seen.region !== region) {
         await this.write(
           this.codec.setRegion(this.nodeNum, region, this.nextId()),
         );
+        await this.stopIfClosed();
+      }
       await this.write(
         this.codec.setChannel(
           this.nodeNum,
@@ -238,7 +242,9 @@ export class BleRadioTransport implements RadioTransport {
           this.nextId(),
         ),
       );
+      await this.stopIfClosed();
       seen = await this.readConfig();
+      await this.stopIfClosed();
       const reason = this.check(seen);
       if (reason !== null)
         throw new EmergencyRadioUnavailable(`radio configuration: ${reason}`);
