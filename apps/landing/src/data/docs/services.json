@@ -418,7 +418,7 @@
         {
           "method": "POST",
           "path": "/communities/:communityId/emergency/enrollment/me/consent",
-          "description": "Sprint 158: live active member stores signed consent and the device's two public keys for the current or next key epoch, as a pending request. No private or channel key is accepted."
+          "description": "Sprint 158: live active member stores signed consent and the device's two public keys for the current or next key epoch, as a pending request. A device id another member already uses is 409 DEVICE_IN_USE. No private or channel key is accepted."
         },
         {
           "method": "GET",
@@ -443,7 +443,7 @@
         {
           "method": "POST",
           "path": "/communities/:communityId/emergency/gateways",
-          "description": "Sprint 158: live admin approves a local one-radio gateway for the current epoch from its setup-QR keys and challenge (gateway possession proof plus the admin device's signed approval) with the gateway's own opaque channel-key envelope."
+          "description": "Sprint 158: live admin approves a local one-radio gateway for the current epoch from its setup-QR keys and challenge (gateway possession proof plus the admin device's signed approval) with the gateway's own opaque channel-key envelope. Needs the release key (503 before any insert); returns the backend release key's signed_enrollment for that gateway (keys, link fingerprint, epoch, region, admin-bundle digest), the stored signed admin key bundle, admin keys and release public key."
         },
         {
           "method": "POST",
@@ -453,7 +453,7 @@
         {
           "method": "POST",
           "path": "/communities/:communityId/emergency/rotate",
-          "description": "Sprint 158: live admin moves to the next key epoch with a new signed admin key bundle, envelopes for members who consented to that epoch and for every approved gateway (else 409); revokes older enrollments and clears rotation_required."
+          "description": "Sprint 158: live admin moves to the next key epoch with a new signed admin key bundle, envelopes for members who consented to that epoch and for every approved gateway (else 409); revokes older enrollments, closes pending consent for past epochs and clears rotation_required. Refused (409 ADMIN_NOT_INCLUDED) unless the renewing admin's own consent is enrolled in the new epoch; returns a signed_enrollment per gateway."
         }
       ],
       "dependencies": [
