@@ -3,5 +3,5 @@
   "owner": "ravichavali",
   "created": "2026-12-19",
   "expires": "2027-06-19",
-  "scope": ["apps/mobile/features/"]
+  "scope": ["apps/mobile/features/emergency-radio/storage.ts", "apps/mobile/features/emergency-radio/secure-store-kv.ts", "apps/mobile/features/emergency-radio/exchange.ts", "packages/emergency-gateway/src/state.ts"]
 }

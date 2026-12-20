@@ -3,5 +3,5 @@
   "owner": "ravichavali",
   "created": "2026-12-19",
   "expires": "2027-06-19",
-  "scope": ["apps/mobile/features/", "services/community-service/src/routes/", "packages/shared/src/"]
+  "scope": ["apps/mobile/features/emergency-radio/provisioning/", "apps/mobile/modules/karmyq-device-keys/", "services/community-service/src/routes/emergency.ts", "services/community-service/src/services/emergencyPolicy.ts", "packages/shared/src/emergency/"]
 }

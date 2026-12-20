@@ -3,5 +3,5 @@
   "owner": "ravichavali",
   "created": "2026-12-19",
   "expires": "2027-06-19",
-  "scope": ["packages/shared/src/", "apps/mobile/features/"]
+  "scope": ["packages/shared/src/emergency/", "apps/mobile/features/emergency-radio/"]
 }
