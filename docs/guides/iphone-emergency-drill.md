@@ -56,8 +56,8 @@ None of these steps has been run. The cloud environment that built Sprint 158 ha
 ## 6. Gateway exchange
 
 1. On the gateway computer, set both gateway gates to `true` in a test build of `packages/emergency-gateway`. Create `/var/lib/karmyq-emergency-gateway` with mode 0700 for the gateway user.
-2. Run `node dist/main.js --community <test community id> --address <the computer's local address> --radio <serial device> --release-key <the backend release public key, 66 hex characters>`. The gateway keeps that key and refuses setup that the backend did not sign with it. It prints the setup code as text; copy it to the admin's phone (for example with a note or message to yourself) and paste it there. The phone app does not scan codes yet.
-3. On the admin's phone (with its setup gate open), open **Emergency admin**, paste the setup code into **Gateway**, enter the computer's local address (setup port 7358), and tap **Set up gateway**. Run the command again to start the member service; it prints the member pairing code.
+2. Run `node dist/main.js --community <test community id> --address <the computer's local address> --radio <serial device> --release-key <the backend release public key, 66 hex characters>`. The gateway keeps that key and refuses setup that the backend did not sign with it. It prints the setup code as text. Copy it to the admin's phone, for example in a note to yourself. The phone app does not scan codes yet.
+3. On the admin's phone, with its setup gate open, open **Emergency admin**. Paste the setup code into **Gateway**, enter the computer's local address and port 7358, and tap **Set up gateway**. Run the command again to start the member service; it prints the member pairing code.
 4. Members paste the member pairing code on the emergency radio screen, tap **Connect through the gateway**, and send statuses through the gateway.
 5. Send the same status twice. The radio must carry it once. (After a gateway crash in the middle of a send, the gateway may send it again; phone B must still show it once.)
 6. Unplug the gateway's radio. Messages must stay queued and go out when it returns.

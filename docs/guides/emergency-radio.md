@@ -59,7 +59,7 @@ Your community renews its keys from time to time. When the screen shows **Agree 
 - Set the radio region, the places members can name and the on switch under **Radio settings**.
 - Before you create or renew the keys, prepare your own phone for them on the emergency radio screen. Then create the keys and approve members who asked to join.
 - If a member leaves or an admin steps down, the screen asks you to renew the keys. Members on the old keys stop working.
-- Adding a gateway is not available yet. When it is: start the gateway, paste the setup code it prints into **Gateway** on the admin screen with the gateway's local address, and tap **Set up gateway**. Restart the gateway so it starts serving members and prints the member pairing code.
+- Adding a gateway is not available yet. When it is, start the gateway and copy the setup code it prints. Paste it into **Gateway** on the admin screen, add the gateway's local address, and tap **Set up gateway**. Restart the gateway so it starts serving members and prints the member pairing code.
 - Renewing the keys includes every gateway already set up. After renewing, restart each gateway and set it up again with the new setup code it prints.
 
 Anyone holding a set-up radio can read your community's radio key. Keep radios with people you trust, and renew the keys if one goes missing.
