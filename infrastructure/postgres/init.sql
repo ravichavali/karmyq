@@ -264,6 +264,74 @@ $$;
 COMMENT ON FUNCTION communities.calculate_expires_at(p_community_id uuid, p_entity_type character varying, p_created_at timestamp without time zone) IS 'Calculate expiration timestamp based on community TTL settings';
 
 --
+-- Name: emergency_revoke_community(); Type: FUNCTION; Schema: communities; Owner: -
+--
+
+CREATE FUNCTION communities.emergency_revoke_community() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  UPDATE communities.emergency_enrollments SET revoked_at = NOW()
+    WHERE community_id = OLD.id AND revoked_at IS NULL;
+  UPDATE communities.emergency_admin_keys SET revoked_at = NOW()
+    WHERE community_id = OLD.id AND revoked_at IS NULL;
+  UPDATE communities.emergency_gateways SET revoked_at = NOW()
+    WHERE community_id = OLD.id AND revoked_at IS NULL;
+  UPDATE communities.emergency_enrollment_requests SET state = 'superseded'
+    WHERE community_id = OLD.id AND state = 'pending';
+  UPDATE communities.emergency_policies
+    SET enabled = FALSE, rotation_required = TRUE, updated_at = NOW()
+    WHERE community_id = OLD.id;
+  RETURN NULL;
+END
+$$;
+
+--
+-- Name: emergency_revoke_member(); Type: FUNCTION; Schema: communities; Owner: -
+--
+
+CREATE FUNCTION communities.emergency_revoke_member() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE
+  lost_member boolean;
+  lost_admin boolean;
+  revoked integer := 0;
+  n integer;
+BEGIN
+  IF TG_OP = 'DELETE' THEN
+    lost_member := true;
+    lost_admin := true;
+  ELSE
+    lost_member := OLD.status = 'active' AND NEW.status IS DISTINCT FROM 'active';
+    lost_admin := lost_member OR (OLD.role = 'admin' AND NEW.role IS DISTINCT FROM 'admin');
+  END IF;
+
+  IF lost_member THEN
+    UPDATE communities.emergency_enrollments SET revoked_at = NOW()
+      WHERE community_id = OLD.community_id AND user_id = OLD.user_id AND revoked_at IS NULL;
+    GET DIAGNOSTICS n = ROW_COUNT;
+    revoked := revoked + n;
+    UPDATE communities.emergency_enrollment_requests SET state = 'superseded'
+      WHERE community_id = OLD.community_id AND user_id = OLD.user_id AND state = 'pending';
+  END IF;
+
+  IF lost_admin THEN
+    UPDATE communities.emergency_admin_keys SET revoked_at = NOW()
+      WHERE community_id = OLD.community_id AND user_id = OLD.user_id AND revoked_at IS NULL;
+    GET DIAGNOSTICS n = ROW_COUNT;
+    revoked := revoked + n;
+  END IF;
+
+  IF revoked > 0 THEN
+    UPDATE communities.emergency_policies SET rotation_required = TRUE, updated_at = NOW()
+      WHERE community_id = OLD.community_id;
+  END IF;
+  RETURN NULL;
+END
+$$;
+
+--
 -- Name: guard_current_members(); Type: FUNCTION; Schema: communities; Owner: -
 --
 
@@ -1232,6 +1300,106 @@ COMMENT ON COLUMN communities.config_templates.config_json IS 'Full configuratio
 --
 
 COMMENT ON COLUMN communities.config_templates.usage_count IS 'How many communities use this template (for sorting by popularity)';
+
+--
+-- Name: emergency_admin_keys; Type: TABLE; Schema: communities; Owner: -
+--
+
+CREATE TABLE communities.emergency_admin_keys (
+    id uuid NOT NULL,
+    community_id uuid NOT NULL,
+    user_id uuid NOT NULL,
+    device_id uuid NOT NULL,
+    signing_public_key bytea NOT NULL,
+    possession_signature bytea NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    revoked_at timestamp with time zone
+);
+
+--
+-- Name: emergency_enrollment_requests; Type: TABLE; Schema: communities; Owner: -
+--
+
+CREATE TABLE communities.emergency_enrollment_requests (
+    id uuid NOT NULL,
+    community_id uuid NOT NULL,
+    user_id uuid NOT NULL,
+    device_id uuid NOT NULL,
+    epoch integer NOT NULL,
+    signing_public_key bytea NOT NULL,
+    encryption_public_key bytea NOT NULL,
+    consented_at timestamp with time zone NOT NULL,
+    member_consent_signature bytea NOT NULL,
+    state text DEFAULT 'pending'::text NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT emergency_enrollment_requests_epoch_check CHECK ((epoch >= 1)),
+    CONSTRAINT emergency_enrollment_requests_state_check CHECK ((state = ANY (ARRAY['pending'::text, 'approved'::text, 'rejected'::text, 'superseded'::text])))
+);
+
+--
+-- Name: emergency_enrollments; Type: TABLE; Schema: communities; Owner: -
+--
+
+CREATE TABLE communities.emergency_enrollments (
+    id uuid NOT NULL,
+    request_id uuid NOT NULL,
+    community_id uuid NOT NULL,
+    user_id uuid NOT NULL,
+    device_id uuid NOT NULL,
+    epoch integer NOT NULL,
+    signing_public_key bytea NOT NULL,
+    encryption_public_key bytea NOT NULL,
+    consented_at timestamp with time zone NOT NULL,
+    member_consent_signature bytea NOT NULL,
+    approved_by_admin_key_id uuid NOT NULL,
+    encrypted_channel_key bytea NOT NULL,
+    signed_credential bytea NOT NULL,
+    credential_expires_at timestamp with time zone NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    revoked_at timestamp with time zone,
+    CONSTRAINT emergency_enrollments_epoch_check CHECK ((epoch >= 1))
+);
+
+--
+-- Name: emergency_gateways; Type: TABLE; Schema: communities; Owner: -
+--
+
+CREATE TABLE communities.emergency_gateways (
+    id uuid NOT NULL,
+    community_id uuid NOT NULL,
+    gateway_device_id uuid NOT NULL,
+    epoch integer NOT NULL,
+    signing_public_key bytea NOT NULL,
+    encryption_public_key bytea NOT NULL,
+    local_link_fingerprint bytea NOT NULL,
+    approved_by uuid,
+    approved_by_admin_key_id uuid NOT NULL,
+    signed_approval bytea NOT NULL,
+    encrypted_channel_key bytea NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    revoked_at timestamp with time zone,
+    CONSTRAINT emergency_gateways_epoch_check CHECK ((epoch >= 1))
+);
+
+--
+-- Name: emergency_policies; Type: TABLE; Schema: communities; Owner: -
+--
+
+CREATE TABLE communities.emergency_policies (
+    community_id uuid NOT NULL,
+    enabled boolean DEFAULT false NOT NULL,
+    rotation_required boolean DEFAULT false NOT NULL,
+    region_code text,
+    location_codes jsonb DEFAULT '[]'::jsonb NOT NULL,
+    signed_admin_key_bundle bytea,
+    epoch integer DEFAULT 0 NOT NULL,
+    credential_ttl_days integer DEFAULT 30 NOT NULL,
+    updated_by uuid,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT emergency_policies_credential_ttl_days_check CHECK (((credential_ttl_days >= 1) AND (credential_ttl_days <= 30))),
+    CONSTRAINT emergency_policies_epoch_check CHECK ((epoch >= 0)),
+    CONSTRAINT emergency_policies_location_codes_array CHECK ((jsonb_typeof(location_codes) = 'array'::text))
+);
 
 --
 -- Name: fusion_proposals; Type: TABLE; Schema: communities; Owner: -
@@ -3206,6 +3374,48 @@ ALTER TABLE ONLY communities.config_templates
     ADD CONSTRAINT config_templates_pkey PRIMARY KEY (id);
 
 --
+-- Name: emergency_admin_keys emergency_admin_keys_pkey; Type: CONSTRAINT; Schema: communities; Owner: -
+--
+
+ALTER TABLE ONLY communities.emergency_admin_keys
+    ADD CONSTRAINT emergency_admin_keys_pkey PRIMARY KEY (id);
+
+--
+-- Name: emergency_enrollment_requests emergency_enrollment_requests_identity; Type: CONSTRAINT; Schema: communities; Owner: -
+--
+
+ALTER TABLE ONLY communities.emergency_enrollment_requests
+    ADD CONSTRAINT emergency_enrollment_requests_identity UNIQUE (id, community_id, user_id, device_id, epoch);
+
+--
+-- Name: emergency_enrollment_requests emergency_enrollment_requests_pkey; Type: CONSTRAINT; Schema: communities; Owner: -
+--
+
+ALTER TABLE ONLY communities.emergency_enrollment_requests
+    ADD CONSTRAINT emergency_enrollment_requests_pkey PRIMARY KEY (id);
+
+--
+-- Name: emergency_enrollments emergency_enrollments_pkey; Type: CONSTRAINT; Schema: communities; Owner: -
+--
+
+ALTER TABLE ONLY communities.emergency_enrollments
+    ADD CONSTRAINT emergency_enrollments_pkey PRIMARY KEY (id);
+
+--
+-- Name: emergency_gateways emergency_gateways_pkey; Type: CONSTRAINT; Schema: communities; Owner: -
+--
+
+ALTER TABLE ONLY communities.emergency_gateways
+    ADD CONSTRAINT emergency_gateways_pkey PRIMARY KEY (id);
+
+--
+-- Name: emergency_policies emergency_policies_pkey; Type: CONSTRAINT; Schema: communities; Owner: -
+--
+
+ALTER TABLE ONLY communities.emergency_policies
+    ADD CONSTRAINT emergency_policies_pkey PRIMARY KEY (community_id);
+
+--
 -- Name: fusion_proposals fusion_proposals_pkey; Type: CONSTRAINT; Schema: communities; Owner: -
 --
 
@@ -4265,6 +4475,54 @@ CREATE INDEX idx_user_tags_user_id ON auth.user_tags USING btree (user_id);
 CREATE INDEX idx_users_invited_by ON auth.users USING btree (invited_by) WHERE (invited_by IS NOT NULL);
 
 --
+-- Name: emergency_admin_active_device; Type: INDEX; Schema: communities; Owner: -
+--
+
+CREATE UNIQUE INDEX emergency_admin_active_device ON communities.emergency_admin_keys USING btree (community_id, device_id) WHERE (revoked_at IS NULL);
+
+--
+-- Name: emergency_admin_active_key; Type: INDEX; Schema: communities; Owner: -
+--
+
+CREATE UNIQUE INDEX emergency_admin_active_key ON communities.emergency_admin_keys USING btree (community_id, signing_public_key) WHERE (revoked_at IS NULL);
+
+--
+-- Name: emergency_admin_active_user; Type: INDEX; Schema: communities; Owner: -
+--
+
+CREATE UNIQUE INDEX emergency_admin_active_user ON communities.emergency_admin_keys USING btree (community_id, user_id) WHERE (revoked_at IS NULL);
+
+--
+-- Name: emergency_enrollment_active_device; Type: INDEX; Schema: communities; Owner: -
+--
+
+CREATE UNIQUE INDEX emergency_enrollment_active_device ON communities.emergency_enrollments USING btree (community_id, device_id, epoch) WHERE (revoked_at IS NULL);
+
+--
+-- Name: emergency_enrollment_active_member; Type: INDEX; Schema: communities; Owner: -
+--
+
+CREATE UNIQUE INDEX emergency_enrollment_active_member ON communities.emergency_enrollments USING btree (community_id, user_id, epoch) WHERE (revoked_at IS NULL);
+
+--
+-- Name: emergency_enrollment_request_once; Type: INDEX; Schema: communities; Owner: -
+--
+
+CREATE UNIQUE INDEX emergency_enrollment_request_once ON communities.emergency_enrollments USING btree (request_id);
+
+--
+-- Name: emergency_gateway_active_device; Type: INDEX; Schema: communities; Owner: -
+--
+
+CREATE UNIQUE INDEX emergency_gateway_active_device ON communities.emergency_gateways USING btree (community_id, gateway_device_id, epoch) WHERE (revoked_at IS NULL);
+
+--
+-- Name: emergency_request_pending_member; Type: INDEX; Schema: communities; Owner: -
+--
+
+CREATE UNIQUE INDEX emergency_request_pending_member ON communities.emergency_enrollment_requests USING btree (community_id, user_id, epoch) WHERE (state = 'pending'::text);
+
+--
 -- Name: governance_one_pending_role; Type: INDEX; Schema: communities; Owner: -
 --
 
@@ -5303,6 +5561,12 @@ CREATE TRIGGER trigger_update_inviter_stats_on_acceptance AFTER UPDATE ON auth.u
 CREATE TRIGGER update_user_preferences_timestamp BEFORE UPDATE ON auth.user_request_preferences FOR EACH ROW EXECUTE FUNCTION public.update_user_preferences_timestamp();
 
 --
+-- Name: communities communities_emergency_revoke; Type: TRIGGER; Schema: communities; Owner: -
+--
+
+CREATE TRIGGER communities_emergency_revoke AFTER UPDATE OF status ON communities.communities FOR EACH ROW WHEN ((((old.status)::text IS DISTINCT FROM (new.status)::text) AND ((new.status)::text IS DISTINCT FROM 'active'::text))) EXECUTE FUNCTION communities.emergency_revoke_community();
+
+--
 -- Name: communities communities_guard_current_members; Type: TRIGGER; Schema: communities; Owner: -
 --
 
@@ -5325,6 +5589,12 @@ CREATE TRIGGER governance_ballot_protocol BEFORE INSERT ON communities.governanc
 --
 
 CREATE TRIGGER governance_nomination_protocol BEFORE INSERT OR UPDATE OF status ON communities.governance_nominations FOR EACH ROW EXECUTE FUNCTION communities.require_governance_protocol_v1();
+
+--
+-- Name: members members_emergency_revoke; Type: TRIGGER; Schema: communities; Owner: -
+--
+
+CREATE TRIGGER members_emergency_revoke AFTER DELETE OR UPDATE OF status, role ON communities.members FOR EACH ROW EXECUTE FUNCTION communities.emergency_revoke_member();
 
 --
 -- Name: members members_sync_current_members_ins_del; Type: TRIGGER; Schema: communities; Owner: -
@@ -5631,6 +5901,97 @@ ALTER TABLE ONLY communities.community_links
 
 ALTER TABLE ONLY communities.community_links
     ADD CONSTRAINT community_links_created_by_admin_b_fkey FOREIGN KEY (created_by_admin_b) REFERENCES auth.users(id) ON DELETE SET NULL;
+
+--
+-- Name: emergency_admin_keys emergency_admin_keys_community_id_fkey; Type: FK CONSTRAINT; Schema: communities; Owner: -
+--
+
+ALTER TABLE ONLY communities.emergency_admin_keys
+    ADD CONSTRAINT emergency_admin_keys_community_id_fkey FOREIGN KEY (community_id) REFERENCES communities.communities(id) ON DELETE CASCADE;
+
+--
+-- Name: emergency_admin_keys emergency_admin_keys_user_id_fkey; Type: FK CONSTRAINT; Schema: communities; Owner: -
+--
+
+ALTER TABLE ONLY communities.emergency_admin_keys
+    ADD CONSTRAINT emergency_admin_keys_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
+
+--
+-- Name: emergency_enrollment_requests emergency_enrollment_requests_community_id_fkey; Type: FK CONSTRAINT; Schema: communities; Owner: -
+--
+
+ALTER TABLE ONLY communities.emergency_enrollment_requests
+    ADD CONSTRAINT emergency_enrollment_requests_community_id_fkey FOREIGN KEY (community_id) REFERENCES communities.communities(id) ON DELETE CASCADE;
+
+--
+-- Name: emergency_enrollment_requests emergency_enrollment_requests_user_id_fkey; Type: FK CONSTRAINT; Schema: communities; Owner: -
+--
+
+ALTER TABLE ONLY communities.emergency_enrollment_requests
+    ADD CONSTRAINT emergency_enrollment_requests_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
+
+--
+-- Name: emergency_enrollments emergency_enrollments_approved_by_admin_key_id_fkey; Type: FK CONSTRAINT; Schema: communities; Owner: -
+--
+
+ALTER TABLE ONLY communities.emergency_enrollments
+    ADD CONSTRAINT emergency_enrollments_approved_by_admin_key_id_fkey FOREIGN KEY (approved_by_admin_key_id) REFERENCES communities.emergency_admin_keys(id) ON DELETE CASCADE;
+
+--
+-- Name: emergency_enrollments emergency_enrollments_community_id_fkey; Type: FK CONSTRAINT; Schema: communities; Owner: -
+--
+
+ALTER TABLE ONLY communities.emergency_enrollments
+    ADD CONSTRAINT emergency_enrollments_community_id_fkey FOREIGN KEY (community_id) REFERENCES communities.communities(id) ON DELETE CASCADE;
+
+--
+-- Name: emergency_enrollments emergency_enrollments_request_same_epoch; Type: FK CONSTRAINT; Schema: communities; Owner: -
+--
+
+ALTER TABLE ONLY communities.emergency_enrollments
+    ADD CONSTRAINT emergency_enrollments_request_same_epoch FOREIGN KEY (request_id, community_id, user_id, device_id, epoch) REFERENCES communities.emergency_enrollment_requests(id, community_id, user_id, device_id, epoch) ON DELETE CASCADE;
+
+--
+-- Name: emergency_enrollments emergency_enrollments_user_id_fkey; Type: FK CONSTRAINT; Schema: communities; Owner: -
+--
+
+ALTER TABLE ONLY communities.emergency_enrollments
+    ADD CONSTRAINT emergency_enrollments_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
+
+--
+-- Name: emergency_gateways emergency_gateways_approved_by_admin_key_id_fkey; Type: FK CONSTRAINT; Schema: communities; Owner: -
+--
+
+ALTER TABLE ONLY communities.emergency_gateways
+    ADD CONSTRAINT emergency_gateways_approved_by_admin_key_id_fkey FOREIGN KEY (approved_by_admin_key_id) REFERENCES communities.emergency_admin_keys(id) ON DELETE CASCADE;
+
+--
+-- Name: emergency_gateways emergency_gateways_approved_by_fkey; Type: FK CONSTRAINT; Schema: communities; Owner: -
+--
+
+ALTER TABLE ONLY communities.emergency_gateways
+    ADD CONSTRAINT emergency_gateways_approved_by_fkey FOREIGN KEY (approved_by) REFERENCES auth.users(id) ON DELETE SET NULL;
+
+--
+-- Name: emergency_gateways emergency_gateways_community_id_fkey; Type: FK CONSTRAINT; Schema: communities; Owner: -
+--
+
+ALTER TABLE ONLY communities.emergency_gateways
+    ADD CONSTRAINT emergency_gateways_community_id_fkey FOREIGN KEY (community_id) REFERENCES communities.communities(id) ON DELETE CASCADE;
+
+--
+-- Name: emergency_policies emergency_policies_community_id_fkey; Type: FK CONSTRAINT; Schema: communities; Owner: -
+--
+
+ALTER TABLE ONLY communities.emergency_policies
+    ADD CONSTRAINT emergency_policies_community_id_fkey FOREIGN KEY (community_id) REFERENCES communities.communities(id) ON DELETE CASCADE;
+
+--
+-- Name: emergency_policies emergency_policies_updated_by_fkey; Type: FK CONSTRAINT; Schema: communities; Owner: -
+--
+
+ALTER TABLE ONLY communities.emergency_policies
+    ADD CONSTRAINT emergency_policies_updated_by_fkey FOREIGN KEY (updated_by) REFERENCES auth.users(id) ON DELETE SET NULL;
 
 --
 -- Name: fusion_proposals fusion_proposals_accepted_by_fkey; Type: FK CONSTRAINT; Schema: communities; Owner: -
@@ -7169,5 +7530,6 @@ INSERT INTO public.schema_migrations (migration_name) VALUES
   ('20261115-governance-nomination-lifecycle.sql'),
   ('20261119-community-member-count-trigger.sql'),
   ('20261202-invitation-code-hardening.sql'),
-  ('20261216-community-decay-settings.sql')
+  ('20261216-community-decay-settings.sql'),
+  ('20261219-emergency-radio-policy.sql')
 ON CONFLICT (migration_name) DO NOTHING;
