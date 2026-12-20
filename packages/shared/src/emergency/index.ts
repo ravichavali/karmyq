@@ -28,6 +28,7 @@ export {
   adminKeyPossessionMessage,
   envelopeInfo,
   gatewayApprovalMessage,
+  gatewayEnrollmentMessage,
   gatewayPossessionMessage,
   memberConsentMessage,
   releaseKeyTransitionMessage,

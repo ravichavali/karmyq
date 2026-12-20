@@ -13,7 +13,7 @@ import {
   listen,
 } from '../../src';
 import { nodeLinkCrypto } from '../../src/nodeCrypto';
-import { CHANNEL_KEY, NOW, OPEN, community, connect, fakeRadio, flush, goodRadio, member, openGateway, privateFolder, provision, setupMessage } from '../helpers/fixtures';
+import { CHANNEL_KEY, NOW, OPEN, community, connect, fakeRadio, flush, goodRadio, member, openGateway, privateFolder, provision, sealTo, setupMessage } from '../helpers/fixtures';
 
 const CLOSED = { forwarding: GATEWAY_FORWARDING_RELEASE_GATE, adminSetup: GATEWAY_ADMIN_SETUP_RELEASE_GATE };
 
@@ -67,6 +67,13 @@ describe('state folder', () => {
     expect(statSync(`${dir}/identity.json`).mode & 0o777).toBe(0o600);
   });
 
+  it('a gateway pinned to one release key will not open with another', () => {
+    const c = community();
+    const dir = privateFolder();
+    openGateway(c, OPEN, dir);
+    expect(() => openGateway({ ...c, release: community().release }, OPEN, dir)).toThrow(/pinned release key differs/);
+  });
+
   it('a gateway made for one community will not open for another', () => {
     const dir = privateFolder();
     openGateway(community(), OPEN, dir);
@@ -91,6 +98,9 @@ describe('admin setup', () => {
     ['an envelope wrapped to another holder', 'envelope'],
     ['a public channel name', 'channel'],
     ['an admin key bundle signature over other bytes', 'bundle'],
+    ['admin and release keys brought by whoever scanned the code', 'own-keys'],
+    ['a release key other than the one pinned on the gateway', 'release'],
+    ['a region the backend did not sign', 'region'],
     ['a proof made in another session', 'proof'],
   ])('refuses %s', async (_name, kind) => {
     const c = community();
@@ -112,6 +122,9 @@ describe('admin setup', () => {
       envelope: async () => ({ encrypted_channel_key: setupMessage(c, { ...code, gateway_device_id: other3 }, link.session).encrypted_channel_key }),
       channel: async () => ({ channel_name: 'LongFast' }),
       bundle: async () => ({ signed_admin_key_bundle: toHex(c.admins[1].sign(Uint8Array.of(1, 2, 3))) }),
+      'own-keys': async () => ({ ...setupMessage({ ...c, admins: other.admins, release: other.release }, code, link.session), release_public_key: toHex(c.release.publicKey) }),
+      release: async () => ({ release_public_key: toHex(other.release.publicKey) }),
+      region: async () => ({ region: 'EU_868' }),
       proof: async () => ({ proof: setupMessage(c, code, await otherGateway()).proof }),
     };
     const over = await overs[kind]();
@@ -282,6 +295,38 @@ describe('member service', () => {
     r.hear(1, Uint8Array.of(1, 2, 3));
     r.hear(0, Uint8Array.of(9));
     expect(link.received()).toEqual([{ t: 'frame', frame: '010203' }]);
+  });
+});
+
+describe('re-provisioning for a new epoch', () => {
+  it('drops frames queued for the old epoch and resumes forwarding on the attached radio', async () => {
+    const g = await ready();
+    const { who, link } = await joined(g);
+    const r = goodRadio();
+    await g.gateway.attachRadio(r.radio);
+    r.setConnected(false);
+    await link.send({ t: 'frame', frame: toHex(await who.status()) });
+    expect(g.gateway.pendingCount).toBe(1);
+    r.radio.connected = true;
+    // The admin renews the keys: epoch 2 with a new channel key, and the radio follows.
+    const next = { ...g.c, epoch: 2 };
+    const newKey = new Uint8Array(32).fill(8);
+    r.state.psk = newKey;
+    r.state.name = 'karmyq-e2';
+    const code = g.gateway.setupCode();
+    const setup = await connect(g.gateway, LINK_PURPOSE.setup, code.local_link_fingerprint);
+    const msg = setupMessage(next, code, setup.session, { channel_name: 'karmyq-e2' });
+    const fields = { communityId: g.c.communityId, epoch: 2, holderId: code.gateway_device_id };
+    expect((await setup.send({ ...msg, encrypted_channel_key: toHex(sealTo(fromHex(code.encryption_public_key), newKey, fields)) }))?.t).toBe('setup_ok');
+    await flush();
+    expect(g.gateway.pendingCount).toBe(0);
+    const m2 = await member(next);
+    const link2 = await connect(g.gateway, LINK_PURPOSE.member, g.fingerprint);
+    expect((await link2.send(m2.hello(link2.session)))?.t).toBe('welcome');
+    const frame = await m2.status();
+    await link2.send({ t: 'frame', frame: toHex(frame) });
+    await flush();
+    expect(r.sent).toEqual([frame]);
   });
 });
 

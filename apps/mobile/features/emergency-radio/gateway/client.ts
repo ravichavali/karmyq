@@ -242,6 +242,8 @@ export interface GatewaySetupPayload {
   adminKeys: Uint8Array[];
   signedAdminKeyBundle: Uint8Array;
   signedApproval: Uint8Array;
+  /** The backend's release-key signature over this gateway's enrollment (from registerGateway). */
+  signedEnrollment: Uint8Array;
   encryptedChannelKey: Uint8Array;
   releasePublicKey: Uint8Array;
   region: string;
@@ -283,6 +285,7 @@ export async function runGatewaySetup(p: {
       admin_keys: x.adminKeys.map(toHex),
       signed_admin_key_bundle: toHex(x.signedAdminKeyBundle),
       signed_approval: toHex(x.signedApproval),
+      signed_enrollment: toHex(x.signedEnrollment),
       encrypted_channel_key: toHex(x.encryptedChannelKey),
       release_public_key: toHex(x.releasePublicKey),
       region: x.region,

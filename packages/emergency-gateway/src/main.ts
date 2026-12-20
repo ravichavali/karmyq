@@ -2,12 +2,12 @@
  * Command line for the gateway computer (Sprint 158). With the shipped gates (both false) it only
  * says that setup and forwarding are not available. A controlled test build passes open gates.
  *
- *   node dist/main.js --community <uuid> --address <local IP> [--setup-port 7358] [--member-port 7357] [--radio /dev/ttyACM0]
+ *   node dist/main.js --community <uuid> --address <local IP> --release-key <hex> [--setup-port 7358] [--member-port 7357] [--radio /dev/ttyACM0]
  *
  * State lives in the fixed folder GATEWAY_STATE_DIR (create it 0700 for the gateway user first).
  * The setup and pairing codes are printed as JSON; show them as a QR code with any QR tool.
  */
-import { LINK_PURPOSE } from '@karmyq/shared/emergency';
+import { LINK_PURPOSE, fromHex } from '@karmyq/shared/emergency';
 import { EmergencyGateway, GatewayRefused } from './gateway';
 import { GATEWAY_ADMIN_SETUP_RELEASE_GATE, GATEWAY_FORWARDING_RELEASE_GATE } from './gates';
 import { MeshtasticCodec } from './meshtasticCodec';
@@ -28,8 +28,12 @@ export async function main(args: string[], gates = { forwarding: GATEWAY_FORWARD
   }
   const communityId = arg(args, 'community');
   const address = arg(args, 'address');
-  if (!communityId || !address) { log('Usage: --community <uuid> --address <local IP>'); return 64; }
-  const gateway = EmergencyGateway.open({ state: new GatewayStateFolder(stateDir), communityId, gates });
+  const releaseKeyHex = arg(args, 'release-key');
+  if (!communityId || !address || !releaseKeyHex || !/^[0-9a-f]{66}$/i.test(releaseKeyHex)) {
+    log('Usage: --community <uuid> --address <local IP> --release-key <the published backend release public key, 66 hex digits>');
+    return 64;
+  }
+  const gateway = EmergencyGateway.open({ state: new GatewayStateFolder(stateDir), communityId, releaseKey: fromHex(releaseKeyHex), gates });
   try {
     if (gates.adminSetup) {
       await listen({ gateway, gates, purpose: LINK_PURPOSE.setup, address, port: Number(arg(args, 'setup-port') ?? 7358) });

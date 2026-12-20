@@ -4,20 +4,16 @@
  * may connect; each transport checks the gate and lease again itself. No fallback between transports.
  */
 import { randomUUID, getRandomBytes } from "expo-crypto";
-import {
-  EmergencyPeerDirectory,
-  decodeFrame,
-  FRAME_TYPE,
-} from "@/shared/src/emergency";
+import { EmergencyPeerDirectory } from "@/shared/src/emergency";
 import type { DeviceKeyStore } from "@/modules/karmyq-device-keys";
 import { nobleEmergencyCrypto } from "./crypto";
 import { EmergencyExchange } from "./exchange";
 import { EmergencyStore } from "./storage";
 import { secureStoreEmergencyKeyValue } from "./secure-store-kv";
 import { RELEASE_GATES } from "./gates";
+import { leaseFrom } from "./lease";
 import {
   aliases,
-  unb64,
   unwrapChannelKey,
   type VerifiedEnrollment,
 } from "./provisioning/flows";
@@ -44,21 +40,6 @@ export interface SessionInput {
 
 const now = () => Math.floor(Date.now() / 1000);
 const random = (n: number) => getRandomBytes(n);
-
-function leaseFrom(input: SessionInput): {
-  frame: Uint8Array;
-  expiresAt: number;
-} {
-  const frame = unb64(input.leaseFrame);
-  const d = decodeFrame(frame);
-  if (
-    !d.ok ||
-    d.frame.type !== FRAME_TYPE.leaseIntroduction ||
-    d.frame.deviceId !== input.enrollment.deviceId.toLowerCase()
-  )
-    throw new Error("The transmit lease is not for this phone");
-  return { frame, expiresAt: d.frame.expiresAt };
-}
 
 function build(
   input: SessionInput,
@@ -92,7 +73,7 @@ function build(
 }
 
 export async function openDirectSession(input: SessionInput, radioId: string) {
-  const lease = leaseFrom(input);
+  const lease = leaseFrom(input.leaseFrame, input.enrollment);
   const parts = build(input, lease);
   const channelKey = await unwrapChannelKey(input.keys, input.enrollment);
   let exchange: EmergencyExchange | null = null;
@@ -131,7 +112,7 @@ export async function openGatewaySession(
   input: SessionInput,
   pairing: GatewayPairing,
 ) {
-  const lease = leaseFrom(input);
+  const lease = leaseFrom(input.leaseFrame, input.enrollment);
   const parts = build(input, lease);
   let exchange: EmergencyExchange | null = null;
   const transport = await GatewayRadioTransport.open({

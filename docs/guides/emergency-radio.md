@@ -49,12 +49,13 @@ Radio messages do not go to the Karmyq server. The "Server sync" line says so.
 
 Your keys stay in your phone's secure hardware. That needs Android 12 or later, or an iPhone with a Secure Enclave. Older phones show the mode as not supported.
 
-You agree again each time your community renews its keys. Your enrollment lasts at most 30 days.
+Your community renews its keys from time to time. When the screen shows **Agree to the next keys**, tap it so the next keys include your phone. Your enrollment lasts at most 30 days.
 
 ## For admins
 
 - Two different admins must each tap **Use this phone as my admin device** before keys can be made.
-- Either of you can then create the first keys and approve members who asked to join.
+- Set the radio region, the places members can name and the on switch under **Radio settings**.
+- Before you create or renew the keys, prepare your own phone for them on the emergency radio screen. Then create the keys and approve members who asked to join.
 - If a member leaves or an admin steps down, the screen asks you to renew the keys. Members on the old keys stop working.
 - Adding a gateway is not available yet.
 

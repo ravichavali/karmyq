@@ -56,7 +56,10 @@ describe('serial radio', () => {
     expect(await radio.readConfig(1)).toEqual({ region: 'US', channel: { enabled: true, name: 'karmyq-e1', psk: new Uint8Array(32).fill(1) } });
     await radio.configure({ region: 'US', channelIndex: 1, channelName: 'karmyq-e1', channelKey: new Uint8Array(32).fill(1) });
     await radio.send(1, Uint8Array.of(5));
-    expect(f.written.map((w) => w.t)).toEqual(['want', 'region', 'channel', 'packet']);
+    // The region already matches, so only the channel is written.
+    expect(f.written.map((w) => w.t)).toEqual(['want', 'channel', 'packet']);
+    await radio.configure({ region: 'EU_868', channelIndex: 1, channelName: 'karmyq-e1', channelKey: new Uint8Array(32).fill(1) });
+    expect(f.written.map((w) => w.t).slice(-2)).toEqual(['region', 'channel']);
   });
 
   it('passes on private-app packets only, and stops sending once the port closes', async () => {

@@ -9,6 +9,7 @@
 import { randomUUID } from 'crypto';
 import {
   FRAME_TYPE,
+  LORA_REGIONS,
   adminKeyBundleMessage,
   adminKeyPossessionMessage,
   decodeFrame,
@@ -16,6 +17,7 @@ import {
   equalBytes,
   fromHex,
   gatewayApprovalMessage,
+  gatewayEnrollmentMessage,
   gatewayPossessionMessage,
   keyId,
   memberConsentMessage,
@@ -38,11 +40,8 @@ export const MAX_ENVELOPE_BYTES = 512;
 export const MAX_LOCATION_CODES = 32;
 
 /** Meshtastic LoRa region names. A community chooses one explicitly; there is no default. */
-export const RADIO_REGIONS = [
-  'US', 'EU_433', 'EU_868', 'CN', 'JP', 'ANZ', 'ANZ_433', 'KR', 'TW', 'RU', 'IN', 'NZ_865', 'TH', 'LORA_24',
-  'UA_433', 'UA_868', 'MY_433', 'MY_919', 'SG_923', 'PH_433', 'PH_868', 'PH_915', 'KZ_433', 'KZ_863',
-  'NP_865', 'BR_902',
-] as const;
+/** LoRa region names a community may choose; one list shared with the phone and the gateway. */
+export const RADIO_REGIONS = LORA_REGIONS;
 
 export class EmergencyError extends Error {
   constructor(public readonly status: number, public readonly code: string, message: string) {
@@ -239,6 +238,13 @@ export async function submitConsent(q: TxQuery, communityId: string, userId: str
   const message = memberConsentMessage({ communityId, userId, deviceId, epoch, signingPublicKey, encryptionPublicKey, consentedAt });
   if (!crypto.verify(signingPublicKey, message, signature)) fail(400, 'INVALID_PROOF', 'consent signature does not verify');
 
+  // A device id belongs to one member: another member's live enrollment or pending request for it is refused, so
+  // nobody can revoke someone else's phone by consenting under its id.
+  const taken = await q(`SELECT 1 FROM communities.emergency_enrollments
+      WHERE community_id = $1 AND device_id = $2 AND user_id <> $3 AND revoked_at IS NULL
+    UNION ALL SELECT 1 FROM communities.emergency_enrollment_requests
+      WHERE community_id = $1 AND device_id = $2 AND user_id <> $3 AND state = 'pending' LIMIT 1`, [communityId, deviceId, userId]);
+  if (taken.rows.length) fail(409, 'DEVICE_IN_USE', 'That device id belongs to another member');
   await q(`UPDATE communities.emergency_enrollment_requests SET state = 'superseded'
     WHERE community_id = $1 AND user_id = $2 AND epoch = $3 AND state = 'pending'`, [communityId, userId, epoch]);
   const id = randomUUID();
@@ -299,10 +305,13 @@ async function approveRequest(q: TxQuery, communityId: string, admin: ActiveAdmi
   const expiresAt = verifyCredential(credential, {
     communityId, epoch, deviceId: String(request.device_id), signingPublicKey: asBytes(request.signing_public_key), admin, ttlDays: policy.credential_ttl_days,
   });
-  // Re-enrollment keeps the former row as revoked history.
+  const other = await q(`SELECT 1 FROM communities.emergency_enrollments
+    WHERE community_id = $1 AND device_id = $2 AND user_id <> $3 AND revoked_at IS NULL LIMIT 1`, [communityId, request.device_id, request.user_id]);
+  if (other.rows.length) fail(409, 'DEVICE_IN_USE', 'That device id belongs to another member');
+  // Re-enrollment keeps the member's former row as revoked history. Only their own rows are touched.
   await q(`UPDATE communities.emergency_enrollments SET revoked_at = NOW()
-    WHERE community_id = $1 AND epoch = $2 AND revoked_at IS NULL AND (user_id = $3 OR device_id = $4)`,
-  [communityId, epoch, request.user_id, request.device_id]);
+    WHERE community_id = $1 AND epoch = $2 AND revoked_at IS NULL AND user_id = $3`,
+  [communityId, epoch, request.user_id]);
   await q(`INSERT INTO communities.emergency_enrollments
     (id, request_id, community_id, user_id, device_id, epoch, signing_public_key, encryption_public_key, consented_at,
      member_consent_signature, approved_by_admin_key_id, encrypted_channel_key, signed_credential, credential_expires_at)
@@ -366,10 +375,22 @@ export async function issueLease(q: TxQuery, communityId: string, userId: string
   return { lease: b64(lease), expires_at: new Date(expiresAt * 1000).toISOString(), epoch: policy.epoch };
 }
 
-export async function registerGateway(q: TxQuery, communityId: string, userId: string, body: any, epochOverride?: number) {
+/**
+ * The backend's release-key signature over one gateway's enrollment: its keys, the epoch's exact admin-key bundle
+ * (by digest) and the community region. The gateway checks it against the release key its operator pinned.
+ */
+function signGatewayEnrollment(releaseKey: ReleaseKey | null, p: { communityId: string; gatewayDeviceId: string; epoch: number;
+  signingPublicKey: Uint8Array; encryptionPublicKey: Uint8Array; localLinkFingerprint: Uint8Array; bundle: Uint8Array; regionCode: string }) {
+  if (!releaseKey) fail(503, 'EMERGENCY_RELEASE_KEY_MISSING', 'Gateways cannot be approved until the release key is installed');
+  return (releaseKey as ReleaseKey).sign(gatewayEnrollmentMessage({ ...p, adminKeyBundleDigest: crypto.sha256(p.bundle) }));
+}
+
+export async function registerGateway(q: TxQuery, communityId: string, userId: string, body: any, releaseKey: ReleaseKey | null) {
   const policy = await readPolicy(q, communityId, true);
-  const epoch = epochOverride ?? policy.epoch;
-  if (epoch < 1) fail(409, 'NO_EPOCH', 'Publish the first signed admin key bundle before adding a gateway');
+  const epoch = policy.epoch;
+  if (epoch < 1 || !policy.signed_admin_key_bundle) fail(409, 'NO_EPOCH', 'Publish the first signed admin key bundle before adding a gateway');
+  if (!policy.region_code) fail(409, 'EMERGENCY_PREREQUISITES', 'Choose a region first');
+  if (!releaseKey) fail(503, 'EMERGENCY_RELEASE_KEY_MISSING', 'Gateways cannot be approved until the release key is installed');
   const admin = await callerAdminKey(q, communityId, userId);
   const gatewayDeviceId = uuidField(body.gateway_device_id, 'gateway_device_id');
   const signingPublicKey = publicKeyField(body.signing_public_key, 'signing_public_key');
@@ -394,7 +415,13 @@ export async function registerGateway(q: TxQuery, communityId: string, userId: s
     if (error?.code === '23505') fail(409, 'GATEWAY_EXISTS', 'That gateway is already approved for this epoch');
     throw error;
   }
-  return { id, gateway_device_id: gatewayDeviceId, epoch };
+  const storedBundle = asBytes(policy.signed_admin_key_bundle as Buffer);
+  const signedEnrollment = await signGatewayEnrollment(releaseKey, { communityId, gatewayDeviceId, epoch, signingPublicKey, encryptionPublicKey,
+    localLinkFingerprint, bundle: storedBundle.subarray(64), regionCode: policy.region_code as string });
+  const keys = await activeAdminKeys(q, communityId);
+  return { id, gateway_device_id: gatewayDeviceId, epoch, region_code: policy.region_code, signed_enrollment: b64(signedEnrollment),
+    signed_admin_key_bundle: b64(storedBundle), admin_keys: keys.map((k) => b64(k.signing_public_key)),
+    release_public_key: b64((releaseKey as ReleaseKey).publicKey) };
 }
 
 export async function revokeGateway(q: TxQuery, communityId: string, gatewayId: string) {
@@ -411,7 +438,7 @@ export async function revokeGateway(q: TxQuery, communityId: string, gatewayId: 
  * member who consented to the new epoch and is included, and for every approved gateway. Members left
  * out stay ineligible until approved; a gateway left out blocks the rotation (revoke it first).
  */
-export async function rotate(q: TxQuery, communityId: string, userId: string, body: any) {
+export async function rotate(q: TxQuery, communityId: string, userId: string, body: any, releaseKey: ReleaseKey | null = null) {
   const policy = await readPolicy(q, communityId, true);
   const newEpoch = policy.epoch + 1;
   if (body?.epoch !== newEpoch) fail(409, 'WRONG_EPOCH', `The next epoch is ${newEpoch}`);
@@ -441,6 +468,11 @@ export async function rotate(q: TxQuery, communityId: string, userId: string, bo
   for (const item of Array.isArray(body.enrollments) ? body.enrollments : []) {
     enrollments.push(await approveRequest(q, communityId, admin, rotatedPolicy, newEpoch, item));
   }
+  // The admin who renews must be in the new epoch too, or no admin could approve anyone until the next renewal.
+  const selfIncluded = (await q(`SELECT 1 FROM communities.emergency_enrollments
+    WHERE community_id = $1 AND epoch = $2 AND user_id = $3 AND revoked_at IS NULL`, [communityId, newEpoch, userId])).rows.length > 0;
+  if (!selfIncluded) fail(409, 'ADMIN_NOT_INCLUDED', 'Include your own consent for the next keys before renewing');
+  const gatewayEnrollments: Array<{ gateway_id: string; signed_enrollment: string }> = [];
   for (const item of gatewayItems) {
     const old = (await q(`SELECT gateway_device_id, signing_public_key, encryption_public_key, local_link_fingerprint
       FROM communities.emergency_gateways WHERE id = $1 AND community_id = $2 AND revoked_at IS NULL`, [item.gateway_id, communityId])).rows[0];
@@ -457,12 +489,19 @@ export async function rotate(q: TxQuery, communityId: string, userId: string, bo
       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
     [randomUUID(), communityId, old.gateway_device_id, newEpoch, old.signing_public_key, old.encryption_public_key,
       old.local_link_fingerprint, userId, admin.id, Buffer.from(approval), Buffer.from(envelope)]);
+    const signed = await signGatewayEnrollment(releaseKey, { communityId, gatewayDeviceId: String(old.gateway_device_id), epoch: newEpoch,
+      signingPublicKey: asBytes(old.signing_public_key), encryptionPublicKey: asBytes(old.encryption_public_key),
+      localLinkFingerprint: asBytes(old.local_link_fingerprint), bundle, regionCode: policy.region_code as string });
+    gatewayEnrollments.push({ gateway_id: String(item.gateway_id), signed_enrollment: b64(signed) as string });
   }
+  // Consent given for an epoch that is now past can never be approved; close it so it no longer shows as pending.
+  await q(`UPDATE communities.emergency_enrollment_requests SET state = 'superseded'
+    WHERE community_id = $1 AND state = 'pending' AND epoch < $2`, [communityId, newEpoch]);
   await q(`INSERT INTO communities.emergency_policies (community_id, updated_by) VALUES ($1, $2) ON CONFLICT (community_id) DO NOTHING`, [communityId, userId]);
   await q(`UPDATE communities.emergency_policies
     SET epoch = $2, signed_admin_key_bundle = $3, rotation_required = FALSE, updated_by = $4, updated_at = NOW()
     WHERE community_id = $1`, [communityId, newEpoch, Buffer.concat([Buffer.from(bundleSignature), Buffer.from(bundle)]), userId]);
-  return { epoch: newEpoch, enrolled: enrollments.length, gateways: gatewayItems.length };
+  return { epoch: newEpoch, enrolled: enrollments.length, gateways: gatewayItems.length, gateway_enrollments: gatewayEnrollments };
 }
 
 /** The member view: policy, effective availability, counts and the caller's own readiness. No other identity. */
@@ -476,9 +515,9 @@ export async function memberView(q: TxQuery, communityId: string, userId: string
   [communityId, policy.epoch])).rows[0];
   const mine = (await q(`SELECT
       (SELECT credential_expires_at FROM communities.emergency_enrollments
-        WHERE community_id = $1 AND user_id = $2 AND epoch = $3 AND revoked_at IS NULL) AS credential_expires_at,
+        WHERE community_id = $1 AND user_id = $2 AND epoch = $3 AND revoked_at IS NULL AND credential_expires_at > NOW()) AS credential_expires_at,
       (SELECT max(epoch) FROM communities.emergency_enrollment_requests
-        WHERE community_id = $1 AND user_id = $2 AND state = 'pending') AS pending_epoch,
+        WHERE community_id = $1 AND user_id = $2 AND state = 'pending' AND epoch >= $3) AS pending_epoch,
       EXISTS (SELECT 1 FROM communities.emergency_admin_keys
         WHERE community_id = $1 AND user_id = $2 AND revoked_at IS NULL) AS admin_device`,
   [communityId, userId, policy.epoch])).rows[0];

@@ -111,7 +111,10 @@ export class EmergencyExchange {
       },
       this.id.signer,
     );
-    await this.store.queue(messageId, b64(frame));
+    await this.store.queue(messageId, b64(frame), {
+      communityId: this.id.communityId,
+      epoch: this.id.epoch,
+    });
     this.directory.expectReceipt(messageId);
     await this.sendIntroductionsIfDue();
     await this.transport.send(frame);
@@ -122,7 +125,10 @@ export class EmergencyExchange {
   /** Re-send every status that has no peer receipt yet (after a restart or a lost response). */
   async retryPending(): Promise<number> {
     this.assertCanTransmit();
-    const pending = await this.store.pending();
+    const pending = await this.store.pending({
+      communityId: this.id.communityId,
+      epoch: this.id.epoch,
+    });
     if (pending.length) await this.sendIntroductionsIfDue();
     for (const r of pending) {
       this.directory.expectReceipt(r.messageId);

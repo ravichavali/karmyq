@@ -15,6 +15,7 @@ import {
   frameLinkMessage,
   fromHex,
   gatewayApprovalMessage,
+  gatewayEnrollmentMessage,
   keyId,
   startClientHandshake,
   toHex,
@@ -56,7 +57,7 @@ export function community() {
 export type Community = ReturnType<typeof community>;
 
 export function openGateway(c: Community, gates: GatewayGates = OPEN, dir = privateFolder(), now = () => NOW) {
-  return { dir, gateway: EmergencyGateway.open({ state: new GatewayStateFolder(dir), communityId: c.communityId, gates, now }) };
+  return { dir, gateway: EmergencyGateway.open({ state: new GatewayStateFolder(dir), communityId: c.communityId, releaseKey: c.release.publicKey, gates, now }) };
 }
 
 /** A client end of the link, talking straight to the gateway's connection handler. */
@@ -85,8 +86,11 @@ export function setupMessage(c: Community, code: Record<string, string>, session
   const adminKeys = c.admins.map((a) => a.publicKey).sort((a, b) => Buffer.compare(Buffer.from(a), Buffer.from(b)));
   const fields = { communityId: c.communityId, gatewayDeviceId: code.gateway_device_id, epoch: c.epoch,
     signingPublicKey: fromHex(code.signing_public_key), encryptionPublicKey: fromHex(code.encryption_public_key), localLinkFingerprint: fromHex(code.local_link_fingerprint) };
+  const bundleBytes = adminKeyBundleMessage({ communityId: c.communityId, epoch: c.epoch, adminKeys });
+  const signedEnrollment = c.release.sign(gatewayEnrollmentMessage({ ...fields, adminKeyBundleDigest: crypto.sha256(bundleBytes), regionCode: 'US' }));
   return {
     t: 'setup',
+    signed_enrollment: toHex(signedEnrollment),
     challenge: code.challenge,
     admin_public_key: toHex(admin.publicKey),
     proof: toHex(admin.sign(clientProofMessage(session.transcript))),

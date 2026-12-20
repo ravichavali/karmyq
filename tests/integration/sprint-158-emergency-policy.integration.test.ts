@@ -337,9 +337,15 @@ describe('Sprint 158 emergency preparation flow through community-service on dis
     };
     const credential = async (epoch: number, m = member) => b64(await core.encodeMemberIntroduction({ communityId, epoch, deviceId: m.deviceId,
       memberSigningKey: m.signing.publicKey, expiresAt: now() + 10 * 86_400, adminKeyId: core.keyId(ecrypto.nodeEmergencyCrypto, keys[adminA].publicKey) }, keys[adminA]));
-    const rotateTo = async (epoch: number, enrollments: unknown[] = []) => policy.rotate(q, communityId, adminA, {
+    // The renewing admin's own phone consents to every new epoch; rotate refuses to leave it out.
+    const adminPhone = { signing: deviceKey(), encryption: deviceKey(), deviceId: randomUUID() };
+    const adminSelf = async (epoch: number) => {
+      const own = await consent(epoch, adminA, adminPhone);
+      return { request_id: own.request_id, signed_credential: await credential(epoch, adminPhone), encrypted_channel_key: b64(new Uint8Array(8).fill(1)) };
+    };
+    const rotateTo = async (epoch: number, enrollments: unknown[] = [], includeSelf = true) => policy.rotate(q, communityId, adminA, {
       epoch, signed_admin_key_bundle: b64(keys[adminA].sign(core.adminKeyBundleMessage({ communityId, epoch, adminKeys: sortedAdminKeys() }))),
-      enrollments, gateways: [] });
+      enrollments: includeSelf ? [await adminSelf(epoch), ...enrollments] : enrollments, gateways: [] });
     return { communityId, adminA, adminB, memberId, keys, member, consent, credential, rotateTo };
   };
 
@@ -375,8 +381,34 @@ describe('Sprint 158 emergency preparation flow through community-service on dis
     const next = await s.consent(2);
     await s.rotateTo(2, [{ request_id: next.request_id, signed_credential: await s.credential(2), encrypted_channel_key: b64(new Uint8Array(8).fill(9)) }]);
     const { rows } = await client.query(`SELECT epoch, revoked_at IS NULL AS active FROM communities.emergency_enrollments
-      WHERE community_id = $1 ORDER BY epoch`, [s.communityId]);
+      WHERE community_id = $1 AND user_id = $2 ORDER BY epoch`, [s.communityId, s.memberId]);
     expect(rows).toEqual([{ epoch: 1, active: false }, { epoch: 2, active: true }]);
+  });
+
+  it('refuses a renewal that leaves out the renewing admin, and closes consent given for a past epoch', async () => {
+    const s = await setup();
+    await client.query('SAVEPOINT without_self');
+    await expect(s.rotateTo(1, [], false)).rejects.toThrow(/Include your own consent/);
+    await client.query('ROLLBACK TO SAVEPOINT without_self');
+    await s.rotateTo(1);
+
+    // Consent for epoch 1 that nobody approved is closed when epoch 2 starts, so it no longer shows as waiting.
+    await s.consent(1);
+    expect((await policy.memberView(q, s.communityId, s.memberId, null)).me.pending_epoch).toBe(1);
+    await s.rotateTo(2);
+    expect((await policy.memberView(q, s.communityId, s.memberId, null)).me).toMatchObject({ pending_epoch: null, enrolled: false });
+    const { rows } = await client.query(`SELECT state FROM communities.emergency_enrollment_requests
+      WHERE community_id = $1 AND user_id = $2`, [s.communityId, s.memberId]);
+    expect(rows).toEqual([{ state: 'superseded' }]);
+  });
+
+  it('refuses one member consenting with another member\'s device id', async () => {
+    const s = await setup();
+    await s.rotateTo(1);
+    await s.consent(1);
+    // adminB tries to claim the member's phone id with its own keys.
+    const thief = { signing: deviceKey(), encryption: deviceKey(), deviceId: s.member.deviceId };
+    await expect(s.consent(1, s.adminB, thief)).rejects.toThrow(/belongs to another member/);
   });
 
   it('keeps revoked gateway history, allows one active row per gateway, and keeps gateways, members and communities apart', async () => {
@@ -395,14 +427,27 @@ describe('Sprint 158 emergency preparation flow through community-service on dis
         signed_approval: b64(s.keys[by].sign(approval)), encrypted_channel_key: b64(new Uint8Array(94).fill(5)) };
     };
 
-    const first = await policy.registerGateway(q, s.communityId, s.adminA, body(s.adminA));
+    const release = deviceKey();
+    const releaseKey = releaseKeys.loadReleaseKey(() => release.pem);
+    await client.query('SAVEPOINT no_release_key');
+    await expect(policy.registerGateway(q, s.communityId, s.adminA, body(s.adminA), null)).rejects.toThrow(/release key/);
+    await client.query('ROLLBACK TO SAVEPOINT no_release_key');
+    const first = await policy.registerGateway(q, s.communityId, s.adminA, body(s.adminA), releaseKey);
+    // The gateway trusts setup only with the backend release key's signature over its own enrollment.
+    const { rows: [stored] } = await client.query('SELECT signed_admin_key_bundle FROM communities.emergency_policies WHERE community_id = $1', [s.communityId]);
+    const bundle = new Uint8Array(stored.signed_admin_key_bundle).subarray(64);
+    const enrollment = core.gatewayEnrollmentMessage({ communityId: s.communityId, gatewayDeviceId: gw.deviceId, epoch: 1,
+      signingPublicKey: gw.signing.publicKey, encryptionPublicKey: gw.encryption.publicKey, localLinkFingerprint: fingerprint,
+      adminKeyBundleDigest: ecrypto.nodeEmergencyCrypto.sha256(bundle), regionCode: 'US' });
+    expect(ecrypto.nodeEmergencyCrypto.verify(release.publicKey, enrollment, new Uint8Array(Buffer.from(first.signed_enrollment as string, 'base64'))))
+      .toBe(true);
     await client.query('SAVEPOINT duplicate_gateway');
-    await expect(policy.registerGateway(q, s.communityId, s.adminB, body(s.adminB))).rejects.toThrow(/already approved/);
+    await expect(policy.registerGateway(q, s.communityId, s.adminB, body(s.adminB), releaseKey)).rejects.toThrow(/already approved/);
     await client.query('ROLLBACK TO SAVEPOINT duplicate_gateway');
 
     // A member cannot approve a gateway; another community cannot revoke this one.
     await client.query('SAVEPOINT member_gateway');
-    await expect(policy.registerGateway(q, s.communityId, s.memberId, body(s.adminA))).rejects.toThrow(/admin device/);
+    await expect(policy.registerGateway(q, s.communityId, s.memberId, body(s.adminA), releaseKey)).rejects.toThrow(/admin device/);
     await client.query('ROLLBACK TO SAVEPOINT member_gateway');
     const other = await setup();
     await client.query('SAVEPOINT foreign_gateway');
@@ -411,12 +456,13 @@ describe('Sprint 158 emergency preparation flow through community-service on dis
 
     await policy.revokeGateway(q, s.communityId, first.id);
     expect((await policy.memberView(q, s.communityId, s.adminA, null)).rotation_required).toBe(true);
-    const again = await policy.registerGateway(q, s.communityId, s.adminB, body(s.adminB));
+    const again = await policy.registerGateway(q, s.communityId, s.adminB, body(s.adminB), releaseKey);
     const { rows } = await client.query(`SELECT id, revoked_at IS NULL AS active FROM communities.emergency_gateways
       WHERE community_id = $1 AND gateway_device_id = $2 ORDER BY created_at, revoked_at NULLS LAST`, [s.communityId, gw.deviceId]);
     expect(rows).toEqual([{ id: first.id, active: false }, { id: again.id, active: true }]);
     // Gateway rows never appear as member enrollments.
-    const { rows: enrolled } = await client.query('SELECT count(*)::int AS n FROM communities.emergency_enrollments WHERE community_id = $1', [s.communityId]);
+    const { rows: enrolled } = await client.query(`SELECT count(*)::int AS n FROM communities.emergency_enrollments
+      WHERE community_id = $1 AND device_id = $2`, [s.communityId, gw.deviceId]);
     expect(enrolled[0].n).toBe(0);
   });
 

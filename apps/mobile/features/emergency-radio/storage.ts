@@ -15,6 +15,9 @@ export interface EmergencyKeyValue {
 /** What each message's record says. Radio handoff, peer receipt and server sync are separate facts. */
 export interface OutboxRecord {
   messageId: string;
+  /** The community and key epoch the frame was signed for; retries never cross into another. */
+  communityId: string;
+  epoch: number;
   frame: string; // base64 status frame
   createdAt: number;
   /** A local radio ACK, BLE write or gateway acceptance: NOT peer receipt. */
@@ -36,14 +39,30 @@ export interface InboxRecord {
 }
 
 const PREFIX = "karmyq.emergency.v1";
+/** A status older than a credential's longest life can never be verified by a peer: it is not retried. */
+const MAX_RETRY_AGE_SECONDS = 31 * 86_400;
+
+export interface MessageScope {
+  communityId: string;
+  epoch: number;
+}
 const MAX_RECORDS = 64;
 const isId = (id: string) => /^[0-9a-f-]{36}$/i.test(id);
 
 export class EmergencyStore {
+  /** Every operation reads and rewrites whole records and the index, so they run one at a time. */
+  private chain: Promise<unknown> = Promise.resolve();
+
   constructor(
     private readonly kv: EmergencyKeyValue,
     private readonly now: () => number,
   ) {}
+
+  private locked<T>(fn: () => Promise<T>): Promise<T> {
+    const run = this.chain.then(fn, fn);
+    this.chain = run.catch(() => undefined);
+    return run;
+  }
 
   private async index(kind: "out" | "in"): Promise<string[]> {
     const raw = await this.kv.getItem(`${PREFIX}.${kind}.index`);
@@ -85,73 +104,100 @@ export class EmergencyStore {
   }
 
   /** Persist a new status before any transport sees it. Rejects if storage fails. */
-  async queue(messageId: string, frameBase64: string): Promise<OutboxRecord> {
-    const existing = await this.get<OutboxRecord>("out", messageId);
-    if (existing) return existing;
-    const record: OutboxRecord = {
-      messageId,
-      frame: frameBase64,
-      createdAt: this.now(),
-      handedToRadioAt: null,
-      transport: null,
-      peerReceivedAt: null,
-      receivedBy: null,
-      attempts: 0,
-    };
-    await this.put("out", messageId, record);
-    return record;
+  queue(
+    messageId: string,
+    frameBase64: string,
+    scope: MessageScope,
+  ): Promise<OutboxRecord> {
+    return this.locked(async () => {
+      const existing = await this.get<OutboxRecord>("out", messageId);
+      if (existing) return existing;
+      const record: OutboxRecord = {
+        messageId,
+        communityId: scope.communityId.toLowerCase(),
+        epoch: scope.epoch,
+        frame: frameBase64,
+        createdAt: this.now(),
+        handedToRadioAt: null,
+        transport: null,
+        peerReceivedAt: null,
+        receivedBy: null,
+        attempts: 0,
+      };
+      await this.put("out", messageId, record);
+      return record;
+    });
   }
 
-  async markHandedToRadio(
+  markHandedToRadio(
     messageId: string,
     transport: "ble" | "gateway",
   ): Promise<OutboxRecord> {
-    const r = await this.get<OutboxRecord>("out", messageId);
-    if (!r) throw new Error("unknown message");
-    const next = {
-      ...r,
-      handedToRadioAt: r.handedToRadioAt ?? this.now(),
-      transport,
-      attempts: r.attempts + 1,
-    };
-    await this.put("out", messageId, next);
-    return next;
+    return this.locked(async () => {
+      const r = await this.get<OutboxRecord>("out", messageId);
+      if (!r) throw new Error("unknown message");
+      const next = {
+        ...r,
+        handedToRadioAt: r.handedToRadioAt ?? this.now(),
+        transport,
+        attempts: r.attempts + 1,
+      };
+      await this.put("out", messageId, next);
+      return next;
+    });
   }
 
   /** Call only with a receipt the peer directory verified. Idempotent across retries. */
-  async markPeerReceived(
+  markPeerReceived(
     messageId: string,
     receiverDeviceId: string,
   ): Promise<OutboxRecord> {
-    const r = await this.get<OutboxRecord>("out", messageId);
-    if (!r) throw new Error("unknown message");
-    if (r.peerReceivedAt) return r;
-    const next = {
-      ...r,
-      peerReceivedAt: this.now(),
-      receivedBy: receiverDeviceId,
-    };
-    await this.put("out", messageId, next);
-    return next;
+    return this.locked(async () => {
+      const r = await this.get<OutboxRecord>("out", messageId);
+      if (!r) throw new Error("unknown message");
+      if (r.peerReceivedAt) return r;
+      const next = {
+        ...r,
+        peerReceivedAt: this.now(),
+        receivedBy: receiverDeviceId,
+      };
+      await this.put("out", messageId, next);
+      return next;
+    });
   }
 
   /** Store an inbound verified status; returns false if it was already stored (dedup by message id). */
-  async storeInbound(r: Omit<InboxRecord, "storedAt">): Promise<boolean> {
-    if (await this.get<InboxRecord>("in", r.messageId)) return false;
-    await this.put("in", r.messageId, { ...r, storedAt: this.now() });
-    return true;
+  storeInbound(r: Omit<InboxRecord, "storedAt">): Promise<boolean> {
+    return this.locked(async () => {
+      if (await this.get<InboxRecord>("in", r.messageId)) return false;
+      await this.put("in", r.messageId, { ...r, storedAt: this.now() });
+      return true;
+    });
   }
 
-  async outbox(): Promise<OutboxRecord[]> {
-    const out: OutboxRecord[] = [];
-    for (const id of await this.index("out")) {
-      const r = await this.get<OutboxRecord>("out", id);
-      if (r) out.push(r);
-    }
-    return out;
+  /** This community and epoch's sent messages, or all of them without a scope. */
+  outbox(scope?: MessageScope): Promise<OutboxRecord[]> {
+    return this.locked(async () => {
+      const out: OutboxRecord[] = [];
+      for (const id of await this.index("out")) {
+        const r = await this.get<OutboxRecord>("out", id);
+        if (
+          r &&
+          (!scope ||
+            (r.communityId === scope.communityId.toLowerCase() &&
+              r.epoch === scope.epoch))
+        )
+          out.push(r);
+      }
+      return out;
+    });
   }
 
-  async pending(): Promise<OutboxRecord[]> {
-    return (await this.outbox()).filter((r) => !r.peerReceivedAt);
+  /** Messages to retry: this community and epoch only, not yet received, and young enough to verify. */
+  async pending(scope: MessageScope): Promise<OutboxRecord[]> {
+    const now = this.now();
+    return (await this.outbox(scope)).filter(
+      (r) => !r.peerReceivedAt && now - r.createdAt < MAX_RETRY_AGE_SECONDS,
+    );
   }
 }

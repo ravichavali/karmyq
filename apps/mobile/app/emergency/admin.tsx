@@ -8,10 +8,13 @@ import {
   Alert,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
+import { Picker } from "@react-native-picker/picker";
 import { Stack, useLocalSearchParams } from "expo-router";
 import { getRandomBytes } from "expo-crypto";
 import { emergencyHttp } from "@/services/api";
@@ -28,7 +31,12 @@ import {
   unwrapChannelKey,
   type PendingRequest,
 } from "@/features/emergency-radio/provisioning/flows";
-import type { PolicyView } from "@/features/emergency-radio/ui/model";
+import {
+  errorText,
+  parsePlaces,
+  type PolicyView,
+} from "@/features/emergency-radio/ui/model";
+import { LORA_REGIONS } from "@/shared/src/emergency";
 
 const now = () => Math.floor(Date.now() / 1000);
 
@@ -44,18 +52,28 @@ export default function EmergencyAdminScreen() {
   const keys = nativeDeviceKeyStore();
   const [policy, setPolicy] = useState<AdminPolicy | null>(null);
   const [requests, setRequests] = useState<PendingRequest[]>([]);
+  const [isAdmin, setIsAdmin] = useState(true);
+  const [ownDevice, setOwnDevice] = useState<string | null>(null);
+  const [places, setPlaces] = useState("");
 
   const load = useCallback(async () => {
     if (!communityId) return;
-    setPolicy(await emergencyHttp.get(`/communities/${communityId}/emergency`));
+    const p: AdminPolicy = await emergencyHttp.get(
+      `/communities/${communityId}/emergency`,
+    );
+    setPolicy(p);
+    setPlaces(p.location_codes.join(", "));
+    setOwnDevice(await emergencyDeviceId());
     try {
       setRequests(
         (await emergencyHttp.get(
           `/communities/${communityId}/emergency/enrollment-requests`,
         )) ?? [],
       );
-    } catch {
+      setIsAdmin(true);
+    } catch (e: any) {
       setRequests([]);
+      if (e?.response?.status === 403) setIsAdmin(false);
     }
   }, [communityId]);
 
@@ -68,10 +86,7 @@ export default function EmergencyAdminScreen() {
       await step();
       await load();
     } catch (e: any) {
-      Alert.alert(
-        what,
-        e?.response?.data?.error?.message ?? e?.message ?? "Try again later.",
-      );
+      Alert.alert(what, errorText(e));
     }
   };
 
@@ -85,9 +100,34 @@ export default function EmergencyAdminScreen() {
       });
     });
 
+  const save = (what: string, body: Record<string, unknown>) =>
+    run(what, () =>
+      emergencyHttp.put(`/communities/${communityId}/emergency`, body),
+    );
+
+  const savePlaces = () => {
+    const list = parsePlaces(places);
+    if (!list) {
+      Alert.alert(
+        "Couldn't save the places",
+        "Use up to 32 different names, separated by commas. Each name can have up to 24 letters, numbers, spaces, dashes or underscores.",
+      );
+      return;
+    }
+    void save("Couldn't save the places", { location_codes: list });
+  };
+
   const renew = () =>
     run("Couldn't renew the community keys", async () => {
       const p = policy!;
+      // Renewing makes a new key this phone must hold too, so the admin agrees to it first.
+      const ownNext = requests.some(
+        (r) => r.epoch === p.epoch + 1 && r.device_id === ownDevice,
+      );
+      if (!ownNext)
+        throw new Error(
+          "Agree to the next keys on the emergency radio screen first, then renew.",
+        );
       await rotateCommunity(emergencyHttp, keys, {
         communityId: communityId!,
         nextEpoch: p.epoch + 1,
@@ -126,6 +166,12 @@ export default function EmergencyAdminScreen() {
         {"Couldn't load this community's emergency settings."}
       </Text>
     );
+  if (!isAdmin)
+    return (
+      <Text style={styles.note}>
+        {"Only this community's admins can prepare emergency radio mode."}
+      </Text>
+    );
   const current = requests.filter((r) => r.epoch === policy.epoch);
   const next = requests.filter((r) => r.epoch === policy.epoch + 1);
 
@@ -146,6 +192,49 @@ export default function EmergencyAdminScreen() {
           </Text>
         </TouchableOpacity>
       )}
+
+      <Text style={styles.section}>Radio settings</Text>
+      <Text style={styles.note}>Radio region</Text>
+      <Picker
+        selectedValue={policy.region_code ?? ""}
+        onValueChange={(v) =>
+          void save("Couldn't save the region", {
+            region_code: v === "" ? null : v,
+          })
+        }
+        accessibilityLabel="Radio region"
+      >
+        <Picker.Item label="Not set" value="" />
+        {LORA_REGIONS.map((r) => (
+          <Picker.Item key={r} label={r} value={r} />
+        ))}
+      </Picker>
+      <Text style={styles.note}>
+        Places members can name, separated by commas
+      </Text>
+      <TextInput
+        style={styles.input}
+        value={places}
+        onChangeText={setPlaces}
+        onEndEditing={savePlaces}
+        accessibilityLabel="Places members can name"
+        autoCapitalize="words"
+      />
+      <View style={styles.row}>
+        <Text style={styles.rowLabel}>Emergency radio on</Text>
+        <Switch
+          value={policy.enabled}
+          onValueChange={(v) =>
+            void save(
+              v
+                ? "Couldn't turn emergency radio on"
+                : "Couldn't turn emergency radio off",
+              { enabled: v },
+            )
+          }
+          accessibilityLabel="Emergency radio on"
+        />
+      </View>
 
       <Text style={styles.section}>Community keys</Text>
       <Text style={styles.note}>
@@ -229,4 +318,12 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   linkText: { color: "#2563EB", fontSize: 15 },
+  input: {
+    backgroundColor: "#fff",
+    borderColor: "#D1D5DB",
+    borderWidth: 1,
+    borderRadius: 8,
+    padding: 12,
+    fontSize: 15,
+  },
 });

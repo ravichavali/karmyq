@@ -178,3 +178,40 @@ export function messageStage(r: OutboxRecord): { label: string; tone: Tone } {
     };
   return { label: "Saved on this phone, not sent yet", tone: "waiting" };
 }
+
+/**
+ * Which consent this phone should offer. A phone that is not enrolled joins the current keys (or the
+ * first keys, epoch 1, before any exist); an enrolled phone agrees to the next keys so the next
+ * renewal includes it. Nothing is offered while that consent is already waiting.
+ */
+export function consentOffer(
+  policy: PolicyView,
+): { epoch: number; label: string } | null {
+  if (!policy.me.enrolled) {
+    const epoch = Math.max(1, policy.epoch);
+    return policy.me.pending_epoch === epoch
+      ? null
+      : { epoch, label: "Prepare this phone" };
+  }
+  const epoch = policy.epoch + 1;
+  return policy.me.pending_epoch === epoch
+    ? null
+    : { epoch, label: "Agree to the next keys" };
+}
+
+/** Mirrors the server's check (validatePolicyInput); the server still decides. */
+export function parsePlaces(text: string): string[] | null {
+  const list = text
+    .split(",")
+    .map((v) => v.trim())
+    .filter((v) => v.length > 0);
+  if (list.length > 32) return null;
+  if (!list.every((v) => /^[A-Za-z0-9 _-]{1,24}$/.test(v))) return null;
+  if (new Set(list).size !== list.length) return null;
+  return list;
+}
+
+/** The server's own words for a refusal, or the error's message. */
+
+export const errorText = (e: any): string =>
+  e?.response?.data?.message ?? e?.message ?? "Try again later.";

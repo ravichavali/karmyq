@@ -29,6 +29,7 @@ import {
   frameLinkMessage,
   fromHex,
   gatewayApprovalMessage,
+  gatewayEnrollmentMessage,
   gatewayPossessionMessage,
   linkFingerprint,
   toHex,
@@ -50,6 +51,8 @@ export interface GatewayGates {
 interface Identity {
   gatewayDeviceId: string;
   communityId: string;
+  /** The backend release-signing public key the operator pinned at install. Setup must carry its signature. */
+  releaseKey: Uint8Array;
   signing: GatewayKey;
   encryption: GatewayKey;
   link: GatewayKey;
@@ -122,16 +125,18 @@ export class EmergencyGateway {
   }
 
   /** Load or create this gateway's identity for one community. */
-  static open(p: { state: GatewayStateFolder; communityId: string; gates: GatewayGates; now?: () => number }): EmergencyGateway {
-    type Stored = { gatewayDeviceId: string; communityId: string; signing: string; encryption: string; link: string };
+  static open(p: { state: GatewayStateFolder; communityId: string; releaseKey: Uint8Array; gates: GatewayGates; now?: () => number }): EmergencyGateway {
+    type Stored = { gatewayDeviceId: string; communityId: string; releaseKeyHex: string; signing: string; encryption: string; link: string };
+    if (p.releaseKey.length !== 33) throw new GatewayRefused('the pinned release key must be a 33-byte P-256 public key');
     let stored = p.state.read<Stored>('identity.json');
     if (stored && stored.communityId !== p.communityId.toLowerCase()) throw new GatewayRefused('this gateway belongs to another community');
+    if (stored && stored.releaseKeyHex !== toHex(p.releaseKey)) throw new GatewayRefused('the pinned release key differs from this gateway\'s');
     if (!stored) {
-      stored = { gatewayDeviceId: randomUUID(), communityId: p.communityId.toLowerCase(),
+      stored = { gatewayDeviceId: randomUUID(), communityId: p.communityId.toLowerCase(), releaseKeyHex: toHex(p.releaseKey),
         signing: GatewayKey.generate().toPem(), encryption: GatewayKey.generate().toPem(), link: GatewayKey.generate().toPem() };
       p.state.write('identity.json', stored);
     }
-    const identity: Identity = { gatewayDeviceId: stored.gatewayDeviceId, communityId: stored.communityId,
+    const identity: Identity = { gatewayDeviceId: stored.gatewayDeviceId, communityId: stored.communityId, releaseKey: fromHex(stored.releaseKeyHex),
       signing: GatewayKey.fromPem(stored.signing), encryption: GatewayKey.fromPem(stored.encryption), link: GatewayKey.fromPem(stored.link) };
     return new EmergencyGateway(p.state, identity, p.gates, p.now ?? (() => Math.floor(Date.now() / 1000)));
   }
@@ -238,13 +243,24 @@ export class EmergencyGateway {
     const approval = gatewayApprovalMessage({ communityId, gatewayDeviceId, epoch, signingPublicKey: signing.publicKey,
       encryptionPublicKey: encryption.publicKey, localLinkFingerprint: this.fingerprint });
     if (!crypto.verify(adminKey, approval, hex(m.signed_approval, 'signed_approval', 64))) throw new GatewayRefused('gateway approval does not verify');
+    // Anchor everything the admin brought to the backend: its release-key signature over this gateway, this epoch's
+    // exact admin-key bundle and the community region. A client with its own keys cannot produce it.
+    const region = typeof m.region === 'string' ? m.region : '';
+    if (!equalBytes(hex(m.release_public_key, 'release_public_key', 33), this.identity.releaseKey)) throw new GatewayRefused('release key differs from the one pinned on this gateway');
+    let enrollment: Uint8Array;
+    try {
+      enrollment = gatewayEnrollmentMessage({ communityId, gatewayDeviceId, epoch, signingPublicKey: signing.publicKey, encryptionPublicKey: encryption.publicKey,
+        localLinkFingerprint: this.fingerprint, adminKeyBundleDigest: crypto.sha256(bundle), regionCode: region });
+    } catch {
+      throw new GatewayRefused('region');
+    }
+    if (!crypto.verify(this.identity.releaseKey, enrollment, hex(m.signed_enrollment, 'signed_enrollment', 64))) throw new GatewayRefused('backend enrollment does not verify');
     let channelKey: Uint8Array;
     try {
       channelKey = openGatewayEnvelope(hex(m.encrypted_channel_key, 'encrypted_channel_key'), encryption, { communityId, epoch, holderId: gatewayDeviceId });
     } catch {
       throw new GatewayRefused('channel key envelope does not open for this gateway');
     }
-    const region = typeof m.region === 'string' ? m.region : '';
     const channelName = typeof m.channel_name === 'string' ? m.channel_name : '';
     const channelIndex = Number(m.channel_index);
     if (!Number.isInteger(channelIndex) || channelIndex < 1 || channelIndex > 7) throw new GatewayRefused('channel index');
@@ -253,12 +269,24 @@ export class EmergencyGateway {
     const locationCount = Number(m.location_count ?? 0);
     if (!Number.isInteger(locationCount) || locationCount < 0 || locationCount > 255) throw new GatewayRefused('location count');
     const provisioned: Provisioned = { communityId, epoch, region, channelIndex, channelName, channelKeyHex: toHex(channelKey),
-      adminKeysHex: adminKeys.map(toHex), releaseKeyHex: toHex(hex(m.release_public_key, 'release_public_key', 33)), locationCount };
+      adminKeysHex: adminKeys.map(toHex), releaseKeyHex: toHex(this.identity.releaseKey), locationCount };
+    // Frames queued for an older epoch can never be received on the new channel: drop them.
+    const stillValid = this.queue.pending.filter((f) => {
+      const d = decodeFrame(fromHex(f.frameHex));
+      return d.ok && d.frame.epoch === epoch;
+    });
     this.state.write('provisioned.json', provisioned);
+    if (stillValid.length !== this.queue.pending.length) {
+      const next = { pending: stillValid, sent: this.queue.sent };
+      this.state.write('queue.json', next);
+      this.queue = next;
+    }
     this.provisioned = provisioned;
     this.radioReady = false;
     for (const s of this.members) s.close();
     this.members.clear();
+    // A radio already attached is checked against the new channel and key, then forwarding resumes.
+    if (this.radio) void this.checkRadio().then(() => this.pump()).catch(() => undefined);
     return { t: 'setup_ok', gateway_device_id: gatewayDeviceId, epoch };
   }
 

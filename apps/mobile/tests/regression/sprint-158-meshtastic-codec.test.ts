@@ -200,3 +200,12 @@ describe("Meshtastic codec", () => {
     );
   });
 });
+
+describe("community regions", () => {
+  it("every region a community may choose is a Meshtastic region code the codec can set", async () => {
+    const { LORA_REGIONS } = await Promise.resolve(require("@/shared/src/emergency"));
+    const c = new MeshtasticCodec();
+    c.decode(fromRadio({ case: "config", value: create(Config.ConfigSchema, { payloadVariant: { case: "lora", value: create(Config.Config_LoRaConfigSchema, {}) } }) }));
+    for (const r of LORA_REGIONS as string[]) expect(() => c.setRegion(1, r, 1)).not.toThrow();
+  });
+});

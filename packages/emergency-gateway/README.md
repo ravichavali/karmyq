@@ -27,8 +27,11 @@ Opening either is a reviewed code change after hardware and security acceptance,
   `@karmyq/shared/emergency` `link.ts`.
 - **Setup:** an admin scans the setup QR (keys, link fingerprint, one-time challenge, possession proof),
   registers the gateway online, then sends over the setup link: its key proof, the signed admin-key
-  bundle, its approval, this gateway's own channel-key envelope, the pinned release key, region and
-  channel. The challenge works once.
+  bundle, its approval, this gateway's own channel-key envelope, region and channel, and the backend's
+  signed enrollment for this gateway. The challenge works once.
+- **Release key:** the operator gives the backend release public key when starting the gateway
+  (`--release-key`). The gateway stores it with its identity and accepts setup only when the backend
+  signed this gateway's keys, epoch, region and admin-key bundle with that key. A changed key is refused.
 - **Members:** a member proves its admin-signed member introduction, backend-signed lease and member
   key. The gateway takes only that member's own statuses, receipts and introductions for this
   community and epoch, stores each before it says accepted, and sends each to the radio once.
@@ -39,4 +42,5 @@ Opening either is a reviewed code change after hardware and security acceptance,
 ## Not run in Sprint 158
 
 A hardware run (gateway computer, USB radio, phones on Wi-Fi) has not been done. The serial adapter is
-tested with a fake pipe; the Meshtastic protobuf codec is behind an interface.
+tested with a fake pipe; the Meshtastic protobuf encoder is tested against the published schemas, not a
+real radio.

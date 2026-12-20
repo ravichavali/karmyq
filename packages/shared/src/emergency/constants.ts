@@ -43,3 +43,10 @@ export const MAX_INTRODUCTION_LIFETIME_SECONDS = 31 * 86_400;
 export const MAX_CLOCK_SKEW_SECONDS = 600;
 /** Frames waiting for introductions; the oldest is dropped beyond this. */
 export const MAX_PENDING_FRAMES = 64;
+
+/** LoRa region names a community may choose (Meshtastic's region codes, UNSET excluded). */
+export const LORA_REGIONS = [
+  'US', 'EU_433', 'EU_868', 'CN', 'JP', 'ANZ', 'ANZ_433', 'KR', 'TW', 'RU', 'IN', 'NZ_865', 'TH', 'LORA_24',
+  'UA_433', 'UA_868', 'MY_433', 'MY_919', 'SG_923', 'PH_433', 'PH_868', 'PH_915', 'KZ_433', 'KZ_863',
+  'NP_865', 'BR_902',
+] as const;

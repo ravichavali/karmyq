@@ -142,7 +142,7 @@ router.post('/:communityId/emergency/gateways', async (req: Request<Params>, res
   try {
     const userId = await requireRole(req, res, 'admin');
     if (!userId) return;
-    const data = await withTransaction((q) => registerGateway(q, req.params.communityId, userId, req.body ?? {}));
+    const data = await withTransaction((q) => registerGateway(q, req.params.communityId, userId, req.body ?? {}, currentReleaseKey()));
     res.status(201).json({ success: true, data });
   } catch (error) { respondError(req, res, error, 'approve the gateway'); }
 });
@@ -160,7 +160,7 @@ router.post('/:communityId/emergency/rotate', async (req: Request<Params>, res: 
   try {
     const userId = await requireRole(req, res, 'admin');
     if (!userId) return;
-    const data = await withTransaction((q) => rotate(q, req.params.communityId, userId, req.body ?? {}));
+    const data = await withTransaction((q) => rotate(q, req.params.communityId, userId, req.body ?? {}, currentReleaseKey()));
     res.json({ success: true, data });
   } catch (error) { respondError(req, res, error, 'rotate the community key'); }
 });

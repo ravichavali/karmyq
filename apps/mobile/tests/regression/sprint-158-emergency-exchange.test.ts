@@ -34,6 +34,7 @@ import {
   type RadioTransport,
 } from "@/features/emergency-radio/exchange";
 import { RELEASE_GATES, canTransmit } from "@/features/emergency-radio/gates";
+import { leaseFrom } from "@/features/emergency-radio/lease";
 
 const NOW = 1_800_000_000;
 const OPEN = { transmit: true, adminSetup: false };
@@ -346,5 +347,64 @@ describe("noble crypto adapter", () => {
       openEnvelope(env, new Uint8Array(shared), { ...ctx, epoch: 4 }),
     ).toThrow();
     expect(createHash("sha256").update(channelKey).digest().length).toBe(32);
+  });
+});
+
+describe("transmit lease belongs to this enrollment", () => {
+  it("refuses a lease for another community, epoch or device", async () => {
+    const release = key();
+    const enrollment = { communityId: randomUUID(), epoch: 2, deviceId: randomUUID() };
+    const make = async (over: Partial<typeof enrollment>) => {
+      const f = { ...enrollment, ...over };
+      return Buffer.from(await encodeLeaseIntroduction({ communityId: f.communityId, epoch: f.epoch, deviceId: f.deviceId, expiresAt: NOW + 60,
+        releaseKeyId: keyId(nobleEmergencyCrypto, release.publicKey) }, release)).toString("base64");
+    };
+    expect(leaseFrom(await make({}), enrollment).expiresAt).toBe(NOW + 60);
+    for (const over of [{ communityId: randomUUID() }, { epoch: 1 }, { deviceId: randomUUID() }]) {
+      await expect((async () => leaseFrom(await make(over), enrollment))()).rejects.toThrow(/not for this phone/);
+    }
+  });
+});
+
+describe("message store under concurrent use", () => {
+  /** A store whose reads and writes yield, so unserialised operations would interleave. */
+  function slowKv(): EmergencyKeyValue {
+    const data = new Map<string, string>();
+    const tick = () => new Promise((r) => setImmediate(r));
+    return {
+      getItem: async (k) => { await tick(); return data.get(k) ?? null; },
+      setItem: async (k, v) => { await tick(); data.set(k, v); },
+      deleteItem: async (k) => { await tick(); data.delete(k); },
+    };
+  }
+  const scope = { communityId: randomUUID(), epoch: 1 };
+
+  it("keeps every message when several are saved at once", async () => {
+    const store = new EmergencyStore(slowKv(), () => NOW);
+    const ids = Array.from({ length: 5 }, () => randomUUID());
+    await Promise.all(ids.map((id) => store.queue(id, "AA==", scope)));
+    expect((await store.outbox(scope)).map((r) => r.messageId).sort()).toEqual([...ids].sort());
+  });
+
+  it("a radio handoff and a receipt at the same time both stay recorded", async () => {
+    const store = new EmergencyStore(slowKv(), () => NOW);
+    const id = randomUUID();
+    await store.queue(id, "AA==", scope);
+    await Promise.all([store.markHandedToRadio(id, "ble"), store.markPeerReceived(id, randomUUID())]);
+    const [r] = await store.outbox(scope);
+    expect(r.handedToRadioAt).toBe(NOW);
+    expect(r.peerReceivedAt).toBe(NOW);
+  });
+
+  it("retries only this community and epoch's messages, and none older than a credential can last", async () => {
+    let now = NOW;
+    const store = new EmergencyStore(slowKv(), () => now);
+    const mine = randomUUID();
+    await store.queue(mine, "AA==", scope);
+    await store.queue(randomUUID(), "AA==", { ...scope, epoch: 2 });
+    await store.queue(randomUUID(), "AA==", { communityId: randomUUID(), epoch: 1 });
+    expect((await store.pending(scope)).map((r) => r.messageId)).toEqual([mine]);
+    now = NOW + 31 * 86_400;
+    expect(await store.pending(scope)).toEqual([]);
   });
 });

@@ -209,24 +209,30 @@ async function setUpGateway(c: Community, gateway: EmergencyGateway) {
     JSON.stringify(gateway.setupCode()),
     c.communityId,
   );
-  let posted: any = null;
-  const http = {
-    get: async () => null,
-    put: async () => ({}),
-    post: async (_path: string, body: unknown) => {
-      posted = body;
-      return {};
-    },
-  };
-  const reg = await registerGateway(http, c.admins[0], code, {
-    communityId: c.communityId,
-    epoch: c.epoch,
-    channelKey: c.channelKey,
-    random,
-  });
   const adminPub = (await c.admins[0].publicKey(
     aliases(c.communityId, 0).admin,
   ))!;
+  const bundle = adminKeyBundleMessage({
+    communityId: c.communityId,
+    epoch: c.epoch,
+    adminKeys: c.adminKeys,
+  });
+  // The second admin published this epoch's bundle; the server stores signature + bytes.
+  const bundleSignature = await c.admins[1].sign(
+    aliases(c.communityId, 0).admin,
+    bundle,
+  );
+  const adminRows = await Promise.all(
+    c.admins.map(async (a, i) => ({
+      id: randomUUID(),
+      user_id: c.adminIds[i],
+      device_id: randomUUID(),
+      signing_public_key: Buffer.from(
+        (await a.publicKey(aliases(c.communityId, 0).admin))!,
+      ),
+    })),
+  );
+  adminRows.sort((x, y) => Buffer.compare(x.signing_public_key, y.signing_public_key));
   const q = jest.fn(async (sql: string) => {
     if (/FROM communities\.emergency_policies/.test(sql))
       return {
@@ -239,36 +245,37 @@ async function setUpGateway(c: Community, gateway: EmergencyGateway) {
             region_code: "US",
             location_codes: [],
             credential_ttl_days: 30,
+            signed_admin_key_bundle: Buffer.concat([Buffer.from(bundleSignature), Buffer.from(bundle)]),
           },
         ],
       };
     if (/FROM communities\.emergency_admin_keys/.test(sql))
-      return {
-        rows: [
-          {
-            id: randomUUID(),
-            user_id: c.adminIds[0],
-            device_id: randomUUID(),
-            signing_public_key: Buffer.from(adminPub),
-          },
-        ],
-      };
+      return /ORDER BY/.test(sql)
+        ? { rows: adminRows }
+        : { rows: adminRows.filter((r) => r.user_id === c.adminIds[0]) };
     return { rows: [], rowCount: 1 };
   });
-  await expect(
-    server.registerGateway(q as any, c.communityId, c.adminIds[0], posted),
-  ).resolves.toMatchObject({
-    gateway_device_id: code.gatewayDeviceId,
-    epoch: 1,
+  const releaseKey = {
+    publicKey: c.releasePub,
+    keyId: "",
+    transition: null,
+    sign: (m: Uint8Array) => c.releaseStore.sign("release", m),
+  };
+  // The admin phone's request goes to community-service's real handler.
+  const http = {
+    get: async () => null,
+    put: async () => ({}),
+    post: async (_path: string, body: unknown) =>
+      server.registerGateway(q as any, c.communityId, c.adminIds[0], body, releaseKey),
+  };
+  const reg = await registerGateway(http, c.admins[0], code, {
+    communityId: c.communityId,
+    epoch: c.epoch,
+    channelKey: c.channelKey,
+    random,
+    pinnedReleaseKey: c.releasePub,
   });
-  const bundleSignature = await c.admins[1].sign(
-    aliases(c.communityId, 0).admin,
-    adminKeyBundleMessage({
-      communityId: c.communityId,
-      epoch: c.epoch,
-      adminKeys: c.adminKeys,
-    }),
-  );
+  expect(reg.registered).toMatchObject({ gateway_device_id: code.gatewayDeviceId, epoch: 1 });
   await runGatewaySetup({
     gates: OPEN,
     socketFactory: wire(gateway, LINK_PURPOSE.setup),
@@ -284,12 +291,13 @@ async function setUpGateway(c: Community, gateway: EmergencyGateway) {
     },
     payload: {
       epoch: c.epoch,
-      adminKeys: c.adminKeys,
-      signedAdminKeyBundle: bundleSignature,
+      adminKeys: reg.adminKeys,
+      signedAdminKeyBundle: reg.signedAdminKeyBundle,
       signedApproval: reg.signedApproval,
+      signedEnrollment: reg.signedEnrollment,
       encryptedChannelKey: reg.encryptedChannelKey,
-      releasePublicKey: c.releasePub,
-      region: "US",
+      releasePublicKey: reg.releasePublicKey,
+      region: reg.region,
       channelIndex: 1,
       channelName: "karmyq-e1",
       locationCount: 2,
@@ -371,6 +379,7 @@ describe("phone gateway client", () => {
     const gateway = EmergencyGateway.open({
       state: new GatewayStateFolder(folder()),
       communityId: c.communityId,
+      releaseKey: c.releasePub,
       gates: GW_OPEN,
     });
     const pairing = await setUpGateway(c, gateway);
@@ -388,6 +397,7 @@ describe("phone gateway client", () => {
     const gateway = EmergencyGateway.open({
       state: new GatewayStateFolder(folder()),
       communityId: c.communityId,
+      releaseKey: c.releasePub,
       gates: GW_OPEN,
     });
     const pairing = await setUpGateway(c, gateway);
@@ -430,6 +440,7 @@ describe("phone gateway client", () => {
     const gateway = EmergencyGateway.open({
       state: new GatewayStateFolder(folder()),
       communityId: c.communityId,
+      releaseKey: c.releasePub,
       gates: GW_OPEN,
     });
     const pairing = await setUpGateway(c, gateway);
@@ -467,7 +478,7 @@ describe("phone gateway client", () => {
     const id = await exchange.sendStatus("need_help", 1);
     await new Promise((res) => setImmediate(res));
     expect(r.sent.length).toBe(3); // member introduction, lease introduction, status
-    const record = (await store.pending()).find((p) => p.messageId === id);
+    const record = (await store.pending({ communityId: c.communityId, epoch: 1 })).find((p) => p.messageId === id);
     expect(record).toMatchObject({
       handedToRadioAt: NOW,
       transport: "gateway",
@@ -481,6 +492,7 @@ describe("phone gateway client", () => {
     const gateway = EmergencyGateway.open({
       state: new GatewayStateFolder(folder()),
       communityId: c.communityId,
+      releaseKey: c.releasePub,
       gates: GW_OPEN,
     });
     const pairing = await setUpGateway(c, gateway);
@@ -503,6 +515,7 @@ describe("phone gateway client", () => {
     const gateway = EmergencyGateway.open({
       state: new GatewayStateFolder(folder()),
       communityId: c.communityId,
+      releaseKey: c.releasePub,
       gates: GW_OPEN,
     });
     const pairing = await setUpGateway(c, gateway);
@@ -547,6 +560,7 @@ describe("gateway codes", () => {
     const gateway = EmergencyGateway.open({
       state: new GatewayStateFolder(folder()),
       communityId: c.communityId,
+      releaseKey: c.releasePub,
       gates: GW_OPEN,
     });
     const code = gateway.setupCode();

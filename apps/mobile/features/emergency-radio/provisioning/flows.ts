@@ -137,7 +137,8 @@ export async function approvalFor(
       epoch: request.epoch,
       deviceId: request.device_id,
       memberSigningKey,
-      expiresAt: p.now + p.ttlDays * 86_400 - 60,
+      // Ten minutes short of the limit, the same clock allowance the server gives the other proofs.
+      expiresAt: p.now + p.ttlDays * 86_400 - 600,
       adminKeyId: keyId(crypto, adminPublicKey),
     },
     { sign: (m) => keys.sign(adminAlias, m) },
@@ -416,6 +417,8 @@ export async function registerGateway(
     epoch: number;
     channelKey: Uint8Array;
     random: RandomBytes;
+    /** The release key this admin phone pinned over HTTPS; the server's answer must name the same key. */
+    pinnedReleaseKey: Uint8Array;
   },
 ) {
   const adminAlias = aliases(p.communityId, 0).admin;
@@ -450,5 +453,22 @@ export async function registerGateway(
     signed_approval: b64(signedApproval),
     encrypted_channel_key: b64(encryptedChannelKey),
   });
-  return { registered, signedApproval, encryptedChannelKey };
+  // What the gateway checks against its own pinned release key: the backend's signature over this gateway, the
+  // epoch's stored admin-key bundle and the region. Refuse here if the server names another release key.
+  const releasePublicKey = unb64(String(registered?.release_public_key ?? ""));
+  if (!equalBytes(releasePublicKey, p.pinnedReleaseKey))
+    throw new Error("The server's release key differs from the pinned one");
+  const storedBundle = unb64(String(registered?.signed_admin_key_bundle ?? ""));
+  if (storedBundle.length <= 64)
+    throw new Error("The server returned no admin key bundle");
+  return {
+    registered,
+    signedApproval,
+    encryptedChannelKey,
+    signedEnrollment: unb64(String(registered.signed_enrollment)),
+    adminKeys: (registered.admin_keys as string[]).map(unb64),
+    signedAdminKeyBundle: storedBundle.slice(0, 64),
+    releasePublicKey,
+    region: String(registered.region_code),
+  };
 }

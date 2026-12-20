@@ -73,6 +73,7 @@ export class SerialMeshtasticRadio implements GatewayRadio {
   connected = true;
   private readonly reader = new StreamFrameReader();
   private nodeNum: number | null = null;
+  private lastRegion: string | null = null;
   private packetId = Math.floor(Math.random() * 0x7fffffff);
   private frameHandler: ((channel: number, payload: Uint8Array) => void) | null = null;
   private connectionHandler: ((connected: boolean) => void) | null = null;
@@ -91,7 +92,7 @@ export class SerialMeshtasticRadio implements GatewayRadio {
   private handle(e: FromRadioEvent): void {
     const w = this.waiting;
     if (e.kind === 'my_info') this.nodeNum = e.nodeNum;
-    else if (e.kind === 'lora' && w) w.result.region = e.region;
+    else if (e.kind === 'lora') { this.lastRegion = e.region; if (w) w.result.region = e.region; }
     else if (e.kind === 'channel' && w && e.index === w.channelIndex) w.result.channel = { enabled: e.enabled, name: e.name, psk: e.psk };
     else if (e.kind === 'config_complete' && w && e.id === w.id) { this.waiting = null; w.done(w.result); }
     else if (e.kind === 'packet' && e.port === PRIVATE_APP_PORT) this.frameHandler?.(e.channel, e.payload);
@@ -111,7 +112,8 @@ export class SerialMeshtasticRadio implements GatewayRadio {
 
   async configure(c: CommunityRadioConfig): Promise<void> {
     if (this.nodeNum === null) throw new Error('radio did not identify itself');
-    await this.pipe.write(encodeStreamFrame(this.codec.setRegion(this.nodeNum, c.region, this.nextId())));
+    // Changing the region restarts the radio, so it is written only when it differs.
+    if (this.lastRegion !== c.region) await this.pipe.write(encodeStreamFrame(this.codec.setRegion(this.nodeNum, c.region, this.nextId())));
     await this.pipe.write(encodeStreamFrame(this.codec.setChannel(this.nodeNum, { index: c.channelIndex, name: c.channelName, psk: c.channelKey }, this.nextId())));
   }
 

@@ -3,7 +3,10 @@ import { readFileSync } from "fs";
 import { join } from "path";
 import {
   composerOptions,
+  consentOffer,
+  errorText,
   messageStage,
+  parsePlaces,
   readiness,
   type PolicyView,
 } from "@/features/emergency-radio/ui/model";
@@ -168,6 +171,8 @@ describe("composer", () => {
 describe("message stages", () => {
   const base = {
     messageId: "m",
+    communityId: "c",
+    epoch: 1,
     frame: "",
     createdAt: NOW,
     handedToRadioAt: null,
@@ -204,5 +209,96 @@ describe("message stages", () => {
     });
     expect(label).not.toMatch(/delivered|sent successfully/i);
     expect(label).toMatch(/not received/);
+  });
+});
+
+describe("consent offer", () => {
+  it("offers the first keys before any exist, and the current keys to a phone that is not enrolled", () => {
+    expect(consentOffer(policy({ epoch: 0 }, { enrolled: false }))).toEqual({
+      epoch: 1,
+      label: "Prepare this phone",
+    });
+    expect(consentOffer(policy({}, { enrolled: false }))).toEqual({
+      epoch: 2,
+      label: "Prepare this phone",
+    });
+  });
+
+  it("offers an enrolled phone the next keys, so the next renewal includes it", () => {
+    expect(consentOffer(policy())).toEqual({
+      epoch: 3,
+      label: "Agree to the next keys",
+    });
+  });
+
+  it("offers nothing while that consent is waiting, and again once it was closed", () => {
+    expect(consentOffer(policy({}, { pending_epoch: 3 }))).toBeNull();
+    expect(
+      consentOffer(policy({}, { enrolled: false, pending_epoch: 2 })),
+    ).toBeNull();
+    // Waiting for epoch 2 while the community moved to 3: the server closes it; offer the current keys.
+    expect(
+      consentOffer(
+        policy({ epoch: 3 }, { enrolled: false, pending_epoch: null }),
+      ),
+    ).toEqual({ epoch: 3, label: "Prepare this phone" });
+  });
+});
+
+describe("screens", () => {
+  const screen = (name: string) =>
+    readFileSync(join(__dirname, "../../app/emergency", name), "utf8");
+
+  it("drops the lease, radio session and sent list when the member picks another community", () => {
+    const src = screen("index.tsx");
+    const pick = src.slice(
+      src.indexOf("const pick ="),
+      src.indexOf("const offer ="),
+    );
+    for (const reset of [
+      "transport.close()",
+      "setSession(null)",
+      "setLease(null)",
+      "setRadios([])",
+      "setSent([])",
+      "shown.current = id",
+    ]) {
+      expect(pick).toContain(reset);
+    }
+    expect(src).toContain("onPress={() => pick(c.id)}");
+  });
+
+  it("shows the server's refusal and lets an admin set the region, places and the switch", () => {
+    const src = screen("admin.tsx");
+    expect(src).toContain("errorText(e)");
+    for (const field of ["region_code", "location_codes", "enabled"]) {
+      expect(src).toMatch(new RegExp(`${field}[:,]`));
+    }
+    expect(src).toContain(
+      "emergencyHttp.put(`/communities/${communityId}/emergency`",
+    );
+  });
+});
+
+describe("admin settings input", () => {
+  it("reads the server's message, which is where community-service puts a refusal", () => {
+    expect(
+      errorText({ response: { data: { message: "Choose a region first" } } }),
+    ).toBe("Choose a region first");
+    expect(errorText(new Error("offline"))).toBe("offline");
+  });
+
+  it("accepts the places the server accepts and refuses the rest", () => {
+    expect(parsePlaces(" North field, School ,")).toEqual([
+      "North field",
+      "School",
+    ]);
+    expect(parsePlaces("")).toEqual([]);
+    expect(parsePlaces("School, School")).toBeNull();
+    expect(parsePlaces("Café")).toBeNull();
+    expect(parsePlaces("x".repeat(25))).toBeNull();
+    expect(
+      parsePlaces(Array.from({ length: 33 }, (_, i) => `P${i}`).join(",")),
+    ).toBeNull();
   });
 });

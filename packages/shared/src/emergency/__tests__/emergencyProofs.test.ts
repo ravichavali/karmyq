@@ -4,6 +4,7 @@ import {
   adminKeyBundleMessage,
   adminKeyPossessionMessage,
   gatewayApprovalMessage,
+  gatewayEnrollmentMessage,
   gatewayPossessionMessage,
   memberConsentMessage,
   releaseKeyTransitionMessage,
@@ -54,5 +55,23 @@ describe('envelope binding', () => {
     ]) {
       expect(Buffer.from(envelopeInfo(other)).equals(Buffer.from(info))).toBe(false);
     }
+  });
+});
+
+describe('gateway enrollment', () => {
+  const base = () => ({ communityId: randomUUID(), gatewayDeviceId: randomUUID(), epoch: 2, signingPublicKey: testKey().publicKey,
+    encryptionPublicKey: testKey().publicKey, localLinkFingerprint: new Uint8Array(32).fill(1), adminKeyBundleDigest: new Uint8Array(32).fill(2), regionCode: 'US' });
+  it('binds the bundle digest and the region, so changing either breaks the backend signature', async () => {
+    const release = testKey();
+    const p = base();
+    const sig = await release.sign(gatewayEnrollmentMessage(p));
+    expect(crypto.verify(release.publicKey, gatewayEnrollmentMessage(p), sig)).toBe(true);
+    expect(crypto.verify(release.publicKey, gatewayEnrollmentMessage({ ...p, regionCode: 'EU_868' }), sig)).toBe(false);
+    expect(crypto.verify(release.publicKey, gatewayEnrollmentMessage({ ...p, adminKeyBundleDigest: new Uint8Array(32).fill(3) }), sig)).toBe(false);
+    expect(crypto.verify(release.publicKey, gatewayEnrollmentMessage({ ...p, epoch: 3 }), sig)).toBe(false);
+  });
+  it('refuses a malformed region or digest', () => {
+    expect(() => gatewayEnrollmentMessage({ ...base(), regionCode: 'us; drop' })).toThrow(/region/);
+    expect(() => gatewayEnrollmentMessage({ ...base(), adminKeyBundleDigest: new Uint8Array(31) })).toThrow(/digest/);
   });
 });

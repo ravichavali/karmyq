@@ -3,7 +3,7 @@
  * scanning and pairing stay unavailable until the app's release gate opens and the phone holds a
  * current transmit lease. What this screen shows comes from features/emergency-radio/ui/model.ts.
  */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -36,6 +36,7 @@ import {
 } from "@/shared/src/emergency";
 import {
   composerOptions,
+  consentOffer,
   messageStage,
   readiness,
   type PolicyView,
@@ -88,11 +89,16 @@ export default function EmergencyRadioScreen() {
       .catch(() => setCommunities([]));
   }, []);
 
+  // The community on screen; an answer for a community the member has since left is dropped.
+  const shown = useRef<string | null>(null);
   const load = useCallback(async (id: string) => {
     try {
-      setPolicy(await emergencyHttp.get(`/communities/${id}/emergency`));
+      const p = await emergencyHttp.get(`/communities/${id}/emergency`);
+      if (shown.current !== id) return;
+      setPolicy(p);
       setError(null);
     } catch {
+      if (shown.current !== id) return;
       setPolicy(null);
       setError("Couldn't load this community's emergency settings.");
     }
@@ -101,6 +107,22 @@ export default function EmergencyRadioScreen() {
   useEffect(() => {
     if (communityId) void load(communityId);
   }, [communityId, load]);
+
+  // A lease, a radio connection and sent messages belong to one community; switching drops them.
+  const pick = (id: string) => {
+    if (id === communityId) return;
+    void session?.transport.close().catch(() => undefined);
+    setSession(null);
+    setLease(null);
+    setRadios([]);
+    setSent([]);
+    setLocation(0);
+    setPolicy(null);
+    shown.current = id;
+    setCommunityId(id);
+  };
+
+  const offer = policy ? consentOffer(policy) : null;
 
   const state = readiness({
     gates: RELEASE_GATES,
@@ -188,17 +210,14 @@ export default function EmergencyRadioScreen() {
   };
 
   const prepare = async () => {
-    if (!communityId || !policy || !user) return;
+    if (!communityId || !offer || !user) return;
     setBusy(true);
     try {
       await submitConsent(emergencyHttp, keys, {
         communityId,
         userId: String(user.id),
         deviceId: await emergencyDeviceId(),
-        epoch: Math.max(
-          1,
-          policy.me.enrolled ? policy.epoch + 1 : policy.epoch,
-        ),
+        epoch: offer.epoch,
         now: nowSeconds(),
       });
       await load(communityId);
@@ -226,7 +245,7 @@ export default function EmergencyRadioScreen() {
         <TouchableOpacity
           key={c.id}
           style={[styles.row, communityId === c.id && styles.selected]}
-          onPress={() => setCommunityId(c.id)}
+          onPress={() => pick(c.id)}
           accessibilityRole="button"
           accessibilityState={{ selected: communityId === c.id }}
         >
@@ -254,26 +273,25 @@ export default function EmergencyRadioScreen() {
 
           {policy && !keys.isSupported() && (
             <Text style={styles.note}>
-              {"This phone can't keep emergency keys in secure hardware (it needs Android 12 or later, or an iPhone with a Secure Enclave)."}
+              {
+                "This phone can't keep emergency keys in secure hardware (it needs Android 12 or later, or an iPhone with a Secure Enclave)."
+              }
             </Text>
           )}
-          {policy &&
-            keys.isSupported() &&
-            !policy.me.enrolled &&
-            policy.me.pending_epoch === null && (
-              <TouchableOpacity
-                style={styles.button}
-                onPress={prepare}
-                disabled={busy}
-                accessibilityRole="button"
-              >
-                {busy ? (
-                  <ActivityIndicator color="#fff" />
-                ) : (
-                  <Text style={styles.buttonText}>Prepare this phone</Text>
-                )}
-              </TouchableOpacity>
-            )}
+          {offer && keys.isSupported() && (
+            <TouchableOpacity
+              style={styles.button}
+              onPress={prepare}
+              disabled={busy}
+              accessibilityRole="button"
+            >
+              {busy ? (
+                <ActivityIndicator color="#fff" />
+              ) : (
+                <Text style={styles.buttonText}>{offer.label}</Text>
+              )}
+            </TouchableOpacity>
+          )}
           {policy?.me.admin_device !== undefined && (
             <TouchableOpacity
               style={styles.link}
