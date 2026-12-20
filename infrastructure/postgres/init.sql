@@ -3058,7 +3058,7 @@ CREATE TABLE social_graph.trust_decay_config (
     disappearance_threshold double precision DEFAULT 0.5 NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT trust_decay_config_global_fade_time_check CHECK (((community_id IS NOT NULL) OR (((base_half_life_days >= (30)::double precision) AND (base_half_life_days <= (365)::double precision)) AND (base_half_life_days = round(base_half_life_days)))))
+    CONSTRAINT trust_decay_config_global_fade_time_check CHECK (((community_id IS NOT NULL) OR ((base_half_life_days >= (30)::double precision) AND (base_half_life_days <= (365)::double precision) AND (base_half_life_days = round(base_half_life_days)))))
 );
 
 --
