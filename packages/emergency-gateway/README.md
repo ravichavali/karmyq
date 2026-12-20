@@ -1,0 +1,42 @@
+# @karmyq/emergency-gateway
+
+Private local one-radio gateway for Karmyq community emergency mode (Sprint 158). Not deployed.
+
+One small computer owns one Meshtastic radio over USB serial and serves nearby phones over the
+local Wi-Fi, so a group can share one radio. It is a local service only, never an internet relay.
+
+## Gates
+
+Both release gates in `src/gates.ts` are `false`:
+
+- **Admin setup** (`GATEWAY_ADMIN_SETUP_RELEASE_GATE`): no setup code is shown and the setup listener
+  never binds.
+- **Member forwarding** (`GATEWAY_FORWARDING_RELEASE_GATE`): the member listener never binds and the
+  radio is never attached, even on a provisioned gateway.
+
+Opening either is a reviewed code change after hardware and security acceptance, not configuration.
+
+## How it works
+
+- **Identity:** the gateway creates three P-256 keys (signing, encryption, local link) for one
+  community and keeps them, with what an admin provisioned and its outbound queue, in one private
+  folder (`/var/lib/karmyq-emergency-gateway`, mode 0700, files 0600).
+- **Local link:** phones connect over TCP to one chosen local address. The link is encrypted and pinned
+  to the fingerprint of the gateway's link key from its QR code (P-256 key agreement, HKDF-SHA256,
+  AES-256-GCM, counters that only go up). The protocol is shared with the phone:
+  `@karmyq/shared/emergency` `link.ts`.
+- **Setup:** an admin scans the setup QR (keys, link fingerprint, one-time challenge, possession proof),
+  registers the gateway online, then sends over the setup link: its key proof, the signed admin-key
+  bundle, its approval, this gateway's own channel-key envelope, the pinned release key, region and
+  channel. The challenge works once.
+- **Members:** a member proves its admin-signed member introduction, backend-signed lease and member
+  key. The gateway takes only that member's own statuses, receipts and introductions for this
+  community and epoch, stores each before it says accepted, and sends each to the radio once.
+  Accepted is not peer receipt; only a verified receipt frame on the phone is.
+- **Radio:** before forwarding, the radio's region, private channel and epoch key are read back and
+  must match; a radio on defaults is configured once and read back again.
+
+## Not run in Sprint 158
+
+A hardware run (gateway computer, USB radio, phones on Wi-Fi) has not been done. The serial adapter is
+tested with a fake pipe; the Meshtastic protobuf codec is behind an interface.

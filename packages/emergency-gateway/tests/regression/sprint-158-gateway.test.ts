@@ -1,0 +1,339 @@
+/**
+ * Sprint 158 (plan Task 7): the local one-radio gateway on a fake radio and in-process links, plus one
+ * real loopback TCP run. A hardware gateway run needs a radio and a gateway computer (not run here).
+ */
+import { chmodSync, statSync } from 'fs';
+import { connect as tcpConnect } from 'net';
+import { LINK_PURPOSE, LinkMessageReader, frameLinkMessage, fromHex, startClientHandshake, toHex } from '@karmyq/shared/emergency';
+import {
+  GATEWAY_ADMIN_SETUP_RELEASE_GATE,
+  GATEWAY_FORWARDING_RELEASE_GATE,
+  GatewayStateFolder,
+  isLocalAddress,
+  listen,
+} from '../../src';
+import { nodeLinkCrypto } from '../../src/nodeCrypto';
+import { CHANNEL_KEY, NOW, OPEN, community, connect, fakeRadio, flush, goodRadio, member, openGateway, privateFolder, provision, setupMessage } from '../helpers/fixtures';
+
+const CLOSED = { forwarding: GATEWAY_FORWARDING_RELEASE_GATE, adminSetup: GATEWAY_ADMIN_SETUP_RELEASE_GATE };
+
+describe('gates', () => {
+  it('ship closed', () => {
+    expect(CLOSED).toEqual({ forwarding: false, adminSetup: false });
+  });
+
+  it('with setup closed: no setup code, no setup connection, no bind', async () => {
+    const c = community();
+    const { gateway } = openGateway(c, CLOSED);
+    expect(() => gateway.setupCode()).toThrow(/not available/);
+    expect(() => gateway.connection(LINK_PURPOSE.setup, { write: () => undefined, close: () => undefined })).toThrow(/not available/);
+    await expect(listen({ gateway, gates: CLOSED, purpose: LINK_PURPOSE.setup, address: '127.0.0.1', port: 0 })).rejects.toThrow(/not available/);
+  });
+
+  it('with forwarding closed, a provisioned gateway still refuses members and the radio', async () => {
+    const c = community();
+    const dir = privateFolder();
+    await provision(c, openGateway(c, { forwarding: false, adminSetup: true }, dir).gateway);
+    const { gateway } = openGateway(c, { forwarding: false, adminSetup: true }, dir);
+    expect(gateway.isProvisioned).toBe(true);
+    expect(() => gateway.connection(LINK_PURPOSE.member, { write: () => undefined, close: () => undefined })).toThrow(/not available/);
+    await expect(listen({ gateway, gates: { forwarding: false, adminSetup: true }, purpose: LINK_PURPOSE.member, address: '127.0.0.1', port: 0 })).rejects.toThrow(/not available/);
+    const r = goodRadio();
+    await expect(gateway.attachRadio(r.radio)).rejects.toThrow(/not available/);
+  });
+
+  it('an unprovisioned gateway refuses members even with forwarding open', async () => {
+    const { gateway } = openGateway(community());
+    expect(() => gateway.connection(LINK_PURPOSE.member, { write: () => undefined, close: () => undefined })).toThrow(/not available/);
+    await expect(gateway.attachRadio(goodRadio().radio)).rejects.toThrow(/not available/);
+  });
+
+  it('binds one local address only', async () => {
+    const { gateway } = openGateway(community());
+    for (const address of ['0.0.0.0', '::', '8.8.8.8', 'gateway.local']) {
+      await expect(listen({ gateway, gates: OPEN, purpose: LINK_PURPOSE.setup, address, port: 0 })).rejects.toThrow(/local network address/);
+    }
+    expect(['192.168.1.20', '10.0.0.5', '172.20.1.1', 'fe80::1', '127.0.0.1'].every(isLocalAddress)).toBe(true);
+  });
+});
+
+describe('state folder', () => {
+  it('refuses a folder other users can read, and writes files only this user can read', async () => {
+    const dir = privateFolder();
+    chmodSync(dir, 0o755);
+    expect(() => new GatewayStateFolder(dir)).toThrow(/other users/);
+    chmodSync(dir, 0o700);
+    openGateway(community(), OPEN, dir);
+    expect(statSync(`${dir}/identity.json`).mode & 0o777).toBe(0o600);
+  });
+
+  it('a gateway made for one community will not open for another', () => {
+    const dir = privateFolder();
+    openGateway(community(), OPEN, dir);
+    expect(() => openGateway(community(), OPEN, dir)).toThrow(/another community/);
+  });
+});
+
+describe('admin setup', () => {
+  it('provisions from a live admin\'s approval and the gateway\'s own envelope', async () => {
+    const c = community();
+    const { gateway } = openGateway(c);
+    await provision(c, gateway);
+    expect(gateway.isProvisioned).toBe(true);
+    const pairing = gateway.memberPairingCode('192.168.1.20', 7357);
+    expect(Object.keys(pairing).sort()).toEqual(['address', 'epoch', 'gateway_device_id', 'kind', 'local_link_fingerprint', 'port', 'v']);
+  });
+
+  it.each([
+    ['a reused setup code', 'reuse'],
+    ['an admin key that is not in the bundle', 'outsider'],
+    ['an approval for another gateway', 'approval'],
+    ['an envelope wrapped to another holder', 'envelope'],
+    ['a public channel name', 'channel'],
+    ['a proof made in another session', 'proof'],
+  ])('refuses %s', async (_name, kind) => {
+    const c = community();
+    const { gateway } = openGateway(c);
+    const code = gateway.setupCode();
+    if (kind === 'reuse') await provisionWith(c, gateway, code);
+    const link = await connect(gateway, LINK_PURPOSE.setup, code.local_link_fingerprint);
+    const other = community();
+    const base = setupMessage(c, code, link.session);
+    const otherGateway = async () => {
+      const og = openGateway(c).gateway;
+      return (await connect(og, LINK_PURPOSE.setup, og.setupCode().local_link_fingerprint)).session;
+    };
+    const other3 = '11111111-1111-4111-8111-111111111111';
+    const overs: Record<string, () => Promise<Record<string, unknown>>> = {
+      reuse: async () => ({}),
+      outsider: async () => ({ admin_public_key: toHex(other.admins[0].publicKey), proof: setupMessage(other, code, link.session).proof }),
+      approval: async () => ({ signed_approval: setupMessage(c, { ...code, gateway_device_id: other3 }, link.session).signed_approval }),
+      envelope: async () => ({ encrypted_channel_key: setupMessage(c, { ...code, gateway_device_id: other3 }, link.session).encrypted_channel_key }),
+      channel: async () => ({ channel_name: 'LongFast' }),
+      proof: async () => ({ proof: setupMessage(c, code, await otherGateway()).proof }),
+    };
+    const over = await overs[kind]();
+    const reply = await link.send({ ...base, ...over });
+    expect(reply?.t).toBe('refused');
+    if (kind !== 'reuse') expect(gateway.isProvisioned).toBe(false);
+  });
+
+  it('the setup link carries one setup message and closes; it takes no member hello', async () => {
+    const c = community();
+    const { gateway } = openGateway(c);
+    const code = gateway.setupCode();
+    const link = await connect(gateway, LINK_PURPOSE.setup, code.local_link_fingerprint);
+    const m = await member(c);
+    expect((await link.send(m.hello(link.session)))?.t).toBe('refused');
+    expect(link.closed).toBe(true);
+  });
+});
+
+async function provisionWith(c: ReturnType<typeof community>, gateway: ReturnType<typeof openGateway>['gateway'], code: Record<string, string>) {
+  const link = await connect(gateway, LINK_PURPOSE.setup, code.local_link_fingerprint);
+  return link.send(setupMessage(c, code, link.session));
+}
+
+async function ready() {
+  const c = community();
+  const dir = privateFolder();
+  const { gateway } = openGateway(c, OPEN, dir);
+  const code = await provision(c, gateway);
+  return { c, dir, gateway, fingerprint: code.local_link_fingerprint };
+}
+
+async function joined(g: Awaited<ReturnType<typeof ready>>, m?: Awaited<ReturnType<typeof member>>) {
+  const who = m ?? (await member(g.c));
+  const link = await connect(g.gateway, LINK_PURPOSE.member, g.fingerprint);
+  const welcome = await link.send(who.hello(link.session));
+  return { who, link, welcome };
+}
+
+describe('member service', () => {
+  it('admits a member with a current admin-signed introduction, lease and key proof', async () => {
+    const g = await ready();
+    const { welcome } = await joined(g);
+    expect(welcome).toMatchObject({ t: 'welcome', gateway_device_id: g.gateway.gatewayDeviceId, epoch: 1 });
+  });
+
+  it.each([
+    ['another epoch\'s credential', { epoch: 2 }],
+    ['an expired credential', { expiresAt: NOW - 1 }],
+    ['a lease for another device', { leaseDevice: '22222222-2222-4222-8222-222222222222' }],
+  ])('refuses %s', async (_name, over) => {
+    const g = await ready();
+    const { welcome, link } = await joined(g, await member(g.c, over));
+    expect(welcome?.t).toBe('refused');
+    expect(link.closed).toBe(true);
+  });
+
+  it('refuses a member introduction signed by someone outside the admin bundle', async () => {
+    const g = await ready();
+    const { welcome } = await joined(g, await member(community()));
+    expect(welcome?.t).toBe('refused');
+  });
+
+  it('refuses a hello whose proof is signed by another key', async () => {
+    const g = await ready();
+    const m = await member(g.c);
+    const link = await connect(g.gateway, LINK_PURPOSE.member, g.fingerprint);
+    expect((await link.send(m.hello(link.session, (await member(g.c)).key)))?.t).toBe('refused');
+  });
+
+  it('a member link is refused before hello on a setup-only purpose mismatch', async () => {
+    const g = await ready();
+    const hs = startClientHandshake(nodeLinkCrypto, LINK_PURPOSE.setup, fromHex(g.fingerprint));
+    let closed = false;
+    const h = g.gateway.connection(LINK_PURPOSE.member, { write: () => undefined, close: () => { closed = true; } });
+    await h.onData(frameLinkMessage(hs.hello));
+    expect(closed).toBe(true);
+  });
+
+  it('stores a member\'s own status before acknowledging, and only then hands it to the radio', async () => {
+    const g = await ready();
+    const { who, link } = await joined(g);
+    const frame = await who.status();
+    expect(await link.send({ t: 'frame', frame: toHex(frame) })).toMatchObject({ t: 'accepted' });
+    expect(g.gateway.pendingCount).toBe(1);
+    const r = goodRadio();
+    await g.gateway.attachRadio(r.radio);
+    expect(r.sent).toEqual([frame]);
+    expect(g.gateway.pendingCount).toBe(0);
+  });
+
+  it('stops taking frames once the member\'s credential or lease expires mid-session', async () => {
+    const c = community();
+    let now = NOW;
+    const { gateway } = openGateway(c, OPEN, privateFolder(), () => now);
+    const code = await provision(c, gateway);
+    const m = await member(c, { expiresAt: NOW + 60 });
+    const link = await connect(gateway, LINK_PURPOSE.member, code.local_link_fingerprint);
+    expect((await link.send(m.hello(link.session)))?.t).toBe('welcome');
+    now = NOW + 60;
+    expect(await link.send({ t: 'frame', frame: toHex(await m.status()) })).toMatchObject({ t: 'refused', reason: 'credential or lease expired' });
+    expect(gateway.pendingCount).toBe(0);
+  });
+
+  it('a failed write is never acknowledged', async () => {
+    const g = await ready();
+    const { who, link } = await joined(g);
+    const spy = jest.spyOn(GatewayStateFolder.prototype, 'write').mockImplementation(() => { throw new Error('disk full'); });
+    try {
+      await expect(link.send({ t: 'frame', frame: toHex(await who.status()) })).rejects.toThrow(/disk full/);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(g.gateway.pendingCount).toBe(0);
+  });
+
+  it.each([
+    ['another member\'s status', 'other'],
+    ['a frame for another epoch', 'epoch'],
+    ['an oversized frame', 'big'],
+  ])('refuses %s', async (_name, kind) => {
+    const g = await ready();
+    const { link } = await joined(g);
+    const frame = kind === 'other' ? await (await member(g.c)).status()
+      : kind === 'epoch' ? await (await member(g.c, { epoch: 2 })).status()
+        : new Uint8Array(300);
+    expect((await link.send({ t: 'frame', frame: toHex(frame) }))?.t).toBe('refused');
+    expect(g.gateway.pendingCount).toBe(0);
+  });
+
+  it('retries and a second phone sending the same frame make one radio packet, even after it was sent', async () => {
+    const g = await ready();
+    const a = await joined(g);
+    const frame = await a.who.status();
+    const r = goodRadio();
+    await g.gateway.attachRadio(r.radio);
+    await a.link.send({ t: 'frame', frame: toHex(frame) });
+    await a.link.send({ t: 'frame', frame: toHex(frame) });
+    await flush();
+    const b = await joined(g, a.who);
+    await b.link.send({ t: 'frame', frame: toHex(frame) });
+    await flush();
+    expect(r.sent).toHaveLength(1);
+  });
+
+  it('a disconnected radio leaves frames queued, across a gateway restart, until the radio returns', async () => {
+    const g = await ready();
+    const { who, link } = await joined(g);
+    const r = goodRadio();
+    await g.gateway.attachRadio(r.radio);
+    r.setConnected(false);
+    const frame = await who.status();
+    await link.send({ t: 'frame', frame: toHex(frame) });
+    await flush();
+    expect(r.sent).toHaveLength(0);
+    const restarted = openGateway(g.c, OPEN, g.dir).gateway;
+    expect(restarted.pendingCount).toBe(1);
+    const r2 = goodRadio();
+    await restarted.attachRadio(r2.radio);
+    expect(r2.sent).toEqual([frame]);
+  });
+
+  it('passes radio frames from the community channel to connected members', async () => {
+    const g = await ready();
+    const { link } = await joined(g);
+    const r = goodRadio();
+    await g.gateway.attachRadio(r.radio);
+    r.hear(1, Uint8Array.of(1, 2, 3));
+    r.hear(0, Uint8Array.of(9));
+    expect(link.received()).toEqual([{ t: 'frame', frame: '010203' }]);
+  });
+});
+
+describe('gateway radio configuration', () => {
+  it.each([
+    ['wrong region', { region: 'EU_868' }],
+    ['default channel', { name: 'LongFast' }],
+    ['another epoch\'s key', { psk: new Uint8Array(32).fill(5) }],
+  ])('%s that will not change: refused, nothing sent', async (_name, change) => {
+    const g = await ready();
+    const { who, link } = await joined(g);
+    await link.send({ t: 'frame', frame: toHex(await who.status()) });
+    const r = fakeRadio({ region: 'US', name: 'karmyq-e1', psk: CHANNEL_KEY, ...change });
+    await expect(g.gateway.attachRadio(r.radio)).rejects.toThrow(/radio configuration/);
+    expect(r.sent).toHaveLength(0);
+  });
+
+  it('a radio on defaults is configured from the gateway\'s own key and read back', async () => {
+    const g = await ready();
+    const r = fakeRadio({ region: 'UNSET', name: 'LongFast', psk: Uint8Array.of(1), acceptsConfig: true });
+    await g.gateway.attachRadio(r.radio);
+    expect(r.state.region).toBe('US');
+  });
+});
+
+describe('real loopback socket', () => {
+  it('serves the pinned link and a member hello over TCP on one local address', async () => {
+    const g = await ready();
+    const server = await listen({ gateway: g.gateway, gates: OPEN, purpose: LINK_PURPOSE.member, address: '127.0.0.1', port: 0 });
+    try {
+      const port = (server.address() as { port: number }).port;
+      const m = await member(g.c);
+      const reply = await new Promise<string>((resolve, reject) => {
+        const socket = tcpConnect({ host: '127.0.0.1', port });
+        const reader = new LinkMessageReader();
+        const hs = startClientHandshake(nodeLinkCrypto, LINK_PURPOSE.member, fromHex(g.fingerprint));
+        let session: ReturnType<typeof hs.finish> | null = null;
+        socket.on('connect', () => socket.write(frameLinkMessage(hs.hello)));
+        socket.on('data', (chunk) => {
+          for (const msg of reader.push(new Uint8Array(chunk))) {
+            if (!session) {
+              session = hs.finish(msg);
+              socket.write(frameLinkMessage(session.seal(m.hello(session))));
+            } else {
+              resolve(session.open(msg).t);
+              socket.end();
+            }
+          }
+        });
+        socket.on('error', reject);
+      });
+      expect(reply).toBe('welcome');
+    } finally {
+      server.close();
+    }
+  });
+});

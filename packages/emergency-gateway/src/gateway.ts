@@ -1,0 +1,390 @@
+/**
+ * The local one-radio gateway (Sprint 158, plan Task 7).
+ *
+ * Two listeners, each behind its own release gate (gates.ts, both false):
+ * - setup: admin only. Proves the admin's key inside the pinned link, checks the one-time challenge
+ *   from the setup QR, the signed admin-key bundle and the admin's approval, and opens this gateway's
+ *   own channel-key envelope. No member messages, no radio.
+ * - member: only once provisioned and with forwarding open. A member proves its admin-signed member
+ *   introduction, backend-signed lease and member key inside the link; every frame it sends must be
+ *   its own (or a receipt it signed), for this community and epoch, and is stored before it is
+ *   acknowledged. Retries of the same frame are one packet. It is never an internet relay.
+ *
+ * Accepted means "queued at the gateway". Only a verified receipt frame, checked on the phone, is
+ * peer receipt.
+ */
+import {
+  EmergencyPeerDirectory,
+  FRAME_TYPE,
+  LINK_PURPOSE,
+  LinkError,
+  LinkMessageReader,
+  MAX_PENDING_FRAMES,
+  MAX_RADIO_PAYLOAD,
+  adminKeyBundleMessage,
+  answerClientHandshake,
+  clientProofMessage,
+  decodeFrame,
+  equalBytes,
+  frameLinkMessage,
+  fromHex,
+  gatewayApprovalMessage,
+  gatewayPossessionMessage,
+  linkFingerprint,
+  toHex,
+  verifyRadioConfig,
+  type LinkMessage,
+  type LinkPurpose,
+  type LinkSession,
+} from '@karmyq/shared/emergency';
+import { randomUUID } from 'crypto';
+import { GatewayKey, nodeLinkCrypto as crypto, openGatewayEnvelope } from './nodeCrypto';
+import type { GatewayRadio } from './radio';
+import type { GatewayStateFolder } from './state';
+
+export interface GatewayGates {
+  forwarding: boolean;
+  adminSetup: boolean;
+}
+
+interface Identity {
+  gatewayDeviceId: string;
+  communityId: string;
+  signing: GatewayKey;
+  encryption: GatewayKey;
+  link: GatewayKey;
+}
+
+export interface Provisioned {
+  communityId: string;
+  epoch: number;
+  region: string;
+  channelIndex: number;
+  channelName: string;
+  channelKeyHex: string;
+  adminKeysHex: string[];
+  releaseKeyHex: string;
+  locationCount: number;
+}
+
+interface QueueState {
+  pending: Array<{ id: string; frameHex: string }>;
+  /** Frames already handed to the radio, so a late retry is not sent twice. */
+  sent: Array<{ id: string; at: number }>;
+}
+
+/** A connection from the listener: bytes in, bytes out. */
+export interface LinkConnection {
+  write(bytes: Uint8Array): void;
+  close(): void;
+}
+
+const SENT_MEMORY_SECONDS = 86_400;
+const MAX_SENT_MEMORY = 1024;
+const MAX_MEMBER_SESSIONS = 16;
+
+export class GatewayRefused extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'GatewayRefused';
+  }
+}
+
+const hex = (v: unknown, name: string, length?: number): Uint8Array => {
+  if (typeof v !== 'string') throw new GatewayRefused(`${name} missing`);
+  const bytes = fromHex(v);
+  if (length !== undefined && bytes.length !== length) throw new GatewayRefused(`${name} must be ${length} bytes`);
+  return bytes;
+};
+
+export class EmergencyGateway {
+  private challenge: Uint8Array | null = null;
+  private provisioned: Provisioned | null;
+  private queue: QueueState;
+  private radio: GatewayRadio | null = null;
+  private radioReady = false;
+  private pumping = false;
+  private readonly members = new Set<MemberSession>();
+
+  private constructor(
+    private readonly state: GatewayStateFolder,
+    private readonly identity: Identity,
+    private readonly gates: GatewayGates,
+    private readonly now: () => number,
+  ) {
+    this.provisioned = state.read<Provisioned>('provisioned.json');
+    this.queue = state.read<QueueState>('queue.json') ?? { pending: [], sent: [] };
+  }
+
+  /** Load or create this gateway's identity for one community. */
+  static open(p: { state: GatewayStateFolder; communityId: string; gates: GatewayGates; now?: () => number }): EmergencyGateway {
+    type Stored = { gatewayDeviceId: string; communityId: string; signing: string; encryption: string; link: string };
+    let stored = p.state.read<Stored>('identity.json');
+    if (stored && stored.communityId !== p.communityId.toLowerCase()) throw new GatewayRefused('this gateway belongs to another community');
+    if (!stored) {
+      stored = { gatewayDeviceId: randomUUID(), communityId: p.communityId.toLowerCase(),
+        signing: GatewayKey.generate().toPem(), encryption: GatewayKey.generate().toPem(), link: GatewayKey.generate().toPem() };
+      p.state.write('identity.json', stored);
+    }
+    const identity: Identity = { gatewayDeviceId: stored.gatewayDeviceId, communityId: stored.communityId,
+      signing: GatewayKey.fromPem(stored.signing), encryption: GatewayKey.fromPem(stored.encryption), link: GatewayKey.fromPem(stored.link) };
+    return new EmergencyGateway(p.state, identity, p.gates, p.now ?? (() => Math.floor(Date.now() / 1000)));
+  }
+
+  get gatewayDeviceId(): string { return this.identity.gatewayDeviceId; }
+  get isProvisioned(): boolean { return this.provisioned !== null; }
+  get pendingCount(): number { return this.queue.pending.length; }
+
+  private get fingerprint(): Uint8Array { return linkFingerprint(crypto, this.identity.link.publicKey); }
+
+  /**
+   * The setup QR an admin scans: keys, link fingerprint, a fresh one-time challenge and the possession
+   * proof the backend checks (POST /communities/:id/emergency/gateways). Setup gate only.
+   */
+  setupCode(): Record<string, string> {
+    if (!this.gates.adminSetup) throw new GatewayRefused('admin setup is not available');
+    this.challenge = crypto.randomBytes(16);
+    const { communityId, gatewayDeviceId, signing, encryption } = this.identity;
+    const proof = signing.sign(gatewayPossessionMessage({ communityId, gatewayDeviceId, signingPublicKey: signing.publicKey,
+      encryptionPublicKey: encryption.publicKey, localLinkFingerprint: this.fingerprint, challenge: this.challenge }));
+    return { kind: 'karmyq-emergency-gateway-setup', v: '1', community_id: communityId, gateway_device_id: gatewayDeviceId,
+      signing_public_key: toHex(signing.publicKey), encryption_public_key: toHex(encryption.publicKey),
+      local_link_fingerprint: toHex(this.fingerprint), challenge: toHex(this.challenge), possession_signature: toHex(proof) };
+  }
+
+  /** The member pairing QR: no challenge and no key material beyond the link fingerprint. */
+  memberPairingCode(address: string, port: number): Record<string, string> {
+    if (!this.provisioned) throw new GatewayRefused('gateway not provisioned');
+    return { kind: 'karmyq-emergency-gateway-member', v: '1', address, port: String(port), gateway_device_id: this.identity.gatewayDeviceId,
+      epoch: String(this.provisioned.epoch), local_link_fingerprint: toHex(this.fingerprint) };
+  }
+
+  /** Accept one connection on a listener. Returns the byte handler for the socket. */
+  connection(purpose: LinkPurpose, conn: LinkConnection): { onData(chunk: Uint8Array): Promise<void>; onClose(): void } {
+    if (purpose === LINK_PURPOSE.setup && !this.gates.adminSetup) throw new GatewayRefused('admin setup is not available');
+    if (purpose === LINK_PURPOSE.member && !this.memberServiceOpen()) throw new GatewayRefused('member service is not available');
+    const reader = new LinkMessageReader();
+    let session: LinkSession | null = null;
+    let member: MemberSession | null = null;
+    let chain = Promise.resolve();
+    const fail = () => { if (member) this.members.delete(member); conn.close(); };
+    const send = (m: LinkMessage) => { if (session) conn.write(frameLinkMessage(session.seal(m))); };
+    const handle = async (bytes: Uint8Array) => {
+      if (!session) {
+        const answered = await answerClientHandshake(crypto, { publicKey: this.identity.link.publicKey, signer: this.identity.link }, bytes, [purpose]);
+        session = answered.session;
+        conn.write(frameLinkMessage(answered.reply));
+        return;
+      }
+      const message = session.open(bytes);
+      if (purpose === LINK_PURPOSE.setup) {
+        send(this.setup(session, message));
+        conn.close();
+        return;
+      }
+      if (!member) {
+        member = this.memberHello(session, message, send);
+        this.members.add(member);
+        send({ t: 'welcome', gateway_device_id: this.identity.gatewayDeviceId, epoch: this.provisioned!.epoch });
+        return;
+      }
+      send(this.memberFrame(member, message));
+    };
+    return {
+      onData: (chunk) => {
+        chain = chain.then(async () => {
+          try {
+            for (const m of reader.push(chunk)) await handle(m);
+          } catch (error) {
+            if (error instanceof GatewayRefused && session) send({ t: 'refused', reason: error.message });
+            if (!(error instanceof GatewayRefused) && !(error instanceof LinkError)) throw error;
+            fail();
+          }
+        });
+        return chain;
+      },
+      onClose: () => { if (member) this.members.delete(member); },
+    };
+  }
+
+  private memberServiceOpen(): boolean {
+    return this.gates.forwarding && this.provisioned !== null;
+  }
+
+  private setup(session: LinkSession, m: LinkMessage): LinkMessage {
+    if (m.t !== 'setup') throw new GatewayRefused('expected setup');
+    const challenge = hex(m.challenge, 'challenge', 16);
+    const pending = this.challenge;
+    this.challenge = null;
+    if (!pending || !equalBytes(pending, challenge)) throw new GatewayRefused('setup code expired; show a new one');
+    const adminKey = hex(m.admin_public_key, 'admin_public_key', 33);
+    if (!crypto.verify(adminKey, clientProofMessage(session.transcript), hex(m.proof, 'proof', 64))) throw new GatewayRefused('admin proof does not verify');
+    const epoch = Number(m.epoch);
+    if (!Number.isInteger(epoch) || epoch < 1) throw new GatewayRefused('epoch');
+    if (this.provisioned && epoch < this.provisioned.epoch) throw new GatewayRefused('older epoch than this gateway holds');
+    if (!Array.isArray(m.admin_keys) || m.admin_keys.length < 2 || m.admin_keys.length > 16) throw new GatewayRefused('admin key bundle');
+    const adminKeys = m.admin_keys.map((k, i) => hex(k, `admin_keys[${i}]`, 33));
+    if (!adminKeys.some((k) => equalBytes(k, adminKey))) throw new GatewayRefused('admin key is not in the bundle');
+    const { communityId, gatewayDeviceId, signing, encryption } = this.identity;
+    const bundle = adminKeyBundleMessage({ communityId, epoch, adminKeys });
+    if (!crypto.verify(adminKey, bundle, hex(m.signed_admin_key_bundle, 'signed_admin_key_bundle', 64))) throw new GatewayRefused('admin key bundle signature does not verify');
+    const approval = gatewayApprovalMessage({ communityId, gatewayDeviceId, epoch, signingPublicKey: signing.publicKey,
+      encryptionPublicKey: encryption.publicKey, localLinkFingerprint: this.fingerprint });
+    if (!crypto.verify(adminKey, approval, hex(m.signed_approval, 'signed_approval', 64))) throw new GatewayRefused('gateway approval does not verify');
+    let channelKey: Uint8Array;
+    try {
+      channelKey = openGatewayEnvelope(hex(m.encrypted_channel_key, 'encrypted_channel_key'), encryption, { communityId, epoch, holderId: gatewayDeviceId });
+    } catch {
+      throw new GatewayRefused('channel key envelope does not open for this gateway');
+    }
+    const region = typeof m.region === 'string' ? m.region : '';
+    const channelName = typeof m.channel_name === 'string' ? m.channel_name : '';
+    const channelIndex = Number(m.channel_index);
+    if (!Number.isInteger(channelIndex) || channelIndex < 1 || channelIndex > 7) throw new GatewayRefused('channel index');
+    const verdict = verifyRadioConfig({ region, expectedRegion: region, channelName, psk: channelKey });
+    if (!verdict.ok) throw new GatewayRefused(verdict.reason);
+    const locationCount = Number(m.location_count ?? 0);
+    if (!Number.isInteger(locationCount) || locationCount < 0 || locationCount > 255) throw new GatewayRefused('location count');
+    const provisioned: Provisioned = { communityId, epoch, region, channelIndex, channelName, channelKeyHex: toHex(channelKey),
+      adminKeysHex: adminKeys.map(toHex), releaseKeyHex: toHex(hex(m.release_public_key, 'release_public_key', 33)), locationCount };
+    this.state.write('provisioned.json', provisioned);
+    this.provisioned = provisioned;
+    this.radioReady = false;
+    for (const s of this.members) s.close();
+    this.members.clear();
+    return { t: 'setup_ok', gateway_device_id: gatewayDeviceId, epoch };
+  }
+
+  private directory(): EmergencyPeerDirectory {
+    const p = this.provisioned!;
+    return new EmergencyPeerDirectory({ crypto, communityId: p.communityId, epoch: p.epoch, selfDeviceId: this.identity.gatewayDeviceId,
+      adminKeys: p.adminKeysHex.map(fromHex), releaseKey: fromHex(p.releaseKeyHex), locationCount: p.locationCount, now: this.now });
+  }
+
+  private memberHello(session: LinkSession, m: LinkMessage, send: (m: LinkMessage) => void): MemberSession {
+    if (m.t !== 'hello') throw new GatewayRefused('expected hello');
+    if (this.members.size >= MAX_MEMBER_SESSIONS) throw new GatewayRefused('gateway is full');
+    const intro = hex(m.member_introduction, 'member_introduction');
+    const lease = hex(m.lease_introduction, 'lease_introduction');
+    const directory = this.directory();
+    const a = directory.receive(intro);
+    const b = directory.receive(lease);
+    if (a.state !== 'accepted' || a.frameType !== 'member_introduction') throw new GatewayRefused('member introduction does not verify');
+    if (b.state !== 'accepted' || b.frameType !== 'lease_introduction') throw new GatewayRefused('transmit lease does not verify');
+    if (a.deviceId !== b.deviceId) throw new GatewayRefused('lease is for another device');
+    const decodedIntro = decodeFrame(intro);
+    const decodedLease = decodeFrame(lease);
+    if (!decodedIntro.ok || decodedIntro.frame.type !== FRAME_TYPE.memberIntroduction || !decodedLease.ok || decodedLease.frame.type !== FRAME_TYPE.leaseIntroduction) {
+      throw new GatewayRefused('introductions malformed');
+    }
+    const memberKey = decodedIntro.frame.memberSigningKey;
+    if (!crypto.verify(memberKey, clientProofMessage(session.transcript), hex(m.proof, 'proof', 64))) throw new GatewayRefused('member proof does not verify');
+    return new MemberSession(a.deviceId, memberKey, Math.min(decodedIntro.frame.expiresAt, decodedLease.frame.expiresAt), send);
+  }
+
+  private memberFrame(member: MemberSession, m: LinkMessage): LinkMessage {
+    if (m.t !== 'frame') throw new GatewayRefused('expected frame');
+    if (!this.memberServiceOpen()) throw new GatewayRefused('member service is not available');
+    if (member.expiresAt <= this.now()) throw new GatewayRefused('credential or lease expired');
+    const frame = hex(m.frame, 'frame');
+    if (frame.length > MAX_RADIO_PAYLOAD) throw new GatewayRefused('frame too large');
+    const decoded = decodeFrame(frame);
+    if (!decoded.ok) throw new GatewayRefused('frame malformed');
+    const f = decoded.frame;
+    const p = this.provisioned!;
+    if (f.communityId !== p.communityId || f.epoch !== p.epoch) throw new GatewayRefused('wrong community or epoch');
+    if (f.type === FRAME_TYPE.status) {
+      if (f.deviceId !== member.deviceId || !crypto.verify(member.key, f.signedBytes, f.signature)) throw new GatewayRefused('status is not this member\'s');
+    } else if (f.type === FRAME_TYPE.receipt) {
+      if (f.receiverDeviceId !== member.deviceId || !crypto.verify(member.key, f.signedBytes, f.signature)) throw new GatewayRefused('receipt is not this member\'s');
+    } else {
+      const r = this.directory().receive(frame);
+      if (r.state !== 'accepted' || r.deviceId !== member.deviceId) throw new GatewayRefused('introduction is not this member\'s');
+    }
+    const id = toHex(crypto.sha256(frame).slice(0, 16));
+    if (this.queue.pending.some((q) => q.id === id) || this.queue.sent.some((s) => s.id === id)) return { t: 'accepted', id };
+    if (this.queue.pending.length >= MAX_PENDING_FRAMES) throw new GatewayRefused('gateway queue is full');
+    const next: QueueState = { pending: [...this.queue.pending, { id, frameHex: toHex(frame) }], sent: this.queue.sent };
+    this.state.write('queue.json', next);
+    this.queue = next;
+    void this.pump();
+    return { t: 'accepted', id };
+  }
+
+  /**
+   * Take the one radio. Its region, private channel and epoch key are read back and must match; a
+   * mismatch is configured once and read back again. Forwarding gate and provisioning required.
+   */
+  async attachRadio(radio: GatewayRadio): Promise<void> {
+    if (!this.memberServiceOpen()) throw new GatewayRefused('forwarding is not available');
+    if (this.radio) throw new GatewayRefused('a radio is already attached');
+    this.radio = radio;
+    radio.onFrame((channel, payload) => this.fromRadio(channel, payload));
+    radio.onConnectionChange((connected) => {
+      this.radioReady = false;
+      if (connected) void this.checkRadio().then(() => this.pump()).catch(() => undefined);
+    });
+    await this.checkRadio();
+    await this.pump();
+  }
+
+  private mismatch(seen: Awaited<ReturnType<GatewayRadio['readConfig']>>): string | null {
+    const p = this.provisioned!;
+    if (!seen.channel?.enabled) return 'community channel missing';
+    const v = verifyRadioConfig({ region: seen.region, expectedRegion: p.region, channelName: seen.channel.name, psk: seen.channel.psk });
+    if (!v.ok) return v.reason;
+    if (seen.channel.name !== p.channelName) return 'channel name differs';
+    if (!equalBytes(seen.channel.psk, fromHex(p.channelKeyHex))) return 'channel key differs from this epoch';
+    return null;
+  }
+
+  private async checkRadio(): Promise<void> {
+    const radio = this.radio!;
+    const p = this.provisioned!;
+    this.radioReady = false;
+    if (this.mismatch(await radio.readConfig(p.channelIndex)) !== null) {
+      await radio.configure({ region: p.region, channelIndex: p.channelIndex, channelName: p.channelName, channelKey: fromHex(p.channelKeyHex) });
+      const reason = this.mismatch(await radio.readConfig(p.channelIndex));
+      if (reason !== null) throw new GatewayRefused(`radio configuration: ${reason}`);
+    }
+    this.radioReady = true;
+  }
+
+  /** Send queued frames in order; each is removed only after the radio accepted it. */
+  private async pump(): Promise<void> {
+    if (this.pumping || !this.radio || !this.radioReady || !this.memberServiceOpen()) return;
+    this.pumping = true;
+    try {
+      while (this.queue.pending.length && this.radio.connected && this.radioReady) {
+        const [head, ...rest] = this.queue.pending;
+        await this.radio.send(this.provisioned!.channelIndex, fromHex(head.frameHex));
+        const now = this.now();
+        const sent = [...this.queue.sent.filter((s) => now - s.at < SENT_MEMORY_SECONDS), { id: head.id, at: now }].slice(-MAX_SENT_MEMORY);
+        const next = { pending: rest, sent };
+        this.state.write('queue.json', next);
+        this.queue = next;
+      }
+    } catch {
+      // The radio dropped mid-send; the frame stays queued and goes again on reconnect.
+    } finally {
+      this.pumping = false;
+    }
+  }
+
+  private fromRadio(channel: number, payload: Uint8Array): void {
+    if (!this.provisioned || channel !== this.provisioned.channelIndex || payload.length === 0 || payload.length > MAX_RADIO_PAYLOAD) return;
+    for (const s of this.members) s.deliver(payload);
+  }
+}
+
+class MemberSession {
+  private closed = false;
+  constructor(
+    readonly deviceId: string,
+    readonly key: Uint8Array,
+    readonly expiresAt: number,
+    private readonly send: (m: LinkMessage) => void,
+  ) {}
+  deliver(frame: Uint8Array): void { if (!this.closed) this.send({ t: 'frame', frame: toHex(frame) }); }
+  close(): void { this.closed = true; }
+}

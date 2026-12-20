@@ -3,7 +3,12 @@
  * adapters live in community-service (Node), the gateway (Node) and the mobile app (Hermes).
  */
 import {
+  createCipheriv,
+  createDecipheriv,
+  createECDH,
   createHash,
+  hkdfSync,
+  randomBytes,
   createPublicKey,
   generateKeyPairSync,
   ECDH,
@@ -51,3 +56,29 @@ export function testKey(): TestKey {
     sign: (message) => new Uint8Array(nodeSign('sha256', message, { key: privateKey, dsaEncoding: 'ieee-p1363' })),
   };
 }
+
+/** Test-only link primitives on Node's crypto. */
+export const nodeLinkCrypto: import('../link').LinkCrypto = {
+  ...nodeTestCrypto,
+  randomBytes: (n) => new Uint8Array(randomBytes(n)),
+  ephemeral: () => {
+    const ecdh = createECDH('prime256v1');
+    ecdh.generateKeys();
+    return {
+      publicKey: new Uint8Array(ecdh.getPublicKey(undefined, 'compressed')),
+      agree: (peer) => new Uint8Array(ecdh.computeSecret(Buffer.from(peer))),
+    };
+  },
+  hkdf: (ikm, salt, info, length) => new Uint8Array(hkdfSync('sha256', ikm, salt, info, length)),
+  seal: (key, nonce, aad, plaintext) => {
+    const c = createCipheriv('aes-256-gcm', key, nonce);
+    c.setAAD(aad);
+    return new Uint8Array(Buffer.concat([c.update(plaintext), c.final(), c.getAuthTag()]));
+  },
+  open: (key, nonce, aad, sealed) => {
+    const d = createDecipheriv('aes-256-gcm', key, nonce);
+    d.setAAD(aad);
+    d.setAuthTag(Buffer.from(sealed.subarray(sealed.length - 16)));
+    return new Uint8Array(Buffer.concat([d.update(sealed.subarray(0, sealed.length - 16)), d.final()]));
+  },
+};

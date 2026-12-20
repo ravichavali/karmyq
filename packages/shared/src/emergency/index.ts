@@ -32,3 +32,19 @@ export {
   memberConsentMessage,
   releaseKeyTransitionMessage,
 } from './proofs';
+export {
+  LINK_PURPOSE,
+  LINK_VERSION,
+  LinkError,
+  LinkMessageReader,
+  MAX_LINK_MESSAGE,
+  answerClientHandshake,
+  clientProofMessage,
+  frameLinkMessage,
+  linkFingerprint,
+  startClientHandshake,
+  type LinkCrypto,
+  type LinkMessage,
+  type LinkPurpose,
+  type LinkSession,
+} from './link';
