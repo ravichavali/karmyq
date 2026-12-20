@@ -45,7 +45,9 @@ Opening either is a reviewed code change after hardware and security acceptance,
   in a tight loop. A serial write counts as done only after it drained to the device.
   Accepted is not peer receipt; only a verified receipt frame on the phone is.
 - **Radio:** before forwarding, the radio's region, private channel and epoch key are read back and
-  must match; a radio on defaults is configured once and read back again.
+  must match; a radio on defaults is configured once and read back again. Readbacks run one at a
+  time; one overtaken by a re-provisioning or reconnect stops before it configures anything, and the
+  newest provisioning is read back.
 
 ## Not run in Sprint 158
 

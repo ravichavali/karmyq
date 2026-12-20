@@ -8,6 +8,8 @@
     "apps/mobile/features/emergency-radio/secure-store-kv.ts",
     "apps/mobile/features/emergency-radio/exchange.ts",
     "packages/emergency-gateway/src/state.ts",
-    "apps/mobile/features/emergency-radio/sessionLifecycle.ts"
+    "apps/mobile/features/emergency-radio/sessionLifecycle.ts",
+    "apps/mobile/features/emergency-radio/ble/transport.ts",
+    "packages/emergency-gateway/src/gateway.ts"
   ]
 }

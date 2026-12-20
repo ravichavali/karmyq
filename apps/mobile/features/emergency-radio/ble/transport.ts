@@ -78,6 +78,8 @@ export class BleRadioTransport implements RadioTransport {
   readonly kind = "ble" as const;
   private connected = false;
   private configured = false;
+  /** Set by close(); a connect still running stops at its next step. */
+  private closed = false;
   private nodeNum: number | null = null;
   private packetId = Math.floor(Math.random() * 0x7fffffff);
   private unsubscribe: (() => void) | null = null;
@@ -125,10 +127,16 @@ export class BleRadioTransport implements RadioTransport {
   /** Re-establish the link after a disconnect; the configuration is checked again. */
   async reconnect(): Promise<void> {
     requireTransmit(this.ctx);
+    if (this.closed) throw new EmergencyRadioUnavailable("connection closed");
     await this.connect();
   }
 
+  /**
+   * Close for good. A connect or reconnect still running stops at its next step and leaves the radio
+   * disconnected, so a session closed by a community switch cannot come back (Codex narrow check).
+   */
   async close(): Promise<void> {
+    this.closed = true;
     this.unsubscribe?.();
     this.offDisconnect?.();
     this.unsubscribe = this.offDisconnect = null;
@@ -160,13 +168,23 @@ export class BleRadioTransport implements RadioTransport {
     await this.adapter.write(this.radioId, MESHTASTIC_SERVICE, TORADIO, bytes);
   }
 
+  /** After each wait in a connect: stop, and leave the radio disconnected, if the transport was closed meanwhile. */
+  private async stopIfClosed(): Promise<void> {
+    if (!this.closed) return;
+    this.connected = this.configured = false;
+    await this.adapter.disconnect(this.radioId).catch(() => undefined);
+    throw new EmergencyRadioUnavailable("connection closed");
+  }
+
   private async connect(): Promise<void> {
     this.connected = this.configured = false;
     await this.adapter.connect(this.radioId);
+    await this.stopIfClosed();
     if (!(await this.adapter.hasService(this.radioId, MESHTASTIC_SERVICE))) {
       await this.adapter.disconnect(this.radioId);
       throw new EmergencyRadioUnavailable("not a Meshtastic radio");
     }
+    await this.stopIfClosed();
     this.offDisconnect?.();
     this.offDisconnect = this.adapter.onDisconnect(this.radioId, () => {
       this.connected = this.configured = false;
@@ -174,13 +192,14 @@ export class BleRadioTransport implements RadioTransport {
     this.connected = true;
     try {
       await this.ensureConfigured();
+      await this.stopIfClosed();
     } catch (err) {
-      await this.adapter.disconnect(this.radioId);
-      this.connected = false;
+      await this.adapter.disconnect(this.radioId).catch(() => undefined);
+      this.connected = this.configured = false;
       throw err;
     }
     this.unsubscribe?.();
-    this.unsubscribe = await this.adapter.notify(
+    const unsubscribe = await this.adapter.notify(
       this.radioId,
       MESHTASTIC_SERVICE,
       FROMNUM,
@@ -188,11 +207,17 @@ export class BleRadioTransport implements RadioTransport {
         void this.drain();
       },
     );
+    if (this.closed) {
+      unsubscribe();
+      await this.stopIfClosed();
+    }
+    this.unsubscribe = unsubscribe;
   }
 
   /** Read back region and channel; set them once from the community values if they differ. */
   private async ensureConfigured(): Promise<void> {
     let seen = await this.readConfig();
+    await this.stopIfClosed();
     if (this.check(seen) !== null) {
       if (this.nodeNum === null)
         throw new EmergencyRadioUnavailable("radio did not identify itself");

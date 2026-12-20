@@ -26,7 +26,9 @@ import {
   PreparedSessionStore,
   loadPrepared,
   prepareForOutage,
+  preparedMatchesLive,
 } from "@/features/emergency-radio/prepared";
+import { offlineViewer } from "@/features/emergency-radio/offlineViewer";
 import type { EmergencyKeyValue } from "@/features/emergency-radio/storage";
 import type { PolicyView } from "@/features/emergency-radio/ui/model";
 import {
@@ -37,6 +39,7 @@ import {
 
 const NOW = Math.floor(Date.now() / 1000);
 const OPEN = { transmit: true, adminSetup: false };
+const USER = "11111111-1111-4111-8111-111111111111";
 
 function softwareKeys(): DeviceKeyStore {
   const store = new Map<
@@ -225,7 +228,13 @@ describe("a prepared phone with no internet (Codex round 3)", () => {
         releaseKey: w.releasePub,
         now: NOW,
       },
-      { communityId: w.C, deviceId: w.deviceId, policy },
+      {
+        communityId: w.C,
+        name: "Elm Street",
+        userId: USER,
+        deviceId: w.deviceId,
+        policy,
+      },
     );
     expect(online.lease.expiresAt).toBe(NOW + 3600);
     // A new store over the same saved data, no HTTP at all: what the app has after a restart offline.
@@ -237,7 +246,7 @@ describe("a prepared phone with no internet (Codex round 3)", () => {
         releaseKey: w.releasePub,
         now: NOW + 60,
       },
-      { communityId: w.C, deviceId: w.deviceId },
+      { communityId: w.C, deviceId: w.deviceId, userId: USER },
     );
     expect(offline).not.toBeNull();
     expect(offline!.enrollment).toMatchObject({
@@ -262,7 +271,13 @@ describe("a prepared phone with no internet (Codex round 3)", () => {
         releaseKey: w.releasePub,
         now: NOW,
       },
-      { communityId: w.C, deviceId: w.deviceId, policy },
+      {
+        communityId: w.C,
+        name: "Elm Street",
+        userId: USER,
+        deviceId: w.deviceId,
+        policy,
+      },
     );
     const deps = {
       keys: w.memberKeys,
@@ -271,13 +286,17 @@ describe("a prepared phone with no internet (Codex round 3)", () => {
       releaseKey: w.releasePub,
       now: NOW + 60,
     };
-    const ids = { communityId: w.C, deviceId: w.deviceId };
+    const ids = { communityId: w.C, deviceId: w.deviceId, userId: USER };
     expect(await loadPrepared(deps, ids)).not.toBeNull();
     expect(
       await loadPrepared(deps, { ...ids, deviceId: randomUUID() }),
     ).toBeNull();
     expect(
       await loadPrepared(deps, { ...ids, communityId: randomUUID() }),
+    ).toBeNull();
+    // Another member signed in on this phone cannot use this member's preparation (Codex narrow check).
+    expect(
+      await loadPrepared(deps, { ...ids, userId: randomUUID() }),
     ).toBeNull();
     expect(
       await loadPrepared({ ...deps, gates: RELEASE_GATES }, ids),
@@ -314,9 +333,136 @@ describe("a prepared phone with no internet (Codex round 3)", () => {
           releaseKey: w.releasePub,
           now: NOW,
         },
-        { communityId: w.C, deviceId: w.deviceId, policy },
+        {
+          communityId: w.C,
+          name: "Elm Street",
+          userId: USER,
+          deviceId: w.deviceId,
+          policy,
+        },
       ),
     ).rejects.toThrow(/not signed by the pinned/);
     expect(kv.data.size).toBe(0);
+  });
+});
+
+describe("a cold start with no internet, and live settings that moved on (Codex narrow check)", () => {
+  async function prepared() {
+    const w = await world();
+    const kv = memoryKv();
+    const store = new PreparedSessionStore(kv);
+    const ready = await prepareForOutage(
+      {
+        http: w.http(await w.leaseSignedBy(w.release)),
+        keys: w.memberKeys,
+        store,
+        gates: OPEN,
+        releaseKey: w.releasePub,
+        now: NOW,
+      },
+      {
+        communityId: w.C,
+        name: "Elm Street",
+        userId: USER,
+        deviceId: w.deviceId,
+        policy,
+      },
+    );
+    return { w, kv, store, ready };
+  }
+
+  it("lists this member's prepared communities from the phone alone, and forgets one on request", async () => {
+    const { w, kv, store } = await prepared();
+    // A new store over the same saved data: what the screen has after a cold start with no internet.
+    const after = new PreparedSessionStore(kv);
+    expect(await after.list(USER)).toEqual([
+      { communityId: w.C.toLowerCase(), name: "Elm Street", userId: USER },
+    ]);
+    expect(await after.list(randomUUID())).toEqual([]);
+    await store.forget(w.C);
+    expect(await after.list(USER)).toEqual([]);
+    expect(
+      await loadPrepared(
+        {
+          keys: w.memberKeys,
+          store: after,
+          gates: OPEN,
+          releaseKey: w.releasePub,
+          now: NOW + 60,
+        },
+        { communityId: w.C, deviceId: w.deviceId, userId: USER },
+      ),
+    ).toBeNull();
+  });
+
+  it("a member still signed in is known with no internet; after sign-out nobody is", async () => {
+    const kv = new Map<string, string>([
+      ["token", "t"],
+      ["userId", USER],
+    ]);
+    const store = { getItem: async (k: string) => kv.get(k) ?? null };
+    expect(await offlineViewer(store)).toBe(USER);
+    kv.delete("token");
+    expect(await offlineViewer(store)).toBeNull();
+    kv.set("token", "t");
+    kv.delete("userId");
+    expect(await offlineViewer(store)).toBeNull();
+  });
+
+  it("is used beside the live settings only while they agree on key epoch, enrollment, switch, region and places", async () => {
+    const { ready } = await prepared();
+    const same = {
+      ...policy,
+      me: {
+        ...policy.me,
+        credential_expires_at: new Date(
+          ready.enrollment.credentialExpiresAt * 1000,
+        ).toISOString(),
+      },
+    };
+    expect(preparedMatchesLive(ready, same)).toBe(true);
+    for (const live of [
+      { ...same, epoch: 2 },
+      { ...same, enabled: false },
+      { ...same, rotation_required: true },
+      { ...same, region_code: "EU_868" },
+      { ...same, location_codes: ["North field"] },
+      { ...same, location_codes: ["School", "North field"] },
+      { ...same, me: { ...same.me, enrolled: false } },
+      { ...same, me: { ...same.me, credential_expires_at: null } },
+      {
+        ...same,
+        me: {
+          ...same.me,
+          credential_expires_at: new Date(
+            (ready.enrollment.credentialExpiresAt + 86_400) * 1000,
+          ).toISOString(),
+        },
+      },
+    ])
+      expect(preparedMatchesLive(ready, live)).toBe(false);
+  });
+
+  it("refuses a saved settings copy from another key epoch than the saved enrollment", async () => {
+    const { w, kv } = await prepared();
+    const [key, text] = [...kv.data.entries()].find(([k]) =>
+      k.includes(".prepared."),
+    )!;
+    kv.data.set(
+      key,
+      JSON.stringify({ ...JSON.parse(text), policy: { ...policy, epoch: 2 } }),
+    );
+    expect(
+      await loadPrepared(
+        {
+          keys: w.memberKeys,
+          store: new PreparedSessionStore(kv),
+          gates: OPEN,
+          releaseKey: w.releasePub,
+          now: NOW + 60,
+        },
+        { communityId: w.C, deviceId: w.deviceId, userId: USER },
+      ),
+    ).toBeNull();
   });
 });

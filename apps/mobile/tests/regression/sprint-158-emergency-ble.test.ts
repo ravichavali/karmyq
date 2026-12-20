@@ -309,6 +309,27 @@ describe("sending and receiving", () => {
     expect(r.sent).toHaveLength(1);
   });
 
+  it("a session closed while it reconnects stays closed and keeps no link to the radio (Codex narrow check)", async () => {
+    const r = fakeRadio(good());
+    const t = await open(r);
+    r.drop();
+    // Close while the reconnect waits for the radio's configuration.
+    const realRead = r.adapter.read;
+    let closedDuringRead = false;
+    r.adapter.read = async (...a) => {
+      if (!closedDuringRead) {
+        closedDuringRead = true;
+        await t.close();
+      }
+      return realRead(...a);
+    };
+    await expect(t.reconnect()).rejects.toThrow(/closed/);
+    expect(t.isConnected).toBe(false);
+    expect(r.calls[r.calls.length - 1]).toBe("disconnect");
+    await expect(t.reconnect()).rejects.toThrow(/closed/);
+    await expect(t.send(new Uint8Array(20))).rejects.toThrow(/not connected/);
+  });
+
   it("passes on private-app frames from the community channel only", async () => {
     const r = fakeRadio(good());
     const got: Uint8Array[] = [];
@@ -366,7 +387,12 @@ describe("Meshtastic BLE identifiers", () => {
   // Published client API, read 2026-12-20: https://meshtastic.org/docs/development/device/client-api/
   it("match the documented service and characteristic UUIDs", () => {
     const m = require("@/features/emergency-radio/ble/meshtastic");
-    expect({ service: m.MESHTASTIC_SERVICE, toRadio: m.TORADIO, fromRadio: m.FROMRADIO, fromNum: m.FROMNUM }).toEqual({
+    expect({
+      service: m.MESHTASTIC_SERVICE,
+      toRadio: m.TORADIO,
+      fromRadio: m.FROMRADIO,
+      fromNum: m.FROMNUM,
+    }).toEqual({
       service: "6ba1b218-15a8-461f-9fa8-5dcae273eafd",
       toRadio: "f75c76d2-129e-4dad-a1dd-7866124401e7",
       fromRadio: "2c55e69e-4993-11ed-b878-0242ac120002",

@@ -471,6 +471,45 @@ describe('re-provisioning when the queue write fails (Codex round 3)', () => {
   });
 });
 
+describe('radio checks across re-provisioning (Codex narrow check)', () => {
+  it('a check still reading when the gateway is re-provisioned never configures the old channel, and the new one is read back', async () => {
+    const g = await ready();
+    const r = goodRadio();
+    r.state.acceptsConfig = true;
+    await g.gateway.attachRadio(r.radio);
+    const configured: string[] = [];
+    const realConfigure = r.radio.configure;
+    r.radio.configure = async (cfg) => { configured.push(cfg.channelName); return realConfigure(cfg); };
+    // The next read is held, and when released it reports a radio on defaults (as after a factory reset).
+    let release: (() => void) | null = null;
+    const realRead = r.radio.readConfig;
+    let held = true;
+    r.radio.readConfig = async (ch) => {
+      if (!held) return realRead(ch);
+      held = false;
+      await new Promise<void>((resolve) => { release = resolve; });
+      return { region: 'US', channel: { enabled: true, name: 'LongFast', psk: new Uint8Array(32).fill(1) } };
+    };
+    r.setConnected(false);
+    r.setConnected(true);
+    await flush();
+    expect(release).not.toBeNull();
+    // Re-provision for epoch 2 while that read is still out.
+    const newKey = new Uint8Array(32).fill(8);
+    const code = g.gateway.setupCode();
+    const setup = await connect(g.gateway, LINK_PURPOSE.setup, code.local_link_fingerprint);
+    const msg = setupMessage({ ...g.c, epoch: 2 }, code, setup.session, { channel_name: 'karmyq-e2' });
+    const fields = { communityId: g.c.communityId, epoch: 2, holderId: code.gateway_device_id };
+    expect((await setup.send({ ...msg, encrypted_channel_key: toHex(sealTo(fromHex(code.encryption_public_key), newKey, fields)) }))?.t).toBe('setup_ok');
+    release!();
+    for (let i = 0; i < 10; i++) await flush();
+    // The stale check stopped at its readback; only the new provisioning configured the radio.
+    expect(configured).toEqual(['karmyq-e2']);
+    expect(r.state.name).toBe('karmyq-e2');
+    expect(r.state.psk).toEqual(newKey);
+  });
+});
+
 describe('gateway radio configuration', () => {
   it.each([
     ['wrong region', { region: 'EU_868' }],

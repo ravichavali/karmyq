@@ -29,8 +29,11 @@ import {
   PreparedSessionStore,
   loadPrepared,
   prepareForOutage,
+  preparedMatchesLive,
   type Prepared,
 } from "@/features/emergency-radio/prepared";
+import { offlineViewer } from "@/features/emergency-radio/offlineViewer";
+import { storage } from "@/utils/storage";
 import { secureStoreEmergencyKeyValue } from "@/features/emergency-radio/secure-store-kv";
 import {
   CommunitySelection,
@@ -114,15 +117,46 @@ export default function EmergencyRadioScreen() {
   const sessionRef = useRef<RadioSession | null>(null);
   const pairingRef = useRef<GatewayPairing | null>(null);
 
+  /** The member using this screen: the signed-in user, or after an offline cold start the one still signed in here. */
+  const viewer = useCallback(
+    async () => (user ? String(user.id) : await offlineViewer(storage)),
+    [user],
+  );
+
+  // With no internet the community list comes from this member's saved preparations (Codex narrow check).
   useEffect(() => {
-    api
-      .getCommunities()
-      .then((r) =>
+    let cancelled = false;
+    const listCommunities = async () => {
+      try {
+        const r = await api.getCommunities();
+        if (cancelled) return;
         setCommunities(
           (r.data?.data ?? []).map((c: any) => ({ id: c.id, name: c.name })),
-        ),
-      )
-      .catch(() => setCommunities([]));
+        );
+      } catch {
+        const who = await viewer();
+        const saved = who ? await preparedStore.list(who) : [];
+        if (cancelled) return;
+        setCommunities(saved.map((e) => ({ id: e.communityId, name: e.name })));
+      }
+    };
+    void listCommunities();
+    return () => {
+      cancelled = true;
+    };
+  }, [viewer]);
+
+  /** Close the radio session and clear what was shown from it. */
+  const dropSession = useCallback(() => {
+    void Promise.resolve(sessionRef.current?.transport.close()).catch(
+      () => undefined,
+    );
+    sessionRef.current = null;
+    pairingRef.current = null;
+    setSession(null);
+    setRadios([]);
+    setSent([]);
+    setReceived([]);
   }, []);
 
   /** The saved preparation first (works with no internet), then the live policy if the server answers. */
@@ -130,37 +164,69 @@ export default function EmergencyRadioScreen() {
     async (id: string, token: number) => {
       let saved: Prepared | null = null;
       try {
-        saved = await loadPrepared(
-          {
-            keys,
-            store: preparedStore,
-            gates: RELEASE_GATES,
-            releaseKey: await storedReleaseKey(),
-            now: nowSeconds(),
-          },
-          { communityId: id, deviceId: await emergencyDeviceId() },
-        );
+        const who = await viewer();
+        saved = who
+          ? await loadPrepared(
+              {
+                keys,
+                store: preparedStore,
+                gates: RELEASE_GATES,
+                releaseKey: await storedReleaseKey(),
+                now: nowSeconds(),
+              },
+              {
+                communityId: id,
+                deviceId: await emergencyDeviceId(),
+                userId: who,
+              },
+            )
+          : null;
       } catch {
         saved = null;
       }
       if (!selection.isCurrent(token)) return;
       setPrepared(saved);
+      // Show the saved settings at once: on a local network with no internet the server request can
+      // take long to fail, and radio work must not wait for it. The live answer replaces them.
+      if (saved) {
+        setPolicy(saved.policy);
+        setOffline(true);
+      }
+      let live: PolicyView;
       try {
-        const p = await emergencyHttp.get(`/communities/${id}/emergency`);
+        live = await emergencyHttp.get(`/communities/${id}/emergency`);
+      } catch (e: any) {
         if (!selection.isCurrent(token)) return;
-        setPolicy(p);
-        setOffline(false);
-        setError(null);
-      } catch {
-        if (!selection.isCurrent(token)) return;
+        const status = e?.response?.status;
+        // The server answered that this member may not use the community: nothing saved is used again.
+        if (saved && (status === 403 || status === 404)) {
+          await preparedStore.forget(id).catch(() => undefined);
+          if (!selection.isCurrent(token)) return;
+          dropSession();
+          setPrepared(null);
+          saved = null;
+        }
         setPolicy(saved?.policy ?? null);
         setOffline(Boolean(saved));
         setError(
           saved ? null : "Couldn't load this community's emergency settings.",
         );
+        return;
       }
+      if (!selection.isCurrent(token)) return;
+      // A preparation from another key epoch, or settings that changed since, is forgotten, not used
+      // beside the live settings (Codex narrow check). The member can prepare again while online.
+      if (saved && !preparedMatchesLive(saved, live)) {
+        await preparedStore.forget(id).catch(() => undefined);
+        if (!selection.isCurrent(token)) return;
+        dropSession();
+        setPrepared(null);
+      }
+      setPolicy(live);
+      setOffline(false);
+      setError(null);
     },
-    [keys, selection],
+    [keys, selection, viewer, dropSession],
   );
 
   /** Re-read the session's own community and epoch lists, if that session is still the one on screen. */
@@ -219,6 +285,8 @@ export default function EmergencyRadioScreen() {
     if (!communityId || !policy || offline) return;
     const token = pickToken.current;
     try {
+      const who = await viewer();
+      if (!who) throw new Error("Sign in to prepare this phone");
       const releaseKey = await pinnedReleaseKey(
         (policy as any)?.release_key ?? null,
       );
@@ -231,7 +299,13 @@ export default function EmergencyRadioScreen() {
           releaseKey,
           now: nowSeconds(),
         },
-        { communityId, deviceId: await emergencyDeviceId(), policy },
+        {
+          communityId,
+          name: communities.find((c) => c.id === communityId)?.name ?? "",
+          userId: who,
+          deviceId: await emergencyDeviceId(),
+          policy,
+        },
       );
       if (selection.isCurrent(token)) setPrepared(ready);
     } catch (e: any) {
@@ -275,13 +349,22 @@ export default function EmergencyRadioScreen() {
     if (!prepared) return;
     const token = pickToken.current;
     try {
+      // The session is handed to the screen before its first resend, so a switch can close it; a
+      // session it replaces (a gateway reconnect) is closed (Codex narrow check).
       const s = await adoptSession(
         () => open(sessionInput(prepared, token)),
         () => selection.isCurrent(token),
+        (opened) => {
+          const previous = sessionRef.current;
+          if (previous && previous !== opened)
+            void Promise.resolve(previous.transport.close()).catch(
+              () => undefined,
+            );
+          sessionRef.current = opened;
+          setSession(opened);
+        },
       );
       if (!s) return;
-      sessionRef.current = s;
-      setSession(s);
       await refresh(token);
     } catch (e: any) {
       Alert.alert(failure, e?.message ?? "");

@@ -45,7 +45,7 @@ None of these steps has been run. The cloud environment that built Sprint 158 ha
 
 ## 5. Direct Bluetooth exchange
 
-1. On each phone, while online, tap **Get permission to transmit and save it for an outage**. Then turn off Wi-Fi and mobile data, close and reopen the app, pick the community, tap **Look for radios**, and pick that phone's radio. The screen must say it is showing what the phone saved.
+1. On each phone, while online, tap **Get permission to transmit and save it for an outage**. Then turn off Wi-Fi and mobile data and close the app. Reopen it: it shows the sign-in screen. Tap **Emergency radio**, pick the community, tap **Look for radios**, and pick that phone's radio. The screen must say it is showing what the phone saved.
 2. Check the radio was set to the community region and channel, then read back. Unplugging and reconnecting must check it again.
 3. Phone A sends "I'm safe". Its stage must read "Handed to the radio, not received yet".
 4. Phone B must show the status only after A's introductions arrive. B then sends its receipt.
@@ -62,6 +62,7 @@ None of these steps has been run. The cloud environment that built Sprint 158 ha
 5. Send the same status twice. The radio must carry it once. (After a gateway crash in the middle of a send, the gateway may send it again; phone B must still show it once.)
 6. Unplug the gateway's radio. Messages must stay queued and go out when it returns.
 7. Renew the keys from the admin screen. Restart the gateway, paste its new setup code and set it up again; members pair again with the new pairing code. Sending must work on the new keys.
+8. On a member phone, open the emergency radio screen online after the renewal. Its saved permission must be gone, with **Get permission to transmit and save it for an outage** offered again.
 
 ## Record
 

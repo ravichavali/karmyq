@@ -53,26 +53,32 @@ function fakeSession(kind: "ble" | "gateway" = "ble") {
 describe("member screen session rules (Codex round 3)", () => {
   it("resends waiting messages as soon as a session opens for the current community", async () => {
     const { s, calls } = fakeSession();
+    const installed: unknown[] = [];
     expect(
       await adoptSession(
         async () => s,
         () => true,
+        (x) => installed.push(x),
       ),
     ).toBe(s);
     expect(calls).toEqual(["retry"]);
+    expect(installed).toEqual([s]);
   });
 
   it("closes a session whose community pick is no longer current, without sending", async () => {
     const selection = new CommunitySelection();
     const first = selection.select();
     const { s, calls } = fakeSession();
+    const installed: unknown[] = [];
     const opening = adoptSession(
       async () => s,
       () => selection.isCurrent(first),
+      (x) => installed.push(x),
     );
     selection.select(); // the member picked another community while Bluetooth was connecting
     expect(await opening).toBeNull();
     expect(calls).toEqual(["close"]);
+    expect(installed).toEqual([]);
   });
 
   it("keeps the session open when the resend fails, so the next reconnect tries again", async () => {
@@ -84,8 +90,38 @@ describe("member screen session rules (Codex round 3)", () => {
       await adoptSession(
         async () => s,
         () => true,
+        () => undefined,
       ),
     ).toBe(s);
+  });
+
+  it("hands the session to the screen before resending, so a switch during the resend closes it (Codex narrow check)", async () => {
+    const selection = new CommunitySelection();
+    const first = selection.select();
+    const { s, calls } = fakeSession();
+    let finishRetry: () => void = () => undefined;
+    s.exchange.retryPending = () => {
+      calls.push("retry started");
+      return new Promise<number>((resolve) => {
+        finishRetry = () => resolve(0);
+      });
+    };
+    // What the screen does: the installed session is the one a community switch closes.
+    let onScreen: SessionLike | null = null;
+    const opening = adoptSession(
+      async () => s,
+      () => selection.isCurrent(first),
+      (x) => {
+        onScreen = x;
+      },
+    );
+    await new Promise((r) => setImmediate(r));
+    expect(onScreen).toBe(s);
+    selection.select();
+    await Promise.resolve((onScreen as SessionLike | null)?.transport.close());
+    finishRetry();
+    expect(await opening).toBeNull();
+    expect(calls).toEqual(["retry started", "close"]);
   });
 
   it("reconnects Bluetooth and then resends; a gateway session must be opened again", async () => {

@@ -335,7 +335,8 @@ describe("screens", () => {
       "utf8",
     );
     expect(prepared).toContain("leaseFrom(");
-    expect(prepared).not.toContain("expires_at");
+    // The lease reply's expires_at is never read; the live credential expiry is only compared (Codex narrow check).
+    expect(prepared).not.toMatch(/(?<!credential_)expires_at/);
   });
 
   it("starts a session from the saved preparation alone, with no server call (Codex round 3)", () => {
@@ -375,6 +376,35 @@ describe("screens", () => {
     expect(src).toMatch(
       /!RELEASE_GATES\.adminSetup \|\| !policy\.me\.admin_device/,
     );
+  });
+
+  it("offers the saved communities after a cold start with no internet, and forgets a preparation the live settings no longer match (Codex narrow check)", () => {
+    const src = screen("index.tsx");
+    const list = src.slice(
+      src.indexOf("const listCommunities ="),
+      src.indexOf("void listCommunities()"),
+    );
+    expect(list).toContain("api.getCommunities()");
+    expect(list).toContain("preparedStore.list(who)");
+    const load = src.slice(
+      src.indexOf("const load = useCallback("),
+      src.indexOf("const refresh = useCallback("),
+    );
+    expect(load).toContain("userId: who");
+    expect(load).toContain("setPolicy(saved.policy)");
+    expect(load).toContain("!preparedMatchesLive(saved, live)");
+    expect(load).toContain("preparedStore.forget(id)");
+    expect(load).toContain("dropSession()");
+    const login = readFileSync(
+      join(__dirname, "../../app/(auth)/login.tsx"),
+      "utf8",
+    );
+    expect(login).toMatch(
+      /RELEASE_GATES\.transmit &&[\s\S]*router\.push\("\/emergency"\)/,
+    );
+    const auth = readFileSync(join(__dirname, "../../store/auth.ts"), "utf8");
+    // The remembered member goes with the token on sign-out and on a refused token.
+    expect(auth.match(/deleteItem\(SIGNED_IN_USER_KEY\)/g)).toHaveLength(2);
   });
 
   it("shows the server's refusal and lets an admin set the region, places and the switch", () => {

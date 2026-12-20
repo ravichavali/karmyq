@@ -13,6 +13,7 @@ import {
 import { router } from "expo-router";
 import { useAuthStore } from "@/store/auth";
 import { Ionicons } from "@expo/vector-icons";
+import { RELEASE_GATES } from "@/features/emergency-radio/gates";
 
 export default function LoginScreen() {
   const [email, setEmail] = useState("");
@@ -114,6 +115,16 @@ export default function LoginScreen() {
               <Text style={styles.footerLink}>Sign Up</Text>
             </TouchableOpacity>
           </View>
+          {/* With no internet the app opens here; a phone prepared for an outage can still use the radio. */}
+          {RELEASE_GATES.transmit && (
+            <TouchableOpacity
+              style={styles.footer}
+              onPress={() => router.push("/emergency")}
+              accessibilityRole="link"
+            >
+              <Text style={styles.footerLink}>Emergency radio</Text>
+            </TouchableOpacity>
+          )}
         </View>
       </View>
     </KeyboardAvoidingView>

@@ -49,7 +49,7 @@ Radio messages do not go to the Karmyq server. The "Server sync" line says so.
 
 Your keys stay in your phone's secure hardware. That needs Android 12 or later, or an iPhone with a Secure Enclave. Older phones show the mode as not supported.
 
-While you still have internet, tap **Get permission to transmit and save it for an outage**. Your phone saves what it needs to send and receive without the internet, even after the app restarts. It checks what it saved every time it uses it, and stops when your permission or enrollment runs out. Messages you send while no radio is connected wait on your phone and go out when you connect or reconnect. Messages from other members show under **From other members**.
+While you still have internet, tap **Get permission to transmit and save it for an outage**. Your phone saves what it needs to send and receive without the internet, even after the app restarts. It checks what it saved every time it uses it, and stops when your permission or enrollment runs out. If the internet is down when you open the app, it shows the sign-in screen. Tap **Emergency radio** there to reach the communities you prepared. Messages you send while no radio is connected wait on your phone and go out when you connect or reconnect. If your community's settings change, your phone forgets what it saved the next time it reaches the server, and you get permission again. Messages from other members show under **From other members**.
 
 Your community renews its keys from time to time. When the screen shows **Agree to the next keys**, tap it so the next keys include your phone. Your enrollment lasts at most 30 days.
 

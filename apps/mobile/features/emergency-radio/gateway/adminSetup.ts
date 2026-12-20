@@ -3,10 +3,12 @@
  * code the gateway shows (no camera package is added), gives the gateway's local address, and this:
  * 1. refuses before any network call while the phone's admin setup gate is closed;
  * 2. checks the code's possession proof for this community and that the address is on the local network;
- * 3. reads this phone's own enrollment, unwraps the channel key and registers the gateway online, which
- *    returns the backend release key's signature over the gateway (and, for a gateway already approved for
- *    this epoch, its stored approval and envelope);
- * 4. sends the gateway everything it checks for itself over the pinned local setup link.
+ * 3. reads this phone's own enrollment, unwraps the channel key, signs this admin's approval of the
+ *    gateway and wraps the channel key to it, and registers the gateway online; the backend returns its
+ *    release-key signature over the gateway (for a gateway already approved for this epoch it keeps the
+ *    stored record and signs it again);
+ * 4. sends the gateway this admin's approval and envelope with the backend's signature over the pinned
+ *    local setup link. The gateway checks the approval against this admin's key.
  * After a key renewal the gateway is set up again the same way with the setup code it shows on restart.
  */
 import {

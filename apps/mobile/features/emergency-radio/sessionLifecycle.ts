@@ -36,19 +36,26 @@ export class CommunitySelection {
   }
 }
 
-/** Open a session for the pick that is current now; close it if the pick changed, else resend waiting messages. */
+/**
+ * Open a session for the pick that is current now. If the pick changed while opening, close it.
+ * Otherwise hand it to the screen first (so a later community switch can close it) and only then resend
+ * waiting messages; if the pick changed during the resend, the switch has closed it and it is dropped
+ * (Codex narrow check).
+ */
 export async function adoptSession<T extends SessionLike>(
   open: () => Promise<T>,
   stillCurrent: () => boolean,
+  install: (s: T) => void,
 ): Promise<T | null> {
   const s = await open();
   if (!stillCurrent()) {
     await Promise.resolve(s.transport.close()).catch(() => undefined);
     return null;
   }
+  install(s);
   // A failed resend leaves the messages waiting for the next reconnect; the session stays open.
   await s.exchange.retryPending().catch(() => 0);
-  return s;
+  return stillCurrent() ? s : null;
 }
 
 /** Bring a dropped Bluetooth link back, then resend what is waiting. A gateway reconnects by opening again. */

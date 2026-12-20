@@ -3,5 +3,12 @@
   "owner": "ravichavali",
   "created": "2026-12-19",
   "expires": "2027-06-19",
-  "scope": ["apps/mobile/features/emergency-radio/", "packages/shared/src/emergency/", "packages/emergency-gateway/src/", "services/community-service/src/routes/emergency.ts"]
+  "scope": [
+    "apps/mobile/features/emergency-radio/",
+    "packages/shared/src/emergency/",
+    "packages/emergency-gateway/src/",
+    "services/community-service/src/routes/emergency.ts",
+    "apps/mobile/store/auth.ts",
+    "apps/mobile/app/(auth)/login.tsx"
+  ]
 }

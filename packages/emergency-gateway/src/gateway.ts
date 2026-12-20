@@ -128,6 +128,10 @@ export class EmergencyGateway {
   private pumping = false;
   /** Counts provisionings, so a send that finishes after a re-provisioning stops the old drain. */
   private generation = 0;
+  /** Bumped by every radio check request, re-provisioning and connection change; a check made under an older value is stale. */
+  private checkToken = 0;
+  private checkWanted = false;
+  private checking: Promise<void> | null = null;
   /** A drain was asked for while one was running (new frame, re-provisioning, reconnect). */
   private pumpRequested = false;
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
@@ -293,6 +297,7 @@ export class EmergencyGateway {
     // the old radio readback standing for the new channel and key.
     this.radioReady = false;
     this.generation += 1;
+    this.checkToken += 1;
     for (const s of this.members) s.close();
     this.members.clear();
     this.state.write('provisioned.json', provisioned);
@@ -372,7 +377,9 @@ export class EmergencyGateway {
     this.radio = radio;
     radio.onFrame((channel, payload) => this.fromRadio(channel, payload));
     radio.onConnectionChange((connected) => {
+      // Any change makes a readback in flight stale; a reconnected radio is read back again.
       this.radioReady = false;
+      this.checkToken += 1;
       if (connected) void this.checkRadio().then(() => this.pump()).catch(() => undefined);
     });
     await this.checkRadio();
@@ -389,18 +396,49 @@ export class EmergencyGateway {
     return null;
   }
 
-  private async checkRadio(): Promise<void> {
-    const radio = this.radio!;
-    const p = this.provisioned!;
-    const generation = this.generation;
+  /**
+   * Read the radio back for the current provisioning, one check at a time (Codex narrow check). A
+   * request while a check runs marks it stale: the running check stops before it configures or marks
+   * the radio ready, and one more check runs for the newest provisioning. The returned promise settles
+   * when no check is wanted any more, and rejects only for the newest check's own refusal.
+   */
+  private checkRadio(): Promise<void> {
     this.radioReady = false;
-    if (this.mismatch(await radio.readConfig(p.channelIndex)) !== null) {
+    this.checkToken += 1;
+    this.checkWanted = true;
+    if (!this.checking) this.checking = this.runRadioChecks().finally(() => { this.checking = null; });
+    return this.checking;
+  }
+
+  private async runRadioChecks(): Promise<void> {
+    while (this.checkWanted) {
+      this.checkWanted = false;
+      try {
+        await this.checkRadioOnce(this.checkToken);
+      } catch (error) {
+        if (!this.checkWanted) throw error;
+        // A newer request came in while this check failed; that check decides.
+      }
+    }
+  }
+
+  private async checkRadioOnce(token: number): Promise<void> {
+    const radio = this.radio;
+    const p = this.provisioned;
+    if (!radio || !p) return;
+    const stale = () => token !== this.checkToken;
+    const seen = await radio.readConfig(p.channelIndex);
+    if (stale()) return;
+    if (this.mismatch(seen) !== null) {
       await radio.configure({ region: p.region, channelIndex: p.channelIndex, channelName: p.channelName, channelKey: fromHex(p.channelKeyHex) });
-      const reason = this.mismatch(await radio.readConfig(p.channelIndex));
+      if (stale()) return;
+      const after = await radio.readConfig(p.channelIndex);
+      if (stale()) return;
+      const reason = this.mismatch(after);
       if (reason !== null) throw new GatewayRefused(`radio configuration: ${reason}`);
     }
-    // A readback counts only for the provisioning it was made for; a newer setup checks again.
-    if (generation === this.generation) this.radioReady = true;
+    // A readback counts only for the provisioning and connection it was made for.
+    if (!stale()) this.radioReady = true;
   }
 
   /**

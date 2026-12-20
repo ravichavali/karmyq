@@ -21,6 +21,17 @@ interface AuthState {
 
 const API_URL = API_CONFIG.AUTH_URL;
 
+/**
+ * The id of the member signed in on this phone, kept beside the token and removed with it on sign-out
+ * or a refused token. Emergency radio mode reads it after a cold start with no internet, when the auth
+ * check cannot reach the server, to list only that member's own prepared communities (Sprint 158).
+ */
+export const SIGNED_IN_USER_KEY = "userId";
+
+async function rememberSignedInUser(user: { id: string } | undefined) {
+  if (user?.id) await storage.setItem(SIGNED_IN_USER_KEY, String(user.id));
+}
+
 export const useAuthStore = create<AuthState>((set) => ({
   user: null,
   token: null,
@@ -42,6 +53,7 @@ export const useAuthStore = create<AuthState>((set) => ({
       }
 
       await storage.setItem("token", data.token);
+      await rememberSignedInUser(data.user);
       set({ user: data.user, token: data.token });
     } catch (error) {
       console.error("Login error:", error);
@@ -64,6 +76,7 @@ export const useAuthStore = create<AuthState>((set) => ({
       }
 
       await storage.setItem("token", data.token);
+      await rememberSignedInUser(data.user);
       set({ user: data.user, token: data.token });
     } catch (error) {
       console.error("Register error:", error);
@@ -73,6 +86,7 @@ export const useAuthStore = create<AuthState>((set) => ({
 
   logout: async () => {
     await storage.deleteItem("token");
+    await storage.deleteItem(SIGNED_IN_USER_KEY);
     set({ user: null, token: null });
   },
 
@@ -91,9 +105,11 @@ export const useAuthStore = create<AuthState>((set) => ({
 
       if (response.ok) {
         const data = await response.json();
+        await rememberSignedInUser(data.user);
         set({ user: data.user, token, isLoading: false });
       } else {
         await storage.deleteItem("token");
+        await storage.deleteItem(SIGNED_IN_USER_KEY);
         set({ user: null, token: null, isLoading: false });
       }
     } catch (error) {
