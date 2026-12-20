@@ -266,7 +266,7 @@ describe('Sprint 123 license consistency gate', () => {
     it('every tracked manifest declares the exact SPDX id', () => {
       const manifests = tracked('*package.json');
 
-      expect(manifests).toHaveLength(20); // identity, not a floor
+      expect(manifests).toHaveLength(21); // identity, not a floor (Sprint 158: packages/emergency-gateway)
       expect(manifests.filter((m) => JSON.parse(read(m)).license !== EXPECTED_SPDX)).toEqual([]);
     });
   });

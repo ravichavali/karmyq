@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'fs';
 import { join } from 'path';
+import { allWorkspaces } from './helpers/workspaces';
 
 /**
  * Sprint 122 PR 2 — the CI type-check step must actually type-check (ADR-088).
@@ -52,6 +53,7 @@ const EXPECTED_TYPE_CHECK = 'tsc --noEmit';
  * demo unchallenged. */
 const EXPECTED_WORKSPACES = [
   'apps/mobile',
+  'packages/emergency-gateway', // Sprint 158: private local gateway, never deployed, still type-checked
   'packages/shared',
   'services/auth-service',
   'services/community-service',
@@ -134,6 +136,27 @@ describe('CI type-check step does what its name says', () => {
     // duplicate standing in for a real entry.
     expect([...workspaces].sort()).toEqual([...EXPECTED_WORKSPACES].sort());
     expect(new Set(workspaces).size).toBe(workspaces.length);
+  });
+
+  /**
+   * Sprint 158: a pinned roster cannot see a NEW workspace. Every workspace that declares a type-check
+   * script must be in the roster, so a workspace added without joining CI fails here.
+   */
+  function rosterGaps(declaring: string[], roster: readonly string[]): string[] {
+    return declaring.filter((ws) => !roster.includes(ws));
+  }
+  const declaringTypeCheck = () => allWorkspaces()
+    .filter(({ dir }) => JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')).scripts?.['type-check'] !== undefined)
+    .map(({ ws }) => ws);
+
+  it('every workspace that declares a type-check script is in the roster', () => {
+    expect(declaringTypeCheck()).toContain('packages/emergency-gateway');
+    expect(rosterGaps(declaringTypeCheck(), EXPECTED_WORKSPACES)).toEqual([]);
+  });
+
+  it('fails when a declaring workspace is missing from the roster', () => {
+    const without = EXPECTED_WORKSPACES.filter((ws) => ws !== 'packages/emergency-gateway');
+    expect(rosterGaps(declaringTypeCheck(), without)).toEqual(['packages/emergency-gateway']);
   });
 
   it('every workspace it names runs exactly the expected type-check', () => {

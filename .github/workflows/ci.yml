@@ -76,6 +76,7 @@ jobs:
           npm run type-check --workspace=services/community-service
           npm run type-check --workspace=services/messaging-service
           npm run type-check --workspace=apps/mobile
+          npm run type-check --workspace=packages/emergency-gateway
           npm run type-check --workspace=tests
 
       - name: Run linter
