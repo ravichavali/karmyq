@@ -8,5 +8,8 @@ module.exports = withWorkerCap({
   testMatch: ['**/*.test.ts'],
   transform: {
     '^.+\\.ts$': 'ts-jest',
+    // The Meshtastic schemas and their protobuf runtime ship as ES modules only.
+    '^.+\\.js$': ['ts-jest', { tsconfig: { allowJs: true, module: 'commonjs' } }],
   },
+  transformIgnorePatterns: ['/node_modules/(?!(@meshtastic|@bufbuild)/)'],
 });

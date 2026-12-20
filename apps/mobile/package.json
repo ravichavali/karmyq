@@ -16,6 +16,7 @@
     "type-check": "tsc --noEmit"
   },
   "dependencies": {
+    "@bufbuild/protobuf": "2.17.0",
     "@expo/metro-runtime": "~57.0.19",
     "@expo/vector-icons": "^15.0.2",
     "@meshtastic/protobufs": "2.8.3",
