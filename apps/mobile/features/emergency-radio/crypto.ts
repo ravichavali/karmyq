@@ -19,7 +19,11 @@ export const nobleEmergencyCrypto: EmergencyCrypto = {
   verify: (publicKey, message, signature) => {
     try {
       // lowS false: Android Keystore, the Secure Enclave and Node all emit either half of s.
-      return p256.verify(signature, message, publicKey, { prehash: true, lowS: false, format: "compact" });
+      return p256.verify(signature, message, publicKey, {
+        prehash: true,
+        lowS: false,
+        format: "compact",
+      });
     } catch {
       return false;
     }
@@ -36,7 +40,11 @@ export interface EnvelopeContext {
   holderId: string;
 }
 
-function deriveKey(sharedX: Uint8Array, ephemeralPublic: Uint8Array, info: Uint8Array): Uint8Array {
+function deriveKey(
+  sharedX: Uint8Array,
+  ephemeralPublic: Uint8Array,
+  info: Uint8Array,
+): Uint8Array {
   return hkdf(sha256, sharedX, ephemeralPublic, info, 32);
 }
 
@@ -44,13 +52,24 @@ function deriveKey(sharedX: Uint8Array, ephemeralPublic: Uint8Array, info: Uint8
  * Wrap a channel key to one holder's encryption public key. Used on the approving admin's device.
  * The ephemeral key is software-only and discarded after use.
  */
-export function sealEnvelope(recipientPublicKey: Uint8Array, plaintext: Uint8Array, ctx: EnvelopeContext, random: RandomBytes): Uint8Array {
+export function sealEnvelope(
+  recipientPublicKey: Uint8Array,
+  plaintext: Uint8Array,
+  ctx: EnvelopeContext,
+  random: RandomBytes,
+): Uint8Array {
   const ephemeralSecret = p256.utils.randomSecretKey(random(48));
   const ephemeralPublic = p256.getPublicKey(ephemeralSecret, true);
-  const sharedX = p256.getSharedSecret(ephemeralSecret, recipientPublicKey, true).slice(1);
+  const sharedX = p256
+    .getSharedSecret(ephemeralSecret, recipientPublicKey, true)
+    .slice(1);
   const info = envelopeInfo(ctx);
   const nonce = random(NONCE_BYTES);
-  const sealed = gcm(deriveKey(sharedX, ephemeralPublic, info), nonce, info).encrypt(plaintext);
+  const sealed = gcm(
+    deriveKey(sharedX, ephemeralPublic, info),
+    nonce,
+    info,
+  ).encrypt(plaintext);
   const out = new Uint8Array(1 + 33 + NONCE_BYTES + sealed.length);
   out[0] = ENVELOPE_VERSION;
   out.set(ephemeralPublic, 1);
@@ -60,14 +79,32 @@ export function sealEnvelope(recipientPublicKey: Uint8Array, plaintext: Uint8Arr
 }
 
 /** Split an envelope; the caller computes the ECDH x-coordinate with the holder's (hardware) key. */
-export function parseEnvelope(envelope: Uint8Array): { ephemeralPublic: Uint8Array; nonce: Uint8Array; sealed: Uint8Array } {
-  if (envelope.length < 1 + 33 + NONCE_BYTES + 16 || envelope[0] !== ENVELOPE_VERSION) throw new Error("malformed envelope");
-  return { ephemeralPublic: envelope.slice(1, 34), nonce: envelope.slice(34, 34 + NONCE_BYTES), sealed: envelope.slice(34 + NONCE_BYTES) };
+export function parseEnvelope(envelope: Uint8Array): {
+  ephemeralPublic: Uint8Array;
+  nonce: Uint8Array;
+  sealed: Uint8Array;
+} {
+  if (
+    envelope.length < 1 + 33 + NONCE_BYTES + 16 ||
+    envelope[0] !== ENVELOPE_VERSION
+  )
+    throw new Error("malformed envelope");
+  return {
+    ephemeralPublic: envelope.slice(1, 34),
+    nonce: envelope.slice(34, 34 + NONCE_BYTES),
+    sealed: envelope.slice(34 + NONCE_BYTES),
+  };
 }
 
 /** Open an envelope given the ECDH x-coordinate between the holder's key and the envelope's ephemeral key. */
-export function openEnvelope(envelope: Uint8Array, sharedX: Uint8Array, ctx: EnvelopeContext): Uint8Array {
+export function openEnvelope(
+  envelope: Uint8Array,
+  sharedX: Uint8Array,
+  ctx: EnvelopeContext,
+): Uint8Array {
   const { ephemeralPublic, nonce, sealed } = parseEnvelope(envelope);
   const info = envelopeInfo(ctx);
-  return gcm(deriveKey(sharedX, ephemeralPublic, info), nonce, info).decrypt(sealed);
+  return gcm(deriveKey(sharedX, ephemeralPublic, info), nonce, info).decrypt(
+    sealed,
+  );
 }

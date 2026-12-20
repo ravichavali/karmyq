@@ -41,10 +41,17 @@ const b64 = (bytes: Uint8Array) => {
   for (const b of bytes) s += String.fromCharCode(b);
   return btoa(s);
 };
-const unb64 = (text: string) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
+const unb64 = (text: string) =>
+  Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
 
 export class EmergencyExchange {
-  private intro = { lastSentAt: null as number | null, lastSentEpoch: null as number | null, sentInWindow: 0, windowStart: 0, restarted: true };
+  private intro = {
+    lastSentAt: null as number | null,
+    lastSentEpoch: null as number | null,
+    sentInWindow: 0,
+    windowStart: 0,
+    restarted: true,
+  };
 
   constructor(
     private readonly id: ExchangeIdentity,
@@ -57,27 +64,53 @@ export class EmergencyExchange {
   ) {}
 
   private assertCanTransmit(): void {
-    if (!canTransmit(this.gates, { expiresAt: this.id.leaseExpiresAt }, this.now())) {
+    if (
+      !canTransmit(
+        this.gates,
+        { expiresAt: this.id.leaseExpiresAt },
+        this.now(),
+      )
+    ) {
       throw new Error("Emergency radio mode is not available");
     }
   }
 
   private async sendIntroductionsIfDue(force = false): Promise<void> {
     const now = this.now();
-    if (now - this.intro.windowStart >= 3600) { this.intro.windowStart = now; this.intro.sentInWindow = 0; }
-    const due = force || introductionsDue({ epoch: this.id.epoch, ...this.intro }, now);
+    if (now - this.intro.windowStart >= 3600) {
+      this.intro.windowStart = now;
+      this.intro.sentInWindow = 0;
+    }
+    const due =
+      force || introductionsDue({ epoch: this.id.epoch, ...this.intro }, now);
     if (!due) return;
     await this.transport.send(this.id.memberIntroduction);
     await this.transport.send(this.id.leaseIntroduction);
-    this.intro = { ...this.intro, lastSentAt: now, lastSentEpoch: this.id.epoch, sentInWindow: this.intro.sentInWindow + 1, restarted: false };
+    this.intro = {
+      ...this.intro,
+      lastSentAt: now,
+      lastSentEpoch: this.id.epoch,
+      sentInWindow: this.intro.sentInWindow + 1,
+      restarted: false,
+    };
   }
 
   /** Queue and send one of the three statuses. Storage failure rejects before anything is sent. */
   async sendStatus(status: EmergencyStatus, location: number): Promise<string> {
     this.assertCanTransmit();
     const messageId = this.newMessageId();
-    const frame = await encodeStatus({ communityId: this.id.communityId, epoch: this.id.epoch, messageId, deviceId: this.id.deviceId,
-      status, location, createdAt: this.now() }, this.id.signer);
+    const frame = await encodeStatus(
+      {
+        communityId: this.id.communityId,
+        epoch: this.id.epoch,
+        messageId,
+        deviceId: this.id.deviceId,
+        status,
+        location,
+        createdAt: this.now(),
+      },
+      this.id.signer,
+    );
     await this.store.queue(messageId, b64(frame));
     this.directory.expectReceipt(messageId);
     await this.sendIntroductionsIfDue();
@@ -101,20 +134,41 @@ export class EmergencyExchange {
 
   /** Handle one frame from the radio. Returns what it became, for the UI. */
   async receive(frame: Uint8Array): Promise<ReceiveResult[]> {
-    const results = [this.directory.receive(frame), ...this.directory.drainVerified()];
+    const results = [
+      this.directory.receive(frame),
+      ...this.directory.drainVerified(),
+    ];
     for (const r of results) await this.apply(r);
     return results;
   }
 
   private async apply(r: ReceiveResult): Promise<void> {
     if (r.state === "verified") {
-      const stored = await this.store.storeInbound({ ...r.status, status: r.status.status });
+      const stored = await this.store.storeInbound({
+        ...r.status,
+        status: r.status.status,
+      });
       // Receipt only after the status is durably stored. A duplicate gets the receipt again (its first
       // receipt may have been lost), never a second record.
-      if (!canTransmit(this.gates, { expiresAt: this.id.leaseExpiresAt }, this.now())) return;
+      if (
+        !canTransmit(
+          this.gates,
+          { expiresAt: this.id.leaseExpiresAt },
+          this.now(),
+        )
+      )
+        return;
       await this.sendIntroductionsIfDue(stored);
-      const receipt = await encodeReceipt({ communityId: this.id.communityId, epoch: this.id.epoch, messageId: r.status.messageId,
-        receiverDeviceId: this.id.deviceId, senderDeviceId: r.status.deviceId }, this.id.signer);
+      const receipt = await encodeReceipt(
+        {
+          communityId: this.id.communityId,
+          epoch: this.id.epoch,
+          messageId: r.status.messageId,
+          receiverDeviceId: this.id.deviceId,
+          senderDeviceId: r.status.deviceId,
+        },
+        this.id.signer,
+      );
       await this.transport.send(receipt);
     } else if (r.state === "peer_received") {
       await this.store.markPeerReceived(r.messageId, r.receiverDeviceId);

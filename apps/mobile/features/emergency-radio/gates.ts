@@ -24,6 +24,10 @@ export const RELEASE_GATES: EmergencyGates = Object.freeze({
 });
 
 /** A transmit lease is usable only when the gate is open and the lease is current. */
-export function canTransmit(gates: EmergencyGates, lease: { expiresAt: number } | null, now: number): boolean {
+export function canTransmit(
+  gates: EmergencyGates,
+  lease: { expiresAt: number } | null,
+  now: number,
+): boolean {
   return gates.transmit && lease !== null && lease.expiresAt > now;
 }

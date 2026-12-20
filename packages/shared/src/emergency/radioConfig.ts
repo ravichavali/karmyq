@@ -22,3 +22,10 @@ export function verifyRadioConfig(c: RadioConfigReadback): { ok: true } | { ok: 
   if (c.psk.every((b) => b === 0)) return { ok: false, reason: 'channel key is empty' };
   return { ok: true };
 }
+
+/** Every community radio puts the emergency channel in secondary slot 1, named for its key epoch. */
+export const COMMUNITY_CHANNEL_INDEX = 1;
+export function communityChannelName(epoch: number): string {
+  if (!Number.isInteger(epoch) || epoch < 1) throw new Error('epoch must be a positive integer');
+  return `karmyq-e${epoch}`;
+}

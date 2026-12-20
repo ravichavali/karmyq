@@ -19,7 +19,13 @@ import {
   releaseKeyTransitionMessage,
 } from "@/shared/src/emergency";
 import type { DeviceKeyStore } from "@/modules/karmyq-device-keys";
-import { nobleEmergencyCrypto as crypto, openEnvelope, parseEnvelope, sealEnvelope, type RandomBytes } from "../crypto";
+import {
+  nobleEmergencyCrypto as crypto,
+  openEnvelope,
+  parseEnvelope,
+  sealEnvelope,
+  type RandomBytes,
+} from "../crypto";
 import type { EmergencyGates } from "../gates";
 
 export interface EmergencyHttp {
@@ -33,7 +39,8 @@ export const b64 = (bytes: Uint8Array) => {
   for (const b of bytes) s += String.fromCharCode(b);
   return btoa(s);
 };
-export const unb64 = (text: string) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
+export const unb64 = (text: string) =>
+  Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
 
 export const aliases = (communityId: string, epoch: number) => ({
   admin: `karmyq.emergency.${communityId}.admin`,
@@ -44,26 +51,59 @@ export const aliases = (communityId: string, epoch: number) => ({
 const base = (communityId: string) => `/communities/${communityId}/emergency`;
 
 /** An admin designates this device: a hardware signing key plus a possession proof. */
-export async function registerAdminDevice(http: EmergencyHttp, keys: DeviceKeyStore, p: { communityId: string; userId: string; deviceId: string; now: number }) {
+export async function registerAdminDevice(
+  http: EmergencyHttp,
+  keys: DeviceKeyStore,
+  p: { communityId: string; userId: string; deviceId: string; now: number },
+) {
   const alias = aliases(p.communityId, 0).admin;
   const signingPublicKey = await keys.generate(alias, "sign");
-  const message = adminKeyPossessionMessage({ communityId: p.communityId, userId: p.userId, deviceId: p.deviceId, signingPublicKey, issuedAt: p.now });
+  const message = adminKeyPossessionMessage({
+    communityId: p.communityId,
+    userId: p.userId,
+    deviceId: p.deviceId,
+    signingPublicKey,
+    issuedAt: p.now,
+  });
   return http.post(`${base(p.communityId)}/admin-keys`, {
-    device_id: p.deviceId, signing_public_key: b64(signingPublicKey), issued_at: p.now,
+    device_id: p.deviceId,
+    signing_public_key: b64(signingPublicKey),
+    issued_at: p.now,
     possession_signature: b64(await keys.sign(alias, message)),
   });
 }
 
 /** A member consents for one epoch with fresh signing and encryption keys for that epoch. */
-export async function submitConsent(http: EmergencyHttp, keys: DeviceKeyStore, p: { communityId: string; userId: string; deviceId: string; epoch: number; now: number }) {
+export async function submitConsent(
+  http: EmergencyHttp,
+  keys: DeviceKeyStore,
+  p: {
+    communityId: string;
+    userId: string;
+    deviceId: string;
+    epoch: number;
+    now: number;
+  },
+) {
   const a = aliases(p.communityId, p.epoch);
   const signingPublicKey = await keys.generate(a.signing, "sign");
   const encryptionPublicKey = await keys.generate(a.encryption, "agree");
-  const message = memberConsentMessage({ communityId: p.communityId, userId: p.userId, deviceId: p.deviceId, epoch: p.epoch,
-    signingPublicKey, encryptionPublicKey, consentedAt: p.now });
+  const message = memberConsentMessage({
+    communityId: p.communityId,
+    userId: p.userId,
+    deviceId: p.deviceId,
+    epoch: p.epoch,
+    signingPublicKey,
+    encryptionPublicKey,
+    consentedAt: p.now,
+  });
   return http.post(`${base(p.communityId)}/enrollment/me/consent`, {
-    device_id: p.deviceId, epoch: p.epoch, signing_public_key: b64(signingPublicKey), encryption_public_key: b64(encryptionPublicKey),
-    consented_at: p.now, member_consent_signature: b64(await keys.sign(a.signing, message)),
+    device_id: p.deviceId,
+    epoch: p.epoch,
+    signing_public_key: b64(signingPublicKey),
+    encryption_public_key: b64(encryptionPublicKey),
+    consented_at: p.now,
+    member_consent_signature: b64(await keys.sign(a.signing, message)),
   });
 }
 
@@ -76,55 +116,144 @@ export interface PendingRequest {
 }
 
 /** The admin-signed credential and the channel key wrapped to one member device. */
-export async function approvalFor(keys: DeviceKeyStore, request: PendingRequest, p: {
-  communityId: string; channelKey: Uint8Array; ttlDays: number; now: number; random: RandomBytes;
-}) {
+export async function approvalFor(
+  keys: DeviceKeyStore,
+  request: PendingRequest,
+  p: {
+    communityId: string;
+    channelKey: Uint8Array;
+    ttlDays: number;
+    now: number;
+    random: RandomBytes;
+  },
+) {
   const adminAlias = aliases(p.communityId, 0).admin;
   const adminPublicKey = await keys.publicKey(adminAlias);
   if (!adminPublicKey) throw new Error("Register this admin device first");
   const memberSigningKey = unb64(request.signing_public_key);
-  const credential = await encodeMemberIntroduction({ communityId: p.communityId, epoch: request.epoch, deviceId: request.device_id,
-    memberSigningKey, expiresAt: p.now + p.ttlDays * 86_400 - 60, adminKeyId: keyId(crypto, adminPublicKey) },
-  { sign: (m) => keys.sign(adminAlias, m) });
-  const envelope = sealEnvelope(unb64(request.encryption_public_key), p.channelKey,
-    { communityId: p.communityId, epoch: request.epoch, holderId: request.device_id }, p.random);
-  return { request_id: request.id, signed_credential: b64(credential), encrypted_channel_key: b64(envelope) };
+  const credential = await encodeMemberIntroduction(
+    {
+      communityId: p.communityId,
+      epoch: request.epoch,
+      deviceId: request.device_id,
+      memberSigningKey,
+      expiresAt: p.now + p.ttlDays * 86_400 - 60,
+      adminKeyId: keyId(crypto, adminPublicKey),
+    },
+    { sign: (m) => keys.sign(adminAlias, m) },
+  );
+  const envelope = sealEnvelope(
+    unb64(request.encryption_public_key),
+    p.channelKey,
+    {
+      communityId: p.communityId,
+      epoch: request.epoch,
+      holderId: request.device_id,
+    },
+    p.random,
+  );
+  return {
+    request_id: request.id,
+    signed_credential: b64(credential),
+    encrypted_channel_key: b64(envelope),
+  };
 }
 
-export async function approveMember(http: EmergencyHttp, keys: DeviceKeyStore, request: PendingRequest, p: Parameters<typeof approvalFor>[2]) {
-  return http.post(`${base(p.communityId)}/enrollments`, await approvalFor(keys, request, p));
+export async function approveMember(
+  http: EmergencyHttp,
+  keys: DeviceKeyStore,
+  request: PendingRequest,
+  p: Parameters<typeof approvalFor>[2],
+) {
+  return http.post(
+    `${base(p.communityId)}/enrollments`,
+    await approvalFor(keys, request, p),
+  );
 }
 
 /** Start a new epoch: a fresh channel key, the signed admin-key bundle and envelopes for consenting members and gateways. */
-export async function rotateCommunity(http: EmergencyHttp, keys: DeviceKeyStore, p: {
-  communityId: string; nextEpoch: number; adminKeys: Uint8Array[]; requests: PendingRequest[]; ttlDays: number; now: number; random: RandomBytes;
-  gateways?: Array<{ id: string; gateway_device_id: string; signing_public_key: string; encryption_public_key: string; local_link_fingerprint: string }>;
-}) {
+export async function rotateCommunity(
+  http: EmergencyHttp,
+  keys: DeviceKeyStore,
+  p: {
+    communityId: string;
+    nextEpoch: number;
+    adminKeys: Uint8Array[];
+    requests: PendingRequest[];
+    ttlDays: number;
+    now: number;
+    random: RandomBytes;
+    gateways?: {
+      id: string;
+      gateway_device_id: string;
+      signing_public_key: string;
+      encryption_public_key: string;
+      local_link_fingerprint: string;
+    }[];
+  },
+) {
   const adminAlias = aliases(p.communityId, 0).admin;
   const channelKey = p.random(32);
   const sortedKeys = [...p.adminKeys].sort(compareBytes);
-  const bundle = adminKeyBundleMessage({ communityId: p.communityId, epoch: p.nextEpoch, adminKeys: sortedKeys });
+  const bundle = adminKeyBundleMessage({
+    communityId: p.communityId,
+    epoch: p.nextEpoch,
+    adminKeys: sortedKeys,
+  });
   const enrollments = [];
   for (const r of p.requests.filter((x) => x.epoch === p.nextEpoch)) {
-    enrollments.push(await approvalFor(keys, r, { communityId: p.communityId, channelKey, ttlDays: p.ttlDays, now: p.now, random: p.random }));
+    enrollments.push(
+      await approvalFor(keys, r, {
+        communityId: p.communityId,
+        channelKey,
+        ttlDays: p.ttlDays,
+        now: p.now,
+        random: p.random,
+      }),
+    );
   }
   const gateways = [];
   for (const g of p.gateways ?? []) {
-    const fields = { communityId: p.communityId, gatewayDeviceId: g.gateway_device_id, epoch: p.nextEpoch,
-      signingPublicKey: unb64(g.signing_public_key), encryptionPublicKey: unb64(g.encryption_public_key), localLinkFingerprint: unb64(g.local_link_fingerprint) };
-    gateways.push({ gateway_id: g.id, signed_approval: b64(await keys.sign(adminAlias, gatewayApprovalMessage(fields))),
-      encrypted_channel_key: b64(sealEnvelope(fields.encryptionPublicKey, channelKey,
-        { communityId: p.communityId, epoch: p.nextEpoch, holderId: g.gateway_device_id }, p.random)) });
+    const fields = {
+      communityId: p.communityId,
+      gatewayDeviceId: g.gateway_device_id,
+      epoch: p.nextEpoch,
+      signingPublicKey: unb64(g.signing_public_key),
+      encryptionPublicKey: unb64(g.encryption_public_key),
+      localLinkFingerprint: unb64(g.local_link_fingerprint),
+    };
+    gateways.push({
+      gateway_id: g.id,
+      signed_approval: b64(
+        await keys.sign(adminAlias, gatewayApprovalMessage(fields)),
+      ),
+      encrypted_channel_key: b64(
+        sealEnvelope(
+          fields.encryptionPublicKey,
+          channelKey,
+          {
+            communityId: p.communityId,
+            epoch: p.nextEpoch,
+            holderId: g.gateway_device_id,
+          },
+          p.random,
+        ),
+      ),
+    });
   }
   channelKey.fill(0);
   return http.post(`${base(p.communityId)}/rotate`, {
-    epoch: p.nextEpoch, signed_admin_key_bundle: b64(await keys.sign(adminAlias, bundle)), enrollments, gateways,
+    epoch: p.nextEpoch,
+    signed_admin_key_bundle: b64(await keys.sign(adminAlias, bundle)),
+    enrollments,
+    gateways,
   });
 }
 
 /** Byte order matching the server's ORDER BY signing_public_key (bytea compares bytes, then length). */
 export function compareBytes(a: Uint8Array, b: Uint8Array): number {
-  for (let i = 0; i < Math.min(a.length, b.length); i += 1) if (a[i] !== b[i]) return a[i] - b[i];
+  for (let i = 0; i < Math.min(a.length, b.length); i += 1)
+    if (a[i] !== b[i]) return a[i] - b[i];
   return a.length - b.length;
 }
 
@@ -143,36 +272,76 @@ export interface VerifiedEnrollment {
  * keys for this community and epoch, and the credential must be this device's member introduction
  * signed by a bundle key with this device's signing key. Anything else fails closed.
  */
-export async function loadOwnEnrollment(http: EmergencyHttp, keys: DeviceKeyStore, p: { communityId: string; deviceId: string; now: number }): Promise<VerifiedEnrollment> {
+export async function loadOwnEnrollment(
+  http: EmergencyHttp,
+  keys: DeviceKeyStore,
+  p: { communityId: string; deviceId: string; now: number },
+): Promise<VerifiedEnrollment> {
   const e = await http.get(`${base(p.communityId)}/enrollment/me`);
   if (!e) throw new Error("No current enrollment");
   const adminKeys: Uint8Array[] = (e.admin_keys ?? []).map(unb64);
   const stored = unb64(e.signed_admin_key_bundle ?? "");
   const signature = stored.slice(0, 64);
   const signed = stored.slice(64);
-  const expected = adminKeyBundleMessage({ communityId: p.communityId, epoch: e.epoch, adminKeys: [...adminKeys].sort(compareBytes) });
-  if (!equalBytes(signed, expected) || !adminKeys.some((k) => crypto.verify(k, expected, signature))) {
+  const expected = adminKeyBundleMessage({
+    communityId: p.communityId,
+    epoch: e.epoch,
+    adminKeys: [...adminKeys].sort(compareBytes),
+  });
+  if (
+    !equalBytes(signed, expected) ||
+    !adminKeys.some((k) => crypto.verify(k, expected, signature))
+  ) {
     throw new Error("The admin key bundle does not verify");
   }
   const credential = unb64(e.signed_credential);
   const decoded = decodeFrame(credential);
-  const mySigningKey = await keys.publicKey(aliases(p.communityId, e.epoch).signing);
-  if (!decoded.ok || decoded.frame.type !== FRAME_TYPE.memberIntroduction || decoded.frame.deviceId !== p.deviceId.toLowerCase()
-    || decoded.frame.epoch !== e.epoch || !mySigningKey || !equalBytes(decoded.frame.memberSigningKey, mySigningKey)
-    || !adminKeys.some((k) => equalBytes(keyId(crypto, k), (decoded.frame as any).adminKeyId) && crypto.verify(k, decoded.frame.signedBytes, decoded.frame.signature))
-    || decoded.frame.expiresAt <= p.now) {
+  const mySigningKey = await keys.publicKey(
+    aliases(p.communityId, e.epoch).signing,
+  );
+  if (
+    !decoded.ok ||
+    decoded.frame.type !== FRAME_TYPE.memberIntroduction ||
+    decoded.frame.deviceId !== p.deviceId.toLowerCase() ||
+    decoded.frame.epoch !== e.epoch ||
+    !mySigningKey ||
+    !equalBytes(decoded.frame.memberSigningKey, mySigningKey) ||
+    !adminKeys.some(
+      (k) =>
+        equalBytes(keyId(crypto, k), (decoded.frame as any).adminKeyId) &&
+        crypto.verify(k, decoded.frame.signedBytes, decoded.frame.signature),
+    ) ||
+    decoded.frame.expiresAt <= p.now
+  ) {
     throw new Error("The credential does not match this device");
   }
-  return { communityId: p.communityId, epoch: e.epoch, deviceId: p.deviceId, adminKeys, credential,
-    credentialExpiresAt: decoded.frame.expiresAt, envelope: unb64(e.encrypted_channel_key) };
+  return {
+    communityId: p.communityId,
+    epoch: e.epoch,
+    deviceId: p.deviceId,
+    adminKeys,
+    credential,
+    credentialExpiresAt: decoded.frame.expiresAt,
+    envelope: unb64(e.encrypted_channel_key),
+  };
 }
 
 /** Unwrap the channel key in memory, only to configure a radio. The caller zeroes it afterwards. */
-export async function unwrapChannelKey(keys: DeviceKeyStore, enrollment: VerifiedEnrollment): Promise<Uint8Array> {
+export async function unwrapChannelKey(
+  keys: DeviceKeyStore,
+  enrollment: VerifiedEnrollment,
+): Promise<Uint8Array> {
   const { ephemeralPublic } = parseEnvelope(enrollment.envelope);
-  const sharedX = await keys.agree(aliases(enrollment.communityId, enrollment.epoch).encryption, ephemeralPublic);
+  const sharedX = await keys.agree(
+    aliases(enrollment.communityId, enrollment.epoch).encryption,
+    ephemeralPublic,
+  );
   try {
-    return openEnvelope(enrollment.envelope, sharedX, { communityId: enrollment.communityId, epoch: enrollment.epoch, holderId: enrollment.deviceId });
+    return openEnvelope(enrollment.envelope, sharedX, {
+      communityId: enrollment.communityId,
+      epoch: enrollment.epoch,
+      holderId: enrollment.deviceId,
+    });
   } finally {
     sharedX.fill(0);
   }
@@ -182,22 +351,48 @@ export async function unwrapChannelKey(keys: DeviceKeyStore, enrollment: Verifie
  * Pin the backend release-signing key. The first pin comes from the authenticated HTTPS response; a
  * later different key is accepted only through an old-key-signed transition. Anything else fails closed.
  */
-export function pinReleaseKey(pinned: Uint8Array | null, served: { public_key: string; transition: null | { old_public_key: string; new_public_key: string; signature: string } } | null): Uint8Array {
+export function pinReleaseKey(
+  pinned: Uint8Array | null,
+  served: {
+    public_key: string;
+    transition: null | {
+      old_public_key: string;
+      new_public_key: string;
+      signature: string;
+    };
+  } | null,
+): Uint8Array {
   if (!served) throw new Error("Emergency radio mode is not available");
   const key = unb64(served.public_key);
   if (!pinned || equalBytes(pinned, key)) return key;
   const t = served.transition;
-  if (t && equalBytes(unb64(t.old_public_key), pinned) && equalBytes(unb64(t.new_public_key), key)
-    && crypto.verify(pinned, releaseKeyTransitionMessage({ oldPublicKey: pinned, newPublicKey: key }), unb64(t.signature))) {
+  if (
+    t &&
+    equalBytes(unb64(t.old_public_key), pinned) &&
+    equalBytes(unb64(t.new_public_key), key) &&
+    crypto.verify(
+      pinned,
+      releaseKeyTransitionMessage({ oldPublicKey: pinned, newPublicKey: key }),
+      unb64(t.signature),
+    )
+  ) {
     return key;
   }
-  throw new Error("The emergency release key changed without a signed transition");
+  throw new Error(
+    "The emergency release key changed without a signed transition",
+  );
 }
 
 /** Ask for a transmit lease. Refused locally, before any network call, while the transmit gate is closed. */
-export async function fetchTransmitLease(http: EmergencyHttp, gates: EmergencyGates, p: { communityId: string; deviceId: string }) {
+export async function fetchTransmitLease(
+  http: EmergencyHttp,
+  gates: EmergencyGates,
+  p: { communityId: string; deviceId: string },
+) {
   if (!gates.transmit) throw new Error("Emergency radio mode is not available");
-  return http.post(`${base(p.communityId)}/transmit-lease/me`, { device_id: p.deviceId });
+  return http.post(`${base(p.communityId)}/transmit-lease/me`, {
+    device_id: p.deviceId,
+  });
 }
 
 /**
@@ -205,18 +400,55 @@ export async function fetchTransmitLease(http: EmergencyHttp, gates: EmergencyGa
  * the channel key to the gateway's own encryption key. The server checks the gateway's possession
  * proof and the approval; the same two values then go to the gateway over the setup link.
  */
-export async function registerGateway(http: EmergencyHttp, keys: DeviceKeyStore, code: {
-  gatewayDeviceId: string; signingPublicKey: Uint8Array; encryptionPublicKey: Uint8Array; localLinkFingerprint: Uint8Array;
-  challenge: Uint8Array; possessionSignature: Uint8Array;
-}, p: { communityId: string; epoch: number; channelKey: Uint8Array; random: RandomBytes }) {
+export async function registerGateway(
+  http: EmergencyHttp,
+  keys: DeviceKeyStore,
+  code: {
+    gatewayDeviceId: string;
+    signingPublicKey: Uint8Array;
+    encryptionPublicKey: Uint8Array;
+    localLinkFingerprint: Uint8Array;
+    challenge: Uint8Array;
+    possessionSignature: Uint8Array;
+  },
+  p: {
+    communityId: string;
+    epoch: number;
+    channelKey: Uint8Array;
+    random: RandomBytes;
+  },
+) {
   const adminAlias = aliases(p.communityId, 0).admin;
-  const signedApproval = await keys.sign(adminAlias, gatewayApprovalMessage({ communityId: p.communityId, gatewayDeviceId: code.gatewayDeviceId,
-    epoch: p.epoch, signingPublicKey: code.signingPublicKey, encryptionPublicKey: code.encryptionPublicKey, localLinkFingerprint: code.localLinkFingerprint }));
-  const encryptedChannelKey = sealEnvelope(code.encryptionPublicKey, p.channelKey, { communityId: p.communityId, epoch: p.epoch, holderId: code.gatewayDeviceId }, p.random);
+  const signedApproval = await keys.sign(
+    adminAlias,
+    gatewayApprovalMessage({
+      communityId: p.communityId,
+      gatewayDeviceId: code.gatewayDeviceId,
+      epoch: p.epoch,
+      signingPublicKey: code.signingPublicKey,
+      encryptionPublicKey: code.encryptionPublicKey,
+      localLinkFingerprint: code.localLinkFingerprint,
+    }),
+  );
+  const encryptedChannelKey = sealEnvelope(
+    code.encryptionPublicKey,
+    p.channelKey,
+    {
+      communityId: p.communityId,
+      epoch: p.epoch,
+      holderId: code.gatewayDeviceId,
+    },
+    p.random,
+  );
   const registered = await http.post(`${base(p.communityId)}/gateways`, {
-    gateway_device_id: code.gatewayDeviceId, signing_public_key: b64(code.signingPublicKey), encryption_public_key: b64(code.encryptionPublicKey),
-    local_link_fingerprint: b64(code.localLinkFingerprint), challenge: b64(code.challenge), possession_signature: b64(code.possessionSignature),
-    signed_approval: b64(signedApproval), encrypted_channel_key: b64(encryptedChannelKey),
+    gateway_device_id: code.gatewayDeviceId,
+    signing_public_key: b64(code.signingPublicKey),
+    encryption_public_key: b64(code.encryptionPublicKey),
+    local_link_fingerprint: b64(code.localLinkFingerprint),
+    challenge: b64(code.challenge),
+    possession_signature: b64(code.possessionSignature),
+    signed_approval: b64(signedApproval),
+    encrypted_channel_key: b64(encryptedChannelKey),
   });
   return { registered, signedApproval, encryptedChannelKey };
 }

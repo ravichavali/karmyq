@@ -15,7 +15,13 @@ export const PRIVATE_APP_PORT = 256;
 export type FromRadioEvent =
   | { kind: "my_info"; nodeNum: number }
   | { kind: "lora"; region: string }
-  | { kind: "channel"; index: number; enabled: boolean; name: string; psk: Uint8Array }
+  | {
+      kind: "channel";
+      index: number;
+      enabled: boolean;
+      name: string;
+      psk: Uint8Array;
+    }
   | { kind: "config_complete"; id: number }
   | { kind: "packet"; port: number; channel: number; payload: Uint8Array }
   | { kind: "other" };
@@ -23,9 +29,17 @@ export type FromRadioEvent =
 export interface MeshtasticCodec {
   wantConfig(id: number): Uint8Array;
   /** A broadcast packet on the given channel index, private-app port. */
-  privatePacket(channelIndex: number, payload: Uint8Array, packetId: number): Uint8Array;
+  privatePacket(
+    channelIndex: number,
+    payload: Uint8Array,
+    packetId: number,
+  ): Uint8Array;
   /** Admin messages to the connected node itself. */
   setRegion(nodeNum: number, region: string, packetId: number): Uint8Array;
-  setChannel(nodeNum: number, channel: { index: number; name: string; psk: Uint8Array }, packetId: number): Uint8Array;
+  setChannel(
+    nodeNum: number,
+    channel: { index: number; name: string; psk: Uint8Array },
+    packetId: number,
+  ): Uint8Array;
   decode(bytes: Uint8Array): FromRadioEvent;
 }

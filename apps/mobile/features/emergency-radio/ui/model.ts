@@ -1,0 +1,180 @@
+/**
+ * What the emergency radio screens show (Sprint 158, plan Task 8), as plain functions so they are
+ * tested without a renderer. The screens only draw what these return.
+ *
+ * - Sending, scanning, pairing and the Bluetooth or local-network prompts need every one of: the app's
+ *   transmit release gate, a current backend-signed lease, the community switched on and not waiting
+ *   for rotation, this device's current credential, and a connected radio or gateway. A community
+ *   setting cannot open the release gate.
+ * - Stages come from stored evidence only. "Handed to radio" is never shown as received; only a
+ *   verified receipt from another member is. There is no server sync for these messages.
+ * - The composer has exactly three statuses and an optional coarse location picked by hand.
+ */
+import { EMERGENCY_STATUS, type EmergencyStatus } from "@/shared/src/emergency";
+import { canTransmit, type EmergencyGates } from "../gates";
+import type { OutboxRecord } from "../storage";
+
+export interface PolicyView {
+  enabled: boolean;
+  rotation_required: boolean;
+  region_code: string | null;
+  location_codes: string[];
+  epoch: number;
+  me: {
+    enrolled: boolean;
+    credential_expires_at: string | null;
+    pending_epoch: number | null;
+    admin_device: boolean;
+  };
+}
+
+export interface ReadinessInput {
+  gates: EmergencyGates;
+  policy: PolicyView | null;
+  lease: { expiresAt: number } | null;
+  transport: { kind: "ble" | "gateway"; connected: boolean } | null;
+  now: number;
+}
+
+export type Tone = "ok" | "waiting" | "off";
+export interface Row {
+  label: string;
+  value: string;
+  tone: Tone;
+}
+
+export interface Readiness {
+  headline: string;
+  rows: Row[];
+  /** Bluetooth scan, gateway pairing and their permission prompts. */
+  canConnect: boolean;
+  canSend: boolean;
+}
+
+const seconds = (iso: string | null) =>
+  iso ? Math.floor(Date.parse(iso) / 1000) : null;
+
+function until(at: number, now: number): string {
+  const days = Math.floor((at - now) / 86_400);
+  if (days >= 1) return `${days} day${days === 1 ? "" : "s"} left`;
+  const hours = Math.max(1, Math.floor((at - now) / 3600));
+  return `${hours} hour${hours === 1 ? "" : "s"} left`;
+}
+
+export function readiness(i: ReadinessInput): Readiness {
+  const rows: Row[] = [];
+  const p = i.policy;
+  rows.push({
+    label: "Emergency radio in this app",
+    value: i.gates.transmit ? "Available" : "Not available yet",
+    tone: i.gates.transmit ? "ok" : "off",
+  });
+  if (!p)
+    return {
+      headline: "Not set up for this community",
+      rows,
+      canConnect: false,
+      canSend: false,
+    };
+  rows.push({
+    label: "Community setting",
+    value: p.enabled ? "On" : "Off",
+    tone: p.enabled ? "ok" : "off",
+  });
+  if (p.rotation_required)
+    rows.push({
+      label: "Keys",
+      value: "An admin needs to renew the community keys",
+      tone: "waiting",
+    });
+  rows.push({
+    label: "Region",
+    value: p.region_code ?? "Not chosen",
+    tone: p.region_code ? "ok" : "waiting",
+  });
+  const credentialAt = seconds(p.me.credential_expires_at);
+  const credentialOk =
+    p.me.enrolled && credentialAt !== null && credentialAt > i.now;
+  rows.push({
+    label: "This phone",
+    value: credentialOk
+      ? `Enrolled, ${until(credentialAt!, i.now)}`
+      : p.me.pending_epoch !== null
+        ? "Waiting for an admin to approve"
+        : p.me.enrolled
+          ? "Enrollment expired"
+          : "Not enrolled",
+    tone: credentialOk ? "ok" : p.me.pending_epoch !== null ? "waiting" : "off",
+  });
+  const leaseOk = i.lease !== null && i.lease.expiresAt > i.now;
+  rows.push({
+    label: "Permission to transmit",
+    value: leaseOk ? until(i.lease!.expiresAt, i.now) : "None",
+    tone: leaseOk ? "ok" : "off",
+  });
+  const transmit =
+    canTransmit(i.gates, i.lease, i.now) &&
+    p.enabled &&
+    !p.rotation_required &&
+    credentialOk;
+  const connected = transmit && i.transport?.connected === true;
+  rows.push({
+    label: "Connection",
+    value: !i.transport
+      ? "No radio or gateway"
+      : i.transport.connected
+        ? i.transport.kind === "ble"
+          ? "Radio over Bluetooth"
+          : "Local gateway"
+        : "Disconnected",
+    tone: connected ? "ok" : "off",
+  });
+  rows.push({
+    label: "Server sync",
+    value: "Not available for radio messages",
+    tone: "off",
+  });
+  const headline = connected
+    ? "Ready to send"
+    : transmit
+      ? "Prepared: connect a radio or gateway"
+      : credentialOk || p.me.pending_epoch !== null
+        ? "Prepared, not available"
+        : "Not available";
+  return { headline, rows, canConnect: transmit, canSend: connected };
+}
+
+export const STATUS_LABELS: Record<EmergencyStatus, string> = {
+  safe: "I'm safe",
+  need_help: "I need help",
+  can_help: "I can help",
+};
+
+/** Exactly the three statuses, and the community's coarse locations (0 = none), chosen by hand. */
+export function composerOptions(p: PolicyView): {
+  statuses: { value: EmergencyStatus; label: string }[];
+  locations: { value: number; label: string }[];
+} {
+  const statuses = (Object.keys(EMERGENCY_STATUS) as EmergencyStatus[]).map(
+    (value) => ({ value, label: STATUS_LABELS[value] }),
+  );
+  return {
+    statuses,
+    locations: [
+      { value: 0, label: "No location" },
+      ...p.location_codes.map((label, i) => ({ value: i + 1, label })),
+    ],
+  };
+}
+
+/** One sent message's stage, from what the phone actually stored. */
+export function messageStage(r: OutboxRecord): { label: string; tone: Tone } {
+  if (r.peerReceivedAt)
+    return { label: "Received by another member's phone", tone: "ok" };
+  if (r.handedToRadioAt)
+    return {
+      label: `Handed to the ${r.transport === "gateway" ? "gateway" : "radio"}, not received yet`,
+      tone: "waiting",
+    };
+  return { label: "Saved on this phone, not sent yet", tone: "waiting" };
+}

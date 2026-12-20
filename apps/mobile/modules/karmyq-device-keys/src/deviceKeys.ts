@@ -29,26 +29,40 @@ const toB64 = (bytes: Uint8Array) => {
   for (const b of bytes) s += String.fromCharCode(b);
   return btoa(s);
 };
-const fromB64 = (text: string) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
+const fromB64 = (text: string) =>
+  Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
 
-export function nativeDeviceKeyStore(load: () => NativeDeviceKeys | null = () => requireOptionalNativeModule<NativeDeviceKeys>("KarmyqDeviceKeys")): DeviceKeyStore {
+export function nativeDeviceKeyStore(
+  load: () => NativeDeviceKeys | null = () =>
+    requireOptionalNativeModule<NativeDeviceKeys>("KarmyqDeviceKeys"),
+): DeviceKeyStore {
   let native: NativeDeviceKeys | null | undefined;
   const get = () => {
     if (native === undefined) native = load();
-    if (!native) throw new Error("This device cannot keep emergency keys in secure hardware");
+    if (!native)
+      throw new Error(
+        "This device cannot keep emergency keys in secure hardware",
+      );
     return native;
   };
   return {
     isSupported: () => {
-      try { return get().isSupported(); } catch { return false; }
+      try {
+        return get().isSupported();
+      } catch {
+        return false;
+      }
     },
-    generate: async (alias, purpose) => fromB64(await get().generate(alias, purpose)),
+    generate: async (alias, purpose) =>
+      fromB64(await get().generate(alias, purpose)),
     publicKey: async (alias) => {
       const key = await get().publicKey(alias);
       return key ? fromB64(key) : null;
     },
-    sign: async (alias, message) => fromB64(await get().sign(alias, toB64(message))),
-    agree: async (alias, peer) => fromB64(await get().agree(alias, toB64(peer))),
+    sign: async (alias, message) =>
+      fromB64(await get().sign(alias, toB64(message))),
+    agree: async (alias, peer) =>
+      fromB64(await get().agree(alias, toB64(peer))),
     delete: (alias) => get().delete(alias),
   };
 }

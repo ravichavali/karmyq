@@ -129,6 +129,16 @@ export default function ProfileScreen() {
           <Ionicons name="chevron-forward" size={24} color="#9CA3AF" />
         </TouchableOpacity>
 
+        <TouchableOpacity
+          style={styles.menuItem}
+          onPress={() => router.push("/emergency")}
+          accessibilityRole="button"
+        >
+          <Ionicons name="radio-outline" size={24} color="#6B7280" />
+          <Text style={styles.menuItemText}>Emergency radio</Text>
+          <Ionicons name="chevron-forward" size={24} color="#9CA3AF" />
+        </TouchableOpacity>
+
         <TouchableOpacity style={styles.menuItem}>
           <Ionicons name="help-circle-outline" size={24} color="#6B7280" />
           <Text style={styles.menuItemText}>Help & Support</Text>

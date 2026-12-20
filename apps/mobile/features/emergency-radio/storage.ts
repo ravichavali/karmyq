@@ -40,17 +40,28 @@ const MAX_RECORDS = 64;
 const isId = (id: string) => /^[0-9a-f-]{36}$/i.test(id);
 
 export class EmergencyStore {
-  constructor(private readonly kv: EmergencyKeyValue, private readonly now: () => number) {}
+  constructor(
+    private readonly kv: EmergencyKeyValue,
+    private readonly now: () => number,
+  ) {}
 
   private async index(kind: "out" | "in"): Promise<string[]> {
     const raw = await this.kv.getItem(`${PREFIX}.${kind}.index`);
     if (!raw) return [];
     const ids = JSON.parse(raw);
-    if (!Array.isArray(ids) || !ids.every((id) => typeof id === "string" && isId(id))) throw new Error("corrupt emergency index");
+    if (
+      !Array.isArray(ids) ||
+      !ids.every((id) => typeof id === "string" && isId(id))
+    )
+      throw new Error("corrupt emergency index");
     return ids;
   }
 
-  private async put(kind: "out" | "in", id: string, value: unknown): Promise<void> {
+  private async put(
+    kind: "out" | "in",
+    id: string,
+    value: unknown,
+  ): Promise<void> {
     if (!isId(id)) throw new Error("invalid message id");
     const ids = await this.index(kind);
     // Record first, then index: a crash between them leaves an unindexed record, never an index entry
@@ -58,9 +69,13 @@ export class EmergencyStore {
     await this.kv.setItem(`${PREFIX}.${kind}.${id}`, JSON.stringify(value));
     if (!ids.includes(id)) {
       const next = [...ids, id];
-      const dropped = next.length > MAX_RECORDS ? next.splice(0, next.length - MAX_RECORDS) : [];
+      const dropped =
+        next.length > MAX_RECORDS
+          ? next.splice(0, next.length - MAX_RECORDS)
+          : [];
       await this.kv.setItem(`${PREFIX}.${kind}.index`, JSON.stringify(next));
-      for (const old of dropped) await this.kv.deleteItem(`${PREFIX}.${kind}.${old}`);
+      for (const old of dropped)
+        await this.kv.deleteItem(`${PREFIX}.${kind}.${old}`);
     }
   }
 
@@ -73,26 +88,49 @@ export class EmergencyStore {
   async queue(messageId: string, frameBase64: string): Promise<OutboxRecord> {
     const existing = await this.get<OutboxRecord>("out", messageId);
     if (existing) return existing;
-    const record: OutboxRecord = { messageId, frame: frameBase64, createdAt: this.now(), handedToRadioAt: null,
-      transport: null, peerReceivedAt: null, receivedBy: null, attempts: 0 };
+    const record: OutboxRecord = {
+      messageId,
+      frame: frameBase64,
+      createdAt: this.now(),
+      handedToRadioAt: null,
+      transport: null,
+      peerReceivedAt: null,
+      receivedBy: null,
+      attempts: 0,
+    };
     await this.put("out", messageId, record);
     return record;
   }
 
-  async markHandedToRadio(messageId: string, transport: "ble" | "gateway"): Promise<OutboxRecord> {
+  async markHandedToRadio(
+    messageId: string,
+    transport: "ble" | "gateway",
+  ): Promise<OutboxRecord> {
     const r = await this.get<OutboxRecord>("out", messageId);
     if (!r) throw new Error("unknown message");
-    const next = { ...r, handedToRadioAt: r.handedToRadioAt ?? this.now(), transport, attempts: r.attempts + 1 };
+    const next = {
+      ...r,
+      handedToRadioAt: r.handedToRadioAt ?? this.now(),
+      transport,
+      attempts: r.attempts + 1,
+    };
     await this.put("out", messageId, next);
     return next;
   }
 
   /** Call only with a receipt the peer directory verified. Idempotent across retries. */
-  async markPeerReceived(messageId: string, receiverDeviceId: string): Promise<OutboxRecord> {
+  async markPeerReceived(
+    messageId: string,
+    receiverDeviceId: string,
+  ): Promise<OutboxRecord> {
     const r = await this.get<OutboxRecord>("out", messageId);
     if (!r) throw new Error("unknown message");
     if (r.peerReceivedAt) return r;
-    const next = { ...r, peerReceivedAt: this.now(), receivedBy: receiverDeviceId };
+    const next = {
+      ...r,
+      peerReceivedAt: this.now(),
+      receivedBy: receiverDeviceId,
+    };
     await this.put("out", messageId, next);
     return next;
   }

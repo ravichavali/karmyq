@@ -20,9 +20,23 @@ export interface BleAdapter {
   disconnect(id: string): Promise<void>;
   /** Discover services and characteristics; true when the given service is present. */
   hasService(id: string, serviceUuid: string): Promise<boolean>;
-  write(id: string, serviceUuid: string, characteristicUuid: string, data: Uint8Array): Promise<void>;
-  read(id: string, serviceUuid: string, characteristicUuid: string): Promise<Uint8Array>;
+  write(
+    id: string,
+    serviceUuid: string,
+    characteristicUuid: string,
+    data: Uint8Array,
+  ): Promise<void>;
+  read(
+    id: string,
+    serviceUuid: string,
+    characteristicUuid: string,
+  ): Promise<Uint8Array>;
   /** Subscribe to notifications; returns an unsubscribe function. */
-  notify(id: string, serviceUuid: string, characteristicUuid: string, onValue: () => void): Promise<() => void>;
+  notify(
+    id: string,
+    serviceUuid: string,
+    characteristicUuid: string,
+    onValue: () => void,
+  ): Promise<() => void>;
   onDisconnect(id: string, handler: () => void): () => void;
 }

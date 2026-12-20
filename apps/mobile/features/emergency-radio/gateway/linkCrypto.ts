@@ -18,7 +18,8 @@ export function nobleLinkCrypto(random: RandomBytes): LinkCrypto {
       };
     },
     hkdf: (ikm, salt, info, length) => hkdf(sha256, ikm, salt, info, length),
-    seal: (key, nonce, aad, plaintext) => gcm(key, nonce, aad).encrypt(plaintext),
+    seal: (key, nonce, aad, plaintext) =>
+      gcm(key, nonce, aad).encrypt(plaintext),
     open: (key, nonce, aad, sealed) => gcm(key, nonce, aad).decrypt(sealed),
   };
 }

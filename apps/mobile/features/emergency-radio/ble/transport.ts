@@ -15,7 +15,15 @@ import { MAX_RADIO_PAYLOAD, verifyRadioConfig } from "@/shared/src/emergency";
 import { canTransmit, type EmergencyGates } from "../gates";
 import type { RadioTransport } from "../exchange";
 import type { BleAdapter, DiscoveredRadio } from "./adapter";
-import { FROMNUM, FROMRADIO, MESHTASTIC_SERVICE, PRIVATE_APP_PORT, TORADIO, type FromRadioEvent, type MeshtasticCodec } from "./meshtastic";
+import {
+  FROMNUM,
+  FROMRADIO,
+  MESHTASTIC_SERVICE,
+  PRIVATE_APP_PORT,
+  TORADIO,
+  type FromRadioEvent,
+  type MeshtasticCodec,
+} from "./meshtastic";
 
 export class EmergencyRadioUnavailable extends Error {
   constructor(reason: string) {
@@ -41,7 +49,8 @@ export interface CommunityRadio {
 const MAX_DRAIN = 512;
 
 function requireTransmit(ctx: TransmitContext): void {
-  if (!canTransmit(ctx.gates, ctx.lease, ctx.now())) throw new EmergencyRadioUnavailable("transmit gate or lease");
+  if (!canTransmit(ctx.gates, ctx.lease, ctx.now()))
+    throw new EmergencyRadioUnavailable("transmit gate or lease");
 }
 
 function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
@@ -52,10 +61,15 @@ function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
 }
 
 /** Look for nearby Meshtastic radios. The person picks one; nothing connects automatically. */
-export async function discoverRadios(ctx: TransmitContext, adapterFactory: () => BleAdapter, seconds = 5): Promise<DiscoveredRadio[]> {
+export async function discoverRadios(
+  ctx: TransmitContext,
+  adapterFactory: () => BleAdapter,
+  seconds = 5,
+): Promise<DiscoveredRadio[]> {
   requireTransmit(ctx);
   const adapter = adapterFactory();
-  if (!(await adapter.requestPermissions())) throw new EmergencyRadioUnavailable("Bluetooth permission declined");
+  if (!(await adapter.requestPermissions()))
+    throw new EmergencyRadioUnavailable("Bluetooth permission declined");
   await adapter.start();
   return adapter.scan([MESHTASTIC_SERVICE], seconds);
 }
@@ -89,9 +103,17 @@ export class BleRadioTransport implements RadioTransport {
   }): Promise<BleRadioTransport> {
     requireTransmit(p.ctx);
     const adapter = p.adapterFactory();
-    if (!(await adapter.requestPermissions())) throw new EmergencyRadioUnavailable("Bluetooth permission declined");
+    if (!(await adapter.requestPermissions()))
+      throw new EmergencyRadioUnavailable("Bluetooth permission declined");
     await adapter.start();
-    const t = new BleRadioTransport(adapter, p.codec, p.radioId, p.community, p.ctx, p.onFrame);
+    const t = new BleRadioTransport(
+      adapter,
+      p.codec,
+      p.radioId,
+      p.community,
+      p.ctx,
+      p.onFrame,
+    );
     await t.connect();
     return t;
   }
@@ -116,9 +138,17 @@ export class BleRadioTransport implements RadioTransport {
 
   async send(frame: Uint8Array): Promise<void> {
     requireTransmit(this.ctx);
-    if (frame.length === 0 || frame.length > MAX_RADIO_PAYLOAD) throw new EmergencyRadioUnavailable("frame size");
-    if (!this.isConnected) throw new EmergencyRadioUnavailable("radio not connected");
-    await this.write(this.codec.privatePacket(this.community.channelIndex, frame, this.nextId()));
+    if (frame.length === 0 || frame.length > MAX_RADIO_PAYLOAD)
+      throw new EmergencyRadioUnavailable("frame size");
+    if (!this.isConnected)
+      throw new EmergencyRadioUnavailable("radio not connected");
+    await this.write(
+      this.codec.privatePacket(
+        this.community.channelIndex,
+        frame,
+        this.nextId(),
+      ),
+    );
   }
 
   private nextId(): number {
@@ -138,7 +168,9 @@ export class BleRadioTransport implements RadioTransport {
       throw new EmergencyRadioUnavailable("not a Meshtastic radio");
     }
     this.offDisconnect?.();
-    this.offDisconnect = this.adapter.onDisconnect(this.radioId, () => { this.connected = this.configured = false; });
+    this.offDisconnect = this.adapter.onDisconnect(this.radioId, () => {
+      this.connected = this.configured = false;
+    });
     this.connected = true;
     try {
       await this.ensureConfigured();
@@ -148,49 +180,95 @@ export class BleRadioTransport implements RadioTransport {
       throw err;
     }
     this.unsubscribe?.();
-    this.unsubscribe = await this.adapter.notify(this.radioId, MESHTASTIC_SERVICE, FROMNUM, () => { void this.drain(); });
+    this.unsubscribe = await this.adapter.notify(
+      this.radioId,
+      MESHTASTIC_SERVICE,
+      FROMNUM,
+      () => {
+        void this.drain();
+      },
+    );
   }
 
   /** Read back region and channel; set them once from the community values if they differ. */
   private async ensureConfigured(): Promise<void> {
     let seen = await this.readConfig();
     if (this.check(seen) !== null) {
-      if (this.nodeNum === null) throw new EmergencyRadioUnavailable("radio did not identify itself");
-      const { region, channelIndex: index, channelName: name, channelKey: psk } = this.community;
-      if (seen.region !== region) await this.write(this.codec.setRegion(this.nodeNum, region, this.nextId()));
-      await this.write(this.codec.setChannel(this.nodeNum, { index, name, psk }, this.nextId()));
+      if (this.nodeNum === null)
+        throw new EmergencyRadioUnavailable("radio did not identify itself");
+      const {
+        region,
+        channelIndex: index,
+        channelName: name,
+        channelKey: psk,
+      } = this.community;
+      if (seen.region !== region)
+        await this.write(
+          this.codec.setRegion(this.nodeNum, region, this.nextId()),
+        );
+      await this.write(
+        this.codec.setChannel(
+          this.nodeNum,
+          { index, name, psk },
+          this.nextId(),
+        ),
+      );
       seen = await this.readConfig();
       const reason = this.check(seen);
-      if (reason !== null) throw new EmergencyRadioUnavailable(`radio configuration: ${reason}`);
+      if (reason !== null)
+        throw new EmergencyRadioUnavailable(`radio configuration: ${reason}`);
     }
     this.configured = true;
   }
 
-  private check(seen: { region: string; channel: { name: string; psk: Uint8Array; enabled: boolean } | null }): string | null {
-    if (!seen.channel || !seen.channel.enabled) return "community channel missing";
-    const verdict = verifyRadioConfig({ region: seen.region, expectedRegion: this.community.region, channelName: seen.channel.name, psk: seen.channel.psk });
+  private check(seen: {
+    region: string;
+    channel: { name: string; psk: Uint8Array; enabled: boolean } | null;
+  }): string | null {
+    if (!seen.channel || !seen.channel.enabled)
+      return "community channel missing";
+    const verdict = verifyRadioConfig({
+      region: seen.region,
+      expectedRegion: this.community.region,
+      channelName: seen.channel.name,
+      psk: seen.channel.psk,
+    });
     if (!verdict.ok) return verdict.reason;
-    if (seen.channel.name !== this.community.channelName) return "channel name differs";
-    if (!sameBytes(seen.channel.psk, this.community.channelKey)) return "channel key differs from this epoch";
+    if (seen.channel.name !== this.community.channelName)
+      return "channel name differs";
+    if (!sameBytes(seen.channel.psk, this.community.channelKey))
+      return "channel key differs from this epoch";
     return null;
   }
 
-  private async readConfig(): Promise<{ region: string; channel: { name: string; psk: Uint8Array; enabled: boolean } | null }> {
+  private async readConfig(): Promise<{
+    region: string;
+    channel: { name: string; psk: Uint8Array; enabled: boolean } | null;
+  }> {
     const configId = this.nextId();
     await this.write(this.codec.wantConfig(configId));
     let region = "";
-    let channel: { name: string; psk: Uint8Array; enabled: boolean } | null = null;
+    let channel: { name: string; psk: Uint8Array; enabled: boolean } | null =
+      null;
     for (let i = 0; i < MAX_DRAIN; i++) {
-      const bytes = await this.adapter.read(this.radioId, MESHTASTIC_SERVICE, FROMRADIO);
+      const bytes = await this.adapter.read(
+        this.radioId,
+        MESHTASTIC_SERVICE,
+        FROMRADIO,
+      );
       if (bytes.length === 0) break;
       const e = this.codec.decode(bytes);
       if (e.kind === "my_info") this.nodeNum = e.nodeNum;
       else if (e.kind === "lora") region = e.region;
-      else if (e.kind === "channel" && e.index === this.community.channelIndex) channel = { name: e.name, psk: e.psk, enabled: e.enabled };
-      else if (e.kind === "config_complete" && e.id === configId) return { region, channel };
+      else if (e.kind === "channel" && e.index === this.community.channelIndex)
+        channel = { name: e.name, psk: e.psk, enabled: e.enabled };
+      else if (e.kind === "config_complete" && e.id === configId)
+        return { region, channel };
       else this.deliver(e);
     }
-    throw new EmergencyRadioUnavailable("radio did not finish sending its configuration");
+    throw new EmergencyRadioUnavailable(
+      "radio did not finish sending its configuration",
+    );
   }
 
   private draining = false;
@@ -199,7 +277,11 @@ export class BleRadioTransport implements RadioTransport {
     this.draining = true;
     try {
       for (let i = 0; i < MAX_DRAIN; i++) {
-        const bytes = await this.adapter.read(this.radioId, MESHTASTIC_SERVICE, FROMRADIO);
+        const bytes = await this.adapter.read(
+          this.radioId,
+          MESHTASTIC_SERVICE,
+          FROMRADIO,
+        );
         if (bytes.length === 0) break;
         this.deliver(this.codec.decode(bytes));
       }
@@ -209,7 +291,12 @@ export class BleRadioTransport implements RadioTransport {
   }
 
   private deliver(e: FromRadioEvent): void {
-    if (e.kind !== "packet" || e.port !== PRIVATE_APP_PORT || e.channel !== this.community.channelIndex) return;
+    if (
+      e.kind !== "packet" ||
+      e.port !== PRIVATE_APP_PORT ||
+      e.channel !== this.community.channelIndex
+    )
+      return;
     if (e.payload.length === 0 || e.payload.length > MAX_RADIO_PAYLOAD) return;
     this.onFrame(e.payload);
   }

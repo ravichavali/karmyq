@@ -2,7 +2,16 @@
  * Sprint 158 (plan Tasks 3, 8, 9): the shared exchange both transports use, on fake radios.
  * Node's crypto stands in for the phone's hardware keys; the verifier is the real noble adapter.
  */
-import { createECDH, createHash, generateKeyPairSync, randomBytes, randomUUID, sign as nodeSign, hkdfSync, createDecipheriv } from "crypto";
+import {
+  createECDH,
+  createHash,
+  generateKeyPairSync,
+  randomBytes,
+  randomUUID,
+  sign as nodeSign,
+  hkdfSync,
+  createDecipheriv,
+} from "crypto";
 import {
   EmergencyPeerDirectory,
   encodeLeaseIntroduction,
@@ -11,46 +20,81 @@ import {
   envelopeInfo,
   keyId,
 } from "@/shared/src/emergency";
-import { nobleEmergencyCrypto, openEnvelope, sealEnvelope } from "@/features/emergency-radio/crypto";
-import { EmergencyStore, type EmergencyKeyValue } from "@/features/emergency-radio/storage";
-import { EmergencyExchange, type RadioTransport } from "@/features/emergency-radio/exchange";
+import {
+  nobleEmergencyCrypto,
+  openEnvelope,
+  sealEnvelope,
+} from "@/features/emergency-radio/crypto";
+import {
+  EmergencyStore,
+  type EmergencyKeyValue,
+} from "@/features/emergency-radio/storage";
+import {
+  EmergencyExchange,
+  type RadioTransport,
+} from "@/features/emergency-radio/exchange";
 import { RELEASE_GATES, canTransmit } from "@/features/emergency-radio/gates";
 
 const NOW = 1_800_000_000;
 const OPEN = { transmit: true, adminSetup: false };
 
 function key() {
-  const { privateKey, publicKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
+  const { privateKey, publicKey } = generateKeyPairSync("ec", {
+    namedCurve: "P-256",
+  });
   const jwk = publicKey.export({ format: "jwk" });
   const x = Buffer.from(jwk.x as string, "base64url");
   const y = Buffer.from(jwk.y as string, "base64url");
   const pub = new Uint8Array(33);
   pub[0] = (y[31] & 1) === 1 ? 3 : 2;
   pub.set(x, 1);
-  return { publicKey: pub, sign: (m: Uint8Array) => new Uint8Array(nodeSign("sha256", m, { key: privateKey, dsaEncoding: "ieee-p1363" })) };
+  return {
+    publicKey: pub,
+    sign: (m: Uint8Array) =>
+      new Uint8Array(
+        nodeSign("sha256", m, { key: privateKey, dsaEncoding: "ieee-p1363" }),
+      ),
+  };
 }
 
-function memoryKv(): EmergencyKeyValue & { data: Map<string, string>; failWrites: boolean } {
+function memoryKv(): EmergencyKeyValue & {
+  data: Map<string, string>;
+  failWrites: boolean;
+} {
   const data = new Map<string, string>();
   const kv = {
-    data, failWrites: false,
+    data,
+    failWrites: false,
     getItem: async (k: string) => data.get(k) ?? null,
-    setItem: async (k: string, v: string) => { if (kv.failWrites) throw new Error("disk full"); data.set(k, v); },
-    deleteItem: async (k: string) => { data.delete(k); },
+    setItem: async (k: string, v: string) => {
+      if (kv.failWrites) throw new Error("disk full");
+      data.set(k, v);
+    },
+    deleteItem: async (k: string) => {
+      data.delete(k);
+    },
   };
   return kv;
 }
 
 /** A radio channel every attached device hears, recording what was sent. */
 function radio() {
-  const listeners: Array<{ id: string; on: (f: Uint8Array) => Promise<unknown> }> = [];
-  const sent: Array<{ from: string; frame: Uint8Array }> = [];
+  const listeners: { id: string; on: (f: Uint8Array) => Promise<unknown> }[] =
+    [];
+  const sent: { from: string; frame: Uint8Array }[] = [];
   return {
     sent,
     transport(id: string, kind: "ble" | "gateway" = "ble"): RadioTransport {
-      return { kind, send: async (frame) => { sent.push({ from: id, frame }); } };
+      return {
+        kind,
+        send: async (frame) => {
+          sent.push({ from: id, frame });
+        },
+      };
     },
-    listen(id: string, on: (f: Uint8Array) => Promise<unknown>) { listeners.push({ id, on }); },
+    listen(id: string, on: (f: Uint8Array) => Promise<unknown>) {
+      listeners.push({ id, on });
+    },
     async deliverAll() {
       while (sent.length) {
         const { from, frame } = sent.shift()!;
@@ -69,19 +113,68 @@ async function community() {
     const k = key();
     const deviceId = randomUUID();
     return {
-      deviceId, key: k,
-      memberIntroduction: await encodeMemberIntroduction({ communityId, epoch, deviceId, memberSigningKey: k.publicKey,
-        expiresAt: NOW + 10 * 86_400, adminKeyId: keyId(nobleEmergencyCrypto, admin.publicKey) }, admin),
-      leaseIntroduction: await encodeLeaseIntroduction({ communityId, epoch, deviceId, expiresAt: NOW + 5 * 86_400,
-        releaseKeyId: keyId(nobleEmergencyCrypto, release.publicKey) }, release),
+      deviceId,
+      key: k,
+      memberIntroduction: await encodeMemberIntroduction(
+        {
+          communityId,
+          epoch,
+          deviceId,
+          memberSigningKey: k.publicKey,
+          expiresAt: NOW + 10 * 86_400,
+          adminKeyId: keyId(nobleEmergencyCrypto, admin.publicKey),
+        },
+        admin,
+      ),
+      leaseIntroduction: await encodeLeaseIntroduction(
+        {
+          communityId,
+          epoch,
+          deviceId,
+          expiresAt: NOW + 5 * 86_400,
+          releaseKeyId: keyId(nobleEmergencyCrypto, release.publicKey),
+        },
+        release,
+      ),
     };
   };
-  const exchange = (d: Awaited<ReturnType<typeof device>>, kv: EmergencyKeyValue, transport: RadioTransport, gates = OPEN) => {
+  const exchange = (
+    d: Awaited<ReturnType<typeof device>>,
+    kv: EmergencyKeyValue,
+    transport: RadioTransport,
+    gates = OPEN,
+  ) => {
     const store = new EmergencyStore(kv, () => NOW);
-    const directory = new EmergencyPeerDirectory({ crypto: nobleEmergencyCrypto, communityId, epoch, selfDeviceId: d.deviceId,
-      adminKeys: [admin.publicKey, key().publicKey], releaseKey: release.publicKey, locationCount: 3, now: () => NOW });
-    return { store, ex: new EmergencyExchange({ communityId, epoch, deviceId: d.deviceId, memberIntroduction: d.memberIntroduction,
-      leaseIntroduction: d.leaseIntroduction, leaseExpiresAt: NOW + 5 * 86_400, signer: d.key }, directory, store, transport, gates, () => NOW, randomUUID) };
+    const directory = new EmergencyPeerDirectory({
+      crypto: nobleEmergencyCrypto,
+      communityId,
+      epoch,
+      selfDeviceId: d.deviceId,
+      adminKeys: [admin.publicKey, key().publicKey],
+      releaseKey: release.publicKey,
+      locationCount: 3,
+      now: () => NOW,
+    });
+    return {
+      store,
+      ex: new EmergencyExchange(
+        {
+          communityId,
+          epoch,
+          deviceId: d.deviceId,
+          memberIntroduction: d.memberIntroduction,
+          leaseIntroduction: d.leaseIntroduction,
+          leaseExpiresAt: NOW + 5 * 86_400,
+          signer: d.key,
+        },
+        directory,
+        store,
+        transport,
+        gates,
+        () => NOW,
+        randomUUID,
+      ),
+    };
   };
   return { communityId, epoch, device, exchange };
 }
@@ -98,11 +191,23 @@ describe("emergency exchange on fake radios", () => {
 
     const id = await a.ex.sendStatus("need_help", 2);
     const [queued] = await a.store.outbox();
-    expect(queued).toMatchObject({ messageId: id, transport: "ble", peerReceivedAt: null });
+    expect(queued).toMatchObject({
+      messageId: id,
+      transport: "ble",
+      peerReceivedAt: null,
+    });
     expect(queued.handedToRadioAt).not.toBeNull(); // handed to radio is not peer receipt
 
     await air.deliverAll();
-    expect((await b.store.storeInbound({ messageId: id, deviceId: alice.deviceId, status: "need_help", location: 2, createdAt: NOW }))).toBe(false);
+    expect(
+      await b.store.storeInbound({
+        messageId: id,
+        deviceId: alice.deviceId,
+        status: "need_help",
+        location: 2,
+        createdAt: NOW,
+      }),
+    ).toBe(false);
     const [done] = await a.store.outbox();
     expect(done).toMatchObject({ messageId: id, receivedBy: bob.deviceId });
     expect(done.peerReceivedAt).toBe(NOW);
@@ -123,7 +228,12 @@ describe("emergency exchange on fake radios", () => {
     const c = await community();
     const air = radio();
     const alice = await c.device();
-    const a = c.exchange(alice, memoryKv(), air.transport(alice.deviceId), RELEASE_GATES);
+    const a = c.exchange(
+      alice,
+      memoryKv(),
+      air.transport(alice.deviceId),
+      RELEASE_GATES,
+    );
     expect(RELEASE_GATES.transmit).toBe(false);
     await expect(a.ex.sendStatus("safe", 0)).rejects.toThrow(/not available/);
     expect(air.sent).toHaveLength(0);
@@ -147,8 +257,18 @@ describe("emergency exchange on fake radios", () => {
     await air.deliverAll();
     expect(await restarted.ex.retryPending()).toBe(0);
     await restarted.ex.receive(new Uint8Array(0));
-    expect(await b.store.storeInbound({ messageId: id, deviceId: alice.deviceId, status: "can_help", location: 0, createdAt: NOW })).toBe(false);
-    expect((await restarted.store.outbox()).filter((r) => r.peerReceivedAt)).toHaveLength(1);
+    expect(
+      await b.store.storeInbound({
+        messageId: id,
+        deviceId: alice.deviceId,
+        status: "can_help",
+        location: 0,
+        createdAt: NOW,
+      }),
+    ).toBe(false);
+    expect(
+      (await restarted.store.outbox()).filter((r) => r.peerReceivedAt),
+    ).toHaveLength(1);
   });
 
   it("does not count a forged receipt from a device without current introductions", async () => {
@@ -158,8 +278,16 @@ describe("emergency exchange on fake radios", () => {
     const a = c.exchange(alice, memoryKv(), air.transport(alice.deviceId));
     const id = await a.ex.sendStatus("safe", 0);
     const stranger = key();
-    const forged = await encodeReceipt({ communityId: c.communityId, epoch: c.epoch, messageId: id, receiverDeviceId: randomUUID(),
-      senderDeviceId: alice.deviceId }, stranger);
+    const forged = await encodeReceipt(
+      {
+        communityId: c.communityId,
+        epoch: c.epoch,
+        messageId: id,
+        receiverDeviceId: randomUUID(),
+        senderDeviceId: alice.deviceId,
+      },
+      stranger,
+    );
     const [result] = await a.ex.receive(forged);
     expect(result.state).toBe("pending");
     expect((await a.store.outbox())[0].peerReceivedAt).toBeNull();
@@ -172,7 +300,9 @@ describe("noble crypto adapter", () => {
     for (let i = 0; i < 20; i += 1) {
       const m = randomBytes(40);
       expect(nobleEmergencyCrypto.verify(k.publicKey, m, k.sign(m))).toBe(true);
-      expect(nobleEmergencyCrypto.verify(k.publicKey, randomBytes(40), k.sign(m))).toBe(false);
+      expect(
+        nobleEmergencyCrypto.verify(k.publicKey, randomBytes(40), k.sign(m)),
+      ).toBe(false);
     }
   });
 
@@ -182,23 +312,39 @@ describe("noble crypto adapter", () => {
     const holderPub = new Uint8Array(holder.getPublicKey(null, "compressed"));
     const ctx = { communityId: randomUUID(), epoch: 3, holderId: randomUUID() };
     const channelKey = randomBytes(32);
-    const env = sealEnvelope(holderPub, channelKey, ctx, (n) => new Uint8Array(randomBytes(n)));
+    const env = sealEnvelope(
+      holderPub,
+      channelKey,
+      ctx,
+      (n) => new Uint8Array(randomBytes(n)),
+    );
 
     // Node side, as the gateway implements it.
     const eph = env.slice(1, 34);
     const shared = holder.computeSecret(Buffer.from(eph));
     const info = Buffer.from(envelopeInfo(ctx));
-    const k = Buffer.from(hkdfSync("sha256", shared, Buffer.from(eph), info, 32));
+    const k = Buffer.from(
+      hkdfSync("sha256", shared, Buffer.from(eph), info, 32),
+    );
     const body = env.slice(46);
     const d = createDecipheriv("aes-256-gcm", k, env.slice(34, 46));
     d.setAAD(info);
     d.setAuthTag(Buffer.from(body.slice(body.length - 16)));
-    const opened = Buffer.concat([d.update(Buffer.from(body.slice(0, body.length - 16))), d.final()]);
+    const opened = Buffer.concat([
+      d.update(Buffer.from(body.slice(0, body.length - 16))),
+      d.final(),
+    ]);
     expect(opened.equals(channelKey)).toBe(true);
 
     // The phone side opens it with the ECDH x-coordinate its hardware key returns.
-    expect(Buffer.from(openEnvelope(env, new Uint8Array(shared), ctx)).equals(channelKey)).toBe(true);
-    expect(() => openEnvelope(env, new Uint8Array(shared), { ...ctx, epoch: 4 })).toThrow();
+    expect(
+      Buffer.from(openEnvelope(env, new Uint8Array(shared), ctx)).equals(
+        channelKey,
+      ),
+    ).toBe(true);
+    expect(() =>
+      openEnvelope(env, new Uint8Array(shared), { ...ctx, epoch: 4 }),
+    ).toThrow();
     expect(createHash("sha256").update(channelKey).digest().length).toBe(32);
   });
 });
