@@ -32,8 +32,9 @@ export const SIGNED_IN_USER_KEY = "userId";
 export const AUTH_CHECK_TIMEOUT_MS = 15_000;
 
 /**
- * Ask the server whether the token is still good, reading the whole reply within `ms`. Rejects on a
- * network failure or when the time runs out; resolves only with the server's own answer.
+ * Ask the server whether the token is still good, reading the whole reply within `ms`. Resolves with
+ * ok false only when the auth service refuses the token (401 or 403); rejects on a network failure, any
+ * other HTTP failure, or when the time runs out.
  */
 export async function verifyWithin(
   token: string,
@@ -52,8 +53,13 @@ export async function verifyWithin(
       headers: { Authorization: `Bearer ${token}` },
       signal: controller.signal,
     });
-    if (!response.ok) return { ok: false as const };
-    return { ok: true as const, data: await response.json() };
+    // Only the auth service's refusal of the token signs the phone out. Any other failure, such as a
+    // proxy's 503 or a server error, counts as no network (Codex fourth narrow check).
+    if (response.status === 401 || response.status === 403)
+      return { ok: false as const };
+    if (!response.ok)
+      throw new Error(`The sign-in check failed (${response.status})`);
+    return { ok: true as const, data: authBody(await response.json()) };
   };
   const asking = ask();
   // A request still running when the time runs out is aborted; its late failure is expected.
@@ -65,7 +71,34 @@ export async function verifyWithin(
   }
 }
 
-async function rememberSignedInUser(user: { id: string } | undefined) {
+/** The auth service wraps its answers as { success, data } (packages/shared sendSuccess). */
+export function authBody(json: any): any {
+  return json && typeof json === "object" && "success" in json && "data" in json
+    ? json.data
+    : json;
+}
+
+/**
+ * The signed-in member in a login or registration answer ({ user, token }) or a verify answer
+ * ({ valid, userId, email }). Null when the answer names no member.
+ */
+export function userFrom(body: any): User | null {
+  if (body?.user?.id)
+    return {
+      id: String(body.user.id),
+      email: String(body.user.email ?? ""),
+      name: String(body.user.name ?? ""),
+    };
+  if (body?.userId)
+    return {
+      id: String(body.userId),
+      email: String(body.email ?? ""),
+      name: String(body.name ?? ""),
+    };
+  return null;
+}
+
+async function rememberSignedInUser(user: { id: string } | null | undefined) {
   if (user?.id) await storage.setItem(SIGNED_IN_USER_KEY, String(user.id));
 }
 
@@ -89,9 +122,14 @@ export const useAuthStore = create<AuthState>((set) => ({
         throw new Error(data.message || "Login failed");
       }
 
-      await storage.setItem("token", data.token);
-      await rememberSignedInUser(data.user);
-      set({ user: data.user, token: data.token });
+      // The answer is wrapped as { success, data: { user, token } } (Sprint 158 fix: read inside it).
+      const body = authBody(data);
+      const user = userFrom(body);
+      if (!body?.token || !user)
+        throw new Error("Unexpected answer from the server");
+      await storage.setItem("token", body.token);
+      await rememberSignedInUser(user);
+      set({ user, token: body.token });
     } catch (error) {
       console.error("Login error:", error);
       throw error;
@@ -112,9 +150,14 @@ export const useAuthStore = create<AuthState>((set) => ({
         throw new Error(data.message || "Registration failed");
       }
 
-      await storage.setItem("token", data.token);
-      await rememberSignedInUser(data.user);
-      set({ user: data.user, token: data.token });
+      // The answer is wrapped as { success, data: { user, token } } (Sprint 158 fix: read inside it).
+      const body = authBody(data);
+      const user = userFrom(body);
+      if (!body?.token || !user)
+        throw new Error("Unexpected answer from the server");
+      await storage.setItem("token", body.token);
+      await rememberSignedInUser(user);
+      set({ user, token: body.token });
     } catch (error) {
       console.error("Register error:", error);
       throw error;
@@ -142,8 +185,10 @@ export const useAuthStore = create<AuthState>((set) => ({
       const reply = await verifyWithin(token, AUTH_CHECK_TIMEOUT_MS);
 
       if (reply.ok) {
-        await rememberSignedInUser(reply.data.user);
-        set({ user: reply.data.user, token, isLoading: false });
+        const user = userFrom(reply.data);
+        if (!user) throw new Error("The sign-in check named no member");
+        await rememberSignedInUser(user);
+        set({ user, token, isLoading: false });
       } else {
         await storage.deleteItem("token");
         await storage.deleteItem(SIGNED_IN_USER_KEY);

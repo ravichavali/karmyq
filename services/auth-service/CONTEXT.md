@@ -404,26 +404,33 @@ mistaken for "broken". It never throws (auth is Critical with seven dependents; 
 optional) and never logs the issued token.
 
 ### GET /verify
-Verify JWT token and return user info.
+Verify a JWT and its live session.
 
 **Headers:**
 ```
 Authorization: Bearer <jwt-token>
 ```
 
-**Response:**
+**Response (200):**
 ```json
 {
   "success": true,
-  "user": {
-    "id": "uuid-here",
-    "name": "Alice Smith",
-    "email": "alice@example.com"
+  "data": {
+    "valid": true,
+    "userId": "uuid-here",
+    "email": "alice@example.com",
+    "communities": [],
+    "currentCommunityId": null
   }
 }
 ```
 
-**Implementation:** `src/routes/auth.ts:75`
+**Refusal (401):** no token, a token that fails its own check (bad signature, malformed, expired), or no
+live session. **Server failure (500):** the session lookup failed. Since Sprint 158 a server failure is not
+reported as a refusal, because the mobile app signs a member out only on a refusal (emergency radio mode
+keeps a prepared member's offline access otherwise). Test: `tests/regression/sprint-158-verify-refusal.test.ts`.
+
+**Implementation:** `src/routes/auth.ts` (`router.get('/verify'`)
 
 ### GET /users/:id
 Get user profile by ID. **Requires authentication** (Sprint 133, BUG-062). `email` is selected and
@@ -943,6 +950,11 @@ src/
 - Database queries use connection pooling (max 20 connections)
 
 ## Recent Changes
+
+### Sprint 158: verify refuses only a bad token (2026-12-20, pending review)
+- `GET /verify` answers 401 only for a missing or failing token or no live session; a failed session lookup is
+  now a 500 (it was a 401). The mobile app treats only 401/403 as signed out. Test:
+  `tests/regression/sprint-158-verify-refusal.test.ts`.
 
 ### Sprint 141: platform admin role (2026-11-12) — BUG-073, ADR-105
 - New table `auth.platform_admins` (migration `20261112-auth-platform-admins.sql`).

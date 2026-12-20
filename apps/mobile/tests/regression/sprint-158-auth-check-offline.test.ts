@@ -69,21 +69,63 @@ describe("start-up sign-in check with a stalled server (Codex third narrow check
     await settled;
   });
 
-  it("a refused token removes the token and the remembered member; a good one remembers the member", async () => {
-    global.fetch = jest.fn(async () => ({
-      ok: false,
-      json: async () => ({}),
-    })) as unknown as typeof fetch;
-    await useAuthStore.getState().checkAuth();
-    expect(mockStore.has("token")).toBe(false);
-    expect(mockStore.has("userId")).toBe(false);
+  it.each([[401], [403]])(
+    "the auth service's refusal (%i) removes the token and the remembered member",
+    async (status) => {
+      global.fetch = jest.fn(async () => ({
+        ok: false,
+        status,
+        json: async () => ({}),
+      })) as unknown as typeof fetch;
+      await useAuthStore.getState().checkAuth();
+      expect(mockStore.has("token")).toBe(false);
+      expect(mockStore.has("userId")).toBe(false);
+    },
+  );
+
+  it.each([[500], [502], [503], [504]])(
+    "a %i is treated like no network: the token and the remembered member stay (Codex fourth narrow check)",
+    async (status) => {
+      global.fetch = jest.fn(async () => ({
+        ok: false,
+        status,
+        json: async () => ({}),
+      })) as unknown as typeof fetch;
+      await useAuthStore.getState().checkAuth();
+      expect(mockStore.get("token")).toBe("t");
+      expect(mockStore.get("userId")).toBe("u1");
+      expect(useAuthStore.getState().isLoading).toBe(false);
+    },
+  );
+
+  it("reads the member from the auth service's wrapped verify answer and remembers it", async () => {
     mockStore.set("token", "t2");
     global.fetch = jest.fn(async () => ({
       ok: true,
-      json: async () => ({ user: { id: "u2", email: "a@b.c", name: "A" } }),
+      status: 200,
+      json: async () => ({
+        success: true,
+        data: { valid: true, userId: "u2", email: "a@b.c", communities: [] },
+      }),
     })) as unknown as typeof fetch;
     await useAuthStore.getState().checkAuth();
     expect(mockStore.get("userId")).toBe("u2");
     expect(useAuthStore.getState().user?.id).toBe("u2");
+  });
+
+  it("signs in from the auth service's wrapped login answer and remembers the member", async () => {
+    mockStore.clear();
+    global.fetch = jest.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        success: true,
+        data: { user: { id: "u3", email: "c@d.e", name: "C" }, token: "t3" },
+      }),
+    })) as unknown as typeof fetch;
+    await useAuthStore.getState().login("c@d.e", "pw");
+    expect(mockStore.get("token")).toBe("t3");
+    expect(mockStore.get("userId")).toBe("u3");
+    expect(useAuthStore.getState().user).toMatchObject({ id: "u3", name: "C" });
   });
 });

@@ -326,7 +326,14 @@ router.get('/verify', async (req: any, res) => {
       currentCommunityId: decoded.currentCommunityId
     }, HTTP_STATUS.OK, { requestId: req.id });
   } catch (error) {
-    sendUnauthorized(res, 'Invalid token', { requestId: req.id });
+    // Only a token that fails its own check is refused. A failure on our side (the session lookup)
+    // is a server error, so a phone does not take it as being signed out (Sprint 158: emergency
+    // radio mode keeps a signed-in member's offline access unless the token itself is refused).
+    if (error instanceof jwt.JsonWebTokenError) {
+      sendUnauthorized(res, 'Invalid token', { requestId: req.id });
+    } else {
+      sendInternalError(res, 'Failed to verify token', error instanceof Error ? error : undefined, { requestId: req.id });
+    }
   }
 });
 
