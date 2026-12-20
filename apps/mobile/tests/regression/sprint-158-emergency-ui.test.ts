@@ -268,6 +268,18 @@ describe("screens", () => {
     expect(src).toContain("onPress={() => pick(c.id)}");
   });
 
+  it("checks the lease's signature before keeping it, and uses only its signed expiry (Codex round 2)", () => {
+    const src = screen("index.tsx");
+    const getLease = src.slice(
+      src.indexOf("const getLease ="),
+      src.indexOf("const findRadios ="),
+    );
+    expect(getLease).toContain("leaseFrom(");
+    expect(getLease).toContain("pinnedReleaseKey(");
+    expect(getLease).toContain("expiresAt: verified.expiresAt");
+    expect(getLease).not.toContain("expires_at");
+  });
+
   it("shows the server's refusal and lets an admin set the region, places and the switch", () => {
     const src = screen("admin.tsx");
     expect(src).toContain("errorText(e)");

@@ -73,7 +73,7 @@ function build(
 }
 
 export async function openDirectSession(input: SessionInput, radioId: string) {
-  const lease = leaseFrom(input.leaseFrame, input.enrollment);
+  const lease = leaseFrom(input.leaseFrame, input.enrollment, input.releaseKey);
   const parts = build(input, lease);
   const channelKey = await unwrapChannelKey(input.keys, input.enrollment);
   let exchange: EmergencyExchange | null = null;
@@ -112,7 +112,7 @@ export async function openGatewaySession(
   input: SessionInput,
   pairing: GatewayPairing,
 ) {
-  const lease = leaseFrom(input.leaseFrame, input.enrollment);
+  const lease = leaseFrom(input.leaseFrame, input.enrollment, input.releaseKey);
   const parts = build(input, lease);
   let exchange: EmergencyExchange | null = null;
   const transport = await GatewayRadioTransport.open({

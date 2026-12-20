@@ -133,10 +133,30 @@ export async function openSerialRadio(path: string, codec: MeshtasticCodec): Pro
   const { SerialPort } = require('serialport') as typeof import('serialport');
   const port = new SerialPort({ path, baudRate: 115200, autoOpen: false });
   await new Promise<void>((resolve, reject) => port.open((err) => (err ? reject(err) : resolve())));
-  const pipe: SerialPipe = {
-    write: (bytes) => new Promise((resolve, reject) => port.write(Buffer.from(bytes), (err) => (err ? reject(err) : port.drain(() => resolve())))),
+  return new SerialMeshtasticRadio(serialPipe(port), codec);
+}
+
+/** The serialport calls the pipe uses, so a fake port can stand in for it in tests. */
+export interface SerialPortLike {
+  write(data: Buffer, callback: (err: Error | null | undefined) => void): unknown;
+  drain(callback: (err: Error | null | undefined) => void): unknown;
+  on(event: 'data', listener: (chunk: Buffer) => void): unknown;
+  on(event: 'close', listener: () => void): unknown;
+}
+
+/**
+ * A write resolves only after the bytes were written and drained to the device. A write or drain
+ * error rejects, so the gateway keeps a frame queued rather than treating it as handed to the radio.
+ */
+export function serialPipe(port: SerialPortLike): SerialPipe {
+  return {
+    write: (bytes) => new Promise((resolve, reject) => {
+      port.write(Buffer.from(bytes), (err) => {
+        if (err) { reject(err); return; }
+        port.drain((drainErr) => (drainErr ? reject(drainErr) : resolve()));
+      });
+    }),
     onData: (h) => { port.on('data', (chunk: Buffer) => h(new Uint8Array(chunk))); },
     onClose: (h) => { port.on('close', h); },
   };
-  return new SerialMeshtasticRadio(pipe, codec);
 }

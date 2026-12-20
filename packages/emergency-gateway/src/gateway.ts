@@ -95,6 +95,8 @@ export interface LinkConnection {
 }
 
 const SENT_MEMORY_SECONDS = 86_400;
+/** After a failed send or write, the queue is tried again this much later, not at once. */
+export const PUMP_RETRY_MS = 30_000;
 const MAX_SENT_MEMORY = 1024;
 const MAX_MEMBER_SESSIONS = 16;
 
@@ -126,6 +128,9 @@ export class EmergencyGateway {
   private pumping = false;
   /** Counts provisionings, so a send that finishes after a re-provisioning stops the old drain. */
   private generation = 0;
+  /** A drain was asked for while one was running (new frame, re-provisioning, reconnect). */
+  private pumpRequested = false;
+  private retryTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly members = new Set<MemberSession>();
 
   private constructor(
@@ -414,8 +419,11 @@ export class EmergencyGateway {
    * ignore a frame they already hold.
    */
   private async pump(): Promise<void> {
-    if (this.pumping || !this.radio || !this.radioReady || !this.memberServiceOpen()) return;
+    if (this.pumping) { this.pumpRequested = true; return; }
+    if (!this.radio || !this.radioReady || !this.memberServiceOpen()) return;
     this.pumping = true;
+    this.pumpRequested = false;
+    let failed = false;
     try {
       while (this.radio.connected && this.radioReady) {
         this.dropUnsendable();
@@ -431,12 +439,21 @@ export class EmergencyGateway {
         if (generation !== this.generation) break;
       }
     } catch {
-      // The radio dropped mid-send; the frame stays queued and goes again on reconnect.
+      // A failed send or queue write: the frame stays queued. It goes again on reconnect, on the next
+      // accepted frame, or after PUMP_RETRY_MS; never in a tight loop.
+      failed = true;
     } finally {
       this.pumping = false;
     }
-    // A re-provisioning during a send may have asked for a drain while this one held the radio.
-    if (this.radioReady && this.queue.pending.length && this.radio?.connected) void this.pump();
+    if (failed) this.scheduleRetry();
+    // A drain asked for while this one held the radio (a re-provisioning, a new frame) runs now.
+    else if (this.pumpRequested) void this.pump();
+  }
+
+  private scheduleRetry(): void {
+    if (this.retryTimer) return;
+    this.retryTimer = setTimeout(() => { this.retryTimer = null; void this.pump(); }, PUMP_RETRY_MS);
+    (this.retryTimer as { unref?: () => void }).unref?.();
   }
 
   private fromRadio(channel: number, payload: Uint8Array): void {

@@ -25,6 +25,7 @@ import {
   submitConsent,
 } from "@/features/emergency-radio/provisioning/flows";
 import { pinnedReleaseKey } from "@/features/emergency-radio/releasePin";
+import { leaseFrom } from "@/features/emergency-radio/lease";
 import { discoverRadios } from "@/features/emergency-radio/ble/transport";
 import { createRnBleAdapter } from "@/features/emergency-radio/ble/rnBleAdapter";
 import { openDirectSession } from "@/features/emergency-radio/session";
@@ -138,14 +139,23 @@ export default function EmergencyRadioScreen() {
   const getLease = async () => {
     if (!communityId) return;
     try {
+      const deviceId = await emergencyDeviceId();
       const l = await fetchTransmitLease(emergencyHttp, RELEASE_GATES, {
         communityId,
-        deviceId: await emergencyDeviceId(),
+        deviceId,
       });
-      setLease({
-        expiresAt: Math.floor(Date.parse(String(l.expires_at)) / 1000),
-        frame: String(l.lease),
+      // Checked here against this phone's enrollment and the pinned release key before anything
+      // (looking for radios, connecting) can use it; only the expiry inside the signed frame is used.
+      const enrollment = await loadOwnEnrollment(emergencyHttp, keys, {
+        communityId,
+        deviceId,
+        now: nowSeconds(),
       });
+      const releaseKey = await pinnedReleaseKey(
+        (policy as any)?.release_key ?? null,
+      );
+      const verified = leaseFrom(String(l.lease), enrollment, releaseKey);
+      setLease({ expiresAt: verified.expiresAt, frame: String(l.lease) });
     } catch (e: any) {
       Alert.alert("Emergency radio is not available", e?.message ?? "");
     }

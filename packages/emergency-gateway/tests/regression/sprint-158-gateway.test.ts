@@ -9,6 +9,7 @@ import {
   GATEWAY_ADMIN_SETUP_RELEASE_GATE,
   GATEWAY_FORWARDING_RELEASE_GATE,
   GatewayStateFolder,
+  PUMP_RETRY_MS,
   isLocalAddress,
   listen,
 } from '../../src';
@@ -349,6 +350,55 @@ describe('the drain loop (Codex round 1)', () => {
     const restarted = openGateway(c, OPEN, dir, () => now).gateway;
     await restarted.attachRadio(r2.radio);
     expect(r2.sent).toHaveLength(0);
+  });
+});
+
+describe('the drain loop after a failure (Codex round 2)', () => {
+  afterEach(() => { jest.useRealTimers(); });
+
+  it('a send that fails while the radio stays connected is retried later, not in a loop', async () => {
+    jest.useFakeTimers({ doNotFake: ['setImmediate', 'nextTick', 'queueMicrotask'] });
+    const g = await ready();
+    const { who, link } = await joined(g);
+    const r = goodRadio();
+    let attempts = 0;
+    const realSend = r.radio.send;
+    r.radio.send = async (ch, payload) => {
+      attempts += 1;
+      if (attempts === 1) throw new Error('radio busy');
+      return realSend(ch, payload);
+    };
+    await g.gateway.attachRadio(r.radio);
+    const frame = await who.status();
+    await link.send({ t: 'frame', frame: toHex(frame) });
+    for (let i = 0; i < 20; i++) await flush();
+    expect(attempts).toBe(1);
+    expect(g.gateway.pendingCount).toBe(1);
+    jest.advanceTimersByTime(PUMP_RETRY_MS);
+    for (let i = 0; i < 5; i++) await flush();
+    expect(attempts).toBe(2);
+    expect(r.sent).toEqual([frame]);
+    expect(g.gateway.pendingCount).toBe(0);
+  });
+
+  it('a failed queue write after a send does not resend in a loop', async () => {
+    jest.useFakeTimers({ doNotFake: ['setImmediate', 'nextTick', 'queueMicrotask'] });
+    const g = await ready();
+    const { who, link } = await joined(g);
+    const r = goodRadio();
+    await g.gateway.attachRadio(r.radio);
+    r.setConnected(false);
+    await link.send({ t: 'frame', frame: toHex(await who.status()) });
+    const spy = jest.spyOn(GatewayStateFolder.prototype, 'write').mockImplementation(() => { throw new Error('disk full'); });
+    try {
+      r.setConnected(true);
+      for (let i = 0; i < 20; i++) await flush();
+      // Sent once; the removal could not be recorded, so it stays queued for a later try (at least once).
+      expect(r.sent).toHaveLength(1);
+      expect(g.gateway.pendingCount).toBe(1);
+    } finally {
+      spy.mockRestore();
+    }
   });
 });
 

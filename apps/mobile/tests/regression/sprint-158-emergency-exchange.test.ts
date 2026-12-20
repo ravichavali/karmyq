@@ -353,18 +353,105 @@ describe("noble crypto adapter", () => {
 describe("transmit lease belongs to this enrollment", () => {
   it("refuses a lease for another community, epoch or device", async () => {
     const release = key();
-    const enrollment = { communityId: randomUUID(), epoch: 2, deviceId: randomUUID() };
+    const enrollment = {
+      communityId: randomUUID(),
+      epoch: 2,
+      deviceId: randomUUID(),
+    };
     const make = async (over: Partial<typeof enrollment>) => {
       const f = { ...enrollment, ...over };
-      return Buffer.from(await encodeLeaseIntroduction({ communityId: f.communityId, epoch: f.epoch, deviceId: f.deviceId, expiresAt: NOW + 60,
-        releaseKeyId: keyId(nobleEmergencyCrypto, release.publicKey) }, release)).toString("base64");
+      return Buffer.from(
+        await encodeLeaseIntroduction(
+          {
+            communityId: f.communityId,
+            epoch: f.epoch,
+            deviceId: f.deviceId,
+            expiresAt: NOW + 60,
+            releaseKeyId: keyId(nobleEmergencyCrypto, release.publicKey),
+          },
+          release,
+        ),
+      ).toString("base64");
     };
-    expect(leaseFrom(await make({}), enrollment).expiresAt).toBe(NOW + 60);
-    for (const over of [{ communityId: randomUUID() }, { epoch: 1 }, { deviceId: randomUUID() }]) {
-      await expect((async () => leaseFrom(await make(over), enrollment))()).rejects.toThrow(/not for this phone/);
+    expect(
+      leaseFrom(await make({}), enrollment, release.publicKey).expiresAt,
+    ).toBe(NOW + 60);
+    for (const over of [
+      { communityId: randomUUID() },
+      { epoch: 1 },
+      { deviceId: randomUUID() },
+    ]) {
+      await expect(
+        (async () =>
+          leaseFrom(await make(over), enrollment, release.publicKey))(),
+      ).rejects.toThrow(/not for this phone/);
     }
   });
+
+  it("refuses a lease not signed by the pinned release key, or with a changed expiry (Codex round 2)", async () => {
+    const release = key();
+    const other = key();
+    const enrollment = {
+      communityId: randomUUID(),
+      epoch: 2,
+      deviceId: randomUUID(),
+    };
+    const signedBy = async (
+      signer: ReturnType<typeof key>,
+      idOf: ReturnType<typeof key>,
+    ) =>
+      encodeLeaseIntroduction(
+        {
+          ...enrollment,
+          expiresAt: NOW + 60,
+          releaseKeyId: keyId(nobleEmergencyCrypto, idOf.publicKey),
+        },
+        signer,
+      );
+    const b64 = (b: Uint8Array) => Buffer.from(b).toString("base64");
+    // Another key signs and names itself; another key signs but names the pinned key.
+    expect(() =>
+      leaseFrom(b64(Buffer.from([])), enrollment, release.publicKey),
+    ).toThrow();
+    await expect(
+      (async () =>
+        leaseFrom(
+          b64(await signedBy(other, other)),
+          enrollment,
+          release.publicKey,
+        ))(),
+    ).rejects.toThrow(/not signed by the pinned/);
+    await expect(
+      (async () =>
+        leaseFrom(
+          b64(await signedBy(other, release)),
+          enrollment,
+          release.publicKey,
+        ))(),
+    ).rejects.toThrow(/not signed by the pinned/);
+    // A valid lease with its expiry bytes changed no longer verifies.
+    const good = await signedBy(release, release);
+    const tampered = Uint8Array.from(good);
+    const at = Buffer.from(tampered).indexOf(Buffer.from(u32be(NOW + 60)));
+    expect(at).toBeGreaterThan(0);
+    tampered.set(u32be(NOW + 86_400), at);
+    await expect(
+      (async () => leaseFrom(b64(tampered), enrollment, release.publicKey))(),
+    ).rejects.toThrow();
+    expect(leaseFrom(b64(good), enrollment, release.publicKey).expiresAt).toBe(
+      NOW + 60,
+    );
+  });
 });
+
+function u32be(n: number): Uint8Array {
+  return Uint8Array.from([
+    (n >>> 24) & 255,
+    (n >>> 16) & 255,
+    (n >>> 8) & 255,
+    n & 255,
+  ]);
+}
 
 describe("message store under concurrent use", () => {
   /** A store whose reads and writes yield, so unserialised operations would interleave. */
@@ -372,9 +459,18 @@ describe("message store under concurrent use", () => {
     const data = new Map<string, string>();
     const tick = () => new Promise((r) => setImmediate(r));
     return {
-      getItem: async (k) => { await tick(); return data.get(k) ?? null; },
-      setItem: async (k, v) => { await tick(); data.set(k, v); },
-      deleteItem: async (k) => { await tick(); data.delete(k); },
+      getItem: async (k) => {
+        await tick();
+        return data.get(k) ?? null;
+      },
+      setItem: async (k, v) => {
+        await tick();
+        data.set(k, v);
+      },
+      deleteItem: async (k) => {
+        await tick();
+        data.delete(k);
+      },
     };
   }
   const scope = { communityId: randomUUID(), epoch: 1 };
@@ -383,14 +479,19 @@ describe("message store under concurrent use", () => {
     const store = new EmergencyStore(slowKv(), () => NOW);
     const ids = Array.from({ length: 5 }, () => randomUUID());
     await Promise.all(ids.map((id) => store.queue(id, "AA==", scope)));
-    expect((await store.outbox(scope)).map((r) => r.messageId).sort()).toEqual([...ids].sort());
+    expect((await store.outbox(scope)).map((r) => r.messageId).sort()).toEqual(
+      [...ids].sort(),
+    );
   });
 
   it("a radio handoff and a receipt at the same time both stay recorded", async () => {
     const store = new EmergencyStore(slowKv(), () => NOW);
     const id = randomUUID();
     await store.queue(id, "AA==", scope);
-    await Promise.all([store.markHandedToRadio(id, "ble"), store.markPeerReceived(id, randomUUID())]);
+    await Promise.all([
+      store.markHandedToRadio(id, "ble"),
+      store.markPeerReceived(id, randomUUID()),
+    ]);
     const [r] = await store.outbox(scope);
     expect(r.handedToRadioAt).toBe(NOW);
     expect(r.peerReceivedAt).toBe(NOW);
@@ -402,8 +503,13 @@ describe("message store under concurrent use", () => {
     const mine = randomUUID();
     await store.queue(mine, "AA==", scope);
     await store.queue(randomUUID(), "AA==", { ...scope, epoch: 2 });
-    await store.queue(randomUUID(), "AA==", { communityId: randomUUID(), epoch: 1 });
-    expect((await store.pending(scope)).map((r) => r.messageId)).toEqual([mine]);
+    await store.queue(randomUUID(), "AA==", {
+      communityId: randomUUID(),
+      epoch: 1,
+    });
+    expect((await store.pending(scope)).map((r) => r.messageId)).toEqual([
+      mine,
+    ]);
     now = NOW + 31 * 86_400;
     expect(await store.pending(scope)).toEqual([]);
   });

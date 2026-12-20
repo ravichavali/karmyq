@@ -37,7 +37,9 @@ Opening either is a reviewed code change after hardware and security acceptance,
   community and epoch, stores each (with its epoch and the moment the member's credential or lease
   runs out) before it says accepted, and hands it to the radio only while both still hold. Repeats of
   one frame are one packet. A crash or failed write between a send and its removal from the queue
-  sends that frame again (at least once, not exactly once); phones ignore one they already hold.
+  sends that frame again (at least once, not exactly once); phones ignore one they already hold. A
+  failed send or write is retried on reconnect, on the next accepted frame or after 30 seconds, never
+  in a tight loop. A serial write counts as done only after it drained to the device.
   Accepted is not peer receipt; only a verified receipt frame on the phone is.
 - **Radio:** before forwarding, the radio's region, private channel and epoch key are read back and
   must match; a radio on defaults is configured once and read back again.
