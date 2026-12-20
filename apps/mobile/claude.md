@@ -15,6 +15,9 @@ config/  hooks/  utils/  assets/
 services/          api.ts (base client), notifications.ts
 store/             auth.ts — the single Zustand store
 features/emergency-drill/  test-only Android drill (Sprint 157, ADR-113); never imported from app/
+features/emergency-radio/  real emergency radio mode (Sprint 158, ADR-114), shipped with its gates false
+modules/karmyq-device-keys/ in-repo Expo module: P-256 keys in Keystore / Secure Enclave
+app/emergency/     emergency radio settings and admin screens
 index.js           package `main`: loads the drill only when __DEV__ and EXPO_PUBLIC_KARMYQ_DRILL=1, else expo-router/entry
 tests/
 ```
@@ -30,6 +33,16 @@ hand-rolled with `@expo/vector-icons`; state is the one Zustand store in `store/
 
 ## Recent changes
 
+- **Sprint 158 (2026-12-20, v11.133.0): community emergency radio mode, switched off**
+  ([ADR-114](../../docs/adr/ADR-114-community-emergency-radio-mode.md); [member guide](../../docs/guides/emergency-radio.md)).
+  `features/emergency-radio/` ships in release builds with `EMERGENCY_TRANSMIT_RELEASE_GATE` and
+  `EMERGENCY_ADMIN_SETUP_RELEASE_GATE` false. Keep `react-native-ble-manager` required only inside
+  `createRnBleAdapter` and `react-native-tcp-socket` only inside `rnTcpSocketFactory`: importing the Bluetooth
+  library creates its native module, and `start()` creates the iOS manager, which can prompt.
+  `tests/regression/sprint-158-release-isolation.test.ts` enforces that, keeps Node and WebCrypto globals out, checks
+  Android and iOS release bundles (drill out, radio code in) and compiles them with hermesc. The Meshtastic codec file
+  is duplicated byte for byte in `packages/emergency-gateway/src/`; a test compares them. Jest transforms `@noble`,
+  `@meshtastic` and `@bufbuild` (ES modules only). Native builds, Bluetooth and radio runs were not done in the cloud.
 - **Sprint 157 PR B (2026-12-18): Android emergency drill, test-only** ([ADR-113](../../docs/adr/ADR-113-android-emergency-drill-release-exclusion.md);
   [guide](../../docs/guides/android-emergency-drill.md)). `main` is now `./index.js`. Metro folds `__DEV__` to false in a
   release transform before collecting dependencies, so the drill `require` is dropped from release bundles even with the

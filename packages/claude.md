@@ -1,6 +1,11 @@
 # Packages Directory
 
-One workspace: **`packages/shared`** (`@karmyq/shared`), consumed by 9 services + the frontend.
+Two workspaces:
+
+- **`packages/shared`** (`@karmyq/shared`), consumed by 9 services, the frontend, the mobile app and the gateway.
+- **`packages/emergency-gateway`** (`@karmyq/emergency-gateway`, private, Sprint 158, ADR-114): the local one-radio
+  gateway for community emergency radio mode. Not deployed; its setup and forwarding release gates are `false`. It is
+  in the pinned CI type-check, Jest and licence rosters. Details in its `README.md`.
 
 Technical detail lives in [`shared/CONTEXT.md`](shared/CONTEXT.md) — **update it in the same PR as
 any export change** (the docs feedback loop checks this).

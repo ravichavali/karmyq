@@ -379,6 +379,47 @@ describe('Sprint 158 emergency preparation flow through community-service on dis
     expect(rows).toEqual([{ epoch: 1, active: false }, { epoch: 2, active: true }]);
   });
 
+  it('keeps revoked gateway history, allows one active row per gateway, and keeps gateways, members and communities apart', async () => {
+    const s = await setup();
+    await s.rotateTo(1);
+    const gw = { signing: deviceKey(), encryption: deviceKey(), link: deviceKey(), deviceId: randomUUID() };
+    const fingerprint = new Uint8Array(ecrypto.nodeEmergencyCrypto.sha256(gw.link.publicKey));
+    const body = (by: string, epoch = 1) => {
+      const challenge = new Uint8Array(16).fill(3);
+      const possession = core.gatewayPossessionMessage({ communityId: s.communityId, gatewayDeviceId: gw.deviceId, signingPublicKey: gw.signing.publicKey,
+        encryptionPublicKey: gw.encryption.publicKey, localLinkFingerprint: fingerprint, challenge });
+      const approval = core.gatewayApprovalMessage({ communityId: s.communityId, gatewayDeviceId: gw.deviceId, epoch, signingPublicKey: gw.signing.publicKey,
+        encryptionPublicKey: gw.encryption.publicKey, localLinkFingerprint: fingerprint });
+      return { gateway_device_id: gw.deviceId, signing_public_key: b64(gw.signing.publicKey), encryption_public_key: b64(gw.encryption.publicKey),
+        local_link_fingerprint: b64(fingerprint), challenge: b64(challenge), possession_signature: b64(gw.signing.sign(possession)),
+        signed_approval: b64(s.keys[by].sign(approval)), encrypted_channel_key: b64(new Uint8Array(94).fill(5)) };
+    };
+
+    const first = await policy.registerGateway(q, s.communityId, s.adminA, body(s.adminA));
+    await client.query('SAVEPOINT duplicate_gateway');
+    await expect(policy.registerGateway(q, s.communityId, s.adminB, body(s.adminB))).rejects.toThrow(/already approved/);
+    await client.query('ROLLBACK TO SAVEPOINT duplicate_gateway');
+
+    // A member cannot approve a gateway; another community cannot revoke this one.
+    await client.query('SAVEPOINT member_gateway');
+    await expect(policy.registerGateway(q, s.communityId, s.memberId, body(s.adminA))).rejects.toThrow(/admin device/);
+    await client.query('ROLLBACK TO SAVEPOINT member_gateway');
+    const other = await setup();
+    await client.query('SAVEPOINT foreign_gateway');
+    await expect(policy.revokeGateway(q, other.communityId, first.id)).rejects.toThrow(/No active gateway/);
+    await client.query('ROLLBACK TO SAVEPOINT foreign_gateway');
+
+    await policy.revokeGateway(q, s.communityId, first.id);
+    expect((await policy.memberView(q, s.communityId, s.adminA, null)).rotation_required).toBe(true);
+    const again = await policy.registerGateway(q, s.communityId, s.adminB, body(s.adminB));
+    const { rows } = await client.query(`SELECT id, revoked_at IS NULL AS active FROM communities.emergency_gateways
+      WHERE community_id = $1 AND gateway_device_id = $2 ORDER BY created_at, revoked_at NULLS LAST`, [s.communityId, gw.deviceId]);
+    expect(rows).toEqual([{ id: first.id, active: false }, { id: again.id, active: true }]);
+    // Gateway rows never appear as member enrollments.
+    const { rows: enrolled } = await client.query('SELECT count(*)::int AS n FROM communities.emergency_enrollments WHERE community_id = $1', [s.communityId]);
+    expect(enrolled[0].n).toBe(0);
+  });
+
   it('fails closed after a member leaves, and keeps one community\'s request out of another', async () => {
     const s = await setup();
     await s.rotateTo(1);
