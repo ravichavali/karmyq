@@ -339,3 +339,12 @@ describe('real loopback socket', () => {
     }
   });
 });
+
+describe('command line', () => {
+  it('with the shipped gates it binds nothing, opens no state and says so', async () => {
+    const { main } = await import('../../src/main');
+    const lines: string[] = [];
+    expect(await main(['--community', '11111111-1111-4111-8111-111111111111', '--address', '127.0.0.1'], undefined, '/nonexistent', (l) => lines.push(l))).toBe(2);
+    expect(lines.join('\n')).toMatch(/not available yet/);
+  });
+});

@@ -1,0 +1,17 @@
+{
+  "paths": [
+    "infrastructure/postgres/migrations/20261219-emergency-radio-policy.sql",
+    "packages/shared/src/emergency/",
+    "services/community-service/src/routes/emergency.ts",
+    "services/community-service/src/services/emergencyPolicy.ts",
+    "services/community-service/src/services/emergencyReleaseKey.ts",
+    "apps/mobile/features/emergency-radio/",
+    "apps/mobile/modules/karmyq-device-keys/",
+    "apps/mobile/app/emergency/",
+    "packages/emergency-gateway/",
+    "apps/mobile/tests/regression/sprint-158-release-isolation.test.ts"
+  ],
+  "owner": "ravichavali",
+  "checked": "2026-12-20",
+  "review_by": "2027-06-20"
+}

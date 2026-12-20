@@ -1,0 +1,54 @@
+/**
+ * Command line for the gateway computer (Sprint 158). With the shipped gates (both false) it only
+ * says that setup and forwarding are not available. A controlled test build passes open gates.
+ *
+ *   node dist/main.js --community <uuid> --address <local IP> [--setup-port 7358] [--member-port 7357] [--radio /dev/ttyACM0]
+ *
+ * State lives in the fixed folder GATEWAY_STATE_DIR (create it 0700 for the gateway user first).
+ * The setup and pairing codes are printed as JSON; show them as a QR code with any QR tool.
+ */
+import { LINK_PURPOSE } from '@karmyq/shared/emergency';
+import { EmergencyGateway, GatewayRefused } from './gateway';
+import { GATEWAY_ADMIN_SETUP_RELEASE_GATE, GATEWAY_FORWARDING_RELEASE_GATE } from './gates';
+import { MeshtasticCodec } from './meshtasticCodec';
+import { openSerialRadio } from './radioSerial';
+import { listen } from './server';
+import { GATEWAY_STATE_DIR, GatewayStateFolder } from './state';
+
+function arg(args: string[], name: string): string | undefined {
+  const i = args.indexOf(`--${name}`);
+  return i >= 0 ? args[i + 1] : undefined;
+}
+
+export async function main(args: string[], gates = { forwarding: GATEWAY_FORWARDING_RELEASE_GATE, adminSetup: GATEWAY_ADMIN_SETUP_RELEASE_GATE },
+  stateDir = GATEWAY_STATE_DIR, log: (line: string) => void = (l) => process.stdout.write(`${l}\n`)): Promise<number> {
+  if (!gates.forwarding && !gates.adminSetup) {
+    log('Emergency radio gateway is not available yet: setup and forwarding are switched off in this build.');
+    return 2;
+  }
+  const communityId = arg(args, 'community');
+  const address = arg(args, 'address');
+  if (!communityId || !address) { log('Usage: --community <uuid> --address <local IP>'); return 64; }
+  const gateway = EmergencyGateway.open({ state: new GatewayStateFolder(stateDir), communityId, gates });
+  try {
+    if (gates.adminSetup) {
+      await listen({ gateway, gates, purpose: LINK_PURPOSE.setup, address, port: Number(arg(args, 'setup-port') ?? 7358) });
+      log(`Setup code: ${JSON.stringify(gateway.setupCode())}`);
+    }
+    if (gates.forwarding && gateway.isProvisioned) {
+      const port = Number(arg(args, 'member-port') ?? 7357);
+      await listen({ gateway, gates, purpose: LINK_PURPOSE.member, address, port });
+      const radioPath = arg(args, 'radio');
+      if (radioPath) await gateway.attachRadio(await openSerialRadio(radioPath, new MeshtasticCodec()));
+      log(`Member pairing code: ${JSON.stringify(gateway.memberPairingCode(address, port))}`);
+    }
+  } catch (error) {
+    if (error instanceof GatewayRefused) { log(error.message); return 1; }
+    throw error;
+  }
+  return 0;
+}
+
+if (require.main === module) {
+  main(process.argv.slice(2)).then((code) => { if (code !== 0) process.exit(code); }).catch((e) => { process.stderr.write(`${String(e)}\n`); process.exit(1); });
+}

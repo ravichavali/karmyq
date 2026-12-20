@@ -193,6 +193,16 @@ loads it only in a development build with `EXPO_PUBLIC_KARMYQ_DRILL=1`; the rele
 [Android Emergency Drill guide](../../docs/guides/android-emergency-drill.md) and
 [ADR-113](../../docs/adr/ADR-113-android-emergency-drill-release-exclusion.md).
 
+### Emergency radio mode (switched off)
+
+`features/emergency-radio/` is the real community emergency radio mode (Sprint 158,
+[ADR-114](../../docs/adr/ADR-114-community-emergency-radio-mode.md)): device keys in secure hardware
+(`modules/karmyq-device-keys`, Android 12+ or a Secure Enclave), online enrollment, a direct Bluetooth link to a
+Meshtastic radio, a client for the local gateway (`packages/emergency-gateway`) and the screens under `app/emergency/`.
+It ships in release builds with `EMERGENCY_TRANSMIT_RELEASE_GATE` and `EMERGENCY_ADMIN_SETUP_RELEASE_GATE` false:
+preparation works, but no Bluetooth or local-network prompt, scan, pairing or send happens. Native builds and
+hardware runs are not done yet; see the [iPhone and Android radio drill](../../docs/guides/iphone-emergency-drill.md).
+
 ## Key Features Implementation
 
 ### Push Notifications

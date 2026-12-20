@@ -361,3 +361,16 @@ describe("release permission declarations", () => {
     expect(JSON.stringify(expo)).not.toMatch(/usesCleartextTraffic/);
   });
 });
+
+describe("Meshtastic BLE identifiers", () => {
+  // Published client API, read 2026-12-20: https://meshtastic.org/docs/development/device/client-api/
+  it("match the documented service and characteristic UUIDs", () => {
+    const m = require("@/features/emergency-radio/ble/meshtastic");
+    expect({ service: m.MESHTASTIC_SERVICE, toRadio: m.TORADIO, fromRadio: m.FROMRADIO, fromNum: m.FROMNUM }).toEqual({
+      service: "6ba1b218-15a8-461f-9fa8-5dcae273eafd",
+      toRadio: "f75c76d2-129e-4dad-a1dd-7866124401e7",
+      fromRadio: "2c55e69e-4993-11ed-b878-0242ac120002",
+      fromNum: "ed9da18c-a800-4f66-a670-aa7547e34453",
+    });
+  });
+});

@@ -1,0 +1,67 @@
+# Emergency Radio
+
+**Audience:** community members and admins using the Karmyq phone app.
+**Related:** [ADR-114: Community Emergency Radio Mode](../adr/ADR-114-community-emergency-radio-mode.md).
+
+---
+
+## Not available yet
+
+Emergency radio mode is built into the phone app, but it is switched off. You can prepare your phone today. You cannot send or receive emergency messages yet.
+
+It will be switched on only after phones and radios have been tested together in person. A community setting cannot switch it on early.
+
+Emergency radio is not an emergency service. In an emergency, call your local emergency number.
+
+## What it will do
+
+When the internet is down, members near each other can share one of three short messages over a small local radio:
+
+- **I'm safe**
+- **I need help**
+- **I can help**
+
+You can add a rough place your community named, such as "North field". You pick it yourself. There is no free text, and the app never reads your phone's location for this.
+
+Your phone connects to a radio in one of two ways:
+
+- **Bluetooth:** straight to a radio you pick.
+- **Gateway:** a small box that owns one radio and shares it with nearby phones over the local Wi-Fi. You pair with it by scanning its code.
+
+## What each stage means
+
+Your phone shows each message you send in one of three stages:
+
+1. **Saved on this phone, not sent yet.** The message is stored and waits for a radio.
+2. **Handed to the radio (or gateway), not received yet.** The radio has it. Nobody has confirmed hearing it.
+3. **Received by another member's phone.** Another member's phone stored it and sent back a signed receipt.
+
+Only the third stage means another member got your message. A radio taking your message is not the same as a person receiving it.
+
+Radio messages do not go to the Karmyq server. The "Server sync" line says so.
+
+## Preparing your phone
+
+1. Open **Profile**, then **Emergency radio**.
+2. Pick your community.
+3. Tap **Prepare this phone**. Your phone makes its own keys and asks to join.
+4. Wait for an admin to approve you. The screen then shows how many days your enrollment lasts.
+
+Your keys stay in your phone's secure hardware. That needs Android 12 or later, or an iPhone with a Secure Enclave. Older phones show the mode as not supported.
+
+You agree again each time your community renews its keys. Your enrollment lasts at most 30 days.
+
+## For admins
+
+- Two different admins must each tap **Use this phone as my admin device** before keys can be made.
+- Either of you can then create the first keys and approve members who asked to join.
+- If a member leaves or an admin steps down, the screen asks you to renew the keys. Members on the old keys stop working.
+- Adding a gateway is not available yet.
+
+Anyone holding a set-up radio can read your community's radio key. Keep radios with people you trust, and renew the keys if one goes missing.
+
+## What it does not promise
+
+- It has not been tested on real phones and radios yet.
+- Radio range depends on the place, the weather and the equipment.
+- A permission to transmit cannot be taken back during an outage. It runs out on its own.
