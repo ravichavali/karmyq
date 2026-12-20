@@ -73,7 +73,8 @@ Sprint 157's generated-identity HTTP drill remains a simulation and release-excl
 
 - **Dependencies and manifests:** settled 2026-12-20 ("Approve all", "Declare it"); see Implementation state.
 - **Merge and deploy:** wait for the maintainer's own word after Codex review.
-- **Native algorithm and packet budget:** Task 1 must prove a common non-exported algorithm and all four canonical frames against the effective current Meshtastic `Data` payload budget before manifest approval. P-256 is provisional; an unproven or oversized format stops for redesign. No radio transport success is claimed from the paper budget.
+- **Native algorithm and packet budget:** settled in Task 1 (P-256; frames of 147/114/125/134 bytes within the 233-byte Meshtastic payload). No radio transport success is claimed from that budget; it waits on hardware.
+- **Code scanning alerts #724 and #725:** test-only `js/sql-injection` false positives in the Sprint 158 integration test; the maintainer dismisses them, then the gate is re-run.
 - **Hardware and activation:** no Android phones, iPhone or radios yet; Mac/Xcode available. The maintainer chooses purchases. Both direct and gateway physical acceptance, native Android/iOS artifact checks where unavailable, release-signing secret mount/pin/rotation and production release-gate activation remain pending. Later hardware checks use generated identities and controlled test builds/disposable services, not demo data or production gates. Initial radio tests are US-band; each future deployment selects its lawful region. Candidate hardware and constraints are in the spec and planned guide.
 - **Demo stories:** about 2026-12-25 they reach deletion (measured 2026-12-17, not checked again). Rotating them is a demo data operation and still needs the maintainer's own word.
 - **Dependabot alerts #195 and #196 (SLA 2026-12-30):** PR A shipped the fix, but closure is not verified. The alert APIs returned HTTP 403 to prior agent sessions; the maintainer reads them.
@@ -163,4 +164,18 @@ These are P2/P3 notes under the Step 5c P1-only stop rule, not a new review roun
 
 | Task | State | SHA | Evidence / waiting point |
 |---|---|---|---|
-| 1–15 | Not started | — | Claude starts only after planning review PASS; Task 15 needs separate maintainer authorization. |
+| 1, 3, 4 | Done | `c95823a`, `6eaadd8`, `3786875` | Schema, shared core, backend routes. |
+| 2 | Done | `6f04abf`, `3c0ddf5` | Packages approved ("Approve all", "Declare it"). |
+| 5–12 | Done | `84f35c2` to `1463203` | Phone flows and store, Bluetooth, gateway, screens, codec, release isolation, docs, v11.133.0. |
+| 13 | Done | `268b051` | `/code-review` 10 findings fixed; `/simplify` and `/security-review` skills not runnable here (manual security pass). |
+| 14 | Done | PR #363 | Opened at `fa81fde`; in Codex Step 5d review. |
+| 15 | Waiting | — | Merge and deploy need the maintainer's own word. |
+
+## PR review (Step 5d)
+
+- **Round 1 (Codex, at `fa81fde`): FAIL, 5 P1.** Codex said it did not finish the whole-diff pass. All five verified and fixed in one push:
+  1. Gateway drain loop wrote back the queue tail captured before the radio send, losing frames accepted during the send and undoing re-provisioning's filter. Rule: a completion removes only its own frame from the current queue. Fixed (`pump` filters by id, provisioning generation counter, re-drain after); test proves a frame accepted mid-send survives, and fails when the stale write is restored.
+  2. Queued frames were sent after the member's credential or lease ran out. Rule: a frame is sent only while the authority it was admitted under holds. Each entry now stores epoch and expiry; `dropUnsendable` runs before every send and on provisioning; older entries without the record are dropped. Test covers reconnect and restart; fails without the expiry filter. Swept the phone: `exchange.ts` checks the lease before every send and retry.
+  3. The lazy-native-load checker matched only unindented single-line requires. Rule: a source gate must parse, not pattern-match lines. Rewritten on the TypeScript parser with controls for indented, multiline, bare, block, immediately invoked, re-export and dynamic-import loads and passing cases. Swept: the gateway's `serialport` lazy load had no check; added the same parser check with controls.
+  4. ADR-114 said the gateway sends each frame once; a crash between send and removal resends. Rule: delivery to the radio is at least once. Swept ADR-114 decision 9, gateway README, `gateway.ts` header and the iPhone drill guide.
+  5. This execution table still said "Not started". Updated here, with the waiting list.

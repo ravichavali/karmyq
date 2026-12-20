@@ -80,3 +80,51 @@ describe('serial radio', () => {
     }
   });
 });
+
+describe('serialport is loaded only when a radio is opened', () => {
+  /* eslint-disable @typescript-eslint/no-var-requires */
+  const ts = require('typescript') as typeof import('typescript');
+  const { readFileSync, readdirSync } = require('fs') as typeof import('fs');
+  const { join } = require('path') as typeof import('path');
+  /* eslint-enable @typescript-eslint/no-var-requires */
+
+  /** Every place a source file loads serialport as a value, and whether it waits for a function call. */
+  const loads = (file: string, text: string): Array<{ file: string; deferred: boolean }> => {
+    const out: Array<{ file: string; deferred: boolean }> = [];
+    const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
+    const deferred = (node: import('typescript').Node): boolean => {
+      for (let n = node.parent; n; n = n.parent) {
+        if (ts.isFunctionLike(n)) {
+          let outer: import('typescript').Node = n.parent;
+          while (outer && ts.isParenthesizedExpression(outer)) outer = outer.parent;
+          if (!(outer && ts.isCallExpression(outer))) return true;
+        }
+      }
+      return false;
+    };
+    const visit = (node: import('typescript').Node): void => {
+      const isLib = (e?: import('typescript').Node) => !!e && ts.isStringLiteralLike(e) && e.text === 'serialport';
+      if ((ts.isImportDeclaration(node) && !node.importClause?.isTypeOnly && isLib(node.moduleSpecifier))
+        || (ts.isExportDeclaration(node) && !node.isTypeOnly && isLib(node.moduleSpecifier))) out.push({ file, deferred: false });
+      if (ts.isCallExpression(node) && ((ts.isIdentifier(node.expression) && node.expression.text === 'require')
+        || node.expression.kind === ts.SyntaxKind.ImportKeyword) && isLib(node.arguments[0])) out.push({ file, deferred: deferred(node) });
+      ts.forEachChild(node, visit);
+    };
+    visit(sf);
+    return out;
+  };
+
+  it('only openSerialRadio in radioSerial.ts loads it, inside the function', () => {
+    const dir = join(__dirname, '../../src');
+    const found = readdirSync(dir).filter((f) => f.endsWith('.ts')).flatMap((f) => loads(f, readFileSync(join(dir, f), 'utf8')));
+    expect(found).toEqual([{ file: 'radioSerial.ts', deferred: true }]);
+  });
+
+  it.each([
+    ['a top-level import', "import { SerialPort } from 'serialport';"],
+    ['an indented multiline require', "  const S =\n    require(\n 'serialport');"],
+    ['a require run as the module loads', "const S = (() => require('serialport'))();"],
+  ])('catches %s', (_n, src) => {
+    expect(loads('x.ts', src).every((l) => l.deferred)).toBe(false);
+  });
+});

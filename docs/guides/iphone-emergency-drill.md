@@ -58,7 +58,7 @@ None of these steps has been run. The cloud environment that built Sprint 158 ha
 2. Run `node dist/main.js --community <test community id> --address <the computer's local address> --radio <serial device> --release-key <the backend release public key, 66 hex characters>`. The gateway keeps that key and refuses setup that the backend did not sign with it. It prints the setup code as text; show it as a scannable square code with any code-making tool.
 3. An admin scans the gateway's setup code, then finishes setup. Run the command again to start the member service.
 4. Members scan the member pairing code and send statuses through the gateway.
-5. Send the same status twice. The radio must carry it once.
+5. Send the same status twice. The radio must carry it once. (After a gateway crash in the middle of a send, the gateway may send it again; phone B must still show it once.)
 6. Unplug the gateway's radio. Messages must stay queued and go out when it returns.
 
 ## Record

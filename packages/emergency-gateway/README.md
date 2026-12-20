@@ -34,7 +34,10 @@ Opening either is a reviewed code change after hardware and security acceptance,
   signed this gateway's keys, epoch, region and admin-key bundle with that key. A changed key is refused.
 - **Members:** a member proves its admin-signed member introduction, backend-signed lease and member
   key. The gateway takes only that member's own statuses, receipts and introductions for this
-  community and epoch, stores each before it says accepted, and sends each to the radio once.
+  community and epoch, stores each (with its epoch and the moment the member's credential or lease
+  runs out) before it says accepted, and hands it to the radio only while both still hold. Repeats of
+  one frame are one packet. A crash or failed write between a send and its removal from the queue
+  sends that frame again (at least once, not exactly once); phones ignore one they already hold.
   Accepted is not peer receipt; only a verified receipt frame on the phone is.
 - **Radio:** before forwarding, the radio's region, private channel and epoch key are read back and
   must match; a radio on defaults is configured once and read back again.

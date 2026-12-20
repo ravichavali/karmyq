@@ -8,7 +8,8 @@
  * - member: only once provisioned and with forwarding open. A member proves its admin-signed member
  *   introduction, backend-signed lease and member key inside the link; every frame it sends must be
  *   its own (or a receipt it signed), for this community and epoch, and is stored before it is
- *   acknowledged. Retries of the same frame are one packet. It is never an internet relay.
+ *   acknowledged. Retries of the same frame are one packet; a crash between a send and its removal
+ *   from the queue can send it again (at least once). It is never an internet relay.
  *
  * Accepted means "queued at the gateway". Only a verified receipt frame, checked on the phone, is
  * peer receipt.
@@ -70,8 +71,19 @@ export interface Provisioned {
   locationCount: number;
 }
 
+/**
+ * One queued frame with the authority it was admitted under: the key epoch and the moment the
+ * member's credential or lease ran out. A frame is sent only while both still hold.
+ */
+interface QueuedFrame {
+  id: string;
+  frameHex: string;
+  epoch: number;
+  expiresAt: number;
+}
+
 interface QueueState {
-  pending: Array<{ id: string; frameHex: string }>;
+  pending: QueuedFrame[];
   /** Frames already handed to the radio, so a late retry is not sent twice. */
   sent: Array<{ id: string; at: number }>;
 }
@@ -112,6 +124,8 @@ export class EmergencyGateway {
   private radio: GatewayRadio | null = null;
   private radioReady = false;
   private pumping = false;
+  /** Counts provisionings, so a send that finishes after a re-provisioning stops the old drain. */
+  private generation = 0;
   private readonly members = new Set<MemberSession>();
 
   private constructor(
@@ -270,18 +284,11 @@ export class EmergencyGateway {
     if (!Number.isInteger(locationCount) || locationCount < 0 || locationCount > 255) throw new GatewayRefused('location count');
     const provisioned: Provisioned = { communityId, epoch, region, channelIndex, channelName, channelKeyHex: toHex(channelKey),
       adminKeysHex: adminKeys.map(toHex), releaseKeyHex: toHex(this.identity.releaseKey), locationCount };
-    // Frames queued for an older epoch can never be received on the new channel: drop them.
-    const stillValid = this.queue.pending.filter((f) => {
-      const d = decodeFrame(fromHex(f.frameHex));
-      return d.ok && d.frame.epoch === epoch;
-    });
     this.state.write('provisioned.json', provisioned);
-    if (stillValid.length !== this.queue.pending.length) {
-      const next = { pending: stillValid, sent: this.queue.sent };
-      this.state.write('queue.json', next);
-      this.queue = next;
-    }
     this.provisioned = provisioned;
+    this.generation += 1;
+    // Frames queued for an older epoch can never be received on the new channel: drop them.
+    this.dropUnsendable();
     this.radioReady = false;
     for (const s of this.members) s.close();
     this.members.clear();
@@ -339,7 +346,8 @@ export class EmergencyGateway {
     const id = toHex(crypto.sha256(frame).slice(0, 16));
     if (this.queue.pending.some((q) => q.id === id) || this.queue.sent.some((s) => s.id === id)) return { t: 'accepted', id };
     if (this.queue.pending.length >= MAX_PENDING_FRAMES) throw new GatewayRefused('gateway queue is full');
-    const next: QueueState = { pending: [...this.queue.pending, { id, frameHex: toHex(frame) }], sent: this.queue.sent };
+    const entry: QueuedFrame = { id, frameHex: toHex(frame), epoch: p.epoch, expiresAt: member.expiresAt };
+    const next: QueueState = { pending: [...this.queue.pending, entry], sent: this.queue.sent };
     this.state.write('queue.json', next);
     this.queue = next;
     void this.pump();
@@ -385,25 +393,50 @@ export class EmergencyGateway {
     this.radioReady = true;
   }
 
-  /** Send queued frames in order; each is removed only after the radio accepted it. */
+  /**
+   * Drop queued frames that may no longer be sent: another epoch, an expired credential or lease,
+   * or an entry without that record (written by an older build). Writes only when something changed.
+   */
+  private dropUnsendable(): void {
+    const epoch = this.provisioned?.epoch;
+    const now = this.now();
+    const keep = this.queue.pending.filter((f) => typeof f.expiresAt === 'number' && f.expiresAt > now && f.epoch === epoch);
+    if (keep.length === this.queue.pending.length) return;
+    const next = { pending: keep, sent: this.queue.sent };
+    this.state.write('queue.json', next);
+    this.queue = next;
+  }
+
+  /**
+   * Send queued frames in order. Each is removed only after the radio accepted it, and only that
+   * frame: frames accepted while a send was in flight stay queued. A crash or a failed write between
+   * the send and the removal sends that frame again (at least once, not exactly once); receivers
+   * ignore a frame they already hold.
+   */
   private async pump(): Promise<void> {
     if (this.pumping || !this.radio || !this.radioReady || !this.memberServiceOpen()) return;
     this.pumping = true;
     try {
-      while (this.queue.pending.length && this.radio.connected && this.radioReady) {
-        const [head, ...rest] = this.queue.pending;
+      while (this.radio.connected && this.radioReady) {
+        this.dropUnsendable();
+        const head = this.queue.pending[0];
+        if (!head) break;
+        const generation = this.generation;
         await this.radio.send(this.provisioned!.channelIndex, fromHex(head.frameHex));
         const now = this.now();
         const sent = [...this.queue.sent.filter((s) => now - s.at < SENT_MEMORY_SECONDS), { id: head.id, at: now }].slice(-MAX_SENT_MEMORY);
-        const next = { pending: rest, sent };
+        const next = { pending: this.queue.pending.filter((f) => f.id !== head.id), sent };
         this.state.write('queue.json', next);
         this.queue = next;
+        if (generation !== this.generation) break;
       }
     } catch {
       // The radio dropped mid-send; the frame stays queued and goes again on reconnect.
     } finally {
       this.pumping = false;
     }
+    // A re-provisioning during a send may have asked for a drain while this one held the radio.
+    if (this.radioReady && this.queue.pending.length && this.radio?.connected) void this.pump();
   }
 
   private fromRadio(channel: number, payload: Uint8Array): void {

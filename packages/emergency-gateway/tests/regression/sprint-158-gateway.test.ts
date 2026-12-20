@@ -298,6 +298,60 @@ describe('member service', () => {
   });
 });
 
+describe('the drain loop (Codex round 1)', () => {
+  it('keeps a frame accepted while another is being sent, and sends it next', async () => {
+    const g = await ready();
+    const { who, link } = await joined(g);
+    const r = goodRadio();
+    let release: () => void = () => undefined;
+    const realSend = r.radio.send;
+    let held = true;
+    r.radio.send = async (ch, payload) => {
+      if (held) { held = false; await new Promise<void>((res) => { release = res; }); }
+      return realSend(ch, payload);
+    };
+    await g.gateway.attachRadio(r.radio);
+    const first = await who.status();
+    await link.send({ t: 'frame', frame: toHex(first) });
+    await flush();
+    const second = await who.status();
+    expect(await link.send({ t: 'frame', frame: toHex(second) })).toMatchObject({ t: 'accepted' });
+    expect(g.gateway.pendingCount).toBe(2);
+    release();
+    for (let i = 0; i < 5; i++) await flush();
+    expect(r.sent).toEqual([first, second]);
+    expect(g.gateway.pendingCount).toBe(0);
+    // The completed send must not have written back the queue as it stood before the second frame.
+    expect(openGateway(g.c, OPEN, g.dir).gateway.pendingCount).toBe(0);
+  });
+
+  it('does not send a queued frame once the credential or lease it was accepted under has run out', async () => {
+    const c = community();
+    let now = NOW;
+    const dir = privateFolder();
+    const { gateway } = openGateway(c, OPEN, dir, () => now);
+    const code = await provision(c, gateway);
+    const m = await member(c, { expiresAt: NOW + 60 });
+    const link = await connect(gateway, LINK_PURPOSE.member, code.local_link_fingerprint);
+    expect((await link.send(m.hello(link.session)))?.t).toBe('welcome');
+    const r = goodRadio();
+    await gateway.attachRadio(r.radio);
+    r.setConnected(false);
+    await link.send({ t: 'frame', frame: toHex(await m.status()) });
+    expect(gateway.pendingCount).toBe(1);
+    now = NOW + 60;
+    r.setConnected(true);
+    for (let i = 0; i < 5; i++) await flush();
+    expect(r.sent).toHaveLength(0);
+    expect(gateway.pendingCount).toBe(0);
+    // A restarted gateway does not send it either.
+    const r2 = goodRadio();
+    const restarted = openGateway(c, OPEN, dir, () => now).gateway;
+    await restarted.attachRadio(r2.radio);
+    expect(r2.sent).toHaveLength(0);
+  });
+});
+
 describe('re-provisioning for a new epoch', () => {
   it('drops frames queued for the old epoch and resumes forwarding on the attached radio', async () => {
     const g = await ready();

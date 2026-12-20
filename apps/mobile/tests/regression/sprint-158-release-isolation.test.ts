@@ -15,6 +15,7 @@ import { execFileSync } from "child_process";
 import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from "fs";
 import { tmpdir } from "os";
 import { dirname, join, relative, resolve } from "path";
+import ts from "typescript";
 import { DRILL_BUILD_MARKER } from "../../features/emergency-drill/model";
 
 const MOBILE_ROOT = resolve(__dirname, "../..");
@@ -104,21 +105,59 @@ const LAZY_NATIVE: Record<string, string> = {
   "react-native-tcp-socket": "features/emergency-radio/gateway/socket.ts",
 };
 
-/** Native radio libraries are required only inside a function body of their one adapter file. */
+/**
+ * Native radio libraries are reached only inside a function body of their one adapter file, and that
+ * function is not run while the module loads. Parsed with the TypeScript compiler, so indentation,
+ * line breaks, a bare require statement, a re-export or an immediately invoked function cannot hide a
+ * module-level load (Codex round 1 found the earlier line pattern missed indented and multiline ones).
+ */
 export function lazyNativeIssues(sources: Record<string, string>): string[] {
   const issues: string[] = [];
   for (const [file, text] of Object.entries(sources)) {
-    const code = strip(text);
-    for (const [lib, home] of Object.entries(LAZY_NATIVE)) {
-      const value = new RegExp(`(from\\s+|require\\(\\s*)["']${lib}["']`);
-      if (!value.test(code)) continue;
-      if (file !== home) { issues.push(`${file}: ${lib} outside ${home}`); continue; }
-      if (new RegExp(`^\\s*import\\s+(?!type\\b)[^;]*from\\s+["']${lib}["']`, "m").test(code)) issues.push(`${file}: top-level value import of ${lib}`);
-      if (new RegExp(`^(const|let|var)\\s[^\\n]*require\\(\\s*["']${lib}["']`, "m").test(code)) issues.push(`${file}: module-level require of ${lib}`);
-    }
+    const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, file.endsWith("x") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+    const visit = (node: ts.Node): void => {
+      const lib = nativeSpecifier(node);
+      if (lib) {
+        const home = LAZY_NATIVE[lib];
+        if (file !== home) issues.push(`${file}: ${lib} outside ${home}`);
+        else if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) issues.push(`${file}: top-level value import of ${lib}`);
+        else if (!insideDeferredFunction(node)) issues.push(`${file}: module-level require of ${lib}`);
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(sf);
   }
   return issues;
 }
+
+/** The native library a node loads as a value: a value import, re-export, require() or import(). */
+function nativeSpecifier(node: ts.Node): string | null {
+  const named = (e: ts.Node | undefined) => (e && ts.isStringLiteralLike(e) && e.text in LAZY_NATIVE ? e.text : null);
+  if (ts.isImportDeclaration(node)) return node.importClause?.isTypeOnly ? null : named(node.moduleSpecifier);
+  if (ts.isExportDeclaration(node)) return node.isTypeOnly ? null : named(node.moduleSpecifier);
+  if (ts.isImportEqualsDeclaration(node) && ts.isExternalModuleReference(node.moduleReference)) return named(node.moduleReference.expression);
+  if (ts.isCallExpression(node)) {
+    const callee = node.expression;
+    const loads = (ts.isIdentifier(callee) && callee.text === "require") || callee.kind === ts.SyntaxKind.ImportKeyword;
+    if (loads) return named(node.arguments[0]);
+  }
+  return null;
+}
+
+/** True when the node sits in a function body that is not invoked as the module loads. */
+function insideDeferredFunction(node: ts.Node): boolean {
+  for (let n = node.parent; n; n = n.parent) {
+    if (ts.isFunctionLike(n)) {
+      let outer: ts.Node = n.parent;
+      while (outer && ts.isParenthesizedExpression(outer)) outer = outer.parent;
+      const invokedNow = outer && ts.isCallExpression(outer) && skipParens(outer.expression) === n;
+      if (!invokedNow) return true;
+    }
+  }
+  return false;
+}
+
+const skipParens = (e: ts.Expression): ts.Node => (ts.isParenthesizedExpression(e) ? skipParens(e.expression) : e);
 
 const HERMES_TRAPS: Array<[string, RegExp]> = [
   ["a node: import", /from\s+["']node:/],
@@ -145,8 +184,23 @@ describe("source gates", () => {
     ["a screen importing the library", { "app/emergency/x.tsx": 'import BleManager from "react-native-ble-manager";' }],
     ["a top-level import in the adapter", { "features/emergency-radio/ble/rnBleAdapter.ts": 'import BleManager from "react-native-ble-manager";' }],
     ["a module-level require in the adapter", { "features/emergency-radio/gateway/socket.ts": 'const T = require("react-native-tcp-socket");' }],
+    ["an indented module-level require", { "features/emergency-radio/ble/rnBleAdapter.ts": '  const B = require("react-native-ble-manager");' }],
+    ["a multiline module-level require", { "features/emergency-radio/gateway/socket.ts": 'const T =\n  require(\n    "react-native-tcp-socket"\n  );' }],
+    ["a bare require statement", { "features/emergency-radio/ble/rnBleAdapter.ts": 'require("react-native-ble-manager");' }],
+    ["a require inside a top-level block", { "features/emergency-radio/ble/rnBleAdapter.ts": 'if (true) { const B = require("react-native-ble-manager"); }' }],
+    ["a require in a function run as the module loads", { "features/emergency-radio/gateway/socket.ts": 'const T = (() => require("react-native-tcp-socket"))();' }],
+    ["a re-export", { "features/emergency-radio/ble/rnBleAdapter.ts": 'export * from "react-native-ble-manager";' }],
+    ["a top-level dynamic import", { "features/emergency-radio/gateway/socket.ts": 'const T = import("react-native-tcp-socket");' }],
   ])("fails on %s", (_n, sample) => {
     expect(lazyNativeIssues(sample)).toHaveLength(1);
+  });
+
+  it.each([
+    ["a require inside the factory", { "features/emergency-radio/ble/rnBleAdapter.ts": 'export function make() {\n  const B = require("react-native-ble-manager");\n  return B;\n}' }],
+    ["a require inside an arrow body", { "features/emergency-radio/gateway/socket.ts": 'export const open = () => require("react-native-tcp-socket");' }],
+    ["a type-only import", { "features/emergency-radio/ble/rnBleAdapter.ts": 'import type B from "react-native-ble-manager";' }],
+  ])("passes %s", (_n, sample) => {
+    expect(lazyNativeIssues(sample)).toEqual([]);
   });
 
   it("uses no Node-only or WebCrypto global in emergency radio runtime code", () => {
