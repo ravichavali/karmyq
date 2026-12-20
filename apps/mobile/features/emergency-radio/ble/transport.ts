@@ -164,7 +164,12 @@ export class BleRadioTransport implements RadioTransport {
     return this.packetId;
   }
 
+  /**
+   * Every radio write goes through here, and nothing is written once the transport is closed: the
+   * check runs with no wait between it and the adapter call (Codex third narrow check).
+   */
   private async write(bytes: Uint8Array): Promise<void> {
+    if (this.closed) throw new EmergencyRadioUnavailable("connection closed");
     await this.adapter.write(this.radioId, MESHTASTIC_SERVICE, TORADIO, bytes);
   }
 

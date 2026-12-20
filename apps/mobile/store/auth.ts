@@ -31,6 +31,40 @@ export const SIGNED_IN_USER_KEY = "userId";
 /** How long the start-up sign-in check waits for the server before treating it as unreachable. */
 export const AUTH_CHECK_TIMEOUT_MS = 15_000;
 
+/**
+ * Ask the server whether the token is still good, reading the whole reply within `ms`. Rejects on a
+ * network failure or when the time runs out; resolves only with the server's own answer.
+ */
+export async function verifyWithin(
+  token: string,
+  ms: number,
+): Promise<{ ok: true; data: any } | { ok: false }> {
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timedOut = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      controller.abort();
+      reject(new Error("The sign-in check timed out"));
+    }, ms);
+  });
+  const ask = async () => {
+    const response = await fetch(`${API_URL}/auth/verify`, {
+      headers: { Authorization: `Bearer ${token}` },
+      signal: controller.signal,
+    });
+    if (!response.ok) return { ok: false as const };
+    return { ok: true as const, data: await response.json() };
+  };
+  const asking = ask();
+  // A request still running when the time runs out is aborted; its late failure is expected.
+  asking.catch(() => undefined);
+  try {
+    return await Promise.race([asking, timedOut]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function rememberSignedInUser(user: { id: string } | undefined) {
   if (user?.id) await storage.setItem(SIGNED_IN_USER_KEY, String(user.id));
 }
@@ -102,24 +136,14 @@ export const useAuthStore = create<AuthState>((set) => ({
         return;
       }
 
-      // Bounded, so a server that never answers is treated like no network: the token stays and the
-      // emergency radio entry on the sign-in screen keeps working (Sprint 158, Codex narrow check).
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), AUTH_CHECK_TIMEOUT_MS);
-      let response: Response;
-      try {
-        response = await fetch(`${API_URL}/auth/verify`, {
-          headers: { Authorization: `Bearer ${token}` },
-          signal: controller.signal,
-        });
-      } finally {
-        clearTimeout(timer);
-      }
+      // Bounded from the request to the last byte of the reply, so a server that never answers or
+      // stalls its reply is treated like no network: the token stays and the emergency radio entry on
+      // the sign-in screen keeps working (Sprint 158, Codex narrow checks).
+      const reply = await verifyWithin(token, AUTH_CHECK_TIMEOUT_MS);
 
-      if (response.ok) {
-        const data = await response.json();
-        await rememberSignedInUser(data.user);
-        set({ user: data.user, token, isLoading: false });
+      if (reply.ok) {
+        await rememberSignedInUser(reply.data.user);
+        set({ user: reply.data.user, token, isLoading: false });
       } else {
         await storage.deleteItem("token");
         await storage.deleteItem(SIGNED_IN_USER_KEY);

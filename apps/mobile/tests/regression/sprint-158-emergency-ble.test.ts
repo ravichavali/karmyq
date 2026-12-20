@@ -363,6 +363,39 @@ describe("sending and receiving", () => {
     },
   );
 
+  it("nothing reaches the radio after a close, whenever the close lands between configuration steps (Codex third narrow check)", async () => {
+    // Close a given number of microtask turns after a configuration write returns, so some closes land
+    // between the transport's own close check and its next radio operation.
+    for (let depth = 0; depth <= 12; depth++) {
+      const state = { ...good(), acceptsAdmin: true };
+      const r = fakeRadio(state);
+      const t = await open(r);
+      r.drop();
+      state.region = "EU_868";
+      state.channelName = "LongFast";
+      state.psk = Uint8Array.of(1);
+      const realWrite = r.adapter.write;
+      let closedAt = -1;
+      const writesAfterClose: string[] = [];
+      r.adapter.write = async (id, svc, chr, data) => {
+        if (closedAt >= 0) writesAfterClose.push("write");
+        await realWrite.call(r.adapter, id, svc, chr, data);
+        if (closedAt < 0 && r.calls[r.calls.length - 1] === "write:region") {
+          let p: Promise<unknown> = Promise.resolve();
+          for (let i = 0; i < depth; i++) p = p.then(() => undefined);
+          void p.then(() => {
+            closedAt = r.calls.length;
+            void t.close();
+          });
+        }
+      };
+      await t.reconnect().catch(() => undefined);
+      expect(closedAt).toBeGreaterThanOrEqual(0);
+      expect(writesAfterClose).toEqual([]);
+      expect(t.isConnected).toBe(false);
+    }
+  });
+
   it("passes on private-app frames from the community channel only", async () => {
     const r = fakeRadio(good());
     const got: Uint8Array[] = [];
