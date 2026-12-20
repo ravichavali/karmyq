@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import {
+  envelopeInfo,
   adminKeyBundleMessage,
   adminKeyPossessionMessage,
   gatewayApprovalMessage,
@@ -37,5 +38,21 @@ describe('online preparation proofs', () => {
     ['a malformed transition', () => releaseKeyTransitionMessage({ oldPublicKey: k.publicKey, newPublicKey: new Uint8Array(3) })],
   ])('refuses %s', (_name, build) => {
     expect(build).toThrow();
+  });
+});
+
+describe('envelope binding', () => {
+  it('binds community, epoch and holder, so a wrapped key cannot be replayed to another', () => {
+    const base = { communityId: randomUUID(), epoch: 3, holderId: randomUUID() };
+    const info = envelopeInfo(base);
+    expect(info).toEqual(envelopeInfo({ ...base }));
+    expect(info.length).toBe('karmyq-emergency-envelope-v1'.length + 16 + 4 + 16);
+    for (const other of [
+      { ...base, communityId: randomUUID() },
+      { ...base, epoch: 4 },
+      { ...base, holderId: randomUUID() },
+    ]) {
+      expect(Buffer.from(envelopeInfo(other)).equals(Buffer.from(info))).toBe(false);
+    }
   });
 });

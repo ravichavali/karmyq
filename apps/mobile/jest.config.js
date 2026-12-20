@@ -18,6 +18,8 @@ module.exports = withWorkerCap({
   testEnvironment: "node",
   setupFilesAfterEnv: [],
   moduleNameMapper,
+  // Sprint 158: @noble/*, @meshtastic/protobufs and @bufbuild/protobuf publish ES modules only; Babel compiles them.
+  transformIgnorePatterns: ["/node_modules/(?!(@noble|@meshtastic|@bufbuild)/)"],
   testMatch: [
     "**/__tests__/**/*.test.[jt]s?(x)",
     "**/?(*.)+(spec|test).[jt]s?(x)",

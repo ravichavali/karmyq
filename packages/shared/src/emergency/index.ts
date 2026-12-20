@@ -26,6 +26,7 @@ export { verifyRadioConfig, type RadioConfigReadback } from './radioConfig';
 export {
   adminKeyBundleMessage,
   adminKeyPossessionMessage,
+  envelopeInfo,
   gatewayApprovalMessage,
   gatewayPossessionMessage,
   memberConsentMessage,

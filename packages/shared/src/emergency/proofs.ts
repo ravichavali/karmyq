@@ -65,3 +65,14 @@ export function releaseKeyTransitionMessage(p: { oldPublicKey: Uint8Array; newPu
   return concat(ascii('karmyq-emergency-release-transition-v1'), key(p.oldPublicKey, 'old release key'),
     key(p.newPublicKey, 'new release key'));
 }
+
+/**
+ * Associated data and key-derivation info for a channel-key envelope wrapped to one holder (a member
+ * device or a gateway) for one epoch. The envelope itself is
+ *   0x01 || ephemeral P-256 public key (33) || nonce (12) || AES-256-GCM ciphertext and tag,
+ * with key = HKDF-SHA256(ECDH x-coordinate, salt = ephemeral public key, info = this, 32 bytes) and
+ * this as the GCM associated data. Phones (noble) and the gateway (Node crypto) implement it identically.
+ */
+export function envelopeInfo(p: { communityId: string; epoch: number; holderId: string }): Uint8Array {
+  return concat(ascii('karmyq-emergency-envelope-v1'), uuidToBytes(p.communityId), u32(p.epoch), uuidToBytes(p.holderId));
+}
