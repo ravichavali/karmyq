@@ -199,3 +199,24 @@ export async function fetchTransmitLease(http: EmergencyHttp, gates: EmergencyGa
   if (!gates.transmit) throw new Error("Emergency radio mode is not available");
   return http.post(`${base(p.communityId)}/transmit-lease/me`, { device_id: p.deviceId });
 }
+
+/**
+ * Register a scanned gateway online (Task 7): the admin signs its approval for this epoch and wraps
+ * the channel key to the gateway's own encryption key. The server checks the gateway's possession
+ * proof and the approval; the same two values then go to the gateway over the setup link.
+ */
+export async function registerGateway(http: EmergencyHttp, keys: DeviceKeyStore, code: {
+  gatewayDeviceId: string; signingPublicKey: Uint8Array; encryptionPublicKey: Uint8Array; localLinkFingerprint: Uint8Array;
+  challenge: Uint8Array; possessionSignature: Uint8Array;
+}, p: { communityId: string; epoch: number; channelKey: Uint8Array; random: RandomBytes }) {
+  const adminAlias = aliases(p.communityId, 0).admin;
+  const signedApproval = await keys.sign(adminAlias, gatewayApprovalMessage({ communityId: p.communityId, gatewayDeviceId: code.gatewayDeviceId,
+    epoch: p.epoch, signingPublicKey: code.signingPublicKey, encryptionPublicKey: code.encryptionPublicKey, localLinkFingerprint: code.localLinkFingerprint }));
+  const encryptedChannelKey = sealEnvelope(code.encryptionPublicKey, p.channelKey, { communityId: p.communityId, epoch: p.epoch, holderId: code.gatewayDeviceId }, p.random);
+  const registered = await http.post(`${base(p.communityId)}/gateways`, {
+    gateway_device_id: code.gatewayDeviceId, signing_public_key: b64(code.signingPublicKey), encryption_public_key: b64(code.encryptionPublicKey),
+    local_link_fingerprint: b64(code.localLinkFingerprint), challenge: b64(code.challenge), possession_signature: b64(code.possessionSignature),
+    signed_approval: b64(signedApproval), encrypted_channel_key: b64(encryptedChannelKey),
+  });
+  return { registered, signedApproval, encryptedChannelKey };
+}
