@@ -90,6 +90,11 @@ export class GatewayRefused extends Error {
   }
 }
 
+function compareBytes(a: Uint8Array, b: Uint8Array): number {
+  for (let i = 0; i < Math.min(a.length, b.length); i += 1) if (a[i] !== b[i]) return a[i] - b[i];
+  return a.length - b.length;
+}
+
 const hex = (v: unknown, name: string, length?: number): Uint8Array => {
   if (typeof v !== 'string') throw new GatewayRefused(`${name} missing`);
   const bytes = fromHex(v);
@@ -223,11 +228,13 @@ export class EmergencyGateway {
     if (!Number.isInteger(epoch) || epoch < 1) throw new GatewayRefused('epoch');
     if (this.provisioned && epoch < this.provisioned.epoch) throw new GatewayRefused('older epoch than this gateway holds');
     if (!Array.isArray(m.admin_keys) || m.admin_keys.length < 2 || m.admin_keys.length > 16) throw new GatewayRefused('admin key bundle');
-    const adminKeys = m.admin_keys.map((k, i) => hex(k, `admin_keys[${i}]`, 33));
+    // Same order as the server's bundle (ORDER BY signing_public_key): bytes, then length.
+    const adminKeys = m.admin_keys.map((k, i) => hex(k, `admin_keys[${i}]`, 33)).sort(compareBytes);
     if (!adminKeys.some((k) => equalBytes(k, adminKey))) throw new GatewayRefused('admin key is not in the bundle');
     const { communityId, gatewayDeviceId, signing, encryption } = this.identity;
     const bundle = adminKeyBundleMessage({ communityId, epoch, adminKeys });
-    if (!crypto.verify(adminKey, bundle, hex(m.signed_admin_key_bundle, 'signed_admin_key_bundle', 64))) throw new GatewayRefused('admin key bundle signature does not verify');
+    const bundleSignature = hex(m.signed_admin_key_bundle, 'signed_admin_key_bundle', 64);
+    if (!adminKeys.some((k) => crypto.verify(k, bundle, bundleSignature))) throw new GatewayRefused('admin key bundle signature does not verify');
     const approval = gatewayApprovalMessage({ communityId, gatewayDeviceId, epoch, signingPublicKey: signing.publicKey,
       encryptionPublicKey: encryption.publicKey, localLinkFingerprint: this.fingerprint });
     if (!crypto.verify(adminKey, approval, hex(m.signed_approval, 'signed_approval', 64))) throw new GatewayRefused('gateway approval does not verify');

@@ -90,6 +90,7 @@ describe('admin setup', () => {
     ['an approval for another gateway', 'approval'],
     ['an envelope wrapped to another holder', 'envelope'],
     ['a public channel name', 'channel'],
+    ['an admin key bundle signature over other bytes', 'bundle'],
     ['a proof made in another session', 'proof'],
   ])('refuses %s', async (_name, kind) => {
     const c = community();
@@ -110,6 +111,7 @@ describe('admin setup', () => {
       approval: async () => ({ signed_approval: setupMessage(c, { ...code, gateway_device_id: other3 }, link.session).signed_approval }),
       envelope: async () => ({ encrypted_channel_key: setupMessage(c, { ...code, gateway_device_id: other3 }, link.session).encrypted_channel_key }),
       channel: async () => ({ channel_name: 'LongFast' }),
+      bundle: async () => ({ signed_admin_key_bundle: toHex(c.admins[1].sign(Uint8Array.of(1, 2, 3))) }),
       proof: async () => ({ proof: setupMessage(c, code, await otherGateway()).proof }),
     };
     const over = await overs[kind]();

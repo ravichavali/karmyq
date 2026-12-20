@@ -82,7 +82,7 @@ export async function connect(gateway: EmergencyGateway, purpose: LinkPurpose, f
 
 export function setupMessage(c: Community, code: Record<string, string>, session: LinkSession, over: Partial<Record<string, unknown>> = {}) {
   const admin = c.admins[0];
-  const adminKeys = c.admins.map((a) => a.publicKey);
+  const adminKeys = c.admins.map((a) => a.publicKey).sort((a, b) => Buffer.compare(Buffer.from(a), Buffer.from(b)));
   const fields = { communityId: c.communityId, gatewayDeviceId: code.gateway_device_id, epoch: c.epoch,
     signingPublicKey: fromHex(code.signing_public_key), encryptionPublicKey: fromHex(code.encryption_public_key), localLinkFingerprint: fromHex(code.local_link_fingerprint) };
   return {
@@ -92,7 +92,7 @@ export function setupMessage(c: Community, code: Record<string, string>, session
     proof: toHex(admin.sign(clientProofMessage(session.transcript))),
     epoch: c.epoch,
     admin_keys: adminKeys.map(toHex),
-    signed_admin_key_bundle: toHex(admin.sign(adminKeyBundleMessage({ communityId: c.communityId, epoch: c.epoch, adminKeys }))),
+    signed_admin_key_bundle: toHex(c.admins[1].sign(adminKeyBundleMessage({ communityId: c.communityId, epoch: c.epoch, adminKeys }))),
     signed_approval: toHex(admin.sign(gatewayApprovalMessage(fields))),
     encrypted_channel_key: toHex(sealTo(fields.encryptionPublicKey, CHANNEL_KEY, { communityId: c.communityId, epoch: c.epoch, holderId: code.gateway_device_id })),
     release_public_key: toHex(c.release.publicKey),
