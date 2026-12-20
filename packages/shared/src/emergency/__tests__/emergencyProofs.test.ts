@@ -1,0 +1,41 @@
+import { randomUUID } from 'node:crypto';
+import {
+  adminKeyBundleMessage,
+  adminKeyPossessionMessage,
+  gatewayApprovalMessage,
+  gatewayPossessionMessage,
+  memberConsentMessage,
+  releaseKeyTransitionMessage,
+} from '../index';
+import { nodeTestCrypto as crypto, testKey } from './nodeTestCrypto';
+
+describe('online preparation proofs', () => {
+  const ids = { communityId: randomUUID(), userId: randomUUID(), deviceId: randomUUID() };
+  const k = testKey();
+  const e = testKey();
+
+  it('binds each proof to its own context, so a consent signature is not an admin possession proof', async () => {
+    const consent = memberConsentMessage({ ...ids, epoch: 1, signingPublicKey: k.publicKey, encryptionPublicKey: e.publicKey, consentedAt: 1 });
+    const possession = adminKeyPossessionMessage({ ...ids, signingPublicKey: k.publicKey, issuedAt: 1 });
+    const signature = await k.sign(consent);
+    expect(crypto.verify(k.publicKey, consent, signature)).toBe(true);
+    expect(crypto.verify(k.publicKey, possession, signature)).toBe(false);
+  });
+
+  it('changes when the epoch changes, so an old consent cannot approve a new epoch', () => {
+    const base = { ...ids, signingPublicKey: k.publicKey, encryptionPublicKey: e.publicKey, consentedAt: 1 };
+    expect(memberConsentMessage({ ...base, epoch: 1 })).not.toEqual(memberConsentMessage({ ...base, epoch: 2 }));
+  });
+
+  it.each([
+    ['a short key', () => adminKeyPossessionMessage({ ...ids, signingPublicKey: k.publicKey.slice(1), issuedAt: 1 })],
+    ['a one-key bundle', () => adminKeyBundleMessage({ communityId: ids.communityId, epoch: 1, adminKeys: [k.publicKey] })],
+    ['a short challenge', () => gatewayPossessionMessage({ communityId: ids.communityId, gatewayDeviceId: ids.deviceId,
+      signingPublicKey: k.publicKey, encryptionPublicKey: e.publicKey, localLinkFingerprint: new Uint8Array(32), challenge: new Uint8Array(8) })],
+    ['a short fingerprint', () => gatewayApprovalMessage({ communityId: ids.communityId, gatewayDeviceId: ids.deviceId, epoch: 1,
+      signingPublicKey: k.publicKey, encryptionPublicKey: e.publicKey, localLinkFingerprint: new Uint8Array(20) })],
+    ['a malformed transition', () => releaseKeyTransitionMessage({ oldPublicKey: k.publicKey, newPublicKey: new Uint8Array(3) })],
+  ])('refuses %s', (_name, build) => {
+    expect(build).toThrow();
+  });
+});

@@ -74,7 +74,7 @@ export class EmergencyPeerDirectory {
 
   receive(bytes: Uint8Array): ReceiveResult {
     const decoded = decodeFrame(bytes);
-    if (!decoded.ok) return reject(decoded.reason);
+    if ('reason' in decoded) return reject(decoded.reason);
     const f = decoded.frame;
     if (f.communityId !== this.o.communityId.toLowerCase()) return reject('wrong community');
     if (f.epoch !== this.o.epoch) return reject('wrong epoch');

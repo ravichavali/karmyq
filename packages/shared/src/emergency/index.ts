@@ -23,3 +23,11 @@ export {
 export { EmergencyPeerDirectory, type PeerDirectoryOptions, type ReceiveResult, type VerifiedStatus } from './peers';
 export { introductionsDue, INTRODUCTION_MAX_PER_HOUR, INTRODUCTION_MIN_INTERVAL_SECONDS, type IntroductionState } from './introductions';
 export { verifyRadioConfig, type RadioConfigReadback } from './radioConfig';
+export {
+  adminKeyBundleMessage,
+  adminKeyPossessionMessage,
+  gatewayApprovalMessage,
+  gatewayPossessionMessage,
+  memberConsentMessage,
+  releaseKeyTransitionMessage,
+} from './proofs';

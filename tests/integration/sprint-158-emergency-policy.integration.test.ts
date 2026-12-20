@@ -274,3 +274,136 @@ describe('Sprint 158 emergency policy migration on disposable PostgreSQL', () =>
     expect(Number(left.rows[0].n)).toBe(0);
   });
 });
+
+describe('Sprint 158 emergency preparation flow through community-service on disposable PostgreSQL', () => {
+  // Imported here so the migration-only suite above does not depend on the service modules.
+  /* eslint-disable @typescript-eslint/no-var-requires */
+  const policy = require('../../services/community-service/src/services/emergencyPolicy') as typeof import('../../services/community-service/src/services/emergencyPolicy');
+  const releaseKeys = require('../../services/community-service/src/services/emergencyReleaseKey') as typeof import('../../services/community-service/src/services/emergencyReleaseKey');
+  const ecrypto = require('../../services/community-service/src/services/emergencyCrypto') as typeof import('../../services/community-service/src/services/emergencyCrypto');
+  const core = require('../../packages/shared/src/emergency') as typeof import('../../packages/shared/src/emergency');
+  /* eslint-enable @typescript-eslint/no-var-requires */
+  const { generateKeyPairSync, sign: nodeSign } = require('node:crypto') as typeof import('node:crypto');
+
+  const pool = createPool();
+  let client: PoolClient;
+  const q = (text: string, params?: unknown[]) => client.query(text, params as unknown[]);
+
+  beforeAll(async () => { client = await pool.connect(); });
+  afterAll(async () => { client?.release(); await pool.end(); });
+  beforeEach(async () => { await client.query('BEGIN'); });
+  afterEach(async () => { await client.query('ROLLBACK'); });
+
+  const now = () => Math.floor(Date.now() / 1000);
+  const b64 = (b: Uint8Array) => Buffer.from(b).toString('base64');
+  const deviceKey = () => {
+    const { privateKey, publicKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' });
+    return {
+      pem: privateKey.export({ format: 'pem', type: 'pkcs8' }) as string,
+      publicKey: ecrypto.compressP256(publicKey),
+      sign: (m: Uint8Array) => new Uint8Array(nodeSign('sha256', m, { key: privateKey, dsaEncoding: 'ieee-p1363' })),
+    };
+  };
+  const newUser = async () => {
+    const id = randomUUID();
+    await client.query('INSERT INTO auth.users(id, name, email, password_hash) VALUES ($1,$2,$3,$4)', [id, 'Sprint 158 flow', `${id}@test.example`, 'x']);
+    return id;
+  };
+
+  const setup = async () => {
+    const [adminA, adminB, memberId] = [await newUser(), await newUser(), await newUser()];
+    const communityId = randomUUID();
+    await client.query('INSERT INTO communities.communities(id, name, description, creator_id) VALUES ($1,$2,$3,$4)', [communityId, `S158 ${communityId}`, 'f', adminA]);
+    for (const [u, r] of [[adminA, 'admin'], [adminB, 'admin'], [memberId, 'member']]) {
+      await client.query(`INSERT INTO communities.members(community_id, user_id, role, status) VALUES ($1,$2,$3,'active')`, [communityId, u, r]);
+    }
+    const keys = { [adminA]: deviceKey(), [adminB]: deviceKey() };
+    for (const u of [adminA, adminB]) {
+      const deviceId = randomUUID();
+      const issuedAt = now();
+      const message = core.adminKeyPossessionMessage({ communityId, userId: u, deviceId, signingPublicKey: keys[u].publicKey, issuedAt });
+      await policy.registerAdminKey(q, communityId, u, { device_id: deviceId, signing_public_key: b64(keys[u].publicKey), issued_at: issuedAt,
+        possession_signature: b64(keys[u].sign(message)) });
+    }
+    await policy.updatePolicy(q, communityId, adminA, { region_code: 'US', location_codes: ['North', 'South'] });
+    const sortedAdminKeys = () => [keys[adminA].publicKey, keys[adminB].publicKey].sort((x, y) => Buffer.compare(Buffer.from(x), Buffer.from(y)));
+    const member = { signing: deviceKey(), encryption: deviceKey(), deviceId: randomUUID() };
+    const consent = async (epoch: number, who = memberId, m = member) => {
+      const consentedAt = now();
+      const message = core.memberConsentMessage({ communityId, userId: who, deviceId: m.deviceId, epoch, signingPublicKey: m.signing.publicKey,
+        encryptionPublicKey: m.encryption.publicKey, consentedAt });
+      return policy.submitConsent(q, communityId, who, { device_id: m.deviceId, epoch, signing_public_key: b64(m.signing.publicKey),
+        encryption_public_key: b64(m.encryption.publicKey), consented_at: consentedAt, member_consent_signature: b64(m.signing.sign(message)) });
+    };
+    const credential = async (epoch: number, m = member) => b64(await core.encodeMemberIntroduction({ communityId, epoch, deviceId: m.deviceId,
+      memberSigningKey: m.signing.publicKey, expiresAt: now() + 10 * 86_400, adminKeyId: core.keyId(ecrypto.nodeEmergencyCrypto, keys[adminA].publicKey) }, keys[adminA]));
+    const rotateTo = async (epoch: number, enrollments: unknown[] = []) => policy.rotate(q, communityId, adminA, {
+      epoch, signed_admin_key_bundle: b64(keys[adminA].sign(core.adminKeyBundleMessage({ communityId, epoch, adminKeys: sortedAdminKeys() }))),
+      enrollments, gateways: [] });
+    return { communityId, adminA, adminB, memberId, keys, member, consent, credential, rotateTo };
+  };
+
+  it('prepares a community end to end, issues a verifiable lease only with the gate open, and rotates without reusing old consent', async () => {
+    const s = await setup();
+    await expect(policy.updatePolicy(q, s.communityId, s.adminA, { enabled: true })).rejects.toThrow(/no signed admin key bundle/);
+    await s.rotateTo(1);
+
+    const first = await s.consent(1);
+    await policy.approveEnrollment(q, s.communityId, s.adminA, { request_id: first.request_id, signed_credential: await s.credential(1),
+      encrypted_channel_key: b64(new Uint8Array(80).fill(7)) });
+    const mine = await policy.ownEnrollment(q, s.communityId, s.memberId);
+    expect(mine).toMatchObject({ epoch: 1, encrypted_channel_key: b64(new Uint8Array(80).fill(7)) });
+    expect(mine?.admin_keys).toHaveLength(2);
+
+    await policy.updatePolicy(q, s.communityId, s.adminA, { enabled: true });
+    const release = deviceKey();
+    const releaseKey = releaseKeys.loadReleaseKey((path) => { if (path === releaseKeys.RELEASE_KEY_PATH) return release.pem; throw new Error('absent'); });
+    await expect(policy.issueLease(q, s.communityId, s.memberId, { device_id: s.member.deviceId }, { gateOpen: policy.EMERGENCY_LEASE_RELEASE_GATE, releaseKey }))
+      .rejects.toThrow(/not available yet/);
+    const issued = await policy.issueLease(q, s.communityId, s.memberId, { device_id: s.member.deviceId }, { gateOpen: true, releaseKey });
+    const peer = new core.EmergencyPeerDirectory({ crypto: ecrypto.nodeEmergencyCrypto, communityId: s.communityId, epoch: 1, selfDeviceId: randomUUID(),
+      adminKeys: [s.keys[s.adminA].publicKey, s.keys[s.adminB].publicKey], releaseKey: release.publicKey, locationCount: 2, now });
+    expect(peer.receive(new Uint8Array(Buffer.from(issued.lease as string, 'base64')))).toMatchObject({ state: 'accepted' });
+    expect(peer.receive(new Uint8Array(Buffer.from(mine?.signed_credential as string, 'base64')))).toMatchObject({ state: 'accepted' });
+
+    // The epoch-1 request cannot enroll anyone again, and cannot be carried into epoch 2.
+    await client.query('SAVEPOINT reuse');
+    await expect(s.rotateTo(2, [{ request_id: first.request_id, signed_credential: await s.credential(2), encrypted_channel_key: b64(new Uint8Array(8)) }]))
+      .rejects.toThrow(/no longer pending/);
+    await client.query('ROLLBACK TO SAVEPOINT reuse');
+
+    const next = await s.consent(2);
+    await s.rotateTo(2, [{ request_id: next.request_id, signed_credential: await s.credential(2), encrypted_channel_key: b64(new Uint8Array(8).fill(9)) }]);
+    const { rows } = await client.query(`SELECT epoch, revoked_at IS NULL AS active FROM communities.emergency_enrollments
+      WHERE community_id = $1 ORDER BY epoch`, [s.communityId]);
+    expect(rows).toEqual([{ epoch: 1, active: false }, { epoch: 2, active: true }]);
+  });
+
+  it('fails closed after a member leaves, and keeps one community\'s request out of another', async () => {
+    const s = await setup();
+    await s.rotateTo(1);
+    const request1 = await s.consent(1);
+    await policy.approveEnrollment(q, s.communityId, s.adminA, { request_id: request1.request_id, signed_credential: await s.credential(1),
+      encrypted_channel_key: b64(new Uint8Array(8)) });
+    await policy.updatePolicy(q, s.communityId, s.adminA, { enabled: true });
+
+    const other = await setup();
+    await other.rotateTo(1);
+    await client.query('SAVEPOINT foreign_request');
+    await expect(policy.approveEnrollment(q, other.communityId, other.adminA, { request_id: request1.request_id,
+      signed_credential: await other.credential(1), encrypted_channel_key: b64(new Uint8Array(8)) })).rejects.toThrow(/No pending request/);
+    await client.query('ROLLBACK TO SAVEPOINT foreign_request');
+
+    await client.query(`UPDATE communities.members SET status = 'left' WHERE community_id = $1 AND user_id = $2`, [s.communityId, s.memberId]);
+    const view = await policy.memberView(q, s.communityId, s.adminA, null);
+    expect(view).toMatchObject({ enabled: true, rotation_required: true, available: false });
+    const release = deviceKey();
+    const releaseKey = releaseKeys.loadReleaseKey(() => release.pem);
+    await expect(policy.issueLease(q, s.communityId, s.memberId, { device_id: s.member.deviceId }, { gateOpen: true, releaseKey }))
+      .rejects.toThrow(/not enabled/);
+
+    // A demoted admin leaves one recovery authority: rotation is refused.
+    await client.query(`UPDATE communities.members SET role = 'member' WHERE community_id = $1 AND user_id = $2`, [s.communityId, s.adminB]);
+    await expect(s.rotateTo(2)).rejects.toThrow(/Two different live admins/);
+  });
+});
