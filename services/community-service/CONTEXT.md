@@ -21,6 +21,13 @@
     `rotation_required`. Rejoining never re-enrolls. Service writers need no emergency code of their own.
   - People data: the admin's pending-request list goes through the `emergency_enrollment_request` allowlist; the member
     view and own enrollment go through `emergency_policy_view` and `emergency_own_enrollment` (no other person).
+  - One device id belongs to one member: consent with a device id another member uses is 409 `DEVICE_IN_USE`, and an
+    approval revokes only that member's own earlier row. A renewal that leaves out the renewing admin's own consent for
+    the new epoch is 409 `ADMIN_NOT_INCLUDED`; pending consent for a past epoch becomes `superseded` at rotation.
+  - Gateways: registration needs the release key (else 503 before any insert) and returns the backend-signed
+    `signed_enrollment` (`gatewayEnrollmentMessage`: gateway keys, link fingerprint, epoch, region, admin-bundle digest)
+    with the stored bundle, admin keys and release public key; rotation returns one per gateway. The gateway accepts
+    setup only with that signature from the release key its operator pinned.
 - **2026-12-12 (Sprint 153, ADR-111; BUG-117, BUG-120 to BUG-124 fixed; pending deploy):** member data goes to live
   members only (R1), through the shared allowlists in `@karmyq/shared/privacy/person-fields` (R4).
   - `GET /communities/:communityId/members` answers a signed-in non-member with 403 before any member row is read.
