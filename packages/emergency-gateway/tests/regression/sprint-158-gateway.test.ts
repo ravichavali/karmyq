@@ -434,6 +434,43 @@ describe('re-provisioning for a new epoch', () => {
   });
 });
 
+describe('re-provisioning when the queue write fails (Codex round 3)', () => {
+  it('stops forwarding and re-checks the radio before any send under the new key', async () => {
+    const g = await ready();
+    const { who, link } = await joined(g);
+    const r = goodRadio();
+    await g.gateway.attachRadio(r.radio);
+    r.setConnected(false);
+    await link.send({ t: 'frame', frame: toHex(await who.status()) });
+    r.radio.connected = true;
+    const reads: string[] = [];
+    const realRead = r.radio.readConfig;
+    r.radio.readConfig = async (ch) => { const c = await realRead(ch); reads.push(c.channel?.name ?? ''); return c; };
+    const newKey = new Uint8Array(32).fill(8);
+    r.state.psk = newKey;
+    r.state.name = 'karmyq-e2';
+    const code = g.gateway.setupCode();
+    const setup = await connect(g.gateway, LINK_PURPOSE.setup, code.local_link_fingerprint);
+    const msg = setupMessage({ ...g.c, epoch: 2 }, code, setup.session, { channel_name: 'karmyq-e2' });
+    const fields = { communityId: g.c.communityId, epoch: 2, holderId: code.gateway_device_id };
+    // provisioned.json saves; the queue write that drops the old epoch's frame fails.
+    const real = GatewayStateFolder.prototype.write;
+    const spy = jest.spyOn(GatewayStateFolder.prototype, 'write').mockImplementation(function (this: GatewayStateFolder, name: string, value: unknown) {
+      if (name === 'queue.json') throw new Error('disk full');
+      return real.call(this, name as never, value as never);
+    });
+    try {
+      expect((await setup.send({ ...msg, encrypted_channel_key: toHex(sealTo(fromHex(code.encryption_public_key), newKey, fields)) }))?.t).toBe('setup_ok');
+      for (let i = 0; i < 5; i++) await flush();
+    } finally {
+      spy.mockRestore();
+    }
+    // The radio was read back for the new channel, and the old epoch's frame never went out.
+    expect(reads).toContain('karmyq-e2');
+    expect(r.sent).toHaveLength(0);
+  });
+});
+
 describe('gateway radio configuration', () => {
   it.each([
     ['wrong region', { region: 'EU_868' }],

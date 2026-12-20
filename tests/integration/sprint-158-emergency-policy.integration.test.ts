@@ -402,6 +402,33 @@ describe('Sprint 158 emergency preparation flow through community-service on dis
     expect(rows).toEqual([{ state: 'superseded' }]);
   });
 
+  it('holds the policy row while consent is checked and stored, so a rotation cannot slip between (Codex round 3)', async () => {
+    const s = await setup();
+    await s.rotateTo(1);
+    const seen: string[] = [];
+    const recording = (text: string, params?: unknown[]) => { seen.push(text.replace(/\s+/g, ' ')); return client.query(text, params as unknown[]); };
+    const m = { signing: deviceKey(), encryption: deviceKey(), deviceId: randomUUID() };
+    const consentedAt = now();
+    const message = core.memberConsentMessage({ communityId: s.communityId, userId: s.memberId, deviceId: m.deviceId, epoch: 2,
+      signingPublicKey: m.signing.publicKey, encryptionPublicKey: m.encryption.publicKey, consentedAt });
+    await policy.submitConsent(recording, s.communityId, s.memberId, { device_id: m.deviceId, epoch: 2, signing_public_key: b64(m.signing.publicKey),
+      encryption_public_key: b64(m.encryption.publicKey), consented_at: consentedAt, member_consent_signature: b64(m.signing.sign(message)) });
+    const lock = seen.findIndex((t) => /FROM communities\.emergency_policies .*FOR UPDATE/.test(t));
+    const insert = seen.findIndex((t) => /INSERT INTO communities\.emergency_enrollment_requests/.test(t));
+    expect(lock).toBeGreaterThanOrEqual(0);
+    expect(insert).toBeGreaterThan(lock);
+    // Rotation takes the same lock before it moves the epoch and closes past consent.
+    const rotation: string[] = [];
+    const recordRotation = (text: string, params?: unknown[]) => { rotation.push(text.replace(/\s+/g, ' ')); return client.query(text, params as unknown[]); };
+    const phone = { signing: deviceKey(), encryption: deviceKey(), deviceId: randomUUID() };
+    const own = await s.consent(2, s.adminA, phone);
+    await policy.rotate(recordRotation, s.communityId, s.adminA, {
+      epoch: 2, signed_admin_key_bundle: b64(s.keys[s.adminA].sign(core.adminKeyBundleMessage({ communityId: s.communityId, epoch: 2,
+        adminKeys: [s.keys[s.adminA].publicKey, s.keys[s.adminB].publicKey].sort((x, y) => Buffer.compare(Buffer.from(x), Buffer.from(y))) }))),
+      enrollments: [{ request_id: own.request_id, signed_credential: await s.credential(2, phone), encrypted_channel_key: b64(new Uint8Array(8)) }], gateways: [] });
+    expect(/FROM communities\.emergency_policies .*FOR UPDATE/.test(rotation[0])).toBe(true);
+  });
+
   it('refuses one member consenting with another member\'s device id', async () => {
     const s = await setup();
     await s.rotateTo(1);
@@ -441,9 +468,22 @@ describe('Sprint 158 emergency preparation flow through community-service on dis
       adminKeyBundleDigest: ecrypto.nodeEmergencyCrypto.sha256(bundle), regionCode: 'US' });
     expect(ecrypto.nodeEmergencyCrypto.verify(release.publicKey, enrollment, new Uint8Array(Buffer.from(first.signed_enrollment as string, 'base64'))))
       .toBe(true);
+    // Setting the same gateway up again (Codex round 3) keeps its row and signs its enrollment again.
+    const repeat = await policy.registerGateway(q, s.communityId, s.adminB, body(s.adminB), releaseKey);
+    expect(repeat.id).toBe(first.id);
+    expect(ecrypto.nodeEmergencyCrypto.verify(release.publicKey, enrollment, new Uint8Array(Buffer.from(repeat.signed_enrollment as string, 'base64'))))
+      .toBe(true);
+    expect((await client.query(`SELECT count(*)::int AS n FROM communities.emergency_gateways WHERE community_id = $1`, [s.communityId])).rows[0].n)
+      .toBe(1);
+    expect((await policy.activeGateways(q, s.communityId)).map((g: any) => [g.id, g.signing_public_key, g.local_link_fingerprint]))
+      .toEqual([[first.id, b64(gw.signing.publicKey), b64(fingerprint)]]);
+    // The same gateway id showing other keys is refused until the old one is revoked.
+    const realSigning = gw.signing;
+    gw.signing = deviceKey();
     await client.query('SAVEPOINT duplicate_gateway');
-    await expect(policy.registerGateway(q, s.communityId, s.adminB, body(s.adminB), releaseKey)).rejects.toThrow(/already approved/);
+    await expect(policy.registerGateway(q, s.communityId, s.adminB, body(s.adminB), releaseKey)).rejects.toThrow(/other keys/);
     await client.query('ROLLBACK TO SAVEPOINT duplicate_gateway');
+    gw.signing = realSigning;
 
     // A member cannot approve a gateway; another community cannot revoke this one.
     await client.query('SAVEPOINT member_gateway');

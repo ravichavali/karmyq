@@ -26,7 +26,7 @@ You can add a rough place your community named, such as "North field". You pick 
 Your phone connects to a radio in one of two ways:
 
 - **Bluetooth:** straight to a radio you pick.
-- **Gateway:** a small box that owns one radio and shares it with nearby phones over the local Wi-Fi. You pair with it by scanning its code.
+- **Gateway:** a small box that owns one radio and shares it with nearby phones over the local Wi-Fi. You pair with it by pasting the pairing code it shows.
 
 ## What each stage means
 
@@ -49,6 +49,8 @@ Radio messages do not go to the Karmyq server. The "Server sync" line says so.
 
 Your keys stay in your phone's secure hardware. That needs Android 12 or later, or an iPhone with a Secure Enclave. Older phones show the mode as not supported.
 
+While you still have internet, tap **Get permission to transmit and save it for an outage**. Your phone saves what it needs to send and receive without the internet, even after the app restarts. It checks what it saved every time it uses it, and stops when your permission or enrollment runs out. Messages you send while no radio is connected wait on your phone and go out when you connect or reconnect. Messages from other members show under **From other members**.
+
 Your community renews its keys from time to time. When the screen shows **Agree to the next keys**, tap it so the next keys include your phone. Your enrollment lasts at most 30 days.
 
 ## For admins
@@ -57,7 +59,8 @@ Your community renews its keys from time to time. When the screen shows **Agree 
 - Set the radio region, the places members can name and the on switch under **Radio settings**.
 - Before you create or renew the keys, prepare your own phone for them on the emergency radio screen. Then create the keys and approve members who asked to join.
 - If a member leaves or an admin steps down, the screen asks you to renew the keys. Members on the old keys stop working.
-- Adding a gateway is not available yet.
+- Adding a gateway is not available yet. When it is: start the gateway, paste the setup code it prints into **Gateway** on the admin screen with the gateway's local address, and tap **Set up gateway**. Restart the gateway so it starts serving members and prints the member pairing code.
+- Renewing the keys includes every gateway already set up. After renewing, restart each gateway and set it up again with the new setup code it prints.
 
 Anyone holding a set-up radio can read your community's radio key. Keep radios with people you trust, and renew the keys if one goes missing.
 

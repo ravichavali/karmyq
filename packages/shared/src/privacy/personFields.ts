@@ -197,6 +197,15 @@ const SPECS = {
       'available', 'counts', 'me', 'admin_keys', 'signed_admin_key_bundle', 'release_key',
     ],
   },
+  /**
+   * A community's approved emergency gateways for the current key epoch (Sprint 158, Codex round 3): admins only, so the
+   * admin who renews the keys can wrap the next key to every gateway. Public keys and link fingerprint; names no person.
+   */
+  emergency_gateway: {
+    non_member: [],
+    member: [],
+    admin: ['id', 'gateway_device_id', 'epoch', 'signing_public_key', 'encryption_public_key', 'local_link_fingerprint', 'created_at'],
+  },
   /** The caller's own emergency enrollment: their wrapped channel key, credential and the pinned admin keys. */
   emergency_own_enrollment: {
     non_member: [],

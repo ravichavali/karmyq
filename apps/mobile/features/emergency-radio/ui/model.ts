@@ -34,6 +34,8 @@ export interface ReadinessInput {
   lease: { expiresAt: number } | null;
   transport: { kind: "ble" | "gateway"; connected: boolean } | null;
   now: number;
+  /** False when the policy shown is the copy saved while preparing (no server reached). */
+  online?: boolean;
 }
 
 export type Tone = "ok" | "waiting" | "off";
@@ -49,6 +51,8 @@ export interface Readiness {
   /** Bluetooth scan, gateway pairing and their permission prompts. */
   canConnect: boolean;
   canSend: boolean;
+  /** Get a transmit lease and save this phone's session for an outage (online only). */
+  canPrepare: boolean;
 }
 
 const seconds = (iso: string | null) =>
@@ -75,6 +79,7 @@ export function readiness(i: ReadinessInput): Readiness {
       rows,
       canConnect: false,
       canSend: false,
+      canPrepare: false,
     };
   rows.push({
     label: "Community setting",
@@ -141,7 +146,31 @@ export function readiness(i: ReadinessInput): Readiness {
       : credentialOk || p.me.pending_epoch !== null
         ? "Prepared, not available"
         : "Not available";
-  return { headline, rows, canConnect: transmit, canSend: connected };
+  // Getting the lease and saving the session for an outage needs the server, so it is offered online only.
+  const canPrepare =
+    i.gates.transmit &&
+    i.online !== false &&
+    p.enabled &&
+    !p.rotation_required &&
+    credentialOk &&
+    !leaseOk;
+  return {
+    headline,
+    rows,
+    canConnect: transmit,
+    canSend: connected,
+    canPrepare,
+  };
+}
+
+/** One received status as the screen shows it: the status and the place, if one was chosen. */
+export function receivedLabel(
+  r: { status: string; location: number },
+  p: PolicyView,
+): string {
+  const status = STATUS_LABELS[r.status as EmergencyStatus] ?? "A status";
+  const place = r.location > 0 ? p.location_codes[r.location - 1] : undefined;
+  return place ? `${status}, ${place}` : status;
 }
 
 export const STATUS_LABELS: Record<EmergencyStatus, string> = {

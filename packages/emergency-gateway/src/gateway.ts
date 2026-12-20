@@ -289,14 +289,17 @@ export class EmergencyGateway {
     if (!Number.isInteger(locationCount) || locationCount < 0 || locationCount > 255) throw new GatewayRefused('location count');
     const provisioned: Provisioned = { communityId, epoch, region, channelIndex, channelName, channelKeyHex: toHex(channelKey),
       adminKeysHex: adminKeys.map(toHex), releaseKeyHex: toHex(this.identity.releaseKey), locationCount };
-    this.state.write('provisioned.json', provisioned);
-    this.provisioned = provisioned;
-    this.generation += 1;
-    // Frames queued for an older epoch can never be received on the new channel: drop them.
-    this.dropUnsendable();
+    // Stop forwarding under the old provisioning before anything else, so no later failure can leave
+    // the old radio readback standing for the new channel and key.
     this.radioReady = false;
+    this.generation += 1;
     for (const s of this.members) s.close();
     this.members.clear();
+    this.state.write('provisioned.json', provisioned);
+    this.provisioned = provisioned;
+    // Frames queued for an older epoch can never be received on the new channel: drop them. If that
+    // write fails, the drain drops them again before every send, so setup still goes on.
+    try { this.dropUnsendable(); } catch { /* retried by the drain */ }
     // A radio already attached is checked against the new channel and key, then forwarding resumes.
     if (this.radio) void this.checkRadio().then(() => this.pump()).catch(() => undefined);
     return { t: 'setup_ok', gateway_device_id: gatewayDeviceId, epoch };
@@ -389,13 +392,15 @@ export class EmergencyGateway {
   private async checkRadio(): Promise<void> {
     const radio = this.radio!;
     const p = this.provisioned!;
+    const generation = this.generation;
     this.radioReady = false;
     if (this.mismatch(await radio.readConfig(p.channelIndex)) !== null) {
       await radio.configure({ region: p.region, channelIndex: p.channelIndex, channelName: p.channelName, channelKey: fromHex(p.channelKeyHex) });
       const reason = this.mismatch(await radio.readConfig(p.channelIndex));
       if (reason !== null) throw new GatewayRefused(`radio configuration: ${reason}`);
     }
-    this.radioReady = true;
+    // A readback counts only for the provisioning it was made for; a newer setup checks again.
+    if (generation === this.generation) this.radioReady = true;
   }
 
   /**

@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-19
 **Branch:** `feature/sprint-158-emergency-radio-drill`, created from `origin/docs/sprint-157-post-merge` at `8fc50435bf11420d9188e7626e2e7f1657a4cc3c` after `git fetch origin`. Master at the planning check was `85fe66711f2bde1012dbb383953141a6847ee8ff`, v11.132.0. The Sprint 157 post-merge records must ride with Sprint 158's first PR.
-**Status:** Implementation done (Claude, 2026-12-20); PR open for Codex Step 5d round 1 at the pushed head. Gates all closed; nothing activated, merged or deployed.
+**Status:** Implementation done except two Task 13 review skills (Claude, 2026-12-20); PR #363 open after Codex Step 5d rounds 1 to 3 (round 3 P1s fixed on the maintainer's word "fix all 8"); a narrow check comes next. Gates all closed; nothing activated, merged or deployed.
 **Goal:** Put a gated community emergency mode in the member app with signed short messages over direct BLE radios or a one-radio local gateway, while keeping activation blocked until hardware and security acceptance.
 **Version:** v11.133.0 chosen by the maintainer from the checked v11.132.0 master; Claude must recheck live master before the edit.
 
@@ -167,9 +167,9 @@ These are P2/P3 notes under the Step 5c P1-only stop rule, not a new review roun
 | 1, 3, 4 | Done | `c95823a`, `6eaadd8`, `3786875` | Schema, shared core, backend routes. |
 | 2 | Done | `6f04abf`, `3c0ddf5` | Packages approved ("Approve all", "Declare it"). |
 | 5–12 | Done | `84f35c2` to `1463203` | Phone flows and store, Bluetooth, gateway, screens, codec, release isolation, docs, v11.133.0. |
-| 13 | Done | `268b051` | `/code-review` 10 findings fixed; `/simplify` and `/security-review` skills not runnable here (manual security pass). |
+| 13 | Not finished | `268b051` | `/code-review` 10 findings fixed. `/simplify` and `/security-review` have not run: they cannot run in this cloud session (its working folder is not the repo). A manual security pass is not a substitute. The maintainer runs both in Claude Code opened in the repository on this branch, before merge (Codex round 3 finding 8). |
 | 14 | Done | PR #363 | Opened at `fa81fde`; in Codex Step 5d review. |
-| 15 | Waiting | — | Merge and deploy need the maintainer's own word. |
+| 15 | Waiting | — | Merge and deploy need the maintainer's own word, after Task 13's two review skills run. |
 
 ## PR review (Step 5d)
 
@@ -184,3 +184,12 @@ These are P2/P3 notes under the Step 5c P1-only stop rule, not a new review roun
   2. The phone used the server's `expires_at` and opened radio work before checking the lease signature. Rule: the phone verifies a lease locally (own enrollment, pinned release key id and signature) before storing it, and uses only the signed expiry. `leaseFrom` now takes the pinned release key; the screen verifies at fetch; both sessions verify again. Tests: other signer, mislabelled signer, changed expiry bytes; screen source check. Swept other server values the phone acts on: enrollment credential, admin bundle, release key and gateway registration were already verified locally.
   3. Both rewritten lazy-load gates accepted a load inside a named function called at startup, and the gateway gate missed import-equals. Rule: a native library loads only inside its own named factory, and nothing calls that factory as modules load. Both gates now check the factory by name and reject module-load calls to it in any runtime file, with negative controls for both forms and passing controls for the real call pattern.
   4. The serial pipe resolved a write even when the drain failed. Rule: a transport write reports success only after the bytes reached the device. `serialPipe` rejects on write or drain error, with tests. Swept the phone's Bluetooth write (a rejecting promise) and both TCP links (success comes from the gateway's signed-off reply, not the socket write).
+- **Round 3 (Codex, at `61d6835`): FAIL, 8 P1** (hard cap reached; the maintainer said "fix all 8"). Codex again said it did not finish a line-by-line pass. All eight verified and fixed in one push:
+  1. The phone had no gateway setup entry point, renewal sent no gateway envelopes (so a community with a gateway could not renew), and the drill guide left out the phone's setup gate. Rule: every gated flow has a reachable entry point and a guide step. Admin screen: paste the gateway's setup code, its address and port (`gateway/adminSetup.ts`: gate checked before any network call, possession proof, local address, own enrollment, registration, link setup); renewal reads the new admin-only `GET /communities/:id/emergency/gateways` (allowlist `emergency_gateway`) and wraps the next key to each; setting a gateway up again for the same epoch with the same keys keeps its row (other keys: 409). Guides add the phone's `EMERGENCY_ADMIN_SETUP_RELEASE_GATE` and the restart-and-set-up-again step after renewal.
+  2. A session needed the internet: connect re-read the enrollment and the lease lived only in screen state. Rule: what a phone needs in an outage is saved while online and checked again on every use. `prepared.ts` saves the checked enrollment, lease and policy view; `loadPrepared` re-verifies signatures, device key, pinned release key, gate and expiry, and the session starts from it with no server call.
+  3. Received statuses were never shown. The store keeps each inbound status with its community and epoch; the screen lists them.
+  4. `retryPending` was never called. Every new session and every Bluetooth reconnect resends waiting messages (`sessionLifecycle.ts`); a gateway reconnect reopens the session.
+  5. Unscoped `outbox()` reads and stale async results after a community switch. `outbox`/`inbox` require a community and epoch; every pick gets a token, and work finishing for an older pick is dropped (a session that opens late is closed).
+  6. Consent could race a key renewal. Consent now locks the policy row (`FOR UPDATE`) while it checks and stores, as renewal does; integration test proves the order.
+  7. Gateway re-provisioning left the old radio ready after a failed queue write. Setup now marks the radio not ready and bumps the generation before writing; a queue cleanup failure no longer stops setup; a radio check finishing for an older generation is ignored.
+  8. This handoff said Task 13 was done though `/simplify` and `/security-review` had not run. Marked not finished above; the maintainer runs both in Claude Code opened in the repo.

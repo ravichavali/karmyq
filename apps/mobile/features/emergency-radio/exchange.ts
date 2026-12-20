@@ -153,6 +153,8 @@ export class EmergencyExchange {
       const stored = await this.store.storeInbound({
         ...r.status,
         status: r.status.status,
+        communityId: this.id.communityId,
+        epoch: this.id.epoch,
       });
       // Receipt only after the status is durably stored. A duplicate gets the receipt again (its first
       // receipt may have been lost), never a second record.

@@ -191,7 +191,10 @@ describe("emergency exchange on fake radios", () => {
     air.listen(bob.deviceId, (f) => b.ex.receive(f));
 
     const id = await a.ex.sendStatus("need_help", 2);
-    const [queued] = await a.store.outbox();
+    const [queued] = await a.store.outbox({
+      communityId: c.communityId,
+      epoch: c.epoch,
+    });
     expect(queued).toMatchObject({
       messageId: id,
       transport: "ble",
@@ -207,11 +210,33 @@ describe("emergency exchange on fake radios", () => {
         status: "need_help",
         location: 2,
         createdAt: NOW,
+        communityId: c.communityId,
+        epoch: c.epoch,
       }),
     ).toBe(false);
-    const [done] = await a.store.outbox();
+    const [done] = await a.store.outbox({
+      communityId: c.communityId,
+      epoch: c.epoch,
+    });
     expect(done).toMatchObject({ messageId: id, receivedBy: bob.deviceId });
     expect(done.peerReceivedAt).toBe(NOW);
+    // Bob's screen reads the verified status from his inbox for this community and epoch only (Codex round 3).
+    expect(
+      await b.store.inbox({ communityId: c.communityId, epoch: c.epoch }),
+    ).toEqual([
+      expect.objectContaining({
+        messageId: id,
+        deviceId: alice.deviceId,
+        status: "need_help",
+        location: 2,
+      }),
+    ]);
+    expect(
+      await b.store.inbox({ communityId: randomUUID(), epoch: c.epoch }),
+    ).toEqual([]);
+    expect(
+      await b.store.inbox({ communityId: c.communityId, epoch: c.epoch + 1 }),
+    ).toEqual([]);
   });
 
   it("refuses to send, and sends nothing, when the store cannot write", async () => {
@@ -265,10 +290,17 @@ describe("emergency exchange on fake radios", () => {
         status: "can_help",
         location: 0,
         createdAt: NOW,
+        communityId: c.communityId,
+        epoch: c.epoch,
       }),
     ).toBe(false);
     expect(
-      (await restarted.store.outbox()).filter((r) => r.peerReceivedAt),
+      (
+        await restarted.store.outbox({
+          communityId: c.communityId,
+          epoch: c.epoch,
+        })
+      ).filter((r) => r.peerReceivedAt),
     ).toHaveLength(1);
   });
 
@@ -291,7 +323,10 @@ describe("emergency exchange on fake radios", () => {
     );
     const [result] = await a.ex.receive(forged);
     expect(result.state).toBe("pending");
-    expect((await a.store.outbox())[0].peerReceivedAt).toBeNull();
+    expect(
+      (await a.store.outbox({ communityId: c.communityId, epoch: c.epoch }))[0]
+        .peerReceivedAt,
+    ).toBeNull();
   });
 });
 

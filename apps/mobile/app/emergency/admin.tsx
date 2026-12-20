@@ -1,7 +1,8 @@
 /**
  * Admin preparation for emergency radio mode (Sprint 158, plan Tasks 5 and 8): designate this phone,
- * start or renew the community key epoch, and approve members who consented. All online; none of it
- * sends anything over a radio. Gateway setup stays unavailable while its release gate is closed.
+ * start or renew the community key epoch (with every approved gateway), approve members who consented, and
+ * set up a local gateway from its pasted setup code. None of it sends anything over a radio. Gateway setup
+ * stays unavailable while the phone's admin setup gate is closed (Codex round 3: this is its entry point).
  */
 import { useCallback, useEffect, useState } from "react";
 import {
@@ -24,6 +25,7 @@ import { RELEASE_GATES } from "@/features/emergency-radio/gates";
 import { emergencyDeviceId } from "@/features/emergency-radio/deviceId";
 import {
   approveMember,
+  fetchGateways,
   loadOwnEnrollment,
   registerAdminDevice,
   rotateCommunity,
@@ -37,12 +39,20 @@ import {
   type PolicyView,
 } from "@/features/emergency-radio/ui/model";
 import { LORA_REGIONS } from "@/shared/src/emergency";
+import { pinnedReleaseKey } from "@/features/emergency-radio/releasePin";
+import { setUpGateway } from "@/features/emergency-radio/gateway/adminSetup";
+import { rnTcpSocketFactory } from "@/features/emergency-radio/gateway/socket";
+import { nobleLinkCrypto } from "@/features/emergency-radio/gateway/linkCrypto";
+
+/** The gateway's setup port (packages/emergency-gateway); members use the pairing port the gateway shows. */
+const GATEWAY_SETUP_PORT = "7358";
 
 const now = () => Math.floor(Date.now() / 1000);
 
 type AdminPolicy = PolicyView & {
   credential_ttl_days: number;
   admin_keys: string[];
+  release_key: Parameters<typeof pinnedReleaseKey>[0];
   counts: { admin_devices: number; pending_requests: number; gateways: number };
 };
 
@@ -55,6 +65,9 @@ export default function EmergencyAdminScreen() {
   const [isAdmin, setIsAdmin] = useState(true);
   const [ownDevice, setOwnDevice] = useState<string | null>(null);
   const [places, setPlaces] = useState("");
+  const [setupText, setSetupText] = useState("");
+  const [gatewayAddress, setGatewayAddress] = useState("");
+  const [gatewayPort, setGatewayPort] = useState(GATEWAY_SETUP_PORT);
 
   const load = useCallback(async () => {
     if (!communityId) return;
@@ -136,7 +149,39 @@ export default function EmergencyAdminScreen() {
         ttlDays: p.credential_ttl_days,
         now: now(),
         random: getRandomBytes,
+        // Every approved gateway gets the next key too, or the server refuses the renewal (Codex round 3).
+        gateways:
+          p.epoch > 0 ? await fetchGateways(emergencyHttp, communityId!) : [],
       });
+    });
+
+  const setUp = () =>
+    run("Couldn't set up the gateway", async () => {
+      await setUpGateway(
+        {
+          gates: RELEASE_GATES,
+          http: emergencyHttp,
+          keys,
+          socketFactory: rnTcpSocketFactory,
+          linkCrypto: nobleLinkCrypto(getRandomBytes),
+          random: getRandomBytes,
+          releaseKey: await pinnedReleaseKey(policy!.release_key),
+          now: now(),
+        },
+        {
+          communityId: communityId!,
+          deviceId: await emergencyDeviceId(),
+          setupText,
+          address: gatewayAddress.trim(),
+          port: Number(gatewayPort),
+          locationCount: policy!.location_codes.length,
+        },
+      );
+      setSetupText("");
+      Alert.alert(
+        "Gateway set up",
+        "Members can now pair with the code the gateway shows.",
+      );
     });
 
   const approve = (r: PendingRequest) =>
@@ -275,11 +320,56 @@ export default function EmergencyAdminScreen() {
       ))}
 
       <Text style={styles.section}>Gateway</Text>
-      <Text style={styles.note}>
-        {RELEASE_GATES.adminSetup
-          ? "Scan a gateway's setup code to add it."
-          : "Gateway setup is not available yet."}
-      </Text>
+      {!RELEASE_GATES.adminSetup || !policy.me.admin_device ? (
+        <Text style={styles.note}>
+          {RELEASE_GATES.adminSetup
+            ? "Use this phone as your admin device to set up a gateway."
+            : "Gateway setup is not available yet."}
+        </Text>
+      ) : (
+        <View>
+          <Text style={styles.note}>
+            {policy.counts.gateways} gateway
+            {policy.counts.gateways === 1 ? "" : "s"} for these keys. Paste the
+            setup code the gateway shows, and its address on this network. After
+            renewing the keys, restart each gateway and set it up again.
+          </Text>
+          <TextInput
+            style={styles.input}
+            value={setupText}
+            onChangeText={setSetupText}
+            autoCapitalize="none"
+            autoCorrect={false}
+            multiline
+            accessibilityLabel="Gateway setup code"
+          />
+          <TextInput
+            style={styles.input}
+            value={gatewayAddress}
+            onChangeText={setGatewayAddress}
+            placeholder="Gateway address, like 192.168.1.20"
+            keyboardType="numbers-and-punctuation"
+            autoCapitalize="none"
+            autoCorrect={false}
+            accessibilityLabel="Gateway address"
+          />
+          <TextInput
+            style={styles.input}
+            value={gatewayPort}
+            onChangeText={setGatewayPort}
+            keyboardType="number-pad"
+            accessibilityLabel="Gateway setup port"
+          />
+          <TouchableOpacity
+            style={styles.button}
+            onPress={setUp}
+            disabled={!setupText.trim() || !gatewayAddress.trim()}
+            accessibilityRole="button"
+          >
+            <Text style={styles.buttonText}>Set up gateway</Text>
+          </TouchableOpacity>
+        </View>
+      )}
     </ScrollView>
   );
 }

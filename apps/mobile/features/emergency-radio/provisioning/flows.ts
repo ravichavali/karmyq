@@ -251,6 +251,24 @@ export async function rotateCommunity(
   });
 }
 
+/** An approved gateway of the current epoch, as the admin-only list returns it. */
+export interface ApprovedGateway {
+  id: string;
+  gateway_device_id: string;
+  signing_public_key: string;
+  encryption_public_key: string;
+  local_link_fingerprint: string;
+}
+
+/** The current epoch's gateways: a key renewal must wrap the next key to every one of them. */
+export async function fetchGateways(
+  http: EmergencyHttp,
+  communityId: string,
+): Promise<ApprovedGateway[]> {
+  const rows = await http.get(`${base(communityId)}/gateways`);
+  return Array.isArray(rows) ? rows : [];
+}
+
 /** Byte order matching the server's ORDER BY signing_public_key (bytea compares bytes, then length). */
 export function compareBytes(a: Uint8Array, b: Uint8Array): number {
   for (let i = 0; i < Math.min(a.length, b.length); i += 1)
@@ -278,9 +296,50 @@ export async function loadOwnEnrollment(
   keys: DeviceKeyStore,
   p: { communityId: string; deviceId: string; now: number },
 ): Promise<VerifiedEnrollment> {
-  const e = await http.get(`${base(p.communityId)}/enrollment/me`);
+  return verifyEnrollment(
+    await fetchOwnEnrollment(http, p.communityId),
+    keys,
+    p,
+  );
+}
+
+/** The caller's own enrollment as the server sent it, unchecked; verifyEnrollment checks it. */
+export async function fetchOwnEnrollment(
+  http: EmergencyHttp,
+  communityId: string,
+): Promise<OwnEnrollmentRecord> {
+  const e = await http.get(`${base(communityId)}/enrollment/me`);
   if (!e) throw new Error("No current enrollment");
-  const adminKeys: Uint8Array[] = (e.admin_keys ?? []).map(unb64);
+  return {
+    epoch: Number(e.epoch),
+    admin_keys: (e.admin_keys ?? []).map(String),
+    signed_admin_key_bundle: String(e.signed_admin_key_bundle ?? ""),
+    signed_credential: String(e.signed_credential ?? ""),
+    encrypted_channel_key: String(e.encrypted_channel_key ?? ""),
+  };
+}
+
+/** The signed parts of an enrollment, as served online and as kept on the phone for an outage. */
+export interface OwnEnrollmentRecord {
+  epoch: number;
+  admin_keys: string[];
+  signed_admin_key_bundle: string;
+  signed_credential: string;
+  encrypted_channel_key: string;
+}
+
+/**
+ * Check an enrollment from the server or from the phone's own store the same way: nothing in it is
+ * trusted until the signatures, this device's key and the expiry check out.
+ */
+export async function verifyEnrollment(
+  e: OwnEnrollmentRecord,
+  keys: DeviceKeyStore,
+  p: { communityId: string; deviceId: string; now: number },
+): Promise<VerifiedEnrollment> {
+  if (!e || !Number.isInteger(e.epoch) || e.epoch < 1)
+    throw new Error("No current enrollment");
+  const adminKeys: Uint8Array[] = (e.admin_keys ?? []).map((k) => unb64(k));
   const stored = unb64(e.signed_admin_key_bundle ?? "");
   const signature = stored.slice(0, 64);
   const signed = stored.slice(64);

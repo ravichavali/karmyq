@@ -25,10 +25,13 @@ Opening either is a reviewed code change after hardware and security acceptance,
   to the fingerprint of the gateway's link key from its QR code (P-256 key agreement, HKDF-SHA256,
   AES-256-GCM, counters that only go up). The protocol is shared with the phone:
   `@karmyq/shared/emergency` `link.ts`.
-- **Setup:** an admin scans the setup QR (keys, link fingerprint, one-time challenge, possession proof),
-  registers the gateway online, then sends over the setup link: its key proof, the signed admin-key
-  bundle, its approval, this gateway's own channel-key envelope, region and channel, and the backend's
-  signed enrollment for this gateway. The challenge works once.
+- **Setup:** an admin pastes the setup code the gateway prints (keys, link fingerprint, one-time
+  challenge, possession proof) into the admin screen with the gateway's local address, registers the
+  gateway online, then sends over the setup link: its key proof, the signed admin-key bundle, its
+  approval, this gateway's own channel-key envelope, region and channel, and the backend's signed
+  enrollment for this gateway. The challenge works once. Restart the gateway after setup to start the
+  member service and print the member pairing code. After a key renewal, restart it and set it up again
+  with its new setup code: the backend keeps the gateway's record for the new epoch and signs it again.
 - **Release key:** the operator gives the backend release public key when starting the gateway
   (`--release-key`). The gateway stores it with its identity and accepts setup only when the backend
   signed this gateway's keys, epoch, region and admin-key bundle with that key. A changed key is refused.

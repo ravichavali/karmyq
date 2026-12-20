@@ -8,6 +8,7 @@ import {
   messageStage,
   parsePlaces,
   readiness,
+  receivedLabel,
   type PolicyView,
 } from "@/features/emergency-radio/ui/model";
 import { RELEASE_GATES } from "@/features/emergency-radio/gates";
@@ -141,6 +142,43 @@ describe("readiness", () => {
   });
 });
 
+describe("preparing for an outage (Codex round 3)", () => {
+  it("offers to get and save permission online, once the phone is enrolled and has no lease", () => {
+    const base = { gates: OPEN, policy: policy(), transport: null, now: NOW };
+    expect(readiness({ ...base, lease: null }).canPrepare).toBe(true);
+    expect(readiness({ ...base, lease }).canPrepare).toBe(false);
+    expect(readiness({ ...base, lease: null, online: false }).canPrepare).toBe(
+      false,
+    );
+    expect(
+      readiness({ ...base, lease: null, gates: RELEASE_GATES }).canPrepare,
+    ).toBe(false);
+    expect(
+      readiness({
+        ...base,
+        lease: null,
+        policy: policy({ rotation_required: true }),
+      }).canPrepare,
+    ).toBe(false);
+    expect(
+      readiness({
+        ...base,
+        lease: null,
+        policy: policy({}, { enrolled: false }),
+      }).canPrepare,
+    ).toBe(false);
+  });
+
+  it("shows a received status with its place, or none", () => {
+    expect(
+      receivedLabel({ status: "need_help", location: 2 }, policy()),
+    ).toMatch(/School/);
+    expect(
+      receivedLabel({ status: "safe", location: 0 }, policy()),
+    ).not.toMatch(/School|North/);
+  });
+});
+
 describe("composer", () => {
   it("offers exactly the three statuses and hand-picked coarse locations", () => {
     const o = composerOptions(policy());
@@ -156,12 +194,25 @@ describe("composer", () => {
     ]);
   });
 
-  it("the screen has no free-text input and never reads GPS", () => {
+  it("the screen has no free-text message input and never reads GPS", () => {
     const screen = readFileSync(
       join(__dirname, "../../app/emergency/index.tsx"),
       "utf8",
     );
-    expect(screen).not.toMatch(/TextInput/);
+    // The one text box takes the gateway's pairing code (Codex round 3), and that text goes only to
+    // parsePairingCode. A status is sent as a status value and a hand-picked place number, nothing else.
+    expect(screen.match(/<TextInput/g)).toHaveLength(1);
+    expect(screen).toMatch(
+      /value=\{pairingText\}\s+onChangeText=\{setPairingText\}/,
+    );
+    expect(screen.match(/pairingText/g)!.length).toBe(
+      (
+        screen.match(
+          /parsePairingCode\(pairingText\)|pairingText\.trim\(\)|\[pairingText, setPairingText\]|value=\{pairingText\}/g,
+        ) ?? []
+      ).length,
+    );
+    expect(screen).toContain("sendStatus(status, location)");
     expect(screen).not.toMatch(
       /expo-location|getCurrentPosition|watchPosition/,
     );
@@ -249,7 +300,7 @@ describe("screens", () => {
   const screen = (name: string) =>
     readFileSync(join(__dirname, "../../app/emergency", name), "utf8");
 
-  it("drops the lease, radio session and sent list when the member picks another community", () => {
+  it("drops the saved session, radio session and both lists when the member picks another community", () => {
     const src = screen("index.tsx");
     const pick = src.slice(
       src.indexOf("const pick ="),
@@ -258,26 +309,72 @@ describe("screens", () => {
     for (const reset of [
       "transport.close()",
       "setSession(null)",
-      "setLease(null)",
+      "selection.select()",
+      "setPrepared(null)",
       "setRadios([])",
       "setSent([])",
-      "shown.current = id",
+      "setReceived([])",
     ]) {
       expect(pick).toContain(reset);
     }
     expect(src).toContain("onPress={() => pick(c.id)}");
   });
 
-  it("checks the lease's signature before keeping it, and uses only its signed expiry (Codex round 2)", () => {
+  it("checks the lease's signature before keeping it, and uses only its signed expiry (Codex rounds 2 and 3)", () => {
     const src = screen("index.tsx");
     const getLease = src.slice(
       src.indexOf("const getLease ="),
       src.indexOf("const findRadios ="),
     );
-    expect(getLease).toContain("leaseFrom(");
+    // prepareForOutage checks the lease with leaseFrom (sprint-158-prepared-session tests that).
+    expect(getLease).toContain("prepareForOutage(");
     expect(getLease).toContain("pinnedReleaseKey(");
-    expect(getLease).toContain("expiresAt: verified.expiresAt");
     expect(getLease).not.toContain("expires_at");
+    const prepared = readFileSync(
+      join(__dirname, "../../features/emergency-radio/prepared.ts"),
+      "utf8",
+    );
+    expect(prepared).toContain("leaseFrom(");
+    expect(prepared).not.toContain("expires_at");
+  });
+
+  it("starts a session from the saved preparation alone, with no server call (Codex round 3)", () => {
+    const src = screen("index.tsx");
+    const input = src.slice(
+      src.indexOf("const sessionInput ="),
+      src.indexOf("const start ="),
+    );
+    expect(input).not.toMatch(/emergencyHttp|api\.|loadOwnEnrollment|fetch/);
+    expect(input).toContain("enrollment: p.enrollment");
+    expect(input).toContain("leaseFrame: p.lease.frame");
+    const start = src.slice(
+      src.indexOf("const start ="),
+      src.indexOf("const connect ="),
+    );
+    expect(start).toContain("adoptSession(");
+    expect(src).toContain("resumeSession(s)");
+    expect(src).toContain("receivedLabel(m, policy)");
+  });
+
+  it("renews the keys for every approved gateway and sets a gateway up from its pasted code (Codex round 3)", () => {
+    const src = screen("admin.tsx");
+    const renew = src.slice(
+      src.indexOf("const renew ="),
+      src.indexOf("const setUp ="),
+    );
+    expect(renew).toContain("gateways:");
+    expect(renew).toContain("fetchGateways(emergencyHttp, communityId!)");
+    const setUp = src.slice(
+      src.indexOf("const setUp ="),
+      src.indexOf("const approve ="),
+    );
+    expect(setUp).toContain("setUpGateway(");
+    expect(setUp).toContain("gates: RELEASE_GATES");
+    expect(setUp).toContain("pinnedReleaseKey(policy!.release_key)");
+    // The form shows only with the phone's admin setup gate open, on the admin device.
+    expect(src).toMatch(
+      /!RELEASE_GATES\.adminSetup \|\| !policy\.me\.admin_device/,
+    );
   });
 
   it("shows the server's refusal and lets an admin set the region, places and the switch", () => {

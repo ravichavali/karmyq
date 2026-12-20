@@ -1,0 +1,322 @@
+/**
+ * Sprint 158 (Codex round 3): a prepared phone starts a radio session with no internet, and after an
+ * app restart. What it saved is checked again on every use: enrollment signatures and this device's
+ * key, the pinned release key's signature on the lease, the release gate and both expiries.
+ */
+import {
+  createPublicKey,
+  diffieHellman,
+  generateKeyPairSync,
+  randomBytes,
+  randomUUID,
+  sign as nodeSign,
+  ECDH,
+  type KeyObject,
+} from "crypto";
+import type { DeviceKeyStore } from "@/modules/karmyq-device-keys";
+import {
+  approvalFor,
+  b64,
+  submitConsent,
+  type EmergencyHttp,
+} from "@/features/emergency-radio/provisioning/flows";
+import { RELEASE_GATES } from "@/features/emergency-radio/gates";
+import { nobleEmergencyCrypto } from "@/features/emergency-radio/crypto";
+import {
+  PreparedSessionStore,
+  loadPrepared,
+  prepareForOutage,
+} from "@/features/emergency-radio/prepared";
+import type { EmergencyKeyValue } from "@/features/emergency-radio/storage";
+import type { PolicyView } from "@/features/emergency-radio/ui/model";
+import {
+  adminKeyBundleMessage,
+  encodeLeaseIntroduction,
+  keyId,
+} from "@/shared/src/emergency";
+
+const NOW = Math.floor(Date.now() / 1000);
+const OPEN = { transmit: true, adminSetup: false };
+
+function softwareKeys(): DeviceKeyStore {
+  const store = new Map<
+    string,
+    { privateKey: KeyObject; publicKey: Uint8Array }
+  >();
+  const compress = (k: KeyObject) => {
+    const jwk = k.export({ format: "jwk" });
+    const x = Buffer.from(jwk.x as string, "base64url");
+    const y = Buffer.from(jwk.y as string, "base64url");
+    const out = new Uint8Array(33);
+    out[0] = (y[31] & 1) === 1 ? 3 : 2;
+    out.set(x, 1);
+    return out;
+  };
+  const peer = (compressed: Uint8Array) => {
+    const raw = ECDH.convertKey(
+      Buffer.from(compressed),
+      "prime256v1",
+      undefined,
+      undefined,
+      "uncompressed",
+    ) as Buffer;
+    return createPublicKey({
+      key: {
+        kty: "EC",
+        crv: "P-256",
+        x: raw.subarray(1, 33).toString("base64url"),
+        y: raw.subarray(33).toString("base64url"),
+      },
+      format: "jwk",
+    });
+  };
+  return {
+    isSupported: () => true,
+    generate: async (alias) => {
+      const { privateKey, publicKey } = generateKeyPairSync("ec", {
+        namedCurve: "P-256",
+      });
+      store.set(alias, { privateKey, publicKey: compress(publicKey) });
+      return compress(publicKey);
+    },
+    publicKey: async (alias) => store.get(alias)?.publicKey ?? null,
+    sign: async (alias, m) =>
+      new Uint8Array(
+        nodeSign("sha256", m, {
+          key: store.get(alias)!.privateKey,
+          dsaEncoding: "ieee-p1363",
+        }),
+      ),
+    agree: async (alias, p) =>
+      new Uint8Array(
+        diffieHellman({
+          privateKey: store.get(alias)!.privateKey,
+          publicKey: peer(p),
+        }),
+      ),
+    delete: async (alias) => {
+      store.delete(alias);
+    },
+  };
+}
+
+function memoryKv(): EmergencyKeyValue & { data: Map<string, string> } {
+  const data = new Map<string, string>();
+  return {
+    data,
+    getItem: async (k) => data.get(k) ?? null,
+    setItem: async (k, v) => {
+      data.set(k, v);
+    },
+    deleteItem: async (k) => {
+      data.delete(k);
+    },
+  };
+}
+
+const policy: PolicyView = {
+  enabled: true,
+  rotation_required: false,
+  region_code: "US",
+  location_codes: ["North field", "School"],
+  epoch: 1,
+  me: {
+    enrolled: true,
+    credential_expires_at: null,
+    pending_epoch: null,
+    admin_device: false,
+  },
+};
+
+async function world(leaseExpiresAt = NOW + 3600) {
+  const C = randomUUID();
+  const adminKeys = softwareKeys();
+  const adminAlias = `karmyq.emergency.${C}.admin`;
+  const adminPub = await adminKeys.generate(adminAlias, "sign");
+  const memberKeys = softwareKeys();
+  const deviceId = randomUUID();
+  let consent: any = null;
+  await submitConsent(
+    {
+      get: async () => null,
+      post: async (_p, body) => {
+        consent = body;
+        return {};
+      },
+      put: async () => ({}),
+    },
+    memberKeys,
+    { communityId: C, userId: randomUUID(), deviceId, epoch: 1, now: NOW },
+  );
+  const approval = await approvalFor(
+    adminKeys,
+    {
+      id: randomUUID(),
+      device_id: deviceId,
+      epoch: 1,
+      signing_public_key: consent.signing_public_key,
+      encryption_public_key: consent.encryption_public_key,
+    },
+    {
+      communityId: C,
+      channelKey: new Uint8Array(randomBytes(32)),
+      ttlDays: 30,
+      now: NOW,
+      random: (n) => new Uint8Array(randomBytes(n)),
+    },
+  );
+  const otherAdmin = await softwareKeys().generate("x", "sign");
+  const keysSorted = [adminPub, otherAdmin].sort((a, b) =>
+    Buffer.compare(Buffer.from(a), Buffer.from(b)),
+  );
+  const bundle = adminKeyBundleMessage({
+    communityId: C,
+    epoch: 1,
+    adminKeys: keysSorted,
+  });
+  const bundleSig = await adminKeys.sign(adminAlias, bundle);
+  const enrollmentReply = {
+    device_id: deviceId,
+    epoch: 1,
+    encrypted_channel_key: approval.encrypted_channel_key,
+    signed_credential: approval.signed_credential,
+    signed_admin_key_bundle: b64(new Uint8Array([...bundleSig, ...bundle])),
+    admin_keys: keysSorted.map(b64),
+  };
+  const release = softwareKeys();
+  const releasePub = await release.generate("r", "sign");
+  const leaseSignedBy = async (
+    signer: DeviceKeyStore,
+    expiresAt = leaseExpiresAt,
+  ) =>
+    encodeLeaseIntroduction(
+      {
+        communityId: C,
+        epoch: 1,
+        deviceId,
+        expiresAt,
+        releaseKeyId: keyId(nobleEmergencyCrypto, releasePub),
+      },
+      { sign: (m: Uint8Array) => signer.sign("r", m) },
+    );
+  const http = (lease: Uint8Array): EmergencyHttp => ({
+    get: async (path: string) =>
+      path.endsWith("/enrollment/me") ? enrollmentReply : null,
+    // The server's own expires_at is far in the future: only the signed frame's expiry may be used.
+    post: async () => ({
+      lease: b64(lease),
+      expires_at: new Date((NOW + 999_999) * 1000).toISOString(),
+    }),
+    put: async () => ({}),
+  });
+  return { C, deviceId, memberKeys, release, releasePub, leaseSignedBy, http };
+}
+
+describe("a prepared phone with no internet (Codex round 3)", () => {
+  it("saves the checked enrollment and lease online, then starts from them alone after a restart", async () => {
+    const w = await world();
+    const kv = memoryKv();
+    const online = await prepareForOutage(
+      {
+        http: w.http(await w.leaseSignedBy(w.release)),
+        keys: w.memberKeys,
+        store: new PreparedSessionStore(kv),
+        gates: OPEN,
+        releaseKey: w.releasePub,
+        now: NOW,
+      },
+      { communityId: w.C, deviceId: w.deviceId, policy },
+    );
+    expect(online.lease.expiresAt).toBe(NOW + 3600);
+    // A new store over the same saved data, no HTTP at all: what the app has after a restart offline.
+    const offline = await loadPrepared(
+      {
+        keys: w.memberKeys,
+        store: new PreparedSessionStore(kv),
+        gates: OPEN,
+        releaseKey: w.releasePub,
+        now: NOW + 60,
+      },
+      { communityId: w.C, deviceId: w.deviceId },
+    );
+    expect(offline).not.toBeNull();
+    expect(offline!.enrollment).toMatchObject({
+      communityId: w.C,
+      epoch: 1,
+      deviceId: w.deviceId,
+    });
+    expect(offline!.lease.expiresAt).toBe(NOW + 3600);
+    expect(offline!).toMatchObject({ region: "US", locationCount: 2 });
+  });
+
+  it("uses nothing it cannot check again: another phone or community, a changed lease, another key, the gate shut, or past expiry", async () => {
+    const w = await world();
+    const kv = memoryKv();
+    const store = new PreparedSessionStore(kv);
+    await prepareForOutage(
+      {
+        http: w.http(await w.leaseSignedBy(w.release)),
+        keys: w.memberKeys,
+        store,
+        gates: OPEN,
+        releaseKey: w.releasePub,
+        now: NOW,
+      },
+      { communityId: w.C, deviceId: w.deviceId, policy },
+    );
+    const deps = {
+      keys: w.memberKeys,
+      store,
+      gates: OPEN,
+      releaseKey: w.releasePub,
+      now: NOW + 60,
+    };
+    const ids = { communityId: w.C, deviceId: w.deviceId };
+    expect(await loadPrepared(deps, ids)).not.toBeNull();
+    expect(
+      await loadPrepared(deps, { ...ids, deviceId: randomUUID() }),
+    ).toBeNull();
+    expect(
+      await loadPrepared(deps, { ...ids, communityId: randomUUID() }),
+    ).toBeNull();
+    expect(
+      await loadPrepared({ ...deps, gates: RELEASE_GATES }, ids),
+    ).toBeNull();
+    expect(await loadPrepared({ ...deps, now: NOW + 3600 }, ids)).toBeNull();
+    expect(await loadPrepared({ ...deps, releaseKey: null }, ids)).toBeNull();
+    const other = softwareKeys();
+    expect(
+      await loadPrepared(
+        { ...deps, releaseKey: await other.generate("r", "sign") },
+        ids,
+      ),
+    ).toBeNull();
+    // Someone edits the saved lease to last longer: its signature no longer verifies.
+    const [key, text] = [...kv.data.entries()][0];
+    const saved = JSON.parse(text);
+    const longer = await w.leaseSignedBy(other, NOW + 999_999);
+    kv.data.set(key, JSON.stringify({ ...saved, lease: b64(longer) }));
+    expect(await loadPrepared(deps, ids)).toBeNull();
+  });
+
+  it("refuses to save a lease the pinned release key did not sign", async () => {
+    const w = await world();
+    const kv = memoryKv();
+    const other = softwareKeys();
+    await other.generate("r", "sign");
+    await expect(
+      prepareForOutage(
+        {
+          http: w.http(await w.leaseSignedBy(other)),
+          keys: w.memberKeys,
+          store: new PreparedSessionStore(kv),
+          gates: OPEN,
+          releaseKey: w.releasePub,
+          now: NOW,
+        },
+        { communityId: w.C, deviceId: w.deviceId, policy },
+      ),
+    ).rejects.toThrow(/not signed by the pinned/);
+    expect(kv.data.size).toBe(0);
+  });
+});

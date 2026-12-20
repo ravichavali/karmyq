@@ -106,6 +106,17 @@ export interface GatewayPairing {
 const IPV4_PRIVATE =
   /^(10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3}|169\.254\.\d{1,3}\.\d{1,3})$/;
 
+/** The phone talks to a gateway only at a private-network IPv4 address and an unprivileged port. */
+export function checkLocalAddress(address: string, port: number): void {
+  if (
+    !IPV4_PRIVATE.test(address) ||
+    address.split(".").some((n) => Number(n) > 255)
+  )
+    throw new Error("The gateway must be on your local network");
+  if (!Number.isInteger(port) || port < 1024 || port > 65535)
+    throw new Error("The gateway port is not valid");
+}
+
 export function parsePairingCode(text: string): GatewayPairing {
   const o = parse(text, "karmyq-emergency-gateway-member", [
     "kind",
@@ -119,13 +130,7 @@ export function parsePairingCode(text: string): GatewayPairing {
   const address = field(o, "address");
   const port = Number(field(o, "port"));
   const epoch = Number(field(o, "epoch"));
-  if (
-    !IPV4_PRIVATE.test(address) ||
-    address.split(".").some((n) => Number(n) > 255)
-  )
-    throw new Error("The gateway must be on your local network");
-  if (!Number.isInteger(port) || port < 1024 || port > 65535)
-    throw new Error("The gateway port is not valid");
+  checkLocalAddress(address, port);
   if (!Number.isInteger(epoch) || epoch < 1)
     throw new Error("The gateway epoch is not valid");
   const gatewayDeviceId = field(o, "gateway_device_id");

@@ -19,7 +19,8 @@
   - The `members_emergency_revoke` and `communities_emergency_revoke` triggers are the backstop for every lifecycle
     writer (leave, remove, demote, archive, split, fusion and any future one): they revoke keys, keep history and set
     `rotation_required`. Rejoining never re-enrolls. Service writers need no emergency code of their own.
-  - People data: the admin's pending-request list goes through the `emergency_enrollment_request` allowlist; the member
+  - People data: the admin's pending-request list goes through the `emergency_enrollment_request` allowlist and the
+    gateway list through `emergency_gateway`; the member
     view and own enrollment go through `emergency_policy_view` and `emergency_own_enrollment` (no other person).
   - One device id belongs to one member: consent with a device id another member uses is 409 `DEVICE_IN_USE`, and an
     approval revokes only that member's own earlier row. A renewal that leaves out the renewing admin's own consent for
@@ -28,6 +29,11 @@
     `signed_enrollment` (`gatewayEnrollmentMessage`: gateway keys, link fingerprint, epoch, region, admin-bundle digest)
     with the stored bundle, admin keys and release public key; rotation returns one per gateway. The gateway accepts
     setup only with that signature from the release key its operator pinned.
+  - Codex round 3: `GET /communities/:id/emergency/gateways` lists the current epoch's gateways for a live admin
+    (allowlist `emergency_gateway`: ids, epoch, public keys, link fingerprint, created_at), so a renewal can wrap the
+    next key to each. Registering a gateway already approved for this epoch with the same keys and link keeps its
+    row and signs its enrollment again (setting it up after a renewal or restart); other keys are 409
+    `GATEWAY_EXISTS`. Consent locks the policy row (`FOR UPDATE`) like rotation, so the two cannot interleave.
 - **2026-12-12 (Sprint 153, ADR-111; BUG-117, BUG-120 to BUG-124 fixed; pending deploy):** member data goes to live
   members only (R1), through the shared allowlists in `@karmyq/shared/privacy/person-fields` (R4).
   - `GET /communities/:communityId/members` answers a signed-in non-member with 403 before any member row is read.

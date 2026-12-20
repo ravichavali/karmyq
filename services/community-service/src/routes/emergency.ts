@@ -19,6 +19,7 @@ import {
   pendingRequests,
   registerAdminKey,
   registerGateway,
+  activeGateways,
   revokeGateway,
   rotate,
   submitConsent,
@@ -136,6 +137,15 @@ router.post('/:communityId/emergency/transmit-lease/me', async (req: Request<Par
     });
     res.json({ success: true, data });
   } catch (error) { respondError(req, res, error, 'issue a transmit lease'); }
+});
+
+router.get('/:communityId/emergency/gateways', async (req: Request<Params>, res: Response) => {
+  try {
+    const userId = await requireRole(req, res, 'admin');
+    if (!userId) return;
+    const rows = await activeGateways(query, req.params.communityId);
+    res.json({ success: true, data: projectPersonRows('emergency_gateway', rows, () => ['admin']) });
+  } catch (error) { respondError(req, res, error, 'list gateways'); }
 });
 
 router.post('/:communityId/emergency/gateways', async (req: Request<Params>, res: Response) => {

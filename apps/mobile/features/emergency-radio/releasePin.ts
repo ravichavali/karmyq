@@ -13,3 +13,9 @@ export async function pinnedReleaseKey(
   if (toHex(key) !== stored) await SecureStore.setItemAsync(KEY, toHex(key));
   return key;
 }
+
+/** The release key pinned on an earlier online visit, for use with no internet; null if never pinned. */
+export async function storedReleaseKey(): Promise<Uint8Array | null> {
+  const stored = await SecureStore.getItemAsync(KEY);
+  return stored ? fromHex(stored) : null;
+}

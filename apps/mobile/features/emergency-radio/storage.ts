@@ -31,6 +31,9 @@ export interface OutboxRecord {
 
 export interface InboxRecord {
   messageId: string;
+  /** The community and key epoch the status was verified for; the screen shows one at a time. */
+  communityId: string;
+  epoch: number;
   deviceId: string;
   status: string;
   location: number;
@@ -170,22 +173,42 @@ export class EmergencyStore {
   storeInbound(r: Omit<InboxRecord, "storedAt">): Promise<boolean> {
     return this.locked(async () => {
       if (await this.get<InboxRecord>("in", r.messageId)) return false;
-      await this.put("in", r.messageId, { ...r, storedAt: this.now() });
+      await this.put("in", r.messageId, {
+        ...r,
+        communityId: r.communityId.toLowerCase(),
+        storedAt: this.now(),
+      });
       return true;
     });
   }
 
-  /** This community and epoch's sent messages, or all of them without a scope. */
-  outbox(scope?: MessageScope): Promise<OutboxRecord[]> {
+  /**
+   * This community and epoch's sent messages. A scope is required: no caller can list another
+   * community's messages by leaving it out (Codex round 3).
+   */
+  outbox(scope: MessageScope): Promise<OutboxRecord[]> {
+    return this.list<OutboxRecord>("out", scope);
+  }
+
+  /** Statuses received and verified for this community and epoch, newest first. */
+  async inbox(scope: MessageScope): Promise<InboxRecord[]> {
+    return (await this.list<InboxRecord>("in", scope)).sort(
+      (a, b) => b.storedAt - a.storedAt,
+    );
+  }
+
+  private list<T extends { communityId: string; epoch: number }>(
+    kind: "out" | "in",
+    scope: MessageScope,
+  ): Promise<T[]> {
     return this.locked(async () => {
-      const out: OutboxRecord[] = [];
-      for (const id of await this.index("out")) {
-        const r = await this.get<OutboxRecord>("out", id);
+      const out: T[] = [];
+      for (const id of await this.index(kind)) {
+        const r = await this.get<T>(kind, id);
         if (
           r &&
-          (!scope ||
-            (r.communityId === scope.communityId.toLowerCase() &&
-              r.epoch === scope.epoch))
+          r.communityId === scope.communityId.toLowerCase() &&
+          r.epoch === scope.epoch
         )
           out.push(r);
       }

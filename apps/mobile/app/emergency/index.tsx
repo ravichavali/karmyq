@@ -10,6 +10,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
@@ -19,16 +20,35 @@ import { useAuthStore } from "@/store/auth";
 import { nativeDeviceKeyStore } from "@/modules/karmyq-device-keys";
 import { RELEASE_GATES } from "@/features/emergency-radio/gates";
 import { emergencyDeviceId } from "@/features/emergency-radio/deviceId";
+import { submitConsent } from "@/features/emergency-radio/provisioning/flows";
 import {
-  fetchTransmitLease,
-  loadOwnEnrollment,
-  submitConsent,
-} from "@/features/emergency-radio/provisioning/flows";
-import { pinnedReleaseKey } from "@/features/emergency-radio/releasePin";
-import { leaseFrom } from "@/features/emergency-radio/lease";
+  pinnedReleaseKey,
+  storedReleaseKey,
+} from "@/features/emergency-radio/releasePin";
+import {
+  PreparedSessionStore,
+  loadPrepared,
+  prepareForOutage,
+  type Prepared,
+} from "@/features/emergency-radio/prepared";
+import { secureStoreEmergencyKeyValue } from "@/features/emergency-radio/secure-store-kv";
+import {
+  CommunitySelection,
+  adoptSession,
+  listsFor,
+  resumeSession,
+} from "@/features/emergency-radio/sessionLifecycle";
 import { discoverRadios } from "@/features/emergency-radio/ble/transport";
 import { createRnBleAdapter } from "@/features/emergency-radio/ble/rnBleAdapter";
-import { openDirectSession } from "@/features/emergency-radio/session";
+import {
+  openDirectSession,
+  openGatewaySession,
+  type SessionInput,
+} from "@/features/emergency-radio/session";
+import {
+  parsePairingCode,
+  type GatewayPairing,
+} from "@/features/emergency-radio/gateway/pairing";
 import type { DiscoveredRadio } from "@/features/emergency-radio/ble/adapter";
 import {
   COMMUNITY_CHANNEL_INDEX,
@@ -40,10 +60,14 @@ import {
   consentOffer,
   messageStage,
   readiness,
+  receivedLabel,
   type PolicyView,
   type Tone,
 } from "@/features/emergency-radio/ui/model";
-import type { OutboxRecord } from "@/features/emergency-radio/storage";
+import type {
+  InboxRecord,
+  OutboxRecord,
+} from "@/features/emergency-radio/storage";
 import { useNow } from "@/features/emergency-radio/ui/useNow";
 
 interface CommunityItem {
@@ -51,7 +75,12 @@ interface CommunityItem {
   name: string;
 }
 
+type RadioSession =
+  | Awaited<ReturnType<typeof openDirectSession>>
+  | Awaited<ReturnType<typeof openGatewaySession>>;
+
 const nowSeconds = () => Math.floor(Date.now() / 1000);
+const preparedStore = new PreparedSessionStore(secureStoreEmergencyKeyValue);
 
 const TONE_COLOR: Record<Tone, string> = {
   ok: "#047857",
@@ -64,20 +93,26 @@ export default function EmergencyRadioScreen() {
   const [communities, setCommunities] = useState<CommunityItem[]>([]);
   const [communityId, setCommunityId] = useState<string | null>(null);
   const [policy, setPolicy] = useState<PolicyView | null>(null);
+  // True when the server could not be reached and the policy shown is the copy saved while preparing.
+  const [offline, setOffline] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [sent, setSent] = useState<OutboxRecord[]>([]);
-  const [lease, setLease] = useState<{
-    expiresAt: number;
-    frame: string;
-  } | null>(null);
+  // The checked enrollment and lease kept for an outage; read back and checked again on every pick.
+  const [prepared, setPrepared] = useState<Prepared | null>(null);
   const [radios, setRadios] = useState<DiscoveredRadio[]>([]);
-  const [session, setSession] = useState<Awaited<
-    ReturnType<typeof openDirectSession>
-  > | null>(null);
+  const [session, setSession] = useState<RadioSession | null>(null);
+  const [sent, setSent] = useState<OutboxRecord[]>([]);
+  const [received, setReceived] = useState<InboxRecord[]>([]);
+  const [pairingText, setPairingText] = useState("");
   const [location, setLocation] = useState(0);
   const keys = nativeDeviceKeyStore();
   const now = useNow();
+
+  // Every pick gets a number; anything that finishes for an older pick is dropped (Codex round 3).
+  const selection = useRef(new CommunitySelection()).current;
+  const pickToken = useRef(0);
+  const sessionRef = useRef<RadioSession | null>(null);
+  const pairingRef = useRef<GatewayPairing | null>(null);
 
   useEffect(() => {
     api
@@ -90,137 +125,227 @@ export default function EmergencyRadioScreen() {
       .catch(() => setCommunities([]));
   }, []);
 
-  // The community on screen; an answer for a community the member has since left is dropped.
-  const shown = useRef<string | null>(null);
-  const load = useCallback(async (id: string) => {
-    try {
-      const p = await emergencyHttp.get(`/communities/${id}/emergency`);
-      if (shown.current !== id) return;
-      setPolicy(p);
-      setError(null);
-    } catch {
-      if (shown.current !== id) return;
-      setPolicy(null);
-      setError("Couldn't load this community's emergency settings.");
-    }
-  }, []);
+  /** The saved preparation first (works with no internet), then the live policy if the server answers. */
+  const load = useCallback(
+    async (id: string, token: number) => {
+      let saved: Prepared | null = null;
+      try {
+        saved = await loadPrepared(
+          {
+            keys,
+            store: preparedStore,
+            gates: RELEASE_GATES,
+            releaseKey: await storedReleaseKey(),
+            now: nowSeconds(),
+          },
+          { communityId: id, deviceId: await emergencyDeviceId() },
+        );
+      } catch {
+        saved = null;
+      }
+      if (!selection.isCurrent(token)) return;
+      setPrepared(saved);
+      try {
+        const p = await emergencyHttp.get(`/communities/${id}/emergency`);
+        if (!selection.isCurrent(token)) return;
+        setPolicy(p);
+        setOffline(false);
+        setError(null);
+      } catch {
+        if (!selection.isCurrent(token)) return;
+        setPolicy(saved?.policy ?? null);
+        setOffline(Boolean(saved));
+        setError(
+          saved ? null : "Couldn't load this community's emergency settings.",
+        );
+      }
+    },
+    [keys, selection],
+  );
 
-  useEffect(() => {
-    if (communityId) void load(communityId);
-  }, [communityId, load]);
+  /** Re-read the session's own community and epoch lists, if that session is still the one on screen. */
+  const refresh = useCallback(
+    async (token: number) => {
+      const s = sessionRef.current;
+      if (!s || !selection.isCurrent(token)) return;
+      const lists = await listsFor(s);
+      if (!selection.isCurrent(token) || sessionRef.current !== s) return;
+      setSent(lists.sent as OutboxRecord[]);
+      setReceived(lists.received as InboxRecord[]);
+    },
+    [selection],
+  );
 
-  // A lease, a radio connection and sent messages belong to one community; switching drops them.
+  // A lease, a radio connection and both lists belong to one community; switching drops them.
   const pick = (id: string) => {
     if (id === communityId) return;
-    void session?.transport.close().catch(() => undefined);
+    const token = selection.select();
+    pickToken.current = token;
+    void Promise.resolve(sessionRef.current?.transport.close()).catch(
+      () => undefined,
+    );
+    sessionRef.current = null;
+    pairingRef.current = null;
     setSession(null);
-    setLease(null);
+    setPrepared(null);
     setRadios([]);
     setSent([]);
+    setReceived([]);
     setLocation(0);
     setPolicy(null);
-    shown.current = id;
+    setOffline(false);
     setCommunityId(id);
+    void load(id, token);
   };
 
-  const offer = policy ? consentOffer(policy) : null;
+  const offer = policy && !offline ? consentOffer(policy) : null;
 
   const state = readiness({
     gates: RELEASE_GATES,
     policy,
-    lease,
+    lease: prepared?.lease ?? null,
     transport: session
-      ? { kind: "ble", connected: session.transport.isConnected }
+      ? {
+          kind: session.transport.kind,
+          connected: session.transport.isConnected,
+        }
       : null,
     now,
+    online: !offline,
   });
 
-  // Everything below runs only when readiness() allows it; each step checks the gate and lease again.
+  // Online: get a transmit lease, check it and this phone's enrollment, and keep both for an outage.
   const getLease = async () => {
-    if (!communityId) return;
+    if (!communityId || !policy || offline) return;
+    const token = pickToken.current;
     try {
-      const deviceId = await emergencyDeviceId();
-      const l = await fetchTransmitLease(emergencyHttp, RELEASE_GATES, {
-        communityId,
-        deviceId,
-      });
-      // Checked here against this phone's enrollment and the pinned release key before anything
-      // (looking for radios, connecting) can use it; only the expiry inside the signed frame is used.
-      const enrollment = await loadOwnEnrollment(emergencyHttp, keys, {
-        communityId,
-        deviceId,
-        now: nowSeconds(),
-      });
       const releaseKey = await pinnedReleaseKey(
         (policy as any)?.release_key ?? null,
       );
-      const verified = leaseFrom(String(l.lease), enrollment, releaseKey);
-      setLease({ expiresAt: verified.expiresAt, frame: String(l.lease) });
+      const ready = await prepareForOutage(
+        {
+          http: emergencyHttp,
+          keys,
+          store: preparedStore,
+          gates: RELEASE_GATES,
+          releaseKey,
+          now: nowSeconds(),
+        },
+        { communityId, deviceId: await emergencyDeviceId(), policy },
+      );
+      if (selection.isCurrent(token)) setPrepared(ready);
     } catch (e: any) {
       Alert.alert("Emergency radio is not available", e?.message ?? "");
     }
   };
 
   const findRadios = async () => {
+    if (!prepared) return;
+    const token = pickToken.current;
     try {
-      setRadios(
-        await discoverRadios(
-          { gates: RELEASE_GATES, lease, now: nowSeconds },
-          createRnBleAdapter,
-        ),
+      const found = await discoverRadios(
+        { gates: RELEASE_GATES, lease: prepared.lease, now: nowSeconds },
+        createRnBleAdapter,
       );
+      if (selection.isCurrent(token)) setRadios(found);
     } catch (e: any) {
       Alert.alert("Couldn't look for radios", e?.message ?? "");
     }
   };
 
-  const connect = async (radio: DiscoveredRadio) => {
-    if (!communityId || !policy || !lease) return;
+  /** Everything a session needs, from the checked preparation only: no server call, so it works offline. */
+  const sessionInput = (p: Prepared, token: number): SessionInput => ({
+    keys,
+    enrollment: p.enrollment,
+    leaseFrame: p.lease.frame,
+    releaseKey: p.releaseKey,
+    region: p.region,
+    locationCount: p.locationCount,
+    channelIndex: COMMUNITY_CHANNEL_INDEX,
+    channelName: communityChannelName(p.enrollment.epoch),
+    onResult: () => {
+      void refresh(token);
+    },
+  });
+
+  const start = async (
+    open: (input: SessionInput) => Promise<RadioSession>,
+    failure: string,
+  ) => {
+    if (!prepared) return;
+    const token = pickToken.current;
     try {
-      const deviceId = await emergencyDeviceId();
-      const enrollment = await loadOwnEnrollment(emergencyHttp, keys, {
-        communityId,
-        deviceId,
-        now: nowSeconds(),
-      });
-      const releaseKey = await pinnedReleaseKey(
-        (policy as any).release_key ?? null,
+      const s = await adoptSession(
+        () => open(sessionInput(prepared, token)),
+        () => selection.isCurrent(token),
       );
-      const s = await openDirectSession(
-        {
-          keys,
-          enrollment,
-          leaseFrame: lease.frame,
-          releaseKey,
-          region: policy.region_code ?? "",
-          locationCount: policy.location_codes.length,
-          channelIndex: COMMUNITY_CHANNEL_INDEX,
-          channelName: communityChannelName(policy.epoch),
-          onResult: () => {
-            void s.store.outbox().then(setSent);
-          },
-        },
-        radio.id,
-      );
+      if (!s) return;
+      sessionRef.current = s;
       setSession(s);
+      await refresh(token);
     } catch (e: any) {
-      Alert.alert("Couldn't connect to the radio", e?.message ?? "");
+      Alert.alert(failure, e?.message ?? "");
+    }
+  };
+
+  const connect = (radio: DiscoveredRadio) =>
+    start(
+      (input) => openDirectSession(input, radio.id),
+      "Couldn't connect to the radio",
+    );
+
+  const connectGateway = async () => {
+    let pairing: GatewayPairing;
+    try {
+      pairing = parsePairingCode(pairingText);
+    } catch (e: any) {
+      Alert.alert("That gateway code doesn't work", e?.message ?? "");
+      return;
+    }
+    pairingRef.current = pairing;
+    await start(
+      (input) => openGatewaySession(input, pairing),
+      "Couldn't connect to the gateway",
+    );
+  };
+
+  /** Bring the link back and resend this community's waiting messages. */
+  const reconnect = async () => {
+    const s = sessionRef.current;
+    if (!s) return;
+    const token = pickToken.current;
+    try {
+      if (s.transport.kind === "ble") {
+        await resumeSession(s);
+        await refresh(token);
+      } else if (pairingRef.current) {
+        const pairing = pairingRef.current;
+        await start(
+          (input) => openGatewaySession(input, pairing),
+          "Couldn't connect to the gateway",
+        );
+      }
+    } catch (e: any) {
+      Alert.alert("Couldn't reconnect", e?.message ?? "");
     }
   };
 
   const send = async (status: EmergencyStatus) => {
-    if (!session) return;
+    const s = sessionRef.current;
+    if (!s) return;
+    const token = pickToken.current;
     try {
-      await session.exchange.sendStatus(status, location);
+      await s.exchange.sendStatus(status, location);
     } catch (e: any) {
       Alert.alert("Not sent", e?.message ?? "");
     } finally {
-      setSent(await session.store.outbox());
+      await refresh(token);
     }
   };
 
   const prepare = async () => {
     if (!communityId || !offer || !user) return;
+    const token = pickToken.current;
     setBusy(true);
     try {
       await submitConsent(emergencyHttp, keys, {
@@ -230,7 +355,7 @@ export default function EmergencyRadioScreen() {
         epoch: offer.epoch,
         now: nowSeconds(),
       });
-      await load(communityId);
+      await load(communityId, token);
     } catch (e: any) {
       Alert.alert(
         "Couldn't prepare this phone",
@@ -267,6 +392,13 @@ export default function EmergencyRadioScreen() {
         <>
           <Text style={styles.section}>{state.headline}</Text>
           {error && <Text style={styles.error}>{error}</Text>}
+          {offline && (
+            <Text style={styles.note}>
+              {
+                "No internet: showing what this phone saved when it was prepared."
+              }
+            </Text>
+          )}
           {state.rows.map((r) => (
             <View
               key={r.label}
@@ -302,7 +434,7 @@ export default function EmergencyRadioScreen() {
               )}
             </TouchableOpacity>
           )}
-          {policy?.me.admin_device !== undefined && (
+          {policy && !offline && (
             <TouchableOpacity
               style={styles.link}
               onPress={() =>
@@ -317,13 +449,15 @@ export default function EmergencyRadioScreen() {
             </TouchableOpacity>
           )}
 
-          {state.canConnect && !lease && (
+          {state.canPrepare && (
             <TouchableOpacity
               style={styles.button}
               onPress={getLease}
               accessibilityRole="button"
             >
-              <Text style={styles.buttonText}>Get permission to transmit</Text>
+              <Text style={styles.buttonText}>
+                Get permission to transmit and save it for an outage
+              </Text>
             </TouchableOpacity>
           )}
           {state.canConnect && !session && (
@@ -347,7 +481,37 @@ export default function EmergencyRadioScreen() {
                   </Text>
                 </TouchableOpacity>
               ))}
+              <Text style={styles.note}>
+                Or paste the pairing code your gateway shows
+              </Text>
+              <TextInput
+                style={styles.input}
+                value={pairingText}
+                onChangeText={setPairingText}
+                autoCapitalize="none"
+                autoCorrect={false}
+                accessibilityLabel="Gateway pairing code"
+              />
+              <TouchableOpacity
+                style={styles.button}
+                onPress={connectGateway}
+                disabled={pairingText.trim().length === 0}
+                accessibilityRole="button"
+              >
+                <Text style={styles.buttonText}>
+                  Connect through the gateway
+                </Text>
+              </TouchableOpacity>
             </>
+          )}
+          {state.canConnect && session && !session.transport.isConnected && (
+            <TouchableOpacity
+              style={styles.button}
+              onPress={reconnect}
+              accessibilityRole="button"
+            >
+              <Text style={styles.buttonText}>Reconnect</Text>
+            </TouchableOpacity>
           )}
 
           {state.canSend && policy && (
@@ -364,18 +528,28 @@ export default function EmergencyRadioScreen() {
                   <Text style={styles.rowLabel}>{l.label}</Text>
                 </TouchableOpacity>
               ))}
-              {composerOptions(policy).statuses.map((s) => (
+              {composerOptions(policy).statuses.map((st) => (
                 <TouchableOpacity
-                  key={s.value}
+                  key={st.value}
                   style={styles.button}
-                  onPress={() => send(s.value)}
+                  onPress={() => send(st.value)}
                   accessibilityRole="button"
                 >
-                  <Text style={styles.buttonText}>{s.label}</Text>
+                  <Text style={styles.buttonText}>{st.label}</Text>
                 </TouchableOpacity>
               ))}
             </View>
           )}
+
+          {received.length > 0 && policy && (
+            <Text style={styles.section}>From other members</Text>
+          )}
+          {policy &&
+            received.map((m) => (
+              <Text key={m.messageId} style={styles.rowLabel}>
+                {receivedLabel(m, policy)}
+              </Text>
+            ))}
 
           {sent.length > 0 && <Text style={styles.section}>Your messages</Text>}
           {sent.map((m) => {
@@ -425,5 +599,13 @@ const styles = StyleSheet.create({
   },
   buttonText: { color: "#fff", fontSize: 16, fontWeight: "600" },
   link: { marginTop: 16, alignItems: "center" },
+  input: {
+    backgroundColor: "#fff",
+    borderColor: "#D1D5DB",
+    borderWidth: 1,
+    borderRadius: 8,
+    padding: 12,
+    fontSize: 14,
+  },
   linkText: { color: "#2563EB", fontSize: 15 },
 });

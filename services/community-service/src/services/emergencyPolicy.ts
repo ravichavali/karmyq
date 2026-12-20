@@ -231,7 +231,10 @@ export async function submitConsent(q: TxQuery, communityId: string, userId: str
   if (equalBytes(signingPublicKey, encryptionPublicKey)) fail(400, 'INVALID_FIELD', 'signing and encryption keys must differ');
   const consentedAt = timeField(body.consented_at, 'consented_at');
   const signature = bytesField(body.member_consent_signature, 'member_consent_signature', { exact: 64 });
-  const policy = await readPolicy(q, communityId);
+  // Locks the policy row until this consent is stored, so a rotation cannot move the epoch and close
+  // pending consent between this check and the insert (it waits, then closes this one if it is past).
+  // Without a row there is no region, so no rotation can run.
+  const policy = await readPolicy(q, communityId, true);
   const allowed = new Set([Math.max(policy.epoch, 1), policy.epoch + 1]);
   if (!Number.isInteger(body.epoch) || !allowed.has(body.epoch)) fail(409, 'WRONG_EPOCH', 'Consent must name the current or next key epoch');
   const epoch = body.epoch as number;
@@ -404,16 +407,33 @@ export async function registerGateway(q: TxQuery, communityId: string, userId: s
   if (!crypto.verify(signingPublicKey, proof, possession)) fail(400, 'INVALID_PROOF', 'gateway possession proof does not verify');
   const approvalMessage = gatewayApprovalMessage({ communityId, gatewayDeviceId, epoch, signingPublicKey, encryptionPublicKey, localLinkFingerprint });
   if (!crypto.verify(asBytes(admin.signing_public_key), approvalMessage, approval)) fail(400, 'INVALID_PROOF', 'admin approval does not verify');
-  const id = randomUUID();
-  try {
-    await q(`INSERT INTO communities.emergency_gateways (id, community_id, gateway_device_id, epoch, signing_public_key,
-        encryption_public_key, local_link_fingerprint, approved_by, approved_by_admin_key_id, signed_approval, encrypted_channel_key)
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
-    [id, communityId, gatewayDeviceId, epoch, Buffer.from(signingPublicKey), Buffer.from(encryptionPublicKey),
-      Buffer.from(localLinkFingerprint), userId, admin.id, Buffer.from(approval), Buffer.from(envelope)]);
-  } catch (error: any) {
-    if (error?.code === '23505') fail(409, 'GATEWAY_EXISTS', 'That gateway is already approved for this epoch');
-    throw error;
+  // Setting the same gateway up again (after a key renewal carried it into this epoch, or after it restarted) keeps
+  // its approved row and returns a fresh release-key signature (Codex round 3). The admin doing the setup sends the
+  // gateway its own approval and envelope, which the gateway checks against that admin's key. A gateway that now
+  // shows other keys is a different device to the community and must be revoked first.
+  const existing = (await q(`SELECT id, signing_public_key, encryption_public_key, local_link_fingerprint
+    FROM communities.emergency_gateways
+    WHERE community_id = $1 AND gateway_device_id = $2 AND epoch = $3 AND revoked_at IS NULL FOR UPDATE`,
+  [communityId, gatewayDeviceId, epoch])).rows[0];
+  let id: string;
+  if (existing) {
+    const same = equalBytes(asBytes(existing.signing_public_key), signingPublicKey)
+      && equalBytes(asBytes(existing.encryption_public_key), encryptionPublicKey)
+      && equalBytes(asBytes(existing.local_link_fingerprint), localLinkFingerprint);
+    if (!same) fail(409, 'GATEWAY_EXISTS', 'That gateway is already approved for this epoch with other keys; revoke it first');
+    id = String(existing.id);
+  } else {
+    id = randomUUID();
+    try {
+      await q(`INSERT INTO communities.emergency_gateways (id, community_id, gateway_device_id, epoch, signing_public_key,
+          encryption_public_key, local_link_fingerprint, approved_by, approved_by_admin_key_id, signed_approval, encrypted_channel_key)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+      [id, communityId, gatewayDeviceId, epoch, Buffer.from(signingPublicKey), Buffer.from(encryptionPublicKey),
+        Buffer.from(localLinkFingerprint), userId, admin.id, Buffer.from(approval), Buffer.from(envelope)]);
+    } catch (error: any) {
+      if (error?.code === '23505') fail(409, 'GATEWAY_EXISTS', 'That gateway is already approved for this epoch');
+      throw error;
+    }
   }
   const storedBundle = asBytes(policy.signed_admin_key_bundle as Buffer);
   const signedEnrollment = await signGatewayEnrollment(releaseKey, { communityId, gatewayDeviceId, epoch, signingPublicKey, encryptionPublicKey,
@@ -422,6 +442,23 @@ export async function registerGateway(q: TxQuery, communityId: string, userId: s
   return { id, gateway_device_id: gatewayDeviceId, epoch, region_code: policy.region_code, signed_enrollment: b64(signedEnrollment),
     signed_admin_key_bundle: b64(storedBundle), admin_keys: keys.map((k) => b64(k.signing_public_key)),
     release_public_key: b64((releaseKey as ReleaseKey).publicKey) };
+}
+
+/**
+ * The current epoch's approved gateways, for the admin who renews the keys (every one needs a new envelope) or sets
+ * one up again. Public keys and the link fingerprint only; who approved it is not returned.
+ */
+export async function activeGateways(q: TxQuery, communityId: string) {
+  const policy = await readPolicy(q, communityId);
+  const { rows } = await q(`SELECT id, gateway_device_id, epoch, signing_public_key, encryption_public_key, local_link_fingerprint, created_at
+    FROM communities.emergency_gateways WHERE community_id = $1 AND epoch = $2 AND revoked_at IS NULL ORDER BY created_at`,
+  [communityId, policy.epoch]);
+  return rows.map((r: any) => ({
+    ...r,
+    signing_public_key: b64(r.signing_public_key),
+    encryption_public_key: b64(r.encryption_public_key),
+    local_link_fingerprint: b64(r.local_link_fingerprint),
+  }));
 }
 
 export async function revokeGateway(q: TxQuery, communityId: string, gatewayId: string) {

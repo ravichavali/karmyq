@@ -102,7 +102,15 @@ export async function openDirectSession(input: SessionInput, radioId: string) {
       now,
       randomUUID,
     );
-    return { exchange, transport, store: parts.store };
+    return {
+      exchange,
+      transport,
+      store: parts.store,
+      scope: {
+        communityId: input.enrollment.communityId,
+        epoch: input.enrollment.epoch,
+      },
+    };
   } finally {
     channelKey.fill(0);
   }
@@ -124,6 +132,7 @@ export async function openGatewaySession(
     onFrame: (f) => {
       void exchange?.receive(f).then(() => input.onResult?.());
     },
+    onDisconnect: () => input.onResult?.(),
   });
   exchange = new EmergencyExchange(
     parts.identity,
@@ -134,5 +143,13 @@ export async function openGatewaySession(
     now,
     randomUUID,
   );
-  return { exchange, transport, store: parts.store };
+  return {
+    exchange,
+    transport,
+    store: parts.store,
+    scope: {
+      communityId: input.enrollment.communityId,
+      epoch: input.enrollment.epoch,
+    },
+  };
 }

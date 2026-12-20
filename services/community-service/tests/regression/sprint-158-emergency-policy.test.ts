@@ -79,6 +79,7 @@ describe('Sprint 158 emergency routes: gates and live roles', () => {
     ['post', '/emergency/admin-keys'],
     ['get', '/emergency/enrollment-requests'],
     ['post', '/emergency/enrollments'],
+    ['get', '/emergency/gateways'],
     ['post', '/emergency/gateways'],
     ['post', `/emergency/gateways/${randomUUID()}/revoke`],
     ['post', '/emergency/rotate'],
@@ -142,6 +143,27 @@ describe('Sprint 158 emergency routes: gates and live roles', () => {
     expect(Object.keys(res.body.data[0]).sort()).toEqual(['consented_at', 'created_at', 'device_id', 'encryption_public_key', 'epoch', 'id',
       'member_consent_signature', 'signing_public_key', 'state', 'user_id']);
     expect(responseOutsideAllowlists('community-service', '/communities/:communityId/emergency/enrollment-requests', res.body,
+      { viewer: { id: CALLER, audiences: ['admin'] } })).toEqual([]);
+  });
+
+  it('R4 response: GET /communities/:communityId/emergency/gateways', async () => {
+    role = 'admin';
+    mockQuery.mockImplementation(async (sql: string) => {
+      if (/SELECT role FROM communities\.members/.test(sql)) return { rows: [{ role: 'admin' }], rowCount: 1 };
+      if (/FROM communities\.emergency_policies/.test(sql)) return { rows: [{ community_id: COMMUNITY, epoch: 2 }] };
+      if (/FROM communities\.emergency_gateways/.test(sql)) {
+        return { rows: [{ id: randomUUID(), gateway_device_id: randomUUID(), epoch: 2, signing_public_key: Buffer.alloc(33, 2),
+          encryption_public_key: Buffer.alloc(33, 3), local_link_fingerprint: Buffer.alloc(32, 4), created_at: 'y',
+          approved_by: randomUUID(), signed_approval: Buffer.alloc(64, 5) }] };
+      }
+      return { rows: [], rowCount: 0 };
+    });
+    const res = await request(app()).get(`/communities/${COMMUNITY}/emergency/gateways`);
+    expect(res.status).toBe(200);
+    expect(Object.keys(res.body.data[0]).sort()).toEqual(['created_at', 'encryption_public_key', 'epoch', 'gateway_device_id', 'id',
+      'local_link_fingerprint', 'signing_public_key']);
+    expect(mockQuery.mock.calls.find(([sql]) => /FROM communities\.emergency_gateways/.test(sql))![1]).toEqual([COMMUNITY, 2]);
+    expect(responseOutsideAllowlists('community-service', '/communities/:communityId/emergency/gateways', res.body,
       { viewer: { id: CALLER, audiences: ['admin'] } })).toEqual([]);
   });
 

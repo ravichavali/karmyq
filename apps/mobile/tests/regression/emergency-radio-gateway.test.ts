@@ -28,10 +28,13 @@ import {
 import type { DeviceKeyStore } from "@/modules/karmyq-device-keys";
 import {
   aliases,
+  approvalFor,
+  b64,
   compareBytes,
   registerAdminDevice,
-  registerGateway,
+  submitConsent,
 } from "@/features/emergency-radio/provisioning/flows";
+import { setUpGateway as adminSetUpGateway } from "@/features/emergency-radio/gateway/adminSetup";
 import { nobleLinkCrypto } from "@/features/emergency-radio/gateway/linkCrypto";
 import {
   parsePairingCode,
@@ -203,15 +206,73 @@ async function community() {
 }
 type Community = Awaited<ReturnType<typeof community>>;
 
-/** Admin 0 scans the setup code, registers online (checked by the server's handler), then sets up the gateway. */
-async function setUpGateway(c: Community, gateway: EmergencyGateway) {
-  const code = parseSetupCode(
-    JSON.stringify(gateway.setupCode()),
-    c.communityId,
+/** The admin phone's own enrollment reply (GET enrollment/me): admin 0 consented and admin 1 approved it. */
+async function adminEnrollment(
+  c: Community,
+  bundle: Uint8Array,
+  bundleSignature: Uint8Array,
+) {
+  const deviceId = randomUUID();
+  let consent: any = null;
+  await submitConsent(
+    {
+      get: async () => null,
+      post: async (_p, body) => {
+        consent = body;
+        return {};
+      },
+      put: async () => ({}),
+    },
+    c.admins[0],
+    {
+      communityId: c.communityId,
+      userId: c.adminIds[0],
+      deviceId,
+      epoch: c.epoch,
+      now: NOW,
+    },
   );
-  const adminPub = (await c.admins[0].publicKey(
-    aliases(c.communityId, 0).admin,
-  ))!;
+  const approval = await approvalFor(
+    c.admins[1],
+    {
+      id: randomUUID(),
+      device_id: deviceId,
+      epoch: c.epoch,
+      signing_public_key: consent.signing_public_key,
+      encryption_public_key: consent.encryption_public_key,
+    },
+    {
+      communityId: c.communityId,
+      channelKey: c.channelKey,
+      ttlDays: 30,
+      now: NOW,
+      random,
+    },
+  );
+  return {
+    deviceId,
+    reply: {
+      device_id: deviceId,
+      epoch: c.epoch,
+      encrypted_channel_key: approval.encrypted_channel_key,
+      signed_credential: approval.signed_credential,
+      signed_admin_key_bundle: b64(
+        new Uint8Array([...bundleSignature, ...bundle]),
+      ),
+      admin_keys: c.adminKeys.map(b64),
+    },
+  };
+}
+
+/**
+ * Admin 0 pastes the setup code into the admin screen's flow (gateway/adminSetup.ts): it reads its own
+ * enrollment, registers online (checked by the server's handler) and sets up the gateway over the link.
+ */
+async function setUpGateway(
+  c: Community,
+  gateway: EmergencyGateway,
+  existing: any = null,
+) {
   const bundle = adminKeyBundleMessage({
     communityId: c.communityId,
     epoch: c.epoch,
@@ -232,7 +293,9 @@ async function setUpGateway(c: Community, gateway: EmergencyGateway) {
       ),
     })),
   );
-  adminRows.sort((x, y) => Buffer.compare(x.signing_public_key, y.signing_public_key));
+  adminRows.sort((x, y) =>
+    Buffer.compare(x.signing_public_key, y.signing_public_key),
+  );
   const q = jest.fn(async (sql: string) => {
     if (/FROM communities\.emergency_policies/.test(sql))
       return {
@@ -245,7 +308,10 @@ async function setUpGateway(c: Community, gateway: EmergencyGateway) {
             region_code: "US",
             location_codes: [],
             credential_ttl_days: 30,
-            signed_admin_key_bundle: Buffer.concat([Buffer.from(bundleSignature), Buffer.from(bundle)]),
+            signed_admin_key_bundle: Buffer.concat([
+              Buffer.from(bundleSignature),
+              Buffer.from(bundle),
+            ]),
           },
         ],
       };
@@ -253,6 +319,8 @@ async function setUpGateway(c: Community, gateway: EmergencyGateway) {
       return /ORDER BY/.test(sql)
         ? { rows: adminRows }
         : { rows: adminRows.filter((r) => r.user_id === c.adminIds[0]) };
+    if (/FROM communities\.emergency_gateways/.test(sql))
+      return { rows: existing ? [existing] : [] };
     return { rows: [], rowCount: 1 };
   });
   const releaseKey = {
@@ -261,48 +329,42 @@ async function setUpGateway(c: Community, gateway: EmergencyGateway) {
     transition: null,
     sign: (m: Uint8Array) => c.releaseStore.sign("release", m),
   };
-  // The admin phone's request goes to community-service's real handler.
+  const own = await adminEnrollment(c, bundle, bundleSignature);
+  // The admin phone's requests go to community-service's real handler.
   const http = {
-    get: async () => null,
+    get: async (path: string) =>
+      path.endsWith("/enrollment/me") ? own.reply : null,
     put: async () => ({}),
     post: async (_path: string, body: unknown) =>
-      server.registerGateway(q as any, c.communityId, c.adminIds[0], body, releaseKey),
+      server.registerGateway(
+        q as any,
+        c.communityId,
+        c.adminIds[0],
+        body,
+        releaseKey,
+      ),
   };
-  const reg = await registerGateway(http, c.admins[0], code, {
-    communityId: c.communityId,
-    epoch: c.epoch,
-    channelKey: c.channelKey,
-    random,
-    pinnedReleaseKey: c.releasePub,
-  });
-  expect(reg.registered).toMatchObject({ gateway_device_id: code.gatewayDeviceId, epoch: 1 });
-  await runGatewaySetup({
-    gates: OPEN,
-    socketFactory: wire(gateway, LINK_PURPOSE.setup),
-    crypto,
-    address: "192.168.1.20",
-    port: 7358,
-    code,
-    admin: {
-      publicKey: adminPub,
-      signer: {
-        sign: (m) => c.admins[0].sign(aliases(c.communityId, 0).admin, m),
-      },
+  const done = await adminSetUpGateway(
+    {
+      gates: OPEN,
+      http,
+      keys: c.admins[0],
+      socketFactory: wire(gateway, LINK_PURPOSE.setup),
+      linkCrypto: crypto,
+      random,
+      releaseKey: c.releasePub,
+      now: NOW,
     },
-    payload: {
-      epoch: c.epoch,
-      adminKeys: reg.adminKeys,
-      signedAdminKeyBundle: reg.signedAdminKeyBundle,
-      signedApproval: reg.signedApproval,
-      signedEnrollment: reg.signedEnrollment,
-      encryptedChannelKey: reg.encryptedChannelKey,
-      releasePublicKey: reg.releasePublicKey,
-      region: reg.region,
-      channelIndex: 1,
-      channelName: "karmyq-e1",
+    {
+      communityId: c.communityId,
+      deviceId: own.deviceId,
+      setupText: JSON.stringify(gateway.setupCode()),
+      address: "192.168.1.20",
+      port: 7358,
       locationCount: 2,
     },
-  });
+  );
+  expect(done).toEqual({ gatewayDeviceId: gateway.gatewayDeviceId, epoch: 1 });
   return parsePairingCode(
     JSON.stringify(gateway.memberPairingCode("192.168.1.20", 7357)),
   );
@@ -392,6 +454,105 @@ describe("phone gateway client", () => {
     });
   });
 
+  it("admin setup refuses before any network call while the phone's setup gate is closed, or for a public address (Codex round 3)", async () => {
+    const c = await community();
+    const gateway = EmergencyGateway.open({
+      state: new GatewayStateFolder(folder()),
+      communityId: c.communityId,
+      releaseKey: c.releasePub,
+      gates: GW_OPEN,
+    });
+    const calls: string[] = [];
+    const http = {
+      get: async (p: string) => {
+        calls.push(p);
+        return null;
+      },
+      put: async () => ({}),
+      post: async (p: string) => {
+        calls.push(p);
+        return {};
+      },
+    };
+    const sockets = wire(gateway, LINK_PURPOSE.setup);
+    const deps = {
+      http,
+      keys: c.admins[0],
+      socketFactory: sockets,
+      linkCrypto: crypto,
+      random,
+      releaseKey: c.releasePub,
+      now: NOW,
+    };
+    const p = {
+      communityId: c.communityId,
+      deviceId: randomUUID(),
+      setupText: JSON.stringify(gateway.setupCode()),
+      address: "192.168.1.20",
+      port: 7358,
+      locationCount: 2,
+    };
+    await expect(
+      adminSetUpGateway({ ...deps, gates: RELEASE_GATES }, p),
+    ).rejects.toThrow(/not available/);
+    await expect(
+      adminSetUpGateway({ ...deps, gates: OPEN }, { ...p, address: "8.8.8.8" }),
+    ).rejects.toThrow(/local network/);
+    await expect(
+      adminSetUpGateway(
+        { ...deps, gates: OPEN },
+        { ...p, communityId: randomUUID() },
+      ),
+    ).rejects.toThrow(/another community/);
+    expect(calls).toEqual([]);
+    expect(sockets.calls).toBe(0);
+  });
+
+  it("sets a gateway up again after a restart while the server already holds its row for this epoch (Codex round 3)", async () => {
+    const c = await community();
+    const state = folder();
+    const first = EmergencyGateway.open({
+      state: new GatewayStateFolder(state),
+      communityId: c.communityId,
+      releaseKey: c.releasePub,
+      gates: GW_OPEN,
+    });
+    await setUpGateway(c, first);
+    // The gateway restarts (new one-time challenge, same keys) and the server already has its row for this epoch, as
+    // after a renewal carried it over: the server keeps the row, and this admin's own approval goes to the gateway.
+    const again = EmergencyGateway.open({
+      state: new GatewayStateFolder(state),
+      communityId: c.communityId,
+      releaseKey: c.releasePub,
+      gates: GW_OPEN,
+    });
+    const code = parseSetupCode(
+      JSON.stringify(again.setupCode()),
+      c.communityId,
+    );
+    const existing = {
+      id: randomUUID(),
+      signing_public_key: Buffer.from(code.signingPublicKey),
+      encryption_public_key: Buffer.from(code.encryptionPublicKey),
+      local_link_fingerprint: Buffer.from(code.localLinkFingerprint),
+    };
+    await setUpGateway(c, again, existing);
+    expect(again.isProvisioned).toBe(true);
+    // A different gateway under the same id is refused until it is revoked.
+    const other = EmergencyGateway.open({
+      state: new GatewayStateFolder(folder()),
+      communityId: c.communityId,
+      releaseKey: c.releasePub,
+      gates: GW_OPEN,
+    });
+    await expect(
+      setUpGateway(c, other, {
+        ...existing,
+        signing_public_key: Buffer.alloc(33, 2),
+      }),
+    ).rejects.toThrow(/other keys|already approved/);
+  });
+
   it("does not open a socket while gated, without a lease, or for a pairing on another epoch", async () => {
     const c = await community();
     const gateway = EmergencyGateway.open({
@@ -478,7 +639,9 @@ describe("phone gateway client", () => {
     const id = await exchange.sendStatus("need_help", 1);
     await new Promise((res) => setImmediate(res));
     expect(r.sent.length).toBe(3); // member introduction, lease introduction, status
-    const record = (await store.pending({ communityId: c.communityId, epoch: 1 })).find((p) => p.messageId === id);
+    const record = (
+      await store.pending({ communityId: c.communityId, epoch: 1 })
+    ).find((p) => p.messageId === id);
     expect(record).toMatchObject({
       handedToRadioAt: NOW,
       transport: "gateway",

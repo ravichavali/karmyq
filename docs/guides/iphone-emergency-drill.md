@@ -39,27 +39,29 @@ None of these steps has been run. The cloud environment that built Sprint 158 ha
 
 ## 4. Open the gates in a test build
 
-1. In a test build only, set `EMERGENCY_TRANSMIT_RELEASE_GATE` to `true` in `apps/mobile/features/emergency-radio/gates.ts`.
+1. In a test build only, set `EMERGENCY_TRANSMIT_RELEASE_GATE` to `true` in `apps/mobile/features/emergency-radio/gates.ts`. For the gateway steps, also set `EMERGENCY_ADMIN_SETUP_RELEASE_GATE` to `true` in the same file on the admin's test phone.
 2. On the disposable backend only, set `EMERGENCY_LEASE_RELEASE_GATE` to `true`. Mount a test signing key at `/run/secrets/karmyq-emergency-release-signing-key`.
 3. Switch the community on.
 
 ## 5. Direct Bluetooth exchange
 
-1. On each phone, tap **Get permission to transmit**, then **Look for radios**, and pick that phone's radio.
+1. On each phone, while online, tap **Get permission to transmit and save it for an outage**. Then turn off Wi-Fi and mobile data, close and reopen the app, pick the community, tap **Look for radios**, and pick that phone's radio. The screen must say it is showing what the phone saved.
 2. Check the radio was set to the community region and channel, then read back. Unplugging and reconnecting must check it again.
 3. Phone A sends "I'm safe". Its stage must read "Handed to the radio, not received yet".
 4. Phone B must show the status only after A's introductions arrive. B then sends its receipt.
 5. Phone A must then read "Received by another member's phone".
 6. Turn phone B's radio off and send again. Phone A must stay at "Handed to the radio".
+7. Disconnect phone A's radio, send "I need help" (it must stay "Saved on this phone"), then tap **Reconnect**. The waiting message must go out, and phone B must list it under **From other members**.
 
 ## 6. Gateway exchange
 
 1. On the gateway computer, set both gateway gates to `true` in a test build of `packages/emergency-gateway`. Create `/var/lib/karmyq-emergency-gateway` with mode 0700 for the gateway user.
-2. Run `node dist/main.js --community <test community id> --address <the computer's local address> --radio <serial device> --release-key <the backend release public key, 66 hex characters>`. The gateway keeps that key and refuses setup that the backend did not sign with it. It prints the setup code as text; show it as a scannable square code with any code-making tool.
-3. An admin scans the gateway's setup code, then finishes setup. Run the command again to start the member service.
-4. Members scan the member pairing code and send statuses through the gateway.
+2. Run `node dist/main.js --community <test community id> --address <the computer's local address> --radio <serial device> --release-key <the backend release public key, 66 hex characters>`. The gateway keeps that key and refuses setup that the backend did not sign with it. It prints the setup code as text; copy it to the admin's phone (for example with a note or message to yourself) and paste it there. The phone app does not scan codes yet.
+3. On the admin's phone (with its setup gate open), open **Emergency admin**, paste the setup code into **Gateway**, enter the computer's local address (setup port 7358), and tap **Set up gateway**. Run the command again to start the member service; it prints the member pairing code.
+4. Members paste the member pairing code on the emergency radio screen, tap **Connect through the gateway**, and send statuses through the gateway.
 5. Send the same status twice. The radio must carry it once. (After a gateway crash in the middle of a send, the gateway may send it again; phone B must still show it once.)
 6. Unplug the gateway's radio. Messages must stay queued and go out when it returns.
+7. Renew the keys from the admin screen. Restart the gateway, paste its new setup code and set it up again; members pair again with the new pairing code. Sending must work on the new keys.
 
 ## Record
 
