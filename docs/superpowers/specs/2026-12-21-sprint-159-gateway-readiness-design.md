@@ -1,18 +1,20 @@
 # Sprint 159: Gateway Readiness — Design Spec
 
-**Status:** Scope agreed; design pending Claude Duet review
+**Status:** Approved — Claude Duet round 2 PASS at `99a7a880` (0 P1s; 5 notes carried into the build)
 **Base:** Sprint 158 merge `903a905b` (v11.133.0)
 **Version:** Proposed v11.133.1; verify against master at implementation.
 
 ## Overview
 
-Members should be able to trust that a gateway they select belongs to their prepared community. Sprint 158 verifies backend enrollment during gateway setup (`packages/emergency-gateway/src/gateway.ts:280`), but the mobile member link sends its hello at `apps/mobile/features/emergency-radio/gateway/client.ts:179` without first verifying backend approval. Close that gap before hardware arrives. Before feature work, complete Task 0’s small review-process change for maintainer review.
+Members should be able to trust that a gateway they select belongs to their prepared community. Sprint 158 verifies backend enrollment during gateway setup (`packages/emergency-gateway/src/gateway.ts:280`), but the mobile member link sends its hello at `apps/mobile/features/emergency-radio/gateway/client.ts:179` without first verifying backend approval. Close that gap before hardware arrives. Before feature work, submit Task 0’s small process change on its own branch and PR from master for maintainer review.
 
 **Done:** The normal member pairing path rejects an unapproved gateway before member hello, accepts a correctly approved gateway in a software drill, and has a repeatable physical test procedure. Hardware may be unavailable for a couple of months; neither a purchase nor a predicted delivery date is a dependency.
 
 ## Data model, API and UI
 
-No database migration or new HTTP endpoint planned. Persist and present the existing backend-signed enrollment on the local gateway link. This changes the member-link protocol: the gateway currently expects member hello first (gateway.ts:320). Add an authenticated pre-hello `get_gateway_enrollment` request and `gateway_enrollment` reply, then require the normal member hello before allowing member operations. No old-protocol compatibility path is required: no gateways are deployed. Bind the proof to the live link identity and prepared community context before member hello. Keep direct Bluetooth behavior unchanged. Surface an actionable approval or re-provisioning error in the existing pairing flow; do not introduce a new screen.
+No database migration or new HTTP endpoint planned. Persist and present the existing backend-signed enrollment on the local gateway link. This changes the member-link protocol: the gateway currently expects member hello first (gateway.ts:320). Add a gateway-authenticated, not yet member-authenticated, pre-hello `get_gateway_enrollment` request and `gateway_enrollment` reply, then require the normal member hello before allowing member operations. No old-protocol compatibility path is required: no gateways are deployed. Bind the proof to the live link identity and prepared community context before member hello. Keep direct Bluetooth behavior unchanged. Surface an actionable approval or re-provisioning error in the existing pairing flow; do not introduce a new screen.
+
+A LAN peer that can complete the gateway-side link handshake can request this reply before proving membership. Accept disclosure of the community ID, region, epoch and gateway public keys on that local link for offline verification. Limit the reply to the signed public enrollment and fields needed to verify it; exclude member data, private keys and channel secrets. This exchange authorizes no member operations.
 
 ## State and concurrency
 
@@ -41,7 +43,15 @@ When equipment is available, use a controlled test build to exercise direct Andr
 
 ## Planning review
 
-Round 1: FAIL, three P1s, Claude Duet at `84c38ebc`. Round 2 pending.
+Round 1: FAIL, three P1s, Claude Duet at `84c38ebc`. Round 2: PASS, zero P1s, Claude Duet at `99a7a880`; five notes carried into the build.
+
+| Note | Disposition |
+|---|---|
+| N1: Publication history | Replaced stale handoff status with the maintainer’s Windows push and separate Linux baseline evidence. |
+| N2: Review state | Updated spec, plan and handoff to round 2 PASS. |
+| N3: Pre-member enrollment disclosure | Accepted and bounded public-enrollment disclosure in the spec; added explicit Task 8 security-review focus. |
+| N4: Hook platform and Windows coverage | Task 0 records where hooks pass; a separate Task 1a covers the two win32 test failures without weakening production checks. |
+| N5: Process PR boundary | Task 0 is its own small PR from master for maintainer review, not part of the gateway PR. |
 
 | Finding | Verdict | Fix | Sweep |
 |---|---|---|---|
