@@ -4,7 +4,13 @@
  * set up a local gateway from its pasted setup code. None of it sends anything over a radio. Gateway setup
  * stays unavailable while the phone's admin setup gate is closed (Codex round 3: this is its entry point).
  */
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import {
   Alert,
   ScrollView,
@@ -69,13 +75,24 @@ export default function EmergencyAdminScreen() {
   const [gatewayAddress, setGatewayAddress] = useState("");
   const [gatewayPort, setGatewayPort] = useState(GATEWAY_SETUP_PORT);
 
-  // Each load gets a number; a load that a newer one replaced shows nothing it fetched, so a slow answer
-  // for another community never overwrites this one's (Codex sixth narrow check sweep).
+  // What this screen shows belongs to one community and one signed-in member. `latest` holds them and the
+  // load made for them, set after each render; a load made for an earlier pair, or one that a newer load
+  // replaced, shows nothing, and an action that finishes after the pair changed reloads nothing (Codex
+  // sixth and seventh narrow checks).
+  const member = user ? String(user.id) : null;
+  const screenKey = `${communityId ?? ""}|${member ?? ""}`;
   const loadNumber = useRef(0);
+  const latest = useRef<{ key: string; load: () => Promise<void> }>({
+    key: "",
+    load: async () => undefined,
+  });
   const load = useCallback(async () => {
     if (!communityId) return;
+    // Made for an earlier community or member: it takes no number, so it cannot replace the current load.
+    if (latest.current.key !== screenKey) return;
     const mine = ++loadNumber.current;
-    const current = () => mine === loadNumber.current;
+    const current = () =>
+      mine === loadNumber.current && latest.current.key === screenKey;
     try {
       const p: AdminPolicy = await emergencyHttp.get(
         `/communities/${communityId}/emergency`,
@@ -102,16 +119,24 @@ export default function EmergencyAdminScreen() {
       setRequests([]);
       if (e?.response?.status === 403) setIsAdmin(false);
     }
-  }, [communityId]);
+  }, [communityId, screenKey]);
+
+  useLayoutEffect(() => {
+    latest.current = { key: screenKey, load };
+  }, [screenKey, load]);
 
   useEffect(() => {
     void load().catch(() => undefined);
   }, [load]);
 
   const run = async (what: string, step: () => Promise<unknown>) => {
+    const startedFor = latest.current.key;
     try {
       await step();
-      await load();
+      // Reload only the screen the action was for; if the community or member changed meanwhile, the
+      // current screen has its own load.
+      if (latest.current.key !== startedFor) return;
+      await latest.current.load();
     } catch (e: any) {
       Alert.alert(what, errorText(e));
     }

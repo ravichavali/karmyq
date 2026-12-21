@@ -477,9 +477,32 @@ describe("the admin screen never shows a replaced load's answers (Codex sixth na
     );
     const load = src.slice(
       src.indexOf("const load = useCallback"),
-      src.indexOf("}, [communityId]);"),
+      src.indexOf("}, [communityId, screenKey]);"),
     );
-    expect(load).toContain("const mine = ++loadNumber.current;");
+    // A load made for an earlier community or member takes no number, so it cannot replace the current
+    // one (Codex seventh narrow check), and a numbered load is current only for this screen's pair.
+    expect(
+      load.indexOf("if (latest.current.key !== screenKey) return;"),
+    ).toBeGreaterThan(-1);
+    expect(
+      load.indexOf("if (latest.current.key !== screenKey) return;"),
+    ).toBeLessThan(load.indexOf("const mine = ++loadNumber.current;"));
+    expect(load).toMatch(
+      /mine === loadNumber\.current && latest\.current\.key === screenKey/,
+    );
+    // An action reloads only the screen it was for, through the latest load.
+    const run = src.slice(
+      src.indexOf("const run = async"),
+      src.indexOf("const designate"),
+    );
+    expect(run).toMatch(
+      /const startedFor = latest\.current\.key;[\s\S]*await step\(\);\s*[\s\S]{0,200}if \(latest\.current\.key !== startedFor\) return;\s*await latest\.current\.load\(\);/,
+    );
+    expect(run).not.toMatch(/await load\(\)/);
+    expect(src).toMatch(
+      /const screenKey = `\$\{communityId \?\? ""\}\|\$\{member \?\? ""\}`;/,
+    );
+    expect(src).toMatch(/latest\.current = \{ key: screenKey, load \};/);
     // Every setter runs only after a check that this load is still the newest.
     const setters = load.match(/\bset[A-Z]\w*\(/g) ?? [];
     expect(setters.length).toBeGreaterThanOrEqual(6);

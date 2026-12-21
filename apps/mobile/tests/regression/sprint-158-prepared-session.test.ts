@@ -30,7 +30,6 @@ import {
   prepareForOutage,
   preparedMatchesLive,
 } from "@/features/emergency-radio/prepared";
-import { offlineViewer } from "@/features/emergency-radio/offlineViewer";
 import type { EmergencyKeyValue } from "@/features/emergency-radio/storage";
 import type { PolicyView } from "@/features/emergency-radio/ui/model";
 import {
@@ -424,20 +423,6 @@ describe("a cold start with no internet, and live settings that moved on (Codex 
     ).not.toBeNull();
   });
 
-  it("a member still signed in is known with no internet; after sign-out nobody is", async () => {
-    const kv = new Map<string, string>([
-      ["token", "t"],
-      ["userId", USER],
-    ]);
-    const store = { getItem: async (k: string) => kv.get(k) ?? null };
-    expect(await offlineViewer(store)).toBe(USER);
-    kv.delete("token");
-    expect(await offlineViewer(store)).toBeNull();
-    kv.set("token", "t");
-    kv.delete("userId");
-    expect(await offlineViewer(store)).toBeNull();
-  });
-
   it("is used beside the live settings only while they agree on key epoch, enrollment, switch, region and places", async () => {
     const { ready } = await prepared();
     const same = {
@@ -496,21 +481,36 @@ describe("a cold start with no internet, and live settings that moved on (Codex 
   });
 });
 
-describe("a preparation fetched while who is signed in changed is not saved (Codex sixth narrow check sweep)", () => {
-  async function prepare(writes: number[]) {
+describe("a preparation is fetched and saved for the member signed in when it started (Codex sixth and seventh narrow checks)", () => {
+  async function prepare(
+    at: { member: string | null; writes: number },
+    later: { member: string | null; writes: number },
+  ) {
     const w = await world();
     const kv = memoryKv();
     const store = new PreparedSessionStore(kv);
-    const counts = [...writes];
+    let asked = 0;
+    const http = w.http(await w.leaseSignedBy(w.release));
+    const counting = {
+      ...http,
+      get: async (path: string) => {
+        asked += 1;
+        return http.get(path);
+      },
+      post: async (path: string, body: unknown) => {
+        asked += 1;
+        return http.post(path, body);
+      },
+    };
     const run = prepareForOutage(
       {
-        http: w.http(await w.leaseSignedBy(w.release)),
+        http: counting as typeof http,
         keys: w.memberKeys,
         store,
         gates: OPEN,
         releaseKey: w.releasePub,
         now: NOW,
-        signedInWrites: async () => counts.shift() ?? -1,
+        signedIn: { at, now: async () => later },
       },
       {
         communityId: w.C,
@@ -520,28 +520,57 @@ describe("a preparation fetched while who is signed in changed is not saved (Cod
         policy,
       },
     );
-    return { run, store };
+    return { run, store, asked: () => asked };
   }
 
-  it("saves when the stored identity was not written while the requests ran", async () => {
-    const { run, store } = await prepare([4, 4]);
+  it("saves when the same member is signed in and the stored identity was not written", async () => {
+    const same = { member: USER, writes: 4 };
+    const { run, store } = await prepare(same, same);
     await expect(run).resolves.toBeTruthy();
     expect(await store.list(USER)).toHaveLength(1);
   });
 
   it("saves nothing when the stored identity was written while the requests ran", async () => {
-    const { run, store } = await prepare([4, 5]);
+    const { run, store } = await prepare(
+      { member: USER, writes: 4 },
+      { member: USER, writes: 5 },
+    );
     await expect(run).rejects.toThrow(/changed while preparing/);
     expect(await store.list(USER)).toHaveLength(0);
   });
 
-  it("the member screen passes the stored identity's write count to the preparation", () => {
+  it("saves nothing when another member is signed in by the time it would save", async () => {
+    const { run, store } = await prepare(
+      { member: USER, writes: 4 },
+      { member: "22222222-2222-4222-8222-222222222222", writes: 4 },
+    );
+    await expect(run).rejects.toThrow(/changed while preparing/);
+    expect(await store.list(USER)).toHaveLength(0);
+  });
+
+  it("asks the server nothing when the record would be saved under a member other than the one signed in at the start", async () => {
+    const other = { member: "22222222-2222-4222-8222-222222222222", writes: 4 };
+    const { run, store, asked } = await prepare(other, other);
+    await expect(run).rejects.toThrow(/another member/);
+    expect(asked()).toBe(0);
+    expect(await store.list(USER)).toHaveLength(0);
+  });
+
+  it("the member screen takes one snapshot first and uses its member and write count for the whole preparation", () => {
     const src = readFileSync(
       join(__dirname, "../../app/emergency/index.tsx"),
       "utf8",
     );
-    expect(src).toMatch(
-      /prepareForOutage\([\s\S]{0,400}signedInWrites: identityWriteCount,/,
+    const getLease = src.slice(
+      src.indexOf("const getLease = async"),
+      src.indexOf("const findRadios"),
     );
+    // The snapshot is the first await, and the member saved under is the snapshot's.
+    expect(getLease.match(/await /)?.index).toBe(
+      getLease.indexOf("await signedInSnapshot()"),
+    );
+    expect(getLease).toMatch(/const who = at\.member;/);
+    expect(getLease).toMatch(/signedIn: \{ at, now: signedInSnapshot \},/);
+    expect(getLease).toMatch(/userId: who,/);
   });
 });

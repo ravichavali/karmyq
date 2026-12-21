@@ -8,13 +8,10 @@ import { join } from "path";
 import {
   AUTH_CHECK_TIMEOUT_MS,
   AuthActionReplaced,
-  identityWriteCount,
-  readCommitted,
+  signedInSnapshot,
   useAuthStore,
   verifyWithin,
 } from "@/store/auth";
-import { offlineViewer } from "@/features/emergency-radio/offlineViewer";
-import { storage } from "@/utils/storage";
 
 const mockStore = new Map<string, string>();
 /** A storage write the test holds (or fails) by key, once, to reach the moments inside a commit. */
@@ -39,15 +36,18 @@ async function mockWrite(op: "set" | "delete", k: string, apply: () => void) {
   }
   apply();
 }
-jest.mock("@/utils/storage", () => ({
-  storage: {
+// The auth store saves the identity with strictStorage, which rejects on failure like the real one; the
+// real adapter's own behaviour is tested in sprint-158-auth-storage-adapter.test.ts.
+jest.mock("@/utils/storage", () => {
+  const mockStrict = {
     getItem: async (k: string) => mockStore.get(k) ?? null,
     setItem: (k: string, v: string) =>
       mockWrite("set", k, () => mockStore.set(k, v)),
     deleteItem: (k: string) =>
       mockWrite("delete", k, () => mockStore.delete(k)),
-  },
-}));
+  };
+  return { storage: mockStrict, strictStorage: mockStrict };
+});
 
 /** Hold the next `op` on `key`: resolves `reached` when the write starts; `release` lets it finish. */
 function holdWrite(key: string, op: "set" | "delete") {
@@ -482,7 +482,7 @@ describe("a newer action that starts while an older one is saving wins (Codex si
     expect(useAuthStore.getState().user?.id).toBe("u1");
   });
 
-  it("the emergency screen's read of the stored member waits for a save under way", async () => {
+  it("the snapshot of who is signed in waits for a save under way, so it never reads half of one", async () => {
     mockStore.clear();
     routeFetch({
       "/auth/login": [
@@ -494,12 +494,13 @@ describe("a newer action that starts while an older one is saving wins (Codex si
     const hold = holdWrite("userId", "set");
     const signingIn = useAuthStore.getState().login("u2@x.y", "pw");
     await hold.reached;
-    // Read directly, storage now holds the new token beside the old member.
-    expect(await offlineViewer(storage)).toBe("u1");
-    const reading = readCommitted(() => offlineViewer(storage));
+    // Storage now holds the new token beside the old member.
+    expect(mockStore.get("token")).toBe("t2");
+    expect(mockStore.get("userId")).toBe("u1");
+    const reading = signedInSnapshot();
     hold.release();
     await signingIn;
-    expect(await reading).toBe("u2");
+    expect((await reading).member).toBe("u2");
   });
 });
 
@@ -586,12 +587,21 @@ describe("screens that read the stored member hear about every change (Codex six
       /const \{ user, identityRevision \} = useAuthStore\(\);/,
     );
     expect(src).toMatch(
-      /const viewer = useCallback\([\s\S]{0,200}readCommitted\(\(\) => offlineViewer\(storage\)\)[\s\S]{0,300}\[user, identityRevision\],/,
+      /const viewer = useCallback\(\s*async \(\) => \(await signedInSnapshot\(\)\)\.member,[\s\S]{0,300}\[identityRevision\],/,
     );
   });
 });
 
-describe("the stored identity's write count (Codex sixth narrow check sweep)", () => {
+describe("the snapshot of who is signed in (Codex sixth and seventh narrow checks)", () => {
+  it("names the stored member only while a token is stored beside it", async () => {
+    expect((await signedInSnapshot()).member).toBe("u1");
+    mockStore.delete("token");
+    expect((await signedInSnapshot()).member).toBeNull();
+    mockStore.set("token", "t");
+    mockStore.delete("userId");
+    expect((await signedInSnapshot()).member).toBeNull();
+  });
+
   it("changes when a sign-in is saved", async () => {
     mockStore.clear();
     routeFetch({
@@ -599,9 +609,9 @@ describe("the stored identity's write count (Codex sixth narrow check sweep)", (
         Promise.resolve({ status: 200, body: loginAnswer("u2", "t2") }),
       ],
     });
-    const before = await identityWriteCount();
+    const before = (await signedInSnapshot()).writes;
     await useAuthStore.getState().login("u2@x.y", "pw");
-    expect(await identityWriteCount()).not.toBe(before);
+    expect((await signedInSnapshot()).writes).not.toBe(before);
   });
 
   it("changes when a save is put back, since requests may have carried the token it wrote", async () => {
@@ -611,7 +621,7 @@ describe("the stored identity's write count (Codex sixth narrow check sweep)", (
         Promise.resolve({ status: 200, body: loginAnswer("u2", "t2") }),
       ],
     });
-    const before = await identityWriteCount();
+    const before = (await signedInSnapshot()).writes;
     const hold = holdWrite("userId", "set");
     const signingIn = useAuthStore.getState().login("u2@x.y", "pw");
     const replaced =
@@ -621,16 +631,18 @@ describe("the stored identity's write count (Codex sixth narrow check sweep)", (
     hold.release();
     await replaced;
     await signingOut;
-    expect(await identityWriteCount()).toBeGreaterThanOrEqual(before + 2);
+    expect((await signedInSnapshot()).writes).toBeGreaterThanOrEqual(
+      before + 2,
+    );
   });
 
   it("stays the same when nothing is saved: a start-up check with no network", async () => {
     routeFetch({
       "/auth/verify": [Promise.reject(new Error("Network request failed"))],
     });
-    const before = await identityWriteCount();
+    const before = (await signedInSnapshot()).writes;
     await useAuthStore.getState().checkAuth();
-    expect(await identityWriteCount()).toBe(before);
+    expect((await signedInSnapshot()).writes).toBe(before);
   });
 
   it("waits for a save under way before answering", async () => {
@@ -640,12 +652,12 @@ describe("the stored identity's write count (Codex sixth narrow check sweep)", (
         Promise.resolve({ status: 200, body: loginAnswer("u2", "t2") }),
       ],
     });
-    const before = await identityWriteCount();
+    const before = (await signedInSnapshot()).writes;
     const hold = holdWrite("userId", "set");
     const signingIn = useAuthStore.getState().login("u2@x.y", "pw");
     await hold.reached;
     let answered = false;
-    const counting = identityWriteCount().then((n) => {
+    const counting = signedInSnapshot().then(({ writes: n }) => {
       answered = true;
       return n;
     });

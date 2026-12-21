@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { storage } from "@/utils/storage";
+import { strictStorage } from "@/utils/storage";
 import { API_CONFIG } from "@/config/api";
 
 interface User {
@@ -137,10 +137,13 @@ function serialized<T>(step: () => Promise<T>): Promise<T> {
   return run;
 }
 
+// The identity is read and written with strictStorage, which rejects on a platform failure; the app's
+// usual storage logs and carries on, which would hide a failed write from the put-back below and read a
+// failed read as nobody signed in (Codex seventh narrow check).
 async function readIdentity(): Promise<StoredIdentity> {
   const [token, userId] = await Promise.all([
-    storage.getItem("token"),
-    storage.getItem(SIGNED_IN_USER_KEY),
+    strictStorage.getItem("token"),
+    strictStorage.getItem(SIGNED_IN_USER_KEY),
   ]);
   return { token, userId };
 }
@@ -151,27 +154,40 @@ async function writeIdentity(next: StoredIdentity): Promise<void> {
     [SIGNED_IN_USER_KEY, next.userId],
   ];
   for (const [key, value] of entries) {
-    if (value === null) await storage.deleteItem(key);
-    else await storage.setItem(key, value);
+    if (value === null) await strictStorage.deleteItem(key);
+    else await strictStorage.setItem(key, value);
   }
 }
 
 /**
- * Read the stored identity after every commit already under way, so a reader never sees half of one
- * (for example a new token beside the previous member id).
+ * Who is signed in on this phone, and how many times the stored identity has been written, read together
+ * after every commit under way, so a reader never sees half of one. The member is the stored member id
+ * when a token is stored beside it (after an offline cold start no one is signed in on screen, but this
+ * member still is on the phone), and null when either is missing or storage cannot be read.
+ *
+ * `writes` changes whenever the stored identity was written, even if the write was then put back. Work
+ * that sends requests with the stored token and saves or forgets something under one member takes one
+ * snapshot before it starts, uses that snapshot's member, and checks `writes` again before it saves:
+ * requests read the token one by one, so a changed count means some may have carried another member's
+ * token (Codex sixth and seventh narrow checks).
  */
-export function readCommitted<T>(read: () => Promise<T>): Promise<T> {
-  return serialized(read);
+export interface SignedInSnapshot {
+  member: string | null;
+  writes: number;
+  /** True when storage could not be read; `member` is then null without meaning that no one is signed in. */
+  unreadable?: true;
 }
 
-/**
- * A number that changes whenever the stored identity has been written since the last read, even if the
- * write was then put back. Read after every commit under way. Work that sends requests with the stored
- * token and saves the answers under one member compares it before and after, so it never saves answers
- * that may have been fetched with another member's token (Codex sixth narrow check sweep).
- */
-export function identityWriteCount(): Promise<number> {
-  return serialized(async () => identityWrites);
+export function signedInSnapshot(): Promise<SignedInSnapshot> {
+  return serialized(async () => {
+    const writes = identityWrites;
+    try {
+      const { token, userId } = await readIdentity();
+      return { member: token && userId ? userId : null, writes };
+    } catch {
+      return { member: null, writes, unreadable: true };
+    }
+  });
 }
 
 /**

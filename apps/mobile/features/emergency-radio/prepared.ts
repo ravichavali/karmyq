@@ -195,11 +195,15 @@ export async function prepareForOutage(
     releaseKey: Uint8Array;
     now: number;
     /**
-     * Changes whenever who is signed in on this phone is written (store/auth identityWriteCount). The
-     * requests carry the stored token, so if it changed while they ran the answers may be another
-     * member's and nothing is saved (Codex sixth narrow check sweep).
+     * Who was signed in when the member chose to prepare (`at`, from store/auth signedInSnapshot, taken
+     * before anything else) and a way to read it again. The requests carry the stored token, so the
+     * record is saved only for the member in `at`, and only if the stored identity was not written since
+     * (Codex sixth and seventh narrow checks).
      */
-    signedInWrites?: () => Promise<number>;
+    signedIn?: {
+      at: { member: string | null; writes: number };
+      now: () => Promise<{ member: string | null; writes: number }>;
+    };
   },
   p: {
     communityId: string;
@@ -209,7 +213,10 @@ export async function prepareForOutage(
     policy: PolicyView;
   },
 ): Promise<Prepared> {
-  const writesBefore = await deps.signedInWrites?.();
+  if (deps.signedIn && deps.signedIn.at.member !== String(p.userId))
+    throw new Error(
+      "This phone is signed in as another member. Prepare again.",
+    );
   const leaseReply = await fetchTransmitLease(deps.http, deps.gates, p);
   const enrollment = await fetchOwnEnrollment(deps.http, p.communityId);
   const record = {
@@ -223,10 +230,16 @@ export async function prepareForOutage(
     savedAt: deps.now,
   };
   const prepared = await check(record, deps, p);
-  if (deps.signedInWrites && (await deps.signedInWrites()) !== writesBefore)
-    throw new Error(
-      "Who is signed in on this phone changed while preparing. Prepare again.",
-    );
+  if (deps.signedIn) {
+    const now = await deps.signedIn.now();
+    if (
+      now.writes !== deps.signedIn.at.writes ||
+      now.member !== deps.signedIn.at.member
+    )
+      throw new Error(
+        "Who is signed in on this phone changed while preparing. Prepare again.",
+      );
+  }
   await deps.store.save(record);
   return prepared;
 }

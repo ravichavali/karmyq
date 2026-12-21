@@ -16,7 +16,7 @@ import {
 } from "react-native";
 import { Stack, router } from "expo-router";
 import { api, emergencyHttp } from "@/services/api";
-import { identityWriteCount, readCommitted, useAuthStore } from "@/store/auth";
+import { signedInSnapshot, useAuthStore } from "@/store/auth";
 import { nativeDeviceKeyStore } from "@/modules/karmyq-device-keys";
 import { RELEASE_GATES } from "@/features/emergency-radio/gates";
 import { emergencyDeviceId } from "@/features/emergency-radio/deviceId";
@@ -32,8 +32,6 @@ import {
   preparedMatchesLive,
   type Prepared,
 } from "@/features/emergency-radio/prepared";
-import { offlineViewer } from "@/features/emergency-radio/offlineViewer";
-import { storage } from "@/utils/storage";
 import { secureStoreEmergencyKeyValue } from "@/features/emergency-radio/secure-store-kv";
 import {
   CommunitySelection,
@@ -123,19 +121,17 @@ export default function EmergencyRadioScreen() {
   const loadingRef = useRef(false);
 
   /**
-   * The member using this screen: the signed-in user, or after an offline cold start the one still signed
-   * in here, read after any sign-in change under way has finished. It is made again each time who is signed
-   * in changes, including when an offline cold start's token is refused while no one is signed in on screen
-   * (`identityRevision`; Codex sixth narrow check), so the member-change check below runs then too.
+   * The member using this screen: the one signed in on this phone, read from storage after any sign-in
+   * change under way has finished (after an offline cold start no one is signed in on screen, but this
+   * member still is on the phone). It is made again each time who is signed in changes, including when an
+   * offline cold start's token is refused while no one is signed in on screen (`identityRevision`; Codex
+   * sixth narrow check), so the member-change check below runs then too.
    */
   const viewer = useCallback(
-    async () =>
-      user
-        ? String(user.id)
-        : await readCommitted(() => offlineViewer(storage)),
+    async () => (await signedInSnapshot()).member,
     // identityRevision is read by nothing inside: it is here so a new viewer is made when it changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [user, identityRevision],
+    [identityRevision],
   );
 
   // The saved list shows at once, read from the phone; the server's list replaces it when it answers, so
@@ -195,7 +191,14 @@ export default function EmergencyRadioScreen() {
   const load = useCallback(
     async (id: string, token: number) => {
       let saved: Prepared | null = null;
-      const who = await viewer();
+      // One snapshot for the whole load: its member is whose saved preparation is read, and anything the
+      // server's answer would forget is forgotten only if the stored identity was not written while the
+      // request ran, since the request carries the stored token (Codex seventh narrow check sweep).
+      const at = await signedInSnapshot();
+      const who = at.member;
+      const stillFor = async () =>
+        (await signedInSnapshot()).writes === at.writes &&
+        selection.isCurrent(token);
       if (!selection.isCurrent(token)) return;
       loadedForRef.current = who;
       loadingRef.current = false;
@@ -231,7 +234,7 @@ export default function EmergencyRadioScreen() {
       try {
         live = await emergencyHttp.get(`/communities/${id}/emergency`);
       } catch (e: any) {
-        if (!selection.isCurrent(token)) return;
+        if (!(await stillFor())) return;
         const status = e?.response?.status;
         // The server answered that this member may not use the community: nothing saved is used again.
         if (saved && who && (status === 403 || status === 404)) {
@@ -247,7 +250,7 @@ export default function EmergencyRadioScreen() {
         );
         return;
       }
-      if (!selection.isCurrent(token)) return;
+      if (!(await stillFor())) return;
       // A preparation from another key epoch, or settings that changed since, is forgotten, not used
       // beside the live settings (Codex narrow check). The member can prepare again while online.
       if (saved && who && !preparedMatchesLive(saved, live)) {
@@ -259,7 +262,7 @@ export default function EmergencyRadioScreen() {
       setOffline(false);
       setError(null);
     },
-    [keys, selection, viewer, invalidatePreparation],
+    [keys, selection, invalidatePreparation],
   );
 
   /** Re-read the session's own community and epoch lists, if that session is still the one on screen. */
@@ -301,20 +304,23 @@ export default function EmergencyRadioScreen() {
   }, [selection]);
 
   // Someone else signed in, or the member signed out, while this screen was open: nothing loaded for the
-  // old member stays on screen or keeps its radio connection (Codex fifth narrow check sweep).
+  // old member stays on screen or keeps its radio connection (Codex fifth narrow check sweep). A storage
+  // read that fails says nothing about who is signed in, so it closes nothing (Codex seventh narrow check).
   useEffect(() => {
     let cancelled = false;
     void (async () => {
-      const who = await viewer();
+      const at = await signedInSnapshot();
       if (
         !cancelled &&
-        viewerChanged(loadedForRef.current, who, loadingRef.current)
+        !at.unreadable &&
+        viewerChanged(loadedForRef.current, at.member, loadingRef.current)
       )
         clearPick();
     })();
     return () => {
       cancelled = true;
     };
+    // viewer is made again on each identityRevision; this check runs then.
   }, [viewer, clearPick]);
 
   const pick = (id: string) => {
@@ -360,7 +366,10 @@ export default function EmergencyRadioScreen() {
     if (!communityId || !policy || offline) return;
     const token = pickToken.current;
     try {
-      const who = await viewer();
+      // Who is signed in, taken once before anything else: the preparation is fetched and saved for this
+      // member only, and not saved if the stored identity is written meanwhile (Codex seventh narrow check).
+      const at = await signedInSnapshot();
+      const who = at.member;
       if (!who) throw new Error("Sign in to prepare this phone");
       const releaseKey = await pinnedReleaseKey(
         (policy as any)?.release_key ?? null,
@@ -373,7 +382,7 @@ export default function EmergencyRadioScreen() {
           gates: RELEASE_GATES,
           releaseKey,
           now: nowSeconds(),
-          signedInWrites: identityWriteCount,
+          signedIn: { at, now: signedInSnapshot },
         },
         {
           communityId,

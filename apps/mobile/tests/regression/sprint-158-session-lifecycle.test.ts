@@ -196,7 +196,9 @@ describe("a different member drops what the screen loaded (Codex fifth narrow ch
       "utf8",
     );
     const effect = src.slice(src.indexOf("const clearPick = useCallback"));
-    expect(effect).toMatch(/viewerChanged\(loadedForRef\.current, who, loadingRef\.current\)[\s\S]{0,40}clearPick\(\)/);
+    expect(effect).toMatch(
+      /const at = await signedInSnapshot\(\);\s*if \(\s*!cancelled &&\s*!at\.unreadable &&\s*viewerChanged\(loadedForRef\.current, at\.member, loadingRef\.current\)\s*\)\s*clearPick\(\);/,
+    );
     const clear = effect.slice(0, effect.indexOf("}, [selection]);"));
     for (const step of [
       "selection.select()",
@@ -209,8 +211,34 @@ describe("a different member drops what the screen loaded (Codex fifth narrow ch
       expect(clear).toContain(step);
     // The load records whom it is for only while its pick is still current.
     expect(src).toMatch(
-      /const who = await viewer\(\);\s*if \(!selection\.isCurrent\(token\)\) return;\s*loadedForRef\.current = who;\s*loadingRef\.current = false;/,
+      /const at = await signedInSnapshot\(\);\s*const who = at\.member;[\s\S]{0,300}?if \(!selection\.isCurrent\(token\)\) return;\s*loadedForRef\.current = who;\s*loadingRef\.current = false;/,
     );
-    expect(src).toMatch(/pickToken\.current = token;\s*loadingRef\.current = true;/);
+    expect(src).toMatch(
+      /pickToken\.current = token;\s*loadingRef\.current = true;/,
+    );
+  });
+});
+
+describe("a community load forgets nothing on an answer that may be another member's (Codex seventh narrow check sweep)", () => {
+  it("checks the stored identity was not written while the request ran before acting on either answer", () => {
+    const src = readFileSync(
+      join(__dirname, "../../app/emergency/index.tsx"),
+      "utf8",
+    );
+    const load = src.slice(
+      src.indexOf("const load = useCallback"),
+      src.indexOf("/** Re-read the session's own community"),
+    );
+    expect(load).toMatch(
+      /const stillFor = async \(\) =>\s*\(await signedInSnapshot\(\)\)\.writes === at\.writes &&\s*selection\.isCurrent\(token\);/,
+    );
+    // Refused answer: checked before anything is forgotten.
+    expect(load).toMatch(
+      /\} catch \(e: any\) \{\s*if \(!\(await stillFor\(\)\)\) return;\s*const status = e\?\.response\?\.status;/,
+    );
+    // Live answer: checked before a mismatched preparation is forgotten.
+    expect(load).toMatch(
+      /if \(!\(await stillFor\(\)\)\) return;\s*\/\/ A preparation from another key epoch/,
+    );
   });
 });

@@ -50,7 +50,17 @@ export default function ProfileScreen() {
         text: "Sign Out",
         style: "destructive",
         onPress: async () => {
-          await logout();
+          // Sign-out now fails when the phone cannot remove the saved sign-in, instead of looking signed
+          // out while the token stays on the phone (Sprint 158, Codex seventh narrow check).
+          try {
+            await logout();
+          } catch {
+            Alert.alert(
+              "Sign Out",
+              "Couldn't sign out on this phone. Try again.",
+            );
+            return;
+          }
           router.replace("/(auth)/login");
         },
       },
