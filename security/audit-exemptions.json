@@ -1,4 +1,25 @@
 {
   "$comment": "ADR-059 time-boxed audit exemptions. Read by scripts/audit-exemptions.js, which CI and tests/regression/sprint-75-security-gate.test.ts both call. Rules: exact package + GHSA id (no wildcards), high severity only (critical is never exemptible), every field required, expiry at most 7 days after creation (restored in Sprint 133, BUG-058 — see ADR-059 'Cap restored to 7 days'; the Sprint 125 30-day cap and its image-size monitor are retired), so every renewal forces a fresh upstream re-measurement. The gate FAILS on a malformed, expired, or unmatched entry — an exemption that no longer matches a live advisory means upstream shipped a fix and it must be deleted.",
-  "exemptions": []
+  "exemptions": [
+    {
+      "package": "plist",
+      "advisory": "GHSA-rwwr-mcmf-whxp",
+      "severity": "high",
+      "rationale": "Uncontrolled recursion in plist's binary property-list parser (denial of service). The only patched releases (5.0.1, 6.0.0) are a semver-major, ESM-only move from the locked 3.1.1; npm's own fix is a backwards major expo move. Reach: apps/mobile -> expo / expo-splash-screen -> @expo/* config, prebuild and CLI tooling -> xcode -> simple-plist (requires plist ^3.0.5); native build tooling only, no service or packages/shared tree, and no repo source imports plist. One entry clears all 12 findings, since every parent is high only through plist.",
+      "decision": "maintainer Ravi, 2026-12-21, Sprint 159 Task 0 thread: \"Add exemptions\" (PR #364)",
+      "owner": "Ravi",
+      "created": "2026-12-21",
+      "expires": "2026-12-28"
+    },
+    {
+      "package": "parse5",
+      "advisory": "GHSA-wp8c-jm64-5g84",
+      "severity": "high",
+      "rationale": "Denial of service through incorrect low-surrogate pairing in parse5 7.0.0-8.1.0. The only patched release (8.1.1) is a semver-major, ESM-only move from the locked 7.3.0, and jsdom 26 (required by jest-environment-jsdom 30.5.1) declares parse5 ^7.2.1. Reach: apps/frontend devDependency jest-environment-jsdom -> jsdom / @types/jsdom -> parse5; test environment only, no production dependency tree (npm ls --omit=dev is empty), and no repo source imports parse5. One entry clears all 4 findings, since every parent is high only through parse5.",
+      "decision": "maintainer Ravi, 2026-12-21, Sprint 159 Task 0 thread: \"Add exemptions\" (PR #364)",
+      "owner": "Ravi",
+      "created": "2026-12-21",
+      "expires": "2026-12-28"
+    }
+  ]
 }

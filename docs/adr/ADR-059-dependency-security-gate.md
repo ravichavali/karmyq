@@ -648,3 +648,26 @@ source. That reaches only Metro's minified mobile bundles. Nothing is added or r
 
 The d9 test fails on three
 cases first: the `glob` and `node-forge` floors, and a new `terser` per-line check.
+
+### Amendment (Sprint 159, 2026-12-21): plist and parse5 exemptions
+
+**Status**: Accepted · **Decision**: maintainer, 2026-12-21 ("Add exemptions", Sprint 159 Task 0, PR #364)
+
+Two high advisories reached the global database by 2026-12-21 and failed the gate on every branch, master included,
+with the lockfile unchanged (the same suite passed at `903a905` earlier that day). Both are denial-of-service bugs in
+parsers. Neither has a patched release inside the locked major:
+
+| Package | Advisory | Range → first patched | Lock | Reach |
+|---|---|---|---|---|
+| `plist` | GHSA-rwwr-mcmf-whxp (high, uncontrolled recursion in the binary parser) | `< 5.0.1` → 5.0.1 (also 6.0.0), both ESM-only majors | 3.1.1 | `apps/mobile` → `expo` / `expo-splash-screen` → `@expo/*` config, prebuild and CLI → `xcode` → `simple-plist` (`^3.0.5`). Native build tooling only |
+| `parse5` | GHSA-wp8c-jm64-5g84 (high, incorrect low-surrogate pairing) | `7.0.0–8.1.0` → 8.1.1, an ESM-only major | 7.3.0 | `apps/frontend` devDependency `jest-environment-jsdom` 30.5.1 → `jsdom` 26 (`^7.2.1`) and `@types/jsdom`. Test environment only; `npm ls parse5 --omit=dev` is empty |
+
+No repository source imports either package, and no service or `packages/shared` production tree reaches them. An
+override to the patched majors was tried and dropped: npm 11.21.3 kept the locked versions as `invalid`, and making it
+take them needs a lockfile rebuild for the package-lock holder (parse5 8 also needs `entities` `^9`). One entry per
+advisory in `security/audit-exemptions.json` clears all 16 findings (12 through `plist`, 4 through `parse5`), because
+every parent is high only through that leaf. A second advisory on either package still blocks.
+
+**Expires 2026-12-28** (live 2026-12-21 through 2026-12-27). Before then the real fix is due: move the Expo tooling and
+`jest-environment-jsdom`/`jsdom` to releases that depend on the patched majors, or renew by re-checking
+`npm view plist version`, `npm view parse5 version` and `npm ls plist parse5 --all`.
