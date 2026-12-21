@@ -7,6 +7,7 @@ import {
   CommunitySelection,
   adoptSession,
   listsFor,
+  readCurrentCommunity,
   resumeSession,
   viewerChanged,
   type SessionLike,
@@ -197,7 +198,7 @@ describe("a different member drops what the screen loaded (Codex fifth narrow ch
     );
     const effect = src.slice(src.indexOf("const clearPick = useCallback"));
     expect(effect).toMatch(
-      /const at = await signedInSnapshot\(\);\s*if \(\s*!cancelled &&\s*!at\.unreadable &&\s*viewerChanged\(loadedForRef\.current, at\.member, loadingRef\.current\)\s*\)\s*clearPick\(\);/,
+      /useLayoutEffect\(\(\) => \{\s*if \(\s*identityRevision > 0 &&\s*viewerChanged\(loadedForRef\.current, user\?\.id \?\? null, loadingRef\.current\)\s*\)\s*clearPick\(\);\s*\}, \[user, identityRevision, clearPick\]\);/,
     );
     const clear = effect.slice(0, effect.indexOf("}, [selection]);"));
     for (const step of [
@@ -211,7 +212,7 @@ describe("a different member drops what the screen loaded (Codex fifth narrow ch
       expect(clear).toContain(step);
     // The load records whom it is for only while its pick is still current.
     expect(src).toMatch(
-      /const at = await signedInSnapshot\(\);\s*const who = at\.member;[\s\S]{0,300}?if \(!selection\.isCurrent\(token\)\) return;\s*loadedForRef\.current = who;\s*loadingRef\.current = false;/,
+      /const at = await signedInSnapshot\(\);\s*const who = at\.member;\s*if \(!selection\.isCurrent\(token\)\) return;\s*loadedForRef\.current = who;\s*loadingRef\.current = false;/,
     );
     expect(src).toMatch(
       /pickToken\.current = token;\s*loadingRef\.current = true;/,
@@ -220,7 +221,49 @@ describe("a different member drops what the screen loaded (Codex fifth narrow ch
 });
 
 describe("a community load forgets nothing on an answer that may be another member's (Codex seventh narrow check sweep)", () => {
-  it("checks the stored identity was not written while the request ran before acting on either answer", () => {
+  const initial = { member: "u1", writes: 1 };
+
+  it.each([true, false])(
+    "retries a stale reply (success=%s) for the same member",
+    async (succeeded) => {
+      const request = jest.fn<Promise<string>, []>();
+      if (succeeded) request.mockResolvedValueOnce("old");
+      else request.mockRejectedValueOnce({ response: { status: 403 } });
+      request.mockResolvedValueOnce("current");
+      const snapshot = async () => ({ member: "u1", writes: 2 });
+      await expect(
+        readCurrentCommunity(request, snapshot, initial, () => true),
+      ).resolves.toEqual({ ok: true, value: "current" });
+      expect(request).toHaveBeenCalledTimes(2);
+    },
+  );
+
+  it("does not retry across a member change or after the pick is cleared", async () => {
+    const request = jest.fn(async () => "old");
+    await expect(
+      readCurrentCommunity(
+        request,
+        async () => ({ member: "u2", writes: 2 }),
+        initial,
+        () => true,
+      ),
+    ).resolves.toBeNull();
+    let current = true;
+    await expect(
+      readCurrentCommunity(
+        request,
+        async () => {
+          current = false;
+          return initial;
+        },
+        initial,
+        () => current,
+      ),
+    ).resolves.toBeNull();
+    expect(request).toHaveBeenCalledTimes(2);
+  });
+
+  it("applies a reply only after the scoped read is accepted", () => {
     const src = readFileSync(
       join(__dirname, "../../app/emergency/index.tsx"),
       "utf8",
@@ -230,15 +273,7 @@ describe("a community load forgets nothing on an answer that may be another memb
       src.indexOf("/** Re-read the session's own community"),
     );
     expect(load).toMatch(
-      /const stillFor = async \(\) =>\s*\(await signedInSnapshot\(\)\)\.writes === at\.writes &&\s*selection\.isCurrent\(token\);/,
-    );
-    // Refused answer: checked before anything is forgotten.
-    expect(load).toMatch(
-      /\} catch \(e: any\) \{\s*if \(!\(await stillFor\(\)\)\) return;\s*const status = e\?\.response\?\.status;/,
-    );
-    // Live answer: checked before a mismatched preparation is forgotten.
-    expect(load).toMatch(
-      /if \(!\(await stillFor\(\)\)\) return;\s*\/\/ A preparation from another key epoch/,
+      /const reply = await readCurrentCommunity<PolicyView>\([\s\S]*?signedInSnapshot,\s*at,\s*\(\) => selection\.isCurrent\(token\),\s*\);\s*if \(!reply \|\| !selection\.isCurrent\(token\)\) return;/,
     );
   });
 });

@@ -3,7 +3,13 @@
  * scanning and pairing stay unavailable until the app's release gate opens and the phone holds a
  * current transmit lease. What this screen shows comes from features/emergency-radio/ui/model.ts.
  */
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -37,6 +43,7 @@ import {
   CommunitySelection,
   adoptSession,
   listsFor,
+  readCurrentCommunity,
   resumeSession,
   viewerChanged,
 } from "@/features/emergency-radio/sessionLifecycle";
@@ -196,9 +203,6 @@ export default function EmergencyRadioScreen() {
       // request ran, since the request carries the stored token (Codex seventh narrow check sweep).
       const at = await signedInSnapshot();
       const who = at.member;
-      const stillFor = async () =>
-        (await signedInSnapshot()).writes === at.writes &&
-        selection.isCurrent(token);
       if (!selection.isCurrent(token)) return;
       loadedForRef.current = who;
       loadingRef.current = false;
@@ -230,12 +234,17 @@ export default function EmergencyRadioScreen() {
         setPolicy(saved.policy);
         setOffline(true);
       }
-      let live: PolicyView;
-      try {
-        live = await emergencyHttp.get(`/communities/${id}/emergency`);
-      } catch (e: any) {
-        if (!(await stillFor())) return;
-        const status = e?.response?.status;
+      const reply = await readCurrentCommunity<PolicyView>(
+        () => emergencyHttp.get(`/communities/${id}/emergency`),
+        signedInSnapshot,
+        at,
+        () => selection.isCurrent(token),
+      );
+      if (!reply || !selection.isCurrent(token)) return;
+      if (!reply.ok) {
+        const status = (
+          reply.error as { response?: { status?: number } } | null
+        )?.response?.status;
         // The server answered that this member may not use the community: nothing saved is used again.
         if (saved && who && (status === 403 || status === 404)) {
           invalidatePreparation();
@@ -250,7 +259,7 @@ export default function EmergencyRadioScreen() {
         );
         return;
       }
-      if (!(await stillFor())) return;
+      const live = reply.value;
       // A preparation from another key epoch, or settings that changed since, is forgotten, not used
       // beside the live settings (Codex narrow check). The member can prepare again while online.
       if (saved && who && !preparedMatchesLive(saved, live)) {
@@ -303,25 +312,15 @@ export default function EmergencyRadioScreen() {
     return token;
   }, [selection]);
 
-  // Someone else signed in, or the member signed out, while this screen was open: nothing loaded for the
-  // old member stays on screen or keeps its radio connection (Codex fifth narrow check sweep). A storage
-  // read that fails says nothing about who is signed in, so it closes nothing (Codex seventh narrow check).
-  useEffect(() => {
-    let cancelled = false;
-    void (async () => {
-      const at = await signedInSnapshot();
-      if (
-        !cancelled &&
-        !at.unreadable &&
-        viewerChanged(loadedForRef.current, at.member, loadingRef.current)
-      )
-        clearPick();
-    })();
-    return () => {
-      cancelled = true;
-    };
-    // viewer is made again on each identityRevision; this check runs then.
-  }, [viewer, clearPick]);
+  // A published identity is authoritative. Revision zero has not committed anything yet: a cold
+  // offline start may still use its saved member, and a storage read failure alone closes nothing.
+  useLayoutEffect(() => {
+    if (
+      identityRevision > 0 &&
+      viewerChanged(loadedForRef.current, user?.id ?? null, loadingRef.current)
+    )
+      clearPick();
+  }, [user, identityRevision, clearPick]);
 
   const pick = (id: string) => {
     if (id === communityId) return;

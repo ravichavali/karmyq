@@ -7,7 +7,30 @@
  *   have no peer receipt yet. The exchange checks the gate and lease again before each send.
  * - Lists on screen are always read for one community and key epoch.
  */
+import type { SignedInSnapshot } from "@/store/auth";
 import type { MessageScope } from "./storage";
+
+/** Retry a reply that may have used a different token, but only for the same member and pick. */
+export async function readCurrentCommunity<T>(
+  request: () => Promise<T>,
+  snapshot: () => Promise<SignedInSnapshot>,
+  initial: SignedInSnapshot,
+  current: () => boolean,
+): Promise<{ ok: true; value: T } | { ok: false; error: unknown } | null> {
+  let at = initial;
+  while (current() && !at.unreadable) {
+    const reply = await request().then(
+      (value) => ({ ok: true as const, value }),
+      (error: unknown) => ({ ok: false as const, error }),
+    );
+    const now = await snapshot();
+    if (!current() || now.unreadable || now.member !== initial.member)
+      return null;
+    if (now.writes === at.writes) return reply;
+    at = now;
+  }
+  return null;
+}
 
 export interface SessionLike {
   scope: MessageScope;

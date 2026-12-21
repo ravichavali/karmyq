@@ -65,80 +65,93 @@ type AdminPolicy = PolicyView & {
 export default function EmergencyAdminScreen() {
   const { communityId } = useLocalSearchParams<{ communityId: string }>();
   const { user } = useAuthStore();
+  if (!communityId || !user)
+    return <Text style={styles.note}>Sign in and choose a community.</Text>;
+  return (
+    <EmergencyAdminPanel
+      key={`${communityId}|${user.id}`}
+      communityId={communityId}
+      member={String(user.id)}
+    />
+  );
+}
+
+function EmergencyAdminPanel({
+  communityId,
+  member,
+}: {
+  communityId: string;
+  member: string;
+}) {
   const keys = nativeDeviceKeyStore();
   const [policy, setPolicy] = useState<AdminPolicy | null>(null);
   const [requests, setRequests] = useState<PendingRequest[]>([]);
-  const [isAdmin, setIsAdmin] = useState(true);
+  const [isAdmin, setIsAdmin] = useState(false);
   const [ownDevice, setOwnDevice] = useState<string | null>(null);
   const [places, setPlaces] = useState("");
   const [setupText, setSetupText] = useState("");
   const [gatewayAddress, setGatewayAddress] = useState("");
   const [gatewayPort, setGatewayPort] = useState(GATEWAY_SETUP_PORT);
 
-  // What this screen shows belongs to one community and one signed-in member. `latest` holds them and the
-  // load made for them, set after each render; a load made for an earlier pair, or one that a newer load
-  // replaced, shows nothing, and an action that finishes after the pair changed reloads nothing (Codex
-  // sixth and seventh narrow checks).
-  const member = user ? String(user.id) : null;
-  const screenKey = `${communityId ?? ""}|${member ?? ""}`;
+  // The keyed panel owns all loaded and draft state for one pair. Even A → B → A
+  // mounts a fresh panel; a callback from the old panel cannot reload it.
+  const mounted = useRef(false);
   const loadNumber = useRef(0);
-  const latest = useRef<{ key: string; load: () => Promise<void> }>({
-    key: "",
-    load: async () => undefined,
-  });
   const load = useCallback(async () => {
-    if (!communityId) return;
-    // Made for an earlier community or member: it takes no number, so it cannot replace the current load.
-    if (latest.current.key !== screenKey) return;
+    if (!mounted.current) return;
     const mine = ++loadNumber.current;
-    const current = () =>
-      mine === loadNumber.current && latest.current.key === screenKey;
+    const current = () => mounted.current && mine === loadNumber.current;
     try {
       const p: AdminPolicy = await emergencyHttp.get(
         `/communities/${communityId}/emergency`,
       );
       const device = await emergencyDeviceId();
       if (!current()) return;
+      let pending: PendingRequest[];
+      try {
+        pending =
+          (await emergencyHttp.get(
+            `/communities/${communityId}/emergency/enrollment-requests`,
+          )) ?? [];
+      } catch (e: any) {
+        if (!current()) return;
+        if (e?.response?.status !== 403) throw e;
+        setRequests([]);
+        setIsAdmin(false);
+        setPolicy(p);
+        return;
+      }
+      if (!current()) return;
       setPolicy(p);
       setPlaces(p.location_codes.join(", "));
       setOwnDevice(device);
+      setRequests(pending);
+      setIsAdmin(true);
     } catch (e) {
       if (current()) setPolicy(null);
       throw e;
     }
-    try {
-      const pending =
-        (await emergencyHttp.get(
-          `/communities/${communityId}/emergency/enrollment-requests`,
-        )) ?? [];
-      if (!current()) return;
-      setRequests(pending);
-      setIsAdmin(true);
-    } catch (e: any) {
-      if (!current()) return;
-      setRequests([]);
-      if (e?.response?.status === 403) setIsAdmin(false);
-    }
-  }, [communityId, screenKey]);
+  }, [communityId]);
 
   useLayoutEffect(() => {
-    latest.current = { key: screenKey, load };
-  }, [screenKey, load]);
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      loadNumber.current += 1;
+    };
+  }, []);
 
   useEffect(() => {
     void load().catch(() => undefined);
   }, [load]);
 
   const run = async (what: string, step: () => Promise<unknown>) => {
-    const startedFor = latest.current.key;
+    if (!mounted.current) return;
     try {
       await step();
-      // Reload only the screen the action was for; if the community or member changed meanwhile, the
-      // current screen has its own load.
-      if (latest.current.key !== startedFor) return;
-      await latest.current.load();
+      await load();
     } catch (e: any) {
-      Alert.alert(what, errorText(e));
+      if (mounted.current) Alert.alert(what, errorText(e));
     }
   };
 
@@ -146,7 +159,7 @@ export default function EmergencyAdminScreen() {
     run("Couldn't use this phone as an admin device", async () => {
       await registerAdminDevice(emergencyHttp, keys, {
         communityId: communityId!,
-        userId: String(user!.id),
+        userId: member,
         deviceId: await emergencyDeviceId(),
         now: now(),
       });
