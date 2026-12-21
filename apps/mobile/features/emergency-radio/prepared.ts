@@ -194,6 +194,12 @@ export async function prepareForOutage(
     gates: EmergencyGates;
     releaseKey: Uint8Array;
     now: number;
+    /**
+     * Changes whenever who is signed in on this phone is written (store/auth identityWriteCount). The
+     * requests carry the stored token, so if it changed while they ran the answers may be another
+     * member's and nothing is saved (Codex sixth narrow check sweep).
+     */
+    signedInWrites?: () => Promise<number>;
   },
   p: {
     communityId: string;
@@ -203,6 +209,7 @@ export async function prepareForOutage(
     policy: PolicyView;
   },
 ): Promise<Prepared> {
+  const writesBefore = await deps.signedInWrites?.();
   const leaseReply = await fetchTransmitLease(deps.http, deps.gates, p);
   const enrollment = await fetchOwnEnrollment(deps.http, p.communityId);
   const record = {
@@ -216,6 +223,10 @@ export async function prepareForOutage(
     savedAt: deps.now,
   };
   const prepared = await check(record, deps, p);
+  if (deps.signedInWrites && (await deps.signedInWrites()) !== writesBefore)
+    throw new Error(
+      "Who is signed in on this phone changed while preparing. Prepare again.",
+    );
   await deps.store.save(record);
   return prepared;
 }

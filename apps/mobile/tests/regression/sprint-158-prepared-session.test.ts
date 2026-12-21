@@ -13,6 +13,8 @@ import {
   ECDH,
   type KeyObject,
 } from "crypto";
+import { readFileSync } from "fs";
+import { join } from "path";
 import type { DeviceKeyStore } from "@/modules/karmyq-device-keys";
 import {
   approvalFor,
@@ -491,5 +493,55 @@ describe("a cold start with no internet, and live settings that moved on (Codex 
         { communityId: w.C, deviceId: w.deviceId, userId: USER },
       ),
     ).toBeNull();
+  });
+});
+
+describe("a preparation fetched while who is signed in changed is not saved (Codex sixth narrow check sweep)", () => {
+  async function prepare(writes: number[]) {
+    const w = await world();
+    const kv = memoryKv();
+    const store = new PreparedSessionStore(kv);
+    const counts = [...writes];
+    const run = prepareForOutage(
+      {
+        http: w.http(await w.leaseSignedBy(w.release)),
+        keys: w.memberKeys,
+        store,
+        gates: OPEN,
+        releaseKey: w.releasePub,
+        now: NOW,
+        signedInWrites: async () => counts.shift() ?? -1,
+      },
+      {
+        communityId: w.C,
+        name: "Elm Street",
+        userId: USER,
+        deviceId: w.deviceId,
+        policy,
+      },
+    );
+    return { run, store };
+  }
+
+  it("saves when the stored identity was not written while the requests ran", async () => {
+    const { run, store } = await prepare([4, 4]);
+    await expect(run).resolves.toBeTruthy();
+    expect(await store.list(USER)).toHaveLength(1);
+  });
+
+  it("saves nothing when the stored identity was written while the requests ran", async () => {
+    const { run, store } = await prepare([4, 5]);
+    await expect(run).rejects.toThrow(/changed while preparing/);
+    expect(await store.list(USER)).toHaveLength(0);
+  });
+
+  it("the member screen passes the stored identity's write count to the preparation", () => {
+    const src = readFileSync(
+      join(__dirname, "../../app/emergency/index.tsx"),
+      "utf8",
+    );
+    expect(src).toMatch(
+      /prepareForOutage\([\s\S]{0,400}signedInWrites: identityWriteCount,/,
+    );
   });
 });

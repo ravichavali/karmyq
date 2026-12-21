@@ -16,7 +16,7 @@ import {
 } from "react-native";
 import { Stack, router } from "expo-router";
 import { api, emergencyHttp } from "@/services/api";
-import { useAuthStore } from "@/store/auth";
+import { identityWriteCount, readCommitted, useAuthStore } from "@/store/auth";
 import { nativeDeviceKeyStore } from "@/modules/karmyq-device-keys";
 import { RELEASE_GATES } from "@/features/emergency-radio/gates";
 import { emergencyDeviceId } from "@/features/emergency-radio/deviceId";
@@ -93,7 +93,7 @@ const TONE_COLOR: Record<Tone, string> = {
 };
 
 export default function EmergencyRadioScreen() {
-  const { user } = useAuthStore();
+  const { user, identityRevision } = useAuthStore();
   const [communities, setCommunities] = useState<CommunityItem[]>([]);
   const [communityId, setCommunityId] = useState<string | null>(null);
   const [policy, setPolicy] = useState<PolicyView | null>(null);
@@ -122,10 +122,20 @@ export default function EmergencyRadioScreen() {
   // True from a pick until its load has found out which member it is for.
   const loadingRef = useRef(false);
 
-  /** The member using this screen: the signed-in user, or after an offline cold start the one still signed in here. */
+  /**
+   * The member using this screen: the signed-in user, or after an offline cold start the one still signed
+   * in here, read after any sign-in change under way has finished. It is made again each time who is signed
+   * in changes, including when an offline cold start's token is refused while no one is signed in on screen
+   * (`identityRevision`; Codex sixth narrow check), so the member-change check below runs then too.
+   */
   const viewer = useCallback(
-    async () => (user ? String(user.id) : await offlineViewer(storage)),
-    [user],
+    async () =>
+      user
+        ? String(user.id)
+        : await readCommitted(() => offlineViewer(storage)),
+    // identityRevision is read by nothing inside: it is here so a new viewer is made when it changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [user, identityRevision],
   );
 
   // The saved list shows at once, read from the phone; the server's list replaces it when it answers, so
@@ -363,6 +373,7 @@ export default function EmergencyRadioScreen() {
           gates: RELEASE_GATES,
           releaseKey,
           now: nowSeconds(),
+          signedInWrites: identityWriteCount,
         },
         {
           communityId,

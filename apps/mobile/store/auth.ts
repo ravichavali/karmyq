@@ -13,6 +13,12 @@ interface AuthState {
   token: string | null;
   isLoading: boolean;
   error: string | null;
+  /**
+   * Goes up each time a sign-in, registration, sign-out or start-up check changes who is signed in, also
+   * when the stored member is removed while no one was signed in on screen (an offline cold start whose
+   * token is then refused). Screens that read the stored member watch it (Codex sixth narrow check).
+   */
+  identityRevision: number;
   login: (email: string, password: string) => Promise<void>;
   register: (name: string, email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
@@ -98,17 +104,21 @@ export function userFrom(body: any): User | null {
   return null;
 }
 
-async function rememberSignedInUser(user: { id: string } | null | undefined) {
-  if (user?.id) await storage.setItem(SIGNED_IN_USER_KEY, String(user.id));
-}
+/**
+ * Who is signed in on this phone, in storage: the token and the remembered member id, written and removed
+ * together. Emergency radio mode reads the member id after an offline cold start (Sprint 158).
+ */
+type StoredIdentity = { token: string | null; userId: string | null };
 
 /**
  * Every sign-in, registration, sign-out and start-up check takes a new number when it starts. Only the
- * newest one may change who is signed in, in storage or in memory, so a slow start-up check or a slow
- * sign-in that finishes after a newer one is ignored (Sprint 158, Codex fifth narrow check).
+ * newest one may change who is signed in, in storage or in memory (Sprint 158, Codex fifth and sixth
+ * narrow checks).
  */
 let authGeneration = 0;
-let authWrites: Promise<unknown> = Promise.resolve();
+let authQueue: Promise<unknown> = Promise.resolve();
+/** Goes up each time a commit starts writing storage, kept or put back. */
+let identityWrites = 0;
 
 /** A new number for an auth action that is starting; it makes every older action out of date. */
 function startAuthAction(): number {
@@ -116,22 +126,85 @@ function startAuthAction(): number {
   return authGeneration;
 }
 
+function isNewest(generation: number): boolean {
+  return generation === authGeneration;
+}
+
+/** Run `step` alone, after every read or commit of the stored identity already under way. */
+function serialized<T>(step: () => Promise<T>): Promise<T> {
+  const run = authQueue.then(step);
+  authQueue = run.catch(() => undefined);
+  return run;
+}
+
+async function readIdentity(): Promise<StoredIdentity> {
+  const [token, userId] = await Promise.all([
+    storage.getItem("token"),
+    storage.getItem(SIGNED_IN_USER_KEY),
+  ]);
+  return { token, userId };
+}
+
+async function writeIdentity(next: StoredIdentity): Promise<void> {
+  const entries: [string, string | null][] = [
+    ["token", next.token],
+    [SIGNED_IN_USER_KEY, next.userId],
+  ];
+  for (const [key, value] of entries) {
+    if (value === null) await storage.deleteItem(key);
+    else await storage.setItem(key, value);
+  }
+}
+
 /**
- * Apply an action's changes to storage and memory only if no newer action has started. Changes run one
- * at a time, so one action's storage writes never interleave with another's. Resolves false, changing
- * nothing, when the action is out of date.
+ * Read the stored identity after every commit already under way, so a reader never sees half of one
+ * (for example a new token beside the previous member id).
  */
-function applyIfCurrent(
+export function readCommitted<T>(read: () => Promise<T>): Promise<T> {
+  return serialized(read);
+}
+
+/**
+ * A number that changes whenever the stored identity has been written since the last read, even if the
+ * write was then put back. Read after every commit under way. Work that sends requests with the stored
+ * token and saves the answers under one member compares it before and after, so it never saves answers
+ * that may have been fetched with another member's token (Codex sixth narrow check sweep).
+ */
+export function identityWriteCount(): Promise<number> {
+  return serialized(async () => identityWrites);
+}
+
+/**
+ * Commit a new stored identity, then publish it in memory, as one unit and only for the newest action.
+ * - A newer action started before the commit: nothing is written; resolves false.
+ * - A newer action started while storage was being written, or a write failed: the stored identity is
+ *   put back as it was and nothing is published; resolves false, or rejects with the write's error.
+ * - Otherwise memory is published right after the last check, with nothing awaited in between, and it
+ *   resolves true: the action was the newest when it changed anything a reader can see, and any newer
+ *   action commits after it.
+ */
+function commitIdentity(
   generation: number,
-  apply: () => Promise<void>,
+  next: StoredIdentity,
+  publish: () => void,
 ): Promise<boolean> {
-  const run = authWrites.then(async () => {
-    if (generation !== authGeneration) return false;
-    await apply();
+  return serialized(async () => {
+    if (!isNewest(generation)) return false;
+    const before = await readIdentity();
+    identityWrites += 1;
+    try {
+      await writeIdentity(next);
+    } catch (error) {
+      await writeIdentity(before).catch(() => undefined);
+      throw error;
+    }
+    if (!isNewest(generation)) {
+      await writeIdentity(before);
+      return false;
+    }
+    publish();
     return true;
   });
-  authWrites = run.catch(() => undefined);
-  return run;
 }
 
 /** Thrown by a sign-in or registration that a newer sign-in, registration or sign-out replaced. */
@@ -142,93 +215,93 @@ export class AuthActionReplaced extends Error {
   }
 }
 
+type SetAuth = (
+  partial: Partial<AuthState> | ((state: AuthState) => Partial<AuthState>),
+) => void;
+
+/** Publish a committed identity in memory; the revision tells screens that read storage to read again. */
+function published(
+  set: SetAuth,
+  user: User | null,
+  token: string | null,
+): () => void {
+  return () =>
+    set((state) => ({
+      user,
+      token,
+      identityRevision: state.identityRevision + 1,
+    }));
+}
+
+/**
+ * Sign in or register. The answer is wrapped as { success, data: { user, token } }. If a newer sign-in,
+ * registration or sign-out starts before this one commits, it changes nothing and rejects with
+ * AuthActionReplaced, also when its request failed: the newer action decides what the member sees.
+ */
+async function signIn(
+  set: SetAuth,
+  path: "login" | "register",
+  payload: Record<string, string>,
+  failure: string,
+): Promise<void> {
+  const generation = startAuthAction();
+  try {
+    const response = await fetch(`${API_URL}/auth/${path}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.message || failure);
+    const body = authBody(data);
+    const user = userFrom(body);
+    if (!body?.token || !user)
+      throw new Error("Unexpected answer from the server");
+    const committed = await commitIdentity(
+      generation,
+      { token: body.token, userId: user.id },
+      published(set, user, body.token),
+    );
+    if (!committed) throw new AuthActionReplaced();
+  } catch (error) {
+    if (error instanceof AuthActionReplaced || !isNewest(generation))
+      throw error instanceof AuthActionReplaced
+        ? error
+        : new AuthActionReplaced();
+    console.error(`${path} error:`, error);
+    throw error;
+  }
+}
+
 export const useAuthStore = create<AuthState>((set) => ({
   user: null,
   token: null,
   isLoading: false,
   error: null,
+  identityRevision: 0,
 
-  login: async (email: string, password: string) => {
-    const generation = startAuthAction();
-    try {
-      const response = await fetch(`${API_URL}/auth/login`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password }),
-      });
+  login: (email: string, password: string) =>
+    signIn(set, "login", { email, password }, "Login failed"),
 
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.message || "Login failed");
-      }
-
-      // The answer is wrapped as { success, data: { user, token } } (Sprint 158 fix: read inside it).
-      const body = authBody(data);
-      const user = userFrom(body);
-      if (!body?.token || !user)
-        throw new Error("Unexpected answer from the server");
-      const applied = await applyIfCurrent(generation, async () => {
-        await storage.setItem("token", body.token);
-        await rememberSignedInUser(user);
-        set({ user, token: body.token });
-      });
-      if (!applied) throw new AuthActionReplaced();
-    } catch (error) {
-      if (!(error instanceof AuthActionReplaced))
-        console.error("Login error:", error);
-      throw error;
-    }
-  },
-
-  register: async (name: string, email: string, password: string) => {
-    const generation = startAuthAction();
-    try {
-      const response = await fetch(`${API_URL}/auth/register`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, email, password }),
-      });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.message || "Registration failed");
-      }
-
-      // The answer is wrapped as { success, data: { user, token } } (Sprint 158 fix: read inside it).
-      const body = authBody(data);
-      const user = userFrom(body);
-      if (!body?.token || !user)
-        throw new Error("Unexpected answer from the server");
-      const applied = await applyIfCurrent(generation, async () => {
-        await storage.setItem("token", body.token);
-        await rememberSignedInUser(user);
-        set({ user, token: body.token });
-      });
-      if (!applied) throw new AuthActionReplaced();
-    } catch (error) {
-      if (!(error instanceof AuthActionReplaced))
-        console.error("Register error:", error);
-      throw error;
-    }
-  },
+  register: (name: string, email: string, password: string) =>
+    signIn(set, "register", { name, email, password }, "Registration failed"),
 
   logout: async () => {
     const generation = startAuthAction();
-    await applyIfCurrent(generation, async () => {
-      await storage.deleteItem("token");
-      await storage.deleteItem(SIGNED_IN_USER_KEY);
-      set({ user: null, token: null });
-    });
+    await commitIdentity(
+      generation,
+      { token: null, userId: null },
+      published(set, null, null),
+    );
   },
 
   checkAuth: async () => {
     const generation = startAuthAction();
     try {
-      const token = await storage.getItem("token");
+      // Read what the last committed action left, never half of a commit still under way.
+      const { token } = await serialized(readIdentity);
 
-      if (!token) {
+      if (!token || !isNewest(generation)) {
         set({ isLoading: false });
         return;
       }
@@ -239,20 +312,21 @@ export const useAuthStore = create<AuthState>((set) => ({
       const reply = await verifyWithin(token, AUTH_CHECK_TIMEOUT_MS);
 
       // A sign-in, registration or sign-out that started while this check waited is newer: the check's
-      // answer is about the old token, so it changes nothing (Codex fifth narrow check).
+      // answer is about the old token, so it changes nothing (Codex fifth and sixth narrow checks).
       if (reply.ok) {
         const user = userFrom(reply.data);
         if (!user) throw new Error("The sign-in check named no member");
-        await applyIfCurrent(generation, async () => {
-          await rememberSignedInUser(user);
-          set({ user, token });
-        });
+        await commitIdentity(
+          generation,
+          { token, userId: user.id },
+          published(set, user, token),
+        );
       } else {
-        await applyIfCurrent(generation, async () => {
-          await storage.deleteItem("token");
-          await storage.deleteItem(SIGNED_IN_USER_KEY);
-          set({ user: null, token: null });
-        });
+        await commitIdentity(
+          generation,
+          { token: null, userId: null },
+          published(set, null, null),
+        );
       }
       set({ isLoading: false });
     } catch (error) {

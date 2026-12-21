@@ -8,22 +8,56 @@ import { join } from "path";
 import {
   AUTH_CHECK_TIMEOUT_MS,
   AuthActionReplaced,
+  identityWriteCount,
+  readCommitted,
   useAuthStore,
   verifyWithin,
 } from "@/store/auth";
+import { offlineViewer } from "@/features/emergency-radio/offlineViewer";
+import { storage } from "@/utils/storage";
 
 const mockStore = new Map<string, string>();
+/** A storage write the test holds (or fails) by key, once, to reach the moments inside a commit. */
+const mockHolds: {
+  key: string;
+  op: "set" | "delete";
+  reached: () => void;
+  wait: Promise<void>;
+}[] = [];
+const mockFailures: { key: string; op: "set" | "delete" }[] = [];
+async function mockWrite(op: "set" | "delete", k: string, apply: () => void) {
+  const failing = mockFailures.findIndex((f) => f.key === k && f.op === op);
+  if (failing >= 0) {
+    mockFailures.splice(failing, 1);
+    throw new Error(`storage ${op} ${k} failed`);
+  }
+  const held = mockHolds.findIndex((h) => h.key === k && h.op === op);
+  if (held >= 0) {
+    const [hold] = mockHolds.splice(held, 1);
+    hold.reached();
+    await hold.wait;
+  }
+  apply();
+}
 jest.mock("@/utils/storage", () => ({
   storage: {
     getItem: async (k: string) => mockStore.get(k) ?? null,
-    setItem: async (k: string, v: string) => {
-      mockStore.set(k, v);
-    },
-    deleteItem: async (k: string) => {
-      mockStore.delete(k);
-    },
+    setItem: (k: string, v: string) =>
+      mockWrite("set", k, () => mockStore.set(k, v)),
+    deleteItem: (k: string) =>
+      mockWrite("delete", k, () => mockStore.delete(k)),
   },
 }));
+
+/** Hold the next `op` on `key`: resolves `reached` when the write starts; `release` lets it finish. */
+function holdWrite(key: string, op: "set" | "delete") {
+  let release!: () => void;
+  let reachedResolve!: () => void;
+  const reached = new Promise<void>((r) => (reachedResolve = r));
+  const wait = new Promise<void>((r) => (release = r));
+  mockHolds.push({ key, op, reached: reachedResolve, wait });
+  return { reached, release };
+}
 jest.mock("@/config/api", () => ({
   API_CONFIG: { AUTH_URL: "https://auth.invalid" },
 }));
@@ -34,6 +68,8 @@ beforeEach(() => {
   mockStore.clear();
   mockStore.set("token", "t");
   mockStore.set("userId", "u1");
+  mockHolds.length = 0;
+  mockFailures.length = 0;
   useAuthStore.setState({ user: null, token: null, isLoading: false });
   jest.spyOn(console, "error").mockImplementation(() => undefined);
 });
@@ -161,7 +197,9 @@ const verifyAnswer = (userId: string) => ({
 });
 
 /** Routes each auth request to the reply the test gives for it, in order of asking. */
-function routeFetch(replies: Record<string, Array<Promise<{ status: number; body: unknown }>>>) {
+function routeFetch(
+  replies: Record<string, Promise<{ status: number; body: unknown }>[]>,
+) {
   global.fetch = jest.fn(async (url: string) => {
     const path = Object.keys(replies).find((p) => String(url).endsWith(p));
     if (!path) throw new Error(`unexpected request ${url}`);
@@ -179,7 +217,9 @@ describe("a late start-up check never undoes a newer sign-in or sign-out (Codex 
     const verify = heldReply();
     routeFetch({
       "/auth/verify": [verify.reply],
-      "/auth/login": [Promise.resolve({ status: 200, body: loginAnswer("u2", "t2") })],
+      "/auth/login": [
+        Promise.resolve({ status: 200, body: loginAnswer("u2", "t2") }),
+      ],
     });
     const checking = useAuthStore.getState().checkAuth();
     await flush();
@@ -201,7 +241,9 @@ describe("a late start-up check never undoes a newer sign-in or sign-out (Codex 
       const verify = heldReply();
       routeFetch({
         "/auth/verify": [verify.reply],
-        "/auth/login": [Promise.resolve({ status: 200, body: loginAnswer("u2", "t2") })],
+        "/auth/login": [
+          Promise.resolve({ status: 200, body: loginAnswer("u2", "t2") }),
+        ],
       });
       const checking = useAuthStore.getState().checkAuth();
       await flush();
@@ -235,7 +277,9 @@ describe("a late start-up check never undoes a newer sign-in or sign-out (Codex 
     const verify = heldReply();
     routeFetch({
       "/auth/verify": [verify.reply],
-      "/auth/register": [Promise.resolve({ status: 201, body: loginAnswer("u4", "t4") })],
+      "/auth/register": [
+        Promise.resolve({ status: 201, body: loginAnswer("u4", "t4") }),
+      ],
     });
     const checking = useAuthStore.getState().checkAuth();
     await flush();
@@ -254,7 +298,8 @@ describe("a late sign-in never undoes a newer sign-in or sign-out (Codex fifth n
     const slow = heldReply();
     routeFetch({ "/auth/login": [slow.reply] });
     const signingIn = useAuthStore.getState().login("u2@x.y", "pw");
-    const outcome = expect(signingIn).rejects.toBeInstanceOf(AuthActionReplaced);
+    const outcome =
+      expect(signingIn).rejects.toBeInstanceOf(AuthActionReplaced);
     await flush();
     await useAuthStore.getState().logout();
     slow.release({ status: 200, body: loginAnswer("u2", "t2") });
@@ -268,10 +313,14 @@ describe("a late sign-in never undoes a newer sign-in or sign-out (Codex fifth n
     mockStore.clear();
     const older = heldReply();
     routeFetch({
-      "/auth/login": [older.reply, Promise.resolve({ status: 200, body: loginAnswer("u3", "t3") })],
+      "/auth/login": [
+        older.reply,
+        Promise.resolve({ status: 200, body: loginAnswer("u3", "t3") }),
+      ],
     });
     const first = useAuthStore.getState().login("u2@x.y", "pw");
-    const firstOutcome = expect(first).rejects.toBeInstanceOf(AuthActionReplaced);
+    const firstOutcome =
+      expect(first).rejects.toBeInstanceOf(AuthActionReplaced);
     await flush();
     await useAuthStore.getState().login("u3@x.y", "pw");
     older.release({ status: 200, body: loginAnswer("u2", "t2") });
@@ -290,4 +339,320 @@ describe("a late sign-in never undoes a newer sign-in or sign-out (Codex fifth n
       );
     },
   );
+});
+
+/** Every user the store publishes while `run` goes on, so a test can see a state that was shown briefly. */
+async function publishedDuring(run: () => Promise<void>) {
+  const shown: (string | null)[] = [];
+  const stop = useAuthStore.subscribe((state, previous) => {
+    if (state.user !== previous.user) shown.push(state.user?.id ?? null);
+  });
+  try {
+    await run();
+  } finally {
+    stop();
+  }
+  return shown;
+}
+
+const u1 = { id: "u1", email: "u1@x.y", name: "u1" };
+
+describe("a newer action that starts while an older one is saving wins (Codex sixth narrow check)", () => {
+  it("a sign-in whose save is under way when a sign-out starts puts nothing back, shows nothing and says it was replaced", async () => {
+    mockStore.clear();
+    routeFetch({
+      "/auth/login": [
+        Promise.resolve({ status: 200, body: loginAnswer("u2", "t2") }),
+      ],
+    });
+    const hold = holdWrite("userId", "set");
+    let signingIn!: Promise<void>;
+    const shown = await publishedDuring(async () => {
+      signingIn = useAuthStore.getState().login("u2@x.y", "pw");
+      const outcome =
+        expect(signingIn).rejects.toBeInstanceOf(AuthActionReplaced);
+      await hold.reached;
+      const signingOut = useAuthStore.getState().logout();
+      hold.release();
+      await outcome;
+      await signingOut;
+    });
+    expect(shown).not.toContain("u2");
+    expect(mockStore.has("token")).toBe(false);
+    expect(mockStore.has("userId")).toBe(false);
+    expect(useAuthStore.getState()).toMatchObject({ user: null, token: null });
+  });
+
+  it("a sign-out whose save is under way when a sign-in starts is undone and never shows the member signed out", async () => {
+    useAuthStore.setState({ user: u1, token: "t" });
+    routeFetch({
+      "/auth/login": [
+        Promise.resolve({ status: 200, body: loginAnswer("u2", "t2") }),
+      ],
+    });
+    const hold = holdWrite("userId", "delete");
+    const shown = await publishedDuring(async () => {
+      const signingOut = useAuthStore.getState().logout();
+      await hold.reached;
+      const signingIn = useAuthStore.getState().login("u2@x.y", "pw");
+      hold.release();
+      await signingOut;
+      await signingIn;
+    });
+    expect(shown).toEqual(["u2"]);
+    expect(mockStore.get("token")).toBe("t2");
+    expect(mockStore.get("userId")).toBe("u2");
+  });
+
+  it.each([
+    ["approved", 200, verifyAnswer("u1"), "set"],
+    ["refused", 401, {}, "delete"],
+  ] as const)(
+    "a start-up check %s whose save is under way when a sign-in starts is undone and never shown",
+    async (_label, status, body, op) => {
+      const verify = heldReply();
+      routeFetch({
+        "/auth/verify": [verify.reply],
+        "/auth/login": [
+          Promise.resolve({ status: 200, body: loginAnswer("u2", "t2") }),
+        ],
+      });
+      const hold = holdWrite("userId", op);
+      const shown = await publishedDuring(async () => {
+        const checking = useAuthStore.getState().checkAuth();
+        verify.release({ status, body });
+        await hold.reached;
+        const signingIn = useAuthStore.getState().login("u2@x.y", "pw");
+        hold.release();
+        await checking;
+        await signingIn;
+      });
+      expect(shown).toEqual(["u2"]);
+      expect(mockStore.get("token")).toBe("t2");
+      expect(mockStore.get("userId")).toBe("u2");
+      expect(useAuthStore.getState()).toMatchObject({
+        token: "t2",
+        user: { id: "u2" },
+        isLoading: false,
+      });
+    },
+  );
+
+  it("a failed save is undone: the previous token and member stay, nothing is shown, and the error is the save's", async () => {
+    routeFetch({
+      "/auth/login": [
+        Promise.resolve({ status: 200, body: loginAnswer("u2", "t2") }),
+      ],
+    });
+    mockFailures.push({ key: "userId", op: "set" });
+    await expect(useAuthStore.getState().login("u2@x.y", "pw")).rejects.toThrow(
+      /storage set userId failed/,
+    );
+    expect(mockStore.get("token")).toBe("t");
+    expect(mockStore.get("userId")).toBe("u1");
+    expect(useAuthStore.getState()).toMatchObject({ user: null, token: null });
+  });
+
+  it("the start-up check reads what the last finished save left, never half of one still under way", async () => {
+    routeFetch({
+      "/auth/login": [
+        Promise.resolve({ status: 200, body: loginAnswer("u2", "t2") }),
+      ],
+      "/auth/verify": [
+        Promise.resolve({ status: 200, body: verifyAnswer("u1") }),
+      ],
+    });
+    const hold = holdWrite("userId", "set");
+    const signingIn = useAuthStore.getState().login("u2@x.y", "pw");
+    const replaced =
+      expect(signingIn).rejects.toBeInstanceOf(AuthActionReplaced);
+    await hold.reached;
+    // The new token is written, the member not yet: the check starts now and is the newest action.
+    expect(mockStore.get("token")).toBe("t2");
+    const checking = useAuthStore.getState().checkAuth();
+    hold.release();
+    await replaced;
+    await checking;
+    const asked = (global.fetch as jest.Mock).mock.calls.find(([url]) =>
+      String(url).endsWith("/auth/verify"),
+    );
+    expect(asked?.[1]?.headers?.Authorization).toBe("Bearer t");
+    expect(mockStore.get("token")).toBe("t");
+    expect(mockStore.get("userId")).toBe("u1");
+    expect(useAuthStore.getState().user?.id).toBe("u1");
+  });
+
+  it("the emergency screen's read of the stored member waits for a save under way", async () => {
+    mockStore.clear();
+    routeFetch({
+      "/auth/login": [
+        Promise.resolve({ status: 200, body: loginAnswer("u2", "t2") }),
+      ],
+    });
+    mockStore.set("token", "t");
+    mockStore.set("userId", "u1");
+    const hold = holdWrite("userId", "set");
+    const signingIn = useAuthStore.getState().login("u2@x.y", "pw");
+    await hold.reached;
+    // Read directly, storage now holds the new token beside the old member.
+    expect(await offlineViewer(storage)).toBe("u1");
+    const reading = readCommitted(() => offlineViewer(storage));
+    hold.release();
+    await signingIn;
+    expect(await reading).toBe("u2");
+  });
+});
+
+describe("a replaced sign-in shows no failure (Codex sixth narrow check)", () => {
+  it.each<[string, () => Promise<{ status: number; body: unknown }>]>([
+    [
+      "the network fails",
+      () => Promise.reject(new Error("Network request failed")),
+    ],
+    [
+      "the server refuses",
+      () =>
+        Promise.resolve({
+          status: 401,
+          body: { message: "Invalid credentials" },
+        }),
+    ],
+    [
+      "the answer has no token",
+      () => Promise.resolve({ status: 200, body: { success: true, data: {} } }),
+    ],
+  ])(
+    "an older sign-in whose request fails after a sign-out (%s) rejects as replaced and logs nothing",
+    async (_label, failing) => {
+      mockStore.clear();
+      const slow = heldReply();
+      routeFetch({ "/auth/login": [slow.reply.then(() => failing())] });
+      const signingIn = useAuthStore.getState().login("u2@x.y", "pw");
+      const outcome =
+        expect(signingIn).rejects.toBeInstanceOf(AuthActionReplaced);
+      await flush();
+      await useAuthStore.getState().logout();
+      slow.release({ status: 0, body: null });
+      await outcome;
+      expect(console.error).not.toHaveBeenCalled();
+      expect(useAuthStore.getState()).toMatchObject({
+        user: null,
+        token: null,
+      });
+    },
+  );
+
+  it("a sign-in that fails while it is still the newest shows its failure", async () => {
+    mockStore.clear();
+    routeFetch({
+      "/auth/register": [
+        Promise.resolve({ status: 409, body: { message: "Email taken" } }),
+      ],
+    });
+    await expect(
+      useAuthStore.getState().register("U", "u@x.y", "password1"),
+    ).rejects.toThrow("Email taken");
+  });
+});
+
+describe("screens that read the stored member hear about every change (Codex sixth narrow check)", () => {
+  it("a refused token after an offline cold start changes the identity revision though no one was signed in on screen", async () => {
+    routeFetch({
+      "/auth/verify": [Promise.resolve({ status: 401, body: {} })],
+    });
+    const before = useAuthStore.getState().identityRevision;
+    await useAuthStore.getState().checkAuth();
+    expect(useAuthStore.getState().user).toBeNull();
+    expect(useAuthStore.getState().identityRevision).toBe(before + 1);
+    expect(mockStore.has("userId")).toBe(false);
+  });
+
+  it("a start-up check with no network changes nothing, so the revision stays", async () => {
+    routeFetch({
+      "/auth/verify": [Promise.reject(new Error("Network request failed"))],
+    });
+    const before = useAuthStore.getState().identityRevision;
+    await useAuthStore.getState().checkAuth();
+    expect(useAuthStore.getState().identityRevision).toBe(before);
+    expect(mockStore.get("userId")).toBe("u1");
+  });
+
+  it("the emergency screen makes a new viewer on each revision and reads the stored member after saves", () => {
+    const src = readFileSync(
+      join(__dirname, "..", "..", "app/emergency/index.tsx"),
+      "utf8",
+    );
+    expect(src).toMatch(
+      /const \{ user, identityRevision \} = useAuthStore\(\);/,
+    );
+    expect(src).toMatch(
+      /const viewer = useCallback\([\s\S]{0,200}readCommitted\(\(\) => offlineViewer\(storage\)\)[\s\S]{0,300}\[user, identityRevision\],/,
+    );
+  });
+});
+
+describe("the stored identity's write count (Codex sixth narrow check sweep)", () => {
+  it("changes when a sign-in is saved", async () => {
+    mockStore.clear();
+    routeFetch({
+      "/auth/login": [
+        Promise.resolve({ status: 200, body: loginAnswer("u2", "t2") }),
+      ],
+    });
+    const before = await identityWriteCount();
+    await useAuthStore.getState().login("u2@x.y", "pw");
+    expect(await identityWriteCount()).not.toBe(before);
+  });
+
+  it("changes when a save is put back, since requests may have carried the token it wrote", async () => {
+    mockStore.clear();
+    routeFetch({
+      "/auth/login": [
+        Promise.resolve({ status: 200, body: loginAnswer("u2", "t2") }),
+      ],
+    });
+    const before = await identityWriteCount();
+    const hold = holdWrite("userId", "set");
+    const signingIn = useAuthStore.getState().login("u2@x.y", "pw");
+    const replaced =
+      expect(signingIn).rejects.toBeInstanceOf(AuthActionReplaced);
+    await hold.reached;
+    const signingOut = useAuthStore.getState().logout();
+    hold.release();
+    await replaced;
+    await signingOut;
+    expect(await identityWriteCount()).toBeGreaterThanOrEqual(before + 2);
+  });
+
+  it("stays the same when nothing is saved: a start-up check with no network", async () => {
+    routeFetch({
+      "/auth/verify": [Promise.reject(new Error("Network request failed"))],
+    });
+    const before = await identityWriteCount();
+    await useAuthStore.getState().checkAuth();
+    expect(await identityWriteCount()).toBe(before);
+  });
+
+  it("waits for a save under way before answering", async () => {
+    mockStore.clear();
+    routeFetch({
+      "/auth/login": [
+        Promise.resolve({ status: 200, body: loginAnswer("u2", "t2") }),
+      ],
+    });
+    const before = await identityWriteCount();
+    const hold = holdWrite("userId", "set");
+    const signingIn = useAuthStore.getState().login("u2@x.y", "pw");
+    await hold.reached;
+    let answered = false;
+    const counting = identityWriteCount().then((n) => {
+      answered = true;
+      return n;
+    });
+    await flush();
+    expect(answered).toBe(false);
+    hold.release();
+    await signingIn;
+    expect(await counting).toBe(before + 1);
+  });
 });

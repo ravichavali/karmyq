@@ -4,7 +4,7 @@
  * set up a local gateway from its pasted setup code. None of it sends anything over a radio. Gateway setup
  * stays unavailable while the phone's admin setup gate is closed (Codex round 3: this is its entry point).
  */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Alert,
   ScrollView,
@@ -69,29 +69,43 @@ export default function EmergencyAdminScreen() {
   const [gatewayAddress, setGatewayAddress] = useState("");
   const [gatewayPort, setGatewayPort] = useState(GATEWAY_SETUP_PORT);
 
+  // Each load gets a number; a load that a newer one replaced shows nothing it fetched, so a slow answer
+  // for another community never overwrites this one's (Codex sixth narrow check sweep).
+  const loadNumber = useRef(0);
   const load = useCallback(async () => {
     if (!communityId) return;
-    const p: AdminPolicy = await emergencyHttp.get(
-      `/communities/${communityId}/emergency`,
-    );
-    setPolicy(p);
-    setPlaces(p.location_codes.join(", "));
-    setOwnDevice(await emergencyDeviceId());
+    const mine = ++loadNumber.current;
+    const current = () => mine === loadNumber.current;
     try {
-      setRequests(
+      const p: AdminPolicy = await emergencyHttp.get(
+        `/communities/${communityId}/emergency`,
+      );
+      const device = await emergencyDeviceId();
+      if (!current()) return;
+      setPolicy(p);
+      setPlaces(p.location_codes.join(", "));
+      setOwnDevice(device);
+    } catch (e) {
+      if (current()) setPolicy(null);
+      throw e;
+    }
+    try {
+      const pending =
         (await emergencyHttp.get(
           `/communities/${communityId}/emergency/enrollment-requests`,
-        )) ?? [],
-      );
+        )) ?? [];
+      if (!current()) return;
+      setRequests(pending);
       setIsAdmin(true);
     } catch (e: any) {
+      if (!current()) return;
       setRequests([]);
       if (e?.response?.status === 403) setIsAdmin(false);
     }
   }, [communityId]);
 
   useEffect(() => {
-    void load().catch(() => setPolicy(null));
+    void load().catch(() => undefined);
   }, [load]);
 
   const run = async (what: string, step: () => Promise<unknown>) => {

@@ -426,8 +426,9 @@ describe("screens", () => {
       /RELEASE_GATES\.transmit &&[\s\S]*router\.push\("\/emergency"\)/,
     );
     const auth = readFileSync(join(__dirname, "../../store/auth.ts"), "utf8");
-    // The remembered member goes with the token on sign-out and on a refused token.
-    expect(auth.match(/deleteItem\(SIGNED_IN_USER_KEY\)/g)).toHaveLength(2);
+    // The remembered member goes with the token, in one commit, on sign-out and on a refused token
+    // (behaviour tested in sprint-158-auth-check-offline.test.ts).
+    expect(auth.match(/\{ token: null, userId: null \}/g)).toHaveLength(2);
     // The app opens on the sign-in screen at once (nothing waits for the check), and the check is bounded.
     expect(auth).toMatch(/isLoading: false,\s*error: null,/);
     expect(auth).toContain("signal: controller.signal");
@@ -465,5 +466,27 @@ describe("admin settings input", () => {
     expect(
       parsePlaces(Array.from({ length: 33 }, (_, i) => `P${i}`).join(",")),
     ).toBeNull();
+  });
+});
+
+describe("the admin screen never shows a replaced load's answers (Codex sixth narrow check sweep)", () => {
+  it("numbers each load and sets nothing from one that a newer load replaced", () => {
+    const src = readFileSync(
+      join(__dirname, "../../app/emergency/admin.tsx"),
+      "utf8",
+    );
+    const load = src.slice(
+      src.indexOf("const load = useCallback"),
+      src.indexOf("}, [communityId]);"),
+    );
+    expect(load).toContain("const mine = ++loadNumber.current;");
+    // Every setter runs only after a check that this load is still the newest.
+    const setters = load.match(/\bset[A-Z]\w*\(/g) ?? [];
+    expect(setters.length).toBeGreaterThanOrEqual(6);
+    for (const block of load.split(/await /).slice(1)) {
+      const firstSetter = block.search(/\bset[A-Z]\w*\(/);
+      if (firstSetter < 0) continue;
+      expect(block.slice(0, firstSetter)).toMatch(/current\(\)/);
+    }
   });
 });
