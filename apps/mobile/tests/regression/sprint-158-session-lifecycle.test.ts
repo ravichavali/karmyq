@@ -8,8 +8,11 @@ import {
   adoptSession,
   listsFor,
   resumeSession,
+  viewerChanged,
   type SessionLike,
 } from "@/features/emergency-radio/sessionLifecycle";
+import { readFileSync } from "fs";
+import { join } from "path";
 
 function fakeSession(kind: "ble" | "gateway" = "ble") {
   const calls: string[] = [];
@@ -164,5 +167,50 @@ describe("member screen session rules (Codex round 3)", () => {
       received: ["received"],
     });
     expect(scopes).toEqual([s.scope, s.scope]);
+  });
+});
+
+describe("a different member drops what the screen loaded (Codex fifth narrow check sweep)", () => {
+  it("someone else signing in, or signing out, is a change", () => {
+    expect(viewerChanged("u1", "u2", false)).toBe(true);
+    expect(viewerChanged("u1", null, false)).toBe(true);
+  });
+
+  it("the start-up check confirming the same member is not a change", () => {
+    expect(viewerChanged("u1", "u1", false)).toBe(false);
+  });
+
+  it("nothing loaded yet is not a change", () => {
+    expect(viewerChanged(null, "u2", false)).toBe(false);
+    expect(viewerChanged(null, null, false)).toBe(false);
+  });
+
+  it("a pick still finding out its member is dropped, since it may finish for the old one", () => {
+    expect(viewerChanged(null, "u1", true)).toBe(true);
+    expect(viewerChanged("u1", "u1", true)).toBe(true);
+  });
+
+  it("the member screen clears the pick, closes the radio and forgets the preparation on a change", () => {
+    const src = readFileSync(
+      join(__dirname, "../../app/emergency/index.tsx"),
+      "utf8",
+    );
+    const effect = src.slice(src.indexOf("const clearPick = useCallback"));
+    expect(effect).toMatch(/viewerChanged\(loadedForRef\.current, who, loadingRef\.current\)[\s\S]{0,40}clearPick\(\)/);
+    const clear = effect.slice(0, effect.indexOf("}, [selection]);"));
+    for (const step of [
+      "selection.select()",
+      "selection.invalidatePreparation()",
+      "sessionRef.current?.transport.close()",
+      "setPrepared(null)",
+      "setPolicy(null)",
+      "setCommunityId(null)",
+    ])
+      expect(clear).toContain(step);
+    // The load records whom it is for only while its pick is still current.
+    expect(src).toMatch(
+      /const who = await viewer\(\);\s*if \(!selection\.isCurrent\(token\)\) return;\s*loadedForRef\.current = who;\s*loadingRef\.current = false;/,
+    );
+    expect(src).toMatch(/pickToken\.current = token;\s*loadingRef\.current = true;/);
   });
 });

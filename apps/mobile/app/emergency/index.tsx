@@ -40,6 +40,7 @@ import {
   adoptSession,
   listsFor,
   resumeSession,
+  viewerChanged,
 } from "@/features/emergency-radio/sessionLifecycle";
 import { discoverRadios } from "@/features/emergency-radio/ble/transport";
 import { createRnBleAdapter } from "@/features/emergency-radio/ble/rnBleAdapter";
@@ -116,6 +117,10 @@ export default function EmergencyRadioScreen() {
   const pickToken = useRef(0);
   const sessionRef = useRef<RadioSession | null>(null);
   const pairingRef = useRef<GatewayPairing | null>(null);
+  // The member the community on screen was loaded for; a different member drops it (Codex fifth narrow check).
+  const loadedForRef = useRef<string | null>(null);
+  // True from a pick until its load has found out which member it is for.
+  const loadingRef = useRef(false);
 
   /** The member using this screen: the signed-in user, or after an offline cold start the one still signed in here. */
   const viewer = useCallback(
@@ -181,6 +186,9 @@ export default function EmergencyRadioScreen() {
     async (id: string, token: number) => {
       let saved: Prepared | null = null;
       const who = await viewer();
+      if (!selection.isCurrent(token)) return;
+      loadedForRef.current = who;
+      loadingRef.current = false;
       try {
         saved = who
           ? await loadPrepared(
@@ -257,11 +265,53 @@ export default function EmergencyRadioScreen() {
     [selection],
   );
 
-  // A lease, a radio connection and both lists belong to one community; switching drops them.
+  // A lease, a radio connection and both lists belong to one community and one member; switching drops them.
+  const clearPick = useCallback(() => {
+    const token = selection.select();
+    pickToken.current = token;
+    selection.invalidatePreparation();
+    loadedForRef.current = null;
+    loadingRef.current = false;
+    void Promise.resolve(sessionRef.current?.transport.close()).catch(
+      () => undefined,
+    );
+    sessionRef.current = null;
+    pairingRef.current = null;
+    setSession(null);
+    setPrepared(null);
+    setRadios([]);
+    setSent([]);
+    setReceived([]);
+    setLocation(0);
+    setPolicy(null);
+    setOffline(false);
+    setError(null);
+    setCommunityId(null);
+    return token;
+  }, [selection]);
+
+  // Someone else signed in, or the member signed out, while this screen was open: nothing loaded for the
+  // old member stays on screen or keeps its radio connection (Codex fifth narrow check sweep).
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      const who = await viewer();
+      if (
+        !cancelled &&
+        viewerChanged(loadedForRef.current, who, loadingRef.current)
+      )
+        clearPick();
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [viewer, clearPick]);
+
   const pick = (id: string) => {
     if (id === communityId) return;
     const token = selection.select();
     pickToken.current = token;
+    loadingRef.current = true;
     void Promise.resolve(sessionRef.current?.transport.close()).catch(
       () => undefined,
     );

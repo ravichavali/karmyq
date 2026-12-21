@@ -11,7 +11,7 @@ import {
   Alert,
 } from "react-native";
 import { router } from "expo-router";
-import { useAuthStore } from "@/store/auth";
+import { AuthActionReplaced, useAuthStore } from "@/store/auth";
 import { Ionicons } from "@expo/vector-icons";
 import { RELEASE_GATES } from "@/features/emergency-radio/gates";
 
@@ -31,6 +31,8 @@ export default function LoginScreen() {
       await login(email, password);
       router.replace("/(tabs)/feed");
     } catch (err: any) {
+      // A newer sign-in or sign-out replaced this one: that newer action decides what shows.
+      if (err instanceof AuthActionReplaced) return;
       Alert.alert(
         "Login Failed",
         err.response?.data?.message || "Invalid credentials",

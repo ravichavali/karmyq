@@ -102,6 +102,46 @@ async function rememberSignedInUser(user: { id: string } | null | undefined) {
   if (user?.id) await storage.setItem(SIGNED_IN_USER_KEY, String(user.id));
 }
 
+/**
+ * Every sign-in, registration, sign-out and start-up check takes a new number when it starts. Only the
+ * newest one may change who is signed in, in storage or in memory, so a slow start-up check or a slow
+ * sign-in that finishes after a newer one is ignored (Sprint 158, Codex fifth narrow check).
+ */
+let authGeneration = 0;
+let authWrites: Promise<unknown> = Promise.resolve();
+
+/** A new number for an auth action that is starting; it makes every older action out of date. */
+function startAuthAction(): number {
+  authGeneration += 1;
+  return authGeneration;
+}
+
+/**
+ * Apply an action's changes to storage and memory only if no newer action has started. Changes run one
+ * at a time, so one action's storage writes never interleave with another's. Resolves false, changing
+ * nothing, when the action is out of date.
+ */
+function applyIfCurrent(
+  generation: number,
+  apply: () => Promise<void>,
+): Promise<boolean> {
+  const run = authWrites.then(async () => {
+    if (generation !== authGeneration) return false;
+    await apply();
+    return true;
+  });
+  authWrites = run.catch(() => undefined);
+  return run;
+}
+
+/** Thrown by a sign-in or registration that a newer sign-in, registration or sign-out replaced. */
+export class AuthActionReplaced extends Error {
+  constructor() {
+    super("A newer sign-in or sign-out replaced this one");
+    this.name = "AuthActionReplaced";
+  }
+}
+
 export const useAuthStore = create<AuthState>((set) => ({
   user: null,
   token: null,
@@ -109,6 +149,7 @@ export const useAuthStore = create<AuthState>((set) => ({
   error: null,
 
   login: async (email: string, password: string) => {
+    const generation = startAuthAction();
     try {
       const response = await fetch(`${API_URL}/auth/login`, {
         method: "POST",
@@ -127,16 +168,21 @@ export const useAuthStore = create<AuthState>((set) => ({
       const user = userFrom(body);
       if (!body?.token || !user)
         throw new Error("Unexpected answer from the server");
-      await storage.setItem("token", body.token);
-      await rememberSignedInUser(user);
-      set({ user, token: body.token });
+      const applied = await applyIfCurrent(generation, async () => {
+        await storage.setItem("token", body.token);
+        await rememberSignedInUser(user);
+        set({ user, token: body.token });
+      });
+      if (!applied) throw new AuthActionReplaced();
     } catch (error) {
-      console.error("Login error:", error);
+      if (!(error instanceof AuthActionReplaced))
+        console.error("Login error:", error);
       throw error;
     }
   },
 
   register: async (name: string, email: string, password: string) => {
+    const generation = startAuthAction();
     try {
       const response = await fetch(`${API_URL}/auth/register`, {
         method: "POST",
@@ -155,22 +201,30 @@ export const useAuthStore = create<AuthState>((set) => ({
       const user = userFrom(body);
       if (!body?.token || !user)
         throw new Error("Unexpected answer from the server");
-      await storage.setItem("token", body.token);
-      await rememberSignedInUser(user);
-      set({ user, token: body.token });
+      const applied = await applyIfCurrent(generation, async () => {
+        await storage.setItem("token", body.token);
+        await rememberSignedInUser(user);
+        set({ user, token: body.token });
+      });
+      if (!applied) throw new AuthActionReplaced();
     } catch (error) {
-      console.error("Register error:", error);
+      if (!(error instanceof AuthActionReplaced))
+        console.error("Register error:", error);
       throw error;
     }
   },
 
   logout: async () => {
-    await storage.deleteItem("token");
-    await storage.deleteItem(SIGNED_IN_USER_KEY);
-    set({ user: null, token: null });
+    const generation = startAuthAction();
+    await applyIfCurrent(generation, async () => {
+      await storage.deleteItem("token");
+      await storage.deleteItem(SIGNED_IN_USER_KEY);
+      set({ user: null, token: null });
+    });
   },
 
   checkAuth: async () => {
+    const generation = startAuthAction();
     try {
       const token = await storage.getItem("token");
 
@@ -184,16 +238,23 @@ export const useAuthStore = create<AuthState>((set) => ({
       // the sign-in screen keeps working (Sprint 158, Codex narrow checks).
       const reply = await verifyWithin(token, AUTH_CHECK_TIMEOUT_MS);
 
+      // A sign-in, registration or sign-out that started while this check waited is newer: the check's
+      // answer is about the old token, so it changes nothing (Codex fifth narrow check).
       if (reply.ok) {
         const user = userFrom(reply.data);
         if (!user) throw new Error("The sign-in check named no member");
-        await rememberSignedInUser(user);
-        set({ user, token, isLoading: false });
+        await applyIfCurrent(generation, async () => {
+          await rememberSignedInUser(user);
+          set({ user, token });
+        });
       } else {
-        await storage.deleteItem("token");
-        await storage.deleteItem(SIGNED_IN_USER_KEY);
-        set({ user: null, token: null, isLoading: false });
+        await applyIfCurrent(generation, async () => {
+          await storage.deleteItem("token");
+          await storage.deleteItem(SIGNED_IN_USER_KEY);
+          set({ user: null, token: null });
+        });
       }
+      set({ isLoading: false });
     } catch (error) {
       console.error("Auth check error:", error);
       set({ isLoading: false });

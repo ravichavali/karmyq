@@ -10,6 +10,8 @@
     "services/community-service/src/routes/emergency.ts",
     "apps/mobile/store/auth.ts",
     "apps/mobile/app/(auth)/login.tsx",
-    "services/auth-service/src/routes/auth.ts"
+    "services/auth-service/src/routes/auth.ts",
+    "apps/mobile/app/(auth)/register.tsx",
+    "apps/mobile/app/emergency/index.tsx"
   ]
 }

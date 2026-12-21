@@ -51,6 +51,20 @@ export class CommunitySelection {
 }
 
 /**
+ * True when what the screen shows was loaded for another member than the one using it now: someone else
+ * signed in, or the member signed out. A pick still finding out its member is dropped too, since it may
+ * finish for the old one. The start-up check confirming the same member after a load finished is not a
+ * change, so a radio connection opened after an offline cold start stays up (Codex fifth narrow check sweep).
+ */
+export function viewerChanged(
+  loadedFor: string | null,
+  viewerNow: string | null,
+  loading: boolean,
+): boolean {
+  return loading || (loadedFor !== null && viewerNow !== loadedFor);
+}
+
+/**
  * Open a session for the pick that is current now. If the pick changed while opening, close it.
  * Otherwise hand it to the screen first (so a later community switch can close it) and only then resend
  * waiting messages; if the pick changed during the resend, the switch has closed it and it is dropped
