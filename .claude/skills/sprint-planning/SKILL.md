@@ -246,7 +246,9 @@ The handoff **Quick Start** section MUST include:
 ```markdown
 ## Quick Start
 
-1. Read this handoff
+1. Read this handoff. Before implementing, confirm the checkout (sprint-planning Step 5f rule 1):
+   `git rev-parse --show-toplevel`, `git branch --show-current`, `git rev-parse HEAD`; if the
+   session started elsewhere, read `claude.md` and the local context explicitly.
 2. Reuse the existing task branch if one exists; otherwise `git fetch origin` then
    `git switch -c feature/sprint-NN-{slug} origin/master`. Never branch off a stale local master —
    unpushed local-master commits leak in via the squash-merge.
@@ -290,7 +292,8 @@ classes that first drafts here keep shipping. The cross-agent review should conf
    does not approve them.
 6. **Async state:** if any async work (a network call, signing, storage, a timer) can finish after
    sign-out, an account or community switch, or going offline, the spec has its *State and
-   Concurrency* section (Step 5f rule 2) and the plan names its failure-path tests.
+   Concurrency* section (Step 5f rule 2), and the plan names its failure-path tests and the
+   environment for any screen check the remote runner cannot do.
 
 For a plan with schema, migration, dependency or security-gate tasks, run this checklist through
 **one** fresh-context reviewer subagent on the session model (ADR-104: judgment is not delegated
@@ -331,7 +334,8 @@ implementation-level text, each round reviewed that new text, and no round could
 
 - **Rounds 1 and 2 are full reviews.** Report every finding with a severity:
   - P1: the plan would make the implementer build the wrong thing, break an existing test or gate,
-    or skip a required process step (task order, gates, docs, handoff).
+    or skip a required process step (task order, gates, docs, handoff, a missing *State and
+    Concurrency* section under Step 5f rule 2).
   - P2/P3: anything smaller (wording, a stale line number, a test detail).
 - **From round 3 on, a P1-only stop rule.** The reviewer returns PASS unless it finds a P1. P2/P3
   items are listed as notes under the PASS. The author carries them into the build as handoff
@@ -406,8 +410,9 @@ Use the self-contained prompt below; do not rely on prior chat or private memory
     false about the code that a reader would act on;
   - a code change behaves wrongly, or a test, gate or CI check is broken or passes for the wrong
     reason;
-  - a required process step is missing or wrong (handoff state, *Validation ledger* rows, version
-    bump, regenerated pages, docs feedback loop);
+  - a required process step is missing or wrong (handoff state, *Validation ledger* rows, a
+    *Review packet* whose head SHA or rounds are missing or stale, a third patch on one invariant
+    without the Step 5f rule 3 design review, version bump, regenerated pages, docs feedback loop);
   - a change outside the PR's authorized scope, or a secret or private detail in the diff.
 - **What is a note, not a FAIL (P2/P3):** wording or style when the text is accurate; a citation a
   few lines off when the code it points to is unambiguous; a problem that is also on master in a
@@ -441,7 +446,8 @@ Read the whole diff once and report every P1 this round. Check claims against th
 prose. Before reporting a P1, search the PR for the same problem and list every instance in it.
 P1 (blocks the merge): a record that states something false about the code; a code change that
 behaves wrongly; a broken test, gate or CI check, or one that passes for the wrong reason; a missing
-or wrong process step (handoff, Validation ledger, version, regenerated pages, docs); a change
+or wrong process step (handoff, Validation ledger, a stale Review packet, a third patch on one
+invariant without the Step 5f rule 3 design review, version, regenerated pages, docs); a change
 outside the PR's scope; a secret or private detail.
 Note, not a FAIL: accurate wording you would phrase differently; a citation a few lines off; a
 problem also on master in a file the PR does not touch; more-test or restructure ideas; disagreement
@@ -493,8 +499,9 @@ the next reviewer only through the maintainer. The
 aim is fewer repeat findings and fewer maintainer relays, not more ceremony.
 
 1. **Confirm the checkout before building.** Before the first implementation step, check that the
-   session runs in the intended checkout: `git rev-parse --show-toplevel`, `git branch
-   --show-current` and `git rev-parse HEAD` match the handoff or PR. Repository instructions,
+   session runs in the intended checkout: `git rev-parse --show-toplevel` and `git branch
+   --show-current` are the ones the handoff or PR names, and `git rev-parse HEAD` is the PR head
+   or contains the handoff's last recorded SHA (`git merge-base --is-ancestor <sha> HEAD`). Repository instructions,
    project skills and agent hooks (`.claude/settings.json`) load from the folder where the session
    starts, so if the runner started elsewhere, read `claude.md`, the handoff and the local context
    explicitly, then confirm that each required skill and gate actually runs against this checkout. Record any check that cannot
@@ -508,8 +515,8 @@ aim is fewer repeat findings and fewer maintainer relays, not more ceremony.
    remote runner cannot exercise gets a named environment (device, emulator, machine) before
    implementation starts. Self-review each round as the reviewer would: ordering, races and
    failure paths, not only success paths.
-3. **Two failures on one invariant: stop patching.** When two review rounds (full or narrow) fail
-   on the same invariant, pause fixes and write a short design-level review in the handoff and PR:
+3. **Two failures on one invariant: stop patching.** When two reviews fail on the same invariant
+   (a full round or a narrow check, the reviewer's confirming pass on one fix, each counts), pause fixes and write a short design-level review in the handoff and PR:
    the invariant, where the design enforces it, and why the patches missed. Rewrite only if the
    design cannot enforce the invariant cleanly; two findings alone do not force a rewrite. A
    rewrite that changes agreed scope goes to the maintainer first.

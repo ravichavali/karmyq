@@ -9,6 +9,14 @@
 
 ## 🚀 Session Bootstrap (do this BEFORE any work, in order)
 
+**First, confirm the checkout** ([Step 5f](.claude/skills/sprint-planning/SKILL.md#step-5f-keep-the-build-from-churning) rule 1):
+`git rev-parse --show-toplevel` and the branch are the ones the handoff or PR names, and HEAD is the
+PR head or contains the handoff's last recorded SHA. Instructions, project skills and agent hooks
+load from the folder where the session starts; if it started elsewhere, read this file, the handoff
+and the local context explicitly and confirm each required skill and gate runs against this
+checkout. Record unavailable checks and where they will run (Setup below), and for each push the
+platform (`uname -s`) on which the git hooks ran and passed, or that they were skipped and why.
+
 1. **This file** — global rules; they OVERRIDE your defaults.
 2. **[`.claude/handoff/CURRENT_HANDOFF.md`](.claude/handoff/CURRENT_HANDOFF.md)** — the ONLY doc
    carrying state between sessions. Follow its Quick Start; update it as you progress; archive it
@@ -28,14 +36,6 @@
    ([ADR-110](docs/adr/ADR-110-adr-and-demo-links-to-code.md)); for ADRs without one, governance stays your judgment.
 
 **Then summarize before coding:** active sprint, branch, blockers, recommended first action.
-
-**Before implementation, confirm the checkout** ([Step 5f](.claude/skills/sprint-planning/SKILL.md#step-5f-keep-the-build-from-churning) rule 1):
-`git rev-parse --show-toplevel`, branch and HEAD match the handoff or PR. Instructions, project
-skills and agent hooks load from the folder where the session starts; if it started elsewhere, read
-this file, the handoff and the local context explicitly and confirm each required skill and gate
-runs against this checkout. Record unavailable checks and where they will run (Setup below), and
-for each push the platform (`uname -s`) on which the git hooks ran and passed, or that they were
-skipped and why.
 
 ### Setup: when a prerequisite is missing
 
