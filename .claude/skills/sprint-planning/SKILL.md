@@ -504,7 +504,8 @@ maintainer relays, not more ceremony.
    that each required skill and gate actually runs against this checkout. In the PR's Validation
    ledger, record any check that cannot run here and where it will run (see
    [Setup](../../../claude.md#setup-when-a-prerequisite-is-missing)), and for each push the
-   platform (`uname -s`) on which the git hooks passed, or that they were skipped and why.
+   platform on which the git hooks passed (`uname -s`, or `$PSVersionTable.OS` in native Windows
+   PowerShell), or that they were skipped and why.
 2. **Plan the state, not only the happy path.** When async work can outlive a state change, the
    spec's *State and Concurrency* section (Step 3) names the state owner; what goes stale on
    sign-out, account switch, community switch or offline; where the code re-checks before it
