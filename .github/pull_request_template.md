@@ -11,21 +11,15 @@ The `pr-contract` CI check fails the PR if the required headers are missing.
 ## Review packet
 
 <!--
-Everything the next reviewer needs, so no round is relayed through the maintainer
-(.claude/skills/sprint-planning/SKILL.md, Step 5f rule 4). Update it before each review round.
-- Plan / spec: links to the plan and spec this PR implements, or "N/A".
-- Head under review: the exact SHA the next round reviews.
-- Checkout and hooks: where the build ran (`uname -s`), whether the git hooks ran and passed, and
-  any check that could not run here with where it will run.
-- Rounds: one row per review round, with each finding's sweep (Step 5e). After two failed rounds
-  on one invariant, link the short design-level review (Step 5f rule 3).
+What the next reviewer needs, so no round is relayed through the maintainer
+(.claude/skills/sprint-planning/SKILL.md, Step 5f rule 4). Add a row before each review round,
+with each finding's sweep (Step 5e). After two failed reviews on one invariant, link the
+design-level review (Step 5f rule 3). Checks that could not run go in the Validation ledger.
 -->
 
-**Plan / spec:**
-**Head under review:**
-**Checkout and hooks:**
+**Plan / spec:** <!-- links, or "N/A" -->
 
-| Round | SHA | Reviewer | Verdict | Findings → fix and sweep |
+| Round | Head SHA | Reviewer | Verdict | Findings → fix and sweep |
 |---|---|---|---|---|
 |  |  |  |  |  |
 

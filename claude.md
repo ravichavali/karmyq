@@ -9,13 +9,9 @@
 
 ## 🚀 Session Bootstrap (do this BEFORE any work, in order)
 
-**First, confirm the checkout** ([Step 5f](.claude/skills/sprint-planning/SKILL.md#step-5f-keep-the-build-from-churning) rule 1):
-`git rev-parse --show-toplevel` and the branch are the ones the handoff or PR names, and HEAD is the
-PR head or contains the handoff's last recorded SHA. Instructions, project skills and agent hooks
-load from the folder where the session starts; if it started elsewhere, read this file, the handoff
-and the local context explicitly and confirm each required skill and gate runs against this
-checkout. Record unavailable checks and where they will run (Setup below), and for each push the
-platform (`uname -s`) on which the git hooks ran and passed, or that they were skipped and why.
+**First, confirm the checkout** ([Step 5f](.claude/skills/sprint-planning/SKILL.md#step-5f-keep-the-build-from-churning)
+rule 1): the top-level folder, branch and HEAD are the ones the handoff or PR names. If the session
+started elsewhere, follow rule 1 before any other step.
 
 1. **This file** — global rules; they OVERRIDE your defaults.
 2. **[`.claude/handoff/CURRENT_HANDOFF.md`](.claude/handoff/CURRENT_HANDOFF.md)** — the ONLY doc
@@ -386,9 +382,8 @@ blocks a merge and what is a note.
 Every review finding gets **Step 5e** before the next round: name the broken rule, sweep the whole
 repo for it, add a check where feasible, record a gotcha when it is a trap, and list the sweep in
 the next prompt.
-In planning and the build, **Step 5f** also applies: a *State and Concurrency* section for async work that
-can outlive a state change, a short design-level review after two failed rounds on one invariant,
-and the plan, head SHA, findings and evidence in the PR's *Review packet* so no review needs the
-maintainer to relay it.
+In planning and the build, **Step 5f** also applies: a *State and Concurrency* section for async
+work that can outlive a state change, a short design-level review after two failed reviews on one
+invariant, and a *Review packet* on the PR so no review needs the maintainer to relay it.
 If another agent's commits run ahead of the handoff, report the gap and wait for that agent to
 reconcile it — never reconstruct its progress from `git log`.

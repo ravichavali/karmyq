@@ -30,8 +30,7 @@
 
 1. Read this handoff, then confirm live state before trusting it:
    `git fetch origin`, `gh pr list`, `git log --oneline origin/master -3`. Before implementing,
-   confirm the checkout (sprint-planning Step 5f rule 1): `git rev-parse --show-toplevel`,
-   `git branch --show-current`, `git rev-parse HEAD`.
+   confirm the checkout (sprint-planning Step 5f rule 1).
 2. Reuse the existing task branch if one exists; otherwise
    `git switch -c <branch> origin/master`. Never branch off a stale local master —
    unpushed local-master commits leak in via the squash-merge.
