@@ -64,9 +64,10 @@ list against Turbo's dry run.
 source lists in `scripts/generate-docs.ts` instead.
 
 **Authoring docs** — author the SOURCE, never `src/data/docs/`:
-- **Concept / User Guide** — write `docs/concepts/<slug>.md` or `docs/guides/<slug>.md`, then add
-  the slug to the ordering arrays in `scripts/generate-docs.ts` (`CONCEPT_ORDER` **and** one of
-  `whyKarmyq` / `howItWorks`), then regenerate. Missing either list fails the drift gate.
+- **Concept / User Guide** — write `docs/concepts/<slug>.md` or `docs/guides/<slug>.md`. Concept
+  ordering uses `CONCEPT_ORDER` and `whyKarmyq` / `howItWorks` in `scripts/generate-docs.ts`;
+  guide ordering and public slugs use `GUIDE_ORDER` / `GUIDE_SLUGS` in `scripts/lib/doc-routes.js`.
+  Register the new public page in its actual list and regenerate. Missing registration fails the drift gate.
 - **ADR** — write `docs/adr/ADR-{NNN}-{slug}.md`, index it in `docs/adr/README.md`, **and add the
   navigation metadata using **Nav group** and **Nav order** from `docs/adr/nav-groups.json`, then regenerate. ⚠️ `apps/landing/src/data/docs/` is gitignored but ~122 of its files are
   tracked, so a newly generated page is invisible to `git status` and needs `git add -f`.

@@ -1,0 +1,7 @@
+{
+  "title": "A new workspace must join the pinned CI, Jest and license rosters",
+  "owner": "ravichavali",
+  "created": "2026-12-19",
+  "expires": "2027-06-19",
+  "scope": ["packages/", "services/", "apps/", ".github/workflows/ci.yml", "tests/regression/sprint-122-ci-type-check-gate.test.ts", "tests/regression/sprint-122-jest-toolchain-gate.test.ts", "tests/regression/sprint-123-license-consistency-gate.test.ts"]
+}

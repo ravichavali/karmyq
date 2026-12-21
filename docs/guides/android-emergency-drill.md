@@ -23,7 +23,7 @@ It checks three things through outages and restarts:
   LoRa or any real radio, and it says nothing about range.
 - It uses generated test identities only (`drill-test-sender-a`, `drill-test-recipient-b`). Never point it at real
   member data, accounts, location or the demo environment.
-- iPhone is not covered. Real-radio work comes after this Android simulation.
+- iPhone is not covered. The real radio mode is separate: see [ADR-114](../adr/ADR-114-community-emergency-radio-mode.md) and the [iPhone and Android radio drill](iphone-emergency-drill.md). That code ships switched off; this drill never ships.
 
 ## Where it lives
 

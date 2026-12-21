@@ -42,7 +42,7 @@
         {
           "method": "GET",
           "path": "/verify",
-          "description": "Verify JWT token and return user info."
+          "description": "Verify a JWT and its live session."
         },
         {
           "method": "GET",

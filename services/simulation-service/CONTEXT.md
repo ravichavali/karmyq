@@ -10,6 +10,9 @@ gateway configured by `apiBaseUrl` (`src/config/default.json`), not through six 
 is unused and `/api/feed` has no gateway owner, so neither is dependency evidence. `db-user-loader.ts` and
 `simulator.ts` establish the direct postgres dependency. No runtime call, weight, fixture or demo operation changed.
 
+Sprint 158: the five `communities.emergency_*` tables (policies, admin keys, enrollment requests, enrollments,
+gateways) are `reset` tables. A curated reset leaves no policy row, so every community's emergency mode is off.
+
 Sprint 142: `communities.governance_nomination_voters` is a `reset` table, alongside nominations and
 ratifications. The catalog-derived Sprint 141 gate covers its generated schema; the Sprint 142 classifier
 test also proves unclassified tables still fail closed. Nomination/ratification action weights remain zero.

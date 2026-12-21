@@ -8,11 +8,17 @@ To add a concept page:
    (nav placement) in `scripts/generate-docs.ts`.
 3. Regenerate, then verify the produced page and nav entry.
 
+To add a public user guide, write `docs/guides/<slug>.md` and register its file base in `GUIDE_ORDER`
+and, when the public URL differs, `GUIDE_SLUGS` in `scripts/lib/doc-routes.js`. `scripts/generate-docs.ts`
+imports those lists; its old guide-list location is no longer the source. A developer-only guide need not
+appear in the public route list.
+
 To add an **ADR**, the nav list is a different one: write `docs/adr/ADR-{NNN}-{slug}.md`, index it
 in `docs/adr/README.md` and declare Nav group and Nav order using `docs/adr/nav-groups.json`.
 A new ADR also changes the live ADR menu, so add it in the same PR to the expected menu in
 `tests/regression/sprint-151-adr-nav.test.ts`, at the place its Nav group and Nav order put it (Sprint 157 missed this
 until the full suite ran).
+Add the ADR's `.realizes.json` link file; amend the link file when changing an existing ADR's scope.
 
 Missing any of these lists fails the doc-context drift gate.
 

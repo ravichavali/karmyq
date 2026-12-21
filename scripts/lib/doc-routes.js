@@ -41,6 +41,7 @@ const GUIDE_ORDER = [
   'community-fission',
   'fusion',
   'your-memory-and-relationships-guide',
+  'emergency-radio',
   'demo-data',
 ];
 

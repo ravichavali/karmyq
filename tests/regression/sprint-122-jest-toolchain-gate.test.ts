@@ -39,6 +39,7 @@ const EXPECTED_JEST_WORKSPACES = [
   'apps/frontend',
   'apps/landing',
   'apps/mobile',
+  'packages/emergency-gateway', // Sprint 158
   'packages/shared',
   'services/auth-service',
   'services/cleanup-service',
@@ -61,6 +62,7 @@ const EXPECTED_JEST_WORKSPACES = [
  */
 const EXPECTED_TS_JEST_WORKSPACES = [
   'apps/landing',
+  'packages/emergency-gateway', // Sprint 158
   'packages/shared',
   'services/auth-service',
   'services/cleanup-service',

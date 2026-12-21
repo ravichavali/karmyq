@@ -1,0 +1,7 @@
+{
+  "title": "Node Jest does not prove the shared radio crypto core runs under Hermes",
+  "owner": "ravichavali",
+  "created": "2026-12-19",
+  "expires": "2027-06-19",
+  "scope": ["packages/shared/src/emergency/", "apps/mobile/features/emergency-radio/"]
+}

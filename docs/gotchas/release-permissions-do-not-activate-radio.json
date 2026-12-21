@@ -1,0 +1,7 @@
+{
+  "title": "Native release permission declarations do not open the emergency radio activation gates",
+  "owner": "ravichavali",
+  "created": "2026-12-19",
+  "expires": "2027-06-19",
+  "scope": ["apps/mobile/app.json", "apps/mobile/index.js", "apps/mobile/features/emergency-radio/gates.ts", "apps/mobile/features/emergency-radio/ble/", "apps/mobile/features/emergency-radio/gateway/", "packages/emergency-gateway/src/gates.ts", ".github/workflows/ci.yml"]
+}

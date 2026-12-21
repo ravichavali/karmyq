@@ -2,7 +2,7 @@
 **Nav group**: infrastructure
 **Nav order**: 320
 
-**Status**: Accepted
+**Status**: Implemented (partial: the native release APK is not inspected; Sprint 157, #362 `85fe6671`, v11.132.0, merged 2026-12-19, CI/CD 50435422792)
 **Date**: 2026-12-18
 **Sprint**: 157
 **Deciders**: Karmyq maintainer
@@ -18,7 +18,7 @@ A test checks this. It builds a release bundle with the drill switch on. Then it
 
 For you, this means the release app's JavaScript leaves the drill out. A built Android package has not been checked yet. Developers turn the drill on by hand.
 
-Does it still hold? Accepted for Sprint 157. The bundle check runs in tests. Checking a full Android package (APK) needs the Android tools, which were not available when this was written.
+Does it still hold? Yes: it shipped in Sprint 157 (v11.132.0), and the bundle check runs in every test run. Checking a full Android package (APK) needs the Android tools, which were not available when this was written.
 
 ## For builders
 
@@ -35,6 +35,7 @@ The maintainer chose between two policies on 2026-12-18: exclude the drill from 
 3. **The exclusion relies on Metro constant folding.** In a non-dev transform Metro replaces `__DEV__` with `false` and folds the condition before it collects dependencies, so the drill `require` never enters the release graph, even with the flag set. The `require` stays a plain `require` so the folding applies.
 4. **A release-bundle test is the arbiter.** `apps/mobile/tests/regression/emergency-drill-release.test.ts` resolves the Android entry the way the release build does (`expo/scripts/resolveAppEntry`), runs `expo export:embed --platform android --dev false` with `EXPO_PUBLIC_KARMYQ_DRILL=1`, with and without minification (a Hermes release passes `--minify false`), and reads each bundle's source map, which lists every module Metro put in the bundle. Each must include `expo-router` and no file under `features/emergency-drill/`, and the bundle text must lack the drill marker. Positive controls bundle the drill entry (with and without minification) and the transport file alone, and check the module list finds them, so a shipped import of any drill file fails the test even without the drill screen.
 5. **The drill labels itself.** Every drill screen carries `karmyq-emergency-drill:simulated-transport` and a "Simulated drill" banner. It uses only generated identities and stores records with `expo-secure-store`, so it adds no dependency.
+6. **Sprint 158 amendment: the iPhone release and the real radio code.** `apps/mobile/tests/regression/sprint-158-release-isolation.test.ts` repeats the exclusion for the iOS release bundle as well as Android, against the module graph that now includes the production emergency radio code ([ADR-114](ADR-114-community-emergency-radio-mode.md)). That code lives in `features/emergency-radio/`, a different tree from this drill, and is meant to ship: the test checks it is present with its release gates false, and that the drill is not. A positive control bundles the drill transport and checks the module list finds it. This ADR still covers only the synthetic drill.
 
 ### Consequences
 

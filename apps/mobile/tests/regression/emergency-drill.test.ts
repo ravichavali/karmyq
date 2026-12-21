@@ -510,7 +510,7 @@ describe("Sprint 157 emergency drill: the spec's outage sequence over the local 
       if (dirname(d) === d) break;
     }
     // Folder opens and flushes are faked, so the result does not depend on the platform running the test
-    // (a real Windows host cannot open a folder at all).
+    // (a real Windows host opens a folder but refuses to flush it with EPERM).
     const realOpen = nodeFs.openSync;
     const realFsync = nodeFs.fsyncSync;
     const realClose = nodeFs.closeSync;

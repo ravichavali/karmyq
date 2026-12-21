@@ -73,6 +73,13 @@ export const TABLE_POLICY: Record<string, TablePolicy> = {
   'communities.governance_nominations': 'reset',
   'communities.governance_ratifications': 'reset',
   'communities.governance_nomination_voters': 'reset',
+  // Sprint 158: emergency radio policy and key records belong to reset communities and users. A
+  // curated reset leaves every community without a policy row, which means emergency mode is off.
+  'communities.emergency_policies': 'reset',
+  'communities.emergency_admin_keys': 'reset',
+  'communities.emergency_enrollment_requests': 'reset',
+  'communities.emergency_enrollments': 'reset',
+  'communities.emergency_gateways': 'reset',
   'communities.health_summary': 'reset',
   'communities.split_member_assignments': 'reset',
   'communities.split_proposals': 'reset',

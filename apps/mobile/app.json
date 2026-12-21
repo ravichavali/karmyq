@@ -15,7 +15,8 @@
       "infoPlist": {
         "NSCameraUsageDescription": "KarmyQ needs camera access to verify help exchanges and document community activities.",
         "NSLocationWhenInUseUsageDescription": "KarmyQ uses your location to connect you with nearby community members who need help.",
-        "NSPhotoLibraryUsageDescription": "KarmyQ needs access to your photos to share images related to help requests."
+        "NSPhotoLibraryUsageDescription": "KarmyQ needs access to your photos to share images related to help requests.",
+        "NSLocalNetworkUsageDescription": "KarmyQ uses your local network only in community emergency radio mode, to reach a radio gateway you paired."
       }
     },
     "android": {
@@ -57,6 +58,14 @@
         }
       ],
       "expo-secure-store",
+      [
+        "react-native-ble-manager",
+        {
+          "isBleRequired": false,
+          "neverForLocation": true,
+          "bluetoothAlwaysPermission": "KarmyQ uses Bluetooth only in community emergency radio mode, to connect to a radio you choose."
+        }
+      ],
       [
         "expo-splash-screen",
         {

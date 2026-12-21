@@ -122,6 +122,9 @@ const CLAIM_SCAN_ALLOWLIST: RegExp[] = [
   /^apps\/frontend\/IMPLEMENTATION_SUMMARY\.md$/, // "MIT license compatible" — about OSM deps
   /^docs\/adr\/ADR-09[23]-/, // the ADRs that record this decision
   /^docs\/adr\/README\.md$/, // ADR index entries name the decision
+  // Sprint 158: ADR-114 decision 11 names a dependency's licence (the Meshtastic schemas) and why Karmyq may combine
+  // with it; it makes no claim about Karmyq's own licence.
+  /^docs\/adr\/ADR-114-community-emergency-radio-mode\.md$/,
   /^docs\/concepts\/open-source-and-agpl\.md$/, // the user-facing explainer
   /^tests\/regression\/sprint-123-license-consistency-gate\.test\.ts$/, // this file
   // "Internal use only" here annotates ENDPOINT VISIBILITY, not a license:
@@ -266,7 +269,7 @@ describe('Sprint 123 license consistency gate', () => {
     it('every tracked manifest declares the exact SPDX id', () => {
       const manifests = tracked('*package.json');
 
-      expect(manifests).toHaveLength(20); // identity, not a floor
+      expect(manifests).toHaveLength(21); // identity, not a floor (Sprint 158: packages/emergency-gateway)
       expect(manifests.filter((m) => JSON.parse(read(m)).license !== EXPECTED_SPDX)).toEqual([]);
     });
   });

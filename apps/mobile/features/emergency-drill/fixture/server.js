@@ -181,7 +181,7 @@ function saveSinkRecords(file, records) {
 }
 
 /**
- * Flushes a folder, so a rename in it survives a power loss. Windows cannot open a folder to flush it (EPERM):
+ * Flushes a folder, so a rename in it survives a power loss. Windows can open a folder but not flush it (EPERM):
  * there the file's own flush and the atomic rename stand, and a power loss just after a confirmation could
  * still undo the rename.
  */

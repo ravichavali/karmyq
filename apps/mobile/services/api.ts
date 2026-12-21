@@ -179,4 +179,11 @@ export const api = {
     reputationClient.get(`/reputation/badges/${userId}`),
 };
 
+/** Sprint 158: the community-service client for emergency preparation (features/emergency-radio/provisioning). */
+export const emergencyHttp = {
+  get: async (path: string) => (await communityClient.get(path)).data?.data,
+  post: async (path: string, body: unknown) => (await communityClient.post(path, body)).data?.data,
+  put: async (path: string, body: unknown) => (await communityClient.put(path, body)).data?.data,
+};
+
 export default api;

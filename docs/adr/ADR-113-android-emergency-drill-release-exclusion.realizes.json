@@ -2,9 +2,10 @@
   "paths": [
     "apps/mobile/index.js",
     "apps/mobile/features/emergency-drill/",
-    "apps/mobile/tests/regression/emergency-drill-release.test.ts"
+    "apps/mobile/tests/regression/emergency-drill-release.test.ts",
+    "apps/mobile/tests/regression/sprint-158-release-isolation.test.ts"
   ],
   "owner": "ravichavali",
-  "checked": "2026-12-18",
+  "checked": "2026-12-20",
   "review_by": "2027-06-18"
 }

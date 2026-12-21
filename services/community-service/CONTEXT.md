@@ -5,6 +5,35 @@
 
 ## Recent Changes
 
+- **2026-12-20 (Sprint 158; pending review, not deployed):** community emergency radio policy and online
+  preparation (`src/routes/emergency.ts`, `src/services/emergencyPolicy.ts`, `emergencyCrypto.ts`,
+  `emergencyReleaseKey.ts`; migration `20261219-emergency-radio-policy.sql`).
+  - No policy row means emergency mode is off; no legacy community changes. Enabling needs a region, a signed admin key
+    bundle (first rotation to epoch 1), no pending rotation and two different live admins with their own devices.
+  - Transmit leases: `EMERGENCY_LEASE_RELEASE_GATE` is a code constant and is `false`, so the lease route answers 403
+    `EMERGENCY_RELEASE_GATED` for everyone. The release key is read only from the fixed mount
+    `/run/secrets/karmyq-emergency-release-signing-key` (missing or not P-256 = no lease); a planned rotation is an
+    old-key-signed record at `/run/secrets/karmyq-emergency-release-key-transition`.
+  - Every proof (admin possession, member consent, credential, gateway possession and approval, admin key bundle) uses
+    the shared byte formats in `@karmyq/shared/emergency`, verified with Node's crypto (P-256, raw signatures).
+  - The `members_emergency_revoke` and `communities_emergency_revoke` triggers are the backstop for every lifecycle
+    writer (leave, remove, demote, archive, split, fusion and any future one): they revoke keys, keep history and set
+    `rotation_required`. Rejoining never re-enrolls. Service writers need no emergency code of their own.
+  - People data: the admin's pending-request list goes through the `emergency_enrollment_request` allowlist and the
+    gateway list through `emergency_gateway`; the member
+    view and own enrollment go through `emergency_policy_view` and `emergency_own_enrollment` (no other person).
+  - One device id belongs to one member: consent with a device id another member uses is 409 `DEVICE_IN_USE`, and an
+    approval revokes only that member's own earlier row. A renewal that leaves out the renewing admin's own consent for
+    the new epoch is 409 `ADMIN_NOT_INCLUDED`; pending consent for a past epoch becomes `superseded` at rotation.
+  - Gateways: registration needs the release key (else 503 before any insert) and returns the backend-signed
+    `signed_enrollment` (`gatewayEnrollmentMessage`: gateway keys, link fingerprint, epoch, region, admin-bundle digest)
+    with the stored bundle, admin keys and release public key; rotation returns one per gateway. The gateway accepts
+    setup only with that signature from the release key its operator pinned.
+  - Codex round 3: `GET /communities/:id/emergency/gateways` lists the current epoch's gateways for a live admin
+    (allowlist `emergency_gateway`: ids, epoch, public keys, link fingerprint, created_at), so a renewal can wrap the
+    next key to each. Registering a gateway already approved for this epoch with the same keys and link keeps its
+    row and signs its enrollment again (setting it up after a renewal or restart); other keys are 409
+    `GATEWAY_EXISTS`. Consent locks the policy row (`FOR UPDATE`) like rotation, so the two cannot interleave.
 - **2026-12-12 (Sprint 153, ADR-111; BUG-117, BUG-120 to BUG-124 fixed; pending deploy):** member data goes to live
   members only (R1), through the shared allowlists in `@karmyq/shared/privacy/person-fields` (R4).
   - `GET /communities/:communityId/members` answers a signed-in non-member with 403 before any member row is read.
@@ -536,6 +565,20 @@ CREATE TABLE communities.community_links (
 | prestige_weight | NUMERIC(8,2) | Community-scoped trust score at vote time |
 | voted_at | TIMESTAMPTZ | |
 | | UNIQUE(proposal_id, user_id) | One vote per member per proposal |
+
+### communities.emergency_* (Sprint 158)
+- `emergency_policies` (PK community_id, CASCADE): `enabled` false, `rotation_required` false, `region_code`,
+  `location_codes` JSON array, `signed_admin_key_bundle` (signature + signed bytes), `epoch` (0 = never published),
+  `credential_ttl_days` 1-30.
+- `emergency_admin_keys`: one active key per admin, per device and per public key (partial unique on
+  `revoked_at IS NULL`); revoked rows stay.
+- `emergency_enrollment_requests`: pending consent per member and epoch, with both public keys and the consent
+  signature; `state` pending/approved/rejected/superseded.
+- `emergency_enrollments`: bound by FK to a request of the same community, user, device and epoch; holds the opaque
+  envelope and the admin-signed credential; one active per member/epoch and per device/epoch.
+- `emergency_gateways`: a gateway's own public keys, local link fingerprint, admin approval and envelope; one active
+  per device/epoch.
+Never stored: a plaintext channel key or any device private key.
 
 ### Tables Read by This Service
 - `auth.users` - User details for member profiles and creator names

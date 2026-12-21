@@ -1,0 +1,7 @@
+{
+  "title": "Use a scratch copy for native dependency proof before the first repository manifest edit",
+  "owner": "ravichavali",
+  "created": "2026-12-19",
+  "expires": "2027-06-19",
+  "scope": ["apps/mobile/package.json", "apps/mobile/app.json", "package-lock.json", "packages/claude.md"]
+}

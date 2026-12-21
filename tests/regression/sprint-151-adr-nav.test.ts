@@ -215,22 +215,24 @@ const ADR_111 = 'adr-111-member-data-disclosure';
 const ADR_112 = 'adr-112-community-decay-settings';
 // Sprint 157: ADR-113 (Nav order 320) lists last in Infrastructure, after ADR-098 (Nav order 310).
 const ADR_113 = 'adr-113-android-emergency-drill-release-exclusion';
+// Sprint 158: ADR-114 (Nav order 330) lists after ADR-113.
+const ADR_114 = 'adr-114-community-emergency-radio-mode';
 const NAV_TEXT = /Nav group|Nav order/;
 
 describe('Sprint 151 B5: the live ADR menu', () => {
   const expected = (NAV_BASELINE.groups as Group[]).map(group => ({
     label: group.label,
-    slugs: group.label === '— Infrastructure —' ? [ADR_110, ADR_109, ...group.slugs, ADR_113]
+    slugs: group.label === '— Infrastructure —' ? [ADR_110, ADR_109, ...group.slugs, ADR_113, ADR_114]
       : group.label === '— Trust & Reputation —' ? [...group.slugs, ADR_111, ADR_112]
       : group.slugs,
   }));
   const live = () => (deriveAdrGroups() as Group[]).map(({ label, slugs }) => ({ label, slugs }));
 
-  it('equals the ee0840f4 menu plus ADR-110 then ADR-109 first in Infrastructure, ADR-113 last in Infrastructure, and ADR-111 then ADR-112 last in Trust & Reputation', () => {
+  it('equals the ee0840f4 menu plus ADR-110 then ADR-109 first in Infrastructure, ADR-113 then ADR-114 last in Infrastructure, and ADR-111 then ADR-112 last in Trust & Reputation', () => {
     expect(live()).toEqual(expected);
     const infrastructure = live().find(group => group.label === '— Infrastructure —')!;
     expect(infrastructure.slugs.slice(0, 3)).toEqual([ADR_110, ADR_109, 'adr-108-repository-knowledge-graph']);
-    expect(infrastructure.slugs.slice(-2)).toEqual(['adr-098-trusted-proxy-and-rate-limit-keys', ADR_113]);
+    expect(infrastructure.slugs.slice(-3)).toEqual(['adr-098-trusted-proxy-and-rate-limit-keys', ADR_113, ADR_114]);
     const trust = live().find(group => group.label === '— Trust & Reputation —')!;
     expect(trust.slugs.slice(-3)).toEqual(['adr-086-scale-answers-one-question-per-zoom-level', ADR_111, ADR_112]);
   });

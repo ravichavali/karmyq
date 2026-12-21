@@ -56,3 +56,32 @@ export const storage = {
     }
   },
 };
+
+/**
+ * The same storage, but every call rejects when the platform store fails instead of logging and carrying
+ * on. The signed-in identity is saved with it, so a failed write can be undone and a failed read is never
+ * taken for "nobody is signed in" (Sprint 158, Codex seventh narrow check).
+ */
+export const strictStorage = {
+  async getItem(key: string): Promise<string | null> {
+    if (isWeb)
+      return typeof window !== "undefined" ? localStorage.getItem(key) : null;
+    return SecureStore.getItemAsync(key);
+  },
+
+  async setItem(key: string, value: string): Promise<void> {
+    if (isWeb) {
+      if (typeof window !== "undefined") localStorage.setItem(key, value);
+      return;
+    }
+    await SecureStore.setItemAsync(key, value);
+  },
+
+  async deleteItem(key: string): Promise<void> {
+    if (isWeb) {
+      if (typeof window !== "undefined") localStorage.removeItem(key);
+      return;
+    }
+    await SecureStore.deleteItemAsync(key);
+  },
+};

@@ -26,6 +26,12 @@
       ],
       "@/shared/*": [
         "../../packages/shared/*"
+      ],
+      "@karmyq/shared/emergency": [
+        "../../packages/shared/src/emergency"
+      ],
+      "@karmyq/shared/utils/*": [
+        "../../packages/shared/utils/*"
       ]
     }
   },

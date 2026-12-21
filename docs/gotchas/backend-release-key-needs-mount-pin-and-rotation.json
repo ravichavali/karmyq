@@ -1,0 +1,7 @@
+{
+  "title": "A backend-signed offline lease needs secret-file custody, client pinning and a rotation transition",
+  "owner": "ravichavali",
+  "created": "2026-12-19",
+  "expires": "2027-06-19",
+  "scope": ["services/community-service/src/services/emergencyReleaseKey.ts", "services/community-service/src/services/emergencyPolicy.ts", "services/community-service/src/routes/emergency.ts", "apps/mobile/features/emergency-radio/provisioning/flows.ts", "apps/mobile/features/emergency-radio/releasePin.ts", "scripts/deploy.sh"]
+}

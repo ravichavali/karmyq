@@ -322,6 +322,7 @@ const PEOPLE_DATA_ROOTS: RegExp[] = [
   /^\/communities\/:[^/]+\/norms(\/|$)/, // norms and their approvals
   /^\/communities\/:[^/]+\/links$/, // community links
   /^\/communities\/:[^/]+\/fusions\/:[^/]+$/, // fusion detail
+  /^\/communities\/:[^/]+\/emergency(\/|$)/, // emergency radio mode (Sprint 158)
   /^\/trust\/graph(\/|$)/,
   /^\/trust\/neighborhood(\/|$)/,
   /^\/trust\/me\/memory$/,

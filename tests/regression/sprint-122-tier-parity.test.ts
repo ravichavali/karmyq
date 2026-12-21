@@ -92,6 +92,7 @@ describe('tier coverage: npm test runs every blocking test on disk', () => {
       'apps/frontend',
       'apps/landing',
       'apps/mobile',
+      'packages/emergency-gateway',
       'services/auth-service',
       'services/cleanup-service',
       'services/community-service',

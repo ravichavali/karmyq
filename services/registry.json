@@ -413,7 +413,19 @@
             "method": "POST",
             "path": "/communities/:id/fusions/:fusionId/execute",
             "description": "Either admin executes an approved fusion: creates merged community, migrates members + trust (\u00d70.70) + karma, creates fusion_origin links, archives originals."
-          }
+          },
+          {"method": "GET", "path": "/communities/:communityId/emergency", "description": "Sprint 158: emergency radio mode for a live active member: policy, effective availability (false while the release gate is closed), counts, the caller's own readiness, admin public keys, signed admin key bundle and the pinned backend release public key. Names no person; projected through the shared emergency_policy_view allowlist."},
+          {"method": "PUT", "path": "/communities/:communityId/emergency", "description": "Sprint 158: live admin sets region, coarse location names and credential lifetime, and enables or disables. Enabling needs a region, a signed admin key bundle, no pending rotation and two different live admins with their own devices (409 EMERGENCY_PREREQUISITES). Does not open the release gate."},
+          {"method": "POST", "path": "/communities/:communityId/emergency/admin-keys", "description": "Sprint 158: live admin registers this admin device's P-256 public key with a signed possession proof (10-minute window). Replaces and keeps as history the caller's previous key; after the first epoch it marks the community rotation_required."},
+          {"method": "POST", "path": "/communities/:communityId/emergency/enrollment/me/consent", "description": "Sprint 158: live active member stores signed consent and the device's two public keys for the current or next key epoch, as a pending request. A device id another member already uses is 409 DEVICE_IN_USE. No private or channel key is accepted."},
+          {"method": "GET", "path": "/communities/:communityId/emergency/enrollment-requests", "description": "Sprint 158: live admin lists pending requests from current members with only the emergency_enrollment_request allowlist fields (ids, public keys, consent proof); names come from the member list."},
+          {"method": "POST", "path": "/communities/:communityId/emergency/enrollments", "description": "Sprint 158: live admin approves a pending current-epoch request with the admin-signed member introduction (credential) and an opaque channel-key envelope for that one device; re-enrollment keeps the former row as revoked history."},
+          {"method": "GET", "path": "/communities/:communityId/emergency/enrollment/me", "description": "Sprint 158: the caller's own current enrollment (envelope, credential, expiry, admin keys and bundle), projected through the emergency_own_enrollment allowlist; 404 when none."},
+          {"method": "POST", "path": "/communities/:communityId/emergency/transmit-lease/me", "description": "Sprint 158: 403 EMERGENCY_RELEASE_GATED while the backend release gate is closed (it is). When later authorized: a backend-signed lease for a currently enrolled device, expiring with its credential, signed by the key at /run/secrets/karmyq-emergency-release-signing-key."},
+          {"method": "GET", "path": "/communities/:communityId/emergency/gateways", "description": "Sprint 158 (Codex round 3): live admin lists the current epoch's approved gateways with only the emergency_gateway allowlist fields (id, gateway device id, epoch, public keys, link fingerprint, created_at), so the admin who renews the keys can wrap the next key to every gateway. Names no person."},
+          {"method": "POST", "path": "/communities/:communityId/emergency/gateways", "description": "Sprint 158: live admin approves a local one-radio gateway for the current epoch from its setup code's keys and challenge (gateway possession proof plus the admin device's signed approval) with the gateway's own opaque channel-key envelope. Needs the release key (503 before any insert). Setting up a gateway already approved for this epoch with the same keys and link keeps its row and returns a fresh signed enrollment (Codex round 3); other keys are 409 GATEWAY_EXISTS. Returns the backend release key's signed_enrollment for that gateway (keys, link fingerprint, epoch, region, admin-bundle digest), the stored signed admin key bundle, admin keys and release public key."},
+          {"method": "POST", "path": "/communities/:communityId/emergency/gateways/:gatewayId/revoke", "description": "Sprint 158: live admin revokes a gateway, keeps it as history and marks the community rotation_required."},
+          {"method": "POST", "path": "/communities/:communityId/emergency/rotate", "description": "Sprint 158: live admin moves to the next key epoch with a new signed admin key bundle, envelopes for members who consented to that epoch and for every approved gateway (else 409); revokes older enrollments, closes pending consent for past epochs and clears rotation_required. Refused (409 ADMIN_NOT_INCLUDED) unless the renewing admin's own consent is enrolled in the new epoch; returns a signed_enrollment per gateway."}
         ],
         "consumes": [
           "/auth/verify"
@@ -441,7 +453,7 @@
         ],
         "subscribes": []
       },
-      "notes": "Sprint 47: Group Communities \u2014 community_type field, activities + activity_participants tables, activities API endpoints, activity_joined event Sprint 132 BUG-061: POST /communities/:communityId/members is admin-only (invited_by = JWT caller); PUT/DELETE /communities/:id and norm create/approve/delete authorize the JWT caller, ignoring body ids."
+      "notes": "Sprint 47: Group Communities \u2014 community_type field, activities + activity_participants tables, activities API endpoints, activity_joined event Sprint 132 BUG-061: POST /communities/:communityId/members is admin-only (invited_by = JWT caller); PUT/DELETE /communities/:id and norm create/approve/delete authorize the JWT caller, ignoring body ids. Sprint 158: owns emergency radio policy and online preparation (communities.emergency_* tables, routes under /communities/:communityId/emergency); the transmit-lease release gate is a code constant and stays false; a member/community lifecycle trigger revokes keys and requires rotation."
     },
     "request-service": {
       "port": 3003,
@@ -1808,7 +1820,11 @@
         "method": "GET",
         "path": "/match/:matchId",
         "class": "ordinary_member"
-      }
+      },
+      {"service": "community-service", "method": "GET", "path": "/communities/:communityId/emergency", "class": "ordinary_member"},
+      {"service": "community-service", "method": "GET", "path": "/communities/:communityId/emergency/enrollment-requests", "class": "ordinary_member"},
+      {"service": "community-service", "method": "GET", "path": "/communities/:communityId/emergency/gateways", "class": "ordinary_member"},
+      {"service": "community-service", "method": "GET", "path": "/communities/:communityId/emergency/enrollment/me", "class": "self"}
     ]
   }
 }

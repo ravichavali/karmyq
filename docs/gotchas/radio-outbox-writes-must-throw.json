@@ -1,0 +1,15 @@
+{
+  "title": "A production radio outbox cannot use the mobile storage helper that swallows write errors",
+  "owner": "ravichavali",
+  "created": "2026-12-19",
+  "expires": "2027-06-19",
+  "scope": [
+    "apps/mobile/features/emergency-radio/storage.ts",
+    "apps/mobile/features/emergency-radio/secure-store-kv.ts",
+    "apps/mobile/features/emergency-radio/exchange.ts",
+    "packages/emergency-gateway/src/state.ts",
+    "apps/mobile/features/emergency-radio/sessionLifecycle.ts",
+    "apps/mobile/features/emergency-radio/ble/transport.ts",
+    "packages/emergency-gateway/src/gateway.ts"
+  ]
+}

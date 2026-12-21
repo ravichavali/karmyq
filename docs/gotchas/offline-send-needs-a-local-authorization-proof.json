@@ -1,0 +1,20 @@
+{
+  "title": "An online backend gate cannot stop an offline radio send without a locally verifiable authorization",
+  "owner": "ravichavali",
+  "created": "2026-12-19",
+  "expires": "2027-06-19",
+  "scope": [
+    "apps/mobile/features/emergency-radio/",
+    "packages/shared/src/emergency/",
+    "packages/emergency-gateway/src/",
+    "services/community-service/src/routes/emergency.ts",
+    "apps/mobile/store/auth.ts",
+    "apps/mobile/app/(auth)/login.tsx",
+    "services/auth-service/src/routes/auth.ts",
+    "apps/mobile/app/(auth)/register.tsx",
+    "apps/mobile/app/emergency/index.tsx",
+    "apps/mobile/app/emergency/admin.tsx",
+    "apps/mobile/utils/storage.ts",
+    "apps/mobile/app/(tabs)/profile.tsx"
+  ]
+}

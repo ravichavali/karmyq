@@ -1,0 +1,29 @@
+{
+  "name": "@karmyq/emergency-gateway",
+  "version": "1.0.0",
+  "license": "AGPL-3.0-or-later",
+  "private": true,
+  "description": "Private local one-radio gateway for Karmyq community emergency mode (Sprint 158). Not deployed; forwarding stays gated off.",
+  "main": "./dist/index.js",
+  "scripts": {
+    "build": "tsc",
+    "type-check": "tsc --noEmit",
+    "test": "npm run test:unit && npm run test:regression",
+    "test:unit": "jest tests/unit --passWithNoTests",
+    "test:regression": "jest tests/regression --passWithNoTests",
+    "test:tdd": "jest tests/tdd --passWithNoTests"
+  },
+  "dependencies": {
+    "@bufbuild/protobuf": "2.17.0",
+    "@karmyq/shared": "*",
+    "@meshtastic/protobufs": "2.8.3",
+    "serialport": "13.0.0"
+  },
+  "devDependencies": {
+    "@types/jest": "^30.0.0",
+    "@types/node": "^20.10.0",
+    "jest": "^30.5.1",
+    "ts-jest": "^29.4.12",
+    "typescript": "^5.3.0"
+  }
+}

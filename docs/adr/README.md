@@ -86,7 +86,8 @@ The `**Status**:` line in each record's header is the source the knowledge-graph
 ### Development & Operations
 - [ADR-110: ADR and Demo Links to Code](ADR-110-adr-and-demo-links-to-code.md) — Implemented
 - [ADR-112: Community Decay Settings](ADR-112-community-decay-settings.md) — Accepted
-- [ADR-113: Android Emergency Drill Release Exclusion](ADR-113-android-emergency-drill-release-exclusion.md) — Accepted (Sprint 157: the test-only drill is left out of release builds by a folded `__DEV__` entry; release-bundle test)
+- [ADR-113: Android Emergency Drill Release Exclusion](ADR-113-android-emergency-drill-release-exclusion.md) — Implemented (partial: native release APK not inspected; Sprint 157, #362 `85fe6671`, v11.132.0: the test-only drill is left out of release builds by a folded `__DEV__` entry; release-bundle test); Sprint 158 adds the iPhone release bundle check
+- [ADR-114: Community Emergency Radio Mode](ADR-114-community-emergency-radio-mode.md) — Accepted (Sprint 158: built behind closed release gates; native builds, Bluetooth, radio and gateway hardware not tested)
 - [ADR-109: Knowledge Graph Impact and Page Freshness](ADR-109-knowledge-graph-impact-and-page-freshness.md) — Implemented (Sprint 151, #351 `a39ae1f`, v11.125.0, deployed 2026-12-11, CI/CD 48801928499)
 - [ADR-108: Repository Knowledge Graph](ADR-108-repository-knowledge-graph.md) — Implemented (Sprint 150, #350 `ee0840f`, v11.124.0, deployed 2026-12-11, CI/CD 48679812325)
 - [ADR-014: Testing Strategy (Integration + E2E + Unit)](ADR-014-testing-strategy.md) — Accepted

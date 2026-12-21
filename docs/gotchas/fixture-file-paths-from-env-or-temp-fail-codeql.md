@@ -14,3 +14,11 @@ Observed in Sprint 157 (PR #362, alerts 719 to 723): the drill fixture's sync st
 
 `apps/mobile/tests/regression/emergency-drill.test.ts` checks the drill fixture for both. The `verify` check watches
 the premise: if the CI workflow loses its Code Scanning Gate, revisit this entry.
+
+The same path rule applies to a Sprint 158 local radio gateway's bounded persistence. Plan a fixed private path
+under the gateway's own directory, or a private `mkdtemp` directory for tests; do not reintroduce an env-selected
+write path or fixed temp filename merely because the new process is under `packages/` instead of the drill fixture.
+
+The observed alert was a write, so a secret-file **read** is not yet a proven CodeQL failure. Sprint 158's backend
+release-signing key should still use a fixed, read-only mounted file path rather than an environment-selected path;
+check the first Code Scanning Gate run on the implementation PR and extend this entry if it flags the read.

@@ -214,7 +214,7 @@ describe('dotenv config() is quiet (Sprint 131 D1)', () => {
     expect(calls.map((c) => `${c.file}:${c.line}`).sort()).toEqual([
       'services/auth-service/src/index.ts:19',
       'services/cleanup-service/src/index.ts:26',
-      'services/community-service/src/index.ts:34',
+      'services/community-service/src/index.ts:35',
       'services/messaging-service/src/index.ts:15',
       'services/notification-service/src/index.ts:21',
       'services/reputation-service/src/index.ts:26',

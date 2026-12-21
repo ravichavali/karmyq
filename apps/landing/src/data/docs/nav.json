@@ -254,6 +254,10 @@
           "href": "/docs/guides/your-memory-and-relationships"
         },
         {
+          "label": "Emergency Radio",
+          "href": "/docs/guides/emergency-radio"
+        },
+        {
           "label": "Understanding the Demo",
           "href": "/docs/guides/demo-data"
         }
@@ -734,6 +738,10 @@
         {
           "label": "Android Emergency Drill Release Exclusion",
           "href": "/docs/concepts/adr-113-android-emergency-drill-release-exclusion"
+        },
+        {
+          "label": "Community Emergency Radio Mode",
+          "href": "/docs/concepts/adr-114-community-emergency-radio-mode"
         }
       ]
     },

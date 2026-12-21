@@ -1,0 +1,7 @@
+{
+  "title": "CI type-checks the phone app before packages/shared is built",
+  "owner": "ravichavali",
+  "created": "2026-12-20",
+  "expires": "2027-06-20",
+  "scope": ["apps/mobile/tsconfig.json", "apps/mobile/tests/regression/", "packages/shared/package.json"]
+}

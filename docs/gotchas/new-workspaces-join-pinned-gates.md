@@ -1,0 +1,5 @@
+# A new workspace joins every pinned gate roster
+
+Adding `packages/*/package.json` makes Turbo discover the workspace, but several gates pin exact workspace identities. At the Sprint 158 base, the CI TypeScript step and `tests/regression/sprint-122-ci-type-check-gate.test.ts` name a fixed type-check roster; `tests/regression/sprint-122-jest-toolchain-gate.test.ts` pins Jest and ts-jest workspaces; and `tests/regression/sprint-123-license-consistency-gate.test.ts` pins the number of package manifests and their license field. A new gateway manifest without the sibling gate edits fails CI or leaves a false-green type-check claim.
+
+When creating a workspace, update all applicable rosters in the same change, give it a real `tsc --noEmit` and test scripts, and prove each gate rejects the missing workspace. The TDD promotion script walks `services/` and `apps/`, not `packages/`, so a package workspace promotes tests manually. Recount against the live tree; the checked Sprint 158 base has 20 manifests before the gateway.

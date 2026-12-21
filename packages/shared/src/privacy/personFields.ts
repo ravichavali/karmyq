@@ -174,6 +174,47 @@ const SPECS = {
     self: ['id', 'invitation_code', 'invited_at', 'accepted_at', 'inviter'],
     nested: { inviter: 'person_ref' },
   },
+  /**
+   * A member's pending emergency radio enrollment request (Sprint 158): admins only, because approving it means wrapping
+   * the community key to these public keys. Names are not included; the admin reads them from the member list.
+   */
+  emergency_enrollment_request: {
+    non_member: [],
+    member: [],
+    admin: [
+      'id', 'user_id', 'device_id', 'epoch', 'signing_public_key', 'encryption_public_key', 'consented_at',
+      'member_consent_signature', 'state', 'created_at',
+    ],
+  },
+  /**
+   * The member view of a community's emergency radio mode (Sprint 158). It names no person: counts, the caller's own
+   * readiness and public keys only. Listed so the route goes through a projection like every read under its root.
+   */
+  emergency_policy_view: {
+    non_member: [],
+    member: [
+      'enabled', 'rotation_required', 'region_code', 'location_codes', 'epoch', 'credential_ttl_days', 'release_gate_open',
+      'available', 'counts', 'me', 'admin_keys', 'signed_admin_key_bundle', 'release_key',
+    ],
+  },
+  /**
+   * A community's approved emergency gateways for the current key epoch (Sprint 158, Codex round 3): admins only, so the
+   * admin who renews the keys can wrap the next key to every gateway. Public keys and link fingerprint; names no person.
+   */
+  emergency_gateway: {
+    non_member: [],
+    member: [],
+    admin: ['id', 'gateway_device_id', 'epoch', 'signing_public_key', 'encryption_public_key', 'local_link_fingerprint', 'created_at'],
+  },
+  /** The caller's own emergency enrollment: their wrapped channel key, credential and the pinned admin keys. */
+  emergency_own_enrollment: {
+    non_member: [],
+    member: [],
+    self: [
+      'device_id', 'epoch', 'encrypted_channel_key', 'signed_credential', 'credential_expires_at', 'signed_admin_key_bundle',
+      'admin_keys', 'rotation_required',
+    ],
+  },
   /** A participant in a conversation the caller takes part in (messaging; D7). */
   conversation_participant: {
     non_member: [],

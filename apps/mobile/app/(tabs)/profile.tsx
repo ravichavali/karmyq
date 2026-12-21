@@ -50,7 +50,17 @@ export default function ProfileScreen() {
         text: "Sign Out",
         style: "destructive",
         onPress: async () => {
-          await logout();
+          // Sign-out now fails when the phone cannot remove the saved sign-in, instead of looking signed
+          // out while the token stays on the phone (Sprint 158, Codex seventh narrow check).
+          try {
+            await logout();
+          } catch {
+            Alert.alert(
+              "Sign Out",
+              "Couldn't sign out on this phone. Try again.",
+            );
+            return;
+          }
           router.replace("/(auth)/login");
         },
       },
@@ -126,6 +136,16 @@ export default function ProfileScreen() {
         <TouchableOpacity style={styles.menuItem}>
           <Ionicons name="lock-closed-outline" size={24} color="#6B7280" />
           <Text style={styles.menuItemText}>Privacy</Text>
+          <Ionicons name="chevron-forward" size={24} color="#9CA3AF" />
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.menuItem}
+          onPress={() => router.push("/emergency")}
+          accessibilityRole="button"
+        >
+          <Ionicons name="radio-outline" size={24} color="#6B7280" />
+          <Text style={styles.menuItemText}>Emergency radio</Text>
           <Ionicons name="chevron-forward" size={24} color="#9CA3AF" />
         </TouchableOpacity>
 

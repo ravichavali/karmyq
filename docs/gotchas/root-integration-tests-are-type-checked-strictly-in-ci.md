@@ -4,6 +4,11 @@ A root test that needs PostgreSQL never runs on a machine without one, and `npm 
 `tests/integration/` and the reset suite in `tests/destructive/` (moved from `tests/tdd/` in Sprint 156). CI compiles
 them under `strict`, and a type error fails the whole suite before any test runs. Locally one command catches that.
 
+For a new migration, a service-local `tests/tdd/` or `tests/regression/` file is suitable for static DDL contracts,
+not for a legacy-row or reapply proof. Routine service Jest has no database and its DB-WIP tier is isolated.
+Put the database red case in root `tests/integration/*.integration.test.ts` on a disposable target, and name that
+test in the task verification. The static service check and root DB check answer different questions.
+
 ## Why CI is strict
 
 - **Strict config.** ts-jest 29.4.12 finds `tests/tsconfig.json`, which sets `"strict": true`. It lays the inline
