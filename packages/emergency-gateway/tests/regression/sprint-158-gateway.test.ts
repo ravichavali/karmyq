@@ -15,7 +15,7 @@ import {
   listen,
 } from '../../src';
 import { nodeLinkCrypto } from '../../src/nodeCrypto';
-import { CHANNEL_KEY, NOW, OPEN, community, connect, fakeRadio, flush, goodRadio, member, openGateway, privateFolder, provision, sealTo, setupMessage } from '../helpers/fixtures';
+import { CHANNEL_KEY, NOW, OPEN, community, connect, fakeRadio, flush, goodRadio, member, memberLink, openGateway, privateFolder, provision, sealTo, setupMessage } from '../helpers/fixtures';
 
 const CLOSED = { forwarding: GATEWAY_FORWARDING_RELEASE_GATE, adminSetup: GATEWAY_ADMIN_SETUP_RELEASE_GATE };
 
@@ -173,7 +173,7 @@ async function ready() {
 
 async function joined(g: Awaited<ReturnType<typeof ready>>, m?: Awaited<ReturnType<typeof member>>) {
   const who = m ?? (await member(g.c));
-  const link = await connect(g.gateway, LINK_PURPOSE.member, g.fingerprint);
+  const link = await memberLink(g.gateway, g.fingerprint);
   const welcome = await link.send(who.hello(link.session));
   return { who, link, welcome };
 }
@@ -205,8 +205,8 @@ describe('member service', () => {
   it('refuses a hello whose proof is signed by another key', async () => {
     const g = await ready();
     const m = await member(g.c);
-    const link = await connect(g.gateway, LINK_PURPOSE.member, g.fingerprint);
-    expect((await link.send(m.hello(link.session, (await member(g.c)).key)))?.t).toBe('refused');
+    const link = await memberLink(g.gateway, g.fingerprint);
+    expect(await link.send(m.hello(link.session, (await member(g.c)).key))).toMatchObject({ t: 'refused', reason: expect.stringMatching(/proof/) });
   });
 
   it('a member link is refused before hello on a setup-only purpose mismatch', async () => {
@@ -236,7 +236,7 @@ describe('member service', () => {
     const { gateway } = openGateway(c, OPEN, privateFolder(), () => now);
     const code = await provision(c, gateway);
     const m = await member(c, { expiresAt: NOW + 60 });
-    const link = await connect(gateway, LINK_PURPOSE.member, code.local_link_fingerprint);
+    const link = await memberLink(gateway, code.local_link_fingerprint);
     expect((await link.send(m.hello(link.session)))?.t).toBe('welcome');
     now = NOW + 60;
     expect(await link.send({ t: 'frame', frame: toHex(await m.status()) })).toMatchObject({ t: 'refused', reason: 'credential or lease expired' });
@@ -346,7 +346,7 @@ describe('the drain loop (Codex round 1)', () => {
     const { gateway } = openGateway(c, OPEN, dir, () => now);
     const code = await provision(c, gateway);
     const m = await member(c, { expiresAt: NOW + 60 });
-    const link = await connect(gateway, LINK_PURPOSE.member, code.local_link_fingerprint);
+    const link = await memberLink(gateway, code.local_link_fingerprint);
     expect((await link.send(m.hello(link.session)))?.t).toBe('welcome');
     const r = goodRadio();
     await gateway.attachRadio(r.radio);
@@ -438,7 +438,7 @@ describe('re-provisioning for a new epoch', () => {
     await flush();
     expect(g.gateway.pendingCount).toBe(0);
     const m2 = await member(next);
-    const link2 = await connect(g.gateway, LINK_PURPOSE.member, g.fingerprint);
+    const link2 = await memberLink(g.gateway, g.fingerprint);
     expect((await link2.send(m2.hello(link2.session)))?.t).toBe('welcome');
     const frame = await m2.status();
     await link2.send({ t: 'frame', frame: toHex(frame) });
@@ -557,11 +557,16 @@ describe('real loopback socket', () => {
         const reader = new LinkMessageReader();
         const hs = startClientHandshake(nodeLinkCrypto, LINK_PURPOSE.member, fromHex(g.fingerprint));
         let session: ReturnType<typeof hs.finish> | null = null;
+        let shown = false;
         socket.on('connect', () => socket.write(frameLinkMessage(hs.hello)));
         socket.on('data', (chunk) => {
           for (const msg of reader.push(new Uint8Array(chunk))) {
             if (!session) {
               session = hs.finish(msg);
+              socket.write(frameLinkMessage(session.seal({ t: 'get_gateway_enrollment' })));
+            } else if (!shown) {
+              shown = session.open(msg).t === 'gateway_enrollment';
+              if (!shown) { reject(new Error('no enrollment')); socket.end(); return; }
               socket.write(frameLinkMessage(session.seal(m.hello(session))));
             } else {
               resolve(session.open(msg).t);

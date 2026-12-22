@@ -81,6 +81,14 @@ export async function connect(gateway: EmergencyGateway, purpose: LinkPurpose, f
   };
 }
 
+/** A member link that has been shown the gateway's enrollment, as the phone does, so it may send hello. */
+export async function memberLink(gateway: EmergencyGateway, fingerprintHex: string) {
+  const link = await connect(gateway, LINK_PURPOSE.member, fingerprintHex);
+  const reply = await link.send({ t: 'get_gateway_enrollment' });
+  if (reply?.t !== 'gateway_enrollment') throw new Error(`enrollment failed: ${JSON.stringify(reply)}`);
+  return link;
+}
+
 export function setupMessage(c: Community, code: Record<string, string>, session: LinkSession, over: Partial<Record<string, unknown>> = {}) {
   const admin = c.admins[0];
   const adminKeys = c.admins.map((a) => a.publicKey).sort((a, b) => Buffer.compare(Buffer.from(a), Buffer.from(b)));

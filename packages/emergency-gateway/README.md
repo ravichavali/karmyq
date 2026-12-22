@@ -38,8 +38,8 @@ Opening either is a reviewed code change after hardware and security acceptance,
   (`--release-key`). The gateway stores it with its identity and accepts setup only when the backend
   signed this gateway's keys, epoch, region and admin-key bundle with that key. A changed key is refused.
 - **Approval before hello (Sprint 159):** the gateway keeps the backend's enrollment signature it checked
-  at setup. On a member link, before hello, a phone sends `get_gateway_enrollment` once and gets
-  `gateway_enrollment` back: community, gateway id, epoch, region, this gateway's public signing and
+  at setup. On a member link, a phone must send `get_gateway_enrollment` once before hello (a hello
+  without it is refused) and gets `gateway_enrollment` back: community, gateway id, epoch, region, this gateway's public signing and
   encryption keys and that signature. The phone checks it against its own prepared community, admin-key
   bundle, region and pinned release key before it sends any member credential. A device that completes
   the link handshake learns only this public enrollment, and the exchange opens no member operation.

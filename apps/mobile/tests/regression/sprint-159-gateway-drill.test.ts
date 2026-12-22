@@ -5,7 +5,7 @@
  * or gateway computer is involved, and it does not count as physical acceptance (see the hardware guide).
  */
 import { randomUUID } from "crypto";
-import { connect as tcpConnect, type AddressInfo, type Server } from "net";
+import { connect as tcpConnect, type AddressInfo, type Server, type Socket } from "net";
 import { readFileSync, writeFileSync } from "fs";
 import { join } from "path";
 import { EmergencyPeerDirectory, LINK_PURPOSE } from "@/shared/src/emergency";
@@ -61,9 +61,21 @@ function tcpFactory(): LocalSocketFactory & { writes: number } {
 
 async function serve(gateway: EmergencyGateway) {
   const server = await listen({ gateway, gates: GW_OPEN, purpose: LINK_PURPOSE.member, address: "127.0.0.1", port: 0 });
-  return { server, port: (server.address() as AddressInfo).port };
+  const sockets = new Set<Socket>();
+  server.on("connection", (s: Socket) => {
+    sockets.add(s);
+    s.on("close", () => sockets.delete(s));
+  });
+  return { server, sockets, port: (server.address() as AddressInfo).port };
 }
-const stop = (server: Server) => new Promise<void>((r) => server.close(() => r()));
+/**
+ * Runs in `finally`: destroys every connection the gateway accepted before closing the listener, so a failed
+ * assertion that left the phone's link open is reported instead of hanging on server.close (Codex PR round 1).
+ */
+const stop = ({ server, sockets }: { server: Server; sockets: Set<Socket> }) => {
+  for (const s of sockets) s.destroy();
+  return new Promise<void>((r) => server.close(() => r()));
+};
 
 async function openOver(c: Community, pairing: Awaited<ReturnType<typeof setUpGateway>>, port: number, factory: LocalSocketFactory, identity: Awaited<ReturnType<typeof memberIdentity>>) {
   return GatewayRadioTransport.open({
@@ -85,11 +97,11 @@ describe("Sprint 159 software drill: member pairing over loopback TCP", () => {
     const pairing = await setUpGateway(c, gateway);
     const r = fakeRadio(c);
     await gateway.attachRadio(r.radio);
-    const { server, port } = await serve(gateway);
+    const served = await serve(gateway);
     try {
       const identity = await memberIdentity(c);
       const factory = tcpFactory();
-      const transport = await openOver(c, pairing, port, factory, identity);
+      const transport = await openOver(c, pairing, served.port, factory, identity);
       expect(factory.writes).toBe(3);
       const store = new EmergencyStore(memoryKv(), () => NOW);
       const directory = new EmergencyPeerDirectory({ crypto: nobleEmergencyCrypto, communityId: c.communityId, epoch: 1,
@@ -100,7 +112,7 @@ describe("Sprint 159 software drill: member pairing over loopback TCP", () => {
       expect(r.sent.length).toBe(3); // member introduction, lease introduction, status
       transport.close();
     } finally {
-      await stop(server);
+      await stop(served);
     }
   });
 
@@ -116,15 +128,15 @@ describe("Sprint 159 software drill: member pairing over loopback TCP", () => {
     const forged = openTestGateway(c, dir);
     const r = fakeRadio(c);
     await forged.attachRadio(r.radio);
-    const { server, port } = await serve(forged);
+    const served = await serve(forged);
     try {
       const factory = tcpFactory();
-      await expect(openOver(c, pairing, port, factory, await memberIdentity(c))).rejects.toThrow(/not approved/);
+      await expect(openOver(c, pairing, served.port, factory, await memberIdentity(c))).rejects.toThrow(/not approved/);
       expect(factory.writes).toBe(2); // handshake and the enrollment request: no hello, no frame
       expect(forged.pendingCount).toBe(0);
       expect(r.sent).toEqual([]);
     } finally {
-      await stop(server);
+      await stop(served);
     }
   });
 
@@ -136,15 +148,15 @@ describe("Sprint 159 software drill: member pairing over loopback TCP", () => {
     const before = gateway.memberPairingCode("127.0.0.1", 1);
     const restarted = openTestGateway(c, dir);
     expect(restarted.memberPairingCode("127.0.0.1", 1)).toEqual(before);
-    const { server, port } = await serve(restarted);
+    const served = await serve(restarted);
     try {
       const factory = tcpFactory();
-      const transport = await openOver(c, pairing, port, factory, await memberIdentity(c));
+      const transport = await openOver(c, pairing, served.port, factory, await memberIdentity(c));
       expect(transport.isConnected).toBe(true);
       expect(factory.writes).toBe(3);
       transport.close();
     } finally {
-      await stop(server);
+      await stop(served);
     }
   });
 });

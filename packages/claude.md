@@ -6,7 +6,7 @@ Two workspaces:
 - **`packages/emergency-gateway`** (`@karmyq/emergency-gateway`, private, Sprint 158, ADR-114): the local one-radio
   gateway for community emergency radio mode. Not deployed; its setup and forwarding release gates are `false`. It is
   in the pinned CI type-check, Jest and licence rosters. Since Sprint 159 it shows its saved backend enrollment to a
-  member link before hello (`get_gateway_enrollment`), and refuses to start on Windows. Details in its `README.md`.
+  member link, which must ask for it before hello (`get_gateway_enrollment`), and refuses to start on Windows. Details in its `README.md`.
 
 Technical detail lives in [`shared/CONTEXT.md`](shared/CONTEXT.md) — **update it in the same PR as
 any export change** (the docs feedback loop checks this).

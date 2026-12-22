@@ -338,6 +338,9 @@ export class GatewayRadioTransport implements RadioTransport {
             : "unexpected gateway reply",
         );
       }
+      // The last await in open: a transport that went stale while hello was answered is closed here, not
+      // handed back (Codex PR round 1 note). It cannot take back a hello sent while still current.
+      current();
     } catch (error) {
       channel.close();
       throw staleOr(error);

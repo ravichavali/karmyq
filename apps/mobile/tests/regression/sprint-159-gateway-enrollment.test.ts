@@ -234,6 +234,21 @@ describe("Sprint 159: the phone checks gateway enrollment before member hello", 
     expect(l.state.closed).toBe(true);
   });
 
+  it("a change while the welcome is pending closes the link and hands back no transport (Codex PR round 1 note)", async () => {
+    const x = await approved();
+    const selection = new CommunitySelection();
+    selection.select();
+    const l = link(x.gateway, 3);
+    const attempt = open(x, l.factory, { stillCurrent: selection.snapshot() });
+    for (let i = 0; i < 8; i += 1) await tick();
+    expect(l.state.writes).toBe(3);
+    selection.select();
+    l.state.release();
+    await expect(attempt).rejects.toBeInstanceOf(StaleRadioAttempt);
+    expect(l.state.writes).toBe(3);
+    expect(l.state.closed).toBe(true);
+  });
+
   it("a still-current attempt that waited on both the reply and the signing succeeds", async () => {
     const x = await approved();
     const selection = new CommunitySelection();

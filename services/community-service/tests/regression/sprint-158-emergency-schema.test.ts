@@ -1,5 +1,6 @@
-import { readFileSync } from 'fs';
-import { resolve } from 'path';
+import { mkdtempSync, readFileSync, writeFileSync } from 'fs';
+import { tmpdir } from 'os';
+import { join, resolve } from 'path';
 
 /**
  * Sprint 158 Task 1 (promoted from tests/tdd/ once green): static contract for the emergency radio policy migration.
@@ -117,7 +118,7 @@ export function emergencyMigrationIssues(raw: string): string[] {
  * `.sql` has no eol rule in .gitattributes, so a Windows checkout with autocrlf reads CRLF. The contract and
  * its mutations are written for LF; normalize once at the read (Sprint 159 Task 1a).
  */
-const toLf = (text: string): string => text.replace(/\r\n/g, '\n');
+const readMigration = (file: string = MIGRATION): string => readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
 
 const MUTATIONS: Array<[string, (s: string) => string]> = [
   ['an enabled default', (s: string) => s.replace(/enabled BOOLEAN NOT NULL DEFAULT FALSE/i, 'enabled BOOLEAN NOT NULL DEFAULT TRUE')],
@@ -132,16 +133,21 @@ const MUTATIONS: Array<[string, (s: string) => string]> = [
 ];
 
 describe('Sprint 158 emergency radio policy migration (static contract)', () => {
-  const read = () => toLf(readFileSync(MIGRATION, 'utf8'));
+  const read = () => readMigration();
 
   it('reads a CRLF checkout exactly as the LF one, so every mutation below still applies there', () => {
     const lf = read();
     const crlf = lf.replace(/\n/g, '\r\n');
     // Red without the normalization: at least one mutation cannot match a CRLF file and changes nothing.
     expect(MUTATIONS.filter(([, mutate]) => mutate(crlf) === crlf).map(([name]) => name)).not.toEqual([]);
-    expect(toLf(crlf)).toBe(lf);
-    expect(emergencyMigrationIssues(toLf(crlf))).toEqual([]);
-    for (const [name, mutate] of MUTATIONS) expect([name, mutate(toLf(crlf)) !== toLf(crlf)]).toEqual([name, true]);
+    // The CRLF copy goes through the same reader the contract and mutations use (Codex PR round 1), so
+    // removing the normalization from that reader turns this test red on an LF checkout too.
+    const file = join(mkdtempSync(join(tmpdir(), 'karmyq-crlf-')), 'migration.sql');
+    writeFileSync(file, crlf);
+    const fromCrlf = readMigration(file);
+    expect(fromCrlf).toBe(lf);
+    expect(emergencyMigrationIssues(fromCrlf)).toEqual([]);
+    for (const [name, mutate] of MUTATIONS) expect([name, mutate(fromCrlf) !== fromCrlf]).toEqual([name, true]);
   });
 
   it('meets every static contract', () => {

@@ -14,8 +14,8 @@
  * Accepted means "queued at the gateway". Only a verified receipt frame, checked on the phone, is
  * peer receipt.
  *
- * Sprint 159: before hello, a member link may ask once for the gateway's backend enrollment
- * (get_gateway_enrollment → gateway_enrollment), so the phone can check the gateway against its own
+ * Sprint 159: before hello, a member link must ask once for the gateway's backend enrollment
+ * (get_gateway_enrollment → gateway_enrollment), and a hello without it is refused, so the phone can check the gateway against its own
  * prepared community before it sends any member credential. The link has only proven the gateway at that
  * point, not the member, so the reply holds the public, backend-signed enrollment alone and opens nothing.
  */
@@ -241,8 +241,12 @@ export class EmergencyGateway {
         return;
       }
       if (!member) {
-        // A re-provisioning between the enrollment the phone checked and its hello makes that check stale.
-        if (shownGeneration !== null && shownGeneration !== this.savedSetups) throw new GatewayRefused('gateway was set up again; connect again');
+        // Hello comes only after this link was shown the current enrollment: there is no hello-first route.
+        // A record with no saved enrollment still says to set it up again; a re-provisioning between the
+        // enrollment the phone checked and its hello makes that check stale.
+        this.requireEnrollment();
+        if (shownGeneration === null) throw new GatewayRefused('expected get_gateway_enrollment before hello');
+        if (shownGeneration !== this.savedSetups) throw new GatewayRefused('gateway was set up again; connect again');
         member = this.memberHello(session, message, send);
         this.members.add(member);
         send({ t: 'welcome', gateway_device_id: this.identity.gatewayDeviceId, epoch: this.provisioned!.epoch });

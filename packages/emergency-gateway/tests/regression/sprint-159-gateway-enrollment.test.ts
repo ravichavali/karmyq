@@ -8,7 +8,7 @@ import { readFileSync, writeFileSync } from 'fs';
 import { join } from 'path';
 import { LINK_PURPOSE, adminKeyBundleMessage, fromHex, gatewayEnrollmentMessage, toHex } from '@karmyq/shared/emergency';
 import { nodeLinkCrypto as crypto } from '../../src/nodeCrypto';
-import { NOW, OPEN, community, connect, flush, goodRadio, member, openGateway, provision, type Community } from '../helpers/fixtures';
+import { NOW, OPEN, community, connect, flush, goodRadio, member, memberLink, openGateway, provision, type Community } from '../helpers/fixtures';
 
 /** Strip the saved proof, as a Sprint 158 gateway's provisioned.json has none. */
 function makeLegacy(dir: string) {
@@ -66,9 +66,21 @@ describe('Sprint 159: gateway enrollment before member hello', () => {
     expect(gateway.pendingCount).toBe(0);
   });
 
-  it('after hello the exchange is not available again (no member operation runs through it)', async () => {
+  it('refuses a hello that was not preceded by the enrollment reply: there is no hello-first route (Codex PR round 1)', async () => {
     const { c, gateway, pairing } = await provisioned();
     const link = await connect(gateway, LINK_PURPOSE.member, pairing.local_link_fingerprint);
+    const m = await member(c);
+    expect(await link.send(m.hello(link.session))).toMatchObject({ t: 'refused', reason: 'expected get_gateway_enrollment before hello' });
+    expect(link.closed).toBe(true);
+    expect(gateway.pendingCount).toBe(0);
+    // The same member with the enrollment shown first is admitted, so the refusal is about the order alone.
+    const ok = await memberLink(gateway, pairing.local_link_fingerprint);
+    expect((await ok.send(m.hello(ok.session)))?.t).toBe('welcome');
+  });
+
+  it('after hello the exchange is not available again (no member operation runs through it)', async () => {
+    const { c, gateway, pairing } = await provisioned();
+    const link = await memberLink(gateway, pairing.local_link_fingerprint);
     const m = await member(c);
     expect((await link.send(m.hello(link.session)))?.t).toBe('welcome');
     expect(await link.send({ t: 'get_gateway_enrollment' })).toMatchObject({ t: 'refused', reason: 'expected frame' });
@@ -114,9 +126,9 @@ describe('Sprint 159: gateway enrollment before member hello', () => {
 
   it('a gateway without a saved proof takes no radio and forwards nothing queued under the old setup', async () => {
     const { c, gateway, dir } = await provisioned();
-    const link = await connect(gateway, LINK_PURPOSE.member, gateway.memberPairingCode('192.168.1.20', 7357).local_link_fingerprint);
+    const link = await memberLink(gateway, gateway.memberPairingCode('192.168.1.20', 7357).local_link_fingerprint);
     const m = await member(c);
-    await link.send(m.hello(link.session));
+    expect((await link.send(m.hello(link.session)))?.t).toBe('welcome');
     expect((await link.send({ t: 'frame', frame: toHex(await m.status()) }))?.t).toBe('accepted');
     makeLegacy(dir);
     const old = openGateway(c, OPEN, dir).gateway;
