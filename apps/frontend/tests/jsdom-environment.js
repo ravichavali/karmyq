@@ -12,4 +12,3 @@ class KarmyqJSDOMEnvironment extends JSDOMEnvironment {
 }
 
 module.exports = KarmyqJSDOMEnvironment
-module.exports.TestEnvironment = KarmyqJSDOMEnvironment
