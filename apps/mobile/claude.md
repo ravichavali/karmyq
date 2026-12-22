@@ -33,6 +33,11 @@ hand-rolled with `@expo/vector-icons`; state is the one Zustand store in `store/
 
 ## Recent changes
 
+- **Sprint 160 (v11.133.2): `plist` 6 under Expo's native tooling.** A root override puts `plist` 6.0.1 (ESM-only)
+  under `xcode` → `simple-plist`, which loads it with `require()`. That needs Node's `require(esm)` (Node 20.19 or
+  22.12+; the repo requires 24), so build native projects with the repo's Node. On an older Node, `expo prebuild`
+  fails to load `xcode`. Remove the override once `simple-plist` or `xcode` declares a patched `plist`
+  ([ADR-059](../../docs/adr/ADR-059-dependency-security-gate.md), Sprint 160 amendment).
 - **Sprint 159: gateway approval before member hello.** `GatewayRadioTransport.open` requires `prepared` and
   `stillCurrent`. It checks the gateway's backend enrollment (`verifyGatewayEnrollment`) and re-runs the screen's
   freshness check after that check, after signing (so no hello goes out once stale) and after welcome (so a

@@ -47,8 +47,9 @@ The handoff retains Sprint 159's complete dated waiting list and separates unrel
 
 ## Planning review
 
-Pending. Codex authors and fixes the plan. Claude Duet reviews the plan, then implements after planning PASS. Codex reviews the pushed implementation.
+Round 2 PASS at `f0ce8e85` (Claude Duet, 0 P1). Codex authors and fixes the plan. Claude Duet reviews the plan, then implements after planning PASS. Codex reviews the pushed implementation.
 
 | Round | Verdict | Resolution and sweep |
 |---|---|---|
 | 1 | Claude Duet FAIL: 1 P1, 6 notes; reviewed draft text associated with 5b1e21f0 | P1: preserve all outstanding decisions and follow-ups across a sprint boundary; compared the prior and new handoffs, spec and plan, restored the full dated section and assigned archival to PR A. N1: Dec 26 decision point for the Dec 28 UTC gate. N2: reviewer experiments recorded as candidates, not compatibility proof. N3: ADR baseline and generation noise in verification. N4: reuse the ADR audit and require maintainer voice review of before/after copy. N5: template sections added. N6: parent and archival ownership recorded; confirmed cached review ref ancestry. No runtime check applies to editorial plan text; verified the restored section against the source. Round 2 pending. |
+| 2 | Claude Duet PASS at `f0ce8e85`: 0 P1, 2 notes | N1: the gate fails from 00:00 UTC Dec 28, Sun Dec 27 4 PM Pacific; stated in the handoff. N2: this section's "Pending" line. Both fixed in PR A. |

@@ -1,6 +1,6 @@
 {
   "name": "karmyq",
-  "version": "11.133.1",
+  "version": "11.133.2",
   "license": "AGPL-3.0-or-later",
   "private": true,
   "description": "Community Mutual Aid Platform - Privacy-First Community Health Platform",
@@ -107,6 +107,9 @@
     "socket.io-parser@<=4.2.6": "4.2.7",
     "undici": "7.30.1",
     "nanoid": "^3.3.18",
+    "simple-plist": {
+      "plist": "6.0.1"
+    },
     "@expo/cli": {
       "zod": "4.6.6"
     }
