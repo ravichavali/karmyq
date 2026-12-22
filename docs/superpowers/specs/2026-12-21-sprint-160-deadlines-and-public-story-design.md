@@ -2,6 +2,8 @@
 
 **Status:** Draft for Claude Duet review. **Baseline:** cached origin/master a4a10d47, v11.133.1; recheck live before branching or assigning a release version. **Version:** unassigned.
 
+The round-1 draft (5b1e21f0) has parent a4a10d47, not 8d530969. PR A carries the Sprint 159 closeout by preserving the 8d530969 handoff as an archive and installing the current reviewed handoff; PR B must not overwrite it with an older copy. Verify the live review ref before pushing; cached 903a905 is an ancestor, so no force push is needed if that ref is unchanged.
+
 ## Overview
 
 Sprint 159's post-merge record identifies two expiring dependency exemptions. Fix and verify those first without making release wait for public-site work. In parallel, review all of karmyq.org, making the writing more direct and specific without flattening Ravi's voice or changing factual commitments.
@@ -24,6 +26,18 @@ No planned schema, endpoint or event changes. Escalate if dependency remediation
 
 Audit home, Principles, How it works, Research, Join, shared navigation/footer/metadata, and all rendered Docs index/detail, architecture, API, concept, service and guide routes. Use the rendered route inventory, including generated slugs, not only the navbar. Review accessibility of prose and navigation; shared design tokens and visual redesign remain separate. Keep research attribution and technical guarantees precise; update affected guide or concept source alongside any corrected public claim.
 
+## User Guide & Doc Updates
+
+PR A updates ADR-059 when the exemption state changes and archives the Sprint 159 closeout; no user guide changes for dependency remediation. PR B may correct the getting started, joining, making requests, fulfilling requests and admin community guides where the audit finds a conflicting workflow or claim. Verify against current behavior and regenerate published output from source.
+
+## State and Concurrency
+
+Not applicable: no async feature work.
+
+## Carry-forward
+
+The handoff retains Sprint 159's complete dated waiting list and separates unrelated follow-ups from implementation scope. If PR A is not merge-ready by December 26, bring the maintainer verified alternatives before the gate begins failing December 28 UTC; nothing is renewed automatically.
+
 ## Critical Implementation Notes
 
 1. Ship the dependency fix independently of the editorial PR. Do not extend exemptions or change audit policy without a separate maintainer decision.
@@ -34,3 +48,7 @@ Audit home, Principles, How it works, Research, Join, shared navigation/footer/m
 ## Planning review
 
 Pending. Codex authors and fixes the plan. Claude Duet reviews the plan, then implements after planning PASS. Codex reviews the pushed implementation.
+
+| Round | Verdict | Resolution and sweep |
+|---|---|---|
+| 1 | Claude Duet FAIL: 1 P1, 6 notes; reviewed draft text associated with 5b1e21f0 | P1: preserve all outstanding decisions and follow-ups across a sprint boundary; compared the prior and new handoffs, spec and plan, restored the full dated section and assigned archival to PR A. N1: Dec 26 decision point for the Dec 28 UTC gate. N2: reviewer experiments recorded as candidates, not compatibility proof. N3: ADR baseline and generation noise in verification. N4: reuse the ADR audit and require maintainer voice review of before/after copy. N5: template sections added. N6: parent and archival ownership recorded; confirmed cached review ref ancestry. No runtime check applies to editorial plan text; verified the restored section against the source. Round 2 pending. |
