@@ -56,6 +56,8 @@ Codex round 2 at `b3230c2`: FAIL, 8 P1 (demo example, merger keeps active member
 | 5 | Done, waiting on the maintainer's voice sign-off | Copy edits in `apps/landing/src/lib/landingContent.ts` (and the how-it-works meta description in `landingRoutes.ts`, with its pinned copy in `sprint-95-routes`). Founder's note, research attributions, entry paths and pinned star lines unchanged |
 | 6–8 | See PR | Gate results and validation on the PR |
 
+Claude Duet follow-up at `da1b1b4`: FAIL, 2 P1. Corrected the first-exchange story disclosure in both visitor passages and Claims ledger C7, and restored the full master Before paragraphs in copy rows 11–12. Verified rows 11, 12 and 42 against master and the revised source. Claude's landing Jest/type/build results are for `da1b1b4` only; exact-head validation and the PR Review packet/Validation ledger still need refreshing after publication.
+
 ## Dated waiting items
 
 - **2026-12-28:** resolved by PR #366 (`27be8d3`): `plist` 6.0.1 and `parse5` 8.1.1, exemptions removed. Dependabot's security update runs still fail, now for the moderate `cron-parser` advisory (no patched release; also failing on `a4a10d4`); `bull`/`cron-parser` moderates fall under ADR-059's 2-week clause.

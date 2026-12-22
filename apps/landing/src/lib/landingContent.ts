@@ -198,7 +198,7 @@ export const homeContent: HomeContent = {
     ),
     star('Keep the echo. Lose the panopticon.'),
     p(
-      `Karmyq is built for exactly that. Your individual karma and private feedback aren't posted to the community. Members may see who helped recently and how many exchanges they completed, not the details of those exchanges. Instead, the pattern of your acts quietly shapes the connections the system makes: which requests reach you, and how short the path runs between you and a stranger. And then the system is designed to forget the words. After a set time, six months by default, the text of a finished request and the messages around it are let go, the way human memory lets details go. What stays is the fact that you helped and the karma it earned, not the conversation.`
+      `Karmyq is built for exactly that. Your individual karma and private feedback aren't posted to the community. Members may see who helped recently, how many exchanges they completed, and a first-exchange story that names the request. The feed does not show their messages, private feedback, or individual karma. Instead, the pattern of your acts quietly shapes the connections the system makes: which requests reach you, and how short the path runs between you and a stranger. And then the system is designed to forget the words. After a set time, six months by default, the text of a finished request and the messages around it are let go, the way human memory lets details go. What stays is the fact that you helped and the karma it earned, not the conversation.`
     ),
     p(
       `And success here looks strange for a platform: it's measured by how little you end up needing it. A ride coordinated through Karmyq today should, over months, become a phone call between two people who simply trust each other. The platform lives at the edge of your trust network — among the not-yet-neighbors — and its job is to keep dissolving that edge.`
@@ -364,7 +364,7 @@ const starsEssay: DesignEssay = {
     ),
     h2('How reputation travels without broadcast.'),
     p(
-      `Karma isn't public. Neighbors know what they experienced together, and a community can see a summary of recent help without seeing the details of each exchange. The people you've helped know what they witnessed. The system knows the pattern. And the pattern shapes what happens next: whose requests reach you, and how short the path runs between you and a stranger. You can build trust without putting every exchange on display.`
+      `Karma isn't public. Neighbors know what they experienced together, and members can see recent helpers and counts, and a first-exchange story can name the request. Those summaries do not show messages, private feedback, or individual karma. The people you've helped know what they witnessed. The system knows the pattern. And the pattern shapes what happens next: whose requests reach you, and how short the path runs between you and a stranger. You can build trust without putting every exchange on display.`
     ),
     p(
       `What the platform does make visible is connection — not reputation, but relationship. Trust paths show how you're connected to someone you don't know directly: through whom, in how many steps, by what kind of tie. `,
