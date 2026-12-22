@@ -58,14 +58,26 @@ describe('gates', () => {
   });
 });
 
+/** Folder and file modes exist on POSIX only; on a Windows checkout these assertions do not apply (Sprint 159 Task 1a). */
+const itPosix = process.platform === 'win32' ? it.skip : it;
+
 describe('state folder', () => {
-  it('refuses a folder other users can read, and writes files only this user can read', async () => {
+  itPosix('refuses a folder other users can read, and writes files only this user can read', async () => {
     const dir = privateFolder();
     chmodSync(dir, 0o755);
     expect(() => new GatewayStateFolder(dir)).toThrow(/other users/);
     chmodSync(dir, 0o700);
     openGateway(community(), OPEN, dir);
     expect(statSync(`${dir}/identity.json`).mode & 0o777).toBe(0o600);
+  });
+
+  it('checks modes and owner only where they exist: a Windows folder opens, a POSIX one is still checked', () => {
+    const dir = privateFolder();
+    // Node reports 0o666-style modes on Windows, which would otherwise read as open to everyone.
+    chmodSync(dir, 0o755);
+    expect(() => new GatewayStateFolder(dir, 'win32')).not.toThrow();
+    expect(() => new GatewayStateFolder(dir, 'linux')).toThrow(/other users/);
+    expect(() => new GatewayStateFolder(dir, 'darwin')).toThrow(/other users/);
   });
 
   it('a gateway pinned to one release key will not open with another', () => {
@@ -571,5 +583,15 @@ describe('command line', () => {
     const lines: string[] = [];
     expect(await main(['--community', '11111111-1111-4111-8111-111111111111', '--address', '127.0.0.1'], undefined, '/nonexistent', (l) => lines.push(l))).toBe(2);
     expect(lines.join('\n')).toMatch(/not available yet/);
+  });
+
+  it('refuses to run on Windows before it opens any state, because the folder cannot be closed there', async () => {
+    const { main } = await import('../../src/main');
+    const lines: string[] = [];
+    const args = ['--community', '11111111-1111-4111-8111-111111111111', '--address', '127.0.0.1', '--release-key', '02'.padEnd(66, '1')];
+    // '/nonexistent' would throw if main got as far as opening the state folder.
+    expect(await main(args, OPEN, '/nonexistent', (l) => lines.push(l), 'win32')).toBe(78);
+    expect(lines.join('\n')).toMatch(/Linux or macOS only/);
+    await expect(main(args, OPEN, '/nonexistent', () => undefined, 'linux')).rejects.toThrow(/ENOENT/);
   });
 });

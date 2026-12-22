@@ -20,7 +20,9 @@ Opening either is a reviewed code change after hardware and security acceptance,
 
 - **Identity:** the gateway creates three P-256 keys (signing, encryption, local link) for one
   community and keeps them, with what an admin provisioned and its outbound queue, in one private
-  folder (`/var/lib/karmyq-emergency-gateway`, mode 0700, files 0600).
+  folder (`/var/lib/karmyq-emergency-gateway`, mode 0700, files 0600). Those modes are what protect
+  the keys, so the gateway runs on Linux or macOS only; on Windows the command line refuses to start.
+  The package's tests still run on a Windows checkout, where the mode checks do not apply.
 - **Local link:** phones connect over TCP to one chosen local address. The link is encrypted and pinned
   to the fingerprint of the gateway's link key from its QR code (P-256 key agreement, HKDF-SHA256,
   AES-256-GCM, counters that only go up). The protocol is shared with the phone:

@@ -13,7 +13,7 @@ import { GATEWAY_ADMIN_SETUP_RELEASE_GATE, GATEWAY_FORWARDING_RELEASE_GATE } fro
 import { MeshtasticCodec } from './meshtasticCodec';
 import { openSerialRadio } from './radioSerial';
 import { listen } from './server';
-import { GATEWAY_STATE_DIR, GatewayStateFolder } from './state';
+import { GATEWAY_STATE_DIR, GatewayStateFolder, hasPosixModes } from './state';
 
 function arg(args: string[], name: string): string | undefined {
   const i = args.indexOf(`--${name}`);
@@ -21,10 +21,15 @@ function arg(args: string[], name: string): string | undefined {
 }
 
 export async function main(args: string[], gates = { forwarding: GATEWAY_FORWARDING_RELEASE_GATE, adminSetup: GATEWAY_ADMIN_SETUP_RELEASE_GATE },
-  stateDir = GATEWAY_STATE_DIR, log: (line: string) => void = (l) => process.stdout.write(`${l}\n`)): Promise<number> {
+  stateDir = GATEWAY_STATE_DIR, log: (line: string) => void = (l) => process.stdout.write(`${l}\n`), platform: NodeJS.Platform = process.platform): Promise<number> {
   if (!gates.forwarding && !gates.adminSetup) {
     log('Emergency radio gateway is not available yet: setup and forwarding are switched off in this build.');
     return 2;
+  }
+  // The state folder's keys are protected by POSIX modes, which Windows does not have (Sprint 159 Task 1a).
+  if (!hasPosixModes(platform)) {
+    log('The emergency radio gateway runs on Linux or macOS only, so its state folder can be closed to other users.');
+    return 78;
   }
   const communityId = arg(args, 'community');
   const address = arg(args, 'address');

@@ -113,24 +113,42 @@ export function emergencyMigrationIssues(raw: string): string[] {
   return issues;
 }
 
+/**
+ * `.sql` has no eol rule in .gitattributes, so a Windows checkout with autocrlf reads CRLF. The contract and
+ * its mutations are written for LF; normalize once at the read (Sprint 159 Task 1a).
+ */
+const toLf = (text: string): string => text.replace(/\r\n/g, '\n');
+
+const MUTATIONS: Array<[string, (s: string) => string]> = [
+  ['an enabled default', (s: string) => s.replace(/enabled BOOLEAN NOT NULL DEFAULT FALSE/i, 'enabled BOOLEAN NOT NULL DEFAULT TRUE')],
+  ['a top-level BEGIN', (s: string) => `BEGIN;\n${s}`],
+  ['an unguarded table', (s: string) => s.replace(/CREATE TABLE IF NOT EXISTS communities\.emergency_gateways/i, 'CREATE TABLE communities.emergency_gateways')],
+  ['a legacy-row update', (s: string) => `${s}\nUPDATE communities.communities SET status = 'active';`],
+  ['dropped pending consent storage', (s: string) => s.replace(/emergency_enrollment_requests/g, 'emergency_requests_gone')],
+  ['a plain device unique', (s: string) => s.replace(/(CREATE TABLE IF NOT EXISTS communities\.emergency_enrollments \()/i, '$1\n  UNIQUE (community_id, device_id),')],
+  ['an active index that also covers revoked rows', (s: string) => s.replace(/(emergency_enrollment_active_device[\s\S]*?)WHERE revoked_at IS NULL/i, '$1')],
+  ['a missing member backstop', (s: string) => s.replace(/CREATE TRIGGER members_emergency_revoke/i, 'CREATE TRIGGER members_other')],
+  ['a plaintext channel key', (s: string) => s.replace(/encrypted_channel_key BYTEA NOT NULL,\n  signed_credential/i, 'channel_key BYTEA NOT NULL,\n  signed_credential')],
+];
+
 describe('Sprint 158 emergency radio policy migration (static contract)', () => {
-  const read = () => readFileSync(MIGRATION, 'utf8');
+  const read = () => toLf(readFileSync(MIGRATION, 'utf8'));
+
+  it('reads a CRLF checkout exactly as the LF one, so every mutation below still applies there', () => {
+    const lf = read();
+    const crlf = lf.replace(/\n/g, '\r\n');
+    // Red without the normalization: at least one mutation cannot match a CRLF file and changes nothing.
+    expect(MUTATIONS.filter(([, mutate]) => mutate(crlf) === crlf).map(([name]) => name)).not.toEqual([]);
+    expect(toLf(crlf)).toBe(lf);
+    expect(emergencyMigrationIssues(toLf(crlf))).toEqual([]);
+    for (const [name, mutate] of MUTATIONS) expect([name, mutate(toLf(crlf)) !== toLf(crlf)]).toEqual([name, true]);
+  });
 
   it('meets every static contract', () => {
     expect(emergencyMigrationIssues(read())).toEqual([]);
   });
 
-  it.each([
-    ['an enabled default', (s: string) => s.replace(/enabled BOOLEAN NOT NULL DEFAULT FALSE/i, 'enabled BOOLEAN NOT NULL DEFAULT TRUE')],
-    ['a top-level BEGIN', (s: string) => `BEGIN;\n${s}`],
-    ['an unguarded table', (s: string) => s.replace(/CREATE TABLE IF NOT EXISTS communities\.emergency_gateways/i, 'CREATE TABLE communities.emergency_gateways')],
-    ['a legacy-row update', (s: string) => `${s}\nUPDATE communities.communities SET status = 'active';`],
-    ['dropped pending consent storage', (s: string) => s.replace(/emergency_enrollment_requests/g, 'emergency_requests_gone')],
-    ['a plain device unique', (s: string) => s.replace(/(CREATE TABLE IF NOT EXISTS communities\.emergency_enrollments \()/i, '$1\n  UNIQUE (community_id, device_id),')],
-    ['an active index that also covers revoked rows', (s: string) => s.replace(/(emergency_enrollment_active_device[\s\S]*?)WHERE revoked_at IS NULL/i, '$1')],
-    ['a missing member backstop', (s: string) => s.replace(/CREATE TRIGGER members_emergency_revoke/i, 'CREATE TRIGGER members_other')],
-    ['a plaintext channel key', (s: string) => s.replace(/encrypted_channel_key BYTEA NOT NULL,\n  signed_credential/i, 'channel_key BYTEA NOT NULL,\n  signed_credential')],
-  ])('fails on %s', (_name, mutate) => {
+  it.each(MUTATIONS)('fails on %s', (_name, mutate) => {
     const original = read();
     const mutated = mutate(original);
     expect(mutated).not.toBe(original);

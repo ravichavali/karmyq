@@ -1,13 +1,13 @@
 # Sprint 159 — Gateway readiness
 
-**State:** Scope agreed; planning round 2 PASS at 99a7a880 (0 P1s; 5 notes); ready for the separate Task 0 PR. No implementation started.
+**State:** Implementation under way (Claude Duet). Task 0 merged as `30811ec` (PR #364, 2026-12-21), and master is merged into this branch. Tasks 1 and 1a are done (see *Task status*). Next is Task 2.
 **Base:** Sprint 158 merged in `903a905b`; the previous handoff is preserved in Git at that commit. Merge is not deployment or hardware evidence.
 
 ## Quick Start
 
 1. Read the [design](../../docs/superpowers/specs/2026-12-21-sprint-159-gateway-readiness-design.md) and [plan](../../docs/superpowers/plans/2026-12-21-sprint-159-gateway-readiness.md). Do not start implementation before planning PASS.
 2. Reuse the pushed sprint branch on the reviewed SHA. If creating it, base it on fresh origin/master, never stale local master. Do not push planning docs directly to master.
-3. Start with Task 0 on a separate branch and small PR from fresh origin/master for maintainer review. Do not put that process change on the gateway branch or start feature work before that review. In a fresh implementation chat, invoke superpowers:executing-plans. Checkpoint at most every three tasks and before any long suite or review: commit and record task, SHA, evidence and waiting point.
+3. Task 0 is merged (PR #364). Continue from the next unchecked task in *Task status* below. First confirm the checkout (sprint-planning Step 5f rule 1). In a fresh implementation chat, invoke superpowers:executing-plans. Checkpoint at most every three tasks and before any long suite or review: commit and record task, SHA, evidence and waiting point.
 4. Codex builds planning; Claude Duet reviews. Claude Duet builds implementation; Codex reviews. Keep the existing Steps 5c–5e stop rules; any role swap is a proposal in Task 0, not an execution rule.
 
 ## Goal
@@ -32,6 +32,31 @@ Physical direct BLE and gateway tests, release APK/IPA evidence, and activation 
 ## Planning review
 
 Round 1: Claude Duet FAIL, three P1s at `84c38ebc`. Round 2: Claude Duet PASS, zero P1s at `99a7a880`, five notes carried into the build. The [spec review table](../../docs/superpowers/specs/2026-12-21-sprint-159-gateway-readiness-design.md#planning-review) records findings, fixes and sweeps. The maintainer used Windows with `--no-verify` for the docs-only planning pushes. Task 0 records the platform where hooks pass; Task 1a covers the two Windows test portability issues.
+
+## Task status
+
+Checkpoint commits are on this branch. Each row names the commit that carries the task.
+
+| Task | State | Evidence | Waiting on |
+|---|---|---|---|
+| 0 | Merged, `30811ec` (PR #364) | Codex PR round 1 PASS at `2982e967`, 0 P1s. Both notes fixed at `73499d2`. CI green. The PR also carried 7-day ADR-059 exemptions for `plist` and `parse5` (maintainer: "Add exemptions"), which **expire 2026-12-28** | Real dependency fix before 2026-12-28. Maintainer calls still open: make the Review packet a required pr-contract header? Do narrow checks count toward Step 5d's cap? Builder/reviewer role swap? |
+| 1 | Done (this checkpoint) | Baseline below | — |
+| 1a | Done in code (this checkpoint) | Linux: gateway regression 70/70, community-service schema 11/11, mobile `emergency-radio-gateway` 9/9, gateway `tsc` clean | **win32 run pending** on the maintainer's Windows checkout: `npm test` in `packages/emergency-gateway`, plus `npx jest tests/regression/sprint-158-emergency-schema.test.ts` in `services/community-service`. This Linux runner can't run win32 |
+| 2–9 | Not started | — | — |
+
+### Task 1 baseline (verified at `8b53469`, 2026-12-21)
+
+- **Setup path:** `runGatewaySetup` (`apps/mobile/features/emergency-radio/gateway/client.ts:255`) → `EmergencyGateway.setup` (`packages/emergency-gateway/src/gateway.ts:247`). The setup verifies `signed_enrollment` against the pinned release key at `gateway.ts:280` (`gatewayEnrollmentMessage`, `packages/shared/src/emergency/proofs.ts:69`; the backend signs it at `services/community-service/src/services/emergencyPolicy.ts:388`). It then persists `Provisioned` at `gateway.ts:294` **without** the enrollment signature. Task 3 adds the signature, and the gateway's signing and encryption public keys come from its identity. A Sprint 158 `provisioned.json` has no proof, so it is the legacy variant that needs re-provisioning.
+- **Member path:** screen `start` (`apps/mobile/app/emergency/index.tsx:429`; gateway at `:466`, reconnect at `:482`) → `adoptSession` (`apps/mobile/features/emergency-radio/sessionLifecycle.ts:96`) → `openGatewaySession` (`apps/mobile/features/emergency-radio/session.ts:119`) → `GatewayRadioTransport.open` (`client.ts:153`). The steps are: link handshake pinned to the QR fingerprint (`client.ts:94`), async proof signing (`client.ts:176`), then member hello (`client.ts:179`). On the gateway, `connection(member)` (`gateway.ts:196`) treats the first sealed message as hello (`gateway.ts:218`, `memberHello` at `:319`, "expected hello" at `:320`).
+- **Freshness gap confirmed:** the screen's `selection.snapshot()` (`sessionLifecycle.ts:69`) is checked only in `adoptSession`, after `open` resolves. Nothing inside the transport checks it before hello.
+- **Enrollment claims rebuildable on the phone from the prepared snapshot** (`apps/mobile/features/emergency-radio/prepared.ts:45`): community, epoch, admin keys (sort with `compareBytes` before `adminKeyBundleMessage`, as `provisioning/flows.ts:346` does), region (`policy.region_code`, `prepared.ts:178`) and the pinned release key. The gateway device ID and link fingerprint come from the pairing code (`gateway/pairing.ts:98`; gateway side `gateway.ts:189`), and the link fingerprint is already enforced by the handshake. Only the gateway's signing and encryption public keys must come in the reply, and the release signature binds them. No dependency, schema or HTTP change is needed.
+- **Spec citations checked:** `gateway.ts:280`, `gateway.ts:320` and `client.ts:179` still hold. Graph impact (one run): ADR-114 via realizes, plus 7 scoped gotchas, including `offline-send-needs-a-local-authorization-proof` (the new async boundary goes there in Task 6/7).
+
+### Task 1a (Windows test portability)
+
+- `GatewayStateFolder` (`packages/emergency-gateway/src/state.ts`) applies the mode-0700 and owner checks only where POSIX modes exist (`hasPosixModes`). `main()` now refuses to start on Windows before it opens any state (exit 78), so a Linux or macOS gateway is checked exactly as before and a Windows gateway never runs. The README and hardware guide say "Linux or macOS".
+- In `sprint-158-gateway.test.ts`, the POSIX mode test is `itPosix`. New tests cover the per-platform constructor and the Windows refusal in `main`. Red evidence: without the source change, the suite fails to compile, because the new platform parameters don't exist.
+- `sprint-158-emergency-schema.test.ts` normalizes CRLF at the read, since `.sql` has no eol rule. A new test shows that at least one mutation is a no-op on a CRLF copy without normalization, and that every mutation applies after it. An option for the maintainer, not done here: add `*.sql text eol=lf` to `.gitattributes`.
 
 ## Dated waiting items
 

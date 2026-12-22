@@ -17,7 +17,7 @@ Nothing here has been run yet. No hardware was bought for Sprint 158. Buying equ
 
 **Gateway test, in addition:**
 
-- A small computer (for example a single-board computer or a laptop) with a Universal Serial Bus (USB) port and Wi-Fi.
+- A small computer running Linux or macOS (for example a single-board computer or a laptop) with a Universal Serial Bus (USB) port and Wi-Fi. The gateway refuses to start on Windows, because it protects its keys with folder permissions that Windows does not have.
 - A third radio connected to it by USB.
 - A local Wi-Fi network that both phones and the gateway join. It does not need the internet.
 
