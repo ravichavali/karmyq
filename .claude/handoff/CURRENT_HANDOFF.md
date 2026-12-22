@@ -44,6 +44,7 @@ Not checked here: the Node version on the maintainer's Mac (and EAS, if used) fo
 ## Dated waiting items
 
 - **2026-12-28 (00:00 UTC, Sun Dec 27 4 PM Pacific):** the 7-day ADR-059 exemptions for `plist` and `parse5` expire. PR A removes them with the real fix; it must merge before then. Dependabot's security update run for `plist` on `a4a10d4` failed (2026-12-22), so it won't arrive on its own.
+- Follow-up from Sprint 160 PR A /code-review: `plist` (3.1.1 before, 6.0.1 now) declares `@xmldom/xmldom ^0.9.10` but the root override holds 0.8.15, so malformed plists parse leniently. Pre-existing; moving it needs an advisory check of xmldom 0.9.
 - Ravi's open calls from PR #364: make the Review packet a required pr-contract header? Do narrow checks count toward Step 5d's cap? Builder/reviewer role swap?
 - Follow-ups from PR #365: `LinkChannel.open` doesn't reject its handshake when the socket closes (15 s wait, pre-existing); one shared enrollment-digest helper for phone, gateway and server; the /simplify items recorded in the Task 8 row; optional `*.sql text eol=lf` in `.gitattributes`.
 

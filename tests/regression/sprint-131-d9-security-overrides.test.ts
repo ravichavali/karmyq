@@ -11,7 +11,8 @@
  * 2026-11-28 to 2026-12-01) moved engine.io to 6.6.13, every ws copy to its line's patched release, minimatch
  * to 11.0.10 and cross-spawn to 7.1.2 (ADR-059, Sprint 147 amendment). Its second commit raised glob to
  * ^14.0.6 (bounded to the 14 line), node-forge to 1.4.4 and terser to 5.51.4. Sprint 157 PR A moved every
- * semver copy to its line's patched release (6.3.2, 7.8.6) by lock nodes alone.
+ * semver copy to its line's patched release (6.3.2, 7.8.6) by lock nodes alone. Sprint 160 PR A added the scoped
+ * simple-plist -> plist 6.0.1 override and the parse5 8.1.1 copies (ADR-059, Sprint 160 amendment).
  */
 import semver from 'semver';
 import { read } from './helpers/workspaces';
@@ -42,6 +43,9 @@ describe('D9 security override pins', () => {
     // (Sprint 146's lock) zod is only an @expo/cli devDependency, so this exact pin is inert. The maintainer kept it as a
     // guard (ADR-059). This case holds the pin at or above the patched version and the lock's single zod copy at it.
     ['zod', '4.6.6', ['@expo/cli', 'zod']],
+    // Sprint 160 PR A: GHSA-rwwr-mcmf-whxp (high) is patched only in plist 5.0.1 and 6.0.0+, and simple-plist 1.3.1
+    // (under expo's xcode) still declares ^3.0.5, so a scoped override puts 6.0.1 under it (ADR-059, Sprint 160).
+    ['plist', '6.0.1', ['simple-plist', 'plist']],
   ])('%s stays on a patched version in the manifest and lock', (name, floor, overridePath = [name]) => {
     const override = ownVersion(overridePath.reduce((o, key) => o[key], pkg.overrides));
     expect(semver.gte(override, floor)).toBe(true);
@@ -106,6 +110,9 @@ describe('D9 security override pins', () => {
     ['terser', { 4: '4.8.2', 5: '5.51.3' }],
     // Dependabot #195/#196 (moderate): nine 6.x copies nested under ^6.3.1 parents; the hoisted copy is 7.x.
     ['semver', { 6: '6.3.2', 7: '7.8.6' }],
+    // GHSA-wp8c-jm64-5g84 (high): 7.0.0-8.1.0, patched only in 8.1.1. Sprint 160 PR A moved apps/frontend to jsdom 27
+    // (parse5 ^8) through tests/jsdom-environment.js; a 7.x copy coming back (say, jest-environment-jsdom) fails here.
+    ['parse5', { 8: '8.1.1' }],
   ] as [string, Record<number, string>][])('every locked %s copy is on a patched release of its line', (name, patchedByMajor) => {
     const copies = lockedCopies(name);
     expect(copies).not.toEqual([]);
