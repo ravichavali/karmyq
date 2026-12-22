@@ -198,7 +198,7 @@ export const homeContent: HomeContent = {
     ),
     star('Keep the echo. Lose the panopticon.'),
     p(
-      `Karmyq is built for exactly that. What you've done is never broadcast to the community — that would be surveillance with better branding. Instead, the pattern of your acts quietly shapes the connections the system makes: which requests reach you, and how short the path runs between you and a stranger. And then the system is designed to forget the words. After a set time, six months by default, the text of a finished request and the messages around it are let go, the way human memory lets details go. What stays is the fact that you helped and the karma it earned, not the conversation.`
+      `Karmyq is built for exactly that. Your individual karma and private feedback aren't posted to the community. Members may see who helped recently and how many exchanges they completed, not the details of those exchanges. Instead, the pattern of your acts quietly shapes the connections the system makes: which requests reach you, and how short the path runs between you and a stranger. And then the system is designed to forget the words. After a set time, six months by default, the text of a finished request and the messages around it are let go, the way human memory lets details go. What stays is the fact that you helped and the karma it earned, not the conversation.`
     ),
     p(
       `And success here looks strange for a platform: it's measured by how little you end up needing it. A ride coordinated through Karmyq today should, over months, become a phone call between two people who simply trust each other. The platform lives at the edge of your trust network — among the not-yet-neighbors — and its job is to keep dissolving that edge.`
@@ -360,11 +360,11 @@ const starsEssay: DesignEssay = {
       `Every completed interaction generates karma for both people — the person who helped, and the person who asked. Asking for help is not passive. It is an act of vulnerability that makes the interaction possible. A community where only givers accumulate standing is a community that will run out of people willing to ask.`
     ),
     p(
-      `Fading never deletes a karma record, but each act contributes less over time. By default an act loses half its weight every six months, and each community can choose a faster or slower fade, or none. An interaction from three years ago is still in the record — it just carries a fraction of the weight it did when it was recent. What remains after the fading is a living picture of who someone is in this community, right now.`
+      `When karma fades, the record stays but counts for less. By default it carries half as much weight after 180 days. Communities can change how quickly it fades or turn fading off. What remains after the fading is a living picture of who someone is in this community, right now.`
     ),
     h2('How reputation travels without broadcast.'),
     p(
-      `Because karma is not visible as a number — and acts are never broadcast — reputation travels the way it does in any real community: through direct experience and its quiet consequences. The people you've helped know what they witnessed. The system knows the pattern. And the pattern shapes what happens next: whose requests reach you, and how short the path runs between you and a stranger. No one is watching. But everything you do still matters.`
+      `Karma isn't public. Neighbors know what they experienced together, and a community can see a summary of recent help without seeing the details of each exchange. The people you've helped know what they witnessed. The system knows the pattern. And the pattern shapes what happens next: whose requests reach you, and how short the path runs between you and a stranger. You can build trust without putting every exchange on display.`
     ),
     p(
       `What the platform does make visible is connection — not reputation, but relationship. Trust paths show how you're connected to someone you don't know directly: through whom, in how many steps, by what kind of tie. `,
@@ -440,10 +440,10 @@ const rolesEssay: DesignEssay = {
     ),
     h2('Growth without calcification.'),
     p(
-      `Fission is a binding mechanism too — a pressure-relief valve. When a community approaches its natural limit, an admin can propose a split. The platform reads existing patterns of interaction and suggests who belongs together; the division goes to a members' vote weighted by standing; if it passes, two daughter communities form. Each keeps its members' karma and the bonds between members who stayed together, and the two keep a sister link for the bonds that cross between them. The community doesn't break. It reproduces.`
+      `Fission is a binding mechanism too — a pressure-relief valve. When a community approaches its natural limit, an admin can propose a split. The platform reads existing patterns of interaction and suggests who belongs together; the division goes to a members' vote weighted by standing; if it passes, an admin can carry out the split to form two communities. Each keeps its members' karma and the bonds between members who stayed together, and the two keep a sister link for the bonds that cross between them. The community doesn't break. It reproduces.`
     ),
     p(
-      `Fusion runs the other way: when the admins of two communities agree to propose it, each community votes separately, and if both pass they become one. The merged community keeps the karma built in both and carries their trust bonds forward at reduced strength.`
+      `Fusion runs the other way: when the admins of two communities agree to propose it, each community votes separately, and if both votes pass, an admin can carry out the merger. The merged community keeps the karma built in both and carries their trust bonds forward at reduced strength.`
     ),
     p(`Neither is automatic. The platform provides the mechanics; the community provides the judgment.`),
     h2('What this buys.'),
@@ -522,7 +522,7 @@ export const howItWorksContent: HowItWorksContent = {
           `When a community is created, it goes through a short initialization process that sets its starting trust character — how it weights deep relationships over broad ones, how open it is to people beyond its immediate circle, what its default posture is toward other communities. These become the community's starting parameters. Not fixed permanently — the model evolves as the community actually behaves. The system calibrates toward what is actually true, not what was declared at founding.`
         ),
         p(
-          `Nomination is gated by trust. To be nominated for a governance role, a member's trust in the community must meet its threshold — built through actual interactions, not assumed at entry. Any active member can nominate someone who meets it. The other members who were active when the nomination opened each get one equal vote, and it passes once a fifth of them, at least three, ratify it while they are still members. Admins can also assign roles by hand. The biggest decisions, splitting or merging the community, go to a vote weighted by standing — the members the community has come to rely on most carry more weight in shaping its direction.`
+          `Nomination is gated by trust. To be nominated for a governance role, a member's trust in the community must meet its threshold — built through actual interactions, not assumed at entry. Active members can nominate eligible candidates when at least three other members are available to vote. Each member of the original electorate gets one equal vote while they remain active. Approval requires at least one fifth of that electorate, rounded up, and at least three votes. The nominee must still qualify at approval. Admins can also assign roles by hand. The biggest decisions, splitting or merging the community, go to a vote weighted by standing — the members the community has come to rely on most carry more weight in shaping its direction.`
         ),
         p(
           `No role is meant to be permanent. Today a member whose trust has grown can be nominated and elevated. Admins can change a role by hand, up or down; rotation driven by the community's trust is designed but not built yet. The goal is governance that reflects who the community currently trusts — not who it trusted at founding.`
@@ -535,10 +535,10 @@ export const howItWorksContent: HowItWorksContent = {
         h2('How communities grow and change.'),
         p(`Communities don't have to stay the same shape forever.`),
         p(
-          `When a community approaches its natural size limit, an admin can propose a split. The platform reads the existing patterns of interaction and suggests who belongs together, so the people who have helped each other most can stay together. The proposed division goes to a members' vote weighted by standing. If it passes, two daughter communities form. Each keeps its members' karma and the bonds between members who stayed together, and the two start with a sister link that carries the bonds between them. Sisters remember they share a past.`
+          `When a community approaches its natural size limit, an admin can propose a split. The platform reads the existing patterns of interaction and suggests who belongs together, so the people who have helped each other most can stay together. The proposed division goes to a members' vote weighted by standing. If it passes, an admin can carry out the split to form two communities. Each keeps its members' karma and the bonds between members who stayed together, and the two start with a sister link that carries the bonds between them. Sisters remember they share a past.`
         ),
         p(
-          `When the admins of two communities agree that they should become one, they can propose a fusion. Both communities vote independently. If both pass, the merged community keeps the karma history of both parents and carries the trust bonds built in each forward at reduced strength.`
+          `When the admins of two communities agree that they should become one, they can propose a fusion. Both communities vote independently. If both pass, an admin can carry out the merger. The merged community keeps the karma history of both parents and carries the trust bonds built in each forward at reduced strength.`
         ),
         p(
           `Neither process is automatic. Communities decide when the time is right. The platform provides the mechanics; the community provides the judgment.`

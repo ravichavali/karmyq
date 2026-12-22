@@ -78,6 +78,22 @@ const OVERSTATED: Array<{ phrase: RegExp; why: string }> = [
     why: 'Trust calibration is a design aim, not a guarantee.',
   },
   {
+    phrase: /never broadcast to the community|acts are never broadcast/i,
+    why: 'The community pulse can name recent helpers and show counts without showing private feedback.',
+  },
+  {
+    phrase: /if it passes, two daughter communities form|if both pass they become one|if both pass, the merged community/i,
+    why: 'Successful split or fusion votes approve proposals; an admin must execute them.',
+  },
+  {
+    phrase: /ratify it while they are still members/i,
+    why: 'Ratifiers must be active members of the original electorate, not merely still members.',
+  },
+  {
+    phrase: /fading never deletes a karma record, but each act contributes less/i,
+    why: 'A community can disable karma fading; weight then stays constant.',
+  },
+  {
     phrase: /no star ratings to optimize|void filled by a star rating/i,
     why: 'Provider profiles show client star reviews (frontend pages/providers/[id].tsx).',
   },
