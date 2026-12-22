@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { submitFoundingCircle } from '../../lib/submitFoundingCircle';
 import { PRIMARY_CTA_CLASS, OUTLINE_CTA_CLASS } from './styles';
+import { EXPLORE_LINK } from '../../lib/landingRoutes';
 
 /**
  * Founding-circle note composer. Sprint 96 (ADR-076) wires the four fields to a real
@@ -155,8 +156,8 @@ export default function JoinForm() {
         <button type="submit" className={PRIMARY_CTA_CLASS} disabled={status === 'submitting'}>
           {status === 'submitting' ? 'Sending…' : 'Write the note'}
         </button>
-        <a href="https://karmyq.com" className={OUTLINE_CTA_CLASS}>
-          Try the live demo
+        <a href={EXPLORE_LINK.href} className={OUTLINE_CTA_CLASS}>
+          {EXPLORE_LINK.label}
           <span aria-hidden="true" className="transition-transform group-hover:translate-x-0.5">→</span>
         </a>
       </div>

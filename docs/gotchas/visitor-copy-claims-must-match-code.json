@@ -1,0 +1,13 @@
+{
+  "title": "karmyq.org visitor copy states only what the code does today; check every claim, not only the audited ones",
+  "owner": "ravichavali",
+  "created": "2026-12-22",
+  "scope": ["apps/landing/src/lib/landingContent.ts", "apps/landing/src/lib/landingRoutes.ts", "apps/landing/src/components/landing/"],
+  "verify": {
+    "file_matches": {
+      "path": "apps/landing/tests/regression/sprint-160-copy-claims.test.ts",
+      "pattern": "OVERSTATED"
+    }
+  },
+  "see_also": ["landing-docs-are-generated-never-authored"]
+}

@@ -38,7 +38,7 @@ const EXPECTED_DESCRIPTIONS: Record<string, string> = {
   '/principles':
     'Built on values, not valuations. The six principles behind every technical decision in Karmyq.',
   '/how-it-works':
-    'How Karmyq works: reputation without performance, trust without scores, governance without permanent roles, communities that split and merge by their own judgment.',
+    'How Karmyq works: reputation without performance, trust without public scores, governance designed against permanent roles, communities that split and merge by their own judgment.',
   '/research':
     'The researchers Karmyq is standing on: Ostrom, Dunbar, Henrich, Mauss, Simard, Haidt, Putnam, Arthur, Scholz, Bregman, Graeber. Load-bearing walls, not footnotes.',
   '/join':

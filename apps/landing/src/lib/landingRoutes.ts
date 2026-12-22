@@ -47,7 +47,7 @@ export const ROUTES: RouteMeta[] = [
     navLabel: 'How it works',
     title: 'Karmyq — How it works',
     description:
-      'How Karmyq works: reputation without performance, trust without scores, governance without permanent roles, communities that split and merge by their own judgment.',
+      'How Karmyq works: reputation without performance, trust without public scores, governance designed against permanent roles, communities that split and merge by their own judgment.',
   },
   {
     key: 'research',

@@ -1,6 +1,6 @@
 # Sprint 160 — Deadline fixes and the public story
 
-**State:** Planning PASS (Claude Duet round 2 at `f0ce8e85`, 0 P1, 2 notes, both fixed in PR A). PR A, the dependency fix (v11.133.2), is on `feature/sprint-160-dependency-fix` and waits on Codex review; see *PR A status*. PR B (public-site review) has not started. Master is `a4a10d47` (Sprint 159, v11.133.1).
+**State:** PR A merged: [PR #366](https://github.com/ravichavali/karmyq/pull/366), squash `27be8d3` (v11.133.2), 2026-12-22, on the maintainer's word "Merge" after Codex round 1 PASS (0 P1, 0 notes) at `e2b9f93`. Master CI green on `27be8d3` and Deploy to Demo succeeded. Both ADR-059 exemptions are gone, so the Dec 28 expiry no longer applies. PR B (public-site review) is on `feature/sprint-160-public-story`; see *PR B status*.
 
 PR A carries the Sprint 159 closeout: the `8d530969` handoff is archived as [the Sprint 159 merge record](archive/2026-12-22-sprint-159-gateway-readiness-merge-record.md), and this handoff replaces it. PR B must not overwrite either with an older copy. The planning draft `5b1e21f0` has parent `a4a10d47`, not `8d530969`.
 
@@ -22,7 +22,7 @@ PR A carries the Sprint 159 closeout: the `8d530969` handoff is archived as [the
 
 ## Carry-forward and evidence
 
-- Dec 26: if PR A is not merge-ready, take the measured alternatives to the maintainer. `expires` is the first invalid UTC day, so the gate fails on every branch still carrying the exemptions from 00:00 UTC Dec 28, which is **Sunday Dec 27 at 4 PM Pacific**. No exemption renewal is authorized.
+- Dec 26 / Dec 28: resolved; PR A merged 2026-12-22 and the exemption registry is empty.
 - Windows Sprint 159 gateway/schema checks pending. Native artifact, screen and physical radio acceptance pending; no activation.
 - Planning graph impact not run successfully: KG_LOADER_ERROR (missing module). Consult ADR-059, landing authoring rules and scoped gotchas directly. Live GitHub ref check could not connect in this sandbox.
 - Planning review: round 1 Claude Duet FAIL (1 P1, 6 notes), fixed at `f0ce8e85`; round 2 PASS at `f0ce8e85`, 0 P1. Notes: N1 state the expiry in Pacific time (done above); N2 the spec's planning-review section still opened with "Pending" (fixed in PR A).
@@ -37,13 +37,30 @@ Branch `feature/sprint-160-dependency-fix`, from `f0ce8e85`. Maintainer approved
 | 2 | Done | Baseline: 16 findings, all exempted (12 via `plist`, 4 via `parse5`). Upstream unchanged: `simple-plist` 1.3.1 requires `plist ^3.0.5`; `jest-environment-jsdom` 30.5.2 requires `jsdom ^26.1.0` |
 | 3 | Done | `plist`: override `simple-plist → plist 6.0.1`, lock moved with `npm update plist` (3.1.1 → 6.0.1, no other version changes). `expo prebuild --no-install --platform all` writes the same 66 files, byte for byte, before and after. `parse5`: `apps/frontend` uses `@jest/environment-jsdom-abstract` 30.5.1 with `jsdom` 27.4.0 (`tests/jsdom-environment.js`), parse5 8.1.1; 33 dev-only lock entries out, 33 in. Frontend Jest 1,267 passed, 0 failed, 15 skipped before and after. Strict `npm ci` from scratch passes; `npm audit` 0 high (2 pre-existing moderates: `bull`, `cron-parser`); both exemptions removed; ADR-059 amendment; the regenerated ADR-059 page's hash in `tests/fixtures/sprint-151/adr-json-baseline.json` (`amendedBySprint160`) |
 | 6 | Done | Landing ADR-059 page regenerated (`build.json` and `trust-questions.json` churn not committed). Windows checks: see waiting items |
-| 7–8 | See PR | Gate results and validation are on the PR's Review packet and Validation sections |
+| 7–8 | Done | Gate results and validation are on PR #366's Review packet and Validation sections |
+| 9 | Merged `27be8d3` | Codex round 1 PASS at `e2b9f93`; CI green on the PR head and on master; Deploy to Demo succeeded |
 
 Not checked here: the Node version on the maintainer's Mac (and EAS, if used) for native builds; `plist` 6 needs Node 20.19 or 22.12+ for `require(esm)`, and the repository requires Node 24.
 
+## PR B status (public-site review)
+
+Branch `feature/sprint-160-public-story` from master `27be8d3` plus the PR A post-merge records. The review packet is [the Sprint 160 site review](../../docs/superpowers/research/2026-12-22-sprint-160-site-review.md): 42 visitor-copy changes with before and after, a claims ledger (every product claim on the visitor pages against the code), every published page with a disposition (195 routes plus one shared navigation and metadata row, 196 review rows), and the Sprint 161 demo journey.
+
+Codex round 1 at `675736f`: FAIL, 7 P1 (demo is read-only; ratification is by the other active members; carried trust is a conditional floor; a merger can pass 150; forgetting keeps the match and karma; provider star reviews; route count). All fixed in the round 1 fix commit with a sweep of every visitor page and the join form; round 2 is a full review (Step 5c rounds 1–2).
+
+Codex round 2 at `b3230c2`: FAIL, 8 P1 (demo example, merger keeps active members, nomination eligibility, "no one sees a number", split proposer and carry, provider floor gates discovery not creation, "karma never deleted", pre-commit evidence on the final head). Second failure on the same rule, so per Step 5f rule 3 the line-by-line patching stopped: every claim on the visitor pages went into the site review's *Claims ledger* and was checked against the code in one pass, which also found that admins can assign roles by hand. Rows 29–41 added; `sprint-160-copy-claims` extended. Round 3 at `9e9ba53`: FAIL, 4 P1 (named recent helpers, approval vs. execution, active electorate/eligibility, and karma decay vs. retention). Maintainer requested local fixes and a Claude review. The copy table and claims ledger now record the corrections; new-head CI and final checks are not yet recorded.
+
+| Task | State | Evidence |
+|---|---|---|
+| 4 | Done | Pages listed from `apps/landing/src/data/docs` and `src/app`. ADR dispositions from the Dec 11 audit; concepts, guides and services scanned for the four overstated claims and run through `scripts/readability-check.js` (long-sentence tightening listed as follow-up) |
+| 5 | Done, waiting on the maintainer's voice sign-off | Copy edits in `apps/landing/src/lib/landingContent.ts` (and the how-it-works meta description in `landingRoutes.ts`, with its pinned copy in `sprint-95-routes`). Founder's note, research attributions, entry paths and pinned star lines unchanged |
+| 6–8 | See PR | Gate results and validation on the PR |
+
+Claude Duet follow-up at `da1b1b4`: FAIL, 2 P1. Corrected the first-exchange story disclosure in both visitor passages and Claims ledger C7, and restored the full master Before paragraphs in copy rows 11–12. Verified rows 11, 12 and 42 against master and the revised source. Claude's landing Jest/type/build results are for `da1b1b4` only; exact-head validation and the PR Review packet/Validation ledger still need refreshing after publication.
+
 ## Dated waiting items
 
-- **2026-12-28 (00:00 UTC, Sun Dec 27 4 PM Pacific):** the 7-day ADR-059 exemptions for `plist` and `parse5` expire. PR A removes them with the real fix; it must merge before then. Dependabot's security update run for `plist` on `a4a10d4` failed (2026-12-22), so it won't arrive on its own.
+- **2026-12-28:** resolved by PR #366 (`27be8d3`): `plist` 6.0.1 and `parse5` 8.1.1, exemptions removed. Dependabot's security update runs still fail, now for the moderate `cron-parser` advisory (no patched release; also failing on `a4a10d4`); `bull`/`cron-parser` moderates fall under ADR-059's 2-week clause.
 - Follow-up from Sprint 160 PR A /code-review: `plist` (3.1.1 before, 6.0.1 now) declares `@xmldom/xmldom ^0.9.10` but the root override holds 0.8.15, so malformed plists parse leniently. Pre-existing; moving it needs an advisory check of xmldom 0.9.
 - Ravi's open calls from PR #364: make the Review packet a required pr-contract header? Do narrow checks count toward Step 5d's cap? Builder/reviewer role swap?
 - Follow-ups from PR #365: `LinkChannel.open` doesn't reject its handshake when the socket closes (15 s wait, pre-existing); one shared enrollment-digest helper for phone, gateway and server; the /simplify items recorded in the Task 8 row; optional `*.sql text eol=lf` in `.gitattributes`.
