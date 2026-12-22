@@ -144,7 +144,9 @@ class LinkChannel {
 
 /**
  * The attempt stopped being the screen's while it waited (sign-out, account or community switch, a new
- * key epoch). The link was closed before member hello and nothing was published; the screen says nothing.
+ * key epoch). The link was closed and no transport was handed back, so nothing was published and the screen
+ * says nothing. If it went stale before hello was written, no hello was sent; if it went stale while the
+ * welcome was pending, the hello had already gone and only the link close follows.
  */
 export class StaleRadioAttempt extends Error {
   constructor() {

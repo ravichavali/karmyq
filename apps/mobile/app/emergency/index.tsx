@@ -457,8 +457,9 @@ export default function EmergencyRadioScreen() {
       if (!s) return;
       await refresh(token);
     } catch (e: any) {
-      // A connection that went stale while opening (sign-out, switch, new epoch) was closed with nothing
-      // sent; its failure is not this screen's to show, over Bluetooth or the gateway.
+      // A connection that went stale while opening (sign-out, switch, new epoch) was closed and published
+      // nothing (no hello if it went stale before hello); its failure is not this screen's to show, over
+      // Bluetooth or the gateway.
       if (e instanceof StaleRadioAttempt || !stillCurrent()) return;
       Alert.alert(failure, e?.message ?? "");
     }

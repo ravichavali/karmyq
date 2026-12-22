@@ -35,8 +35,9 @@ hand-rolled with `@expo/vector-icons`; state is the one Zustand store in `store/
 
 - **Sprint 159: gateway approval before member hello.** `GatewayRadioTransport.open` requires `prepared` and
   `stillCurrent`. It checks the gateway's backend enrollment (`verifyGatewayEnrollment`) and re-runs the screen's
-  freshness check after that check and after signing, before hello. A stale attempt throws `StaleRadioAttempt`, which
-  the screen ignores. Shared phone gateway fixtures live in `tests/helpers/emergencyGateway.ts`.
+  freshness check after that check, after signing (so no hello goes out once stale) and after welcome (so a
+  transport that went stale while the welcome was pending is closed, not handed back). A stale attempt throws
+  `StaleRadioAttempt`, which the screen ignores. Shared phone gateway fixtures live in `tests/helpers/emergencyGateway.ts`.
 - **Sprint 158 (2026-12-20, v11.133.0): community emergency radio mode, switched off**
   ([ADR-114](../../docs/adr/ADR-114-community-emergency-radio-mode.md); [member guide](../../docs/guides/emergency-radio.md)).
   `features/emergency-radio/` ships in release builds with `EMERGENCY_TRANSMIT_RELEASE_GATE` and

@@ -1,8 +1,9 @@
 /**
  * Sprint 159 Task 2 (phone side; promoted from tests/tdd/ once green): the member link verifies the gateway's backend enrollment against the
- * phone's own prepared snapshot before it sends member hello, and an attempt that stops being current while
- * it waits (sign-out, account switch, community switch, epoch change) closes the link with no hello and no
- * published session. The boundary is asserted on the wire: the phone's writes are the link handshake (1),
+ * phone's own prepared snapshot before it sends member hello. An attempt that stops being current (sign-out,
+ * account switch, community switch, epoch change) before hello is written closes the link with no hello; one
+ * that stops being current while the welcome is pending closes the link after its hello, and hands back no
+ * transport. Either way no session is published. The boundary is asserted on the wire: the phone's writes are the link handshake (1),
  * get_gateway_enrollment (2) and member hello (3).
  */
 import { readFileSync, writeFileSync } from "fs";
