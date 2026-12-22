@@ -11,6 +11,7 @@ import { LINK_PURPOSE } from "@/shared/src/emergency";
 import {
   GatewayRadioTransport,
   StaleRadioAttempt,
+  type PreparedGatewayContext,
 } from "@/features/emergency-radio/gateway/client";
 import type { LocalSocketFactory } from "@/features/emergency-radio/gateway/socket";
 import {
@@ -84,7 +85,7 @@ async function approved() {
 function open(
   x: Awaited<ReturnType<typeof approved>>,
   factory: LocalSocketFactory,
-  over: { prepared?: ReturnType<typeof preparedContext>; stillCurrent?: () => boolean; identity?: typeof x.identity } = {},
+  over: { prepared?: PreparedGatewayContext; stillCurrent?: () => boolean; identity?: typeof x.identity } = {},
 ) {
   return GatewayRadioTransport.open({
     ctx: ctx(),

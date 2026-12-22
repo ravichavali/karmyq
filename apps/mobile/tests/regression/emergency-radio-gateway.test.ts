@@ -19,11 +19,6 @@ import { EmergencyStore } from "@/features/emergency-radio/storage";
 import { nobleEmergencyCrypto } from "@/features/emergency-radio/crypto";
 import { RELEASE_GATES } from "@/features/emergency-radio/gates";
 import {
-  EmergencyGateway,
-  GatewayStateFolder,
-} from "../../../../packages/emergency-gateway/src";
-import {
-  GW_OPEN,
   NOW,
   OPEN,
   crypto,
@@ -32,6 +27,7 @@ import {
   folder,
   memberIdentity,
   memoryKv,
+  openTestGateway,
   random,
   setUpGateway,
   community,
@@ -42,12 +38,7 @@ import {
 describe("phone gateway client", () => {
   it("admin setup from the scanned code: the server accepts the registration and the gateway is provisioned", async () => {
     const c = await community();
-    const gateway = EmergencyGateway.open({
-      state: new GatewayStateFolder(folder()),
-      communityId: c.communityId,
-      releaseKey: c.releasePub,
-      gates: GW_OPEN,
-    });
+    const gateway = openTestGateway(c);
     const pairing = await setUpGateway(c, gateway);
     expect(gateway.isProvisioned).toBe(true);
     expect(pairing).toMatchObject({
@@ -60,12 +51,7 @@ describe("phone gateway client", () => {
 
   it("admin setup refuses before any network call while the phone's setup gate is closed, or for a public address (Codex round 3)", async () => {
     const c = await community();
-    const gateway = EmergencyGateway.open({
-      state: new GatewayStateFolder(folder()),
-      communityId: c.communityId,
-      releaseKey: c.releasePub,
-      gates: GW_OPEN,
-    });
+    const gateway = openTestGateway(c);
     const calls: string[] = [];
     const http = {
       get: async (p: string) => {
@@ -115,21 +101,11 @@ describe("phone gateway client", () => {
   it("sets a gateway up again after a restart while the server already holds its row for this epoch (Codex round 3)", async () => {
     const c = await community();
     const state = folder();
-    const first = EmergencyGateway.open({
-      state: new GatewayStateFolder(state),
-      communityId: c.communityId,
-      releaseKey: c.releasePub,
-      gates: GW_OPEN,
-    });
+    const first = openTestGateway(c, state);
     await setUpGateway(c, first);
     // The gateway restarts (new one-time challenge, same keys) and the server already has its row for this epoch, as
     // after a renewal carried it over: the server keeps the row, and this admin's own approval goes to the gateway.
-    const again = EmergencyGateway.open({
-      state: new GatewayStateFolder(state),
-      communityId: c.communityId,
-      releaseKey: c.releasePub,
-      gates: GW_OPEN,
-    });
+    const again = openTestGateway(c, state);
     const code = parseSetupCode(
       JSON.stringify(again.setupCode()),
       c.communityId,
@@ -143,12 +119,7 @@ describe("phone gateway client", () => {
     await setUpGateway(c, again, existing);
     expect(again.isProvisioned).toBe(true);
     // A different gateway under the same id is refused until it is revoked.
-    const other = EmergencyGateway.open({
-      state: new GatewayStateFolder(folder()),
-      communityId: c.communityId,
-      releaseKey: c.releasePub,
-      gates: GW_OPEN,
-    });
+    const other = openTestGateway(c);
     await expect(
       setUpGateway(c, other, {
         ...existing,
@@ -159,12 +130,7 @@ describe("phone gateway client", () => {
 
   it("does not open a socket while gated, without a lease, or for a pairing on another epoch", async () => {
     const c = await community();
-    const gateway = EmergencyGateway.open({
-      state: new GatewayStateFolder(folder()),
-      communityId: c.communityId,
-      releaseKey: c.releasePub,
-      gates: GW_OPEN,
-    });
+    const gateway = openTestGateway(c);
     const pairing = await setUpGateway(c, gateway);
     const identity = await memberIdentity(c);
     const sockets = wire(gateway, LINK_PURPOSE.member);
@@ -204,12 +170,7 @@ describe("phone gateway client", () => {
 
   it("a member status goes through the gateway to the radio once; the store records radio handoff, not peer receipt", async () => {
     const c = await community();
-    const gateway = EmergencyGateway.open({
-      state: new GatewayStateFolder(folder()),
-      communityId: c.communityId,
-      releaseKey: c.releasePub,
-      gates: GW_OPEN,
-    });
+    const gateway = openTestGateway(c);
     const pairing = await setUpGateway(c, gateway);
     const r = fakeRadio(c);
     await gateway.attachRadio(r.radio);
@@ -260,12 +221,7 @@ describe("phone gateway client", () => {
 
   it("refuses a gateway whose link key differs from the paired fingerprint", async () => {
     const c = await community();
-    const gateway = EmergencyGateway.open({
-      state: new GatewayStateFolder(folder()),
-      communityId: c.communityId,
-      releaseKey: c.releasePub,
-      gates: GW_OPEN,
-    });
+    const gateway = openTestGateway(c);
     const pairing = await setUpGateway(c, gateway);
     const identity = await memberIdentity(c);
     const wrong = { ...pairing, localLinkFingerprint: random(32) };
@@ -285,12 +241,7 @@ describe("phone gateway client", () => {
 
   it("surfaces a gateway refusal as a failure, never as sent", async () => {
     const c = await community();
-    const gateway = EmergencyGateway.open({
-      state: new GatewayStateFolder(folder()),
-      communityId: c.communityId,
-      releaseKey: c.releasePub,
-      gates: GW_OPEN,
-    });
+    const gateway = openTestGateway(c);
     const pairing = await setUpGateway(c, gateway);
     const identity = await memberIdentity(c);
     const transport = await GatewayRadioTransport.open({
@@ -332,12 +283,7 @@ describe("gateway codes", () => {
 
   it("a setup code for another community, or with a forged possession proof, is refused", async () => {
     const c = await community();
-    const gateway = EmergencyGateway.open({
-      state: new GatewayStateFolder(folder()),
-      communityId: c.communityId,
-      releaseKey: c.releasePub,
-      gates: GW_OPEN,
-    });
+    const gateway = openTestGateway(c);
     const code = gateway.setupCode();
     expect(() => parseSetupCode(JSON.stringify(code), randomUUID())).toThrow(
       /another community/,

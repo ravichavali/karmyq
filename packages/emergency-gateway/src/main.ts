@@ -47,10 +47,11 @@ export async function main(args: string[], gates = { forwarding: GATEWAY_FORWARD
     }
     // A gateway set up before Sprint 159 has no saved backend enrollment: it serves no member and no radio,
     // but its setup listener above stays up so an admin can set it up again.
-    if (gates.forwarding && gateway.isProvisioned && !gateway.servesMembers) {
-      log('This gateway must be set up again before it serves members: it has no saved backend approval.');
-      if (!gates.adminSetup) return 1;
-    } else if (gates.forwarding && gateway.isProvisioned) {
+    if (gates.forwarding && gateway.isProvisioned) {
+      if (!gateway.servesMembers) {
+        log('This gateway must be set up again before it serves members: it has no saved backend approval.');
+        return gates.adminSetup ? 0 : 1;
+      }
       const port = Number(arg(args, 'member-port') ?? 7357);
       await serve({ gateway, gates, purpose: LINK_PURPOSE.member, address, port });
       const radioPath = arg(args, 'radio');

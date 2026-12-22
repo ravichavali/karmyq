@@ -457,8 +457,9 @@ export default function EmergencyRadioScreen() {
       if (!s) return;
       await refresh(token);
     } catch (e: any) {
-      // A connection that went stale while opening (sign-out, switch, new epoch) was closed with nothing sent.
-      if (e instanceof StaleRadioAttempt) return;
+      // A connection that went stale while opening (sign-out, switch, new epoch) was closed with nothing
+      // sent; its failure is not this screen's to show, over Bluetooth or the gateway.
+      if (e instanceof StaleRadioAttempt || !stillCurrent()) return;
       Alert.alert(failure, e?.message ?? "");
     }
   };
@@ -467,6 +468,12 @@ export default function EmergencyRadioScreen() {
     start(
       (input) => openDirectSession(input, radio.id),
       "Couldn't connect to the radio",
+    );
+
+  const startGateway = (pairing: GatewayPairing) =>
+    start(
+      (input, current) => openGatewaySession(input, pairing, current),
+      "Couldn't connect to the gateway",
     );
 
   const connectGateway = async () => {
@@ -478,10 +485,7 @@ export default function EmergencyRadioScreen() {
       return;
     }
     pairingRef.current = pairing;
-    await start(
-      (input, current) => openGatewaySession(input, pairing, current),
-      "Couldn't connect to the gateway",
-    );
+    await startGateway(pairing);
   };
 
   /** Bring the link back and resend this community's waiting messages. */
@@ -494,11 +498,7 @@ export default function EmergencyRadioScreen() {
         await resumeSession(s);
         await refresh(token);
       } else if (pairingRef.current) {
-        const pairing = pairingRef.current;
-        await start(
-          (input, current) => openGatewaySession(input, pairing, current),
-          "Couldn't connect to the gateway",
-        );
+        await startGateway(pairingRef.current);
       }
     } catch (e: any) {
       Alert.alert("Couldn't reconnect", e?.message ?? "");

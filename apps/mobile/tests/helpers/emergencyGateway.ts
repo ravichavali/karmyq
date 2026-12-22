@@ -34,6 +34,7 @@ import {
   submitConsent,
 } from "@/features/emergency-radio/provisioning/flows";
 import { setUpGateway as adminSetUpGateway } from "@/features/emergency-radio/gateway/adminSetup";
+import type { PreparedGatewayContext } from "@/features/emergency-radio/gateway/client";
 import { nobleLinkCrypto } from "@/features/emergency-radio/gateway/linkCrypto";
 import { parsePairingCode } from "@/features/emergency-radio/gateway/pairing";
 import type { LocalSocketFactory } from "@/features/emergency-radio/gateway/socket";
@@ -89,8 +90,9 @@ export function softwareKeys(): DeviceKeyStore {
       const { privateKey, publicKey } = generateKeyPairSync("ec", {
         namedCurve: "P-256",
       });
-      store.set(alias, { privateKey, publicKey: compress(publicKey) });
-      return compress(publicKey);
+      const compressed = compress(publicKey);
+      store.set(alias, { privateKey, publicKey: compressed });
+      return compressed;
     },
     publicKey: async (alias) => store.get(alias)?.publicKey ?? null,
     sign: async (alias, m) =>
@@ -176,7 +178,6 @@ export async function community() {
     adminKeys.push((await admins[i].publicKey(aliases(communityId, 0).admin))!);
   }
   adminKeys.sort(compareBytes);
-  const releasePair = generateKeyPairSync("ec", { namedCurve: "P-256" });
   const releaseStore = softwareKeys();
   const releasePub = await releaseStore.generate("release", "sign");
   return {
@@ -188,7 +189,6 @@ export async function community() {
     releasePub,
     epoch: 1,
     channelKey: random(32),
-    _unused: releasePair,
   };
 }
 export type Community = Awaited<ReturnType<typeof community>>;
@@ -439,8 +439,8 @@ export function openTestGateway(c: Community, dir = folder()) {
  */
 export function preparedContext(
   c: Community,
-  over: Partial<{ communityId: string; epoch: number; adminKeys: Uint8Array[]; releaseKey: Uint8Array; region: string }> = {},
-) {
+  over: Partial<PreparedGatewayContext> = {},
+): PreparedGatewayContext {
   return {
     communityId: c.communityId,
     epoch: c.epoch,

@@ -10,6 +10,7 @@ import {
   GATEWAY_FORWARDING_RELEASE_GATE,
   GatewayStateFolder,
   PUMP_RETRY_MS,
+  hasPosixModes,
   isLocalAddress,
   listen,
 } from '../../src';
@@ -59,7 +60,7 @@ describe('gates', () => {
 });
 
 /** Folder and file modes exist on POSIX only; on a Windows checkout these assertions do not apply (Sprint 159 Task 1a). */
-const itPosix = process.platform === 'win32' ? it.skip : it;
+const itPosix = hasPosixModes() ? it : it.skip;
 
 describe('state folder', () => {
   itPosix('refuses a folder other users can read, and writes files only this user can read', async () => {

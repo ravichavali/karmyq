@@ -182,7 +182,7 @@ export class EmergencyGateway {
   get gatewayDeviceId(): string { return this.identity.gatewayDeviceId; }
   get isProvisioned(): boolean { return this.provisioned !== null; }
   /** Provisioned with the backend enrollment saved (Sprint 159). A Sprint 158 record must be set up again first. */
-  get servesMembers(): boolean { return this.provisioned !== null && typeof this.provisioned.signedEnrollmentHex === 'string'; }
+  get servesMembers(): boolean { return Boolean(this.provisioned?.signedEnrollmentHex); }
   get pendingCount(): number { return this.queue.pending.length; }
 
   private get fingerprint(): Uint8Array { return linkFingerprint(crypto, this.identity.link.publicKey); }
@@ -205,7 +205,7 @@ export class EmergencyGateway {
   /** The member pairing QR: no challenge and no key material beyond the link fingerprint. */
   memberPairingCode(address: string, port: number): Record<string, string> {
     if (!this.provisioned) throw new GatewayRefused('gateway not provisioned');
-    if (!this.provisioned.signedEnrollmentHex) throw new GatewayRefused(SET_UP_AGAIN);
+    this.requireEnrollment();
     return { kind: 'karmyq-emergency-gateway-member', v: '1', address, port: String(port), gateway_device_id: this.identity.gatewayDeviceId,
       epoch: String(this.provisioned.epoch), local_link_fingerprint: toHex(this.fingerprint) };
   }
@@ -269,6 +269,13 @@ export class EmergencyGateway {
 
   private memberServiceOpen(): boolean {
     return this.gates.forwarding && this.provisioned !== null;
+  }
+
+  /** The saved backend enrollment signature; a Sprint 158 record has none and must be set up again. */
+  private requireEnrollment(): string {
+    const signed = this.provisioned?.signedEnrollmentHex;
+    if (!signed) throw new GatewayRefused(SET_UP_AGAIN);
+    return signed;
   }
 
   /** Member links stay open to a gateway without a saved enrollment so it can say why; the radio does not. */
@@ -347,10 +354,10 @@ export class EmergencyGateway {
   /** The public enrollment a member phone checks before hello: no member, channel or admin data. */
   private enrollment(): LinkMessage {
     const p = this.provisioned!;
-    if (!p.signedEnrollmentHex) throw new GatewayRefused(SET_UP_AGAIN);
+    const signedEnrollment = this.requireEnrollment();
     return { t: 'gateway_enrollment', community_id: p.communityId, gateway_device_id: this.identity.gatewayDeviceId, epoch: p.epoch,
       region: p.region, signing_public_key: toHex(this.identity.signing.publicKey), encryption_public_key: toHex(this.identity.encryption.publicKey),
-      signed_enrollment: p.signedEnrollmentHex };
+      signed_enrollment: signedEnrollment };
   }
 
   private directory(): EmergencyPeerDirectory {
@@ -361,7 +368,7 @@ export class EmergencyGateway {
 
   private memberHello(session: LinkSession, m: LinkMessage, send: (m: LinkMessage) => void): MemberSession {
     if (m.t !== 'hello') throw new GatewayRefused('expected hello');
-    if (!this.provisioned!.signedEnrollmentHex) throw new GatewayRefused(SET_UP_AGAIN);
+    this.requireEnrollment();
     if (this.members.size >= MAX_MEMBER_SESSIONS) throw new GatewayRefused('gateway is full');
     const intro = hex(m.member_introduction, 'member_introduction');
     const lease = hex(m.lease_introduction, 'lease_introduction');
@@ -417,7 +424,7 @@ export class EmergencyGateway {
    */
   async attachRadio(radio: GatewayRadio): Promise<void> {
     if (!this.memberServiceOpen()) throw new GatewayRefused('forwarding is not available');
-    if (!this.servesMembers) throw new GatewayRefused(SET_UP_AGAIN);
+    this.requireEnrollment();
     if (this.radio) throw new GatewayRefused('a radio is already attached');
     this.radio = radio;
     radio.onFrame((channel, payload) => this.fromRadio(channel, payload));
