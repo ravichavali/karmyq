@@ -104,6 +104,14 @@ Required sections:
 
 ---
 
+## State and Concurrency (required when async work can outlive a state change; see Step 5f rule 2)
+
+[Who owns the state; what goes stale on sign-out, account switch, community switch or offline;
+where the code re-checks before committing; the failure-path tests proving stale work cannot
+commit; the named environment for any screen check the remote runner cannot do.]
+
+---
+
 ## User Guide & Doc Updates
 
 [MANDATORY — every sprint ships doc updates. List every user guide and concept page that needs creating or updating. Be specific: which guide, what section, what changes. If a new feature ships, a guide must ship with it.]
@@ -238,7 +246,7 @@ The handoff **Quick Start** section MUST include:
 ```markdown
 ## Quick Start
 
-1. Read this handoff
+1. Read this handoff. Before implementing, confirm the checkout (sprint-planning Step 5f rule 1).
 2. Reuse the existing task branch if one exists; otherwise `git fetch origin` then
    `git switch -c feature/sprint-NN-{slug} origin/master`. Never branch off a stale local master —
    unpushed local-master commits leak in via the squash-merge.
@@ -280,6 +288,9 @@ classes that first drafts here keep shipping. The cross-agent review should conf
 5. **Claim scope:** "every writer" or "all callers" is enumerated with a live search, never a
    sample. Policy choices are marked pending until the maintainer decides them; scope approval
    does not approve them.
+6. **Async state:** if any async work (a network call, signing, storage, a timer) can finish after
+   sign-out, an account or community switch, or going offline, the spec's *State and Concurrency*
+   section and the plan cover everything Step 5f rule 2 names.
 
 For a plan with schema, migration, dependency or security-gate tasks, run this checklist through
 **one** fresh-context reviewer subagent on the session model (ADR-104: judgment is not delegated
@@ -320,7 +331,8 @@ implementation-level text, each round reviewed that new text, and no round could
 
 - **Rounds 1 and 2 are full reviews.** Report every finding with a severity:
   - P1: the plan would make the implementer build the wrong thing, break an existing test or gate,
-    or skip a required process step (task order, gates, docs, handoff).
+    or skip a required process step (task order, gates, docs, handoff, a missing *State and
+    Concurrency* section under Step 5f rule 2).
   - P2/P3: anything smaller (wording, a stale line number, a test detail).
 - **From round 3 on, a P1-only stop rule.** The reviewer returns PASS unless it finds a P1. P2/P3
   items are listed as notes under the PASS. The author carries them into the build as handoff
@@ -342,7 +354,7 @@ Confirm the review SHA. Review read-only; make no changes.
 Follow claude.md#setup-when-a-prerequisite-is-missing for missing capabilities and report
 checks not run separately from findings.
 Read at that SHA: <spec path>, <plan path>, .claude/handoff/CURRENT_HANDOFF.md, and the sprint process in
-.claude/skills/sprint-planning/SKILL.md (Steps 4, 5, 5b, 5c, 5e).
+.claude/skills/sprint-planning/SKILL.md (Steps 3, 4, 5, 5b, 5c, 5e, 5f).
 Earlier findings and their fixes are in the spec's planning-review table; do not re-raise a
 fixed finding unless the fix is wrong. Each fix lists its rule and sweep (Step 5e): check that the
 sweep covers the whole class, and report a missed sibling.
@@ -380,8 +392,9 @@ Use the self-contained prompt below; do not rely on prior chat or private memory
    `gh run view <id> --json conclusion,jobs`, compare the required jobs with `.github/workflows/ci.yml`,
    and record missing or red jobs as P1 unless the PR records a known external failure. See the
    equivalent evidence check in [review-response](../review-response/SKILL.md).
-4. **Record each round** in the handoff's *PR review* section: finding, verified or not, fix, and
-   the sweep's extra fixes. Update the handoff's Quick Start whenever the PR's state changes.
+4. **Record each round** in the PR description's *Review packet* (Step 5f rule 4): finding,
+   verified or not, fix, and the sweep's extra fixes. The handoff's *PR review* section links to it
+   rather than copying it. Update the handoff's Quick Start whenever the PR's state changes.
 5. **Name the head SHA in the prompt.** Commit and push before each round, as in Step 5c rule 5.
 
 **Rules for the reviewer, carried in the review prompt:**
@@ -394,8 +407,9 @@ Use the self-contained prompt below; do not rely on prior chat or private memory
     false about the code that a reader would act on;
   - a code change behaves wrongly, or a test, gate or CI check is broken or passes for the wrong
     reason;
-  - a required process step is missing or wrong (handoff state, *Validation ledger* rows, version
-    bump, regenerated pages, docs feedback loop);
+  - a required process step is missing or wrong (handoff state, *Validation ledger* rows, a
+    *Review packet* with no row for the round under review, a third patch on one invariant without
+    the Step 5f rule 3 design review, version bump, regenerated pages, docs feedback loop);
   - a change outside the PR's authorized scope, or a secret or private detail in the diff.
 - **What is a note, not a FAIL (P2/P3):** wording or style when the text is accurate; a citation a
   few lines off when the code it points to is unambiguous; a problem that is also on master in a
@@ -415,7 +429,7 @@ Use the self-contained prompt below; do not rely on prior chat or private memory
 ```text
 Review round <N> of <repo> PR #<n> (Sprint <NN> PR <X>), branch <branch> at <sha>. Read-only: make no
 changes and post no PR comments. Base: <base sha>. Diff: git diff <base>...<sha>.
-Confirm the PR head matches <sha>. Read the PR Validation ledger: <link>.
+Confirm the PR head matches <sha>. Read the PR Review packet and Validation ledger: <link>.
 List the workflow runs for that head SHA; for every run read `gh run view <id> --json conclusion,jobs`.
 Compare the required jobs with .github/workflows/ci.yml. A missing or red required job is P1 unless
 the PR records it as a known external failure. Do not infer CI green from a passing checks list.
@@ -429,8 +443,9 @@ Read the whole diff once and report every P1 this round. Check claims against th
 prose. Before reporting a P1, search the PR for the same problem and list every instance in it.
 P1 (blocks the merge): a record that states something false about the code; a code change that
 behaves wrongly; a broken test, gate or CI check, or one that passes for the wrong reason; a missing
-or wrong process step (handoff, Validation ledger, version, regenerated pages, docs); a change
-outside the PR's scope; a secret or private detail.
+or wrong process step (handoff, Validation ledger, no Review packet row for this round, a third
+patch on one invariant without the Step 5f rule 3 design review, version, regenerated pages,
+docs); a change outside the PR's scope; a secret or private detail.
 Note, not a FAIL: accurate wording you would phrase differently; a citation a few lines off; a
 problem also on master in a file the PR does not touch; more-test or restructure ideas; disagreement
 with a settled decision or a proposed severity; historical text dated before a later fix.
@@ -472,6 +487,45 @@ and the same claim survived one file over.
 
 ---
 
+## Step 5f: Keep the build from churning
+
+Four rules for every sprint, agent and machine, alongside Steps 5c–5e; rule 2 starts at planning,
+the rest at the build. Sprint 158 PR 363 is the reason: three PR rounds and seven narrow checks
+failed, several on stale-state races that sweeps of success paths missed, and each round reached
+the next reviewer only through the maintainer. The aim is fewer repeat findings and fewer
+maintainer relays, not more ceremony.
+
+1. **Confirm the checkout before building.** Before the first implementation step, check that
+   `git rev-parse --show-toplevel` and `git branch --show-current` are the ones the handoff or PR
+   names, and that `git rev-parse HEAD` is the PR head or contains the handoff's last recorded SHA
+   (`git merge-base --is-ancestor <sha> HEAD`). Repository instructions, project skills and agent
+   hooks (`.claude/settings.json`) load from the folder where the session starts, so if the runner
+   started elsewhere, read `claude.md`, the handoff and the local context explicitly, then confirm
+   that each required skill and gate actually runs against this checkout. In the PR's Validation
+   ledger, record any check that cannot run here and where it will run (see
+   [Setup](../../../claude.md#setup-when-a-prerequisite-is-missing)), and for each push the
+   platform on which the git hooks passed (`uname -s`, or `$PSVersionTable.OS` in native Windows
+   PowerShell), or that they were skipped and why.
+2. **Plan the state, not only the happy path.** When async work can outlive a state change, the
+   spec's *State and Concurrency* section (Step 3) names the state owner; what goes stale on
+   sign-out, account switch, community switch or offline; where the code re-checks before it
+   commits; and the failure-path tests that prove stale work cannot commit. A screen check the
+   remote runner cannot exercise gets a named environment (device, emulator, machine) before
+   implementation starts. Self-review each round as the reviewer would: ordering, races and
+   failure paths, not only success paths.
+3. **Two failures on one invariant: stop patching.** When two reviews fail on the same invariant
+   (any full round, narrow check or confirming pass counts), pause fixes and write a short
+   design-level review on the PR, linked from its Review packet: the invariant, where the design
+   enforces it, and why the patches missed. Rewrite only if the design cannot enforce the
+   invariant cleanly; two findings alone do not force a rewrite. A rewrite that changes agreed
+   scope goes to the maintainer first.
+4. **Put the review packet on the PR.** The PR description carries the plan link, the exact head
+   SHA under review, each round's findings and fixes with their sweeps (Step 5e), and the
+   validation evidence, in the template's *Review packet* and *Validation* sections. The next
+   reviewer starts from the PR, with no maintainer relay. Update it before each round.
+
+---
+
 ## Step 6: Commit
 
 The final commit after the Step 5c review passes; each review round already committed and pushed
@@ -498,5 +552,8 @@ git commit -m "docs: Sprint NN spec + plan — ready to execute"
 | Review prompt with no stop rule after round 2 | From round 3 the prompt says PASS unless P1; P2/P3 become build notes (Step 5c) |
 | Fixing the cited sentence and sending the next round | Name the broken rule, sweep the whole repo for it, add a check where feasible, record a gotcha, and list the sweep in the next prompt (Step 5e) |
 | PR review prompt that does not say what blocks a merge | Name the P1 classes and the notes in the prompt; from round 2 the reviewer returns PASS unless P1 (Step 5d) |
+| Building in a session that started outside the intended checkout | Confirm the checkout, load instructions explicitly, and record checks that cannot run here and where they will (Step 5f rule 1) |
+| A third patch for the same invariant after two failed rounds | Pause and write the short design-level review first (Step 5f rule 3) |
+| Review rounds relayed through the maintainer's chat | Put the plan, head SHA, findings and evidence in the PR's Review packet (Step 5f rule 4) |
 | Setting `evolution_enabled` defaults to `false` (opt-in) when it should be `true` (opt-out) | See `docs/IDEAS.md` [2026-03-20] — evolution defaults are opt-out |
 | Treating docs as optional ("no ADR this sprint") | User guides MUST be updated every sprint — even without an ADR, update affected guides and concept pages in `apps/landing/` |
