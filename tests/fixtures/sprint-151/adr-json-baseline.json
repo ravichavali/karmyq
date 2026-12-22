@@ -58,7 +58,7 @@
     "adr-056-intrinsic-trust-decay.json": "b0b668baecedbc55705cf67090dcdb08ccf2893f0bc85780d83fc7eb8eca0788",
     "adr-057-fission-mechanism.json": "76af559a91081c5dbc22dca1fa0a5100489d38b985a2690e808fa26ea7ae125e",
     "adr-058-fusion-mechanism.json": "ed764de3c90cc50ea2a00aa9697d24e7d19fd77c678b7fc063c3279975ca9b80",
-    "adr-059-dependency-security-gate.json": "7b6fd1a70b5924e559dbff21dbf96c26db89c099e4c01a24f8a19891ce86867f",
+    "adr-059-dependency-security-gate.json": "c59f83a2f945c06e3e4eb89bf4221ad84074acdc8c258a8d9c42d25627eb11eb",
     "adr-060-code-scanning-gate.json": "507e94ad141bab7ec64881ddaaab582da8ed197a40080a2da62eddee18f2905b",
     "adr-061-supply-chain-and-secrets-hardening.json": "b9cee132ea40e034b33510578dcf67c7f1e6cd7aec75377a59055f49b98992a7",
     "adr-062-community-identity-idempotent-creation.json": "fafb04232677a9cb828e3b06dc9a4a39be12cffc5e81dbd115942f4f41467652",

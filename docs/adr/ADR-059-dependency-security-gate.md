@@ -685,7 +685,7 @@ requires `jsdom ^26.1.0`. So each fix replaces the vulnerable leaf without waiti
 | Package | Fix | Lockfile | Proof |
 |---|---|---|---|
 | `plist` | Parent-scoped override `simple-plist → plist 6.0.1`, the leaf-override pattern of Decision 1 | `plist` 3.1.1 → 6.0.1; no other version changes | `expo prebuild --no-install --platform all` writes the same 66 files, byte for byte, before and after. `xcode`'s only `simple-plist` call (reading a Core Data `.xccurrentversion`) still parses a sample file |
-| `parse5` | `apps/frontend` drops `jest-environment-jsdom` for Jest's own `@jest/environment-jsdom-abstract` 30.5.1 with `jsdom` 27.4.0 (`apps/frontend/jest.environment.js`), which requires `parse5 ^8` and resolves 8.1.1 | 33 dev-only entries out (`jsdom` 26, `parse5` 7.3.0, `@types/jsdom` 21 and their dependencies), 33 dev-only entries in | Frontend Jest 1,267 passed, 0 failed, 15 skipped (148 suites) before and after; the environment reports `jsdom/27.4.0` |
+| `parse5` | `apps/frontend` drops `jest-environment-jsdom` for Jest's own `@jest/environment-jsdom-abstract` 30.5.1 with `jsdom` 27.4.0 (`apps/frontend/tests/jsdom-environment.js`), which requires `parse5 ^8` and resolves 8.1.1 | 33 dev-only entries out (`jsdom` 26, `parse5` 7.3.0, `@types/jsdom` 21 and their dependencies), 33 dev-only entries in | Frontend Jest 1,267 passed, 0 failed, 15 skipped (148 suites) before and after; the environment reports `jsdom/27.4.0` |
 
 **Why the Sprint 159 override failed and this one works.** `plist` 6 is ESM-only, and `simple-plist` loads it with
 `require()`. That works through Node's `require(esm)`, available from Node 20.19 and 22.12; the repository requires

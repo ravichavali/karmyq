@@ -9,7 +9,7 @@ const createJestConfig = nextJest({
 // Add any custom config to be passed to Jest
 const customJestConfig = {
   setupFilesAfterEnv: ['<rootDir>/jest.setup.js'],
-  testEnvironment: '<rootDir>/jest.environment.js',
+  testEnvironment: '<rootDir>/tests/jsdom-environment.js',
   moduleNameMapper: {
     '^@/(.*)$': '<rootDir>/src/$1',
     // Sprint 111 — D3 v7 is ESM-only and next/jest forces its own transformIgnorePatterns, so jest
