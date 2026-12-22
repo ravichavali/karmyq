@@ -12,6 +12,8 @@
  * structure and emphasis, not CSS.
  */
 
+import { EXPLORE_LINK } from './landingRoutes';
+
 // ── Block model ────────────────────────────────────────────────────────────
 
 /** Inline run inside a paragraph: plain text, italic emphasis, or bold. */
@@ -90,7 +92,7 @@ export const homeContent: HomeContent = {
       `You have neighbors whose names you don't know. We do too. The instinct to help — to know, to be known — hasn't gone away. It's waiting for better conditions.`
     ),
     p(
-      `Karmyq is open-source software for neighborhoods, mutual aid groups and other local communities. Members ask for help, offer it, lend what they have, and get to know each other through what they do together. No ads, no tracking, no public ratings.`
+      `Karmyq is open-source software for neighborhoods, mutual aid groups and other local communities. Members ask for help, offer it, lend what they have, and get to know each other through what they do together. No ads, no tracking, and no public ratings of the help neighbors give each other.`
     ),
     context(
       `We want to understand before we build, and prove it before we ask anyone to depend on it. So we're starting with a founding circle — and that circle will be Karmyq's first community. We'll use the platform to organize the people building the platform. If it can't hold us, it isn't ready for anyone else. A working version is live today as a demo you can explore.`
@@ -99,7 +101,7 @@ export const homeContent: HomeContent = {
   ],
   heroCtas: [
     { label: 'Join the founding circle', href: '/join' },
-    { label: 'Explore the live demo', href: 'https://karmyq.com/demo' },
+    EXPLORE_LINK,
   ],
   thinkingLabel: 'The thinking',
   thinking: [
@@ -270,7 +272,7 @@ export const principlesContent: PrinciplesContent = {
     },
     {
       name: 'Community sovereignty',
-      body: `Each community governs itself, and its roles are earned, never handed out at signup. Your community sets its own rules, trust model, and request types. No platform override. The platform holds the infrastructure; the community holds the power.`,
+      body: `Each community governs itself. Beyond the person who starts it, its roles are earned, never handed out at signup. Your community sets its own rules, trust model, and request types. No platform override. The platform holds the infrastructure; the community holds the power.`,
     },
     {
       name: 'Privacy as default',
@@ -282,7 +284,7 @@ export const principlesContent: PrinciplesContent = {
     },
     {
       name: 'Biomimetic design',
-      body: `Living systems scale by connection, not control — the mycorrhizal web beneath a forest, moving nutrients where they're needed. Karmyq follows the same pattern: communities stay small (150 members at most), and they split or merge instead of growing without limit.`,
+      body: `Living systems scale by connection, not control — the mycorrhizal web beneath a forest, moving nutrients where they're needed. Karmyq follows the same pattern: a new community is capped at 150 members, and one that outgrows itself can split in two instead of swelling.`,
     },
     {
       name: 'No extraction',
@@ -431,7 +433,7 @@ const rolesEssay: DesignEssay = {
     h2('Binding mechanisms, by design.'),
     p(`Karmyq's architecture is a set of binding mechanisms, deliberately chosen.`),
     p(
-      `The community size limit binds growth: at roughly 150 members, genuine mutual knowledge frays, so communities divide rather than swell. The karma half-life binds reputation: standing reflects who you are now, not who you were once. Trust-gated eligibility binds entry to power: you cannot hold a governance role before the community has reason to rely on you. And the impermanence of roles is meant to bind power itself. Today the nomination and ratification process runs in one direction: a member whose trust has grown can be elevated. Replacing a role-holder whose presence has faded is the next piece to build.`
+      `The community size limit binds growth: at roughly 150 members, genuine mutual knowledge frays, so communities divide rather than swell. The karma half-life binds reputation: standing reflects who you are now, not who you were once. Trust-gated eligibility binds entry to power: you cannot hold a governance role before the community has reason to rely on you. And the impermanence of roles is meant to bind power itself. Today the nomination and ratification process runs in one direction: a member whose trust has grown can be elevated. Admins can step a role-holder back by hand; replacing one whose presence has faded, driven by trust, is the next piece to build.`
     ),
     p(
       `Elinor Ostrom documented communities that governed shared resources for centuries. The ones that lasted had this in common: rules made by the people bound by them, monitored by the community, adjustable over time. Karmyq's governance is that finding, made into software.`
@@ -449,7 +451,7 @@ const rolesEssay: DesignEssay = {
       `A structure built so power stays in motion. Where standing must be continuously earned. Where growth doesn't mean dilution and size doesn't mean distance. The same forces that hollowed out platforms and institutions — entrenchment, accumulation, the slow drift from serving to extracting — are bound here before they start.`
     ),
     p(
-      `No permanent thrones. No frozen hierarchies. Governance that reflects who the community currently trusts — not who it trusted at founding. That is the design, and role rotation is the part still to come.`
+      `No permanent thrones. No frozen hierarchies. Governance that reflects who the community currently trusts — not who it trusted at founding. That is the design, and trust-driven rotation is the part still to come.`
     ),
   ],
 };
@@ -465,7 +467,7 @@ export const howItWorksContent: HowItWorksContent = {
           `A toolkit. An open-source platform that lets communities design their own cooperation systems — not one model handed down, but infrastructure flexible enough to hold mutual aid, skill sharing, tool lending, local services, or any combination a community needs. The platform doesn't decide what your community values. It gives your community the means to decide for itself, and to change its mind over time.`
         ),
         p(
-          `In practice, members post requests (a ride, a hand moving a couch, a ladder to borrow), answer other people's, list things they're willing to lend, and confirm when an exchange is done. You can try all of it in the live demo at karmyq.com/demo.`
+          `In practice, members post requests (a ride, a hand moving a couch, a ladder to borrow), answer other people's, list things they're willing to lend, and confirm when an exchange is done. You can try all of it in the live demo, linked from the home page.`
         ),
       ],
     },
@@ -523,7 +525,7 @@ export const howItWorksContent: HowItWorksContent = {
           `Governance is gated by trust. To be nominated for a governance role, a member must first earn standing within the community — built through actual interactions, not assumed at entry. Nominations are made by members and ratified by existing role-holders. The biggest decisions, splitting or merging the community, go to a vote weighted by standing — the members the community has come to rely on most carry more weight in shaping its direction.`
         ),
         p(
-          `No role is meant to be permanent. Today a member whose trust has grown can be nominated and elevated. The other half, stepping back a role-holder whose presence has faded, is designed but not built yet. The goal is governance that reflects who the community currently trusts — not who it trusted at founding.`
+          `No role is meant to be permanent. Today a member whose trust has grown can be nominated and elevated. Admins can step a role-holder back by hand; rotation driven by the community's trust is designed but not built yet. The goal is governance that reflects who the community currently trusts — not who it trusted at founding.`
         ),
       ],
     },
