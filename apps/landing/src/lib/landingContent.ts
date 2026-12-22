@@ -198,7 +198,7 @@ export const homeContent: HomeContent = {
     ),
     star('Keep the echo. Lose the panopticon.'),
     p(
-      `Karmyq is built for exactly that. What you've done is never broadcast to the community — that would be surveillance with better branding. Instead, the pattern of your acts quietly shapes the connections the system makes: which requests reach you, and how short the path runs between you and a stranger. And then the system is designed to forget. The details of an interaction expire after a few months, the way human memory does; what persists is the shape of your relationships, not a ledger of them.`
+      `Karmyq is built for exactly that. What you've done is never broadcast to the community — that would be surveillance with better branding. Instead, the pattern of your acts quietly shapes the connections the system makes: which requests reach you, and how short the path runs between you and a stranger. And then the system is designed to forget the words. After a set time, six months by default, the text of a finished request and the messages around it are let go, the way human memory lets details go. What stays is the fact that you helped and the karma it earned, not the conversation.`
     ),
     p(
       `And success here looks strange for a platform: it's measured by how little you end up needing it. A ride coordinated through Karmyq today should, over months, become a phone call between two people who simply trust each other. The platform lives at the edge of your trust network — among the not-yet-neighbors — and its job is to keep dissolving that edge.`
@@ -276,7 +276,7 @@ export const principlesContent: PrinciplesContent = {
     },
     {
       name: 'Privacy as default',
-      body: `No tracking. No profiling. No ads. Interaction details expire after a few months, the way human memory does; what persists is the shape of relationships, not a ledger of them. Your community's business belongs to your community.`,
+      body: `No tracking. No profiling. No ads. The words of an exchange, its request and its messages, are let go after a set time, six months by default; what stays is the fact that help happened and the karma it earned. Your community's business belongs to your community.`,
     },
     {
       name: 'Meaning-making',
@@ -284,7 +284,7 @@ export const principlesContent: PrinciplesContent = {
     },
     {
       name: 'Biomimetic design',
-      body: `Living systems scale by connection, not control — the mycorrhizal web beneath a forest, moving nutrients where they're needed. Karmyq follows the same pattern: a new community is capped at 150 members, and one that outgrows itself can split in two instead of swelling.`,
+      body: `Living systems scale by connection, not control — the mycorrhizal web beneath a forest, moving nutrients where they're needed. Karmyq follows the same pattern: a new community is capped at 150 members, and its members can vote to split it in two rather than let it swell. When two communities choose to merge, the merged one keeps everyone, even past 150.`,
     },
     {
       name: 'No extraction',
@@ -371,7 +371,7 @@ const starsEssay: DesignEssay = {
       { em: `I trust Maria. Maria trusts David. I don't know David yet, but I know something about him I wouldn't know about a stranger.` }
     ),
     p(
-      `And when you join a community where no one knows you, the trust score you see for yourself there starts from a portion of what you've built elsewhere — weighted and capped by what the new community accepts. A letter of introduction, not a free pass. Today that carried trust is shown to you alone; letting it shape what reaches you is still to come.`
+      `And when you join a community where no one knows you, the trust you've built elsewhere can raise the score you see for yourself there, if that community allows it. Until you have recent history of your own there, a portion of your best score elsewhere, weighted and capped by the new community, sets a floor. A letter of introduction, not a free pass. Today that floor shows only in your own view; it doesn't change which requests reach you.`
     ),
     h2('Accuracy over direction.'),
     p(
@@ -401,7 +401,7 @@ const villageEssay: DesignEssay = {
       `When a community enables professional services, members who choose to can activate a provider profile — a professional extension of their existing identity. Not a second account. Not a separate persona with a separate reputation. An additional layer on the same person, drawing on the same trust history.`
     ),
     p(
-      `The neighbor who helped three people move last year, who lent their van to someone they barely knew, who has been showing up consistently for eight months — that history is the context in which their professional services are offered. When you hire someone through Karmyq, you're extending trust into a web of actual human knowledge — not into a void filled by a star rating.`
+      `The neighbor who helped three people move last year, who lent their van to someone they barely knew, who has been showing up consistently for eight months — that history is the context in which their professional services are offered. When you hire someone through Karmyq, you're extending trust into a web of actual human knowledge. A client's star review of paid work is only a small part of that picture.`
     ),
     h2('What communities configure.'),
     p(
@@ -433,7 +433,7 @@ const rolesEssay: DesignEssay = {
     h2('Binding mechanisms, by design.'),
     p(`Karmyq's architecture is a set of binding mechanisms, deliberately chosen.`),
     p(
-      `The community size limit binds growth: at roughly 150 members, genuine mutual knowledge frays, so communities divide rather than swell. The karma half-life binds reputation: standing reflects who you are now, not who you were once. Trust-gated eligibility binds entry to power: you cannot hold a governance role before the community has reason to rely on you. And the impermanence of roles is meant to bind power itself. Today the nomination and ratification process runs in one direction: a member whose trust has grown can be elevated. Admins can step a role-holder back by hand; replacing one whose presence has faded, driven by trust, is the next piece to build.`
+      `The community size limit binds growth: at roughly 150 members, genuine mutual knowledge frays, so a new community is capped there and its members can vote to divide rather than swell. A merger keeps every member of both communities, so a merged community can be larger. The karma half-life binds reputation: standing reflects who you are now, not who you were once. Trust-gated eligibility binds entry to power: you cannot hold a governance role before the community has reason to rely on you. And the impermanence of roles is meant to bind power itself. Today the nomination and ratification process runs in one direction: a member whose trust has grown can be elevated. Admins can step a role-holder back by hand; replacing one whose presence has faded, driven by trust, is the next piece to build.`
     ),
     p(
       `Elinor Ostrom documented communities that governed shared resources for centuries. The ones that lasted had this in common: rules made by the people bound by them, monitored by the community, adjustable over time. Karmyq's governance is that finding, made into software.`
@@ -467,7 +467,7 @@ export const howItWorksContent: HowItWorksContent = {
           `A toolkit. An open-source platform that lets communities design their own cooperation systems — not one model handed down, but infrastructure flexible enough to hold mutual aid, skill sharing, tool lending, local services, or any combination a community needs. The platform doesn't decide what your community values. It gives your community the means to decide for itself, and to change its mind over time.`
         ),
         p(
-          `In practice, members post requests (a ride, a hand moving a couch, a ladder to borrow), answer other people's, list things they're willing to lend, and confirm when an exchange is done. You can try all of it in the live demo, linked from the home page.`
+          `In practice, members post requests (a ride, a hand moving a couch, a ladder to borrow), answer other people's, list things they're willing to lend, and confirm when an exchange is done. The live demo, linked from the home page, shows how each step looks. It is read-only; to do these things yourself, join the platform.`
         ),
       ],
     },
@@ -476,7 +476,7 @@ export const howItWorksContent: HowItWorksContent = {
       blocks: [
         h2('Reputation without the performance.'),
         p(
-          `On Karmyq, your worth is not a public score. There are no leaderboards, no star ratings to optimize, no anxiety about your profile falling behind someone else's. Karma moves like ambient knowledge in a village: people remember who shows up, but nobody keeps a public spreadsheet on their neighbors.`
+          `On Karmyq, your worth is not a public score. There are no leaderboards, no star ratings on the help neighbors give each other, no anxiety about your profile falling behind someone else's. Karma moves like ambient knowledge in a village: people remember who shows up, but nobody keeps a public spreadsheet on their neighbors.`
         ),
       ],
     },
@@ -497,7 +497,7 @@ export const howItWorksContent: HowItWorksContent = {
           `Trust paths show you how you're connected to a stranger. Through whom, in how many steps. Not a number. A map of actual human connection.`
         ),
         p(
-          `Cross-community trust is designed to travel with you. When you join somewhere new, the trust score you see for yourself starts from a portion of what you've built elsewhere. For now it is a starting point you can see, not yet something that changes what reaches you.`
+          `Cross-community trust is designed to travel with you. When you join somewhere new and that community allows it, a portion of what you've built elsewhere can raise the trust score you see for yourself until you build history there. For now only you see it, and it doesn't change what reaches you.`
         ),
       ],
     },
@@ -516,13 +516,13 @@ export const howItWorksContent: HowItWorksContent = {
       blocks: [
         h2('How communities govern themselves.'),
         p(
-          `Each community is sovereign — up to 150 members, the threshold at which genuine relationship becomes possible and beyond which it frays. It sets its own membership rules, configures how trust and karma flow, decides which kinds of help to enable. No platform override.`
+          `Each community is sovereign. A new one holds up to 150 members, the threshold at which genuine relationship becomes possible and beyond which it frays; a merger of two communities keeps everyone and can pass it. It sets its own membership rules, configures how trust and karma flow, decides which kinds of help to enable. No platform override.`
         ),
         p(
           `When a community is created, it goes through a short initialization process that sets its starting trust character — how it weights deep relationships over broad ones, how open it is to people beyond its immediate circle, what its default posture is toward other communities. These become the community's starting parameters. Not fixed permanently — the model evolves as the community actually behaves. The system calibrates toward what is actually true, not what was declared at founding.`
         ),
         p(
-          `Governance is gated by trust. To be nominated for a governance role, a member must first earn standing within the community — built through actual interactions, not assumed at entry. Nominations are made by members and ratified by existing role-holders. The biggest decisions, splitting or merging the community, go to a vote weighted by standing — the members the community has come to rely on most carry more weight in shaping its direction.`
+          `Governance is gated by trust. To be nominated for a governance role, a member must first earn standing within the community — built through actual interactions, not assumed at entry. Any active member can nominate someone, and the nomination passes once enough of the community's other active members ratify it, each with an equal vote. The biggest decisions, splitting or merging the community, go to a vote weighted by standing — the members the community has come to rely on most carry more weight in shaping its direction.`
         ),
         p(
           `No role is meant to be permanent. Today a member whose trust has grown can be nominated and elevated. Admins can step a role-holder back by hand; rotation driven by the community's trust is designed but not built yet. The goal is governance that reflects who the community currently trusts — not who it trusted at founding.`

@@ -44,7 +44,9 @@ Not checked here: the Node version on the maintainer's Mac (and EAS, if used) fo
 
 ## PR B status (public-site review)
 
-Branch `feature/sprint-160-public-story` from master `27be8d3` plus the PR A post-merge records. The review packet is [the Sprint 160 site review](../../docs/superpowers/research/2026-12-22-sprint-160-site-review.md): 21 visitor-copy changes with before and after, every published page with a disposition (196 rows), and the Sprint 161 demo journey.
+Branch `feature/sprint-160-public-story` from master `27be8d3` plus the PR A post-merge records. The review packet is [the Sprint 160 site review](../../docs/superpowers/research/2026-12-22-sprint-160-site-review.md): 28 visitor-copy changes with before and after, every published page with a disposition (195 routes plus one shared navigation and metadata row, 196 review rows), and the Sprint 161 demo journey.
+
+Codex round 1 at `675736f`: FAIL, 7 P1 (demo is read-only; ratification is by the other active members; carried trust is a conditional floor; a merger can pass 150; forgetting keeps the match and karma; provider star reviews; route count). All fixed in the round 1 fix commit with a sweep of every visitor page and the join form; round 2 is a full review (Step 5c rounds 1–2).
 
 | Task | State | Evidence |
 |---|---|---|
