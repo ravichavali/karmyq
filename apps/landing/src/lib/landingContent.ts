@@ -90,16 +90,16 @@ export const homeContent: HomeContent = {
       `You have neighbors whose names you don't know. We do too. The instinct to help — to know, to be known — hasn't gone away. It's waiting for better conditions.`
     ),
     p(
-      `Karmyq is open-source infrastructure for neighborhoods, mutual aid groups, and local communities to coordinate help, share skills, and build trust — without surveillance, ads, or platform extraction.`
+      `Karmyq is open-source software for neighborhoods, mutual aid groups and other local communities. Members ask for help, offer it, lend what they have, and get to know each other through what they do together. No ads, no tracking, no public ratings.`
     ),
     context(
-      `We want to understand before we build, and prove it before we ask anyone to depend on it. So we're starting with a founding circle — and that circle will be Karmyq's first community. We'll use the platform to organize the people building the platform. If it can't hold us, it isn't ready for anyone else.`
+      `We want to understand before we build, and prove it before we ask anyone to depend on it. So we're starting with a founding circle — and that circle will be Karmyq's first community. We'll use the platform to organize the people building the platform. If it can't hold us, it isn't ready for anyone else. A working version is live today as a demo you can explore.`
     ),
     quote('Meaning-making, not accounting.'),
   ],
   heroCtas: [
     { label: 'Join the founding circle', href: '/join' },
-    { label: 'Read the thinking', href: '#thinking' },
+    { label: 'Explore the live demo', href: 'https://karmyq.com/demo' },
   ],
   thinkingLabel: 'The thinking',
   thinking: [
@@ -152,15 +152,9 @@ export const homeContent: HomeContent = {
 
     h2('Short-termism won. The bill is coming due.'),
     p(
-      `Exploitation was never irrational. It optimized for the wrong horizon. Colonialism extracted real wealth. Industrial monocultures fed billions. The structures that overran slower, more woven ways of living `,
-      { em: 'worked' },
-      ` — in the near term. What they consumed had taken generations to build and broke in a fraction of the time.`
-    ),
-    p(
-      `Biology already knows this shape. A body is the proof that cooperation scales: trillions of cells holding specialized, interdependent roles. Cancer is what happens when one line of cells abandons the contract — it simplifies, stops specializing, grows fast, takes everything near it, and wins, locally, right up until it kills the thing that fed it. The pattern that overran the slower world followed the same logic. Simpler. Faster. Blind to the whole it depended on.`
-    ),
-    p(
-      `That is the trade we keep making, now at the scale of a civilization. The cost never disappears. It moves downstream — paid late, by people who never signed the cheque.`
+      `Extraction was never irrational. It optimized for the wrong horizon. The fast, simple way of doing things usually `,
+      { em: 'works' },
+      ` — in the near term. What it uses up took generations to build, and the cost doesn't disappear. It moves downstream, paid late by people who never agreed to it.`
     ),
     p(
       `Cooperation has always been the slower game. It asks for trust before certainty — the willingness to believe the person across from you is worth the risk before they've proven it.`
@@ -193,10 +187,7 @@ export const homeContent: HomeContent = {
       `We've been building toward the gift economy end of that spectrum — and rightly so. But we don't live in a world where everyone can afford to give their time and skill without compensation, and pretending otherwise serves no one. Karmyq reflects the full village: communities that choose to can let trusted members offer paid work through the same trust infrastructure as everything else. Karmyq never touches the money. It is not a marketplace. It is what becomes possible after trust has been established.`
     ),
 
-    h2('Trust wasn’t taken from us. We forgot how.'),
-    p(
-      `For most of human history, trusting the people nearby was a skill you practiced daily, because nothing else held the community together. Then we built things that could hold it for us: institutions, contracts, platforms, ratings. Each one let us extend a little less of ourselves to the people around us, because the system would vouch for them instead. It was convenient. It also let the muscle go slack. That's the harder thing to admit: the fault was partly ours.`
-    ),
+    h2('Who remembers when you help?'),
     p(
       `When you help someone through a platform, who holds the memory of it? Not your neighbors. The platform does — it records the transaction, updates a score, files the signal in a database it owns. You helped. But your community never finds out, and you never build anything with the person you helped. The relationship that should have thickened between you stays exactly as thin as it started. Platforms are built for volume: many people, many exchanges, every connection kept thin enough to scale. Depth doesn't monetize.`
     ),
@@ -205,7 +196,7 @@ export const homeContent: HomeContent = {
     ),
     star('Keep the echo. Lose the panopticon.'),
     p(
-      `Karmyq is built for exactly that. What you've done is never broadcast to the community — that would be surveillance with better branding. Instead, the pattern of your acts quietly shapes the connections the system makes: which requests reach you, how much trust you carry into a new community, how short the path runs between you and a stranger. And then the system is designed to forget. The details of an interaction expire after a few months, the way human memory does; what persists is the shape of your relationships, not a ledger of them.`
+      `Karmyq is built for exactly that. What you've done is never broadcast to the community — that would be surveillance with better branding. Instead, the pattern of your acts quietly shapes the connections the system makes: which requests reach you, and how short the path runs between you and a stranger. And then the system is designed to forget. The details of an interaction expire after a few months, the way human memory does; what persists is the shape of your relationships, not a ledger of them.`
     ),
     p(
       `And success here looks strange for a platform: it's measured by how little you end up needing it. A ride coordinated through Karmyq today should, over months, become a phone call between two people who simply trust each other. The platform lives at the edge of your trust network — among the not-yet-neighbors — and its job is to keep dissolving that edge.`
@@ -242,8 +233,8 @@ export const homeContent: HomeContent = {
   },
   closingLine: 'Making good easy is the point.',
   standTogether: [
-    `The platforms were built to extract. Every signal of health was skin-deep, engineered to harvest. The ground went hard underneath.`,
-    'An ecosystem runs the other way: the network serves the people.',
+    `Most platforms earn money from your attention and your data, so they are built to keep you on them.`,
+    'Karmyq is built the other way round: the network serves the people in it.',
     'That is what Karmyq is for.',
   ],
 };
@@ -279,7 +270,7 @@ export const principlesContent: PrinciplesContent = {
     },
     {
       name: 'Community sovereignty',
-      body: `Each community governs itself — and no role within it is permanent. Your community sets its own rules, trust model, and request types. No platform override. The platform holds the infrastructure; the community holds the power.`,
+      body: `Each community governs itself, and its roles are earned, never handed out at signup. Your community sets its own rules, trust model, and request types. No platform override. The platform holds the infrastructure; the community holds the power.`,
     },
     {
       name: 'Privacy as default',
@@ -291,7 +282,7 @@ export const principlesContent: PrinciplesContent = {
     },
     {
       name: 'Biomimetic design',
-      body: `Living systems scale by connection, not control — the mycorrhizal web beneath a forest, moving nutrients where they're needed. Karmyq is built the same way: invisible infrastructure, visible flourishing. Resilient, adaptive, designed to evolve.`,
+      body: `Living systems scale by connection, not control — the mycorrhizal web beneath a forest, moving nutrients where they're needed. Karmyq follows the same pattern: communities stay small (150 members at most), and they split or merge instead of growing without limit.`,
     },
     {
       name: 'No extraction',
@@ -367,18 +358,18 @@ const starsEssay: DesignEssay = {
       `Every completed interaction generates karma for both people — the person who helped, and the person who asked. Asking for help is not passive. It is an act of vulnerability that makes the interaction possible. A community where only givers accumulate standing is a community that will run out of people willing to ask.`
     ),
     p(
-      `Karma records are never deleted, but they contribute less over time, using a six-month half-life. An interaction from three years ago is still in the record — it just carries a fraction of the weight it did when it was recent. What remains after the fading is a living picture of who someone is in this community, right now.`
+      `Karma records are never deleted, but they contribute less over time. By default an act loses half its weight every six months, and each community can choose a faster or slower fade. An interaction from three years ago is still in the record — it just carries a fraction of the weight it did when it was recent. What remains after the fading is a living picture of who someone is in this community, right now.`
     ),
     h2('How reputation travels without broadcast.'),
     p(
-      `Because karma is not visible as a number — and acts are never broadcast — reputation travels the way it does in any real community: through direct experience and its quiet consequences. The people you've helped know what they witnessed. The system knows the pattern. And the pattern shapes what happens next: whose requests reach you, how much trust you carry into a new community, how short the path runs between you and a stranger. No one is watching. But everything you do still matters.`
+      `Because karma is not visible as a number — and acts are never broadcast — reputation travels the way it does in any real community: through direct experience and its quiet consequences. The people you've helped know what they witnessed. The system knows the pattern. And the pattern shapes what happens next: whose requests reach you, and how short the path runs between you and a stranger. No one is watching. But everything you do still matters.`
     ),
     p(
       `What the platform does make visible is connection — not reputation, but relationship. Trust paths show how you're connected to someone you don't know directly: through whom, in how many steps, by what kind of tie. `,
       { em: `I trust Maria. Maria trusts David. I don't know David yet, but I know something about him I wouldn't know about a stranger.` }
     ),
     p(
-      `And when you join a community where no one knows you, you don't start from zero. A portion of the trust you've built elsewhere — weighted and capped by what the new community accepts — travels with you. A letter of introduction, not a free pass.`
+      `And when you join a community where no one knows you, the trust score you see for yourself there starts from a portion of what you've built elsewhere — weighted and capped by what the new community accepts. A letter of introduction, not a free pass. Today that carried trust is shown to you alone; letting it shape what reaches you is still to come.`
     ),
     h2('Accuracy over direction.'),
     p(
@@ -440,7 +431,7 @@ const rolesEssay: DesignEssay = {
     h2('Binding mechanisms, by design.'),
     p(`Karmyq's architecture is a set of binding mechanisms, deliberately chosen.`),
     p(
-      `The community size limit binds growth: at roughly 150 members, genuine mutual knowledge frays, so communities divide rather than swell. The karma half-life binds reputation: standing reflects who you are now, not who you were once. Trust-gated eligibility binds entry to power: you cannot hold a governance role before the community has reason to rely on you. And the impermanence of roles binds power itself: the nomination and ratification process runs in both directions. A member whose trust has grown can be elevated. A role-holder whose presence has faded can be replaced.`
+      `The community size limit binds growth: at roughly 150 members, genuine mutual knowledge frays, so communities divide rather than swell. The karma half-life binds reputation: standing reflects who you are now, not who you were once. Trust-gated eligibility binds entry to power: you cannot hold a governance role before the community has reason to rely on you. And the impermanence of roles is meant to bind power itself. Today the nomination and ratification process runs in one direction: a member whose trust has grown can be elevated. Replacing a role-holder whose presence has faded is the next piece to build.`
     ),
     p(
       `Elinor Ostrom documented communities that governed shared resources for centuries. The ones that lasted had this in common: rules made by the people bound by them, monitored by the community, adjustable over time. Karmyq's governance is that finding, made into software.`
@@ -455,10 +446,10 @@ const rolesEssay: DesignEssay = {
     p(`Neither is automatic. The platform provides the mechanics; the community provides the judgment.`),
     h2('What this buys.'),
     p(
-      `A structure where power stays in motion. Where standing must be continuously earned. Where growth doesn't mean dilution and size doesn't mean distance. The same forces that hollowed out platforms and institutions — entrenchment, accumulation, the slow drift from serving to extracting — are bound here before they start.`
+      `A structure built so power stays in motion. Where standing must be continuously earned. Where growth doesn't mean dilution and size doesn't mean distance. The same forces that hollowed out platforms and institutions — entrenchment, accumulation, the slow drift from serving to extracting — are bound here before they start.`
     ),
     p(
-      `No permanent thrones. No frozen hierarchies. Governance reflects who the community currently trusts — not who it trusted at founding.`
+      `No permanent thrones. No frozen hierarchies. Governance that reflects who the community currently trusts — not who it trusted at founding. That is the design, and role rotation is the part still to come.`
     ),
   ],
 };
@@ -472,6 +463,9 @@ export const howItWorksContent: HowItWorksContent = {
         h2('What Karmyq actually is.'),
         p(
           `A toolkit. An open-source platform that lets communities design their own cooperation systems — not one model handed down, but infrastructure flexible enough to hold mutual aid, skill sharing, tool lending, local services, or any combination a community needs. The platform doesn't decide what your community values. It gives your community the means to decide for itself, and to change its mind over time.`
+        ),
+        p(
+          `In practice, members post requests (a ride, a hand moving a couch, a ladder to borrow), answer other people's, list things they're willing to lend, and confirm when an exchange is done. You can try all of it in the live demo at karmyq.com/demo.`
         ),
       ],
     },
@@ -501,7 +495,7 @@ export const howItWorksContent: HowItWorksContent = {
           `Trust paths show you how you're connected to a stranger. Through whom, in how many steps. Not a number. A map of actual human connection.`
         ),
         p(
-          `Cross-community trust travels with you. When you join somewhere new, a portion of what you've built elsewhere doesn't disappear. You don't start from zero.`
+          `Cross-community trust is designed to travel with you. When you join somewhere new, the trust score you see for yourself starts from a portion of what you've built elsewhere. For now it is a starting point you can see, not yet something that changes what reaches you.`
         ),
       ],
     },
@@ -526,10 +520,10 @@ export const howItWorksContent: HowItWorksContent = {
           `When a community is created, it goes through a short initialization process that sets its starting trust character — how it weights deep relationships over broad ones, how open it is to people beyond its immediate circle, what its default posture is toward other communities. These become the community's starting parameters. Not fixed permanently — the model evolves as the community actually behaves. The system calibrates toward what is actually true, not what was declared at founding.`
         ),
         p(
-          `Governance is gated by trust. To be nominated for a governance role, a member must first earn standing within the community — built through actual interactions, not assumed at entry. Nominations are made by members and ratified by existing role-holders. When contested decisions arise, votes are weighted by trust — the members the community has come to rely on most carry more weight in shaping its direction.`
+          `Governance is gated by trust. To be nominated for a governance role, a member must first earn standing within the community — built through actual interactions, not assumed at entry. Nominations are made by members and ratified by existing role-holders. The biggest decisions, splitting or merging the community, go to a vote weighted by standing — the members the community has come to rely on most carry more weight in shaping its direction.`
         ),
         p(
-          `No role is permanent. A member whose trust has grown can be elevated. A role-holder whose presence has faded can be replaced. Governance reflects who the community currently trusts — not who it trusted at founding.`
+          `No role is meant to be permanent. Today a member whose trust has grown can be nominated and elevated. The other half, stepping back a role-holder whose presence has faded, is designed but not built yet. The goal is governance that reflects who the community currently trusts — not who it trusted at founding.`
         ),
       ],
     },
@@ -685,7 +679,7 @@ export const joinContent: JoinContent = {
       `We want to understand before we build, and prove it before we ask anyone to depend on it. So we're starting with a founding circle — and that circle will be Karmyq's first community. We'll use the platform to organize the people building the platform. If it can't hold us, it isn't ready for anyone else.`
     ),
     p(
-      `This is not a waitlist for an app. It is an invitation to a working conversation: what would make Karmyq safe, useful, and legible enough for real communities to trust?`
+      `This is not a waitlist for an app. It is an invitation to a working conversation: what would make Karmyq safe, useful, and legible enough for real communities to trust? A working version is already live as a demo, so there is something real to pressure-test.`
     ),
     p(
       `The circle needs people who understand trust, civic systems, services, caregiving, governance, open-source software, design, research, and the messy reality of local life — community organizers, social workers, therapists, educators, local-service providers, civic technologists, open-source builders, researchers. People who have actually had to make trust work in a group.`
