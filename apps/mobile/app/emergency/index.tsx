@@ -58,6 +58,7 @@ import {
   parsePairingCode,
   type GatewayPairing,
 } from "@/features/emergency-radio/gateway/pairing";
+import { StaleRadioAttempt } from "@/features/emergency-radio/gateway/client";
 import type { DiscoveredRadio } from "@/features/emergency-radio/ble/adapter";
 import {
   COMMUNITY_CHANNEL_INDEX,
@@ -427,7 +428,10 @@ export default function EmergencyRadioScreen() {
   });
 
   const start = async (
-    open: (input: SessionInput) => Promise<RadioSession>,
+    open: (
+      input: SessionInput,
+      stillCurrent: () => boolean,
+    ) => Promise<RadioSession>,
     failure: string,
   ) => {
     if (!prepared) return;
@@ -438,7 +442,7 @@ export default function EmergencyRadioScreen() {
       // The session is handed to the screen before its first resend, so a switch can close it; a
       // session it replaces (a gateway reconnect) is closed (Codex narrow check).
       const s = await adoptSession(
-        () => open(sessionInput(prepared, token)),
+        () => open(sessionInput(prepared, token), stillCurrent),
         stillCurrent,
         (opened) => {
           const previous = sessionRef.current;
@@ -453,6 +457,8 @@ export default function EmergencyRadioScreen() {
       if (!s) return;
       await refresh(token);
     } catch (e: any) {
+      // A connection that went stale while opening (sign-out, switch, new epoch) was closed with nothing sent.
+      if (e instanceof StaleRadioAttempt) return;
       Alert.alert(failure, e?.message ?? "");
     }
   };
@@ -473,7 +479,7 @@ export default function EmergencyRadioScreen() {
     }
     pairingRef.current = pairing;
     await start(
-      (input) => openGatewaySession(input, pairing),
+      (input, current) => openGatewaySession(input, pairing, current),
       "Couldn't connect to the gateway",
     );
   };
@@ -490,7 +496,7 @@ export default function EmergencyRadioScreen() {
       } else if (pairingRef.current) {
         const pairing = pairingRef.current;
         await start(
-          (input) => openGatewaySession(input, pairing),
+          (input, current) => openGatewaySession(input, pairing, current),
           "Couldn't connect to the gateway",
         );
       }

@@ -1,6 +1,6 @@
 # Sprint 159 — Gateway readiness
 
-**State:** Implementation under way (Claude Duet). Task 0 merged as `30811ec` (PR #364, 2026-12-21), and master is merged into this branch. Tasks 1 and 1a are done (see *Task status*). Next is Task 2.
+**State:** Implementation under way (Claude Duet). Task 0 merged as `30811ec` (PR #364, 2026-12-21), and master is merged into this branch. Tasks 1–4 and 1a are done (see *Task status*). Next is Task 5, the software drill, and then the docs and context in Tasks 6–7.
 **Base:** Sprint 158 merged in `903a905b`; the previous handoff is preserved in Git at that commit. Merge is not deployment or hardware evidence.
 
 ## Quick Start
@@ -42,7 +42,10 @@ Checkpoint commits are on this branch. Each row names the commit that carries th
 | 0 | Merged, `30811ec` (PR #364) | Codex PR round 1 PASS at `2982e967`, 0 P1s. Both notes fixed at `73499d2`. CI green. The PR also carried 7-day ADR-059 exemptions for `plist` and `parse5` (maintainer: "Add exemptions"), which **expire 2026-12-28** | Real dependency fix before 2026-12-28. Maintainer calls still open: make the Review packet a required pr-contract header? Do narrow checks count toward Step 5d's cap? Builder/reviewer role swap? |
 | 1 | Done (this checkpoint) | Baseline below | — |
 | 1a | Done in code (this checkpoint) | Linux: gateway regression 70/70, community-service schema 11/11, mobile `emergency-radio-gateway` 9/9, gateway `tsc` clean | **win32 run pending** on the maintainer's Windows checkout: `npm test` in `packages/emergency-gateway`, plus `npx jest tests/regression/sprint-158-emergency-schema.test.ts` in `services/community-service`. This Linux runner can't run win32 |
-| 2–9 | Not started | — | — |
+| 2 | Done (this checkpoint) | Red first. Gateway: 5 of 6 failed before Task 3; the after-hello guard passed. Phone: 13 of 13 failed before Task 4. Promoted to `tests/regression/sprint-159-gateway-enrollment.test.ts` in both workspaces once green | — |
+| 3 | Done (this checkpoint) | Gateway regression 77/77 with the new file | — |
+| 4 | Done (this checkpoint) | Mobile full Jest 248/248 before the last two cases were added; gateway files 23/23 after; mobile `tsc --noEmit` clean | Screen-level check (no alert on a stale attempt, refusal text shown in the pairing flow) is pending on the Mac/Xcode iOS and Android SDK benches |
+| 5–9 | Not started | — | — |
 
 ### Task 1 baseline (verified at `8b53469`, 2026-12-21)
 
@@ -51,6 +54,12 @@ Checkpoint commits are on this branch. Each row names the commit that carries th
 - **Freshness gap confirmed:** the screen's `selection.snapshot()` (`sessionLifecycle.ts:69`) is checked only in `adoptSession`, after `open` resolves. Nothing inside the transport checks it before hello.
 - **Enrollment claims rebuildable on the phone from the prepared snapshot** (`apps/mobile/features/emergency-radio/prepared.ts:45`): community, epoch, admin keys (sort with `compareBytes` before `adminKeyBundleMessage`, as `provisioning/flows.ts:346` does), region (`policy.region_code`, `prepared.ts:178`) and the pinned release key. The gateway device ID and link fingerprint come from the pairing code (`gateway/pairing.ts:98`; gateway side `gateway.ts:189`), and the link fingerprint is already enforced by the handshake. Only the gateway's signing and encryption public keys must come in the reply, and the release signature binds them. No dependency, schema or HTTP change is needed.
 - **Spec citations checked:** `gateway.ts:280`, `gateway.ts:320` and `client.ts:179` still hold. Graph impact (one run): ADR-114 via realizes, plus 7 scoped gotchas, including `offline-send-needs-a-local-authorization-proof` (the new async boundary goes there in Task 6/7).
+
+### Tasks 2–4 (what was built)
+
+- **Gateway** (`packages/emergency-gateway/src/gateway.ts`): setup saves the release-key signature it checked as `Provisioned.signedEnrollmentHex`. A member link may send `get_gateway_enrollment` once, before hello. The reply is `gateway_enrollment`, with community, gateway ID, epoch, region, the gateway's signing and encryption public keys and the signature, and nothing else. A test asserts the exact key set. The exchange opens nothing: a frame or a second request before hello gets "expected hello", and the request after hello gets "expected frame". A record without the proof (Sprint 158) refuses the enrollment, hello and the pairing code with "set up again". If the gateway is re-provisioned between the enrollment reply and hello, that hello is refused ("connect again").
+- **Phone** (`apps/mobile/features/emergency-radio/gateway/client.ts`): `GatewayRadioTransport.open` now requires `prepared` (community, epoch, admin keys, pinned release key and region from the same `SessionInput`) and `stillCurrent` (the screen's `selection.snapshot()`). The order is: link handshake, then freshness check, then `get_gateway_enrollment` and `verifyGatewayEnrollment`, then freshness check, then async signing, then freshness check, then hello. A refused, wrong or unverifiable enrollment throws `GatewayNotApproved` before hello. A stale attempt throws `StaleRadioAttempt` and closes the link, and so does any failure that lands after the attempt went stale. The screen (`app/emergency/index.tsx`) shows no alert for `StaleRadioAttempt`. Direct Bluetooth is unchanged.
+- **Tests:** the shared phone fixtures moved to `apps/mobile/tests/helpers/emergencyGateway.ts`, used by the Sprint 158 file and the new one. The wire boundary is asserted by counting the phone's writes: handshake (1), enrollment request (2), hello (3). Sign-out, account switch, community switch and epoch change are modelled with the screen's real `CommunitySelection` calls.
 
 ### Task 1a (Windows test portability)
 

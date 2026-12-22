@@ -13,6 +13,11 @@
  *
  * Accepted means "queued at the gateway". Only a verified receipt frame, checked on the phone, is
  * peer receipt.
+ *
+ * Sprint 159: before hello, a member link may ask once for the gateway's backend enrollment
+ * (get_gateway_enrollment → gateway_enrollment), so the phone can check the gateway against its own
+ * prepared community before it sends any member credential. The link has only proven the gateway at that
+ * point, not the member, so the reply holds the public, backend-signed enrollment alone and opens nothing.
  */
 import {
   EmergencyPeerDirectory,
@@ -69,7 +74,15 @@ export interface Provisioned {
   adminKeysHex: string[];
   releaseKeyHex: string;
   locationCount: number;
+  /**
+   * The backend's release-key signature over this gateway's enrollment, checked at setup and shown to
+   * member phones before hello (Sprint 159). A Sprint 158 record has none: such a gateway must be set up
+   * again before it serves members.
+   */
+  signedEnrollmentHex?: string;
 }
+
+const SET_UP_AGAIN = 'this gateway must be set up again: it has no saved backend approval';
 
 /**
  * One queued frame with the authority it was admitted under: the key epoch and the moment the
@@ -188,6 +201,7 @@ export class EmergencyGateway {
   /** The member pairing QR: no challenge and no key material beyond the link fingerprint. */
   memberPairingCode(address: string, port: number): Record<string, string> {
     if (!this.provisioned) throw new GatewayRefused('gateway not provisioned');
+    if (!this.provisioned.signedEnrollmentHex) throw new GatewayRefused(SET_UP_AGAIN);
     return { kind: 'karmyq-emergency-gateway-member', v: '1', address, port: String(port), gateway_device_id: this.identity.gatewayDeviceId,
       epoch: String(this.provisioned.epoch), local_link_fingerprint: toHex(this.fingerprint) };
   }
@@ -199,6 +213,8 @@ export class EmergencyGateway {
     const reader = new LinkMessageReader();
     let session: LinkSession | null = null;
     let member: MemberSession | null = null;
+    /** The provisioning generation whose enrollment this link was shown; hello must come under the same one. */
+    let shownGeneration: number | null = null;
     let chain = Promise.resolve();
     const fail = () => { if (member) this.members.delete(member); conn.close(); };
     const send = (m: LinkMessage) => { if (session) conn.write(frameLinkMessage(session.seal(m))); };
@@ -215,7 +231,14 @@ export class EmergencyGateway {
         conn.close();
         return;
       }
+      if (!member && shownGeneration === null && message.t === 'get_gateway_enrollment') {
+        send(this.enrollment());
+        shownGeneration = this.generation;
+        return;
+      }
       if (!member) {
+        // A re-provisioning between the enrollment the phone checked and its hello makes that check stale.
+        if (shownGeneration !== null && shownGeneration !== this.generation) throw new GatewayRefused('gateway was set up again; connect again');
         member = this.memberHello(session, message, send);
         this.members.add(member);
         send({ t: 'welcome', gateway_device_id: this.identity.gatewayDeviceId, epoch: this.provisioned!.epoch });
@@ -277,7 +300,8 @@ export class EmergencyGateway {
     } catch {
       throw new GatewayRefused('region');
     }
-    if (!crypto.verify(this.identity.releaseKey, enrollment, hex(m.signed_enrollment, 'signed_enrollment', 64))) throw new GatewayRefused('backend enrollment does not verify');
+    const signedEnrollment = hex(m.signed_enrollment, 'signed_enrollment', 64);
+    if (!crypto.verify(this.identity.releaseKey, enrollment, signedEnrollment)) throw new GatewayRefused('backend enrollment does not verify');
     let channelKey: Uint8Array;
     try {
       channelKey = openGatewayEnvelope(hex(m.encrypted_channel_key, 'encrypted_channel_key'), encryption, { communityId, epoch, holderId: gatewayDeviceId });
@@ -292,7 +316,7 @@ export class EmergencyGateway {
     const locationCount = Number(m.location_count ?? 0);
     if (!Number.isInteger(locationCount) || locationCount < 0 || locationCount > 255) throw new GatewayRefused('location count');
     const provisioned: Provisioned = { communityId, epoch, region, channelIndex, channelName, channelKeyHex: toHex(channelKey),
-      adminKeysHex: adminKeys.map(toHex), releaseKeyHex: toHex(this.identity.releaseKey), locationCount };
+      adminKeysHex: adminKeys.map(toHex), releaseKeyHex: toHex(this.identity.releaseKey), locationCount, signedEnrollmentHex: toHex(signedEnrollment) };
     // Stop forwarding under the old provisioning before anything else, so no later failure can leave
     // the old radio readback standing for the new channel and key.
     this.radioReady = false;
@@ -310,6 +334,15 @@ export class EmergencyGateway {
     return { t: 'setup_ok', gateway_device_id: gatewayDeviceId, epoch };
   }
 
+  /** The public enrollment a member phone checks before hello: no member, channel or admin data. */
+  private enrollment(): LinkMessage {
+    const p = this.provisioned!;
+    if (!p.signedEnrollmentHex) throw new GatewayRefused(SET_UP_AGAIN);
+    return { t: 'gateway_enrollment', community_id: p.communityId, gateway_device_id: this.identity.gatewayDeviceId, epoch: p.epoch,
+      region: p.region, signing_public_key: toHex(this.identity.signing.publicKey), encryption_public_key: toHex(this.identity.encryption.publicKey),
+      signed_enrollment: p.signedEnrollmentHex };
+  }
+
   private directory(): EmergencyPeerDirectory {
     const p = this.provisioned!;
     return new EmergencyPeerDirectory({ crypto, communityId: p.communityId, epoch: p.epoch, selfDeviceId: this.identity.gatewayDeviceId,
@@ -318,6 +351,7 @@ export class EmergencyGateway {
 
   private memberHello(session: LinkSession, m: LinkMessage, send: (m: LinkMessage) => void): MemberSession {
     if (m.t !== 'hello') throw new GatewayRefused('expected hello');
+    if (!this.provisioned!.signedEnrollmentHex) throw new GatewayRefused(SET_UP_AGAIN);
     if (this.members.size >= MAX_MEMBER_SESSIONS) throw new GatewayRefused('gateway is full');
     const intro = hex(m.member_introduction, 'member_introduction');
     const lease = hex(m.lease_introduction, 'lease_introduction');
