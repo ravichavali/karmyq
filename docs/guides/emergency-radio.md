@@ -26,7 +26,7 @@ You can add a rough place your community named, such as "North field". You pick 
 Your phone connects to a radio in one of two ways:
 
 - **Bluetooth:** straight to a radio you pick.
-- **Gateway:** a small box that owns one radio and shares it with nearby phones over the local Wi-Fi. You pair with it by pasting the pairing code it shows.
+- **Gateway:** a small box that owns one radio and shares it with nearby phones over the local Wi-Fi. You pair with it by pasting the pairing code it shows. Before your phone sends anything, it checks that your community's server approved this gateway for your community. If it can't, the phone says the gateway is not approved for your community and sends nothing. Ask an admin to set the gateway up again.
 
 ## What each stage means
 
@@ -61,6 +61,7 @@ Your community renews its keys from time to time. When the screen shows **Agree 
 - If a member leaves or an admin steps down, the screen asks you to renew the keys. Members on the old keys stop working.
 - Adding a gateway is not available yet. When it is, start the gateway and copy the setup code it prints. Paste it into **Gateway** on the admin screen, add the gateway's local address, and tap **Set up gateway**. Restart the gateway so it starts serving members and prints the member pairing code.
 - Renewing the keys includes every gateway already set up. After renewing, restart each gateway and set it up again with the new setup code it prints.
+- A gateway set up before members' phones started checking gateway approval refuses members until you set it up again. It says so when it starts.
 
 Anyone holding a set-up radio can read your community's radio key. Keep radios with people you trust, and renew the keys if one goes missing.
 
@@ -69,3 +70,4 @@ Anyone holding a set-up radio can read your community's radio key. Keep radios w
 - It has not been tested on real phones and radios yet.
 - Radio range depends on the place, the weather and the equipment.
 - A permission to transmit cannot be taken back during an outage. It runs out on its own.
+- Removing a gateway does not reach phones during an outage. A phone that prepared before the gateway was removed can still connect to it until the phone's saved permission runs out. To shut a missing gateway out, renew the keys, and have members prepare their phones again.

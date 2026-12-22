@@ -1,6 +1,6 @@
 # Sprint 159 — Gateway readiness
 
-**State:** Implementation under way (Claude Duet). Task 0 merged as `30811ec` (PR #364, 2026-12-21), and master is merged into this branch. Tasks 1–4 and 1a are done (see *Task status*). Next is Task 5, the software drill, and then the docs and context in Tasks 6–7.
+**State:** Implementation under way (Claude Duet). Task 0 merged as `30811ec` (PR #364, 2026-12-21), and master is merged into this branch. Tasks 1–7 and 1a are done (see *Task status*). Next is Task 8 (quality gates), then Task 9 (final verification and the PR for Codex's review).
 **Base:** Sprint 158 merged in `903a905b`; the previous handoff is preserved in Git at that commit. Merge is not deployment or hardware evidence.
 
 ## Quick Start
@@ -45,7 +45,10 @@ Checkpoint commits are on this branch. Each row names the commit that carries th
 | 2 | Done (this checkpoint) | Red first. Gateway: 5 of 6 failed before Task 3; the after-hello guard passed. Phone: 13 of 13 failed before Task 4. Promoted to `tests/regression/sprint-159-gateway-enrollment.test.ts` in both workspaces once green | — |
 | 3 | Done (this checkpoint) | Gateway regression 77/77 with the new file | — |
 | 4 | Done (this checkpoint) | Mobile full Jest 248/248 before the last two cases were added; gateway files 23/23 after; mobile `tsc --noEmit` clean | Screen-level check (no alert on a stale attempt, refusal text shown in the pairing flow) is pending on the Mac/Xcode iOS and Android SDK benches |
-| 5–9 | Not started | — | — |
+| 5 | Done (this checkpoint) | `apps/mobile/tests/regression/sprint-159-gateway-drill.test.ts`, 3/3: approved pairing over real loopback TCP (3 phone writes, the status reaches the fake radio once), refusal of an unverifiable approval (2 writes, empty queue, nothing to the radio), and a restart that pairs again without a new setup. **Synthetic only**, not physical acceptance | Physical matrix in the hardware guide |
+| 6 | Done (this checkpoint) | ADR-114 decision 9 and *Not claimed*; member guide (refusal and recovery, the offline revocation limit, set up again); hardware guide (approval-check steps and evidence, the *Not run yet* matrix); gateway README; landing ADR-114 and member-guide pages regenerated | — |
+| 7 | Done (this checkpoint) | Gotcha `offline-send-needs-a-local-authorization-proof` gets the Sprint 159 async boundary; `apps/mobile/claude.md` and `packages/claude.md` notes. No registry or CONTEXT change: no service contract changed. New suites are collected by gateway regression (77) and mobile Jest | — |
+| 8–9 | Not started | — | — |
 
 ### Task 1 baseline (verified at `8b53469`, 2026-12-21)
 
