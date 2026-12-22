@@ -671,3 +671,36 @@ every parent is high only through that leaf. A second advisory on either package
 **Expires 2026-12-28** (live 2026-12-21 through 2026-12-27). Before then the real fix is due: move the Expo tooling and
 `jest-environment-jsdom`/`jsdom` to releases that depend on the patched majors, or renew by re-checking
 `npm view plist version`, `npm view parse5 version` and `npm ls plist parse5 --all`.
+
+### Amendment (Sprint 160, 2026-12-22): plist and parse5 fixed, exemptions removed
+
+**Status**: Accepted · **Decision**: maintainer, 2026-12-22 ("Apply", Sprint 160 PR A, approving the exact
+manifest and lockfile changes below)
+
+Both Sprint 159 exemptions are removed before their 2026-12-28 expiry, and `security/audit-exemptions.json` is empty
+again. Neither upstream chain moved (re-checked 2026-12-22): `simple-plist` 1.3.1 is still the latest and still
+requires `plist ^3.0.5`, `xcode` 4.0.0 still requires `simple-plist ^1.3.1`, and `jest-environment-jsdom` 30.5.2 still
+requires `jsdom ^26.1.0`. So each fix replaces the vulnerable leaf without waiting for its parent:
+
+| Package | Fix | Lockfile | Proof |
+|---|---|---|---|
+| `plist` | Parent-scoped override `simple-plist → plist 6.0.1`, the leaf-override pattern of Decision 1 | `plist` 3.1.1 → 6.0.1; no other version changes. npm also re-flagged `deepmerge` as `dev` (only `jest-config` needs it) | `expo prebuild --no-install --platform all` writes the same 66 files, byte for byte, before and after. `xcode`'s only `simple-plist` call (reading a Core Data `.xccurrentversion`) still parses a sample file |
+| `parse5` | `apps/frontend` drops `jest-environment-jsdom` for Jest's own `@jest/environment-jsdom-abstract` 30.5.1 with `jsdom` 27.4.0 (`apps/frontend/tests/jsdom-environment.js`), which requires `parse5 ^8` and resolves 8.1.1 | 33 dev-only entries out (`jsdom` 26, `parse5` 7.3.0, `@types/jsdom` 21 and their dependencies), 33 dev-only entries in | Frontend Jest 1,267 passed, 0 failed, 15 skipped (148 suites) before and after; the environment reports `jsdom/27.4.0` |
+
+**Why the Sprint 159 override failed and this one works.** `plist` 6 is ESM-only, and `simple-plist` loads it with
+`require()`. That works through Node's `require(esm)`, available from Node 20.19 and 22.12; the repository requires
+Node 24 (`engines`, CI `24.x`), so every supported machine has it. A native build on an older Node would fail to load
+`xcode`, not silently skip it. npm keeps a locked version it now considers `invalid` on a plain `npm install`, so the
+lockfile was moved with `npm update plist`, which re-resolves only that node. The `parse5` fix changes the consumer
+instead of overriding the leaf, so no `jsdom` runs against a `parse5` it does not declare.
+
+**Known, not changed here.** `plist` 6.0.1, like 3.1.1 before it, declares `@xmldom/xmldom ^0.9.10`, and the root
+override still holds every copy at 0.8.15, so both versions parse malformed XML leniently (a mismatched tag yields an
+empty value instead of an error). This predates the sprint and is unchanged by it. Moving `plist`'s copy to 0.9 needs
+its own advisory check of the 0.9 line and is a follow-up. `tests/regression/sprint-131-d9-security-overrides.test.ts`
+now pins the `plist` override and its single locked copy, and every locked `parse5` copy at 8.1.1 or later.
+
+**After the change:** a strict `npm ci` from scratch succeeds, `npm audit --audit-level=high` reports no high or
+critical finding (the two pre-existing moderates, `bull` and `cron-parser`, are unchanged), and
+`scripts/audit-exemptions.js` passes with an empty registry. Remove the override once `simple-plist` (or `xcode`)
+declares a patched `plist`, and return to `jest-environment-jsdom` once it declares a `jsdom` that requires `parse5 ^8.1.1`.

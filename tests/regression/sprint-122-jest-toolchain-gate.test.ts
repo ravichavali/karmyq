@@ -77,7 +77,15 @@ const EXPECTED_TS_JEST_WORKSPACES = [
 ];
 
 /** Packages whose major must move in lockstep with jest's. */
-const LOCKSTEP = ['@jest/globals', 'jest-environment-jsdom', 'jest-environment-node', 'babel-jest'];
+const LOCKSTEP = [
+  '@jest/globals',
+  // No workspace declares it since Sprint 160; kept so a return is held to jest's major.
+  'jest-environment-jsdom',
+  // Sprint 160: apps/frontend builds its jsdom environment on this package (tests/jsdom-environment.js).
+  '@jest/environment-jsdom-abstract',
+  'jest-environment-node',
+  'babel-jest',
+];
 
 type Pkg = {
   scripts?: Record<string, string>;

@@ -1,5 +1,5 @@
 {
-  "description": "SHA-256 of every concepts/adr-*.json that scripts/generate-docs.ts wrote at the Sprint 151 base commit, run on that commit in a clean worktree. Sprint 151 B5 must reproduce every one byte for byte, except ADR-108, which this sprint amends with a pointer to ADR-109. The committed adr-022 output differs from a fresh run only because it was generated from a CRLF checkout; the graph freshness check normalizes line endings. Sprint 152 PR A reconciled ADR statuses and corrected ADR-003; the files listed in amendedBySprint152 carry the hashes of pages generated from the Sprint 152 PR A branch, as the guard in that sprint's handoff records. Sprint 153 amended the records in amendedBySprint153 for ADR-111 (status lines for ADR-006, 016 and 017; who sees the inviter, paths and allowlists elsewhere); those hashes are of pages generated from the Sprint 153 branch. PR #356 (workflow portability) dropped ADR-091's stale \"mirrored in AGENTS.md\" from its Enforced-by line, because AGENTS.md no longer restates the rules; the file in amendedByPR356 carries the hash of the page generated from that branch. Sprint 159 (PR #364) amended ADR-059 with the plist and parse5 exemptions; the file in amendedBySprint159 carries the hash of the page generated from that branch.",
+  "description": "SHA-256 of every concepts/adr-*.json that scripts/generate-docs.ts wrote at the Sprint 151 base commit, run on that commit in a clean worktree. Sprint 151 B5 must reproduce every one byte for byte, except ADR-108, which this sprint amends with a pointer to ADR-109. The committed adr-022 output differs from a fresh run only because it was generated from a CRLF checkout; the graph freshness check normalizes line endings. Sprint 152 PR A reconciled ADR statuses and corrected ADR-003; the files listed in amendedBySprint152 carry the hashes of pages generated from the Sprint 152 PR A branch, as the guard in that sprint's handoff records. Sprint 153 amended the records in amendedBySprint153 for ADR-111 (status lines for ADR-006, 016 and 017; who sees the inviter, paths and allowlists elsewhere); those hashes are of pages generated from the Sprint 153 branch. PR #356 (workflow portability) dropped ADR-091's stale \"mirrored in AGENTS.md\" from its Enforced-by line, because AGENTS.md no longer restates the rules; the file in amendedByPR356 carries the hash of the page generated from that branch. Sprint 159 (PR #364) amended ADR-059 with the plist and parse5 exemptions; the file in amendedBySprint159 carries the hash of the page generated from that branch. Sprint 160 (PR A) amended ADR-059 again to record both fixes and the removed exemptions; the file in amendedBySprint160 carries the hash of the page generated from that branch.",
   "baseCommit": "ee0840f45d711323b22cb5b6bcf35fb7f4f966fc",
   "files": {
     "adr-001-natural-language-location-parsing.json": "e62873f304251662caf02cc6867c49c3d92aedbf9136e595519f2f58b8431427",
@@ -58,7 +58,7 @@
     "adr-056-intrinsic-trust-decay.json": "b0b668baecedbc55705cf67090dcdb08ccf2893f0bc85780d83fc7eb8eca0788",
     "adr-057-fission-mechanism.json": "76af559a91081c5dbc22dca1fa0a5100489d38b985a2690e808fa26ea7ae125e",
     "adr-058-fusion-mechanism.json": "ed764de3c90cc50ea2a00aa9697d24e7d19fd77c678b7fc063c3279975ca9b80",
-    "adr-059-dependency-security-gate.json": "a250984954deac24f4b9459e080e5af5fcf3833abe8ba5c5df3da8f033ac9889",
+    "adr-059-dependency-security-gate.json": "0395dc44cc1bdfd69b0b6ecfbf44628b3829e37c0103d515241b2ec729ec1db0",
     "adr-060-code-scanning-gate.json": "507e94ad141bab7ec64881ddaaab582da8ed197a40080a2da62eddee18f2905b",
     "adr-061-supply-chain-and-secrets-hardening.json": "b9cee132ea40e034b33510578dcf67c7f1e6cd7aec75377a59055f49b98992a7",
     "adr-062-community-identity-idempotent-creation.json": "fafb04232677a9cb828e3b06dc9a4a39be12cffc5e81dbd115942f4f41467652",
@@ -193,6 +193,9 @@
     "adr-066-unified-feed-model.json"
   ],
   "amendedBySprint159": [
+    "adr-059-dependency-security-gate.json"
+  ],
+  "amendedBySprint160": [
     "adr-059-dependency-security-gate.json"
   ]
 }

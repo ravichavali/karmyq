@@ -108,6 +108,12 @@ Tests follow the standard tiers in `tests/{unit,regression,tdd,integration}/`. N
 `tests/tdd/`. **`jest.setup.js` already mocks `next/router` globally** — don't add a per-file mock
 unless you need different behavior (a local `jest.mock` takes precedence).
 
+**The test environment is `tests/jsdom-environment.js`, not the `jest-environment-jsdom` package** (Sprint 160,
+ADR-059). That package pins `jsdom ^26`, whose `parse5 ^7` carries a high advisory; the local file is the same
+environment built on `@jest/environment-jsdom-abstract` with this app's own `jsdom` (27). Bump `jsdom` here, not
+through an override, and return to the package once it requires a `jsdom` on `parse5 ^8.1.1`. jsdom 27 needs Node
+20.19, 22.12 or 24+ (`require(esm)` of parse5 8), above this app's `engines` floor; run the tests on the repo's Node 24.
+
 Minimum coverage for UI changes: new component → renders + edge cases; role/state-gated render →
 shown for authorized *and* hidden for unauthorized; API call wired to an action → mock asserts the
 payload; data fetch on mount → data path *and* graceful error fallback.
