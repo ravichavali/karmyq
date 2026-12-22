@@ -145,6 +145,8 @@ export class EmergencyGateway {
   private checkToken = 0;
   private checkWanted = false;
   private checking: Promise<void> | null = null;
+  /** Counts setups that were saved; a member link must say hello under the one whose enrollment it saw. */
+  private savedSetups = 0;
   /** A drain was asked for while one was running (new frame, re-provisioning, reconnect). */
   private pumpRequested = false;
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
@@ -179,6 +181,8 @@ export class EmergencyGateway {
 
   get gatewayDeviceId(): string { return this.identity.gatewayDeviceId; }
   get isProvisioned(): boolean { return this.provisioned !== null; }
+  /** Provisioned with the backend enrollment saved (Sprint 159). A Sprint 158 record must be set up again first. */
+  get servesMembers(): boolean { return this.provisioned !== null && typeof this.provisioned.signedEnrollmentHex === 'string'; }
   get pendingCount(): number { return this.queue.pending.length; }
 
   private get fingerprint(): Uint8Array { return linkFingerprint(crypto, this.identity.link.publicKey); }
@@ -233,12 +237,12 @@ export class EmergencyGateway {
       }
       if (!member && shownGeneration === null && message.t === 'get_gateway_enrollment') {
         send(this.enrollment());
-        shownGeneration = this.generation;
+        shownGeneration = this.savedSetups;
         return;
       }
       if (!member) {
         // A re-provisioning between the enrollment the phone checked and its hello makes that check stale.
-        if (shownGeneration !== null && shownGeneration !== this.generation) throw new GatewayRefused('gateway was set up again; connect again');
+        if (shownGeneration !== null && shownGeneration !== this.savedSetups) throw new GatewayRefused('gateway was set up again; connect again');
         member = this.memberHello(session, message, send);
         this.members.add(member);
         send({ t: 'welcome', gateway_device_id: this.identity.gatewayDeviceId, epoch: this.provisioned!.epoch });
@@ -265,6 +269,11 @@ export class EmergencyGateway {
 
   private memberServiceOpen(): boolean {
     return this.gates.forwarding && this.provisioned !== null;
+  }
+
+  /** Member links stay open to a gateway without a saved enrollment so it can say why; the radio does not. */
+  private forwardingOpen(): boolean {
+    return this.memberServiceOpen() && this.servesMembers;
   }
 
   private setup(session: LinkSession, m: LinkMessage): LinkMessage {
@@ -326,6 +335,7 @@ export class EmergencyGateway {
     this.members.clear();
     this.state.write('provisioned.json', provisioned);
     this.provisioned = provisioned;
+    this.savedSetups += 1;
     // Frames queued for an older epoch can never be received on the new channel: drop them. If that
     // write fails, the drain drops them again before every send, so setup still goes on.
     try { this.dropUnsendable(); } catch { /* retried by the drain */ }
@@ -407,6 +417,7 @@ export class EmergencyGateway {
    */
   async attachRadio(radio: GatewayRadio): Promise<void> {
     if (!this.memberServiceOpen()) throw new GatewayRefused('forwarding is not available');
+    if (!this.servesMembers) throw new GatewayRefused(SET_UP_AGAIN);
     if (this.radio) throw new GatewayRefused('a radio is already attached');
     this.radio = radio;
     radio.onFrame((channel, payload) => this.fromRadio(channel, payload));
@@ -497,7 +508,7 @@ export class EmergencyGateway {
    */
   private async pump(): Promise<void> {
     if (this.pumping) { this.pumpRequested = true; return; }
-    if (!this.radio || !this.radioReady || !this.memberServiceOpen()) return;
+    if (!this.radio || !this.radioReady || !this.forwardingOpen()) return;
     this.pumping = true;
     this.pumpRequested = false;
     let failed = false;

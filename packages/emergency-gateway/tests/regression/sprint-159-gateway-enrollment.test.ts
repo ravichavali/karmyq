@@ -8,7 +8,15 @@ import { readFileSync, writeFileSync } from 'fs';
 import { join } from 'path';
 import { LINK_PURPOSE, adminKeyBundleMessage, fromHex, gatewayEnrollmentMessage, toHex } from '@karmyq/shared/emergency';
 import { nodeLinkCrypto as crypto } from '../../src/nodeCrypto';
-import { NOW, OPEN, community, connect, member, openGateway, provision, type Community } from '../helpers/fixtures';
+import { NOW, OPEN, community, connect, flush, goodRadio, member, openGateway, provision, type Community } from '../helpers/fixtures';
+
+/** Strip the saved proof, as a Sprint 158 gateway's provisioned.json has none. */
+function makeLegacy(dir: string) {
+  const file = join(dir, 'provisioned.json');
+  const legacy = JSON.parse(readFileSync(file, 'utf8'));
+  delete legacy.signedEnrollmentHex;
+  writeFileSync(file, JSON.stringify(legacy));
+}
 
 const PUBLIC_FIELDS = ['t', 'community_id', 'gateway_device_id', 'epoch', 'region', 'signing_public_key', 'encryption_public_key', 'signed_enrollment'].sort();
 
@@ -102,6 +110,53 @@ describe('Sprint 159: gateway enrollment before member hello', () => {
     await provision(c, old);
     const d = await connect(old, LINK_PURPOSE.member, pairing.local_link_fingerprint);
     expect((await d.send({ t: 'get_gateway_enrollment' }))?.t).toBe('gateway_enrollment');
+  });
+
+  it('a gateway without a saved proof takes no radio and forwards nothing queued under the old setup', async () => {
+    const { c, gateway, dir } = await provisioned();
+    const link = await connect(gateway, LINK_PURPOSE.member, gateway.memberPairingCode('192.168.1.20', 7357).local_link_fingerprint);
+    const m = await member(c);
+    await link.send(m.hello(link.session));
+    expect((await link.send({ t: 'frame', frame: toHex(await m.status()) }))?.t).toBe('accepted');
+    makeLegacy(dir);
+    const old = openGateway(c, OPEN, dir).gateway;
+    expect(old.pendingCount).toBe(1);
+    const r = goodRadio();
+    await expect(old.attachRadio(r.radio)).rejects.toThrow(/set up again/);
+    await flush();
+    expect(r.sent).toEqual([]);
+  });
+
+  it('the command line keeps the setup listener up for a gateway without a saved proof, and opens no member service', async () => {
+    const { c, dir } = await provisioned();
+    makeLegacy(dir);
+    const { main } = await import('../../src/main');
+    const args = ['--community', c.communityId, '--address', '127.0.0.1', '--release-key', toHex(c.release.publicKey), '--radio', '/dev/never'];
+    const served: string[] = [];
+    const serve = async (p: { purpose: string }) => { served.push(p.purpose); return {} as never; };
+    const lines: string[] = [];
+    expect(await main(args, OPEN, dir, (l) => lines.push(l), 'linux', serve as never)).toBe(0);
+    expect(served).toEqual([LINK_PURPOSE.setup]);
+    expect(lines.join('\n')).toMatch(/Setup code/);
+    expect(lines.join('\n')).toMatch(/must be set up again/);
+    expect(lines.join('\n')).not.toMatch(/Member pairing code/);
+    // With setup closed there is nothing to wait for: it says why and stops.
+    const only: string[] = [];
+    expect(await main(args, { forwarding: true, adminSetup: false }, dir, (l) => only.push(l), 'linux', serve as never)).toBe(1);
+    expect(only.join('\n')).toMatch(/must be set up again/);
+  });
+
+  it('a setup that fails to save does not refuse a hello that followed the current enrollment', async () => {
+    const { c, gateway, pairing } = await provisioned();
+    const link = await connect(gateway, LINK_PURPOSE.member, pairing.local_link_fingerprint);
+    expect((await link.send({ t: 'get_gateway_enrollment' }))?.t).toBe('gateway_enrollment');
+    const state = (gateway as unknown as { state: { write: (...a: unknown[]) => void } }).state;
+    const real = state.write.bind(state);
+    state.write = () => { throw new Error('disk full'); };
+    await expect(provision(c, gateway)).rejects.toThrow();
+    state.write = real;
+    const m = await member(c);
+    expect((await link.send(m.hello(link.session)))?.t).toBe('welcome');
   });
 
   it('setup still works on its own and saves the proof it checked', async () => {

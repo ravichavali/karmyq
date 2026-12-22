@@ -207,8 +207,11 @@ export function verifyGatewayEnrollment(
     throw new GatewayNotApproved("it belongs to another community");
   if (reply.gateway_device_id !== pairing.gatewayDeviceId)
     throw new GatewayNotApproved("another gateway answered");
+  // Not a missing approval: the phone or the gateway moved to another key epoch, so the member prepares again.
   if (reply.epoch !== prepared.epoch || pairing.epoch !== prepared.epoch)
-    throw new GatewayNotApproved("another key epoch");
+    throw new EmergencyRadioUnavailable(
+      "the gateway is on another key epoch; prepare this phone again, then pair again",
+    );
   if (reply.region !== prepared.region)
     throw new GatewayNotApproved("another region");
   const signingPublicKey = hexField(reply, "signing_public_key", 33);
@@ -292,6 +295,10 @@ export class GatewayRadioTransport implements RadioTransport {
       socket = await p.socketFactory(p.pairing.address, p.pairing.port);
     } catch (error) {
       throw staleOr(error);
+    }
+    if (!p.stillCurrent()) {
+      socket.close();
+      throw new StaleRadioAttempt();
     }
     const channel = new LinkChannel(socket, () => p.onDisconnect?.());
     try {

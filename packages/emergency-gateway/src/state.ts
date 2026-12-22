@@ -24,10 +24,10 @@ export type StateFile = (typeof NAMES)[number];
 export const hasPosixModes = (platform: NodeJS.Platform = process.platform): boolean => platform !== 'win32';
 
 export class GatewayStateFolder {
-  constructor(private readonly dir: string, platform: NodeJS.Platform = process.platform) {
+  constructor(private readonly dir: string, private readonly platform: NodeJS.Platform = process.platform) {
     const st = lstatSync(dir);
     if (!st.isDirectory() || st.isSymbolicLink()) throw new Error('gateway state folder must be a real folder');
-    if (hasPosixModes(platform)) {
+    if (hasPosixModes(this.platform)) {
       if ((st.mode & 0o077) !== 0) throw new Error('gateway state folder must not be readable by other users');
       if (typeof process.getuid === 'function' && st.uid !== process.getuid()) throw new Error('gateway state folder must belong to this user');
     }
@@ -61,7 +61,7 @@ export class GatewayStateFolder {
       closeSync(fd);
     }
     renameSync(temp, target);
-    if (process.platform !== 'win32') {
+    if (hasPosixModes(this.platform)) {
       const dirFd = openSync(this.dir, 'r');
       try {
         fsyncSync(dirFd);
