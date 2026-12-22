@@ -10,11 +10,12 @@ import {
   GATEWAY_FORWARDING_RELEASE_GATE,
   GatewayStateFolder,
   PUMP_RETRY_MS,
+  hasPosixModes,
   isLocalAddress,
   listen,
 } from '../../src';
 import { nodeLinkCrypto } from '../../src/nodeCrypto';
-import { CHANNEL_KEY, NOW, OPEN, community, connect, fakeRadio, flush, goodRadio, member, openGateway, privateFolder, provision, sealTo, setupMessage } from '../helpers/fixtures';
+import { CHANNEL_KEY, NOW, OPEN, community, connect, fakeRadio, flush, goodRadio, member, memberLink, openGateway, privateFolder, provision, sealTo, setupMessage } from '../helpers/fixtures';
 
 const CLOSED = { forwarding: GATEWAY_FORWARDING_RELEASE_GATE, adminSetup: GATEWAY_ADMIN_SETUP_RELEASE_GATE };
 
@@ -58,14 +59,26 @@ describe('gates', () => {
   });
 });
 
+/** Folder and file modes exist on POSIX only; on a Windows checkout these assertions do not apply (Sprint 159 Task 1a). */
+const itPosix = hasPosixModes() ? it : it.skip;
+
 describe('state folder', () => {
-  it('refuses a folder other users can read, and writes files only this user can read', async () => {
+  itPosix('refuses a folder other users can read, and writes files only this user can read', async () => {
     const dir = privateFolder();
     chmodSync(dir, 0o755);
     expect(() => new GatewayStateFolder(dir)).toThrow(/other users/);
     chmodSync(dir, 0o700);
     openGateway(community(), OPEN, dir);
     expect(statSync(`${dir}/identity.json`).mode & 0o777).toBe(0o600);
+  });
+
+  it('checks modes and owner only where they exist: a Windows folder opens, a POSIX one is still checked', () => {
+    const dir = privateFolder();
+    // Node reports 0o666-style modes on Windows, which would otherwise read as open to everyone.
+    chmodSync(dir, 0o755);
+    expect(() => new GatewayStateFolder(dir, 'win32')).not.toThrow();
+    expect(() => new GatewayStateFolder(dir, 'linux')).toThrow(/other users/);
+    expect(() => new GatewayStateFolder(dir, 'darwin')).toThrow(/other users/);
   });
 
   it('a gateway pinned to one release key will not open with another', () => {
@@ -160,7 +173,7 @@ async function ready() {
 
 async function joined(g: Awaited<ReturnType<typeof ready>>, m?: Awaited<ReturnType<typeof member>>) {
   const who = m ?? (await member(g.c));
-  const link = await connect(g.gateway, LINK_PURPOSE.member, g.fingerprint);
+  const link = await memberLink(g.gateway, g.fingerprint);
   const welcome = await link.send(who.hello(link.session));
   return { who, link, welcome };
 }
@@ -192,8 +205,8 @@ describe('member service', () => {
   it('refuses a hello whose proof is signed by another key', async () => {
     const g = await ready();
     const m = await member(g.c);
-    const link = await connect(g.gateway, LINK_PURPOSE.member, g.fingerprint);
-    expect((await link.send(m.hello(link.session, (await member(g.c)).key)))?.t).toBe('refused');
+    const link = await memberLink(g.gateway, g.fingerprint);
+    expect(await link.send(m.hello(link.session, (await member(g.c)).key))).toMatchObject({ t: 'refused', reason: expect.stringMatching(/proof/) });
   });
 
   it('a member link is refused before hello on a setup-only purpose mismatch', async () => {
@@ -223,7 +236,7 @@ describe('member service', () => {
     const { gateway } = openGateway(c, OPEN, privateFolder(), () => now);
     const code = await provision(c, gateway);
     const m = await member(c, { expiresAt: NOW + 60 });
-    const link = await connect(gateway, LINK_PURPOSE.member, code.local_link_fingerprint);
+    const link = await memberLink(gateway, code.local_link_fingerprint);
     expect((await link.send(m.hello(link.session)))?.t).toBe('welcome');
     now = NOW + 60;
     expect(await link.send({ t: 'frame', frame: toHex(await m.status()) })).toMatchObject({ t: 'refused', reason: 'credential or lease expired' });
@@ -333,7 +346,7 @@ describe('the drain loop (Codex round 1)', () => {
     const { gateway } = openGateway(c, OPEN, dir, () => now);
     const code = await provision(c, gateway);
     const m = await member(c, { expiresAt: NOW + 60 });
-    const link = await connect(gateway, LINK_PURPOSE.member, code.local_link_fingerprint);
+    const link = await memberLink(gateway, code.local_link_fingerprint);
     expect((await link.send(m.hello(link.session)))?.t).toBe('welcome');
     const r = goodRadio();
     await gateway.attachRadio(r.radio);
@@ -425,7 +438,7 @@ describe('re-provisioning for a new epoch', () => {
     await flush();
     expect(g.gateway.pendingCount).toBe(0);
     const m2 = await member(next);
-    const link2 = await connect(g.gateway, LINK_PURPOSE.member, g.fingerprint);
+    const link2 = await memberLink(g.gateway, g.fingerprint);
     expect((await link2.send(m2.hello(link2.session)))?.t).toBe('welcome');
     const frame = await m2.status();
     await link2.send({ t: 'frame', frame: toHex(frame) });
@@ -544,11 +557,16 @@ describe('real loopback socket', () => {
         const reader = new LinkMessageReader();
         const hs = startClientHandshake(nodeLinkCrypto, LINK_PURPOSE.member, fromHex(g.fingerprint));
         let session: ReturnType<typeof hs.finish> | null = null;
+        let shown = false;
         socket.on('connect', () => socket.write(frameLinkMessage(hs.hello)));
         socket.on('data', (chunk) => {
           for (const msg of reader.push(new Uint8Array(chunk))) {
             if (!session) {
               session = hs.finish(msg);
+              socket.write(frameLinkMessage(session.seal({ t: 'get_gateway_enrollment' })));
+            } else if (!shown) {
+              shown = session.open(msg).t === 'gateway_enrollment';
+              if (!shown) { reject(new Error('no enrollment')); socket.end(); return; }
               socket.write(frameLinkMessage(session.seal(m.hello(session))));
             } else {
               resolve(session.open(msg).t);
@@ -571,5 +589,15 @@ describe('command line', () => {
     const lines: string[] = [];
     expect(await main(['--community', '11111111-1111-4111-8111-111111111111', '--address', '127.0.0.1'], undefined, '/nonexistent', (l) => lines.push(l))).toBe(2);
     expect(lines.join('\n')).toMatch(/not available yet/);
+  });
+
+  it('refuses to run on Windows before it opens any state, because the folder cannot be closed there', async () => {
+    const { main } = await import('../../src/main');
+    const lines: string[] = [];
+    const args = ['--community', '11111111-1111-4111-8111-111111111111', '--address', '127.0.0.1', '--release-key', '02'.padEnd(66, '1')];
+    // '/nonexistent' would throw if main got as far as opening the state folder.
+    expect(await main(args, OPEN, '/nonexistent', (l) => lines.push(l), 'win32')).toBe(78);
+    expect(lines.join('\n')).toMatch(/Linux or macOS only/);
+    await expect(main(args, OPEN, '/nonexistent', () => undefined, 'linux')).rejects.toThrow(/ENOENT/);
   });
 });

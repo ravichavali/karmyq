@@ -20,7 +20,9 @@ Opening either is a reviewed code change after hardware and security acceptance,
 
 - **Identity:** the gateway creates three P-256 keys (signing, encryption, local link) for one
   community and keeps them, with what an admin provisioned and its outbound queue, in one private
-  folder (`/var/lib/karmyq-emergency-gateway`, mode 0700, files 0600).
+  folder (`/var/lib/karmyq-emergency-gateway`, mode 0700, files 0600). Those modes are what protect
+  the keys, so the gateway runs on Linux or macOS only; on Windows the command line refuses to start.
+  The package's tests still run on a Windows checkout, where the mode checks do not apply.
 - **Local link:** phones connect over TCP to one chosen local address. The link is encrypted and pinned
   to the fingerprint of the gateway's link key from its QR code (P-256 key agreement, HKDF-SHA256,
   AES-256-GCM, counters that only go up). The protocol is shared with the phone:
@@ -35,6 +37,14 @@ Opening either is a reviewed code change after hardware and security acceptance,
 - **Release key:** the operator gives the backend release public key when starting the gateway
   (`--release-key`). The gateway stores it with its identity and accepts setup only when the backend
   signed this gateway's keys, epoch, region and admin-key bundle with that key. A changed key is refused.
+- **Approval before hello (Sprint 159):** the gateway keeps the backend's enrollment signature it checked
+  at setup. On a member link, a phone must send `get_gateway_enrollment` once before hello (a hello
+  without it is refused) and gets `gateway_enrollment` back: community, gateway id, epoch, region, this gateway's public signing and
+  encryption keys and that signature. The phone checks it against its own prepared community, admin-key
+  bundle, region and pinned release key before it sends any member credential. A device that completes
+  the link handshake learns only this public enrollment, and the exchange opens no member operation.
+  A gateway set up before Sprint 159 has no saved signature: it refuses members and its pairing code
+  until it is set up again. A re-provisioning between the reply and hello refuses that hello.
 - **Members:** a member proves its admin-signed member introduction, backend-signed lease and member
   key. The gateway takes only that member's own statuses, receipts and introductions for this
   community and epoch, stores each (with its epoch and the moment the member's credential or lease

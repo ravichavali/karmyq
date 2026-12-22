@@ -58,6 +58,7 @@ import {
   parsePairingCode,
   type GatewayPairing,
 } from "@/features/emergency-radio/gateway/pairing";
+import { StaleRadioAttempt } from "@/features/emergency-radio/gateway/client";
 import type { DiscoveredRadio } from "@/features/emergency-radio/ble/adapter";
 import {
   COMMUNITY_CHANNEL_INDEX,
@@ -427,7 +428,10 @@ export default function EmergencyRadioScreen() {
   });
 
   const start = async (
-    open: (input: SessionInput) => Promise<RadioSession>,
+    open: (
+      input: SessionInput,
+      stillCurrent: () => boolean,
+    ) => Promise<RadioSession>,
     failure: string,
   ) => {
     if (!prepared) return;
@@ -438,7 +442,7 @@ export default function EmergencyRadioScreen() {
       // The session is handed to the screen before its first resend, so a switch can close it; a
       // session it replaces (a gateway reconnect) is closed (Codex narrow check).
       const s = await adoptSession(
-        () => open(sessionInput(prepared, token)),
+        () => open(sessionInput(prepared, token), stillCurrent),
         stillCurrent,
         (opened) => {
           const previous = sessionRef.current;
@@ -453,6 +457,10 @@ export default function EmergencyRadioScreen() {
       if (!s) return;
       await refresh(token);
     } catch (e: any) {
+      // A connection that went stale while opening (sign-out, switch, new epoch) was closed and published
+      // nothing (no hello if it went stale before hello); its failure is not this screen's to show, over
+      // Bluetooth or the gateway.
+      if (e instanceof StaleRadioAttempt || !stillCurrent()) return;
       Alert.alert(failure, e?.message ?? "");
     }
   };
@@ -461,6 +469,12 @@ export default function EmergencyRadioScreen() {
     start(
       (input) => openDirectSession(input, radio.id),
       "Couldn't connect to the radio",
+    );
+
+  const startGateway = (pairing: GatewayPairing) =>
+    start(
+      (input, current) => openGatewaySession(input, pairing, current),
+      "Couldn't connect to the gateway",
     );
 
   const connectGateway = async () => {
@@ -472,10 +486,7 @@ export default function EmergencyRadioScreen() {
       return;
     }
     pairingRef.current = pairing;
-    await start(
-      (input) => openGatewaySession(input, pairing),
-      "Couldn't connect to the gateway",
-    );
+    await startGateway(pairing);
   };
 
   /** Bring the link back and resend this community's waiting messages. */
@@ -488,11 +499,7 @@ export default function EmergencyRadioScreen() {
         await resumeSession(s);
         await refresh(token);
       } else if (pairingRef.current) {
-        const pairing = pairingRef.current;
-        await start(
-          (input) => openGatewaySession(input, pairing),
-          "Couldn't connect to the gateway",
-        );
+        await startGateway(pairingRef.current);
       }
     } catch (e: any) {
       Alert.alert("Couldn't reconnect", e?.message ?? "");

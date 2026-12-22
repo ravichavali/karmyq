@@ -116,9 +116,14 @@ export async function openDirectSession(input: SessionInput, radioId: string) {
   }
 }
 
+/**
+ * `stillCurrent` is the screen's freshness check for this attempt. The transport runs it again after the
+ * gateway's enrollment check and after signing, right before member hello (Sprint 159).
+ */
 export async function openGatewaySession(
   input: SessionInput,
   pairing: GatewayPairing,
+  stillCurrent: () => boolean,
 ) {
   const lease = leaseFrom(input.leaseFrame, input.enrollment, input.releaseKey);
   const parts = build(input, lease);
@@ -129,6 +134,15 @@ export async function openGatewaySession(
     crypto: nobleLinkCrypto(random),
     pairing,
     identity: parts.identity,
+    // Everything the gateway's enrollment is checked against comes from the same prepared snapshot.
+    prepared: {
+      communityId: input.enrollment.communityId,
+      epoch: input.enrollment.epoch,
+      adminKeys: input.enrollment.adminKeys,
+      releaseKey: input.releaseKey,
+      region: input.region,
+    },
+    stillCurrent,
     onFrame: (f) => {
       void exchange?.receive(f).then(() => input.onResult?.());
     },
