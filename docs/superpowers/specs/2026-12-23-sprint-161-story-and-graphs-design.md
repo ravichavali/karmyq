@@ -16,9 +16,13 @@ Sprint 160 supplied the [12-scene journey](../research/2026-12-22-sprint-160-sit
 - Two visually polished treatments of the same fixture and question: a restrained map-like composition and a warmer organic composition. Review visual hierarchy, curves and crossing clutter, spacing, typography, palette, and mobile legibility alongside story fidelity. Label mockups explicitly; never pass them off as shipped UI. Maintainer chooses a direction or requests revisions. Include an actual graph in the deck only if it passes both story and visual review.
 - Independent framework pilot: read-only sprint orientation and handoff facts. The wider audit measures recurring manual effort and ranks migration lint, lifecycle checks and docs-drift automation for a dedicated follow-up after the deck work; no commitment to automate all candidates.
 
-## Product contracts and docs
+## User Guide & Doc Updates
 
-No schema, API, frontend behavior, disclosure, dependency, or gate changes. No public user-guide edits; the deck, gallery, caption evidence and capture instructions are reviewer documentation. No radio activation. Carry forward the pending native/hardware and Windows acceptance from Sprint 160.
+No schema, API, frontend behavior, disclosure, dependency, or gate changes. No public user-guide edits; the deck, gallery, caption evidence and capture instructions are reviewer documentation. No radio activation. Carry forward Sprint 159 Windows/native/hardware acceptance and every dated, historical, and axios follow-up listed in the [active handoff](../../../.claude/handoff/CURRENT_HANDOFF.md). PR A carries the final Sprint 160 merge record to master. CONTEXT.md and registry.json changes are N/A: no service contract changes. PR B updates scripts/claude.md and adds blocking tests under tests/regression, not tests/tdd.
+
+## Capture and validation environments
+
+Claude Duet prepares the Playwright capture suite and Markdown on the remote branch. Capture operator: Claude Duet dispatches the capture job on Karmyq's self-hosted GitHub Actions E2E runner (e2e-tests.yml), using its disposable Docker Compose stack and Playwright Chromium, not Duet's browserless runner. Verify runner availability, Docker, browser launch and local reachability before capture work starts. The existing workflow is the environment precedent, not a claim that it already runs the new capture suite. Codex also runs PR B's Windows validation at the pushed head; Claude Duet records Linux results. Claude Duet creates the two concepts as self-contained committed SVGs, checks the rendered images in GitHub, and uses the same invented node/edge facts in both. No browser or production access is required to produce the concept files.
 
 ## Critical implementation notes
 
@@ -34,4 +38,14 @@ Capture operator owns each isolated browser context and its fixture. Use a new c
 
 ## Planning review
 
-Round 1 pending.
+| Finding | Verdict | Fix and Step 5e sweep |
+|---|---|---|
+| P1-1: lost closeout context | Confirmed | Compared Dated waiting items, persistent context and axios status against 7b5e3156. Archived that record, preserved both sections in the handoff, carried axios follow-ups, and aligned the spec and PR A. |
+| P1-2: unnamed capture/validation environment | Confirmed | Searched capture/operator/Windows across spec, plan and handoff. Split browserless preparation from self-hosted E2E capture, named the operator and prerequisite checks, and specified remote SVG rendering and PR B validation. |
+| P1-3: missing Step 4 and 5 structure | Confirmed | Compared template headings, documentation, scope and gates across the three documents. Added per-PR tasks and file map, gates, docs, exact branches and checkpoint rules. |
+| N1: existing graph audit | Confirmed | Checked December 3 audit and decisions. PR A retests known issues against the current capture, preserves unresolved decisions, and follows the sprint-87 design directory precedent. |
+| N2: fixture states | Confirmed | Checked E2E and curated fixture paths. PR A separates the journey accounts and graph fixture, including a local-only fading variant. |
+| N3: pilot red cases | Confirmed | Spec/plan distinguish observable contradictions from unavailable evidence; plan adds regression placement and axios inventory. |
+| N4: graph and self-audit evidence | Confirmed | Reran impact successfully after install with Git access; recorded result and Step 5b audit in handoff. |
+| N5: inconsistent provenance | Confirmed | Aligned all planning documents on Sprint 159 Windows/native/hardware acceptance. |
+| N6: missing review ledger | Confirmed | Recorded round 1 FAIL (3 P1, 6 notes) here; round 2 is full review. |
