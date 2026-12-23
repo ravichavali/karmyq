@@ -1,6 +1,6 @@
 # Sprint 160 — Deadline fixes and the public story
 
-**State:** PR A merged: [PR #366](https://github.com/ravichavali/karmyq/pull/366), squash `27be8d3` (v11.133.2), 2026-12-22, on the maintainer's word "Merge" after Codex round 1 PASS (0 P1, 0 notes) at `e2b9f93`. Master CI green on `27be8d3` and Deploy to Demo succeeded. Both ADR-059 exemptions are gone, so the Dec 28 expiry no longer applies. PR B (public-site review) is on `feature/sprint-160-public-story`; see *PR B status*.
+**State:** PR A merged: [PR #366](https://github.com/ravichavali/karmyq/pull/366), squash `27be8d3` (v11.133.2); see *PR A status*. PR B merged: [PR #367](https://github.com/ravichavali/karmyq/pull/367), squash `06e8451` (v11.133.3); see *PR B status*. **Master CI on `06e8451` is red and the demo was not deployed** because of a new high axios advisory; the fix is `fix/axios-ghsa-6746` (v11.133.4), see *Axios fix status*. When it merges, close Dependabot's PR #368 as superseded.
 
 PR A carries the Sprint 159 closeout: the `8d530969` handoff is archived as [the Sprint 159 merge record](archive/2026-12-22-sprint-159-gateway-readiness-merge-record.md), and this handoff replaces it. PR B must not overwrite either with an older copy. The planning draft `5b1e21f0` has parent `a4a10d47`, not `8d530969`.
 
@@ -42,21 +42,21 @@ Branch `feature/sprint-160-dependency-fix`, from `f0ce8e85`. Maintainer approved
 
 Not checked here: the Node version on the maintainer's Mac (and EAS, if used) for native builds; `plist` 6 needs Node 20.19 or 22.12+ for `require(esm)`, and the repository requires Node 24.
 
-## PR B status (public-site review)
+## PR B status (public-site review): merged
 
-Branch `feature/sprint-160-public-story` from master `27be8d3` plus the PR A post-merge records. The review packet is [the Sprint 160 site review](../../docs/superpowers/research/2026-12-22-sprint-160-site-review.md): 42 visitor-copy changes with before and after, a claims ledger (every product claim on the visitor pages against the code), every published page with a disposition (195 routes plus one shared navigation and metadata row, 196 review rows), and the Sprint 161 demo journey.
+Merged as [PR #367](https://github.com/ravichavali/karmyq/pull/367), squash `06e8451` (v11.133.3), 2026-12-22, from head `15fb3a1b`. Branch `feature/sprint-160-public-story` from master `27be8d3` plus the PR A post-merge records. The review packet is [the Sprint 160 site review](../../docs/superpowers/research/2026-12-22-sprint-160-site-review.md): 42 visitor-copy changes with before and after, a claims ledger (every product claim on the visitor pages against the code), every published page with a disposition (195 routes plus one shared navigation and metadata row, 196 review rows), and the Sprint 161 demo journey.
 
 Codex round 1 at `675736f`: FAIL, 7 P1 (demo is read-only; ratification is by the other active members; carried trust is a conditional floor; a merger can pass 150; forgetting keeps the match and karma; provider star reviews; route count). All fixed in the round 1 fix commit with a sweep of every visitor page and the join form; round 2 is a full review (Step 5c rounds 1–2).
 
-Codex round 2 at `b3230c2`: FAIL, 8 P1 (demo example, merger keeps active members, nomination eligibility, "no one sees a number", split proposer and carry, provider floor gates discovery not creation, "karma never deleted", pre-commit evidence on the final head). Second failure on the same rule, so per Step 5f rule 3 the line-by-line patching stopped: every claim on the visitor pages went into the site review's *Claims ledger* and was checked against the code in one pass, which also found that admins can assign roles by hand. Rows 29–41 added; `sprint-160-copy-claims` extended. Round 3 at `9e9ba53`: FAIL, 4 P1 (named recent helpers, approval vs. execution, active electorate/eligibility, and karma decay vs. retention). Maintainer requested local fixes and a Claude review. The copy table and claims ledger now record the corrections; new-head CI and final checks are not yet recorded.
+Codex round 2 at `b3230c2`: FAIL, 8 P1 (demo example, merger keeps active members, nomination eligibility, "no one sees a number", split proposer and carry, provider floor gates discovery not creation, "karma never deleted", pre-commit evidence on the final head). Second failure on the same rule, so per Step 5f rule 3 the line-by-line patching stopped: every claim on the visitor pages went into the site review's *Claims ledger* and was checked against the code in one pass, which also found that admins can assign roles by hand. Rows 29–41 added; `sprint-160-copy-claims` extended. Round 3 at `9e9ba53`: FAIL, 4 P1 (named recent helpers, approval vs. execution, active electorate/eligibility, and karma decay vs. retention). Maintainer requested local fixes and a Claude review. The copy table and claims ledger record the corrections.
 
 | Task | State | Evidence |
 |---|---|---|
 | 4 | Done | Pages listed from `apps/landing/src/data/docs` and `src/app`. ADR dispositions from the Dec 11 audit; concepts, guides and services scanned for the four overstated claims and run through `scripts/readability-check.js` (long-sentence tightening listed as follow-up) |
-| 5 | Done, waiting on the maintainer's voice sign-off | Copy edits in `apps/landing/src/lib/landingContent.ts` (and the how-it-works meta description in `landingRoutes.ts`, with its pinned copy in `sprint-95-routes`). Founder's note, research attributions, entry paths and pinned star lines unchanged |
-| 6–8 | See PR | Gate results and validation on the PR |
+| 5 | Done; the maintainer's voice sign-off "Copy approved" on 2026-12-22 at `15fb3a1b` | Copy edits in `apps/landing/src/lib/landingContent.ts` (and the how-it-works meta description in `landingRoutes.ts`, with its pinned copy in `sprint-95-routes`). Founder's note, research attributions, entry paths and pinned star lines unchanged |
+| 6–8 | Done at `15fb3a1b` | On PR #367: landing Jest 326, `tsc` and `next build` passed; pre-commit check exit 0; every CI run green; Claude Duet's review of `15fb3a1b` found no copy P1. The PR's Review packet and Validation ledger were refreshed for `15fb3a1b` before the merge |
 
-Claude Duet follow-up at `da1b1b4`: FAIL, 2 P1. Corrected the first-exchange story disclosure in both visitor passages and Claims ledger C7, and restored the full master Before paragraphs in copy rows 11–12. Verified rows 11, 12 and 42 against master and the revised source. Claude's landing Jest/type/build results are for `da1b1b4` only; exact-head validation and the PR Review packet/Validation ledger still need refreshing after publication.
+Claude Duet follow-up at `da1b1b4`: FAIL, 2 P1. Corrected the first-exchange story disclosure in both visitor passages and Claims ledger C7, and restored the full master Before paragraphs in copy rows 11–12. Verified rows 11, 12 and 42 against master and the revised source.
 
 ## Dated waiting items
 
@@ -65,7 +65,7 @@ Claude Duet follow-up at `da1b1b4`: FAIL, 2 P1. Corrected the first-exchange sto
 - Ravi's open calls from PR #364: make the Review packet a required pr-contract header? Do narrow checks count toward Step 5d's cap? Builder/reviewer role swap?
 - Follow-ups from PR #365: `LinkChannel.open` doesn't reject its handshake when the socket closes (15 s wait, pre-existing); one shared enrollment-digest helper for phone, gateway and server; the /simplify items recorded in the Task 8 row; optional `*.sql text eol=lf` in `.gitattributes`.
 
-- Demo stories were expected to reach deletion around 2026-12-25 (measured 2026-12-17; not rechecked). Rotation needs the maintainer’s authorization.
+- Demo stories: Demo health issue #353 measured both guided stories 2.2 days from deletion on 2026-12-23 (about 2026-12-25). Rotation runs on the demo host and needs the maintainer’s authorization.
 - Dependabot #195/#196: fix shipped, closure unverified; SLA 2026-12-30.
 - ADR-112 remains Accepted; verify deployment before marking Implemented.
 - Sprint 157 and 158 remote branches were carried as not deleted: `feature/sprint-157-android-emergency-drill` is no longer advertised in the 2026-12-21 remote check; `feature/sprint-158-emergency-radio-drill` still exists. No deletion performed here.
@@ -77,3 +77,10 @@ Claude Duet follow-up at `da1b1b4`: FAIL, 2 P1. Corrected the first-exchange sto
 - The four Sprint 156 self-check notes remain in the [Sprint 156 merge record](archive/2026-12-17-sprint-156-verification-reliability-merge-record.md). Sprint 157's `apps/mobile/utils/storage.ts` write-error swallowing (also used by sign-in storage) remains a follow-up unless the implementation changes it with separate evidence.
 - `apps/mobile` release exclusion depends on `index.js` and `apps/mobile/tests/regression/emergency-drill-release.test.ts`. Mobile Jest discovers `tests/tdd/` in routine runs; shared Jest selects only source `__tests__` files; `.npmrc` disables lifecycle promotion. Community-service routine Jest cannot reach a DB; root CI integration selects only `tests/integration/*.integration.test.ts`. The gateway must join the pinned CI type-check, Jest/ts-jest and license/manifest-count rosters. The service DB role bypasses RLS, so emergency queries need explicit community predicates. Emergency people-bearing GETs must enter the person-field allowlist/inventory gate.
 - The original handoff's waiting items and Sprint 157 merge record remain the historical source for deployment and hardware facts; no demo operation, alert closure or native acceptance was checked in this planning turn.
+
+## Axios fix status (v11.133.4)
+
+- **Change:** `axios` `^1.20.0` to `^1.23.0` in `package.json`, `apps/frontend`, `apps/mobile`, `services/request-service`, `services/simulation-service` and `tests`; the lock resolves 1.23.0 (MIT, integrity `sha512-S/cGPf+…`). 1.23.0 drops its `proxy-from-env` dependency and keeps `https-proxy-agent` 5.0.1 (already in the lock); `follow-redirects` 1.16.2 already satisfies the new `^1.16.2`. No other lock entry changes.
+- **Why:** GHSA-6746-99mh-37fc (high, axios >=1.7.6 <1.21.0) was published after PR #367's CI ran and turned master red at `06e8451`; the demo was not deployed, so v11.133.3's copy is not live yet. It blocked the ADR-059 gate in the Security Audit job and in `sprint-75-security-gate` / `sprint-123-audit-exemption-gate`. Not caused by PR B (copy only). No exemption added; the gate passes with 0 high/critical.
+- **Route:** Dependabot opened PR #368 (axios 1.20.0 to 1.23.0), but its lock drops npm's `libc` fields. On 2026-12-23 the maintainer chose "My fix PR": this branch, from `06e8451`, with the lock regenerated by npm 11.21.3 so the `libc` fields stay.
+- **Not changed:** `tests/performance/package.json` (`^1.18.1`) is outside the workspaces and has no lockfile, so a fresh install there already gets 1.23.0. No ADR amendment: ADR-059's gate worked as designed and a patched direct bump needs no exemption.

@@ -24,7 +24,7 @@
     "@noble/curves": "2.5.1",
     "@noble/hashes": "2.5.1",
     "@react-native-picker/picker": "2.11.4",
-    "axios": "^1.20.0",
+    "axios": "^1.23.0",
     "expo": "~57.0.34",
     "expo-camera": "~57.0.6",
     "expo-constants": "~57.0.25",
