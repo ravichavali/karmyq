@@ -155,6 +155,9 @@ describe('pure helpers', () => {
     expect(r.pulls.filter((p: { repo: string | null }) => !p.repo).map((p: { number: number }) => p.number)).toEqual([361, 362, 363]);
     expect(r.branches[0]).toMatchObject({ name: 'docs/x-draft', mentions: [{ claim: 'merged' }] });
     expect(r.bare.map((b: { number: number }) => b.number)).toEqual([195, 196]);
+    // A link on another host is never this repository's PR, and its label follows it.
+    const ghe = facts.extractReferences('[PR #5](https://ghe.example.com/acme/widgets/pull/5) merged. See /pull/9.\n');
+    expect(ghe.pulls).toEqual([expect.objectContaining({ number: 5, repo: 'ghe.example.com/acme/widgets' })]);
   });
 
   it('parses only github.com remotes and drops credentials', () => {
@@ -171,7 +174,12 @@ describe('pure helpers', () => {
     const token = `ghp_${'A'.repeat(30)}`;
     const out = facts.redact(`clone https://bot:${token}@github.com/a/b token=placeholder-value Bearer abc.def ${token} github_pat_${'B'.repeat(30)}`);
     expect(out).not.toMatch(/AAAA|BBBB|placeholder-value|abc\.def|bot:/);
-    expect(out).toContain('https://***@github.com/a/b');
+    expect(out).toContain('clone [redacted-url] ');
+    expect(out).not.toContain('github.com/a/b');
+    // A URL without credentials (a PR link) is kept.
+    expect(facts.redact('see https://github.com/a/b/pull/1')).toBe('see https://github.com/a/b/pull/1');
+    // Every string of a nested object goes through the same gate.
+    expect(JSON.stringify(facts.sanitize({ a: [{ b: `x ${token}` }], n: 1, ok: true }))).toBe('{"a":[{"b":"x [redacted]"}],"n":1,"ok":true}');
   });
 
   it('validates arguments, including --repo before it can reach an endpoint, and never echoes a value', () => {
@@ -209,6 +217,10 @@ describe('pure helpers', () => {
     expect(s({ number: 1, state: 'closed' })).toBeNull(); // no merged_at: not assumed unmerged
     expect(s({ number: 2, state: 'open', merged_at: null }, 1)).toBeNull(); // another PR
     expect(s({ number: 1, state: 'weird', merged_at: null })).toBeNull();
+    expect(s({ number: 1, state: 'open', merged_at: '2026-12-01T00:00:00Z' })).toBeNull(); // open yet merged: contradictory
+    expect(s({ number: 1, state: 'closed', merged_at: 'not-a-date' })).toBeNull();
+    expect(s({ number: 1, state: 'closed', merged_at: '' })).toBeNull();
+    expect(s({ number: 1, state: 'closed', merged_at: '2026-13-45T99:00:00Z' })).toBeNull();
     expect(s(null)).toBeNull();
   });
 
@@ -226,7 +238,40 @@ describe('pure helpers', () => {
     for (const c of ['core.fsmonitor=false', 'protocol.allow=never', 'protocol.file.allow=never', 'protocol.https.allow=never', 'protocol.ssh.allow=never', 'protocol.http.allow=never', 'protocol.git.allow=never', 'protocol.ext.allow=never']) {
       expect(argv[argv.indexOf(c) - 1]).toBe('-c');
     }
-    expect(env).toMatchObject({ GIT_OPTIONAL_LOCKS: '0', GIT_NO_LAZY_FETCH: '1', GIT_TERMINAL_PROMPT: '0' });
+    expect(env).toMatchObject({ GIT_ALLOW_PROTOCOL: '', GIT_OPTIONAL_LOCKS: '0', GIT_NO_LAZY_FETCH: '1', GIT_TERMINAL_PROMPT: '0' });
+    const saved = process.env.GIT_TRACE;
+    process.env.GIT_TRACE = path.join(dirs.make('sprint-facts-trace-'), 'trace.log');
+    try {
+      expect(facts.gitInvocation(['status']).env.GIT_TRACE).toBeUndefined(); // inherited tracing would write a file
+    } finally {
+      if (saved === undefined) delete process.env.GIT_TRACE;
+      else process.env.GIT_TRACE = saved;
+    }
+  });
+
+  it('refuses a transport even when the caller exported GIT_ALLOW_PROTOCOL and the call allows file://', () => {
+    const src = dirs.make('sprint-facts-ls-');
+    const s0 = gitIn(src);
+    s0('init', '-q', '-b', 'master');
+    fs.writeFileSync(path.join(src, 'x'), 'x\n');
+    s0('add', 'x');
+    s0('commit', '-qm', 'x');
+    const url = pathToFileURL(src).href;
+    const cwd = dirs.make('sprint-facts-lsc-');
+    gitIn(cwd)('init', '-q');
+    // Control: plain git with the same allowances reaches the remote, so the guarded call is a real test.
+    const plain = spawnSync('git', ['-c', 'protocol.file.allow=always', 'ls-remote', url], { cwd, encoding: 'utf8', env: { ...process.env, GIT_ALLOW_PROTOCOL: 'file' } });
+    expect(plain.status).toBe(0);
+    const saved = process.env.GIT_ALLOW_PROTOCOL;
+    process.env.GIT_ALLOW_PROTOCOL = 'file';
+    try {
+      const r = facts.gitRunner(cwd)(['-c', 'protocol.file.allow=always', 'ls-remote', url]);
+      expect(r.ok).toBe(false);
+      expect(r.stderr).toMatch(/not allowed/);
+    } finally {
+      if (saved === undefined) delete process.env.GIT_ALLOW_PROTOCOL;
+      else process.env.GIT_ALLOW_PROTOCOL = saved;
+    }
   });
 });
 
@@ -305,9 +350,9 @@ describe('collectFacts in a disposable repository', () => {
       ...META,
       'repos/acme/widgets/pulls/300': { ok: true, data: { number: 300, state: 'closed' } }, // no merged_at
       'repos/acme/widgets/pulls/301': pr(999, 'closed', '2026-12-20T00:00:00Z'), // another PR's answer
-      'repos/acme/widgets/pulls/302': { ok: true, data: { number: 302, state: 'closed', merged_at: 12 } },
+      'repos/acme/widgets/pulls/302': { ok: true, data: { number: 302, state: 'open', merged_at: '2026-12-20T00:00:00Z' } }, // open yet merged
       'repos/acme/widgets/branches/fix%2Fodd': { ok: true, data: { name: 'fix/other' } },
-      'repos/acme/widgets/pulls?state=all&head=acme%3Afix%2Fodd&per_page=10': { ok: true, data: [{ number: 5, state: 'closed', head: headOf('fix/odd') }] },
+      'repos/acme/widgets/pulls?state=all&head=acme%3Afix%2Fodd&per_page=10': { ok: true, data: [{ number: 5, state: 'closed', merged_at: 'soon', head: headOf('fix/odd') }] },
       'repos/acme/widgets/pulls?state=open&per_page=100': { ok: true, data: [{ number: 7 }] },
     });
     const f = collect(cwd, gh);
@@ -332,6 +377,21 @@ describe('collectFacts in a disposable repository', () => {
     const g = collect(cwd, gh);
     expect(g.github.currentBranchPulls).toEqual([]);
     expect(row(g, '#101').evidence.map((e) => e.source)).toEqual(['git origin/master']);
+  });
+
+  it('uses no git merge subject when origin is unreadable or not GitHub, even with a tracking ref', () => {
+    const { cwd, git } = makeRepo(HANDOFF);
+    git('remote', 'set-url', 'origin', 'https://gitlab.example.invalid/acme/widgets.git');
+    const f = collect(cwd, fakeGh({}).gh, { offline: true });
+    expect(f.git.remoteDefault).toMatchObject({ ref: 'origin/master' }); // the ref is still there
+    expect(f.git.mergeEvidenceWindow).toMatchObject({ status: 'unknown', reason: 'origin_repository_unknown' });
+    expect(verdicts(f)['#101@3']).toBe('unknown');
+    git('remote', 'remove', 'origin');
+    git('update-ref', 'refs/remotes/origin/master', 'master');
+    const g = collect(cwd, fakeGh({}).gh, { offline: true });
+    expect(g.git.origin).toMatchObject({ status: 'unknown', reason: 'no_origin_remote' });
+    expect(g.git.mergeEvidenceWindow).toMatchObject({ status: 'unknown', reason: 'origin_repository_unknown' });
+    expect(g.summary).toMatchObject({ mismatch: 0, consistent: 0 });
   });
 
   it('turns an unavailable gh into unknown facts and stops calling after the first transport failure', () => {
@@ -529,16 +589,33 @@ describe('the CLI', () => {
 
   it('redacts credentials from handoff excerpts and commit subjects in both formats', () => {
     const token = `ghp_${'Q'.repeat(30)}`;
-    const { cwd, git, put } = makeRepo(`PR #101 is open; see https://bot:${token}@github.com/acme/widgets and token=placeholder-value.\n`);
+    const { cwd, git, put } = makeRepo(`PR #101 is open, see https://bot:${token}@github.com/acme/widgets and token=placeholder-value.\n`);
     put('b.txt', 'b\n');
     git('add', 'b.txt');
     git('commit', '-qm', `Rotate ${token} (#120)`);
     git('update-ref', 'refs/remotes/origin/master', 'HEAD');
+    git('checkout', '-q', '-b', `feature/${token}`);
+    git('config', `branch.feature/${token}.remote`, '.');
+    git('config', `branch.feature/${token}.merge`, `refs/heads/feature/${token}`);
     for (const args of [['--offline'], ['--offline', '--json']]) {
       const r = run(cwd, args);
       expect(r.status).toBe(0);
       expect(r.stdout).toContain('[redacted]');
-      expect(r.stdout).not.toMatch(/QQQQ|placeholder-value|bot:/);
+      expect(r.stdout).toContain('[redacted-url]');
+      // Neither the token (in the handoff, a subject, the branch and its upstream) nor the credential URL.
+      expect(r.stdout).not.toMatch(/QQQQ|placeholder-value|bot:|github\.com\/acme\/widgets and/);
+    }
+  });
+
+  it('never echoes a handoff path outside the checkout', () => {
+    const { cwd } = makeRepo(HANDOFF);
+    const outside = path.join(dirs.make('sprint-facts-out-'), 'secret-name-handoff.md');
+    fs.writeFileSync(outside, 'PR #1 is open.\n');
+    for (const p of [outside, path.join(path.dirname(outside), 'missing-secret-name.md')]) {
+      const r = run(cwd, ['--offline', '--json', '--handoff', p]);
+      expect(r.status).toBe(0);
+      expect(JSON.parse(r.stdout).handoff.path).toBe('(outside the checkout)');
+      expect(r.stdout).not.toContain('secret-name');
     }
   });
 

@@ -6,23 +6,26 @@
  *
  * Read-only by construction:
  *  - Git: only read commands, every one run with GIT_GUARD_ARGS and GIT_GUARD_ENV: `GIT_OPTIONAL_LOCKS=0`
- *    (no index refresh), `core.fsmonitor=false` (no monitor daemon), and every transport refused
- *    (`protocol.allow=never` plus each known protocol, and `GIT_NO_LAZY_FETCH=1`), so a partial clone
- *    reports a missing object as unknown instead of fetching it. `-c` settings reach child git processes.
+ *    (no index refresh), `core.fsmonitor=false` (no monitor daemon), and every transport refused:
+ *    `GIT_ALLOW_PROTOCOL` set to the empty list (git's override of every protocol policy, an exported one
+ *    included), `protocol.allow=never` plus each known protocol as a second layer, and
+ *    `GIT_NO_LAZY_FETCH=1`, so a partial clone reports a missing object as unknown instead of fetching it.
+ *    The environment and `-c` settings reach child git processes.
  *  - GitHub: REST GETs through `gh api -X GET` only (no GraphQL). Owner, repository, PR numbers and branch
  *    names are validated or encoded before they enter an endpoint. Every response is checked for the
  *    identity and fields a decision needs; a malformed answer is unknown.
- *  - Output: no stderr, error body, remote URL or argument value is printed. Text that comes from the
- *    handoff, commit subjects or GitHub passes through redact(), which masks URL credentials and common
- *    token shapes.
+ *  - Output: no stderr, error body, argument value, origin remote URL or handoff path outside the checkout
+ *    is printed. Every string of the finished facts passes through sanitize() → redact(), which drops any
+ *    URL that carries credentials and masks common token shapes; other URLs in handoff text (PR links)
+ *    stay.
  *
  * Not an atomic snapshot: every fact carries the observedAt of the command or read that produced it
  * (facts from one command share it). HEAD is read again at the end (headChangedDuringRun).
  *
  * Verdicts for a handoff statement (status words near a PR or branch reference):
  *  - mismatch: the observed state contradicts it, such as "pending" while GitHub REST shows it merged.
- *    REST decides when it answered (a branch by its newest PR); otherwise a `(#N)` squash subject on the
- *    target repository's default branch proves a merge.
+ *    REST decides when it answered (a branch by its newest PR); otherwise a `(#N)` squash subject on
+ *    origin's default branch proves a merge, but only when origin is known to be the target repository.
  *  - conflicting_evidence: REST and such a subject disagree (the subject may cite an issue number).
  *  - unknown: the evidence is missing or unreadable. Missing evidence is never consistent or current.
  *  - not_compared: no status word nearby, both kinds, or a PR in another repository.
@@ -56,7 +59,10 @@ const GIT_GUARD_ARGS = [
   '-c', 'protocol.allow=never',
   ...['file', 'git', 'http', 'https', 'ssh', 'ext'].flatMap((p) => ['-c', `protocol.${p}.allow=never`]),
 ];
-const GIT_GUARD_ENV = { GIT_OPTIONAL_LOCKS: '0', GIT_NO_LAZY_FETCH: '1', GIT_TERMINAL_PROMPT: '0', LC_ALL: 'C' };
+// GIT_ALLOW_PROTOCOL set to the empty list is git's own override of every protocol policy (config,
+// protocol.<name>.allow of a custom helper, or a GIT_ALLOW_PROTOCOL the caller exported): no transport is
+// allowed. The -c settings above are a second layer for git versions without it.
+const GIT_GUARD_ENV = { GIT_ALLOW_PROTOCOL: '', GIT_PROTOCOL_FROM_USER: '0', GIT_OPTIONAL_LOCKS: '0', GIT_NO_LAZY_FETCH: '1', GIT_TERMINAL_PROMPT: '0', LC_ALL: 'C' };
 
 // Status words a handoff sentence uses near a PR or branch reference. Keyword matching, not
 // interpretation: only words within WINDOW characters of the reference, in the same sentence and outside
@@ -122,10 +128,11 @@ function parseGithubRemote(url) {
   return parseRepoSlug(`${m[1]}/${m[2]}`);
 }
 
-/** Mask URL credentials and common secret shapes in text that reaches the output. */
+/** Drop credential-bearing URLs and mask common secret shapes in text that reaches the output. */
 function redact(s) {
   return String(s)
-    .replace(/\b([a-z][a-z0-9+.-]*:\/\/)[^\s/@]+@/gi, '$1***@')
+    // A URL that carries credentials is dropped whole, not only its user:password part.
+    .replace(/\b[a-z][a-z0-9+.-]*:\/\/[^\s/@]+@[^\s)>\]"'`]*/gi, '[redacted-url]')
     .replace(/\b(?:gh[pousr]_[A-Za-z0-9]{16,}|github_pat_[A-Za-z0-9_]{20,}|glpat-[A-Za-z0-9_-]{16,}|xox[abprs]-[A-Za-z0-9-]{10,}|AKIA[0-9A-Z]{16}|sk-[A-Za-z0-9_-]{20,})\b/g, '[redacted]')
     .replace(/\bBearer\s+[A-Za-z0-9._~+/-]+=*/gi, 'Bearer [redacted]')
     .replace(/\b(password|passwd|secret|token|api[_-]?key|access[_-]?key)(\s*[:=]\s*)[^\s,;]+/gi, '$1$2[redacted]');
@@ -139,7 +146,10 @@ function clean(s) {
 
 /** The argv and env of one guarded git call. Exported so the guard itself is tested. */
 function gitInvocation(args) {
-  return { argv: [...GIT_GUARD_ARGS, ...args], env: { ...process.env, ...GIT_GUARD_ENV } };
+  const env = { ...process.env, ...GIT_GUARD_ENV };
+  // GIT_TRACE* can point at a file; the tool writes nothing, so inherited tracing is switched off.
+  for (const k of Object.keys(env)) if (/^GIT_TRACE/.test(k)) delete env[k];
+  return { argv: [...GIT_GUARD_ARGS, ...args], env };
 }
 
 function gitRunner(cwd) {
@@ -235,8 +245,9 @@ function validBranch(b) {
 
 /**
  * PR, issue, bare-number, backticked-SHA and backticked-branch references in handoff text.
- * A pull reference is "PR #N" / "PRs #N, #M" (this repository), a github.com/<owner>/<repo>/pull/N URL
- * (that repository), or a bare /pull/N path (this repository). "issue #N" is an issue; any other #N is
+ * A pull reference is "PR #N" / "PRs #N, #M" (this repository) or a <host>/<owner>/<repo>/pull/N link (that
+ * repository; a host other than github.com is never this repository). A bare /pull/N path with no
+ * repository is not read. "issue #N" is an issue; any other #N is
  * bare. Mentions are kept per sentence, so two statements about one PR on one line are both kept, and a
  * Markdown label and its URL in one sentence count once.
  */
@@ -255,12 +266,20 @@ function extractReferences(text) {
   lines.forEach((line, i) => {
     const lineNo = i + 1;
     const claimed = new Set();
-    const pullRe = /\bPRs?\s*#(\d{1,7})\b|(?:https?:\/\/)?(?:www\.)?github\.com\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)\/pull\/(\d{1,7})\b|\/pull\/(\d{1,7})\b/gi;
+    // Any host's /<owner>/<repo>/pull/N link names its repository: github.com links by owner/repo, other
+    // hosts (GitHub Enterprise and the like) with the host in front, so they never match the target.
+    const pullRe = /\bPRs?\s*#(\d{1,7})\b|(?:https?:\/\/)?((?:www\.)?[A-Za-z0-9.-]+\.[A-Za-z]{2,})\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)\/pull\/(\d{1,7})\b/gi;
     const found = [];
     let m;
     while ((m = pullRe.exec(line)) !== null) {
       const at = m.index;
-      found.push({ n: Number(m[1] || m[4] || m[5]), repo: m[4] ? `${m[2]}/${m[3]}`.replace(/\.git$/i, '') : null, at, len: m[0].length, label: Boolean(m[1]) });
+      let linkRepo = null;
+      if (m[5]) {
+        const host = m[2].toLowerCase().replace(/^www\./, '');
+        const slug = `${m[3]}/${m[4]}`.replace(/\.git$/i, '');
+        linkRepo = host === 'github.com' ? slug : `${host}/${slug}`;
+      }
+      found.push({ n: Number(m[1] || m[5]), repo: linkRepo, at, len: m[0].length, label: Boolean(m[1]) });
       if (m[1]) {
         claimed.add(m.index + m[0].length - m[1].length - 1);
         // "PRs #361, #362 and #363": each listed number is a pull reference too.
@@ -362,19 +381,23 @@ function ghUnknown(r) {
 }
 
 const hasOwn = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+const isTimestamp = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(v) && !Number.isNaN(Date.parse(v));
 
 /**
  * merged, open or closed_unmerged from a REST pull object, or null when it lacks what that decision needs:
  * an integer number (the expected one, when given), state open or closed, and a merged_at field that is
- * null or a string. A closed pull without merged_at is not assumed unmerged.
+ * null, or a valid timestamp on a closed pull. A closed pull without merged_at is not assumed unmerged,
+ * and an open pull with a merge time, or a merge time that is not a timestamp, is malformed.
  */
 function pullStateOf(p, expectedNumber) {
   if (!p || typeof p !== 'object' || !Number.isInteger(p.number)) return null;
   if (expectedNumber !== undefined && p.number !== expectedNumber) return null;
   if (p.state !== 'open' && p.state !== 'closed') return null;
-  if (!hasOwn(p, 'merged_at') || (p.merged_at !== null && typeof p.merged_at !== 'string')) return null;
-  if (p.merged_at) return 'merged';
-  return p.state === 'open' ? 'open' : 'closed_unmerged';
+  if (!hasOwn(p, 'merged_at')) return null;
+  if (p.merged_at === null) return p.state === 'open' ? 'open' : 'closed_unmerged';
+  // A merge needs a real timestamp on a closed pull; anything else is contradictory or malformed.
+  if (p.state !== 'closed' || !isTimestamp(p.merged_at)) return null;
+  return 'merged';
 }
 
 const headRepoOf = (p) => (p && p.head && p.head.repo && typeof p.head.repo.full_name === 'string' ? p.head.repo.full_name : null);
@@ -565,17 +588,20 @@ function collectFacts({ cwd, git, gh, offline = false, repo = null, handoff = nu
   g.worktree = status.ok ? { ...parsePorcelain(status.stdout), observedAt: now() } : unknown(failure(status, 'status_failed'), { observedAt: now() });
 
   let mergeEvidence = new Map();
-  if (remoteTip && remoteLog && remoteLog.ok && (originIsTarget || !targetSlug)) {
+  if (remoteTip && remoteLog && remoteLog.ok && originIsTarget) {
     mergeEvidence = mergeEvidenceFromLog(remoteLog.stdout);
     g.mergeEvidenceWindow = { ref: `origin/${defaultBranch}`, commits: remoteLog.stdout.split('\n').filter(Boolean).length, limit: MERGE_LOG_LIMIT, shallow: g.shallow, observedAt: logObservedAt };
   } else {
-    g.mergeEvidenceWindow = unknown(remoteTip ? 'origin_is_not_the_target_repository' : 'no_remote_tracking_ref', { observedAt: now() });
+    let reason = 'no_remote_tracking_ref';
+    if (remoteTip) reason = targetSlug ? 'origin_is_not_the_target_repository' : 'origin_repository_unknown';
+    g.mergeEvidenceWindow = unknown(reason, { observedAt: now() });
   }
 
   // --- Handoff ---
   const handoffPath = handoff ? path.resolve(cwd, handoff) : path.join(toplevel, DEFAULT_HANDOFF);
   const rel = path.relative(toplevel, handoffPath);
-  const shown = rel && !rel.startsWith('..') && !path.isAbsolute(rel) ? rel.split(path.sep).join('/') : handoffPath;
+  // A path inside the checkout is shown relative to it; a path outside is never echoed.
+  const shown = rel && !rel.startsWith('..') && !path.isAbsolute(rel) ? rel.split(path.sep).join('/') : '(outside the checkout)';
   let handoffFacts;
   let refs = { pulls: [], issues: [], bare: [], shas: [], branches: [], lanes: [] };
   let text = null;
@@ -776,7 +802,7 @@ function collectFacts({ cwd, git, gh, offline = false, repo = null, handoff = nu
   const finishedAt = now();
   const headNow = headAfter.ok ? line1(headAfter) : null;
   const count = (v) => comparisons.filter((c) => c.verdict === v).length;
-  return {
+  return sanitize({
     tool: 'sprint-facts',
     schema: 2,
     atomic: false,
@@ -789,7 +815,19 @@ function collectFacts({ cwd, git, gh, offline = false, repo = null, handoff = nu
     github,
     comparisons,
     summary: { mismatch: count('mismatch'), conflictingEvidence: count('conflicting_evidence'), unknown: count('unknown'), consistent: count('consistent'), notCompared: count('not_compared') },
-  };
+  });
+}
+
+/**
+ * The one output gate: every string in the finished facts, whatever field it sits in, passes through
+ * redact(). Per-field clean() calls only shorten text; this walk is what keeps credentials out of both
+ * formats, so a new field cannot skip it.
+ */
+function sanitize(v) {
+  if (typeof v === 'string') return redact(v);
+  if (Array.isArray(v)) return v.map(sanitize);
+  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, sanitize(x)]));
+  return v;
 }
 
 function fmtUnknown(v) {
@@ -913,5 +951,5 @@ if (require.main === module) process.exitCode = main(process.argv.slice(2));
 module.exports = {
   GIT_GUARD_ARGS, GIT_GUARD_ENV,
   parseArgs, parseGithubRemote, redact, classifyClaim, classifyGhResult, extractReferences, mergeEvidenceFromLog,
-  parsePorcelain, pullStateOf, collectFacts, formatText, gitInvocation, gitRunner, main,
+  parsePorcelain, pullStateOf, sanitize, collectFacts, formatText, gitInvocation, gitRunner, main,
 };

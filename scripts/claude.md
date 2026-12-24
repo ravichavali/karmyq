@@ -97,16 +97,20 @@ It then compares each handoff statement, the status words near a PR or branch re
 the evidence. **mismatch:** the observed state contradicts it, such as pending while GitHub REST shows it
 merged, or merged while REST shows it closed unmerged. REST decides when it answers (a branch by its newest
 PR in the same repository); otherwise a `(#N)` squash subject on `origin/<default>` proves a merge, but only
-when origin is the repository being checked. **conflicting_evidence:** REST and such a subject disagree.
+when origin is known to be the repository being checked (an unreadable or non-GitHub origin gives none). **conflicting_evidence:** REST and such a subject disagree.
 **unknown:** the evidence is missing, malformed or unreadable (no gh, signed out, offline, timed out, a REST
 answer without the fields a decision needs, a git read that failed, no remote-tracking ref, no PR for a
-branch), never reported as consistent; git history can prove a merge, never that a PR is open. A link to
-another repository's PR is listed, not compared. **Read-only:** git read commands only, each run with
-`GIT_GUARD_ARGS` and `GIT_GUARD_ENV` (no index refresh, fsmonitor off, every transport refused, no lazy
-fetch, so a partial clone reports a missing object as unknown); no fetch; `gh api -X GET` (REST, no GraphQL)
-with validated or encoded endpoint parts. **Output:** only reason codes and fixed error lines, never stderr,
-error bodies, remote URLs or argument values; handoff excerpts, commit subjects and GitHub text pass through
-`redact()`, which masks URL credentials and common token shapes. Every fact carries the `observedAt` of the
+branch), never reported as consistent; git history can prove a merge, never that a PR is open. A REST pull
+counts only with state open and no merge time, or state closed and a valid merge timestamp or none. A link
+to another repository's PR (another owner, repository or host) is listed, not compared. **Read-only:** git read commands only, each run with
+`GIT_GUARD_ARGS` and `GIT_GUARD_ENV`: no index refresh, fsmonitor off, inherited `GIT_TRACE*` dropped, and
+every transport refused (`GIT_ALLOW_PROTOCOL` set to the empty list, git's override of every protocol
+policy including one the caller exported, plus `protocol.*.allow=never` and `GIT_NO_LAZY_FETCH=1`), so a
+partial clone reports a missing object as unknown; no fetch; `gh api -X GET` (REST, no GraphQL) with
+validated or encoded endpoint parts. **Output:** only reason codes and fixed error lines, never stderr,
+error bodies, argument values, the origin remote URL or a handoff path outside the checkout; every string
+of the finished facts passes through one gate (`sanitize()` → `redact()`), which drops any URL carrying
+credentials and masks common token shapes. URLs without credentials in handoff text (PR links) stay. Every fact carries the `observedAt` of the
 read that produced it (facts from one command share it); the report is not an atomic snapshot and says
 when HEAD moved during the run. `--offline`, or a gh failure, still prints every local fact, and the first
 transport failure stops further gh calls. Lookup limits are the `MAX_*` constants. **Exit:** 0 report
