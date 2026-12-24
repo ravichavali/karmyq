@@ -86,6 +86,34 @@ first-parent `git log`, and `build`/`check` print overdue link-file reviews; nei
 "ADR-NNN describes this code; check it still holds", and link files past `review_by` are listed on every run. Its
 fixture tests copy `helpers/feedback-cli.ts` `FEEDBACK_MODULES`; add any new module it requires there.
 
+`sprint-facts.js` (Sprint 161 framework pilot; no npm script, run it directly) prints the facts an agent
+needs for sprint orientation and handoff reconciliation, and leaves the reading to the agent:
+`node scripts/sprint-facts.js [--json] [--offline] [--repo <owner>/<name>] [--handoff <path>]`.
+**Output:** the local checkout (branch, HEAD, upstream ahead/behind, last fetch time from `FETCH_HEAD`, the
+local `origin/<default>` tip and its five newest subjects, `package.json` version on the worktree and on that
+tip, clean or dirty worktree with counts); the handoff (default `.claude/handoff/CURRENT_HANDOFF.md`: hash,
+last commit, lane files it names, and every backticked SHA with whether it is on `origin/<default>` and
+`HEAD`, every backticked branch, every `PR #N` or `/pull/N`, issues and other `#N`); GitHub REST facts (default
+branch tip and whether the local origin ref matches it, open PRs, this branch's PR, each named PR's state and
+each named branch's PRs); then each handoff statement compared with the evidence. A statement is the status
+words within 80 characters of a PR or branch reference in the same sentence ("is open", "still open",
+"pending", "awaiting", "in review", "not merged", "when it merges", "NEXT" in capitals; "merged",
+"squash", "closed"). **mismatch:** observed evidence contradicts it, such as pending while GitHub REST or a
+`(#N)` squash subject on `origin/<default>` shows it merged; REST evidence alone is enough. **unknown:** no
+evidence (gh missing, signed out, offline, rate limited, timed out, no remote-tracking ref, or a branch with
+no PR); unknown is never reported as consistent. Git history can prove a merge, never that a PR is still
+open. Sentences without a status word, or with both kinds, are listed as not compared. **Read-only:** git
+read commands only, with `GIT_OPTIONAL_LOCKS=0` so `git status` does not refresh the index; no fetch;
+GitHub through `gh api -X GET` (REST, no GraphQL) with owner, name, PR numbers and branch names validated or
+encoded before they enter an endpoint; stderr and error bodies are never printed, only reason codes. Each
+fact carries its own `observedAt`, the report says it is not an atomic snapshot, and HEAD is read again at
+the end (`headChangedDuringRun`). **Offline:** `--offline`, or any gh failure, still prints every local fact;
+after the first transport failure (gh missing, auth, network, rate limit, timeout) no further gh call is
+made. Limits: 25 PR and 15 branch lookups, 40 SHAs, the last 1,000 commits of `origin/<default>`; a shallow
+clone turns "not an ancestor" into unknown. **Exit:** 0 report printed (mismatches are facts, not failures),
+1 not inside a Git work tree, 2 bad usage. `tests/regression/sprint-161-sprint-facts.test.ts` builds
+disposable repositories and proves the mismatch, unknown and read-only cases.
+
 `generate-docs.ts` (build-time landing-docs generator — the landing `build` runs it, so `npm test` can leave
 `apps/landing/src/data/docs/` dirty whenever Turbo re-runs `karmyq-landing#build`; revert timestamp/HEAD-sha
 churn before committing. `KARMYQ_DOCS_OUT_DIR` redirects its output; only the landing `docs-generation` test
