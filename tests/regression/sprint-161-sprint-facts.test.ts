@@ -2,20 +2,24 @@
  * Sprint 161 PR B: scripts/sprint-facts.js reports read-only sprint facts, and tells a contradiction
  * apart from missing evidence.
  *
- *  1. pure helpers: status words near a reference, reference extraction, remote parsing, gh result
- *     classification, merge subjects and porcelain parsing;
- *  2. collectFacts in a disposable repository (real git, injected gh): a handoff that says pending
- *     while git or GitHub REST shows the PR merged is a mismatch; unavailable gh, a missing
- *     remote-tracking ref (CI checkouts have no origin/master) or no PR for a branch is unknown,
- *     never consistent; clean versus dirty worktree; HEAD moving during the run;
- *  3. the CLI: --offline JSON, text output, exit 1 outside a work tree, exit 2 on bad usage, and a run
- *     that leaves the repository's .git directory byte for byte unchanged.
+ *  1. pure helpers: status words near a reference, reference extraction (per sentence, repository of a
+ *     link), remote parsing, redaction, gh result classification, REST shape checks, merge subjects,
+ *     porcelain parsing and the git guard (no index refresh, no fsmonitor, no transport, no lazy fetch);
+ *  2. collectFacts in disposable repositories (real git, injected gh): a handoff that says pending while
+ *     git or GitHub REST shows the PR merged is a mismatch; unavailable gh, malformed REST answers, no
+ *     remote-tracking ref (CI checkouts have no origin/master), another repository's evidence, a failed
+ *     git read or a branch with no PR is unknown or not compared, never consistent; clean versus dirty
+ *     worktree; an untracked handoff; HEAD moving during the run; a partial clone missing an object;
+ *     every fact carries its own observedAt;
+ *  3. the CLI: --offline JSON, text output, redaction in both formats, fixed error lines, exit 1
+ *     outside a work tree, exit 2 on bad usage, and a run that leaves .git byte for byte unchanged.
  * Every repository is built under the OS temp directory, so the test never reads this checkout's refs.
  */
 import { execFileSync, spawnSync } from 'child_process';
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
+import { pathToFileURL } from 'url';
 import { ROOT, scratchDirs } from './helpers/workspaces';
 
 const SCRIPT = path.join(ROOT, 'scripts', 'sprint-facts.js');
@@ -24,6 +28,8 @@ const facts = require('../../scripts/sprint-facts.js');
 
 type GhResult = { ok: boolean; data?: unknown; reason?: string; transport?: boolean };
 type Gh = (endpoint: string) => GhResult;
+type GitResult = { ok: boolean; status: number | null; stdout: string; stderr: string; error: string | null };
+type Comparison = { ref: string; line: number; verdict: string; claim: string; evidence: Array<Record<string, unknown>>; unknownBecause?: { github: string; git: string } };
 
 const dirs = scratchDirs();
 afterAll(() => dirs.cleanup());
@@ -35,9 +41,13 @@ const GIT_ENV = {
 };
 const GIT_FLAGS = ['-c', 'commit.gpgsign=false', '-c', 'core.autocrlf=false', '-c', 'core.hooksPath=.git/no-hooks'];
 
+function gitIn(cwd: string) {
+  return (...args: string[]) => execFileSync('git', [...GIT_FLAGS, ...args], { cwd, env: GIT_ENV, stdio: 'pipe' }).toString();
+}
+
 function makeRepo(handoff: string) {
   const cwd = dirs.make('sprint-facts-');
-  const git = (...args: string[]) => execFileSync('git', [...GIT_FLAGS, ...args], { cwd, env: GIT_ENV, stdio: 'pipe' }).toString();
+  const git = gitIn(cwd);
   const put = (rel: string, body: string) => {
     fs.mkdirSync(path.dirname(path.join(cwd, rel)), { recursive: true });
     fs.writeFileSync(path.join(cwd, rel), body);
@@ -80,21 +90,26 @@ function fakeGh(table: Record<string, GhResult>, fallback: GhResult = { ok: fals
   return { gh, calls };
 }
 
-const pr = (state: string, merged_at: string | null = null) => ({ ok: true, data: { state, merged_at, merge_commit_sha: merged_at ? 'f'.repeat(40) : null } });
+const META = { 'repos/acme/widgets': { ok: true, data: { full_name: 'acme/widgets', default_branch: 'master' } } };
+const pr = (number: number, state: string, merged_at: string | null = null) => ({ ok: true, data: { number, state, merged_at } });
+const headOf = (ref: string, repo = 'acme/widgets') => ({ ref, sha: 'b'.repeat(40), repo: { full_name: repo } });
 
 function collect(cwd: string, gh: Gh, opts: Record<string, unknown> = {}) {
   return facts.collectFacts({ cwd, git: facts.gitRunner(cwd), gh, ...opts });
 }
 
-function verdicts(f: { comparisons: Array<{ ref: string; line: number; verdict: string }> }) {
+function verdicts(f: { comparisons: Comparison[] }) {
   return Object.fromEntries(f.comparisons.map((c) => [`${c.ref}@${c.line}`, c.verdict]));
 }
+const row = (f: { comparisons: Comparison[] }, ref: string) => f.comparisons.find((c) => c.ref === ref) as Comparison;
 
 describe('pure helpers', () => {
   it('reads status words near a reference and keeps "open" and "NEXT" narrow', () => {
     const c = facts.classifyClaim;
     expect(c('PR #3 is awaiting review')).toBe('pending');
     expect(c('PR #3 is not merged')).toBe('pending');
+    expect(c('PR #3 was not closed')).toBe('pending');
+    expect(c('PR #3 hasn\'t been merged')).toBe('pending');
     expect(c('when it is merged, close it')).toBe('pending');
     expect(c('PR #9 NEXT')).toBe('pending');
     expect(c('PR #5 will be merged after review')).toBe('pending');
@@ -111,34 +126,35 @@ describe('pure helpers', () => {
     expect([c('pending'), c('pending')]).toEqual(['pending', 'pending']);
   });
 
-  it('extracts pull, issue, bare, SHA and branch references with their lines', () => {
+  it('extracts pull, issue, bare, SHA and branch references with their lines and sentences', () => {
     const r = facts.extractReferences(HANDOFF);
     expect(r.pulls.map((p: { number: number }) => p.number)).toEqual([101, 102, 103, 104]);
-    expect(r.pulls[0].mentions).toEqual([{ line: 3, claim: 'pending', excerpt: 'PR #101 is awaiting review.' }]);
-    expect(r.pulls[1].mentions[0].claim).toBe('pending');
-    expect(r.pulls[2].mentions[0].claim).toBe('merged');
-    expect(r.pulls[3].mentions[0].claim).toBe('unstated');
+    expect(r.pulls[0]).toEqual({ number: 101, repo: null, mentions: [{ line: 3, sentence: 0, claim: 'pending', excerpt: 'PR #101 is awaiting review.' }] });
+    expect(r.pulls.map((p: { mentions: Array<{ claim: string }> }) => p.mentions[0].claim)).toEqual(['pending', 'pending', 'merged', 'unstated']);
     expect(r.issues.map((i: { number: number }) => i.number)).toEqual([353]);
     expect(r.bare.map((i: { number: number }) => i.number)).toEqual([195]);
-    expect(r.shas).toEqual([{ sha: 'abcdef1', mentions: [{ line: 5 }] }]);
+    expect(r.shas).toEqual([{ sha: 'abcdef1', mentions: [{ line: 5, sentence: 0 }] }]);
     // docs/plans/x.md is a path, not a branch.
     expect(r.branches.map((b: { name: string }) => b.name)).toEqual(['feature/x', 'feature/y']);
     expect(r.branches[0].mentions[0].claim).toBe('pending');
   });
 
-  it('counts one mention per line for "[PR #N](…/pull/N)" and skips HTML entities and CRLF noise', () => {
-    const r = facts.extractReferences('[PR #7](https://github.com/o/r/pull/7) merged.\r\nIt&#39;s fine; `fix/z` (open)\r\n');
-    expect(r.pulls).toEqual([{ number: 7, mentions: [{ line: 1, claim: 'merged', excerpt: '[PR #7](https://github.com/o/r/pull/7) merged.' }] }]);
+  it('keeps two statements about one PR on one line, and counts a Markdown label and its link once', () => {
+    const r = facts.extractReferences('PR #101 is open; PR #101 merged.\n[PR #7](https://github.com/acme/widgets/pull/7) merged.\r\nIt&#39;s fine; `fix/z` (open)\r\n');
+    const p101 = r.pulls.find((p: { number: number }) => p.number === 101);
+    expect(p101.mentions.map((m: { claim: string }) => m.claim)).toEqual(['pending', 'merged']);
+    const p7 = r.pulls.filter((p: { number: number }) => p.number === 7);
+    expect(p7).toEqual([{ number: 7, repo: 'acme/widgets', mentions: [{ line: 2, sentence: 0, claim: 'merged', excerpt: '[PR #7](https://github.com/acme/widgets/pull/7) merged.' }] }]);
     expect(r.bare).toEqual([]);
-    expect(r.branches[0]).toMatchObject({ name: 'fix/z', mentions: [{ line: 2, claim: 'pending' }] });
+    expect(r.branches[0]).toMatchObject({ name: 'fix/z', mentions: [{ line: 3, claim: 'pending' }] });
   });
 
-  it('reads every number of a PR list, and never counts a status word inside the reference itself', () => {
-    const r = facts.extractReferences('Merged PRs #361, #362 and #363.\nBranch `docs/x-draft` merged.\n');
-    expect(r.pulls.map((p: { number: number }) => p.number)).toEqual([361, 362, 363]);
-    expect(r.pulls.map((p: { mentions: Array<{ claim: string }> }) => p.mentions[0].claim)).toEqual(['merged', 'merged', 'merged']);
-    expect(r.bare).toEqual([]);
+  it('gives a "PR #N" label the repository of its link, and reads every number of a PR list', () => {
+    const r = facts.extractReferences('[PR #101](https://github.com/another/project/pull/101) merged.\nMerged PRs #361, #362 and #363.\nBranch `docs/x-draft` merged.\nDependabot #195/#196.\n');
+    expect(r.pulls.filter((p: { number: number }) => p.number === 101)).toEqual([expect.objectContaining({ repo: 'another/project' })]);
+    expect(r.pulls.filter((p: { repo: string | null }) => !p.repo).map((p: { number: number }) => p.number)).toEqual([361, 362, 363]);
     expect(r.branches[0]).toMatchObject({ name: 'docs/x-draft', mentions: [{ claim: 'merged' }] });
+    expect(r.bare.map((b: { number: number }) => b.number)).toEqual([195, 196]);
   });
 
   it('parses only github.com remotes and drops credentials', () => {
@@ -151,15 +167,22 @@ describe('pure helpers', () => {
     expect(p('https://github.com/acme/../x')).toBeNull();
   });
 
-  it('validates arguments, including --repo before it can reach an endpoint', () => {
+  it('redacts URL credentials and token shapes', () => {
+    const token = `ghp_${'A'.repeat(30)}`;
+    const out = facts.redact(`clone https://bot:${token}@github.com/a/b token=placeholder-value Bearer abc.def ${token} github_pat_${'B'.repeat(30)}`);
+    expect(out).not.toMatch(/AAAA|BBBB|placeholder-value|abc\.def|bot:/);
+    expect(out).toContain('https://***@github.com/a/b');
+  });
+
+  it('validates arguments, including --repo before it can reach an endpoint, and never echoes a value', () => {
     const a = facts.parseArgs;
     expect(a(['--json', '--offline'])).toMatchObject({ json: true, offline: true });
     expect(a(['--repo', 'acme/widgets'])).toMatchObject({ repo: { owner: 'acme', name: 'widgets' } });
     expect(a(['--repo', 'acme/../x']).error).toMatch(/--repo/);
-    expect(a(['--repo', '..', ]).error).toMatch(/--repo/);
+    expect(a(['--repo', '..']).error).toMatch(/--repo/);
     expect(a(['--repo']).error).toMatch(/needs a value/);
     expect(a(['--handoff', '--json']).error).toMatch(/needs a value/);
-    expect(a(['--fetch']).error).toMatch(/unknown argument/);
+    expect(a(['--json', '--token=placeholder-secret'])).toEqual({ error: 'unknown argument at position 2' });
   });
 
   it('classifies gh results by reason without keeping error text', () => {
@@ -178,12 +201,32 @@ describe('pure helpers', () => {
     expect(out).not.toContain('SECRET');
   });
 
+  it('accepts a REST pull only with the number, state and merged_at a decision needs', () => {
+    const s = facts.pullStateOf;
+    expect(s({ number: 1, state: 'open', merged_at: null })).toBe('open');
+    expect(s({ number: 1, state: 'closed', merged_at: '2026-12-01T00:00:00Z' })).toBe('merged');
+    expect(s({ number: 1, state: 'closed', merged_at: null })).toBe('closed_unmerged');
+    expect(s({ number: 1, state: 'closed' })).toBeNull(); // no merged_at: not assumed unmerged
+    expect(s({ number: 2, state: 'open', merged_at: null }, 1)).toBeNull(); // another PR
+    expect(s({ number: 1, state: 'weird', merged_at: null })).toBeNull();
+    expect(s(null)).toBeNull();
+  });
+
   it('reads squash and merge-commit subjects, and rename entries in porcelain output', () => {
     const m = facts.mergeEvidenceFromLog(`${'a'.repeat(40)}\0Fix thing (#12)\n${'b'.repeat(40)}\0Merge pull request #9 from o/x\n${'c'.repeat(40)}\0Mentions #5 in passing\n`);
     expect([...m.keys()]).toEqual([12, 9]);
     const p = facts.parsePorcelain('R  new.txt\0old.txt\0 M b.txt\0?? c.txt\0UU d.txt\0');
     expect(p).toMatchObject({ staged: 1, unstaged: 1, untracked: 1, conflicted: 1, total: 4, clean: false });
     expect(p.paths).toEqual(['R  new.txt', ' M b.txt', '?? c.txt', 'UU d.txt']);
+  });
+
+  it('runs every git command with no index refresh, no fsmonitor, no transport and no lazy fetch', () => {
+    const { argv, env } = facts.gitInvocation(['status']);
+    expect(argv.slice(-1)).toEqual(['status']);
+    for (const c of ['core.fsmonitor=false', 'protocol.allow=never', 'protocol.file.allow=never', 'protocol.https.allow=never', 'protocol.ssh.allow=never', 'protocol.http.allow=never', 'protocol.git.allow=never', 'protocol.ext.allow=never']) {
+      expect(argv[argv.indexOf(c) - 1]).toBe('-c');
+    }
+    expect(env).toMatchObject({ GIT_OPTIONAL_LOCKS: '0', GIT_NO_LAZY_FETCH: '1', GIT_TERMINAL_PROMPT: '0' });
   });
 });
 
@@ -198,12 +241,11 @@ describe('collectFacts in a disposable repository', () => {
     expect(f.git.remoteDefault).toMatchObject({ ref: 'origin/master', sha: base });
     const v = verdicts(f);
     expect(v['#101@3']).toBe('mismatch');
-    const row = f.comparisons.find((c: { ref: string }) => c.ref === '#101');
-    expect(row.evidence).toEqual([expect.objectContaining({ source: 'git origin/master', state: 'merged', commit: base })]);
+    expect(row(f, '#101').evidence).toEqual([expect.objectContaining({ source: 'git origin/master', state: 'merged', commit: base, observedAt: expect.any(String) })]);
     // No merge subject for #102 or #103 and no GitHub: unknown, never consistent.
     expect(v['#102@4']).toBe('unknown');
     expect(v['#103@5']).toBe('unknown');
-    expect(f.comparisons.find((c: { ref: string }) => c.ref === '#102').unknownBecause.github).toBe('offline');
+    expect(row(f, '#102').unknownBecause!.github).toBe('offline');
     expect(v['#104@7']).toBe('not_compared');
     expect(v['feature/x@6']).toBe('unknown');
   });
@@ -211,14 +253,13 @@ describe('collectFacts in a disposable repository', () => {
   it('uses REST evidence alone for contradictions in both directions, and agrees when evidence agrees', () => {
     const { cwd } = makeRepo(HANDOFF);
     const { gh } = fakeGh({
-      'repos/acme/widgets': { ok: true, data: { default_branch: 'master' } },
-      'repos/acme/widgets/pulls?state=open&per_page=100': { ok: true, data: [{ number: 103, head: { ref: 'feature/x', sha: 'x' }, draft: false }] },
-      'repos/acme/widgets/pulls/101': pr('open'),
-      'repos/acme/widgets/pulls/102': pr('closed', '2026-12-20T00:00:00Z'),
-      'repos/acme/widgets/pulls/103': pr('open'),
-      'repos/acme/widgets/pulls/104': pr('closed', '2026-12-21T00:00:00Z'),
+      ...META,
+      'repos/acme/widgets/pulls?state=open&per_page=100': { ok: true, data: [{ number: 103, state: 'open', merged_at: null, head: headOf('feature/x'), draft: false }] },
+      'repos/acme/widgets/pulls/101': pr(101, 'open'),
+      'repos/acme/widgets/pulls/102': pr(102, 'closed', '2026-12-20T00:00:00Z'),
+      'repos/acme/widgets/pulls/104': pr(104, 'closed', '2026-12-21T00:00:00Z'),
       'repos/acme/widgets/branches/feature%2Fx': { ok: true, data: { name: 'feature/x' } },
-      'repos/acme/widgets/pulls?state=all&head=acme%3Afeature%2Fx&per_page=10': { ok: true, data: [{ number: 103, state: 'closed', merged_at: '2026-12-22T00:00:00Z' }] },
+      'repos/acme/widgets/pulls?state=all&head=acme%3Afeature%2Fx&per_page=10': { ok: true, data: [{ number: 103, state: 'closed', merged_at: '2026-12-22T00:00:00Z', head: headOf('feature/x') }] },
       'repos/acme/widgets/pulls?state=all&head=acme%3Afeature%2Fy&per_page=10': { ok: true, data: [] },
     });
     const f = collect(cwd, gh);
@@ -227,27 +268,70 @@ describe('collectFacts in a disposable repository', () => {
     // #101: REST says open but a git subject says merged: reported as conflicting, REST is not overruled.
     expect(v['#101@3']).toBe('conflicting_evidence');
     expect(v['#102@4']).toBe('mismatch');
-    expect(v['#103@5']).toBe('mismatch');
+    expect(v['#103@5']).toBe('mismatch'); // answered from the open list, without a pulls/103 call
     expect(v['feature/x@6']).toBe('mismatch');
     expect(v['feature/y@9']).toBe('not_compared');
     expect(f.github.branches.find((b: { name: string }) => b.name === 'feature/y')).toMatchObject({ onGithub: 'no (deleted or never pushed)', pulls: [] });
-    expect(f.github.currentBranchPulls).toEqual([{ number: 103, headSha: 'x', headMatchesLocal: 'no' }]);
+    expect(f.github.currentBranchPulls).toEqual([{ number: 103, headSha: 'b'.repeat(40), headMatchesLocal: 'no' }]);
     expect(f.summary).toMatchObject({ mismatch: 3, conflictingEvidence: 1 });
   });
 
   it('reports consistent only when observed evidence supports the statement, and keeps merged apart from closed', () => {
-    const { cwd } = makeRepo('PR #101 merged.\nPR #200 is open.\nPR #300 merged as the fix.\nPR #301 closed.\nThe fix is on `fix/reused`, still open.\n');
+    const { cwd } = makeRepo('PR #101 merged.\nPR #200 is open.\nPR #300 merged as the fix.\nPR #301 closed.\nThe fix is on `fix/reused`, still open.\nPR #200 is open; PR #200 merged.\n');
     const { gh } = fakeGh({
-      'repos/acme/widgets': { ok: true, data: { default_branch: 'master' } },
-      'repos/acme/widgets/pulls/101': pr('closed', '2026-12-20T00:00:00Z'),
-      'repos/acme/widgets/pulls/200': pr('open'),
-      'repos/acme/widgets/pulls/300': pr('closed'),
-      'repos/acme/widgets/pulls/301': pr('closed'),
+      ...META,
+      'repos/acme/widgets/pulls/101': pr(101, 'closed', '2026-12-20T00:00:00Z'),
+      'repos/acme/widgets/pulls/200': pr(200, 'open'),
+      'repos/acme/widgets/pulls/300': pr(300, 'closed'),
+      'repos/acme/widgets/pulls/301': pr(301, 'closed'),
       // A reused branch: an old PR closed unmerged, the newest one open. The newest decides.
-      'repos/acme/widgets/pulls?state=all&head=acme%3Afix%2Freused&per_page=10': { ok: true, data: [{ number: 368, state: 'closed', merged_at: null }, { number: 371, state: 'open', merged_at: null }] },
+      'repos/acme/widgets/pulls?state=all&head=acme%3Afix%2Freused&per_page=10': { ok: true, data: [{ number: 368, state: 'closed', merged_at: null, head: headOf('fix/reused') }, { number: 371, state: 'open', merged_at: null, head: headOf('fix/reused') }] },
     });
     const f = collect(cwd, gh);
-    expect(verdicts(f)).toEqual({ '#101@1': 'consistent', '#200@2': 'consistent', '#300@3': 'mismatch', '#301@4': 'consistent', 'fix/reused@5': 'consistent' });
+    expect(f.comparisons.map((c: Comparison) => `${c.ref}@${c.line}:${c.claim}:${c.verdict}`)).toEqual([
+      '#101@1:merged:consistent',
+      '#200@2:pending:consistent',
+      '#200@6:pending:consistent',
+      '#200@6:merged:mismatch', // the second statement on line 6 is kept, not hidden behind the first
+      '#300@3:merged:mismatch',
+      '#301@4:closed:consistent',
+      'fix/reused@5:pending:consistent',
+    ]);
+  });
+
+  it('keeps malformed or incomplete REST answers unknown, never positive evidence', () => {
+    const { cwd } = makeRepo('PR #300 closed.\nPR #301 is open.\nBranch `fix/odd` is open.\nPR #302 merged.\n');
+    const { gh } = fakeGh({
+      ...META,
+      'repos/acme/widgets/pulls/300': { ok: true, data: { number: 300, state: 'closed' } }, // no merged_at
+      'repos/acme/widgets/pulls/301': pr(999, 'closed', '2026-12-20T00:00:00Z'), // another PR's answer
+      'repos/acme/widgets/pulls/302': { ok: true, data: { number: 302, state: 'closed', merged_at: 12 } },
+      'repos/acme/widgets/branches/fix%2Fodd': { ok: true, data: { name: 'fix/other' } },
+      'repos/acme/widgets/pulls?state=all&head=acme%3Afix%2Fodd&per_page=10': { ok: true, data: [{ number: 5, state: 'closed', head: headOf('fix/odd') }] },
+      'repos/acme/widgets/pulls?state=open&per_page=100': { ok: true, data: [{ number: 7 }] },
+    });
+    const f = collect(cwd, gh);
+    expect(verdicts(f)).toEqual({ '#300@1': 'unknown', '#301@2': 'unknown', '#302@4': 'unknown', 'fix/odd@3': 'unknown' });
+    expect(row(f, '#300').unknownBecause!.github).toBe('invalid_response');
+    expect(f.github.openPulls).toMatchObject({ status: 'unknown', reason: 'invalid_response' });
+    expect(f.github.branches[0]).toMatchObject({ onGithub: 'unknown (invalid_response)', status: 'unknown' });
+  });
+
+  it('never lets another repository\'s evidence certify a statement', () => {
+    const { cwd } = makeRepo('PR #101 is awaiting review.\n[PR #101](https://github.com/another/project/pull/101) merged.\n');
+    // --repo names a different repository than origin: origin's merge subjects are not its evidence.
+    const f = collect(cwd, fakeGh({}).gh, { offline: true, repo: { owner: 'other', name: 'thing' } });
+    expect(f.git.mergeEvidenceWindow).toMatchObject({ status: 'unknown', reason: 'origin_is_not_the_target_repository' });
+    expect(verdicts(f)).toEqual({ '#101@1': 'unknown' });
+    expect(f.handoff.otherRepoPulls).toEqual([{ repo: 'another/project', number: 101, lines: [2], reason: 'another_repository' }]);
+    // A fork's PR with the same branch name is not this branch's PR.
+    const { gh } = fakeGh({
+      ...META,
+      'repos/acme/widgets/pulls?state=open&per_page=100': { ok: true, data: [{ number: 9, state: 'open', merged_at: null, head: headOf('feature/x', 'someone/widgets') }] },
+    });
+    const g = collect(cwd, gh);
+    expect(g.github.currentBranchPulls).toEqual([]);
+    expect(row(g, '#101').evidence.map((e) => e.source)).toEqual(['git origin/master']);
   });
 
   it('turns an unavailable gh into unknown facts and stops calling after the first transport failure', () => {
@@ -255,12 +339,11 @@ describe('collectFacts in a disposable repository', () => {
     const { gh, calls } = fakeGh({}, { ok: false, reason: 'gh_not_installed', transport: true });
     const f = collect(cwd, gh);
     expect(calls).toEqual(['repos/acme/widgets']);
-    expect(f.github.status).toBe('unknown');
-    expect(f.github.reason).toBe('gh_not_installed');
+    expect(f.github).toMatchObject({ status: 'unknown', reason: 'gh_not_installed', observedAt: expect.any(String) });
     const v = verdicts(f);
     expect(v['#101@3']).toBe('mismatch'); // git evidence still counts
     expect(v['#102@4']).toBe('unknown');
-    expect(f.comparisons.find((c: { ref: string }) => c.ref === '#102').unknownBecause.github).toBe('gh_not_installed');
+    expect(row(f, '#102').unknownBecause!.github).toBe('gh_not_installed');
     expect(f.summary.consistent).toBe(0);
   });
 
@@ -270,11 +353,13 @@ describe('collectFacts in a disposable repository', () => {
     const f = collect(cwd, missing.gh);
     expect(missing.calls).toEqual(['repos/acme/widgets']);
     expect(f.github).toMatchObject({ status: 'unknown', reason: 'not_found', repo: 'acme/widgets' });
-    const drop = fakeGh({ 'repos/acme/widgets': { ok: true, data: { default_branch: 'master' } } }, { ok: false, reason: 'network_unavailable', transport: true });
+    const moved = collect(cwd, fakeGh({ 'repos/acme/widgets': { ok: true, data: { full_name: 'acme/renamed', default_branch: 'master' } } }).gh);
+    expect(moved.github).toMatchObject({ status: 'unknown', reason: 'repository_moved_or_renamed' });
+    const drop = fakeGh(META, { ok: false, reason: 'network_unavailable', transport: true });
     const g = collect(cwd, drop.gh);
     expect(drop.calls).toEqual(['repos/acme/widgets', 'repos/acme/widgets/branches/master']);
     expect(g.github).toMatchObject({ status: 'partial', reason: 'network_unavailable' });
-    expect(g.comparisons.find((c: { ref: string }) => c.ref === '#102').unknownBecause.github).toBe('network_unavailable');
+    expect(row(g, '#102').unknownBecause!.github).toBe('network_unavailable');
   });
 
   it('treats a checkout with no origin/master ref (as in CI) as unknown, not as up to date', () => {
@@ -289,6 +374,33 @@ describe('collectFacts in a disposable repository', () => {
     expect(verdicts(f)['#101@3']).toBe('unknown');
   });
 
+  it('reports a failed git read as unknown, not as a definite negative', () => {
+    const { cwd, git, put } = makeRepo('placeholder');
+    git('checkout', '-q', '-b', 'side', 'master');
+    put('side.txt', 's\n');
+    git('add', 'side.txt');
+    git('commit', '-qm', 'side');
+    const side = git('rev-parse', 'HEAD').trim();
+    git('checkout', '-q', 'feature/x');
+    put('.claude/handoff/CURRENT_HANDOFF.md', `Side work at \`${side.slice(0, 10)}\` on \`feature/side\`.\n`);
+    const real = facts.gitRunner(cwd);
+    const failing = (pred: (a: string) => boolean) => (args: string[]): GitResult => (pred(args.join(' ')) ? { ok: false, status: 128, stdout: '', stderr: 'fatal: boom', error: null } : real(args));
+    const known = facts.collectFacts({ cwd, git: real, gh: fakeGh({}).gh, offline: true });
+    expect(known.git.shallow).toBe(false);
+    expect(known.handoff.shas[0]).toMatchObject({ onRemoteDefault: 'no', onHead: 'no' });
+    expect(known.handoff.branches[0]).toMatchObject({ local: 'no', remoteTracking: 'no' });
+    // Shallow state unreadable: "not an ancestor" can no longer be claimed.
+    const noShallow = facts.collectFacts({ cwd, git: failing((a) => a.includes('--is-shallow-repository')), gh: fakeGh({}).gh, offline: true });
+    expect(noShallow.git.shallow).toBeNull();
+    expect(noShallow.handoff.shas[0]).toMatchObject({ onRemoteDefault: 'unknown', onHead: 'unknown' });
+    // symbolic-ref and ref lookups failing for another reason than "absent".
+    const broken = facts.collectFacts({ cwd, git: failing((a) => a.startsWith('symbolic-ref') || a.includes('refs/heads/feature/side')), gh: fakeGh({}).gh, offline: true });
+    expect(broken.git).toMatchObject({ branch: null, detached: null, branchReason: 'symbolic_ref_failed' });
+    expect(broken.handoff.branches[0].local).toBe('unknown');
+    const noHead = facts.collectFacts({ cwd, git: failing((a) => a.endsWith('--verify --quiet HEAD')), gh: fakeGh({}).gh, offline: true });
+    expect(noHead.git).toMatchObject({ head: null, headReason: 'head_unreadable' });
+  });
+
   it('reports a clean worktree as clean and a dirty one with its counts', () => {
     const { cwd, put, git } = makeRepo(HANDOFF);
     expect(collect(cwd, fakeGh({}).gh, { offline: true }).git.worktree).toMatchObject({ clean: true, total: 0 });
@@ -298,6 +410,14 @@ describe('collectFacts in a disposable repository', () => {
     git('add', 'staged.txt');
     const w = collect(cwd, fakeGh({}).gh, { offline: true }).git.worktree;
     expect(w).toMatchObject({ clean: false, staged: 1, unstaged: 1, untracked: 1, conflicted: 0 });
+  });
+
+  it('reports an untracked handoff as untracked, even when status hides untracked files', () => {
+    const { cwd, put, git } = makeRepo(HANDOFF);
+    put('notes/new-handoff.md', 'PR #1 is open.\n');
+    git('config', 'status.showUntrackedFiles', 'no');
+    const f = collect(cwd, fakeGh({}).gh, { offline: true, handoff: 'notes/new-handoff.md' });
+    expect(f.handoff).toMatchObject({ path: 'notes/new-handoff.md', worktree: 'untracked', lastCommit: { status: 'unknown' } });
   });
 
   it('reports a HEAD that moved during the run instead of presenting one snapshot', () => {
@@ -313,11 +433,23 @@ describe('collectFacts in a disposable repository', () => {
     expect(f.git.headChangedDuringRun).toBe(true);
   });
 
-  it('reports an untracked handoff as untracked, not modified', () => {
-    const { cwd, put } = makeRepo(HANDOFF);
-    put('notes/new-handoff.md', 'PR #1 is open.\n');
-    const f = collect(cwd, fakeGh({}).gh, { offline: true, handoff: 'notes/new-handoff.md' });
-    expect(f.handoff).toMatchObject({ path: 'notes/new-handoff.md', worktree: 'untracked', lastCommit: { status: 'unknown' } });
+  it('gives every fact the observedAt of its own read', () => {
+    const { cwd } = makeRepo(HANDOFF);
+    let tick = 0;
+    const now = () => new Date(Date.UTC(2026, 0, 1, 0, 0, tick++)).toISOString();
+    const { gh } = fakeGh({ ...META, 'repos/acme/widgets/pulls/102': pr(102, 'open') });
+    const f = facts.collectFacts({ cwd, git: facts.gitRunner(cwd), gh, now });
+    const g = f.git;
+    const stamps = [g.headObservedAt, g.upstream.observedAt, g.lastFetchAt.observedAt, g.defaultBranch.observedAt, g.remoteDefault.observedAt,
+      g.packageVersion.worktree.observedAt, g.packageVersion.remoteDefault.observedAt, g.worktree.observedAt, g.mergeEvidenceWindow.observedAt,
+      f.handoff.observedAt, f.handoff.lastCommit.observedAt, ...f.handoff.shas.map((s: { observedAt: string }) => s.observedAt),
+      ...f.handoff.branches.map((b: { observedAt: string }) => b.observedAt), f.github.defaultBranch.observedAt, f.github.defaultTip.observedAt,
+      f.github.openPulls.observedAt, ...f.github.pulls.map((p: { observedAt: string }) => p.observedAt),
+      ...f.github.branches.flatMap((b: { observedAt: string; onGithubObservedAt: string }) => [b.observedAt, b.onGithubObservedAt])];
+    expect(stamps.every((s) => typeof s === 'string')).toBe(true);
+    // The worktree is read after the remote log, so the two stamps differ.
+    expect(g.worktree.observedAt > g.remoteDefault.observedAt).toBe(true);
+    expect(g.remoteDefault.observedAt).toBe(g.mergeEvidenceWindow.observedAt); // one log read serves both
   });
 
   it('reports an unreadable handoff as unknown and keeps the other facts', () => {
@@ -326,6 +458,30 @@ describe('collectFacts in a disposable repository', () => {
     expect(f.handoff).toMatchObject({ status: 'unknown', reason: 'handoff_unreadable', path: 'missing.md' });
     expect(f.comparisons).toEqual([]);
     expect(f.git.worktree.clean).toBe(true);
+  });
+
+  it('reports an object a partial clone lacks as unknown and fetches nothing', () => {
+    const src = dirs.make('sprint-facts-src-');
+    const s = gitIn(src);
+    s('init', '-q', '-b', 'master');
+    fs.writeFileSync(path.join(src, 'package.json'), '{ "version": "1.0.0" }\n');
+    s('add', '.');
+    s('commit', '-qm', 'one');
+    s('config', 'uploadpack.allowfilter', 'true');
+    const parent = dirs.make('sprint-facts-partial-');
+    const url = pathToFileURL(src).href;
+    execFileSync('git', [...GIT_FLAGS, '-c', 'protocol.file.allow=always', 'clone', '-q', '--filter=blob:none', url, 'clone'], { cwd: parent, env: GIT_ENV, stdio: 'pipe' });
+    const cwd = path.join(parent, 'clone');
+    fs.writeFileSync(path.join(src, 'package.json'), '{ "version": "2.0.0" }\n');
+    s('commit', '-qam', 'two (#5)');
+    const c = gitIn(cwd);
+    c('-c', 'protocol.file.allow=always', 'fetch', '-q', 'origin');
+    const objects = () => fs.readdirSync(path.join(cwd, '.git', 'objects', 'pack')).sort().join(',');
+    const before = objects();
+    const f = facts.collectFacts({ cwd, git: facts.gitRunner(cwd), gh: fakeGh({}).gh, offline: true, handoff: 'none.md' });
+    expect(f.git.partialClone).toBe(true);
+    expect(f.git.packageVersion.remoteDefault).toMatchObject({ status: 'unknown', reason: 'object_missing_in_partial_clone' });
+    expect(objects()).toBe(before);
   });
 });
 
@@ -371,13 +527,29 @@ describe('the CLI', () => {
     expect(r.stdout).toMatch(/UNKNOWN PR #102 line 4: .*GitHub offline/);
   });
 
-  it('exits 1 outside a Git work tree and 2 on bad usage', () => {
+  it('redacts credentials from handoff excerpts and commit subjects in both formats', () => {
+    const token = `ghp_${'Q'.repeat(30)}`;
+    const { cwd, git, put } = makeRepo(`PR #101 is open; see https://bot:${token}@github.com/acme/widgets and token=placeholder-value.\n`);
+    put('b.txt', 'b\n');
+    git('add', 'b.txt');
+    git('commit', '-qm', `Rotate ${token} (#120)`);
+    git('update-ref', 'refs/remotes/origin/master', 'HEAD');
+    for (const args of [['--offline'], ['--offline', '--json']]) {
+      const r = run(cwd, args);
+      expect(r.status).toBe(0);
+      expect(r.stdout).toContain('[redacted]');
+      expect(r.stdout).not.toMatch(/QQQQ|placeholder-value|bot:/);
+    }
+  });
+
+  it('exits 1 outside a Git work tree and 2 on bad usage, with fixed lines that echo nothing', () => {
     const plain = dirs.make('sprint-facts-plain-');
     const outside = run(plain, ['--offline']);
     expect(outside.status).toBe(1);
-    expect(outside.stderr).toMatch(/^sprint-facts: NOT_A_GIT_WORK_TREE/);
-    const bad = run(plain, ['--fetch']);
+    expect(outside.stderr).toBe('sprint-facts: NOT_A_GIT_WORK_TREE: not inside a Git work tree\n');
+    const bad = run(plain, ['--token=placeholder-secret']);
     expect(bad.status).toBe(2);
-    expect(bad.stderr).toMatch(/unknown argument: --fetch/);
+    expect(bad.stderr).toMatch(/^sprint-facts: unknown argument at position 1\n/);
+    expect(bad.stderr).not.toContain('placeholder-secret');
   });
 });
