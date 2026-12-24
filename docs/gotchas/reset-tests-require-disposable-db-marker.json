@@ -11,7 +11,9 @@
     "scripts/lib/disposable-db-marker.sh",
     "services/community-service/jest.db-wip.config.js",
     "services/request-service/jest.db-wip.config.js",
-    "services/social-graph-service/jest.db-wip.config.js"
+    "services/social-graph-service/jest.db-wip.config.js",
+    "tests/e2e/capture/load-curated-demo.ts",
+    ".github/workflows/e2e-tests.yml"
   ],
   "verify": {
     "file_matches": {

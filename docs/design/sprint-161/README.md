@@ -1,0 +1,109 @@
+# Sprint 161: a neighbor helps, and the network tells a story
+
+Reviewer documentation for Sprint 161 PR A. Nothing here is published or shipped UI.
+Plan: [design](../../superpowers/specs/2026-12-23-sprint-161-story-and-graphs-design.md),
+[plan](../../superpowers/plans/2026-12-23-sprint-161-story-and-graphs.md).
+
+| File | What it holds | Status |
+|---|---|---|
+| [deck.md](deck.md) | The screenshot deck: one exchange from invitation to what is kept or forgotten | Scenes and claims checked against code; captions wait for the captures |
+| [graph-review.md](graph-review.md) | The graph gallery review: the December 3 audit rechecked, new findings, and the two concepts compared | Code-level status filled in; screen-level status waits for the captures |
+| [concepts/map.svg](concepts/map.svg), [concepts/organic.svg](concepts/organic.svg) | Two treatments of the same fictional facts | Concepts, labelled as such |
+| `captures/manifest.md`, `captures/images/` | The captured screens and their provenance | Committed by the capture operator from the capture job (below) |
+
+## How the captures are made
+
+The screens come from one GitHub Actions job, `capture` in
+[.github/workflows/e2e-tests.yml](../../../.github/workflows/e2e-tests.yml), on a fresh GitHub-hosted Ubuntu runner.
+The maintainer chose this on 2026-12-23. Codex is the capture operator, because Claude Duet's network cannot reach
+the Actions endpoints. The job:
+
+1. builds and starts the app stack with `docker compose` (the same Compose file and services as the green
+   `Test Docker Build` job in `test.yml`), and checks each service's `/health` and the web app from the runner;
+2. **journey phase:** registers four fictional people (Maya, Sam, Ana, Theo, at `capture.example.org`) and walks one
+   exchange through the product's own APIs ([tests/e2e/capture/journey.ts](../../../tests/e2e/capture/journey.ts)),
+   taking each screen between the steps that change it;
+3. **graphs phase:** replaces that data with the fictional curated demo fixture through the guarded curated reset
+   ([load-curated-demo.ts](../../../tests/e2e/capture/load-curated-demo.ts), build note 1 of the round 3 planning
+   review) and captures every graph view as Maria Reyes, plus the split tool's graph as her community's organizer;
+4. **fading phase:** loads the same fixture 60 days older and captures the graph views again;
+5. writes `manifest.md` from one provenance line per image and uploads `sprint-161-captures` (kept 7 days).
+
+The suite is [tests/e2e/tests/13-sprint-161-capture.spec.ts](../../../tests/e2e/tests/13-sprint-161-capture.spec.ts).
+Ordinary E2E runs never see it: `playwright.config.ts` ignores it unless `KARMYQ_CAPTURE=1`. A dispatch without
+`mode=capture` runs only the existing self-hosted job, and `mode=capture` runs only this one.
+
+### What keeps it safe
+
+- **No real data or secrets.** The job has a read-only token, no repository secrets and no deployment step. The
+  journey accounts are made up and registered at run time. The persona password is random per job and masked in
+  the log. The curated fixture is the demo's fictional cast (`test.karmyq.com` addresses).
+- **No production traffic.** Every browser context aborts requests and sockets to any host but `localhost` and
+  `127.0.0.1`, and the manifest lists each refused host. The web build bakes a production socket URL
+  (`.env.production`), so expect `karmyq.com` in that list: it was refused, not contacted.
+- **No usable invitation code.** The code lives only in the job's database, which is destroyed with the runner,
+  and the invite screen masks it.
+- **The destructive reset cannot reach another database by accident.** `provision_capture_db_marker`
+  ([scripts/lib/disposable-db-marker.sh](../../../scripts/lib/disposable-db-marker.sh)) and the loader both refuse
+  to run unless `KARMYQ_CAPTURE=1`, `GITHUB_ACTIONS=true` and `RUNNER_ENVIRONMENT=github-hosted`. The loader also
+  requires the fixed job URL and the nonce the provisioner just wrote, read once, read-only
+  ([tests/destructive/resetTarget.ts](../../../tests/destructive/resetTarget.ts)), before it imports any reset
+  module. These checks stop an accidental run; someone who sets the variables on purpose can still run it.
+- **One account per browser context.** Each screen is taken in a fresh context signed in through the login page.
+  The manifest records whether the stored account matched the expected one and whether the page showed the
+  expected community name. A capture that failed is written as `missing` with its reason, never replaced.
+
+### Fading variant
+
+Relationship strength decays with time since the last exchange (the `trust_edges_live` view, which divides the
+age by `trust_decay_half_life_days`, 30 days by default). Loading the fixture with its anchor 60 days back keeps every fact and only ages it. In a local
+run on 2026-12-24 (this branch, Linux, no browser) the whole fixture moved from 12 strong or warm bonds, 0 fading
+and 0 nearly forgotten (anchor now) to 9, 2 and 1 (anchor 60 days back). Maria's Portland Mutual Aid Network
+memory moved from 4 active bonds to 3 active and 1 nearly forgotten, which also brings back the re-warming nudge.
+The graphs phase logs Maria's counts for each run, so the job log shows the state each gallery was taken in.
+The job does not run the cleanup service, so edges already below the disappearance threshold are not swept and
+the ring draws them as nearly forgotten ([graph review, finding 1](graph-review.md#new-findings-only-what-the-audit-did-not-list)).
+
+## Operator runbook (Codex)
+
+Run from the PR A checkout at the head you intend to capture. Report each step's result on the PR.
+
+```bash
+git fetch origin && git rev-parse origin/feature/sprint-161-story-and-graphs   # the head to capture
+gh workflow run e2e-tests.yml --ref feature/sprint-161-story-and-graphs -f mode=capture
+gh run list --workflow e2e-tests.yml --branch feature/sprint-161-story-and-graphs --limit 1 --json databaseId,headSha,status
+gh run watch <run id>
+gh run view <run id> --json conclusion,headSha,jobs
+gh run download <run id> -n sprint-161-captures -D <empty temp dir>
+```
+
+1. **Check the run.** `headSha` equals the head you meant to capture; only the `Sprint 161 capture` job ran.
+   A failed phase still uploads what it captured: read the job log and `manifest.md` for the reason.
+2. **Inspect every image** before it leaves your machine: fictional names only, no email address other than the
+   fictional ones, no token, code, password or production URL on screen, and nothing from the real demo.
+   `manifest.md` must show no `NOT verified` account and no `NOT shown` community for the images you commit.
+3. **Mind the size.** Expect roughly 60 to 80 PNGs. If the folder is over 25 MB, stop and report to the
+   maintainer instead of committing.
+4. **Commit** the downloaded `images/` folder and `manifest.md` to `docs/design/sprint-161/captures/`, in one
+   commit whose message names the run id and the captured head SHA, and push to PR A. Add only those files.
+5. If dispatch, the run or the download is blocked, report the exact error to the maintainer. Do not stage
+   substitute images, capture anywhere else, or use the demo or production.
+
+Claude Duet then writes the captions from the committed images, checks that GitHub renders them, and omits or
+recaptions any claim a screen does not support. The captures commit is listed in the PR's Review packet as data
+the review covers, not as code (round 3 build note 2).
+
+## Checked here, and what was not
+
+Checked on 2026-12-24 in Claude Duet's Linux container against this branch, with the backend services run from
+source against the Compose Postgres and Redis (no browser is available there):
+
+- the ten journey API steps pass in order, end to end (community, invitation, sign-up and acceptance, request,
+  offer, acceptance, three messages, completion by both people, Maya's rating, Sam's karma view);
+- the loader loads the curated fixture (36 people, 6 communities) at anchors 0, 20, 40, 60, 80, 120 and 200 days,
+  refuses without capture mode, and Maria and her organizer sign in with the job password;
+- ordinary discovery lists 128 tests in 12 files without the capture suite; `KARMYQ_CAPTURE=1` with the file named
+  lists its 11 tests; `tsc --noEmit` passes for `tests/e2e`.
+
+Not checked here: any browser step, any screenshot, the compose image build (this container's network refuses
+npm inside Docker builds), and the workflow itself. All of those run first in the capture job.

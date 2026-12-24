@@ -1,0 +1,278 @@
+/**
+ * Sprint 161 PR A: screenshot capture for the story deck and the graph gallery (docs/design/sprint-161/).
+ *
+ * Opt-in only. tests/e2e/playwright.config.ts ignores this file unless KARMYQ_CAPTURE=1, and the only
+ * runner is the capture job in .github/workflows/e2e-tests.yml (mode=capture, GitHub-hosted Ubuntu), which
+ * runs one phase per invocation through KARMYQ_CAPTURE_PHASE:
+ *   journey      one exchange between fictional accounts this suite registers (tests/e2e/capture/journey.ts)
+ *   graphs       the curated demo fixture, loaded by tests/e2e/capture/load-curated-demo.ts
+ *   fading       the same fixture loaded 60 days older, so some bonds have faded
+ * The runbook is docs/design/sprint-161/README.md. Nothing here is a regression test: a screen that fails
+ * to render is written to the manifest as missing, and the job's reviewer reads the manifest.
+ */
+import { test, type Page } from '@playwright/test';
+import * as journey from '../capture/journey';
+import { openSession, shoot, signIn, type Session, type ShotMeta } from '../capture/shoot';
+
+const PHASE = process.env.KARMYQ_CAPTURE_PHASE ?? '';
+const PASSWORD = process.env.KARMYQ_CAPTURE_PERSONA_PASSWORD ?? '';
+const RUN_ID = (process.env.GITHUB_RUN_ID ?? `local${Date.now()}`).replace(/[^a-z0-9]/gi, '');
+
+// Each phase builds state step by step; a retry would replay registrations against changed state.
+test.describe.configure({ mode: 'serial', retries: 0, timeout: 10 * 60 * 1000 });
+
+test.beforeAll(() => {
+  if (process.env.KARMYQ_CAPTURE !== '1') throw new Error('Capture suite runs only with KARMYQ_CAPTURE=1');
+  if (PASSWORD.length < 16) throw new Error('KARMYQ_CAPTURE_PERSONA_PASSWORD must be set (16+ characters)');
+});
+
+/** Click a button the caption depends on; a missing button fails that capture instead of mislabelling it. */
+async function clickOrThrow(page: Page, name: string | RegExp): Promise<void> {
+  const button = page.getByRole('button', { name }).first();
+  if (!(await button.count())) throw new Error(`Button not found: ${String(name)}`);
+  await button.click();
+  await page.waitForLoadState('networkidle', { timeout: 15_000 }).catch(() => undefined);
+  await page.waitForTimeout(750);
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Phase 1: one exchange, captured between the steps that make it happen.
+// ---------------------------------------------------------------------------------------------------
+test.describe('journey', () => {
+  // Each job step runs one phase; the other phases' data is not loaded yet, or already replaced.
+  test.skip(PHASE !== 'journey', 'journey phase only');
+
+  const state = journey.newJourney(RUN_ID, PASSWORD);
+  const shots: Array<{ id: string; captured: number }> = [];
+  const take = async (session: Session, route: string, meta: Omit<ShotMeta, 'fixture'>) => {
+    shots.push({ id: meta.id, captured: await shoot(session, route, { ...meta, fixture: 'journey' }) });
+  };
+  const COMMUNITY = 'Alder Street Neighbors';
+
+  test('a neighbor invites Sam, and Sam arrives', async ({ browser }) => {
+    await journey.startCommunity(state);
+    const code = await journey.createInvite(state);
+
+    const visitor = await openSession(browser, { name: 'visitor', email: '' });
+    await take(visitor, `/invite/${code}`, {
+      id: 'j01-invite',
+      routePattern: '/invite/:code',
+      role: 'visitor (Sam, before signing up)',
+      communityName: COMMUNITY,
+      mask: (page) => [page.getByText(code)],
+      note: 'The invitation code exists only in the job database and is masked.',
+    });
+    await visitor.context.close();
+
+    await journey.samJoins(state);
+    const sam = await openSession(browser, state.accounts.sam);
+    await signIn(sam, PASSWORD, { markOnboarded: false });
+    await take(sam, '/welcome', { id: 'j02-welcome', routePattern: '/welcome', role: 'Sam, new member', communityName: COMMUNITY });
+    await sam.context.close();
+  });
+
+  test('Maya looks at the community and asks for help', async ({ browser }) => {
+    const maya = await openSession(browser, state.accounts.maya);
+    await signIn(maya, PASSWORD);
+    await take(maya, `/communities/${state.communityId}?tab=people`, {
+      id: 'j03-community-people', routePattern: '/communities/:id?tab=people', role: 'Maya, organizer', communityName: COMMUNITY,
+    });
+    await take(maya, '/requests', { id: 'j04-requests', routePattern: '/requests', role: 'Maya, organizer' });
+    await journey.mayaAsks(state);
+    await take(maya, `/requests/${state.requestId}`, {
+      id: 'j04b-request-posted', routePattern: '/requests/:id', role: 'Maya, organizer (her own request)',
+    });
+    await maya.context.close();
+  });
+
+  test('Sam sees the request and offers', async ({ browser }) => {
+    const sam = await openSession(browser, state.accounts.sam);
+    await signIn(sam, PASSWORD);
+    await take(sam, '/dashboard', { id: 'j05-dashboard-feed', routePattern: '/dashboard', role: 'Sam, new member' });
+    await take(sam, `/requests/${state.requestId}`, {
+      id: 'j06-request-offer', routePattern: '/requests/:id', role: 'Sam, new member (before offering)',
+      note: 'Shows the relationship panel Sam sees before deciding to offer.',
+    });
+    await journey.samOffers(state);
+    await sam.context.close();
+  });
+
+  test('Maya accepts and they agree a time', async ({ browser }) => {
+    await journey.mayaAccepts(state);
+    await journey.coordinate(state);
+    const maya = await openSession(browser, state.accounts.maya);
+    await signIn(maya, PASSWORD);
+    await take(maya, `/requests/${state.requestId}`, {
+      id: 'j07-coordination', routePattern: '/requests/:id', role: 'Maya, after accepting Sam',
+    });
+    await take(maya, '/dashboard', { id: 'j07b-dashboard-commitment', routePattern: '/dashboard', role: 'Maya, after accepting Sam' });
+    await maya.context.close();
+  });
+
+  test('the exchange is completed and Maya rates it', async ({ browser }) => {
+    await journey.complete(state);
+    const maya = await openSession(browser, state.accounts.maya);
+    await signIn(maya, PASSWORD);
+    await take(maya, '/dashboard', { id: 'j08-dashboard-after-completion', routePattern: '/dashboard', role: 'Maya, after completion' });
+    await take(maya, `/requests/${state.requestId}`, {
+      id: 'j08b-request-completed', routePattern: '/requests/:id', role: 'Maya, after completion',
+    });
+    await journey.mayaRates(state);
+    await maya.context.close();
+  });
+
+  test('Sam turns on his private karma view', async ({ browser }) => {
+    await journey.samShowsOwnKarma(state);
+    const sam = await openSession(browser, state.accounts.sam);
+    await signIn(sam, PASSWORD);
+    await take(sam, '/profile', { id: 'j09-profile-karma', routePattern: '/profile', role: 'Sam, own profile, karma view on' });
+    await sam.context.close();
+  });
+
+  test('Maya sees how she is connected, the fade setting, and what is kept', async ({ browser }) => {
+    const maya = await openSession(browser, state.accounts.maya);
+    await signIn(maya, PASSWORD);
+    await take(maya, `/communities/${state.communityId}?tab=connected`, {
+      id: 'j10-connected', routePattern: '/communities/:id?tab=connected', role: 'Maya, organizer', communityName: COMMUNITY,
+    });
+    await take(maya, '/network', { id: 'j10b-network', routePattern: '/network', role: 'Maya, organizer' });
+    await take(maya, `/communities/${state.communityId}/admin`, {
+      id: 'j11-admin-decay', routePattern: '/communities/:id/admin', role: 'Maya, organizer', communityName: COMMUNITY,
+    });
+    await take(maya, '/about/memory', { id: 'j12-memory', routePattern: '/about/memory', role: 'Maya, any member' });
+    await maya.context.close();
+  });
+
+  test.afterAll(() => {
+    // The job log names every scene and how many images it produced; the manifest has the reasons.
+    console.log(JSON.stringify({ phase: 'journey', shots }));
+  });
+});
+
+// ---------------------------------------------------------------------------------------------------
+// Phases 2 and 3: the graph gallery, on the curated fixture as loaded now and 60 days older.
+// ---------------------------------------------------------------------------------------------------
+const CURATED = {
+  maria: { name: 'Maria Reyes', email: 'maria.reyes@test.karmyq.com' },
+  // Portland Mutual Aid Network's organizer, for the split tool's trust graph (organizers only).
+  steward: { name: 'David Rodriguez', email: 'david.rodriguez@test.karmyq.com' },
+  dense: 'Portland Mutual Aid Network',
+  sparse: 'Southeast PDX Helpers',
+};
+
+async function communityIdByName(session: Session, name: string): Promise<string> {
+  const token = await session.page.evaluate(() => localStorage.getItem('token'));
+  const res = await session.page.request.get(`${journey.API.community}/communities/my/communities?user_id=${session.account.id}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  const body = await res.json();
+  const list = body?.data?.communities ?? body?.data ?? [];
+  const match = (Array.isArray(list) ? list : []).find((c: { name?: string }) => c.name === name);
+  if (!match?.id) throw new Error(`Curated community not found for ${session.account.name}: ${name}`);
+  return match.id;
+}
+
+/** An open request in `communityId` that the viewer did not write, for the relationship panel. */
+async function offerableRequestId(session: Session, communityId: string): Promise<string | null> {
+  const token = await session.page.evaluate(() => localStorage.getItem('token'));
+  const res = await session.page.request.get(`${journey.API.request}/requests?community_id=${communityId}&status=open`, {
+    headers: { Authorization: `Bearer ${token}`, 'X-Community-ID': communityId },
+  });
+  const body = await res.json().catch(() => ({}));
+  const list: Array<{ id: string }> = body?.data?.requests ?? [];
+  for (const candidate of list) {
+    const detail = await session.page.request.get(`${journey.API.request}/requests/${candidate.id}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    const data = (await detail.json().catch(() => ({})))?.data;
+    if (data?.viewer_relation === 'can_offer') return candidate.id;
+  }
+  return null;
+}
+
+/** The viewer's bond counts in one community, logged so the fading variant's state is on record. */
+async function memoryCounts(session: Session, communityId: string): Promise<Record<string, number>> {
+  const token = await session.page.evaluate(() => localStorage.getItem('token'));
+  const res = await session.page.request.get(`${journey.API.socialGraph}/trust/me/memory?communityId=${communityId}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  const data = (await res.json().catch(() => ({})))?.data ?? {};
+  return {
+    active: Number(data.activeCount ?? 0),
+    fading: (data.fading ?? []).length,
+    nearlyForgotten: (data.nearlyForgotten ?? []).length,
+  };
+}
+
+for (const variant of ['graphs', 'fading'] as const) {
+  test.describe(variant, () => {
+    // Each job step runs one phase; the other phases' data is not loaded yet, or already replaced.
+    test.skip(PHASE !== variant, `${variant} phase only`);
+    const fixture = variant === 'graphs' ? 'curatedDemo' : 'curatedDemo-fading';
+    const suffix = variant === 'graphs' ? '' : '-fading';
+    const both: ShotMeta['themes'] = ['light', 'dark'];
+    const take = (session: Session, route: string, meta: Omit<ShotMeta, 'fixture'>) =>
+      shoot(session, route, { fullPage: true, ...meta, id: `${meta.id}${suffix}`, fixture });
+
+    test('Maria: ego orbit, ring, hub, arrival and relationship lens', async ({ browser }) => {
+      const maria = await openSession(browser, CURATED.maria);
+      await signIn(maria, PASSWORD);
+      const dense = await communityIdByName(maria, CURATED.dense);
+      const sparse = await communityIdByName(maria, CURATED.sparse);
+      console.log(JSON.stringify({ phase: variant, viewer: 'Maria', community: CURATED.dense, bonds: await memoryCounts(maria, dense) }));
+
+      await take(maria, '/network?mode=ego', { id: 'g01-ego-orbit', routePattern: '/network?mode=ego', role: 'Maria', themes: both });
+      await take(maria, '/network?mode=ego', {
+        id: 'g01b-ego-orbit-depth-3', routePattern: '/network?mode=ego (depth 3)', role: 'Maria',
+        ready: async (page) => {
+          // Keyboard steps fire the slider's real input events (React ignores a value set from outside).
+          const slider = page.getByTestId('depth-slider');
+          await slider.focus();
+          await slider.press('End');
+          if ((await slider.inputValue()) !== '3') throw new Error('Depth slider did not reach 3');
+          await page.waitForLoadState('networkidle', { timeout: 15_000 }).catch(() => undefined);
+          await page.waitForTimeout(750);
+        },
+        note: 'Depth slider set to 3, to recheck where second- and third-hop people sit (December 3 audit).',
+      });
+      await take(maria, '/network?mode=communities', {
+        id: 'g02-community-hub', routePattern: '/network?mode=communities', role: 'Maria (bridges two communities)', themes: both,
+      });
+      await take(maria, `/communities/${dense}?tab=connected`, {
+        id: 'g03-ring-dense', routePattern: '/communities/:id?tab=connected', role: 'Maria, member', communityName: CURATED.dense, themes: both,
+      });
+      await take(maria, `/communities/${sparse}?tab=connected`, {
+        id: 'g04-ring-sparse', routePattern: '/communities/:id?tab=connected', role: 'Maria, member with no ties here', communityName: CURATED.sparse,
+      });
+      await take(maria, `/communities/${dense}?tab=connected`, {
+        id: 'g05-ego-in-community', routePattern: '/communities/:id?tab=connected (My Network)', role: 'Maria, member', communityName: CURATED.dense,
+        ready: (page) => clickOrThrow(page, 'My Network'),
+      });
+      if (variant === 'graphs') {
+        await take(maria, '/profile', { id: 'g06-profile-belonging', routePattern: '/profile', role: 'Maria, own profile' });
+        const requestId = await offerableRequestId(maria, dense);
+        if (requestId) {
+          await take(maria, `/requests/${requestId}`, {
+            id: 'g07-relationship-lens', routePattern: '/requests/:id', role: 'Maria, before offering on a neighbor\'s request',
+          });
+        }
+        // A fresh context has not been through arrival, so /welcome shows Maria's first community.
+        const fresh = await openSession(browser, CURATED.maria);
+        await signIn(fresh, PASSWORD, { markOnboarded: false });
+        await take(fresh, '/welcome', { id: 'g08-arrival', routePattern: '/welcome', role: 'Maria, first-run arrival screen' });
+        await fresh.context.close();
+      }
+      await maria.context.close();
+    });
+
+    test('Steward: the split tool trust graph', async ({ browser }) => {
+      const steward = await openSession(browser, CURATED.steward);
+      await signIn(steward, PASSWORD);
+      const dense = await communityIdByName(steward, CURATED.dense);
+      await take(steward, `/communities/${dense}?tab=fission`, {
+        id: 'g09-trust-graph-heb', routePattern: '/communities/:id?tab=fission', role: 'David, organizer', communityName: CURATED.dense, themes: both,
+      });
+      await steward.context.close();
+    });
+  });
+}

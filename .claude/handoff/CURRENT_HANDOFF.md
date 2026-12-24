@@ -1,13 +1,14 @@
 # Sprint 161 — Story, graphs, and framework pilot
 
-**State:** Planning draft; Claude Duet round 2 FAIL (1 P1, 5 notes); round 3 pending (P1-only). **Baseline:** origin/master 9ec88651, v11.133.4. Sprint 160 A/B and axios fix #369 merged. The final record at 7b5e3156 records green master CI, successful demo deploy and Dependabot closure of #368. PR A carries that record to master. See [Sprint 160 record](archive/2026-12-23-sprint-160-closeout.md).
-**Branch:** docs/sprint-161-story-and-graphs. **No-deploy.**
+**State:** Planning PASS at a91f0b25 after 3 rounds (round 3: 0 P1, 3 build notes). PR A in build on feature/sprint-161-story-and-graphs: capture tooling, runbook, deck and graph-review drafts and two concepts pushed; captures not yet run. **Baseline:** origin/master 9ec88651, v11.133.4. Sprint 160 A/B and axios fix #369 merged. The final record at 7b5e3156 records green master CI, successful demo deploy and Dependabot closure of #368. PR A carries that record to master. See [Sprint 160 record](archive/2026-12-23-sprint-160-closeout.md).
+**Branch:** feature/sprint-161-story-and-graphs (PR A; planning branch docs/sprint-161-story-and-graphs ends at a91f0b25). **No-deploy.**
 
 ## Quick Start
 
 1. Verify checkout, remote, base, and reviewed SHA. Read the [design](../../docs/superpowers/specs/2026-12-23-sprint-161-story-and-graphs-design.md) and [plan](../../docs/superpowers/plans/2026-12-23-sprint-161-story-and-graphs.md).
-2. Claude Duet reviews read-only under Step 5c. Rounds 1–2 full, rounds 3–4 P1-only. Codex verifies findings, sweeps sibling cases and pushes each revision. Stop for maintainer if round 4 still has a P1.
+2. Done: planning review under Step 5c, 3 rounds, PASS at a91f0b25 (round 1 FAIL 3 P1, round 2 FAIL 1 P1, round 3 PASS 0 P1 with 3 build notes, handled in PR A; ledger in the design spec).
 3. After PASS, Claude Duet uses superpowers:executing-plans in a fresh session per PR. Apply Step 5f rule 1 before editing: confirm checkout, remote, approved review SHA, fresh origin/master base and contained diff. Start feature/sprint-161-story-and-graphs (A) at the approved planning SHA after checking it against fresh origin/master; PR A carries spec, plan, handoff and archive. Start feature/sprint-161-framework-pilot (B) from fresh origin/master and keep its checkpoints in its PR description, not this handoff. Checkpoint at most every three tasks and before long suites or reviews: task, state, SHA, evidence, blocker. Codex reviews exact pushed heads under Steps 5d–5f.
+4. **PR A now:** Codex runs the capture job as operator ([runbook](../../docs/design/sprint-161/README.md#operator-runbook-codex)) and commits `captures/` to PR A. Then Claude Duet writes the captions from the committed images, fills the graph review's "On screen" column, runs the SDLC gates on the final diff and records them in the PR's Validation ledger, and asks Codex for PR review round 1 (Step 5d). PR A's Review packet is the state between rounds; this handoff links to it.
 
 ## Critical implementation notes
 

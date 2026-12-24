@@ -66,6 +66,8 @@ coverage/
 *.coverage
 .jest-cache/
 test-results/
+# Sprint 161 capture job output (committed copies live under docs/design/sprint-161/captures/)
+tests/e2e/capture-output/
 playwright-report/
 
 # TypeScript

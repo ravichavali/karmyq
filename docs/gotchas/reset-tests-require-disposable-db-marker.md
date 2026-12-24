@@ -32,6 +32,13 @@ default Jest run fixed *who runs it*. It does not prove *which database it hits*
   reporting arguments and refuses the rest before provisioning; it also unsets `DATABASE_URL` and `DB_*`, so a
   dropped guard cannot inherit the shell's target (PR #360 review round 2). The reset runner forwards nothing.
 
+- **A database that also runs on developer machines needs a scope check too.** Sprint 161's capture job loads the
+  curated fixture into the full-stack Compose database (`infrastructure/docker/docker-compose.yml`), which developers
+  run locally, so a marker alone would only prove the database was provisioned, not that it is disposable.
+  `provision_capture_db_marker` and `tests/e2e/capture/load-curated-demo.ts` both refuse unless `KARMYQ_CAPTURE=1`,
+  `GITHUB_ACTIONS=true` and `RUNNER_ENVIRONMENT=github-hosted`; the loader also takes only the fixed job URL and
+  imports the reset modules after the marker check. `tests/regression/sprint-161-capture-guard.test.ts` pins both.
+
 ## What this does not cover
 
 The live demo reset has an environment-only guard (BUG-145). A named CI step must also prove the suite executed

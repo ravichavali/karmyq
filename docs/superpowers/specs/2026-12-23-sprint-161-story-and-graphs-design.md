@@ -1,6 +1,6 @@
 # Sprint 161 — A neighbor helps, and the network tells a story
 
-**Date:** 2026-12-23 · **Status:** Round 2 FAIL (1 P1, 5 notes); round 3 pending · **Baseline:** v11.133.4, 9ec88651
+**Date:** 2026-12-23 · **Status:** Planning PASS at a91f0b25 after 3 rounds (round 3: 0 P1, 3 build notes); PR A in build · **Baseline:** v11.133.4, 9ec88651
 **Planning branch:** docs/sprint-161-story-and-graphs · **Release:** no-deploy; no product version bump for review artifacts or an internal read-only tool.
 
 ## Outcome
@@ -51,6 +51,7 @@ Capture operator owns each isolated browser context and its fixture. Use a new c
 | N4: graph and self-audit evidence | Confirmed | Reran impact successfully after install with Git access; recorded result and Step 5b audit in handoff. |
 | N5: inconsistent provenance | Confirmed | Aligned all planning documents on Sprint 159 Windows/native/hardware acceptance. |
 | N6: missing review ledger | Confirmed | Recorded round 1 FAIL (3 P1, 6 notes) here; round 2 is full review. |
+
 ### Round 2 — FAIL (1 P1, 5 notes), reviewed at 78365604
 
 | Finding | Verdict | Fix and Step 5e sweep |
@@ -61,3 +62,14 @@ Capture operator owns each isolated browser context and its fixture. Use a new c
 | N3: concept fixture | Confirmed | Searched fixture and node/edge references; spec, handoff and PR A use the same fictional curatedDemo facts as the matching captures. |
 | N4: shared manifest | Confirmed | Searched package.json, npm and invocation references and checked the parallel-development rule; removed the npm entry and documented direct Node invocation in PR B. |
 | N5: stale status and spacing | Confirmed | Checked spec and handoff status/heading boundaries; recorded round 2 and fixed the missing blank line. |
+
+### Round 3 — PASS (0 P1, 3 notes), reviewed at a91f0b25
+
+Round 3 was P1-only. Planning review: 3 rounds, PASS at a91f0b25. Claude Duet handles the notes in PR A, with no further planning round.
+
+| Finding | Verdict | Handling in PR A |
+|---|---|---|
+| N1: the hosted job must also produce the graph gallery | Confirmed | The capture job loads the fictional curatedDemo fixture through the guarded curated reset (scripts/lib/disposable-db-marker.sh, tests/e2e/capture/load-curated-demo.ts) and again 60 days older for the fading variant, and captures the gallery matrix in the same run. |
+| N2: Codex commits images to the PR it reviews | Confirmed | PR A's Review packet lists each capture commit as data the review covers, not as code. |
+| N3: missing blank line before Round 2 | Confirmed | Added. |
+

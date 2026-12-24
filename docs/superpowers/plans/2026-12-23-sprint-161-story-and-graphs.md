@@ -19,6 +19,16 @@
 3. **Review graphs and create concepts.** Recheck each Dec 3 IDEAS audit item as fixed, present or not observable; add only newly discovered defects. Use fictional curatedDemo on a disposable local stack for newcomer/sparse, bridge and dense views. For fading, backdate the relevant timestamps in the local fixture and verify the displayed state. Cover the spec's view/theme/viewport matrix, separating beauty, story, and accessibility findings. Compare two committed SVG concepts on the same fictional curatedDemo facts as the actual captures; verify GitHub renders both. Leave connectivity ordering and caption versus score open under ADR-081, ADR-083 and the trust-graph guide. Recommend an actual deck graph only if both story and appearance pass.
 4. **Document and finish.** Verify fixture/capture reproducibility, report prioritized redesign follow-ups, and carry the final Sprint 160 record. Follow the shared finish sequence below.
 
+### PR A build notes (Claude Duet, 2026-12-24)
+
+Decisions made while building, recorded so the PR review starts from them:
+
+1. **Round 3 note N1.** The hosted capture job is the only place with a browser, so it produces the graph gallery too: after the journey phase it loads curatedDemo through the guarded curated reset, captures the gallery, loads the fixture again with its anchor 60 days back (the fading variant; trust strength decays with age), and captures again. Task 3's "disposable local stack" is that job. Added for this: tests/e2e/capture/ (journey.ts, shoot.ts, load-curated-demo.ts, write-manifest.js), provision_capture_db_marker in scripts/lib/disposable-db-marker.sh, tests/regression/sprint-161-capture-guard.test.ts (pins the guard and the job split), the docs that name the marker script (its gotcha, scripts/claude.md, tests/claude.md), tests/e2e/README.md and one .gitignore line.
+2. **Journey accounts.** The journey registers four fictional people through the product's own sign-up at run time instead of using seed-e2e.sql, whose accounts are named "Helper User" and read as test data on screen. They are still disposable and separate from the graph fixture; the capture job does not load seed-e2e.sql.
+3. **Scope of screens.** Journey screens are what fits on the screen; graph screens are full page so a graph below the fold still shows. The web app has no dark theme, so dark is captured on desktop only, as evidence of that.
+4. **Round 3 note N2.** The capture commits Codex pushes are listed in the Review packet as data the review covers.
+5. **Runbook.** docs/design/sprint-161/README.md holds the operator steps, the safety checks and what was and was not verified before the first run.
+
 ## PR B — feature/sprint-161-framework-pilot
 
 1. **Measure before automating.** Reconcile the Dec 9 and Dec 14 IDEAS entries against Sprint 156 tools, Sprint 159 anti-churn and existing CI. Include the axios floor, scheduled audit and maintainer ADR-059 decision. Record observed repeated effort or unknown, rank options at Sprint 161 closeout and defer broader changes until after Sprint 162.

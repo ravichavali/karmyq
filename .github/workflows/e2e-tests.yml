@@ -2,6 +2,16 @@ name: E2E Tests
 
 on:
   workflow_dispatch:  # Manual triggering only
+    inputs:
+      mode:
+        # Sprint 161: `capture` runs only the GitHub-hosted screenshot job below (runbook:
+        # docs/design/sprint-161/README.md); the default runs only the self-hosted E2E job, as before.
+        description: 'e2e (self-hosted E2E tests) or capture (Sprint 161 screenshots on GitHub-hosted Ubuntu)'
+        type: choice
+        options:
+          - e2e
+          - capture
+        default: e2e
 
 permissions:
   contents: read
@@ -9,6 +19,8 @@ permissions:
 
 jobs:
   e2e-tests:
+    # Every run except an explicit capture: a dispatch with no input (older callers) still selects this job.
+    if: inputs.mode != 'capture'
     runs-on: self-hosted  # Use self-hosted runner on your local machine
 
     timeout-minutes: 30
@@ -77,3 +89,153 @@ jobs:
         if: always()
         run: docker-compose -f infrastructure/docker/docker-compose.yml down
         timeout-minutes: 2
+
+  # Sprint 161: screenshots for the story deck and graph gallery (docs/design/sprint-161/). Selected only by
+  # mode=capture, so it and e2e-tests never run together. Fresh GitHub-hosted VM, read-only token, no secrets,
+  # fictional data only: the journey registers its own accounts and the graphs use the curated fixture.
+  capture:
+    name: Sprint 161 capture
+    if: inputs.mode == 'capture'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    env:
+      KARMYQ_CAPTURE: '1'
+      CAPTURE_COMPOSE: infrastructure/docker/docker-compose.yml
+      CAPTURE_SERVICES: postgres redis auth-service community-service request-service reputation-service notification-service messaging-service social-graph-service frontend
+      # The suite's own API calls use the IPv4 loopback the services are published on; the browser keeps
+      # http://localhost:3000, the origin the services allow.
+      AUTH_API_URL: http://127.0.0.1:3001
+      COMMUNITY_API_URL: http://127.0.0.1:3002
+      REQUEST_API_URL: http://127.0.0.1:3003
+      REPUTATION_API_URL: http://127.0.0.1:3004
+      MESSAGING_API_URL: http://127.0.0.1:3006
+      SOCIAL_GRAPH_API_URL: http://127.0.0.1:3010
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+
+      # Root packages carry the curated reset the fixture loader calls, and its @karmyq/shared build.
+      - name: Install dependencies
+        run: |
+          npm ci
+          npm run build --workspace=packages/shared
+
+      - name: Record the revision and a random persona password for this job
+        run: |
+          echo "CAPTURE_REVISION=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+          pw="$(node -e "process.stdout.write(require('crypto').randomBytes(24).toString('hex'))")"
+          echo "::add-mask::$pw"
+          echo "KARMYQ_CAPTURE_PERSONA_PASSWORD=$pw" >> "$GITHUB_ENV"
+
+      - name: Build and start the app stack
+        run: |
+          docker compose -f "$CAPTURE_COMPOSE" build auth-service community-service request-service reputation-service notification-service messaging-service social-graph-service frontend
+          # CAPTURE_SERVICES is a deliberate word list, so it stays unquoted.
+          docker compose -f "$CAPTURE_COMPOSE" up -d --wait --wait-timeout 600 $CAPTURE_SERVICES
+        timeout-minutes: 45
+
+      # The healthchecks run inside the containers; this proves the published ports answer from the runner.
+      - name: Check the app answers from the runner
+        run: |
+          for port in 3001 3002 3003 3004 3005 3006 3010; do
+            for attempt in $(seq 1 30); do
+              curl -fsS -o /dev/null "http://127.0.0.1:$port/health" && break
+              [ "$attempt" -eq 30 ] && { echo "port $port never answered /health"; exit 1; }
+              sleep 4
+            done
+          done
+          curl -fsS -o /dev/null http://127.0.0.1:3000/
+
+      - name: Install the capture browser
+        run: |
+          cd tests/e2e
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: Capture the journey
+        id: journey
+        continue-on-error: true
+        run: |
+          cd tests/e2e
+          KARMYQ_CAPTURE_PHASE=journey npx playwright test --project=chromium --workers=1 --reporter=list tests/13-sprint-161-capture.spec.ts
+        timeout-minutes: 20
+
+      # The guarded curated reset (scripts/lib/disposable-db-marker.sh, tests/e2e/capture/load-curated-demo.ts)
+      # replaces the journey's data with the fictional curated fixture; the journey images are already saved.
+      - name: Load the curated fixture
+        id: load_now
+        run: |
+          # Let the services' queue workers finish the journey's events before the reset truncates their tables.
+          sleep 20
+          . scripts/lib/disposable-db-marker.sh
+          NONCE="$(provision_capture_db_marker "$PWD")"
+          KARMYQ_RESET_TEST_DATABASE_URL="$CAPTURE_DB_URL" KARMYQ_RESET_TEST_NONCE="$NONCE" \
+            npx tsx tests/e2e/capture/load-curated-demo.ts --anchor-days-ago 0
+
+      - name: Capture the graphs
+        id: graphs
+        continue-on-error: true
+        run: |
+          cd tests/e2e
+          KARMYQ_CAPTURE_PHASE=graphs npx playwright test --project=chromium --workers=1 --reporter=list tests/13-sprint-161-capture.spec.ts
+        timeout-minutes: 20
+
+      # The same facts 60 days older: some bonds read as fading or nearly forgotten (README, "Fading variant").
+      - name: Load the fading variant
+        id: load_fading
+        run: |
+          . scripts/lib/disposable-db-marker.sh
+          NONCE="$(provision_capture_db_marker "$PWD")"
+          KARMYQ_RESET_TEST_DATABASE_URL="$CAPTURE_DB_URL" KARMYQ_RESET_TEST_NONCE="$NONCE" \
+            npx tsx tests/e2e/capture/load-curated-demo.ts --anchor-days-ago 60
+
+      - name: Capture the fading graphs
+        id: fading
+        continue-on-error: true
+        run: |
+          cd tests/e2e
+          KARMYQ_CAPTURE_PHASE=fading npx playwright test --project=chromium --workers=1 --reporter=list tests/13-sprint-161-capture.spec.ts
+        timeout-minutes: 20
+
+      - name: Write the manifest
+        if: always()
+        run: node tests/e2e/capture/write-manifest.js tests/e2e/capture-output
+
+      - name: Upload the captures
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: sprint-161-captures
+          path: tests/e2e/capture-output/
+          retention-days: 7
+
+      - name: Upload the Playwright report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: sprint-161-capture-report
+          path: tests/e2e/playwright-report/
+          retention-days: 7
+
+      - name: Show service logs on failure
+        if: failure() || steps.journey.outcome == 'failure' || steps.graphs.outcome == 'failure' || steps.fading.outcome == 'failure'
+        run: docker compose -f "$CAPTURE_COMPOSE" logs --tail=200
+
+      - name: Fail if a capture phase failed
+        if: always()
+        run: |
+          echo "journey=${{ steps.journey.outcome }} graphs=${{ steps.graphs.outcome }} fading=${{ steps.fading.outcome }}"
+          [ "${{ steps.journey.outcome }}" = success ] && [ "${{ steps.graphs.outcome }}" = success ] && [ "${{ steps.fading.outcome }}" = success ]
+
+      - name: Stop the stack
+        if: always()
+        run: docker compose -f "$CAPTURE_COMPOSE" down -v
