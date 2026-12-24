@@ -146,9 +146,10 @@ function clean(s) {
 
 /** The argv and env of one guarded git call. Exported so the guard itself is tested. */
 function gitInvocation(args) {
-  const env = { ...process.env, ...GIT_GUARD_ENV };
-  // GIT_TRACE* can point at a file; the tool writes nothing, so inherited tracing is switched off.
-  for (const k of Object.keys(env)) if (/^GIT_TRACE/.test(k)) delete env[k];
+  // GIT_TRACE* can point at a file; the tool writes nothing, so inherited tracing is left out. The child
+  // env is built from filtered entries, never by writing or deleting a property named by the environment.
+  const inherited = Object.entries(process.env).filter(([k]) => !/^GIT_TRACE/.test(k));
+  const env = { ...Object.fromEntries(inherited), ...GIT_GUARD_ENV };
   return { argv: [...GIT_GUARD_ARGS, ...args], env };
 }
 
