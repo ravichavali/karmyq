@@ -104,14 +104,6 @@ jobs:
       KARMYQ_CAPTURE: '1'
       CAPTURE_COMPOSE: infrastructure/docker/docker-compose.yml
       CAPTURE_SERVICES: postgres redis auth-service community-service request-service reputation-service notification-service messaging-service social-graph-service frontend
-      # The suite's own API calls use the IPv4 loopback the services are published on; the browser keeps
-      # http://localhost:3000, the origin the services allow.
-      AUTH_API_URL: http://127.0.0.1:3001
-      COMMUNITY_API_URL: http://127.0.0.1:3002
-      REQUEST_API_URL: http://127.0.0.1:3003
-      REPUTATION_API_URL: http://127.0.0.1:3004
-      MESSAGING_API_URL: http://127.0.0.1:3006
-      SOCIAL_GRAPH_API_URL: http://127.0.0.1:3010
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -208,7 +200,7 @@ jobs:
 
       - name: Write the manifest
         if: always()
-        run: node tests/e2e/capture/write-manifest.js tests/e2e/capture-output
+        run: node tests/e2e/capture/write-manifest.js
 
       - name: Upload the captures
         if: always()

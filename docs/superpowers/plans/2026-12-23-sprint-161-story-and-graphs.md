@@ -28,6 +28,7 @@ Decisions made while building, recorded so the PR review starts from them:
 3. **Scope of screens.** Journey screens are what fits on the screen; graph screens are full page so a graph below the fold still shows. The web app has no dark theme, so dark is captured on desktop only, as evidence of that.
 4. **Round 3 note N2.** The capture commits Codex pushes are listed in the Review packet as data the review covers.
 5. **Runbook.** docs/design/sprint-161/README.md holds the operator steps, the safety checks and what was and was not verified before the first run.
+6. **CodeQL on the first push (5e0db848, Ravi chose to fix before the capture run).** Rule: capture helpers reach only the local stack and fixed paths. Request forgery in journey.ts: service addresses are now fixed loopback constants, `call` refuses any non-loopback URL, and response ids are checked before they enter a path. Path from input in write-manifest.js: it takes no argument and reads one fixed folder. Incomplete escaping: table cells escape backslashes before pipes. Sweep: every file under tests/e2e/capture and the capture spec, for environment-built URLs and caller-supplied paths; shoot.ts and the loader already use fixed paths and the loader's only URL is the guarded database URL. The guard test now also pins the fixed addresses and the escaping.
 
 ## PR B — feature/sprint-161-framework-pilot
 

@@ -2,17 +2,21 @@
 /**
  * Sprint 161: turn the capture suite's manifest.jsonl into captures/manifest.md.
  *
- * Usage: node tests/e2e/capture/write-manifest.js <capture-output dir>
- * Reads <dir>/manifest.jsonl (one line per image, written by tests/e2e/capture/shoot.ts) and writes
- * <dir>/manifest.md, whose image links are relative to docs/design/sprint-161/captures/, where the capture
+ * Usage: node tests/e2e/capture/write-manifest.js
+ * Reads tests/e2e/capture-output/manifest.jsonl (one line per image, written by tests/e2e/capture/shoot.ts) and
+ * writes manifest.md beside it, whose image links are relative to docs/design/sprint-161/captures/, where the capture
  * operator commits it with the images/ folder. Exits 1 when the manifest is missing or has no captured
  * image, so an empty run cannot be committed as evidence.
  */
 const fs = require('fs');
 const path = require('path');
 
+// The suite's output folder (OUTPUT_DIR in shoot.ts); fixed, so the script reads and writes nowhere else.
+const OUTPUT_DIR = path.resolve(__dirname, '..', 'capture-output');
+
+/** One Markdown table cell: backslashes first, then pipes, then line breaks. */
 function cell(value) {
-  return String(value ?? '').replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
+  return String(value ?? '').replace(/\\/g, '\\\\').replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
 }
 
 function render(lines) {
@@ -47,22 +51,21 @@ function render(lines) {
 }
 
 function main(argv) {
-  if (argv.length !== 1) {
-    process.stderr.write('Usage: write-manifest.js <capture-output dir>\n');
+  if (argv.length !== 0) {
+    process.stderr.write('Usage: write-manifest.js (it reads tests/e2e/capture-output/manifest.jsonl)\n');
     return 2;
   }
-  const dir = path.resolve(argv[0]);
-  const source = path.join(dir, 'manifest.jsonl');
+  const source = path.join(OUTPUT_DIR, 'manifest.jsonl');
   if (!fs.existsSync(source)) {
     process.stderr.write(`No manifest at ${source}\n`);
     return 1;
   }
   const lines = fs.readFileSync(source, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
-  fs.writeFileSync(path.join(dir, 'manifest.md'), render(lines));
+  fs.writeFileSync(path.join(OUTPUT_DIR, 'manifest.md'), render(lines));
   const captured = lines.filter((l) => l.status === 'captured').length;
   process.stdout.write(`manifest.md: ${captured} captured, ${lines.length - captured} missing\n`);
   return captured > 0 ? 0 : 1;
 }
 
 if (require.main === module) process.exit(main(process.argv.slice(2)));
-module.exports = { render };
+module.exports = { render, cell };

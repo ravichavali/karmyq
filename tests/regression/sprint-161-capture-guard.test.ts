@@ -24,6 +24,9 @@ import {
   parseArgs,
 } from '../e2e/capture/load-curated-demo';
 import { RESET_TEST_URL_ENV } from '../destructive/resetTarget';
+import { API } from '../e2e/capture/journey';
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const { cell } = require('../e2e/capture/write-manifest.js') as { cell: (v: unknown) => string };
 
 const read = (rel: string) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 const MARKER_LIB = path.join(ROOT, 'scripts/lib/disposable-db-marker.sh').replace(/\\/g, '/');
@@ -130,5 +133,15 @@ describe('Sprint 161: capture fixture guard', () => {
     expect(capture).toMatch(/permissions:\n\s+contents: read\n\s+env:/);
     expect(capture).not.toMatch(/secrets\./);
     expect(capture).toContain('persist-credentials: false');
+  });
+
+  it('the journey helpers talk only to the local stack, at fixed addresses', () => {
+    for (const base of Object.values(API)) expect(base).toMatch(/^http:\/\/127\.0\.0\.1:\d{4}$/);
+    expect(read('tests/e2e/capture/journey.ts')).not.toMatch(/process\.env/);
+  });
+
+  it('the manifest writer escapes backslashes before pipes and reads one fixed folder', () => {
+    expect(cell('a\\|b\nc')).toBe('a\\\\\\|b c');
+    expect(read('tests/e2e/capture/write-manifest.js')).not.toMatch(/argv\[\d\]/);
   });
 });

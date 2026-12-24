@@ -8,14 +8,27 @@
  * broken step names itself in the job log instead of producing a misleading screenshot.
  */
 
+/**
+ * The services' fixed loopback addresses in the capture job (infrastructure/docker/docker-compose.yml publishes
+ * each port on 127.0.0.1). Deliberately not configurable: these helpers register accounts and post data, so they
+ * only ever talk to the local stack.
+ */
 export const API = {
-  auth: process.env.AUTH_API_URL || 'http://localhost:3001',
-  community: process.env.COMMUNITY_API_URL || 'http://localhost:3002',
-  request: process.env.REQUEST_API_URL || 'http://localhost:3003',
-  reputation: process.env.REPUTATION_API_URL || 'http://localhost:3004',
-  messaging: process.env.MESSAGING_API_URL || 'http://localhost:3006',
-  socialGraph: process.env.SOCIAL_GRAPH_API_URL || 'http://localhost:3010',
-};
+  auth: 'http://127.0.0.1:3001',
+  community: 'http://127.0.0.1:3002',
+  request: 'http://127.0.0.1:3003',
+  reputation: 'http://127.0.0.1:3004',
+  messaging: 'http://127.0.0.1:3006',
+  socialGraph: 'http://127.0.0.1:3010',
+} as const;
+
+const LOOPBACK = new Set(['127.0.0.1', 'localhost']);
+
+/** An id taken from an API response, used as one path segment. */
+function segment(id: string | undefined, what: string): string {
+  if (!id || !/^[0-9a-f-]{36}$/i.test(id)) throw new Error(`Not an id for ${what}`);
+  return id;
+}
 
 export interface Account {
   key: 'maya' | 'sam' | 'ana' | 'theo';
@@ -58,10 +71,14 @@ async function call<T = any>(
   url: string,
   options: { token?: string; body?: unknown; communityId?: string; expect?: number[] } = {},
 ): Promise<T> {
+  const target = new URL(url);
+  if (target.protocol !== 'http:' || !LOOPBACK.has(target.hostname)) {
+    throw new Error(`Refusing a request outside the local stack: ${target.host}`);
+  }
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   if (options.token) headers.Authorization = `Bearer ${options.token}`;
   if (options.communityId) headers['X-Community-ID'] = options.communityId;
-  const res = await fetch(url, {
+  const res = await fetch(target, {
     method,
     headers,
     body: options.body === undefined ? undefined : JSON.stringify(options.body),
@@ -70,7 +87,7 @@ async function call<T = any>(
   const okStatuses = options.expect ?? [200, 201];
   if (!okStatuses.includes(res.status)) {
     // The path only, never the body or headers: a body can echo a token.
-    throw new Error(`${method} ${new URL(url).pathname} returned ${res.status}`);
+    throw new Error(`${method} ${target.pathname} returned ${res.status}`);
   }
   const json = text ? JSON.parse(text) : {};
   return (json && json.success === true && 'data' in json ? json.data : json) as T;
@@ -113,7 +130,7 @@ export async function startCommunity(state: JourneyState): Promise<void> {
   if (!state.communityId) throw new Error('POST /communities returned no community id');
   for (const a of [ana, theo]) {
     await login(a);
-    await call('POST', `${API.community}/communities/${state.communityId}/join`, { token: a.token, body: {} });
+    await call('POST', `${API.community}/communities/${segment(state.communityId, 'community')}/join`, { token: a.token, body: {} });
   }
   await login(maya);
 }
@@ -172,7 +189,7 @@ export async function samOffers(state: JourneyState): Promise<void> {
 }
 
 export async function mayaAccepts(state: JourneyState): Promise<void> {
-  await call('PUT', `${API.request}/matches/${state.matchId}/accept`, {
+  await call('PUT', `${API.request}/matches/${segment(state.matchId, 'match')}/accept`, {
     token: state.accounts.maya.token,
     communityId: state.communityId,
     body: {},
@@ -187,7 +204,7 @@ export async function coordinate(state: JourneyState): Promise<void> {
     [sam, 'See you then.'],
   ];
   for (const [who, content] of lines) {
-    await call('POST', `${API.messaging}/match/${state.matchId}/messages`, { token: who.token, body: { content } });
+    await call('POST', `${API.messaging}/match/${segment(state.matchId, 'match')}/messages`, { token: who.token, body: { content } });
   }
 }
 
@@ -195,7 +212,7 @@ export async function coordinate(state: JourneyState): Promise<void> {
 export async function complete(state: JourneyState): Promise<void> {
   const { maya, sam } = state.accounts;
   for (const who of [maya, sam]) {
-    await call('PUT', `${API.request}/matches/${state.matchId}/complete`, {
+    await call('PUT', `${API.request}/matches/${segment(state.matchId, 'match')}/complete`, {
       token: who.token,
       communityId: state.communityId,
       body: {},
