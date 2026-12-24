@@ -14,8 +14,9 @@ Plan: [design](../../superpowers/specs/2026-12-23-sprint-161-story-and-graphs-de
 ## How the captures are made
 
 The screens come from one GitHub Actions job, `capture` in
-[.github/workflows/e2e-tests.yml](../../../.github/workflows/e2e-tests.yml), on a fresh GitHub-hosted Ubuntu runner.
-The maintainer chose this on 2026-12-23. Codex is the capture operator, because Claude Duet's network cannot reach
+[.github/workflows/e2e-tests.yml](../../../.github/workflows/e2e-tests.yml), on a fresh GitHub-hosted Ubuntu runner
+(`ubuntu-24.04`: `ubuntu-latest` is now 26.04, which Playwright 1.57 does not support). The maintainer chose
+GitHub-hosted Ubuntu on 2026-12-23. Codex is the capture operator, because Claude Duet's network cannot reach
 the Actions endpoints. The job:
 
 1. builds and starts the app stack with `docker compose` (the same Compose file and services as the green

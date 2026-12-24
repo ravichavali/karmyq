@@ -29,6 +29,7 @@ Decisions made while building, recorded so the PR review starts from them:
 4. **Round 3 note N2.** The capture commits Codex pushes are listed in the Review packet as data the review covers.
 5. **Runbook.** docs/design/sprint-161/README.md holds the operator steps, the safety checks and what was and was not verified before the first run.
 6. **CodeQL on the first push (5e0db848, Ravi chose to fix before the capture run).** Rule: capture helpers reach only the local stack and fixed paths. Request forgery in journey.ts: service addresses are now fixed loopback constants, `call` refuses any non-loopback URL, and response ids are checked before they enter a path. Path from input in write-manifest.js: it takes no argument and reads one fixed folder. Incomplete escaping: table cells escape backslashes before pipes. Sweep: every file under tests/e2e/capture and the capture spec, for environment-built URLs and caller-supplied paths; shoot.ts and the loader already use fixed paths and the loader's only URL is the guarded database URL. The guard test now also pins the fixed addresses and the escaping.
+7. **Runner image.** The first capture run (at 90c70876) failed installing Chromium: `ubuntu-latest` is now Ubuntu 26.04 and Playwright 1.57 does not support it. The job pins `ubuntu-24.04` (still GitHub-hosted Ubuntu, the maintainer's choice); upgrading Playwright would be dependency work for the dependency holder. The spec, handoff and runbook say so.
 
 ## PR B — feature/sprint-161-framework-pilot
 

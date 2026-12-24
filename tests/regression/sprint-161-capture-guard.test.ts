@@ -129,7 +129,7 @@ describe('Sprint 161: capture fixture guard', () => {
     const capture = wf.slice(captureStart);
     expect(e2e).toContain("if: inputs.mode != 'capture'");
     expect(capture).toContain("if: inputs.mode == 'capture'");
-    expect(capture).toContain('runs-on: ubuntu-latest');
+    expect(capture).toContain('runs-on: ubuntu-24.04');
     expect(capture).toMatch(/permissions:\n\s+contents: read\n\s+env:/);
     expect(capture).not.toMatch(/secrets\./);
     expect(capture).toContain('persist-credentials: false');
