@@ -1,6 +1,6 @@
 # Sprint 161 — A neighbor helps, and the network tells a story
 
-**Date:** 2026-12-23 · **Status:** Planning review pending · **Baseline:** v11.133.4, 9ec88651
+**Date:** 2026-12-23 · **Status:** Round 2 FAIL (1 P1, 5 notes); round 3 pending · **Baseline:** v11.133.4, 9ec88651
 **Planning branch:** docs/sprint-161-story-and-graphs · **Release:** no-deploy; no product version bump for review artifacts or an internal read-only tool.
 
 ## Outcome
@@ -22,7 +22,9 @@ No schema, API, frontend behavior, disclosure, dependency, or gate changes. No p
 
 ## Capture and validation environments
 
-Claude Duet prepares the Playwright capture suite and Markdown on the remote branch. Capture operator: Claude Duet dispatches the capture job on a GitHub-hosted Ubuntu runner (ubuntu-latest), using a disposable Docker Compose stack and Playwright Chromium, not Duet's browserless runner. Verify runner availability, Docker, browser launch and local reachability before capture work starts. GitHub Actions is enabled, but the repository listed zero registered self-hosted runners at planning time. Add an isolated manual capture job based on e2e-tests.yml, with read-only repository permission, no deployment secrets, and sanitized artifacts. Preserve the existing self-hosted job and default behavior. Codex also runs PR B's Windows validation at the pushed head; Claude Duet records Linux results. Claude Duet creates the two concepts as self-contained committed SVGs, checks the rendered images in GitHub, and uses the same invented node/edge facts in both. No browser or production access is required to produce the concept files.
+Maintainer decision (2026-12-23): use GitHub-hosted Ubuntu (ubuntu-latest), replacing the earlier Windows capture choice. Claude Duet writes and pushes the Playwright suite, workflow and runbook on PR A. Codex is the capture operator: dispatch the existing e2e-tests.yml with gh workflow run at the PR A branch and explicit capture mode, verify Docker Compose, Chromium and local app reachability, download the sanitized artifacts, and commit and push the images and manifest to PR A. Duet prepares the deck, gallery review and concepts and verifies the committed images render on GitHub. Codex handles Actions access because Duet's proxy blocks Actions paths; if Codex cannot dispatch or download, report the exact blocker to the maintainer without staging substitutes or using production.
+
+The isolated capture job uses docker compose, read-only repository permissions, no deployment secrets, and only disposable fictional fixtures; signed-in GitHub users can download these public-repo artifacts. Gate both jobs on the dispatch input: default runs only the existing self-hosted job, capture mode runs only the hosted job. The two committed SVG concepts use the same fictional curatedDemo node and edge facts as the matching actual captures. Codex runs PR B's Windows validation at the pushed head; Duet records Linux results.
 
 ## Critical implementation notes
 
@@ -41,7 +43,7 @@ Capture operator owns each isolated browser context and its fixture. Use a new c
 | Finding | Verdict | Fix and Step 5e sweep |
 |---|---|---|
 | P1-1: lost closeout context | Confirmed | Compared Dated waiting items, persistent context and axios status against 7b5e3156. Archived that record, preserved both sections in the handoff, carried axios follow-ups, and aligned the spec and PR A. |
-| P1-2: unnamed capture/validation environment | Confirmed | Searched capture/operator/Windows across spec, plan and handoff. Split browserless preparation from GitHub-hosted Ubuntu capture, named the operator and prerequisite checks, and specified remote SVG rendering and PR B validation. |
+| P1-2: unnamed capture/validation environment | Confirmed | Searched capture/operator/Windows across spec, plan and handoff. Separated browserless preparation from hosted Ubuntu capture. Round 2 found the operator assignment wrong; Codex now dispatches and commits the captures under the maintainer decision. |
 | P1-3: missing Step 4 and 5 structure | Confirmed | Compared template headings, documentation, scope and gates across the three documents. Added per-PR tasks and file map, gates, docs, exact branches and checkpoint rules. |
 | N1: existing graph audit | Confirmed | Checked December 3 audit and decisions. PR A retests known issues against the current capture, preserves unresolved decisions, and follows the sprint-87 design directory precedent. |
 | N2: fixture states | Confirmed | Checked E2E and curated fixture paths. PR A separates the journey accounts and graph fixture, including a local-only fading variant. |
@@ -49,3 +51,13 @@ Capture operator owns each isolated browser context and its fixture. Use a new c
 | N4: graph and self-audit evidence | Confirmed | Reran impact successfully after install with Git access; recorded result and Step 5b audit in handoff. |
 | N5: inconsistent provenance | Confirmed | Aligned all planning documents on Sprint 159 Windows/native/hardware acceptance. |
 | N6: missing review ledger | Confirmed | Recorded round 1 FAIL (3 P1, 6 notes) here; round 2 is full review. |
+### Round 2 — FAIL (1 P1, 5 notes), reviewed at 78365604
+
+| Finding | Verdict | Fix and Step 5e sweep |
+|---|---|---|
+| P1-1: capture operator and access | Confirmed | Searched capture, dispatch and operator across spec, plan Tasks 1–2, handoff and round 1 ledger; recorded the maintainer decision, Codex dispatch/download/commit ownership, Duet preparation and GitHub render check, and the failure path. |
+| N1: runner and dispatch details | Confirmed | Checked workflow_dispatch, runs-on and docker-compose in e2e-tests.yml; aligned spec, plan and handoff on hosted Compose v2, exclusive dispatch conditions, read-only access and fictional public artifacts. |
+| N2: route to master | Confirmed | Checked File Map, branch and handoff references; PR A starts at the approved planning SHA and carries all four records, PR B uses its own PR description. |
+| N3: concept fixture | Confirmed | Searched fixture and node/edge references; spec, handoff and PR A use the same fictional curatedDemo facts as the matching captures. |
+| N4: shared manifest | Confirmed | Searched package.json, npm and invocation references and checked the parallel-development rule; removed the npm entry and documented direct Node invocation in PR B. |
+| N5: stale status and spacing | Confirmed | Checked spec and handoff status/heading boundaries; recorded round 2 and fixed the missing blank line. |

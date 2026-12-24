@@ -1,13 +1,13 @@
 # Sprint 161 — Story, graphs, and framework pilot
 
-**State:** Planning draft; Claude Duet round 1 FAIL (3 P1, 6 notes); round 2 pending. **Baseline:** origin/master 9ec88651, v11.133.4. Sprint 160 A/B and axios fix #369 merged. The final record at 7b5e3156 records green master CI, successful demo deploy and Dependabot closure of #368. PR A carries that record to master. See [Sprint 160 record](archive/2026-12-23-sprint-160-closeout.md).
+**State:** Planning draft; Claude Duet round 2 FAIL (1 P1, 5 notes); round 3 pending (P1-only). **Baseline:** origin/master 9ec88651, v11.133.4. Sprint 160 A/B and axios fix #369 merged. The final record at 7b5e3156 records green master CI, successful demo deploy and Dependabot closure of #368. PR A carries that record to master. See [Sprint 160 record](archive/2026-12-23-sprint-160-closeout.md).
 **Branch:** docs/sprint-161-story-and-graphs. **No-deploy.**
 
 ## Quick Start
 
 1. Verify checkout, remote, base, and reviewed SHA. Read the [design](../../docs/superpowers/specs/2026-12-23-sprint-161-story-and-graphs-design.md) and [plan](../../docs/superpowers/plans/2026-12-23-sprint-161-story-and-graphs.md).
 2. Claude Duet reviews read-only under Step 5c. Rounds 1–2 full, rounds 3–4 P1-only. Codex verifies findings, sweeps sibling cases and pushes each revision. Stop for maintainer if round 4 still has a P1.
-3. After PASS, Claude Duet uses superpowers:executing-plans in a fresh session per PR. Apply Step 5f rule 1 before editing: confirm checkout, remote, approved review SHA, fresh origin/master base and contained diff. Use feature/sprint-161-story-and-graphs (A) and feature/sprint-161-framework-pilot (B), each from fresh origin/master with only its approved planning records applied. Checkpoint at most every three tasks and before long suites or reviews: task, state, SHA, evidence, blocker. Codex reviews exact pushed heads under Steps 5d–5f.
+3. After PASS, Claude Duet uses superpowers:executing-plans in a fresh session per PR. Apply Step 5f rule 1 before editing: confirm checkout, remote, approved review SHA, fresh origin/master base and contained diff. Start feature/sprint-161-story-and-graphs (A) at the approved planning SHA after checking it against fresh origin/master; PR A carries spec, plan, handoff and archive. Start feature/sprint-161-framework-pilot (B) from fresh origin/master and keep its checkpoints in its PR description, not this handoff. Checkpoint at most every three tasks and before long suites or reviews: task, state, SHA, evidence, blocker. Codex reviews exact pushed heads under Steps 5d–5f.
 
 ## Critical implementation notes
 
@@ -19,7 +19,9 @@
 
 ## Capture and validation environments
 
-Claude Duet prepares the Playwright capture suite and Markdown on the remote branch. Capture operator: Claude Duet dispatches the capture job on a GitHub-hosted Ubuntu runner (ubuntu-latest), using a disposable Docker Compose stack and Playwright Chromium, not Duet's browserless runner. Verify runner availability, Docker, browser launch and local reachability before capture work starts. GitHub Actions is enabled, but the repository listed zero registered self-hosted runners at planning time. Add an isolated manual capture job based on e2e-tests.yml, with read-only repository permission, no deployment secrets, and sanitized artifacts. Preserve the existing self-hosted job and default behavior. Codex also runs PR B's Windows validation at the pushed head; Claude Duet records Linux results. Claude Duet creates the two concepts as self-contained committed SVGs, checks the rendered images in GitHub, and uses the same invented node/edge facts in both. No browser or production access is required to produce the concept files.
+Maintainer decision (2026-12-23): use GitHub-hosted Ubuntu (ubuntu-latest), replacing the earlier Windows capture choice. Claude Duet writes and pushes the Playwright suite, workflow and runbook on PR A. Codex is the capture operator: dispatch the existing e2e-tests.yml with gh workflow run at the PR A branch and explicit capture mode, verify Docker Compose, Chromium and local app reachability, download the sanitized artifacts, and commit and push the images and manifest to PR A. Duet prepares the deck, gallery review and concepts and verifies the committed images render on GitHub. Codex handles Actions access because Duet's proxy blocks Actions paths; if Codex cannot dispatch or download, report the exact blocker to the maintainer without staging substitutes or using production.
+
+The isolated capture job uses docker compose, read-only repository permissions, no deployment secrets, and only disposable fictional fixtures; signed-in GitHub users can download these public-repo artifacts. Gate both jobs on the dispatch input: default runs only the existing self-hosted job, capture mode runs only the hosted job. The two committed SVG concepts use the same fictional curatedDemo node and edge facts as the matching actual captures. Codex runs PR B's Windows validation at the pushed head; Duet records Linux results.
 
 ## Dated waiting items
 
@@ -44,6 +46,7 @@ Claude Duet prepares the Playwright capture suite and Markdown on the remote bra
 ## Axios follow-ups
 
 - **Follow-ups from `/simplify` (not done):** `tests/regression/sprint-75-security-gate.test.ts` pins the root axios floor at 1.16.0 (below this fix, root manifest only); CI runs the audit gate only on push and pull request, so a scheduled master audit that opens an issue would catch the next advisory before a merge; an ADR-059 log entry for this bump is the maintainer's call.
+
 ## Carry-forward and planning evidence
 
 Sprint 159 Windows/native/hardware acceptance stays separate. Sprint 162 verifies and polishes the deck; rank wider framework improvements at Sprint 161 closeout for follow-up after Sprint 162.
