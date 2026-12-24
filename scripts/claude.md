@@ -89,30 +89,21 @@ fixture tests copy `helpers/feedback-cli.ts` `FEEDBACK_MODULES`; add any new mod
 `sprint-facts.js` (Sprint 161 framework pilot; no npm script, run it directly) prints the facts an agent
 needs for sprint orientation and handoff reconciliation, and leaves the reading to the agent:
 `node scripts/sprint-facts.js [--json] [--offline] [--repo <owner>/<name>] [--handoff <path>]`.
-**Output:** the local checkout (branch, HEAD, upstream ahead/behind, last fetch time from `FETCH_HEAD`, the
-local `origin/<default>` tip and its five newest subjects, `package.json` version on the worktree and on that
-tip, clean or dirty worktree with counts); the handoff (default `.claude/handoff/CURRENT_HANDOFF.md`: hash,
-last commit, lane files it names, and every backticked SHA with whether it is on `origin/<default>` and
-`HEAD`, every backticked branch, every `PR #N` or `/pull/N`, issues and other `#N`); GitHub REST facts (default
-branch tip and whether the local origin ref matches it, open PRs, this branch's PR, each named PR's state and
-each named branch's PRs); then each handoff statement compared with the evidence. A statement is the status
-words within 80 characters of a PR or branch reference in the same sentence ("is open", "still open",
-"pending", "awaiting", "in review", "not merged", "when it merges", "NEXT" in capitals; "merged",
-"squash", "closed"). **mismatch:** observed evidence contradicts it, such as pending while GitHub REST or a
-`(#N)` squash subject on `origin/<default>` shows it merged; REST evidence alone is enough. **unknown:** no
-evidence (gh missing, signed out, offline, rate limited, timed out, no remote-tracking ref, or a branch with
-no PR); unknown is never reported as consistent. Git history can prove a merge, never that a PR is still
-open. Sentences without a status word, or with both kinds, are listed as not compared. **Read-only:** git
-read commands only, with `GIT_OPTIONAL_LOCKS=0` so `git status` does not refresh the index; no fetch;
-GitHub through `gh api -X GET` (REST, no GraphQL) with owner, name, PR numbers and branch names validated or
-encoded before they enter an endpoint; stderr and error bodies are never printed, only reason codes. Each
-fact carries its own `observedAt`, the report says it is not an atomic snapshot, and HEAD is read again at
-the end (`headChangedDuringRun`). **Offline:** `--offline`, or any gh failure, still prints every local fact;
-after the first transport failure (gh missing, auth, network, rate limit, timeout) no further gh call is
-made. Limits: 25 PR and 15 branch lookups, 40 SHAs, the last 1,000 commits of `origin/<default>`; a shallow
-clone turns "not an ancestor" into unknown. **Exit:** 0 report printed (mismatches are facts, not failures),
-1 not inside a Git work tree, 2 bad usage. `tests/regression/sprint-161-sprint-facts.test.ts` builds
-disposable repositories and proves the mismatch, unknown and read-only cases.
+It reports the local checkout (branch, HEAD, upstream, last fetch, the local `origin/<default>` tip and
+newest subjects, versions, clean or dirty worktree), the handoff's SHAs, branches and PR, issue and `#N`
+references, and GitHub REST facts (default tip, open PRs, each named PR and branch). It then compares each
+handoff statement, the status words near a PR or branch reference (`PENDING_WORDS`, `DONE_WORDS` and `WINDOW`
+in the script), with the evidence. **mismatch:** observed evidence contradicts it, such as pending while
+GitHub REST or a `(#N)` squash subject on `origin/<default>` shows it merged; REST evidence alone is enough.
+**unknown:** the evidence is missing (no gh, signed out, offline, timed out, no remote-tracking ref, no PR for
+a branch), never reported as consistent; git history can prove a merge, never that a PR is open.
+**Read-only:** git read commands with `GIT_OPTIONAL_LOCKS=0`, no fetch, `gh api -X GET` (REST, no GraphQL)
+with validated or encoded endpoint parts; only reason codes are printed, never stderr or error bodies. Each
+fact has its own `observedAt`; the report is not an atomic snapshot and says when HEAD moved during the run.
+`--offline`, or a gh failure, still prints every local fact, and the first transport failure stops further
+gh calls. Lookup limits are the `MAX_*` constants. **Exit:** 0 report printed (a mismatch is a fact, not a
+failure), 1 not inside a Git work tree, 2 bad usage. `tests/regression/sprint-161-sprint-facts.test.ts`
+builds disposable repositories and proves the mismatch, unknown and read-only cases.
 
 `generate-docs.ts` (build-time landing-docs generator — the landing `build` runs it, so `npm test` can leave
 `apps/landing/src/data/docs/` dirty whenever Turbo re-runs `karmyq-landing#build`; revert timestamp/HEAD-sha

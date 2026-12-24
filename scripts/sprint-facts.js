@@ -93,8 +93,9 @@ function validPart(s) {
 
 function parseRepoSlug(s) {
   const m = /^([^/]+)\/([^/]+)$/.exec(String(s));
-  if (!m || !validPart(m[1]) || !validPart(m[2].replace(/\.git$/, ''))) return null;
-  return { owner: m[1], name: m[2].replace(/\.git$/, '') };
+  const name = m ? m[2].replace(/\.git$/, '') : '';
+  if (!m || !validPart(m[1]) || !validPart(name)) return null;
+  return { owner: m[1], name };
 }
 
 /**
@@ -232,9 +233,7 @@ function extractReferences(text) {
       const at = m.index + m[1].length;
       if (claimed.has(at)) continue;
       const n = Number(m[2]);
-      const before = line.slice(Math.max(0, at - 12), at);
-      if (/\bPRs?\s*$/i.test(before)) continue;
-      if (/\bissues?\s*$/i.test(before)) add(issues, n, { line: lineNo });
+      if (/\bissues?\s*$/i.test(line.slice(Math.max(0, at - 12), at))) add(issues, n, { line: lineNo });
       else add(bare, n, { line: lineNo });
     }
     const shaRe = /`([0-9a-f]{7,40})`/g;
@@ -262,7 +261,9 @@ function mergeEvidenceFromLog(stdout) {
   const map = new Map();
   for (const rec of String(stdout).split('\n')) {
     if (!rec) continue;
-    const [sha, subject = ''] = rec.split('\0');
+    const parts = rec.split('\0');
+    const sha = parts[0];
+    const subject = parts.length > 1 ? parts[parts.length - 1] : '';
     const m = /\(#(\d+)\)\s*$/.exec(subject) || /^Merge pull request #(\d+)\b/.exec(subject);
     if (m && !map.has(Number(m[1]))) map.set(Number(m[1]), { commit: sha, subject: clean(subject) });
   }
@@ -294,6 +295,17 @@ function parsePorcelain(stdout) {
 
 function unknown(reason, extra) {
   return { status: 'unknown', reason, ...(extra || {}) };
+}
+
+/** The unknown fact for a gh call that failed or answered with the wrong shape. */
+function ghUnknown(r) {
+  return unknown(r.ok ? 'invalid_response' : r.reason);
+}
+
+/** merged, open or closed_unmerged from a REST pull object. */
+function prStateOf(p) {
+  if (p.merged_at) return 'merged';
+  return p.state === 'open' ? 'open' : 'closed_unmerged';
 }
 
 /**
@@ -354,7 +366,6 @@ function collectFacts({ cwd, git, gh, offline = false, repo = null, handoff = nu
   const repoSlug = repo || remoteRepo;
 
   // --- GitHub REST (optional) ---
-  const gh0 = { observedAt: now() };
   let ghDown = null; // first transport-level failure: later calls report it instead of retrying
   const callGh = (endpoint) => {
     if (ghDown) return { ok: false, reason: ghDown };
@@ -369,14 +380,14 @@ function collectFacts({ cwd, git, gh, offline = false, repo = null, handoff = nu
   } else if (!repoSlug) {
     github = unknown(remote.ok ? 'origin_not_github' : 'no_origin_remote');
   } else {
-    github = { status: 'ok', repo: `${repoSlug.owner}/${repoSlug.name}`, repoSource: repo ? '--repo' : 'origin remote', observedAt: gh0.observedAt };
+    github = { status: 'ok', repo: `${repoSlug.owner}/${repoSlug.name}`, repoSource: repo ? '--repo' : 'origin remote', observedAt: now() };
     const meta = callGh(`repos/${repoSlug.owner}/${repoSlug.name}`);
     if (meta.ok && meta.data && validBranch(String(meta.data.default_branch || ''))) {
       githubDefault = meta.data.default_branch;
       github.defaultBranch = { name: githubDefault, observedAt: meta.observedAt };
     } else {
       // Without the repository itself (wrong name, no access, no gh) no later call can succeed: stop here.
-      github = { ...unknown(meta.ok ? 'invalid_response' : meta.reason), repo: github.repo, repoSource: github.repoSource };
+      github = { ...ghUnknown(meta), repo: github.repo, repoSource: github.repoSource };
     }
   }
 
@@ -404,14 +415,16 @@ function collectFacts({ cwd, git, gh, offline = false, repo = null, handoff = nu
   const remoteRef = defaultBranch ? `refs/remotes/origin/${defaultBranch}` : null;
   g.defaultBranch = defaultBranch ? { name: defaultBranch, source: defaultSource } : unknown('no_default_branch');
   let remoteTip = null;
+  let remoteLog = null;
   if (remoteRef) {
-    const tip = git(['log', '-1', '--format=%H%x00%cI', remoteRef, '--']);
-    if (tip.ok && tip.stdout.trim()) {
-      const [sha, date] = line1(tip).split('\0');
+    // One read serves the tip, the five newest subjects and the merge evidence below.
+    remoteLog = git(['log', '-n', String(MERGE_LOG_LIMIT), '--format=%H%x00%cI%x00%s', remoteRef, '--']);
+    const records = remoteLog.ok ? remoteLog.stdout.split('\n').filter(Boolean).map((r) => r.split('\0')) : [];
+    if (records.length) {
+      const [sha, date] = records[0];
       remoteTip = sha;
       g.remoteDefault = { ref: `origin/${defaultBranch}`, sha, committedAt: date, basis: 'local remote-tracking ref; not fetched' };
-      const recent = git(['log', '-n', '5', '--format=%h%x00%s', remoteRef, '--']);
-      if (recent.ok) g.remoteDefault.recentCommits = recent.stdout.split('\n').filter(Boolean).map((r) => { const [h, s] = r.split('\0'); return { sha: h, subject: clean(s || '') }; });
+      g.remoteDefault.recentCommits = records.slice(0, 5).map(([h, , subj]) => ({ sha: h.slice(0, 7), subject: clean(subj || '') }));
     } else {
       g.remoteDefault = unknown('no_remote_tracking_ref', { ref: `origin/${defaultBranch}` });
     }
@@ -437,9 +450,8 @@ function collectFacts({ cwd, git, gh, offline = false, repo = null, handoff = nu
 
   let mergeEvidence = new Map();
   if (remoteTip) {
-    const log = git(['log', '-n', String(MERGE_LOG_LIMIT), '--format=%H%x00%s', remoteTip, '--']);
-    if (log.ok) mergeEvidence = mergeEvidenceFromLog(log.stdout);
-    g.mergeEvidenceWindow = { ref: `origin/${defaultBranch}`, commits: log.ok ? log.stdout.split('\n').filter(Boolean).length : 0, limit: MERGE_LOG_LIMIT, shallow: g.shallow };
+    mergeEvidence = mergeEvidenceFromLog(remoteLog.stdout);
+    g.mergeEvidenceWindow = { ref: `origin/${defaultBranch}`, commits: remoteLog.stdout.split('\n').filter(Boolean).length, limit: MERGE_LOG_LIMIT, shallow: g.shallow };
   } else {
     g.mergeEvidenceWindow = unknown('no_remote_tracking_ref');
   }
@@ -500,6 +512,8 @@ function collectFacts({ cwd, git, gh, offline = false, repo = null, handoff = nu
   }
 
   // --- GitHub: default branch tip, open PRs, each handoff pull reference ---
+  const checkedPulls = refs.pulls.slice(0, MAX_PR_LOOKUPS);
+  const checkedBranches = refs.branches.slice(0, MAX_BRANCH_LOOKUPS);
   const prState = new Map();
   const branchState = new Map();
   if (github.status === 'ok') {
@@ -507,7 +521,7 @@ function collectFacts({ cwd, git, gh, offline = false, repo = null, handoff = nu
     if (githubDefault) {
       const br = callGh(`repos/${owner}/${name}/branches/${encodeURIComponent(githubDefault)}`);
       const sha = br.ok && br.data && br.data.commit && typeof br.data.commit.sha === 'string' ? br.data.commit.sha : null;
-      github.defaultTip = sha ? { sha, observedAt: br.observedAt } : unknown(br.ok ? 'invalid_response' : br.reason);
+      github.defaultTip = sha ? { sha, observedAt: br.observedAt } : ghUnknown(br);
       github.localRemoteRefMatches = sha && remoteTip ? (sha === remoteTip ? 'yes' : 'no (local origin ref is stale or GitHub moved)') : 'unknown';
     } else {
       github.defaultTip = unknown('no_default_branch');
@@ -525,19 +539,24 @@ function collectFacts({ cwd, git, gh, offline = false, repo = null, handoff = nu
         github.currentBranchPulls = mine.map((p) => ({ number: p.number, headSha: p.headSha, headMatchesLocal: p.headSha === g.head ? 'yes' : 'no' }));
       }
     } else {
-      github.openPulls = unknown(open.ok ? 'invalid_response' : open.reason);
+      github.openPulls = ghUnknown(open);
     }
-    refs.pulls.slice(0, MAX_PR_LOOKUPS).forEach(({ number }) => {
+    const openNow = new Map(github.openPulls.pulls ? github.openPulls.pulls.map((p) => [p.number, github.openPulls.observedAt]) : []);
+    checkedPulls.forEach(({ number }) => {
+      if (openNow.has(number)) {
+        prState.set(number, { source: 'GitHub REST', state: 'open', mergedAt: null, mergeCommit: null, observedAt: openNow.get(number), basis: 'open PR list' });
+        return;
+      }
       const r = callGh(`repos/${owner}/${name}/pulls/${Number(number)}`);
       if (r.ok && r.data && typeof r.data.state === 'string') {
-        const state = r.data.merged_at ? 'merged' : (r.data.state === 'open' ? 'open' : 'closed_unmerged');
+        const state = prStateOf(r.data);
         prState.set(number, { source: 'GitHub REST', state, mergedAt: r.data.merged_at || null, mergeCommit: r.data.merge_commit_sha || null, observedAt: r.observedAt });
       } else {
-        prState.set(number, unknown(r.ok ? 'invalid_response' : r.reason));
+        prState.set(number, ghUnknown(r));
       }
     });
     if (refs.pulls.length > MAX_PR_LOOKUPS) github.pullsNotLookedUp = refs.pulls.slice(MAX_PR_LOOKUPS).map((p) => p.number);
-    refs.branches.slice(0, MAX_BRANCH_LOOKUPS).forEach(({ name: b }) => {
+    checkedBranches.forEach(({ name: b }) => {
       const enc = encodeURIComponent(b);
       const exists = callGh(`repos/${owner}/${name}/branches/${enc}`);
       const onGithub = exists.ok ? 'yes' : (exists.reason === 'not_found' ? 'no (deleted or never pushed)' : `unknown (${exists.reason})`);
@@ -546,10 +565,10 @@ function collectFacts({ cwd, git, gh, offline = false, repo = null, handoff = nu
         branchState.set(b, {
           onGithub,
           observedAt: list.observedAt,
-          pulls: list.data.map((p) => ({ source: 'GitHub REST', number: p.number, state: p.merged_at ? 'merged' : (p.state === 'open' ? 'open' : 'closed_unmerged'), mergedAt: p.merged_at || null })),
+          pulls: list.data.map((p) => ({ source: 'GitHub REST', number: p.number, state: prStateOf(p), mergedAt: p.merged_at || null })),
         });
       } else {
-        branchState.set(b, { onGithub, ...unknown(list.ok ? 'invalid_response' : list.reason) });
+        branchState.set(b, { onGithub, ...ghUnknown(list) });
       }
     });
     if (ghDown) {
@@ -580,15 +599,15 @@ function collectFacts({ cwd, git, gh, offline = false, repo = null, handoff = nu
     const because = { github: rest ? (rest.reason || 'no_state') : ghReason, git: gitUnknown };
     for (const m of mentions) comparisons.push(compare({ kind: 'pr', ref: `#${number}`, pr: number, line: m.line, excerpt: m.excerpt }, m.claim, evidence, because));
   }
-  for (const { name: b, mentions } of refs.branches.slice(0, MAX_BRANCH_LOOKUPS)) {
+  for (const { name: b, mentions } of checkedBranches) {
     const st = branchState.get(b);
     const evidence = st && st.pulls ? st.pulls : [];
     const because = { github: st ? (st.reason || (st.pulls && !st.pulls.length ? 'no_pr_for_branch' : 'no_state')) : ghReason, git: 'git does not record which branch a squash merge came from' };
     for (const m of mentions) comparisons.push(compare({ kind: 'branch', ref: b, line: m.line, excerpt: m.excerpt }, m.claim, evidence, because));
   }
   if (github.status === 'ok' || github.status === 'partial') {
-    github.pulls = refs.pulls.slice(0, MAX_PR_LOOKUPS).map(({ number }) => ({ number, ...prState.get(number) }));
-    github.branches = refs.branches.slice(0, MAX_BRANCH_LOOKUPS).map(({ name: b }) => ({ name: b, ...branchState.get(b) }));
+    github.pulls = checkedPulls.map(({ number }) => ({ number, ...prState.get(number) }));
+    github.branches = checkedBranches.map(({ name: b }) => ({ name: b, ...branchState.get(b) }));
   }
 
   const headAfter = git(['rev-parse', '--verify', '--quiet', 'HEAD']);
@@ -618,6 +637,7 @@ function fmtUnknown(v) {
 /** Human-readable report. Every unknown names its reason. */
 function formatText(f) {
   const out = [];
+  const state = (e) => `${e.state}${e.mergedAt ? ` ${e.mergedAt}` : ''}`;
   const g = f.git;
   out.push('Sprint facts: read-only, nothing fetched or written; facts read one at a time, not an atomic snapshot.');
   out.push(`Run ${f.startedAt} to ${f.finishedAt} on ${f.provenance.platform}, Node ${f.provenance.node}.`);
@@ -677,7 +697,6 @@ function formatText(f) {
     if (gh.currentBranchPulls && gh.currentBranchPulls.length) {
       for (const p of gh.currentBranchPulls) out.push(`  this branch's PR: #${p.number}, head ${p.headSha}, matches local HEAD: ${p.headMatchesLocal}`);
     }
-    const state = (e) => `${e.state}${e.mergedAt ? ` ${e.mergedAt}` : ''}`;
     for (const p of gh.pulls || []) out.push(p.status === 'unknown' ? `  PR #${p.number}: ${fmtUnknown(p)}` : `  PR #${p.number}: ${state(p)} (observed ${p.observedAt})`);
     if (gh.pullsNotLookedUp) out.push(`  not looked up (limit ${MAX_PR_LOOKUPS}): ${gh.pullsNotLookedUp.map((n) => `#${n}`).join(', ')}`);
     for (const b of gh.branches || []) {
@@ -690,7 +709,7 @@ function formatText(f) {
   const shownRows = f.comparisons.filter((c) => c.verdict !== 'not_compared');
   if (!shownRows.length) out.push('  (no reference with a status word nearby)');
   for (const c of shownRows) {
-    const ev = c.evidence.map((e) => `${e.source}: ${e.number ? `#${e.number} ` : ''}${e.state}${e.mergedAt ? ` ${e.mergedAt}` : ''}${e.commit ? ` ${e.commit.slice(0, 12)}` : ''}`).join('; ');
+    const ev = c.evidence.map((e) => `${e.source}: ${e.number ? `#${e.number} ` : ''}${state(e)}${e.commit ? ` ${e.commit.slice(0, 12)}` : ''}`).join('; ');
     const why = c.unknownBecause ? `GitHub ${c.unknownBecause.github}; git ${c.unknownBecause.git}` : ev;
     out.push(`  ${c.verdict.toUpperCase()} ${c.kind === 'pr' ? 'PR' : 'branch'} ${c.ref} line ${c.line}: handoff says ${c.claim} ("${c.excerpt}"); ${why}`);
   }
