@@ -17,9 +17,11 @@
  * again at the end so a checkout that moved during the run is reported, not hidden.
  *
  * Mismatch vs unknown:
- *  - mismatch: a handoff sentence states a PR's status (keywords below) and observed evidence contradicts
- *    it, such as "pending" while GitHub REST or a `(#N)` squash subject on the default branch shows it
- *    merged. REST evidence alone is enough.
+ *  - mismatch: a handoff sentence states a PR's or branch's status (pending, merged or closed; keywords
+ *    below) and the observed state contradicts it, such as "pending" while GitHub REST, or a `(#N)` squash
+ *    subject on the default branch when REST did not answer, shows it merged. REST evidence alone is enough
+ *    and decides when it answered; a branch is judged by its newest PR.
+ *  - conflicting_evidence: REST and a git merge subject disagree (the subject may cite an issue number).
  *  - unknown: the evidence is missing or unreadable (no gh, not signed in, network, timeout, no
  *    remote-tracking ref, shallow history without the commit). Missing evidence is never reported as
  *    consistent or current. Git history can prove a merge but never that a PR is still open.
@@ -50,12 +52,15 @@ const USAGE = 'usage: node scripts/sprint-facts.js [--json] [--offline] [--repo 
 // Status words a handoff sentence uses near a PR or branch reference. Keyword matching, not
 // interpretation: only words within WINDOW characters of the reference, in the same sentence, count, and
 // a window with words from both lists is "ambiguous" (listed, not compared); a pending phrase
-// such as "not merged" is taken out before the done words are matched. "open" counts only as a
+// such as "not merged" or "will be merged" is taken out before the merged and closed words are matched. "open" counts only as a
 // state ("is open", "still open", "open PR", "(open)"), so "open calls" or `x.open` do not; "NEXT" counts
 // only in capitals (the "PR N NEXT" form), so "next build" does not.
-const PENDING_WORDS = /\b(?:when|once|after|until) (?:it|this|that|the PR|PR #\d+) (?:merges|is merged|lands)\b|\b(pending|awaiting|awaits|in review|under review|not merged|unmerged|not yet merged|ready to merge|ready for merge|to be merged|draft)\b|\b(is|are|still|remains?)\s+open\b|\bopen\s+PRs?\b|\(open\)/gi;
+const PENDING_WORDS = /\b(?:when|once|after|until) (?:it|this|that|the PR|PR #\d+) (?:merges|is merged|lands)\b|\b(?:will|should|can|must|may|would|could) (?:be )?(?:merged|squashed|closed|merge|squash|close)\b|\b(pending|awaiting|awaits|in review|under review|not merged|unmerged|not yet merged|ready to merge|ready for merge|to be merged|draft)\b|\b(is|are|still|remains?)\s+open\b|\bopen\s+PRs?\b|\(open\)/gi;
 const PENDING_CAPS = /\bNEXT\b/;
-const DONE_WORDS = /\b(merged|squash|squashed|closed)\b/i;
+const MERGED_WORDS = /\b(merged|squash|squashed)\b/i;
+const CLOSED_WORDS = /\bclosed\b/i;
+// Removed before the merged test, so "closed without merging" reads as closed, not merged.
+const NEUTRAL_WORDS = /\bwithout (?:being )?merg(?:ing|ed)\b/gi;
 const WINDOW = 80;
 const BRANCH_PREFIX = /^(feature|fix|docs|chore|hotfix|release|bugfix|codex|claude|dependabot)\//;
 const MAX_BRANCH_LOOKUPS = 15;
@@ -117,7 +122,7 @@ function gitRunner(cwd) {
     });
     let error = null;
     if (r.error) error = r.error.code === 'ETIMEDOUT' ? 'timeout' : (r.error.code === 'ENOENT' ? 'git_not_installed' : 'git_unavailable');
-    return { ok: !r.error && r.status === 0, status: r.status, stdout: r.stdout || '', error };
+    return { ok: !r.error && r.status === 0, status: r.status, stdout: r.stdout || '', stderr: r.stderr || '', error };
   };
 }
 
@@ -147,7 +152,9 @@ function classifyGhResult(r) {
   if (httpStatus === '404' || /\(HTTP 404\)/.test(err) || /^(\w+ )?not found$/i.test(message)) return { ok: false, reason: 'not_found', transport: false };
   if (/rate limit/i.test(err) || /rate limit/i.test(message)) return { ok: false, reason: 'rate_limited', transport: true };
   if (/auth login|not logged|authenticat|bad credentials|HTTP 401/i.test(err + message)) return { ok: false, reason: 'gh_not_authenticated', transport: true };
-  if (/could not resolve|dial tcp|connect|network|timed? ?out|proxy|HTTP 40[37]|HTTP 5\d\d/i.test(err)) return { ok: false, reason: 'network_unavailable', transport: true };
+  // A 403 that is not a rate limit is a permission on this one endpoint; later calls may still work.
+  if (httpStatus === '403' || /\(HTTP 403\)/.test(err)) return { ok: false, reason: 'forbidden', transport: false };
+  if (/could not resolve|dial tcp|connect|network|timed? ?out|proxy|HTTP 407|HTTP 5\d\d/i.test(err)) return { ok: false, reason: 'network_unavailable', transport: true };
   return { ok: false, reason: 'gh_failed', transport: false };
 }
 
@@ -164,17 +171,20 @@ function clean(s) {
   return t.length > EXCERPT_MAX ? `${t.slice(0, EXCERPT_MAX - 1)}…` : t;
 }
 
-/** Status a stretch of handoff text states: pending, done, ambiguous or unstated. */
+/**
+ * Status a stretch of handoff text states: pending, merged, closed, ambiguous (pending words and merged or
+ * closed words together) or unstated. "merged" or "squash" beats "closed" ("merged and closed" is merged).
+ */
 function classifyClaim(text) {
   const t = String(text);
-  // Pending phrases are removed before the done test, so "not merged" or "when it is merged" is not "merged".
+  // Pending phrases are removed before the other tests, so "not merged" or "will be merged" is not "merged".
   const rest = t.replace(PENDING_WORDS, ' ');
   const pending = rest !== t || PENDING_CAPS.test(t);
-  const done = DONE_WORDS.test(rest);
+  const plain = rest.replace(NEUTRAL_WORDS, ' ');
+  const done = MERGED_WORDS.test(plain) ? 'merged' : (CLOSED_WORDS.test(plain) ? 'closed' : null);
   if (pending && done) return 'ambiguous';
   if (pending) return 'pending';
-  if (done) return 'done';
-  return 'unstated';
+  return done || 'unstated';
 }
 
 /** { start, end } of the sentence of `line` that contains character `index`. */
@@ -193,7 +203,8 @@ function sentenceBounds(line, index) {
 /** The claim and excerpt for a reference at [index, index + length) in `line`. */
 function claimAt(line, index, length) {
   const { start, end } = sentenceBounds(line, index);
-  const near = line.slice(Math.max(start, index - WINDOW), Math.min(end, index + length + WINDOW));
+  // The reference's own text is left out, so a branch named `docs/x-draft` does not count as "draft".
+  const near = `${line.slice(Math.max(start, index - WINDOW), index)} ${line.slice(index + length, Math.min(end, index + length + WINDOW))}`;
   return { claim: classifyClaim(near), excerpt: clean(line.slice(start, end)) };
 }
 
@@ -227,6 +238,16 @@ function extractReferences(text) {
       const n = Number(m[1]);
       claimed.add(m.index + m[0].length - m[1].length - 1);
       add(pulls, n, { line: lineNo, ...claimAt(line, m.index, m[0].length) });
+      // "PRs #361, #362 and #363": each listed number is a pull reference too.
+      const more = /\s*(?:,|\/|&|\band\b|\bor\b)\s*#(\d{1,7})\b/y;
+      more.lastIndex = m.index + m[0].length;
+      let c;
+      while ((c = more.exec(line)) !== null) {
+        const at = c.index + c[0].length - c[1].length - 1;
+        claimed.add(at);
+        add(pulls, Number(c[1]), { line: lineNo, ...claimAt(line, at, c[1].length + 1) });
+        pullRe.lastIndex = more.lastIndex;
+      }
     }
     const hashRe = /(^|[^\w&])#(\d{1,7})\b/g;
     while ((m = hashRe.exec(line)) !== null) {
@@ -482,13 +503,17 @@ function collectFacts({ cwd, git, gh, offline = false, repo = null, handoff = nu
       ? (() => { const [sha, at] = line1(last).split('\0'); return { sha, committedAt: at, basis: g.shallow ? 'shallow history: may be later than the real last change' : 'git log' }; })()
       : unknown('not_committed_or_not_in_history');
     const st = git(['status', '--porcelain=v1', '--', handoffPath]);
-    handoffFacts.worktree = st.ok ? (st.stdout.trim() ? 'modified' : 'unmodified') : 'unknown';
+    handoffFacts.worktree = !st.ok ? 'unknown' : (st.stdout.startsWith('??') ? 'untracked' : (st.stdout.trim() ? 'modified' : 'unmodified'));
     handoffFacts.issues = refs.issues;
     handoffFacts.bareNumbers = refs.bare;
     handoffFacts.shas = refs.shas.slice(0, MAX_SHA_REFS).map(({ sha, mentions }) => {
       const out = { sha, lines: mentions.map((x) => x.line) };
       const v = git(['rev-parse', '--verify', '--quiet', `${sha}^{commit}`]);
-      if (!v.ok) return { ...out, ...unknown(g.shallow ? 'not_found_locally_shallow' : 'not_found_locally') };
+      if (!v.ok) {
+        const loud = git(['rev-parse', '--verify', `${sha}^{commit}`]);
+        if (/ambiguous/i.test(loud.stderr)) return { ...out, ...unknown('ambiguous_locally') };
+        return { ...out, ...unknown(g.shallow ? 'not_found_locally_shallow' : 'not_found_locally') };
+      }
       out.commit = line1(v);
       const anc = (ref) => {
         if (!ref) return 'unknown';
@@ -565,7 +590,8 @@ function collectFacts({ cwd, git, gh, offline = false, repo = null, handoff = nu
         branchState.set(b, {
           onGithub,
           observedAt: list.observedAt,
-          pulls: list.data.map((p) => ({ source: 'GitHub REST', number: p.number, state: prStateOf(p), mergedAt: p.merged_at || null })),
+          // Newest first: compare() takes the first REST entry, so a reused branch is judged by its latest PR.
+          pulls: list.data.map((p) => ({ source: 'GitHub REST', number: p.number, state: prStateOf(p), mergedAt: p.merged_at || null })).sort((a, b) => b.number - a.number),
         });
       } else {
         branchState.set(b, { onGithub, ...ghUnknown(list) });
@@ -580,14 +606,17 @@ function collectFacts({ cwd, git, gh, offline = false, repo = null, handoff = nu
   // --- Comparisons: handoff claims vs observed evidence ---
   const comparisons = [];
   const ghReason = github.status === 'ok' || github.status === 'partial' ? 'not_looked_up' : (github.reason || 'github_unavailable');
+  // REST is the authority when it answered; git history and older PRs on a branch are corroboration.
+  // A git merge subject that contradicts REST is reported as conflicting, not as a mismatch.
+  const supports = { pending: ['open'], merged: ['merged'], closed: ['merged', 'closed_unmerged'] };
   const compare = (base, claim, evidence, unknownBecause) => {
     if (claim === 'unstated' || claim === 'ambiguous') return { ...base, claim, verdict: 'not_compared', evidence };
-    const closedEv = evidence.filter((e) => e.state === 'merged' || e.state === 'closed_unmerged');
-    const openEv = evidence.filter((e) => e.state === 'open');
-    let verdict;
-    if (claim === 'pending') verdict = closedEv.length ? 'mismatch' : (openEv.length ? 'consistent' : 'unknown');
-    else verdict = openEv.length ? 'mismatch' : (closedEv.length ? 'consistent' : 'unknown');
-    return verdict === 'unknown' ? { ...base, claim, verdict, evidence, unknownBecause } : { ...base, claim, verdict, evidence };
+    const rest = evidence.find((e) => e.source === 'GitHub REST');
+    const gitMerged = evidence.find((e) => e.source.startsWith('git ') && e.state === 'merged');
+    if (rest && gitMerged && rest.state !== 'merged') return { ...base, claim, verdict: 'conflicting_evidence', evidence };
+    const decisive = rest || gitMerged;
+    if (!decisive) return { ...base, claim, verdict: 'unknown', evidence, unknownBecause };
+    return { ...base, claim, verdict: supports[claim].includes(decisive.state) ? 'consistent' : 'mismatch', evidence };
   };
   const gitUnknown = remoteTip ? `no merge subject in the last ${MERGE_LOG_LIMIT} commits of origin/${defaultBranch}${g.shallow ? ' (shallow clone)' : ''}` : 'no remote-tracking ref';
   for (const { number, mentions } of refs.pulls) {
@@ -626,7 +655,7 @@ function collectFacts({ cwd, git, gh, offline = false, repo = null, handoff = nu
     handoff: handoffFacts,
     github,
     comparisons,
-    summary: { mismatch: count('mismatch'), unknown: count('unknown'), consistent: count('consistent'), notCompared: count('not_compared') },
+    summary: { mismatch: count('mismatch'), conflictingEvidence: count('conflicting_evidence'), unknown: count('unknown'), consistent: count('consistent'), notCompared: count('not_compared') },
   };
 }
 
@@ -716,7 +745,7 @@ function formatText(f) {
   const nc = f.comparisons.filter((c) => c.verdict === 'not_compared');
   if (nc.length) out.push(`  not compared (no status word nearby, or both kinds): ${[...new Set(nc.map((c) => c.ref))].join(', ')}`);
   out.push('');
-  out.push(`Summary: ${f.summary.mismatch} mismatch, ${f.summary.unknown} unknown, ${f.summary.consistent} consistent, ${f.summary.notCompared} not compared.`);
+  out.push(`Summary: ${f.summary.mismatch} mismatch, ${f.summary.conflictingEvidence} conflicting evidence, ${f.summary.unknown} unknown, ${f.summary.consistent} consistent, ${f.summary.notCompared} not compared.`);
   return `${out.join('\n')}\n`;
 }
 

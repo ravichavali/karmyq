@@ -92,9 +92,11 @@ needs for sprint orientation and handoff reconciliation, and leaves the reading 
 It reports the local checkout (branch, HEAD, upstream, last fetch, the local `origin/<default>` tip and
 newest subjects, versions, clean or dirty worktree), the handoff's SHAs, branches and PR, issue and `#N`
 references, and GitHub REST facts (default tip, open PRs, each named PR and branch). It then compares each
-handoff statement, the status words near a PR or branch reference (`PENDING_WORDS`, `DONE_WORDS` and `WINDOW`
-in the script), with the evidence. **mismatch:** observed evidence contradicts it, such as pending while
-GitHub REST or a `(#N)` squash subject on `origin/<default>` shows it merged; REST evidence alone is enough.
+handoff statement, the status words near a PR or branch reference (`PENDING_WORDS`, `MERGED_WORDS`, `CLOSED_WORDS` and `WINDOW`
+in the script; pending, merged or closed), with the evidence. **mismatch:** the observed state contradicts
+it, such as pending while GitHub REST shows it merged, or merged while REST shows it closed unmerged. REST
+decides when it answers (a branch by its newest PR); otherwise a `(#N)` squash subject on `origin/<default>`
+proves a merge. **conflicting_evidence:** REST and such a subject disagree (the subject may cite an issue).
 **unknown:** the evidence is missing (no gh, signed out, offline, timed out, no remote-tracking ref, no PR for
 a branch), never reported as consistent; git history can prove a merge, never that a PR is open.
 **Read-only:** git read commands with `GIT_OPTIONAL_LOCKS=0`, no fetch, `gh api -X GET` (REST, no GraphQL)

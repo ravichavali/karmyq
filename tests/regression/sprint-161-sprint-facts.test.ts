@@ -97,8 +97,11 @@ describe('pure helpers', () => {
     expect(c('PR #3 is not merged')).toBe('pending');
     expect(c('when it is merged, close it')).toBe('pending');
     expect(c('PR #9 NEXT')).toBe('pending');
-    expect(c('PR A merged: PR #1, squash')).toBe('done');
-    expect(c('PR #2 closed')).toBe('done');
+    expect(c('PR #5 will be merged after review')).toBe('pending');
+    expect(c('PR A merged: PR #1, squash')).toBe('merged');
+    expect(c('PR #2 closed')).toBe('closed');
+    expect(c('PR #2 was closed without merging')).toBe('closed');
+    expect(c('PR #2 merged and closed')).toBe('merged');
     expect(c("Ravi's open calls from PR #364")).toBe('unstated');
     expect(c('`LinkChannel.open` from PR #365')).toBe('unstated');
     expect(c('next build passed on PR #367')).toBe('unstated');
@@ -113,7 +116,7 @@ describe('pure helpers', () => {
     expect(r.pulls.map((p: { number: number }) => p.number)).toEqual([101, 102, 103, 104]);
     expect(r.pulls[0].mentions).toEqual([{ line: 3, claim: 'pending', excerpt: 'PR #101 is awaiting review.' }]);
     expect(r.pulls[1].mentions[0].claim).toBe('pending');
-    expect(r.pulls[2].mentions[0].claim).toBe('done');
+    expect(r.pulls[2].mentions[0].claim).toBe('merged');
     expect(r.pulls[3].mentions[0].claim).toBe('unstated');
     expect(r.issues.map((i: { number: number }) => i.number)).toEqual([353]);
     expect(r.bare.map((i: { number: number }) => i.number)).toEqual([195]);
@@ -125,9 +128,17 @@ describe('pure helpers', () => {
 
   it('counts one mention per line for "[PR #N](…/pull/N)" and skips HTML entities and CRLF noise', () => {
     const r = facts.extractReferences('[PR #7](https://github.com/o/r/pull/7) merged.\r\nIt&#39;s fine; `fix/z` (open)\r\n');
-    expect(r.pulls).toEqual([{ number: 7, mentions: [{ line: 1, claim: 'done', excerpt: '[PR #7](https://github.com/o/r/pull/7) merged.' }] }]);
+    expect(r.pulls).toEqual([{ number: 7, mentions: [{ line: 1, claim: 'merged', excerpt: '[PR #7](https://github.com/o/r/pull/7) merged.' }] }]);
     expect(r.bare).toEqual([]);
     expect(r.branches[0]).toMatchObject({ name: 'fix/z', mentions: [{ line: 2, claim: 'pending' }] });
+  });
+
+  it('reads every number of a PR list, and never counts a status word inside the reference itself', () => {
+    const r = facts.extractReferences('Merged PRs #361, #362 and #363.\nBranch `docs/x-draft` merged.\n');
+    expect(r.pulls.map((p: { number: number }) => p.number)).toEqual([361, 362, 363]);
+    expect(r.pulls.map((p: { mentions: Array<{ claim: string }> }) => p.mentions[0].claim)).toEqual(['merged', 'merged', 'merged']);
+    expect(r.bare).toEqual([]);
+    expect(r.branches[0]).toMatchObject({ name: 'docs/x-draft', mentions: [{ claim: 'merged' }] });
   });
 
   it('parses only github.com remotes and drops credentials', () => {
@@ -160,6 +171,8 @@ describe('pure helpers', () => {
     expect(g({ status: 1, stdout: '{"message":"Branch not found","status":"404"}', stderr: 'gh: Branch not found (HTTP 404)' })).toMatchObject({ reason: 'not_found', transport: false });
     expect(g({ status: 1, stdout: '{"message":"Not Found"}', stderr: '' })).toMatchObject({ reason: 'not_found' });
     expect(g({ status: 4, stdout: '', stderr: 'To get started with GitHub CLI, please run:  gh auth login' })).toMatchObject({ reason: 'gh_not_authenticated', transport: true });
+    expect(g({ status: 1, stdout: '{"message":"Resource not accessible by integration","status":"403"}', stderr: 'gh: Resource not accessible (HTTP 403)' })).toMatchObject({ reason: 'forbidden', transport: false });
+    expect(g({ status: 1, stdout: '{"message":"API rate limit exceeded","status":"403"}', stderr: 'gh: API rate limit exceeded (HTTP 403)' })).toMatchObject({ reason: 'rate_limited', transport: true });
     expect(g({ status: 1, stdout: '', stderr: 'error connecting to api.github.com' })).toMatchObject({ reason: 'network_unavailable', transport: true });
     const out = JSON.stringify(g({ status: 1, stdout: '', stderr: 'token ghp_SECRET leaked' }));
     expect(out).not.toContain('SECRET');
@@ -211,26 +224,30 @@ describe('collectFacts in a disposable repository', () => {
     const f = collect(cwd, gh);
     expect(f.github.status).toBe('ok');
     const v = verdicts(f);
-    // #101: GitHub says open, git subject says merged: the merge evidence is a contradiction.
-    expect(v['#101@3']).toBe('mismatch');
+    // #101: REST says open but a git subject says merged: reported as conflicting, REST is not overruled.
+    expect(v['#101@3']).toBe('conflicting_evidence');
     expect(v['#102@4']).toBe('mismatch');
     expect(v['#103@5']).toBe('mismatch');
     expect(v['feature/x@6']).toBe('mismatch');
     expect(v['feature/y@9']).toBe('not_compared');
     expect(f.github.branches.find((b: { name: string }) => b.name === 'feature/y')).toMatchObject({ onGithub: 'no (deleted or never pushed)', pulls: [] });
     expect(f.github.currentBranchPulls).toEqual([{ number: 103, headSha: 'x', headMatchesLocal: 'no' }]);
-    expect(f.summary.mismatch).toBe(4);
+    expect(f.summary).toMatchObject({ mismatch: 3, conflictingEvidence: 1 });
   });
 
-  it('reports consistent only when observed evidence supports the statement', () => {
-    const { cwd } = makeRepo('PR #101 merged.\nPR #200 is open.\n');
+  it('reports consistent only when observed evidence supports the statement, and keeps merged apart from closed', () => {
+    const { cwd } = makeRepo('PR #101 merged.\nPR #200 is open.\nPR #300 merged as the fix.\nPR #301 closed.\nThe fix is on `fix/reused`, still open.\n');
     const { gh } = fakeGh({
       'repos/acme/widgets': { ok: true, data: { default_branch: 'master' } },
       'repos/acme/widgets/pulls/101': pr('closed', '2026-12-20T00:00:00Z'),
       'repos/acme/widgets/pulls/200': pr('open'),
+      'repos/acme/widgets/pulls/300': pr('closed'),
+      'repos/acme/widgets/pulls/301': pr('closed'),
+      // A reused branch: an old PR closed unmerged, the newest one open. The newest decides.
+      'repos/acme/widgets/pulls?state=all&head=acme%3Afix%2Freused&per_page=10': { ok: true, data: [{ number: 368, state: 'closed', merged_at: null }, { number: 371, state: 'open', merged_at: null }] },
     });
     const f = collect(cwd, gh);
-    expect(verdicts(f)).toEqual({ '#101@1': 'consistent', '#200@2': 'consistent' });
+    expect(verdicts(f)).toEqual({ '#101@1': 'consistent', '#200@2': 'consistent', '#300@3': 'mismatch', '#301@4': 'consistent', 'fix/reused@5': 'consistent' });
   });
 
   it('turns an unavailable gh into unknown facts and stops calling after the first transport failure', () => {
@@ -294,6 +311,13 @@ describe('collectFacts in a disposable repository', () => {
     };
     const f = facts.collectFacts({ cwd, git, gh: fakeGh({}).gh, offline: true });
     expect(f.git.headChangedDuringRun).toBe(true);
+  });
+
+  it('reports an untracked handoff as untracked, not modified', () => {
+    const { cwd, put } = makeRepo(HANDOFF);
+    put('notes/new-handoff.md', 'PR #1 is open.\n');
+    const f = collect(cwd, fakeGh({}).gh, { offline: true, handoff: 'notes/new-handoff.md' });
+    expect(f.handoff).toMatchObject({ path: 'notes/new-handoff.md', worktree: 'untracked', lastCommit: { status: 'unknown' } });
   });
 
   it('reports an unreadable handoff as unknown and keeps the other facts', () => {
