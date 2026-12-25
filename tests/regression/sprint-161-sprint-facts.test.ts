@@ -4,7 +4,8 @@
  *
  *  1. pure helpers: status words near a reference, reference extraction (per sentence, repository of a
  *     link), remote parsing, redaction, gh result classification, REST shape checks, merge subjects,
- *     porcelain parsing and the git guard (no index refresh, no fsmonitor, no transport, no lazy fetch);
+ *     porcelain parsing and the git guard (no index refresh, no fsmonitor, no transport, no lazy fetch,
+ *     no trace file even from a config target); real calendar dates; links with a port or unreadable links;
  *  2. collectFacts in disposable repositories (real git, injected gh): a handoff that says pending while
  *     git or GitHub REST shows the PR merged is a mismatch; unavailable gh, malformed REST answers, no
  *     remote-tracking ref (CI checkouts have no origin/master), another repository's evidence, a failed
@@ -158,6 +159,15 @@ describe('pure helpers', () => {
     // A link on another host is never this repository's PR, and its label follows it.
     const ghe = facts.extractReferences('[PR #5](https://ghe.example.com/acme/widgets/pull/5) merged. See /pull/9.\n');
     expect(ghe.pulls).toEqual([expect.objectContaining({ number: 5, repo: 'ghe.example.com/acme/widgets' })]);
+    // A port is part of the host, so github.com:8443 is another host as well.
+    const port = facts.extractReferences('[PR #42](https://enterprise.example:8443/acme/widgets/pull/42) merged.\n[PR #43](https://github.com:8443/acme/widgets/pull/43) merged.\n');
+    expect(port.pulls.map((p: { repo: string }) => p.repo)).toEqual(['enterprise.example:8443/acme/widgets', 'github.com:8443/acme/widgets']);
+    // A label whose link the tool cannot read has no known repository: never a local reference.
+    for (const t of ['[PR #42](https://ci.example/build/42) merged.', 'PR #42 merged; see https://10.0.0.5/acme/widgets/pull/42.', 'PR #42 merged (localhost/acme/widgets/pulls/42).']) {
+      expect(facts.extractReferences(`${t}\n`).pulls).toEqual([expect.objectContaining({ number: 42, repo: '(unidentified link)' })]);
+    }
+    // A plain label and a readable link to this repository keep their repository.
+    expect(facts.extractReferences('PR #42 merged. Later, /pull/9 was opened.\n').pulls).toEqual([expect.objectContaining({ number: 42, repo: null })]);
   });
 
   it('parses only github.com remotes and drops credentials', () => {
@@ -221,6 +231,11 @@ describe('pure helpers', () => {
     expect(s({ number: 1, state: 'closed', merged_at: 'not-a-date' })).toBeNull();
     expect(s({ number: 1, state: 'closed', merged_at: '' })).toBeNull();
     expect(s({ number: 1, state: 'closed', merged_at: '2026-13-45T99:00:00Z' })).toBeNull();
+    // Real calendar dates only: some engines roll February 30 forward instead of rejecting it.
+    for (const bad of ['2026-02-30T01:00:00Z', '2023-02-29T00:00:00Z', '2026-04-31T00:00:00Z', '2026-12-01T24:00:00Z', '2026-12-01T00:60:00Z', '2026-12-01T00:00:00+24:00']) {
+      expect(s({ number: 1, state: 'closed', merged_at: bad })).toBeNull();
+    }
+    expect(s({ number: 1, state: 'closed', merged_at: '2024-02-29T23:59:59.5+05:30' })).toBe('merged');
     expect(s(null)).toBeNull();
   });
 
@@ -246,6 +261,26 @@ describe('pure helpers', () => {
     } finally {
       if (saved === undefined) delete process.env.GIT_TRACE;
       else process.env.GIT_TRACE = saved;
+    }
+  });
+
+  it('writes no Trace2 file even when the global config sets every trace target', () => {
+    const d = dirs.make('sprint-facts-trace2-');
+    const targets = ['normal', 'perf', 'event'].map((k) => path.join(d, `${k}.log`).split(path.sep).join('/'));
+    const cfg = path.join(d, 'gitconfig');
+    fs.writeFileSync(cfg, `[trace2]\n  normalTarget = ${targets[0]}\n  perfTarget = ${targets[1]}\n  eventTarget = ${targets[2]}\n`);
+    const saved = process.env.GIT_CONFIG_GLOBAL;
+    process.env.GIT_CONFIG_GLOBAL = cfg;
+    try {
+      // Control: plain git with that config writes the trace files, so the guarded call is a real test.
+      expect(spawnSync('git', ['--version'], { env: process.env }).status).toBe(0);
+      expect(targets.filter((t) => fs.existsSync(t))).toEqual(targets);
+      for (const t of targets) fs.rmSync(t);
+      expect(facts.gitRunner(d)(['--version']).ok).toBe(true);
+      expect(targets.filter((t) => fs.existsSync(t))).toEqual([]);
+    } finally {
+      if (saved === undefined) delete process.env.GIT_CONFIG_GLOBAL;
+      else process.env.GIT_CONFIG_GLOBAL = saved;
     }
   });
 
@@ -377,6 +412,17 @@ describe('collectFacts in a disposable repository', () => {
     const g = collect(cwd, gh);
     expect(g.github.currentBranchPulls).toEqual([]);
     expect(row(g, '#101').evidence.map((e) => e.source)).toEqual(['git origin/master']);
+  });
+
+  it('never lets local evidence certify a PR label whose link it cannot read', () => {
+    // origin's history has "Feature work (#101)", so a local reading would call this consistent.
+    const { cwd } = makeRepo('[PR #101](https://enterprise.example:8443/acme/widgets/pull/101) merged.\n[PR #101](https://ci.example/build/101) merged.\n');
+    const f = collect(cwd, fakeGh({}).gh, { offline: true });
+    expect(f.comparisons).toEqual([]);
+    expect(f.handoff.otherRepoPulls).toEqual([
+      { repo: '(unidentified link)', number: 101, lines: [2], reason: 'link_not_identified' },
+      { repo: 'enterprise.example:8443/acme/widgets', number: 101, lines: [1], reason: 'another_repository' },
+    ]);
   });
 
   it('uses no git merge subject when origin is unreadable or not GitHub, even with a tracking ref', () => {
@@ -605,6 +651,17 @@ describe('the CLI', () => {
       // Neither the token (in the handoff, a subject, the branch and its upstream) nor the credential URL.
       expect(r.stdout).not.toMatch(/QQQQ|placeholder-value|bot:|github\.com\/acme\/widgets and/);
     }
+  });
+
+  it('names the validated --repo target and an in-checkout --handoff path, as documented, in both formats', () => {
+    const { cwd, put } = makeRepo(HANDOFF);
+    put('notes/h.md', 'PR #1 is open.\n');
+    const j = run(cwd, ['--offline', '--json', '--repo', 'acme/widgets', '--handoff', 'notes/h.md']);
+    expect(j.status).toBe(0);
+    expect(JSON.parse(j.stdout)).toMatchObject({ provenance: { target: 'acme/widgets' }, handoff: { path: 'notes/h.md' } });
+    const t = run(cwd, ['--offline', '--repo', 'acme/widgets', '--handoff', 'notes/h.md']);
+    expect(t.status).toBe(0);
+    expect(t.stdout).toContain('notes/h.md');
   });
 
   it('never echoes a handoff path outside the checkout', () => {

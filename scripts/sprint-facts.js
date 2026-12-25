@@ -10,14 +10,16 @@
  *    `GIT_ALLOW_PROTOCOL` set to the empty list (git's override of every protocol policy, an exported one
  *    included), `protocol.allow=never` plus each known protocol as a second layer, and
  *    `GIT_NO_LAZY_FETCH=1`, so a partial clone reports a missing object as unknown instead of fetching it.
+ *    Inherited `GIT_TRACE*` is dropped and `GIT_TRACE2*=0` turns Trace2 off, a target set in config included.
  *    The environment and `-c` settings reach child git processes.
  *  - GitHub: REST GETs through `gh api -X GET` only (no GraphQL). Owner, repository, PR numbers and branch
  *    names are validated or encoded before they enter an endpoint. Every response is checked for the
  *    identity and fields a decision needs; a malformed answer is unknown.
- *  - Output: no stderr, error body, argument value, origin remote URL or handoff path outside the checkout
- *    is printed. Every string of the finished facts passes through sanitize() → redact(), which drops any
- *    URL that carries credentials and masks common token shapes; other URLs in handoff text (PR links)
- *    stay.
+ *  - Output: no stderr, error body, origin remote URL or handoff path outside the checkout is printed, and
+ *    error lines never echo an argument value. A report does name what it checked: the validated
+ *    --repo owner/name as the target, and a --handoff path inside the checkout, relative to its top.
+ *    Every string of the finished facts passes through sanitize() → redact(), which drops any URL that
+ *    carries credentials and masks common token shapes; other URLs in handoff text (PR links) stay.
  *
  * Not an atomic snapshot: every fact carries the observedAt of the command or read that produced it
  * (facts from one command share it). HEAD is read again at the end (headChangedDuringRun).
@@ -62,7 +64,12 @@ const GIT_GUARD_ARGS = [
 // GIT_ALLOW_PROTOCOL set to the empty list is git's own override of every protocol policy (config,
 // protocol.<name>.allow of a custom helper, or a GIT_ALLOW_PROTOCOL the caller exported): no transport is
 // allowed. The -c settings above are a second layer for git versions without it.
-const GIT_GUARD_ENV = { GIT_ALLOW_PROTOCOL: '', GIT_PROTOCOL_FROM_USER: '0', GIT_OPTIONAL_LOCKS: '0', GIT_NO_LAZY_FETCH: '1', GIT_TERMINAL_PROMPT: '0', LC_ALL: 'C' };
+// GIT_TRACE2*=0 switches off every Trace2 target, including one set in system or global config
+// (trace2.normalTarget, perfTarget, eventTarget), which no -c setting can override.
+const GIT_GUARD_ENV = {
+  GIT_ALLOW_PROTOCOL: '', GIT_PROTOCOL_FROM_USER: '0', GIT_OPTIONAL_LOCKS: '0', GIT_NO_LAZY_FETCH: '1', GIT_TERMINAL_PROMPT: '0', LC_ALL: 'C',
+  GIT_TRACE2: '0', GIT_TRACE2_PERF: '0', GIT_TRACE2_EVENT: '0',
+};
 
 // Status words a handoff sentence uses near a PR or branch reference. Keyword matching, not
 // interpretation: only words within WINDOW characters of the reference, in the same sentence and outside
@@ -77,6 +84,8 @@ const CLOSED_WORDS = /\bclosed\b/i;
 // Removed before the merged test, so "closed without merging" reads as closed, not merged.
 const NEUTRAL_WORDS = /\bwithout (?:being )?merg(?:ing|ed)\b/gi;
 const WINDOW = 80;
+// The repository of a PR label whose link the tool cannot read: never the target, never compared.
+const UNIDENTIFIED_LINK = '(unidentified link)';
 const BRANCH_PREFIX = /^(feature|fix|docs|chore|hotfix|release|bugfix|codex|claude|dependabot)\//;
 
 /** Parse argv into options, or { error } for an invalid invocation. Argument values are never echoed. */
@@ -146,8 +155,9 @@ function clean(s) {
 
 /** The argv and env of one guarded git call. Exported so the guard itself is tested. */
 function gitInvocation(args) {
-  // GIT_TRACE* can point at a file; the tool writes nothing, so inherited tracing is left out. The child
-  // env is built from filtered entries, never by writing or deleting a property named by the environment.
+  // GIT_TRACE* can point at a file; the tool writes nothing, so inherited tracing is left out (GIT_GUARD_ENV
+  // then switches Trace2 off explicitly, config targets included). The child env is built from filtered
+  // entries, never by writing or deleting a property named by the environment.
   const inherited = Object.entries(process.env).filter(([k]) => !/^GIT_TRACE/.test(k));
   const env = { ...Object.fromEntries(inherited), ...GIT_GUARD_ENV };
   return { argv: [...GIT_GUARD_ARGS, ...args], env };
@@ -269,7 +279,8 @@ function extractReferences(text) {
     const claimed = new Set();
     // Any host's /<owner>/<repo>/pull/N link names its repository: github.com links by owner/repo, other
     // hosts (GitHub Enterprise and the like) with the host in front, so they never match the target.
-    const pullRe = /\bPRs?\s*#(\d{1,7})\b|(?:https?:\/\/)?((?:www\.)?[A-Za-z0-9.-]+\.[A-Za-z]{2,})\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)\/pull\/(\d{1,7})\b/gi;
+    // An explicit port is part of the host, so github.com:8443 is another host too.
+    const pullRe = /\bPRs?\s*#(\d{1,7})\b|(?:https?:\/\/)?(?:[^\s/@()[\]]+@)?((?:www\.)?[A-Za-z0-9.-]+\.[A-Za-z]{2,}(?::\d{1,5})?)\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)\/pull\/(\d{1,7})\b/gi;
     const found = [];
     let m;
     while ((m = pullRe.exec(line)) !== null) {
@@ -295,15 +306,36 @@ function extractReferences(text) {
         }
       }
     }
+    // Markdown links on the line: [text](target).
+    const mdLinks = [];
+    const mdRe = /\[([^\]\n]*)\]\(([^)\s]*)\)/g;
+    while ((m = mdRe.exec(line)) !== null) mdLinks.push({ textStart: m.index + 1, textEnd: m.index + 1 + m[1].length, urlStart: m.index + m[1].length + 3, urlEnd: m.index + m[0].length - 1 });
     for (const f of found) {
-      // A "PR #N" label takes the repository of a github.com/<owner>/<repo>/pull/N link in the same sentence,
+      // A "PR #N" label takes the repository of a <host>/<owner>/<repo>/pull/N link in the same sentence,
       // so "[PR #101](https://github.com/another/project/pull/101)" is that repository's #101, not ours.
+      // Fail-safe: a label whose link the tool cannot read (a Markdown link to anything but a parsed pull
+      // link of that number, or a /pull/N or /pulls/N on the line that did not parse) has no known
+      // repository, so it is listed as unidentified and local evidence never certifies it.
       let { repo } = f;
+      let unidentified = false;
       if (f.label) {
-        const s0 = sentenceBounds(line, f.at).start;
-        const link = found.find((o) => o.repo && o.n === f.n && sentenceBounds(line, o.at).start === s0);
-        if (link) repo = link.repo;
+        const b = sentenceBounds(line, f.at);
+        const inSentence = (o) => sentenceBounds(line, o.at).start === b.start;
+        const link = found.find((o) => o.repo && o.n === f.n && inSentence(o));
+        const md = mdLinks.find((l) => f.at >= l.textStart && f.at < l.textEnd);
+        const mdOk = !md || found.some((o) => o.repo && o.n === f.n && o.at >= md.urlStart && o.at < md.urlEnd);
+        // Any /pull/N or /pulls/N on the line that no parsed link covers (sentence splitting can cut a link).
+        const strayRe = new RegExp(`/pulls?/${f.n}(?!\\d)`, 'gi');
+        let sm;
+        let stray = false;
+        while (!stray && (sm = strayRe.exec(line)) !== null) {
+          const at0 = sm.index;
+          stray = !found.some((o) => o.repo && at0 >= o.at && at0 < o.at + o.len);
+        }
+        if (link && mdOk) repo = link.repo;
+        else if (!mdOk || stray) unidentified = true;
       }
+      if (unidentified) repo = UNIDENTIFIED_LINK;
       add(pulls, `${repo ? repo.toLowerCase() : ''}#${f.n}`, { line: lineNo, ...claimAt(line, f.at, f.len) }, { number: f.n, repo });
     }
     const hashRe = /(^|[^\w&])#(\d{1,7})\b/g;
@@ -382,7 +414,16 @@ function ghUnknown(r) {
 }
 
 const hasOwn = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
-const isTimestamp = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(v) && !Number.isNaN(Date.parse(v));
+// An ISO 8601 UTC or offset timestamp whose fields are a real calendar date and time. Date.parse alone is
+// not enough: some engines roll 2026-02-30 forward to March 2 instead of rejecting it.
+function isTimestamp(v) {
+  const m = typeof v === 'string' && /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(?:Z|[+-](\d{2}):(\d{2}))$/.exec(v);
+  if (!m) return false;
+  const [y, mo, d, h, mi, se] = m.slice(1, 7).map(Number);
+  const daysInMonth = mo >= 1 && mo <= 12 ? new Date(Date.UTC(y, mo, 0)).getUTCDate() : 0;
+  const offsetOk = m[7] === undefined || (Number(m[7]) <= 23 && Number(m[8]) <= 59);
+  return d >= 1 && d <= daysInMonth && h <= 23 && mi <= 59 && se <= 59 && offsetOk;
+}
 
 /**
  * merged, open or closed_unmerged from a REST pull object, or null when it lacks what that decision needs:
@@ -624,9 +665,11 @@ function collectFacts({ cwd, git, gh, offline = false, repo = null, handoff = nu
       lanes: refs.lanes,
     };
     for (const p of refs.pulls) {
-      const ours = !p.repo || (targetSlug && sameRepo(p.repo, targetSlug));
+      const unidentified = p.repo === UNIDENTIFIED_LINK;
+      const ours = !unidentified && (!p.repo || (targetSlug && sameRepo(p.repo, targetSlug)));
       if (!ours) {
-        otherRepoPulls.push({ repo: clean(p.repo), number: p.number, lines: p.mentions.map((x) => x.line), reason: targetSlug ? 'another_repository' : 'repository_identity_unknown' });
+        const reason = unidentified ? 'link_not_identified' : targetSlug ? 'another_repository' : 'repository_identity_unknown';
+        otherRepoPulls.push({ repo: clean(p.repo), number: p.number, lines: p.mentions.map((x) => x.line), reason });
         continue;
       }
       if (!pullsByNumber.has(p.number)) pullsByNumber.set(p.number, []);

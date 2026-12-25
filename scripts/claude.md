@@ -101,14 +101,19 @@ when origin is known to be the repository being checked (an unreadable or non-Gi
 **unknown:** the evidence is missing, malformed or unreadable (no gh, signed out, offline, timed out, a REST
 answer without the fields a decision needs, a git read that failed, no remote-tracking ref, no PR for a
 branch), never reported as consistent; git history can prove a merge, never that a PR is open. A REST pull
-counts only with state open and no merge time, or state closed and a valid merge timestamp or none. A link
-to another repository's PR (another owner, repository or host) is listed, not compared. **Read-only:** git read commands only, each run with
-`GIT_GUARD_ARGS` and `GIT_GUARD_ENV`: no index refresh, fsmonitor off, inherited `GIT_TRACE*` dropped, and
+counts only with state open and no merge time, or state closed and a valid merge timestamp (a real calendar
+date and time, so 2026-02-30 is malformed) or none. A link
+to another repository's PR (another owner, repository or host, a port included) is listed, not compared, and so is a
+`PR #N` label whose link the tool cannot read (`link_not_identified`). **Read-only:** git read commands only, each run with
+`GIT_GUARD_ARGS` and `GIT_GUARD_ENV`: no index refresh, fsmonitor off, inherited `GIT_TRACE*` dropped and Trace2 off (`GIT_TRACE2*=0`, which
+also overrides a trace target in global config), and
 every transport refused (`GIT_ALLOW_PROTOCOL` set to the empty list, git's override of every protocol
 policy including one the caller exported, plus `protocol.*.allow=never` and `GIT_NO_LAZY_FETCH=1`), so a
 partial clone reports a missing object as unknown; no fetch; `gh api -X GET` (REST, no GraphQL) with
 validated or encoded endpoint parts. **Output:** only reason codes and fixed error lines, never stderr,
-error bodies, argument values, the origin remote URL or a handoff path outside the checkout; every string
+error bodies, the origin remote URL or a handoff path outside the checkout, and no error line echoes an argument
+value; a report names the validated `--repo` owner/name as its target and a `--handoff` path inside the checkout
+relative to its top; every string
 of the finished facts passes through one gate (`sanitize()` → `redact()`), which drops any URL carrying
 credentials and masks common token shapes. URLs without credentials in handoff text (PR links) stay. Every fact carries the `observedAt` of the
 read that produced it (facts from one command share it); the report is not an atomic snapshot and says
