@@ -30,6 +30,13 @@ the Actions endpoints. The job:
 4. **fading phase:** loads the same fixture 60 days older and captures the graph views again;
 5. writes `manifest.md` from one provenance line per image and uploads `sprint-161-captures` (kept 7 days).
 
+Each screen is taken at desktop width (1440x900) and phone width (390x844). "Phone" is the window width only: the
+browser stays desktop Chrome (no touch, mobile user agent or high-density pixels), which is enough for this app's
+width-based layout but not a test of touch behaviour. A screen counts as captured only if the browser stayed on its
+route, the signed-in account is the expected one, and (where named) the community appears in the page content; a
+section-specific screen also waits for that section's own content. A loading placeholder still on screen is noted
+in the manifest line. A screen that fails any of this is listed as missing, with the reason.
+
 The suite is [tests/e2e/tests/13-sprint-161-capture.spec.ts](../../../tests/e2e/tests/13-sprint-161-capture.spec.ts).
 Ordinary E2E runs never see it: `playwright.config.ts` ignores it unless `KARMYQ_CAPTURE=1`. A dispatch without
 `mode=capture` runs only the existing self-hosted job, and `mode=capture` runs only this one.

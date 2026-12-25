@@ -46,7 +46,7 @@ function provision(env: Record<string, string>) {
   const dir = dirs.make('kq-capture-guard-');
   const sentinel = path.join(dir, 'docker-was-called').replace(/\\/g, '/');
   // The fake drains psql's here-document, as the real `docker compose exec -T` would.
-  fs.writeFileSync(path.join(dir, 'docker'), `#!/bin/sh\ncat >/dev/null\necho called > "${sentinel}"\nexit 0\n`, { mode: 0o755 });
+  fs.writeFileSync(path.join(dir, 'docker'), `#!/bin/sh\ncat >/dev/null\necho "docker $*" > "${sentinel}"\nexit 0\n`, { mode: 0o755 });
   // A Windows drive path would split PATH at its colon, so Git Bash gets the POSIX form (as in Sprint 156's test).
   const result = spawnSync(posixShell(), ['-c',
     'b=$(cygpath -u "$1" 2>/dev/null || printf %s "$1"); export PATH="$b:$PATH"; . "$2"; provision_capture_db_marker /nonexistent',
@@ -54,7 +54,8 @@ function provision(env: Record<string, string>) {
     encoding: 'utf8',
     env: { PATH: process.env.PATH ?? '', ...env },
   });
-  return { ...result, dockerCalled: fs.existsSync(sentinel) };
+  const dockerCall = fs.existsSync(sentinel) ? fs.readFileSync(sentinel, 'utf8').trim() : '';
+  return { ...result, dockerCalled: dockerCall !== '', dockerCall };
 }
 
 describe('Sprint 161: capture fixture guard', () => {
@@ -76,6 +77,9 @@ describe('Sprint 161: capture fixture guard', () => {
     expect(result.stderr).toBe('');
     expect(result.status).toBe(0);
     expect(result.dockerCalled).toBe(true);
+    // The marker goes into the full-stack Compose database that CAPTURE_DB_URL names, not the test stack's.
+    expect(result.dockerCall).toMatch(
+      /^docker compose -f \/nonexistent\/infrastructure\/docker\/docker-compose\.yml exec -T postgres psql -U karmyq_user -d karmyq_db /);
     expect(result.stdout).toMatch(/^[0-9a-f]{32}$/);
   });
 

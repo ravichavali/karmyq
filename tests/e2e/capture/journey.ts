@@ -208,14 +208,16 @@ export async function coordinate(state: JourneyState): Promise<void> {
 /** Both people confirm the exchange; Maya then leaves private feedback for Sam. */
 export async function complete(state: JourneyState): Promise<void> {
   const { maya, sam } = state.accounts;
+  let last: { fully_completed?: boolean } = {};
   for (const who of [maya, sam]) {
-    await call('PUT', `${API.request}/matches/${segment(state.matchId, 'match')}/complete`, {
+    // 409 means the match is not completable (never accepted), so it fails the journey; a repeat completion is 200.
+    last = await call('PUT', `${API.request}/matches/${segment(state.matchId, 'match')}/complete`, {
       token: who.token,
       communityId: state.communityId,
       body: {},
-      expect: [200, 201, 409],
     });
   }
+  if (last.fully_completed !== true) throw new Error('The match did not complete after both people confirmed.');
 }
 
 /** Maya's private rating of the exchange (the dashboard's rating prompt posts the same body). */

@@ -160,7 +160,7 @@ jobs:
         continue-on-error: true
         run: |
           cd tests/e2e
-          KARMYQ_CAPTURE_PHASE=journey npx playwright test --project=chromium --workers=1 --reporter=list tests/13-sprint-161-capture.spec.ts
+          KARMYQ_CAPTURE_PHASE=journey PLAYWRIGHT_HTML_OUTPUT_DIR=playwright-report/journey npx playwright test --project=chromium --workers=1 --reporter=list,html tests/13-sprint-161-capture.spec.ts
         timeout-minutes: 20
 
       # The guarded curated reset (scripts/lib/disposable-db-marker.sh, tests/e2e/capture/load-curated-demo.ts)
@@ -179,12 +179,14 @@ jobs:
         continue-on-error: true
         run: |
           cd tests/e2e
-          KARMYQ_CAPTURE_PHASE=graphs npx playwright test --project=chromium --workers=1 --reporter=list tests/13-sprint-161-capture.spec.ts
+          KARMYQ_CAPTURE_PHASE=graphs PLAYWRIGHT_HTML_OUTPUT_DIR=playwright-report/graphs npx playwright test --project=chromium --workers=1 --reporter=list,html tests/13-sprint-161-capture.spec.ts
         timeout-minutes: 20
 
       # The same facts 60 days older: some bonds read as fading or nearly forgotten (README, "Fading variant").
       - name: Load the fading variant
         run: |
+          # The graphs phase opened a split proposal and signed people in; let those queued events finish too.
+          sleep 20
           . scripts/lib/disposable-db-marker.sh
           NONCE="$(provision_capture_db_marker "$PWD")"
           KARMYQ_RESET_TEST_DATABASE_URL="$CAPTURE_DB_URL" KARMYQ_RESET_TEST_NONCE="$NONCE" \
@@ -195,7 +197,7 @@ jobs:
         continue-on-error: true
         run: |
           cd tests/e2e
-          KARMYQ_CAPTURE_PHASE=fading npx playwright test --project=chromium --workers=1 --reporter=list tests/13-sprint-161-capture.spec.ts
+          KARMYQ_CAPTURE_PHASE=fading PLAYWRIGHT_HTML_OUTPUT_DIR=playwright-report/fading npx playwright test --project=chromium --workers=1 --reporter=list,html tests/13-sprint-161-capture.spec.ts
         timeout-minutes: 20
 
       - name: Write the manifest

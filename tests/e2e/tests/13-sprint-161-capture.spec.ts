@@ -12,7 +12,7 @@
  */
 import { test, type Page } from '@playwright/test';
 import * as journey from '../capture/journey';
-import { openSession, shoot, signIn, type Session, type ShotMeta } from '../capture/shoot';
+import { openSession, recordMissing, shoot, signIn, type Session, type ShotMeta } from '../capture/shoot';
 
 const PHASE = process.env.KARMYQ_CAPTURE_PHASE ?? '';
 const PASSWORD = process.env.KARMYQ_CAPTURE_PERSONA_PASSWORD ?? '';
@@ -78,7 +78,8 @@ test.describe('journey', () => {
       id: 'j03-community-people', routePattern: '/communities/:id?tab=people', role: 'Maya, organizer', communityName: COMMUNITY,
       fullPage: true,
     });
-    await take(maya, '/requests', { id: 'j04-requests', routePattern: '/requests', role: 'Maya, organizer' });
+    // No j04-requests: /requests only redirects to /dashboard (pages/requests/index.tsx), and shoot() now records a
+    // redirected route as missing. Maya's posted request is j04b.
     await journey.mayaAsks(state);
     await take(maya, `/requests/${state.requestId}`, {
       id: 'j04b-request-posted', routePattern: '/requests/:id', role: 'Maya, organizer (her own request)',
@@ -232,7 +233,9 @@ async function memoryCounts(session: Session, communityId: string): Promise<Reco
   const res = await session.page.request.get(`${journey.API.socialGraph}/trust/me/memory?communityId=${communityId}`, {
     headers: { Authorization: `Bearer ${token}` },
   });
-  const data = (await res.json().catch(() => ({})))?.data ?? {};
+  // A failed read must not be logged as zero bonds: these counts are the fading variant's record.
+  if (!res.ok()) throw new Error(`GET /trust/me/memory returned ${res.status()}`);
+  const data = (await res.json())?.data ?? {};
   return {
     active: Number(data.activeCount ?? 0),
     fading: (data.fading ?? []).length,
@@ -287,11 +290,9 @@ for (const variant of ['graphs', 'fading'] as const) {
       if (variant === 'graphs') {
         await take(maria, '/profile', { id: 'g06-profile-belonging', routePattern: '/profile', role: 'Maria, own profile' });
         const requestId = await offerableRequestId(maria, dense);
-        if (requestId) {
-          await take(maria, `/requests/${requestId}`, {
-            id: 'g07-relationship-lens', routePattern: '/requests/:id', role: 'Maria, before offering on a neighbor\'s request',
-          });
-        }
+        const lens = { id: 'g07-relationship-lens', routePattern: '/requests/:id', role: 'Maria, before offering on a neighbor\'s request' };
+        if (requestId) await take(maria, `/requests/${requestId}`, lens);
+        else recordMissing({ fullPage: true, ...lens, id: `${lens.id}${suffix}`, fixture }, 'no open request Maria can offer on');
         // A fresh context has not been through arrival, so /welcome shows Maria's first community.
         const fresh = await openSession(browser, CURATED.maria);
         await signIn(fresh, PASSWORD, { markOnboarded: false });

@@ -129,14 +129,46 @@ export async function signIn(session: Session, password: string, options: { mark
   }
 }
 
+const PLACEHOLDERS = ['Loading graph…', 'Scroll to load graph…', 'Loading…'];
+
 async function settle(page: Page): Promise<void> {
   await page.waitForLoadState('networkidle', { timeout: 15_000 }).catch(() => undefined);
   // Lazy graphs show these placeholders until their data arrives.
-  for (const text of ['Loading graph…', 'Scroll to load graph…', 'Loading…']) {
+  for (const text of PLACEHOLDERS) {
     await page.getByText(text, { exact: true }).first().waitFor({ state: 'detached', timeout: 15_000 }).catch(() => undefined);
   }
   await page.evaluate(() => document.fonts?.ready).catch(() => undefined);
   await page.waitForTimeout(750); // let d3 transitions finish
+}
+
+/** Placeholders still on screen after settling; the manifest notes them so a loading image is not taken as done. */
+async function remainingPlaceholders(page: Page): Promise<string[]> {
+  const left: string[] = [];
+  for (const text of PLACEHOLDERS) {
+    if (await page.getByText(text, { exact: true }).count()) left.push(text);
+  }
+  return left;
+}
+
+function baseLine(meta: ShotMeta, viewport: ViewportName, theme: Theme) {
+  return {
+    id: meta.id,
+    revision: revision(),
+    routePattern: meta.routePattern,
+    role: meta.role,
+    fixture: meta.fixture,
+    viewport,
+    size: `${VIEWPORTS[viewport].width}x${VIEWPORTS[viewport].height}`,
+    theme,
+    fullPage: meta.fullPage ?? false,
+    capturedAt: new Date().toISOString(),
+    note: meta.note,
+  };
+}
+
+/** Record a planned screen that could not be taken at all, so the manifest names it instead of dropping it. */
+export function recordMissing(meta: ShotMeta, reason: string): void {
+  record({ ...baseLine(meta, 'desktop', 'light'), file: null, status: 'missing', error: reason.slice(0, 300), accountVerified: false, communityVisible: null, blockedHosts: [] });
 }
 
 function fileName(id: string, viewport: ViewportName, theme: Theme): string {
@@ -154,33 +186,28 @@ export async function shoot(session: Session, route: string, meta: ShotMeta): Pr
   for (const theme of meta.themes ?? ['light']) {
     const viewports: ViewportName[] = theme === 'dark' ? ['desktop'] : ['desktop', 'phone'];
     for (const viewport of viewports) {
-      const base: Omit<ManifestLine, 'file' | 'status' | 'accountVerified' | 'communityVisible'> = {
-        id: meta.id,
-        revision: revision(),
-        routePattern: meta.routePattern,
-        role: meta.role,
-        fixture: meta.fixture,
-        viewport,
-        size: `${VIEWPORTS[viewport].width}x${VIEWPORTS[viewport].height}`,
-        theme,
-        fullPage: meta.fullPage ?? false,
-        blockedHosts: [],
-        capturedAt: new Date().toISOString(),
-        note: meta.note,
-      };
+      const base = baseLine(meta, viewport, theme);
       try {
         await page.emulateMedia({ colorScheme: theme });
         await page.setViewportSize(VIEWPORTS[viewport]);
         await page.goto(route);
         await settle(page);
         if (meta.ready) await meta.ready(page);
+        // A redirect (to /login, /dashboard, a not-found page) would save another screen under this id.
+        const landed = new URL(page.url()).pathname;
+        const expected = new URL(route, page.url()).pathname;
+        if (landed !== expected) throw new Error(`Landed on ${landed.replace(/[0-9a-f-]{36}/g, ':id')} instead of the route`);
         const stored = await page.evaluate(() => localStorage.getItem('user'));
         const accountVerified = session.account.email
           ? Boolean(stored && JSON.parse(stored).email === session.account.email)
           : stored === null;
+        // Look in the page's own content, not the header's community picker, where one exists.
+        const content = (await page.locator('main').count()) ? page.locator('main') : page.locator('body');
         const communityVisible = meta.communityName
-          ? (await page.getByText(meta.communityName).count()) > 0
+          ? (await content.getByText(meta.communityName).count()) > 0
           : null;
+        const left = await remainingPlaceholders(page);
+        const note = [meta.note, left.length ? `still showing: ${left.join(', ')}` : ''].filter(Boolean).join('; ') || undefined;
         const file = fileName(meta.id, viewport, theme);
         await page.screenshot({
           path: path.join(IMAGE_DIR, file),
@@ -188,7 +215,7 @@ export async function shoot(session: Session, route: string, meta: ShotMeta): Pr
           mask: meta.mask ? meta.mask(page) : [],
           animations: 'disabled',
         });
-        record({ ...base, file, status: 'captured', accountVerified, communityVisible, blockedHosts: [...session.blockedHosts] });
+        record({ ...base, note, file, status: 'captured', accountVerified, communityVisible, blockedHosts: [...session.blockedHosts] });
         captured += 1;
       } catch (err) {
         const message = err instanceof Error ? err.message.split('\n')[0] : String(err);
