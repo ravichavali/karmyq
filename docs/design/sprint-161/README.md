@@ -6,8 +6,8 @@ Plan: [design](../../superpowers/specs/2026-12-23-sprint-161-story-and-graphs-de
 
 | File | What it holds | Status |
 |---|---|---|
-| [deck.md](deck.md) | The screenshot deck: one exchange from invitation to what is kept or forgotten | Scenes and claims checked against code; captions wait for the captures |
-| [graph-review.md](graph-review.md) | The graph gallery review: the December 3 audit rechecked, new findings, and the two concepts compared | Code-level status filled in; screen-level status waits for the captures |
+| [deck.md](deck.md) | The screenshot deck: one exchange from invitation to what is kept or forgotten | Captions checked against the run 51709754157 screens; scene 11 waits for the next run |
+| [graph-review.md](graph-review.md) | The graph gallery review: the December 3 audit rechecked, new findings, and the two concepts compared | Code and screen status filled in; the split tool's graph waits for the next run |
 | [concepts/map.svg](concepts/map.svg), [concepts/organic.svg](concepts/organic.svg) | Two treatments of the same fictional facts | Concepts, labelled as such |
 | `captures/manifest.md`, `captures/images/` | The captured screens and their provenance | Committed by the capture operator from the capture job (below) |
 
@@ -115,3 +115,12 @@ screens found five to retake: a page tour covered the dashboard screens, the con
 tab rather than the request page, the settings and connected screens needed a full page and the settings route, and
 the split tool draws its graph only for an open proposal. The suite now marks every tour seen, takes those screens
 there, and opens a fictional split proposal as the last graph capture of each phase.
+
+Run 51709754157 at `58d82422` passed, 74 captured and 0 missing, and Codex committed them in `e646b799`. The tours
+were gone and the conversation was on screen, but Settings (`j11`) and the split tool (`g09`) still showed Decisions:
+the old `?tab=settings` and `?tab=fission` links lose their section (graph-review finding 7), and the Split button's
+name includes the open-proposal dot, so an exact match never clicked it. The suite now opens both sections with their
+own buttons and records the screen as missing if the section's content does not appear. Checked here on 2026-12-25
+through the API: after the fixture loads, David is Portland's only organizer, the community returns the open proposal,
+any member can read it, and David's split graph (his own ties) has 1 node and 0 links while Maria's has 6 and 5. So the
+next run also captures Maria's view (`g09b`); graph-review finding 6 explains why the two differ.

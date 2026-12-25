@@ -1,8 +1,8 @@
 # Deck draft: a neighbor helps
 
-**Status:** draft for review. Each caption below is checked against its screen from capture run 51680528001 at
-`202549b3` (`captures/`) and against the code. Five scenes (4, 5, 7, 11 and the karma figure in 9) are retaken in the
-next run: a page tour covered the dashboard, and three screens were on the wrong route or cut at the fold. Sprint 162 verifies and polishes the deck and picks website assets. Not published anywhere.
+**Status:** draft for review. Each caption below is checked against its screen from capture run 51709754157 at
+`58d82422` (`captures/`) and against the code. Only the appendix scene (11) is retaken in the next run: both runs so
+far opened Decisions instead of Settings. Sprint 162 verifies and polishes the deck and picks website assets. Not published anywhere.
 
 One exchange between fictional neighbors in a fictional community, Alder Street Neighbors: Maya asks for a hand
 moving a couch, Sam (new, invited by Maya) helps, and the deck ends on what Karmyq keeps and forgets. The
@@ -19,12 +19,12 @@ Image names are `captures/images/<id>--<viewport>-light.png`. The phone image is
 | 1 | Invitation page, `j01-invite` | Sam, before signing up | Maya invites Sam, so he joins through someone who already belongs. | "Maya Okafor invited you to join Alder Street Neighbors … You'll arrive in Alder Street Neighbors with Maya Okafor at your side." The form asks for a name, an email and a password. No code is visible. |
 | 2 | First-run arrival, `j02-welcome` | Sam | Joining asks for a name, an email and a password, and then shows you your neighbours. | "Welcome to Alder Street Neighbors", the arrival graph with Ana, Theo and Maya, and "These are your new neighbours. Bonds form through the help you give and receive." Sprint 160's "takes a minute" is dropped: nothing on screen measures it. |
 | 3 | Community people tab, `j03-community-people` | Maya | A community stays small on purpose: 150 members at most. | "4 neighbours · room for 146 more" and "Capped at 150, on purpose — small enough that people still know each other." |
-| 4 | Maya's posted request, `j04b-request-posted` | Maya | Asking takes one sentence. | "Need a hand moving a couch on Saturday", asked by Maya Okafor in Alder Street Neighbors, with one line of detail. `j04-requests` is retaken: the requests tour covered it. |
-| 5 | Dashboard feed, `j05-dashboard-feed` | Sam | Maya's request reaches Sam on his home feed. | Retake: the feed tour ("Your Feed, 1 of 7") covered the screen. Not a ranking claim (ADR-066 cannot be shown by one small community). |
+| 4 | Maya's posted request, `j04b-request-posted` | Maya | Asking takes one sentence. | "Need a hand moving a couch on Saturday", asked by Maya Okafor in Alder Street Neighbors, with one line of detail. `j04-requests` shows Maya's home with nothing waiting, not a list of her requests, so it stays out. |
+| 5 | Dashboard feed, `j05-dashboard-feed` (desktop) | Sam | Maya's request reaches Sam on his home feed. | "Good to see you, Sam Rivera." and Maya's card "in Alder Street Neighbors": the couch request, its detail and "Offer to Help". The phone image stops at Maya's name, so this scene uses the desktop one. Not a ranking claim (ADR-066 cannot be shown by one small community), so the "good match" line is not captioned. |
 | 6 | Request page before offering, `j06-request-offer` | Sam | Offering help is one step on the request itself. | The request with one "Offer to Help" button. Above it, the relationship panel: two dots and "No completed-help path is visible within 6 degrees." |
-| 7 | Sam's Helping tab with the conversation open, `j07-coordination` | Sam | Coordination happens in a private thread between the two people. | Retake: the first run captured the request page, which has no thread. The conversation is on the helper's Helping tab (`CommitmentsTab`), and the messaging service refuses it to anyone but the two people (`messaging-service/src/routes/messages.ts`). |
-| 8 | Request after completion, `j08b-request-completed` | Maya | When both confirm, the request reads Completed and Maya can rate how it went. | "Completed", "Sam Rivera helped with this ask", "Rate this exchange". Sprint 160's "both people earn karma" is true in the local run (Maya 40, Sam 75) but not on this screen, so it moves to scene 9 if the retake shows Sam's figure. `j08-dashboard-after-completion` is retaken (feed tour). |
-| 9 | Sam's profile with the private karma view on, `j09-profile-karma` | Sam | Karma is visible only to you, and only if you choose. | "Karma & Reputation — Private view - only you can see this" with a "Hide Karma" button. The retake is full page, to show the figure itself. |
+| 7 | Sam's Helping tab with the conversation open, `j07-coordination` (desktop) | Sam | Coordination happens in a private thread between the two people. | Sam's Helping tab, "In progress", the couch request "For Maya Okafor" with three messages ("Happy to help. Does 10am Saturday work?", Maya's reply, "See you then.") and "Mark Done". The messaging service refuses the thread to anyone but the two people (`messaging-service/src/routes/messages.ts`). The full-page phone image repeats the fixed header halfway down, so this scene uses the desktop one. |
+| 8 | Request after completion, `j08b-request-completed` | Maya | When both confirm, the request reads Completed and Maya can rate how it went. | "Completed", "Sam Rivera helped with this ask", "Rate this exchange". Sprint 160's "both people earn karma" is not on this screen, and scene 9 shows only Sam's figure, so the deck says what Sam earned. `j08-dashboard-after-completion` shows Maya's home ("You're caught up") and stays out. |
+| 9 | Sam's profile with the private karma view on, `j09-profile-karma` | Sam | Helping Maya earned Sam karma. Only he can see it, and only because he chose to. | "Karma & Reputation — Private view - only you can see this", "Hide Karma", "75 Current Karma", "1 Recent Helps", and "Your karma fades with a 180-day half-life." The full page also shows Sam's fictional email and the profile graph; crop to the karma card. |
 | 12 | What Karmyq remembers, `j12-memory` | Any member | After six months, the words of a finished exchange are anonymized; the record that it happened stays. | "Completed exchanges — after 6 months. The free text of a completed request … is anonymized, along with the conversation that went with it. Anonymized — aggregates kept." The retake is full page. |
 
 Scene 10 (how Maya is connected, `j10-connected`, `j10b-network`) is out of the main deck for now: the graph
@@ -35,7 +35,7 @@ It is retaken full page so the redesign sprint has it.
 
 | # | Screen and capture id | Who | Caption | What the screen shows |
 |---|---|---|---|---|
-| 11 | Community settings, `j11-admin-decay` | Maya, organizer | Each community chooses how fast karma fades: by default it loses half its weight in 180 days. | Retake: `/communities/:id/admin` only redirects to the community page, so the first run shows its top. The settings are under Stewardship (`?tab=settings`), which shows the karma half-life (`ProfileTab.tsx`; default 180 days, 0 to 365, `community_configs`). |
+| 11 | Community settings, `j11-admin-decay` | Maya, organizer | Each community chooses how fast karma fades: by default it loses half its weight in 180 days. | Retake: both runs opened Decisions, because the `?tab=settings` link loses its section ([graph-review.md](graph-review.md#new-findings-only-what-the-audit-did-not-list), finding 7). The next run opens Settings with its button; Settings shows the karma half-life (`ProfileTab.tsx`; default 180 days, 0 to 365, `community_configs`). Scene 9 already shows the 180 days to a member. |
 
 ## Before the captions are final
 

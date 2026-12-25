@@ -1,8 +1,9 @@
 # Graph review: how the network graphs look and what they say
 
 **Status:** draft for review. The December 3 audit is rechecked against the code at this branch and against the
-screens from capture run 51680528001 at `202549b3` (`captures/`, 74 images). The split tool's graph (`g09`) was not
-on screen in that run and is retaken in the next one. Beauty, story and accessibility are judged
+screens from capture run 51680528001 at `202549b3` (`captures/`, 74 images); run 51709754157 at `58d82422` replaced
+them without changing any graph screen. The split tool's graph (`g09`) was not on screen in either run (both showed
+Decisions; findings 6 and 7 say why) and is retaken in the next one. Beauty, story and accessibility are judged
 separately. Not shipped UI; the two concepts are labelled as concepts.
 
 Sources: the three December 3 entries in [docs/IDEAS.md](../../IDEAS.md) (analog metrics, audit findings,
@@ -26,7 +27,7 @@ same fixture loaded 60 days older ([README](README.md#fading-variant)).
 | Profile belonging card (`BelongingSection`) | `/profile` | `g06-profile-belonging` | connected |
 | Relationship Lens (`RelationshipContextPanel`) | request page before an offer | `g07-relationship-lens` (journey: `j06-request-offer`) | connected |
 | Arrival (`ArrivalGraph`) | `/welcome`, first run | `g08-arrival` (journey: `j02-welcome`) | newcomer |
-| Trust Graph HEB (`TrustGraphHEB`) | community stewardship, split tool (organizers), drawn only for an open split proposal | `g09-trust-graph-heb`, `-fading`, as David Rodriguez | dense; fading (retake: run 51680528001 opened the Decisions section without a proposal) |
+| Trust Graph HEB (`TrustGraphHEB`) | community stewardship, split tool (organizers), drawn only for an open split proposal | `g09-trust-graph-heb` as David Rodriguez (organizer), `g09b-trust-graph-heb-member` as Maria Reyes; both with `-fading` | dense; fading (retake: runs 51680528001 and 51709754157 showed Decisions) |
 
 **Dark theme is not supported on the web.** The web app has no dark palette: `dark:` variants appear on seven lines in the whole
 frontend, all on activity cards and one modal, none in a graph component. The dark captures document that the
@@ -81,6 +82,17 @@ it). "On screen" is filled in from the captures.
    palette at all; the graphs should follow that decision, not lead it.
 5. **The low-contrast label colour is shared** by four renderers, not only the ego view, so the fix is one shared
    token, not four edits.
+6. **The split tool draws the viewer's own ties, not the community's.** `FissionTab` loads
+   `GET /trust/graph/:communityId`, which is the ego network centred on the caller; the full community graph is
+   `GET /trust/graph/:communityId/full`. In the fixture, Portland's only organizer, David Rodriguez, has no ties, so
+   his split tool would draw one dot (local check at `58d82422`: 1 node, 0 links), while the full graph has 10 members
+   and 8 ties and Maria's own view has 6 and 5. A steward dividing a community needs the whole community's bonds.
+   The next run captures David's view and Maria's (`g09b`) so the difference is on screen.
+7. **Old Stewardship links lose their section.** `?tab=settings` and `?tab=fission` resolve to a Stewardship
+   section, but the page then rewrites the URL to `?tab=stewardship`, and that second pass clears the section before
+   the community finishes loading (`pages/communities/[id].tsx`, the tab effect). Both runs opened Decisions for
+   `j11` and `g09`. This is read from the code and the two runs; no screen check of the fix was possible here. The
+   next run opens each section with its own button. ADR-068 promises old links open where they meant to.
 
 ## Two concepts on the same facts
 
@@ -125,3 +137,7 @@ sprint. The arrival screen (`j02`) is the closest to passing; it fails only on l
 6. Decide which view owns "fading" (finding 1) so the ring, the memory panel and the nudge give one answer.
 7. Replace "bonded with N of M" with wording that does not read as progress, under the open caption-versus-score
    question.
+8. Draw the split tool from the full community graph (finding 6).
+
+Outside the graphs: the Stewardship deep-link fix (finding 7) is a small frontend bug for a later sprint, not this
+redesign.

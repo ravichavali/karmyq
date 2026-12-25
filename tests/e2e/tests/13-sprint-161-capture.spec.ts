@@ -143,10 +143,13 @@ test.describe('journey', () => {
       fullPage: true,
     });
     await take(maya, '/network', { id: 'j10b-network', routePattern: '/network', role: 'Maya, organizer' });
-    // /communities/:id/admin only redirects to the community page; settings live under Stewardship.
-    await take(maya, `/communities/${state.communityId}?tab=settings`, {
-      id: 'j11-admin-decay', routePattern: '/communities/:id?tab=settings', role: 'Maya, organizer', communityName: COMMUNITY,
+    // /communities/:id/admin only redirects to the community page; settings live under Stewardship. The
+    // ?tab=settings deep link loses its sub-section when the page rewrites the URL to ?tab=stewardship before
+    // the community loads (run 51709754157 showed Decisions), so open Settings with its own button.
+    await take(maya, `/communities/${state.communityId}?tab=stewardship`, {
+      id: 'j11-admin-decay', routePattern: '/communities/:id?tab=stewardship → Settings', role: 'Maya, organizer', communityName: COMMUNITY,
       fullPage: true,
+      ready: (page) => openStewardshipSection(page, 'Settings', 'Community Settings'),
     });
     await take(maya, '/about/memory', { id: 'j12-memory', routePattern: '/about/memory', role: 'Maya, any member', fullPage: true });
     await maya.context.close();
@@ -163,7 +166,7 @@ test.describe('journey', () => {
 // ---------------------------------------------------------------------------------------------------
 const CURATED = {
   maria: { name: 'Maria Reyes', email: 'maria.reyes@test.karmyq.com' },
-  // Portland Mutual Aid Network's organizer, for the split tool's trust graph (organizers only).
+  // Portland Mutual Aid Network's organizer, who opens the split proposal for the split tool's trust graph.
   steward: { name: 'David Rodriguez', email: 'david.rodriguez@test.karmyq.com' },
   dense: 'Portland Mutual Aid Network',
   sparse: 'Southeast PDX Helpers',
@@ -197,6 +200,20 @@ async function offerableRequestId(session: Session, communityId: string): Promis
     if (data?.viewer_relation === 'can_offer') return candidate.id;
   }
   return null;
+}
+
+/**
+ * Open one Stewardship sub-section with its own button and wait for that section's content. Throws when the
+ * button or the content is missing, so the manifest records the screen as missing rather than keeping a
+ * picture of the wrong section (runs 51680528001 and 51709754157 kept Decisions for Settings and Split).
+ */
+async function openStewardshipSection(page: Page, label: 'Settings' | 'Split', content: string): Promise<void> {
+  const nav = page.getByRole('navigation', { name: 'Stewardship sections' });
+  await nav.waitFor({ state: 'visible', timeout: 15_000 });
+  const button = nav.getByRole('button', { name: new RegExp(`^${label}\\b`) }).first();
+  if (!(await button.count())) throw new Error(`Stewardship has no ${label} section for this viewer`);
+  await button.click();
+  await page.getByText(content, { exact: true }).first().waitFor({ state: 'visible', timeout: 15_000 });
 }
 
 /** As the organizer, open a split proposal through the API the split tool uses (POST /communities/:id/splits). */
@@ -291,17 +308,27 @@ for (const variant of ['graphs', 'fading'] as const) {
       // The split tool draws its trust graph only for an open proposal (FissionTab), so propose one in the job
       // database; it is the last capture of the phase, and the next phase reloads the fixture.
       await openSplitProposal(steward, dense);
-      await take(steward, `/communities/${dense}?tab=fission`, {
-        id: 'g09-trust-graph-heb', routePattern: '/communities/:id?tab=fission (open split proposal)', role: 'David, organizer',
-        communityName: CURATED.dense, themes: both,
-        ready: async (page) => {
-          const split = page.getByRole('button', { name: 'Split', exact: true }).first();
-          if (await split.count()) await split.click();
-          await page.getByText('Loading graph…').first().waitFor({ state: 'detached', timeout: 15_000 }).catch(() => undefined);
-          await page.waitForTimeout(750);
-        },
+      // The Split button's name carries the open-proposal dot ("Split ●"), so it is matched by prefix, and
+      // the ?tab=fission deep link loses its sub-section the same way ?tab=settings does.
+      const splitReady = async (page: Page) => {
+        await openStewardshipSection(page, 'Split', 'Member assignments');
+        await page.getByText('Loading trust graph…').first().waitFor({ state: 'detached', timeout: 15_000 });
+        await page.waitForTimeout(750);
+      };
+      await take(steward, `/communities/${dense}?tab=stewardship`, {
+        id: 'g09-trust-graph-heb', routePattern: '/communities/:id?tab=stewardship → Split (open split proposal)', role: 'David, organizer',
+        communityName: CURATED.dense, themes: both, ready: splitReady,
       });
       await steward.context.close();
+      // FissionTab draws the viewer's own trust ties (GET /trust/graph/:communityId), not the community's, and
+      // the curated organizer has none, so a member with ties is captured too. Members see an open proposal.
+      const member = await openSession(browser, CURATED.maria);
+      await signIn(member, PASSWORD);
+      await take(member, `/communities/${dense}?tab=stewardship`, {
+        id: 'g09b-trust-graph-heb-member', routePattern: '/communities/:id?tab=stewardship → Split (open split proposal)', role: 'Maria, member',
+        communityName: CURATED.dense, themes: both, ready: splitReady,
+      });
+      await member.context.close();
     });
   });
 }

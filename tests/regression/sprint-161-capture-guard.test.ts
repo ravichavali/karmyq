@@ -153,4 +153,17 @@ describe('Sprint 161: capture fixture guard', () => {
     expect(ids.length).toBeGreaterThan(0);
     expect([...ONBOARDING_TOURS].sort()).toEqual(ids);
   });
+
+  it('Stewardship screens open their section with its own button, not an old ?tab= link', () => {
+    // Runs 51680528001 and 51709754157 kept Decisions for Settings (j11) and the split tool (g09): the page drops
+    // the section of ?tab=settings and ?tab=fission, and the Split button's name carries the proposal dot.
+    const spec = read('tests/e2e/tests/13-sprint-161-capture.spec.ts');
+    expect(spec).not.toMatch(/\?tab=(settings|fission)`/);
+    expect(spec).not.toMatch(/name: 'Split', exact: true/);
+    expect(spec).toContain("openStewardshipSection(page, 'Settings', 'Community Settings')");
+    expect(spec).toContain("openStewardshipSection(page, 'Split', 'Member assignments')");
+    // The section's content must appear or the shot is recorded as missing; the button must exist for the viewer.
+    expect(spec).toMatch(/throw new Error\(`Stewardship has no \$\{label\} section/);
+    expect(read('apps/frontend/src/components/community/tabs/StewardshipTab.tsx')).toContain('aria-label="Stewardship sections"');
+  });
 });
