@@ -14,9 +14,8 @@
  */
 import { spawnSync } from 'child_process';
 import fs from 'fs';
-import os from 'os';
 import path from 'path';
-import { ROOT, posixShell } from './helpers/workspaces';
+import { ROOT, posixShell, read, scratchDirs } from './helpers/workspaces';
 import {
   CAPTURE_DB_URL,
   PASSWORD_ENV,
@@ -29,7 +28,6 @@ import { ONBOARDING_TOURS } from '../e2e/capture/tours';
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { cell } = require('../e2e/capture/write-manifest.js') as { cell: (v: unknown) => string };
 
-const read = (rel: string) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 const MARKER_LIB = path.join(ROOT, 'scripts/lib/disposable-db-marker.sh').replace(/\\/g, '/');
 
 const CAPTURE_ENV = {
@@ -40,20 +38,23 @@ const CAPTURE_ENV = {
   [PASSWORD_ENV]: 'a-random-job-password-0123456789',
 };
 
+const dirs = scratchDirs();
+afterAll(dirs.cleanup);
+
 /** Runs the provisioner with a fake `docker` first on PATH; the fake records any call it receives. */
 function provision(env: Record<string, string>) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kq-capture-guard-'));
+  const dir = dirs.make('kq-capture-guard-');
   const sentinel = path.join(dir, 'docker-was-called').replace(/\\/g, '/');
-  fs.writeFileSync(path.join(dir, 'docker'), `#!/bin/sh\necho called > "${sentinel}"\nexit 0\n`, { mode: 0o755 });
-  try {
-    const result = spawnSync(posixShell(), ['-c', '. "$1"; provision_capture_db_marker /nonexistent', 'guard', MARKER_LIB], {
-      encoding: 'utf8',
-      env: { PATH: `${dir}${path.delimiter}${process.env.PATH ?? ''}`, ...env },
-    });
-    return { ...result, dockerCalled: fs.existsSync(sentinel) };
-  } finally {
-    fs.rmSync(dir, { recursive: true, force: true });
-  }
+  // The fake drains psql's here-document, as the real `docker compose exec -T` would.
+  fs.writeFileSync(path.join(dir, 'docker'), `#!/bin/sh\ncat >/dev/null\necho called > "${sentinel}"\nexit 0\n`, { mode: 0o755 });
+  // A Windows drive path would split PATH at its colon, so Git Bash gets the POSIX form (as in Sprint 156's test).
+  const result = spawnSync(posixShell(), ['-c',
+    'b=$(cygpath -u "$1" 2>/dev/null || printf %s "$1"); export PATH="$b:$PATH"; . "$2"; provision_capture_db_marker /nonexistent',
+    'guard', dir.replace(/\\/g, '/'), MARKER_LIB], {
+    encoding: 'utf8',
+    env: { PATH: process.env.PATH ?? '', ...env },
+  });
+  return { ...result, dockerCalled: fs.existsSync(sentinel) };
 }
 
 describe('Sprint 161: capture fixture guard', () => {
@@ -68,6 +69,14 @@ describe('Sprint 161: capture fixture guard', () => {
     expect(result.stderr).toContain('Refusing: the capture marker is written only');
     expect(result.stdout).toBe('');
     expect(result.dockerCalled).toBe(false);
+  });
+
+  it('the provisioner reaches the fake docker in capture mode, so the refusals above are not vacuous', () => {
+    const result = provision({ KARMYQ_CAPTURE: '1', GITHUB_ACTIONS: 'true', RUNNER_ENVIRONMENT: 'github-hosted' });
+    expect(result.stderr).toBe('');
+    expect(result.status).toBe(0);
+    expect(result.dockerCalled).toBe(true);
+    expect(result.stdout).toMatch(/^[0-9a-f]{32}$/);
   });
 
   it.each([
@@ -154,12 +163,10 @@ describe('Sprint 161: capture fixture guard', () => {
     expect([...ONBOARDING_TOURS].sort()).toEqual(ids);
   });
 
-  it('Stewardship screens open their section with its own button, not an old ?tab= link', () => {
-    // Runs 51680528001 and 51709754157 kept Decisions for Settings (j11) and the split tool (g09): the page drops
-    // the section of ?tab=settings and ?tab=fission, and the Split button's name carries the proposal dot.
+  it('Stewardship screens wait for their section content, so a wrong section is recorded as missing', () => {
+    // Runs 51680528001 and 51709754157 kept Decisions for Settings (j11) and the split tool (g09) and reported them
+    // as captured. Graph-review finding 7 records the deep-link bug; once it is fixed, either route may be used.
     const spec = read('tests/e2e/tests/13-sprint-161-capture.spec.ts');
-    expect(spec).not.toMatch(/\?tab=(settings|fission)`/);
-    expect(spec).not.toMatch(/name: 'Split', exact: true/);
     expect(spec).toContain("openStewardshipSection(page, 'Settings', 'Community Settings')");
     expect(spec).toContain("openStewardshipSection(page, 'Split', 'Member assignments')");
     // The section's content must appear or the shot is recorded as missing; the button must exist for the viewer.

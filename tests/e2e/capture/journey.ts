@@ -37,7 +37,6 @@ export interface Account {
   password: string;
   id?: string;
   token?: string;
-  refreshToken?: string;
 }
 
 export interface JourneyState {
@@ -99,7 +98,6 @@ export async function register(account: Account): Promise<void> {
   });
   account.id = data.user.id;
   account.token = data.token;
-  account.refreshToken = data.refreshToken;
 }
 
 /** Log in again so the JWT carries the account's current communities. */
@@ -109,7 +107,6 @@ export async function login(account: Account): Promise<void> {
   });
   account.id = data.user.id;
   account.token = data.token;
-  account.refreshToken = data.refreshToken;
 }
 
 /** Maya starts the community; Ana and Theo join it, so the community page has neighbors on it. */

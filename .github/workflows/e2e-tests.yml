@@ -166,7 +166,6 @@ jobs:
       # The guarded curated reset (scripts/lib/disposable-db-marker.sh, tests/e2e/capture/load-curated-demo.ts)
       # replaces the journey's data with the fictional curated fixture; the journey images are already saved.
       - name: Load the curated fixture
-        id: load_now
         run: |
           # Let the services' queue workers finish the journey's events before the reset truncates their tables.
           sleep 20
@@ -185,7 +184,6 @@ jobs:
 
       # The same facts 60 days older: some bonds read as fading or nearly forgotten (README, "Fading variant").
       - name: Load the fading variant
-        id: load_fading
         run: |
           . scripts/lib/disposable-db-marker.sh
           NONCE="$(provision_capture_db_marker "$PWD")"

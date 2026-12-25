@@ -16,7 +16,7 @@
  * The persona password is the job's own random KARMYQ_CAPTURE_PERSONA_PASSWORD and is never printed.
  */
 import { Pool } from 'pg';
-import { RESET_TEST_NONCE_ENV, RESET_TEST_URL_ENV, DB_OVERRIDE_ENV, validateResetTarget } from '../../destructive/resetTarget';
+import { RESET_TEST_NONCE_ENV, RESET_TEST_URL_ENV, applyResetTarget, validateResetTarget } from '../../destructive/resetTarget';
 
 // Must equal CAPTURE_DB_URL in scripts/lib/disposable-db-marker.sh (pinned by
 // tests/regression/sprint-161-capture-guard.test.ts).
@@ -51,8 +51,7 @@ async function main(): Promise<void> {
   const url = await validateResetTarget(process.env);
   const password = process.env[PASSWORD_ENV] as string;
 
-  process.env.DATABASE_URL = url;
-  for (const name of DB_OVERRIDE_ENV) delete process.env[name];
+  applyResetTarget(url, process.env);
   delete process.env[RESET_TEST_NONCE_ENV];
 
   const { createResetDependencies, executeReset, DEMO_RESET_MARKER } = await import(

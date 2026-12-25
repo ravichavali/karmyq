@@ -41,7 +41,6 @@ export interface ShotMeta {
   fixture: 'journey' | 'curatedDemo' | 'curatedDemo-fading';
   /** Text the page must show for the capture to count as the expected community. */
   communityName?: string;
-  viewports?: ViewportName[];
   /** Dark is captured on desktop only: the web app has no dark theme, so one view documents that. */
   themes?: Theme[];
   /** The whole scrollable page instead of the visible screen (graph views, whose graph can sit below the fold). */
@@ -83,8 +82,8 @@ export function record(line: ManifestLine): void {
 }
 
 /** A fresh context for one account; non-local requests and sockets are refused and counted. */
-export async function openSession(browser: Browser, account: Session['account'], theme: Theme = 'light'): Promise<Session> {
-  const context = await browser.newContext({ viewport: VIEWPORTS.desktop, colorScheme: theme });
+export async function openSession(browser: Browser, account: Session['account']): Promise<Session> {
+  const context = await browser.newContext({ viewport: VIEWPORTS.desktop, colorScheme: 'light' });
   const blockedHosts = new Set<string>();
   await context.route('**/*', async (route) => {
     const host = new URL(route.request().url()).hostname;
@@ -153,7 +152,7 @@ export async function shoot(session: Session, route: string, meta: ShotMeta): Pr
   fs.mkdirSync(IMAGE_DIR, { recursive: true });
   let captured = 0;
   for (const theme of meta.themes ?? ['light']) {
-    const viewports: ViewportName[] = theme === 'dark' ? ['desktop'] : (meta.viewports ?? ['desktop', 'phone']);
+    const viewports: ViewportName[] = theme === 'dark' ? ['desktop'] : ['desktop', 'phone'];
     for (const viewport of viewports) {
       const base: Omit<ManifestLine, 'file' | 'status' | 'accountVerified' | 'communityVisible'> = {
         id: meta.id,

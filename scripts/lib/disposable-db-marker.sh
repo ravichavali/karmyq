@@ -13,11 +13,16 @@
 DISPOSABLE_DB_URL="postgresql://karmyq_test:test_password@localhost:5433/karmyq_test"
 
 provision_disposable_db_marker() {
-  local root=$1 nonce
+  _write_reset_marker "$1/tests/docker-compose.test.yml" postgres-test karmyq_test karmyq_test
+}
+
+# _write_reset_marker <compose file> <service> <db user> <db name>: the one copy of the marker SQL, shared by
+# both provisioners. psql's own output goes to stderr: stdout carries only the nonce.
+_write_reset_marker() {
+  local compose=$1 service=$2 user=$3 db=$4 nonce
   nonce="$(node -e "process.stdout.write(require('crypto').randomBytes(16).toString('hex'))")" || return 1
-  # psql's own output goes to stderr: stdout carries only the nonce.
-  docker compose -f "$root/tests/docker-compose.test.yml" exec -T postgres-test \
-    psql -U karmyq_test -d karmyq_test -v ON_ERROR_STOP=1 -v "nonce=$nonce" >&2 <<'SQL' || return 1
+  docker compose -f "$compose" exec -T "$service" \
+    psql -U "$user" -d "$db" -v ON_ERROR_STOP=1 -v "nonce=$nonce" >&2 <<'SQL' || return 1
 CREATE SCHEMA IF NOT EXISTS karmyq_reset_test;
 CREATE TABLE IF NOT EXISTS karmyq_reset_test.provisioning_marker (nonce text NOT NULL);
 DELETE FROM karmyq_reset_test.provisioning_marker;
@@ -36,18 +41,9 @@ SQL
 CAPTURE_DB_URL="postgresql://karmyq_user:karmyq_password_dev@localhost:5432/karmyq_db"
 
 provision_capture_db_marker() {
-  local root=$1 nonce
   if [ "${KARMYQ_CAPTURE:-}" != "1" ] || [ "${GITHUB_ACTIONS:-}" != "true" ] || [ "${RUNNER_ENVIRONMENT:-}" != "github-hosted" ]; then
     echo "Refusing: the capture marker is written only in the e2e-tests.yml capture job on a GitHub-hosted runner." >&2
     return 1
   fi
-  nonce="$(node -e "process.stdout.write(require('crypto').randomBytes(16).toString('hex'))")" || return 1
-  docker compose -f "$root/infrastructure/docker/docker-compose.yml" exec -T postgres \
-    psql -U karmyq_user -d karmyq_db -v ON_ERROR_STOP=1 -v "nonce=$nonce" >&2 <<'SQL' || return 1
-CREATE SCHEMA IF NOT EXISTS karmyq_reset_test;
-CREATE TABLE IF NOT EXISTS karmyq_reset_test.provisioning_marker (nonce text NOT NULL);
-DELETE FROM karmyq_reset_test.provisioning_marker;
-INSERT INTO karmyq_reset_test.provisioning_marker (nonce) VALUES (:'nonce');
-SQL
-  printf '%s' "$nonce"
+  _write_reset_marker "$1/infrastructure/docker/docker-compose.yml" postgres karmyq_user karmyq_db
 }

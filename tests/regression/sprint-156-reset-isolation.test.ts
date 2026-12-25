@@ -276,8 +276,9 @@ describe('Sprint 156: marker placement and provisioning', () => {
   it('the shared provisioner writes the same schema/table through the Compose service, and fails on error', () => {
     const lib = fs.readFileSync(path.join(REPO, 'scripts/lib/disposable-db-marker.sh'), 'utf8');
     expect(lib).toContain(`${MARKER_SCHEMA}.${MARKER_TABLE}`);
-    expect(lib).toContain('docker-compose.test.yml');
-    expect(lib).toContain('exec -T postgres-test');
+    // Sprint 161 moved the SQL into one shared writer; the runner test below pins the real docker argv.
+    expect(lib).toContain('_write_reset_marker "$1/tests/docker-compose.test.yml" postgres-test karmyq_test karmyq_test');
+    expect(lib).toContain('exec -T "$service"');
     expect(lib).toContain('ON_ERROR_STOP=1');
     expect(lib).toMatch(/<<'SQL' \|\| return 1/); // a failed psql fails the runner's NONCE assignment
     expect(lib).toContain('DISPOSABLE_DB_URL="postgresql://karmyq_test:test_password@localhost:5433/karmyq_test"');
