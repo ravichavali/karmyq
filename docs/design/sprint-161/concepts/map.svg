@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 770" width="680" height="770" role="img" aria-labelledby="t d">
+<title id="t">Concept A, map-like: how Maria is woven into Portland Mutual Aid</title>
+<desc id="d">Concept, not shipped UI. Ten members of Portland Mutual Aid Network from the fictional curated demo, in a fixed alphabetical order. Lines are the eight relationships the product discloses to Maria Reyes: six strong, two nearly forgotten (Maria and Priya, Priya and Elena). David Rodriguez has no ties yet. Every person is drawn the same size; no line carries a number.</desc>
+<rect width="100%" height="100%" fill="#faf8f3"/>
+<text x="32" y="44" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="24" font-weight="700" fill="#3f2b21">How is Maria woven into Portland Mutual Aid?</text>
+<text x="32" y="72" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="15" fill="#6b4a39">Restrained treatment: a drawn ring, straight lines, quiet colour.</text>
+<circle cx="340" cy="350" r="200" fill="none" stroke="#e4d3bc" stroke-width="1.5"/>
+<line x1="340.0" y1="550.0" x2="530.2" y2="411.8" stroke="#245621" stroke-width="3" stroke-linecap="round"/>
+<line x1="530.2" y1="411.8" x2="530.2" y2="288.2" stroke="#226d69" stroke-width="3" stroke-linecap="round"/>
+<line x1="222.4" y1="511.8" x2="530.2" y2="288.2" stroke="#8b6b5a" stroke-width="2" stroke-dasharray="2 7" stroke-linecap="round"/>
+<line x1="340.0" y1="550.0" x2="222.4" y2="511.8" stroke="#8b6b5a" stroke-width="2" stroke-dasharray="2 7" stroke-linecap="round"/>
+<line x1="340.0" y1="550.0" x2="340.0" y2="150.0" stroke="#245621" stroke-width="3" stroke-linecap="round"/>
+<line x1="457.6" y1="511.8" x2="149.8" y2="288.2" stroke="#226d69" stroke-width="3" stroke-linecap="round"/>
+<line x1="340.0" y1="550.0" x2="149.8" y2="411.8" stroke="#245621" stroke-width="3" stroke-linecap="round"/>
+<line x1="340.0" y1="550.0" x2="222.4" y2="188.2" stroke="#245621" stroke-width="3" stroke-linecap="round"/>
+<circle cx="340.0" cy="150.0" r="10" fill="#fdfcf9" stroke="#3f2b21" stroke-width="2"/>
+<text x="340.0" y="126.3" text-anchor="middle" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="18" font-weight="600" fill="#3f2b21">Amina</text>
+<circle cx="457.6" cy="188.2" r="10" fill="#fdfcf9" stroke="#3f2b21" stroke-width="2"/>
+<text x="475.2" y="170.2" text-anchor="start" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="18" font-weight="600" fill="#3f2b21">David</text>
+<circle cx="530.2" cy="288.2" r="10" fill="#fdfcf9" stroke="#3f2b21" stroke-width="2"/>
+<text x="558.7" y="285.2" text-anchor="start" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="18" font-weight="600" fill="#3f2b21">Elena</text>
+<circle cx="530.2" cy="411.8" r="10" fill="#fdfcf9" stroke="#3f2b21" stroke-width="2"/>
+<text x="558.7" y="427.4" text-anchor="start" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="18" font-weight="600" fill="#3f2b21">James</text>
+<circle cx="457.6" cy="511.8" r="10" fill="#fdfcf9" stroke="#3f2b21" stroke-width="2"/>
+<text x="475.2" y="542.4" text-anchor="start" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="18" font-weight="600" fill="#3f2b21">Lena</text>
+<circle cx="340.0" cy="550.0" r="16" fill="none" stroke="#3f2b21" stroke-width="2.5"/>
+<circle cx="340.0" cy="550.0" r="10" fill="#2d6e28" stroke="#3f2b21" stroke-width="2"/>
+<text x="340.0" y="586.3" text-anchor="middle" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="18" font-weight="600" fill="#3f2b21">Maria</text>
+<circle cx="222.4" cy="511.8" r="10" fill="#fdfcf9" stroke="#3f2b21" stroke-width="2"/>
+<text x="204.8" y="542.4" text-anchor="end" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="18" font-weight="600" fill="#3f2b21">Priya</text>
+<circle cx="149.8" cy="411.8" r="10" fill="#fdfcf9" stroke="#3f2b21" stroke-width="2"/>
+<text x="121.3" y="427.4" text-anchor="end" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="18" font-weight="600" fill="#3f2b21">Sophia</text>
+<circle cx="149.8" cy="288.2" r="10" fill="#fdfcf9" stroke="#3f2b21" stroke-width="2"/>
+<text x="121.3" y="285.2" text-anchor="end" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="18" font-weight="600" fill="#3f2b21">Theo</text>
+<circle cx="222.4" cy="188.2" r="10" fill="#fdfcf9" stroke="#3f2b21" stroke-width="2"/>
+<text x="204.8" y="170.2" text-anchor="end" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="18" font-weight="600" fill="#3f2b21">Wei</text>
+<g transform="translate(32,630)"><circle cx="20" cy="0" r="8" fill="#2d6e28" stroke="#3f2b21" stroke-width="2"/><circle cx="20" cy="0" r="13" fill="none" stroke="#3f2b21" stroke-width="2"/><text x="54" y="5" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="15" fill="#3f2b21">You (ringed)</text></g>
+<g transform="translate(216,630)"><line x1="0" y1="0" x2="44" y2="0" stroke="#245621" stroke-width="3"/><text x="54" y="5" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="15" fill="#3f2b21">Your strong ties</text></g>
+<g transform="translate(432,630)"><line x1="0" y1="0" x2="44" y2="0" stroke="#226d69" stroke-width="3"/><text x="54" y="5" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="15" fill="#3f2b21">Others' strong ties</text></g>
+<g transform="translate(32,664)"><line x1="0" y1="0" x2="44" y2="0" stroke="#8b6b5a" stroke-width="2" stroke-dasharray="2 7" stroke-linecap="round"/><text x="54" y="5" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="15" fill="#3f2b21">Nearly forgotten</text></g>
+<g transform="translate(248,664)"><circle cx="20" cy="0" r="8" fill="#fdfcf9" stroke="#3f2b21" stroke-width="2"/><text x="54" y="5" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="15" fill="#3f2b21">No ties yet: a node with no line</text></g>
+<text x="32" y="706" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="700" fill="#6b4a39">CONCEPT, NOT SHIPPED UI</text>
+<text x="32" y="726" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="13" fill="#6b4a39">Fictional curatedDemo fixture: Portland Mutual Aid Network as Maria sees it.</text>
+<text x="32" y="746" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="13" fill="#6b4a39">Same members and ties as capture g03-ring-dense, in alphabetical order.</text>
+</svg>
