@@ -1,8 +1,7 @@
 # Deck draft: a neighbor helps
 
-**Status:** draft for review. Each caption below is checked against its screen from capture run 51709754157 at
-`58d82422` (`captures/`) and against the code. Only the appendix scene (11) is retaken in the next run: both runs so
-far opened Decisions instead of Settings. Sprint 162 verifies and polishes the deck and picks website assets. Not published anywhere.
+**Status:** draft for review. Each caption below is checked against its screen from capture run 51719933003 at
+`35a8b39` (`captures/`; scenes 1 to 10 and 12 are unchanged from run 51709754157) and against the code. Sprint 162 verifies and polishes the deck and picks website assets. Not published anywhere.
 
 One exchange between fictional neighbors in a fictional community, Alder Street Neighbors: Maya asks for a hand
 moving a couch, Sam (new, invited by Maya) helps, and the deck ends on what Karmyq keeps and forgets. The
@@ -25,17 +24,17 @@ Image names are `captures/images/<id>--<viewport>-light.png`. The phone image is
 | 7 | Sam's Helping tab with the conversation open, `j07-coordination` (desktop) | Sam | Coordination happens in a private thread between the two people. | Sam's Helping tab, "In progress", the couch request "For Maya Okafor" with three messages ("Happy to help. Does 10am Saturday work?", Maya's reply, "See you then.") and "Mark Done". The messaging service refuses the thread to anyone but the two people (`messaging-service/src/routes/messages.ts`). The full-page phone image repeats the fixed header halfway down, so this scene uses the desktop one. |
 | 8 | Request after completion, `j08b-request-completed` | Maya | When both confirm, the request reads Completed and Maya can rate how it went. | "Completed", "Sam Rivera helped with this ask", "Rate this exchange". Sprint 160's "both people earn karma" is not on this screen, and scene 9 shows only Sam's figure, so the deck says what Sam earned. `j08-dashboard-after-completion` shows Maya's home ("You're caught up") and stays out. |
 | 9 | Sam's profile with the private karma view on, `j09-profile-karma` | Sam | Helping Maya earned Sam karma. Only he can see it, and only because he chose to. | "Karma & Reputation — Private view - only you can see this", "Hide Karma", "75 Current Karma", "1 Recent Helps", and "Your karma fades with a 180-day half-life." The full page also shows Sam's fictional email and the profile graph; crop to the karma card. |
-| 12 | What Karmyq remembers, `j12-memory` | Any member | After six months, the words of a finished exchange are anonymized; the record that it happened stays. | "Completed exchanges — after 6 months. The free text of a completed request … is anonymized, along with the conversation that went with it. Anonymized — aggregates kept." The retake is full page. |
+| 12 | What Karmyq remembers, `j12-memory` | Any member | After six months, the words of a finished exchange are anonymized; the record that it happened stays. | "Completed exchanges — after 6 months. The free text of a completed request … is anonymized, along with the conversation that went with it. Anonymized — aggregates kept." The image is full page. |
 
 Scene 10 (how Maya is connected, `j10-connected`, `j10b-network`) is out of the main deck for now: the graph
 review finds the ring and ego views fail the visual review ([graph-review.md](graph-review.md#recommendation-for-the-deck)).
-It is retaken full page so the redesign sprint has it.
+Both images are full page so the redesign sprint has them.
 
 ## Appendix: organizer controls
 
 | # | Screen and capture id | Who | Caption | What the screen shows |
 |---|---|---|---|---|
-| 11 | Community settings, `j11-admin-decay` | Maya, organizer | Each community chooses how fast karma fades: by default it loses half its weight in 180 days. | Retake: both runs opened Decisions, because the `?tab=settings` link loses its section ([graph-review.md](graph-review.md#new-findings-only-what-the-audit-did-not-list), finding 7). The next run opens Settings with its button; Settings shows the karma half-life (`ProfileTab.tsx`; default 180 days, 0 to 365, `community_configs`). Scene 9 already shows the 180 days to a member. |
+| 11 | Community settings, `j11-admin-decay` | Maya, organizer | Each community sets its own rules, from how many people it holds to how karma and trust work. | Stewardship, Settings: "Community Settings", "Member Cap 150", "Visibility Mode: Public", and closed sections for Request Types, Karma Mechanics, Trust Mechanics and Community Onboarding. The karma half-life sits inside the closed Karma Mechanics section (`ProfileTab.tsx`; default 180 days), so the Sprint 160 caption about it is not on this screen; scene 9 shows the 180 days to a member. Earlier runs opened Decisions because the `?tab=settings` link loses its section ([graph-review.md](graph-review.md#new-findings-only-what-the-audit-did-not-list), finding 7). |
 
 ## Before the captions are final
 

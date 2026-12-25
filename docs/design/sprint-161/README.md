@@ -6,8 +6,8 @@ Plan: [design](../../superpowers/specs/2026-12-23-sprint-161-story-and-graphs-de
 
 | File | What it holds | Status |
 |---|---|---|
-| [deck.md](deck.md) | The screenshot deck: one exchange from invitation to what is kept or forgotten | Captions checked against the run 51709754157 screens; scene 11 waits for the next run |
-| [graph-review.md](graph-review.md) | The graph gallery review: the December 3 audit rechecked, new findings, and the two concepts compared | Code and screen status filled in; the split tool's graph waits for the next run |
+| [deck.md](deck.md) | The screenshot deck: one exchange from invitation to what is kept or forgotten | Every caption checked against the run 51719933003 screens |
+| [graph-review.md](graph-review.md) | The graph gallery review: the December 3 audit rechecked, new findings, and the two concepts compared | Code and screen status filled in for every graph, the split tool included |
 | [concepts/map.svg](concepts/map.svg), [concepts/organic.svg](concepts/organic.svg) | Two treatments of the same fictional facts | Concepts, labelled as such |
 | `captures/manifest.md`, `captures/images/` | The captured screens and their provenance | Committed by the capture operator from the capture job (below) |
 
@@ -124,3 +124,7 @@ own buttons and records the screen as missing if the section's content does not 
 through the API: after the fixture loads, David is Portland's only organizer, the community returns the open proposal,
 any member can read it, and David's split graph (his own ties) has 1 node and 0 links while Maria's has 6 and 5. So the
 next run also captures Maria's view (`g09b`); graph-review finding 6 explains why the two differ.
+
+Run 51719933003 at `35a8b39` passed, 80 captured and 0 missing, and Codex committed them in `bfa52410`. Settings and
+both split views are on screen. The split views show two product bugs (graph-review findings 6 and 8); they are
+recorded, not fixed, in this sprint.

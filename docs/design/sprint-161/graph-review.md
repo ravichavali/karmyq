@@ -2,8 +2,8 @@
 
 **Status:** draft for review. The December 3 audit is rechecked against the code at this branch and against the
 screens from capture run 51680528001 at `202549b3` (`captures/`, 74 images); run 51709754157 at `58d82422` replaced
-them without changing any graph screen. The split tool's graph (`g09`) was not on screen in either run (both showed
-Decisions; findings 6 and 7 say why) and is retaken in the next one. Beauty, story and accessibility are judged
+them without changing any graph screen, and run 51719933003 at `35a8b39` (80 images) added the split tool's graph
+(`g09`, `g09b`), which the first two runs missed (finding 7 says why). Beauty, story and accessibility are judged
 separately. Not shipped UI; the two concepts are labelled as concepts.
 
 Sources: the three December 3 entries in [docs/IDEAS.md](../../IDEAS.md) (analog metrics, audit findings,
@@ -27,7 +27,7 @@ same fixture loaded 60 days older ([README](README.md#fading-variant)).
 | Profile belonging card (`BelongingSection`) | `/profile` | `g06-profile-belonging` | connected |
 | Relationship Lens (`RelationshipContextPanel`) | request page before an offer | `g07-relationship-lens` (journey: `j06-request-offer`) | connected |
 | Arrival (`ArrivalGraph`) | `/welcome`, first run | `g08-arrival` (journey: `j02-welcome`) | newcomer |
-| Trust Graph HEB (`TrustGraphHEB`) | community stewardship, split tool (organizers), drawn only for an open split proposal | `g09-trust-graph-heb` as David Rodriguez (organizer), `g09b-trust-graph-heb-member` as Maria Reyes; both with `-fading` | dense; fading (retake: runs 51680528001 and 51709754157 showed Decisions) |
+| Trust Graph HEB (`TrustGraphHEB`) | community stewardship, split tool (organizers), drawn only for an open split proposal | `g09-trust-graph-heb` as David Rodriguez (organizer), `g09b-trust-graph-heb-member` as Maria Reyes; both with `-fading` | dense; fading (run 51719933003) |
 
 **Dark theme is not supported on the web.** The web app has no dark palette: `dark:` variants appear on seven lines in the whole
 frontend, all on activity cards and one modal, none in a graph component. The dark captures document that the
@@ -85,14 +85,21 @@ it). "On screen" is filled in from the captures.
 6. **The split tool draws the viewer's own ties, not the community's.** `FissionTab` loads
    `GET /trust/graph/:communityId`, which is the ego network centred on the caller; the full community graph is
    `GET /trust/graph/:communityId/full`. In the fixture, Portland's only organizer, David Rodriguez, has no ties, so
-   his split tool would draw one dot (local check at `58d82422`: 1 node, 0 links), while the full graph has 10 members
-   and 8 ties and Maria's own view has 6 and 5. A steward dividing a community needs the whole community's bonds.
-   The next run captures David's view and Maria's (`g09b`) so the difference is on screen.
+   his split tool draws no ties at all (`g09`: ten members on the ring, no lines), while the full graph has 10 members
+   and 8 ties and Maria's view draws her own 5 (`g09b`). A steward dividing a community needs the whole community's
+   bonds; today the organizer sees none of them and each member sees only their own.
 7. **Old Stewardship links lose their section.** `?tab=settings` and `?tab=fission` resolve to a Stewardship
    section, but the page then rewrites the URL to `?tab=stewardship`, and that second pass clears the section before
-   the community finishes loading (`pages/communities/[id].tsx`, the tab effect). Both runs opened Decisions for
-   `j11` and `g09`. This is read from the code and the two runs; no screen check of the fix was possible here. The
-   next run opens each section with its own button. ADR-068 promises old links open where they meant to.
+   the community finishes loading (`pages/communities/[id].tsx`, the tab effect). Two runs opened Decisions for
+   `j11` and `g09`; run 51719933003, which opens each section with its own button, shows Settings and Split. The
+   cause is read from the code, not tested in a browser here. ADR-068 promises old links open where they meant to.
+8. **The split tool draws each person with ties twice.** Since Sprint 153 the trust graph names people by `user_id`
+   (`disclosureProjection.ts`, `projectPersonNode`), but `FissionTab` still matches graph people to proposal
+   assignments by `id`. No graph person matches, so every assignment is added again as a new node, and the graph's own
+   people are drawn a second time as grey, dashed "no connections" dots. In `g09b`, Maria, James, Sophia, Wei, Priya
+   and Amina each appear twice; in `g09`, David appears twice. The ties attach to the coloured copies, so the counts in
+   "Member assignments" (5 and 5) are right and the picture is wrong. On both viewports the legend's last line runs
+   under the "Member assignments" bar, and the fading set looks the same as the fresh one at this size.
 
 ## Two concepts on the same facts
 
@@ -137,7 +144,8 @@ sprint. The arrival screen (`j02`) is the closest to passing; it fails only on l
 6. Decide which view owns "fading" (finding 1) so the ring, the memory panel and the nudge give one answer.
 7. Replace "bonded with N of M" with wording that does not read as progress, under the open caption-versus-score
    question.
-8. Draw the split tool from the full community graph (finding 6).
+8. Draw the split tool from the full community graph (finding 6), keyed by `user_id` (finding 8), with the legend
+   clear of the assignments bar.
 
-Outside the graphs: the Stewardship deep-link fix (finding 7) is a small frontend bug for a later sprint, not this
-redesign.
+Outside the redesign: findings 7 and 8 are bugs, not design questions. Both are small frontend fixes for a later
+sprint; finding 8 makes the split tool's picture misleading today, so it should not wait for the redesign.
