@@ -274,6 +274,8 @@ function extractReferences(text) {
     const list = map.get(key).mentions;
     if (!list.some((e) => e.line === entry.line && e.sentence === entry.sentence)) list.push(entry);
   };
+  // Labels that the document defines as reference links ([label]: target), for shortcut links.
+  const defined = new Set(lines.map((l) => /^\s{0,3}\[([^\]\n]+)\]:/.exec(l)).filter(Boolean).map((d) => d[1].trim().toLowerCase()));
   lines.forEach((line, i) => {
     const lineNo = i + 1;
     const claimed = new Set();
@@ -306,10 +308,23 @@ function extractReferences(text) {
         }
       }
     }
-    // Markdown links on the line: [text](target).
+    // Link text on the line and where its target is: a Markdown inline link [text](target "title") (title,
+    // <target> and a missing ")" included), a reference link [text][ref] or [text][], a shortcut [text] that
+    // the document defines, and an HTML <a href>. A reference or shortcut target is never read here, so its
+    // span is empty and a label inside it is unidentified.
     const mdLinks = [];
-    const mdRe = /\[([^\]\n]*)\]\(([^)\s]*)\)/g;
-    while ((m = mdRe.exec(line)) !== null) mdLinks.push({ textStart: m.index + 1, textEnd: m.index + 1 + m[1].length, urlStart: m.index + m[1].length + 3, urlEnd: m.index + m[0].length - 1 });
+    const mdRe = /\[([^\]\n]*)\](?:\(([^)\n]*)\)?|\[([^\]\n]*)\])?/g;
+    while ((m = mdRe.exec(line)) !== null) {
+      const textStart = m.index + 1;
+      const textEnd = textStart + m[1].length;
+      if (m[2] !== undefined) mdLinks.push({ textStart, textEnd, urlStart: textEnd + 2, urlEnd: textEnd + 2 + m[2].length });
+      else if (m[3] !== undefined || defined.has(m[1].trim().toLowerCase())) mdLinks.push({ textStart, textEnd, urlStart: 0, urlEnd: 0 });
+    }
+    const aRe = /<a\b([^>]*)>(.*?)(?:<\/a>|$)/gi;
+    while ((m = aRe.exec(line)) !== null) {
+      const textStart = m.index + m[0].indexOf('>') + 1;
+      mdLinks.push({ textStart, textEnd: textStart + m[2].length, urlStart: m.index, urlEnd: textStart });
+    }
     for (const f of found) {
       // A "PR #N" label takes the repository of a <host>/<owner>/<repo>/pull/N link in the same sentence,
       // so "[PR #101](https://github.com/another/project/pull/101)" is that repository's #101, not ours.
@@ -853,7 +868,7 @@ function collectFacts({ cwd, git, gh, offline = false, repo = null, handoff = nu
     note: 'Every fact carries the observedAt of the read that produced it; this is not an atomic snapshot. Unknown means the evidence was missing or unreadable, not that the state is current. Interpretation and sprint assignment are left to the reader.',
     startedAt,
     finishedAt,
-    provenance: { toplevel, platform: process.platform, node: process.version, offline, target: targetSlug, nothingFetched: true, nothingWritten: true },
+    provenance: { toplevel, platform: process.platform, node: process.version, offline, target: targetSlug, targetSource: repo ? '--repo' : remoteRepo ? 'origin' : null, nothingFetched: true, nothingWritten: true },
     git: { ...g, headChangedDuringRun: headNow !== g.head, headRereadAt: finishedAt },
     handoff: handoffFacts,
     github,
@@ -885,6 +900,9 @@ function formatText(f) {
   const g = f.git;
   out.push('Sprint facts: read-only, nothing fetched or written; each fact has its own read time, not an atomic snapshot.');
   out.push(`Run ${f.startedAt} to ${f.finishedAt} on ${f.provenance.platform}, Node ${f.provenance.node}.`);
+  out.push(f.provenance.target
+    ? `Target repository: ${f.provenance.target} (from ${f.provenance.targetSource})`
+    : 'Target repository: unknown (origin is not GitHub and no --repo)');
   out.push('');
   out.push(`Git (local), reads from ${g.readsStartedAt}`);
   out.push(`  checkout: ${g.toplevel}`);

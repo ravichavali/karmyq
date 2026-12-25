@@ -166,6 +166,13 @@ describe('pure helpers', () => {
     for (const t of ['[PR #42](https://ci.example/build/42) merged.', 'PR #42 merged; see https://10.0.0.5/acme/widgets/pull/42.', 'PR #42 merged (localhost/acme/widgets/pulls/42).']) {
       expect(facts.extractReferences(`${t}\n`).pulls).toEqual([expect.objectContaining({ number: 42, repo: '(unidentified link)' })]);
     }
+    // Every Markdown and HTML link form wraps its label the same way: a title, <target>, a reference or a
+    // defined shortcut, or an HTML anchor whose target is not a readable pull link leaves it unidentified.
+    for (const t of ['[PR #42](https://ci.example/build/42 "Build result") merged.', '[PR #42](<https://ci.example/build/42>) merged.', '[PR #42][ref] merged.', '[PR #42][] merged.', '[PR #42] merged.\n\n[pr #42]: https://ci.example/42', '<a href="https://ci.example/42">PR #42</a> merged.']) {
+      expect(facts.extractReferences(`${t}\n`).pulls.filter((p: { repo: string }) => p.repo !== 'other/x')).toEqual([expect.objectContaining({ number: 42, repo: '(unidentified link)' })]);
+    }
+    expect(facts.extractReferences('[PR #42](https://github.com/other/x/pull/42 "t") merged.\n<a href="https://github.com/other/x/pull/43">PR #43</a> merged.\n').pulls.map((p: { repo: string }) => p.repo)).toEqual(['other/x', 'other/x']);
+    expect(facts.extractReferences('[PR #42] merged, with no definition.\n').pulls).toEqual([expect.objectContaining({ number: 42, repo: null })]);
     // A plain label and a readable link to this repository keep their repository.
     expect(facts.extractReferences('PR #42 merged. Later, /pull/9 was opened.\n').pulls).toEqual([expect.objectContaining({ number: 42, repo: null })]);
   });
@@ -662,6 +669,7 @@ describe('the CLI', () => {
     const t = run(cwd, ['--offline', '--repo', 'acme/widgets', '--handoff', 'notes/h.md']);
     expect(t.status).toBe(0);
     expect(t.stdout).toContain('notes/h.md');
+    expect(t.stdout).toContain('Target repository: acme/widgets (from --repo)');
   });
 
   it('never echoes a handoff path outside the checkout', () => {
