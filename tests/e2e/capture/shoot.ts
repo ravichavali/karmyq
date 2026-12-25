@@ -11,6 +11,7 @@
 import fs from 'fs';
 import path from 'path';
 import type { Browser, BrowserContext, Locator, Page } from '@playwright/test';
+import { ONBOARDING_TOURS } from './tours';
 
 export const OUTPUT_DIR = path.resolve(__dirname, '..', 'capture-output');
 export const IMAGE_DIR = path.join(OUTPUT_DIR, 'images');
@@ -119,8 +120,13 @@ export async function signIn(session: Session, password: string, options: { mark
   }
   account.id = user.id;
   if (options.markOnboarded !== false) {
-    // A member past the first-run arrival screen; keeps the welcome overlay off every later capture.
-    await page.evaluate((id) => localStorage.setItem(`karmyq_onboarded:${id}`, '1'), user.id);
+    // A member past the first-run arrival screen and the page tours (hooks/useOnboarding.ts), so no welcome
+    // overlay or "1 of 7" tour covers a later capture. The first capture run showed the feed tour on top
+    // of every dashboard screen.
+    await page.evaluate(({ id, tours }) => {
+      localStorage.setItem(`karmyq_onboarded:${id}`, '1');
+      localStorage.setItem('karmyq_onboarding', JSON.stringify(Object.fromEntries(tours.map((t) => [t, true]))));
+    }, { id: user.id, tours: ONBOARDING_TOURS });
   }
 }
 

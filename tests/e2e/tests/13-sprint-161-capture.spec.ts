@@ -76,6 +76,7 @@ test.describe('journey', () => {
     await signIn(maya, PASSWORD);
     await take(maya, `/communities/${state.communityId}?tab=people`, {
       id: 'j03-community-people', routePattern: '/communities/:id?tab=people', role: 'Maya, organizer', communityName: COMMUNITY,
+      fullPage: true,
     });
     await take(maya, '/requests', { id: 'j04-requests', routePattern: '/requests', role: 'Maya, organizer' });
     await journey.mayaAsks(state);
@@ -100,11 +101,16 @@ test.describe('journey', () => {
   test('Maya accepts and they agree a time', async ({ browser }) => {
     await journey.mayaAccepts(state);
     await journey.coordinate(state);
+    // The conversation lives on the helper's Helping tab, not on the request page (first capture run).
+    const sam = await openSession(browser, state.accounts.sam);
+    await signIn(sam, PASSWORD);
+    await take(sam, '/dashboard?tab=helping', {
+      id: 'j07-coordination', routePattern: '/dashboard?tab=helping (conversation open)', role: 'Sam, after Maya accepted', fullPage: true,
+      ready: (page) => clickOrThrow(page, /^Expand conversation with/),
+    });
+    await sam.context.close();
     const maya = await openSession(browser, state.accounts.maya);
     await signIn(maya, PASSWORD);
-    await take(maya, `/requests/${state.requestId}`, {
-      id: 'j07-coordination', routePattern: '/requests/:id', role: 'Maya, after accepting Sam',
-    });
     await take(maya, '/dashboard', { id: 'j07b-dashboard-commitment', routePattern: '/dashboard', role: 'Maya, after accepting Sam' });
     await maya.context.close();
   });
@@ -125,7 +131,7 @@ test.describe('journey', () => {
     await journey.samShowsOwnKarma(state);
     const sam = await openSession(browser, state.accounts.sam);
     await signIn(sam, PASSWORD);
-    await take(sam, '/profile', { id: 'j09-profile-karma', routePattern: '/profile', role: 'Sam, own profile, karma view on' });
+    await take(sam, '/profile', { id: 'j09-profile-karma', routePattern: '/profile', role: 'Sam, own profile, karma view on', fullPage: true });
     await sam.context.close();
   });
 
@@ -134,12 +140,15 @@ test.describe('journey', () => {
     await signIn(maya, PASSWORD);
     await take(maya, `/communities/${state.communityId}?tab=connected`, {
       id: 'j10-connected', routePattern: '/communities/:id?tab=connected', role: 'Maya, organizer', communityName: COMMUNITY,
+      fullPage: true,
     });
     await take(maya, '/network', { id: 'j10b-network', routePattern: '/network', role: 'Maya, organizer' });
-    await take(maya, `/communities/${state.communityId}/admin`, {
-      id: 'j11-admin-decay', routePattern: '/communities/:id/admin', role: 'Maya, organizer', communityName: COMMUNITY,
+    // /communities/:id/admin only redirects to the community page; settings live under Stewardship.
+    await take(maya, `/communities/${state.communityId}?tab=settings`, {
+      id: 'j11-admin-decay', routePattern: '/communities/:id?tab=settings', role: 'Maya, organizer', communityName: COMMUNITY,
+      fullPage: true,
     });
-    await take(maya, '/about/memory', { id: 'j12-memory', routePattern: '/about/memory', role: 'Maya, any member' });
+    await take(maya, '/about/memory', { id: 'j12-memory', routePattern: '/about/memory', role: 'Maya, any member', fullPage: true });
     await maya.context.close();
   });
 
@@ -188,6 +197,16 @@ async function offerableRequestId(session: Session, communityId: string): Promis
     if (data?.viewer_relation === 'can_offer') return candidate.id;
   }
   return null;
+}
+
+/** As the organizer, open a split proposal through the API the split tool uses (POST /communities/:id/splits). */
+async function openSplitProposal(session: Session, communityId: string): Promise<void> {
+  const token = await session.page.evaluate(() => localStorage.getItem('token'));
+  const res = await session.page.request.post(`${journey.API.community}/communities/${communityId}/splits`, {
+    headers: { Authorization: `Bearer ${token}` },
+    data: { group_a_name: 'North side', group_b_name: 'South side', rationale: 'Fictional proposal for the graph gallery.' },
+  });
+  if (!res.ok()) throw new Error(`POST /communities/:id/splits returned ${res.status()}`);
 }
 
 /** The viewer's bond counts in one community, logged so the fading variant's state is on record. */
@@ -269,8 +288,18 @@ for (const variant of ['graphs', 'fading'] as const) {
       const steward = await openSession(browser, CURATED.steward);
       await signIn(steward, PASSWORD);
       const dense = await communityIdByName(steward, CURATED.dense);
+      // The split tool draws its trust graph only for an open proposal (FissionTab), so propose one in the job
+      // database; it is the last capture of the phase, and the next phase reloads the fixture.
+      await openSplitProposal(steward, dense);
       await take(steward, `/communities/${dense}?tab=fission`, {
-        id: 'g09-trust-graph-heb', routePattern: '/communities/:id?tab=fission', role: 'David, organizer', communityName: CURATED.dense, themes: both,
+        id: 'g09-trust-graph-heb', routePattern: '/communities/:id?tab=fission (open split proposal)', role: 'David, organizer',
+        communityName: CURATED.dense, themes: both,
+        ready: async (page) => {
+          const split = page.getByRole('button', { name: 'Split', exact: true }).first();
+          if (await split.count()) await split.click();
+          await page.getByText('Loading graph…').first().waitFor({ state: 'detached', timeout: 15_000 }).catch(() => undefined);
+          await page.waitForTimeout(750);
+        },
       });
       await steward.context.close();
     });

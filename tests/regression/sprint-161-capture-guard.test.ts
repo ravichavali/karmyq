@@ -25,6 +25,7 @@ import {
 } from '../e2e/capture/load-curated-demo';
 import { RESET_TEST_URL_ENV } from '../destructive/resetTarget';
 import { API } from '../e2e/capture/journey';
+import { ONBOARDING_TOURS } from '../e2e/capture/tours';
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { cell } = require('../e2e/capture/write-manifest.js') as { cell: (v: unknown) => string };
 
@@ -143,5 +144,13 @@ describe('Sprint 161: capture fixture guard', () => {
   it('the manifest writer escapes backslashes before pipes and reads one fixed folder', () => {
     expect(cell('a\\|b\nc')).toBe('a\\\\\\|b c');
     expect(read('tests/e2e/capture/write-manifest.js')).not.toMatch(/argv\[\d\]/);
+  });
+
+  it('the capture marks every page tour seen, so no tour covers a screenshot', () => {
+    const workflows = read('apps/frontend/src/lib/onboarding/workflows.ts');
+    const block = workflows.slice(workflows.indexOf('export const WORKFLOWS'));
+    const ids = [...block.matchAll(/^  ([a-z]+): \{/gm)].map((m) => m[1]).sort();
+    expect(ids.length).toBeGreaterThan(0);
+    expect([...ONBOARDING_TOURS].sort()).toEqual(ids);
   });
 });

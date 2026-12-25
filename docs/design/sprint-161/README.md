@@ -40,8 +40,8 @@ Ordinary E2E runs never see it: `playwright.config.ts` ignores it unless `KARMYQ
   journey accounts are made up and registered at run time. The persona password is random per job and masked in
   the log. The curated fixture is the demo's fictional cast (`test.karmyq.com` addresses).
 - **No production traffic.** Every browser context aborts requests and sockets to any host but `localhost` and
-  `127.0.0.1`, and the manifest lists each refused host. The web build bakes a production socket URL
-  (`.env.production`), so expect `karmyq.com` in that list: it was refused, not contacted.
+  `127.0.0.1`, and the manifest lists each refused host. In run 51680528001 the only refused host was
+  `fonts.googleapis.com`; the screens use the fallback fonts.
 - **No usable invitation code.** The code lives only in the job's database, which is destroyed with the runner,
   and the invite screen masks it.
 - **The destructive reset cannot reach another database by accident.** `provision_capture_db_marker`
@@ -108,3 +108,10 @@ source against the Compose Postgres and Redis (no browser is available there):
 
 Not checked here: any browser step, any screenshot, the compose image build (this container's network refuses
 npm inside Docker builds), and the workflow itself. All of those run first in the capture job.
+
+On GitHub: run 51678908896 at `90c70876` failed at the browser install (Ubuntu 26.04, see the pinned runner above);
+run 51680528001 at `202549b3` passed, 74 captured and 0 missing, and Codex committed them in `c8020402`. Reading those
+screens found five to retake: a page tour covered the dashboard screens, the conversation is on the helper's Helping
+tab rather than the request page, the settings and connected screens needed a full page and the settings route, and
+the split tool draws its graph only for an open proposal. The suite now marks every tour seen, takes those screens
+there, and opens a fictional split proposal as the last graph capture of each phase.

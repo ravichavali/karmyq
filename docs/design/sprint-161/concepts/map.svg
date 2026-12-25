@@ -41,5 +41,5 @@
 <g transform="translate(248,664)"><circle cx="20" cy="0" r="8" fill="#fdfcf9" stroke="#3f2b21" stroke-width="2"/><text x="54" y="5" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="15" fill="#3f2b21">No ties yet: a node with no line</text></g>
 <text x="32" y="706" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="700" fill="#6b4a39">CONCEPT, NOT SHIPPED UI</text>
 <text x="32" y="726" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="13" fill="#6b4a39">Fictional curatedDemo fixture: Portland Mutual Aid Network as Maria sees it.</text>
-<text x="32" y="746" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="13" fill="#6b4a39">Same members, order and ties as capture g03-ring-dense; only the look differs.</text>
+<text x="32" y="746" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="13" fill="#6b4a39">Same members and ties as capture g03-ring-dense, in alphabetical order.</text>
 </svg>
