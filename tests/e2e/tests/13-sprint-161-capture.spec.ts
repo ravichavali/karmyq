@@ -10,13 +10,15 @@
  * The runbook is docs/design/sprint-161/README.md. Nothing here is a regression test: a screen that fails
  * to render is written to the manifest as missing, and the job's reviewer reads the manifest.
  *
- * Every planned shot is declared once in a table (JOURNEY_SHOTS, GRAPH_SHOTS) with the marker only its screen
- * shows; shoot() saves an image only when that marker is visible, and each phase's afterAll lists every planned
- * view it never reached as missing (shoot.ts, reconcile).
+ * Every planned shot is listed once, as data, in tests/e2e/capture/plan.ts; the tables here add the marker only
+ * its screen shows (`shows`) and any step to reach it. shoot() saves an image only when that marker, and for a graph
+ * screen a drawn graph, are visible; the manifest writer lists every planned view with no line as missing,
+ * including a whole phase that never ran (write-manifest.ts).
  */
 import { test, type Page } from '@playwright/test';
 import * as journey from '../capture/journey';
-import { BROWSER_HOST_RULES, openSession, reconcile, recordMissing, shoot, signIn, type Session, type ShotMeta } from '../capture/shoot';
+import { COMMUNITY, CURATED, GRAPH_PLAN, JOURNEY_PLAN, graphShot } from '../capture/plan';
+import { BROWSER_HOST_RULES, openSession, recordMissing, shoot, signIn, type Session, type ShotMeta } from '../capture/shoot';
 
 // The browser resolves no host but the local stack (shoot.ts), and keeps no failure screenshot, video or
 // trace: those could show a page this suite masks in its own images, such as the invitation.
@@ -44,53 +46,35 @@ async function clickOrThrow(page: Page, name: string | RegExp): Promise<void> {
 }
 
 const COUCH = 'Need a hand moving a couch on Saturday';
-const COMMUNITY = 'Alder Street Neighbors';
 type Planned = Omit<ShotMeta, 'fixture'>;
 
-/** The journey's screens, in order. `shows` is what only that screen renders (source text, checked against run 51836123691). */
+/** The journey's screens (plan.ts, JOURNEY_PLAN) with what only each one renders (source text, checked against run 52395453113). */
 const JOURNEY_SHOTS = {
-  j01: {
-    id: 'j01-invite', routePattern: '/invite/:code', role: 'visitor (Sam, before signing up)', communityName: COMMUNITY,
-    shows: (page) => page.getByText('Your invitation is where your story'),
-    note: 'The invitation code exists only in the job database and is masked.',
-  },
-  j02: { id: 'j02-welcome', routePattern: '/welcome', role: 'Sam, new member', communityName: COMMUNITY, shows: (page) => page.getByText('These are your new neighbours') },
-  j03: {
-    id: 'j03-community-people', routePattern: '/communities/:id?tab=people', role: 'Maya, organizer', communityName: COMMUNITY, fullPage: true,
-    shows: (page) => page.getByRole('heading', { name: /^Members \(/ }),
-  },
-  j04b: { id: 'j04b-request-posted', routePattern: '/requests/:id', role: 'Maya, organizer (her own request)', shows: (page) => page.getByText(COUCH) },
-  j05: { id: 'j05-dashboard-feed', routePattern: '/dashboard', role: 'Sam, new member', shows: (page) => page.getByText(COUCH) },
-  j06: {
-    id: 'j06-request-offer', routePattern: '/requests/:id', role: 'Sam, new member (before offering)',
-    shows: (page) => page.locator('[data-relationship-context="ready"]'),
-    note: 'Shows the relationship panel Sam sees before deciding to offer.',
-  },
+  j01: { ...JOURNEY_PLAN.j01, shows: (page) => page.getByText('Your invitation is where your story') },
+  j02: { ...JOURNEY_PLAN.j02, shows: (page) => page.getByText('These are your new neighbours') },
+  j03: { ...JOURNEY_PLAN.j03, shows: (page) => page.getByRole('heading', { name: /^Members \(/ }) },
+  j04b: { ...JOURNEY_PLAN.j04b, shows: (page) => page.getByText(COUCH) },
+  j05: { ...JOURNEY_PLAN.j05, shows: (page) => page.getByText(COUCH) },
+  j06: { ...JOURNEY_PLAN.j06, shows: (page) => page.locator('[data-relationship-context="ready"]') },
   j07: {
-    id: 'j07-coordination', routePattern: '/dashboard?tab=helping (conversation open)', role: 'Sam, after Maya accepted', fullPage: true,
+    ...JOURNEY_PLAN.j07,
     shows: (page) => page.getByText('Happy to help. Does 10am Saturday work?'),
     ready: (page) => clickOrThrow(page, /^Expand conversation with/),
   },
-  j08b: { id: 'j08b-request-completed', routePattern: '/requests/:id', role: 'Maya, after completion', shows: (page) => page.getByText('Rate this exchange') },
-  j09: {
-    id: 'j09-profile-karma', routePattern: '/profile', role: 'Sam, own profile, karma view on', fullPage: true,
-    shows: (page) => page.getByText('Private view - only you can see this'),
-  },
-  j10: {
-    id: 'j10-connected', routePattern: '/communities/:id?tab=connected', role: 'Maya, organizer', communityName: COMMUNITY, fullPage: true,
-    shows: (page) => page.getByText('Scale 2 · This Community'),
-  },
-  j10b: { id: 'j10b-network', routePattern: '/network', role: 'Maya, organizer', shows: (page) => page.getByText('Scale 1 · My Network', { exact: true }) },
+  j08b: { ...JOURNEY_PLAN.j08b, shows: (page) => page.getByText('Rate this exchange') },
+  j09: { ...JOURNEY_PLAN.j09, shows: (page) => page.getByText('Private view - only you can see this') },
+  j10: { ...JOURNEY_PLAN.j10, shows: (page) => page.getByText('Scale 2 · This Community') },
+  j10b: { ...JOURNEY_PLAN.j10b, shows: (page) => page.getByText('Scale 1 · My Network', { exact: true }) },
   // /communities/:id/admin only redirects to the community page; settings live under Stewardship. The
   // ?tab=settings deep link loses its sub-section when the page rewrites the URL to ?tab=stewardship before
   // the community loads (graph-review finding 7), so open Settings with its own button.
   j11: {
-    id: 'j11-admin-decay', routePattern: '/communities/:id?tab=stewardship → Settings', role: 'Maya, organizer', communityName: COMMUNITY, fullPage: true,
+    ...JOURNEY_PLAN.j11,
     shows: (page) => page.getByRole('heading', { name: 'Community Settings' }),
     ready: (page) => openStewardshipSection(page, 'Settings', 'Community Settings'),
   },
-  j12: { id: 'j12-memory', routePattern: '/about/memory', role: 'Maya, any member', fullPage: true, shows: (page) => page.getByText('Completed exchanges') },
-} satisfies Record<string, Planned>;
+  j12: { ...JOURNEY_PLAN.j12, shows: (page) => page.getByText('Completed exchanges') },
+} satisfies Record<keyof typeof JOURNEY_PLAN, Planned>;
 
 // ---------------------------------------------------------------------------------------------------
 // Phase 1: one exchange, captured between the steps that make it happen.
@@ -179,9 +163,8 @@ test.describe('journey', () => {
   });
 
   test.afterAll(() => {
-    // Every planned view with no manifest line was never reached (an earlier step failed): list it as missing.
-    reconcile(Object.values(JOURNEY_SHOTS).map((meta) => ({ ...meta, fixture: 'journey' as const })));
-    // The job log names every scene and how many images it produced; the manifest has the reasons.
+    // The job log names every scene and how many images it produced; the manifest has the reasons, and the
+    // manifest writer lists every planned view this phase never reached.
     console.log(JSON.stringify({ phase: 'journey', shots }));
   });
 });
@@ -189,13 +172,6 @@ test.describe('journey', () => {
 // ---------------------------------------------------------------------------------------------------
 // Phases 2 and 3: the graph gallery, on the curated fixture as loaded now and 60 days older.
 // ---------------------------------------------------------------------------------------------------
-const CURATED = {
-  maria: { name: 'Maria Reyes', email: 'maria.reyes@test.karmyq.com' },
-  // Portland Mutual Aid Network's organizer, who opens the split proposal for the split tool's trust graph.
-  steward: { name: 'David Rodriguez', email: 'david.rodriguez@test.karmyq.com' },
-  dense: 'Portland Mutual Aid Network',
-  sparse: 'Southeast PDX Helpers',
-};
 
 /** The signed-in page's token, for the suite's direct API reads (journey.call: loopback only, no redirects). */
 async function tokenOf(session: Session): Promise<string> {
@@ -272,14 +248,14 @@ async function splitReady(page: Page): Promise<void> {
   await page.waitForTimeout(750);
 }
 
-const BOTH: ShotMeta['themes'] = ['light', 'dark'];
 const MY_NETWORK_PAGE = (page: Page) => page.getByText('Scale 1 · My Network', { exact: true });
+const SPLIT_SECTION = (page: Page) => page.getByText('Member assignments', { exact: true });
 
-/** The gallery's screens; ids get "-fading" in the fading phase. g06 to g08 are taken once, in the graphs phase. */
+/** The gallery's screens (plan.ts, GRAPH_PLAN) with what only each one renders; graph shots also need a drawn graph. */
 const GRAPH_SHOTS = {
-  g01: { id: 'g01-ego-orbit', routePattern: '/network?mode=ego', role: 'Maria', themes: BOTH, shows: MY_NETWORK_PAGE },
+  g01: { ...GRAPH_PLAN.g01, shows: MY_NETWORK_PAGE },
   g01b: {
-    id: 'g01b-ego-orbit-depth-3', routePattern: '/network?mode=ego (depth 3)', role: 'Maria', shows: MY_NETWORK_PAGE,
+    ...GRAPH_PLAN.g01b, shows: MY_NETWORK_PAGE,
     ready: async (page) => {
       // Keyboard steps fire the slider's real input events (React ignores a value set from outside).
       const slider = page.getByTestId('depth-slider');
@@ -289,54 +265,29 @@ const GRAPH_SHOTS = {
       await page.waitForLoadState('networkidle', { timeout: 15_000 }).catch(() => undefined);
       await page.waitForTimeout(750);
     },
-    note: 'Depth slider set to 3, to recheck where second- and third-hop people sit (December 3 audit).',
   },
-  g02: {
-    id: 'g02-community-hub', routePattern: '/network?mode=communities', role: 'Maria (bridges two communities)', themes: BOTH,
-    shows: (page) => page.getByText('Scale 3 · Across Communities', { exact: true }),
-  },
-  g03: {
-    id: 'g03-ring-dense', routePattern: '/communities/:id?tab=connected', role: 'Maria, member', communityName: CURATED.dense, themes: BOTH,
-    shows: (page) => page.getByText('Scale 2 · This Community'),
-  },
-  g04: {
-    id: 'g04-ring-sparse', routePattern: '/communities/:id?tab=connected', role: 'Maria, member with no ties here', communityName: CURATED.sparse,
-    shows: (page) => page.getByText('Scale 2 · This Community'),
-  },
+  g02: { ...GRAPH_PLAN.g02, shows: (page) => page.getByText('Scale 3 · Across Communities', { exact: true }) },
+  g03: { ...GRAPH_PLAN.g03, shows: (page) => page.getByText('Scale 2 · This Community') },
+  g04: { ...GRAPH_PLAN.g04, shows: (page) => page.getByText('Scale 2 · This Community') },
   g05: {
-    id: 'g05-ego-in-community', routePattern: '/communities/:id?tab=connected (My Network)', role: 'Maria, member', communityName: CURATED.dense,
+    ...GRAPH_PLAN.g05,
     shows: (page) => page.getByText(/Scale 1 · My Network — you at the center/),
     ready: (page) => clickOrThrow(page, 'My Network'),
   },
-  g06: {
-    id: 'g06-profile-belonging', routePattern: '/profile', role: 'Maria, own profile',
-    shows: (page) => page.getByRole('heading', { name: "How you're woven into Karmyq" }),
-  },
-  g07: {
-    id: 'g07-relationship-lens', routePattern: '/requests/:id', role: "Maria, before offering on a neighbor's request",
-    shows: (page) => page.locator('[data-relationship-context="ready"]'),
-  },
-  g08: { id: 'g08-arrival', routePattern: '/welcome', role: 'Maria, first-run arrival screen', shows: (page) => page.getByText('These are your new neighbours') },
-  g09: {
-    id: 'g09-trust-graph-heb', routePattern: '/communities/:id?tab=stewardship → Split (open split proposal)', role: 'David, organizer',
-    communityName: CURATED.dense, themes: BOTH, ready: splitReady, shows: (page) => page.getByText('Member assignments', { exact: true }),
-  },
+  g06: { ...GRAPH_PLAN.g06, shows: (page) => page.getByRole('heading', { name: "How you're woven into Karmyq" }) },
+  g07: { ...GRAPH_PLAN.g07, shows: (page) => page.locator('[data-relationship-context="ready"]') },
+  g08: { ...GRAPH_PLAN.g08, shows: (page) => page.getByText('These are your new neighbours') },
   // FissionTab draws the viewer's own trust ties (GET /trust/graph/:communityId), not the community's, and the
   // curated organizer has none, so a member with ties is captured too (graph-review finding 6).
-  g09b: {
-    id: 'g09b-trust-graph-heb-member', routePattern: '/communities/:id?tab=stewardship → Split (open split proposal)', role: 'Maria, member',
-    communityName: CURATED.dense, themes: BOTH, ready: splitReady, shows: (page) => page.getByText('Member assignments', { exact: true }),
-  },
-} satisfies Record<string, Planned>;
-const GRAPHS_PHASE_ONLY: Array<keyof typeof GRAPH_SHOTS> = ['g06', 'g07', 'g08'];
+  g09: { ...GRAPH_PLAN.g09, ready: splitReady, shows: SPLIT_SECTION },
+  g09b: { ...GRAPH_PLAN.g09b, ready: splitReady, shows: SPLIT_SECTION },
+} satisfies Record<keyof typeof GRAPH_PLAN, Planned>;
 
 for (const variant of ['graphs', 'fading'] as const) {
   test.describe(variant, () => {
     // Each job step runs one phase; the other phases' data is not loaded yet, or already replaced.
     test.skip(PHASE !== variant, `${variant} phase only`);
-    const fixture = variant === 'graphs' ? 'curatedDemo' : 'curatedDemo-fading';
-    const suffix = variant === 'graphs' ? '' : '-fading';
-    const asShot = (meta: Planned): ShotMeta => ({ fullPage: true, ...meta, id: `${meta.id}${suffix}`, fixture });
+    const asShot = (meta: Planned): ShotMeta => ({ ...meta, ...graphShot(meta, variant), shows: meta.shows });
     const take = (session: Session, route: string, meta: Planned) => shoot(session, route, asShot(meta));
     const G = GRAPH_SHOTS;
 
@@ -380,14 +331,6 @@ for (const variant of ['graphs', 'fading'] as const) {
       await signIn(member, PASSWORD);
       await take(member, `/communities/${dense}?tab=stewardship`, G.g09b);
       await member.context.close();
-    });
-
-    test.afterAll(() => {
-      // Every planned view with no manifest line was never reached (an earlier step failed): list it as missing.
-      const planned = (Object.keys(G) as Array<keyof typeof G>)
-        .filter((k) => variant === 'graphs' || !GRAPHS_PHASE_ONLY.includes(k))
-        .map((k) => asShot(G[k]));
-      reconcile(planned);
     });
   });
 }

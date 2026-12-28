@@ -9,26 +9,23 @@
  * The invariant (design review in docs/design/sprint-161/README.md, "Capture correctness"): an image is saved
  * and listed as captured only if, at that moment, the browser is on the shot's route, the signed-in account is
  * the expected one, the expected community is visible in the page content, and the shot's own `shows` marker,
- * which only the intended screen renders, is visible. Anything else is a `missing` line with a reason that
- * carries no URL or identifier, and every planned shot that was never attempted is listed as missing too
- * (`reconcile`), so a screen can be neither mislabelled nor silently dropped.
+ * which only the intended screen renders, is visible, and, for a graph screen, a graph with at least one person
+ * is drawn. Anything else is a `missing` line with a reason that carries no URL or identifier; the manifest writer
+ * (write-manifest.ts) lists every planned view that has no line, so a screen can be neither mislabelled nor
+ * silently dropped, even when its whole phase never ran.
  */
 import fs from 'fs';
 import path from 'path';
 import type { Browser, BrowserContext, Locator, Page } from '@playwright/test';
 import { ONBOARDING_TOURS } from './tours';
-import { plannedViews, safeReason, unwrittenViews, viewKey, type Theme, type ViewportName } from './manifest-rules';
+import { VIEWPORTS, plannedViews, safeReason, unwrittenViews, viewKey, type Theme, type ViewportName } from './manifest-rules';
 
-export { safeReason };
+export { VIEWPORTS, safeReason };
 
 export const OUTPUT_DIR = path.resolve(__dirname, '..', 'capture-output');
 export const IMAGE_DIR = path.join(OUTPUT_DIR, 'images');
 export const MANIFEST_LINES = path.join(OUTPUT_DIR, 'manifest.jsonl');
 
-export const VIEWPORTS = {
-  desktop: { width: 1440, height: 900 },
-  phone: { width: 390, height: 844 },
-} as const;
 export type { Theme, ViewportName };
 
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1']);
@@ -57,6 +54,8 @@ export interface ShotMeta {
   communityName?: string;
   /** What only the intended screen renders (a heading, a section's own text); it must be visible to save. */
   shows: (page: Page) => Locator;
+  /** A graph screen: it is saved only once a graph with at least one person is drawn (mustRenderGraph). */
+  graph?: boolean;
   /** Dark is captured on desktop only: the web app has no dark theme, so one view documents that. */
   themes?: Theme[];
   /** The whole scrollable page instead of the visible screen (graph views, whose graph can sit below the fold). */
@@ -199,9 +198,30 @@ export function recordMissing(meta: ShotMeta, reason: string): void {
   }
 }
 
-/** After a phase: every planned view that has no manifest line yet was never reached, and is listed as missing. */
-export function reconcile(planned: ShotMeta[]): void {
-  for (const meta of planned) recordMissing(meta, 'not reached: an earlier step of this phase failed');
+/** What a graph shows while it is not drawn: loading, waiting to be scrolled into view, or failed. */
+const GRAPH_NOT_DRAWN = ['Loading graph…', 'Scroll to load graph…', 'Loading trust graph…', "Couldn't load this graph."];
+
+/**
+ * A graph screen counts only when a graph is drawn: an svg at least 200 px wide holding at least one person, which
+ * every graph renderer draws as a group with a title and a circle (EgoOrbitGraph, CommunityRingGraph,
+ * CommunityHubGraph, TrustGraphHEB, ArrivalGraph), and no loading, lazy or error placeholder left on the page.
+ * A heading or scale caption alone renders before and without the graph (round 2 review of PR 371).
+ */
+async function mustRenderGraph(page: Page): Promise<void> {
+  const lazy = page.getByText('Scroll to load graph…', { exact: true }).first();
+  if (await lazy.count()) await lazy.scrollIntoViewIfNeeded().catch(() => undefined);
+  try {
+    await page.waitForFunction(() => Array.from(document.querySelectorAll('svg')).some(
+      (svg) => svg.getBoundingClientRect().width >= 200 && svg.querySelector('g:has(> title):has(> circle)') !== null,
+    ), undefined, { timeout: 15_000 });
+  } catch {
+    throw new Error('No graph with a person in it was drawn');
+  }
+  for (const text of GRAPH_NOT_DRAWN) {
+    if (await page.getByText(text, { exact: true }).filter({ visible: true }).count()) {
+      throw new Error('A graph is still loading or failed to load');
+    }
+  }
 }
 
 /** Wait for a locator to be visible; throws with `what` (a fixed description), never the locator's own text. */
@@ -247,6 +267,7 @@ export async function shoot(session: Session, route: string, meta: ShotMeta): Pr
       const content = (await page.locator('main').count()) ? page.locator('main') : page.locator('body');
       if (meta.communityName) await mustSee(content.getByText(meta.communityName), 'The expected community');
       await mustSee(meta.shows(page), 'The screen this shot names');
+      if (meta.graph) await mustRenderGraph(page);
       const left = await remainingPlaceholders(page);
       const note = [meta.note, left.length ? `still showing: ${left.join(', ')}` : ''].filter(Boolean).join('; ') || undefined;
       const file = fileName(meta.id, viewport, theme);

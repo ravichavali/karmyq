@@ -28,15 +28,18 @@ the Actions endpoints. The job:
    ([load-curated-demo.ts](../../../tests/e2e/capture/load-curated-demo.ts), build note 1 of the round 3 planning
    review) and captures every graph view as Maria Reyes, plus the split tool's graph as her community's organizer;
 4. **fading phase:** loads the same fixture 60 days older and captures the graph views again;
-5. writes `manifest.md` from one provenance line per image and uploads `sprint-161-captures` (kept 7 days).
+5. writes `manifest.md` from one provenance line per image, adds a missing line for every planned view that has
+   none (the plan is [tests/e2e/capture/plan.ts](../../../tests/e2e/capture/plan.ts)), and uploads
+   `sprint-161-captures` (kept 7 days). This step runs even when a phase failed or never started.
 
 Each screen is taken at desktop width (1440x900) and phone width (390x844). "Phone" is the window width only: the
 browser stays desktop Chrome (no touch, mobile user agent or high-density pixels), which is enough for this app's
 width-based layout but not a test of touch behaviour. A screen is saved and counted as captured only if the browser
 stayed on its route, the signed-in account is the expected one, the community (where named) is visible in the page
-content, and the shot's own marker, which only that screen shows, is visible ("Capture correctness" below). A
-loading placeholder still on screen is noted in the manifest line. A screen that fails any check is listed as
-missing, with a reason that carries no URL or id, and so is every planned screen a phase never reached.
+content, the shot's own marker, which only that screen shows, is visible, and, for a graph screen, a graph with at
+least one person is drawn and no loading or error placeholder is left ("Capture correctness" below). A screen that
+fails any check is listed as missing, with a reason that carries no URL or id, and so is every planned screen a
+phase never reached, including every screen of a phase that never started.
 
 The suite is [tests/e2e/tests/13-sprint-161-capture.spec.ts](../../../tests/e2e/tests/13-sprint-161-capture.spec.ts).
 Ordinary E2E runs never see it: `playwright.config.ts` ignores it unless `KARMYQ_CAPTURE=1`. A dispatch without
@@ -60,8 +63,9 @@ Ordinary E2E runs never see it: `playwright.config.ts` ignores it unless `KARMYQ
 - **No usable invitation code, and none published.** The code lives only in the job's database, which is destroyed
   with the runner, and the invite screen masks it. The job publishes only the images and `manifest.md`: no
   Playwright report, trace, video or failure screenshot is kept, a failure reason is reduced to a fixed sentence
-  or a first line with its URL, invitation path and ids removed (`manifest-rules.ts`, `safeReason`), and the
-  service logs shown on failure mask invitation paths.
+  or a first line with its URL, invitation path and ids removed (`manifest-rules.ts`, `safeReason`), the suite's
+  API errors name the path pattern (`/matches/:id`), and everything the job prints, Playwright's output and the
+  service logs shown on failure, passes through one mask for invitation paths and ids (`LOG_MASK`).
 - **The destructive reset cannot reach another database by accident.** `provision_capture_db_marker`
   ([scripts/lib/disposable-db-marker.sh](../../../scripts/lib/disposable-db-marker.sh)) and the loader both refuse
   to run unless `KARMYQ_CAPTURE=1`, `GITHUB_ACTIONS=true` and `RUNNER_ENVIRONMENT=github-hosted`. The loader also
@@ -103,6 +107,33 @@ review in round 2.
   correct in every detail, so the operator still inspects every image. The markers come from the source text and
   were checked against the images of run 51836123691.
 
+#### Round 2 addendum (written with the round 2 fixes, 2026-12-28)
+
+Review round 2 (at `f9a5a65`, after capture run 52395453113 listed 74 captured and 0 missing) found three more gaps
+against the same invariant. They share one cause: each check lived in the step it guarded, so a step that never
+ran, or a check that looked at the wrong thing, left no trace.
+
+- **A phase that never started left no lines.** `reconcile` ran in each phase's `afterAll`, and a failed fixture
+  load skips the whole Playwright step. Decision: the plan moves out of the spec into
+  [plan.ts](../../../tests/e2e/capture/plan.ts), the single list of every planned shot; the spec's tables spread
+  its entries and add only their markers, and the manifest writer, which always runs, adds a missing line for every
+  planned view with none. A phase that wrote nothing is "did not run"; one that stopped part way is "stopped before
+  this screen". `reconcile` is removed.
+- **A graph screen could pass on its heading.** The heading and scale caption render before and without the graph.
+  Decision: graph shots are marked `graph` in the plan, and `shoot()` also requires an svg at least 200 px wide that
+  holds a person (every renderer draws a person as a group with a title and a circle), with no loading, lazy or
+  error placeholder left. It scrolls a lazy graph into view first.
+- **Setup errors reached the log unmasked.** An API error printed its concrete path, and Playwright prints a setup
+  exception in full. Decision: `call` names the path pattern, and each capture command's output goes through the
+  same mask as the service logs, as does the fixture loader's. Each of those steps sets `pipefail`, because Actions runs
+  an unspecified shell without it, so a failed phase still fails its step.
+- **Tests.** The guard tests the writer with a run where only the journey wrote lines (both gallery phases listed
+  as "did not run", 74 lines in all) and one where the journey stopped after three; that the graph check comes
+  before the screenshot and covers every graph screen; the path pattern; and the mask on all three commands.
+  Removing the graph check, the mask or the writer's added lines makes three of them fail (checked by hand on
+  2026-12-28). As in round 1, no browser was available here: the next capture run is the graph check's first
+  runtime test.
+
 ### Fading variant
 
 Relationship strength decays with time since the last exchange (the `trust_edges_live` view, which divides the
@@ -128,7 +159,9 @@ gh run download <run id> -n sprint-161-captures -D <empty temp dir>
 ```
 
 1. **Check the run.** `headSha` equals the head you meant to capture; only the `Sprint 161 capture` job ran.
-   A failed phase still uploads what it captured: read the job log and `manifest.md` for the reason.
+   A failed phase still uploads what it captured: read the job log and `manifest.md` for the reason. `manifest.md`
+   lists all 74 planned views; any it lists as missing is a failure to report, not to commit around. Quote the job
+   log on the PR only after checking the lines show no invitation code, id, token or URL other than localhost.
 2. **Inspect every image** before it leaves your machine: fictional names only, no email address other than the
    fictional ones, no token, code, password or production URL on screen, and nothing from the real demo.
    `manifest.md` must show no `NOT verified` account and no `NOT shown` community for the images you commit.

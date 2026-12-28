@@ -2,7 +2,11 @@
  * Sprint 161: the capture manifest's pure rules, kept free of browser types so the regression guard
  * (tests/regression/sprint-161-capture-guard.test.ts) can test them directly. shoot.ts applies them.
  */
-export type ViewportName = 'desktop' | 'phone';
+export const VIEWPORTS = {
+  desktop: { width: 1440, height: 900 },
+  phone: { width: 390, height: 844 },
+} as const;
+export type ViewportName = keyof typeof VIEWPORTS;
 export type Theme = 'light' | 'dark';
 
 /** Every view a shot plans: light on desktop and phone, dark on desktop only (the web app has no dark theme). */

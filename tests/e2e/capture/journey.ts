@@ -13,6 +13,16 @@
  * each port on 127.0.0.1). Deliberately not configurable: these helpers register accounts and post data, so they
  * only ever talk to the local stack.
  */
+/**
+ * A path fit for the job log: ids become :id and invitation codes :code (round 2 review of PR 371). The capture job
+ * also masks its log output (LOG_MASK in e2e-tests.yml); this keeps the suite's own messages clean without it.
+ */
+export function pathPattern(pathname: string): string {
+  return pathname
+    .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, ':id')
+    .replace(/\/invit(e|ations)\/(?!accept$|generate$)[^/]+/gi, '/invit$1/:code');
+}
+
 export const API = {
   auth: 'http://127.0.0.1:3001',
   community: 'http://127.0.0.1:3002',
@@ -87,12 +97,12 @@ export async function call<T = any>(
     body: options.body === undefined ? undefined : JSON.stringify(options.body),
     redirect: 'manual',
   });
-  if (res.status >= 300 && res.status < 400) throw new Error(`${method} ${target.pathname} answered with a redirect, refused`);
+  if (res.status >= 300 && res.status < 400) throw new Error(`${method} ${pathPattern(target.pathname)} answered with a redirect, refused`);
   const text = await res.text();
   const okStatuses = options.expect ?? [200, 201];
   if (!okStatuses.includes(res.status)) {
     // The path only, never the body or headers: a body can echo a token.
-    throw new Error(`${method} ${target.pathname} returned ${res.status}`);
+    throw new Error(`${method} ${pathPattern(target.pathname)} returned ${res.status}`);
   }
   const json = text ? JSON.parse(text) : {};
   return (json && json.success === true && 'data' in json ? json.data : json) as T;

@@ -25,11 +25,11 @@ import {
 import { RESET_TEST_URL_ENV } from '../destructive/resetTarget';
 import http from 'http';
 import type { AddressInfo } from 'net';
-import { API, call } from '../e2e/capture/journey';
+import { API, call, pathPattern } from '../e2e/capture/journey';
 import { plannedViews, safeReason, unwrittenViews, viewKey } from '../e2e/capture/manifest-rules';
 import { ONBOARDING_TOURS } from '../e2e/capture/tours';
-// eslint-disable-next-line @typescript-eslint/no-var-requires
-const { cell } = require('../e2e/capture/write-manifest.js') as { cell: (v: unknown) => string };
+import { cell, withUnreached, type Line } from '../e2e/capture/write-manifest';
+import { GRAPH_PLAN, JOURNEY_PLAN, plannedShots } from '../e2e/capture/plan';
 
 const MARKER_LIB = path.join(ROOT, 'scripts/lib/disposable-db-marker.sh').replace(/\\/g, '/');
 
@@ -161,7 +161,7 @@ describe('Sprint 161: capture fixture guard', () => {
 
   it('the manifest writer escapes backslashes before pipes and reads one fixed folder', () => {
     expect(cell('a\\|b\nc')).toBe('a\\\\\\|b c');
-    expect(read('tests/e2e/capture/write-manifest.js')).not.toMatch(/argv\[\d\]/);
+    expect(read('tests/e2e/capture/write-manifest.ts')).not.toMatch(/argv\[\d\]/);
   });
 
   it('the capture marks every page tour seen, so no tour covers a screenshot', () => {
@@ -212,9 +212,52 @@ describe('Sprint 161: capture fixture guard', () => {
       expect(entries.length).toBeGreaterThan(5);
       for (const entry of entries) expect(entry).toMatch(/\bshows: /);
     }
-    expect(spec.match(/\n    reconcile\(/g) ?? []).toHaveLength(1); // journey afterAll
-    expect(spec.match(/\n      reconcile\(planned\);/g) ?? []).toHaveLength(1); // graphs and fading afterAll
+    // Each table covers exactly its plan (plan.ts), entry for entry.
+    for (const [table, plan] of [['JOURNEY_SHOTS', JOURNEY_PLAN], ['GRAPH_SHOTS', GRAPH_PLAN]] as const) {
+      const block = spec.slice(spec.indexOf(`const ${table} = {`));
+      for (const key of Object.keys(plan)) expect(block).toMatch(new RegExp(`\\n  ${key}: \\{[\\s\\S]*?\\.\\.\\.${table === 'JOURNEY_SHOTS' ? 'JOURNEY' : 'GRAPH'}_PLAN\\.${key}\\b`));
+    }
     expect(spec).not.toMatch(/page\.request\.|\bfetch\(/); // direct API reads go through journey.call
+  });
+
+  it('the manifest writer lists every planned view with no line, including a phase that never ran', () => {
+    const planned = plannedShots();
+    const views = planned.reduce((n, shot) => n + plannedViews(shot.themes).length, 0);
+    expect(views).toBe(74);
+    // Only the journey wrote lines (the curated load failed): both gallery phases appear as missing, with fixed reasons.
+    const journeyLines: Line[] = planned.filter((s) => s.phase === 'journey').flatMap((s) => plannedViews(s.themes).map(([viewport, theme]) => ({
+      id: s.id, file: `${s.id}--${viewport}-${theme}.png`, status: 'captured' as const, revision: 'r', routePattern: s.routePattern, role: s.role,
+      fixture: s.fixture, viewport, size: '', theme, fullPage: false, accountVerified: true, communityVisible: null, blockedHosts: [], capturedAt: '',
+    })));
+    const all = withUnreached(journeyLines, 'r');
+    expect(all).toHaveLength(74);
+    const missing = all.filter((l) => l.status === 'missing');
+    expect(missing).toHaveLength(74 - journeyLines.length);
+    expect(new Set(missing.map((l) => l.error))).toEqual(new Set([
+      'not reached: the graphs phase did not run (a step before it failed)',
+      'not reached: the fading phase did not run (a step before it failed)',
+    ]));
+    // A phase that wrote some lines and then stopped: the rest of it is "stopped before this screen".
+    const partial = withUnreached(journeyLines.slice(0, 3), 'r').filter((l) => l.fixture === 'journey' && l.status === 'missing');
+    expect(partial.length).toBe(journeyLines.length - 3);
+    expect(partial.every((l) => l.error === 'not reached: the journey phase stopped before this screen')).toBe(true);
+    // The job writes the manifest even when a phase failed or never started.
+    expect(read('.github/workflows/e2e-tests.yml')).toMatch(/- name: Write the manifest\n\s+if: always\(\)\n\s+run: npx tsx tests\/e2e\/capture\/write-manifest\.ts\n/);
+  });
+
+  it('a graph screen is saved only once a graph with a person in it is drawn', () => {
+    const shoot = read('tests/e2e/capture/shoot.ts');
+    const body = shoot.slice(shoot.indexOf('export async function shoot('));
+    const graphCheck = body.indexOf('if (meta.graph) await mustRenderGraph(page);');
+    expect(graphCheck).toBeGreaterThan(0);
+    expect(graphCheck).toBeLessThan(body.indexOf('await page.screenshot('));
+    expect(shoot).toContain("svg.getBoundingClientRect().width >= 200 && svg.querySelector('g:has(> title):has(> circle)') !== null");
+    // Every screen whose caption or audit row describes a drawn graph is marked as one.
+    const graphIds = plannedShots().filter((s) => s.graph).map((s) => s.id.replace(/-fading$/, ''));
+    for (const id of ['j02-welcome', 'j10-connected', 'j10b-network', 'g01-ego-orbit', 'g01b-ego-orbit-depth-3', 'g02-community-hub', 'g03-ring-dense',
+      'g04-ring-sparse', 'g05-ego-in-community', 'g06-profile-belonging', 'g08-arrival', 'g09-trust-graph-heb', 'g09b-trust-graph-heb-member']) {
+      expect(graphIds).toContain(id);
+    }
   });
 
   it('missing views are counted per viewport and theme, and a written view is not listed again', () => {
@@ -235,6 +278,10 @@ describe('Sprint 161: capture fixture guard', () => {
     expect(reason).not.toContain('Call log');
     expect(safeReason(new Error('GET /requests/0f8fad5b-d9cb-469f-a165-70867728950e returned 404'), 'x', 'y')).toBe('GET /requests/:id returned 404');
     expect(safeReason(new Error('GET /invitations/XYZ789 returned 404'), 'x', 'y')).toBe('GET /invitations/:code returned 404');
+    // journey.call's own errors name the path pattern, because setup errors reach the job log outside shoot().
+    expect(pathPattern('/matches/0f8fad5b-d9cb-469f-a165-70867728950e/complete')).toBe('/matches/:id/complete');
+    expect(pathPattern('/invitations/XYZ789')).toBe('/invitations/:code');
+    expect(pathPattern('/invitations/accept')).toBe('/invitations/accept');
   });
 
   it('journey.call refuses a redirect instead of following it off the local stack', async () => {
@@ -266,7 +313,16 @@ describe('Sprint 161: capture fixture guard', () => {
     expect(capture).toContain('path: |\n            tests/e2e/capture-output/images/\n            tests/e2e/capture-output/manifest.md\n');
     expect(capture).not.toContain('playwright-report');
     expect(capture).not.toContain('reporter=list,html');
-    expect(capture).toContain("logs --tail=200 | sed -E 's#(/invit(e|ations)/)[^/[:space:]\"?]+#\\1<code>#g'");
+    // Playwright output and service logs go through LOG_MASK (invitation paths and ids), under Actions' default pipefail.
+    expect(capture).toContain("LOG_MASK: 's#/invit(e|ations)/[^/[:space:]\"?]+#/invit\\1/:code#g; s#[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}#:id#g'");
+    expect(capture.match(/tests\/13-sprint-161-capture\.spec\.ts 2>&1 \| sed -E "\$LOG_MASK"/g) ?? []).toHaveLength(3);
+    expect(capture.match(/load-curated-demo\.ts --anchor-days-ago \d+ 2>&1 \| sed -E "\$LOG_MASK"/g) ?? []).toHaveLength(2);
+    expect(capture).toContain('logs --tail=200 2>&1 | sed -E "$LOG_MASK"');
+    // An unspecified shell is bash -e without pipefail, so every masked step sets it, or the mask would hide a failure.
+    for (const step of capture.split(/\n      - name: /).filter((st) => st.includes('| sed -E "$LOG_MASK"'))) {
+      expect(step).toMatch(/run: \|\n\s+(#[^\n]*\n\s+)?set -o pipefail\n/);
+    }
+    expect(capture.split(/\n      - name: /).filter((st) => st.includes('| sed -E "$LOG_MASK"'))).toHaveLength(6);
   });
 
   it('Stewardship screens wait for their section content, so a wrong section is recorded as missing', () => {
