@@ -160,7 +160,7 @@ jobs:
         continue-on-error: true
         run: |
           cd tests/e2e
-          KARMYQ_CAPTURE_PHASE=journey PLAYWRIGHT_HTML_OUTPUT_DIR=playwright-report/journey npx playwright test --project=chromium --workers=1 --reporter=list,html tests/13-sprint-161-capture.spec.ts
+          KARMYQ_CAPTURE_PHASE=journey npx playwright test --project=chromium --workers=1 --reporter=list tests/13-sprint-161-capture.spec.ts
         timeout-minutes: 20
 
       # The guarded curated reset (scripts/lib/disposable-db-marker.sh, tests/e2e/capture/load-curated-demo.ts)
@@ -179,7 +179,7 @@ jobs:
         continue-on-error: true
         run: |
           cd tests/e2e
-          KARMYQ_CAPTURE_PHASE=graphs PLAYWRIGHT_HTML_OUTPUT_DIR=playwright-report/graphs npx playwright test --project=chromium --workers=1 --reporter=list,html tests/13-sprint-161-capture.spec.ts
+          KARMYQ_CAPTURE_PHASE=graphs npx playwright test --project=chromium --workers=1 --reporter=list tests/13-sprint-161-capture.spec.ts
         timeout-minutes: 20
 
       # The same facts 60 days older: some bonds read as fading or nearly forgotten (README, "Fading variant").
@@ -197,32 +197,30 @@ jobs:
         continue-on-error: true
         run: |
           cd tests/e2e
-          KARMYQ_CAPTURE_PHASE=fading PLAYWRIGHT_HTML_OUTPUT_DIR=playwright-report/fading npx playwright test --project=chromium --workers=1 --reporter=list,html tests/13-sprint-161-capture.spec.ts
+          KARMYQ_CAPTURE_PHASE=fading npx playwright test --project=chromium --workers=1 --reporter=list tests/13-sprint-161-capture.spec.ts
         timeout-minutes: 20
 
       - name: Write the manifest
         if: always()
         run: node tests/e2e/capture/write-manifest.js
 
+      # Only the reviewed outputs are published: the images (the invitation code is masked in its image) and the
+      # manifest, whose failure reasons carry no URL or id (shoot.ts, safeReason). No Playwright report or test
+      # results are uploaded: the suite keeps no failure screenshot, video or trace, and a report could quote a URL.
       - name: Upload the captures
         if: always()
         uses: actions/upload-artifact@v7
         with:
           name: sprint-161-captures
-          path: tests/e2e/capture-output/
-          retention-days: 7
-
-      - name: Upload the Playwright report
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: sprint-161-capture-report
-          path: tests/e2e/playwright-report/
+          path: |
+            tests/e2e/capture-output/images/
+            tests/e2e/capture-output/manifest.md
           retention-days: 7
 
       - name: Show service logs on failure
         if: failure() || steps.journey.outcome == 'failure' || steps.graphs.outcome == 'failure' || steps.fading.outcome == 'failure'
-        run: docker compose -f "$CAPTURE_COMPOSE" logs --tail=200
+        # Invitation paths are masked: a service can log the code it was asked about.
+        run: docker compose -f "$CAPTURE_COMPOSE" logs --tail=200 | sed -E 's#(/invit(e|ations)/)[^/[:space:]"?]+#\1<code>#g'
 
       - name: Fail if a capture phase failed
         if: always()

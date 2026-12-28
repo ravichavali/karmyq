@@ -65,7 +65,11 @@ export function newJourney(runId: string, password: string): JourneyState {
   };
 }
 
-async function call<T = any>(
+/**
+ * The only way this suite talks to an API: loopback hosts only, and redirects refused (`redirect: 'manual'`),
+ * so a response cannot send the request anywhere else. The spec's direct API reads use it too.
+ */
+export async function call<T = any>(
   method: string,
   url: string,
   options: { token?: string; body?: unknown; communityId?: string; expect?: number[] } = {},
@@ -81,7 +85,9 @@ async function call<T = any>(
     method,
     headers,
     body: options.body === undefined ? undefined : JSON.stringify(options.body),
+    redirect: 'manual',
   });
+  if (res.status >= 300 && res.status < 400) throw new Error(`${method} ${target.pathname} answered with a redirect, refused`);
   const text = await res.text();
   const okStatuses = options.expect ?? [200, 201];
   if (!okStatuses.includes(res.status)) {

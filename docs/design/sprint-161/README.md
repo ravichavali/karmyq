@@ -32,10 +32,11 @@ the Actions endpoints. The job:
 
 Each screen is taken at desktop width (1440x900) and phone width (390x844). "Phone" is the window width only: the
 browser stays desktop Chrome (no touch, mobile user agent or high-density pixels), which is enough for this app's
-width-based layout but not a test of touch behaviour. A screen counts as captured only if the browser stayed on its
-route, the signed-in account is the expected one, and (where named) the community appears in the page content; a
-section-specific screen also waits for that section's own content. A loading placeholder still on screen is noted
-in the manifest line. A screen that fails any of this is listed as missing, with the reason.
+width-based layout but not a test of touch behaviour. A screen is saved and counted as captured only if the browser
+stayed on its route, the signed-in account is the expected one, the community (where named) is visible in the page
+content, and the shot's own marker, which only that screen shows, is visible ("Capture correctness" below). A
+loading placeholder still on screen is noted in the manifest line. A screen that fails any check is listed as
+missing, with a reason that carries no URL or id, and so is every planned screen a phase never reached.
 
 The suite is [tests/e2e/tests/13-sprint-161-capture.spec.ts](../../../tests/e2e/tests/13-sprint-161-capture.spec.ts).
 Ordinary E2E runs never see it: `playwright.config.ts` ignores it unless `KARMYQ_CAPTURE=1`. A dispatch without
@@ -46,20 +47,61 @@ Ordinary E2E runs never see it: `playwright.config.ts` ignores it unless `KARMYQ
 - **No real data or secrets.** The job has a read-only token, no repository secrets and no deployment step. The
   journey accounts are made up and registered at run time. The persona password is random per job and masked in
   the log. The curated fixture is the demo's fictional cast (`test.karmyq.com` addresses).
-- **No production traffic.** Every browser context aborts requests and sockets to any host but `localhost` and
-  `127.0.0.1`, and the manifest lists each refused host. In run 51680528001 the only refused host was
-  `fonts.googleapis.com`; the screens use the fallback fonts.
-- **No usable invitation code.** The code lives only in the job's database, which is destroyed with the runner,
-  and the invite screen masks it.
+- **No traffic off the runner.** Three layers, each covering what the one before cannot see:
+  - every browser context aborts requests and sockets to any host but `localhost` and `127.0.0.1` and blocks
+    service workers, and the manifest lists each refused host (runs so far: only `fonts.googleapis.com`; the
+    screens use the fallback fonts);
+  - the browser is launched with resolver rules that answer "not found" for every other host, so a redirect hop,
+    which a page route does not see, still cannot leave the runner;
+  - the suite's own API calls go through one helper (`journey.call`) that accepts only loopback addresses and
+    refuses a redirect instead of following it.
+  The services themselves run in Docker on the runner; their own outbound calls are not part of the capture.
+  The second layer has not yet run on GitHub: the next capture run is its first test.
+- **No usable invitation code, and none published.** The code lives only in the job's database, which is destroyed
+  with the runner, and the invite screen masks it. The job publishes only the images and `manifest.md`: no
+  Playwright report, trace, video or failure screenshot is kept, a failure reason is reduced to a fixed sentence
+  or a first line with its URL, invitation path and ids removed (`manifest-rules.ts`, `safeReason`), and the
+  service logs shown on failure mask invitation paths.
 - **The destructive reset cannot reach another database by accident.** `provision_capture_db_marker`
   ([scripts/lib/disposable-db-marker.sh](../../../scripts/lib/disposable-db-marker.sh)) and the loader both refuse
   to run unless `KARMYQ_CAPTURE=1`, `GITHUB_ACTIONS=true` and `RUNNER_ENVIRONMENT=github-hosted`. The loader also
   requires the fixed job URL and the nonce the provisioner just wrote, read once, read-only
   ([tests/destructive/resetTarget.ts](../../../tests/destructive/resetTarget.ts)), before it imports any reset
   module. These checks stop an accidental run; someone who sets the variables on purpose can still run it.
-- **One account per browser context.** Each screen is taken in a fresh context signed in through the login page.
-  The manifest records whether the stored account matched the expected one and whether the page showed the
-  expected community name. A capture that failed is written as `missing` with its reason, never replaced.
+- **One account per browser context.** Each persona session (one test's screens for one person) gets its own fresh
+  context, signed in through the login page; screens within that session share it.
+
+### Capture correctness (design review, Step 5f rule 3)
+
+Step 5f rule 3 asks for this review before a third patch on one invariant. It was skipped: three patches went in
+first, and Codex's round 1 review of PR 371 (2026-12-28) flagged that. This review was written afterwards, on
+2026-12-28, together with the round 1 fixes it describes, and the maintainer chose to record the two together for
+review in round 2.
+
+- **Invariant.** An image listed as captured shows the screen its id names; every planned view (shot, viewport,
+  theme) ends with exactly one manifest line, captured or missing; nothing published carries a URL, code or id.
+- **What went wrong.** Two confirmation runs (51680528001, 51709754157) listed wrong screens as captured: page tours
+  over the dashboard, the request page instead of the conversation, a redirecting `/admin` route, and Decisions in
+  place of Settings and the split tool. Three patches (`58d82422`, `35a8b39`, `07037e2`) each fixed the routes or
+  added the one check that run had shown missing.
+- **Why the checks missed it.** They proved where the browser was and who was signed in, never what the screen
+  showed; only the success path was checked, so a failed check still left an image; and nothing compared the
+  manifest with the plan, so a shot that was never reached simply had no line.
+- **Decision.** The design can enforce the invariant in one place without a rewrite. `shoot()` runs every check
+  before the screenshot and saves nothing if one fails: the route (no redirect), the signed-in account, the
+  community visible in the page content, and the shot's own `shows` marker, a visible heading or section text that
+  only the intended screen renders. Every shot is declared once in the spec's tables (`JOURNEY_SHOTS`,
+  `GRAPH_SHOTS`), with `shows` required by type, and each phase ends by listing every planned view it never reached
+  as missing (`reconcile`). Failure reasons go through `safeReason`.
+- **How the failure path is tested.** The regression guard pins that each check precedes the screenshot and that
+  every table entry names a marker, and tests the per-view missing count, the reason sanitising and the redirect
+  refusal directly (a local server answers 302). Removing the marker check, the redirect refusal or a phase's
+  reconcile makes the guard fail (checked by hand on 2026-12-28). No browser was available to test the new checks
+  against real pages: the next capture run is their first runtime test, and a wrong screen there should produce a
+  `missing` line.
+- **Limits.** A marker is a text check: it proves the intended section is on screen, not that the screen is
+  correct in every detail, so the operator still inspects every image. The markers come from the source text and
+  were checked against the images of run 51836123691.
 
 ### Fading variant
 

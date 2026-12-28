@@ -32,7 +32,7 @@ same fixture loaded 60 days older ([README](README.md#fading-variant)).
 **Dark theme is not supported on the web.** The web app has no dark palette: `dark:` variants appear on seven lines in the whole
 frontend, all on activity cards and one modal, none in a graph component. The dark captures document that the
 graphs render in the light palette under a dark system setting; that is the finding, not a defect of the capture.
-The four dark captures are pixel-for-pixel identical to their light versions.
+All ten dark captures (five views, fresh and fading) are byte-for-byte identical to their light versions.
 
 ## December 3 audit, rechecked
 
@@ -44,10 +44,10 @@ it). "On screen" is filled in from the captures.
 | Node labels `#cbd5e1` on cream, about 1.4:1 | Still `#cbd5e1` in `EgoOrbitGraph.tsx:233`, `CommunityRingGraph.tsx:236`, `CommunityHubGraph.tsx:185`, `ArrivalGraph.tsx:145`; 1.40:1 on the cream surface `#faf8f3`, against the 4.5:1 WCAG AA asks for text. | present, wider than reported | Names are faint on every graph view, desktop and phone (`g01`, `g02`, `g03`, `g05`, `g08`, journey `j02`). |
 | "You" focus ring `#f8fafc`, invisible on cream | `PERSON_COLORS.focusRing` is still `#f8fafc` (`graphVisualEncoding.ts:16`), 1.01:1 on cream; `reading-the-trust-graph.md` promises a white ring. | present | Maria is a green dot with no visible ring (`g01`, `g03`). |
 | Ego depth 2–3: outer hops pile onto 12 o'clock | Layout in `egoOrbitModel.ts`. | present | At depth 3, Elena and Fatima sit straight above Maria on the 12 o'clock axis, and the line from Sophia to Elena crosses the middle (`g01b`). |
-| Subtitle says "first-degree" at depth 3; empty outer orbit drawn | The ego blurb is fixed text (`pages/network.tsx:23`). | present | `g01b` reads "Showing 7 people within 3 hops" under "You and your first-degree connections". The outermost orbit is drawn with no one on it. |
+| Subtitle says "first-degree" at depth 3; empty outer orbit drawn | The ego blurb is fixed text (`pages/network.tsx:23`). | present | `g01b` reads "Showing 7 people within 3 hops" under "You and your first-degree connections". Three orbits are drawn and each holds someone (Fatima Alhassan alone on the outermost), so the "empty outer orbit" part does not show in this fixture. |
 | Profile legend overprints "Explore your full network →" | Link at `BelongingSection.tsx:145`. | present | The link text sits on top of the legend's second line (`g06`, desktop). |
 | Community tagline repeats the name above the graph | Layout. | present | "Portland Mutual Aid Network" is followed by "\"Portland Mutual Aid Network\"" in italics (`g03`, `g05`); Southeast PDX Helpers does the same (`g04`). A community with its own description shows that instead (journey `j03`). |
-| Legends are coloured words with no line samples | Memory legend is text only (`TrustGraphTab.tsx`, `MemoryLegend`). | present | Every graph legend is words only; the hub legend lists six encodings (your community, connected community, fission lineage, woven bridge, dormant bridge, size) while the screen shows two circles and no line (`g02`). |
+| Legends are coloured words with no line samples | Memory legend is text only (`TrustGraphTab.tsx`, `MemoryLegend`). | present | The memory legend under the ego and ring views names its line styles in words with no line samples (`g01`, `g01b`, `g05`; `g03` adds a dot for "You"). The hub legend lists six encodings (your community, connected community, fission lineage, woven bridge, dormant bridge, size) while the screen shows two circles and no line (`g02`). The split tool's legend does show colour dots and line marks (`g09`, `g09b`). |
 | Browser-blue depth slider | Unstyled `input type="range"` (`pages/network.tsx:296`). | present | Blue slider on `/network` (`g01`, `j10b`). |
 | `bg-indigo-600` sub-tab toggle | Still `bg-indigo-600` (`TrustGraphTab.tsx:44`). | present | Indigo "This Community" / "My Network" toggle (`g03`, `g05`). |
 | Ring not drawn; chords inconsistent; lines cross labels | `CommunityRingGraph` draws nodes and chords, no ring outline. | present | No ring outline; chords curve by different amounts; Lena–Theo crosses Maria's ties and passes near labels (`g03`). |
@@ -56,7 +56,7 @@ it). "On screen" is filled in from the captures.
 | SE PDX: Maria has no ties and the graph says nothing | Fixture: 0 bonds for Maria there (local run). | partly fixed | The ring now says "No bonds here yet — help someone to start weaving in" under the graph (`g04`), but still does not point to Sophia, whom Maria knows from Portland. |
 | Portland Mutual Aid: the steward has no bonds | David has no link in the ring payload (local run). | present | David Rodriguez is on the ring with no line (`g03`). |
 | Across communities: Maria's two communities render as two unconnected circles | Layout. | present | Two circles, no line between them, labels faint (`g02`). |
-| "You're bonded with 5 of 9 members here" reads as progress | Built from counts (`CommunityRingGraph.tsx:266-269`). | present | Shown under the ring (`g03`, `g05`). |
+| "You're bonded with 5 of 9 members here" reads as progress | Built from counts (`CommunityRingGraph.tsx:266-269`). | present | Shown under the ring (`g03`); the My Network view in the community (`g05`) does not show it. |
 | Profile karma copy "stay engaged" | `pages/profile.tsx:641`. | present | "…understand your activity patterns and stay engaged." in the Privacy First box (`g06`). |
 
 ## New findings (only what the audit did not list)
@@ -93,11 +93,12 @@ it). "On screen" is filled in from the captures.
    the community finishes loading (`pages/communities/[id].tsx`, the tab effect). Two runs opened Decisions for
    `j11` and `g09`; run 51719933003, which opens each section with its own button, shows Settings and Split. The
    cause is read from the code, not tested in a browser here. ADR-068 promises old links open where they meant to.
-8. **The split tool draws each person with ties twice.** Since Sprint 153 the trust graph names people by `user_id`
-   (`disclosureProjection.ts`, `projectPersonNode`), but `FissionTab` still matches graph people to proposal
-   assignments by `id`. No graph person matches, so every assignment is added again as a new node, and the graph's own
-   people are drawn a second time as grey, dashed "no connections" dots. In `g09b`, Maria, James, Sophia, Wei, Priya
-   and Amina each appear twice; in `g09`, David appears twice. The ties attach to the coloured copies, so the counts in
+8. **The split tool draws everyone in the viewer's trust graph twice, the viewer included.** Since Sprint 153 the
+   trust graph names people by `user_id` (`disclosureProjection.ts`, `projectPersonNode`), but `FissionTab` still
+   matches graph people to proposal assignments by `id`. No graph person matches, so every assignment is added again
+   as a new node, and the graph's own people are drawn a second time as grey, dashed "no connections" dots. In `g09b`,
+   Maria, James, Sophia, Wei, Priya and Amina each appear twice; in `g09`, David, who has no ties, still appears twice,
+   because his trust graph holds only himself. The ties attach to the coloured copies, so the counts in
    "Member assignments" (5 and 5) are right and the picture is wrong. On both viewports the legend's last line runs
    under the "Member assignments" bar, and the fading set looks the same as the fresh one at this size.
 

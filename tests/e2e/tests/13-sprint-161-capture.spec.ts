@@ -9,10 +9,18 @@
  *   fading       the same fixture loaded 60 days older, so some bonds have faded
  * The runbook is docs/design/sprint-161/README.md. Nothing here is a regression test: a screen that fails
  * to render is written to the manifest as missing, and the job's reviewer reads the manifest.
+ *
+ * Every planned shot is declared once in a table (JOURNEY_SHOTS, GRAPH_SHOTS) with the marker only its screen
+ * shows; shoot() saves an image only when that marker is visible, and each phase's afterAll lists every planned
+ * view it never reached as missing (shoot.ts, reconcile).
  */
 import { test, type Page } from '@playwright/test';
 import * as journey from '../capture/journey';
-import { openSession, recordMissing, shoot, signIn, type Session, type ShotMeta } from '../capture/shoot';
+import { BROWSER_HOST_RULES, openSession, reconcile, recordMissing, shoot, signIn, type Session, type ShotMeta } from '../capture/shoot';
+
+// The browser resolves no host but the local stack (shoot.ts), and keeps no failure screenshot, video or
+// trace: those could show a page this suite masks in its own images, such as the invitation.
+test.use({ launchOptions: { args: [BROWSER_HOST_RULES] }, screenshot: 'off', video: 'off', trace: 'off' });
 
 const PHASE = process.env.KARMYQ_CAPTURE_PHASE ?? '';
 const PASSWORD = process.env.KARMYQ_CAPTURE_PERSONA_PASSWORD ?? '';
@@ -35,6 +43,55 @@ async function clickOrThrow(page: Page, name: string | RegExp): Promise<void> {
   await page.waitForTimeout(750);
 }
 
+const COUCH = 'Need a hand moving a couch on Saturday';
+const COMMUNITY = 'Alder Street Neighbors';
+type Planned = Omit<ShotMeta, 'fixture'>;
+
+/** The journey's screens, in order. `shows` is what only that screen renders (source text, checked against run 51836123691). */
+const JOURNEY_SHOTS = {
+  j01: {
+    id: 'j01-invite', routePattern: '/invite/:code', role: 'visitor (Sam, before signing up)', communityName: COMMUNITY,
+    shows: (page) => page.getByText('Your invitation is where your story'),
+    note: 'The invitation code exists only in the job database and is masked.',
+  },
+  j02: { id: 'j02-welcome', routePattern: '/welcome', role: 'Sam, new member', communityName: COMMUNITY, shows: (page) => page.getByText('These are your new neighbours') },
+  j03: {
+    id: 'j03-community-people', routePattern: '/communities/:id?tab=people', role: 'Maya, organizer', communityName: COMMUNITY, fullPage: true,
+    shows: (page) => page.getByRole('heading', { name: /^Members \(/ }),
+  },
+  j04b: { id: 'j04b-request-posted', routePattern: '/requests/:id', role: 'Maya, organizer (her own request)', shows: (page) => page.getByText(COUCH) },
+  j05: { id: 'j05-dashboard-feed', routePattern: '/dashboard', role: 'Sam, new member', shows: (page) => page.getByText(COUCH) },
+  j06: {
+    id: 'j06-request-offer', routePattern: '/requests/:id', role: 'Sam, new member (before offering)',
+    shows: (page) => page.locator('[data-relationship-context="ready"]'),
+    note: 'Shows the relationship panel Sam sees before deciding to offer.',
+  },
+  j07: {
+    id: 'j07-coordination', routePattern: '/dashboard?tab=helping (conversation open)', role: 'Sam, after Maya accepted', fullPage: true,
+    shows: (page) => page.getByText('Happy to help. Does 10am Saturday work?'),
+    ready: (page) => clickOrThrow(page, /^Expand conversation with/),
+  },
+  j08b: { id: 'j08b-request-completed', routePattern: '/requests/:id', role: 'Maya, after completion', shows: (page) => page.getByText('Rate this exchange') },
+  j09: {
+    id: 'j09-profile-karma', routePattern: '/profile', role: 'Sam, own profile, karma view on', fullPage: true,
+    shows: (page) => page.getByText('Private view - only you can see this'),
+  },
+  j10: {
+    id: 'j10-connected', routePattern: '/communities/:id?tab=connected', role: 'Maya, organizer', communityName: COMMUNITY, fullPage: true,
+    shows: (page) => page.getByText('Scale 2 · This Community'),
+  },
+  j10b: { id: 'j10b-network', routePattern: '/network', role: 'Maya, organizer', shows: (page) => page.getByText('Scale 1 · My Network', { exact: true }) },
+  // /communities/:id/admin only redirects to the community page; settings live under Stewardship. The
+  // ?tab=settings deep link loses its sub-section when the page rewrites the URL to ?tab=stewardship before
+  // the community loads (graph-review finding 7), so open Settings with its own button.
+  j11: {
+    id: 'j11-admin-decay', routePattern: '/communities/:id?tab=stewardship → Settings', role: 'Maya, organizer', communityName: COMMUNITY, fullPage: true,
+    shows: (page) => page.getByRole('heading', { name: 'Community Settings' }),
+    ready: (page) => openStewardshipSection(page, 'Settings', 'Community Settings'),
+  },
+  j12: { id: 'j12-memory', routePattern: '/about/memory', role: 'Maya, any member', fullPage: true, shows: (page) => page.getByText('Completed exchanges') },
+} satisfies Record<string, Planned>;
+
 // ---------------------------------------------------------------------------------------------------
 // Phase 1: one exchange, captured between the steps that make it happen.
 // ---------------------------------------------------------------------------------------------------
@@ -44,57 +101,40 @@ test.describe('journey', () => {
 
   const state = journey.newJourney(RUN_ID, PASSWORD);
   const shots: Array<{ id: string; captured: number }> = [];
-  const take = async (session: Session, route: string, meta: Omit<ShotMeta, 'fixture'>) => {
+  const take = async (session: Session, route: string, meta: Planned) => {
     shots.push({ id: meta.id, captured: await shoot(session, route, { ...meta, fixture: 'journey' }) });
   };
-  const COMMUNITY = 'Alder Street Neighbors';
 
   test('a neighbor invites Sam, and Sam arrives', async ({ browser }) => {
     await journey.startCommunity(state);
     const code = await journey.createInvite(state);
 
     const visitor = await openSession(browser, { name: 'visitor', email: '' });
-    await take(visitor, `/invite/${code}`, {
-      id: 'j01-invite',
-      routePattern: '/invite/:code',
-      role: 'visitor (Sam, before signing up)',
-      communityName: COMMUNITY,
-      mask: (page) => [page.getByText(code)],
-      note: 'The invitation code exists only in the job database and is masked.',
-    });
+    await take(visitor, `/invite/${code}`, { ...JOURNEY_SHOTS.j01, mask: (page) => [page.getByText(code)] });
     await visitor.context.close();
 
     await journey.samJoins(state);
     const sam = await openSession(browser, state.accounts.sam);
     await signIn(sam, PASSWORD, { markOnboarded: false });
-    await take(sam, '/welcome', { id: 'j02-welcome', routePattern: '/welcome', role: 'Sam, new member', communityName: COMMUNITY });
+    await take(sam, '/welcome', JOURNEY_SHOTS.j02);
     await sam.context.close();
   });
 
   test('Maya looks at the community and asks for help', async ({ browser }) => {
     const maya = await openSession(browser, state.accounts.maya);
     await signIn(maya, PASSWORD);
-    await take(maya, `/communities/${state.communityId}?tab=people`, {
-      id: 'j03-community-people', routePattern: '/communities/:id?tab=people', role: 'Maya, organizer', communityName: COMMUNITY,
-      fullPage: true,
-    });
-    // No j04-requests: /requests only redirects to /dashboard (pages/requests/index.tsx), and shoot() now records a
-    // redirected route as missing. Maya's posted request is j04b.
+    await take(maya, `/communities/${state.communityId}?tab=people`, JOURNEY_SHOTS.j03);
+    // No j04-requests: /requests only redirects to /dashboard (pages/requests/index.tsx). Maya's posted request is j04b.
     await journey.mayaAsks(state);
-    await take(maya, `/requests/${state.requestId}`, {
-      id: 'j04b-request-posted', routePattern: '/requests/:id', role: 'Maya, organizer (her own request)',
-    });
+    await take(maya, `/requests/${state.requestId}`, JOURNEY_SHOTS.j04b);
     await maya.context.close();
   });
 
   test('Sam sees the request and offers', async ({ browser }) => {
     const sam = await openSession(browser, state.accounts.sam);
     await signIn(sam, PASSWORD);
-    await take(sam, '/dashboard', { id: 'j05-dashboard-feed', routePattern: '/dashboard', role: 'Sam, new member' });
-    await take(sam, `/requests/${state.requestId}`, {
-      id: 'j06-request-offer', routePattern: '/requests/:id', role: 'Sam, new member (before offering)',
-      note: 'Shows the relationship panel Sam sees before deciding to offer.',
-    });
+    await take(sam, '/dashboard', JOURNEY_SHOTS.j05);
+    await take(sam, `/requests/${state.requestId}`, JOURNEY_SHOTS.j06);
     await journey.samOffers(state);
     await sam.context.close();
   });
@@ -105,25 +145,17 @@ test.describe('journey', () => {
     // The conversation lives on the helper's Helping tab, not on the request page (first capture run).
     const sam = await openSession(browser, state.accounts.sam);
     await signIn(sam, PASSWORD);
-    await take(sam, '/dashboard?tab=helping', {
-      id: 'j07-coordination', routePattern: '/dashboard?tab=helping (conversation open)', role: 'Sam, after Maya accepted', fullPage: true,
-      ready: (page) => clickOrThrow(page, /^Expand conversation with/),
-    });
+    await take(sam, '/dashboard?tab=helping', JOURNEY_SHOTS.j07);
     await sam.context.close();
-    const maya = await openSession(browser, state.accounts.maya);
-    await signIn(maya, PASSWORD);
-    await take(maya, '/dashboard', { id: 'j07b-dashboard-commitment', routePattern: '/dashboard', role: 'Maya, after accepting Sam' });
-    await maya.context.close();
+    // No j07b or j08 dashboard shots: Maya's home showed "You're caught up" both times (runs 51719933003 and
+    // 51836123691), not the commitment or the completion, so neither screen serves the deck.
   });
 
   test('the exchange is completed and Maya rates it', async ({ browser }) => {
     await journey.complete(state);
     const maya = await openSession(browser, state.accounts.maya);
     await signIn(maya, PASSWORD);
-    await take(maya, '/dashboard', { id: 'j08-dashboard-after-completion', routePattern: '/dashboard', role: 'Maya, after completion' });
-    await take(maya, `/requests/${state.requestId}`, {
-      id: 'j08b-request-completed', routePattern: '/requests/:id', role: 'Maya, after completion',
-    });
+    await take(maya, `/requests/${state.requestId}`, JOURNEY_SHOTS.j08b);
     await journey.mayaRates(state);
     await maya.context.close();
   });
@@ -132,31 +164,23 @@ test.describe('journey', () => {
     await journey.samShowsOwnKarma(state);
     const sam = await openSession(browser, state.accounts.sam);
     await signIn(sam, PASSWORD);
-    await take(sam, '/profile', { id: 'j09-profile-karma', routePattern: '/profile', role: 'Sam, own profile, karma view on', fullPage: true });
+    await take(sam, '/profile', JOURNEY_SHOTS.j09);
     await sam.context.close();
   });
 
   test('Maya sees how she is connected, the fade setting, and what is kept', async ({ browser }) => {
     const maya = await openSession(browser, state.accounts.maya);
     await signIn(maya, PASSWORD);
-    await take(maya, `/communities/${state.communityId}?tab=connected`, {
-      id: 'j10-connected', routePattern: '/communities/:id?tab=connected', role: 'Maya, organizer', communityName: COMMUNITY,
-      fullPage: true,
-    });
-    await take(maya, '/network', { id: 'j10b-network', routePattern: '/network', role: 'Maya, organizer' });
-    // /communities/:id/admin only redirects to the community page; settings live under Stewardship. The
-    // ?tab=settings deep link loses its sub-section when the page rewrites the URL to ?tab=stewardship before
-    // the community loads (run 51709754157 showed Decisions), so open Settings with its own button.
-    await take(maya, `/communities/${state.communityId}?tab=stewardship`, {
-      id: 'j11-admin-decay', routePattern: '/communities/:id?tab=stewardship → Settings', role: 'Maya, organizer', communityName: COMMUNITY,
-      fullPage: true,
-      ready: (page) => openStewardshipSection(page, 'Settings', 'Community Settings'),
-    });
-    await take(maya, '/about/memory', { id: 'j12-memory', routePattern: '/about/memory', role: 'Maya, any member', fullPage: true });
+    await take(maya, `/communities/${state.communityId}?tab=connected`, JOURNEY_SHOTS.j10);
+    await take(maya, '/network', JOURNEY_SHOTS.j10b);
+    await take(maya, `/communities/${state.communityId}?tab=stewardship`, JOURNEY_SHOTS.j11);
+    await take(maya, '/about/memory', JOURNEY_SHOTS.j12);
     await maya.context.close();
   });
 
   test.afterAll(() => {
+    // Every planned view with no manifest line was never reached (an earlier step failed): list it as missing.
+    reconcile(Object.values(JOURNEY_SHOTS).map((meta) => ({ ...meta, fixture: 'journey' as const })));
     // The job log names every scene and how many images it produced; the manifest has the reasons.
     console.log(JSON.stringify({ phase: 'journey', shots }));
   });
@@ -173,13 +197,18 @@ const CURATED = {
   sparse: 'Southeast PDX Helpers',
 };
 
-async function communityIdByName(session: Session, name: string): Promise<string> {
+/** The signed-in page's token, for the suite's direct API reads (journey.call: loopback only, no redirects). */
+async function tokenOf(session: Session): Promise<string> {
   const token = await session.page.evaluate(() => localStorage.getItem('token'));
-  const res = await session.page.request.get(`${journey.API.community}/communities/my/communities?user_id=${session.account.id}`, {
-    headers: { Authorization: `Bearer ${token}` },
+  if (!token) throw new Error(`No token for ${session.account.name}`);
+  return token;
+}
+
+async function communityIdByName(session: Session, name: string): Promise<string> {
+  const data = await journey.call('GET', `${journey.API.community}/communities/my/communities?user_id=${encodeURIComponent(session.account.id ?? '')}`, {
+    token: await tokenOf(session),
   });
-  const body = await res.json();
-  const list = body?.data?.communities ?? body?.data ?? [];
+  const list = data?.communities ?? data ?? [];
   const match = (Array.isArray(list) ? list : []).find((c: { name?: string }) => c.name === name);
   if (!match?.id) throw new Error(`Curated community not found for ${session.account.name}: ${name}`);
   return match.id;
@@ -187,18 +216,14 @@ async function communityIdByName(session: Session, name: string): Promise<string
 
 /** An open request in `communityId` that the viewer did not write, for the relationship panel. */
 async function offerableRequestId(session: Session, communityId: string): Promise<string | null> {
-  const token = await session.page.evaluate(() => localStorage.getItem('token'));
-  const res = await session.page.request.get(`${journey.API.request}/requests?community_id=${communityId}&status=open`, {
-    headers: { Authorization: `Bearer ${token}`, 'X-Community-ID': communityId },
+  const token = await tokenOf(session);
+  const data = await journey.call('GET', `${journey.API.request}/requests?community_id=${encodeURIComponent(communityId)}&status=open`, {
+    token, communityId,
   });
-  const body = await res.json().catch(() => ({}));
-  const list: Array<{ id: string }> = body?.data?.requests ?? [];
+  const list: Array<{ id: string }> = data?.requests ?? [];
   for (const candidate of list) {
-    const detail = await session.page.request.get(`${journey.API.request}/requests/${candidate.id}`, {
-      headers: { Authorization: `Bearer ${token}` },
-    });
-    const data = (await detail.json().catch(() => ({})))?.data;
-    if (data?.viewer_relation === 'can_offer') return candidate.id;
+    const detail = await journey.call('GET', `${journey.API.request}/requests/${encodeURIComponent(candidate.id)}`, { token });
+    if (detail?.viewer_relation === 'can_offer') return candidate.id;
   }
   return null;
 }
@@ -219,23 +244,18 @@ async function openStewardshipSection(page: Page, label: 'Settings' | 'Split', c
 
 /** As the organizer, open a split proposal through the API the split tool uses (POST /communities/:id/splits). */
 async function openSplitProposal(session: Session, communityId: string): Promise<void> {
-  const token = await session.page.evaluate(() => localStorage.getItem('token'));
-  const res = await session.page.request.post(`${journey.API.community}/communities/${communityId}/splits`, {
-    headers: { Authorization: `Bearer ${token}` },
-    data: { group_a_name: 'North side', group_b_name: 'South side', rationale: 'Fictional proposal for the graph gallery.' },
+  await journey.call('POST', `${journey.API.community}/communities/${encodeURIComponent(communityId)}/splits`, {
+    token: await tokenOf(session),
+    body: { group_a_name: 'North side', group_b_name: 'South side', rationale: 'Fictional proposal for the graph gallery.' },
   });
-  if (!res.ok()) throw new Error(`POST /communities/:id/splits returned ${res.status()}`);
 }
 
 /** The viewer's bond counts in one community, logged so the fading variant's state is on record. */
 async function memoryCounts(session: Session, communityId: string): Promise<Record<string, number>> {
-  const token = await session.page.evaluate(() => localStorage.getItem('token'));
-  const res = await session.page.request.get(`${journey.API.socialGraph}/trust/me/memory?communityId=${communityId}`, {
-    headers: { Authorization: `Bearer ${token}` },
-  });
-  // A failed read must not be logged as zero bonds: these counts are the fading variant's record.
-  if (!res.ok()) throw new Error(`GET /trust/me/memory returned ${res.status()}`);
-  const data = (await res.json())?.data ?? {};
+  // journey.call throws on a failed read, so a failure is never logged as zero bonds.
+  const data = (await journey.call('GET', `${journey.API.socialGraph}/trust/me/memory?communityId=${encodeURIComponent(communityId)}`, {
+    token: await tokenOf(session),
+  })) ?? {};
   return {
     active: Number(data.activeCount ?? 0),
     fading: (data.fading ?? []).length,
@@ -243,15 +263,82 @@ async function memoryCounts(session: Session, communityId: string): Promise<Reco
   };
 }
 
+// The split tool draws its graph only after the Split section opens and the graph loads (FissionTab). The Split
+// button's name carries the open-proposal dot ("Split ●"), so it is matched by prefix, and the ?tab=fission deep
+// link loses its sub-section the same way ?tab=settings does (graph-review finding 7).
+async function splitReady(page: Page): Promise<void> {
+  await openStewardshipSection(page, 'Split', 'Member assignments');
+  await page.getByText('Loading trust graph…').first().waitFor({ state: 'detached', timeout: 15_000 });
+  await page.waitForTimeout(750);
+}
+
+const BOTH: ShotMeta['themes'] = ['light', 'dark'];
+const MY_NETWORK_PAGE = (page: Page) => page.getByText('Scale 1 · My Network', { exact: true });
+
+/** The gallery's screens; ids get "-fading" in the fading phase. g06 to g08 are taken once, in the graphs phase. */
+const GRAPH_SHOTS = {
+  g01: { id: 'g01-ego-orbit', routePattern: '/network?mode=ego', role: 'Maria', themes: BOTH, shows: MY_NETWORK_PAGE },
+  g01b: {
+    id: 'g01b-ego-orbit-depth-3', routePattern: '/network?mode=ego (depth 3)', role: 'Maria', shows: MY_NETWORK_PAGE,
+    ready: async (page) => {
+      // Keyboard steps fire the slider's real input events (React ignores a value set from outside).
+      const slider = page.getByTestId('depth-slider');
+      await slider.focus();
+      await slider.press('End');
+      if ((await slider.inputValue()) !== '3') throw new Error('Depth slider did not reach 3');
+      await page.waitForLoadState('networkidle', { timeout: 15_000 }).catch(() => undefined);
+      await page.waitForTimeout(750);
+    },
+    note: 'Depth slider set to 3, to recheck where second- and third-hop people sit (December 3 audit).',
+  },
+  g02: {
+    id: 'g02-community-hub', routePattern: '/network?mode=communities', role: 'Maria (bridges two communities)', themes: BOTH,
+    shows: (page) => page.getByText('Scale 3 · Across Communities', { exact: true }),
+  },
+  g03: {
+    id: 'g03-ring-dense', routePattern: '/communities/:id?tab=connected', role: 'Maria, member', communityName: CURATED.dense, themes: BOTH,
+    shows: (page) => page.getByText('Scale 2 · This Community'),
+  },
+  g04: {
+    id: 'g04-ring-sparse', routePattern: '/communities/:id?tab=connected', role: 'Maria, member with no ties here', communityName: CURATED.sparse,
+    shows: (page) => page.getByText('Scale 2 · This Community'),
+  },
+  g05: {
+    id: 'g05-ego-in-community', routePattern: '/communities/:id?tab=connected (My Network)', role: 'Maria, member', communityName: CURATED.dense,
+    shows: (page) => page.getByText(/Scale 1 · My Network — you at the center/),
+    ready: (page) => clickOrThrow(page, 'My Network'),
+  },
+  g06: {
+    id: 'g06-profile-belonging', routePattern: '/profile', role: 'Maria, own profile',
+    shows: (page) => page.getByRole('heading', { name: "How you're woven into Karmyq" }),
+  },
+  g07: {
+    id: 'g07-relationship-lens', routePattern: '/requests/:id', role: "Maria, before offering on a neighbor's request",
+    shows: (page) => page.locator('[data-relationship-context="ready"]'),
+  },
+  g08: { id: 'g08-arrival', routePattern: '/welcome', role: 'Maria, first-run arrival screen', shows: (page) => page.getByText('These are your new neighbours') },
+  g09: {
+    id: 'g09-trust-graph-heb', routePattern: '/communities/:id?tab=stewardship → Split (open split proposal)', role: 'David, organizer',
+    communityName: CURATED.dense, themes: BOTH, ready: splitReady, shows: (page) => page.getByText('Member assignments', { exact: true }),
+  },
+  // FissionTab draws the viewer's own trust ties (GET /trust/graph/:communityId), not the community's, and the
+  // curated organizer has none, so a member with ties is captured too (graph-review finding 6).
+  g09b: {
+    id: 'g09b-trust-graph-heb-member', routePattern: '/communities/:id?tab=stewardship → Split (open split proposal)', role: 'Maria, member',
+    communityName: CURATED.dense, themes: BOTH, ready: splitReady, shows: (page) => page.getByText('Member assignments', { exact: true }),
+  },
+} satisfies Record<string, Planned>;
+const GRAPHS_PHASE_ONLY: Array<keyof typeof GRAPH_SHOTS> = ['g06', 'g07', 'g08'];
+
 for (const variant of ['graphs', 'fading'] as const) {
   test.describe(variant, () => {
     // Each job step runs one phase; the other phases' data is not loaded yet, or already replaced.
     test.skip(PHASE !== variant, `${variant} phase only`);
     const fixture = variant === 'graphs' ? 'curatedDemo' : 'curatedDemo-fading';
     const suffix = variant === 'graphs' ? '' : '-fading';
-    const both: ShotMeta['themes'] = ['light', 'dark'];
-    const take = (session: Session, route: string, meta: Omit<ShotMeta, 'fixture'>) =>
-      shoot(session, route, { fullPage: true, ...meta, id: `${meta.id}${suffix}`, fixture });
+    const asShot = (meta: Planned): ShotMeta => ({ fullPage: true, ...meta, id: `${meta.id}${suffix}`, fixture });
+    const take = (session: Session, route: string, meta: Planned) => shoot(session, route, asShot(meta));
+    const G = GRAPH_SHOTS;
 
     test('Maria: ego orbit, ring, hub, arrival and relationship lens', async ({ browser }) => {
       const maria = await openSession(browser, CURATED.maria);
@@ -260,43 +347,21 @@ for (const variant of ['graphs', 'fading'] as const) {
       const sparse = await communityIdByName(maria, CURATED.sparse);
       console.log(JSON.stringify({ phase: variant, viewer: 'Maria', community: CURATED.dense, bonds: await memoryCounts(maria, dense) }));
 
-      await take(maria, '/network?mode=ego', { id: 'g01-ego-orbit', routePattern: '/network?mode=ego', role: 'Maria', themes: both });
-      await take(maria, '/network?mode=ego', {
-        id: 'g01b-ego-orbit-depth-3', routePattern: '/network?mode=ego (depth 3)', role: 'Maria',
-        ready: async (page) => {
-          // Keyboard steps fire the slider's real input events (React ignores a value set from outside).
-          const slider = page.getByTestId('depth-slider');
-          await slider.focus();
-          await slider.press('End');
-          if ((await slider.inputValue()) !== '3') throw new Error('Depth slider did not reach 3');
-          await page.waitForLoadState('networkidle', { timeout: 15_000 }).catch(() => undefined);
-          await page.waitForTimeout(750);
-        },
-        note: 'Depth slider set to 3, to recheck where second- and third-hop people sit (December 3 audit).',
-      });
-      await take(maria, '/network?mode=communities', {
-        id: 'g02-community-hub', routePattern: '/network?mode=communities', role: 'Maria (bridges two communities)', themes: both,
-      });
-      await take(maria, `/communities/${dense}?tab=connected`, {
-        id: 'g03-ring-dense', routePattern: '/communities/:id?tab=connected', role: 'Maria, member', communityName: CURATED.dense, themes: both,
-      });
-      await take(maria, `/communities/${sparse}?tab=connected`, {
-        id: 'g04-ring-sparse', routePattern: '/communities/:id?tab=connected', role: 'Maria, member with no ties here', communityName: CURATED.sparse,
-      });
-      await take(maria, `/communities/${dense}?tab=connected`, {
-        id: 'g05-ego-in-community', routePattern: '/communities/:id?tab=connected (My Network)', role: 'Maria, member', communityName: CURATED.dense,
-        ready: (page) => clickOrThrow(page, 'My Network'),
-      });
+      await take(maria, '/network?mode=ego', G.g01);
+      await take(maria, '/network?mode=ego', G.g01b);
+      await take(maria, '/network?mode=communities', G.g02);
+      await take(maria, `/communities/${dense}?tab=connected`, G.g03);
+      await take(maria, `/communities/${sparse}?tab=connected`, G.g04);
+      await take(maria, `/communities/${dense}?tab=connected`, G.g05);
       if (variant === 'graphs') {
-        await take(maria, '/profile', { id: 'g06-profile-belonging', routePattern: '/profile', role: 'Maria, own profile' });
+        await take(maria, '/profile', G.g06);
         const requestId = await offerableRequestId(maria, dense);
-        const lens = { id: 'g07-relationship-lens', routePattern: '/requests/:id', role: 'Maria, before offering on a neighbor\'s request' };
-        if (requestId) await take(maria, `/requests/${requestId}`, lens);
-        else recordMissing({ fullPage: true, ...lens, id: `${lens.id}${suffix}`, fixture }, 'no open request Maria can offer on');
+        if (requestId) await take(maria, `/requests/${requestId}`, G.g07);
+        else recordMissing(asShot(G.g07), 'no open request Maria can offer on');
         // A fresh context has not been through arrival, so /welcome shows Maria's first community.
         const fresh = await openSession(browser, CURATED.maria);
         await signIn(fresh, PASSWORD, { markOnboarded: false });
-        await take(fresh, '/welcome', { id: 'g08-arrival', routePattern: '/welcome', role: 'Maria, first-run arrival screen' });
+        await take(fresh, '/welcome', G.g08);
         await fresh.context.close();
       }
       await maria.context.close();
@@ -309,27 +374,20 @@ for (const variant of ['graphs', 'fading'] as const) {
       // The split tool draws its trust graph only for an open proposal (FissionTab), so propose one in the job
       // database; it is the last capture of the phase, and the next phase reloads the fixture.
       await openSplitProposal(steward, dense);
-      // The Split button's name carries the open-proposal dot ("Split ●"), so it is matched by prefix, and
-      // the ?tab=fission deep link loses its sub-section the same way ?tab=settings does.
-      const splitReady = async (page: Page) => {
-        await openStewardshipSection(page, 'Split', 'Member assignments');
-        await page.getByText('Loading trust graph…').first().waitFor({ state: 'detached', timeout: 15_000 });
-        await page.waitForTimeout(750);
-      };
-      await take(steward, `/communities/${dense}?tab=stewardship`, {
-        id: 'g09-trust-graph-heb', routePattern: '/communities/:id?tab=stewardship → Split (open split proposal)', role: 'David, organizer',
-        communityName: CURATED.dense, themes: both, ready: splitReady,
-      });
+      await take(steward, `/communities/${dense}?tab=stewardship`, G.g09);
       await steward.context.close();
-      // FissionTab draws the viewer's own trust ties (GET /trust/graph/:communityId), not the community's, and
-      // the curated organizer has none, so a member with ties is captured too. Members see an open proposal.
       const member = await openSession(browser, CURATED.maria);
       await signIn(member, PASSWORD);
-      await take(member, `/communities/${dense}?tab=stewardship`, {
-        id: 'g09b-trust-graph-heb-member', routePattern: '/communities/:id?tab=stewardship → Split (open split proposal)', role: 'Maria, member',
-        communityName: CURATED.dense, themes: both, ready: splitReady,
-      });
+      await take(member, `/communities/${dense}?tab=stewardship`, G.g09b);
       await member.context.close();
+    });
+
+    test.afterAll(() => {
+      // Every planned view with no manifest line was never reached (an earlier step failed): list it as missing.
+      const planned = (Object.keys(G) as Array<keyof typeof G>)
+        .filter((k) => variant === 'graphs' || !GRAPHS_PHASE_ONLY.includes(k))
+        .map((k) => asShot(G[k]));
+      reconcile(planned);
     });
   });
 }

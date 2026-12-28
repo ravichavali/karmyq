@@ -1,17 +1,25 @@
 /**
  * Sprint 161: capture helpers for tests/e2e/tests/13-sprint-161-capture.spec.ts.
  *
- * Every image is taken in a fresh browser context for one signed-in account, with every request to a host
+ * Every persona session gets a fresh browser context for one signed-in account, with every request to a host
  * other than the local stack aborted, so a capture can neither reach production nor mix two accounts'
  * state (spec: State and Concurrency). Each saved image gets one manifest line with its provenance: the
- * revision, route pattern, role, fixture, viewport, theme, and whether the visible account and community
- * matched what the capture expected. A capture that fails is recorded as missing with its reason, never
- * silently dropped, and never replaced by another image.
+ * revision, route pattern, role, fixture, viewport, theme, and the account and community it showed.
+ *
+ * The invariant (design review in docs/design/sprint-161/README.md, "Capture correctness"): an image is saved
+ * and listed as captured only if, at that moment, the browser is on the shot's route, the signed-in account is
+ * the expected one, the expected community is visible in the page content, and the shot's own `shows` marker,
+ * which only the intended screen renders, is visible. Anything else is a `missing` line with a reason that
+ * carries no URL or identifier, and every planned shot that was never attempted is listed as missing too
+ * (`reconcile`), so a screen can be neither mislabelled nor silently dropped.
  */
 import fs from 'fs';
 import path from 'path';
 import type { Browser, BrowserContext, Locator, Page } from '@playwright/test';
 import { ONBOARDING_TOURS } from './tours';
+import { plannedViews, safeReason, unwrittenViews, viewKey, type Theme, type ViewportName } from './manifest-rules';
+
+export { safeReason };
 
 export const OUTPUT_DIR = path.resolve(__dirname, '..', 'capture-output');
 export const IMAGE_DIR = path.join(OUTPUT_DIR, 'images');
@@ -21,10 +29,16 @@ export const VIEWPORTS = {
   desktop: { width: 1440, height: 900 },
   phone: { width: 390, height: 844 },
 } as const;
-export type ViewportName = keyof typeof VIEWPORTS;
-export type Theme = 'light' | 'dark';
+export type { Theme, ViewportName };
 
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1']);
+
+/**
+ * Chromium's resolver answers "not found" for every host but the local stack, so a redirect hop, a service
+ * worker or any request the page route does not intercept still cannot leave the runner. The suite passes this
+ * to the browser at launch (13-sprint-161-capture.spec.ts, `test.use`).
+ */
+export const BROWSER_HOST_RULES = '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1';
 
 export interface Session {
   context: BrowserContext;
@@ -41,6 +55,8 @@ export interface ShotMeta {
   fixture: 'journey' | 'curatedDemo' | 'curatedDemo-fading';
   /** Text the page must show for the capture to count as the expected community. */
   communityName?: string;
+  /** What only the intended screen renders (a heading, a section's own text); it must be visible to save. */
+  shows: (page: Page) => Locator;
   /** Dark is captured on desktop only: the web app has no dark theme, so one view documents that. */
   themes?: Theme[];
   /** The whole scrollable page instead of the visible screen (graph views, whose graph can sit below the fold). */
@@ -76,14 +92,21 @@ export function revision(): string {
   return process.env.CAPTURE_REVISION || process.env.GITHUB_SHA || 'unknown';
 }
 
+/** Manifest keys written by this process (one Playwright run is one phase), for `reconcile`. */
+const written = new Set<string>();
+
 export function record(line: ManifestLine): void {
   fs.mkdirSync(OUTPUT_DIR, { recursive: true });
   fs.appendFileSync(MANIFEST_LINES, `${JSON.stringify(line)}\n`);
+  written.add(viewKey(line.id, line.viewport, line.theme));
 }
+
 
 /** A fresh context for one account; non-local requests and sockets are refused and counted. */
 export async function openSession(browser: Browser, account: Session['account']): Promise<Session> {
-  const context = await browser.newContext({ viewport: VIEWPORTS.desktop, colorScheme: 'light' });
+  // Service workers are blocked so every request goes through the route below. Redirect hops and anything else
+  // the route cannot see are stopped by the browser's own host rules (BROWSER_HOST_RULES, set by the suite).
+  const context = await browser.newContext({ viewport: VIEWPORTS.desktop, colorScheme: 'light', serviceWorkers: 'block' });
   const blockedHosts = new Set<string>();
   await context.route('**/*', async (route) => {
     const host = new URL(route.request().url()).hostname;
@@ -166,9 +189,28 @@ function baseLine(meta: ShotMeta, viewport: ViewportName, theme: Theme) {
   };
 }
 
-/** Record a planned screen that could not be taken at all, so the manifest names it instead of dropping it. */
+/**
+ * Record every not-yet-written view of a planned screen as missing, so the manifest names it instead of
+ * dropping it. `reason` must be a fixed sentence written by the suite, never an error message.
+ */
 export function recordMissing(meta: ShotMeta, reason: string): void {
-  record({ ...baseLine(meta, 'desktop', 'light'), file: null, status: 'missing', error: reason.slice(0, 300), accountVerified: false, communityVisible: null, blockedHosts: [] });
+  for (const [viewport, theme] of unwrittenViews(meta.id, meta.themes, written)) {
+    record({ ...baseLine(meta, viewport, theme), file: null, status: 'missing', error: reason.slice(0, 300), accountVerified: false, communityVisible: null, blockedHosts: [] });
+  }
+}
+
+/** After a phase: every planned view that has no manifest line yet was never reached, and is listed as missing. */
+export function reconcile(planned: ShotMeta[]): void {
+  for (const meta of planned) recordMissing(meta, 'not reached: an earlier step of this phase failed');
+}
+
+/** Wait for a locator to be visible; throws with `what` (a fixed description), never the locator's own text. */
+async function mustSee(locator: Locator, what: string): Promise<void> {
+  try {
+    await locator.filter({ visible: true }).first().waitFor({ state: 'visible', timeout: 10_000 });
+  } catch {
+    throw new Error(`${what} is not visible`);
+  }
 }
 
 function fileName(id: string, viewport: ViewportName, theme: Theme): string {
@@ -176,51 +218,48 @@ function fileName(id: string, viewport: ViewportName, theme: Theme): string {
 }
 
 /**
- * Visit `route` and save one image per viewport and theme. Never throws: a failure becomes a
+ * Visit `route` and save one image per planned viewport and theme. Never throws: a failure becomes a
  * `missing` manifest line, so one broken screen cannot hide the rest of the gallery.
  */
 export async function shoot(session: Session, route: string, meta: ShotMeta): Promise<number> {
   const { page } = session;
   fs.mkdirSync(IMAGE_DIR, { recursive: true });
   let captured = 0;
-  for (const theme of meta.themes ?? ['light']) {
-    const viewports: ViewportName[] = theme === 'dark' ? ['desktop'] : ['desktop', 'phone'];
-    for (const viewport of viewports) {
-      const base = baseLine(meta, viewport, theme);
-      try {
-        await page.emulateMedia({ colorScheme: theme });
-        await page.setViewportSize(VIEWPORTS[viewport]);
-        await page.goto(route);
-        await settle(page);
-        if (meta.ready) await meta.ready(page);
-        // A redirect (to /login, /dashboard, a not-found page) would save another screen under this id.
-        const landed = new URL(page.url()).pathname;
-        const expected = new URL(route, page.url()).pathname;
-        if (landed !== expected) throw new Error(`Landed on ${landed.replace(/[0-9a-f-]{36}/g, ':id')} instead of the route`);
-        const stored = await page.evaluate(() => localStorage.getItem('user'));
-        const accountVerified = session.account.email
-          ? Boolean(stored && JSON.parse(stored).email === session.account.email)
-          : stored === null;
-        // Look in the page's own content, not the header's community picker, where one exists.
-        const content = (await page.locator('main').count()) ? page.locator('main') : page.locator('body');
-        const communityVisible = meta.communityName
-          ? (await content.getByText(meta.communityName).count()) > 0
-          : null;
-        const left = await remainingPlaceholders(page);
-        const note = [meta.note, left.length ? `still showing: ${left.join(', ')}` : ''].filter(Boolean).join('; ') || undefined;
-        const file = fileName(meta.id, viewport, theme);
-        await page.screenshot({
-          path: path.join(IMAGE_DIR, file),
-          fullPage: meta.fullPage ?? false,
-          mask: meta.mask ? meta.mask(page) : [],
-          animations: 'disabled',
-        });
-        record({ ...base, note, file, status: 'captured', accountVerified, communityVisible, blockedHosts: [...session.blockedHosts] });
-        captured += 1;
-      } catch (err) {
-        const message = err instanceof Error ? err.message.split('\n')[0] : String(err);
-        record({ ...base, file: null, status: 'missing', error: message.slice(0, 300), accountVerified: false, communityVisible: null, blockedHosts: [...session.blockedHosts] });
-      }
+  for (const [viewport, theme] of plannedViews(meta.themes)) {
+    const base = baseLine(meta, viewport, theme);
+    try {
+      await page.emulateMedia({ colorScheme: theme });
+      await page.setViewportSize(VIEWPORTS[viewport]);
+      await page.goto(route);
+      await settle(page);
+      if (meta.ready) await meta.ready(page);
+      // Every check runs before the screenshot, so a failed check never leaves an image behind.
+      // A redirect (to /login, /dashboard, a not-found page) would save another screen under this id.
+      const landed = new URL(page.url()).pathname;
+      const expected = new URL(route, page.url()).pathname;
+      if (landed !== expected) throw new Error('The browser left the route (redirected)');
+      const stored = await page.evaluate(() => localStorage.getItem('user'));
+      const accountVerified = session.account.email
+        ? Boolean(stored && JSON.parse(stored).email === session.account.email)
+        : stored === null;
+      if (!accountVerified) throw new Error('The signed-in account is not the expected one');
+      // Look in the page's own content, not the header's community picker, where one exists.
+      const content = (await page.locator('main').count()) ? page.locator('main') : page.locator('body');
+      if (meta.communityName) await mustSee(content.getByText(meta.communityName), 'The expected community');
+      await mustSee(meta.shows(page), 'The screen this shot names');
+      const left = await remainingPlaceholders(page);
+      const note = [meta.note, left.length ? `still showing: ${left.join(', ')}` : ''].filter(Boolean).join('; ') || undefined;
+      const file = fileName(meta.id, viewport, theme);
+      await page.screenshot({
+        path: path.join(IMAGE_DIR, file),
+        fullPage: meta.fullPage ?? false,
+        mask: meta.mask ? meta.mask(page) : [],
+        animations: 'disabled',
+      });
+      record({ ...base, note, file, status: 'captured', accountVerified, communityVisible: meta.communityName ? true : null, blockedHosts: [...session.blockedHosts] });
+      captured += 1;
+    } catch (err) {
+      record({ ...base, file: null, status: 'missing', error: safeReason(err, route, meta.routePattern), accountVerified: false, communityVisible: null, blockedHosts: [...session.blockedHosts] });
     }
   }
   return captured;

@@ -23,7 +23,10 @@ import {
   parseArgs,
 } from '../e2e/capture/load-curated-demo';
 import { RESET_TEST_URL_ENV } from '../destructive/resetTarget';
-import { API } from '../e2e/capture/journey';
+import http from 'http';
+import type { AddressInfo } from 'net';
+import { API, call } from '../e2e/capture/journey';
+import { plannedViews, safeReason, unwrittenViews, viewKey } from '../e2e/capture/manifest-rules';
 import { ONBOARDING_TOURS } from '../e2e/capture/tours';
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { cell } = require('../e2e/capture/write-manifest.js') as { cell: (v: unknown) => string };
@@ -124,7 +127,9 @@ describe('Sprint 161: capture fixture guard', () => {
     const dynamicImport = code.indexOf("await import(");
     expect(validated).toBeGreaterThan(0);
     expect(dynamicImport).toBeGreaterThan(validated);
-    expect(code.indexOf('assertCaptureRunner(process.env)')).toBeLessThan(validated);
+    const runnerCheck = code.indexOf('assertCaptureRunner(process.env)');
+    expect(runnerCheck).toBeGreaterThan(0); // present, not -1, before the order is compared
+    expect(runnerCheck).toBeLessThan(validated);
     expect(read('scripts/lib/disposable-db-marker.sh')).toContain(`CAPTURE_DB_URL="${CAPTURE_DB_URL}"`);
   });
 
@@ -165,16 +170,114 @@ describe('Sprint 161: capture fixture guard', () => {
     const ids = [...block.matchAll(/^  ([a-z]+): \{/gm)].map((m) => m[1]).sort();
     expect(ids.length).toBeGreaterThan(0);
     expect([...ONBOARDING_TOURS].sort()).toEqual(ids);
+    // signIn writes that list under the key the frontend reads, unless a shot asks for a first-run screen.
+    expect(read('apps/frontend/src/hooks/useOnboarding.ts')).toContain("const STORAGE_KEY = 'karmyq_onboarding';");
+    const shoot = read('tests/e2e/capture/shoot.ts');
+    expect(shoot).toContain("localStorage.setItem('karmyq_onboarding', JSON.stringify(Object.fromEntries(tours.map((t) => [t, true]))));");
+    expect(shoot).toContain('tours: ONBOARDING_TOURS');
+    expect(shoot).toMatch(/if \(options\.markOnboarded !== false\) \{/);
+  });
+
+  // Round 1 review (PR 371): two confirmation runs listed wrong screens as captured. The invariant: an image is saved
+  // only after every check passes, and every planned view ends with exactly one manifest line.
+  it('shoot() saves an image only after the route, account, community and the shot\'s own marker check out', () => {
+    const shoot = read('tests/e2e/capture/shoot.ts');
+    const body = shoot.slice(shoot.indexOf('export async function shoot('));
+    const screenshot = body.indexOf('await page.screenshot(');
+    const checks = [
+      "if (landed !== expected) throw new Error('The browser left the route (redirected)');",
+      "if (!accountVerified) throw new Error('The signed-in account is not the expected one');",
+      "if (meta.communityName) await mustSee(content.getByText(meta.communityName), 'The expected community');",
+      "await mustSee(meta.shows(page), 'The screen this shot names');",
+    ];
+    expect(screenshot).toBeGreaterThan(0);
+    for (const check of checks) {
+      const at = body.indexOf(check);
+      expect(at).toBeGreaterThan(0);
+      expect(at).toBeLessThan(screenshot);
+    }
+    // mustSee requires a visible match: hidden text does not count.
+    expect(shoot).toContain('await locator.filter({ visible: true }).first().waitFor({ state: \'visible\', timeout: 10_000 });');
+    expect(shoot).toMatch(/\n  shows: \(page: Page\) => Locator;\n/); // required, not optional
+    expect(body).toContain('error: safeReason(err, route, meta.routePattern)');
+  });
+
+  it('every planned shot names the marker only its screen shows, and each phase lists unreached views as missing', () => {
+    const spec = read('tests/e2e/tests/13-sprint-161-capture.spec.ts');
+    for (const table of ['const JOURNEY_SHOTS = {', 'const GRAPH_SHOTS = {']) {
+      const start = spec.indexOf(table);
+      expect(start).toBeGreaterThan(0);
+      const block = spec.slice(start, spec.indexOf('} satisfies Record<string, Planned>;', start));
+      const entries = block.split(/\n  [a-z0-9]+: \{/).slice(1);
+      expect(entries.length).toBeGreaterThan(5);
+      for (const entry of entries) expect(entry).toMatch(/\bshows: /);
+    }
+    expect(spec.match(/\n    reconcile\(/g) ?? []).toHaveLength(1); // journey afterAll
+    expect(spec.match(/\n      reconcile\(planned\);/g) ?? []).toHaveLength(1); // graphs and fading afterAll
+    expect(spec).not.toMatch(/page\.request\.|\bfetch\(/); // direct API reads go through journey.call
+  });
+
+  it('missing views are counted per viewport and theme, and a written view is not listed again', () => {
+    expect(plannedViews()).toEqual([['desktop', 'light'], ['phone', 'light']]);
+    expect(plannedViews(['light', 'dark'])).toEqual([['desktop', 'light'], ['phone', 'light'], ['desktop', 'dark']]);
+    const written = new Set([viewKey('g07-relationship-lens', 'desktop', 'light')]);
+    expect(unwrittenViews('g07-relationship-lens', undefined, written)).toEqual([['phone', 'light']]);
+    expect(unwrittenViews('g03-ring-dense', ['light', 'dark'], written)).toHaveLength(3);
+  });
+
+  it('a failure reason never carries the URL, invitation code or id it was given', () => {
+    const route = '/invite/ABCD1234secret';
+    const reason = safeReason(
+      new Error(`page.goto: net::ERR_ABORTED at http://localhost:3000${route}\nCall log: navigating to "http://localhost:3000${route}"`),
+      route, '/invite/:code');
+    expect(reason).not.toContain('ABCD1234secret');
+    expect(reason).not.toMatch(/https?:/);
+    expect(reason).not.toContain('Call log');
+    expect(safeReason(new Error('GET /requests/0f8fad5b-d9cb-469f-a165-70867728950e returned 404'), 'x', 'y')).toBe('GET /requests/:id returned 404');
+    expect(safeReason(new Error('GET /invitations/XYZ789 returned 404'), 'x', 'y')).toBe('GET /invitations/:code returned 404');
+  });
+
+  it('journey.call refuses a redirect instead of following it off the local stack', async () => {
+    const server = http.createServer((_req, res) => {
+      res.writeHead(302, { Location: 'http://example.invalid/elsewhere' });
+      res.end();
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    try {
+      const { port } = server.address() as AddressInfo;
+      await expect(call('GET', `http://127.0.0.1:${port}/communities`)).rejects.toThrow('answered with a redirect, refused');
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+    await expect(call('GET', 'http://example.com/x')).rejects.toThrow('Refusing a request outside the local stack');
+  });
+
+  it('the browser cannot resolve any host but the local stack, and service workers are blocked', () => {
+    const shoot = read('tests/e2e/capture/shoot.ts');
+    expect(shoot).toContain("export const BROWSER_HOST_RULES = '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1';");
+    expect(shoot).toContain("serviceWorkers: 'block'");
+    const spec = read('tests/e2e/tests/13-sprint-161-capture.spec.ts');
+    expect(spec).toContain("test.use({ launchOptions: { args: [BROWSER_HOST_RULES] }, screenshot: 'off', video: 'off', trace: 'off' });");
+  });
+
+  it('the job publishes only the images and the manifest, and masks invitation paths in service logs', () => {
+    const wf = read('.github/workflows/e2e-tests.yml');
+    const capture = wf.slice(wf.indexOf('\n  capture:'));
+    expect(capture).toContain('path: |\n            tests/e2e/capture-output/images/\n            tests/e2e/capture-output/manifest.md\n');
+    expect(capture).not.toContain('playwright-report');
+    expect(capture).not.toContain('reporter=list,html');
+    expect(capture).toContain("logs --tail=200 | sed -E 's#(/invit(e|ations)/)[^/[:space:]\"?]+#\\1<code>#g'");
   });
 
   it('Stewardship screens wait for their section content, so a wrong section is recorded as missing', () => {
     // Runs 51680528001 and 51709754157 kept Decisions for Settings (j11) and the split tool (g09) and reported them
     // as captured. Graph-review finding 7 records the deep-link bug; once it is fixed, either route may be used.
     const spec = read('tests/e2e/tests/13-sprint-161-capture.spec.ts');
+    const helper = spec.slice(spec.indexOf('async function openStewardshipSection('));
+    expect(helper).toMatch(/throw new Error\(`Stewardship has no \$\{label\} section/);
+    expect(helper).toContain("await page.getByText(content, { exact: true }).first().waitFor({ state: 'visible', timeout: 15_000 });");
     expect(spec).toContain("openStewardshipSection(page, 'Settings', 'Community Settings')");
     expect(spec).toContain("openStewardshipSection(page, 'Split', 'Member assignments')");
-    // The section's content must appear or the shot is recorded as missing; the button must exist for the viewer.
-    expect(spec).toMatch(/throw new Error\(`Stewardship has no \$\{label\} section/);
     expect(read('apps/frontend/src/components/community/tabs/StewardshipTab.tsx')).toContain('aria-label="Stewardship sections"');
   });
 });
