@@ -241,6 +241,18 @@ describe('when part of it fails', () => {
     expect(ring()).toBe(BLUE)
   })
 
+  it('says so when a move made on the graph fails, and leaves the person where they were', async () => {
+    const { container } = await show('discussion')
+    mockApi.updateSplitAssignments.mockRejectedValueOnce(new Error('down'))
+    fireEvent.click(nodeOf(container, 'ben'))
+    fireEvent.click(screen.getByRole('button', { name: 'Move to Right p1' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Failed to save assignment')
+    expect(colorOf(container, 'ben')).toBe(BLUE)
+    fireEvent.click(nodeOf(container, 'ben'))
+    fireEvent.click(await screen.findByRole('button', { name: 'Move to Right p1' }))
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
+  })
+
   it('keeps the vote buttons after a vote fails, so the member can try again', async () => {
     mockApi.getSplitProposal.mockImplementation(async (_community: string, id: string) => detail(id, 'voting'))
     mockApi.castSplitVote.mockRejectedValueOnce({})

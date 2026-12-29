@@ -76,7 +76,7 @@ function SplitPanel({ community, currentUserId, isAdmin, onRefresh }: Props) {
   const [voting, setVoting] = useState(false)
   const [executing, setExecuting] = useState(false)
   const [loadFailed, setLoadFailed] = useState(false)
-  // A vote or a split that failed: said above its buttons, which stay, so it can be tried again.
+  // A move on the graph, a vote or a split that failed: said on the page, whose buttons stay, so it can be tried again.
   const [actionError, setActionError] = useState('')
   const [myVote, setMyVote] = useState<string | null>(null)
   const [executed, setExecuted] = useState(false)
@@ -247,11 +247,13 @@ function SplitPanel({ community, currentUserId, isAdmin, onRefresh }: Props) {
     return <div className="py-8 text-center text-gray-400 text-sm">Loading proposal…</div>
   }
 
-  const refreshFailure = loadFailed && (
-    <LoadFailure message="This page could not be refreshed, so it may be out of date." onRetry={fetchDetail} />
-  )
-  const actionFailure = actionError && (
-    <div role="alert" className="py-3 px-4 bg-red-50 border border-red-200 text-red-700 rounded text-sm">{actionError}</div>
+  const failures = (
+    <>
+      {loadFailed && <LoadFailure message="This page could not be refreshed, so it may be out of date." onRetry={fetchDetail} />}
+      {actionError && (
+        <div role="alert" className="py-3 px-4 bg-red-50 border border-red-200 text-red-700 rounded text-sm">{actionError}</div>
+      )}
+    </>
   )
   const graphPending = graphFailed
     ? <LoadFailure message="The trust graph could not be loaded." onRetry={fetchGraph} />
@@ -272,11 +274,15 @@ function SplitPanel({ community, currentUserId, isAdmin, onRefresh }: Props) {
             groupMap={groupMap}
             groupALabel={proposalDetail.proposal.group_a_name}
             groupBLabel={proposalDetail.proposal.group_b_name}
-            onSwitchGroup={isAdmin ? (nodeId, currentGroup) => movePerson(nodeId, currentGroup === 'group_a' ? 'group_b' : 'group_a') : undefined}
+            onSwitchGroup={isAdmin ? async (nodeId, currentGroup) => {
+              setActionError('')
+              await movePerson(nodeId, currentGroup === 'group_a' ? 'group_b' : 'group_a')
+                .catch(() => setActionError('Failed to save assignment'))
+            } : undefined}
           />
         ) : graphPending}
 
-        {refreshFailure}
+        {failures}
 
         <div className="border border-gray-200 rounded-lg overflow-hidden">
           <button
@@ -358,8 +364,7 @@ function SplitPanel({ community, currentUserId, isAdmin, onRefresh }: Props) {
           </div>
         </div>
 
-        {refreshFailure}
-        {actionFailure}
+        {failures}
 
         {!myVote ? (
           <div className="flex gap-3">
@@ -404,7 +409,7 @@ function SplitPanel({ community, currentUserId, isAdmin, onRefresh }: Props) {
             {isAdmin && ' Ready to execute when you are.'}
           </p>
         </div>
-        {actionFailure}
+        {failures}
         {isAdmin && (
           <div className="flex justify-end">
             <button
