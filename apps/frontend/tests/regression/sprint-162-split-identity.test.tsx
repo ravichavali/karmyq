@@ -12,13 +12,13 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 
 const mockApi = {
   getSplitProposal: jest.fn(), updateSplitAssignments: jest.fn(), startSplitVote: jest.fn(),
-  castSplitVote: jest.fn(), executeSplit: jest.fn(), getTrustGraph: jest.fn(),
+  castSplitVote: jest.fn(), executeSplit: jest.fn(), createSplitProposal: jest.fn(), getTrustGraph: jest.fn(),
 }
 jest.mock('@/lib/api', () => {
   const call = (name: string) => (...args: unknown[]) => (mockApi as any)[name](...args)
   return {
     communityService: Object.fromEntries(
-      ['getSplitProposal', 'updateSplitAssignments', 'startSplitVote', 'castSplitVote', 'executeSplit'].map((n) => [n, call(n)]),
+      ['getSplitProposal', 'updateSplitAssignments', 'startSplitVote', 'castSplitVote', 'executeSplit', 'createSplitProposal'].map((n) => [n, call(n)]),
     ),
     socialGraphService: { getTrustGraph: call('getTrustGraph') },
   }
@@ -31,6 +31,8 @@ jest.mock('next/dynamic', () => {
 })
 
 import FissionTab from '@/components/community/tabs/FissionTab'
+import { onUnseenWrite, writeKey } from '@/lib/exclusiveWrites'
+import { peopleDrawn } from '../../../../tests/e2e/capture/people-drawn'
 
 const BLUE = '#3b82f6'
 const ORANGE = '#f97316'
@@ -172,7 +174,6 @@ describe('moving people', () => {
     expect(await screen.findByText('Failed to save assignment')).toBeInTheDocument()
     expect(within(row()).getByRole('button', { name: 'Move to Left p1' })).toBeInTheDocument()
     expect(colorOf(container, 'cy')).toBe(ORANGE)
-    expect(mockApi.getSplitProposal).toHaveBeenCalledTimes(1)
   })
 
   it('keeps the newest assignments when two refreshes answer out of order', async () => {
@@ -364,5 +365,193 @@ describe('changing proposal, community or account', () => {
     await act(async () => vote.resolve({ data: {} }))
     expect(mockApi.getSplitProposal).toHaveBeenCalledTimes(calls)
     expect(screen.queryByText(/you voted/i)).not.toBeInTheDocument()
+  })
+})
+
+// Codex round 1, finding 6: a move and the opening of the vote could cross, so members voted on groups nobody saw.
+describe('one step at a time', () => {
+  const openTable = () => fireEvent.click(screen.getByRole('button', { name: /member assignments/i }))
+  const rowButton = (name: string) => within(within(screen.getByRole('table')).getByText(name).closest('tr')!).getByRole('button')
+  const openVoting = () => screen.getByRole('button', { name: /open/i })
+  /** The Move button of the graph's own card for this person: it comes before the table's. */
+  const graphMove = (container: HTMLElement, id: string) => {
+    fireEvent.click(nodeOf(container, id))
+    return screen.getAllByRole('button', { name: /^Move to/ })[0]
+  }
+  const refused = { response: { status: 422, data: { message: 'Members can be moved only before the vote opens' } } }
+
+  it('holds the vote and the table while a move on the graph is being saved', async () => {
+    const saving = deferred()
+    const { container } = await show('discussion')
+    openTable()
+    mockApi.updateSplitAssignments.mockReturnValueOnce(saving.promise)
+    fireEvent.click(graphMove(container, 'ben'))
+    expect(openVoting()).toBeDisabled()
+    expect(rowButton('Cy')).toBeDisabled()
+    await act(async () => saving.resolve({ data: [] }))
+    expect(openVoting()).toBeEnabled()
+    expect(rowButton('Cy')).toBeEnabled()
+  })
+
+  it('holds both kinds of move while the vote is being opened', async () => {
+    const opening = deferred()
+    const onRefresh = jest.fn()
+    const { container } = await show('discussion', { onRefresh })
+    openTable()
+    mockApi.startSplitVote.mockReturnValueOnce(opening.promise)
+    fireEvent.click(openVoting())
+    expect(rowButton('Cy')).toBeDisabled()
+    expect(graphMove(container, 'ben')).toBeDisabled()
+    fireEvent.click(rowButton('Cy'))
+    expect(mockApi.updateSplitAssignments).not.toHaveBeenCalled()
+    mockApi.getSplitProposal.mockResolvedValue(detail('p1', 'voting'))
+    await act(async () => opening.resolve({ data: {} }))
+    // The panel has read the new phase itself, so the moves are gone before the page has reloaded.
+    expect(screen.getByText('Community Vote — Proposed Split')).toBeInTheDocument()
+    expect(onRefresh).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps the hold when the section is closed and opened again before the answer', async () => {
+    const saving = deferred()
+    const first = await show('discussion')
+    openTable()
+    mockApi.updateSplitAssignments.mockReturnValueOnce(saving.promise)
+    fireEvent.click(rowButton('Cy'))
+    first.unmount()
+    const { container } = await show('discussion')
+    openTable()
+    expect(openVoting()).toBeDisabled()
+    expect(colorOf(container, 'cy')).toBe(ORANGE)
+    // The new panel read the groups before the move was saved, so it reads them again.
+    mockApi.getSplitProposal.mockResolvedValue(detail('p1', 'discussion', {
+      assignments: ASSIGNMENTS.map((row) => (row.user_id === 'cy' ? { ...row, assigned_to: 'group_a' } : row)),
+    }))
+    await act(async () => saving.resolve({ data: [] }))
+    expect(openVoting()).toBeEnabled()
+    await waitFor(() => expect(colorOf(container, 'cy')).toBe(BLUE))
+  })
+
+  it('shows the vote as cast in a panel opened while an earlier one was sending it', async () => {
+    mockApi.getSplitProposal.mockResolvedValue(detail('p1', 'voting'))
+    const voting = deferred()
+    mockApi.castSplitVote.mockReturnValueOnce(voting.promise)
+    const first = await show('voting')
+    fireEvent.click(screen.getByRole('button', { name: 'Yes — Split' }))
+    first.unmount()
+    await show('voting')
+    for (const button of screen.getAllByRole('button', { name: '…' })) expect(button).toBeDisabled()
+    mockApi.getSplitProposal.mockResolvedValue(detail('p1', 'voting', { my_vote: 'yes' }))
+    await act(async () => voting.resolve({ data: {} }))
+    expect(await screen.findByText(/you voted/i)).toBeInTheDocument()
+  })
+
+  it.each(['table', 'graph'])('shows the vote when a move from the %s is refused because it opened elsewhere', async (from) => {
+    const { container } = await show('discussion')
+    openTable()
+    mockApi.updateSplitAssignments.mockRejectedValueOnce(refused)
+    mockApi.getSplitProposal.mockResolvedValue(detail('p1', 'voting'))
+    fireEvent.click(from === 'table' ? rowButton('Cy') : graphMove(container, 'ben'))
+    expect(await screen.findByText('Community Vote — Proposed Split')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Move to/ })).not.toBeInTheDocument()
+  })
+})
+
+// Codex round 1, finding 5: an answer belongs to the panel that asked, not to whatever the page shows by then.
+describe('answers that come back to a closed panel', () => {
+  const onRefresh = jest.fn()
+  beforeEach(() => onRefresh.mockReset())
+  const STEPS: Array<[string, string, keyof typeof mockApi, () => void]> = [
+    ['a vote', 'voting', 'castSplitVote', () => fireEvent.click(screen.getByRole('button', { name: 'Yes — Split' }))],
+    ['a split', 'approved', 'executeSplit', () => fireEvent.click(screen.getByRole('button', { name: 'Execute Split' }))],
+    ['the opening of the vote', 'discussion', 'startSplitVote', () => {
+      fireEvent.click(screen.getByRole('button', { name: /member assignments/i }))
+      fireEvent.click(screen.getByRole('button', { name: 'Open Voting' }))
+    }],
+  ]
+
+  it.each(STEPS)('%s asks for no reload once another proposal is on screen, but the page hears of it', async (_what, status, call, press) => {
+    mockApi.getSplitProposal.mockImplementation(async (_community: string, id: string) => detail(id, id === 'p1' ? status : 'discussion'))
+    const answer = deferred()
+    mockApi[call].mockReturnValueOnce(answer.promise)
+    const view = await show(status, { onRefresh })
+    press()
+    view.rerender(<FissionTab community={community('A', 'p2', 'discussion')} currentUserId="ada" isAdmin onRefresh={onRefresh} />)
+    await settle()
+    const heard = jest.fn()
+    const stop = onUnseenWrite(heard)
+    await act(async () => answer.resolve({ data: {} }))
+    stop()
+    expect(onRefresh).not.toHaveBeenCalled()
+    expect(screen.queryByText('Split Complete')).not.toBeInTheDocument()
+    expect(heard).toHaveBeenCalledWith(writeKey('split', 'ada', 'A'))
+  })
+
+  it('a new proposal asks for no reload once its panel has closed', async () => {
+    const answer = deferred()
+    mockApi.createSplitProposal.mockReturnValueOnce(answer.promise)
+    const view = render(<FissionTab community={{ id: 'A', name: 'A', active_split_proposal: null } as any} currentUserId="ada" isAdmin onRefresh={onRefresh} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Create Split Proposal' }))
+    const [left, right] = screen.getAllByRole('textbox')
+    fireEvent.change(left, { target: { value: 'North' } })
+    fireEvent.change(right, { target: { value: 'South' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Create Proposal' }))
+    expect(screen.getByRole('button', { name: 'Creating…' })).toBeDisabled()
+    view.unmount()
+    await act(async () => answer.resolve({ data: {} }))
+    expect(mockApi.createSplitProposal).toHaveBeenCalledWith('A', { group_a_name: 'North', group_b_name: 'South', rationale: '' })
+    expect(onRefresh).not.toHaveBeenCalled()
+  })
+
+  it('keeps the newest graph when two reads of it answer out of order', async () => {
+    const older = deferred()
+    const newer = deferred()
+    mockApi.getTrustGraph.mockReturnValueOnce(older.promise).mockReturnValueOnce(newer.promise)
+    const view = await show('discussion')
+    mockApi.getSplitProposal.mockResolvedValue(detail('p1', 'voting'))
+    view.rerender(<FissionTab community={community('A', 'p1', 'voting')} currentUserId="ada" isAdmin onRefresh={onRefresh} />)
+    await act(async () => newer.resolve({ data: GRAPH }))
+    await act(async () => older.resolve({ data: { nodes: [person('zed', 'Zed, long gone')], links: [] } }))
+    expect(names(view.container)).toEqual(['Ada (you)', 'Ben', 'Cy', 'Dee'])
+  })
+})
+
+// Codex round 1, finding 7: the capture counted ids, so a second dot without one went unseen. This is the function it
+// runs in the page, on the real renderer; only the boxes, which jsdom doesn't lay out, are made up.
+describe('what the capture counts in the graph', () => {
+  const box = (x: number, width: number) => ({ x, y: 0, width, height: 10, left: x, right: x + width, top: 0, bottom: 10 }) as DOMRect
+  beforeEach(() => {
+    jest.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      return this.tagName.toLowerCase() === 'svg' ? box(0, this.hasAttribute('width') ? 390 : 24) : box(100, 10)
+    })
+  })
+  afterEach(() => jest.restoreAllMocks())
+  const drawn = (container: HTMLElement) => peopleDrawn([...container.querySelectorAll('svg')]).map((ids) => [...ids].sort())
+  const copyOf = (container: HTMLElement, id: string) => {
+    const copy = nodeOf(container, id).cloneNode(true) as SVGGElement
+    nodeOf(container, id).parentElement!.append(copy)
+    return copy
+  }
+
+  it('reads each person once, rings and icons left out', async () => {
+    const { container } = await show('voting')
+    expect(container.querySelectorAll('circle.iso-ring').length).toBeGreaterThan(0)
+    expect(drawn(container)).toEqual([['ada', 'ben', 'cy', 'dee']])
+  })
+
+  it('sees a second dot, with its id or without', async () => {
+    const { container } = await show('voting')
+    copyOf(container, 'ben')
+    expect(drawn(container)[0]).toEqual(['ada', 'ben', 'ben', 'cy', 'dee'])
+    copyOf(container, 'cy').removeAttribute('data-node-id')
+    expect(drawn(container)[0]).toContain(null)
+    const bare = document.createElementNS('http://www.w3.org/2000/svg', 'circle')
+    container.querySelector('svg[width]')!.append(bare)
+    expect(drawn(container)[0].filter((id) => id === null)).toHaveLength(2)
+  })
+
+  it('does not count a person who cannot be seen', async () => {
+    const { container } = await show('voting')
+    nodeOf(container, 'ben').style.display = 'none'
+    expect(drawn(container)).toEqual([['ada', 'cy', 'dee']])
   })
 })

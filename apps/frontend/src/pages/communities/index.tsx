@@ -3,7 +3,7 @@ import { useRouter } from 'next/router'
 import Head from 'next/head'
 import Link from 'next/link'
 import { communityService, reputationService } from '@/lib/api'
-import { isFirstEverJoin, beginArrival, persistMembershipToken } from '@/lib/session'
+import { isFirstEverJoin, beginArrival, changeMembership } from '@/lib/session'
 import { decodeJwtPayload } from '@/lib/jwt'
 import Layout from '@/components/Layout'
 import EmptyState from '@/components/EmptyState'
@@ -342,14 +342,12 @@ export default function CommunitiesPage() {
 
     try {
       setJoiningId(communityId)
-      const joinRes = await communityService.joinCommunity(communityId, { user_id: user.id })
-
-      // Persist refreshed JWT so buildMembershipStatusFromToken uses up-to-date community list
-      const newToken = joinRes?.data?.token
-      if (newToken && accessType === 'public') {
-        const updatedUser = persistMembershipToken(newToken)
-        if (updatedUser) setUser(updatedUser)
-      }
+      // Persists the refreshed JWT so buildMembershipStatusFromToken uses up-to-date community list
+      const { updatedUser } = await changeMembership(
+        () => communityService.joinCommunity(communityId, { user_id: user.id }),
+        { keepToken: accessType === 'public' },
+      )
+      if (updatedUser) setUser(updatedUser)
 
       setMembershipStatus(prev => ({
         ...prev,

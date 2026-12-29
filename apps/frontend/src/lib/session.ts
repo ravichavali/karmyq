@@ -42,6 +42,38 @@ export function persistMembershipToken(token: string): any | undefined {
   }
 }
 
+/** Which sign-in is in this browser now. The guided demo keeps the generation, so the account and the demo count too. */
+const signedInSession = () => JSON.stringify([getAuthSessionGeneration(), readStoredUser()?.id, Boolean(localStorage.getItem('demoContext'))])
+
+let lastMembershipWrite: Promise<unknown> = Promise.resolve()
+function inTurn<T>(work: () => Promise<T>): Promise<T> {
+  // Across tabs where the browser has locks (https, localhost), and within this page everywhere else.
+  if (navigator.locks) return navigator.locks.request('karmyq_membership', work) as Promise<T>
+  const turn = lastMembershipWrite.then(work)
+  lastMembershipWrite = turn.catch(() => {})
+  return turn
+}
+
+/**
+ * Sprint 162 — the ONE way to send a change that answers with a new membership token (join, leave, create).
+ *
+ * Each token lists every community its account is in at that moment, so two changes in flight together can land in
+ * the wrong order and the older list would win: they are sent one at a time. A change waiting its turn is not sent
+ * from another sign-in, and a token is never kept in one, even when the same person signs in again.
+ */
+export function changeMembership<T extends { data?: any }>(
+  send: () => Promise<T>, { keepToken = true }: { keepToken?: boolean } = {},
+): Promise<{ response: T; updatedUser?: any }> {
+  const session = signedInSession()
+  return inTurn(async () => {
+    if (signedInSession() !== session) throw new Error('The sign-in changed before this was sent')
+    const response = await send()
+    const token = response?.data?.token
+    const updatedUser = token && keepToken && signedInSession() === session ? persistMembershipToken(token) : undefined
+    return { response, updatedUser }
+  })
+}
+
 /**
  * Sprint 119 — the ONE write sequence for a real authenticated session, shared by every
  * real-auth site (login, register, invite). Storage only: the API clients' request interceptor

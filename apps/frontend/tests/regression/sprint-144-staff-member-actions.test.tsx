@@ -47,7 +47,7 @@ const mockData = {
   refetchCommunity: jest.fn(), refetchNorms: jest.fn(), refetchConfig: jest.fn(), refetchStats: jest.fn(),
   refetchCommunityTrust: jest.fn(), refetchNetworkMetrics: jest.fn(), refetchCommunityRequests: jest.fn(),
   refetchCommunityCollectives: jest.fn(),
-  scope: 'scope', isCurrentScope: () => true,
+  scope: 'scope', isCurrentVisit: () => true,
 }
 jest.mock('@/hooks/useCommunityData', () => ({ useCommunityData: () => mockData }))
 

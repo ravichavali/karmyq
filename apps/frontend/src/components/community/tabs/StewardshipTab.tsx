@@ -29,7 +29,7 @@ interface Props {
   refetchConfig: () => Promise<void>
   refetchSettings: () => Promise<void>
   /** False once the page has moved to another community or account; a save checks it before and after. */
-  isCurrentScope: () => boolean
+  isCurrentVisit: () => boolean
   /** The section in the URL (Sprint 162), if it names one. The page owns it; this tab only asks for a change. */
   section?: StewardshipSection
   onSectionChange: (section: StewardshipSection) => void
@@ -49,7 +49,7 @@ export default function StewardshipTab({
   communityTrust, loadingTrust, networkMetrics,
   communityRequests, loadingRequests,
   refetchCommunity, refetchCommunityRequests, refetchCommunityCollectives, refetchConfig, refetchSettings,
-  isCurrentScope, section = 'decisions', onSectionChange,
+  isCurrentVisit, section = 'decisions', onSectionChange,
 }: Props) {
   const showSplit = isAdmin || community.active_split_proposal != null
   const showFusion = isAdmin || community.active_fusion_proposal != null
@@ -117,7 +117,7 @@ export default function StewardshipTab({
             refetchCommunityCollectives={refetchCommunityCollectives}
             refetchConfig={refetchConfig}
             refetchSettings={refetchSettings}
-            isCurrentScope={isCurrentScope}
+            isCurrentVisit={isCurrentVisit}
           />
         )}
         {active === 'providers' && isAdmin && (
@@ -129,7 +129,7 @@ export default function StewardshipTab({
             refetchCommunityCollectives={refetchCommunityCollectives}
             refetchConfig={refetchConfig}
             refetchSettings={refetchSettings}
-            isCurrentScope={isCurrentScope}
+            isCurrentVisit={isCurrentVisit}
           />
         )}
       </div>

@@ -43,7 +43,7 @@ function renderProviders(config: Record<string, unknown> = baseConfig) {
       currentUser={{ id: 'u-1' }}
       refetchCommunityCollectives={jest.fn()}
       refetchConfig={mockRefetchConfig}
-      isCurrentScope={() => true}
+      isCurrentVisit={() => true}
     />
   );
 }
@@ -172,8 +172,8 @@ describe('BUG: the form reflects SAVED config, not defaults', () => {
     expect(screen.getByRole('button', { name: 'Home Repair' })).toHaveAttribute('aria-pressed', 'false');
   });
 
-  it('saves the SAVED values back unchanged when nothing was edited', async () => {
-    // The destructive path: open the tab, press Save, and the layer must survive intact.
+  it('sends nothing when nothing was edited', async () => {
+    // The destructive path: open the tab, press Save, and the layer must survive intact (Sprint 162: by not writing).
     renderProviders({
       community_id: 'c-1',
       provider_services_enabled: true,
@@ -183,12 +183,8 @@ describe('BUG: the form reflects SAVED config, not defaults', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /save/i }));
 
-    await waitFor(() => expect(mockUpdate).toHaveBeenCalled());
-    expect(mockUpdate.mock.calls[0][1]).toEqual({
-      provider_services_enabled: true,
-      provider_min_personal_trust_score: 40,
-      provider_services_list: ['ride'],
-    });
+    await waitFor(() => expect(window.alert).toHaveBeenCalled());
+    expect(mockUpdate).not.toHaveBeenCalled();
   });
 
   it('treats a floor of 0 as a real value, not a missing one', () => {
@@ -213,6 +209,7 @@ describe('saving re-reads the config it just wrote', () => {
   it('refetches the config after a successful save', async () => {
     renderProviders();
 
+    fireEvent.click(screen.getByRole('button', { name: 'Rides' }));
     fireEvent.click(screen.getByRole('button', { name: /save/i }));
 
     await waitFor(() => expect(mockUpdate).toHaveBeenCalled());
@@ -225,6 +222,7 @@ describe('saving re-reads the config it just wrote', () => {
     mockUpdate.mockRejectedValueOnce(new Error('nope'));
     renderProviders();
 
+    fireEvent.click(screen.getByRole('button', { name: 'Rides' }));
     fireEvent.click(screen.getByRole('button', { name: /save/i }));
 
     await waitFor(() => expect(mockUpdate).toHaveBeenCalled());

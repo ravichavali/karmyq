@@ -41,6 +41,8 @@ interface TrustGraphHEBProps {
   groupALabel?: string
   groupBLabel?: string
   onSwitchGroup?: (nodeId: string, currentGroup: 'group_a' | 'group_b' | null) => Promise<void>
+  /** Something else is being saved for these groups, so nobody can be moved yet. */
+  switchDisabled?: boolean
   height?: number
   // Sprint 111 / ADR-081 — interaction surface:
   focusedNodeId?: string
@@ -68,6 +70,7 @@ export default function TrustGraphHEB({
   groupALabel = 'Group A',
   groupBLabel = 'Group B',
   onSwitchGroup,
+  switchDisabled = false,
   height = 560,
   focusedNodeId,
   onNodeActivate,
@@ -365,7 +368,7 @@ export default function TrustGraphHEB({
             </div>
             {onSwitchGroup && selectedNode.id !== currentUserId && groupMap?.[selectedNode.id] && (
               <button
-                disabled={switching}
+                disabled={switching || switchDisabled}
                 onClick={async () => {
                   setSwitching(true)
                   try {

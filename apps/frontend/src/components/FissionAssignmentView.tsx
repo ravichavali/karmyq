@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { communityService } from '@/lib/api'
 
 interface Assignment {
   user_id: string
@@ -10,21 +9,21 @@ interface Assignment {
 }
 
 interface Props {
-  communityId: string
-  splitId: string
   proposal: { group_a_name: string; group_b_name: string }
   assignments: Assignment[]
-  onStartVote: () => void
+  /** A step on this proposal is being saved, here, on the graph or in a panel that has closed: nothing else may start. */
+  busy: boolean
+  /** Open the vote. Resolves once it is open; rejects with the server's reason. */
+  onOpenVoting: () => Promise<void>
   /** Save one person's move. Resolves once it is saved and part of `assignments`, which the graph shares. */
   onMove: (userId: string, to: 'group_a' | 'group_b') => Promise<void>
 }
 
 export default function FissionAssignmentView({
-  communityId, splitId, proposal, assignments, onStartVote, onMove
+  proposal, assignments, busy, onOpenVoting, onMove
 }: Props) {
   // The move being saved, shown over the shared assignments until they hold it too. They stay the only copy.
   const [move, setMove] = useState<{ userId: string; to: string } | null>(null)
-  const [saving, setSaving] = useState(false)
   const [startingVote, setStartingVote] = useState(false)
   const [error, setError] = useState('')
 
@@ -39,15 +38,13 @@ export default function FissionAssignmentView({
   const toggle = async ({ user_id: userId, assigned_to }: Assignment) => {
     const to = assigned_to === 'group_a' ? 'group_b' : 'group_a'
     setMove({ userId, to })
-    setSaving(true)
     setError('')
     try {
       await onMove(userId, to)
-    } catch {
-      setError('Failed to save assignment')
+    } catch (err: any) {
+      setError(err.response?.data?.message || 'Failed to save assignment')
     } finally {
       setMove(null)
-      setSaving(false)
     }
   }
 
@@ -55,8 +52,7 @@ export default function FissionAssignmentView({
     setStartingVote(true)
     setError('')
     try {
-      await communityService.startSplitVote(communityId, splitId)
-      onStartVote()
+      await onOpenVoting()
     } catch (err: any) {
       setError(err.response?.data?.message || 'Failed to open voting')
     } finally {
@@ -121,7 +117,7 @@ export default function FissionAssignmentView({
                     {a.assigned_to !== 'unassigned' && (
                       <button
                         onClick={() => toggle(a)}
-                        disabled={saving}
+                        disabled={busy}
                         className="text-xs text-blue-600 hover:underline disabled:opacity-50"
                       >
                         Move to {a.assigned_to === 'group_a' ? proposal.group_b_name : proposal.group_a_name}
@@ -138,7 +134,7 @@ export default function FissionAssignmentView({
       <div className="flex justify-end">
         <button
           onClick={handleStartVote}
-          disabled={startingVote || saving || hasUnassigned}
+          disabled={busy || hasUnassigned}
           title={hasUnassigned ? 'All members must be assigned before voting' : undefined}
           className="px-5 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
         >

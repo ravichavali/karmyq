@@ -202,15 +202,26 @@ describe('navigation', () => {
     expect(history.current()).toEqual({ id: 'A', tab: 'stewardship', section: 'split' })
   })
 
-  it('stays on Split through Settings, a vote and the refetch that remounts the page', async () => {
+  it('stays on Split through Settings and a reload, and keeps the panel open while the reload is on its way', async () => {
     await open({ id: 'A', tab: 'settings' })
     fireEvent.click(section('Split'))
+    const panel = screen.getByTestId('split-panel')
     const again = deferred()
     mockApi.getCommunity.mockReturnValueOnce(again.promise)
     fireEvent.click(screen.getByRole('button', { name: 'Refetch' }))
-    expect(screen.getByText('Loading...')).toBeInTheDocument()
-    await act(async () => again.resolve({ data: community('A') }))
-    expect(screen.getByTestId('split-panel')).toBeInTheDocument()
+    expect(screen.getByTestId('split-panel')).toBe(panel)
+    await act(async () => again.resolve({ data: { ...community('A'), name: 'Community A, renamed' } }))
+    expect(screen.getByTestId('split-panel')).toBe(panel)
+    expect(screen.getByText('Community A, renamed')).toBeInTheDocument()
+  })
+
+  it('shows the answer, not the page, when a reload finds the community closed to this account', async () => {
+    await open({ id: 'A', tab: 'stewardship', section: 'split' })
+    mockApi.getCommunity.mockRejectedValueOnce({ response: { status: 403, data: { message: 'Members only' } } })
+    fireEvent.click(screen.getByRole('button', { name: 'Refetch' }))
+    await settle()
+    expect(screen.getByRole('alert')).toHaveTextContent('Members only')
+    expect(screen.queryByTestId('split-panel')).not.toBeInTheDocument()
   })
 
   it('forwards the section and other values through the old admin page', async () => {
@@ -352,6 +363,77 @@ describe('a refetch kept from an earlier community', () => {
   })
 })
 
+// Codex round 1, finding 1: the scope reads the same on the way back, so it cannot tell the second visit from the first.
+describe('leaving a community and coming back to it', () => {
+  const leaveAndReturn = async (query: Record<string, string>) => {
+    await act(async () => history.visit({ id: 'B' }))
+    await settle()
+    await act(async () => history.visit(query))
+  }
+  const REQUESTS = { id: 'A', tab: 'stewardship', section: 'requests' }
+
+  it('drops every answer that the first visit sent for, and asks again', async () => {
+    const first = {
+      getStats: deferred(), getCommunityTrust: deferred(), getNetworkMetrics: deferred(), getRequests: deferred(),
+    }
+    for (const [name, { promise }] of Object.entries(first)) (mockApi as any)[name].mockReturnValueOnce(promise)
+    await open(REQUESTS)
+    // Back on Home, where nothing asks for these four again and moves their turn on.
+    await leaveAndReturn({ id: 'A' })
+    await settle()
+    await act(async () => {
+      first.getStats.resolve({ data: { stats: 'A, first visit' } })
+      first.getCommunityTrust.resolve({ data: { trust: 'A, first visit' } })
+      first.getNetworkMetrics.resolve({ data: { network: 'A, first visit' } })
+      first.getRequests.resolve({ data: [{ request: 'A, first visit' }] })
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Stewardship' }))
+    fireEvent.click(section('Steward requests'))
+    await settle()
+    const panel = screen.getByTestId('requests-panel').textContent!
+    expect(panel).not.toContain('first visit')
+    for (const key of ['stats', 'trust', 'network', 'request']) expect(panel).toContain(`"${key}":"A"`)
+  })
+
+  it('reads as loading until its own answer, even when the other community never answered', async () => {
+    await open({ id: 'A' })
+    const again = deferred()
+    for (const name of ['getCommunity', 'getNorms', 'getConfig', 'getSettings'] as const) {
+      mockApi[name].mockImplementation((id: string) => (name === 'getCommunity' && id === 'A' ? again.promise : new Promise(() => {})))
+    }
+    await leaveAndReturn({ id: 'A' })
+    expect(screen.getByText('Loading...')).toBeInTheDocument()
+    await act(async () => again.resolve({ data: community('A') }))
+    expect(screen.getByTestId('home-panel')).toBeInTheDocument()
+  })
+
+  it('does nothing for a refetch kept from the first visit', async () => {
+    await open({ id: 'A', tab: 'stewardship', section: 'split' })
+    const refetch = mockSplitProps.onRefresh!
+    await leaveAndReturn({ id: 'A', tab: 'stewardship', section: 'split' })
+    await settle()
+    mockApi.getCommunity.mockClear()
+    await act(async () => { await refetch() })
+    expect(mockApi.getCommunity).not.toHaveBeenCalled()
+  })
+
+  it('reads the community again, without a message, when a join from the first visit is done', async () => {
+    mockApi.getCommunity.mockImplementation(async (id: string) => ({ data: community(id, []) }))
+    const joining = deferred()
+    mockApi.joinCommunity.mockReturnValueOnce(joining.promise)
+    await open({ id: 'A' })
+    fireEvent.click(screen.getByRole('button', { name: /join community/i }))
+    await leaveAndReturn({ id: 'A' })
+    await settle()
+    mockApi.getCommunity.mockImplementation(async (id: string) => ({ data: community(id) }))
+    await act(async () => joining.resolve({ data: {} }))
+    await settle()
+    expect(screen.queryByRole('button', { name: /join community/i })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Stewardship' })).toBeInTheDocument()
+    expect(window.alert).not.toHaveBeenCalled()
+  })
+})
+
 describe('switching account', () => {
   it('drops the first account data and loads the second account when another tab signs in', async () => {
     await open({ id: 'A', tab: 'stewardship', section: 'settings' })
@@ -400,7 +482,8 @@ describe('joining and leaving', () => {
   })
 
   it('keeps A busy while its join is on its way, even after a join of B', async () => {
-    mockApi.joinCommunity.mockReturnValue(new Promise(() => {}))
+    const joins = [deferred(), deferred()]
+    mockApi.joinCommunity.mockImplementation((id: string) => joins[id === 'A' ? 0 : 1].promise)
     await open({ id: 'A' })
     fireEvent.click(screen.getByRole('button', { name: /join community/i }))
     await act(async () => history.visit({ id: 'B' }))
@@ -409,6 +492,10 @@ describe('joining and leaving', () => {
     await act(async () => history.visit({ id: 'A' }))
     await settle()
     expect(screen.getByRole('button', { name: /join/i })).toBeDisabled()
+    await act(async () => joins[0].resolve({ data: {} }))
+    await settle()
+    expect(screen.getByRole('button', { name: /join/i })).toBeEnabled()
+    await act(async () => joins[1].resolve({ data: {} }))
   })
 
   it('still tells the same account, by name, that a join of A failed after the switch', async () => {

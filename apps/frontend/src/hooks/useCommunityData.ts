@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { communityService, requestService, reputationService, collectiveService } from '@/lib/api'
 import type { CommunityConfig } from '@/types/community-config'
 import { readStoredUser } from '@/lib/session'
+import { onUnseenWrite, writeKey } from '@/lib/exclusiveWrites'
 import { DEFAULT_KARMA_DECAY_DAYS, DEFAULT_BOND_FADE_DAYS } from '@/lib/decay-settings'
 
 export interface Member {
@@ -95,20 +96,32 @@ const messageOf = (err: unknown) => (err instanceof Error ? err.message : String
 /**
  * Loads a community page's data, scoped to one community AND one account (Sprint 162).
  *
- * The page component survives a switch from one community to another, so state is stored with the scope it was
- * fetched for and read back only while that scope is the current one: a switch renders as loading in the same
- * pass, before any effect runs. Every fetch notes its scope and its turn when it is sent and commits its answer,
- * failure or loading flag only if both still hold. A new fetch belongs in `load`, never in a `useState` of its own.
+ * The page component survives a switch from one community to another, so state is stored with the visit it was
+ * fetched for and read back only during that visit: a switch renders as loading in the same pass, before any effect
+ * runs. A visit is one stay on one community as one account. Coming back to a community is a new visit, so an answer
+ * sent for on the first one never counts on the second, though both have the same scope. Every fetch notes its visit
+ * and its turn when it is sent and commits its answer, failure or loading flag only if both still hold. A new fetch
+ * belongs in `load`, never in a `useState` of its own.
  */
+interface Visit { scope: string | null }
+
 export function useCommunityData(communityId: string | undefined) {
   const [account, setAccount] = useState<{ ready: boolean; user: any }>({ ready: false, user: null })
   const accountId: string = account.user?.id ?? ''
   const scope = account.ready && communityId ? JSON.stringify([accountId, communityId]) : null
 
-  const [stored, setStored] = useState<{ scope: string | null; data: CommunityData }>({ scope: null, data: NOTHING_LOADED })
-  const data = scope !== null && stored.scope === scope ? stored.data : NOTHING_LOADED
+  // Set while rendering, not in an effect, so no render ever pairs a new scope with the visit before it.
+  const [lastVisit, setVisit] = useState<Visit>({ scope })
+  let visit = lastVisit
+  if (visit.scope !== scope) {
+    visit = { scope }
+    setVisit(visit)
+  }
 
-  const activeScope = useRef<string | null>(null)
+  const [stored, setStored] = useState<{ visit: Visit | null; data: CommunityData }>({ visit: null, data: NOTHING_LOADED })
+  const data = scope !== null && stored.visit === visit ? stored.data : NOTHING_LOADED
+
+  const activeVisit = useRef<Visit | null>(null)
   const turns = useRef<Partial<Record<Resource, number>>>({})
 
   const syncAccount = useCallback(() => {
@@ -124,17 +137,17 @@ export function useCommunityData(communityId: string | undefined) {
   }, [syncAccount])
 
   useEffect(() => {
-    activeScope.current = scope
-    return () => { activeScope.current = null }
-  }, [scope])
+    activeVisit.current = visit
+    return () => { activeVisit.current = null }
+  }, [visit])
 
   /**
-   * Is the community and account this was rendered for still the one on screen and signed in? Callers that await a
-   * write keep the function from the render that started it, so it answers for that scope, not the latest one.
+   * Is the visit this was rendered in still the one on screen, with its account signed in? Callers that await a
+   * write keep the function from the render that started it, so it answers for that visit, not the latest one.
    */
-  const isCurrentScope = useCallback(
-    () => scope !== null && activeScope.current === scope && (readStoredUser()?.id ?? '') === accountId,
-    [scope, accountId],
+  const isCurrentVisit = useCallback(
+    () => visit.scope !== null && activeVisit.current === visit && (readStoredUser()?.id ?? '') === accountId,
+    [visit, accountId],
   )
 
   const load = async <T>(resource: Resource, request: () => Promise<T>, handlers: {
@@ -143,13 +156,13 @@ export function useCommunityData(communityId: string | undefined) {
     failure: (err: any) => Partial<CommunityData>
     settled?: Partial<CommunityData>
   }): Promise<void> => {
-    if (!isCurrentScope()) return
+    if (!isCurrentVisit()) return
     const turn = (turns.current[resource] ?? 0) + 1
     turns.current[resource] = turn
-    const isLatest = () => isCurrentScope() && turns.current[resource] === turn
+    const isLatest = () => isCurrentVisit() && turns.current[resource] === turn
     const commit = (patch: Partial<CommunityData>) => setStored((prev) => ({
-      scope,
-      data: { ...(prev.scope === scope ? prev.data : NOTHING_LOADED), ...patch },
+      visit,
+      data: { ...(prev.visit === visit ? prev.data : NOTHING_LOADED), ...patch },
     }))
     if (handlers.pending) commit(handlers.pending)
     let patch: Partial<CommunityData>
@@ -164,10 +177,14 @@ export function useCommunityData(communityId: string | undefined) {
     commit({ ...patch, ...handlers.settled })
   }
 
-  const fetchCommunity = () => load('community', () => communityService.getCommunity(communityId!), {
-    pending: { loading: true, error: '' },
-    success: (response) => ({ community: response.data }),
-    failure: (err) => ({ error: err.response?.data?.message || 'Failed to load community' }),
+  // A reload keeps the page on screen until its answer: blanking it would close the open section and drop whatever
+  // was being typed there, for a refresh that some other panel asked for.
+  const fetchCommunity = ({ unasked = false } = {}) => load('community', () => communityService.getCommunity(communityId!), {
+    success: (response) => ({ community: response.data, error: '' }),
+    // A reload that nobody on this page asked for gives way to what is shown when the server can't be reached. An
+    // answer such as "no access" always counts.
+    failure: (err) => (unasked && data.community && !err.response
+      ? {} : { error: err.response?.data?.message || 'Failed to load community' }),
     settled: { loading: false },
   })
 
@@ -239,7 +256,7 @@ export function useCommunityData(communityId: string | undefined) {
   })
 
   useEffect(() => {
-    if (scope === null) return
+    if (visit.scope === null) return
     fetchCommunity()
     fetchNorms()
     fetchConfig()
@@ -247,14 +264,25 @@ export function useCommunityData(communityId: string | undefined) {
     // S99-001: do NOT eager-load stats here — GET /communities/:id/stats is admin-only (403 for
     // members → console spam on page load). The Stewardship tab effect in communities/[id].tsx
     // fetches it gated behind canViewCommunityStats({ isAdmin }), so only admins request it.
-  }, [scope]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [visit]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // A join, a save or a split step can outlive the panel, or the visit, that began it. When it was for the community
+  // and account on screen now, read again what it changed.
+  useEffect(() => {
+    if (scope === null || !communityId) return
+    const isFor = (key: string, kind: Parameters<typeof writeKey>[0]) => key === writeKey(kind, accountId, communityId)
+    return onUnseenWrite((key) => {
+      if (isFor(key, 'membership') || isFor(key, 'split')) void fetchCommunity({ unasked: true })
+      if (isFor(key, 'settings')) { void fetchConfig(); void fetchSettings() }
+    })
+  })
 
   return {
     ...data,
     currentUser: account.user,
     /** Changes with the community or the account. Key anything that must not outlive either on it. */
     scope,
-    isCurrentScope,
+    isCurrentVisit,
     // Sprint 125: exposed so the provider-services switch can refresh the config it just wrote.
     // Without it, an admin enabling provider services saw no Providers section until a full page
     // reload — the config is fetched once on mount and the Home gate reads it.
@@ -262,7 +290,7 @@ export function useCommunityData(communityId: string | undefined) {
     refetchSettings: fetchSettings,
     // Sprint 130 (BUG-042): no per-member trust scores. They are self-only under ADR-082, so the
     // People tab's fan-out could only be denied for every other member.
-    refetchCommunity: fetchCommunity,
+    refetchCommunity: () => fetchCommunity(),
     refetchNorms: fetchNorms,
     refetchStats: fetchStats,
     refetchCommunityTrust: fetchCommunityTrust,

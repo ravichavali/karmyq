@@ -14,7 +14,7 @@ import type { BelongingMode, GraphData } from './graphs/types'
 const TrustGraphHEB = dynamic(() => import('./graphs/TrustGraphHEB'), {
   ssr: false,
   loading: () => (
-    <div className="flex items-center justify-center h-full text-slate-400 text-sm">Loading graph…</div>
+    <div className="flex items-center justify-center py-16 text-slate-400 text-sm">Loading graph…</div>
   ),
 })
 
@@ -35,6 +35,8 @@ export interface BelongingGraphProps {
   groupALabel?: string
   groupBLabel?: string
   onSwitchGroup?: (nodeId: string, currentGroup: 'group_a' | 'group_b' | null) => Promise<void>
+  /** Something else is being saved for these groups, so nobody can be moved yet. */
+  switchDisabled?: boolean
   height?: number
   focusedNodeId?: string
   onNodeActivate?: (nodeId: string) => void
@@ -60,6 +62,7 @@ export default function BelongingGraph({
   groupALabel,
   groupBLabel,
   onSwitchGroup,
+  switchDisabled = false,
   height = 400,
   focusedNodeId,
   onNodeActivate,
@@ -104,17 +107,18 @@ export default function BelongingGraph({
   }, [effectiveData, onDataLoaded])
 
   return (
-    <div ref={containerRef} style={{ width: '100%', height }} className="relative">
+    // The graph alone fills `height`; its legend comes under it, on as many lines as a phone needs, and takes its own room.
+    <div ref={containerRef} style={{ width: '100%', minHeight: height }} className="relative">
       {missingCommunity ? (
-        <div className="flex items-center justify-center h-full text-slate-400 text-sm text-center px-6">
+        <div style={{ height }} className="flex items-center justify-center text-slate-400 text-sm text-center px-6">
           Choose a community to see its trust graph.
         </div>
       ) : !hasSuppliedData && (!observed || loading) ? (
-        <div className="flex items-center justify-center h-full text-slate-400 text-sm">
+        <div style={{ height }} className="flex items-center justify-center text-slate-400 text-sm">
           {observed ? 'Loading graph…' : 'Scroll to load graph…'}
         </div>
       ) : error ? (
-        <div className="flex items-center justify-center h-full text-rose-400 text-sm">
+        <div style={{ height }} className="flex items-center justify-center text-rose-400 text-sm">
           Couldn&apos;t load this graph.
         </div>
       ) : effectiveData ? (
@@ -155,6 +159,7 @@ export default function BelongingGraph({
             groupALabel={groupALabel}
             groupBLabel={groupBLabel}
             onSwitchGroup={onSwitchGroup}
+            switchDisabled={switchDisabled}
             height={height}
             focusedNodeId={focusedNodeId}
             onNodeActivate={onNodeActivate}

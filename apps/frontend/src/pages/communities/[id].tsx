@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { useRouter } from 'next/router'
 import Head from 'next/head'
 import Layout from '@/components/Layout'
@@ -15,7 +15,8 @@ import FindASkillPanel from '@/components/skills/FindASkillPanel'
 import { useCommunityData } from '@/hooks/useCommunityData'
 import { useCommunityPulse } from '@/hooks/useCommunityPulse'
 import { communityService } from '@/lib/api'
-import { isFirstEverJoin, beginArrival, persistMembershipToken, readStoredUser } from '@/lib/session'
+import { isFirstEverJoin, beginArrival, changeMembership, readStoredUser } from '@/lib/session'
+import { UNSEEN, useExclusiveWrite } from '@/lib/exclusiveWrites'
 import {
   communityLocationQuery, isCanonicalLocation, resolveCommunityLocation, type CommunityLocation, type CommunityTab,
 } from '@/lib/communityTabs'
@@ -32,7 +33,7 @@ export default function CommunityDetailPage() {
     communityRequests, loadingRequests, communityCollectives,
     refetchCommunity, refetchNorms, refetchConfig, refetchSettings, refetchStats, refetchCommunityTrust, refetchNetworkMetrics,
     refetchCommunityRequests, refetchCommunityCollectives,
-    scope, isCurrentScope,
+    scope, isCurrentVisit,
   } = useCommunityData(communityId)
 
   // Sprint 162: the URL owns the tab and the Stewardship section. There is no copy in state, so a rewrite, a
@@ -41,10 +42,8 @@ export default function CommunityDetailPage() {
   const location = resolveCommunityLocation(rawTab, rawSection)
   const activeTab = location.tab
 
-  // The scopes whose membership is being changed, so a join of one community neither disables another's button nor
-  // frees its own when a second one starts.
-  const [membershipBusy, setMembershipBusy] = useState<string[]>([])
-  const joiningCommunity = scope !== null && membershipBusy.includes(scope)
+  // Per community and account, so a join of one community neither disables another's button nor frees its own.
+  const membership = useExclusiveWrite('membership', currentUser?.id ?? '', communityId ?? '')
 
   const membershipRecord = community?.members?.find((m) => m.user_id === currentUser?.id)
   const isMember = membershipRecord?.status === 'active'
@@ -109,28 +108,25 @@ export default function CommunityDetailPage() {
 
   /**
    * Run a membership change for the community and account on screen now. By the time it answers either may have
-   * changed: a new token is kept only while the account that asked is still signed in, and a success does nothing
-   * more (no message, navigation or refetch) once the page shows something else. A failure still says so to that
-   * account, by community name, because otherwise the change would look made.
+   * changed: lib/session keeps a new token only in the sign-in that asked, and a success does nothing more here (no
+   * message or navigation) once the page has moved on. If it has come back to the same community, the page reads it
+   * again. A failure still says so to that account, by community name, because otherwise the change would look made.
    */
-  const changeMembership = async (
-    change: () => Promise<any>,
+  const updateMembership = (
+    send: () => Promise<any>,
     { keepToken, done, failed }: { keepToken: boolean; done: () => Promise<void>; failed: string },
-  ) => {
-    const isSameAccount = () => readStoredUser()?.id === currentUser?.id
-    setMembershipBusy((busy) => [...busy, scope!])
+  ) => membership.run(async () => {
     try {
-      const token = (await change())?.data?.token
-      if (token && keepToken && isSameAccount()) persistMembershipToken(token)
-      if (isCurrentScope()) await done()
+      await changeMembership(send, { keepToken })
     } catch (err: any) {
       const reason = err.response?.data?.message || failed
-      if (isCurrentScope()) alert(reason)
-      else if (isSameAccount()) alert(`${community?.name}: ${reason}`)
-    } finally {
-      setMembershipBusy((busy) => busy.filter((s) => s !== scope))
+      if (isCurrentVisit()) alert(reason)
+      else if (readStoredUser()?.id === currentUser?.id) alert(`${community?.name}: ${reason}`)
+      return
     }
-  }
+    if (!isCurrentVisit()) return UNSEEN
+    await done()
+  })
 
   const handleJoinCommunity = async () => {
     if (!currentUser || !communityId || !community) return
@@ -138,7 +134,7 @@ export default function CommunityDetailPage() {
     // helpers keep the two join surfaces from drifting.
     const isFirstJoin = isFirstEverJoin(currentUser)
     const isPublic = community.access_type === 'public'
-    await changeMembership(() => communityService.joinCommunity(communityId, { user_id: currentUser.id }), {
+    await updateMembership(() => communityService.joinCommunity(communityId, { user_id: currentUser.id }), {
       keepToken: isPublic,
       failed: 'Failed to join community',
       done: async () => {
@@ -148,7 +144,7 @@ export default function CommunityDetailPage() {
           return
         }
         await refetchCommunity()
-        if (isCurrentScope()) alert(isPublic ? 'Successfully joined the community!' : 'Join request submitted! Waiting for admin approval.')
+        if (isCurrentVisit()) alert(isPublic ? 'Successfully joined the community!' : 'Join request submitted! Waiting for admin approval.')
       },
     })
   }
@@ -156,12 +152,12 @@ export default function CommunityDetailPage() {
   const handleLeaveCommunity = async () => {
     if (!currentUser || !communityId || !community) return
     if (!window.confirm('Leave this community?')) return
-    await changeMembership(() => communityService.leaveCommunity(communityId, currentUser.id), {
+    await updateMembership(() => communityService.leaveCommunity(communityId, currentUser.id), {
       keepToken: true,
       failed: 'Failed to leave community',
       done: async () => {
         await refetchCommunity()
-        if (isCurrentScope()) alert('Successfully left the community!')
+        if (isCurrentVisit()) alert('Successfully left the community!')
       },
     })
   }
@@ -171,7 +167,7 @@ export default function CommunityDetailPage() {
   const handleCancelRequest = async () => {
     if (!currentUser || !communityId || !community) return
     if (!window.confirm('Cancel your join request?')) return
-    await changeMembership(() => communityService.leaveCommunity(communityId, currentUser.id), {
+    await updateMembership(() => communityService.leaveCommunity(communityId, currentUser.id), {
       keepToken: false,
       failed: 'Failed to cancel join request',
       done: refetchCommunity,
@@ -240,7 +236,7 @@ export default function CommunityDetailPage() {
             isMember={isMember ?? false}
             isPending={isPending ?? false}
             isAdmin={isAdmin ?? false}
-            joiningCommunity={joiningCommunity}
+            joiningCommunity={membership.busy}
             onJoin={handleJoinCommunity}
             onLeave={handleLeaveCommunity}
             onCancelRequest={handleCancelRequest}
@@ -334,7 +330,7 @@ export default function CommunityDetailPage() {
               refetchCommunityCollectives={refetchCommunityCollectives}
               refetchConfig={refetchConfig}
               refetchSettings={refetchSettings}
-              isCurrentScope={isCurrentScope}
+              isCurrentVisit={isCurrentVisit}
               section={location.section}
               onSectionChange={(section) => openLocation({ tab: 'stewardship', section })}
             />

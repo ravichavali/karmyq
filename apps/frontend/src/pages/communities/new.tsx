@@ -3,6 +3,7 @@ import { useRouter } from 'next/router'
 import Head from 'next/head'
 import Link from 'next/link'
 import { communityService } from '@/lib/api'
+import { changeMembership } from '@/lib/session'
 import { DEFAULT_KARMA_DECAY_DAYS, DEFAULT_BOND_FADE_DAYS } from '@/lib/decay-settings'
 import Layout from '@/components/Layout'
 import dynamic from 'next/dynamic'
@@ -195,13 +196,8 @@ export default function NewCommunityPage() {
         }
       }
 
-      const response = await communityService.createCommunity(createData)
-
-      // If response includes refreshed token, update localStorage
-      // This prevents 403 errors when accessing the new community
-      if (response.data.token) {
-        localStorage.setItem('token', response.data.token)
-      }
+      // Keeps the refreshed token, which prevents 403 errors when accessing the new community
+      const { response } = await changeMembership(() => communityService.createCommunity(createData))
 
       router.push(`/communities/${response.data.community.id}`)
     } catch (err: any) {
