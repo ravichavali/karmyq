@@ -20,8 +20,11 @@ export interface PlanEntry {
   communityName?: string;
   themes?: Theme[];
   fullPage?: boolean;
-  /** A graph screen: it counts only when a graph with at least one person is drawn (shoot.ts, mustRenderGraph). */
-  graph?: boolean;
+  /**
+   * A graph screen: it counts only when a graph with at least one person is drawn (shoot.ts, mustRenderGraph).
+   * A string is a CSS selector the drawn graph must sit inside, for a small graph in a panel.
+   */
+  graph?: true | string;
   note?: string;
 }
 
@@ -35,6 +38,9 @@ export const CURATED = {
 };
 const BOTH: Theme[] = ['light', 'dark'];
 
+/** The relationship panel's own wrapper once its lens has data (RelationshipContextPanel). */
+export const RELATIONSHIP_LENS = '[data-relationship-context="ready"]';
+
 export const JOURNEY_PLAN = {
   j01: {
     id: 'j01-invite', routePattern: '/invite/:code', role: 'visitor (Sam, before signing up)', communityName: COMMUNITY,
@@ -46,7 +52,7 @@ export const JOURNEY_PLAN = {
   j05: { id: 'j05-dashboard-feed', routePattern: '/dashboard', role: 'Sam, new member' },
   j06: {
     id: 'j06-request-offer', routePattern: '/requests/:id', role: 'Sam, new member (before offering)',
-    note: 'Shows the relationship panel Sam sees before deciding to offer.',
+    graph: RELATIONSHIP_LENS, note: 'Shows the relationship panel Sam sees before deciding to offer.',
   },
   j07: { id: 'j07-coordination', routePattern: '/dashboard?tab=helping (conversation open)', role: 'Sam, after Maya accepted', fullPage: true },
   j08b: { id: 'j08b-request-completed', routePattern: '/requests/:id', role: 'Maya, after completion' },
@@ -69,7 +75,7 @@ export const GRAPH_PLAN = {
   g04: { id: 'g04-ring-sparse', routePattern: '/communities/:id?tab=connected', role: 'Maria, member with no ties here', communityName: CURATED.sparse, graph: true },
   g05: { id: 'g05-ego-in-community', routePattern: '/communities/:id?tab=connected (My Network)', role: 'Maria, member', communityName: CURATED.dense, graph: true },
   g06: { id: 'g06-profile-belonging', routePattern: '/profile', role: 'Maria, own profile', graph: true },
-  g07: { id: 'g07-relationship-lens', routePattern: '/requests/:id', role: "Maria, before offering on a neighbor's request" },
+  g07: { id: 'g07-relationship-lens', routePattern: '/requests/:id', role: "Maria, before offering on a neighbor's request", graph: RELATIONSHIP_LENS },
   g08: { id: 'g08-arrival', routePattern: '/welcome', role: 'Maria, first-run arrival screen', graph: true },
   g09: {
     id: 'g09-trust-graph-heb', routePattern: '/communities/:id?tab=stewardship → Split (open split proposal)', role: 'David, organizer',

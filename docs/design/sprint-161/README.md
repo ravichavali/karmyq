@@ -134,6 +134,22 @@ ran, or a check that looked at the wrong thing, left no trace.
   2026-12-28). As in round 1, no browser was available here: the next capture run is the graph check's first
   runtime test.
 
+#### Round 3 follow-up (written with the fixes, 2026-12-29)
+
+Round 3 (at `5146b5a`, capture run 52416130516: 74 captured, 0 missing) found two gaps; the maintainer chose to fix
+them and have Codex check only these fixes.
+
+- **A missing line's reason could be false.** A phase with no lines was reported as "did not run", though it may
+  have started and failed before its first screen. The job now passes each phase's step outcome to the writer
+  (`CAPTURE_OUTCOME_JOURNEY`, `_GRAPHS`, `_FADING`): skipped is "did not run", failed or cancelled with no lines is
+  "started and failed before its first screen", and with no outcome the reason says only "saved no screens".
+- **The relationship panel's screens skipped the graph check.** `j06` and `g07` show a small graph in the
+  relationship panel; they are now graph screens whose drawn person must sit inside the panel itself
+  (`RELATIONSHIP_LENS`, the panel's `data-relationship-context="ready"` wrapper).
+- **Tests.** The guard checks every outcome's reason, the three outcome variables on the writer step, both panel
+  screens' scope and the panel markup it relies on. Removing either fix fails a test (checked by hand on
+  2026-12-29). The narrow check's capture run is the scoped check's first runtime test.
+
 ### Fading variant
 
 Relationship strength decays with time since the last exchange (the `trust_edges_live` view, which divides the

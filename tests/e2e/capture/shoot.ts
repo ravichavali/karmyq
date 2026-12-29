@@ -54,8 +54,8 @@ export interface ShotMeta {
   communityName?: string;
   /** What only the intended screen renders (a heading, a section's own text); it must be visible to save. */
   shows: (page: Page) => Locator;
-  /** A graph screen: it is saved only once a graph with at least one person is drawn (mustRenderGraph). */
-  graph?: boolean;
+  /** A graph screen: saved only once a graph with a person is drawn (mustRenderGraph), inside the selector if given. */
+  graph?: true | string;
   /** Dark is captured on desktop only: the web app has no dark theme, so one view documents that. */
   themes?: Theme[];
   /** The whole scrollable page instead of the visible screen (graph views, whose graph can sit below the fold). */
@@ -207,13 +207,14 @@ const GRAPH_NOT_DRAWN = ['Loading graph…', 'Scroll to load graph…', 'Loading
  * CommunityHubGraph, TrustGraphHEB, ArrivalGraph), and no loading, lazy or error placeholder left on the page.
  * A heading or scale caption alone renders before and without the graph (round 2 review of PR 371).
  */
-async function mustRenderGraph(page: Page): Promise<void> {
+async function mustRenderGraph(page: Page, scope: true | string): Promise<void> {
+  const svgs = typeof scope === 'string' ? `${scope} svg` : 'svg';
   const lazy = page.getByText('Scroll to load graph…', { exact: true }).first();
   if (await lazy.count()) await lazy.scrollIntoViewIfNeeded().catch(() => undefined);
   try {
-    await page.waitForFunction(() => Array.from(document.querySelectorAll('svg')).some(
+    await page.waitForFunction((selector) => Array.from(document.querySelectorAll(selector)).some(
       (svg) => svg.getBoundingClientRect().width >= 200 && svg.querySelector('g:has(> title):has(> circle)') !== null,
-    ), undefined, { timeout: 15_000 });
+    ), svgs, { timeout: 15_000 });
   } catch {
     throw new Error('No graph with a person in it was drawn');
   }
@@ -267,7 +268,7 @@ export async function shoot(session: Session, route: string, meta: ShotMeta): Pr
       const content = (await page.locator('main').count()) ? page.locator('main') : page.locator('body');
       if (meta.communityName) await mustSee(content.getByText(meta.communityName), 'The expected community');
       await mustSee(meta.shows(page), 'The screen this shot names');
-      if (meta.graph) await mustRenderGraph(page);
+      if (meta.graph) await mustRenderGraph(page, meta.graph);
       const left = await remainingPlaceholders(page);
       const note = [meta.note, left.length ? `still showing: ${left.join(', ')}` : ''].filter(Boolean).join('; ') || undefined;
       const file = fileName(meta.id, viewport, theme);

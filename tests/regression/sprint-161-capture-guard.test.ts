@@ -28,8 +28,8 @@ import type { AddressInfo } from 'net';
 import { API, call, pathPattern } from '../e2e/capture/journey';
 import { plannedViews, safeReason, unwrittenViews, viewKey } from '../e2e/capture/manifest-rules';
 import { ONBOARDING_TOURS } from '../e2e/capture/tours';
-import { cell, withUnreached, type Line } from '../e2e/capture/write-manifest';
-import { GRAPH_PLAN, JOURNEY_PLAN, plannedShots } from '../e2e/capture/plan';
+import { cell, reached, withUnreached, type Line } from '../e2e/capture/write-manifest';
+import { GRAPH_PLAN, JOURNEY_PLAN, RELATIONSHIP_LENS, plannedShots } from '../e2e/capture/plan';
 
 const MARKER_LIB = path.join(ROOT, 'scripts/lib/disposable-db-marker.sh').replace(/\\/g, '/');
 
@@ -233,31 +233,51 @@ describe('Sprint 161: capture fixture guard', () => {
     expect(all).toHaveLength(74);
     const missing = all.filter((l) => l.status === 'missing');
     expect(missing).toHaveLength(74 - journeyLines.length);
+    // With no step outcome passed in, the reason says only what the lines show.
     expect(new Set(missing.map((l) => l.error))).toEqual(new Set([
-      'not reached: the graphs phase did not run (a step before it failed)',
-      'not reached: the fading phase did not run (a step before it failed)',
+      'not reached: the graphs phase saved no screens',
+      'not reached: the fading phase saved no screens',
     ]));
+    // With the job's step outcomes, a phase with no lines is told apart: never ran, or started and failed first.
+    expect(reached('graphs', journeyLines, 'skipped')).toBe('not reached: the graphs phase did not run (a step before it failed)');
+    expect(reached('graphs', journeyLines, 'failure')).toBe('not reached: the graphs phase started and failed before its first screen');
+    expect(reached('graphs', journeyLines, 'cancelled')).toBe('not reached: the graphs phase started and failed before its first screen');
+    expect(reached('graphs', journeyLines, 'success')).toBe('not reached: the graphs phase saved no screens');
+    expect(reached('journey', journeyLines.slice(0, 3), 'failure')).toBe('not reached: the journey phase stopped before this screen');
     // A phase that wrote some lines and then stopped: the rest of it is "stopped before this screen".
     const partial = withUnreached(journeyLines.slice(0, 3), 'r').filter((l) => l.fixture === 'journey' && l.status === 'missing');
     expect(partial.length).toBe(journeyLines.length - 3);
     expect(partial.every((l) => l.error === 'not reached: the journey phase stopped before this screen')).toBe(true);
     // The job writes the manifest even when a phase failed or never started.
-    expect(read('.github/workflows/e2e-tests.yml')).toMatch(/- name: Write the manifest\n\s+if: always\(\)\n\s+run: npx tsx tests\/e2e\/capture\/write-manifest\.ts\n/);
+    const writer = read('.github/workflows/e2e-tests.yml').split(/\n      - name: /).find((st) => st.startsWith('Write the manifest'))!;
+    expect(writer).toMatch(/^Write the manifest\n\s+if: always\(\)\n/);
+    expect(writer).toMatch(/\n\s+run: npx tsx tests\/e2e\/capture\/write-manifest\.ts\n/);
+    for (const phase of ['journey', 'graphs', 'fading']) {
+      expect(writer).toContain(`CAPTURE_OUTCOME_${phase.toUpperCase()}: \${{ steps.${phase}.outcome }}`);
+    }
   });
 
   it('a graph screen is saved only once a graph with a person in it is drawn', () => {
     const shoot = read('tests/e2e/capture/shoot.ts');
     const body = shoot.slice(shoot.indexOf('export async function shoot('));
-    const graphCheck = body.indexOf('if (meta.graph) await mustRenderGraph(page);');
+    const graphCheck = body.indexOf('if (meta.graph) await mustRenderGraph(page, meta.graph);');
     expect(graphCheck).toBeGreaterThan(0);
     expect(graphCheck).toBeLessThan(body.indexOf('await page.screenshot('));
     expect(shoot).toContain("svg.getBoundingClientRect().width >= 200 && svg.querySelector('g:has(> title):has(> circle)') !== null");
     // Every screen whose caption or audit row describes a drawn graph is marked as one.
     const graphIds = plannedShots().filter((s) => s.graph).map((s) => s.id.replace(/-fading$/, ''));
     for (const id of ['j02-welcome', 'j10-connected', 'j10b-network', 'g01-ego-orbit', 'g01b-ego-orbit-depth-3', 'g02-community-hub', 'g03-ring-dense',
-      'g04-ring-sparse', 'g05-ego-in-community', 'g06-profile-belonging', 'g08-arrival', 'g09-trust-graph-heb', 'g09b-trust-graph-heb-member']) {
+      'g04-ring-sparse', 'g05-ego-in-community', 'g06-profile-belonging', 'g08-arrival', 'g09-trust-graph-heb', 'g09b-trust-graph-heb-member',
+      'j06-request-offer', 'g07-relationship-lens']) {
       expect(graphIds).toContain(id);
     }
+    // The relationship panel's screens need a person drawn inside the panel itself (round 3 review of PR 371).
+    expect(JOURNEY_PLAN.j06.graph).toBe(RELATIONSHIP_LENS);
+    expect(GRAPH_PLAN.g07.graph).toBe(RELATIONSHIP_LENS);
+    expect(shoot).toContain("const svgs = typeof scope === 'string' ? `${scope} svg` : 'svg';");
+    expect(read('apps/frontend/src/components/relationships/RelationshipContextPanel.tsx')).toContain('data-relationship-context="ready"');
+    const lens = read('apps/frontend/src/components/relationships/RelationshipLens.tsx');
+    expect(lens).toMatch(/<g data-person-id=\{node\.id\}[^>]*>\s*<title>\{personTitle\(node, context\)\}<\/title>\s*<circle/);
   });
 
   it('missing views are counted per viewport and theme, and a written view is not listed again', () => {

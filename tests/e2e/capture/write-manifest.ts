@@ -60,12 +60,17 @@ export function withUnreached(lines: Line[], revision: string): Line[] {
   return [...lines, ...added];
 }
 
-/** A fixed reason for a view with no line: its phase wrote nothing at all, or stopped before this screen. */
-function reached(phase: Phase, lines: Line[]): string {
+/**
+ * A fixed reason for a view with no line. Only the job knows whether a phase's step ran, so it passes each step's
+ * outcome (CAPTURE_OUTCOME_<PHASE>: success, failure, cancelled or skipped); with no outcome the reason says only
+ * what the lines show (round 3 review of PR 371: a phase can start and fail before its first screen).
+ */
+export function reached(phase: Phase, lines: Line[], outcome = process.env[`CAPTURE_OUTCOME_${phase.toUpperCase()}`]): string {
   const fixture: Fixture = phase === 'journey' ? 'journey' : phase === 'graphs' ? 'curatedDemo' : 'curatedDemo-fading';
-  return lines.some((l) => l.fixture === fixture)
-    ? `not reached: the ${phase} phase stopped before this screen`
-    : `not reached: the ${phase} phase did not run (a step before it failed)`;
+  if (outcome === 'skipped') return `not reached: the ${phase} phase did not run (a step before it failed)`;
+  if (lines.some((l) => l.fixture === fixture)) return `not reached: the ${phase} phase stopped before this screen`;
+  if (outcome === 'failure' || outcome === 'cancelled') return `not reached: the ${phase} phase started and failed before its first screen`;
+  return `not reached: the ${phase} phase saved no screens`;
 }
 
 export function render(lines: Line[]): string {

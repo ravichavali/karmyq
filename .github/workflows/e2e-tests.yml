@@ -214,6 +214,11 @@ jobs:
       # Runs even when a phase failed or never started: the writer lists every planned view with no line as missing.
       - name: Write the manifest
         if: always()
+        env:
+          # Each phase's step outcome (success, failure, cancelled or skipped), so a missing line's reason is true.
+          CAPTURE_OUTCOME_JOURNEY: ${{ steps.journey.outcome }}
+          CAPTURE_OUTCOME_GRAPHS: ${{ steps.graphs.outcome }}
+          CAPTURE_OUTCOME_FADING: ${{ steps.fading.outcome }}
         run: npx tsx tests/e2e/capture/write-manifest.ts
 
       # Only the reviewed outputs are published: the images (the invitation code is masked in its image) and the
