@@ -15,14 +15,14 @@ interface Props {
   proposal: { group_a_name: string; group_b_name: string }
   assignments: Assignment[]
   onStartVote: () => void
-  /** Reload the assignments that the graph and this table share; resolves once they are shown. */
-  onRefresh: () => Promise<void>
+  /** Save one person's move. Resolves once it is saved and part of `assignments`, which the graph shares. */
+  onMove: (userId: string, to: 'group_a' | 'group_b') => Promise<void>
 }
 
 export default function FissionAssignmentView({
-  communityId, splitId, proposal, assignments, onStartVote, onRefresh
+  communityId, splitId, proposal, assignments, onStartVote, onMove
 }: Props) {
-  // The move being saved, shown over the shared assignments until they are reloaded with it. They stay the only copy.
+  // The move being saved, shown over the shared assignments until they hold it too. They stay the only copy.
   const [move, setMove] = useState<{ userId: string; to: string } | null>(null)
   const [saving, setSaving] = useState(false)
   const [startingVote, setStartingVote] = useState(false)
@@ -42,8 +42,7 @@ export default function FissionAssignmentView({
     setSaving(true)
     setError('')
     try {
-      await communityService.updateSplitAssignments(communityId, splitId, [{ userId, assignedTo: to }])
-      await onRefresh()
+      await onMove(userId, to)
     } catch {
       setError('Failed to save assignment')
     } finally {

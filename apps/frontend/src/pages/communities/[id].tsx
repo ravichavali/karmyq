@@ -41,9 +41,10 @@ export default function CommunityDetailPage() {
   const location = resolveCommunityLocation(rawTab, rawSection)
   const activeTab = location.tab
 
-  // The scope whose membership is being changed, so a join of one community never disables another's button.
-  const [membershipBusy, setMembershipBusy] = useState<string | null>(null)
-  const joiningCommunity = membershipBusy !== null && membershipBusy === scope
+  // The scopes whose membership is being changed, so a join of one community neither disables another's button nor
+  // frees its own when a second one starts.
+  const [membershipBusy, setMembershipBusy] = useState<string[]>([])
+  const joiningCommunity = scope !== null && membershipBusy.includes(scope)
 
   const membershipRecord = community?.members?.find((m) => m.user_id === currentUser?.id)
   const isMember = membershipRecord?.status === 'active'
@@ -117,7 +118,7 @@ export default function CommunityDetailPage() {
     { keepToken, done, failed }: { keepToken: boolean; done: () => Promise<void>; failed: string },
   ) => {
     const isSameAccount = () => readStoredUser()?.id === currentUser?.id
-    setMembershipBusy(scope)
+    setMembershipBusy((busy) => [...busy, scope!])
     try {
       const token = (await change())?.data?.token
       if (token && keepToken && isSameAccount()) persistMembershipToken(token)
@@ -127,7 +128,7 @@ export default function CommunityDetailPage() {
       if (isCurrentScope()) alert(reason)
       else if (isSameAccount()) alert(`${community?.name}: ${reason}`)
     } finally {
-      setMembershipBusy((busy) => (busy === scope ? null : busy))
+      setMembershipBusy((busy) => busy.filter((s) => s !== scope))
     }
   }
 

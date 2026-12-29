@@ -3505,3 +3505,7 @@ Found by the Sprint 156 final review (same mechanism as BUG-140). Three routes. 
 ## BUG-150 · [2026-12-29] · open, needs a decision · The public site says help between neighbors carries no star ratings, but the app asks for one
 
 After an exchange, the request page asks "Rate this exchange" with five stars (`apps/frontend/src/components/RatingPrompt.tsx`), sent as private feedback that feeds the trust score (`POST /reputation/feedback`). karmyq.org's "How it works" says there are "no star ratings on the help neighbors give each other" (`apps/landing/src/lib/landingContent.ts`). Nobody else sees the stars, so the sentence is right about what is shown and wrong about what is asked. "No public star ratings" would match both. Found while choosing screenshots in Sprint 162, which leaves that screen off the site; the wording is the maintainer's.
+
+## BUG-151 · [2026-12-29] · open · Fusion hides its buttons after a failed step
+
+In Stewardship → Fusion, a failed load, vote or merge replaces the whole panel with the error (`apps/frontend/src/components/community/tabs/FusionTab.tsx`, `if (error)`), so the member has to leave the section to try again. Split had the same fault; Sprint 162 fixed it there and left Fusion alone, which is outside its scope.

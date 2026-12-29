@@ -399,6 +399,18 @@ describe('joining and leaving', () => {
     expect(mockApi.getCommunity.mock.calls.filter(([id]) => id === 'A')).toHaveLength(1)
   })
 
+  it('keeps A busy while its join is on its way, even after a join of B', async () => {
+    mockApi.joinCommunity.mockReturnValue(new Promise(() => {}))
+    await open({ id: 'A' })
+    fireEvent.click(screen.getByRole('button', { name: /join community/i }))
+    await act(async () => history.visit({ id: 'B' }))
+    await settle()
+    fireEvent.click(screen.getByRole('button', { name: /join community/i }))
+    await act(async () => history.visit({ id: 'A' }))
+    await settle()
+    expect(screen.getByRole('button', { name: /join/i })).toBeDisabled()
+  })
+
   it('still tells the same account, by name, that a join of A failed after the switch', async () => {
     const joining = deferred()
     mockApi.joinCommunity.mockReturnValueOnce(joining.promise)

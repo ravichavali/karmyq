@@ -61,15 +61,27 @@ export default function FissionTab(props: Props) {
   return <SplitPanel key={JSON.stringify([community.id, currentUserId, community.active_split_proposal?.id])} {...props} />
 }
 
+function LoadFailure({ message, onRetry }: { message: string; onRetry: () => void }) {
+  return (
+    <div className="py-3 px-4 bg-red-50 border border-red-200 text-red-700 rounded text-sm flex items-center justify-between gap-4">
+      <span>{message}</span>
+      <button onClick={onRetry} className="font-medium underline shrink-0">Try again</button>
+    </div>
+  )
+}
+
 function SplitPanel({ community, currentUserId, isAdmin, onRefresh }: Props) {
   const [showModal, setShowModal] = useState(false)
   const [proposalDetail, setProposalDetail] = useState<ProposalDetail | null>(null)
   const [voting, setVoting] = useState(false)
   const [executing, setExecuting] = useState(false)
-  const [error, setError] = useState('')
+  const [loadFailed, setLoadFailed] = useState(false)
+  // A vote or a split that failed: said above its buttons, which stay, so it can be tried again.
+  const [actionError, setActionError] = useState('')
   const [myVote, setMyVote] = useState<string | null>(null)
   const [executed, setExecuted] = useState(false)
   const [graph, setGraph] = useState<Parameters<typeof buildSplitGraph>[0] | null>(null)
+  const [graphFailed, setGraphFailed] = useState(false)
   const [tableExpanded, setTableExpanded] = useState(false)
   const mounted = useRef(false)
   const detailTurn = useRef(0)
@@ -93,9 +105,9 @@ function SplitPanel({ community, currentUserId, isAdmin, onRefresh }: Props) {
       if (!isLatest()) return
       setProposalDetail(res.data)
       setMyVote(res.data.my_vote ?? null)
-      setError('')
+      setLoadFailed(false)
     } catch {
-      if (isLatest()) setError('Failed to load proposal details')
+      if (isLatest()) setLoadFailed(true)
     }
   }, [community.id, proposalId])
 
@@ -103,20 +115,40 @@ function SplitPanel({ community, currentUserId, isAdmin, onRefresh }: Props) {
     fetchDetail()
   }, [fetchDetail, status])
 
+  const fetchGraph = useCallback(async () => {
+    setGraphFailed(false)
+    try {
+      const res: any = await socialGraphService.getTrustGraph(community.id)
+      if (mounted.current) setGraph(res.data)
+    } catch {
+      if (mounted.current) setGraphFailed(true)
+    }
+  }, [community.id])
+
   useEffect(() => {
-    if (!status || !['discussion', 'voting', 'approved'].includes(status)) return
-    let current = true
-    socialGraphService.getTrustGraph(community.id)
-      .then((res: any) => { if (current) setGraph(res.data) })
-      .catch(() => {})
-    return () => { current = false }
-  }, [community.id, status])
+    if (status && ['discussion', 'voting', 'approved'].includes(status)) fetchGraph()
+  }, [fetchGraph, status])
 
   const splitGraph = useMemo(
     () => (graph && proposalDetail ? buildSplitGraph(graph, proposalDetail.assignments) : null),
     [graph, proposalDetail],
   )
   const groupMap = useMemo(() => groupsOf(proposalDetail?.assignments ?? []), [proposalDetail])
+
+  /**
+   * Save one person's move, from the table or the graph, and put it in the assignments both draw from. A reload sent
+   * before the save would undo it on screen, so its answer no longer counts; a new one follows for the rest.
+   */
+  const movePerson = async (userId: string, to: 'group_a' | 'group_b') => {
+    if (!proposalId) return
+    await communityService.updateSplitAssignments(community.id, proposalId, [{ userId, assignedTo: to }])
+    detailTurn.current += 1
+    setProposalDetail((detail) => detail && {
+      ...detail,
+      assignments: detail.assignments.map((a) => (a.user_id === userId ? { ...a, assigned_to: to } : a)),
+    })
+    void fetchDetail()
+  }
 
   const handleProposalCreated = () => {
     setShowModal(false)
@@ -127,14 +159,14 @@ function SplitPanel({ community, currentUserId, isAdmin, onRefresh }: Props) {
   const handleVote = async (vote: 'yes' | 'no' | 'abstain') => {
     if (!proposal) return
     setVoting(true)
-    setError('')
+    setActionError('')
     try {
       await communityService.castSplitVote(community.id, proposal.id, vote)
       setMyVote(vote)
       await fetchDetail()
       onRefresh()
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Failed to cast vote')
+      setActionError(err.response?.data?.message || 'Failed to cast vote')
     } finally {
       setVoting(false)
     }
@@ -143,13 +175,13 @@ function SplitPanel({ community, currentUserId, isAdmin, onRefresh }: Props) {
   const handleExecute = async () => {
     if (!proposal) return
     setExecuting(true)
-    setError('')
+    setActionError('')
     try {
       await communityService.executeSplit(community.id, proposal.id)
       setExecuted(true)
       onRefresh()
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Failed to execute split')
+      setActionError(err.response?.data?.message || 'Failed to execute split')
     } finally {
       setExecuting(false)
     }
@@ -209,14 +241,21 @@ function SplitPanel({ community, currentUserId, isAdmin, onRefresh }: Props) {
     )
   }
 
-  if (error) {
-    return <div className="py-4 px-4 bg-red-50 border border-red-200 text-red-700 rounded text-sm">{error}</div>
-  }
-
   // The first load only: a refresh keeps what is on screen, so a move doesn't close the table or blank the graph.
   if (!proposalDetail) {
+    if (loadFailed) return <LoadFailure message="Failed to load proposal details." onRetry={fetchDetail} />
     return <div className="py-8 text-center text-gray-400 text-sm">Loading proposal…</div>
   }
+
+  const refreshFailure = loadFailed && (
+    <LoadFailure message="This page could not be refreshed, so it may be out of date." onRetry={fetchDetail} />
+  )
+  const actionFailure = actionError && (
+    <div role="alert" className="py-3 px-4 bg-red-50 border border-red-200 text-red-700 rounded text-sm">{actionError}</div>
+  )
+  const graphPending = graphFailed
+    ? <LoadFailure message="The trust graph could not be loaded." onRetry={fetchGraph} />
+    : <div className="py-8 text-center text-gray-300 text-sm">Loading trust graph…</div>
 
   // Discussion phase — admin reviews assignments
   if (proposal.status === 'discussion') {
@@ -233,17 +272,11 @@ function SplitPanel({ community, currentUserId, isAdmin, onRefresh }: Props) {
             groupMap={groupMap}
             groupALabel={proposalDetail.proposal.group_a_name}
             groupBLabel={proposalDetail.proposal.group_b_name}
-            onSwitchGroup={isAdmin ? async (nodeId, currentGroup) => {
-              const newGroup = currentGroup === 'group_a' ? 'group_b' : 'group_a'
-              await communityService.updateSplitAssignments(community.id, proposal.id, [
-                { userId: nodeId, assignedTo: newGroup },
-              ])
-              await fetchDetail()
-            } : undefined}
+            onSwitchGroup={isAdmin ? (nodeId, currentGroup) => movePerson(nodeId, currentGroup === 'group_a' ? 'group_b' : 'group_a') : undefined}
           />
-        ) : (
-          <div className="py-8 text-center text-gray-300 text-sm">Loading trust graph…</div>
-        )}
+        ) : graphPending}
+
+        {refreshFailure}
 
         <div className="border border-gray-200 rounded-lg overflow-hidden">
           <button
@@ -267,7 +300,7 @@ function SplitPanel({ community, currentUserId, isAdmin, onRefresh }: Props) {
                 proposal={proposalDetail.proposal}
                 assignments={proposalDetail.assignments}
                 onStartVote={() => { onRefresh(); fetchDetail() }}
-                onRefresh={fetchDetail}
+                onMove={movePerson}
               />
             </div>
           )}
@@ -292,9 +325,7 @@ function SplitPanel({ community, currentUserId, isAdmin, onRefresh }: Props) {
             groupALabel={detail.group_a_name}
             groupBLabel={detail.group_b_name}
           />
-        ) : (
-          <div className="py-8 text-center text-gray-300 text-sm">Loading trust graph…</div>
-        )}
+        ) : graphPending}
 
         <div>
           <h3 className="text-base font-semibold mb-1">Community Vote — Proposed Split</h3>
@@ -326,6 +357,9 @@ function SplitPanel({ community, currentUserId, isAdmin, onRefresh }: Props) {
             <div className="bg-green-500 h-1.5 rounded-full" style={{ width: `${Math.min(tally.approval_ratio, 100)}%` }} />
           </div>
         </div>
+
+        {refreshFailure}
+        {actionFailure}
 
         {!myVote ? (
           <div className="flex gap-3">
@@ -370,6 +404,7 @@ function SplitPanel({ community, currentUserId, isAdmin, onRefresh }: Props) {
             {isAdmin && ' Ready to execute when you are.'}
           </p>
         </div>
+        {actionFailure}
         {isAdmin && (
           <div className="flex justify-end">
             <button

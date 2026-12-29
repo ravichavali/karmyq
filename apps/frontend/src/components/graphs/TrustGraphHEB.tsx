@@ -231,19 +231,21 @@ export default function TrustGraphHEB({
     nodeMerge.each(function (d: any) {
       const sel = d3.select(this)
       const showRing = !!d.data.isIsolated && d.data.id !== currentUserId
-      const ring = sel.select('circle.iso-ring')
-      if (showRing && ring.empty()) {
-        sel.append('circle')
+      let ring: any = sel.select('circle.iso-ring')
+      if (!showRing) {
+        ring.remove()
+        return
+      }
+      if (ring.empty()) {
+        ring = sel.append('circle')
           .attr('class', 'iso-ring')
-          .attr('r', nodeRadius(d.data) + 3)
           .attr('fill', 'none')
-          .attr('stroke', nodeColor(d.data))
           .attr('stroke-opacity', 0.5)
           .attr('stroke-dasharray', '2,2')
           .style('pointer-events', 'none')
-      } else if (!showRing && !ring.empty()) {
-        ring.remove()
       }
+      // Size and colour follow the person's dot, which changes when they move to the other side of a split.
+      ring.attr('r', nodeRadius(d.data) + 3).attr('stroke', nodeColor(d.data))
     })
     nodeMerge.select('text.label')
       .attr('x', (d: any) => (d.x < Math.PI ? 8 : -8))

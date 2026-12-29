@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { PROVIDER_SERVICE_TYPES, PROVIDER_SERVICE_TYPE_LABELS } from '@karmyq/shared/schemas/providers'
 import { communityService, reputationService } from '@/lib/api'
 import dynamic from 'next/dynamic'
@@ -109,6 +109,16 @@ function TrustEvolutionSection({ communityId }: { communityId: string }) {
   )
 }
 
+/**
+ * A form's values after a reload: what the server has now, plus the fields edited since `base` (what the form was
+ * last filled from) and not yet saved. Both forms on the Settings page reload after either saves (Sprint 162).
+ */
+function keepEdits<T extends { community_id?: string }>(edited: T | null, base: T | null, loaded: T): T {
+  if (!edited || !base || base.community_id !== loaded.community_id) return loaded
+  const unsaved = (Object.keys(edited) as (keyof T)[]).filter((k) => JSON.stringify(edited[k]) !== JSON.stringify(base[k]))
+  return { ...loaded, ...Object.fromEntries(unsaved.map((k) => [k, edited[k]])) }
+}
+
 export default function ProfileTab({
   section, community, config, settings, stats, communityCollectives,
   currentUser, isAdmin, communityId,
@@ -130,8 +140,17 @@ export default function ProfileTab({
   })
   const [savingProviderConfig, setSavingProviderConfig] = useState(false)
 
+  // What each form was last filled from, or last saved: a field that differs from it is an unsaved edit.
+  const configBase = useRef<CommunityConfig | null>(null)
+  const settingsBase = useRef<CommunitySettings | null>(null)
+
   // Sync form state when server data arrives
-  useEffect(() => { if (config) { setEditedConfig(config) } }, [config])
+  useEffect(() => {
+    if (!config) return
+    const base = configBase.current
+    configBase.current = config
+    setEditedConfig((edited) => keepEdits(edited, base, config))
+  }, [config])
   /*
    * Sprint 125: providerConfig had NO such sync. It initialised to
    * {enabled: false, floor: 0, list: []} and stayed there, so the provider form always showed
@@ -150,7 +169,12 @@ export default function ProfileTab({
       provider_services_list: config.provider_services_list ?? [],
     })
   }, [config])
-  useEffect(() => { if (settings) { setEditedSettings(settings) } }, [settings])
+  useEffect(() => {
+    if (!settings) return
+    const base = settingsBase.current
+    settingsBase.current = settings
+    setEditedSettings((edited) => keepEdits(edited, base, settings))
+  }, [settings])
 
   const validateConfig = (cfg: CommunityConfig): Record<string, string> => {
     const errors: Record<string, string> = {}
@@ -178,7 +202,7 @@ export default function ProfileTab({
     },
   ) => {
     if (loadedFor !== communityId || !isCurrentScope()) {
-      alert("This community's current values aren't loaded, so nothing was saved. Reload the page and try again.")
+      alert("This community's saved values couldn't be read, or it has none yet, so nothing was saved. Reload the page and try again.")
       return
     }
     setBusy(true)
@@ -206,6 +230,7 @@ export default function ProfileTab({
       write: () => communityService.updateConfig(communityId, editedConfig),
       refetch: () => {
         setConfigErrors({})
+        configBase.current = editedConfig
         return Promise.all([refetchConfig?.(), refetchSettings?.()])
       },
       saved: 'Configuration saved successfully!',
@@ -226,7 +251,10 @@ export default function ProfileTab({
         request_ttl_days, offer_ttl_days, notification_ttl_days, message_ttl_days,
         karma_decay_half_life_days, trust_decay_half_life_days,
       }),
-      refetch: () => Promise.all([refetchConfig?.(), refetchSettings?.()]),
+      refetch: () => {
+        settingsBase.current = editedSettings
+        return Promise.all([refetchConfig?.(), refetchSettings?.()])
+      },
       saved: 'Settings saved successfully!',
       failed: 'Failed to save settings',
     })

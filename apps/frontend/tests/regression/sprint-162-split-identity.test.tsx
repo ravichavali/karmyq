@@ -194,6 +194,91 @@ describe('moving people', () => {
   })
 })
 
+describe('when part of it fails', () => {
+  const table = () => within(screen.getByRole('table'))
+  const rowOf = (name: string) => table().getByText(name).closest('tr')!
+  const openTable = () => fireEvent.click(screen.getByRole('button', { name: /member assignments/i }))
+
+  it('keeps a saved move on screen when the reload after it fails, and offers to try again', async () => {
+    const { container } = await show('discussion')
+    openTable()
+    mockApi.getSplitProposal.mockRejectedValueOnce(new Error('down'))
+    fireEvent.click(within(rowOf('Cy')).getByRole('button', { name: 'Move to Left p1' }))
+    expect(await screen.findByText(/could not be refreshed/i)).toBeInTheDocument()
+    expect(within(rowOf('Cy')).getByRole('button', { name: 'Move to Right p1' })).toBeEnabled()
+    expect(colorOf(container, 'cy')).toBe(BLUE)
+    mockApi.getSplitProposal.mockResolvedValue(detail('p1', 'discussion', {
+      assignments: ASSIGNMENTS.map((a) => (a.user_id === 'cy' ? { ...a, assigned_to: 'group_a' } : a)),
+    }))
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    await settle()
+    expect(screen.queryByText(/could not be refreshed/i)).not.toBeInTheDocument()
+  })
+
+  it('never shows the old group for a saved move while a later one is on its way', async () => {
+    const { container } = await show('discussion')
+    openTable()
+    mockApi.getSplitProposal.mockReturnValue(new Promise(() => {}))
+    fireEvent.click(within(rowOf('Ben')).getByRole('button'))
+    await settle()
+    fireEvent.click(nodeOf(container, 'cy'))
+    fireEvent.click(screen.getAllByRole('button', { name: 'Move to Left p1' })[0])
+    await settle()
+    expect([colorOf(container, 'ben'), colorOf(container, 'cy')]).toEqual([ORANGE, BLUE])
+    expect(within(rowOf('Ben')).getByRole('button', { name: 'Move to Left p1' })).toBeInTheDocument()
+  })
+
+  it('recolours the dashed ring of a person with no ties along with their dot', async () => {
+    const { container } = await show('discussion')
+    openTable()
+    const ring = () => nodeOf(container, 'dee').querySelector('circle.iso-ring')!.getAttribute('stroke')
+    expect(ring()).toBe(ORANGE)
+    mockApi.getSplitProposal.mockResolvedValue(detail('p1', 'discussion', {
+      assignments: ASSIGNMENTS.map((row) => (row.user_id === 'dee' ? { ...row, assigned_to: 'group_a' } : row)),
+    }))
+    fireEvent.click(within(rowOf('Dee')).getByRole('button', { name: 'Move to Left p1' }))
+    await waitFor(() => expect(colorOf(container, 'dee')).toBe(BLUE))
+    expect(ring()).toBe(BLUE)
+  })
+
+  it('keeps the vote buttons after a vote fails, so the member can try again', async () => {
+    mockApi.getSplitProposal.mockImplementation(async (_community: string, id: string) => detail(id, 'voting'))
+    mockApi.castSplitVote.mockRejectedValueOnce({})
+    await show('voting')
+    fireEvent.click(screen.getByRole('button', { name: 'Yes — Split' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Failed to cast vote')
+    expect(screen.getByRole('button', { name: 'Yes — Split' })).toBeEnabled()
+  })
+
+  it('keeps the Execute button after a split fails', async () => {
+    mockApi.getSplitProposal.mockResolvedValue(detail('p1', 'approved'))
+    mockApi.executeSplit.mockRejectedValueOnce({ response: { data: { message: 'Not yet' } } })
+    await show('approved')
+    fireEvent.click(screen.getByRole('button', { name: 'Execute Split' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Not yet')
+    expect(screen.getByRole('button', { name: 'Execute Split' })).toBeEnabled()
+  })
+
+  it('says so when the graph cannot be loaded, instead of loading forever, and can try again', async () => {
+    mockApi.getTrustGraph.mockRejectedValueOnce(new Error('down'))
+    const { container } = await show('discussion')
+    expect(screen.queryByText('Loading trust graph…')).not.toBeInTheDocument()
+    expect(screen.getByText(/trust graph could not be loaded/i)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    await settle()
+    expect(nodes(container)).toHaveLength(4)
+  })
+
+  it('offers to try again when the proposal itself cannot be loaded', async () => {
+    mockApi.getSplitProposal.mockRejectedValueOnce(new Error('down'))
+    const { container } = await show('discussion')
+    expect(screen.getByText(/failed to load proposal details/i)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    await settle()
+    expect(nodes(container)).toHaveLength(4)
+  })
+})
+
 describe('changing proposal, community or account', () => {
   const VOTED = detail('p1', 'voting', { my_vote: 'yes' })
 

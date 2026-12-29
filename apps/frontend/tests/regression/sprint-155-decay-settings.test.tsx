@@ -1,3 +1,4 @@
+import React from 'react'
 import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react'
 import ProfileTab from '@/components/community/tabs/ProfileTab'
 import { useCommunityData } from '@/hooks/useCommunityData'
@@ -248,5 +249,65 @@ describe('saves stay in their own community', () => {
     expect(screen.getByText(/could not be loaded/i)).toBeInTheDocument()
     const save = screen.getByRole('button', { name: /save settings/i })
     expect(save).toBeDisabled()
+  })
+})
+
+// Sprint 162 self-review: both forms sit on one page and each save reloads both copies, so a reload must not throw
+// away what was typed in the other form.
+describe('two forms on one page', () => {
+  const config = {
+    community_id: communityId, karma_decay_half_life_days: 30, trust_decay_half_life_days: 45,
+    trust_depth_weight: 0.6, trust_breadth_weight: 0.4, enabled_request_types: [], feed_weight_recency: 0.05,
+  } as unknown as Props['config']
+
+  function Page({ next }: { next: { config: Props['config']; settings: Props['settings'] } }) {
+    const [data, setData] = React.useState({ config, settings: settings as Props['settings'] })
+    const reload = async () => { setData(next) }; 
+    return <ProfileTab
+      section="settings" community={{ id: communityId, name: 'Fixture', creator_id: userId } as Props['community']}
+      communityId={communityId} stats={null} communityCollectives={[]} currentUser={{ id: userId }} isAdmin
+      refetchCommunityCollectives={jest.fn()} refetchConfig={reload} refetchSettings={reload} isCurrentScope={() => true}
+      {...data}
+    />
+  }
+  const recency = () => screen.getAllByRole('slider').at(-1) as HTMLInputElement
+  const requests = () => screen.getByLabelText('Help Requests (days)') as HTMLInputElement
+  /** The saved copies are on screen: every reload here comes back with a bond fade time of 90 days. */
+  const reloaded = () => waitFor(() => expect((screen.getByLabelText(/bond fade/i) as HTMLInputElement).value).toBe('90'))
+  const showPage = async (next: { config: Props['config']; settings: Props['settings'] }) => {
+    render(<Page next={next} />)
+    await screen.findByText('Community Trust Evolution')
+    fireEvent.click(screen.getByRole('button', { name: /advanced/i }))
+    fireEvent.change(recency(), { target: { value: '0.4' } })
+    fireEvent.change(requests(), { target: { value: '21' } })
+  }
+
+  it('saving Settings keeps unsaved edits above it, and both forms take the shared values the server now has', async () => {
+    await showPage({
+      config: { ...config, trust_decay_half_life_days: 90 } as Props['config'],
+      settings: { ...settings, request_ttl_days: 21, trust_decay_half_life_days: 90 },
+    })
+    fireEvent.click(screen.getByRole('button', { name: /save settings/i }))
+    await waitFor(() => expect(window.alert).toHaveBeenCalledWith('Settings saved successfully!'))
+    await reloaded()
+    expect(recency().value).toBe('0.4')
+    fireEvent.click(screen.getByRole('button', { name: 'Save Configuration' }))
+    await waitFor(() => expect(mockUpdateConfig).toHaveBeenCalledWith(communityId, expect.objectContaining({
+      feed_weight_recency: 0.4, trust_decay_half_life_days: 90,
+    })))
+  })
+
+  it('saving the configuration keeps unsaved retention edits below it', async () => {
+    await showPage({ config: { ...config, feed_weight_recency: 0.4 } as Props['config'], settings: { ...settings, trust_decay_half_life_days: 90 } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save Configuration' }))
+    await waitFor(() => expect(window.alert).toHaveBeenCalledWith('Configuration saved successfully!'))
+    await reloaded()
+    expect(requests().value).toBe('21')
+  })
+
+  it('shows what the server kept for the form that was saved, even if it is not what was typed', async () => {
+    await showPage({ config, settings: { ...settings, request_ttl_days: 30 } })
+    fireEvent.click(screen.getByRole('button', { name: /save settings/i }))
+    await waitFor(() => expect(requests().value).toBe('30'))
   })
 })
