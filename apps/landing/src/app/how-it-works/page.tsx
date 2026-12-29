@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import PageShell, { EssayColumn } from '../../components/landing/PageShell';
 import { Blocks } from '../../components/landing/Blocks';
+import { AppScreens } from '../../components/landing/AppScreens';
 import { DesignEssayDetails, LayerLabel, SecondaryCta } from '../../components/landing/primitives';
 import { HEADING_1_CLASS } from '../../components/landing/styles';
 import { buildRouteMetadata } from '../../lib/landingRoutes';
@@ -21,6 +22,8 @@ function SegmentView({ segment }: { segment: HowSegment }) {
           <p className="text-base leading-relaxed text-karmyq-brown-700">{segment.body}</p>
         </div>
       );
+    case 'screens':
+      return <AppScreens segment={segment} />;
     case 'essay':
       return <DesignEssayDetails essay={segment.essay} />;
     case 'timeline':

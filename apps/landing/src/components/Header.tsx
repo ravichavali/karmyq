@@ -21,9 +21,11 @@ export default function Header() {
         scrolled ? 'shadow-xs' : ''
       }`}
     >
-      <nav className="max-w-6xl mx-auto px-6 md:px-12 flex items-center justify-between h-16 md:h-20">
+      {/* The full row needs about 1110 px on one line, so it shows from xl (1280 px) up and the menu covers the rest
+          (BUG-134). A new link or a longer label has to fit too: tests/regression/sprint-162-header-fit.test.ts. */}
+      <nav className="max-w-7xl mx-auto px-6 md:px-12 flex items-center justify-between h-16 md:h-20">
         {/* Wordmark — route-safe home link */}
-        <Link href="/" className="flex items-center gap-2 hover:opacity-80 transition-opacity">
+        <Link href="/" className="flex shrink-0 items-center gap-2 hover:opacity-80 transition-opacity">
           <img src="/brand/karmyq-mark-1level.svg" width={28} height={28} alt="" />
           <span className="font-serif text-2xl font-semibold tracking-tight text-karmyq-green-700">
             Karmyq
@@ -31,7 +33,7 @@ export default function Header() {
         </Link>
 
         {/* Desktop nav */}
-        <div className="hidden md:flex items-center gap-8">
+        <div className="hidden xl:flex items-center gap-6 whitespace-nowrap">
           {NAV_LINKS.map((link) => (
             <Link
               key={link.href}
@@ -65,9 +67,9 @@ export default function Header() {
           </Link>
         </div>
 
-        {/* Mobile hamburger */}
+        {/* Menu button: phones, tablets and narrow windows */}
         <button
-          className="md:hidden p-2 text-karmyq-brown-700"
+          className="xl:hidden p-2 text-karmyq-brown-700"
           onClick={() => setMenuOpen(!menuOpen)}
           aria-label={menuOpen ? 'Close menu' : 'Open menu'}
         >
@@ -81,14 +83,14 @@ export default function Header() {
         </button>
       </nav>
 
-      {/* Mobile menu — full nav loop, closes after navigation */}
+      {/* Menu — full nav loop, closes after navigation */}
       <AnimatePresence>
         {menuOpen && (
           <motion.div
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: 'auto' }}
             exit={{ opacity: 0, height: 0 }}
-            className="md:hidden bg-karmyq-warmWhite border-t border-karmyq-brown-100 overflow-hidden"
+            className="xl:hidden bg-karmyq-warmWhite border-t border-karmyq-brown-100 overflow-hidden"
           >
             <div className="px-6 py-4 flex flex-col gap-4">
               {NAV_LINKS.map((link) => (
