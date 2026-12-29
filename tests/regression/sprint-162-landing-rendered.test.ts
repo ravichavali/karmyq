@@ -6,7 +6,8 @@
  * Two things that reading the source can't show (Codex round 1, findings 8 and 9): that every header item sits on one
  * line without touching the next, where a sum of measured label widths passed whatever the layout did (BUG-134); and
  * that the pictures on "How it works" are drawn at all, where the checks on the image files passed with the pictures
- * taken off the page.
+ * taken off the page. A box is not enough either (round 2, finding 10): what is measured must also be what a visitor
+ * sees, so each thing is checked for being drawn, solid and on top at the point where it is.
  *
  * It runs where the site has just been built, in ci.yml's landing job (REQUIRE_LANDING_BUILD), and is skipped
  * elsewhere, because an old `out/` would be judged as if it were this code. To run it by hand:
@@ -49,8 +50,28 @@ suite('Sprint 162: the built public site in a browser', () => {
   }, 60_000);
   afterAll(async () => { await browser?.close(); });
 
+  /**
+   * Can a visitor see this? Runs in the page (`addInitScript`): it is drawn, neither it nor anything around it is
+   * hidden or see-through, and at `at` (its middle, unless given) nothing else is on top of it or cuts it off.
+   */
+  const defineSeen = () => {
+    (window as any).seen = (el: Element, box: DOMRect = el.getBoundingClientRect()): boolean => {
+      if (!box.width || !box.height || getComputedStyle(el).visibility !== 'visible') return false;
+      let opacity = 1;
+      for (let at: Element | null = el; at; at = at.parentElement) {
+        const style = getComputedStyle(at);
+        if (style.display === 'none') return false;
+        opacity *= Number(style.opacity);
+      }
+      if (opacity < 0.95) return false;
+      const on = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+      return on !== null && (el === on || el.contains(on));
+    };
+  };
+
   async function open(route: string, width: number): Promise<Page> {
     const page = await browser.newPage({ viewport: { width, height: 900 } });
+    await page.addInitScript(defineSeen);
     await page.route('**/*', async (request) => {
       const url = new URL(request.request().url());
       if (url.hostname !== 'site.test') return request.abort();
@@ -62,7 +83,7 @@ suite('Sprint 162: the built public site in a browser', () => {
     return page;
   }
 
-  /** Every link in the header that can be seen, as drawn: its box, and how many lines its words take. */
+  /** Every link in the header that takes up room, as drawn: whether it can be seen, its box, and how many lines its words take. */
   const visibleLinks = (page: Page) => page.locator('header a').evaluateAll((links) => links
     .filter((link) => link.getClientRects().length > 0)
     .map((link) => {
@@ -74,6 +95,8 @@ suite('Sprint 162: the built public site in a browser', () => {
       return {
         label: (link.textContent ?? '').trim(), href: link.getAttribute('href'),
         left: box.left, right: box.right, top: box.top, bottom: box.bottom,
+        seen: (window as any).seen(link) as boolean,
+        inked: !/^(transparent|rgba\(.*, 0\))$/.test(getComputedStyle(link).color),
         lines: new Set(lines.map((line) => Math.round(line.top))).size,
         wordsInside: lines.every((line) => line.left >= box.left - 0.5 && line.right <= box.right + 0.5),
       };
@@ -89,11 +112,11 @@ suite('Sprint 162: the built public site in a browser', () => {
     expect(room.content).toBe(room.width);
     expect(await page.getByRole('button', { name: 'Open menu' }).isVisible()).toBe(false);
     const [logo, ...links] = await visibleLinks(page);
-    expect(logo).toMatchObject({ label: 'Karmyq', href: '/', lines: 1, wordsInside: true });
+    expect(logo).toMatchObject({ label: 'Karmyq', href: '/', lines: 1, wordsInside: true, seen: true, inked: true });
     expect(named(links)).toEqual(LINKS);
     const row = [logo, ...links];
     row.forEach((item, at) => {
-      expect(item).toMatchObject({ lines: 1, wordsInside: true });
+      expect(item).toMatchObject({ lines: 1, wordsInside: true, seen: true, inked: true });
       expect(item.left).toBeGreaterThanOrEqual(at ? row[at - 1].right + 8 : 0);
       expect(item.right).toBeLessThanOrEqual(room.width);
       expect(Math.abs((item.top + item.bottom) / 2 - (logo.top + logo.bottom) / 2)).toBeLessThanOrEqual(2);
@@ -114,7 +137,7 @@ suite('Sprint 162: the built public site in a browser', () => {
     const room = await roomOf(page);
     expect(room.content).toBe(room.width);
     links.forEach((item, at) => {
-      expect(item).toMatchObject({ lines: 1, wordsInside: true });
+      expect(item).toMatchObject({ lines: 1, wordsInside: true, seen: true, inked: true });
       if (at) expect(item.top).toBeGreaterThanOrEqual(links[at - 1].bottom);
       expect(item.right).toBeLessThanOrEqual(room.width);
     });
@@ -125,6 +148,13 @@ suite('Sprint 162: the built public site in a browser', () => {
     const page = await open('/how-it-works/', width);
     for (const figure of await page.locator('figure').all()) await figure.scrollIntoViewIfNeeded(); // they load lazily
     await page.waitForFunction(() => Array.from(document.querySelectorAll('figure img')).every((img) => (img as HTMLImageElement).complete));
+    /** Each part with its middle scrolled to the middle of the window: a tall picture has no other moment. */
+    const seenAt = (part: string) => page.locator(`figure ${part}`).evaluateAll((all) => all.map((el) => {
+      el.scrollIntoView({ block: 'center', behavior: 'instant' });
+      return (window as any).seen(el) as boolean;
+    }));
+    expect(await seenAt('img')).toEqual([true, true, true]);
+    expect(await seenAt('figcaption')).toEqual([true, true, true]);
     const drawn = await page.locator('figure').evaluateAll((all) => all.map((figure) => {
       const image = figure.querySelector('img')!;
       const frame = image.parentElement!.getBoundingClientRect();
