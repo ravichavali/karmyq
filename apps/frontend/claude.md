@@ -64,6 +64,17 @@ per service, because each service has its own origin. It exports ~22 service mod
 `js/request-forgery` on this file is a **documented CodeQL false positive**; surface it for
 dismissal rather than restructuring the client around it.
 
+## ⚠️ Page state belongs to a community and an account
+
+`/communities/[id]` stays mounted when only the id changes, and the signed-in account can change in another tab. Keep
+what a page loads together with the scope it was loaded for, and compare that scope when rendering and before every
+late write (`src/hooks/useCommunityData.ts`: `scope`, `isCurrentScope`). An effect that clears old state runs one
+render too late. For local form state, key the component on the scope, as `FissionTab.tsx` and `StewardshipTab` do. See
+[the gotcha](../../docs/gotchas/page-state-outlives-the-community-it-was-loaded-for.md).
+
+The URL owns the community page's tab and Stewardship section (`src/lib/communityTabs.ts`,
+`resolveCommunityLocation`); components are told the section and never hold it.
+
 ## Environment variables
 
 One per service origin — all seven are read by `api.ts`:

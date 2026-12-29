@@ -1,5 +1,5 @@
 {
-  "description": "SHA-256 of every concepts/adr-*.json that scripts/generate-docs.ts wrote at the Sprint 151 base commit, run on that commit in a clean worktree. Sprint 151 B5 must reproduce every one byte for byte, except ADR-108, which this sprint amends with a pointer to ADR-109. The committed adr-022 output differs from a fresh run only because it was generated from a CRLF checkout; the graph freshness check normalizes line endings. Sprint 152 PR A reconciled ADR statuses and corrected ADR-003; the files listed in amendedBySprint152 carry the hashes of pages generated from the Sprint 152 PR A branch, as the guard in that sprint's handoff records. Sprint 153 amended the records in amendedBySprint153 for ADR-111 (status lines for ADR-006, 016 and 017; who sees the inviter, paths and allowlists elsewhere); those hashes are of pages generated from the Sprint 153 branch. PR #356 (workflow portability) dropped ADR-091's stale \"mirrored in AGENTS.md\" from its Enforced-by line, because AGENTS.md no longer restates the rules; the file in amendedByPR356 carries the hash of the page generated from that branch. Sprint 159 (PR #364) amended ADR-059 with the plist and parse5 exemptions; the file in amendedBySprint159 carries the hash of the page generated from that branch. Sprint 160 (PR A) amended ADR-059 again to record both fixes and the removed exemptions; the file in amendedBySprint160 carries the hash of the page generated from that branch. Sprint 161 (PR A) amended ADR-059 for node-forge 1.5.0; the file in amendedBySprint161 carries the hash of the page generated from that branch.",
+  "description": "SHA-256 of every concepts/adr-*.json that scripts/generate-docs.ts wrote at the Sprint 151 base commit, run on that commit in a clean worktree. Sprint 151 B5 must reproduce every one byte for byte, except ADR-108, which this sprint amends with a pointer to ADR-109. The committed adr-022 output differs from a fresh run only because it was generated from a CRLF checkout; the graph freshness check normalizes line endings. Sprint 152 PR A reconciled ADR statuses and corrected ADR-003; the files listed in amendedBySprint152 carry the hashes of pages generated from the Sprint 152 PR A branch, as the guard in that sprint's handoff records. Sprint 153 amended the records in amendedBySprint153 for ADR-111 (status lines for ADR-006, 016 and 017; who sees the inviter, paths and allowlists elsewhere); those hashes are of pages generated from the Sprint 153 branch. PR #356 (workflow portability) dropped ADR-091's stale \"mirrored in AGENTS.md\" from its Enforced-by line, because AGENTS.md no longer restates the rules; the file in amendedByPR356 carries the hash of the page generated from that branch. Sprint 159 (PR #364) amended ADR-059 with the plist and parse5 exemptions; the file in amendedBySprint159 carries the hash of the page generated from that branch. Sprint 160 (PR A) amended ADR-059 again to record both fixes and the removed exemptions; the file in amendedBySprint160 carries the hash of the page generated from that branch. Sprint 161 (PR A) amended ADR-059 for node-forge 1.5.0; the file in amendedBySprint161 carries the hash of the page generated from that branch. Sprint 162 amended ADR-009 to say the match and session fields left the Settings page; the file in amendedBySprint162 carries the hash of the page generated from that branch.",
   "baseCommit": "ee0840f45d711323b22cb5b6bcf35fb7f4f966fc",
   "files": {
     "adr-001-natural-language-location-parsing.json": "e62873f304251662caf02cc6867c49c3d92aedbf9136e595519f2f58b8431427",
@@ -10,7 +10,7 @@
     "adr-006-standardized-api-response.json": "09f0ff04176dc7563a7e6f5aa1857148167bd29129f356fcb9971e492624f68d",
     "adr-007-polymorphic-request-system.json": "0b6fa936ae43909aeeef02e62b60d05d4c9a20766dbd562ab5594aea3f5e4849",
     "adr-008-three-column-dashboard.json": "e9d0c9574b841daec336296093c62e8dba63f07f9142e6e4b39d78fa72c3d2ed",
-    "adr-009-ephemeral-data.json": "79a1b80f7a3a462680edd9a40be181883023ae85876b8dbe7659bedeacfcc163",
+    "adr-009-ephemeral-data.json": "69bc4ffdd6862b066034721ebeb5c46a6b49e594c4301dd97afcfac38d913d9a",
     "adr-010-jwt-multi-community-auth.json": "45fa9698ea19bae5a05bea71e8a77f1e023caa506e871dd2ad50fa0c0063a470",
     "adr-011-reputation-decay.json": "d6a70252d9da4ebac7db0dd4a055549b68bba56f7a1907692b124bbf6aa8f454",
     "adr-012-realtime-communication.json": "9dfd01bd418ccc38c5a83ef34ab6aa7056fbd777c721cb4f1d9b845425de9231",
@@ -200,5 +200,8 @@
   ],
   "amendedBySprint161": [
     "adr-059-dependency-security-gate.json"
+  ],
+  "amendedBySprint162": [
+    "adr-009-ephemeral-data.json"
   ]
 }

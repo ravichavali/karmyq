@@ -43,7 +43,9 @@ Group communities also see an **Activities** tab.
 > **Where management moved.** The old `Requests`, `Settings`, and `Providers` admin tabs now live as
 > sub-sections **inside Stewardship**. Everything below still works exactly as before — it's reached
 > via *Stewardship → Steward requests / Settings / Providers* instead of its own top-level tab. Old
-> deep links (`?tab=requests`, `?tab=settings`, …) redirect into the new model automatically.
+> deep links (`?tab=requests`, `?tab=settings`, …) redirect into the new model automatically, and open the section they
+> name: `?tab=settings` opens Settings and `?tab=fission` opens Split. The address then reads
+> `?tab=stewardship&section=settings`, so reloading, sharing the link and the browser's Back button all keep the section.
 
 ### The weekly pulse
 
@@ -281,6 +283,19 @@ As your community matures, you can revisit the questionnaire at any time:
 4. Review the diff: see exactly which fields would change, with current and proposed values
 5. Apply all changes, apply only selected fields, or discard
 
+### Copying another community's configuration
+
+On the **Thriving Communities** page (`/communities/configs/public`) you can copy a configuration that works well elsewhere into a community you founded.
+
+- **Which community you can copy into:** one you founded and are still an active member of.
+- **Which community you can copy from:** any public one. A **hybrid** community is listed too, but only its active
+  members can copy it. The same goes for a private one.
+- **What a copy replaces:** your karma and trust settings, who can see your community, whether joining needs approval,
+  whether requests need review, the wait for new members, and the member cap. Request types are copied unless you turn
+  that off. Feed weights and provider settings stay as they are.
+
+If a copy is refused, the page says why and nothing in your community changes.
+
 ### Request Types
 
 Choose which types your community supports. Enable or disable:
@@ -305,6 +320,9 @@ The Schema Manager links appear only for platform admins.
 - **Split (helper/requestor):** How karma is divided between helpers and people who ask
 - **Karma multipliers by request type:** Applied automatically when a match completes — the base karma pool is scaled by the multiplier for that request type before distribution
 - **Karma half-life and bond fade time:** Live admins can set both in Community Settings. Karma 0 means no decay; bond fade time is 30–365 days.
+
+**Advanced → Data Retention** holds the lifetimes of requests, offers, notifications and messages. Completed matches and
+sign-in sessions have no such setting, so there are no fields for them.
 
 ### Trust Mechanics
 

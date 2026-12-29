@@ -3416,19 +3416,27 @@ audit (section 2) and logged by Sprint 152.
 
 ---
 
-## BUG-134 · [2026-12-15] · open
+## BUG-134 · [2026-12-15] · fixed in Sprint 162
 
 karmyq.org landing header: the "Karmyq" logo wordmark overlaps the "Story" nav link, and nav items and CTAs wrap onto two lines ("How it works", "Explore the live demo", "Join the Platform", "Join the Founding Circle") at a ~1700px-wide viewport. Seen in a screenshot from the maintainer.
 
+**Still there, and at every width (Sprint 162):** with the site's own fonts (Inter 500 at 14 px, Fraunces 600 at 24 px, measured from the font files), the row needs 1166 px on one line. Its container, `max-w-6xl` less padding, gave it 1056 px at most, however wide the window.
+
+**Fixed (Sprint 162):** the container is `max-w-7xl`, the gaps are tighter (the row now needs 1110 px), labels do not wrap and the wordmark does not shrink. Below 1280 px the menu button takes over; it used to start below 768 px. Test: `apps/landing/tests/regression/sprint-162-header-fit.test.ts`, which adds up measured label widths. The check in a real browser at about 1700, 1440 and 390 px is Codex's, on the PR.
+
 ---
 
-## BUG-135 · [2026-12-15] · open · Settings form shows unsaved TTL controls
+## BUG-135 · [2026-12-15] · fixed in Sprint 162 · Settings form shows unsaved TTL controls
 
 The Settings form historically sent `match_ttl_days` and `session_ttl_days`, but the settings PATCH handler never persisted them. Sprint 155 leaves the controls alone; changes still do not save.
 
-## BUG-136 · [2026-12-15] · open · Config copy selects a missing column
+**Fixed (Sprint 162):** the two fields, their defaults and their place in the save request are gone; Settings shows only what it can save. No retention rule was added or changed. Test: `apps/frontend/tests/regression/sprint-155-decay-settings.test.tsx`.
+
+## BUG-136 · [2026-12-15] · fixed in Sprint 162 · Config copy selects a missing column
 
 The config copy-from handler in `services/community-service/src/routes/config.ts` selects `c.visibility_mode` from `communities.communities`, which has no such column, so the copy fails.
+
+**Fixed (Sprint 162):** visibility is read from the source's `community_configs` row. The same people may copy as before: the target's founder while an active member, from a public community or one they are an active member of. `hybrid` is not public here. A target with no config row gets 404, not a false success. Test: `tests/integration/sprint-162-config-copy.integration.test.ts`.
 
 ## BUG-137 · [2026-12-15] · open · Some older split children have no live founder
 
@@ -3489,3 +3497,11 @@ Found by the Sprint 156 final review (same mechanism as BUG-140). Three routes. 
 ## BUG-148 · [2026-12-16] · open · Archived handoffs keep relative links from their old location
 
 `.claude/handoff/README.md` archives a handoff with a plain `mv` into `archive/`, one directory deeper. Links written for the old location break: `../../docs/...` needs one more `../`, and `archive/<file>` becomes a plain `<file>`. Found by Codex in PR #360 review round 1 (the Sprint 155 record, fixed in that PR). A sweep on 2026-12-16 found 124 broken relative links in 23 older archives, all already on master. Sprint 156 adds the rewrite step to the README's archiving section. Follow-up: a check over archived handoffs and a one-time repair of the 23 files.
+
+## BUG-149 · [2026-12-29] · open, needs a decision · Anyone can read any community's configuration
+
+`GET /communities/:id/config` (`services/community-service/src/routes/config.ts:25`) answers without a sign-in and for every visibility mode, so the settings of a private community (visibility, member cap, karma and trust numbers, enabled request types) can be read by anyone who has its id. It returns no names or member data. Fixing BUG-136 did not change this: the copy route checks access, the read route does not. The maintainer decides whether a configuration is public by design or should follow the community's visibility. Found while planning Sprint 162; not in its scope.
+
+## BUG-150 · [2026-12-29] · open, needs a decision · The public site says help between neighbors carries no star ratings, but the app asks for one
+
+After an exchange, the request page asks "Rate this exchange" with five stars (`apps/frontend/src/components/RatingPrompt.tsx`), sent as private feedback that feeds the trust score (`POST /reputation/feedback`). karmyq.org's "How it works" says there are "no star ratings on the help neighbors give each other" (`apps/landing/src/lib/landingContent.ts`). Nobody else sees the stars, so the sentence is right about what is shown and wrong about what is asked. "No public star ratings" would match both. Found while choosing screenshots in Sprint 162, which leaves that screen off the site; the wording is the maintainer's.
