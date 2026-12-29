@@ -228,6 +228,18 @@ describe('changing proposal, community or account', () => {
     expect(screen.getByText('Community Vote — Proposed Split')).toBeInTheDocument()
   })
 
+  // The page refetches after the split, and the server no longer names a finished proposal (splitsDb.ts), so all that
+  // is left to say what happened is the community's own status.
+  it.each([true, false])('still says the split is complete once the page has reloaded (admin: %s)', async (isAdmin) => {
+    render(<FissionTab
+      community={{ id: 'A', name: 'A', status: 'split', active_split_proposal: null } as any}
+      currentUserId="ada" isAdmin={isAdmin} onRefresh={jest.fn()} />)
+    await settle()
+    expect(screen.getByText('Split Complete')).toBeInTheDocument()
+    expect(screen.getByText(/has split into two/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Create Split Proposal' })).not.toBeInTheDocument()
+  })
+
   it('ignores an earlier community answer or failure that arrives after the switch', async () => {
     const late = { detail: deferred(), graph: deferred() }
     mockApi.getSplitProposal.mockReturnValueOnce(late.detail.promise)

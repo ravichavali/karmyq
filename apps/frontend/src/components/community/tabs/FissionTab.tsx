@@ -68,7 +68,7 @@ function SplitPanel({ community, currentUserId, isAdmin, onRefresh }: Props) {
   const [executing, setExecuting] = useState(false)
   const [error, setError] = useState('')
   const [myVote, setMyVote] = useState<string | null>(null)
-  const [childIds, setChildIds] = useState<{ a: string; b: string } | null>(null)
+  const [executed, setExecuted] = useState(false)
   const [graph, setGraph] = useState<Parameters<typeof buildSplitGraph>[0] | null>(null)
   const [tableExpanded, setTableExpanded] = useState(false)
   const mounted = useRef(false)
@@ -145,8 +145,8 @@ function SplitPanel({ community, currentUserId, isAdmin, onRefresh }: Props) {
     setExecuting(true)
     setError('')
     try {
-      const res = await communityService.executeSplit(community.id, proposal.id)
-      setChildIds({ a: res.data.child_community_a_id, b: res.data.child_community_b_id })
+      await communityService.executeSplit(community.id, proposal.id)
+      setExecuted(true)
       onRefresh()
     } catch (err: any) {
       setError(err.response?.data?.message || 'Failed to execute split')
@@ -155,9 +155,10 @@ function SplitPanel({ community, currentUserId, isAdmin, onRefresh }: Props) {
     }
   }
 
-  // Executed state — show completion view
-  if (proposal?.status === 'executed' || childIds) {
-    const detail = proposalDetail?.proposal
+  // Executed state — show completion view. The page reloads after a split and the server then names no proposal, so
+  // the community's own status keeps this on screen; without it an admin would be offered a second split.
+  if (executed || community.status === 'split' || proposal?.status === 'executed') {
+    const names = proposalDetail?.proposal ?? proposal
     return (
       <div className="space-y-4">
         <div className="bg-green-50 border border-green-200 rounded-xl p-6 text-center">
@@ -165,8 +166,7 @@ function SplitPanel({ community, currentUserId, isAdmin, onRefresh }: Props) {
           <h3 className="text-xl font-semibold text-green-800 mb-1">Split Complete</h3>
           <p className="text-green-700 text-sm">
             This community has split into{' '}
-            <strong>{detail?.group_a_name ?? proposal?.group_a_name}</strong> and{' '}
-            <strong>{detail?.group_b_name ?? proposal?.group_b_name}</strong>.
+            {names ? <><strong>{names.group_a_name}</strong> and <strong>{names.group_b_name}</strong></> : 'two'}.
             Both communities are now active. This community's history and karma records remain here.
           </p>
         </div>
