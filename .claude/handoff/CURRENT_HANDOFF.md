@@ -4,9 +4,29 @@ One PR. Codex plans → Duet reviews plan → Claude implements → Codex review
 
 ## Quick Start
 
-1. The build is in progress on the feature branch. Read the [design](../../docs/superpowers/specs/2026-12-28-sprint-162-community-reliability-design.md) and [plan](../../docs/superpowers/plans/2026-12-28-sprint-162-community-reliability.md). The plan passed review; do not reopen it.
-2. Claude executes with superpowers:executing-plans or superpowers:subagent-driven-development. Verify checkout, base freshness, review SHA and diff scope under Step 5f; branch the single implementation PR with approved planning docs.
-3. Checkpoint every three tasks at most and before long suites/review. Codex reviews exact pushed head and CI under Steps 5d–5f.
+1. The build is finished on the feature branch and goes to Codex as one pull request. The Validation ledger and Review packet are in its description. Read the [design](../../docs/superpowers/specs/2026-12-28-sprint-162-community-reliability-design.md) and [plan](../../docs/superpowers/plans/2026-12-28-sprint-162-community-reliability.md); both passed review.
+2. **Codex, first:** run the capture job on the pull request's head and commit the full set, following the [runbook](../../docs/design/sprint-162/README.md). Then check the landing build in a browser at about 1700, 1440 and 390 px (header, pictures). Then review, Step 5d round 1.
+3. **Maintainer, before merge:** sign off the three pictures, their crops and captions in the same README; decide BUG-149 (who may read a configuration) and BUG-150 (the site's "no star ratings" sentence). Neither blocks the merge.
+4. No merge or deploy without the maintainer's word. A merge to master deploys the demo by itself.
+
+## What was built
+
+| Item | Result |
+| --- | --- |
+| Old Settings and Split links | The URL owns tab and section; old links are rewritten in place and keep their section (`communityTabs.ts`, `pages/communities/[id].tsx`). |
+| Page data | Everything `useCommunityData` loads is kept with its community and account; late answers and saves from another scope are dropped. |
+| Split graph | Each person once, joined on `user_id` (`buildSplitGraph`); state belongs to one proposal; a failed step can be retried. |
+| BUG-135 | Match and session expiry fields removed. |
+| BUG-136 | Copy reads visibility from the source's configuration row; same people as before; a target with no row gets 404. |
+| BUG-134 | Reproduced by measurement (1166 px needed, 1056 px given at any width); fixed, menu below 1280 px. |
+| Pictures | Three verified captures on How it works. |
+| Capture suite | Opens the old links with no click; requires every assigned member drawn once. |
+
+Build notes from planning round 3: 1 and 2 done and tested; 3 the full capture set is committed (runbook); 4 the suite counts inside the graph; 5 local evidence went into the ledger when the pull request opened; 6 done in the first commit.
+
+Self-review found and fixed before the first round: a finished split offered a new one after the reload; saving one Settings form dropped the other's unsaved edits; a failed reload after a move hid the whole split; the dashed ring kept its old color; a vote or split error hid its buttons; a failed graph loaded forever; a second join freed the first one's button. Left for later: BUG-151 (Fusion has the same hidden-buttons fault).
+
+New trap recorded: [page state outlives the community it was loaded for](../../docs/gotchas/page-state-outlives-the-community-it-was-loaded-for.md).
 
 ## Critical implementation notes
 
@@ -24,7 +44,7 @@ Browser evidence: Codex dispatches the existing capture mode on the exact pushed
 
 ## Evidence and carry-forward
 
-Graph impact not run successfully: KG loader MODULE_NOT_FOUND. Run after documented setup on concrete implementation paths. [Final Sprint 161 record from bf0df145 (carried to master by this PR)](archive/2026-12-28-sprint-161-planning-baseline.md) preserves pending items; cached master includes #370 and #371, Sprint 161 CI/deploy details are in its final record, not independently re-run here.
+Graph impact ran at planning's request on 2026-12-29 on the planned paths and again on the finished branch; the ADRs it reaches (006, 030, 050, 065, 068, 075, 081, 083, 085, 097) still hold, and ADR-009 is amended. [Final Sprint 161 record from bf0df145 (carried to master by this PR)](archive/2026-12-28-sprint-161-planning-baseline.md) preserves pending items; cached master includes #370 and #371, Sprint 161 CI/deploy details are in its final record, not independently re-run here.
 
 Round 1: FAIL (6 P1, 7 P2, 3 P3) at 28544a88. Step 5b re-audit: branch scope, state ownership, test placement, failure cases and operator handoff rechecked; Round 2 failed at deb00b4f with 1 P1, 4 P2 and 2 P3. Self-audit against deb00b4f: 1 blocking finding fixed and 6 notes dispositioned. Round 3: PASS at 8c5cfa8c, 0 P1, 6 build notes. Prior waiting items below are carry-forward, not Sprint 162 scope.
 
