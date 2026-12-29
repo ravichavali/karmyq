@@ -164,17 +164,6 @@ export function useCommunityData(communityId: string | undefined) {
     commit({ ...patch, ...handlers.settled })
   }
 
-  useEffect(() => {
-    if (scope === null) return
-    fetchCommunity()
-    fetchNorms()
-    fetchConfig()
-    fetchSettings()
-    // S99-001: do NOT eager-load stats here — GET /communities/:id/stats is admin-only (403 for
-    // members → console spam on page load). The Stewardship tab effect in communities/[id].tsx
-    // fetches it gated behind canViewCommunityStats({ isAdmin }), so only admins request it.
-  }, [scope]) // eslint-disable-line react-hooks/exhaustive-deps
-
   const fetchCommunity = () => load('community', () => communityService.getCommunity(communityId!), {
     pending: { loading: true, error: '' },
     success: (response) => ({ community: response.data }),
@@ -248,6 +237,17 @@ export function useCommunityData(communityId: string | undefined) {
     success: (response) => ({ communityCollectives: response.data.data ?? response.data ?? [] }),
     failure: () => ({}), // non-fatal
   })
+
+  useEffect(() => {
+    if (scope === null) return
+    fetchCommunity()
+    fetchNorms()
+    fetchConfig()
+    fetchSettings()
+    // S99-001: do NOT eager-load stats here — GET /communities/:id/stats is admin-only (403 for
+    // members → console spam on page load). The Stewardship tab effect in communities/[id].tsx
+    // fetches it gated behind canViewCommunityStats({ isAdmin }), so only admins request it.
+  }, [scope]) // eslint-disable-line react-hooks/exhaustive-deps
 
   return {
     ...data,

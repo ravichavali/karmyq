@@ -111,9 +111,10 @@ export function resolveCommunityLocation(rawTab: QueryValue, rawSection: QueryVa
 }
 
 /** The page's query at `location`, with every other value (the community id, a campaign tag) kept. */
-export function communityLocationQuery<Q extends Record<string, QueryValue>>(query: Q, location: CommunityLocation) {
-  const { tab: _tab, section: _section, ...rest } = query
-  return { ...rest, tab: location.tab, ...(location.section ? { section: location.section } : {}) }
+export function communityLocationQuery(query: Record<string, QueryValue>, location: CommunityLocation) {
+  const next: Record<string, QueryValue> = { ...query, tab: location.tab, section: location.section }
+  if (!location.section) delete next.section
+  return next
 }
 
 /** Is the URL already in its canonical form? No `?tab=` at all is canonical for Home. */

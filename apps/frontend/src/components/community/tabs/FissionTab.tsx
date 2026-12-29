@@ -1,9 +1,10 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { communityService, socialGraphService } from '@/lib/api'
 import type { Community } from '@/hooks/useCommunityData'
 import BelongingGraph from '@/components/BelongingGraph'
 import FissionProposalModal from '@/components/FissionProposalModal'
 import FissionAssignmentView from '@/components/FissionAssignmentView'
+import { buildSplitGraph } from '@/components/graphs/normalizeGraphData'
 
 interface Props {
   community: Community
@@ -43,50 +44,86 @@ interface ProposalDetail {
   }
 }
 
-export default function FissionTab({ community, currentUserId, isAdmin, onRefresh }: Props) {
+/** Group per person, for those who have one. Keyed by user id, like the graph and the assignments. */
+const groupsOf = (assignments: ProposalDetail['assignments']): Record<string, 'group_a' | 'group_b'> => Object.fromEntries(
+  assignments
+    .filter((a) => a.assigned_to === 'group_a' || a.assigned_to === 'group_b')
+    .map((a) => [a.user_id, a.assigned_to as 'group_a' | 'group_b']),
+)
+
+/**
+ * Everything below belongs to one proposal of one community, seen by one account. The key starts it afresh when
+ * any of them changes: the vote cast, the finished split, the detail and the graph all go together, and an answer
+ * still on its way to the old one has nowhere to land.
+ */
+export default function FissionTab(props: Props) {
+  const { community, currentUserId } = props
+  return <SplitPanel key={JSON.stringify([community.id, currentUserId, community.active_split_proposal?.id])} {...props} />
+}
+
+function SplitPanel({ community, currentUserId, isAdmin, onRefresh }: Props) {
   const [showModal, setShowModal] = useState(false)
   const [proposalDetail, setProposalDetail] = useState<ProposalDetail | null>(null)
-  const [loading, setLoading] = useState(false)
   const [voting, setVoting] = useState(false)
   const [executing, setExecuting] = useState(false)
   const [error, setError] = useState('')
   const [myVote, setMyVote] = useState<string | null>(null)
   const [childIds, setChildIds] = useState<{ a: string; b: string } | null>(null)
-  const [graphData, setGraphData] = useState<{ nodes: any[]; links: any[] } | null>(null)
+  const [graph, setGraph] = useState<Parameters<typeof buildSplitGraph>[0] | null>(null)
   const [tableExpanded, setTableExpanded] = useState(false)
+  const mounted = useRef(false)
+  const detailTurn = useRef(0)
 
   const proposal = community.active_split_proposal
+  const proposalId = proposal?.id
+  const status = proposal?.status
 
+  useEffect(() => {
+    mounted.current = true
+    return () => { mounted.current = false }
+  }, [])
+
+  // Only the newest answer counts: a refresh sent before a move or a vote must not undo what the later one shows.
   const fetchDetail = useCallback(async () => {
-    if (!proposal) return
-    setLoading(true)
+    if (!proposalId || !mounted.current) return
+    const turn = ++detailTurn.current
+    const isLatest = () => mounted.current && turn === detailTurn.current
     try {
-      const res = await communityService.getSplitProposal(community.id, proposal.id)
+      const res = await communityService.getSplitProposal(community.id, proposalId)
+      if (!isLatest()) return
       setProposalDetail(res.data)
-      if (res.data.my_vote) setMyVote(res.data.my_vote)
+      setMyVote(res.data.my_vote ?? null)
+      setError('')
     } catch {
-      setError('Failed to load proposal details')
-    } finally {
-      setLoading(false)
+      if (isLatest()) setError('Failed to load proposal details')
     }
-  }, [community.id, proposal])
+  }, [community.id, proposalId])
 
   useEffect(() => {
     fetchDetail()
-  }, [fetchDetail])
+  }, [fetchDetail, status])
 
   useEffect(() => {
-    if (!proposal || !['discussion', 'voting', 'approved'].includes(proposal.status)) return
+    if (!status || !['discussion', 'voting', 'approved'].includes(status)) return
+    let current = true
     socialGraphService.getTrustGraph(community.id)
-      .then((res: any) => setGraphData(res.data))
+      .then((res: any) => { if (current) setGraph(res.data) })
       .catch(() => {})
-  }, [community.id, proposal?.status])
+    return () => { current = false }
+  }, [community.id, status])
+
+  const splitGraph = useMemo(
+    () => (graph && proposalDetail ? buildSplitGraph(graph, proposalDetail.assignments) : null),
+    [graph, proposalDetail],
+  )
+  const groupMap = useMemo(() => groupsOf(proposalDetail?.assignments ?? []), [proposalDetail])
 
   const handleProposalCreated = () => {
     setShowModal(false)
     onRefresh()
   }
 
+  // `onRefresh` is the page's own refetch: it does nothing once the page has moved to another community or account.
   const handleVote = async (vote: 'yes' | 'no' | 'abstain') => {
     if (!proposal) return
     setVoting(true)
@@ -172,48 +209,26 @@ export default function FissionTab({ community, currentUserId, isAdmin, onRefres
     )
   }
 
-  if (loading) {
-    return <div className="py-8 text-center text-gray-400 text-sm">Loading proposal…</div>
-  }
-
   if (error) {
     return <div className="py-4 px-4 bg-red-50 border border-red-200 text-red-700 rounded text-sm">{error}</div>
   }
 
+  // The first load only: a refresh keeps what is on screen, so a move doesn't close the table or blank the graph.
+  if (!proposalDetail) {
+    return <div className="py-8 text-center text-gray-400 text-sm">Loading proposal…</div>
+  }
+
   // Discussion phase — admin reviews assignments
-  if (proposal.status === 'discussion' && proposalDetail) {
-    const groupMap: Record<string, 'group_a' | 'group_b'> = {}
-    for (const a of proposalDetail.assignments) {
-      if (a.assigned_to === 'group_a' || a.assigned_to === 'group_b') {
-        groupMap[a.user_id] = a.assigned_to
-      }
-    }
-
-    const connectedIds = new Set<string>()
-    for (const l of (graphData?.links ?? [])) {
-      connectedIds.add(typeof (l as any).source === 'object' ? (l as any).source.id : (l as any).source)
-      connectedIds.add(typeof (l as any).target === 'object' ? (l as any).target.id : (l as any).target)
-    }
-    const existingNodeIds = new Set((graphData?.nodes ?? []).map((n: any) => n.id))
-    const fissionGraphData = graphData ? {
-      nodes: [
-        ...graphData.nodes.map((n: any) => ({ ...n, isIsolated: !connectedIds.has(n.id) })),
-        ...proposalDetail.assignments
-          .filter(a => !existingNodeIds.has(a.user_id))
-          .map(a => ({ id: a.user_id, name: a.user_name, trust_score: 0, karma: 0, isIsolated: true })),
-      ],
-      links: graphData.links,
-    } : null
-
+  if (proposal.status === 'discussion') {
     const groupACount = proposalDetail.assignments.filter(a => a.assigned_to === 'group_a').length
     const groupBCount = proposalDetail.assignments.filter(a => a.assigned_to === 'group_b').length
 
     return (
       <div className="space-y-4">
-        {fissionGraphData ? (
+        {splitGraph ? (
           <BelongingGraph
             mode="fission"
-            graphData={fissionGraphData}
+            graphData={splitGraph}
             currentUserId={currentUserId}
             groupMap={groupMap}
             groupALabel={proposalDetail.proposal.group_a_name}
@@ -262,39 +277,18 @@ export default function FissionTab({ community, currentUserId, isAdmin, onRefres
   }
 
   // Voting phase — all members vote
-  if (proposal.status === 'voting' && proposalDetail) {
+  if (proposal.status === 'voting') {
     const { vote_tally: tally, proposal: detail, assignments } = proposalDetail
     const userAssignment = assignments.find(a => a.user_id === currentUserId)
 
-    const voteGroupMap = Object.fromEntries(
-      assignments
-        .filter(a => a.assigned_to === 'group_a' || a.assigned_to === 'group_b')
-        .map(a => [a.user_id, a.assigned_to as 'group_a' | 'group_b'])
-    )
-    const voteConnectedIds = new Set<string>()
-    for (const l of (graphData?.links ?? [])) {
-      voteConnectedIds.add(typeof (l as any).source === 'object' ? (l as any).source.id : (l as any).source)
-      voteConnectedIds.add(typeof (l as any).target === 'object' ? (l as any).target.id : (l as any).target)
-    }
-    const voteExistingIds = new Set((graphData?.nodes ?? []).map((n: any) => n.id))
-    const voteFissionGraphData = graphData ? {
-      nodes: [
-        ...graphData.nodes.map((n: any) => ({ ...n, isIsolated: !voteConnectedIds.has(n.id) })),
-        ...assignments
-          .filter(a => !voteExistingIds.has(a.user_id))
-          .map(a => ({ id: a.user_id, name: a.user_name, trust_score: 0, karma: 0, isIsolated: true })),
-      ],
-      links: graphData.links,
-    } : null
-
     return (
       <div className="space-y-5">
-        {voteFissionGraphData ? (
+        {splitGraph ? (
           <BelongingGraph
             mode="fission"
-            graphData={voteFissionGraphData}
+            graphData={splitGraph}
             currentUserId={currentUserId}
-            groupMap={voteGroupMap}
+            groupMap={groupMap}
             groupALabel={detail.group_a_name}
             groupBLabel={detail.group_b_name}
           />
@@ -364,7 +358,7 @@ export default function FissionTab({ community, currentUserId, isAdmin, onRefres
   }
 
   // Approved — admin can execute
-  if (proposal.status === 'approved' && proposalDetail) {
+  if (proposal.status === 'approved') {
     return (
       <div className="space-y-4">
         <div className="bg-green-50 border border-green-200 rounded-lg p-4">

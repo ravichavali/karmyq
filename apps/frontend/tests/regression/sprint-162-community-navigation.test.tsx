@@ -42,9 +42,10 @@ jest.mock('@/components/skills/FindASkillPanel', () => ({ __esModule: true, defa
 jest.mock('@/components/community/tabs/TrustGraphTab', () => ({ __esModule: true, default: () => null }))
 jest.mock('@/components/community/tabs/InventoryTab', () => ({ __esModule: true, default: () => null }))
 jest.mock('@/components/GovernanceTab', () => ({ __esModule: true, default: () => <div data-testid="decisions-panel" /> }))
+const mockSplitProps: { onRefresh?: () => Promise<void> } = {}
 jest.mock('@/components/community/tabs/FissionTab', () => ({
   __esModule: true,
-  default: ({ onRefresh }: any) => <div data-testid="split-panel"><button onClick={onRefresh}>Refetch</button></div>,
+  default: ({ onRefresh }: any) => (mockSplitProps.onRefresh = onRefresh) && <div data-testid="split-panel"><button onClick={onRefresh}>Refetch</button></div>,
 }))
 jest.mock('@/components/community/tabs/FusionTab', () => ({ __esModule: true, default: () => <div data-testid="fusion-panel" /> }))
 jest.mock('@/components/community/tabs/ProfileTab', () => ({
@@ -335,6 +336,19 @@ describe('switching community on Stewardship', () => {
     await settle()
     await act(async () => first.resolve({ data: { stats: 'A, old' } }))
     expect(JSON.parse(panel())[0]).toEqual({ stats: 'A, new' })
+  })
+})
+
+describe('a refetch kept from an earlier community', () => {
+  it('sends nothing and changes nothing once the page has moved on', async () => {
+    await open({ id: 'A', tab: 'stewardship', section: 'split' })
+    const refetchA = mockSplitProps.onRefresh!
+    await act(async () => history.visit({ id: 'B', tab: 'stewardship', section: 'split' }))
+    await settle()
+    mockApi.getCommunity.mockClear()
+    await act(async () => { await refetchA() })
+    expect(mockApi.getCommunity).not.toHaveBeenCalled()
+    expect(screen.getByTestId('split-panel')).toBeInTheDocument()
   })
 })
 

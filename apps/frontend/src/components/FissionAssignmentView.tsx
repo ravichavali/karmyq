@@ -15,40 +15,39 @@ interface Props {
   proposal: { group_a_name: string; group_b_name: string }
   assignments: Assignment[]
   onStartVote: () => void
-  onRefresh: () => void
+  /** Reload the assignments that the graph and this table share; resolves once they are shown. */
+  onRefresh: () => Promise<void>
 }
 
 export default function FissionAssignmentView({
-  communityId, splitId, proposal, assignments, onStartVote, onRefresh: _onRefresh
+  communityId, splitId, proposal, assignments, onStartVote, onRefresh
 }: Props) {
-  const [localAssignments, setLocalAssignments] = useState<Assignment[]>(assignments)
+  // The move being saved, shown over the shared assignments until they are reloaded with it. They stay the only copy.
+  const [move, setMove] = useState<{ userId: string; to: string } | null>(null)
   const [saving, setSaving] = useState(false)
   const [startingVote, setStartingVote] = useState(false)
   const [error, setError] = useState('')
 
-  const groupA = localAssignments.filter((a) => a.assigned_to === 'group_a')
-  const groupB = localAssignments.filter((a) => a.assigned_to === 'group_b')
-  const unassigned = localAssignments.filter((a) => a.assigned_to === 'unassigned')
+  const shown = move
+    ? assignments.map((a) => (a.user_id === move.userId ? { ...a, assigned_to: move.to } : a))
+    : assignments
+  const groupA = shown.filter((a) => a.assigned_to === 'group_a')
+  const groupB = shown.filter((a) => a.assigned_to === 'group_b')
+  const unassigned = shown.filter((a) => a.assigned_to === 'unassigned')
   const hasUnassigned = unassigned.length > 0
 
-  const toggle = async (userId: string) => {
-    const updated = localAssignments.map((a) => {
-      if (a.user_id !== userId) return a
-      const next = a.assigned_to === 'group_a' ? 'group_b' : 'group_a'
-      return { ...a, assigned_to: next, admin_overridden: next !== a.cluster_suggestion }
-    })
-    setLocalAssignments(updated)
+  const toggle = async ({ user_id: userId, assigned_to }: Assignment) => {
+    const to = assigned_to === 'group_a' ? 'group_b' : 'group_a'
+    setMove({ userId, to })
     setSaving(true)
     setError('')
     try {
-      const change = updated.find((a) => a.user_id === userId)!
-      await communityService.updateSplitAssignments(communityId, splitId, [
-        { userId, assignedTo: change.assigned_to },
-      ])
+      await communityService.updateSplitAssignments(communityId, splitId, [{ userId, assignedTo: to }])
+      await onRefresh()
     } catch {
       setError('Failed to save assignment')
-      setLocalAssignments(assignments)
     } finally {
+      setMove(null)
       setSaving(false)
     }
   }
@@ -98,7 +97,7 @@ export default function FissionAssignmentView({
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-100 bg-white">
-            {localAssignments.map((a) => {
+            {shown.map((a) => {
               const isOverridden = a.assigned_to !== a.cluster_suggestion && a.cluster_suggestion != null
               return (
                 <tr key={a.user_id} className={isOverridden ? 'bg-amber-50' : ''}>
@@ -122,7 +121,7 @@ export default function FissionAssignmentView({
                   <td className="px-4 py-2">
                     {a.assigned_to !== 'unassigned' && (
                       <button
-                        onClick={() => toggle(a.user_id)}
+                        onClick={() => toggle(a)}
                         disabled={saving}
                         className="text-xs text-blue-600 hover:underline disabled:opacity-50"
                       >
@@ -140,7 +139,7 @@ export default function FissionAssignmentView({
       <div className="flex justify-end">
         <button
           onClick={handleStartVote}
-          disabled={startingVote || hasUnassigned}
+          disabled={startingVote || saving || hasUnassigned}
           title={hasUnassigned ? 'All members must be assigned before voting' : undefined}
           className="px-5 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
         >

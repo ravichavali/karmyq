@@ -1,0 +1,259 @@
+/**
+ * Sprint 162: the Split graph draws each person once, coloured by their own assignment, and what it shows belongs
+ * to one proposal.
+ *
+ * Before: both views looked people up by `node.id`, but the person graph carries `user_id` and no `id`, so everyone
+ * with a tie was drawn twice: once unassigned from the graph and once, isolated, from the assignments.
+ *
+ * The real renderer runs here (only `next/dynamic` is unwrapped), and people are counted inside its svg: the same
+ * names appear in the assignments table when it is open.
+ */
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+
+const mockApi = {
+  getSplitProposal: jest.fn(), updateSplitAssignments: jest.fn(), startSplitVote: jest.fn(),
+  castSplitVote: jest.fn(), executeSplit: jest.fn(), getTrustGraph: jest.fn(),
+}
+jest.mock('@/lib/api', () => {
+  const call = (name: string) => (...args: unknown[]) => (mockApi as any)[name](...args)
+  return {
+    communityService: Object.fromEntries(
+      ['getSplitProposal', 'updateSplitAssignments', 'startSplitVote', 'castSplitVote', 'executeSplit'].map((n) => [n, call(n)]),
+    ),
+    socialGraphService: { getTrustGraph: call('getTrustGraph') },
+  }
+})
+jest.mock('next/dynamic', () => {
+  // D3 takes its frame clock when it loads. Its transitions read SVG transform lists, which jsdom doesn't have, so
+  // no frame ever comes: nodes, names and colours are drawn at once, and only their glide into place is skipped.
+  window.requestAnimationFrame = () => 0
+  return () => require('@/components/graphs/TrustGraphHEB').default
+})
+
+import FissionTab from '@/components/community/tabs/FissionTab'
+
+const BLUE = '#3b82f6'
+const ORANGE = '#f97316'
+const GRAY = '#94a3b8'
+const person = (user_id: string, name: string, extra = {}) => ({ user_id, name, ...extra })
+const assign = (user_id: string, user_name: string, assigned_to: string) => ({
+  user_id, user_name, assigned_to, cluster_suggestion: assigned_to, admin_overridden: false,
+})
+// The shape `projectPersonGraph` returns: nodes and links name people by `user_id`, and nothing has an `id`.
+const GRAPH = {
+  nodes: [person('ada', 'Ada', { is_current_user: true }), person('ben', 'Ben'), person('cy', 'Cy')],
+  links: [
+    { source: 'ada', target: 'ben', relationship_state: 'strong', formed_recently: false },
+    { source: 'ada', target: 'cy', relationship_state: 'fading', formed_recently: false },
+  ],
+}
+const ASSIGNMENTS = [
+  assign('ada', 'Ada', 'group_a'), assign('ben', 'Ben', 'group_a'), assign('cy', 'Cy', 'group_b'), assign('dee', 'Dee', 'group_b'),
+]
+const TALLY = {
+  total_members: 4, voted_count: 0, quorum_pct: 50, approval_pct: 60,
+  weighted_yes: 0, weighted_total: 0, approval_ratio: 0, quorum_ratio: 0,
+}
+const detail = (id: string, status: string, over: Record<string, unknown> = {}) => ({
+  data: {
+    proposal: {
+      id, status, group_a_name: `Left ${id}`, group_b_name: `Right ${id}`, rationale: '',
+      voting_ends_at: null, quorum_pct: 50, approval_pct: 60,
+    },
+    assignments: ASSIGNMENTS, my_vote: null, vote_tally: TALLY, ...over,
+  },
+})
+const community = (id: string, proposalId: string, status: string): any => ({
+  id, name: id,
+  active_split_proposal: { id: proposalId, status, group_a_name: `Left ${proposalId}`, group_b_name: `Right ${proposalId}` },
+})
+function deferred<T = any>() {
+  let resolve!: (value: T) => void
+  let reject!: (reason: unknown) => void
+  const promise = new Promise<T>((yes, no) => { resolve = yes; reject = no })
+  return { promise, resolve, reject }
+}
+const settle = () => act(async () => { for (let i = 0; i < 6; i += 1) await Promise.resolve() })
+
+const nodes = (container: HTMLElement) => [...container.querySelectorAll<SVGGElement>('svg g.node')]
+const names = (container: HTMLElement) => nodes(container).map((node) => node.getAttribute('aria-label')).sort()
+const nodeOf = (container: HTMLElement, id: string) => nodes(container).find((node) => node.getAttribute('data-node-id') === id)!
+const colorOf = (container: HTMLElement, id: string) => nodeOf(container, id).querySelector('circle.node-dot')!.getAttribute('fill')
+
+async function show(status: string, props: Record<string, unknown> = {}) {
+  const view = render(
+    <FissionTab community={community('A', 'p1', status)} currentUserId="ada" isAdmin onRefresh={jest.fn()} {...props} />,
+  )
+  await settle()
+  return view
+}
+
+beforeEach(() => {
+  Object.values(mockApi).forEach((fn) => fn.mockReset())
+  mockApi.getSplitProposal.mockImplementation(async (_community: string, id: string) => detail(id, 'discussion'))
+  mockApi.getTrustGraph.mockResolvedValue({ data: GRAPH })
+  mockApi.updateSplitAssignments.mockResolvedValue({ data: [] })
+})
+
+describe.each(['discussion', 'voting'])('the %s graph', (status) => {
+  beforeEach(() => {
+    mockApi.getSplitProposal.mockImplementation(async (_community: string, id: string) => detail(id, status))
+  })
+
+  it('draws every person once, tied or not, in their own group colour', async () => {
+    const { container } = await show(status)
+    expect(names(container)).toEqual(['Ada (you)', 'Ben', 'Cy', 'Dee'])
+    expect(['ada', 'ben', 'cy', 'dee'].map((id) => colorOf(container, id))).toEqual([BLUE, BLUE, ORANGE, ORANGE])
+  })
+
+  it('keeps the ties, coloured by whether they cross the split, and marks only the untied person', async () => {
+    const { container } = await show(status)
+    const strokes = [...container.querySelectorAll('svg path.edge')].map((edge) => edge.getAttribute('stroke')).sort()
+    expect(strokes).toEqual(['#22c55e', '#ef4444'])
+    expect(nodes(container).filter((node) => node.querySelector('circle.iso-ring')).map((node) => node.getAttribute('data-node-id')))
+      .toEqual(['dee'])
+  })
+
+  it('draws a person once when the graph itself repeats them', async () => {
+    mockApi.getTrustGraph.mockResolvedValue({ data: { ...GRAPH, nodes: [...GRAPH.nodes, person('ben', 'Ben')] } })
+    const { container } = await show(status)
+    expect(names(container)).toEqual(['Ada (you)', 'Ben', 'Cy', 'Dee'])
+  })
+
+  it('still draws someone in the graph who has no assignment, uncoloured', async () => {
+    mockApi.getTrustGraph.mockResolvedValue({ data: { ...GRAPH, nodes: [...GRAPH.nodes, person('eve', 'Eve')] } })
+    const { container } = await show(status)
+    expect(names(container)).toEqual(['Ada (you)', 'Ben', 'Cy', 'Dee', 'Eve'])
+    expect(colorOf(container, 'eve')).toBe(GRAY)
+  })
+})
+
+describe('moving people', () => {
+  const moved = (id: string, to: string) => ASSIGNMENTS.map((row) => (row.user_id === id ? { ...row, assigned_to: to } : row))
+
+  it('offers the move for a tied person and sends their user id', async () => {
+    const { container } = await show('discussion')
+    mockApi.getSplitProposal.mockResolvedValue(detail('p1', 'discussion', { assignments: moved('ben', 'group_b') }))
+    fireEvent.click(nodeOf(container, 'ben'))
+    fireEvent.click(screen.getByRole('button', { name: 'Move to Right p1' }))
+    await waitFor(() => expect(colorOf(container, 'ben')).toBe(ORANGE))
+    expect(mockApi.updateSplitAssignments).toHaveBeenCalledWith('A', 'p1', [{ userId: 'ben', assignedTo: 'group_b' }])
+    expect(names(container)).toEqual(['Ada (you)', 'Ben', 'Cy', 'Dee'])
+  })
+
+  it('recolours the graph and both counts after a move in the table, without closing it', async () => {
+    const { container } = await show('discussion')
+    fireEvent.click(screen.getByRole('button', { name: /member assignments/i }))
+    mockApi.getSplitProposal.mockResolvedValue(detail('p1', 'discussion', { assignments: moved('cy', 'group_a') }))
+    const cy = within(screen.getByRole('table')).getByText('Cy').closest('tr')!
+    fireEvent.click(within(cy).getByRole('button', { name: 'Move to Left p1' }))
+    await waitFor(() => expect(colorOf(container, 'cy')).toBe(BLUE))
+    expect(screen.getByText('3 in Left p1')).toBeInTheDocument()
+    expect(within(within(screen.getByRole('table')).getByText('Cy').closest('tr')!).getByRole('button', { name: 'Move to Right p1' })).toBeEnabled()
+  })
+
+  it('shows a move made on the graph in the open table', async () => {
+    const { container } = await show('discussion')
+    fireEvent.click(screen.getByRole('button', { name: /member assignments/i }))
+    mockApi.getSplitProposal.mockResolvedValue(detail('p1', 'discussion', { assignments: moved('ben', 'group_b') }))
+    fireEvent.click(nodeOf(container, 'ben'))
+    fireEvent.click(screen.getAllByRole('button', { name: 'Move to Right p1' })[0])
+    await waitFor(() => expect(colorOf(container, 'ben')).toBe(ORANGE))
+    const ben = within(screen.getByRole('table')).getByText('Ben').closest('tr')!
+    expect(within(ben).getByRole('button', { name: 'Move to Left p1' })).toBeInTheDocument()
+  })
+
+  it('puts the row back and leaves the graph alone when a table move fails', async () => {
+    const { container } = await show('discussion')
+    fireEvent.click(screen.getByRole('button', { name: /member assignments/i }))
+    mockApi.updateSplitAssignments.mockRejectedValue(new Error('down'))
+    const row = () => within(screen.getByRole('table')).getByText('Cy').closest('tr')!
+    fireEvent.click(within(row()).getByRole('button', { name: 'Move to Left p1' }))
+    expect(await screen.findByText('Failed to save assignment')).toBeInTheDocument()
+    expect(within(row()).getByRole('button', { name: 'Move to Left p1' })).toBeInTheDocument()
+    expect(colorOf(container, 'cy')).toBe(ORANGE)
+    expect(mockApi.getSplitProposal).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps the newest assignments when two refreshes answer out of order', async () => {
+    const { container } = await show('discussion')
+    const first = deferred()
+    const second = deferred()
+    mockApi.getSplitProposal.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise)
+    fireEvent.click(screen.getByRole('button', { name: /member assignments/i }))
+    fireEvent.click(within(within(screen.getByRole('table')).getByText('Ben').closest('tr')!).getByRole('button'))
+    await settle()
+    fireEvent.click(nodeOf(container, 'cy'))
+    fireEvent.click(screen.getAllByRole('button', { name: 'Move to Left p1' })[0])
+    await settle()
+    expect(mockApi.getSplitProposal).toHaveBeenCalledTimes(3)
+    const both = ASSIGNMENTS.map((row) => (row.user_id === 'ben' ? { ...row, assigned_to: 'group_b' } : row.user_id === 'cy' ? { ...row, assigned_to: 'group_a' } : row))
+    await act(async () => second.resolve(detail('p1', 'discussion', { assignments: both })))
+    await act(async () => first.resolve(detail('p1', 'discussion', { assignments: moved('ben', 'group_b') })))
+    expect([colorOf(container, 'ben'), colorOf(container, 'cy')]).toEqual([ORANGE, BLUE])
+  })
+})
+
+describe('changing proposal, community or account', () => {
+  const VOTED = detail('p1', 'voting', { my_vote: 'yes' })
+
+  it.each([
+    ['proposal', { community: community('A', 'p2', 'voting') }],
+    ['community', { community: community('B', 'p1', 'voting') }],
+    ['account', { currentUserId: 'ben' }],
+  ])('forgets the vote, detail and graph with the %s', async (_what, next) => {
+    mockApi.getSplitProposal.mockResolvedValueOnce(VOTED)
+    const view = await show('voting')
+    expect(screen.getByText(/you voted/i)).toBeInTheDocument()
+    const slow = deferred()
+    mockApi.getSplitProposal.mockReturnValueOnce(slow.promise)
+    view.rerender(<FissionTab community={community('A', 'p1', 'voting')} currentUserId="ada" isAdmin onRefresh={jest.fn()} {...next} />)
+    expect(screen.queryByText(/you voted/i)).not.toBeInTheDocument()
+    expect(nodes(view.container)).toHaveLength(0)
+    await act(async () => slow.resolve(detail('p2', 'voting')))
+    expect(screen.queryByText(/you voted/i)).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Yes — Split' })).toBeEnabled()
+  })
+
+  it('forgets a finished split when another proposal opens', async () => {
+    mockApi.getSplitProposal.mockResolvedValue(detail('p1', 'approved'))
+    mockApi.executeSplit.mockResolvedValue({ data: { child_community_a_id: 'x', child_community_b_id: 'y' } })
+    const view = await show('approved')
+    fireEvent.click(screen.getByRole('button', { name: 'Execute Split' }))
+    expect(await screen.findByText('Split Complete')).toBeInTheDocument()
+    mockApi.getSplitProposal.mockResolvedValue(detail('p2', 'voting'))
+    view.rerender(<FissionTab community={community('A', 'p2', 'voting')} currentUserId="ada" isAdmin onRefresh={jest.fn()} />)
+    await settle()
+    expect(screen.queryByText('Split Complete')).not.toBeInTheDocument()
+    expect(screen.getByText('Community Vote — Proposed Split')).toBeInTheDocument()
+  })
+
+  it('ignores an earlier community answer or failure that arrives after the switch', async () => {
+    const late = { detail: deferred(), graph: deferred() }
+    mockApi.getSplitProposal.mockReturnValueOnce(late.detail.promise)
+    mockApi.getTrustGraph.mockReturnValueOnce(late.graph.promise)
+    const view = await show('discussion')
+    view.rerender(<FissionTab community={community('B', 'p2', 'discussion')} currentUserId="ada" isAdmin onRefresh={jest.fn()} />)
+    await settle()
+    await act(async () => {
+      late.graph.resolve({ data: { nodes: [person('zed', 'Zed from A')], links: [] } })
+      late.detail.reject(new Error('late failure'))
+    })
+    expect(names(view.container)).toEqual(['Ada (you)', 'Ben', 'Cy', 'Dee'])
+    expect(screen.queryByText('Failed to load proposal details')).not.toBeInTheDocument()
+  })
+
+  it('does not reload or report on the new community when a vote on the old one answers late', async () => {
+    mockApi.getSplitProposal.mockImplementation(async (_community: string, id: string) => detail(id, 'voting'))
+    const vote = deferred()
+    mockApi.castSplitVote.mockReturnValueOnce(vote.promise)
+    const view = await show('voting')
+    fireEvent.click(screen.getByRole('button', { name: 'Yes — Split' }))
+    view.rerender(<FissionTab community={community('B', 'p2', 'voting')} currentUserId="ada" isAdmin onRefresh={jest.fn()} />)
+    await settle()
+    const calls = mockApi.getSplitProposal.mock.calls.length
+    await act(async () => vote.resolve({ data: {} }))
+    expect(mockApi.getSplitProposal).toHaveBeenCalledTimes(calls)
+    expect(screen.queryByText(/you voted/i)).not.toBeInTheDocument()
+  })
+})
