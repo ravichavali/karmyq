@@ -6,6 +6,16 @@ function newGeneration(): string {
   return Array.from(crypto.getRandomValues(new Uint32Array(4)), value => value.toString(16).padStart(8, '0')).join('-')
 }
 
+/** The signed-in account as stored at sign-in, or null when signed out or unreadable. */
+export function readStoredUser(): any | null {
+  if (typeof window === 'undefined') return null
+  try {
+    return JSON.parse(localStorage.getItem('user') ?? 'null')
+  } catch {
+    return null
+  }
+}
+
 /** Coordination only: token rotations preserve the login generation; account selection replaces it. */
 export function getAuthSessionGeneration(): string | null {
   if (typeof window === 'undefined' || !localStorage.getItem('token')) return null

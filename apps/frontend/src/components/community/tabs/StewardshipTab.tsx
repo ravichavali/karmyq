@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react'
 import GovernanceTab from '@/components/GovernanceTab'
 import FissionTab from '@/components/community/tabs/FissionTab'
 import FusionTab from '@/components/community/tabs/FusionTab'
@@ -28,9 +27,12 @@ interface Props {
   refetchCommunityCollectives: () => Promise<void>
   /** Sprint 125: lets the provider-services switch refresh the config it just wrote. */
   refetchConfig: () => Promise<void>
-  refetchSettings?: () => Promise<void>
-  /** The sub-section a legacy deep link (`?tab=settings`, `?tab=fission`, …) resolved to. */
-  initialSection?: StewardshipSection
+  refetchSettings: () => Promise<void>
+  /** False once the page has moved to another community or account; a save checks it before and after. */
+  isCurrentScope: () => boolean
+  /** The section in the URL (Sprint 162), if it names one. The page owns it; this tab only asks for a change. */
+  section?: StewardshipSection
+  onSectionChange: (section: StewardshipSection) => void
 }
 
 type Section = StewardshipSection
@@ -47,7 +49,7 @@ export default function StewardshipTab({
   communityTrust, loadingTrust, networkMetrics,
   communityRequests, loadingRequests,
   refetchCommunity, refetchCommunityRequests, refetchCommunityCollectives, refetchConfig, refetchSettings,
-  initialSection,
+  isCurrentScope, section = 'decisions', onSectionChange,
 }: Props) {
   const showSplit = isAdmin || community.active_split_proposal != null
   const showFusion = isAdmin || community.active_fusion_proposal != null
@@ -62,16 +64,9 @@ export default function StewardshipTab({
     ...(isAdmin ? [{ key: 'providers' as Section, label: 'Providers' }] : []),
   ]
 
-  const [section, setSection] = useState<Section>(initialSection ?? 'decisions')
-
-  // A legacy deep link (`?tab=settings`, `?tab=fission`, …) resolves to a Stewardship sub-section
-  // after mount; honour it so the old link opens where it meant to, not on the default Decisions.
-  useEffect(() => {
-    if (initialSection) setSection(initialSection)
-  }, [initialSection])
-
   // Fall back to Decisions if the chosen sub-section isn't available to this viewer (e.g. a member
   // deep-linked to an admin-only Settings section).
+  // The URL keeps what was asked for, so the section opens if the viewer's role later allows it.
   const active = sections.some((s) => s.key === section) ? section : 'decisions'
 
   return (
@@ -80,7 +75,7 @@ export default function StewardshipTab({
         {sections.map((s) => (
           <button
             key={s.key}
-            onClick={() => setSection(s.key)}
+            onClick={() => { if (s.key !== active) onSectionChange(s.key) }}
             className={`px-3 py-1.5 rounded-full text-sm font-medium border transition ${
               active === s.key
                 ? 'bg-primary text-white border-primary'
@@ -101,7 +96,7 @@ export default function StewardshipTab({
           <FissionTab community={community} currentUserId={currentUser?.id ?? ''} isAdmin={isAdmin} onRefresh={refetchCommunity} />
         )}
         {active === 'fusion' && (
-          <FusionTab community={community} currentUserId={currentUser?.id ?? ''} isAdmin={isAdmin} onRefresh={refetchCommunity} />
+          <FusionTab key={community.active_fusion_proposal?.id} community={community} currentUserId={currentUser?.id ?? ''} isAdmin={isAdmin} onRefresh={refetchCommunity} />
         )}
         {active === 'requests' && isAdminOrMod && (
           <StewardRequestsAdmin
@@ -120,6 +115,9 @@ export default function StewardshipTab({
             communityCollectives={communityCollectives} currentUser={currentUser}
             isAdmin={isAdmin} communityId={communityId}
             refetchCommunityCollectives={refetchCommunityCollectives}
+            refetchConfig={refetchConfig}
+            refetchSettings={refetchSettings}
+            isCurrentScope={isCurrentScope}
           />
         )}
         {active === 'providers' && isAdmin && (
@@ -131,6 +129,7 @@ export default function StewardshipTab({
             refetchCommunityCollectives={refetchCommunityCollectives}
             refetchConfig={refetchConfig}
             refetchSettings={refetchSettings}
+            isCurrentScope={isCurrentScope}
           />
         )}
       </div>

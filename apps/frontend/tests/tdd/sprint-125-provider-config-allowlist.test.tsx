@@ -23,6 +23,7 @@ const mockUpdate = communityService.updateConfig as jest.Mock;
 const mockRefetchConfig = jest.fn().mockResolvedValue(undefined);
 
 const baseConfig = {
+  community_id: 'c-1',
   provider_services_enabled: true,
   provider_min_personal_trust_score: 0,
   provider_services_list: [] as string[],
@@ -42,6 +43,7 @@ function renderProviders(config: Record<string, unknown> = baseConfig) {
       currentUser={{ id: 'u-1' }}
       refetchCommunityCollectives={jest.fn()}
       refetchConfig={mockRefetchConfig}
+      isCurrentScope={() => true}
     />
   );
 }
@@ -147,6 +149,7 @@ describe('BUG: the form reflects SAVED config, not defaults', () => {
    */
   it('shows an enabled community as enabled', () => {
     renderProviders({
+      community_id: 'c-1',
       provider_services_enabled: true,
       provider_min_personal_trust_score: 40,
       provider_services_list: ['ride'],
@@ -158,6 +161,7 @@ describe('BUG: the form reflects SAVED config, not defaults', () => {
 
   it('restores a saved allowlist rather than an empty one', () => {
     renderProviders({
+      community_id: 'c-1',
       provider_services_enabled: true,
       provider_min_personal_trust_score: 0,
       provider_services_list: ['ride', 'tutor'],
@@ -171,6 +175,7 @@ describe('BUG: the form reflects SAVED config, not defaults', () => {
   it('saves the SAVED values back unchanged when nothing was edited', async () => {
     // The destructive path: open the tab, press Save, and the layer must survive intact.
     renderProviders({
+      community_id: 'c-1',
       provider_services_enabled: true,
       provider_min_personal_trust_score: 40,
       provider_services_list: ['ride'],
@@ -188,6 +193,7 @@ describe('BUG: the form reflects SAVED config, not defaults', () => {
 
   it('treats a floor of 0 as a real value, not a missing one', () => {
     renderProviders({
+      community_id: 'c-1',
       provider_services_enabled: true,
       provider_min_personal_trust_score: 0,
       provider_services_list: [],

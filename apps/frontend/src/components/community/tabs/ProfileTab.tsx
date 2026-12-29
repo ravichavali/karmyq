@@ -11,6 +11,7 @@ import { REQUEST_TYPES } from '@/components/requests/RequestTypeSelector'
 import type { Community, CommunitySettings } from '@/hooks/useCommunityData'
 import type { CommunityConfig } from '@/types/community-config'
 import { DEFAULT_KARMA_DECAY_DAYS } from '@/lib/decay-settings'
+import { readStoredUser } from '@/lib/session'
 
 const CommunityConfigEditor = dynamic(() => import('@/components/CommunityConfigEditor'), {
   loading: () => <div className="card p-6 text-center text-text-muted animate-pulse">Loading editor...</div>,
@@ -30,6 +31,8 @@ interface Props {
   refetchCommunityCollectives: () => Promise<void>
   refetchConfig?: () => Promise<void>
   refetchSettings?: () => Promise<void>
+  /** False once the page has moved to another community or account (see useCommunityData). */
+  isCurrentScope: () => boolean
 }
 
 function TrustEvolutionSection({ communityId }: { communityId: string }) {
@@ -109,7 +112,7 @@ function TrustEvolutionSection({ communityId }: { communityId: string }) {
 export default function ProfileTab({
   section, community, config, settings, stats, communityCollectives,
   currentUser, isAdmin, communityId,
-  refetchCommunityCollectives, refetchConfig, refetchSettings,
+  refetchCommunityCollectives, refetchConfig, refetchSettings, isCurrentScope,
 }: Props) {
   const [editedConfig, setEditedConfig] = useState<CommunityConfig | null>(null)
   const [configErrors, setConfigErrors] = useState<Record<string, string>>({})
@@ -158,43 +161,88 @@ export default function ProfileTab({
     return errors
   }
 
+  /**
+   * The one way this tab writes (Sprint 162). `loadedFor` is the community the edited values came from: values
+   * loaded for another community, or defaults shown because the real ones could not be read, are never written.
+   * By the time the write answers, the page may show another community or account: then a success is silent, and a
+   * failure is still reported to the same account, by community name.
+   */
+  const save = async (
+    { loadedFor, setBusy, write, refetch, saved, failed }: {
+      loadedFor: string | undefined
+      setBusy: (busy: boolean) => void
+      write: () => Promise<unknown>
+      refetch: () => Promise<unknown>
+      saved: string
+      failed: string
+    },
+  ) => {
+    if (loadedFor !== communityId || !isCurrentScope()) {
+      alert("This community's current values aren't loaded, so nothing was saved. Reload the page and try again.")
+      return
+    }
+    setBusy(true)
+    try {
+      await write()
+      if (!isCurrentScope()) return
+      await refetch()
+      if (isCurrentScope()) alert(saved)
+    } catch (err: any) {
+      const reason = err.response?.data?.message || failed
+      if (isCurrentScope()) alert(reason)
+      else if (readStoredUser()?.id === currentUser?.id) alert(`${community.name}: ${reason}`)
+    } finally {
+      setBusy(false)
+    }
+  }
+
   const handleSaveConfig = async () => {
     if (!currentUser || !editedConfig) return
     const errors = validateConfig(editedConfig)
     if (Object.keys(errors).length > 0) { setConfigErrors(errors); alert('Please fix validation errors before saving'); return }
-    setConfigSaving(true)
-    try {
-      await communityService.updateConfig(communityId, editedConfig)
-      await Promise.all([refetchConfig?.(), refetchSettings?.()])
-      setConfigErrors({})
-      alert('Configuration saved successfully!')
-    } catch (err: any) {
-      alert(err.response?.data?.message || 'Failed to save configuration')
-    } finally {
-      setConfigSaving(false)
-    }
+    await save({
+      loadedFor: editedConfig.community_id,
+      setBusy: setConfigSaving,
+      write: () => communityService.updateConfig(communityId, editedConfig),
+      refetch: () => {
+        setConfigErrors({})
+        return Promise.all([refetchConfig?.(), refetchSettings?.()])
+      },
+      saved: 'Configuration saved successfully!',
+      failed: 'Failed to save configuration',
+    })
   }
 
   const handleSaveSettings = async () => {
     if (!currentUser || !isAdmin || !editedSettings) return
-    setSaving(true)
-    try {
-      const {
+    const {
+      request_ttl_days, offer_ttl_days, notification_ttl_days, message_ttl_days,
+      karma_decay_half_life_days, trust_decay_half_life_days,
+    } = editedSettings
+    await save({
+      loadedFor: editedSettings.community_id,
+      setBusy: setSaving,
+      write: () => communityService.updateSettings(communityId, {
         request_ttl_days, offer_ttl_days, notification_ttl_days, message_ttl_days,
         karma_decay_half_life_days, trust_decay_half_life_days,
-      } = editedSettings
-      await communityService.updateSettings(communityId, {
-        request_ttl_days, offer_ttl_days, notification_ttl_days, message_ttl_days,
-        karma_decay_half_life_days, trust_decay_half_life_days,
-      })
-      await Promise.all([refetchConfig?.(), refetchSettings?.()])
-      alert('Settings saved successfully!')
-    } catch (err: any) {
-      alert(err.response?.data?.message || 'Failed to save settings')
-    } finally {
-      setSaving(false)
-    }
+      }),
+      refetch: () => Promise.all([refetchConfig?.(), refetchSettings?.()]),
+      saved: 'Settings saved successfully!',
+      failed: 'Failed to save settings',
+    })
   }
+
+  // Re-read the config so the member-facing Providers section on Home appears (or disappears) immediately.
+  // Without this the page keeps the config it fetched on mount, and an admin who just enabled provider services
+  // sees no change until a full reload — which reads as "the switch does nothing".
+  const handleSaveProviderConfig = () => save({
+    loadedFor: config?.community_id,
+    setBusy: setSavingProviderConfig,
+    write: () => communityService.updateConfig(communityId, providerConfig),
+    refetch: async () => refetchConfig?.(),
+    saved: 'Provider settings saved',
+    failed: 'Failed to save',
+  })
 
   // ---- Overview Section ----
   if (section === 'overview') {
@@ -455,21 +503,7 @@ export default function ProfileTab({
           {isAdmin && (
             <button
               disabled={savingProviderConfig}
-              onClick={async () => {
-                setSavingProviderConfig(true)
-                try {
-                  await communityService.updateConfig(communityId, providerConfig)
-                  // Re-read the config so the member-facing Providers section on Home appears (or
-                  // disappears) immediately. Without this the page keeps the config it fetched on
-                  // mount, and an admin who just enabled provider services sees no change until a
-                  // full reload — which reads as "the switch does nothing", the exact impression
-                  // this sprint exists to remove.
-                  await refetchConfig?.()
-                  alert('Provider settings saved')
-                } catch (err: any) {
-                  alert(err?.message ?? 'Failed to save')
-                } finally { setSavingProviderConfig(false) }
-              }}
+              onClick={handleSaveProviderConfig}
               className="bg-primary text-white rounded-lg px-4 py-2 text-sm font-medium hover:bg-primary-dark transition disabled:opacity-50"
             >
               {savingProviderConfig ? 'Saving...' : 'Save provider settings'}
@@ -496,6 +530,7 @@ export default function ProfileTab({
   }
 
   // ---- Settings Section ----
+  const settingsLoaded = editedSettings?.community_id === communityId
   return (
     <div className="space-y-8">
       <div>
@@ -641,16 +676,15 @@ export default function ProfileTab({
                 {([
                   ['request_ttl_days', 'Help Requests (days)'],
                   ['offer_ttl_days', 'Help Offers (days)'],
-                  ['match_ttl_days', 'Completed Matches (days)'],
                   ['notification_ttl_days', 'Notifications (days)'],
                   ['message_ttl_days', 'Messages (days)'],
-                  ['session_ttl_days', 'Sessions (days)'],
                 ] as const).map(([field, label]) => (
                   <div key={field}>
-                    <label className="block text-sm font-medium text-text-muted mb-1">{label}</label>
+                    <label htmlFor={field} className="block text-sm font-medium text-text-muted mb-1">{label}</label>
                     <input
+                      id={field}
                       type="number"
-                      value={(editedSettings as any)[field]}
+                      value={editedSettings[field]}
                       onChange={(e) => setEditedSettings({ ...editedSettings, [field]: parseInt(e.target.value) || 60 })}
                       className="w-full px-4 py-2 border border-border rounded"
                       min="1" max="365"
@@ -696,9 +730,14 @@ export default function ProfileTab({
                 </div>
               </div>
             </div>
+            {!settingsLoaded && (
+              <p role="status" className="text-sm text-text-muted">
+                This community&apos;s saved values could not be loaded, so these are the platform defaults. Reload the page before changing them.
+              </p>
+            )}
             <div className="flex justify-end gap-3">
               <button onClick={() => setEditedSettings(settings)} className="px-6 py-2 bg-gray-200 text-text-muted rounded hover:bg-gray-300">Reset</button>
-              <button onClick={handleSaveSettings} disabled={saving} className="px-6 py-2 bg-primary text-white rounded hover:bg-primary-dark disabled:bg-primary-medium">
+              <button onClick={handleSaveSettings} disabled={saving || !settingsLoaded} className="px-6 py-2 bg-primary text-white rounded hover:bg-primary-dark disabled:bg-primary-medium">
                 {saving ? 'Saving...' : 'Save Settings'}
               </button>
             </div>

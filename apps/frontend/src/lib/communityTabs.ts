@@ -47,14 +47,19 @@ const TAB_ALIASES: Record<string, CommunityTab> = {
   inventory: 'inventory',
 }
 
+/** A URL value is untrusted text: `?tab=constructor` must not find `Object.prototype.constructor`. */
+function lookUp<T>(aliases: Record<string, T>, raw: string | undefined | null): T | undefined {
+  return raw && Object.prototype.hasOwnProperty.call(aliases, raw) ? aliases[raw] : undefined
+}
+
 /** Resolve any raw `?tab=` value (legacy alias, canonical, or unknown) to a warm-model tab. */
 export function resolveCommunityTab(raw: string | undefined | null): CommunityTab {
-  if (!raw) return 'home'
-  return TAB_ALIASES[raw] ?? 'home'
+  return lookUp(TAB_ALIASES, raw) ?? 'home'
 }
 
 /** Sub-sections inside the Stewardship tab (some are admin-gated by `StewardshipTab`). */
-export type StewardshipSection = 'decisions' | 'split' | 'fusion' | 'requests' | 'settings' | 'providers'
+export const STEWARDSHIP_SECTIONS = ['decisions', 'split', 'fusion', 'requests', 'settings', 'providers'] as const
+export type StewardshipSection = (typeof STEWARDSHIP_SECTIONS)[number]
 
 /**
  * Several legacy aliases collapse into Stewardship but pointed at *different* sub-surfaces
@@ -78,6 +83,40 @@ const STEWARDSHIP_SECTION_ALIASES: Record<string, StewardshipSection> = {
 
 /** Map a raw `?tab=` alias to the Stewardship sub-section it historically opened (or undefined). */
 export function resolveStewardshipSection(raw: string | undefined | null): StewardshipSection | undefined {
-  if (!raw) return undefined
-  return STEWARDSHIP_SECTION_ALIASES[raw]
+  return lookUp(STEWARDSHIP_SECTION_ALIASES, raw)
+}
+
+/** Where the community page is: its tab and, inside Stewardship only, the section. The URL owns both. */
+export interface CommunityLocation {
+  tab: CommunityTab
+  /** Absent on `?tab=stewardship` alone, which opens Decisions. */
+  section?: StewardshipSection
+}
+
+type QueryValue = string | string[] | undefined
+const first = (value: QueryValue): string | undefined => (Array.isArray(value) ? value[0] : value)
+
+/**
+ * Sprint 162: read the location from `?tab=` and `?section=`. A valid `section` wins; otherwise the section that a
+ * legacy tab alias used to open applies. An unknown section is dropped, as is any section outside Stewardship.
+ */
+export function resolveCommunityLocation(rawTab: QueryValue, rawSection: QueryValue): CommunityLocation {
+  const tab = resolveCommunityTab(first(rawTab))
+  if (tab !== 'stewardship') return { tab }
+  const named = first(rawSection)
+  const section = STEWARDSHIP_SECTIONS.find((known) => known === named)
+    ?? resolveStewardshipSection(named)
+    ?? resolveStewardshipSection(first(rawTab))
+  return section ? { tab, section } : { tab }
+}
+
+/** The page's query at `location`, with every other value (the community id, a campaign tag) kept. */
+export function communityLocationQuery<Q extends Record<string, QueryValue>>(query: Q, location: CommunityLocation) {
+  const { tab: _tab, section: _section, ...rest } = query
+  return { ...rest, tab: location.tab, ...(location.section ? { section: location.section } : {}) }
+}
+
+/** Is the URL already in its canonical form? No `?tab=` at all is canonical for Home. */
+export function isCanonicalLocation(rawTab: QueryValue, rawSection: QueryValue, location: CommunityLocation): boolean {
+  return rawSection === location.section && (rawTab === location.tab || (rawTab === undefined && location.tab === 'home'))
 }

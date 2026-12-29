@@ -15,8 +15,10 @@ import FindASkillPanel from '@/components/skills/FindASkillPanel'
 import { useCommunityData } from '@/hooks/useCommunityData'
 import { useCommunityPulse } from '@/hooks/useCommunityPulse'
 import { communityService } from '@/lib/api'
-import { isFirstEverJoin, beginArrival, persistMembershipToken } from '@/lib/session'
-import { resolveCommunityTab, resolveStewardshipSection, type CommunityTab, type StewardshipSection } from '@/lib/communityTabs'
+import { isFirstEverJoin, beginArrival, persistMembershipToken, readStoredUser } from '@/lib/session'
+import {
+  communityLocationQuery, isCanonicalLocation, resolveCommunityLocation, type CommunityLocation, type CommunityTab,
+} from '@/lib/communityTabs'
 import { canViewCommunityStats } from '@/lib/community/statsVisibility'
 
 export default function CommunityDetailPage() {
@@ -30,11 +32,18 @@ export default function CommunityDetailPage() {
     communityRequests, loadingRequests, communityCollectives,
     refetchCommunity, refetchNorms, refetchConfig, refetchSettings, refetchStats, refetchCommunityTrust, refetchNetworkMetrics,
     refetchCommunityRequests, refetchCommunityCollectives,
+    scope, isCurrentScope,
   } = useCommunityData(communityId)
 
-  const [activeTab, setActiveTab] = useState<CommunityTab>('home')
-  const [stewardshipSection, setStewardshipSection] = useState<StewardshipSection | undefined>(undefined)
-  const [joiningCommunity, setJoiningCommunity] = useState(false)
+  // Sprint 162: the URL owns the tab and the Stewardship section. There is no copy in state, so a rewrite, a
+  // refetch that remounts the page, Back or a switch of community can't leave the two disagreeing.
+  const { tab: rawTab, section: rawSection } = router.query
+  const location = resolveCommunityLocation(rawTab, rawSection)
+  const activeTab = location.tab
+
+  // The scope whose membership is being changed, so a join of one community never disables another's button.
+  const [membershipBusy, setMembershipBusy] = useState<string | null>(null)
+  const joiningCommunity = membershipBusy !== null && membershipBusy === scope
 
   const membershipRecord = community?.members?.find((m) => m.user_id === currentUser?.id)
   const isMember = membershipRecord?.status === 'active'
@@ -56,29 +65,38 @@ export default function CommunityDetailPage() {
     if (!localStorage.getItem('token')) router.push('/login')
   }, [router])
 
-  // URL tab sync + backwards-compat: resolve ANY legacy alias into the warm four-tab model, and
-  // rewrite the URL to the canonical tab so old deep links never dead-end (ADR-068). Stewardship
-  // aliases (?tab=settings/fission/…) also carry their original sub-section so the link opens there.
+  // Backwards-compat: any legacy alias resolves into the warm tab model, and the URL is rewritten in place to
+  // its canonical form (`?tab=stewardship&section=split`), so old deep links never dead-end (ADR-068) and a
+  // reload opens the same section. What is shown never waits for the rewrite: it reads the same location.
   useEffect(() => {
-    const raw = router.query.tab as string | undefined
-    if (!raw) return
-    const resolved = resolveCommunityTab(raw)
-    setActiveTab(resolved)
-    setStewardshipSection(resolved === 'stewardship' ? resolveStewardshipSection(raw) : undefined)
-    if (resolved !== raw) {
-      router.replace(
-        { pathname: router.pathname, query: { ...router.query, tab: resolved } },
-        undefined,
-        { shallow: true }
-      )
-    }
-  }, [router.query.tab]) // eslint-disable-line react-hooks/exhaustive-deps
+    if (rawTab === undefined && rawSection === undefined) return
+    if (isCanonicalLocation(rawTab, rawSection, location)) return
+    router.replace(
+      { pathname: router.pathname, query: communityLocationQuery(router.query, location) },
+      undefined,
+      { shallow: true, scroll: false }
+    )
+  }, [communityId, rawTab, rawSection]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  /** Open a tab or section as a new history entry, unless it is already the one on screen. */
+  const openLocation = (target: CommunityLocation) => {
+    if (isCanonicalLocation(rawTab, rawSection, target)) return
+    router.push(
+      { pathname: router.pathname, query: communityLocationQuery(router.query, target) },
+      undefined,
+      { shallow: true, scroll: false }
+    )
+  }
+  const openTab = (tab: CommunityTab) => {
+    if (tab !== activeTab) openLocation({ tab })
+  }
 
   // Trigger tab-specific data fetches.
   useEffect(() => {
-    if (!communityId) return
     // Sprint 130 (BUG-042): the People tab fetches nothing extra — member trust scores are self-only.
-    if (activeTab === 'stewardship') {
+    // Sprint 162: keyed on the scope too, so another community loads its own even when the tab and the viewer's
+    // role are the same there; and held until the member list says this viewer may open Stewardship.
+    if (activeTab === 'stewardship' && isMember) {
       refetchCommunityRequests()
       // S99-001: GET /communities/:id/stats is admin-only (403 for members). Only admins fetch it.
       if (canViewCommunityStats({ isAdmin: !!isAdmin }) && !stats) refetchStats()
@@ -86,55 +104,65 @@ export default function CommunityDetailPage() {
       if (!networkMetrics) refetchNetworkMetrics()
       refetchCommunityCollectives()
     }
-  }, [activeTab, isAdmin]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [scope, activeTab, isMember, isAdmin]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  /**
+   * Run a membership change for the community and account on screen now. By the time it answers either may have
+   * changed: a new token is kept only while the account that asked is still signed in, and a success does nothing
+   * more (no message, navigation or refetch) once the page shows something else. A failure still says so to that
+   * account, by community name, because otherwise the change would look made.
+   */
+  const changeMembership = async (
+    change: () => Promise<any>,
+    { keepToken, done, failed }: { keepToken: boolean; done: () => Promise<void>; failed: string },
+  ) => {
+    const isSameAccount = () => readStoredUser()?.id === currentUser?.id
+    setMembershipBusy(scope)
+    try {
+      const token = (await change())?.data?.token
+      if (token && keepToken && isSameAccount()) persistMembershipToken(token)
+      if (isCurrentScope()) await done()
+    } catch (err: any) {
+      const reason = err.response?.data?.message || failed
+      if (isCurrentScope()) alert(reason)
+      else if (isSameAccount()) alert(`${community?.name}: ${reason}`)
+    } finally {
+      setMembershipBusy((busy) => (busy === scope ? null : busy))
+    }
+  }
 
   const handleJoinCommunity = async () => {
     if (!currentUser || !communityId || !community) return
     // Sprint 119: same first-join arrival as the communities index (S118/ADR-085) — the shared
     // helpers keep the two join surfaces from drifting.
     const isFirstJoin = isFirstEverJoin(currentUser)
-    setJoiningCommunity(true)
-    try {
-      const joinRes = await communityService.joinCommunity(communityId, { user_id: currentUser.id })
-
-      const newToken = joinRes?.data?.token
-      if (newToken && community.access_type === 'public') {
-        persistMembershipToken(newToken)
-      }
-
-      if (isFirstJoin && community.access_type === 'public') {
-        beginArrival({ path: 'open', userId: currentUser.id, communityId, communityName: community.name })
-        router.push('/welcome')
-        return
-      }
-
-      await refetchCommunity()
-      alert(
-        community.access_type === 'public'
-          ? 'Successfully joined the community!'
-          : 'Join request submitted! Waiting for admin approval.'
-      )
-    } catch (err: any) {
-      alert(err.response?.data?.message || 'Failed to join community')
-    } finally {
-      setJoiningCommunity(false)
-    }
+    const isPublic = community.access_type === 'public'
+    await changeMembership(() => communityService.joinCommunity(communityId, { user_id: currentUser.id }), {
+      keepToken: isPublic,
+      failed: 'Failed to join community',
+      done: async () => {
+        if (isFirstJoin && isPublic) {
+          beginArrival({ path: 'open', userId: currentUser.id, communityId, communityName: community.name })
+          router.push('/welcome')
+          return
+        }
+        await refetchCommunity()
+        if (isCurrentScope()) alert(isPublic ? 'Successfully joined the community!' : 'Join request submitted! Waiting for admin approval.')
+      },
+    })
   }
 
   const handleLeaveCommunity = async () => {
     if (!currentUser || !communityId || !community) return
     if (!window.confirm('Leave this community?')) return
-    setJoiningCommunity(true)
-    try {
-      const res = await communityService.leaveCommunity(communityId, currentUser.id)
-      if (res?.data?.token) persistMembershipToken(res.data.token)
-      await refetchCommunity()
-      alert('Successfully left the community!')
-    } catch (err: any) {
-      alert(err.response?.data?.message || 'Failed to leave community')
-    } finally {
-      setJoiningCommunity(false)
-    }
+    await changeMembership(() => communityService.leaveCommunity(communityId, currentUser.id), {
+      keepToken: true,
+      failed: 'Failed to leave community',
+      done: async () => {
+        await refetchCommunity()
+        if (isCurrentScope()) alert('Successfully left the community!')
+      },
+    })
   }
 
   // Sprint 144: a pending applicant withdraws their own request through the existing self-DELETE
@@ -142,15 +170,11 @@ export default function CommunityDetailPage() {
   const handleCancelRequest = async () => {
     if (!currentUser || !communityId || !community) return
     if (!window.confirm('Cancel your join request?')) return
-    setJoiningCommunity(true)
-    try {
-      await communityService.leaveCommunity(communityId, currentUser.id)
-      await refetchCommunity()
-    } catch (err: any) {
-      alert(err.response?.data?.message || 'Failed to cancel join request')
-    } finally {
-      setJoiningCommunity(false)
-    }
+    await changeMembership(() => communityService.leaveCommunity(communityId, currentUser.id), {
+      keepToken: false,
+      failed: 'Failed to cancel join request',
+      done: refetchCommunity,
+    })
   }
 
   if (loading) {
@@ -219,7 +243,7 @@ export default function CommunityDetailPage() {
             onJoin={handleJoinCommunity}
             onLeave={handleLeaveCommunity}
             onCancelRequest={handleCancelRequest}
-            onShowFission={() => setActiveTab('stewardship')}
+            onShowFission={() => openLocation({ tab: 'stewardship', section: 'split' })}
           />
 
           <div className="border-b border-border mb-6">
@@ -227,7 +251,7 @@ export default function CommunityDetailPage() {
               {tabs.filter((t) => t.show).map((tab) => (
                 <button
                   key={tab.key}
-                  onClick={() => setActiveTab(tab.key)}
+                  onClick={() => openTab(tab.key)}
                   className={tabBtnClass(tab.key)}
                   aria-label={tab.indicatorLabel ? `${tab.label}, ${tab.indicatorLabel}` : tab.label}
                 >
@@ -297,6 +321,7 @@ export default function CommunityDetailPage() {
           )}
           {activeTab === 'stewardship' && isMember && (
             <StewardshipTab
+              key={scope}
               community={community} communityId={communityId!} currentUser={currentUser}
               isAdmin={isAdmin ?? false} isAdminOrMod={isAdminOrMod ?? false}
               config={config} settings={settings} stats={stats} loadingStats={loadingStats}
@@ -308,7 +333,9 @@ export default function CommunityDetailPage() {
               refetchCommunityCollectives={refetchCommunityCollectives}
               refetchConfig={refetchConfig}
               refetchSettings={refetchSettings}
-              initialSection={stewardshipSection}
+              isCurrentScope={isCurrentScope}
+              section={location.section}
+              onSectionChange={(section) => openLocation({ tab: 'stewardship', section })}
             />
           )}
           {activeTab === 'activities' && (

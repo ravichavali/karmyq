@@ -31,6 +31,7 @@ const mockData = {
   refetchCommunity: jest.fn(), refetchNorms: jest.fn(), refetchConfig: jest.fn(), refetchStats: jest.fn(),
   refetchCommunityTrust: jest.fn(), refetchNetworkMetrics: jest.fn(), refetchCommunityRequests: jest.fn(),
   refetchCommunityCollectives: jest.fn(),
+  scope: 'scope', isCurrentScope: () => true,
 };
 jest.mock('@/hooks/useCommunityData', () => ({ useCommunityData: () => mockData }));
 
@@ -50,8 +51,8 @@ beforeEach(() => {
   jest.clearAllMocks();
   localStorage.clear();
   localStorage.setItem('token', 'old-token');
-  localStorage.setItem('user', JSON.stringify(mockData.currentUser));
   mockData.currentUser = { id: 'member-1', name: 'Member', communities: [{ id: 'community-1', role: 'member' }] };
+  localStorage.setItem('user', JSON.stringify(mockData.currentUser));
   membership('active');
   confirmSpy = jest.spyOn(window, 'confirm').mockReturnValue(true);
   alertSpy = jest.spyOn(window, 'alert').mockImplementation(() => {});

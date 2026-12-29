@@ -17,6 +17,9 @@ export interface RequestType {
 }
 
 export interface CommunityConfig {
+  /** The community a loaded config belongs to; templates and proposals have none. */
+  community_id?: string;
+
   // Identity & Boundaries
   /** Maximum number of members allowed (10-150) */
   member_cap: number;

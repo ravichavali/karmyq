@@ -310,10 +310,8 @@ export const communityService = {
   updateSettings: (communityId: string, data: {
     request_ttl_days?: number;
     offer_ttl_days?: number;
-    match_ttl_days?: number;
     notification_ttl_days?: number;
     message_ttl_days?: number;
-    session_ttl_days?: number;
     karma_decay_half_life_days?: number;
     trust_decay_half_life_days?: number;
   }) =>

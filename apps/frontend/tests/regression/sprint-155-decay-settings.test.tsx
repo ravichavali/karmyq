@@ -1,4 +1,4 @@
-import { fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react'
 import ProfileTab from '@/components/community/tabs/ProfileTab'
 import { useCommunityData } from '@/hooks/useCommunityData'
 
@@ -29,6 +29,7 @@ jest.mock('@/components/TrustModelDiff', () => () => null)
 const communityId = '20000000-0000-4000-8000-000000000001'
 const userId = '10000000-0000-4000-8000-000000000001'
 const settings = {
+  community_id: communityId,
   request_ttl_days: 60,
   offer_ttl_days: 60,
   notification_ttl_days: 30,
@@ -43,7 +44,7 @@ const settings = {
 
 type Props = React.ComponentProps<typeof ProfileTab>
 
-async function showSettings(isAdmin: boolean, config: Props['config'] = null) {
+async function showSettings(isAdmin: boolean, config: Props['config'] = null, overrides: Partial<Props> = {}) {
   const refetchConfig = jest.fn().mockResolvedValue(undefined)
   const refetchSettings = jest.fn().mockResolvedValue(undefined)
   // Pass the refetch callback through the props spread so the initial red run
@@ -61,6 +62,8 @@ async function showSettings(isAdmin: boolean, config: Props['config'] = null) {
     currentUser={{ id: userId }}
     isAdmin={isAdmin}
     refetchCommunityCollectives={jest.fn().mockResolvedValue(undefined)}
+    isCurrentScope={() => true}
+    {...overrides}
   />)
   if (isAdmin) await screen.findByText('Community Trust Evolution')
   const advanced = screen.queryByRole('button', { name: /advanced/i })
@@ -114,6 +117,7 @@ it('keeps the edited bond time and does not refetch either copy after a failed s
 
 it('reloads both copies after a successful config editor save', async () => {
   const { refetchConfig, refetchSettings } = await showSettings(true, {
+    community_id: communityId,
     karma_decay_half_life_days: 30,
     trust_decay_half_life_days: 45,
     trust_depth_weight: 0.6,
@@ -137,5 +141,112 @@ it('falls back to values in days if Settings cannot be fetched', async () => {
   expect(result.current.settings).toMatchObject({
     karma_decay_half_life_days: 180,
     trust_decay_half_life_days: 30,
+  })
+})
+
+// Sprint 162, BUG-135: match and session lifetimes were editable but no route ever stored them.
+describe('unsupported lifetime controls', () => {
+  it('offers only the lifetimes that save, and submits only those', async () => {
+    await showSettings(true)
+    for (const kept of [/help requests \(days\)/i, /help offers \(days\)/i, /notifications \(days\)/i, /^messages \(days\)/i]) {
+      expect(screen.getByLabelText(kept)).toBeInTheDocument()
+    }
+    expect(screen.queryByText(/completed matches \(days\)/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/sessions \(days\)/i)).not.toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText(/help requests \(days\)/i), { target: { value: '45' } })
+    fireEvent.click(screen.getByRole('button', { name: /save settings/i }))
+    await waitFor(() => expect(mockUpdateSettings).toHaveBeenCalledTimes(1))
+    expect(mockUpdateSettings.mock.calls[0][1]).toEqual({
+      request_ttl_days: 45, offer_ttl_days: 60, notification_ttl_days: 30, message_ttl_days: 90,
+      karma_decay_half_life_days: 30, trust_decay_half_life_days: 45,
+    })
+  })
+
+  it('does not invent them when Settings cannot be fetched', async () => {
+    mockGetSettings.mockRejectedValueOnce(new Error('settings unavailable'))
+    const { result } = renderHook(() => useCommunityData(communityId))
+    await waitFor(() => expect(result.current.settings).not.toBeNull())
+    expect(Object.keys(result.current.settings!)).toEqual([
+      'request_ttl_days', 'offer_ttl_days', 'notification_ttl_days', 'message_ttl_days',
+      'karma_decay_half_life_days', 'trust_decay_half_life_days',
+    ])
+  })
+})
+
+// Sprint 162: a save writes only values that were loaded for the community and account on screen.
+describe('saves stay in their own community', () => {
+  const config = {
+    community_id: communityId, karma_decay_half_life_days: 30, trust_decay_half_life_days: 45,
+    trust_depth_weight: 0.6, trust_breadth_weight: 0.4, enabled_request_types: [],
+  } as unknown as NonNullable<Props['config']>
+  const other = '20000000-0000-4000-8000-000000000002'
+  const SAVES = [
+    ['Settings', /save settings/i, mockUpdateSettings, {}],
+    ['Configuration', /save configuration/i, mockUpdateConfig, {}],
+    ['Provider settings', /save provider settings/i, mockUpdateConfig, { section: 'providers' }],
+  ] as const
+  const show = (extra: Partial<Props>, overrides: Partial<Props>) => (extra.section === 'providers'
+    ? showProviders(overrides) : showSettings(true, config, overrides))
+
+  function showProviders(overrides: Partial<Props>) {
+    const props = { refetchConfig: jest.fn().mockResolvedValue(undefined), refetchSettings: jest.fn().mockResolvedValue(undefined) }
+    render(<ProfileTab
+      {...props} section="providers" config={config} settings={settings} stats={null} communityCollectives={[]}
+      community={{ id: communityId, name: 'Fixture', creator_id: userId } as Props['community']} communityId={communityId}
+      currentUser={{ id: userId }} isAdmin refetchCommunityCollectives={jest.fn()} isCurrentScope={() => true} {...overrides}
+    />)
+    return Promise.resolve(props)
+  }
+
+  it.each(SAVES)('%s: refuses values loaded for another community', async (name, button, write, extra) => {
+    await show(extra, {
+      config: { ...config, community_id: other }, settings: { ...settings, community_id: other },
+    } as Partial<Props>)
+    const action = screen.getByRole('button', { name: button })
+    fireEvent.click(action)
+    expect(write).not.toHaveBeenCalled()
+    // Settings also says why in the form and disables its button; the other two explain when pressed.
+    if (name === 'Settings') expect(action).toBeDisabled()
+    else expect(window.alert).toHaveBeenCalledWith(expect.stringMatching(/nothing was saved/i))
+  })
+
+  it.each(SAVES)('%s: refuses once the page shows another community or account', async (_name, button, write, extra) => {
+    await show(extra, { isCurrentScope: () => false })
+    fireEvent.click(screen.getByRole('button', { name: button }))
+    expect(write).not.toHaveBeenCalled()
+  })
+
+  it.each(SAVES)('%s: an answer after the switch neither refetches nor reports success', async (_name, button, write, extra) => {
+    let current = true
+    let answer!: (value: unknown) => void
+    write.mockReturnValueOnce(new Promise((resolve) => { answer = resolve }))
+    const { refetchConfig, refetchSettings } = await show(extra, { isCurrentScope: () => current })
+    fireEvent.click(screen.getByRole('button', { name: button }))
+    current = false
+    await act(async () => answer({}))
+    expect(refetchConfig).not.toHaveBeenCalled()
+    expect(refetchSettings).not.toHaveBeenCalled()
+    expect(window.alert).not.toHaveBeenCalled()
+  })
+
+  it.each(SAVES)('%s: a failure after the switch still names the community that was not saved', async (_name, button, write, extra) => {
+    localStorage.setItem('user', JSON.stringify({ id: userId }))
+    let current = true
+    let fail!: (reason: unknown) => void
+    write.mockReturnValueOnce(new Promise((_resolve, reject) => { fail = reject }))
+    await show(extra, { isCurrentScope: () => current })
+    fireEvent.click(screen.getByRole('button', { name: button }))
+    current = false
+    await act(async () => fail({ response: { data: { message: 'Database is down' } } }))
+    expect(window.alert).toHaveBeenCalledWith('Fixture: Database is down')
+    localStorage.clear()
+  })
+
+  it('does not let the fallback defaults overwrite saved settings that could not be read', async () => {
+    const { community_id: _absent, ...defaults } = settings
+    await showSettings(true, null, { settings: defaults as Props['settings'] })
+    expect(screen.getByText(/could not be loaded/i)).toBeInTheDocument()
+    const save = screen.getByRole('button', { name: /save settings/i })
+    expect(save).toBeDisabled()
   })
 })

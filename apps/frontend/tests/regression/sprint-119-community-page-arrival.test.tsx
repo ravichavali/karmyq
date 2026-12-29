@@ -57,6 +57,7 @@ const mockCommunityData = {
   refetchNetworkMetrics: jest.fn(),
   refetchCommunityRequests: jest.fn(),
   refetchCommunityCollectives: jest.fn(),
+  scope: 'scope', isCurrentScope: () => true,
 }
 
 jest.mock('@/hooks/useCommunityData', () => ({
