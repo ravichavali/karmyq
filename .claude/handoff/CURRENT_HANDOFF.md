@@ -44,7 +44,7 @@ Browser evidence: Codex dispatches the existing capture mode on the exact pushed
 
 ## Evidence and carry-forward
 
-Graph impact ran at planning's request on 2026-12-29 on the planned paths and again on the finished branch; the ADRs it reaches (006, 030, 050, 065, 068, 075, 081, 083, 085, 097) still hold, and ADR-009 is amended. [Final Sprint 161 record from bf0df145 (carried to master by this PR)](archive/2026-12-28-sprint-161-planning-baseline.md) preserves pending items; cached master includes #370 and #371, Sprint 161 CI/deploy details are in its final record, not independently re-run here.
+Graph impact ran on 2026-12-29, first on the planned paths and again on the finished branch; the ADRs it reaches (006, 030, 050, 065, 068, 075, 081, 083, 085, 097) still hold, and ADR-009 is amended. [Final Sprint 161 record from bf0df145 (carried to master by this PR)](archive/2026-12-28-sprint-161-planning-baseline.md) preserves pending items; cached master includes #370 and #371, Sprint 161 CI/deploy details are in its final record, not independently re-run here.
 
 Round 1: FAIL (6 P1, 7 P2, 3 P3) at 28544a88. Step 5b re-audit: branch scope, state ownership, test placement, failure cases and operator handoff rechecked; Round 2 failed at deb00b4f with 1 P1, 4 P2 and 2 P3. Self-audit against deb00b4f: 1 blocking finding fixed and 6 notes dispositioned. Round 3: PASS at 8c5cfa8c, 0 P1, 6 build notes. Prior waiting items below are carry-forward, not Sprint 162 scope.
 
