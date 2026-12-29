@@ -1,6 +1,6 @@
 # Sprint 162: Community reliability — design
 
-Scope approved; Duet round 2 pending. One PR. Feature branch: feature/sprint-162-community-reliability. Version: v11.133.4 → proposed v11.133.5; recheck live master.
+Scope approved; Duet round 3 pending. One PR. Feature branch: feature/sprint-162-community-reliability. Version: v11.133.4 → proposed v11.133.5; recheck live master.
 
 Members should reach the community section they linked to and see one node per person in Split. Founders should be able to copy an eligible community configuration. Settings should only show options that save. Verify the Sprint 161 deck and reuse selected genuine screens on the public site.
 
@@ -18,11 +18,11 @@ Update docs/guides/admin-community-guide.md and docs/guides/community-fission.md
 
 ## State and Concurrency
 
-The URL owns tab and section; section clicks update it. Canonical form: ?tab=stewardship&section=split (or another supported section). Preserve other query values, forward section through the legacy admin redirect, resolve all section-bearing aliases, and make Propose Split open Split. Resolve permissions after membership loads; do not render protected sections during that wait. Refetch and remount must not reset the current section.
+The URL owns tab and section. Main tab and subsection clicks push history entries; legacy canonicalization replaces the current entry. Drop section outside Stewardship. Canonical form: ?tab=stewardship&section=split (or another supported section). Preserve other query values, forward section through the legacy admin redirect, resolve all section-bearing aliases, and make Propose Split open Split. Resolve permissions after membership loads; do not render protected sections during that wait. Refetch and remount must not reset the current section.
 
-Scope community, config, settings and errors to community plus account; clear on scope change. Scope Split detail and graph to community, account and proposal. Capture scope and request generation at dispatch and recheck before committing successful or failed results, including loading flags and post-save refreshes. Reject saves when the loaded settings do not belong to the active scope. A stale result must not overwrite newer state. Refresh graph assignments after a successful table move; refresh Settings data after saving before reopening it.
+Scope all community-scoped state in useCommunityData to community plus account: community, config, settings, norms, stats, trust, network metrics, requests, collectives, errors and loading flags. Never render prior-scope data, even before effects run or if the new fetch fails. Guard every fetch and key tab-fetch effects on community and account scope so the new community loads even if tab and role are unchanged. Scope Split detail and graph to community, account and proposal. Capture scope and request generation at dispatch and recheck before committing successful or failed results, including loading flags and post-save refreshes. Reject configuration, provider and settings saves when loaded values do not belong to the active scope. A stale result must not overwrite newer state. Refresh graph assignments after a successful table move; refresh Settings data after saving before reopening it.
 
-Browser evidence: Codex dispatches the existing capture mode on the exact pushed implementation head using the GitHub-hosted ubuntu-24.04 capture job, verifies/downloads fictional artifacts, and commits selected images on the implementation branch. Claude owns any suite fixes and requests a Codex rerun after capture-affecting changes. Codex uses a locally served static landing build and browser at about 1700, 1440 and 390 px for layout, images and BUG-134; neither check uses production or the demo host.
+Browser evidence: Codex dispatches the existing capture mode on the exact pushed implementation head using the GitHub-hosted ubuntu-24.04 capture job, verifies/downloads fictional artifacts, and commits the matching manifest and selected images under docs/design/sprint-162/captures/ on the implementation branch. Claude owns any suite fixes and requests a Codex rerun after capture-affecting changes. Codex uses a locally served static landing build and browser at about 1700, 1440 and 390 px for layout, images and BUG-134; neither check uses production or the demo host.
 
 ## Critical implementation notes
 
@@ -35,6 +35,7 @@ The URL owns the current section; scope async reads and writes to the current ac
 | Round | Verdict | Rule and sweep |
 | --- | --- | --- |
 | 1 | FAIL: 6 P1, 7 P2, 3 P3 | P1-1: tab ownership and state scope across page, StewardshipTab, hook and Split; add refetch and stale-result regressions. P1-2: verify UPDATE row count and pin zero-row behavior. P1-3: exercise actual legacy links and exact node counts; sweep capture manifest and guard. P1-4: name both environments, operator and rerun owner. P1-5: restore task/file map, gate evidence and handoff. P1-6: preserve final Sprint 161 record and carry-forward. |
-| 2 | Pending | Full review of revised exact SHA. |
+| 2 | FAIL: 1 P1, 4 P2, 2 P3 | P1: sweep all hook state/fetches and all save paths, with unchanged-role Stewardship switch regression. Notes: tab history, capture and landing file map/provenance, type checks and post-PR CI ordering, dated demo status and audit record. |
+| 3 | Pending | PASS unless a P1 remains; carry smaller notes into implementation. |
 
 Round 1 notes: explain hybrid copy eligibility without adding a membership disclosure; test real user_id payload and reuse normalization; carry finding 6 separately; refresh table assignment and Settings saves; cover all section aliases and redirect; require sign-off on image selections and copy. Pin visibility/join approval replacement. Track unauthenticated config-read policy as a separate triage item, not a claim that this fix makes config private. Sweep ADR-009 and the existing settings fixture.
