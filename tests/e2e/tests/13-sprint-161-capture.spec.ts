@@ -214,7 +214,8 @@ async function openSplitProposal(session: Session, communityId: string): Promise
   });
   const detail = await journey.call('GET', `${splits}/${encodeURIComponent(opened?.proposal?.id ?? '')}`, { token });
   const people = (detail?.assignments ?? []).map((a: { user_id?: string }) => a.user_id);
-  if (people.length < 2 || !people.every(Boolean)) throw new Error('The split proposal assigned nobody');
+  // shoot() refuses the screen unless these are the fixture's ten different members (SPLIT_MEMBERS).
+  if (!people.every(Boolean)) throw new Error('The split proposal assigned someone without an id');
   return people;
 }
 

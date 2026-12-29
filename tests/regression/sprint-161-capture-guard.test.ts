@@ -26,7 +26,7 @@ import { RESET_TEST_URL_ENV } from '../destructive/resetTarget';
 import http from 'http';
 import type { AddressInfo } from 'net';
 import { API, call, pathPattern } from '../e2e/capture/journey';
-import { notDrawnOnce, plannedViews, safeReason, unwrittenViews, viewKey, wrongAddress } from '../e2e/capture/manifest-rules';
+import { SPLIT_MEMBERS, notDrawnOnce, plannedViews, safeReason, unwrittenViews, viewKey, wrongAddress } from '../e2e/capture/manifest-rules';
 import { ONBOARDING_TOURS } from '../e2e/capture/tours';
 import { cell, reached, withUnreached, type Line } from '../e2e/capture/write-manifest';
 import { GRAPH_PLAN, JOURNEY_PLAN, RELATIONSHIP_LENS, plannedShots } from '../e2e/capture/plan';
@@ -369,14 +369,20 @@ describe('Sprint 161: capture fixture guard', () => {
     expect(wrongAddress('?mode=ego')).toBeNull();
   });
 
-  it('the split graph is kept only when it draws every assigned member once and nobody twice', () => {
-    expect(notDrawnOnce(['a', 'b', 'c'], ['b', 'a'])).toBeNull(); // someone in the graph but not assigned is allowed
-    expect(notDrawnOnce(['a', 'b', 'a'], ['a', 'b'])).toBe('The graph draws a person more than once');
-    expect(notDrawnOnce(['a', null], ['a'])).toBe('The graph draws a person without an identity');
-    expect(notDrawnOnce(['a'], ['a', 'b'])).toBe('The graph leaves out an expected person');
-    expect(notDrawnOnce(['a'], [])).toBe('Nobody was expected in the graph, so the check proves nothing');
-    // The split tool's renderer marks each person this way, and no other graph does.
-    expect(read('apps/frontend/src/components/graphs/TrustGraphHEB.tsx')).toMatch(/\.attr\('class', 'node'\)\s+\.attr\('data-node-id'/);
+  it('the split graph is kept only when it is exactly the ten members of the fixture, each once', () => {
+    const ten = 'abcdefghij'.split('');
+    expect(ten).toHaveLength(SPLIT_MEMBERS);
+    expect(notDrawnOnce([[...ten].reverse()], ten)).toBeNull();
+    expect(notDrawnOnce([[...ten, 'a']], ten)).toBe('The graph draws a person more than once');
+    expect(notDrawnOnce([[...ten, null]], ten)).toBe('The graph draws a person without an identity');
+    expect(notDrawnOnce([ten.slice(1)], ten)).toBe('The graph leaves out an expected person');
+    expect(notDrawnOnce([[...ten, 'k']], ten)).toBe('The graph draws someone who is not in the proposal');
+    expect(notDrawnOnce([ten, ten], ten)).toBe('More than one graph is drawn');
+    expect(notDrawnOnce([], ten)).toBe('No graph with a person in it was drawn');
+    for (const people of [[], ten.slice(1), [...ten.slice(1), 'b'], [...ten, 'k']]) {
+      expect(notDrawnOnce([people], people)).toMatch(/does not have the fixture's 10 members/);
+    }
+    // What peopleDrawn reads on the real renderer: apps/frontend/tests/regression/sprint-162-split-identity.test.tsx.
   });
 
   it('shoot() checks the address and the people before it saves an image', () => {
@@ -384,8 +390,7 @@ describe('Sprint 161: capture fixture guard', () => {
     const body = shoot.slice(shoot.indexOf('export async function shoot('));
     for (const check of [
       'const astray = wrongAddress(new URL(page.url()).search, meta.landsOn);\n      if (astray) throw new Error(astray);',
-      "page.locator('svg g.node[data-node-id]')",
-      'const wrong = notDrawnOnce(drawn, meta.people);\n        if (wrong) throw new Error(wrong);',
+      "const wrong = notDrawnOnce(await page.locator('svg').evaluateAll(peopleDrawn), meta.people);\n        if (wrong) throw new Error(wrong);",
     ]) {
       const at = body.indexOf(check);
       expect(at).toBeGreaterThan(0);

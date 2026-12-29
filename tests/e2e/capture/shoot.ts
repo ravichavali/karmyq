@@ -19,6 +19,7 @@ import fs from 'fs';
 import path from 'path';
 import type { Browser, BrowserContext, Locator, Page } from '@playwright/test';
 import { ONBOARDING_TOURS } from './tours';
+import { peopleDrawn } from './people-drawn';
 import { VIEWPORTS, notDrawnOnce, plannedViews, safeReason, unwrittenViews, viewKey, wrongAddress, type Theme, type ViewportName } from './manifest-rules';
 
 export { VIEWPORTS, safeReason };
@@ -59,7 +60,7 @@ export interface ShotMeta {
   graph?: true | string;
   /** What the address must read once the page settles (an old link that the page rewrites). */
   landsOn?: Readonly<Record<string, string>>;
-  /** Ids of people the split tool's graph must draw exactly once each, with nobody drawn twice. */
+  /** The ids of exactly the people the split tool's graph must draw, each once. */
   people?: readonly string[];
   /** Dark is captured on desktop only: the web app has no dark theme, so one view documents that. */
   themes?: Theme[];
@@ -277,8 +278,7 @@ export async function shoot(session: Session, route: string, meta: ShotMeta): Pr
       await mustSee(meta.shows(page), 'The screen this shot names');
       if (meta.graph) await mustRenderGraph(page, meta.graph);
       if (meta.people) {
-        const drawn = await page.locator('svg g.node[data-node-id]').evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-node-id')));
-        const wrong = notDrawnOnce(drawn, meta.people);
+        const wrong = notDrawnOnce(await page.locator('svg').evaluateAll(peopleDrawn), meta.people);
         if (wrong) throw new Error(wrong);
       }
       const left = await remainingPlaceholders(page);
