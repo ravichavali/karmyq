@@ -1,0 +1,17 @@
+{
+  "title": "Check and write under one row lock: a phase or a merged row read outside the write's transaction may already be old",
+  "owner": "ravichavali",
+  "created": "2026-12-29",
+  "scope": [
+    "services/community-service/src/database/splitsDb.ts",
+    "services/community-service/src/routes/splits.ts",
+    "services/community-service/src/routes/config.ts",
+    "services/community-service/src/routes/fusions.ts"
+  ],
+  "verify": {
+    "file_matches": {
+      "path": "services/community-service/src/database/splitsDb.ts",
+      "pattern": "async function inPhase"
+    }
+  }
+}

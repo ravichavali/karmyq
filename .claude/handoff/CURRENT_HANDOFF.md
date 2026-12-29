@@ -5,8 +5,8 @@ One PR. Codex plans → Duet reviews plan → Claude implements → Codex review
 ## Quick Start
 
 1. The sprint is one pull request, [PR #373](https://github.com/ravichavali/karmyq/pull/373), from `feature/sprint-162-community-reliability`. The Validation ledger and Review packet are in its description. Read the [design](../../docs/superpowers/specs/2026-12-28-sprint-162-community-reliability-design.md) and [plan](../../docs/superpowers/plans/2026-12-28-sprint-162-community-reliability.md); both passed review.
-2. **Codex, next: round 2.** Round 1 at `c9aa2c4e` failed with 11 P1; all were real and are fixed (below). Run the capture job again on the new head, because captured pages and the suite changed, and commit the full set over run 52587829514's, following the [runbook](../../docs/design/sprint-162/README.md). Then review under Step 5d, round 2.
-3. **Maintainer, before merge:** sign off the three pictures, their crops and captions in the same README; decide BUG-149 (who may read a configuration), BUG-150 (the site's "no star ratings" sentence) and BUG-152 (community rules that nothing applies). None blocks the merge.
+2. **Codex, next: round 3, the last one.** Round 1 at `c9aa2c4e` failed with 11 P1 and round 2 at `ca090137` with 10; all were real and are fixed (below). Run the capture job again on the new head, because the suite changed, and commit the full set over run 52587829514's, following the [runbook](../../docs/design/sprint-162/README.md). The push of round 2's set was refused by the pre-push hook on Windows; the test behind it is fixed. Then review under Step 5d, round 3: a P1 there goes to the maintainer.
+3. **Maintainer, before merge:** sign off the three pictures, their crops and captions in the same README; decide BUG-149 (who may read a configuration), BUG-150 (the site's "no star ratings" sentence), BUG-152 (community rules that nothing applies) and BUG-153 (a vote's closing date that nothing applies). None blocks the merge.
 4. No merge or deploy without the maintainer's word. A merge to master deploys the demo by itself.
 
 ## What was built
@@ -15,7 +15,7 @@ One PR. Codex plans → Duet reviews plan → Claude implements → Codex review
 | --- | --- |
 | Old Settings and Split links | The URL owns tab and section; old links are rewritten in place and keep their section (`communityTabs.ts`, `pages/communities/[id].tsx`). |
 | Page data | Everything `useCommunityData` loads belongs to one visit (one stay on one community as one account); late answers and saves from another visit, an earlier one to the same community included, are dropped. Writes of one kind run one at a time (`lib/exclusiveWrites.ts`). |
-| Split graph | Each person once, joined on `user_id` (`buildSplitGraph`); state belongs to one proposal; a failed step can be retried. The server refuses a move once the vote has opened (422). |
+| Split graph | Each person once, joined on `user_id` (`buildSplitGraph`); state belongs to one proposal; a failed step can be retried. The server refuses a move once the vote has opened and a vote once the split is approved (422). |
 | BUG-135 | Match and session expiry fields removed. |
 | BUG-136 | Copy reads visibility from the source's configuration row; same people as before; a target with no row gets 404. |
 | BUG-134 | Reproduced by measurement (1166 px needed, 1056 px given at any width); fixed, menu below 1280 px. |
@@ -43,7 +43,24 @@ Review round 1 (Codex, at `c9aa2c4e`): FAIL, 11 P1 and 2 notes. All confirmed an
 
 Both notes are fixed too: a graph's legend now takes its own room, and the trailing space is gone. Found by the sweep: a panel opened while an earlier one's write was on its way kept the old values. The first push of these fixes (`f2cb3671`) opened a CodeQL alert by editing the session refresh request; the next one puts that line back ([gotcha](../../docs/gotchas/editing-a-frontend-api-call-re-raises-a-code-scanning-alert.md)).
 
-New trap recorded: [page state outlives the community it was loaded for](../../docs/gotchas/page-state-outlives-the-community-it-was-loaded-for.md).
+Review round 2 (Codex, at `ca090137`): FAIL, 10 P1. All confirmed and fixed. Three rules had now failed twice, so the fixes follow a [design review](../../docs/design/sprint-162/design-review.md) (Step 5f rule 3) that moves each check into the shared code:
+
+| # | Finding | Fix |
+| --- | --- | --- |
+| 1 | The token guard needed `grep` and missed double quotes | It reads the sources in Node, on any platform, and is tested on examples |
+| 2 | A join or a new community went on in another sign-in | `changeMembership` answers `current: false` then, and all three pages stop |
+| 3 | A closed Settings section still reloaded and reported | `useExclusiveWrite` calls what follows a write only if panel and visit are still there |
+| 4 | Controls stayed usable after a failed reread | Drafts are kept, every control is disabled, Try again is offered; trust evolution uses `useLatestRead` |
+| 5 | A configuration save put back what others had saved meanwhile | The row is locked from the read to the write |
+| 6 | Split unlocked before its new detail arrived | Every step waits for a read sent after the last one ended |
+| 7 | A late vote changed a decided tally | Phase, vote, count and approval in one transaction (`inPhase`) |
+| 8 | A failed crossing test left its transaction open | `tests/integration/crossingWrite.ts` rolls back and waits for the request |
+| 9 | The capture ignored graphs under 200 px | A graph is what holds a person, whatever its size; hidden ones don't count |
+| 10 | The site's browser test passed with invisible content | Links, pictures and captions must be visible, solid and on top |
+
+Found by the sweep and fixed: a new split could be seen without its members; a page whose reread failed still offered Join; on the communities list a second join freed the first one's button. Logged: BUG-153 (merge votes can still cross; no vote's closing date is applied).
+
+New traps recorded: [page state outlives the community it was loaded for](../../docs/gotchas/page-state-outlives-the-community-it-was-loaded-for.md), [a check outside the row lock lets writes cross](../../docs/gotchas/a-check-outside-the-row-lock-lets-writes-cross.md).
 
 ## Critical implementation notes
 

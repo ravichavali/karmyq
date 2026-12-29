@@ -6,7 +6,10 @@
     "apps/frontend/src/hooks/useCommunityData.ts",
     "apps/frontend/src/pages/communities/[id].tsx",
     "apps/frontend/src/components/community/tabs/",
-    "apps/frontend/src/lib/exclusiveWrites.ts"
+    "apps/frontend/src/lib/exclusiveWrites.ts",
+    "apps/frontend/src/hooks/useLatestRead.ts",
+    "apps/frontend/src/pages/communities/index.tsx",
+    "apps/frontend/src/pages/communities/new.tsx"
   ],
   "verify": {
     "file_matches": {
