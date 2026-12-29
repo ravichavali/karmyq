@@ -9,8 +9,11 @@
   source lookup selected `communities.communities.visibility_mode`, a column that does not exist, so every copy failed
   with a 500; visibility is now read from the source's config row. Who may copy is unchanged. A target with no config
   row answers 404 instead of reporting success for an update that touched nothing. `PUT .../splits/:splitId/assignments`
-  now answers 422 once the vote has opened, and moves everyone in the request or nobody; a proposal can no longer be
-  taken back to an earlier phase. No new endpoint, payload or schema change.
+  now answers 422 once the vote has opened, and moves everyone in the request or nobody; `POST .../splits/:splitId/vote`
+  answers 422 to a vote that arrives while the split is being approved, and leaves the tally; a proposal can no longer be
+  taken back to an earlier phase, and is created together with its members. `PUT /communities/:id/config` holds the row
+  from its read to its write, so it no longer puts back what another save, a copy or a decay change stored in between.
+  No new endpoint, payload or schema change.
 - **2026-12-20 (Sprint 158; pending review, not deployed):** community emergency radio policy and online
   preparation (`src/routes/emergency.ts`, `src/services/emergencyPolicy.ts`, `emergencyCrypto.ts`,
   `emergencyReleaseKey.ts`; migration `20261219-emergency-radio-policy.sql`).
@@ -521,9 +524,11 @@ CREATE TABLE communities.community_links (
 | child_community_b_id | UUID FK | Set on execution |
 | | UNIQUE(community_id, status) | One active proposal per community |
 
-A proposal only moves forward. `PUT /communities/:id/splits/:splitId/assignments` moves members only in `discussion` and
-answers 422 after that, changing nothing (Sprint 162): it takes a share lock on the proposal row, so a move and the opening
-of the vote cannot cross. `updateProposalStatus` names the status it moves on from and does nothing if that has passed.
+A proposal only moves forward. Every step of it (a move, the opening of the vote, a vote with its count) is written
+through `inPhase` in `src/database/splitsDb.ts` (Sprint 162), which locks the proposal row, checks the phase and commits
+the step in one transaction; `executeSplit` locks the same row. So two steps cannot cross, and one that comes in another
+phase answers 422 and changes nothing. Moves belong to `discussion`, votes to `voting`. Nothing applies `voting_ends_at`
+yet (BUG-153).
 
 ### communities.split_votes (Sprint 69)
 | Column | Type | Notes |
@@ -1243,7 +1248,10 @@ Update community configuration (founder only for Phase 1).
 }
 ```
 
-**Implementation:** `src/routes/config.ts:82`
+**Concurrency:** the save writes every column back, so it reads the row `FOR UPDATE` in the same transaction. A field that
+was not sent keeps what is stored at that moment, whoever stored it.
+
+**Implementation:** `src/routes/config.ts:111`
 
 **Events Published:** `community.config.updated`
 
