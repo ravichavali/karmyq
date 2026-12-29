@@ -2,6 +2,7 @@ import React from 'react'
 import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react'
 import ProfileTab from '@/components/community/tabs/ProfileTab'
 import { useCommunityData } from '@/hooks/useCommunityData'
+import { onUnseenWrite, writeKey } from '@/lib/exclusiveWrites'
 
 const mockUpdateSettings = jest.fn()
 const mockUpdateConfig = jest.fn()
@@ -279,9 +280,42 @@ describe('saves stay in their own community', () => {
     cleanup()
     await showProviders({})
     expect(screen.getByRole('button', { name: 'Saving...' })).toBeDisabled()
+    // Codex round 2, finding 3: the save belongs to a closed section now, so it reloads and says nothing itself. The
+    // page hears of it, and the lock opens only once the page has read the values again.
+    let read!: () => void
+    const heard = jest.fn(() => new Promise<void>((resolve) => { read = resolve }))
+    const stop = onUnseenWrite(heard)
     await act(async () => answer({}))
-    expect(props.refetchSettings).toHaveBeenCalledTimes(1)
+    expect(props.refetchSettings).not.toHaveBeenCalled()
+    expect(props.refetchConfig).not.toHaveBeenCalled()
+    expect(window.alert).not.toHaveBeenCalled()
+    expect(heard).toHaveBeenCalledWith(writeKey('settings', userId, communityId))
+    expect(screen.getByRole('button', { name: 'Saving...' })).toBeDisabled()
+    await act(async () => read())
+    stop()
     expect(screen.getByRole('button', { name: /save provider settings/i })).toBeEnabled()
+  })
+
+  it.each(SAVES)('%s: says nothing when its section closes during the reload', async (name, button, _write, extra) => {
+    let reloaded!: () => void
+    await show(extra, { refetchConfig: () => new Promise((resolve) => { reloaded = () => resolve() }) })
+    editAndSave(name, button)
+    await act(async () => {})
+    cleanup()
+    await act(async () => reloaded())
+    expect(window.alert).not.toHaveBeenCalled()
+  })
+
+  it.each(SAVES)('%s: a failure after its section closed still names the community that was not saved', async (name, button, write, extra) => {
+    localStorage.setItem('user', JSON.stringify({ id: userId }))
+    let fail!: (reason: unknown) => void
+    write.mockReturnValueOnce(new Promise((_resolve, reject) => { fail = reject }))
+    await show(extra, {})
+    editAndSave(name, button)
+    cleanup()
+    await act(async () => fail({ response: { data: { message: 'Database is down' } } }))
+    expect((window.alert as jest.Mock).mock.calls).toEqual([['Fixture: Database is down']])
+    localStorage.clear()
   })
 
   it('does not let the fallback defaults overwrite saved settings that could not be read', async () => {
@@ -296,7 +330,7 @@ describe('saves stay in their own community', () => {
   // Codex round 1, finding 4: what was never read has no switch, because its first press would write a guess.
   it('offers no provider switch until the saved provider settings have loaded', async () => {
     await showProviders({ config: null })
-    expect(screen.getByRole('status')).toHaveTextContent(/haven.t loaded/)
+    expect(screen.getByRole('status')).toHaveTextContent(/hasn.t loaded/)
     expect(screen.queryByRole('button', { name: /save provider settings/i })).not.toBeInTheDocument()
     expect(screen.queryByText('Enable provider services')).not.toBeInTheDocument()
   })
@@ -424,5 +458,90 @@ describe('two forms on one page', () => {
     await showPage({ config, settings: { ...settings, request_ttl_days: 30 } })
     fireEvent.click(screen.getByRole('button', { name: /save settings/i }))
     await waitFor(() => expect(requests().value).toBe('30'))
+  })
+})
+
+// Codex round 2, finding 4: after a save whose reload failed, the forms went on writing from what was read before it.
+describe('when the saved values cannot be read again', () => {
+  const config = {
+    community_id: communityId, karma_decay_half_life_days: 30, trust_decay_half_life_days: 45,
+    trust_depth_weight: 0.6, trust_breadth_weight: 0.4, enabled_request_types: [], feed_weight_recency: 0.05,
+    provider_services_enabled: true, provider_min_personal_trust_score: 10, provider_services_list: [],
+  } as unknown as NonNullable<Props['config']>
+  const { community_id: _absent, ...DEFAULTS } = settings
+  const working = { config, settings: settings as Props['settings'] }
+  let answers: Partial<typeof working>
+
+  function Page({ section }: { section: Props['section'] }) {
+    const [data, setData] = React.useState<{ config: Props['config']; settings: Props['settings'] }>(working)
+    return <ProfileTab
+      section={section} community={{ id: communityId, name: 'Fixture', creator_id: userId } as Props['community']}
+      communityId={communityId} stats={null} communityCollectives={[]} currentUser={{ id: userId }} isAdmin
+      refetchCommunityCollectives={jest.fn()} isCurrentVisit={() => true}
+      // As useCommunityData does: a failed read leaves no configuration, and the platform defaults for the settings.
+      refetchConfig={async () => setData((d) => ({ ...d, config: answers.config ?? null }))}
+      refetchSettings={async () => setData((d) => ({ ...d, settings: answers.settings ?? (DEFAULTS as Props['settings']) }))}
+      {...data}
+    />
+  }
+
+  it('Providers keeps the draft but holds every control until a read succeeds', async () => {
+    answers = {}
+    render(<Page section="providers" />)
+    fireEvent.change(screen.getByRole('slider'), { target: { value: '40' } })
+    fireEvent.click(screen.getByRole('button', { name: /save provider settings/i }))
+    expect(await screen.findByRole('status')).toHaveTextContent(/hasn.t loaded/)
+    expect(screen.getByRole('slider')).toHaveValue('40')
+    expect(screen.getByRole('slider')).toBeDisabled()
+    const save = screen.getByRole('button', { name: /save provider settings/i })
+    expect(save).toBeDisabled()
+    answers = { config: { ...config, provider_min_personal_trust_score: 40 } }
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    await waitFor(() => expect(save).toBeEnabled())
+    expect(screen.getByRole('slider')).toHaveValue('40')
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+  })
+
+  it('Settings keeps an unsaved draft through a failed read, and takes it up again', async () => {
+    answers = {}
+    render(<Page section="settings" />)
+    await screen.findByText('Community Trust Evolution')
+    fireEvent.click(screen.getByRole('button', { name: /advanced/i }))
+    fireEvent.change(screen.getByLabelText('Help Requests (days)'), { target: { value: '21' } })
+    fireEvent.change(screen.getAllByRole('slider').at(-1)!, { target: { value: '0.4' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save Configuration' }))
+    await waitFor(() => expect(screen.getAllByRole('status')).toHaveLength(2))
+    expect(screen.queryByRole('button', { name: 'Save Configuration' })).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Help Requests (days)')).toHaveValue(21)
+    for (const control of [screen.getByLabelText('Help Requests (days)'), screen.getByRole('button', { name: 'Reset' }), screen.getByRole('button', { name: 'Save Settings' })]) {
+      expect(control).toBeDisabled()
+    }
+    expect(screen.queryByText(/platform defaults/)).not.toBeInTheDocument()
+    answers = { config: { ...config, feed_weight_recency: 0.4 } as typeof config, settings: { ...settings, offer_ttl_days: 14 } }
+    for (const button of screen.getAllByRole('button', { name: 'Try again' })) fireEvent.click(button)
+    await waitFor(() => expect(screen.queryByRole('status')).not.toBeInTheDocument())
+    expect(screen.getByLabelText('Help Offers (days)')).toHaveValue(14)
+    fireEvent.click(screen.getByRole('button', { name: 'Save Settings' }))
+    await waitFor(() => expect(mockUpdateSettings).toHaveBeenCalledWith(communityId, { request_ttl_days: 21 }))
+  })
+
+  it('holds the trust evolution switch from the end of a save until its own new read, and after one that fails', async () => {
+    answers = working
+    render(<Page section="settings" />)
+    await screen.findByRole('button', { name: 'Enabled' })
+    let answer!: (value: unknown) => void
+    mockEvolutionStatus.mockReturnValueOnce(new Promise((_resolve, reject) => { answer = reject }))
+    fireEvent.change(screen.getAllByRole('slider').at(-1)!, { target: { value: '0.4' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save Configuration' }))
+    await waitFor(() => expect(mockEvolutionStatus).toHaveBeenCalledTimes(2))
+    expect(screen.getByRole('button', { name: 'Save Configuration' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Enabled' })).toBeDisabled()
+    await act(async () => answer(new Error('down')))
+    expect(screen.getByRole('alert')).toHaveTextContent(/could not be loaded/i)
+    expect(screen.getByRole('button', { name: 'Enabled' })).toBeDisabled()
+    mockEvolutionStatus.mockResolvedValue({ data: { community_evolution_enabled: false } })
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByRole('button', { name: 'Disabled' })).toBeEnabled()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 })

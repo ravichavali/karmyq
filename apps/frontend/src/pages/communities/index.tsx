@@ -3,7 +3,7 @@ import { useRouter } from 'next/router'
 import Head from 'next/head'
 import Link from 'next/link'
 import { communityService, reputationService } from '@/lib/api'
-import { isFirstEverJoin, beginArrival, changeMembership } from '@/lib/session'
+import { isFirstEverJoin, beginArrival, changeMembership, SIGN_IN_CHANGED } from '@/lib/session'
 import { decodeJwtPayload } from '@/lib/jwt'
 import Layout from '@/components/Layout'
 import EmptyState from '@/components/EmptyState'
@@ -85,7 +85,8 @@ export default function CommunitiesPage() {
   const [loadingMore, setLoadingMore] = useState(false)
   const [hasMore, setHasMore] = useState(true)
   const [error, setError] = useState('')
-  const [joiningId, setJoiningId] = useState<string | null>(null)
+  // Every join on its way: with one id, a second join would free the first one's button.
+  const [joining, setJoining] = useState<ReadonlySet<string>>(new Set())
 
   // Discovery mode
   // Prerendered as 'geography'; the persisted mode is read after mount (a lazy initialiser reading
@@ -111,6 +112,11 @@ export default function CommunitiesPage() {
   // Refs for stable fetchCommunities callback
   const communitiesRef = useRef<Community[]>([])
   const coordsRef = useRef<{ lat: number; lng: number } | null>(null)
+  const onPage = useRef(false)
+  useEffect(() => {
+    onPage.current = true
+    return () => { onPage.current = false }
+  }, [])
 
   const buildMembershipStatusFromToken = useCallback((userData: any, communityList: Community[]) => {
     const statusMap: MembershipStatus = {}
@@ -341,13 +347,17 @@ export default function CommunitiesPage() {
     const isFirstJoin = isFirstEverJoin(user)
 
     try {
-      setJoiningId(communityId)
+      setJoining((prev) => new Set(prev).add(communityId))
       // Persists the refreshed JWT so buildMembershipStatusFromToken uses up-to-date community list
-      const { updatedUser } = await changeMembership(
+      const change = await changeMembership(
+        user.id,
         () => communityService.joinCommunity(communityId, { user_id: user.id }),
         { keepToken: accessType === 'public' },
       )
-      if (updatedUser) setUser(updatedUser)
+      // Nothing below is for another sign-in, or for a page the member has left (Sprint 162).
+      if (!change.current) return setError(SIGN_IN_CHANGED)
+      if (!onPage.current) return
+      if (change.updatedUser) setUser(change.updatedUser)
 
       setMembershipStatus(prev => ({
         ...prev,
@@ -366,7 +376,7 @@ export default function CommunitiesPage() {
     } catch (err: any) {
       setError(err.response?.data?.message || 'Failed to join community')
     } finally {
-      setJoiningId(null)
+      setJoining((prev) => new Set([...prev].filter((id) => id !== communityId)))
     }
   }
 
@@ -765,16 +775,16 @@ export default function CommunitiesPage() {
                               e.preventDefault()
                               handleJoinCommunity(community.id, community.access_type)
                             }}
-                            disabled={joiningId === community.id}
+                            disabled={joining.has(community.id)}
                             className={`w-full px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
-                              joiningId === community.id
+                              joining.has(community.id)
                                 ? 'bg-border text-text-muted cursor-wait'
                                 : community.access_type === 'private'
                                 ? 'bg-accent text-white hover:bg-accent-dark'
                                 : 'bg-primary text-white hover:bg-primary-dark'
                             }`}
                           >
-                            {joiningId === community.id
+                            {joining.has(community.id)
                               ? 'Joining...'
                               : community.access_type === 'private'
                               ? 'Request to Join'

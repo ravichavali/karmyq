@@ -177,21 +177,19 @@ describe('moving people', () => {
   })
 
   it('keeps the newest assignments when two refreshes answer out of order', async () => {
-    const { container } = await show('discussion')
+    const view = await show('discussion')
     const first = deferred()
     const second = deferred()
     mockApi.getSplitProposal.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise)
     fireEvent.click(screen.getByRole('button', { name: /member assignments/i }))
     fireEvent.click(within(within(screen.getByRole('table')).getByText('Ben').closest('tr')!).getByRole('button'))
     await settle()
-    fireEvent.click(nodeOf(container, 'cy'))
-    fireEvent.click(screen.getAllByRole('button', { name: 'Move to Left p1' })[0])
+    view.rerender(<FissionTab community={community('A', 'p1', 'voting')} currentUserId="ada" isAdmin onRefresh={jest.fn()} />)
     await settle()
     expect(mockApi.getSplitProposal).toHaveBeenCalledTimes(3)
-    const both = ASSIGNMENTS.map((row) => (row.user_id === 'ben' ? { ...row, assigned_to: 'group_b' } : row.user_id === 'cy' ? { ...row, assigned_to: 'group_a' } : row))
-    await act(async () => second.resolve(detail('p1', 'discussion', { assignments: both })))
-    await act(async () => first.resolve(detail('p1', 'discussion', { assignments: moved('ben', 'group_b') })))
-    expect([colorOf(container, 'ben'), colorOf(container, 'cy')]).toEqual([ORANGE, BLUE])
+    await act(async () => second.resolve(detail('p1', 'voting', { assignments: moved('cy', 'group_a') })))
+    await act(async () => first.resolve(detail('p1', 'voting', { assignments: moved('ben', 'group_b') })))
+    expect([colorOf(view.container, 'ben'), colorOf(view.container, 'cy')]).toEqual([BLUE, BLUE])
   })
 })
 
@@ -206,7 +204,7 @@ describe('when part of it fails', () => {
     mockApi.getSplitProposal.mockRejectedValueOnce(new Error('down'))
     fireEvent.click(within(rowOf('Cy')).getByRole('button', { name: 'Move to Left p1' }))
     expect(await screen.findByText(/could not be refreshed/i)).toBeInTheDocument()
-    expect(within(rowOf('Cy')).getByRole('button', { name: 'Move to Right p1' })).toBeEnabled()
+    expect(within(rowOf('Cy')).getByRole('button', { name: 'Move to Right p1' })).toBeDisabled() // until it is read again
     expect(colorOf(container, 'cy')).toBe(BLUE)
     mockApi.getSplitProposal.mockResolvedValue(detail('p1', 'discussion', {
       assignments: ASSIGNMENTS.map((a) => (a.user_id === 'cy' ? { ...a, assigned_to: 'group_a' } : a)),
@@ -214,19 +212,7 @@ describe('when part of it fails', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
     await settle()
     expect(screen.queryByText(/could not be refreshed/i)).not.toBeInTheDocument()
-  })
-
-  it('never shows the old group for a saved move while a later one is on its way', async () => {
-    const { container } = await show('discussion')
-    openTable()
-    mockApi.getSplitProposal.mockReturnValue(new Promise(() => {}))
-    fireEvent.click(within(rowOf('Ben')).getByRole('button'))
-    await settle()
-    fireEvent.click(nodeOf(container, 'cy'))
-    fireEvent.click(screen.getAllByRole('button', { name: 'Move to Left p1' })[0])
-    await settle()
-    expect([colorOf(container, 'ben'), colorOf(container, 'cy')]).toEqual([ORANGE, BLUE])
-    expect(within(rowOf('Ben')).getByRole('button', { name: 'Move to Left p1' })).toBeInTheDocument()
+    expect(within(rowOf('Cy')).getByRole('button', { name: 'Move to Right p1' })).toBeEnabled()
   })
 
   it('recolours the dashed ring of a person with no ties along with their dot', async () => {
@@ -456,6 +442,56 @@ describe('one step at a time', () => {
   })
 })
 
+// Codex round 2, finding 6: the lock opened before the panel had read what the last step left, so the next one could be
+// taken on the old groups or cast a second vote.
+describe('after a step, everything waits for the new detail', () => {
+  const later = detail('p1', 'discussion', {
+    assignments: ASSIGNMENTS.map((row) => (row.user_id === 'cy' ? { ...row, assigned_to: 'group_a' } : row)),
+  })
+  const steps = () => screen.getAllByRole('button').filter((b) => /^(Move to|Open Voting|Yes|No|Abstain|Execute)/.test(b.textContent ?? ''))
+  const held = (count: number) => {
+    expect(steps()).toHaveLength(count)
+    for (const button of steps()) expect(button).toBeDisabled()
+  }
+
+  it('holds the moves, on the graph too, and the vote in a panel opened while a move was being saved', async () => {
+    const [saving, reading] = [deferred(), deferred()]
+    const first = await show('discussion')
+    fireEvent.click(screen.getByRole('button', { name: /member assignments/i }))
+    mockApi.updateSplitAssignments.mockReturnValueOnce(saving.promise)
+    fireEvent.click(within(screen.getByText('Cy', { selector: 'td' }).closest('tr')!).getByRole('button'))
+    first.unmount()
+    const { container } = await show('discussion')
+    fireEvent.click(screen.getByRole('button', { name: /member assignments/i }))
+    fireEvent.click(nodeOf(container, 'cy'))
+    mockApi.getSplitProposal.mockReturnValueOnce(reading.promise)
+    await act(async () => saving.resolve({ data: [] }))
+    held(6) // four rows, the graph's card and Open Voting, all still drawn from before the move
+    for (const button of steps()) fireEvent.click(button)
+    expect(mockApi.updateSplitAssignments).toHaveBeenCalledTimes(1)
+    expect(mockApi.startSplitVote).not.toHaveBeenCalled()
+    await act(async () => reading.resolve(later))
+    expect(colorOf(container, 'cy')).toBe(BLUE)
+    for (const button of steps()) expect(button).toBeEnabled()
+  })
+
+  it.each([
+    ['voting', 'castSplitVote', 'Yes — Split', 3],
+    ['approved', 'executeSplit', 'Execute Split', 1],
+  ] as const)('holds the %s buttons, and keeps holding them while the new detail cannot be read', async (status, call, name, count) => {
+    mockApi.getSplitProposal.mockResolvedValue(detail('p1', status))
+    mockApi[call].mockRejectedValueOnce({ response: { data: { message: 'Timed out' } } })
+    await show(status)
+    mockApi.getSplitProposal.mockRejectedValueOnce(new Error('down'))
+    fireEvent.click(screen.getByRole('button', { name }))
+    expect(await screen.findByText(/could not be refreshed/i)).toBeInTheDocument()
+    held(count)
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    await settle()
+    for (const button of steps()) expect(button).toBeEnabled()
+  })
+})
+
 // Codex round 1, finding 5: an answer belongs to the panel that asked, not to whatever the page shows by then.
 describe('answers that come back to a closed panel', () => {
   const onRefresh = jest.fn()
@@ -519,23 +555,36 @@ describe('answers that come back to a closed panel', () => {
 // runs in the page, on the real renderer; only the boxes, which jsdom doesn't lay out, are made up.
 describe('what the capture counts in the graph', () => {
   const box = (x: number, width: number) => ({ x, y: 0, width, height: 10, left: x, right: x + width, top: 0, bottom: 10 }) as DOMRect
+  let widthOf: (svg: Element) => number
   beforeEach(() => {
+    widthOf = (svg) => (svg.hasAttribute('width') ? 390 : 24)
     jest.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
-      return this.tagName.toLowerCase() === 'svg' ? box(0, this.hasAttribute('width') ? 390 : 24) : box(100, 10)
+      return this.tagName.toLowerCase() === 'svg' ? box(0, widthOf(this)) : box(10, 10)
     })
   })
   afterEach(() => jest.restoreAllMocks())
   const drawn = (container: HTMLElement) => peopleDrawn([...container.querySelectorAll('svg')]).map((ids) => [...ids].sort())
+  const graphOf = (container: HTMLElement) => container.querySelector<SVGSVGElement>('svg[width]')!
   const copyOf = (container: HTMLElement, id: string) => {
     const copy = nodeOf(container, id).cloneNode(true) as SVGGElement
     nodeOf(container, id).parentElement!.append(copy)
     return copy
   }
+  /** A second svg on the page, `width` px wide. */
+  const beside = (container: HTMLElement, width: number, html: string) => {
+    const holder = document.createElement('div')
+    holder.innerHTML = `<svg data-w="${width}">${html}</svg>`
+    container.append(holder.firstChild!)
+    const before = widthOf
+    widthOf = (svg) => Number(svg.getAttribute('data-w') ?? before(svg))
+  }
+  const EVERYONE = ['ada', 'ben', 'cy', 'dee']
 
   it('reads each person once, rings and icons left out', async () => {
     const { container } = await show('voting')
     expect(container.querySelectorAll('circle.iso-ring').length).toBeGreaterThan(0)
-    expect(drawn(container)).toEqual([['ada', 'ben', 'cy', 'dee']])
+    beside(container, 48, '<circle r="4"/><path d="M0 0"/>') // an icon
+    expect(drawn(container)).toEqual([EVERYONE])
   })
 
   it('sees a second dot, with its id or without', async () => {
@@ -545,13 +594,35 @@ describe('what the capture counts in the graph', () => {
     copyOf(container, 'cy').removeAttribute('data-node-id')
     expect(drawn(container)[0]).toContain(null)
     const bare = document.createElementNS('http://www.w3.org/2000/svg', 'circle')
-    container.querySelector('svg[width]')!.append(bare)
+    graphOf(container).append(bare)
     expect(drawn(container)[0].filter((id) => id === null)).toHaveLength(2)
   })
 
-  it('does not count a person who cannot be seen', async () => {
+  // Codex round 2, finding 9: only an svg of 200 px or more was looked at.
+  it.each([
+    ['199 px wide, with ids', 199, '<g data-node-id="ben"><circle r="4"/></g>', ['ben']],
+    ['icon sized, with ids', 30, '<g data-node-id="ben"><circle r="4"/></g>', ['ben']],
+    ['icon sized, with names but no ids', 30, '<g><title>Ben</title><circle r="4"/></g>', [null]],
+    ['small, with bare dots', 60, '<circle r="4"/><circle r="4"/>', [null, null]],
+  ])('sees a second graph %s', async (_what, width, html, ids) => {
     const { container } = await show('voting')
-    nodeOf(container, 'ben').style.display = 'none'
+    beside(container, width, html)
+    expect(drawn(container)).toEqual([EVERYONE, ids])
+  })
+
+  it.each([
+    ['display', 'none'], ['visibility', 'hidden'], ['visibility', 'collapse'], ['opacity', '0'], ['opacity', '0.01'],
+  ])('does not count a person who cannot be seen: %s %s, on them or around the graph', async (property, value) => {
+    const { container } = await show('voting')
+    nodeOf(container, 'ben').style.setProperty(property, value)
     expect(drawn(container)).toEqual([['ada', 'cy', 'dee']])
+    graphOf(container).parentElement!.style.setProperty(property, value)
+    expect(drawn(container)).toEqual([])
+  })
+
+  it('can leave out what is too narrow to photograph', async () => {
+    const { container } = await show('voting')
+    beside(container, 199, '<g data-node-id="ben"><circle r="4"/></g>')
+    expect(peopleDrawn([...container.querySelectorAll('svg')], 200)).toHaveLength(1)
   })
 })

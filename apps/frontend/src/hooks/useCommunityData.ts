@@ -60,6 +60,8 @@ interface CommunityData {
   community: Community | null
   loading: boolean
   error: string
+  /** Something changed this community and the reread failed: what is shown may be from before it. */
+  outdated: boolean
   norms: any[]
   config: CommunityConfig | null
   settings: CommunitySettings | null
@@ -75,7 +77,7 @@ interface CommunityData {
 
 /** What a scope reads as until its own first answer arrives: loading, and nothing from anywhere else. */
 const NOTHING_LOADED: CommunityData = {
-  community: null, loading: true, error: '',
+  community: null, loading: true, error: '', outdated: false,
   norms: [], config: null, settings: null,
   stats: null, loadingStats: false,
   communityTrust: null, loadingTrust: false,
@@ -180,11 +182,11 @@ export function useCommunityData(communityId: string | undefined) {
   // A reload keeps the page on screen until its answer: blanking it would close the open section and drop whatever
   // was being typed there, for a refresh that some other panel asked for.
   const fetchCommunity = ({ unasked = false } = {}) => load('community', () => communityService.getCommunity(communityId!), {
-    success: (response) => ({ community: response.data, error: '' }),
-    // A reload that nobody on this page asked for gives way to what is shown when the server can't be reached. An
-    // answer such as "no access" always counts.
+    success: (response) => ({ community: response.data, error: '', outdated: false }),
+    // A reload that nobody on this page asked for gives way to what is shown when the server can't be reached; the
+    // page says so and offers no membership change on it. An answer such as "no access" always counts.
     failure: (err) => (unasked && data.community && !err.response
-      ? {} : { error: err.response?.data?.message || 'Failed to load community' }),
+      ? { outdated: true } : { error: err.response?.data?.message || 'Failed to load community' }),
     settled: { loading: false },
   })
 
@@ -267,13 +269,13 @@ export function useCommunityData(communityId: string | undefined) {
   }, [visit]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // A join, a save or a split step can outlive the panel, or the visit, that began it. When it was for the community
-  // and account on screen now, read again what it changed.
+  // and account on screen now, read again what it changed; the lock on that write opens once this has answered.
   useEffect(() => {
     if (scope === null || !communityId) return
     const isFor = (key: string, kind: Parameters<typeof writeKey>[0]) => key === writeKey(kind, accountId, communityId)
     return onUnseenWrite((key) => {
-      if (isFor(key, 'membership') || isFor(key, 'split')) void fetchCommunity({ unasked: true })
-      if (isFor(key, 'settings')) { void fetchConfig(); void fetchSettings() }
+      if (isFor(key, 'membership') || isFor(key, 'split')) return fetchCommunity({ unasked: true })
+      if (isFor(key, 'settings')) return Promise.all([fetchConfig(), fetchSettings()])
     })
   })
 

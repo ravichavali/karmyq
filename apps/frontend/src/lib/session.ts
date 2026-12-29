@@ -54,25 +54,42 @@ function inTurn<T>(work: () => Promise<T>): Promise<T> {
   return turn
 }
 
+/** `current` is false once the sign-in that asked is over: what follows a membership change is not for the next one. */
+export type MembershipChange<T> =
+  | { current: true; response: T; updatedUser?: any }
+  | { current: false; /** Why it was not made, or not sent. Absent when it was made. */ failure?: unknown }
+
 /**
  * Sprint 162 — the ONE way to send a change that answers with a new membership token (join, leave, create).
  *
  * Each token lists every community its account is in at that moment, so two changes in flight together can land in
- * the wrong order and the older list would win: they are sent one at a time. A change waiting its turn is not sent
- * from another sign-in, and a token is never kept in one, even when the same person signs in again.
+ * the wrong order and the older list would win: they are sent one at a time. `accountId` is the account the page
+ * shows. A change is not sent from any other sign-in, neither at once nor after waiting its turn, and once the sign-in
+ * has changed, even to the same person again, no token is kept and the answer is not `current`. The type makes every
+ * caller check that before it shows, stores or opens anything. A failure in the same sign-in rejects.
  */
 export function changeMembership<T extends { data?: any }>(
-  send: () => Promise<T>, { keepToken = true }: { keepToken?: boolean } = {},
-): Promise<{ response: T; updatedUser?: any }> {
+  accountId: string, send: () => Promise<T>, { keepToken = true }: { keepToken?: boolean } = {},
+): Promise<MembershipChange<T>> {
   const session = signedInSession()
+  const sameSignIn = () => signedInSession() === session && readStoredUser()?.id === accountId
   return inTurn(async () => {
-    if (signedInSession() !== session) throw new Error('The sign-in changed before this was sent')
-    const response = await send()
+    if (!sameSignIn()) return { current: false, failure: new Error('The sign-in changed before this was sent') }
+    let response: T
+    try {
+      response = await send()
+    } catch (failure) {
+      if (!sameSignIn()) return { current: false, failure }
+      throw failure
+    }
+    if (!sameSignIn()) return { current: false }
     const token = response?.data?.token
-    const updatedUser = token && keepToken && signedInSession() === session ? persistMembershipToken(token) : undefined
-    return { response, updatedUser }
+    return { current: true, response, updatedUser: token && keepToken ? persistMembershipToken(token) : undefined }
   })
 }
+
+/** Said on a page whose sign-in has changed under it, when it is asked for something. */
+export const SIGN_IN_CHANGED = 'Your sign-in changed, so this page is out of date. Reload it to continue.'
 
 /**
  * Sprint 119 — the ONE write sequence for a real authenticated session, shared by every

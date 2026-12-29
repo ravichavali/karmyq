@@ -12,7 +12,8 @@ import type { Community, CommunitySettings } from '@/hooks/useCommunityData'
 import type { CommunityConfig } from '@/types/community-config'
 import { DEFAULT_KARMA_DECAY_DAYS } from '@/lib/decay-settings'
 import { readStoredUser } from '@/lib/session'
-import { UNSEEN, useExclusiveWrite } from '@/lib/exclusiveWrites'
+import { useExclusiveWrite } from '@/lib/exclusiveWrites'
+import { useLatestRead } from '@/hooks/useLatestRead'
 
 const CommunityConfigEditor = dynamic(() => import('@/components/CommunityConfigEditor'), {
   loading: () => <div className="card p-6 text-center text-text-muted animate-pulse">Loading editor...</div>,
@@ -36,6 +37,16 @@ interface Props {
   isCurrentVisit: () => boolean
 }
 
+/** Saved values that are not in hand: what is on screen may be old or a guess, so nothing is written from it. */
+function NotLoaded({ role, children, onRetry }: { role: 'alert' | 'status'; children: React.ReactNode; onRetry: () => unknown }) {
+  return (
+    <div role={role} className="border border-gray-200 rounded-lg p-4 text-sm text-text-muted flex items-center justify-between gap-4">
+      <span>{children}</span>
+      <button type="button" onClick={() => onRetry()} className="font-medium underline shrink-0">Try again</button>
+    </div>
+  )
+}
+
 function TrustEvolutionSection({ communityId, saving, finished, save }: {
   communityId: string
   /** Grows with every save that ends, this section's or another panel's: what was read before it may be old. */
@@ -44,27 +55,17 @@ function TrustEvolutionSection({ communityId, saving, finished, save }: {
   saving: boolean
   save: (change: { write: () => Promise<unknown>; reload: () => unknown; failed: string }) => Promise<void>
 }) {
-  // What the server says, or null until it has said it: a failed read is not "off", so there is nothing to switch.
-  const [status, setStatus] = useState<any>(null)
-  const [loadFailed, setLoadFailed] = useState(false)
   const [evolutionSummary, setEvolutionSummary] = useState<any>(null)
 
-  const turn = useRef(0)
-  const loadStatus = useCallback(async () => {
-    const mine = ++turn.current
-    setLoadFailed(false)
-    try {
+  // What the server says, or null until it has said it: a failed read is not "off", so there is nothing to switch.
+  const { value: status, fresh, failed: loadFailed, reload: loadStatus, amend } = useLatestRead<any>(
+    useCallback(async () => {
       const { data } = await reputationService.getCommunityEvolutionStatus(communityId)
       if (typeof data?.community_evolution_enabled !== 'boolean') throw new Error('No status in the answer')
-      if (mine === turn.current) setStatus(data)
-    } catch {
-      if (mine === turn.current) setLoadFailed(true)
-    }
-  }, [communityId])
-
-  useEffect(() => {
-    void loadStatus()
-  }, [loadStatus, finished])
+      return data
+    }, [communityId]),
+    finished,
+  )
 
   useEffect(() => {
     reputationService.getCommunityEvolutionSummary(communityId)
@@ -72,21 +73,18 @@ function TrustEvolutionSection({ communityId, saving, finished, save }: {
       .catch(() => {})
   }, [communityId])
 
-  if (!status) {
-    if (!loadFailed) return <div className="text-sm text-gray-400">Loading evolution settings…</div>
-    return (
-      <div role="alert" className="border border-gray-200 rounded-lg p-4 mt-4 text-sm text-text-muted flex items-center justify-between gap-4">
-        <span>Whether trust evolution is on for this community could not be loaded.</span>
-        <button onClick={loadStatus} className="font-medium underline shrink-0">Try again</button>
-      </div>
-    )
-  }
+  const notLoaded = loadFailed && (
+    <div className="mt-4">
+      <NotLoaded role="alert" onRetry={loadStatus}>Whether trust evolution is on for this community could not be loaded.</NotLoaded>
+    </div>
+  )
+  if (!status) return notLoaded || <div className="text-sm text-gray-400">Loading evolution settings…</div>
 
   const handleToggle = () => {
     const community_evolution_enabled = !status.community_evolution_enabled
     return save({
       write: () => reputationService.updateCommunityEvolution(communityId, { community_evolution_enabled }),
-      reload: () => setStatus((prev: any) => ({ ...prev, community_evolution_enabled })),
+      reload: () => amend((prev) => ({ ...prev, community_evolution_enabled })),
       failed: 'Failed to save trust evolution',
     })
   }
@@ -94,6 +92,8 @@ function TrustEvolutionSection({ communityId, saving, finished, save }: {
   const { community_evolution_enabled, cross_community_prior, opted_in_rate } = status
 
   return (
+    <>
+    {notLoaded}
     <div className="border border-gray-200 rounded-lg p-4 mt-4">
       <h3 className="font-semibold mb-2">Trust Model Evolution</h3>
       <p className="text-sm text-gray-500 mb-3">
@@ -103,7 +103,7 @@ function TrustEvolutionSection({ communityId, saving, finished, save }: {
         <span className="text-sm">Community Trust Evolution</span>
         <button
           onClick={handleToggle}
-          disabled={saving}
+          disabled={saving || !fresh}
           className={`px-3 py-1 rounded text-sm font-medium disabled:opacity-50 ${
             community_evolution_enabled ? 'bg-blue-600 text-white' : 'bg-gray-200 text-gray-600'
           }`}
@@ -136,6 +136,7 @@ function TrustEvolutionSection({ communityId, saving, finished, save }: {
         <p className="text-xs text-amber-600 mt-2">Community evolution is paused. Existing config is unchanged.</p>
       )}
     </div>
+    </>
   )
 }
 
@@ -182,7 +183,12 @@ export default function ProfileTab({
 
   // One lock for every save here, from the write to the end of its reload: the forms share the decay values, and all
   // but the lifetimes share one row.
-  const { busy: saving, finished, run } = useExclusiveWrite('settings', currentUser?.id ?? '', communityId)
+  const { busy: saving, finished, run } = useExclusiveWrite('settings', currentUser?.id ?? '', communityId, isCurrentVisit)
+
+  // Did the page's last read of each succeed? After one that failed, a draft stays on screen but can't be changed or
+  // saved: it was filled from values that may be old by now.
+  const configRead = config !== null
+  const settingsRead = settings?.community_id === communityId
 
   // What each form was last filled from, or last saved: a field that differs from it is an unsaved edit.
   const configBase = useRef<CommunityConfig | null>(null)
@@ -212,6 +218,7 @@ export default function ProfileTab({
   useEffect(() => {
     if (!settings) return
     const base = settingsBase.current
+    if (base?.community_id && !settings.community_id) return // a failed reload: the draft outlasts the defaults
     settingsBase.current = settings
     setEditedSettings((edited) => keepEdits(edited, base, settings))
   }, [settings])
@@ -228,8 +235,9 @@ export default function ProfileTab({
   /**
    * The one way this tab writes (Sprint 162). `loadedFor` is the community the edited values came from: values
    * loaded for another community, or defaults shown because the real ones could not be read, are never written.
-   * By the time the write answers, the page may show another community or account: then a success is silent, and a
-   * failure is still reported to the same account, by community name.
+   * By the time the write answers, this section may be closed or the page may show another community or account: then
+   * a success is silent (the page reads the values again), and a failure is still reported to the same account, by
+   * community name.
    */
   const save = async (
     { loadedFor, write, reload, saved, failed }: {
@@ -244,24 +252,26 @@ export default function ProfileTab({
       alert("This community's saved values couldn't be read, or it has none yet, so nothing was saved. Reload the page and try again.")
       return
     }
-    await run(async () => {
-      try {
-        await write()
-        if (!isCurrentVisit()) return UNSEEN
+    await run({
+      write,
+      done: async (onScreen) => {
         await reload()
-        if (saved && isCurrentVisit()) alert(saved)
-      } catch (err: any) {
+        if (saved && onScreen()) alert(saved)
+      },
+      failed: (err, onScreen) => {
         const reason = err.response?.data?.message || failed
-        if (isCurrentVisit()) alert(reason)
+        if (onScreen) alert(reason)
         else if (readStoredUser()?.id === currentUser?.id) alert(`${community.name}: ${reason}`)
-      }
+      },
     })
   }
 
   /** Save what changed in one form since it was filled. With nothing changed there is nothing to send. */
   const saveForm = async <T extends { community_id?: string }>(
-    { edited, base, write, ...rest }: {
+    { edited, base, read, write, ...rest }: {
       edited: T
+      /** The page's last read of these values succeeded. */
+      read: boolean
       base: React.RefObject<T | null>
       write: (changes: Partial<T>) => Promise<unknown>
       reload: () => unknown
@@ -269,7 +279,7 @@ export default function ProfileTab({
       failed: string
     },
   ) => {
-    const changes = base.current && unsavedFields(edited, base.current)
+    const changes = read && base.current && unsavedFields(edited, base.current)
     if (changes && edited.community_id === communityId && Object.keys(changes).length === 0) {
       alert('Nothing has changed since this was last saved.')
       return
@@ -277,7 +287,7 @@ export default function ProfileTab({
     await save({
       ...rest,
       loadedFor: changes ? edited.community_id : undefined,
-      write: () => write(changes!),
+      write: () => write(changes as Partial<T>),
       reload: () => {
         base.current = edited
         return rest.reload()
@@ -294,6 +304,7 @@ export default function ProfileTab({
     await saveForm({
       edited: editedConfig,
       base: configBase,
+      read: configRead,
       write: (changes) => communityService.updateConfig(communityId, changes),
       reload: () => { setConfigErrors({}); return reloadBoth() },
       saved: 'Configuration saved successfully!',
@@ -306,6 +317,7 @@ export default function ProfileTab({
     await saveForm({
       edited: editedSettings,
       base: settingsBase,
+      read: settingsRead,
       write: (changes) => communityService.updateSettings(communityId, changes),
       reload: reloadBoth,
       saved: 'Settings saved successfully!',
@@ -321,6 +333,7 @@ export default function ProfileTab({
     await saveForm({
       edited: providerConfig,
       base: providerBase,
+      read: configRead,
       write: (changes) => communityService.updateConfig(communityId, changes),
       reload: () => refetchConfig?.(),
       saved: 'Provider settings saved',
@@ -494,6 +507,11 @@ export default function ProfileTab({
     )
   }
 
+  const configNotLoaded = (
+    <NotLoaded role="status" onRetry={() => refetchConfig?.()}>
+      This community&rsquo;s configuration hasn&rsquo;t loaded, or it has none yet, so it can&rsquo;t be changed here.
+    </NotLoaded>
+  )
   const editProvider = (change: Partial<ProviderConfig>) => setProviderConfig((draft) => draft && { ...draft, ...change })
 
   // ---- Providers Section ----
@@ -502,11 +520,11 @@ export default function ProfileTab({
       <div className="space-y-6">
         <h3 className="text-xl font-semibold mb-2">Service Provider Settings</h3>
         {!providerConfig ? (
-          <p role="status" className="text-sm text-text-muted">
-            This community&rsquo;s provider settings haven&rsquo;t loaded, or it has none yet. Reload the page before changing them.
-          </p>
+          configNotLoaded
         ) : (
-        <div className="bg-surface rounded-lg p-5 space-y-4 border border-border">
+        <>
+        {!configRead && configNotLoaded}
+        <fieldset disabled={!configRead} className="bg-surface rounded-lg p-5 space-y-4 border border-border">
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm font-medium text-text">Enable provider services</p>
@@ -599,7 +617,8 @@ export default function ProfileTab({
               {saving ? 'Saving...' : 'Save provider settings'}
             </button>
           )}
-        </div>
+        </fieldset>
+        </>
         )}
         <div>
           <h4 className="text-base font-semibold text-text mb-3">Collectives serving this community</h4>
@@ -621,11 +640,11 @@ export default function ProfileTab({
   }
 
   // ---- Settings Section ----
-  const settingsLoaded = editedSettings?.community_id === communityId
   return (
     <div className="space-y-8">
       <div>
         <h2 className="text-xl font-semibold text-text mb-4">Community Settings</h2>
+        {!configRead && configNotLoaded}
         {config && (
           <div className="bg-surface border border-border rounded-lg p-4 mb-4 grid grid-cols-2 gap-4 text-sm">
             <div><span className="font-medium text-text-muted">Karma split (helper):</span>{' '}<span className="text-text">{config.karma_split_helper ?? 'default'}%</span></div>
@@ -761,7 +780,7 @@ export default function ProfileTab({
         </button>
         {showAdvancedSettings && editedSettings && (
           <div className="mt-4 space-y-4">
-            <fieldset disabled={!settingsLoaded} className="space-y-4">
+            <fieldset disabled={!settingsRead} className="space-y-4">
               <div className="bg-surface rounded-lg p-6">
                 <h4 className="font-semibold text-lg mb-4">Data Retention (TTL)</h4>
                 <div className="grid md:grid-cols-2 gap-4">
@@ -823,14 +842,14 @@ export default function ProfileTab({
                 </div>
               </div>
             </fieldset>
-            {!settingsLoaded && (
-              <p role="status" className="text-sm text-text-muted">
-                This community&apos;s saved values could not be loaded, so these are the platform defaults. Reload the page before changing them.
-              </p>
+            {!settingsRead && (
+              <NotLoaded role="status" onRetry={() => refetchSettings?.()}>
+                This community&rsquo;s saved values could not be loaded{editedSettings.community_id ? '' : ', so these are the platform defaults'}. They can&rsquo;t be changed until they are.
+              </NotLoaded>
             )}
             <div className="flex justify-end gap-3">
-              <button onClick={() => setEditedSettings(settings)} className="px-6 py-2 bg-gray-200 text-text-muted rounded hover:bg-gray-300">Reset</button>
-              <button onClick={handleSaveSettings} disabled={saving || !settingsLoaded} className="px-6 py-2 bg-primary text-white rounded hover:bg-primary-dark disabled:bg-primary-medium">
+              <button onClick={() => setEditedSettings(settings)} disabled={!settingsRead} className="px-6 py-2 bg-gray-200 text-text-muted rounded hover:bg-gray-300">Reset</button>
+              <button onClick={handleSaveSettings} disabled={saving || !settingsRead} className="px-6 py-2 bg-primary text-white rounded hover:bg-primary-dark disabled:bg-primary-medium">
                 {saving ? 'Saving...' : 'Save Settings'}
               </button>
             </div>

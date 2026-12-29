@@ -28,7 +28,7 @@ export default function CommunityDetailPage() {
   const communityId = id as string | undefined
 
   const {
-    community, loading, error, currentUser, norms, config, settings,
+    community, loading, error, outdated, currentUser, norms, config, settings,
     stats, loadingStats, communityTrust, loadingTrust, networkMetrics,
     communityRequests, loadingRequests, communityCollectives,
     refetchCommunity, refetchNorms, refetchConfig, refetchSettings, refetchStats, refetchCommunityTrust, refetchNetworkMetrics,
@@ -43,7 +43,7 @@ export default function CommunityDetailPage() {
   const activeTab = location.tab
 
   // Per community and account, so a join of one community neither disables another's button nor frees its own.
-  const membership = useExclusiveWrite('membership', currentUser?.id ?? '', communityId ?? '')
+  const membership = useExclusiveWrite('membership', currentUser?.id ?? '', communityId ?? '', isCurrentVisit)
 
   const membershipRecord = community?.members?.find((m) => m.user_id === currentUser?.id)
   const isMember = membershipRecord?.status === 'active'
@@ -108,24 +108,26 @@ export default function CommunityDetailPage() {
 
   /**
    * Run a membership change for the community and account on screen now. By the time it answers either may have
-   * changed: lib/session keeps a new token only in the sign-in that asked, and a success does nothing more here (no
-   * message or navigation) once the page has moved on. If it has come back to the same community, the page reads it
-   * again. A failure still says so to that account, by community name, because otherwise the change would look made.
+   * changed: a success then does nothing more here (no token, message or navigation), and the page reads the community
+   * again if it is back on it. A failure still says so to that account, by community name, because otherwise the
+   * change would look made.
    */
   const updateMembership = (
     send: () => Promise<any>,
-    { keepToken, done, failed }: { keepToken: boolean; done: () => Promise<void>; failed: string },
-  ) => membership.run(async () => {
-    try {
-      await changeMembership(send, { keepToken })
-    } catch (err: any) {
+    { keepToken, done, failed }: { keepToken: boolean; done: (onScreen: () => boolean) => Promise<void>; failed: string },
+  ) => membership.run({
+    write: async () => {
+      const change = await changeMembership(currentUser.id, send, { keepToken })
+      if (change.current) return
+      if (change.failure) throw change.failure
+      return UNSEEN
+    },
+    done,
+    failed: (err, onScreen) => {
       const reason = err.response?.data?.message || failed
-      if (isCurrentVisit()) alert(reason)
+      if (onScreen) alert(reason)
       else if (readStoredUser()?.id === currentUser?.id) alert(`${community?.name}: ${reason}`)
-      return
-    }
-    if (!isCurrentVisit()) return UNSEEN
-    await done()
+    },
   })
 
   const handleJoinCommunity = async () => {
@@ -137,14 +139,14 @@ export default function CommunityDetailPage() {
     await updateMembership(() => communityService.joinCommunity(communityId, { user_id: currentUser.id }), {
       keepToken: isPublic,
       failed: 'Failed to join community',
-      done: async () => {
+      done: async (onScreen) => {
         if (isFirstJoin && isPublic) {
           beginArrival({ path: 'open', userId: currentUser.id, communityId, communityName: community.name })
           router.push('/welcome')
           return
         }
         await refetchCommunity()
-        if (isCurrentVisit()) alert(isPublic ? 'Successfully joined the community!' : 'Join request submitted! Waiting for admin approval.')
+        if (onScreen()) alert(isPublic ? 'Successfully joined the community!' : 'Join request submitted! Waiting for admin approval.')
       },
     })
   }
@@ -155,9 +157,9 @@ export default function CommunityDetailPage() {
     await updateMembership(() => communityService.leaveCommunity(communityId, currentUser.id), {
       keepToken: true,
       failed: 'Failed to leave community',
-      done: async () => {
+      done: async (onScreen) => {
         await refetchCommunity()
-        if (isCurrentVisit()) alert('Successfully left the community!')
+        if (onScreen()) alert('Successfully left the community!')
       },
     })
   }
@@ -231,12 +233,19 @@ export default function CommunityDetailPage() {
       </Head>
       <Layout title={community.name}>
         <div className="kq-page py-8">
+          {outdated && (
+            <div role="alert" className="mb-4 border border-border rounded-lg p-4 text-sm text-text-muted flex items-center justify-between gap-4">
+              <span>This page could not be refreshed, so it may be out of date.</span>
+              <button onClick={() => refetchCommunity()} className="font-medium underline shrink-0">Try again</button>
+            </div>
+          )}
           <CommunityHero
             community={community}
             isMember={isMember ?? false}
             isPending={isPending ?? false}
             isAdmin={isAdmin ?? false}
             joiningCommunity={membership.busy}
+            outdated={outdated}
             onJoin={handleJoinCommunity}
             onLeave={handleLeaveCommunity}
             onCancelRequest={handleCancelRequest}

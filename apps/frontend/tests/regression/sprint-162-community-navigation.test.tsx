@@ -63,6 +63,7 @@ jest.mock('@/components/community/StewardRequestsAdmin', () => ({
   ),
 }))
 
+import { clearAuthSession, setAuthSession } from '@/lib/session'
 import CommunityDetailPage from '../../src/pages/communities/[id]'
 import CommunityAdminRedirect from '../../src/pages/communities/[id]/admin'
 
@@ -517,5 +518,61 @@ describe('joining and leaving', () => {
     localStorage.setItem('token', 'other-token')
     await act(async () => joining.resolve({ data: { token: 'steward-token' } }))
     expect(localStorage.getItem('token')).toBe('other-token')
+  })
+
+  // Codex round 2, finding 2: the same person again is the same visit, so only the sign-in tells the two apart.
+  it('reads the community again, and does nothing else, when a join answers after signing out and in again', async () => {
+    const joining = deferred()
+    mockApi.joinCommunity.mockReturnValueOnce(joining.promise)
+    await open({ id: 'A' })
+    fireEvent.click(screen.getByRole('button', { name: /join community/i }))
+    await settle() // it has been sent
+    clearAuthSession()
+    setAuthSession({ token: 'second-sign-in', user: STEWARD })
+    push.mockClear()
+    await act(async () => joining.resolve({ data: { token: 'first-sign-in' } }))
+    await settle()
+    expect(localStorage.getItem('token')).toBe('second-sign-in')
+    expect(push).not.toHaveBeenCalled() // a first join would open /welcome
+    expect(sessionStorage.getItem('karmyq_arrival')).toBeNull()
+    expect(window.alert).not.toHaveBeenCalled()
+    expect(mockApi.getCommunity).toHaveBeenCalledTimes(2)
+  })
+
+  it('offers no membership change, and says why, while what a join changed cannot be read', async () => {
+    const joining = deferred()
+    mockApi.joinCommunity.mockReturnValueOnce(joining.promise)
+    await open({ id: 'A' })
+    fireEvent.click(screen.getByRole('button', { name: /join community/i }))
+    await act(async () => history.visit({ id: 'B' }))
+    await act(async () => history.visit({ id: 'A' }))
+    await settle()
+    mockApi.getCommunity.mockRejectedValueOnce(new Error('Network Error'))
+    await act(async () => joining.resolve({ data: {} }))
+    await settle()
+    expect(screen.getByRole('alert')).toHaveTextContent(/could not be refreshed/)
+    expect(screen.getByRole('button', { name: /join community/i })).toBeDisabled()
+    mockApi.getCommunity.mockResolvedValueOnce({ data: community('A', [row('member')]) })
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    await settle()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /leave/i })).toBeEnabled()
+  })
+
+  it('keeps Join disabled until the page has read what a join from an earlier visit changed', async () => {
+    const joining = deferred()
+    const reading = deferred()
+    mockApi.joinCommunity.mockReturnValueOnce(joining.promise)
+    await open({ id: 'A' })
+    fireEvent.click(screen.getByRole('button', { name: /join community/i }))
+    await act(async () => history.visit({ id: 'B' }))
+    await act(async () => history.visit({ id: 'A' }))
+    await settle()
+    mockApi.getCommunity.mockReturnValueOnce(reading.promise)
+    await act(async () => joining.resolve({ data: {} }))
+    expect(screen.getByRole('button', { name: /join/i })).toBeDisabled()
+    await act(async () => reading.resolve({ data: community('A', [row('member')]) }))
+    expect(screen.queryByRole('button', { name: /join community/i })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /leave/i })).toBeEnabled()
   })
 })

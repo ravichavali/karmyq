@@ -1,11 +1,12 @@
-import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
+import { useState, useCallback, useMemo } from 'react'
 import { communityService, socialGraphService } from '@/lib/api'
 import type { Community } from '@/hooks/useCommunityData'
 import BelongingGraph from '@/components/BelongingGraph'
 import FissionProposalModal from '@/components/FissionProposalModal'
 import FissionAssignmentView from '@/components/FissionAssignmentView'
 import { buildSplitGraph } from '@/components/graphs/normalizeGraphData'
-import { UNSEEN, useExclusiveWrite } from '@/lib/exclusiveWrites'
+import { useLatestRead } from '@/hooks/useLatestRead'
+import { useExclusiveWrite } from '@/lib/exclusiveWrites'
 
 interface Props {
   community: Community
@@ -79,18 +80,10 @@ function LoadFailure({ message, onRetry }: { message: string; onRetry: () => voi
 
 function SplitPanel({ community, currentUserId, isAdmin, onRefresh }: Props) {
   const [showModal, setShowModal] = useState(false)
-  const [proposalDetail, setProposalDetail] = useState<ProposalDetail | null>(null)
-  const [loadFailed, setLoadFailed] = useState(false)
   // A move on the graph, a vote or a split that failed: said on the page, whose buttons stay, so it can be tried again.
   const [actionError, setActionError] = useState('')
-  const [myVote, setMyVote] = useState<string | null>(null)
   const [executed, setExecuted] = useState(false)
-  const [graph, setGraph] = useState<Parameters<typeof buildSplitGraph>[0] | null>(null)
-  const [graphFailed, setGraphFailed] = useState(false)
   const [tableExpanded, setTableExpanded] = useState(false)
-  const mounted = useRef(false)
-  const detailTurn = useRef(0)
-  const graphTurn = useRef(0)
   // One lock for the proposal: a move from the table or the graph, opening the vote, voting and the split itself.
   const { busy, finished, run } = useExclusiveWrite('split', currentUserId, community.id)
 
@@ -98,48 +91,28 @@ function SplitPanel({ community, currentUserId, isAdmin, onRefresh }: Props) {
   const proposalId = proposal?.id
   const status = proposal?.status
 
-  useEffect(() => {
-    mounted.current = true
-    return () => { mounted.current = false }
-  }, [])
-
-  // Only the newest answer counts: a refresh sent before a move or a vote must not undo what the later one shows.
-  const fetchDetail = useCallback(async () => {
-    if (!proposalId || !mounted.current) return
-    const turn = ++detailTurn.current
-    const isLatest = () => mounted.current && turn === detailTurn.current
-    try {
-      const res = await communityService.getSplitProposal(community.id, proposalId)
-      if (!isLatest()) return
-      setProposalDetail(res.data)
-      setMyVote(res.data.my_vote ?? null)
-      setLoadFailed(false)
-    } catch {
-      if (isLatest()) setLoadFailed(true)
-    }
-  }, [community.id, proposalId])
-
   // Read again after every step on this split, whichever panel took it and whether or not it worked: a refused one
-  // means that the proposal has moved on.
-  useEffect(() => {
-    fetchDetail()
-  }, [fetchDetail, status, finished])
+  // means that the proposal has moved on. Until that answer is in, every step waits: it would be taken on groups, a
+  // vote or a phase from before the last one.
+  const {
+    value: proposalDetail, fresh, failed: loadFailed, reload: fetchDetail, amend: amendDetail,
+  } = useLatestRead<ProposalDetail | null>(
+    useCallback(
+      async () => (proposalId ? (await communityService.getSplitProposal(community.id, proposalId)).data : null),
+      [community.id, proposalId],
+    ),
+    `${status} ${finished}`,
+  )
+  const waiting = busy || !fresh
 
-  const fetchGraph = useCallback(async () => {
-    const turn = ++graphTurn.current
-    const isLatest = () => mounted.current && turn === graphTurn.current
-    setGraphFailed(false)
-    try {
-      const res: any = await socialGraphService.getTrustGraph(community.id)
-      if (isLatest()) setGraph(res.data)
-    } catch {
-      if (isLatest()) setGraphFailed(true)
-    }
-  }, [community.id])
-
-  useEffect(() => {
-    if (status && ['discussion', 'voting', 'approved'].includes(status)) fetchGraph()
-  }, [fetchGraph, status])
+  const drawsGraph = Boolean(status && ['discussion', 'voting', 'approved'].includes(status))
+  const { value: graph, failed: graphFailed, reload: fetchGraph } = useLatestRead<Parameters<typeof buildSplitGraph>[0] | null>(
+    useCallback(
+      async () => (drawsGraph ? ((await socialGraphService.getTrustGraph(community.id)) as any).data : null),
+      [community.id, drawsGraph],
+    ),
+    `${status}`,
+  )
 
   const splitGraph = useMemo(
     () => (graph && proposalDetail ? buildSplitGraph(graph, proposalDetail.assignments) : null),
@@ -148,53 +121,49 @@ function SplitPanel({ community, currentUserId, isAdmin, onRefresh }: Props) {
   const groupMap = useMemo(() => groupsOf(proposalDetail?.assignments ?? []), [proposalDetail])
 
   /**
-   * The one way this panel writes. The panel can close, or give way to another proposal's, before the answer: then
-   * it reports nothing and asks for no reload of a page that has moved on. The page reads the community again itself
-   * if it is still showing it, and so does any panel open by then.
-   */
-  const act = (write: () => Promise<unknown>, done: () => unknown) => run(async () => {
-    await write()
-    if (!mounted.current) return UNSEEN
-    await done()
-  })
-
-  /**
-   * Save one person's move, from the table or the graph, and put it in the assignments both draw from. A reload sent
-   * before the save would undo it on screen, so its answer no longer counts.
+   * Save one person's move, from the table or the graph, and put it in the assignments both draw from. The panel can
+   * close, or give way to another proposal's, before the answer: `run` then leaves the rest to the page.
    */
   const movePerson = async (userId: string, to: 'group_a' | 'group_b') => {
     if (!proposalId) return
-    await act(() => communityService.updateSplitAssignments(community.id, proposalId, [{ userId, assignedTo: to }]), () => {
-      detailTurn.current += 1
-      setProposalDetail((detail) => detail && {
+    await run({
+      write: () => communityService.updateSplitAssignments(community.id, proposalId, [{ userId, assignedTo: to }]),
+      done: () => amendDetail((detail) => detail && {
         ...detail,
         assignments: detail.assignments.map((a) => (a.user_id === userId ? { ...a, assigned_to: to } : a)),
-      })
+      }),
     })
   }
 
   const openVoting = async () => {
     if (!proposalId) return
-    await act(() => communityService.startSplitVote(community.id, proposalId), onRefresh)
+    await run({ write: () => communityService.startSplitVote(community.id, proposalId), done: onRefresh })
   }
 
   const handleVote = async (vote: 'yes' | 'no' | 'abstain') => {
     if (!proposalId) return
     setActionError('')
-    await act(() => communityService.castSplitVote(community.id, proposalId, vote), () => {
-      detailTurn.current += 1
-      setMyVote(vote)
-      return onRefresh()
-    }).catch((err: any) => setActionError(err.response?.data?.message || 'Failed to cast vote'))
+    await run({
+      write: () => communityService.castSplitVote(community.id, proposalId, vote),
+      done: () => {
+        amendDetail((detail) => detail && { ...detail, my_vote: vote })
+        return onRefresh()
+      },
+      failed: (err) => setActionError(err.response?.data?.message || 'Failed to cast vote'),
+    })
   }
 
   const handleExecute = async () => {
     if (!proposalId) return
     setActionError('')
-    await act(() => communityService.executeSplit(community.id, proposalId), () => {
-      setExecuted(true)
-      return onRefresh()
-    }).catch((err: any) => setActionError(err.response?.data?.message || 'Failed to execute split'))
+    await run({
+      write: () => communityService.executeSplit(community.id, proposalId),
+      done: () => {
+        setExecuted(true)
+        return onRefresh()
+      },
+      failed: (err) => setActionError(err.response?.data?.message || 'Failed to execute split'),
+    })
   }
 
   // What this panel has read itself can be ahead of the community the page loaded.
@@ -246,9 +215,12 @@ function SplitPanel({ community, currentUserId, isAdmin, onRefresh }: Props) {
         {showModal && (
           <FissionProposalModal
             busy={busy}
-            onSubmit={(names) => act(() => communityService.createSplitProposal(community.id, names), () => {
-              setShowModal(false)
-              return onRefresh()
+            onSubmit={(names) => run({
+              write: () => communityService.createSplitProposal(community.id, names),
+              done: () => {
+                setShowModal(false)
+                return onRefresh()
+              },
             })}
             onCancel={() => setShowModal(false)}
           />
@@ -290,7 +262,7 @@ function SplitPanel({ community, currentUserId, isAdmin, onRefresh }: Props) {
             groupMap={groupMap}
             groupALabel={proposalDetail.proposal.group_a_name}
             groupBLabel={proposalDetail.proposal.group_b_name}
-            switchDisabled={busy}
+            switchDisabled={waiting}
             onSwitchGroup={isAdmin ? async (nodeId, currentGroup) => {
               setActionError('')
               await movePerson(nodeId, currentGroup === 'group_a' ? 'group_b' : 'group_a')
@@ -320,7 +292,7 @@ function SplitPanel({ community, currentUserId, isAdmin, onRefresh }: Props) {
               <FissionAssignmentView
                 proposal={proposalDetail.proposal}
                 assignments={proposalDetail.assignments}
-                busy={busy}
+                busy={waiting}
                 onOpenVoting={openVoting}
                 onMove={movePerson}
               />
@@ -333,7 +305,7 @@ function SplitPanel({ community, currentUserId, isAdmin, onRefresh }: Props) {
 
   // Voting phase — all members vote
   if (phase === 'voting') {
-    const { vote_tally: tally, proposal: detail, assignments } = proposalDetail
+    const { vote_tally: tally, proposal: detail, assignments, my_vote: myVote } = proposalDetail
     const userAssignment = assignments.find(a => a.user_id === currentUserId)
 
     return (
@@ -384,15 +356,15 @@ function SplitPanel({ community, currentUserId, isAdmin, onRefresh }: Props) {
 
         {!myVote ? (
           <div className="flex gap-3">
-            <button onClick={() => handleVote('yes')} disabled={busy}
+            <button onClick={() => handleVote('yes')} disabled={waiting}
               className="flex-1 py-2 bg-green-600 text-white rounded-lg text-sm font-medium hover:bg-green-700 disabled:opacity-50">
               {busy ? '…' : 'Yes — Split'}
             </button>
-            <button onClick={() => handleVote('no')} disabled={busy}
+            <button onClick={() => handleVote('no')} disabled={waiting}
               className="flex-1 py-2 bg-red-500 text-white rounded-lg text-sm font-medium hover:bg-red-600 disabled:opacity-50">
               {busy ? '…' : 'No — Stay Together'}
             </button>
-            <button onClick={() => handleVote('abstain')} disabled={busy}
+            <button onClick={() => handleVote('abstain')} disabled={waiting}
               className="flex-1 py-2 border border-gray-300 text-gray-600 rounded-lg text-sm font-medium hover:bg-gray-50 disabled:opacity-50">
               {busy ? '…' : 'Abstain'}
             </button>
@@ -430,7 +402,7 @@ function SplitPanel({ community, currentUserId, isAdmin, onRefresh }: Props) {
           <div className="flex justify-end">
             <button
               onClick={handleExecute}
-              disabled={busy}
+              disabled={waiting}
               className="px-6 py-2.5 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-blue-700 disabled:opacity-50"
             >
               {busy ? 'Executing Split…' : 'Execute Split'}
