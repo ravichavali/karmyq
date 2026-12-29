@@ -52,31 +52,30 @@ export function refreshAuthSession(options: { afterPending?: boolean } = {}): Pr
     let user: any
     try { user = stored ? JSON.parse(stored) : null } catch { throw refreshError('AUTH_REFRESH_INVALID') }
     if (user?.id !== identity.userId) throw refreshError('AUTH_REFRESH_INVALID')
-    let refreshToken = storedRefreshToken
-    for (;;) {
-      const replacing = localStorage.getItem('token')
-      // Raw axios avoids recursive refresh on a refresh-endpoint 401.
-      const response = await axios.post(`${AUTH_API_URL}/auth/refresh`, { refreshToken })
-      const data = response.data?.data ?? response.data
-      const payload = typeof data?.token === 'string' ? decodeJwtPayload(data.token) : null
-      if (typeof data?.refreshToken !== 'string' || !data.refreshToken || payload?.userId !== identity.userId
-        || payload?.sessionMode === 'demo_read_only' || !Array.isArray(payload?.communities)
-        || !payload.communities.every((community: any) => typeof community?.id === 'string'
-          && typeof community?.name === 'string' && (typeof community?.role === 'string' || community?.role === null))) {
-        throw refreshError('AUTH_REFRESH_INVALID')
-      }
-      if (!sameIdentity(identity, currentIdentity()) || localStorage.getItem('refreshToken') !== refreshToken) {
-        throw refreshError('AUTH_SESSION_CHANGED')
-      }
-      // Validate everything before any write; keep profile/identity fields from this selected account.
-      localStorage.setItem('refreshToken', data.refreshToken)
-      refreshToken = data.refreshToken
-      // Sprint 162: a join or leave landed while this was on its way, so this answer may list the communities from
-      // before it. Keep that newer token and ask again, rather than put the older list back.
-      if (localStorage.getItem('token') !== replacing) continue
-      persistMembershipToken(data.token)
-      return { token: data.token, userId: identity.userId, communities: payload.communities }
+    const replacing = localStorage.getItem('token')
+    // Raw axios avoids recursive refresh on a refresh-endpoint 401.
+    const response = await axios.post(`${AUTH_API_URL}/auth/refresh`, { refreshToken: storedRefreshToken })
+    const data = response.data?.data ?? response.data
+    const payload = typeof data?.token === 'string' ? decodeJwtPayload(data.token) : null
+    if (typeof data?.refreshToken !== 'string' || !data.refreshToken || payload?.userId !== identity.userId
+      || payload?.sessionMode === 'demo_read_only' || !Array.isArray(payload?.communities)
+      || !payload.communities.every((community: any) => typeof community?.id === 'string'
+        && typeof community?.name === 'string' && (typeof community?.role === 'string' || community?.role === null))) {
+      throw refreshError('AUTH_REFRESH_INVALID')
     }
+    if (!sameIdentity(identity, currentIdentity()) || localStorage.getItem('refreshToken') !== storedRefreshToken) {
+      throw refreshError('AUTH_SESSION_CHANGED')
+    }
+    // Validate everything before any write; keep profile/identity fields from this selected account.
+    localStorage.setItem('refreshToken', data.refreshToken)
+    if (localStorage.getItem('token') !== replacing) {
+      // Sprint 162: a join or leave landed while this was on its way, so this answer may list the communities from
+      // before it. Keep that newer token and ask once more, rather than put the older list back.
+      refreshFlight = undefined
+      return refreshAuthSession()
+    }
+    persistMembershipToken(data.token)
+    return { token: data.token, userId: identity.userId, communities: payload.communities }
   })()
   const flight = { identity, promise }
   refreshFlight = flight

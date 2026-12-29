@@ -41,7 +41,7 @@ Review round 1 (Codex, at `c9aa2c4e`): FAIL, 11 P1 and 2 notes. All confirmed an
 | 10 | Copy instructions promised access changes | They name what is replaced and say that finding, joining and size stay; BUG-152 logged for the rules nothing applies |
 | 11 | This file and the ledger were behind the pull request | Reconciled; the ledger carries the checks at each head |
 
-Both notes are fixed too: a graph's legend now takes its own room, and the trailing space is gone. Found by the sweep: a panel opened while an earlier one's write was on its way kept the old values.
+Both notes are fixed too: a graph's legend now takes its own room, and the trailing space is gone. Found by the sweep: a panel opened while an earlier one's write was on its way kept the old values. The first push of these fixes (`f2cb3671`) opened a CodeQL alert by editing the session refresh request; the next one puts that line back ([gotcha](../../docs/gotchas/editing-a-frontend-api-call-re-raises-a-code-scanning-alert.md)).
 
 New trap recorded: [page state outlives the community it was loaded for](../../docs/gotchas/page-state-outlives-the-community-it-was-loaded-for.md).
 

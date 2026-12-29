@@ -1,0 +1,14 @@
+{
+  "title": "Editing a line that sends a request in the frontend api.ts re-raises a dismissed critical CodeQL alert and fails the gate",
+  "owner": "ravichavali",
+  "created": "2026-12-29",
+  "scope": [
+    "apps/frontend/src/lib/api.ts"
+  ],
+  "verify": {
+    "file_matches": {
+      "path": "apps/frontend/src/lib/api.ts",
+      "pattern": "axios\\.post\\(`\\$\\{AUTH_API_URL\\}/auth/refresh`, \\{ refreshToken: storedRefreshToken \\}\\)"
+    }
+  }
+}
