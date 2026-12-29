@@ -25,6 +25,26 @@ export function unwrittenViews(id: string, themes: Theme[] | undefined, written:
   return plannedViews(themes).filter(([viewport, theme]) => !written.has(viewKey(id, viewport, theme)));
 }
 
+/** Why the address the browser ended on is not the one planned, or null when every planned value is there. */
+export function wrongAddress(search: string, landsOn: Readonly<Record<string, string>> = {}): string | null {
+  const query = new URLSearchParams(search);
+  const wrong = Object.keys(landsOn).filter((name) => query.get(name) !== landsOn[name]);
+  return wrong.length ? `The link did not end on its ${wrong.join(' and ')}` : null;
+}
+
+/**
+ * Why a graph does not draw each of `people` exactly once, or null when it does. `drawn` is the id on every person
+ * drawn, in any order. The reasons carry no id. Before Sprint 162 the split tool drew everyone in the viewer's
+ * graph twice (graph-review finding 8), and a picture of that still showed "a graph with a person in it".
+ */
+export function notDrawnOnce(drawn: ReadonlyArray<string | null>, people: readonly string[]): string | null {
+  if (!people.length) return 'Nobody was expected in the graph, so the check proves nothing';
+  if (drawn.some((id) => !id)) return 'The graph draws a person without an identity';
+  if (new Set(drawn).size !== drawn.length) return 'The graph draws a person more than once';
+  if (people.some((id) => !drawn.includes(id))) return 'The graph leaves out an expected person';
+  return null;
+}
+
 /**
  * A failure reason that is safe to publish: the first line only, the concrete route replaced by its pattern, and
  * any remaining URL, invitation path or id removed, because an error can quote the URL it was opening.

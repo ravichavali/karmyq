@@ -1,5 +1,6 @@
 /**
- * Sprint 161 PR A: screenshot capture for the story deck and the graph gallery (docs/design/sprint-161/).
+ * Sprint 161 PR A: screenshot capture for the story deck and the graph gallery (docs/design/sprint-161/), rerun by
+ * Sprint 162 with the repaired links and split graph (docs/design/sprint-162/).
  *
  * Opt-in only. tests/e2e/playwright.config.ts ignores this file unless KARMYQ_CAPTURE=1, and the only
  * runner is the capture job in .github/workflows/e2e-tests.yml (mode=capture, GitHub-hosted Ubuntu), which
@@ -7,7 +8,7 @@
  *   journey      one exchange between fictional accounts this suite registers (tests/e2e/capture/journey.ts)
  *   graphs       the curated demo fixture, loaded by tests/e2e/capture/load-curated-demo.ts
  *   fading       the same fixture loaded 60 days older, so some bonds have faded
- * The runbook is docs/design/sprint-161/README.md. Nothing here is a regression test: a screen that fails
+ * The current runbook is docs/design/sprint-162/README.md. Nothing here is a regression test: a screen that fails
  * to render is written to the manifest as missing, and the job's reviewer reads the manifest.
  *
  * Every planned shot is listed once, as data, in tests/e2e/capture/plan.ts; the tables here add the marker only
@@ -65,14 +66,9 @@ const JOURNEY_SHOTS = {
   j09: { ...JOURNEY_PLAN.j09, shows: (page) => page.getByText('Private view - only you can see this') },
   j10: { ...JOURNEY_PLAN.j10, shows: (page) => page.getByText('Scale 2 · This Community') },
   j10b: { ...JOURNEY_PLAN.j10b, shows: (page) => page.getByText('Scale 1 · My Network', { exact: true }) },
-  // /communities/:id/admin only redirects to the community page; settings live under Stewardship. The
-  // ?tab=settings deep link loses its sub-section when the page rewrites the URL to ?tab=stewardship before
-  // the community loads (graph-review finding 7), so open Settings with its own button.
-  j11: {
-    ...JOURNEY_PLAN.j11,
-    shows: (page) => page.getByRole('heading', { name: 'Community Settings' }),
-    ready: (page) => openStewardshipSection(page, 'Settings', 'Community Settings'),
-  },
+  // Opened by its old link, with no click: the plan's landsOn checks that the page rewrote the address and kept
+  // the section (graph-review finding 7).
+  j11: { ...JOURNEY_PLAN.j11, shows: (page) => page.getByRole('heading', { name: 'Community Settings' }) },
   j12: { ...JOURNEY_PLAN.j12, shows: (page) => page.getByText('Completed exchanges') },
 } satisfies Record<keyof typeof JOURNEY_PLAN, Planned>;
 
@@ -157,7 +153,7 @@ test.describe('journey', () => {
     await signIn(maya, PASSWORD);
     await take(maya, `/communities/${state.communityId}?tab=connected`, JOURNEY_SHOTS.j10);
     await take(maya, '/network', JOURNEY_SHOTS.j10b);
-    await take(maya, `/communities/${state.communityId}?tab=stewardship`, JOURNEY_SHOTS.j11);
+    await take(maya, `/communities/${state.communityId}?tab=settings`, JOURNEY_SHOTS.j11);
     await take(maya, '/about/memory', JOURNEY_SHOTS.j12);
     await maya.context.close();
   });
@@ -205,25 +201,21 @@ async function offerableRequestId(session: Session, communityId: string): Promis
 }
 
 /**
- * Open one Stewardship sub-section with its own button and wait for that section's content. Throws when the
- * button or the content is missing, so the manifest records the screen as missing rather than keeping a
- * picture of the wrong section (runs 51680528001 and 51709754157 kept Decisions for Settings and Split).
+ * As the organizer, open a split proposal through the API the split tool uses (POST /communities/:id/splits).
+ * Returns the ids of the people assigned to a side, read back the way the page reads them: each must be drawn once
+ * in both split screens.
  */
-async function openStewardshipSection(page: Page, label: 'Settings' | 'Split', content: string): Promise<void> {
-  const nav = page.getByRole('navigation', { name: 'Stewardship sections' });
-  await nav.waitFor({ state: 'visible', timeout: 15_000 });
-  const button = nav.getByRole('button', { name: new RegExp(`^${label}\\b`) }).first();
-  if (!(await button.count())) throw new Error(`Stewardship has no ${label} section for this viewer`);
-  await button.click();
-  await page.getByText(content, { exact: true }).first().waitFor({ state: 'visible', timeout: 15_000 });
-}
-
-/** As the organizer, open a split proposal through the API the split tool uses (POST /communities/:id/splits). */
-async function openSplitProposal(session: Session, communityId: string): Promise<void> {
-  await journey.call('POST', `${journey.API.community}/communities/${encodeURIComponent(communityId)}/splits`, {
-    token: await tokenOf(session),
+async function openSplitProposal(session: Session, communityId: string): Promise<string[]> {
+  const splits = `${journey.API.community}/communities/${encodeURIComponent(communityId)}/splits`;
+  const token = await tokenOf(session);
+  const opened = await journey.call('POST', splits, {
+    token,
     body: { group_a_name: 'North side', group_b_name: 'South side', rationale: 'Fictional proposal for the graph gallery.' },
   });
+  const detail = await journey.call('GET', `${splits}/${encodeURIComponent(opened?.proposal?.id ?? '')}`, { token });
+  const people = (detail?.assignments ?? []).map((a: { user_id?: string }) => a.user_id);
+  if (people.length < 2 || !people.every(Boolean)) throw new Error('The split proposal assigned nobody');
+  return people;
 }
 
 /** The viewer's bond counts in one community, logged so the fading variant's state is on record. */
@@ -239,11 +231,10 @@ async function memoryCounts(session: Session, communityId: string): Promise<Reco
   };
 }
 
-// The split tool draws its graph only after the Split section opens and the graph loads (FissionTab). The Split
-// button's name carries the open-proposal dot ("Split ●"), so it is matched by prefix, and the ?tab=fission deep
-// link loses its sub-section the same way ?tab=settings does (graph-review finding 7).
+// The split tool draws its graph only after its proposal and the graph load (FissionTab). Nothing is clicked: the
+// old ?tab=fission link has to open Split by itself (graph-review finding 7), or the screen is recorded missing.
 async function splitReady(page: Page): Promise<void> {
-  await openStewardshipSection(page, 'Split', 'Member assignments');
+  await SPLIT_SECTION(page).first().waitFor({ state: 'visible', timeout: 15_000 });
   await page.getByText('Loading trust graph…').first().waitFor({ state: 'detached', timeout: 15_000 });
   await page.waitForTimeout(750);
 }
@@ -324,12 +315,12 @@ for (const variant of ['graphs', 'fading'] as const) {
       const dense = await communityIdByName(steward, CURATED.dense);
       // The split tool draws its trust graph only for an open proposal (FissionTab), so propose one in the job
       // database; it is the last capture of the phase, and the next phase reloads the fixture.
-      await openSplitProposal(steward, dense);
-      await take(steward, `/communities/${dense}?tab=stewardship`, G.g09);
+      const people = await openSplitProposal(steward, dense);
+      await take(steward, `/communities/${dense}?tab=fission`, { ...G.g09, people });
       await steward.context.close();
       const member = await openSession(browser, CURATED.maria);
       await signIn(member, PASSWORD);
-      await take(member, `/communities/${dense}?tab=stewardship`, G.g09b);
+      await take(member, `/communities/${dense}?tab=fission`, { ...G.g09b, people });
       await member.context.close();
     });
   });

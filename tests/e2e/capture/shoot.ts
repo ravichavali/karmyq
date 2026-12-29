@@ -10,7 +10,8 @@
  * and listed as captured only if, at that moment, the browser is on the shot's route, the signed-in account is
  * the expected one, the expected community is visible in the page content, and the shot's own `shows` marker,
  * which only the intended screen renders, is visible, and, for a graph screen, a graph with at least one person
- * is drawn. Anything else is a `missing` line with a reason that carries no URL or identifier; the manifest writer
+ * is drawn. A shot can also name the address an old link must end on (`landsOn`) and the people its graph must draw
+ * exactly once (`people`, Sprint 162). Anything else is a `missing` line with a reason that carries no URL or identifier; the manifest writer
  * (write-manifest.ts) lists every planned view that has no line, so a screen can be neither mislabelled nor
  * silently dropped, even when its whole phase never ran.
  */
@@ -18,7 +19,7 @@ import fs from 'fs';
 import path from 'path';
 import type { Browser, BrowserContext, Locator, Page } from '@playwright/test';
 import { ONBOARDING_TOURS } from './tours';
-import { VIEWPORTS, plannedViews, safeReason, unwrittenViews, viewKey, type Theme, type ViewportName } from './manifest-rules';
+import { VIEWPORTS, notDrawnOnce, plannedViews, safeReason, unwrittenViews, viewKey, wrongAddress, type Theme, type ViewportName } from './manifest-rules';
 
 export { VIEWPORTS, safeReason };
 
@@ -56,6 +57,10 @@ export interface ShotMeta {
   shows: (page: Page) => Locator;
   /** A graph screen: saved only once a graph with a person is drawn (mustRenderGraph), inside the selector if given. */
   graph?: true | string;
+  /** What the address must read once the page settles (an old link that the page rewrites). */
+  landsOn?: Readonly<Record<string, string>>;
+  /** Ids of people the split tool's graph must draw exactly once each, with nobody drawn twice. */
+  people?: readonly string[];
   /** Dark is captured on desktop only: the web app has no dark theme, so one view documents that. */
   themes?: Theme[];
   /** The whole scrollable page instead of the visible screen (graph views, whose graph can sit below the fold). */
@@ -259,6 +264,8 @@ export async function shoot(session: Session, route: string, meta: ShotMeta): Pr
       const landed = new URL(page.url()).pathname;
       const expected = new URL(route, page.url()).pathname;
       if (landed !== expected) throw new Error('The browser left the route (redirected)');
+      const astray = wrongAddress(new URL(page.url()).search, meta.landsOn);
+      if (astray) throw new Error(astray);
       const stored = await page.evaluate(() => localStorage.getItem('user'));
       const accountVerified = session.account.email
         ? Boolean(stored && JSON.parse(stored).email === session.account.email)
@@ -269,6 +276,11 @@ export async function shoot(session: Session, route: string, meta: ShotMeta): Pr
       if (meta.communityName) await mustSee(content.getByText(meta.communityName), 'The expected community');
       await mustSee(meta.shows(page), 'The screen this shot names');
       if (meta.graph) await mustRenderGraph(page, meta.graph);
+      if (meta.people) {
+        const drawn = await page.locator('svg g.node[data-node-id]').evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-node-id')));
+        const wrong = notDrawnOnce(drawn, meta.people);
+        if (wrong) throw new Error(wrong);
+      }
       const left = await remainingPlaceholders(page);
       const note = [meta.note, left.length ? `still showing: ${left.join(', ')}` : ''].filter(Boolean).join('; ') || undefined;
       const file = fileName(meta.id, viewport, theme);

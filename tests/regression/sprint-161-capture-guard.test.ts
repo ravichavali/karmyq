@@ -26,10 +26,11 @@ import { RESET_TEST_URL_ENV } from '../destructive/resetTarget';
 import http from 'http';
 import type { AddressInfo } from 'net';
 import { API, call, pathPattern } from '../e2e/capture/journey';
-import { plannedViews, safeReason, unwrittenViews, viewKey } from '../e2e/capture/manifest-rules';
+import { notDrawnOnce, plannedViews, safeReason, unwrittenViews, viewKey, wrongAddress } from '../e2e/capture/manifest-rules';
 import { ONBOARDING_TOURS } from '../e2e/capture/tours';
 import { cell, reached, withUnreached, type Line } from '../e2e/capture/write-manifest';
 import { GRAPH_PLAN, JOURNEY_PLAN, RELATIONSHIP_LENS, plannedShots } from '../e2e/capture/plan';
+import { resolveCommunityLocation } from '../../apps/frontend/src/lib/communityTabs';
 
 const MARKER_LIB = path.join(ROOT, 'scripts/lib/disposable-db-marker.sh').replace(/\\/g, '/');
 
@@ -345,15 +346,50 @@ describe('Sprint 161: capture fixture guard', () => {
     expect(capture.split(/\n      - name: /).filter((st) => st.includes('| sed -E "$LOG_MASK"'))).toHaveLength(6);
   });
 
-  it('Stewardship screens wait for their section content, so a wrong section is recorded as missing', () => {
-    // Runs 51680528001 and 51709754157 kept Decisions for Settings (j11) and the split tool (g09) and reported them
-    // as captured. Graph-review finding 7 records the deep-link bug; once it is fixed, either route may be used.
+  // Sprint 162: runs 51680528001 and 51709754157 kept Decisions for Settings (j11) and the split tool (g09), because the
+  // old links lost their section (graph-review finding 7) and the suite clicked its way round it from then on. The
+  // links are repaired, so the suite opens them as an old bookmark would and clicks nothing.
+  it('Settings and Split are opened by their old links, with no click, and must end on their own section', () => {
+    expect(JOURNEY_PLAN.j11).toMatchObject({ routePattern: '/communities/:id?tab=settings', landsOn: { tab: 'stewardship', section: 'settings' } });
+    for (const split of [GRAPH_PLAN.g09, GRAPH_PLAN.g09b]) {
+      expect(split).toMatchObject({ routePattern: '/communities/:id?tab=fission', landsOn: { tab: 'stewardship', section: 'split' } });
+    }
     const spec = read('tests/e2e/tests/13-sprint-161-capture.spec.ts');
-    const helper = spec.slice(spec.indexOf('async function openStewardshipSection('));
-    expect(helper).toMatch(/throw new Error\(`Stewardship has no \$\{label\} section/);
-    expect(helper).toContain("await page.getByText(content, { exact: true }).first().waitFor({ state: 'visible', timeout: 15_000 });");
-    expect(spec).toContain("openStewardshipSection(page, 'Settings', 'Community Settings')");
-    expect(spec).toContain("openStewardshipSection(page, 'Split', 'Member assignments')");
-    expect(read('apps/frontend/src/components/community/tabs/StewardshipTab.tsx')).toContain('aria-label="Stewardship sections"');
+    expect(spec).toContain('?tab=settings`, JOURNEY_SHOTS.j11)');
+    expect(spec.match(/\?tab=fission`, \{ \.\.\.G\.g09b?, people \}\)/g)).toHaveLength(2);
+    expect(spec).not.toMatch(/openStewardshipSection|tab=stewardship/);
+    // The rule itself: the same resolver the page uses says where each old link ends.
+    for (const { routePattern, landsOn } of [JOURNEY_PLAN.j11, GRAPH_PLAN.g09]) {
+      const old = new URLSearchParams(routePattern.split('?')[1]).get('tab')!;
+      expect(resolveCommunityLocation(old, undefined)).toEqual(landsOn);
+    }
+    expect(wrongAddress('?tab=stewardship&section=split', { tab: 'stewardship', section: 'split' })).toBeNull();
+    expect(wrongAddress('?tab=stewardship', { tab: 'stewardship', section: 'split' })).toBe('The link did not end on its section');
+    expect(wrongAddress('', { tab: 'stewardship', section: 'split' })).toBe('The link did not end on its tab and section');
+    expect(wrongAddress('?mode=ego')).toBeNull();
+  });
+
+  it('the split graph is kept only when it draws every assigned member once and nobody twice', () => {
+    expect(notDrawnOnce(['a', 'b', 'c'], ['b', 'a'])).toBeNull(); // someone in the graph but not assigned is allowed
+    expect(notDrawnOnce(['a', 'b', 'a'], ['a', 'b'])).toBe('The graph draws a person more than once');
+    expect(notDrawnOnce(['a', null], ['a'])).toBe('The graph draws a person without an identity');
+    expect(notDrawnOnce(['a'], ['a', 'b'])).toBe('The graph leaves out an expected person');
+    expect(notDrawnOnce(['a'], [])).toBe('Nobody was expected in the graph, so the check proves nothing');
+    // The split tool's renderer marks each person this way, and no other graph does.
+    expect(read('apps/frontend/src/components/graphs/TrustGraphHEB.tsx')).toMatch(/\.attr\('class', 'node'\)\s+\.attr\('data-node-id'/);
+  });
+
+  it('shoot() checks the address and the people before it saves an image', () => {
+    const shoot = read('tests/e2e/capture/shoot.ts');
+    const body = shoot.slice(shoot.indexOf('export async function shoot('));
+    for (const check of [
+      'const astray = wrongAddress(new URL(page.url()).search, meta.landsOn);\n      if (astray) throw new Error(astray);',
+      "page.locator('svg g.node[data-node-id]')",
+      'const wrong = notDrawnOnce(drawn, meta.people);\n        if (wrong) throw new Error(wrong);',
+    ]) {
+      const at = body.indexOf(check);
+      expect(at).toBeGreaterThan(0);
+      expect(at).toBeLessThan(body.indexOf('await page.screenshot('));
+    }
   });
 });
