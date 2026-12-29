@@ -13,6 +13,9 @@ jest.mock('@/lib/api', () => ({
     copyConfigFrom: (...args: unknown[]) => mockCopy(...args),
   },
 }))
+// One router object, as Next gives: the shared mock returns a new one per render, and the page's effect depends on it.
+const mockRouter = { push: jest.fn() }
+jest.mock('next/router', () => ({ useRouter: () => mockRouter }))
 jest.mock('@/components/Layout', () => ({ __esModule: true, default: ({ children }: any) => <div>{children}</div> }))
 
 import ThrivingCommunitiesPage from '@/pages/communities/configs/public'
