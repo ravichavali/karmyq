@@ -208,21 +208,18 @@ export function recordMissing(meta: ShotMeta, reason: string): void {
 const GRAPH_NOT_DRAWN = ['Loading graph…', 'Scroll to load graph…', 'Loading trust graph…', "Couldn't load this graph."];
 
 /**
- * A graph screen counts only when a graph is drawn: an svg at least 200 px wide holding at least one person, which
- * every graph renderer draws as a group with a title and a circle (EgoOrbitGraph, CommunityRingGraph,
- * CommunityHubGraph, TrustGraphHEB, ArrivalGraph), and no loading, lazy or error placeholder left on the page.
- * A heading or scale caption alone renders before and without the graph (round 2 review of PR 371).
+ * A graph screen counts only when a graph is drawn: an svg at least 200 px wide in which at least one person can be
+ * seen (people-drawn.ts), and no loading, lazy or error placeholder left on the page. A heading or scale caption alone
+ * renders before and without the graph (round 2 review of PR 371).
  */
 async function mustRenderGraph(page: Page, scope: true | string): Promise<void> {
   const svgs = typeof scope === 'string' ? `${scope} svg` : 'svg';
   const lazy = page.getByText('Scroll to load graph…', { exact: true }).first();
   if (await lazy.count()) await lazy.scrollIntoViewIfNeeded().catch(() => undefined);
-  try {
-    await page.waitForFunction((selector) => Array.from(document.querySelectorAll(selector)).some(
-      (svg) => svg.getBoundingClientRect().width >= 200 && svg.querySelector('g:has(> title):has(> circle)') !== null,
-    ), svgs, { timeout: 15_000 });
-  } catch {
-    throw new Error('No graph with a person in it was drawn');
+  const deadline = Date.now() + 15_000;
+  while (!(await page.locator(svgs).evaluateAll(peopleDrawn, 200)).some((ids) => ids.some(Boolean))) {
+    if (Date.now() > deadline) throw new Error('No graph with a person in it was drawn');
+    await page.waitForTimeout(250);
   }
   for (const text of GRAPH_NOT_DRAWN) {
     if (await page.getByText(text, { exact: true }).filter({ visible: true }).count()) {
@@ -278,7 +275,7 @@ export async function shoot(session: Session, route: string, meta: ShotMeta): Pr
       await mustSee(meta.shows(page), 'The screen this shot names');
       if (meta.graph) await mustRenderGraph(page, meta.graph);
       if (meta.people) {
-        const wrong = notDrawnOnce(await page.locator('svg').evaluateAll(peopleDrawn), meta.people);
+        const wrong = notDrawnOnce(await page.locator('svg').evaluateAll(peopleDrawn, 0), meta.people);
         if (wrong) throw new Error(wrong);
       }
       const left = await remainingPlaceholders(page);

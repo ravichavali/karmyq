@@ -264,7 +264,8 @@ describe('Sprint 161: capture fixture guard', () => {
     const graphCheck = body.indexOf('if (meta.graph) await mustRenderGraph(page, meta.graph);');
     expect(graphCheck).toBeGreaterThan(0);
     expect(graphCheck).toBeLessThan(body.indexOf('await page.screenshot('));
-    expect(shoot).toContain("svg.getBoundingClientRect().width >= 200 && svg.querySelector('g:has(> title):has(> circle)') !== null");
+    // Which people are drawn is read by peopleDrawn, run on the real renderers in sprint-162-split-identity.test.tsx.
+    expect(shoot).toContain('while (!(await page.locator(svgs).evaluateAll(peopleDrawn, 200)).some((ids) => ids.some(Boolean))) {');
     // Every screen whose caption or audit row describes a drawn graph is marked as one.
     const graphIds = plannedShots().filter((s) => s.graph).map((s) => s.id.replace(/-fading$/, ''));
     for (const id of ['j02-welcome', 'j10-connected', 'j10b-network', 'g01-ego-orbit', 'g01b-ego-orbit-depth-3', 'g02-community-hub', 'g03-ring-dense',
@@ -390,7 +391,7 @@ describe('Sprint 161: capture fixture guard', () => {
     const body = shoot.slice(shoot.indexOf('export async function shoot('));
     for (const check of [
       'const astray = wrongAddress(new URL(page.url()).search, meta.landsOn);\n      if (astray) throw new Error(astray);',
-      "const wrong = notDrawnOnce(await page.locator('svg').evaluateAll(peopleDrawn), meta.people);\n        if (wrong) throw new Error(wrong);",
+      "const wrong = notDrawnOnce(await page.locator('svg').evaluateAll(peopleDrawn, 0), meta.people);\n        if (wrong) throw new Error(wrong);",
     ]) {
       const at = body.indexOf(check);
       expect(at).toBeGreaterThan(0);
