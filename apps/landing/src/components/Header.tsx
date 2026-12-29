@@ -22,7 +22,7 @@ export default function Header() {
       }`}
     >
       {/* The full row needs about 1110 px on one line, so it shows from xl (1280 px) up and the menu covers the rest
-          (BUG-134). A new link or a longer label has to fit too: tests/regression/sprint-162-header-fit.test.ts. */}
+          (BUG-134). A new link or a longer label has to fit too: the root tests/regression/sprint-162-landing-rendered.test.ts. */}
       <nav className="max-w-7xl mx-auto px-6 md:px-12 flex items-center justify-between h-16 md:h-20">
         {/* Wordmark — route-safe home link */}
         <Link href="/" className="flex shrink-0 items-center gap-2 hover:opacity-80 transition-opacity">
