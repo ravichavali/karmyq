@@ -97,7 +97,7 @@ Codex rounds 1 and 2 each found claims the earlier checks missed, so this lists 
 | C30 | /join (form) | Demo button opens the read-only demo | `JoinForm.tsx` uses `EXPLORE_LINK` | Row 28 |
 | C31 | /how-it-works | A member's request reaches her community, and a new member with no past help in common can offer | Sprint 161 captures `j04b`, `j06` (`docs/design/sprint-161/captures/`); `requests/[id].tsx`, `viewer_relation: can_offer` | Holds (added in Sprint 162) |
 | C32 | /how-it-works | After acceptance the two people talk in a private conversation | Capture `j07`; `messaging-service/src/routes/messages.ts` refuses everyone else | Holds (added in Sprint 162) |
-| C33 | /how-it-works | The pictures are real app screens with made-up people | `apps/landing/tests/regression/sprint-162-story-assets.test.ts` compares each file with a verified capture | Holds (added in Sprint 162) |
+| C33 | /how-it-works | The pictures are real app screens with made-up people | `apps/landing/tests/regression/sprint-162-story-assets.test.ts` compares each file with a verified capture; root `tests/regression/sprint-162-landing-rendered.test.ts` checks that the built page draws all three | Holds (added in Sprint 162) |
 
 ### Round 3: distinguish what members see from what stays private
 

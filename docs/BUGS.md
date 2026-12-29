@@ -3422,7 +3422,7 @@ karmyq.org landing header: the "Karmyq" logo wordmark overlaps the "Story" nav l
 
 **Still there, and at every width (Sprint 162):** with the site's own fonts (Inter 500 at 14 px, Fraunces 600 at 24 px, measured from the font files), the row needs 1166 px on one line. Its container, `max-w-6xl` less padding, gave it 1056 px at most, however wide the window.
 
-**Fixed (Sprint 162):** the container is `max-w-7xl`, the gaps are tighter (the row now needs 1110 px), labels do not wrap and the wordmark does not shrink. Below 1280 px the menu button takes over; it used to start below 768 px. Test: `apps/landing/tests/regression/sprint-162-header-fit.test.ts`, which adds up measured label widths. The check in a real browser at about 1700, 1440 and 390 px is Codex's, on the PR.
+**Fixed (Sprint 162):** the container is `max-w-7xl`, the gaps are tighter (the row now needs 1110 px), labels do not wrap and the wordmark does not shrink. Below 1280 px the menu button takes over; it used to start below 768 px. Test: `tests/regression/sprint-162-landing-rendered.test.ts` opens the built site in a browser in CI's landing job and checks each item's lines, position and gap at 1280, 1440 and 1920 px with a scrollbar, and the menu at 1279, 768 and 390 px.
 
 ---
 
@@ -3508,4 +3508,8 @@ After an exchange, the request page asks "Rate this exchange" with five stars (`
 
 ## BUG-151 · [2026-12-29] · open · Fusion hides its buttons after a failed step
 
-In Stewardship → Fusion, a failed load, vote or merge replaces the whole panel with the error (`apps/frontend/src/components/community/tabs/FusionTab.tsx`, `if (error)`), so the member has to leave the section to try again. Split had the same fault; Sprint 162 fixed it there and left Fusion alone, which is outside its scope.
+In Stewardship → Fusion, a failed load, vote or merge replaces the whole panel with the error (`apps/frontend/src/components/community/tabs/FusionTab.tsx`, `if (error)`), so the member has to leave the section to try again. Split had the same fault; Sprint 162 fixed it there and left Fusion alone, which is outside its scope. Fusion also lets two of its steps run at once and shows whichever load answers last, which Split no longer does (`useExclusiveWrite`, `docs/gotchas/page-state-outlives-the-community-it-was-loaded-for.md`).
+
+## BUG-152 · [2026-12-29] · open, needs a decision · Several community rules can be set but nothing applies them
+
+Settings, the configuration editor and the templates offer a member cap, join approval, request approval, a karma lockout for new members and responses from outside. They are saved in `communities.community_configs`, but no service reads them when someone joins, posts or answers: joining goes by `communities.access_type` and the size limit by `communities.max_members` (`services/community-service/src/routes/members.ts:125`), both set when the community is created. Visibility decides only whether the configuration is listed on Thriving Communities and who may copy it. `docs/guides/admin-community-guide.md` describes these rules as if they applied. Found while checking what a configuration copy changes (Sprint 162), whose own wording now says that access stays as it is. The maintainer decides whether to apply each rule or to stop offering it.

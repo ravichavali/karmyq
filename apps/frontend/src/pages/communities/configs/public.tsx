@@ -259,7 +259,7 @@ export default function ThrivingCommunitiesPage() {
                       {/* The same words for every viewer: whether you belong to it is not this page's to say. */}
                       {community.config.visibility_mode === 'hybrid' && (
                         <p className="text-sm text-text-muted mb-3">
-                          This is a hybrid community: anyone can see its configuration here, but only its active members can copy it.
+                          This community&apos;s configuration is hybrid: anyone can see it here, but only the community&apos;s active members can copy it.
                         </p>
                       )}
                       <h3 className="text-sm font-semibold text-text-muted mb-3">Configuration Highlights</h3>
@@ -371,8 +371,9 @@ export default function ThrivingCommunitiesPage() {
             <div className="bg-surface-raised rounded-lg p-8 max-w-md w-full">
               <h3 className="text-2xl font-bold mb-4">Copy Configuration</h3>
               <p className="text-text-muted mb-6">
-                Select which community you want to copy this configuration to. It replaces that community&apos;s
-                current configuration, including who can see it and whether joining needs approval.
+                Select which community you want to copy this configuration to. It replaces that community&apos;s karma
+                and trust settings and the rules its configuration lists, such as visibility, member cap and join
+                approval. It does not change who can find or join that community, or how many members it takes.
               </p>
 
               <div className="space-y-4">

@@ -8,7 +8,7 @@ record and its images stay as they are; this sprint's run gets its own folder.
 
 | What | Where | Status |
 |---|---|---|
-| This sprint's capture run | `captures/manifest.md`, `captures/images/` | Codex runs the job on the pull request's head and commits the result here |
+| This sprint's capture run | `captures/manifest.md`, `captures/images/` | Run 52587829514 at `c9aa2c4e`, committed as `5b17912e`: 74 views, 0 missing. Pages and suite changed after it (review round 1), so a new run replaces it: the manifest names the head it shows |
 | Pictures on karmyq.org | the table below | Waiting for the maintainer's sign-off, before merge |
 | Deck captions | [deck.md](../sprint-161/deck.md) | Rechecked 2026-12-29, below |
 
@@ -17,9 +17,11 @@ record and its images stay as they are; this sprint's run gets its own folder.
 - **Old links are opened as written.** Settings (`j11`) opens `?tab=settings` and Split (`g09`, `g09b`) opens
   `?tab=fission`, with no click. The address must end on `tab=stewardship` and the right `section`, or the screen is
   listed as missing. Sprint 161 had to click its way to both (its graph-review finding 7).
-- **Split must draw each member once.** The suite reads the proposal's member ids from the API and counts them in the
-  drawn graph: a person drawn twice, without an id, or left out makes the screen missing (finding 8). The count is
-  taken in the graph itself, because the names also appear in the assignments table.
+- **Split must draw exactly its ten members, each once.** The suite reads the proposal's member ids from the API and
+  every visible dot in the drawn graph. Anyone drawn twice, drawn without an id, left out or extra makes the screen
+  missing (finding 8), and so does a proposal without the fixture's ten different members. It starts from the dots, not
+  the ids, so a second dot that lost its id counts too.
+- **A graph's legend sits under it.** On a phone it used to run into what came next (graph-review; Codex round 1 note).
 - **Names.** The job is now `Story and graph capture` and its download is `story-captures`, so the next sprint does not
   have to rename them. The suite's file keeps its Sprint 161 name.
 
@@ -82,7 +84,9 @@ Left out on purpose:
 - **The graphs** wait for the redesign ([graph review](../sprint-161/graph-review.md#recommendation-for-the-deck)).
 
 `apps/landing/tests/regression/sprint-162-story-assets.test.ts` fails if a picture on the site is not byte for byte a
-verified capture, if a crop leaves its image, or if the words are missing.
+verified capture, if a crop leaves its image, or if the words are missing. The root
+`tests/regression/sprint-162-landing-rendered.test.ts` opens the built page in a browser and fails unless it draws exactly
+these three, each filling its frame with its caption under it.
 
 ## Deck captions, rechecked
 

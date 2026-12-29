@@ -4,9 +4,9 @@ One PR. Codex plans → Duet reviews plan → Claude implements → Codex review
 
 ## Quick Start
 
-1. The build is finished on the feature branch and goes to Codex as one pull request. The Validation ledger and Review packet are in its description. Read the [design](../../docs/superpowers/specs/2026-12-28-sprint-162-community-reliability-design.md) and [plan](../../docs/superpowers/plans/2026-12-28-sprint-162-community-reliability.md); both passed review.
-2. **Codex, first:** run the capture job on the pull request's head and commit the full set, following the [runbook](../../docs/design/sprint-162/README.md). Then check the landing build in a browser at about 1700, 1440 and 390 px (header, pictures). Then review, Step 5d round 1.
-3. **Maintainer, before merge:** sign off the three pictures, their crops and captions in the same README; decide BUG-149 (who may read a configuration) and BUG-150 (the site's "no star ratings" sentence). Neither blocks the merge.
+1. The sprint is one pull request, [PR #373](https://github.com/ravichavali/karmyq/pull/373), from `feature/sprint-162-community-reliability`. The Validation ledger and Review packet are in its description. Read the [design](../../docs/superpowers/specs/2026-12-28-sprint-162-community-reliability-design.md) and [plan](../../docs/superpowers/plans/2026-12-28-sprint-162-community-reliability.md); both passed review.
+2. **Codex, next: round 2.** Round 1 at `c9aa2c4e` failed with 11 P1; all were real and are fixed (below). Run the capture job again on the new head, because captured pages and the suite changed, and commit the full set over run 52587829514's, following the [runbook](../../docs/design/sprint-162/README.md). Then review under Step 5d, round 2.
+3. **Maintainer, before merge:** sign off the three pictures, their crops and captions in the same README; decide BUG-149 (who may read a configuration), BUG-150 (the site's "no star ratings" sentence) and BUG-152 (community rules that nothing applies). None blocks the merge.
 4. No merge or deploy without the maintainer's word. A merge to master deploys the demo by itself.
 
 ## What was built
@@ -14,17 +14,34 @@ One PR. Codex plans → Duet reviews plan → Claude implements → Codex review
 | Item | Result |
 | --- | --- |
 | Old Settings and Split links | The URL owns tab and section; old links are rewritten in place and keep their section (`communityTabs.ts`, `pages/communities/[id].tsx`). |
-| Page data | Everything `useCommunityData` loads is kept with its community and account; late answers and saves from another scope are dropped. |
-| Split graph | Each person once, joined on `user_id` (`buildSplitGraph`); state belongs to one proposal; a failed step can be retried. |
+| Page data | Everything `useCommunityData` loads belongs to one visit (one stay on one community as one account); late answers and saves from another visit, an earlier one to the same community included, are dropped. Writes of one kind run one at a time (`lib/exclusiveWrites.ts`). |
+| Split graph | Each person once, joined on `user_id` (`buildSplitGraph`); state belongs to one proposal; a failed step can be retried. The server refuses a move once the vote has opened (422). |
 | BUG-135 | Match and session expiry fields removed. |
 | BUG-136 | Copy reads visibility from the source's configuration row; same people as before; a target with no row gets 404. |
 | BUG-134 | Reproduced by measurement (1166 px needed, 1056 px given at any width); fixed, menu below 1280 px. |
 | Pictures | Three verified captures on How it works. |
-| Capture suite | Opens the old links with no click; requires every assigned member drawn once. |
+| Capture suite | Opens the old links with no click; requires exactly the ten assigned members, each drawn once, counted from the dots. |
 
-Build notes from planning round 3: 1 and 2 done and tested; 3 the full capture set is committed (runbook); 4 the suite counts inside the graph; 5 local evidence went into the ledger when the pull request opened; 6 done in the first commit.
+Build notes from planning round 3: 1 and 2 done and tested; 3 the first full set, run 52587829514 at `c9aa2c4e`, was committed by Codex as `5b17912e` after the pull request opened, and round 1's fixes need a new one; 4 the suite counts inside the graph; 5 local evidence went into the ledger when the pull request opened; 6 done in the first commit.
 
 Self-review found and fixed before the first round: a finished split offered a new one after the reload; saving one Settings form dropped the other's unsaved edits; a failed reload after a move hid the whole split; the dashed ring kept its old color; a vote or split error hid its buttons; a failed move on the graph said nothing; a failed graph loaded forever; a second join freed the first one's button. Left for later: BUG-151 (Fusion has the same hidden-buttons fault).
+
+Review round 1 (Codex, at `c9aa2c4e`): FAIL, 11 P1 and 2 notes. All confirmed and fixed:
+
+| # | Finding | Fix |
+| --- | --- | --- |
+| 1 | A → B → A made an old request current again | A new visit object per stay, required for stored data, callbacks and completions |
+| 2 | An older membership token could overwrite a newer one | `changeMembership` sends them one at a time and keeps none in another sign-in; also used by the index and create pages; a session refresh no longer puts an older list back |
+| 3 | Two Settings saves could undo each other | One lock through the reload; only changed fields are sent |
+| 4 | Some Settings controls had no loaded value | Trust evolution and provider settings have no control until their value is read |
+| 5 | Split accepted late completions | Newest graph read wins; a closed panel asks for no refresh, and the page reads the community again itself |
+| 6 | Moves and opening the vote could cross | One lock for every step on the split; the assignment write checks the phase under a row lock |
+| 7 | The capture could miss a duplicate | It counts every visible dot in the one drawn graph against the fixture's ten members |
+| 8, 9 | Header and picture checks could pass on a broken page | CI's landing job opens the built site in a browser (`tests/regression/sprint-162-landing-rendered.test.ts`) |
+| 10 | Copy instructions promised access changes | They name what is replaced and say that finding, joining and size stay; BUG-152 logged for the rules nothing applies |
+| 11 | This file and the ledger were behind the pull request | Reconciled; the ledger carries the checks at each head |
+
+Both notes are fixed too: a graph's legend now takes its own room, and the trailing space is gone. Found by the sweep: a panel opened while an earlier one's write was on its way kept the old values.
 
 New trap recorded: [page state outlives the community it was loaded for](../../docs/gotchas/page-state-outlives-the-community-it-was-loaded-for.md).
 

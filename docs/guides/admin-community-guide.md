@@ -288,11 +288,14 @@ As your community matures, you can revisit the questionnaire at any time:
 On the **Thriving Communities** page (`/communities/configs/public`) you can copy a configuration that works well elsewhere into a community you founded.
 
 - **Which community you can copy into:** one you founded and are still an active member of.
-- **Which community you can copy from:** any public one. A **hybrid** community is listed too, but only its active
-  members can copy it. The same goes for a private one.
-- **What a copy replaces:** your karma and trust settings, who can see your community, whether joining needs approval,
-  whether requests need review, the wait for new members, and the member cap. Request types are copied unless you turn
-  that off. Feed weights and provider settings stay as they are.
+- **Which community you can copy from:** any on the page whose configuration is public. **Hybrid** ones are listed too,
+  but only their active members can copy them. **Members-only** ones are not listed, so you can't choose one here, even
+  one you belong to.
+- **What a copy replaces:** your karma and trust settings, and the rules your configuration lists: visibility, member
+  cap, join approval, request approval, responses from outside, and the wait for new members. Request types are copied
+  unless you turn that off. Feed weights and provider settings stay as they are.
+- **What a copy leaves alone:** who can find or join your community, and how many members it takes. Those were set when
+  the community was created, and copying a rule such as join approval doesn't change them.
 
 If a copy is refused, the page says why and nothing in your community changes.
 

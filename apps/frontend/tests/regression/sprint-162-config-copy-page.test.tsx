@@ -20,7 +20,7 @@ jest.mock('@/components/Layout', () => ({ __esModule: true, default: ({ children
 
 import ThrivingCommunitiesPage from '@/pages/communities/configs/public'
 
-const NOTE = /only its active members can copy it/i
+const NOTE = /only the community's active members can copy it/i
 const card = (name: string) => screen.getByRole('heading', { name }).closest('.bg-surface-raised') as HTMLElement
 
 beforeEach(async () => {
@@ -37,10 +37,13 @@ it('explains hybrid copying on hybrid communities only', () => {
   expect(within(card('The public one')).queryByText(NOTE)).not.toBeInTheDocument()
 })
 
-it('warns that visibility and join approval are replaced, and shows the reason when a copy is refused', async () => {
+it('says what a copy replaces and that access stays as it is, and shows the reason when a copy is refused', async () => {
   mockCopy.mockRejectedValue({ response: { data: { message: 'Not a member' } } })
   fireEvent.click(within(card('The hybrid one')).getByRole('button', { name: 'Copy Configuration' }))
-  expect(screen.getByText(/including who can see it and whether joining needs approval/i)).toBeInTheDocument()
+  // Codex round 1, finding 10: the copy changes listed rules only. Joining goes by the community's own access type.
+  const says = screen.getByText(/replaces that community's karma and trust settings/i)
+  expect(says).toHaveTextContent(/such as visibility, member cap and join approval/)
+  expect(says).toHaveTextContent(/does not change who can find or join that community, or how many members it takes/)
   fireEvent.click(screen.getAllByRole('button', { name: 'Copy Configuration' }).at(-1)!)
   await waitFor(() => expect(mockCopy).toHaveBeenCalledWith('mine', 'hybrid', true))
   await waitFor(() => expect(window.alert).toHaveBeenCalledWith('Not a member'))

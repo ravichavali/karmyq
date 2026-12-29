@@ -5,12 +5,13 @@
   "scope": [
     "apps/frontend/src/hooks/useCommunityData.ts",
     "apps/frontend/src/pages/communities/[id].tsx",
-    "apps/frontend/src/components/community/tabs/"
+    "apps/frontend/src/components/community/tabs/",
+    "apps/frontend/src/lib/exclusiveWrites.ts"
   ],
   "verify": {
     "file_matches": {
       "path": "apps/frontend/src/hooks/useCommunityData.ts",
-      "pattern": "const isCurrentScope = useCallback"
+      "pattern": "const isCurrentVisit = useCallback"
     }
   }
 }
