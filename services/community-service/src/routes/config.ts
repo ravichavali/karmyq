@@ -381,10 +381,7 @@ router.post('/:id/config/copy-from/:source_community_id', async (req: Request, r
 
     // Get source community config
     const sourceConfigResult = await query(
-      `SELECT cc.*, c.visibility_mode as community_visibility
-       FROM communities.community_configs cc
-       JOIN communities.communities c ON cc.community_id = c.id
-       WHERE cc.community_id = $1`,
+      'SELECT * FROM communities.community_configs WHERE community_id = $1',
       [sourceId]
     );
 
@@ -397,8 +394,9 @@ router.post('/:id/config/copy-from/:source_community_id', async (req: Request, r
 
     const sourceConfig = sourceConfigResult.rows[0];
 
-    // Check if source community is public OR user is a member
-    if (sourceConfig.community_visibility !== 'public') {
+    // The source is public, or the founder is an active member of it. Visibility lives on the config row (BUG-136).
+    // `hybrid` is listed by GET /configs/public but is not public here: copying it needs membership.
+    if (sourceConfig.visibility_mode !== 'public') {
       const memberCheck = await query(
         `SELECT id FROM communities.members
          WHERE community_id = $1 AND user_id = $2 AND status = 'active'`,
@@ -502,6 +500,14 @@ router.post('/:id/config/copy-from/:source_community_id', async (req: Request, r
             communityId,
           ]
     );
+
+    // A target without a config row stays without one: creating it would change what the community shows.
+    if (updateResult.rowCount === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'Community configuration not found',
+      });
+    }
 
     res.json({
       success: true,
