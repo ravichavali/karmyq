@@ -1,6 +1,6 @@
 # Sprint 162: Community reliability — design
 
-Scope approved; Duet round 3 pending. One PR. Feature branch: feature/sprint-162-community-reliability. Version: v11.133.4 → proposed v11.133.5; recheck live master.
+Scope approved; planning review passed (3 rounds, PASS at 8c5cfa8c, 6 build notes). One PR. Feature branch: feature/sprint-162-community-reliability. Version: v11.133.4 → proposed v11.133.5; recheck live master.
 
 Members should reach the community section they linked to and see one node per person in Split. Founders should be able to copy an eligible community configuration. Settings should only show options that save. Verify the Sprint 161 deck and reuse selected genuine screens on the public site.
 
@@ -36,6 +36,15 @@ The URL owns the current section; scope async reads and writes to the current ac
 | --- | --- | --- |
 | 1 | FAIL: 6 P1, 7 P2, 3 P3 | P1-1: tab ownership and state scope across page, StewardshipTab, hook and Split; add refetch and stale-result regressions. P1-2: verify UPDATE row count and pin zero-row behavior. P1-3: exercise actual legacy links and exact node counts; sweep capture manifest and guard. P1-4: name both environments, operator and rerun owner. P1-5: restore task/file map, gate evidence and handoff. P1-6: preserve final Sprint 161 record and carry-forward. |
 | 2 | FAIL: 1 P1, 4 P2, 2 P3 | P1: sweep all hook state/fetches and all save paths, with unchanged-role Stewardship switch regression. Notes: tab history, capture and landing file map/provenance, type checks and post-PR CI ordering, dated demo status and audit record. |
-| 3 | Pending | PASS unless a P1 remains; carry smaller notes into implementation. |
+| 3 | PASS at 8c5cfa8c: 0 P1, 2 P2, 4 P3 | Six build notes, below; no further planning round. |
 
 Round 1 notes: explain hybrid copy eligibility without adding a membership disclosure; test real user_id payload and reuse normalization; carry finding 6 separately; refresh table assignment and Settings saves; cover all section aliases and redirect; require sign-off on image selections and copy. Pin visibility/join approval replacement. Track unauthenticated config-read policy as a separate triage item, not a claim that this fix makes config private. Sweep ADR-009 and the existing settings fixture.
+
+Round 3 build notes (Duet, 2026-12-29), handled in the implementation PR:
+
+1. (P2) Keep the community tabs unmounted, or key them on community and account, while the scope changes, and read as loading during the switch, not "Community not found".
+2. (P2) In Split, reset `myVote` and `childIds` with the detail and graph when the proposal changes.
+3. (P3) The capture manifest links every image: commit the full set with it, or a manifest limited to the images kept.
+4. (P3) Count people by name or id inside the Split svg; the names also appear in the assignments table.
+5. (P3) Task 7 keeps local evidence; the PR ledger exists from Task 8.
+6. (P3) Record this result here and in the handoff in the build's first commit.

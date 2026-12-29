@@ -1,11 +1,11 @@
 # Sprint 162 — Community reliability
 
-One PR. Codex plans → Duet reviews plan → Claude implements → Codex reviews implementation. Scope approved, plan review pending, no implementation started. Branch docs/sprint-162-community-reliability; local baseline 7a4aa4ab. Feature branch: feature/sprint-162-community-reliability. Live master was checked at 7a4aa4ab before round 1; recheck before implementation.
+One PR. Codex plans → Duet reviews plan → Claude implements → Codex reviews implementation. Planning review: 3 rounds, PASS at `8c5cfa8c`, 6 build notes (listed in the spec's planning-review section). Implementation started 2026-12-29 on `feature/sprint-162-community-reliability`, cut from `8c5cfa8c`; live master was still the base, `7a4aa4ab`.
 
 ## Quick Start
 
-1. Read the [design](../../docs/superpowers/specs/2026-12-28-sprint-162-community-reliability-design.md) and [plan](../../docs/superpowers/plans/2026-12-28-sprint-162-community-reliability.md). Duet reviews the exact planning SHA under Steps 5c/5e: full rounds 1–2, P1-only thereafter, escalate remaining P1s after round 4.
-2. After PASS, Claude starts fresh with superpowers:executing-plans or superpowers:subagent-driven-development. Verify checkout, base freshness, review SHA and diff scope under Step 5f; branch the single implementation PR with approved planning docs.
+1. The build is in progress on the feature branch. Read the [design](../../docs/superpowers/specs/2026-12-28-sprint-162-community-reliability-design.md) and [plan](../../docs/superpowers/plans/2026-12-28-sprint-162-community-reliability.md). The plan passed review; do not reopen it.
+2. Claude executes with superpowers:executing-plans or superpowers:subagent-driven-development. Verify checkout, base freshness, review SHA and diff scope under Step 5f; branch the single implementation PR with approved planning docs.
 3. Checkpoint every three tasks at most and before long suites/review. Codex reviews exact pushed head and CI under Steps 5d–5f.
 
 ## Critical implementation notes
@@ -26,7 +26,7 @@ Browser evidence: Codex dispatches the existing capture mode on the exact pushed
 
 Graph impact not run successfully: KG loader MODULE_NOT_FOUND. Run after documented setup on concrete implementation paths. [Final Sprint 161 record from bf0df145 (carried to master by this PR)](archive/2026-12-28-sprint-161-planning-baseline.md) preserves pending items; cached master includes #370 and #371, Sprint 161 CI/deploy details are in its final record, not independently re-run here.
 
-Round 1: FAIL (6 P1, 7 P2, 3 P3) at 28544a88. Step 5b re-audit: branch scope, state ownership, test placement, failure cases and operator handoff rechecked; Round 2 failed at deb00b4f with 1 P1, 4 P2 and 2 P3. Self-audit against deb00b4f: 1 blocking finding fixed and 6 notes dispositioned; round 3 pending. Prior waiting items below are carry-forward, not Sprint 162 scope.
+Round 1: FAIL (6 P1, 7 P2, 3 P3) at 28544a88. Step 5b re-audit: branch scope, state ownership, test placement, failure cases and operator handoff rechecked; Round 2 failed at deb00b4f with 1 P1, 4 P2 and 2 P3. Self-audit against deb00b4f: 1 blocking finding fixed and 6 notes dispositioned. Round 3: PASS at 8c5cfa8c, 0 P1, 6 build notes. Prior waiting items below are carry-forward, not Sprint 162 scope.
 
 Sprint 161 carry-forward: missing-view manifest wording, graph finding 6, PR #371 simplify notes and remote branch cleanup; no scope expansion.
 
