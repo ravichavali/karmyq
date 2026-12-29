@@ -128,7 +128,9 @@ router.put('/:communityId/splits/:splitId/assignments', async (req: any, res: Re
     if (!proposal || proposal.community_id !== communityId) {
       return res.status(404).json({ success: false, message: 'Proposal not found' });
     }
-    await updateAssignments(splitId, changes);
+    if (!(await updateAssignments(splitId, changes))) {
+      return res.status(422).json({ success: false, message: 'Members can be moved only before the vote opens' });
+    }
     const updated = await getAssignments(splitId);
     res.json({ success: true, data: updated });
   } catch {
@@ -155,7 +157,10 @@ router.post('/:communityId/splits/:splitId/start-vote', async (req: any, res: Re
 
     // Voting window: 7 days
     const votingEndsAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
-    const updated = await updateProposalStatus(splitId, 'voting', { voting_ends_at: votingEndsAt });
+    const updated = await updateProposalStatus(splitId, 'discussion', 'voting', { voting_ends_at: votingEndsAt });
+    if (!updated) {
+      return res.status(422).json({ success: false, message: 'Proposal must be in discussion status' });
+    }
 
     // Notify all community members that the vote has opened
     publishEvent('split_vote_started', {
@@ -217,7 +222,7 @@ router.post('/:communityId/splits/:splitId/vote', async (req: any, res: Response
     const approvalMet = weightedTotal > 0 && (weightedYes / weightedTotal) * 100 >= proposal.approval_pct;
 
     if (quorumMet && approvalMet) {
-      await updateProposalStatus(splitId, 'approved');
+      await updateProposalStatus(splitId, 'voting', 'approved');
     }
 
     res.json({ success: true, data: { vote, prestige_weight: prestigeWeight } });

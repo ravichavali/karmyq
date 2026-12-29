@@ -1,4 +1,4 @@
-import pool from './db';
+import pool, { withTransaction } from './db';
 
 export async function getProposal(splitId: string) {
   const res = await pool.query(
@@ -77,18 +77,28 @@ export async function insertAssignments(
   );
 }
 
+/**
+ * Move members between the groups, all or none. Answers false, having changed nothing, once the proposal is past
+ * discussion: members vote on the groups they were shown. The share lock and `updateProposalStatus`'s write lock are
+ * on the same row, so a move and the opening of the vote can't pass each other: whichever is second sees the first.
+ */
 export async function updateAssignments(
   proposalId: string,
   changes: Array<{ userId: string; assignedTo: string }>
-) {
-  for (const change of changes) {
-    await pool.query(
-      `UPDATE communities.split_member_assignments
-       SET assigned_to = $1, admin_overridden = TRUE
-       WHERE proposal_id = $2 AND user_id = $3`,
-      [change.assignedTo, proposalId, change.userId]
-    );
-  }
+): Promise<boolean> {
+  return withTransaction(async (q) => {
+    const proposal = await q(`SELECT status FROM communities.split_proposals WHERE id = $1 FOR SHARE`, [proposalId]);
+    if (proposal.rows[0]?.status !== 'discussion') return false;
+    for (const change of changes) {
+      await q(
+        `UPDATE communities.split_member_assignments
+         SET assigned_to = $1, admin_overridden = TRUE
+         WHERE proposal_id = $2 AND user_id = $3`,
+        [change.assignedTo, proposalId, change.userId]
+      );
+    }
+    return true;
+  });
 }
 
 export async function insertVote(
@@ -108,13 +118,18 @@ export async function insertVote(
   return res.rows[0];
 }
 
+/**
+ * Move a proposal on from the phase the caller saw, or change nothing and return undefined if it has already left it:
+ * a second "open the vote", or a vote counted while the split ran, must not take it back.
+ */
 export async function updateProposalStatus(
   splitId: string,
+  from: string,
   status: string,
   extra?: Record<string, any>
 ) {
   const setClauses = ['status = $2'];
-  const params: any[] = [splitId, status];
+  const params: any[] = [splitId, status, from];
 
   if (extra?.voting_ends_at) {
     params.push(extra.voting_ends_at);
@@ -134,7 +149,7 @@ export async function updateProposalStatus(
   }
 
   const res = await pool.query(
-    `UPDATE communities.split_proposals SET ${setClauses.join(', ')} WHERE id = $1 RETURNING *`,
+    `UPDATE communities.split_proposals SET ${setClauses.join(', ')} WHERE id = $1 AND status = $3 RETURNING *`,
     params
   );
   return res.rows[0];
