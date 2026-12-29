@@ -315,3 +315,11 @@ npm run report
 - [Playwright Documentation](https://playwright.dev)
 - [Best Practices](https://playwright.dev/docs/best-practices)
 - [API Reference](https://playwright.dev/docs/api/class-playwright)
+
+## Sprint 161 capture suite (opt-in)
+
+`tests/13-sprint-161-capture.spec.ts` takes the screenshots for `docs/design/sprint-161/`. It is not a test of the
+app, and ordinary runs never discover it: `playwright.config.ts` ignores it unless `KARMYQ_CAPTURE=1`. It runs only in
+the `capture` job of `.github/workflows/e2e-tests.yml` (dispatch with `mode=capture`); helpers live in `capture/`.
+Runbook: `docs/design/sprint-161/README.md`.
+

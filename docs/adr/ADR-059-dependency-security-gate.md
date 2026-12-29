@@ -704,3 +704,21 @@ now pins the `plist` override and its single locked copy, and every locked `pars
 critical finding (the two pre-existing moderates, `bull` and `cron-parser`, are unchanged), and
 `scripts/audit-exemptions.js` passes with an empty registry. Remove the override once `simple-plist` (or `xcode`)
 declares a patched `plist`, and return to `jest-environment-jsdom` once it declares a `jsdom` that requires `parse5 ^8.1.1`.
+
+### Amendment (Sprint 161 PR A, 2026-12-28): node-forge 1.5.0
+
+**Status**: Accepted · **Decision**: maintainer, 2026-12-28 ("Inside PR A", PR #371)
+
+Seven `node-forge` advisories reached the global database after PR #371's last green run and failed the gate on
+every branch, with the lockfile unchanged. Two are high. Every one is fixed in 1.5.0 (published 2026-12-27):
+
+| Package | Advisories | Range → first patched | Lock | Reach |
+|---|---|---|---|---|
+| `node-forge` | GHSA-9qhm-wq3j-j774, GHSA-q5xr-2c22-5qfr (high); GHSA-v27q-xm59-5w47, GHSA-j9p8-jr9h-jf4f (moderate); GHSA-4f24-j528-49r3, GHSA-8vcw-c7rf-mfwq, GHSA-cr65-7wx4-q5vw (low) | `< 1.5.0` (some `<= 1.4.5`) → 1.5.0 | 1.4.4 → **1.5.0** | `apps/mobile` → `expo` → `@expo/cli`, `@expo/code-signing-certificates` (both declare `^1.3.3`) |
+
+Override: `node-forge` `>=1.4.4` → `>=1.5.0`. The lockfile change is npm 11.21.3's own
+`npm update node-forge --package-lock-only`: one node, whose integrity equals the registry's, and nothing else moves.
+1.5.0 is a minor release inside the range both dependents declare. No exemption is added. Afterwards
+`npm audit --audit-level=high` reports no high or critical finding (the two pre-existing moderates, `bull` and
+`cron-parser`, are unchanged) and `scripts/audit-exemptions.js` passes with an empty registry. The d9 test's
+`node-forge` floor moves to 1.5.0.

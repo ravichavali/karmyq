@@ -163,6 +163,10 @@ The script provisions a fresh nonce through the Compose service (`scripts/lib/di
 **positive proof is CI's disposable database** (the last integration step, after normal integration). Locally,
 `regression/sprint-156-reset-isolation.test.ts` proves the negative side with mocks and selection only.
 
+Sprint 161's screenshot capture job is a second, CI-only entry point to the same reset: `e2e/capture/load-curated-demo.ts`
+loads the curated fixture into the full-stack Compose database on a GitHub-hosted runner, behind the same marker and a
+runner check (`regression/sprint-161-capture-guard.test.ts`; runbook `docs/design/sprint-161/README.md`).
+
 **`tests/db-wip/`** (community, social-graph and request services) holds 14 DB-dependent WIP suites moved out of
 `tests/tdd/` so the routine TDD tier (and the pre-push hook) cannot reach a default database: nine write through
 service pools, four are read-only probes that build their own pool, and one admin suite never initialises its

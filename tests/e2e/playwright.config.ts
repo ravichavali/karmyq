@@ -12,6 +12,10 @@ dotenv.config({ quiet: true });
 export default defineConfig({
   testDir: './tests',
 
+  // Sprint 161: the screenshot capture suite is opt-in. Ordinary runs never discover it; the e2e-tests.yml
+  // capture job sets KARMYQ_CAPTURE=1 and names the file (docs/design/sprint-161/README.md).
+  testIgnore: process.env.KARMYQ_CAPTURE === '1' ? [] : ['**/13-sprint-161-capture.spec.ts'],
+
   // Maximum time one test can run (increased for slow-loading pages)
   timeout: 60 * 1000,
 

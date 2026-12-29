@@ -59,9 +59,10 @@ describe('D9 security override pins', () => {
   // Sprint 147 raised minimatch to 11.0.10: GHSA-cf2h-pxjq-68xw (high, fixed in 11.0.7), GHSA-c859-jr93-m5j4 and
   // GHSA-hqmv-qgp3-jx75 (moderate, fixed in 11.0.8) and GHSA-3924-r96c-gp9w (low, fixed in 11.0.10).
   // It also raised node-forge to 1.4.4 (GHSA-w73w-hhm4-q25p, low) and glob to 14.0.6 (GHSA-qxr8-q827-836c, moderate;
-  // repository GHSA-c6wh-w8c3-cv3g, low).
+  // repository GHSA-c6wh-w8c3-cv3g, low). Sprint 161 PR A raised node-forge to 1.5.0: GHSA-9qhm-wq3j-j774 and
+  // GHSA-q5xr-2c22-5qfr (high) and five lower advisories, all fixed in 1.5.0 (ADR-059, Sprint 161 amendment).
   it.each([
-    ['node-forge', '1.4.4'],
+    ['node-forge', '1.5.0'],
     ['ip-address', '10.7.4'],
     ['fast-uri', '4.2.3'],
     ['glob', '14.0.6'],
