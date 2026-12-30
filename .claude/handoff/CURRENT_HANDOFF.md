@@ -5,7 +5,7 @@ One PR. Codex plans → Duet reviews plan → Claude implements → Codex review
 ## Quick Start
 
 1. The sprint is one pull request, [PR #373](https://github.com/ravichavali/karmyq/pull/373), from `feature/sprint-162-community-reliability`. The Validation ledger and Review packet are in its description. Read the [design](../../docs/superpowers/specs/2026-12-28-sprint-162-community-reliability-design.md) and [plan](../../docs/superpowers/plans/2026-12-28-sprint-162-community-reliability.md); both passed review.
-2. **Codex, next: a narrow check, no fourth round.** Rounds 1, 2 and 3 failed with 11, 10 and 3 P1; all were real and are fixed (below). Run 52634692673 at `49586e5b` was committed as `a118b675` (74 views, 0 missing), but round 3 changed the suite's check of what a graph shows, so run the capture job again on the new head and commit the full set, following the [runbook](../../docs/design/sprint-162/README.md). Then check only the round 3 fixes.
+2. **Reviews are done, unless the maintainer asks for more.** Rounds 1, 2 and 3 failed with 11, 10 and 3 P1, the narrow check of the last fixes with 2; all were real and are fixed (below). The capture set is run 52656747955 at `c052e0a3`, committed as `3750f67c` (74 views, 0 missing); nothing it shows or uses changed after it.
 3. **Maintainer, before merge:** sign off the three pictures, their crops and captions in the same README; decide BUG-149 (who may read a configuration), BUG-150 (the site's "no star ratings" sentence), BUG-152 (community rules that nothing applies) and BUG-153 (a vote's closing date that nothing applies). None blocks the merge.
 4. No merge or deploy without the maintainer's word. A merge to master deploys the demo by itself.
 
@@ -69,6 +69,8 @@ Review round 3 (Codex, at `a118b675`): FAIL, 3 P1. All confirmed. Two belong to 
 | 3 | The capture counted dots that paint nothing | The same check, for the people in the picture about to be saved |
 
 Found while checking: the menu test measured links that were still fading in, so it failed now and then (2 of 12 runs under load). It waits for the panel to be solid.
+
+Narrow check (Codex, at `3750f67c`): Join and Leave and the capture passed; 2 P1 in the site's browser test, both confirmed and fixed. A picture hidden by a filter was brought back by the check's own filter: it is now compared with its file (`showsPicture`). And the figures were looked at in a window as tall as the page: they are now looked at through a visitor's window. No member sees either; they were ways for a later style change to pass unseen.
 
 New traps recorded: [page state outlives the community it was loaded for](../../docs/gotchas/page-state-outlives-the-community-it-was-loaded-for.md), [a check outside the row lock lets writes cross](../../docs/gotchas/a-check-outside-the-row-lock-lets-writes-cross.md), [a list of ways to hide something is never complete](../../docs/gotchas/a-list-of-ways-to-hide-something-is-never-complete.md).
 

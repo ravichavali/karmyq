@@ -13,8 +13,11 @@ hidden, see-through or covered at its middle (`elementFromPoint`). Still missed:
 ## What to do
 
 - Ask the picture: `painted` (`tests/e2e/capture/painted.ts`) takes a screenshot with and without the thing. No difference
-  means that nobody can see it, whatever the reason. It takes words, pictures and svg dots, from any Playwright locator.
+  means that nobody can see it, whatever the reason. It takes words and svg dots, from any Playwright locator. For a
+  picture, `showsPicture` compares its frame with the file.
+- Change nothing on the page but the paint you take away. Our first version inverted a picture with a filter, and that
+  replaced the `opacity(0)` filter which had hidden it. Making the window taller did the same to a height rule.
 - Wait until what fades in has finished. A menu whose panel is tall enough can still be see-through, and a test that looks
   then fails now and then.
-- Scroll to the top first, or a fixed header lands in the middle of a full-page picture, over what you check.
+- Scroll to each thing in a visitor's window. In a full-page picture a fixed header lands wherever the page was scrolled to.
 - Give a check like this its own examples, some seen and some not (`tests/regression/sprint-162-landing-rendered.test.ts`).

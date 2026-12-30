@@ -75,9 +75,15 @@ color and a dot with no fill were still "seen". There is always one more style, 
 **Where it is enforced now.** `painted` (`tests/e2e/capture/painted.ts`) asks the picture. It takes one screenshot as the
 page is and one with only the asked thing not painted. Where the two are the same, nobody can see it, whatever the
 reason; if the page moved in between, it tries again and then fails. The site's browser test asks it about every word of
-each link and caption and about each picture. The capture suite asks it about the people in a graph, in the picture it is
-about to save: at least one for any graph screen, all ten for Split. The landing job tries it on 26 examples in Chrome,
-so the check itself is checked.
+each link and caption. The capture suite asks it about the people in a graph, in the picture it is
+about to save: at least one for any graph screen, all ten for Split. The landing job tries both checks on 29 examples in
+Chrome, so they are themselves checked.
+
+**The narrow check, 2 P1: the check changed what it looked at.** For a picture, `painted` put an inverting filter on, which
+replaced the page's own filter and so brought back a picture that a filter had hidden. And the test made the window as
+tall as the page, where a rule for shorter windows no longer applied. Two rules follow. What the check does to a page may
+only take paint away; a picture is now compared with its own file (`showsPicture`) and the page is left alone. And it
+looks through the window that a visitor has, scrolling to each thing.
 
 **Left as it is.** That a capture opened the right screen is still read from a heading or a name that Playwright calls
 visible. That says which screen it is, not that it looks right, and somebody looks at every image before it is committed.
