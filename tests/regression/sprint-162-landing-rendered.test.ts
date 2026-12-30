@@ -20,7 +20,7 @@ import fs from 'fs';
 import path from 'path';
 import { chromium, type Browser, type Page } from 'playwright';
 import { EXPLORE_LINK, FOUNDING_CIRCLE_LINK, JOIN_PLATFORM_LINK, NAV_LINKS } from '../../apps/landing/src/lib/landingRoutes';
-import { painted } from '../e2e/capture/painted';
+import { painted, showsPicture } from '../e2e/capture/painted';
 import { howItWorksContent, type HowSegment } from '../../apps/landing/src/lib/landingContent';
 
 const OUT = path.resolve(__dirname, '../../apps/landing/out');
@@ -35,6 +35,9 @@ const LINKS = [...NAV_LINKS, EXPLORE_LINK, JOIN_PLATFORM_LINK, FOUNDING_CIRCLE_L
 const figures = howItWorksContent.segments
   .filter((s): s is Extract<HowSegment, { type: 'screens' }> => s.type === 'screens')
   .flatMap((s) => s.figures);
+
+/** How much of a picture's light and dark must be there (showsPicture). Drawing it smaller loses a little. */
+const SAME_PICTURE = 0.9;
 
 const suite = process.env.REQUIRE_LANDING_BUILD ? describe : describe.skip;
 
@@ -133,11 +136,16 @@ suite('Sprint 162: the built public site in a browser', () => {
     const page = await open('/how-it-works/', width);
     for (const figure of await page.locator('figure').all()) await figure.scrollIntoViewIfNeeded(); // they load lazily
     await page.waitForFunction(() => Array.from(document.querySelectorAll('figure img')).every((img) => (img as HTMLImageElement).complete));
-    // A window as tall as the page shows all of it at once, with the fixed header where it belongs.
-    await page.setViewportSize({ width, height: await page.evaluate(() => document.documentElement.scrollHeight) });
-    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
-    expect(await painted(page.locator('figure img'), 'picture')).toEqual([true, true, true]);
-    expect(await painted(page.locator('figcaption'), 'words')).toEqual([true, true, true]);
+    // Each is brought to the middle of the window that the visitor has, because a page may lay out a taller one differently.
+    const inTheMiddle = async (part: string, at: number) => {
+      const it = page.locator(`figure ${part}`).nth(at);
+      await it.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+      return it;
+    };
+    for (const [at, { file }] of figures.entries()) {
+      expect(await showsPicture(await inTheMiddle('img', at), fs.readFileSync(path.join(OUT, 'screens', file)))).toBeGreaterThan(SAME_PICTURE);
+      expect(await painted(await inTheMiddle('figcaption', at), 'words')).toEqual([true]);
+    }
     const drawn = await page.locator('figure').evaluateAll((all) => all.map((figure) => {
       const image = figure.querySelector('img')!;
       const frame = image.parentElement!.getBoundingClientRect();
@@ -161,9 +169,7 @@ suite('Sprint 162: the built public site in a browser', () => {
 
   /** What the checks above rest on, tried on examples: `painted` sees what a visitor sees, and nothing else. */
   describe('looking for something in the picture', () => {
-    const PICTURE = "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='90' height='60'><rect width='90' height='60' fill='white'/><rect width='30' height='9' fill='black'/></svg>";
     const words = (style = '', inner = '') => `<p id="it" style="${style}">Two <b style="${inner}">short</b> words</p>`;
-    const picture = (style = '') => `<div style="width:90px;height:60px"><img id="it" style="${style}" src="${PICTURE}"></div>`;
     const dot = (paint: string, more = '') => `<svg width="90" height="60" style="${more}"><circle id="it" cx="20" cy="20" r="6" ${paint}/></svg>`;
     const cover = '<i style="position:absolute;inset:0;background:#fff;pointer-events:none"></i>';
     it.each([
@@ -181,11 +187,6 @@ suite('Sprint 162: the built public site in a browser', () => {
       ['words', 'out of the window', words('position:absolute;left:-900px'), false],
       ['words', 'under a cover that lets clicks through', words() + cover, false],
       ['words', 'with the last one under it', words('width:max-content') + '<i style="position:absolute;left:80px;top:0;width:200px;height:60px;background:#fff;pointer-events:none"></i>', false],
-      ['picture', 'plain', picture(), true],
-      ['picture', 'see-through', picture('opacity:0.4'), false],
-      ['picture', 'hidden', picture('visibility:hidden'), false],
-      ['picture', 'half cut off', picture('clip-path:inset(0 50% 0 0)'), false],
-      ['picture', 'under a cover that lets clicks through', picture() + cover, false],
       ['dot', 'filled', dot('fill="#f97316"'), true],
       ['dot', 'only a ring', dot('fill="none" stroke="#f97316" stroke-width="2"'), true],
       ['dot', 'with no fill', dot('fill="none"'), false],
@@ -198,6 +199,25 @@ suite('Sprint 162: the built public site in a browser', () => {
       await page.setContent(`<body style="margin:0;background:#fff;font:16px sans-serif">${html}</body>`);
       expect(await painted(page.locator('#it'), kind)).toEqual([seen]);
       expect(await page.locator('[data-not-painted]').count()).toBe(0);
+      await page.close();
+    });
+
+    it.each([
+      ['plain', '', '', true],
+      ['see-through', 'opacity:0.4', '', false],
+      ['made see-through by a filter', 'filter:opacity(0)', '', false],
+      ['bleached by a filter', 'filter:brightness(9)', '', false],
+      ['hidden', 'visibility:hidden', '', false],
+      ['half cut off', 'clip-path:inset(0 50% 0 0)', '', false],
+      ['under a cover that lets clicks through', '', cover, false],
+      ['out of the window', 'margin-top:900px', '', false],
+    ] as const)('a picture, %s', async (_how, style, more, same) => {
+      const file = fs.readFileSync(path.join(OUT, 'screens', figures[0].file));
+      const page = await browser.newPage({ viewport: { width: 400, height: 500 } });
+      // Smaller than the file, as the page draws it, and cropped by its frame.
+      await page.setContent(`<body style="margin:0;background:#fff"><div style="width:300px;height:300px;overflow:hidden"><img id="it"
+        style="width:300px;${style}" src="data:image/png;base64,${file.toString('base64')}"></div>${more}</body>`);
+      expect((await showsPicture(page.locator('#it'), file)) > SAME_PICTURE).toBe(same);
       await page.close();
     });
   });
