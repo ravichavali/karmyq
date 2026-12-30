@@ -91,7 +91,7 @@ you create one.
 2. **Update, don't create:** search for an existing file before creating any new one.
 3. **TDD framework ([ADR-029](docs/adr/ADR-029-tdd-test-framework.md)):** unit + regression MUST
    pass before push (pre-push hook enforces; TDD tier reports only; integration blocks if a DB is
-   available). `.npmrc` `ignore-scripts=true` ([ADR-061](docs/adr/ADR-061-supply-chain-and-secrets-hardening.md))
+   available; a push of planning documents only runs just the checks that read them). `.npmrc` `ignore-scripts=true` ([ADR-061](docs/adr/ADR-061-supply-chain-and-secrets-hardening.md))
    disables auto-install of hooks. `git push --no-verify` emergencies only; `SKIP_PREPUSH=1` skips
    pre-push only. ⚠️ **A push that finishes silently and instantly means no hook ran** — treat
    that as a red flag. Clone setup is exactly two commands, matching `README.md` and

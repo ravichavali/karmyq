@@ -50,7 +50,10 @@ moved to `tests/regression/`.
 
 - **`npm test` (unit + regression) — BLOCKS.** The pre-push hook runs this and refuses the push on
   any failure. `git push --no-verify` skips it; that's an emergency escape hatch, not a normal
-  workflow step.
+  workflow step. The one exception: a push that changes only planning documents (specs, plans, design notes,
+  handoffs, skills, `AGENTS.md`, the bug and idea logs) runs the checks that read them instead, and they block too.
+  `scripts/prepush-planning.js` decides, and runs everything when it can't tell. CI still runs the full suite on
+  every pull request.
 - **`npm run test:integration` — BLOCKS if a database is reachable, otherwise skipped.** The
   pre-push hook checks for `DATABASE_URL`/a live Postgres before running it.
 - **`npm run test:tdd` — NEVER blocks.** It's informational. Tests here are expected to fail. It is
