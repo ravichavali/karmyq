@@ -52,7 +52,7 @@ suite('Sprint 162: the built public site in a browser', () => {
 
   /**
    * Can a visitor see this? Runs in the page (`addInitScript`): it is drawn, neither it nor anything around it is
-   * hidden or see-through, and at `at` (its middle, unless given) nothing else is on top of it or cuts it off.
+   * hidden or see-through, its words have a color, and at its middle nothing else is on top of it or cuts it off.
    */
   const defineSeen = () => {
     (window as any).seen = (el: Element, box: DOMRect = el.getBoundingClientRect()): boolean => {
@@ -64,6 +64,7 @@ suite('Sprint 162: the built public site in a browser', () => {
         opacity *= Number(style.opacity);
       }
       if (opacity < 0.95) return false;
+      if (el.textContent && /^(transparent|rgba\(.*, 0\))$/.test(getComputedStyle(el).color)) return false;
       const on = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
       return on !== null && (el === on || el.contains(on));
     };
@@ -96,7 +97,6 @@ suite('Sprint 162: the built public site in a browser', () => {
         label: (link.textContent ?? '').trim(), href: link.getAttribute('href'),
         left: box.left, right: box.right, top: box.top, bottom: box.bottom,
         seen: (window as any).seen(link) as boolean,
-        inked: !/^(transparent|rgba\(.*, 0\))$/.test(getComputedStyle(link).color),
         lines: new Set(lines.map((line) => Math.round(line.top))).size,
         wordsInside: lines.every((line) => line.left >= box.left - 0.5 && line.right <= box.right + 0.5),
       };
@@ -112,11 +112,11 @@ suite('Sprint 162: the built public site in a browser', () => {
     expect(room.content).toBe(room.width);
     expect(await page.getByRole('button', { name: 'Open menu' }).isVisible()).toBe(false);
     const [logo, ...links] = await visibleLinks(page);
-    expect(logo).toMatchObject({ label: 'Karmyq', href: '/', lines: 1, wordsInside: true, seen: true, inked: true });
+    expect(logo).toMatchObject({ label: 'Karmyq', href: '/', lines: 1, wordsInside: true, seen: true });
     expect(named(links)).toEqual(LINKS);
     const row = [logo, ...links];
     row.forEach((item, at) => {
-      expect(item).toMatchObject({ lines: 1, wordsInside: true, seen: true, inked: true });
+      expect(item).toMatchObject({ lines: 1, wordsInside: true, seen: true });
       expect(item.left).toBeGreaterThanOrEqual(at ? row[at - 1].right + 8 : 0);
       expect(item.right).toBeLessThanOrEqual(room.width);
       expect(Math.abs((item.top + item.bottom) / 2 - (logo.top + logo.bottom) / 2)).toBeLessThanOrEqual(2);
@@ -128,16 +128,18 @@ suite('Sprint 162: the built public site in a browser', () => {
     const page = await open('/', width);
     expect(named(await visibleLinks(page))).toEqual([{ label: 'Karmyq', href: '/' }]);
     await page.getByRole('button', { name: 'Open menu' }).click();
-    await page.waitForFunction(() => { // the panel has finished opening
-      const last = Array.from(document.querySelectorAll('header a')).at(-1)!.getBoundingClientRect();
-      return last.bottom <= document.querySelector('header')!.getBoundingClientRect().bottom;
+    await page.waitForFunction(() => { // the panel has finished opening: it is at full height, and it has faded in
+      const last = Array.from(document.querySelectorAll('header a')).at(-1)!;
+      if (last.getBoundingClientRect().bottom > document.querySelector('header')!.getBoundingClientRect().bottom) return false;
+      for (let at: Element | null = last.parentElement; at; at = at.parentElement) if (getComputedStyle(at).opacity !== '1') return false;
+      return true;
     });
     const [, ...links] = await visibleLinks(page);
     expect(named(links)).toEqual(LINKS);
     const room = await roomOf(page);
     expect(room.content).toBe(room.width);
     links.forEach((item, at) => {
-      expect(item).toMatchObject({ lines: 1, wordsInside: true, seen: true, inked: true });
+      expect(item).toMatchObject({ lines: 1, wordsInside: true, seen: true });
       if (at) expect(item.top).toBeGreaterThanOrEqual(links[at - 1].bottom);
       expect(item.right).toBeLessThanOrEqual(room.width);
     });
