@@ -12,9 +12,9 @@
 | Task | Files | Acceptance / red case |
 | --- | --- | --- |
 | 1 Base and inventory | `origin/master`, A's merged UI, templates and code reader search | Confirm A deployed and refresh exact paths. Red: starting B on stale pre-A screens. |
-| 2 TDD controls | Frontend `tests/tdd/` and repo-wide gate under `tests/regression/` | Tests fail on offered dead controls; positive applied field and known-bad fixture prove gate is live. |
-| 3 Editor and create | `apps/frontend/src/components/CommunityConfigEditor.tsx`, `new.tsx` | Six dead controls absent from rendering and outgoing UI payload; applied controls remain. Red: one hidden control still sends a dead field. |
-| 4 Read screens | `ProfileTab.tsx`, relevant summaries | No dead rule appears, truthful join/cap from A remain. Red: stored legacy true still reads as a functioning rule. |
+| 2 TDD controls | Frontend `tests/tdd/` and repo-wide gate under `tests/regression/` | Tests inspect active trust-question rows, choice text/deltas and sweep each withdrawn key with `git grep`; tests fail on offered dead controls; positive applied field and known-bad fixture prove gate is live. |
+| 3 Editor and create | `apps/frontend/src/components/CommunityConfigEditor.tsx`, `new.tsx`, `config-templates.tsx`, `src/lib/trust-model.ts`, `src/lib/config-validation.ts`, `src/lib/answersToConfig.ts`, `src/types/community-config.ts` | Six dead controls and stale Q6 override claim absent from rendering and outgoing UI payload; applied controls remain. Red: one hidden control still sends a dead field. |
+| 4 Read screens | `ProfileTab.tsx`, `apps/frontend/src/pages/communities/configs/public.tsx`, relevant summaries | No dead rule appears, truthful join/cap from A remain. Red: stored legacy true still reads as a functioning rule. |
 | 5 Public copy | `apps/landing/src/lib/landingContent.ts` | “No public star ratings” appears; private feedback is not denied. Red: original absolute claim returns. |
 | 6 Guides and ADRs | `docs/guides/admin-community-guide.md`, `community-admin-guide.md`, `community-trust-model-guide.md`, `docs/concepts/trust-questions.md`, ADR-030/044 and generated pages | One account of the applied rules; generated docs and links pass. Red: public guide still promises request moderation. |
 | 7 Contracts | Relevant `CONTEXT.md`, `services/registry.json` if descriptions change, root gate and promoted frontend tests | No false service claim and no missing generated page. Red: gate accepts a visible control with no reader. |
@@ -31,4 +31,4 @@
 
 ## Review and merge
 
-B starts **after A merges** and its migration deploys. This is the planned low-risk PR for one full GitHub review round, with test-proven fixes and builder reread. If it acquires an access, data, migration or concurrency change, use the full review loop and seek maintainer scope decision. Fill `.github/pull_request_template.md`, including Review packet and Validation ledger. Derive the patch version from live master at merge time; never self-merge or deploy.
+Claude checks local Chrome at desktop and mobile widths, with Ravi checking the PR preview if unavailable. B starts **after A merges** and its migration deploys. This is the planned low-risk PR for one full GitHub review round, with test-proven fixes and builder reread. If it acquires an access, data, migration or concurrency change, use the full review loop and seek maintainer scope decision. Fill `.github/pull_request_template.md`, including Review packet and Validation ledger. Wait for a separate dependency-audit repair to merge, then derive the patch version from live master at merge time; never self-merge or deploy.

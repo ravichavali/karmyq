@@ -2,7 +2,7 @@
 
 **State:** queued until Step 5c planning PASS; then Claude owns this lane only.
 **Base:** reviewed `docs/sprint-163-community-rules` head; record exact SHA at branch cut.
-**Branch:** `docs/sprint-163-c-votes-that-end`.
+**Branch:** `feature/sprint-163-votes-that-end`.
 
 ## Quick Start
 
@@ -12,7 +12,7 @@
 
 ## Ownership and boundaries
 
-Claude edits PR C files only. Codex reviews. C owns split/fusion deadline and locked steps, BUG-151/154, notification wording, ADR-057/058 and fission/fusion guides. C edits `fusionService.ts` to thread execution through the proposal lock; A edits it for inherited rule. C does not edit `routes/communities.ts` or `fissionService.ts`. A and C may be open together; the second merger merges live master and re-verifies the combined file. No merge or deploy without the maintainer's word; no dependency update or demo data operation.
+Claude edits PR C files only. Codex reviews. C owns split/fusion deadline and locked steps, BUG-151/154, notification wording, ADR-057/058 and fission/fusion guides. C edits `fusionService.ts` to thread execution through the proposal lock; A edits it for inherited rule. C also edits `routes/communities.ts` to close expired proposals and show recent member-only outcomes, reconciling A's role gate at merge; `fissionService.ts` stays with A. A and C may be open together; the second merger merges live master and re-verifies both shared files. No merge or deploy without the maintainer's word; no dependency update or demo data operation.
 
 ## Review packet and verification
 

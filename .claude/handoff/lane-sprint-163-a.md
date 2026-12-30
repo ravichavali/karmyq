@@ -2,7 +2,7 @@
 
 **State:** queued until Step 5c planning PASS; then Claude owns this lane only.
 **Base:** reviewed `docs/sprint-163-community-rules` head; record the exact SHA at branch cut.
-**Branch:** `docs/sprint-163-a-who-can-read-and-join`.
+**Branch:** `feature/sprint-163-who-can-read-and-join`.
 
 ## Quick Start
 
