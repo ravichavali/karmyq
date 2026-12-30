@@ -5,7 +5,7 @@ One PR. Codex plans → Duet reviews plan → Claude implements → Codex review
 ## Quick Start
 
 1. The sprint is one pull request, [PR #373](https://github.com/ravichavali/karmyq/pull/373), from `feature/sprint-162-community-reliability`. The Validation ledger and Review packet are in its description. Read the [design](../../docs/superpowers/specs/2026-12-28-sprint-162-community-reliability-design.md) and [plan](../../docs/superpowers/plans/2026-12-28-sprint-162-community-reliability.md); both passed review.
-2. **Codex, next: round 3, the last one.** Round 1 at `c9aa2c4e` failed with 11 P1 and round 2 at `ca090137` with 10; all were real and are fixed (below). Run the capture job again on the new head, because the suite changed, and commit the full set over run 52587829514's, following the [runbook](../../docs/design/sprint-162/README.md). The push of round 2's set was refused by the pre-push hook on Windows; the test behind it is fixed. Then review under Step 5d, round 3: a P1 there goes to the maintainer.
+2. **Codex, next: a narrow check, no fourth round.** Rounds 1, 2 and 3 failed with 11, 10 and 3 P1; all were real and are fixed (below). Run 52634692673 at `49586e5b` was committed as `a118b675` (74 views, 0 missing), but round 3 changed the suite's check of what a graph shows, so run the capture job again on the new head and commit the full set, following the [runbook](../../docs/design/sprint-162/README.md). Then check only the round 3 fixes.
 3. **Maintainer, before merge:** sign off the three pictures, their crops and captions in the same README; decide BUG-149 (who may read a configuration), BUG-150 (the site's "no star ratings" sentence), BUG-152 (community rules that nothing applies) and BUG-153 (a vote's closing date that nothing applies). None blocks the merge.
 4. No merge or deploy without the maintainer's word. A merge to master deploys the demo by itself.
 
@@ -60,7 +60,17 @@ Review round 2 (Codex, at `ca090137`): FAIL, 10 P1. All confirmed and fixed. Thr
 
 Found by the sweep and fixed: a new split could be seen without its members; a page whose reread failed still offered Join; on the communities list a second join freed the first one's button. Logged: BUG-153 (merge votes can still cross; no vote's closing date is applied).
 
-New traps recorded: [page state outlives the community it was loaded for](../../docs/gotchas/page-state-outlives-the-community-it-was-loaded-for.md), [a check outside the row lock lets writes cross](../../docs/gotchas/a-check-outside-the-row-lock-lets-writes-cross.md).
+Review round 3 (Codex, at `a118b675`): FAIL, 3 P1. All confirmed. Two belong to rule 3 of the design review, which now replaces the list of styles by a look at the picture itself:
+
+| # | Finding | Fix |
+| --- | --- | --- |
+| 1 | Join and Leave still reported success in a sign-in that began during the reload | The page asks about the sign-in again after the wait (`isCurrent` from `changeMembership`) |
+| 2 | The site's browser test missed covers that let clicks through, and text in no color | `painted` (`tests/e2e/capture/painted.ts`) compares the page's picture with and without each word and picture |
+| 3 | The capture counted dots that paint nothing | The same check, for the people in the picture about to be saved |
+
+Found while checking: the menu test measured links that were still fading in, so it failed now and then (2 of 12 runs under load). It waits for the panel to be solid.
+
+New traps recorded: [page state outlives the community it was loaded for](../../docs/gotchas/page-state-outlives-the-community-it-was-loaded-for.md), [a check outside the row lock lets writes cross](../../docs/gotchas/a-check-outside-the-row-lock-lets-writes-cross.md), [a list of ways to hide something is never complete](../../docs/gotchas/a-list-of-ways-to-hide-something-is-never-complete.md).
 
 ## Critical implementation notes
 

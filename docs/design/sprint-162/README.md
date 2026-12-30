@@ -1,6 +1,6 @@
 # Sprint 162: screenshots after the link and Split fixes, and the public site's pictures
 
-Reviewer documentation for the Sprint 162 pull request. Why two review rounds failed, and what the design does about it:
+Reviewer documentation for the Sprint 162 pull request. Why the review rounds failed, and what the design does about it:
 [design review](design-review.md).
 [Design](../../superpowers/specs/2026-12-28-sprint-162-community-reliability-design.md) ·
 [plan](../../superpowers/plans/2026-12-28-sprint-162-community-reliability.md) ·
@@ -9,7 +9,7 @@ record and its images stay as they are; this sprint's run gets its own folder.
 
 | What | Where | Status |
 |---|---|---|
-| This sprint's capture run | `captures/manifest.md`, `captures/images/` | Run 52587829514 at `c9aa2c4e`, committed as `5b17912e`: 74 views, 0 missing. Pages and suite changed after it (review rounds 1 and 2), so a new run replaces it: the manifest names the head it shows. Run 52615095635 at `ca090137` was checked, 74 views and 0 missing, but never published; round 2's fixes came after it |
+| This sprint's capture run | `captures/manifest.md`, `captures/images/` | Run 52587829514 at `c9aa2c4e`, committed as `5b17912e`: 74 views, 0 missing. Pages and suite changed after it (review rounds 1 and 2). Run 52615095635 at `ca090137` was checked, 74 views and 0 missing, but never published. Run 52634692673 at `49586e5b`, committed as `a118b675`: 74 views, 0 missing. The suite's check of what a graph shows changed after it (review round 3), so a new run replaces it: the manifest names the head it shows |
 | Pictures on karmyq.org | the table below | Waiting for the maintainer's sign-off, before merge |
 | Deck captions | [deck.md](../sprint-161/deck.md) | Rechecked 2026-12-29, below |
 
@@ -22,7 +22,8 @@ record and its images stay as they are; this sprint's run gets its own folder.
   every visible dot in the drawn graph. Anyone drawn twice, drawn without an id, left out or extra makes the screen
   missing (finding 8), and so does a proposal without the fixture's ten different members. It starts from the dots, not
   the ids, so a second dot that lost its id counts too, and it takes any svg that holds a person for a graph, however small.
-- **A hidden graph is not a graph.** Every graph screen needs a person who can be seen in it, not only one in the page's code.
+- **A graph nobody can see is not a graph.** Every graph screen needs a person who shows in the picture about to be saved,
+  and Split all ten. `painted.ts` takes the picture with and without each dot: if the two are the same, nobody can see it.
 - **A graph's legend sits under it.** On a phone it used to run into what came next (graph-review; Codex round 1 note).
 - **Names.** The job is now `Story and graph capture` and its download is `story-captures`, so the next sprint does not
   have to rename them. The suite's file keeps its Sprint 161 name.

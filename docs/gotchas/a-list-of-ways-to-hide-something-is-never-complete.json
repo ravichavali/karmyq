@@ -1,0 +1,17 @@
+{
+  "title": "Decide from the picture, not from styles, whether something on a page can be seen",
+  "owner": "ravichavali",
+  "created": "2026-12-30",
+  "scope": [
+    "tests/e2e/capture/painted.ts",
+    "tests/e2e/capture/shoot.ts",
+    "tests/e2e/capture/people-drawn.ts",
+    "tests/regression/sprint-162-landing-rendered.test.ts"
+  ],
+  "verify": {
+    "file_matches": {
+      "path": "tests/e2e/capture/painted.ts",
+      "pattern": "export async function painted"
+    }
+  }
+}
