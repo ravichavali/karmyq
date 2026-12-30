@@ -102,12 +102,11 @@ describe('a push of planning documents only', () => {
     expect(p.output).not.toMatch(/All required checks passed/);
   }, 120_000);
 
-  it('includes a second push to the same branch, and a deleted document', () => {
+  it('includes a second push to the same branch', () => {
     const r = repo();
     r.commit(SPEC);
     expect(push(r).ran).toEqual([GRAPH, SUITES]);
-    rmSync(join(r.work, SPEC));
-    r.commit();
+    r.commit(SPEC);
     expect(push(r)).toMatchObject({ ran: [GRAPH, SUITES], pushed: true });
   }, 120_000);
 
@@ -146,6 +145,11 @@ describe('any other push runs the full suite', () => {
     ['a guide', (r) => r.commit('docs/guides/a-guide.md')],
     ['a service CONTEXT.md', (r) => r.commit('services/example/CONTEXT.md')],
     ['a file that is not Markdown in a planning folder', (r) => r.commit('docs/design/tool.js')],
+    ['a capture manifest, which the landing suite reads', (r) => r.commit('docs/design/sprint-1/captures/manifest.md')],
+    ['a removed document, which a guide may link to', (r) => {
+      r.git('rm', '-q', 'docs/superpowers/specs/old-spec.md');
+      r.git('commit', '-q', '-m', 'remove');
+    }],
     ['a document made executable', (r) => {
       r.git('update-index', '--chmod=+x', 'docs/superpowers/specs/old-spec.md');
       r.git('commit', '-q', '-m', 'mode');
@@ -219,6 +223,43 @@ describe('the list of planning documents and their checks', () => {
     const read_ = new Set(tracked(...inputs.map((i) => `:(glob)${i}`)));
     expect(read_.has('docs/adr/README.md')).toBe(true);
     expect(files.filter((f) => read_.has(f))).toEqual([]);
+  });
+
+  /**
+   * Test files that name a planning location and are not in SUITES, each with why that is safe. PR 376's first review
+   * found a landing suite that read a capture manifest while the list called it a planning document. A test file that
+   * starts to name one fails here until it joins SUITES, or this list with a reason someone has checked.
+   */
+  const NAMES_ONLY: Record<string, string> = {
+    'apps/frontend/tests/regression/sprint-120-five-second-fixes.test.tsx': 'comment',
+    'apps/landing/tests/regression/sprint-162-story-assets.test.ts': 'reads capture manifests, which are not on the list',
+    'packages/shared/src/__tests__/exportsTypesVersionsParity.test.ts': 'comment',
+    'packages/shared/src/schemas/requests/__tests__/zod4-request-contract.test.ts': 'comment',
+    'services/simulation-service/tests/regression/sprint-133-demo-skills-seed.test.ts': 'comment',
+    'tests/e2e/tests/13-sprint-161-capture.spec.ts': 'writes captures; needs a running app',
+    'tests/integration/sprint-137-exchange-integrity.integration.test.ts': 'comment',
+    'tests/integration/sprint-138-reusable-offers.integration.test.ts': 'comment',
+    'tests/integration/sprint-139-offer-visibility.integration.test.ts': 'comment',
+    'tests/integration/sprint-139-trust-correctness.integration.test.ts': 'comment',
+    'tests/regression/prepush-planning.test.ts': 'this file',
+    'tests/regression/sprint-131-d9-security-overrides.test.ts': 'comment',
+    'tests/regression/sprint-131-workspace-declarations.test.ts': 'text of a reason',
+    'tests/regression/sprint-133-pr-q-event-routes.test.ts': 'a path in a fixture',
+    'tests/regression/sprint-134-expo-drift-workflow.test.ts': 'comment',
+    'tests/regression/sprint-150-kg-graph.test.ts': 'fixtures',
+    'tests/regression/sprint-150-kg-sources.test.ts': 'fixtures',
+    'tests/regression/sprint-151-kg-impact.test.ts': 'fixtures',
+    'tests/regression/sprint-161-sprint-facts.test.ts': 'fixtures',
+    'tests/unit/sprint-149-readability-check.test.ts': 'a path in a fixture',
+  };
+  const NAMES_A_PLANNING_PLACE = /docs\W{1,8}(?:superpowers|design)\b|\b(?:BUGS|IDEAS|AGENTS|CURRENT_HANDOFF)\.md\b|\.claude\W{1,8}(?:handoff|skills)\b/;
+
+  it('knows every test file that names a planning document', () => {
+    const suites = new Set(planning.SUITES.map((s: string) => `tests/regression/${s}.test.ts`));
+    const naming = tracked().filter((f) => /\.(?:test|spec)\.[jt]sx?$/.test(f) && NAMES_A_PLANNING_PLACE.test(read(f)));
+    expect(naming.length).toBeGreaterThan(10);
+    expect(naming.filter((f) => !suites.has(f) && !(f in NAMES_ONLY))).toEqual([]);
+    expect(Object.keys(NAMES_ONLY).filter((f) => !naming.includes(f))).toEqual([]);
   });
 
   it('names suites that exist', () => {

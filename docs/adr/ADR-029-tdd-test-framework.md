@@ -325,7 +325,8 @@ The framework has been validated by successful pushes with all unit + regression
 so each planning round of Markdown files waited for all of them. A push that changes only planning documents now runs
 the knowledge graph check and the regression suites that read those files. They block. `scripts/prepush-planning.js`
 holds both lists and decides from the refs git names. ADRs, guides, concepts and `CONTEXT.md` are not planning
-documents, because karmyq.org is built from them. A push to master, a tag, a deletion, a base this clone does not hold,
+documents, because karmyq.org is built from them, and neither are the capture manifests its screenshots are checked
+against. A push to master, a tag, a deleted branch, a removed document, a base this clone does not hold,
 or any error runs everything. The tiers are unchanged, and CI runs the full suite on every pull request. Gate:
 `tests/regression/prepush-planning.test.ts` (real hook, real pushes into a temp bare repo).
 

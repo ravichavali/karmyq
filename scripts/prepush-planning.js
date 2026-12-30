@@ -11,8 +11,8 @@
  *   node scripts/prepush-planning.js check            runs the checks for planning documents; exit 0 only if all pass
  *
  * The shortcut must be proven, never assumed. No ref to push, a deletion, a tag, a push to master or main, a base this
- * clone does not hold, a path outside PLANNING, a mode other than a plain file, or any error: run everything. The full
- * suite still runs in CI on every pull request, whatever this decides.
+ * clone does not hold, a path outside PLANNING, a removed file (a guide or an ADR may link to it), a mode other than a
+ * plain file, or any error: run everything. The full suite still runs in CI on every pull request, whatever this decides.
  */
 
 const { execFileSync, spawnSync } = require('child_process');
@@ -28,10 +28,12 @@ const ABSENT = '000000';
 /**
  * Markdown that no build, service or published page reads. ADRs, guides, concepts, gotchas, CONTEXT.md and landing
  * content are absent on purpose: karmyq.org is generated from some of them, so they need the landing build and tests.
+ * So are the capture manifests under docs/design/<sprint>/captures/: the landing suite reads them to prove that the
+ * site's screenshots are verified.
  */
 const PLANNING = [
   /^docs\/superpowers\/.+\.md$/,
-  /^docs\/design\/.+\.md$/,
+  /^docs\/design\/(?:(?!captures\/)[^/]+\/)*[^/]+\.md$/,
   /^docs\/(?:BUGS|IDEAS)\.md$/,
   /^\.claude\/handoff\/.+\.md$/,
   /^\.claude\/skills\/.+\.md$/,
@@ -109,6 +111,7 @@ function planningFiles(stdin, remote, git) {
     if (/^refs\/heads\/(?:master|main)$/.test(ref.remoteRef)) throw new RunEverything('the push goes to the default branch');
     for (const { file, modes } of changedFiles(git, baseOf(git, remote, ref), ref.localSha)) {
       if (!isPlanning(file)) throw new RunEverything(`${file} is not a planning document`);
+      if (modes[1] === ABSENT) throw new RunEverything(`${file} is removed`);
       if (!modes.every((m) => m === PLAIN_FILE || m === ABSENT)) throw new RunEverything(`${file} is not a plain file`);
       files.add(file);
     }
