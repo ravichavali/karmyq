@@ -1,14 +1,14 @@
 # Sprint 163 — Community rules that hold
 
 **Date:** 2026-12-30
-**Outcome:** planning draft; Step 5c review next
+**Outcome:** planning draft committed; push blocked by the live dependency audit; Step 5c review waits for a pushed head
 **Branch:** `docs/sprint-163-community-rules`, from `origin/docs/sprint-162-post-merge` at `5ce3810088bb443d53680227c8be57176df6a1e5`. Fetched master `7bfc0ca8af19ca7258f0d6a01b1d87ce0b539440`, v11.133.5. The previous handoff is archived at [Sprint 162 merge record](archive/2026-12-30-sprint-162-community-reliability-merge-record.md).
 **Goal:** A founder's join choice works, members alone read full settings, and split/fusion votes stop at their stated time.
 
 ## Quick Start
 
-1. Review this committed planning branch at its exact pushed SHA. Read [A spec](../../docs/superpowers/specs/2026-12-30-sprint-163-a-who-can-read-and-join-design.md), [B spec](../../docs/superpowers/specs/2026-12-30-sprint-163-b-only-real-controls-design.md), [C spec](../../docs/superpowers/specs/2026-12-30-sprint-163-c-votes-that-end-design.md) and their matching files under `docs/superpowers/plans/`.
-2. **Next: Claude performs Step 5c planning review, round 1, read-only.** No build starts until that review passes. The maintainer's D1–D7 decisions in the specs are settled.
+1. First resolve the push block below, then review this committed planning branch at its exact pushed SHA. Read [A spec](../../docs/superpowers/specs/2026-12-30-sprint-163-a-who-can-read-and-join-design.md), [B spec](../../docs/superpowers/specs/2026-12-30-sprint-163-b-only-real-controls-design.md), [C spec](../../docs/superpowers/specs/2026-12-30-sprint-163-c-votes-that-end-design.md) and their matching files under `docs/superpowers/plans/`.
+2. **Next after push: Claude performs Step 5c planning review, round 1, read-only.** No build starts until that review passes. The maintainer's D1–D7 decisions in the specs are settled.
 3. After planning PASS, cut A and C independently from this exact planning head (not stale local master). The queued A and C lane files are already tracked in this branch. Before either builder starts, make `CURRENT_HANDOFF.md` a router with A and C rows pointing to their own lane files, as [the framework](README.md#parallel-lanes-two-checkouts-on-two-machines) requires. Keep the same router on both branches; each builder edits only its own lane file. B starts only after A merges.
 4. Each builder opens its PR plan and invokes `superpowers:subagent-driven-development` (or `superpowers:executing-plans`). There is no `/execute-plan`. Checkpoint after at most three tasks and before a long suite or review; commit the lane's task state and evidence.
 5. Use GitHub Step 5d reviews for A, B and C; PR A's round 1 also gets the local paste review at the same SHA. No review approves or merges. Every merge waits for Ravi's explicit word, deploy and health before the next.
@@ -35,6 +35,7 @@ A and C intentionally share `services/community-service/src/services/fusionServi
 
 - `git fetch origin` completed; live heads match the requested SHAs. `npm run kg -- impact` ran on the selected service, UI and migration paths (5 targets; graph reports 49 nodes and known graph gaps). `node scripts/gotcha-check.js --for ...` found the row-lock, migration-applier, page-scope and config-row gotchas.
 - A pre-existing modified `apps/landing/src/data/docs/architecture.json` and `build.json` came with the checkout. Leave them untouched and unstaged. No product code is changed by planning.
+- The pre-push hook ran unit/regression and builds; the two audit-dependent root regression suites failed when audit evidence was unavailable. A direct `node scripts/audit-exemptions.js` retry then reached the audit endpoint and reported four blocking high advisories in unchanged dependencies: `engine.io-client`/`ws`, `js-yaml`, `socket.io-adapter`/`ws`, and `ws`. The hook blocked `git push`; the planning branch remains local until the maintainer resolves the gate or explicitly authorizes a one-time docs-only skip. No dependency change is in this sprint. The focused doc-context gate passed 41/41 and landing link gate passed 32/32; full pre-push result is red.
 - Step 5b self-audit with one fresh reviewer pass: eleven planning findings verified against source and addressed in spec/plan/handoff before first review push; the three spec planning-review tables record the class sweep. Planning review: pending. Any finding gets Step 5e rule/sweep/check/gotcha record in the specs before the next round.
 - No implementation, merge, deployment, demo data operation or dependency update is authorized in this planning chat.
 
