@@ -115,20 +115,27 @@ export default function CommunityDetailPage() {
   const updateMembership = (
     send: () => Promise<any>,
     { keepToken, done, failed }: { keepToken: boolean; done: (onScreen: () => boolean) => Promise<void>; failed: string },
-  ) => membership.run({
-    write: async () => {
-      const change = await changeMembership(currentUser.id, send, { keepToken })
-      if (change.current) return
-      if (change.failure) throw change.failure
-      return UNSEEN
-    },
-    done,
-    failed: (err, onScreen) => {
-      const reason = err.response?.data?.message || failed
-      if (onScreen) alert(reason)
-      else if (readStoredUser()?.id === currentUser?.id) alert(`${community?.name}: ${reason}`)
-    },
-  })
+  ) => {
+    let sameSignIn = () => false
+    return membership.run({
+      write: async () => {
+        const change = await changeMembership(currentUser.id, send, { keepToken })
+        if (change.current) {
+          sameSignIn = change.isCurrent
+          return
+        }
+        if (change.failure) throw change.failure
+        return UNSEEN
+      },
+      // The panel and the visit are not enough: the same person may have signed in again during the reload.
+      done: (onScreen) => done(() => onScreen() && sameSignIn()),
+      failed: (err, onScreen) => {
+        const reason = err.response?.data?.message || failed
+        if (onScreen) alert(reason)
+        else if (readStoredUser()?.id === currentUser?.id) alert(`${community?.name}: ${reason}`)
+      },
+    })
+  }
 
   const handleJoinCommunity = async () => {
     if (!currentUser || !communityId || !community) return

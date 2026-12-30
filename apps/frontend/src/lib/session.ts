@@ -56,7 +56,7 @@ function inTurn<T>(work: () => Promise<T>): Promise<T> {
 
 /** `current` is false once the sign-in that asked is over: what follows a membership change is not for the next one. */
 export type MembershipChange<T> =
-  | { current: true; response: T; updatedUser?: any }
+  | { current: true; response: T; updatedUser?: any; /** Ask again after waiting for anything more, such as a reload. */ isCurrent: () => boolean }
   | { current: false; /** Why it was not made, or not sent. Absent when it was made. */ failure?: unknown }
 
 /**
@@ -84,7 +84,7 @@ export function changeMembership<T extends { data?: any }>(
     }
     if (!sameSignIn()) return { current: false }
     const token = response?.data?.token
-    return { current: true, response, updatedUser: token && keepToken ? persistMembershipToken(token) : undefined }
+    return { current: true, response, updatedUser: token && keepToken ? persistMembershipToken(token) : undefined, isCurrent: sameSignIn }
   })
 }
 

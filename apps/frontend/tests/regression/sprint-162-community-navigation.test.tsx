@@ -539,6 +539,40 @@ describe('joining and leaving', () => {
     expect(mockApi.getCommunity).toHaveBeenCalledTimes(2)
   })
 
+  // Codex round 3, finding 1: the answer came in time, and the sign-in changed while the page read the community again.
+  describe.each([
+    ['join', () => community('A', []), /join community/i, 'joinCommunity', /^Successfully joined/],
+    ['leave', () => community('A', [row('member')]), /leave/i, 'leaveCommunity', /^Successfully left/],
+  ] as const)('a %s that worked', (_what, before, button, call, message) => {
+    const changeAndHoldTheReload = async () => {
+      localStorage.setItem('karmyq_onboarded:' + STEWARD.id, '1') // not a first join, which would open /welcome
+      jest.spyOn(window, 'confirm').mockReturnValue(true)
+      mockApi.getCommunity.mockResolvedValueOnce({ data: before() })
+      await open({ id: 'A' })
+      const reading = deferred()
+      mockApi.getCommunity.mockReturnValueOnce(reading.promise)
+      mockApi[call].mockResolvedValueOnce({ data: {} })
+      fireEvent.click(screen.getByRole('button', { name: button }))
+      await settle()
+      expect(window.alert).not.toHaveBeenCalled()
+      return async () => { await act(async () => reading.resolve({ data: before() })); await settle() }
+    }
+
+    it('says so after the reload', async () => {
+      const finish = await changeAndHoldTheReload()
+      await finish()
+      expect(window.alert).toHaveBeenCalledWith(expect.stringMatching(message))
+    })
+
+    it('says nothing to a sign-in that began during the reload, even of the same person', async () => {
+      const finish = await changeAndHoldTheReload()
+      clearAuthSession()
+      setAuthSession({ token: 'second-sign-in', user: STEWARD })
+      await finish()
+      expect(window.alert).not.toHaveBeenCalled()
+    })
+  })
+
   it('offers no membership change, and says why, while what a join changed cannot be read', async () => {
     const joining = deferred()
     mockApi.joinCommunity.mockReturnValueOnce(joining.promise)
