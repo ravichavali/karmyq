@@ -3521,3 +3521,7 @@ Opening a vote sets `voting_ends_at` seven days ahead, and the page and the noti
 ## BUG-154 · [2026-12-29] · open · A trust evolution cycle can write over a setting saved while it ran
 
 The reputation service reads a community's cross-community prior, helper share and path length, works out a nudge and then writes the result (`services/reputation-service/src/services/communityEvolutionService.ts`, `applyCommunityConfigNudge` in `src/database/communityEvolutionDb.ts`). A founder's save between the read and the write is lost for those three values. It needs evolution switched on and a save in the same moment, so it is rare. The fix is the one Sprint 162 gave the configuration save: read the row `FOR UPDATE` in the transaction that writes it (`docs/gotchas/a-check-outside-the-row-lock-lets-writes-cross.md`). Found while sweeping the writers of `communities.community_configs`.
+
+## BUG-155 · [2026-12-30] · open · A split proposal cannot be withdrawn before voting
+
+A split in discussion has no withdrawal action. Its active proposal blocks a replacement even if the proposer made a mistake before voting opened. Sprint 163 records this gap; withdrawal behavior and UI need a later decision and are not part of PR C.

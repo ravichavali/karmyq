@@ -373,6 +373,16 @@ review: 3 rounds, PASS at `<sha>`, 2 P2 notes carried into the build".
 
 ## Step 5d: Cross-agent PR review loop
 
+### GitHub reviews variant (Sprint 163 pilot)
+
+Use this variant when the reviewer and builder can work on the PR on GitHub; keep the paste prompt below as the fallback when GitHub reviews are unavailable. A review never approves or merges; every merge waits for the maintainer's explicit word.
+
+1. Round 1: request `@codex review` on the PR for a full read. Findings arrive as a GitHub review. The builder verifies each finding, sweeps its class under Step 5e, fixes, pushes, waits for CI, updates the Review packet and answers each thread.
+2. Later requests name the last reviewed SHA and ask only whether the changes since that SHA fix those findings and introduce a P1. The builder rereads the entire PR for every finding class and records the sweep in the Review packet. From round 2, the P1-only stop rule below applies.
+3. A P1 in round 3 goes to the maintainer, as do product decisions and scope changes. Do not start round 4.
+4. A PR planned as low risk because it changes no access, data, migration or concurrency rule gets one full round. The builder proves its fixes with tests and its own full reread. If its scope grows into one of those rules, use the full loop.
+5. Pilot on Sprint 163 PR A: at the same head SHA and time as its first GitHub round, request one local Codex review with the paste prompt below. The Review packet records what each reviewer found that the other missed.
+
 Each PR the plan opens goes to the same second agent for review of the diff against the code. The
 loop has the same aim as Step 5c: one review, one fix, one confirming pass. Sprint 152 PR A is the
 reason it is written down: its first PR review found three real problems, and the maintainer asked
