@@ -19,7 +19,8 @@ import fs from 'fs';
 import path from 'path';
 import type { Browser, BrowserContext, Locator, Page } from '@playwright/test';
 import { ONBOARDING_TOURS } from './tours';
-import { peopleDrawn } from './people-drawn';
+import { painted } from './painted';
+import { PERSON_DOT, peopleDrawn } from './people-drawn';
 import { VIEWPORTS, notDrawnOnce, plannedViews, safeReason, unwrittenViews, viewKey, wrongAddress, type Theme, type ViewportName } from './manifest-rules';
 
 export { VIEWPORTS, safeReason };
@@ -208,16 +209,18 @@ export function recordMissing(meta: ShotMeta, reason: string): void {
 const GRAPH_NOT_DRAWN = ['Loading graph…', 'Scroll to load graph…', 'Loading trust graph…', "Couldn't load this graph."];
 
 /**
- * A graph screen counts only when a graph is drawn: an svg at least 200 px wide in which at least one person can be
- * seen (people-drawn.ts), and no loading, lazy or error placeholder left on the page. A heading or scale caption alone
+ * A graph screen counts only when a graph is drawn: an svg at least 200 px wide (people-drawn.ts) with at least one person
+ * who shows in the picture about to be saved (painted.ts), and no loading, lazy or error placeholder left on the page. A heading or scale caption alone
  * renders before and without the graph (round 2 review of PR 371).
  */
-async function mustRenderGraph(page: Page, scope: true | string): Promise<void> {
+async function mustRenderGraph(page: Page, scope: true | string, fullPage: boolean): Promise<void> {
   const svgs = typeof scope === 'string' ? `${scope} svg` : 'svg';
   const lazy = page.getByText('Scroll to load graph…', { exact: true }).first();
   if (await lazy.count()) await lazy.scrollIntoViewIfNeeded().catch(() => undefined);
   const deadline = Date.now() + 15_000;
-  while (!(await page.locator(svgs).evaluateAll(peopleDrawn, 200)).some((ids) => ids.some(Boolean))) {
+  const withPerson = async () => (await page.locator(svgs).evaluateAll(peopleDrawn, 200)).some((ids) => ids.some(Boolean))
+    && (await painted(page.locator(`${PERSON_DOT}:not([data-person-drawn=""])`), 'dot', { fullPage, firstOnly: true })).includes(true);
+  while (!(await withPerson())) {
     if (Date.now() > deadline) throw new Error('No graph with a person in it was drawn');
     await page.waitForTimeout(250);
   }
@@ -273,10 +276,13 @@ export async function shoot(session: Session, route: string, meta: ShotMeta): Pr
       const content = (await page.locator('main').count()) ? page.locator('main') : page.locator('body');
       if (meta.communityName) await mustSee(content.getByText(meta.communityName), 'The expected community');
       await mustSee(meta.shows(page), 'The screen this shot names');
-      if (meta.graph) await mustRenderGraph(page, meta.graph);
+      if (meta.graph) await mustRenderGraph(page, meta.graph, meta.fullPage ?? false);
       if (meta.people) {
         const wrong = notDrawnOnce(await page.locator('svg').evaluateAll(peopleDrawn, 0), meta.people);
         if (wrong) throw new Error(wrong);
+        // The dots just counted, each looked for in the picture: none may be there without being seen.
+        const seen = await painted(page.locator(PERSON_DOT), 'dot', { fullPage: meta.fullPage });
+        if (seen.length !== meta.people.length || seen.includes(false)) throw new Error('The graph has a person who cannot be seen in the picture');
       }
       const left = await remainingPlaceholders(page);
       const note = [meta.note, left.length ? `still showing: ${left.join(', ')}` : ''].filter(Boolean).join('; ') || undefined;

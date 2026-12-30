@@ -261,11 +261,12 @@ describe('Sprint 161: capture fixture guard', () => {
   it('a graph screen is saved only once a graph with a person in it is drawn', () => {
     const shoot = read('tests/e2e/capture/shoot.ts');
     const body = shoot.slice(shoot.indexOf('export async function shoot('));
-    const graphCheck = body.indexOf('if (meta.graph) await mustRenderGraph(page, meta.graph);');
+    const graphCheck = body.indexOf('if (meta.graph) await mustRenderGraph(page, meta.graph, meta.fullPage ?? false);');
     expect(graphCheck).toBeGreaterThan(0);
     expect(graphCheck).toBeLessThan(body.indexOf('await page.screenshot('));
     // Which people are drawn is read by peopleDrawn, run on the real renderers in sprint-162-split-identity.test.tsx.
-    expect(shoot).toContain('while (!(await page.locator(svgs).evaluateAll(peopleDrawn, 200)).some((ids) => ids.some(Boolean))) {');
+    // Whether one of them can be seen is read from the picture by painted, tried in sprint-162-landing-rendered.test.ts.
+    expect(shoot).toContain('const withPerson = async () => (await page.locator(svgs).evaluateAll(peopleDrawn, 200)).some((ids) => ids.some(Boolean))\n    && (await painted(page.locator(`${PERSON_DOT}:not([data-person-drawn=""])`), \'dot\', { fullPage, firstOnly: true })).includes(true);\n  while (!(await withPerson())) {');
     // Every screen whose caption or audit row describes a drawn graph is marked as one.
     const graphIds = plannedShots().filter((s) => s.graph).map((s) => s.id.replace(/-fading$/, ''));
     for (const id of ['j02-welcome', 'j10-connected', 'j10b-network', 'g01-ego-orbit', 'g01b-ego-orbit-depth-3', 'g02-community-hub', 'g03-ring-dense',
@@ -392,6 +393,7 @@ describe('Sprint 161: capture fixture guard', () => {
     for (const check of [
       'const astray = wrongAddress(new URL(page.url()).search, meta.landsOn);\n      if (astray) throw new Error(astray);',
       "const wrong = notDrawnOnce(await page.locator('svg').evaluateAll(peopleDrawn, 0), meta.people);\n        if (wrong) throw new Error(wrong);",
+      "const seen = await painted(page.locator(PERSON_DOT), 'dot', { fullPage: meta.fullPage });\n        if (seen.length !== meta.people.length || seen.includes(false)) throw new Error(",
     ]) {
       const at = body.indexOf(check);
       expect(at).toBeGreaterThan(0);

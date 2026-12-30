@@ -9,7 +9,12 @@
  * Dots with neither still count in anything bigger than an icon, on either side.
  *
  * `minWidth` is for a caller that asks whether a graph is drawn at a size to photograph; one that counts leaves it out.
+ *
+ * It reads where dots are, not what they look like. It marks each dot it counts (PERSON_DOT), and `painted`
+ * (painted.ts) then says from the picture itself whether a person can see it (Codex round 3).
  */
+export const PERSON_DOT = 'circle[data-person-drawn]';
+
 export function peopleDrawn(svgs: Element[], minWidth = 0): Array<Array<string | null>> {
   const ICON = 48; // px: the largest icon in the app, h-12
   const visible = (el: Element, within: DOMRect) => {
@@ -28,13 +33,16 @@ export function peopleDrawn(svgs: Element[], minWidth = 0): Array<Array<string |
   const idOf = (dot: Element) => dot.closest('[data-node-id]')?.getAttribute('data-node-id')
     || dot.closest('[data-person-id]')?.getAttribute('data-person-id') || null;
   const titled = (dot: Element) => Array.from(dot.parentElement?.children ?? []).some((child) => child.tagName.toLowerCase() === 'title');
+  for (const svg of svgs) svg.querySelectorAll('[data-person-drawn]').forEach((dot) => dot.removeAttribute('data-person-drawn'));
   return svgs
     .map((svg) => ({ svg, box: svg.getBoundingClientRect() }))
     .filter(({ box }) => box.width >= minWidth)
     .map(({ svg, box }) => {
       const dots = Array.from(svg.querySelectorAll('circle:not(.iso-ring)')).filter((dot) => visible(dot, box));
       const isGraph = box.width > ICON || box.height > ICON || dots.some((dot) => idOf(dot) || titled(dot));
-      return isGraph ? dots.map(idOf) : [];
+      if (!isGraph) return [];
+      dots.forEach((dot) => dot.setAttribute('data-person-drawn', idOf(dot) ?? ''));
+      return dots.map(idOf);
     })
     .filter((ids) => ids.length > 0);
 }

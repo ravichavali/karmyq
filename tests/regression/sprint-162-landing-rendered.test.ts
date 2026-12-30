@@ -6,8 +6,8 @@
  * Two things that reading the source can't show (Codex round 1, findings 8 and 9): that every header item sits on one
  * line without touching the next, where a sum of measured label widths passed whatever the layout did (BUG-134); and
  * that the pictures on "How it works" are drawn at all, where the checks on the image files passed with the pictures
- * taken off the page. A box is not enough either (round 2, finding 10): what is measured must also be what a visitor
- * sees, so each thing is checked for being drawn, solid and on top at the point where it is.
+ * taken off the page. A box is not enough either (round 2, finding 10), nor is a list of styles that hide things
+ * (round 3, finding 2): every word and picture is looked for in the browser's own picture of the page (painted.ts).
  *
  * It runs where the site has just been built, in ci.yml's landing job (REQUIRE_LANDING_BUILD), and is skipped
  * elsewhere, because an old `out/` would be judged as if it were this code. To run it by hand:
@@ -20,6 +20,7 @@ import fs from 'fs';
 import path from 'path';
 import { chromium, type Browser, type Page } from 'playwright';
 import { EXPLORE_LINK, FOUNDING_CIRCLE_LINK, JOIN_PLATFORM_LINK, NAV_LINKS } from '../../apps/landing/src/lib/landingRoutes';
+import { painted } from '../e2e/capture/painted';
 import { howItWorksContent, type HowSegment } from '../../apps/landing/src/lib/landingContent';
 
 const OUT = path.resolve(__dirname, '../../apps/landing/out');
@@ -50,29 +51,8 @@ suite('Sprint 162: the built public site in a browser', () => {
   }, 60_000);
   afterAll(async () => { await browser?.close(); });
 
-  /**
-   * Can a visitor see this? Runs in the page (`addInitScript`): it is drawn, neither it nor anything around it is
-   * hidden or see-through, its words have a color, and at its middle nothing else is on top of it or cuts it off.
-   */
-  const defineSeen = () => {
-    (window as any).seen = (el: Element, box: DOMRect = el.getBoundingClientRect()): boolean => {
-      if (!box.width || !box.height || getComputedStyle(el).visibility !== 'visible') return false;
-      let opacity = 1;
-      for (let at: Element | null = el; at; at = at.parentElement) {
-        const style = getComputedStyle(at);
-        if (style.display === 'none') return false;
-        opacity *= Number(style.opacity);
-      }
-      if (opacity < 0.95) return false;
-      if (el.textContent && /^(transparent|rgba\(.*, 0\))$/.test(getComputedStyle(el).color)) return false;
-      const on = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
-      return on !== null && (el === on || el.contains(on));
-    };
-  };
-
   async function open(route: string, width: number): Promise<Page> {
     const page = await browser.newPage({ viewport: { width, height: 900 } });
-    await page.addInitScript(defineSeen);
     await page.route('**/*', async (request) => {
       const url = new URL(request.request().url());
       if (url.hostname !== 'site.test') return request.abort();
@@ -84,7 +64,7 @@ suite('Sprint 162: the built public site in a browser', () => {
     return page;
   }
 
-  /** Every link in the header that takes up room, as drawn: whether it can be seen, its box, and how many lines its words take. */
+  /** Every link in the header that takes up room, as drawn: its box, and how many lines its words take. */
   const visibleLinks = (page: Page) => page.locator('header a').evaluateAll((links) => links
     .filter((link) => link.getClientRects().length > 0)
     .map((link) => {
@@ -96,11 +76,12 @@ suite('Sprint 162: the built public site in a browser', () => {
       return {
         label: (link.textContent ?? '').trim(), href: link.getAttribute('href'),
         left: box.left, right: box.right, top: box.top, bottom: box.bottom,
-        seen: (window as any).seen(link) as boolean,
         lines: new Set(lines.map((line) => Math.round(line.top))).size,
         wordsInside: lines.every((line) => line.left >= box.left - 0.5 && line.right <= box.right + 0.5),
       };
     }));
+  /** Can every word of each of those links be seen? */
+  const linksPainted = async (page: Page) => (await painted(page.locator('header a').filter({ visible: true }), 'words'));
   const named = (links: Array<{ label: string; href: string | null }>) => links.map(({ label, href }) => ({ label, href }));
   /** Room for the page's own content: the window without its scrollbar. */
   const roomOf = (page: Page) => page.evaluate(() => ({ width: document.documentElement.clientWidth, content: document.documentElement.scrollWidth }));
@@ -112,15 +93,16 @@ suite('Sprint 162: the built public site in a browser', () => {
     expect(room.content).toBe(room.width);
     expect(await page.getByRole('button', { name: 'Open menu' }).isVisible()).toBe(false);
     const [logo, ...links] = await visibleLinks(page);
-    expect(logo).toMatchObject({ label: 'Karmyq', href: '/', lines: 1, wordsInside: true, seen: true });
+    expect(logo).toMatchObject({ label: 'Karmyq', href: '/', lines: 1, wordsInside: true });
     expect(named(links)).toEqual(LINKS);
     const row = [logo, ...links];
     row.forEach((item, at) => {
-      expect(item).toMatchObject({ lines: 1, wordsInside: true, seen: true });
+      expect(item).toMatchObject({ lines: 1, wordsInside: true });
       expect(item.left).toBeGreaterThanOrEqual(at ? row[at - 1].right + 8 : 0);
       expect(item.right).toBeLessThanOrEqual(room.width);
       expect(Math.abs((item.top + item.bottom) / 2 - (logo.top + logo.bottom) / 2)).toBeLessThanOrEqual(2);
     });
+    expect(await linksPainted(page)).toEqual(row.map(() => true));
     await page.close();
   });
 
@@ -139,10 +121,11 @@ suite('Sprint 162: the built public site in a browser', () => {
     const room = await roomOf(page);
     expect(room.content).toBe(room.width);
     links.forEach((item, at) => {
-      expect(item).toMatchObject({ lines: 1, wordsInside: true, seen: true });
+      expect(item).toMatchObject({ lines: 1, wordsInside: true });
       if (at) expect(item.top).toBeGreaterThanOrEqual(links[at - 1].bottom);
       expect(item.right).toBeLessThanOrEqual(room.width);
     });
+    expect(await linksPainted(page)).toEqual([true, ...links.map(() => true)]);
     await page.close();
   });
 
@@ -150,13 +133,11 @@ suite('Sprint 162: the built public site in a browser', () => {
     const page = await open('/how-it-works/', width);
     for (const figure of await page.locator('figure').all()) await figure.scrollIntoViewIfNeeded(); // they load lazily
     await page.waitForFunction(() => Array.from(document.querySelectorAll('figure img')).every((img) => (img as HTMLImageElement).complete));
-    /** Each part with its middle scrolled to the middle of the window: a tall picture has no other moment. */
-    const seenAt = (part: string) => page.locator(`figure ${part}`).evaluateAll((all) => all.map((el) => {
-      el.scrollIntoView({ block: 'center', behavior: 'instant' });
-      return (window as any).seen(el) as boolean;
-    }));
-    expect(await seenAt('img')).toEqual([true, true, true]);
-    expect(await seenAt('figcaption')).toEqual([true, true, true]);
+    // A window as tall as the page shows all of it at once, with the fixed header where it belongs.
+    await page.setViewportSize({ width, height: await page.evaluate(() => document.documentElement.scrollHeight) });
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+    expect(await painted(page.locator('figure img'), 'picture')).toEqual([true, true, true]);
+    expect(await painted(page.locator('figcaption'), 'words')).toEqual([true, true, true]);
     const drawn = await page.locator('figure').evaluateAll((all) => all.map((figure) => {
       const image = figure.querySelector('img')!;
       const frame = image.parentElement!.getBoundingClientRect();
@@ -176,5 +157,48 @@ suite('Sprint 162: the built public site in a browser', () => {
     const room = await roomOf(page);
     expect(room.content).toBe(room.width);
     await page.close();
+  });
+
+  /** What the checks above rest on, tried on examples: `painted` sees what a visitor sees, and nothing else. */
+  describe('looking for something in the picture', () => {
+    const PICTURE = "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='90' height='60'><rect width='90' height='60' fill='white'/><rect width='30' height='9' fill='black'/></svg>";
+    const words = (style = '', inner = '') => `<p id="it" style="${style}">Two <b style="${inner}">short</b> words</p>`;
+    const picture = (style = '') => `<div style="width:90px;height:60px"><img id="it" style="${style}" src="${PICTURE}"></div>`;
+    const dot = (paint: string, more = '') => `<svg width="90" height="60" style="${more}"><circle id="it" cx="20" cy="20" r="6" ${paint}/></svg>`;
+    const cover = '<i style="position:absolute;inset:0;background:#fff;pointer-events:none"></i>';
+    it.each([
+      ['words', 'plain', words(), true],
+      ['words', 'white on a dark button', words('background:#264;color:#fff'), true],
+      ['words', 'in no color', words('color:transparent'), false],
+      ['words', 'one of them in no color', words('', 'color:transparent'), false],
+      ['words', 'one of them filled with nothing', words('', '-webkit-text-fill-color:transparent'), false],
+      ['words', 'in the color behind them', words('color:#fff'), false],
+      ['words', 'see-through', words('opacity:0.05'), false],
+      ['words', 'hidden', words('visibility:hidden'), false],
+      ['words', 'one of them hidden', words('', 'visibility:hidden'), false],
+      ['words', 'with no size', words('font-size:0'), false],
+      ['words', 'cut off', words('clip-path:inset(0 0 100% 0)'), false],
+      ['words', 'out of the window', words('position:absolute;left:-900px'), false],
+      ['words', 'under a cover that lets clicks through', words() + cover, false],
+      ['words', 'with the last one under it', words('width:max-content') + '<i style="position:absolute;left:80px;top:0;width:200px;height:60px;background:#fff;pointer-events:none"></i>', false],
+      ['picture', 'plain', picture(), true],
+      ['picture', 'see-through', picture('opacity:0.4'), false],
+      ['picture', 'hidden', picture('visibility:hidden'), false],
+      ['picture', 'half cut off', picture('clip-path:inset(0 50% 0 0)'), false],
+      ['picture', 'under a cover that lets clicks through', picture() + cover, false],
+      ['dot', 'filled', dot('fill="#f97316"'), true],
+      ['dot', 'only a ring', dot('fill="none" stroke="#f97316" stroke-width="2"'), true],
+      ['dot', 'with no fill', dot('fill="none"'), false],
+      ['dot', 'with a see-through fill', dot('fill="#f97316" fill-opacity="0"'), false],
+      ['dot', 'in the color behind it', dot('fill="#fff"'), false],
+      ['dot', 'see-through', dot('fill="#f97316"', 'opacity:0'), false],
+      ['dot', 'under a cover that lets clicks through', dot('fill="#f97316"') + cover, false],
+    ] as const)('%s, %s', async (kind, _how, html, seen) => {
+      const page = await browser.newPage({ viewport: { width: 400, height: 200 } });
+      await page.setContent(`<body style="margin:0;background:#fff;font:16px sans-serif">${html}</body>`);
+      expect(await painted(page.locator('#it'), kind)).toEqual([seen]);
+      expect(await page.locator('[data-not-painted]').count()).toBe(0);
+      await page.close();
+    });
   });
 });
