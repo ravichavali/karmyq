@@ -34,7 +34,7 @@ fi
 # being pushed; any answer but a plain yes, its own failure included, runs everything below. CI runs the full suite on
 # every pull request either way. Git's lines arrive on stdin, so this reads them before anything else can; with a
 # terminal there instead, nobody is pushing.
-if [ ! -t 0 ] && node scripts/prepush-planning.js scope "$1"; then
+if [ ! -t 0 ] && [ -f scripts/prepush-planning.js ] && node scripts/prepush-planning.js scope "$1"; then
   echo ""
   echo "📄 Checking the documents..."
   if node scripts/prepush-planning.js check; then
