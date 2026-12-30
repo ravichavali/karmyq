@@ -4,10 +4,11 @@ One PR. Codex plans → Duet reviews plan → Claude implements → Codex review
 
 ## Quick Start
 
-1. The sprint is one pull request, [PR #373](https://github.com/ravichavali/karmyq/pull/373), from `feature/sprint-162-community-reliability`. The Validation ledger and Review packet are in its description. Read the [design](../../docs/superpowers/specs/2026-12-28-sprint-162-community-reliability-design.md) and [plan](../../docs/superpowers/plans/2026-12-28-sprint-162-community-reliability.md); both passed review.
-2. **Reviews are done.** On 2026-12-30 the maintainer chose to push the last fixes and merge without another review. Rounds 1, 2 and 3 failed with 11, 10 and 3 P1, the narrow check of the last fixes with 2; all were real and are fixed (below). The capture set is run 52656747955 at `c052e0a3`, committed as `3750f67c` (74 views, 0 missing); nothing it shows or uses changed after it.
-3. **Maintainer:** the three pictures, their crops and captions are signed off. Still to decide: BUG-149 (who may read a configuration), BUG-150 (the site's "no star ratings" sentence), BUG-152 (community rules that nothing applies) and BUG-153 (a vote's closing date that nothing applies). None blocks the merge.
-4. No merge or deploy without the maintainer's word. A merge to master deploys the demo by itself.
+1. **Merged and deployed.** [PR #373](https://github.com/ravichavali/karmyq/pull/373) went to master as squash `7bfc0ca8` on 2026-12-30 (v11.133.5), an admin merge on the maintainer's explicit word. Master's CI is green on that commit, Deploy to Demo succeeded and its health check passed for every service. The Validation ledger and Review packet are in the pull request's description. [Design](../../docs/superpowers/specs/2026-12-28-sprint-162-community-reliability-design.md), [plan](../../docs/superpowers/plans/2026-12-28-sprint-162-community-reliability.md).
+2. Codex's rounds 1, 2 and 3 failed with 11, 10 and 3 P1 and the narrow check with 2; all were real and are fixed (below). Codex has not looked at the last two fixes, both in the public site's browser test, by the maintainer's choice.
+3. **Maintainer, to decide:** BUG-149 (who may read a configuration), BUG-150 (the site's "no star ratings" sentence), BUG-152 (community rules that nothing applies) and BUG-153 (a vote's closing date that nothing applies).
+4. **Follow-ups:** BUG-151 (Fusion hides its buttons after a failed step), BUG-154 (the trust evolution cycle can write over a save), graph-review finding 6 (Split draws the viewer's own ties), Sprint 161's manifest wording for a missing view. Moderate advisories, not from this sprint: `ua-parser-js` (Dependabot PR #374 is open), `minimatch` (Dependabot could not update it) and `cron-parser` (no patched path yet). The branch `feature/sprint-162-community-reliability` is not deleted.
+5. No merge or deploy without the maintainer's word. A merge to master deploys the demo by itself, so this record rides with the next sprint's branch.
 
 ## What was built
 
