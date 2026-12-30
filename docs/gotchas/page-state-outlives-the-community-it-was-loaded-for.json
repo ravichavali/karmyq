@@ -1,0 +1,20 @@
+{
+  "title": "The community page stays mounted across ids: keep loaded data with its community and account, and compare before showing or saving it",
+  "owner": "ravichavali",
+  "created": "2026-12-29",
+  "scope": [
+    "apps/frontend/src/hooks/useCommunityData.ts",
+    "apps/frontend/src/pages/communities/[id].tsx",
+    "apps/frontend/src/components/community/tabs/",
+    "apps/frontend/src/lib/exclusiveWrites.ts",
+    "apps/frontend/src/hooks/useLatestRead.ts",
+    "apps/frontend/src/pages/communities/index.tsx",
+    "apps/frontend/src/pages/communities/new.tsx"
+  ],
+  "verify": {
+    "file_matches": {
+      "path": "apps/frontend/src/hooks/useCommunityData.ts",
+      "pattern": "const isCurrentVisit = useCallback"
+    }
+  }
+}

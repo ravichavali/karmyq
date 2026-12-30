@@ -7,10 +7,10 @@ import {
   getAssignments,
   getVotes,
   insertProposal,
-  insertAssignments,
   updateAssignments,
-  insertVote,
-  updateProposalStatus,
+  openVote,
+  castVote,
+  tallyOf,
 } from '../database/splitsDb';
 import { clusterCommunityMembers, executeSplit } from '../services/fissionService';
 import { publishEvent } from '../events/publisher';
@@ -34,6 +34,11 @@ router.post('/:communityId/splits', async (req: any, res: Response) => {
   }
 
   try {
+    const { groupA, groupB } = await clusterCommunityMembers(communityId, pool);
+    const assignments = [
+      ...groupA.map((uid) => ({ userId: uid, assignedTo: 'group_a', clusterSuggestion: 'group_a' })),
+      ...groupB.map((uid) => ({ userId: uid, assignedTo: 'group_b', clusterSuggestion: 'group_b' })),
+    ];
     const proposal = await insertProposal({
       communityId,
       proposedBy: userId,
@@ -41,14 +46,8 @@ router.post('/:communityId/splits', async (req: any, res: Response) => {
       rationale: rationale ?? '',
       groupAName: group_a_name,
       groupBName: group_b_name,
+      assignments,
     });
-
-    const { groupA, groupB } = await clusterCommunityMembers(communityId, pool);
-    const assignments = [
-      ...groupA.map((uid) => ({ userId: uid, assignedTo: 'group_a', clusterSuggestion: 'group_a' })),
-      ...groupB.map((uid) => ({ userId: uid, assignedTo: 'group_b', clusterSuggestion: 'group_b' })),
-    ];
-    await insertAssignments(proposal.id, assignments);
 
     res.status(201).json({ success: true, data: { proposal, assignments } });
   } catch (err: any) {
@@ -81,9 +80,7 @@ router.get('/:communityId/splits/:splitId', async (req: any, res: Response) => {
     }
 
     const totalMembers = assignments.length;
-    const votedCount = votes.length;
-    const weightedYes = votes.filter((v: any) => v.vote === 'yes').reduce((s: number, v: any) => s + parseFloat(v.prestige_weight), 0);
-    const weightedTotal = votes.reduce((s: number, v: any) => s + parseFloat(v.prestige_weight), 0);
+    const tally = tallyOf(votes, totalMembers);
     const myVote = votes.find((v: any) => v.user_id === userId)?.vote ?? null;
 
     res.json({
@@ -94,13 +91,13 @@ router.get('/:communityId/splits/:splitId', async (req: any, res: Response) => {
         my_vote: myVote,
         vote_tally: {
           total_members: totalMembers,
-          voted_count: votedCount,
+          voted_count: tally.votedCount,
           quorum_pct: proposal.quorum_pct,
           approval_pct: proposal.approval_pct,
-          weighted_yes: weightedYes,
-          weighted_total: weightedTotal,
-          approval_ratio: weightedTotal > 0 ? Math.round((weightedYes / weightedTotal) * 100) : 0,
-          quorum_ratio: totalMembers > 0 ? Math.round((votedCount / totalMembers) * 100) : 0,
+          weighted_yes: tally.weightedYes,
+          weighted_total: tally.weightedTotal,
+          approval_ratio: Math.round(tally.approvalPct),
+          quorum_ratio: Math.round(tally.quorumPct),
         },
       },
     });
@@ -128,7 +125,9 @@ router.put('/:communityId/splits/:splitId/assignments', async (req: any, res: Re
     if (!proposal || proposal.community_id !== communityId) {
       return res.status(404).json({ success: false, message: 'Proposal not found' });
     }
-    await updateAssignments(splitId, changes);
+    if (!(await updateAssignments(splitId, changes))) {
+      return res.status(422).json({ success: false, message: 'Members can be moved only before the vote opens' });
+    }
     const updated = await getAssignments(splitId);
     res.json({ success: true, data: updated });
   } catch {
@@ -149,13 +148,13 @@ router.post('/:communityId/splits/:splitId/start-vote', async (req: any, res: Re
     if (!proposal || proposal.community_id !== communityId) {
       return res.status(404).json({ success: false, message: 'Proposal not found' });
     }
-    if (proposal.status !== 'discussion') {
-      return res.status(422).json({ success: false, message: 'Proposal must be in discussion status' });
-    }
 
     // Voting window: 7 days
     const votingEndsAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
-    const updated = await updateProposalStatus(splitId, 'voting', { voting_ends_at: votingEndsAt });
+    const updated = await openVote(splitId, votingEndsAt);
+    if (!updated) {
+      return res.status(422).json({ success: false, message: 'Proposal must be in discussion status' });
+    }
 
     // Notify all community members that the vote has opened
     publishEvent('split_vote_started', {
@@ -191,9 +190,6 @@ router.post('/:communityId/splits/:splitId/vote', async (req: any, res: Response
     if (!proposal || proposal.community_id !== communityId) {
       return res.status(404).json({ success: false, message: 'Proposal not found' });
     }
-    if (proposal.status !== 'voting') {
-      return res.status(422).json({ success: false, message: 'Voting is not open for this proposal' });
-    }
 
     // Prestige weight = community-scoped trust score
     const trustRes = await pool.query(
@@ -204,20 +200,8 @@ router.post('/:communityId/splits/:splitId/vote', async (req: any, res: Response
     );
     const prestigeWeight = Math.max(1.0, parseFloat(trustRes.rows[0]?.trust_score) || 1.0);
 
-    await insertVote(splitId, userId, vote, prestigeWeight);
-
-    // Auto-approve if quorum + approval thresholds met
-    const votes = await getVotes(splitId);
-    const assignments = await getAssignments(splitId);
-    const totalMembers = assignments.length;
-    const votedCount = votes.length;
-    const weightedYes = votes.filter((v: any) => v.vote === 'yes').reduce((s: number, v: any) => s + parseFloat(v.prestige_weight), 0);
-    const weightedTotal = votes.reduce((s: number, v: any) => s + parseFloat(v.prestige_weight), 0);
-    const quorumMet = totalMembers > 0 && (votedCount / totalMembers) * 100 >= proposal.quorum_pct;
-    const approvalMet = weightedTotal > 0 && (weightedYes / weightedTotal) * 100 >= proposal.approval_pct;
-
-    if (quorumMet && approvalMet) {
-      await updateProposalStatus(splitId, 'approved');
+    if (!(await castVote(splitId, userId, vote, prestigeWeight))) {
+      return res.status(422).json({ success: false, message: 'Voting is not open for this proposal' });
     }
 
     res.json({ success: true, data: { vote, prestige_weight: prestigeWeight } });

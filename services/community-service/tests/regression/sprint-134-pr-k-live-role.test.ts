@@ -16,7 +16,7 @@ jest.mock('../../src/database/db', () => ({
   __esModule: true,
   default: { query: (...args: any[]) => mockQuery(...args) },
   query: (...args: any[]) => mockQuery(...args),
-  withTransaction: (fn: any) => fn({ query: (...args: any[]) => mockQuery(...args) }),
+  withTransaction: (fn: any) => fn((...args: any[]) => mockQuery(...args)),
   initDatabase: jest.fn(),
 }));
 jest.mock('../../src/events/publisher', () => ({ publishEvent: jest.fn() }));

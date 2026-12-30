@@ -1,7 +1,8 @@
 # Deck draft: a neighbor helps
 
 **Status:** draft for review. Each caption below is checked against its screen from capture run 51719933003 at
-`35a8b39` (`captures/`; scenes 1 to 10 and 12 are unchanged from run 51709754157) and against the code. Sprint 162 verifies and polishes the deck and picks website assets. Not published anywhere.
+`35a8b39` (`captures/`; scenes 1 to 10 and 12 are unchanged from run 51709754157) and against the code. Sprint 162 rechecked every caption against the final images and picked three for the public site
+([record](../sprint-162/README.md)). The deck itself is not published anywhere.
 
 One exchange between fictional neighbors in a fictional community, Alder Street Neighbors: Maya asks for a hand
 moving a couch, Sam (new, invited by Maya) helps, and the deck ends on what Karmyq keeps and forgets. The

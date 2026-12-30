@@ -104,6 +104,25 @@ export function normalizePersonGraph(graph: {
   }
 }
 
+/**
+ * Sprint 162: the graph a split is reviewed and voted on. The person graph and the split's assignments both name
+ * people by `user_id`; this joins them on it, once, so each person is one node however they arrive: from the
+ * graph, from an assignment only (nobody they are tied to is in the viewer's graph), or repeated.
+ */
+export function buildSplitGraph(
+  graph: Parameters<typeof normalizePersonGraph>[0],
+  assignments: { user_id: string; user_name: string }[],
+): GraphData {
+  const { nodes, links } = normalizePersonGraph(graph)
+  const people = new Map<string, TrustNode>()
+  for (const node of nodes) if (!people.has(node.id)) people.set(node.id, node)
+  for (const { user_id, user_name } of assignments) {
+    if (!people.has(user_id)) people.set(user_id, { id: user_id, name: user_name })
+  }
+  const tied = new Set(links.flatMap((link) => [link.source, link.target]))
+  return { nodes: [...people.values()].map((node) => ({ ...node, isIsolated: !tied.has(node.id) })), links }
+}
+
 /** Stable de-dup key: undirected endpoint pair + semantic link type (parallel organic/fission kept). */
 export function linkKey(link: TrustLink): string {
   return `${[link.source, link.target].sort().join('::')}::${link.type ?? 'trust'}`

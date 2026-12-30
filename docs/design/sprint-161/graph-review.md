@@ -88,12 +88,12 @@ it). "On screen" is filled in from the captures.
    his split tool draws no ties at all (`g09`: ten members on the ring, no lines), while the full graph has 10 members
    and 8 ties and Maria's view draws her own 5 (`g09b`). A steward dividing a community needs the whole community's
    bonds; today the organizer sees none of them and each member sees only their own.
-7. **Old Stewardship links lose their section.** `?tab=settings` and `?tab=fission` resolve to a Stewardship
+7. **Old Stewardship links lose their section.** *Fixed in Sprint 162.* `?tab=settings` and `?tab=fission` resolve to a Stewardship
    section, but the page then rewrites the URL to `?tab=stewardship`, and that second pass clears the section before
    the community finishes loading (`pages/communities/[id].tsx`, the tab effect). Two runs opened Decisions for
    `j11` and `g09`; run 51719933003, which opens each section with its own button, shows Settings and Split. The
    cause is read from the code, not tested in a browser here. ADR-068 promises old links open where they meant to.
-8. **The split tool draws everyone in the viewer's trust graph twice, the viewer included.** Since Sprint 153 the
+8. **The split tool draws everyone in the viewer's trust graph twice, the viewer included.** *Fixed in Sprint 162.* Since Sprint 153 the
    trust graph names people by `user_id` (`disclosureProjection.ts`, `projectPersonNode`), but `FissionTab` still
    matches graph people to proposal assignments by `id`. No graph person matches, so every assignment is added again
    as a new node, and the graph's own people are drawn a second time as grey, dashed "no connections" dots. In `g09b`,

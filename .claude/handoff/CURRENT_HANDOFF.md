@@ -1,28 +1,100 @@
-# Sprint 161 — Story, graphs, and framework pilot
+# Sprint 162 — Community reliability
 
-**State:** Planning PASS at a91f0b25 after 3 rounds (round 3: 0 P1, 3 build notes). PR A (#371): Codex review rounds 1 to 3 returned FAIL with 8, 3 and 2 P1 (2026-12-28); a node-forge 1.5.0 security fix went into PR A by Ravi's choice. Ravi chose "Fix, then a narrow check" for round 3's two P1s: the fixes are pushed, and Codex's narrow check starts with a capture run. PR B (#370, sprint facts tool) merged as aa41770 on 2026-12-25. **Baseline:** origin/master aa41770 (PR A branches from a91f0b25, whose parent chain holds 9ec88651, v11.133.4). Sprint 160 A/B and axios fix #369 merged. The final record at 7b5e3156 records green master CI, successful demo deploy and Dependabot closure of #368. PR A carries that record to master. See [Sprint 160 record](archive/2026-12-23-sprint-160-closeout.md).
-**Branch:** feature/sprint-161-story-and-graphs (PR A; planning branch docs/sprint-161-story-and-graphs ends at a91f0b25). **No-deploy.**
+One PR. Codex plans → Duet reviews plan → Claude implements → Codex reviews implementation. Planning review: 3 rounds, PASS at `8c5cfa8c`, 6 build notes (listed in the spec's planning-review section). Implementation started 2026-12-29 on `feature/sprint-162-community-reliability`, cut from `8c5cfa8c`; live master was still the base, `7a4aa4ab`.
 
 ## Quick Start
 
-1. Verify checkout, remote, base, and reviewed SHA. Read the [design](../../docs/superpowers/specs/2026-12-23-sprint-161-story-and-graphs-design.md) and [plan](../../docs/superpowers/plans/2026-12-23-sprint-161-story-and-graphs.md).
-2. Done: planning review under Step 5c, 3 rounds, PASS at a91f0b25 (round 1 FAIL 3 P1, round 2 FAIL 1 P1, round 3 PASS 0 P1 with 3 build notes, handled in PR A; ledger in the design spec).
-3. After PASS, Claude Duet uses superpowers:executing-plans in a fresh session per PR. Apply Step 5f rule 1 before editing: confirm checkout, remote, approved review SHA, fresh origin/master base and contained diff. Start feature/sprint-161-story-and-graphs (A) at the approved planning SHA after checking it against fresh origin/master; PR A carries spec, plan, handoff and archive. Start feature/sprint-161-framework-pilot (B) from fresh origin/master and keep its checkpoints in its PR description, not this handoff. Checkpoint at most every three tasks and before long suites or reviews: task, state, SHA, evidence, blocker. Codex reviews exact pushed heads under Steps 5d–5f.
-4. **PR A now:** the committed captures are from run 52416130516 at `5146b5a` (74 captured, 0 missing, Codex commit `fab361b6`). Codex rounds 1 (FAIL, 8 P1), 2 (FAIL, 3 P1) and 3 (FAIL, 2 P1) and their fixes are in the PR's Review packet (plan, PR A build notes 11 to 14); the design review, its round 2 addendum and the round 3 follow-up are in the runbook, "Capture correctness". The narrow check starts with a capture run on the new head (expect 74 of 74). The SDLC gates ran on `70b67bd` to `07037e2` (security review by hand). At the round 1 fix head `9378534`, `npm test -- --force` passed (29 of 29 tasks) and `pre-commit-check` passed with a clean tree; an uncached run of the landing generator rewrites `apps/landing/src/data/docs/build.json` with the commit's SHA, which is why `pre-commit-check` failed at `07037e2` (pre-existing, see the Validation ledger). Graph review findings 7 and 8 are product bugs for a later sprint. PR A's Review packet is the state between rounds; this handoff links to it.
+1. The sprint is one pull request, [PR #373](https://github.com/ravichavali/karmyq/pull/373), from `feature/sprint-162-community-reliability`. The Validation ledger and Review packet are in its description. Read the [design](../../docs/superpowers/specs/2026-12-28-sprint-162-community-reliability-design.md) and [plan](../../docs/superpowers/plans/2026-12-28-sprint-162-community-reliability.md); both passed review.
+2. **Reviews are done.** On 2026-12-30 the maintainer chose to push the last fixes and merge without another review. Rounds 1, 2 and 3 failed with 11, 10 and 3 P1, the narrow check of the last fixes with 2; all were real and are fixed (below). The capture set is run 52656747955 at `c052e0a3`, committed as `3750f67c` (74 views, 0 missing); nothing it shows or uses changed after it.
+3. **Maintainer:** the three pictures, their crops and captions are signed off. Still to decide: BUG-149 (who may read a configuration), BUG-150 (the site's "no star ratings" sentence), BUG-152 (community rules that nothing applies) and BUG-153 (a vote's closing date that nothing applies). None blocks the merge.
+4. No merge or deploy without the maintainer's word. A merge to master deploys the demo by itself.
+
+## What was built
+
+| Item | Result |
+| --- | --- |
+| Old Settings and Split links | The URL owns tab and section; old links are rewritten in place and keep their section (`communityTabs.ts`, `pages/communities/[id].tsx`). |
+| Page data | Everything `useCommunityData` loads belongs to one visit (one stay on one community as one account); late answers and saves from another visit, an earlier one to the same community included, are dropped. Writes of one kind run one at a time (`lib/exclusiveWrites.ts`). |
+| Split graph | Each person once, joined on `user_id` (`buildSplitGraph`); state belongs to one proposal; a failed step can be retried. The server refuses a move once the vote has opened and a vote once the split is approved (422). |
+| BUG-135 | Match and session expiry fields removed. |
+| BUG-136 | Copy reads visibility from the source's configuration row; same people as before; a target with no row gets 404. |
+| BUG-134 | Reproduced by measurement (1166 px needed, 1056 px given at any width); fixed, menu below 1280 px. |
+| Pictures | Three verified captures on How it works. |
+| Capture suite | Opens the old links with no click; requires exactly the ten assigned members, each drawn once, counted from the dots. |
+
+Build notes from planning round 3: 1 and 2 done and tested; 3 the first full set, run 52587829514 at `c9aa2c4e`, was committed by Codex as `5b17912e` after the pull request opened, and round 1's fixes need a new one; 4 the suite counts inside the graph; 5 local evidence went into the ledger when the pull request opened; 6 done in the first commit.
+
+Self-review found and fixed before the first round: a finished split offered a new one after the reload; saving one Settings form dropped the other's unsaved edits; a failed reload after a move hid the whole split; the dashed ring kept its old color; a vote or split error hid its buttons; a failed move on the graph said nothing; a failed graph loaded forever; a second join freed the first one's button. Left for later: BUG-151 (Fusion has the same hidden-buttons fault).
+
+Review round 1 (Codex, at `c9aa2c4e`): FAIL, 11 P1 and 2 notes. All confirmed and fixed:
+
+| # | Finding | Fix |
+| --- | --- | --- |
+| 1 | A → B → A made an old request current again | A new visit object per stay, required for stored data, callbacks and completions |
+| 2 | An older membership token could overwrite a newer one | `changeMembership` sends them one at a time and keeps none in another sign-in; also used by the index and create pages; a session refresh no longer puts an older list back |
+| 3 | Two Settings saves could undo each other | One lock through the reload; only changed fields are sent |
+| 4 | Some Settings controls had no loaded value | Trust evolution and provider settings have no control until their value is read |
+| 5 | Split accepted late completions | Newest graph read wins; a closed panel asks for no refresh, and the page reads the community again itself |
+| 6 | Moves and opening the vote could cross | One lock for every step on the split; the assignment write checks the phase under a row lock |
+| 7 | The capture could miss a duplicate | It counts every visible dot in the one drawn graph against the fixture's ten members |
+| 8, 9 | Header and picture checks could pass on a broken page | CI's landing job opens the built site in a browser (`tests/regression/sprint-162-landing-rendered.test.ts`) |
+| 10 | Copy instructions promised access changes | They name what is replaced and say that finding, joining and size stay; BUG-152 logged for the rules nothing applies |
+| 11 | This file and the ledger were behind the pull request | Reconciled; the ledger carries the checks at each head |
+
+Both notes are fixed too: a graph's legend now takes its own room, and the trailing space is gone. Found by the sweep: a panel opened while an earlier one's write was on its way kept the old values. The first push of these fixes (`f2cb3671`) opened a CodeQL alert by editing the session refresh request; the next one puts that line back ([gotcha](../../docs/gotchas/editing-a-frontend-api-call-re-raises-a-code-scanning-alert.md)).
+
+Review round 2 (Codex, at `ca090137`): FAIL, 10 P1. All confirmed and fixed. Three rules had now failed twice, so the fixes follow a [design review](../../docs/design/sprint-162/design-review.md) (Step 5f rule 3) that moves each check into the shared code:
+
+| # | Finding | Fix |
+| --- | --- | --- |
+| 1 | The token guard needed `grep` and missed double quotes | It reads the sources in Node, on any platform, and is tested on examples |
+| 2 | A join or a new community went on in another sign-in | `changeMembership` answers `current: false` then, and all three pages stop |
+| 3 | A closed Settings section still reloaded and reported | `useExclusiveWrite` calls what follows a write only if panel and visit are still there |
+| 4 | Controls stayed usable after a failed reread | Drafts are kept, every control is disabled, Try again is offered; trust evolution uses `useLatestRead` |
+| 5 | A configuration save put back what others had saved meanwhile | The row is locked from the read to the write |
+| 6 | Split unlocked before its new detail arrived | Every step waits for a read sent after the last one ended |
+| 7 | A late vote changed a decided tally | Phase, vote, count and approval in one transaction (`inPhase`) |
+| 8 | A failed crossing test left its transaction open | `tests/integration/crossingWrite.ts` rolls back and waits for the request |
+| 9 | The capture ignored graphs under 200 px | A graph is what holds a person, whatever its size; hidden ones don't count |
+| 10 | The site's browser test passed with invisible content | Links, pictures and captions must be visible, solid and on top |
+
+Found by the sweep and fixed: a new split could be seen without its members; a page whose reread failed still offered Join; on the communities list a second join freed the first one's button. Logged: BUG-153 (merge votes can still cross; no vote's closing date is applied).
+
+Review round 3 (Codex, at `a118b675`): FAIL, 3 P1. All confirmed. Two belong to rule 3 of the design review, which now replaces the list of styles by a look at the picture itself:
+
+| # | Finding | Fix |
+| --- | --- | --- |
+| 1 | Join and Leave still reported success in a sign-in that began during the reload | The page asks about the sign-in again after the wait (`isCurrent` from `changeMembership`) |
+| 2 | The site's browser test missed covers that let clicks through, and text in no color | `painted` (`tests/e2e/capture/painted.ts`) compares the page's picture with and without each word and picture |
+| 3 | The capture counted dots that paint nothing | The same check, for the people in the picture about to be saved |
+
+Found while checking: the menu test measured links that were still fading in, so it failed now and then (2 of 12 runs under load). It waits for the panel to be solid.
+
+Narrow check (Codex, at `3750f67c`): Join and Leave and the capture passed; 2 P1 in the site's browser test, both confirmed and fixed. A picture hidden by a filter was brought back by the check's own filter: it is now compared with its file (`showsPicture`). And the figures were looked at in a window as tall as the page: they are now looked at through a visitor's window. No member sees either; they were ways for a later style change to pass unseen.
+
+New traps recorded: [page state outlives the community it was loaded for](../../docs/gotchas/page-state-outlives-the-community-it-was-loaded-for.md), [a check outside the row lock lets writes cross](../../docs/gotchas/a-check-outside-the-row-lock-lets-writes-cross.md), [a list of ways to hide something is never complete](../../docs/gotchas/a-list-of-ways-to-hide-something-is-never-complete.md).
 
 ## Critical implementation notes
 
-1. Use disposable seeded accounts only. Never capture real member data, credentials or usable invite tokens.
-2. Record revision, route, role, fixture, viewport, theme and caption evidence for each capture; distinguish actual screens from concepts.
-3. Do not imply rankings, inferred relationships or private scores; compare the same allowed facts in both visual treatments. Reset the capture context on persona/community switches.
-4. Keep the framework pilot independent and read-only. Missing or stale remote evidence is unknown, not a green or current state.
-5. Codex pushes planning rounds; Claude Duet reviews the exact SHA, implements after planning PASS, and pushes each PR for Codex implementation review. No merge or deployment in this plan.
+Preserve access checks and graph disclosure. Config copy requires an active target founder and either a public source or active source membership. No migration, dependency, retention-policy, or production data changes. Use fictional captures only; no merge or deploy.
 
-## Capture and validation environments
+The URL owns the current section; scope async reads and writes to the current account/community/proposal and discard stale completions. A target with no config row gets 404, not a false success and not a new row.
 
-Maintainer decision (2026-12-23): use GitHub-hosted Ubuntu (ubuntu-latest), replacing the earlier Windows capture choice. Build note (2026-12-24): the job pins `ubuntu-24.04`, because `ubuntu-latest` moved to Ubuntu 26.04, where Playwright 1.57 (tests/e2e) cannot install Chromium; the first capture run failed there. Still GitHub-hosted Ubuntu. Claude Duet writes and pushes the Playwright suite, workflow and runbook on PR A. Codex is the capture operator: dispatch the existing e2e-tests.yml with gh workflow run at the PR A branch and explicit capture mode, verify Docker Compose, Chromium and local app reachability, download the sanitized artifacts, and commit and push the images and manifest to PR A. Duet prepares the deck, gallery review and concepts and verifies the committed images render on GitHub. Codex handles Actions access because Duet's proxy blocks Actions paths; if Codex cannot dispatch or download, report the exact blocker to the maintainer without staging substitutes or using production.
+## State and Concurrency
 
-The isolated capture job uses docker compose, read-only repository permissions, no deployment secrets, and only disposable fictional fixtures; signed-in GitHub users can download these public-repo artifacts. Gate both jobs on the dispatch input: default runs only the existing self-hosted job, capture mode runs only the hosted job. The two committed SVG concepts use the same fictional curatedDemo node and edge facts as the matching actual captures. Codex runs PR B's Windows validation at the pushed head; Duet records Linux results.
+The URL owns tab and section. Main tab and subsection clicks push history entries; legacy canonicalization replaces the current entry. Drop section outside Stewardship. Canonical form: ?tab=stewardship&section=split (or another supported section). Preserve other query values, forward section through the legacy admin redirect, resolve all section-bearing aliases, and make Propose Split open Split. Resolve permissions after membership loads; do not render protected sections during that wait. Refetch and remount must not reset the current section.
+
+Scope all community-scoped state in useCommunityData to community plus account: community, config, settings, norms, stats, trust, network metrics, requests, collectives, errors and loading flags. Never render prior-scope data, even before effects run or if the new fetch fails. Guard every fetch and key tab-fetch effects on community and account scope so the new community loads even if tab and role are unchanged. Scope Split detail and graph to community, account and proposal. Capture scope and request generation at dispatch and recheck before committing successful or failed results, including loading flags and post-save refreshes. Reject configuration, provider and settings saves when loaded values do not belong to the active scope. A stale result must not overwrite newer state. Refresh graph assignments after a successful table move; refresh Settings data after saving before reopening it.
+
+Browser evidence: Codex dispatches the existing capture mode on the exact pushed implementation head using the GitHub-hosted ubuntu-24.04 capture job, verifies/downloads fictional artifacts, and commits the matching manifest and selected images under docs/design/sprint-162/captures/ on the implementation branch. Claude owns any suite fixes and requests a Codex rerun after capture-affecting changes. Codex uses a locally served static landing build and browser at about 1700, 1440 and 390 px for layout, images and BUG-134; neither check uses production or the demo host.
+
+## Evidence and carry-forward
+
+Graph impact ran on 2026-12-29, first on the planned paths and again on the finished branch; the ADRs it reaches (006, 030, 050, 065, 068, 075, 081, 083, 085, 097) still hold, and ADR-009 is amended. [Final Sprint 161 record from bf0df145 (carried to master by this PR)](archive/2026-12-28-sprint-161-planning-baseline.md) preserves pending items; cached master includes #370 and #371, Sprint 161 CI/deploy details are in its final record, not independently re-run here.
+
+Round 1: FAIL (6 P1, 7 P2, 3 P3) at 28544a88. Step 5b re-audit: branch scope, state ownership, test placement, failure cases and operator handoff rechecked; Round 2 failed at deb00b4f with 1 P1, 4 P2 and 2 P3. Self-audit against deb00b4f: 1 blocking finding fixed and 6 notes dispositioned. Round 3: PASS at 8c5cfa8c, 0 P1, 6 build notes. Prior waiting items below are carry-forward, not Sprint 162 scope.
+
+Sprint 161 carry-forward: missing-view manifest wording, graph finding 6, PR #371 simplify notes and remote branch cleanup; no scope expansion.
 
 ## Dated waiting items
 
@@ -31,7 +103,7 @@ The isolated capture job uses docker compose, read-only repository permissions, 
 - Ravi's open calls from PR #364: make the Review packet a required pr-contract header? Do narrow checks count toward Step 5d's cap? Builder/reviewer role swap?
 - Follow-ups from PR #365: `LinkChannel.open` doesn't reject its handshake when the socket closes (15 s wait, pre-existing); one shared enrollment-digest helper for phone, gateway and server; the /simplify items recorded in the Task 8 row; optional `*.sql text eol=lf` in `.gitattributes`.
 
-- Demo stories: Demo health issue #353 measured both guided stories 2.2 days from deletion on 2026-12-23 (about 2026-12-25). Rotation runs on the demo host and needs the maintainer’s authorization.
+- Demo stories: Duet cites issue #353 at 2026-12-28 16:56 UTC: the demo session returned 503 and both stories were gone. Rotation remains maintainer-owned and out of scope.
 - Dependabot #195/#196: fix shipped, closure unverified; SLA 2026-12-30.
 - ADR-112 remains Accepted; verify deployment before marking Implemented.
 - Sprint 157 and 158 remote branches were carried as not deleted: `feature/sprint-157-android-emergency-drill` is no longer advertised in the 2026-12-21 remote check; `feature/sprint-158-emergency-radio-drill` still exists. No deletion performed here.
@@ -47,9 +119,3 @@ The isolated capture job uses docker compose, read-only repository permissions, 
 ## Axios follow-ups
 
 - **Follow-ups from `/simplify` (not done):** `tests/regression/sprint-75-security-gate.test.ts` pins the root axios floor at 1.16.0 (below this fix, root manifest only); CI runs the audit gate only on push and pull request, so a scheduled master audit that opens an issue would catch the next advisory before a merge; an ADR-059 log entry for this bump is the maintainer's call.
-
-## Carry-forward and planning evidence
-
-Sprint 159 Windows/native/hardware acceptance stays separate. Sprint 162 verifies and polishes the deck; rank wider framework improvements at Sprint 161 closeout for follow-up after Sprint 162.
-
-Graph impact succeeded after dependency installation with Git access: three targets, one scoped gotcha, no service or event routes reported. The graph does not index these docs as sources. Step 5b self-audit against round-one baseline 7b755581: three process findings and six notes checked; synchronized the design, plan and handoff, with runner availability to be verified before capture work. No schema, migration, dependency or security-gate changes.

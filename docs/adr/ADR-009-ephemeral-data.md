@@ -23,7 +23,7 @@ Why it matters: the record says this keeps storage from growing without end, pro
 
 What it means for you: as a member, your old requests, offers and messages would be deleted automatically. The record says a community must export anything it wants to keep before deletion.
 
-Does it still hold? Partly. The record is marked Implemented in part: data expires and is deleted on a schedule, but the limits on matches and sessions were never built. Parts of this record no longer match the code; they are listed for review in [IDEAS.md](../IDEAS.md). One later record changed part of it:
+Does it still hold? Partly. The record is marked Implemented in part: data expires and is deleted on a schedule, but the limits on matches and sessions were never built, and since Sprint 162 the Settings page no longer shows fields for them. Parts of this record no longer match the code; they are listed for review in [IDEAS.md](../IDEAS.md). One later record changed part of it:
 - [ADR-069](ADR-069-data-retention-and-forgetting.md), Implemented, says that before it, the words of past requests and their messages were kept forever. By default, it erases the words of a completed request and its messages 180 days after completion. A community can set its own limit. A request that expired and was never matched is deleted after 30 days. The match and karma, points for giving and getting help, stay. It says nothing about offers, notifications or sessions.
 
 ## For builders
@@ -56,6 +56,9 @@ Mutual aid data has a natural lifecycle. Old requests, expired offers, and ancie
   session_ttl_days: 30         // User sessions
 }
 ```
+
+`match_ttl_days` and `session_ttl_days` were never stored or applied. Sprint 162 removed their fields from the Settings
+page (BUG-135), because a value entered there was never saved.
 
 **Database Flags:** `requests.help_requests` gets `expired BOOLEAN DEFAULT FALSE` and `expires_at TIMESTAMP`
 (added by `infrastructure/postgres/migrations/001_ephemeral_data_and_decay.sql`).

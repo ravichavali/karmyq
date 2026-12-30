@@ -5,8 +5,8 @@ on:
     inputs:
       mode:
         # Sprint 161: `capture` runs only the GitHub-hosted screenshot job below (runbook:
-        # docs/design/sprint-161/README.md); the default runs only the self-hosted E2E job, as before.
-        description: 'e2e (self-hosted E2E tests) or capture (Sprint 161 screenshots on GitHub-hosted Ubuntu)'
+        # docs/design/sprint-162/README.md); the default runs only the self-hosted E2E job, as before.
+        description: 'e2e (self-hosted E2E tests) or capture (story and graph screenshots on GitHub-hosted Ubuntu)'
         type: choice
         options:
           - e2e
@@ -94,7 +94,7 @@ jobs:
   # mode=capture, so it and e2e-tests never run together. Fresh GitHub-hosted VM, read-only token, no secrets,
   # fictional data only: the journey registers its own accounts and the graphs use the curated fixture.
   capture:
-    name: Sprint 161 capture
+    name: Story and graph capture
     if: inputs.mode == 'capture'
     # Pinned, not ubuntu-latest: ubuntu-latest moved to Ubuntu 26.04, where Playwright 1.57 (tests/e2e) cannot
     # install Chromium ("Playwright does not support chromium on ubuntu26.04-x64", first capture run, 2026-12-24).
@@ -228,7 +228,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: sprint-161-captures
+          name: story-captures
           path: |
             tests/e2e/capture-output/images/
             tests/e2e/capture-output/manifest.md

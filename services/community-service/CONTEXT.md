@@ -5,6 +5,15 @@
 
 ## Recent Changes
 
+- **2026-12-29 (Sprint 162):** BUG-136: `POST /communities/:id/config/copy-from/:source_community_id` works again. The
+  source lookup selected `communities.communities.visibility_mode`, a column that does not exist, so every copy failed
+  with a 500; visibility is now read from the source's config row. Who may copy is unchanged. A target with no config
+  row answers 404 instead of reporting success for an update that touched nothing. `PUT .../splits/:splitId/assignments`
+  now answers 422 once the vote has opened, and moves everyone in the request or nobody; `POST .../splits/:splitId/vote`
+  answers 422 to a vote that arrives while the split is being approved, and leaves the tally; a proposal can no longer be
+  taken back to an earlier phase, and is created together with its members. `PUT /communities/:id/config` holds the row
+  from its read to its write, so it no longer puts back what another save, a copy or a decay change stored in between.
+  No new endpoint, payload or schema change.
 - **2026-12-20 (Sprint 158; pending review, not deployed):** community emergency radio policy and online
   preparation (`src/routes/emergency.ts`, `src/services/emergencyPolicy.ts`, `emergencyCrypto.ts`,
   `emergencyReleaseKey.ts`; migration `20261219-emergency-radio-policy.sql`).
@@ -514,6 +523,12 @@ CREATE TABLE communities.community_links (
 | child_community_a_id | UUID FK | Set on execution |
 | child_community_b_id | UUID FK | Set on execution |
 | | UNIQUE(community_id, status) | One active proposal per community |
+
+A proposal only moves forward. Every step of it (a move, the opening of the vote, a vote with its count) is written
+through `inPhase` in `src/database/splitsDb.ts` (Sprint 162), which locks the proposal row, checks the phase and commits
+the step in one transaction; `executeSplit` locks the same row. So two steps cannot cross, and one that comes in another
+phase answers 422 and changes nothing. Moves belong to `discussion`, votes to `voting`. Nothing applies `voting_ends_at`
+yet (BUG-153).
 
 ### communities.split_votes (Sprint 69)
 | Column | Type | Notes |
@@ -1233,7 +1248,10 @@ Update community configuration (founder only for Phase 1).
 }
 ```
 
-**Implementation:** `src/routes/config.ts:82`
+**Concurrency:** the save writes every column back, so it reads the row `FOR UPDATE` in the same transaction. A field that
+was not sent keeps what is stored at that moment, whoever stored it.
+
+**Implementation:** `src/routes/config.ts:111`
 
 **Events Published:** `community.config.updated`
 
@@ -1301,9 +1319,26 @@ Copy configuration from another community.
 }
 ```
 
-**Implementation:** `src/routes/config.ts:274`
+**Implementation:** `src/routes/config.ts:347`
 
-**Note:** Source community must be public or user must be a member.
+**Who may copy (BUG-136, Sprint 162):** the target's founder (`creator_id`) who is still an active member of it, from a
+source whose `community_configs.visibility_mode` is `public` or of which they are an active member. `hybrid` is listed
+by `GET /communities/configs/public` but is not public here. Otherwise 403. The Thriving Communities page picks its
+sources from that listing, so a `members_only` source can be copied by a member through this route but not chosen there.
+
+**Nothing to copy from or into:** 404 when the target community, the source's config row or the target's config row does
+not exist. A copy updates the target's row; it never creates one.
+
+**Replaced:** member cap, visibility, outsider responses, karma and trust settings, request approval, new-member
+lockout, join approval, and request types only with `include_request_types: true`. Feed weights, provider settings and
+`template_source` are left alone.
+
+**Not changed: live access.** Joining goes by `communities.access_type` and the size limit by `communities.max_members`
+(`routes/members.ts`); neither is touched. The copied visibility decides only whether the configuration is listed and
+who may copy it, and nothing enforces the copied member cap, join approval, request approval, lockout or outsider rule
+(BUG-152).
+
+**Test:** root `tests/integration/sprint-162-config-copy.integration.test.ts` (real Postgres).
 
 **Frontend Integration:**
 - `apps/frontend/src/pages/communities/configs/public.tsx` - Copy configuration modal (founders only)

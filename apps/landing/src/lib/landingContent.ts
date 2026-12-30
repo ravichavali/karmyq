@@ -308,7 +308,22 @@ export interface TimelineItem {
   act: string;
 }
 
+/**
+ * One real app screen. The file in public/screens/ is an unedited copy of a verified capture (docs/design/), so the
+ * page crops it for display only: it shows `show.height` pixels from `show.top` down.
+ */
+export interface ScreenFigure {
+  /** File name in public/screens/, unchanged from the capture it was copied from. */
+  file: string;
+  width: number;
+  height: number;
+  show: { top: number; height: number };
+  alt: string;
+  caption: string;
+}
+
 export type HowSegment =
+  | { type: 'screens'; heading: string; intro: string; figures: ScreenFigure[] }
   | { type: 'prose'; blocks: Block[] }
   | { type: 'feature'; title: string; body: string }
   | { type: 'essay'; essay: DesignEssay }
@@ -469,6 +484,37 @@ export const howItWorksContent: HowItWorksContent = {
         p(
           `In practice, members post requests (a ride, a hand moving a couch, a ladder to borrow), answer other people's, list things they're willing to lend, and confirm when an exchange is done. The live demo, linked from the home page, is a read-only example: a neighbor offering help with a request, and a provider offering a paid service. To do these things yourself, join the platform.`
         ),
+      ],
+    },
+    {
+      type: 'screens',
+      heading: 'What it looks like.',
+      intro: `Three screens from the app, with made-up neighbors: Maya needs a hand with a couch, and Sam is new to the community.`,
+      figures: [
+        {
+          file: 'j04b-request-posted--phone-light.png',
+          width: 390,
+          height: 844,
+          show: { top: 0, height: 390 },
+          alt: `Maya Okafor's request in Alder Street Neighbors, marked Open: "Need a hand moving a couch on Saturday. Moving a couch from the porch to the upstairs room. Two people, about twenty minutes."`,
+          caption: 'Maya asks her community for a hand.',
+        },
+        {
+          file: 'j06-request-offer--phone-light.png',
+          width: 390,
+          height: 844,
+          show: { top: 0, height: 662 },
+          alt: `The same request as Sam sees it. A small graph shows Sam Rivera and Maya Okafor with no line between them, and the words "No completed-help path is visible within 6 degrees." Below it is an Offer to Help button.`,
+          caption: 'Sam opens the request. No past help links them yet, and Sam can still offer.',
+        },
+        {
+          file: 'j07-coordination--phone-light.png',
+          width: 390,
+          height: 1313,
+          show: { top: 440, height: 465 },
+          alt: `Sam's conversation with Maya about the couch. Sam: "Happy to help. Does 10am Saturday work?" Maya: "10am is perfect. The couch is on the porch, I will prop the door." Sam: "See you then." Below it is a Mark Done button.`,
+          caption: 'Once Maya accepts, the two of them settle the details in a private conversation.',
+        },
       ],
     },
     {
@@ -762,6 +808,10 @@ export function allRouteText(): string {
   for (const seg of howItWorksContent.segments) {
     if (seg.type === 'prose') parts.push(blocksToText(seg.blocks));
     else if (seg.type === 'feature') parts.push(seg.title, seg.body);
+    else if (seg.type === 'screens') {
+      parts.push(seg.heading, seg.intro);
+      for (const figure of seg.figures) parts.push(figure.alt, figure.caption);
+    }
     else if (seg.type === 'essay')
       parts.push(seg.essay.eyebrow, seg.essay.title, seg.essay.subtitle, blocksToText(seg.essay.body));
     else if (seg.type === 'timeline') {

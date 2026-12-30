@@ -287,7 +287,7 @@ jobs:
         # checker. A deleted/skipped suite fails even when its sibling passes; a path-pattern regex
         # would silently match nothing for a deleted file.
         run: |
-          SUITES=(regression/landing-production-css.test.ts regression/sprint-149-adr-plain-display.test.ts)
+          SUITES=(regression/landing-production-css.test.ts regression/sprint-149-adr-plain-display.test.ts regression/sprint-162-landing-rendered.test.ts)
           RESULTS="${RUNNER_TEMP:-$(mktemp -d)}/landing-jest-results.json"
           rm -f "$RESULTS"
           SINCE="$(node -e "process.stdout.write(String(Date.now()))")"

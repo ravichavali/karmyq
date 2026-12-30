@@ -8,6 +8,8 @@ interface Props {
   isPending: boolean
   isAdmin: boolean
   joiningCommunity: boolean
+  /** The membership shown may be old, so there is nothing to change from it. */
+  outdated?: boolean
   onJoin: () => void
   onLeave?: () => void
   /** Sprint 144: a pending applicant withdraws their own join request (self-DELETE: pending → left). */
@@ -31,7 +33,7 @@ function initials(name: string): string {
  * admin size-alert affordance so nothing functional is lost in the reskin. The Schema Manager link edits the
  * global request-type catalog, so it is shown to platform admins, not community admins (Sprint 141, ADR-105).
  */
-export default function CommunityHero({ community, isMember, isPending, isAdmin, joiningCommunity, onJoin, onLeave, onCancelRequest, onShowFission }: Props) {
+export default function CommunityHero({ community, isMember, isPending, isAdmin, joiningCommunity, outdated = false, onJoin, onLeave, onCancelRequest, onShowFission }: Props) {
   const activeMembers = (community.members ?? []).filter((m) => m.status === 'active')
   const cap = community.max_members || DUNBAR_CAP
   const current = community.current_members
@@ -54,9 +56,9 @@ export default function CommunityHero({ community, isMember, isPending, isAdmin,
         {!isMember && !isPending && (
           <button
             onClick={onJoin}
-            disabled={joiningCommunity || isFull}
+            disabled={joiningCommunity || isFull || outdated}
             className={`flex-none px-6 py-2 rounded disabled:cursor-not-allowed ${
-              joiningCommunity || isFull
+              joiningCommunity || isFull || outdated
                 ? 'bg-gray-400 text-white'
                 : community.access_type === 'private'
                 ? 'bg-accent text-white hover:bg-accent-dark'
@@ -75,7 +77,7 @@ export default function CommunityHero({ community, isMember, isPending, isAdmin,
         {isMember && (
           <button
             onClick={onLeave}
-            disabled={joiningCommunity}
+            disabled={joiningCommunity || outdated}
             className="flex-none px-6 py-2 rounded bg-surface border border-border text-text-muted hover:bg-surface-raised disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {joiningCommunity ? 'Leaving...' : 'Leave community'}
@@ -87,7 +89,7 @@ export default function CommunityHero({ community, isMember, isPending, isAdmin,
             {onCancelRequest && (
               <button
                 onClick={onCancelRequest}
-                disabled={joiningCommunity}
+                disabled={joiningCommunity || outdated}
                 className="px-3 py-1 rounded bg-surface border border-border text-sm text-text-muted hover:bg-surface-raised disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {joiningCommunity ? 'Cancelling...' : 'Cancel request'}

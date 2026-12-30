@@ -83,6 +83,7 @@ jest.mock('@/hooks/useCommunityData', () => ({
     refetchNetworkMetrics: jest.fn(),
     refetchCommunityRequests: jest.fn(),
     refetchCommunityCollectives: jest.fn(),
+    scope: 'scope', isCurrentVisit: () => true,
     ...communityDataOverride,
   }),
 }))

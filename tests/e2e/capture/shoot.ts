@@ -10,7 +10,8 @@
  * and listed as captured only if, at that moment, the browser is on the shot's route, the signed-in account is
  * the expected one, the expected community is visible in the page content, and the shot's own `shows` marker,
  * which only the intended screen renders, is visible, and, for a graph screen, a graph with at least one person
- * is drawn. Anything else is a `missing` line with a reason that carries no URL or identifier; the manifest writer
+ * is drawn. A shot can also name the address an old link must end on (`landsOn`) and the people its graph must draw
+ * exactly once (`people`, Sprint 162). Anything else is a `missing` line with a reason that carries no URL or identifier; the manifest writer
  * (write-manifest.ts) lists every planned view that has no line, so a screen can be neither mislabelled nor
  * silently dropped, even when its whole phase never ran.
  */
@@ -18,7 +19,9 @@ import fs from 'fs';
 import path from 'path';
 import type { Browser, BrowserContext, Locator, Page } from '@playwright/test';
 import { ONBOARDING_TOURS } from './tours';
-import { VIEWPORTS, plannedViews, safeReason, unwrittenViews, viewKey, type Theme, type ViewportName } from './manifest-rules';
+import { painted } from './painted';
+import { PERSON_DOT, peopleDrawn } from './people-drawn';
+import { VIEWPORTS, notDrawnOnce, plannedViews, safeReason, unwrittenViews, viewKey, wrongAddress, type Theme, type ViewportName } from './manifest-rules';
 
 export { VIEWPORTS, safeReason };
 
@@ -56,6 +59,10 @@ export interface ShotMeta {
   shows: (page: Page) => Locator;
   /** A graph screen: saved only once a graph with a person is drawn (mustRenderGraph), inside the selector if given. */
   graph?: true | string;
+  /** What the address must read once the page settles (an old link that the page rewrites). */
+  landsOn?: Readonly<Record<string, string>>;
+  /** The ids of exactly the people the split tool's graph must draw, each once. */
+  people?: readonly string[];
   /** Dark is captured on desktop only: the web app has no dark theme, so one view documents that. */
   themes?: Theme[];
   /** The whole scrollable page instead of the visible screen (graph views, whose graph can sit below the fold). */
@@ -202,21 +209,20 @@ export function recordMissing(meta: ShotMeta, reason: string): void {
 const GRAPH_NOT_DRAWN = ['Loading graph…', 'Scroll to load graph…', 'Loading trust graph…', "Couldn't load this graph."];
 
 /**
- * A graph screen counts only when a graph is drawn: an svg at least 200 px wide holding at least one person, which
- * every graph renderer draws as a group with a title and a circle (EgoOrbitGraph, CommunityRingGraph,
- * CommunityHubGraph, TrustGraphHEB, ArrivalGraph), and no loading, lazy or error placeholder left on the page.
- * A heading or scale caption alone renders before and without the graph (round 2 review of PR 371).
+ * A graph screen counts only when a graph is drawn: an svg at least 200 px wide (people-drawn.ts) with at least one person
+ * who shows in the picture about to be saved (painted.ts), and no loading, lazy or error placeholder left on the page. A heading or scale caption alone
+ * renders before and without the graph (round 2 review of PR 371).
  */
-async function mustRenderGraph(page: Page, scope: true | string): Promise<void> {
+async function mustRenderGraph(page: Page, scope: true | string, fullPage: boolean): Promise<void> {
   const svgs = typeof scope === 'string' ? `${scope} svg` : 'svg';
   const lazy = page.getByText('Scroll to load graph…', { exact: true }).first();
   if (await lazy.count()) await lazy.scrollIntoViewIfNeeded().catch(() => undefined);
-  try {
-    await page.waitForFunction((selector) => Array.from(document.querySelectorAll(selector)).some(
-      (svg) => svg.getBoundingClientRect().width >= 200 && svg.querySelector('g:has(> title):has(> circle)') !== null,
-    ), svgs, { timeout: 15_000 });
-  } catch {
-    throw new Error('No graph with a person in it was drawn');
+  const deadline = Date.now() + 15_000;
+  const withPerson = async () => (await page.locator(svgs).evaluateAll(peopleDrawn, 200)).some((ids) => ids.some(Boolean))
+    && (await painted(page.locator(`${PERSON_DOT}:not([data-person-drawn=""])`), 'dot', { fullPage, firstOnly: true })).includes(true);
+  while (!(await withPerson())) {
+    if (Date.now() > deadline) throw new Error('No graph with a person in it was drawn');
+    await page.waitForTimeout(250);
   }
   for (const text of GRAPH_NOT_DRAWN) {
     if (await page.getByText(text, { exact: true }).filter({ visible: true }).count()) {
@@ -259,6 +265,8 @@ export async function shoot(session: Session, route: string, meta: ShotMeta): Pr
       const landed = new URL(page.url()).pathname;
       const expected = new URL(route, page.url()).pathname;
       if (landed !== expected) throw new Error('The browser left the route (redirected)');
+      const astray = wrongAddress(new URL(page.url()).search, meta.landsOn);
+      if (astray) throw new Error(astray);
       const stored = await page.evaluate(() => localStorage.getItem('user'));
       const accountVerified = session.account.email
         ? Boolean(stored && JSON.parse(stored).email === session.account.email)
@@ -268,7 +276,14 @@ export async function shoot(session: Session, route: string, meta: ShotMeta): Pr
       const content = (await page.locator('main').count()) ? page.locator('main') : page.locator('body');
       if (meta.communityName) await mustSee(content.getByText(meta.communityName), 'The expected community');
       await mustSee(meta.shows(page), 'The screen this shot names');
-      if (meta.graph) await mustRenderGraph(page, meta.graph);
+      if (meta.graph) await mustRenderGraph(page, meta.graph, meta.fullPage ?? false);
+      if (meta.people) {
+        const wrong = notDrawnOnce(await page.locator('svg').evaluateAll(peopleDrawn, 0), meta.people);
+        if (wrong) throw new Error(wrong);
+        // The dots just counted, each looked for in the picture: none may be there without being seen.
+        const seen = await painted(page.locator(PERSON_DOT), 'dot', { fullPage: meta.fullPage });
+        if (seen.length !== meta.people.length || seen.includes(false)) throw new Error('The graph has a person who cannot be seen in the picture');
+      }
       const left = await remainingPlaceholders(page);
       const note = [meta.note, left.length ? `still showing: ${left.join(', ')}` : ''].filter(Boolean).join('; ') || undefined;
       const file = fileName(meta.id, viewport, theme);

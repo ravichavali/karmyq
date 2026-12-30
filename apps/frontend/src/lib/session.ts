@@ -6,6 +6,16 @@ function newGeneration(): string {
   return Array.from(crypto.getRandomValues(new Uint32Array(4)), value => value.toString(16).padStart(8, '0')).join('-')
 }
 
+/** The signed-in account as stored at sign-in, or null when signed out or unreadable. */
+export function readStoredUser(): any | null {
+  if (typeof window === 'undefined') return null
+  try {
+    return JSON.parse(localStorage.getItem('user') ?? 'null')
+  } catch {
+    return null
+  }
+}
+
 /** Coordination only: token rotations preserve the login generation; account selection replaces it. */
 export function getAuthSessionGeneration(): string | null {
   if (typeof window === 'undefined' || !localStorage.getItem('token')) return null
@@ -31,6 +41,55 @@ export function persistMembershipToken(token: string): any | undefined {
     return undefined
   }
 }
+
+/** Which sign-in is in this browser now. The guided demo keeps the generation, so the account and the demo count too. */
+const signedInSession = () => JSON.stringify([getAuthSessionGeneration(), readStoredUser()?.id, Boolean(localStorage.getItem('demoContext'))])
+
+let lastMembershipWrite: Promise<unknown> = Promise.resolve()
+function inTurn<T>(work: () => Promise<T>): Promise<T> {
+  // Across tabs where the browser has locks (https, localhost), and within this page everywhere else.
+  if (navigator.locks) return navigator.locks.request('karmyq_membership', work) as Promise<T>
+  const turn = lastMembershipWrite.then(work)
+  lastMembershipWrite = turn.catch(() => {})
+  return turn
+}
+
+/** `current` is false once the sign-in that asked is over: what follows a membership change is not for the next one. */
+export type MembershipChange<T> =
+  | { current: true; response: T; updatedUser?: any; /** Ask again after waiting for anything more, such as a reload. */ isCurrent: () => boolean }
+  | { current: false; /** Why it was not made, or not sent. Absent when it was made. */ failure?: unknown }
+
+/**
+ * Sprint 162 — the ONE way to send a change that answers with a new membership token (join, leave, create).
+ *
+ * Each token lists every community its account is in at that moment, so two changes in flight together can land in
+ * the wrong order and the older list would win: they are sent one at a time. `accountId` is the account the page
+ * shows. A change is not sent from any other sign-in, neither at once nor after waiting its turn, and once the sign-in
+ * has changed, even to the same person again, no token is kept and the answer is not `current`. The type makes every
+ * caller check that before it shows, stores or opens anything. A failure in the same sign-in rejects.
+ */
+export function changeMembership<T extends { data?: any }>(
+  accountId: string, send: () => Promise<T>, { keepToken = true }: { keepToken?: boolean } = {},
+): Promise<MembershipChange<T>> {
+  const session = signedInSession()
+  const sameSignIn = () => signedInSession() === session && readStoredUser()?.id === accountId
+  return inTurn(async () => {
+    if (!sameSignIn()) return { current: false, failure: new Error('The sign-in changed before this was sent') }
+    let response: T
+    try {
+      response = await send()
+    } catch (failure) {
+      if (!sameSignIn()) return { current: false, failure }
+      throw failure
+    }
+    if (!sameSignIn()) return { current: false }
+    const token = response?.data?.token
+    return { current: true, response, updatedUser: token && keepToken ? persistMembershipToken(token) : undefined, isCurrent: sameSignIn }
+  })
+}
+
+/** Said on a page whose sign-in has changed under it, when it is asked for something. */
+export const SIGN_IN_CHANGED = 'Your sign-in changed, so this page is out of date. Reload it to continue.'
 
 /**
  * Sprint 119 — the ONE write sequence for a real authenticated session, shared by every

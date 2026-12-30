@@ -33,7 +33,7 @@ Admins see a **Propose Split →** link in the alert. All members see the alert 
 
 ## Stage 2: Proposing a Split (Admin Only)
 
-1. Open the **Split** tab from the community navigation.
+1. Click **Propose Split →** in the alert, or open **Stewardship → Split** on the community page.
 2. Click **Create Split Proposal**.
 3. Fill in:
    - **Name for Group A** — the name for the first child community
@@ -47,12 +47,16 @@ Admins see a **Propose Split →** link in the alert. All members see the alert 
 
 ## Stage 3: Reviewing Assignments (Admin)
 
-After the proposal is created, the **Split** tab shows the member assignment table:
+After the proposal is created, **Stewardship → Split** shows the proposal. Click **Member assignments** to open its table:
 
 - Each member is listed with the **algorithm's suggestion** and their **current assignment**
 - Rows highlighted in amber are where your assignment differs from the algorithm's suggestion
 - Use the **Move to** button to toggle any member between Group A and Group B
 - The summary row shows the count in each group
+
+The graph above the table shows each member once, colored by group. The lines are your own trust ties, not everyone's, so
+another member may see different lines for the same proposal. People with no visible ties have a dashed ring. A move in
+the table shows in the graph once it is saved.
 
 **Opening the vote:** Once every member is assigned (no "Unassigned" members remain), click **Open Voting**. This transitions the proposal from discussion to the voting phase.
 
@@ -60,7 +64,7 @@ After the proposal is created, the **Split** tab shows the member assignment tab
 
 ## Stage 4: Voting (All Members)
 
-Once voting opens, all active members can see the **Split** tab and vote:
+Once voting opens, all active members can open **Stewardship → Split** and vote:
 
 - **Yes — Split**: In favor of the split as proposed
 - **No — Stay Together**: Against the split

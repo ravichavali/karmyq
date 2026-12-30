@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { communityService } from '@/lib/api'
 
 function cleanGroupName(name: string): string {
   return name
@@ -9,16 +8,17 @@ function cleanGroupName(name: string): string {
 }
 
 interface Props {
-  communityId: string
-  onSuccess: () => void
+  /** A step on this community's split is being saved, here or in a panel that has closed. */
+  busy: boolean
+  /** Create the proposal. Rejects with the server's reason. */
+  onSubmit: (names: { group_a_name: string; group_b_name: string; rationale: string }) => Promise<void>
   onCancel: () => void
 }
 
-export default function FissionProposalModal({ communityId, onSuccess, onCancel }: Props) {
+export default function FissionProposalModal({ busy, onSubmit, onCancel }: Props) {
   const [groupAName, setGroupAName] = useState('')
   const [groupBName, setGroupBName] = useState('')
   const [rationale, setRationale] = useState('')
-  const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
 
   const handleSubmit = async (e: React.SyntheticEvent<HTMLFormElement>) => {
@@ -27,21 +27,17 @@ export default function FissionProposalModal({ communityId, onSuccess, onCancel 
       setError('Both group names are required')
       return
     }
-    setSubmitting(true)
     setError('')
     try {
       const cleanedA = cleanGroupName(groupAName)
       const cleanedB = cleanGroupName(groupBName)
-      await communityService.createSplitProposal(communityId, {
+      await onSubmit({
         group_a_name: cleanedA,
         group_b_name: cleanedB,
         rationale: rationale.trim(),
       })
-      onSuccess()
     } catch (err: any) {
       setError(err.response?.data?.message || 'Failed to create proposal')
-    } finally {
-      setSubmitting(false)
     }
   }
 
@@ -96,10 +92,10 @@ export default function FissionProposalModal({ communityId, onSuccess, onCancel 
           <div className="flex gap-3 pt-2">
             <button
               type="submit"
-              disabled={submitting}
+              disabled={busy}
               className="flex-1 bg-blue-600 text-white py-2 rounded-lg text-sm font-medium hover:bg-blue-700 disabled:opacity-50"
             >
-              {submitting ? 'Creating…' : 'Create Proposal'}
+              {busy ? 'Creating…' : 'Create Proposal'}
             </button>
             <button
               type="button"

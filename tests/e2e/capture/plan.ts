@@ -25,6 +25,8 @@ export interface PlanEntry {
    * A string is a CSS selector the drawn graph must sit inside, for a small graph in a panel.
    */
   graph?: true | string;
+  /** What the address must read once the page settles: an old link has to end on the tab and section it named. */
+  landsOn?: Readonly<Record<string, string>>;
   note?: string;
 }
 
@@ -40,6 +42,10 @@ const BOTH: Theme[] = ['light', 'dark'];
 
 /** The relationship panel's own wrapper once its lens has data (RelationshipContextPanel). */
 export const RELATIONSHIP_LENS = '[data-relationship-context="ready"]';
+
+/** Old links Sprint 162 repaired (graph-review finding 7). The capture opens them as written and clicks nothing. */
+const OLD_SETTINGS_LINK = { routePattern: '/communities/:id?tab=settings', landsOn: { tab: 'stewardship', section: 'settings' } };
+const OLD_SPLIT_LINK = { routePattern: '/communities/:id?tab=fission', landsOn: { tab: 'stewardship', section: 'split' } };
 
 export const JOURNEY_PLAN = {
   j01: {
@@ -59,7 +65,7 @@ export const JOURNEY_PLAN = {
   j09: { id: 'j09-profile-karma', routePattern: '/profile', role: 'Sam, own profile, karma view on', fullPage: true },
   j10: { id: 'j10-connected', routePattern: '/communities/:id?tab=connected', role: 'Maya, organizer', communityName: COMMUNITY, fullPage: true, graph: true },
   j10b: { id: 'j10b-network', routePattern: '/network', role: 'Maya, organizer', graph: true },
-  j11: { id: 'j11-admin-decay', routePattern: '/communities/:id?tab=stewardship → Settings', role: 'Maya, organizer', communityName: COMMUNITY, fullPage: true },
+  j11: { id: 'j11-admin-decay', ...OLD_SETTINGS_LINK, role: 'Maya, organizer', communityName: COMMUNITY, fullPage: true },
   j12: { id: 'j12-memory', routePattern: '/about/memory', role: 'Maya, any member', fullPage: true },
 } satisfies Record<string, PlanEntry>;
 
@@ -78,11 +84,11 @@ export const GRAPH_PLAN = {
   g07: { id: 'g07-relationship-lens', routePattern: '/requests/:id', role: "Maria, before offering on a neighbor's request", graph: RELATIONSHIP_LENS },
   g08: { id: 'g08-arrival', routePattern: '/welcome', role: 'Maria, first-run arrival screen', graph: true },
   g09: {
-    id: 'g09-trust-graph-heb', routePattern: '/communities/:id?tab=stewardship → Split (open split proposal)', role: 'David, organizer',
+    id: 'g09-trust-graph-heb', ...OLD_SPLIT_LINK, role: 'David, organizer (split proposal open)',
     communityName: CURATED.dense, themes: BOTH, graph: true,
   },
   g09b: {
-    id: 'g09b-trust-graph-heb-member', routePattern: '/communities/:id?tab=stewardship → Split (open split proposal)', role: 'Maria, member',
+    id: 'g09b-trust-graph-heb-member', ...OLD_SPLIT_LINK, role: 'Maria, member (split proposal open)',
     communityName: CURATED.dense, themes: BOTH, graph: true,
   },
 } satisfies Record<string, PlanEntry>;

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { PROVIDER_SERVICE_TYPES, PROVIDER_SERVICE_TYPE_LABELS } from '@karmyq/shared/schemas/providers'
 import { communityService, reputationService } from '@/lib/api'
 import dynamic from 'next/dynamic'
@@ -11,6 +11,9 @@ import { REQUEST_TYPES } from '@/components/requests/RequestTypeSelector'
 import type { Community, CommunitySettings } from '@/hooks/useCommunityData'
 import type { CommunityConfig } from '@/types/community-config'
 import { DEFAULT_KARMA_DECAY_DAYS } from '@/lib/decay-settings'
+import { readStoredUser } from '@/lib/session'
+import { useExclusiveWrite } from '@/lib/exclusiveWrites'
+import { useLatestRead } from '@/hooks/useLatestRead'
 
 const CommunityConfigEditor = dynamic(() => import('@/components/CommunityConfigEditor'), {
   loading: () => <div className="card p-6 text-center text-text-muted animate-pulse">Loading editor...</div>,
@@ -30,38 +33,67 @@ interface Props {
   refetchCommunityCollectives: () => Promise<void>
   refetchConfig?: () => Promise<void>
   refetchSettings?: () => Promise<void>
+  /** False once the page has moved to another community or account (see useCommunityData). */
+  isCurrentVisit: () => boolean
 }
 
-function TrustEvolutionSection({ communityId }: { communityId: string }) {
-  const [status, setStatus] = useState<any>(null)
-  const [loading, setLoading] = useState(true)
+/** Saved values that are not in hand: what is on screen may be old or a guess, so nothing is written from it. */
+function NotLoaded({ role, children, onRetry }: { role: 'alert' | 'status'; children: React.ReactNode; onRetry: () => unknown }) {
+  return (
+    <div role={role} className="border border-gray-200 rounded-lg p-4 text-sm text-text-muted flex items-center justify-between gap-4">
+      <span>{children}</span>
+      <button type="button" onClick={() => onRetry()} className="font-medium underline shrink-0">Try again</button>
+    </div>
+  )
+}
+
+function TrustEvolutionSection({ communityId, saving, finished, save }: {
+  communityId: string
+  /** Grows with every save that ends, this section's or another panel's: what was read before it may be old. */
+  finished: number
+  /** A save of any of this community's settings is under way. */
+  saving: boolean
+  save: (change: { write: () => Promise<unknown>; reload: () => unknown; failed: string }) => Promise<void>
+}) {
   const [evolutionSummary, setEvolutionSummary] = useState<any>(null)
 
+  // What the server says, or null until it has said it: a failed read is not "off", so there is nothing to switch.
+  const { value: status, fresh, failed: loadFailed, reload: loadStatus, amend } = useLatestRead<any>(
+    useCallback(async () => {
+      const { data } = await reputationService.getCommunityEvolutionStatus(communityId)
+      if (typeof data?.community_evolution_enabled !== 'boolean') throw new Error('No status in the answer')
+      return data
+    }, [communityId]),
+    finished,
+  )
+
   useEffect(() => {
-    reputationService.getCommunityEvolutionStatus(communityId)
-      .then((res: any) => setStatus(res.data))
-      .catch(() => {})
-      .finally(() => setLoading(false))
     reputationService.getCommunityEvolutionSummary(communityId)
       .then((res: any) => setEvolutionSummary(res))
       .catch(() => {})
   }, [communityId])
 
-  const handleToggle = async () => {
-    const newValue = !status?.community_evolution_enabled
-    setStatus((prev: any) => ({ ...prev, community_evolution_enabled: newValue }))
-    try {
-      await reputationService.updateCommunityEvolution(communityId, { community_evolution_enabled: newValue })
-    } catch {
-      setStatus((prev: any) => ({ ...prev, community_evolution_enabled: !newValue }))
-    }
+  const notLoaded = loadFailed && (
+    <div className="mt-4">
+      <NotLoaded role="alert" onRetry={loadStatus}>Whether trust evolution is on for this community could not be loaded.</NotLoaded>
+    </div>
+  )
+  if (!status) return notLoaded || <div className="text-sm text-gray-400">Loading evolution settings…</div>
+
+  const handleToggle = () => {
+    const community_evolution_enabled = !status.community_evolution_enabled
+    return save({
+      write: () => reputationService.updateCommunityEvolution(communityId, { community_evolution_enabled }),
+      reload: () => amend((prev) => ({ ...prev, community_evolution_enabled })),
+      failed: 'Failed to save trust evolution',
+    })
   }
 
-  if (loading) return <div className="text-sm text-gray-400">Loading evolution settings…</div>
-
-  const { community_evolution_enabled, cross_community_prior, opted_in_rate } = status ?? {}
+  const { community_evolution_enabled, cross_community_prior, opted_in_rate } = status
 
   return (
+    <>
+    {notLoaded}
     <div className="border border-gray-200 rounded-lg p-4 mt-4">
       <h3 className="font-semibold mb-2">Trust Model Evolution</h3>
       <p className="text-sm text-gray-500 mb-3">
@@ -71,7 +103,8 @@ function TrustEvolutionSection({ communityId }: { communityId: string }) {
         <span className="text-sm">Community Trust Evolution</span>
         <button
           onClick={handleToggle}
-          className={`px-3 py-1 rounded text-sm font-medium ${
+          disabled={saving || !fresh}
+          className={`px-3 py-1 rounded text-sm font-medium disabled:opacity-50 ${
             community_evolution_enabled ? 'bg-blue-600 text-white' : 'bg-gray-200 text-gray-600'
           }`}
         >
@@ -103,51 +136,92 @@ function TrustEvolutionSection({ communityId }: { communityId: string }) {
         <p className="text-xs text-amber-600 mt-2">Community evolution is paused. Existing config is unchanged.</p>
       )}
     </div>
+    </>
   )
 }
+
+/**
+ * A form's values after a reload: what the server has now, plus the fields edited since `base` (what the form was
+ * last filled from) and not yet saved. Both forms on the Settings page reload after either saves (Sprint 162).
+ */
+function keepEdits<T extends { community_id?: string }>(edited: T | null, base: T | null, loaded: T): T {
+  if (!edited || !base || base.community_id !== loaded.community_id) return loaded
+  return { ...loaded, ...unsavedFields(edited, base) }
+}
+
+/** The fields someone changed since the form was filled: all that a save sends, so it can't put back an old value. */
+function unsavedFields<T extends object>(edited: T, base: T): Partial<T> {
+  return Object.fromEntries(
+    Object.entries(edited).filter(([k, value]) => JSON.stringify(value) !== JSON.stringify(base[k as keyof T])),
+  ) as Partial<T>
+}
+
+type ProviderConfig = Required<Pick<CommunityConfig,
+  'provider_services_enabled' | 'provider_min_personal_trust_score' | 'provider_services_list'>> & { community_id?: string }
+
+/** `??` (not `||`) on the floor: 0 is a meaningful value and must not fall through to a default. */
+const providerConfigOf = (config: CommunityConfig): ProviderConfig => ({
+  community_id: config.community_id,
+  provider_services_enabled: config.provider_services_enabled ?? false,
+  provider_min_personal_trust_score: config.provider_min_personal_trust_score ?? 0,
+  provider_services_list: config.provider_services_list ?? [],
+})
 
 export default function ProfileTab({
   section, community, config, settings, stats, communityCollectives,
   currentUser, isAdmin, communityId,
-  refetchCommunityCollectives, refetchConfig, refetchSettings,
+  refetchCommunityCollectives, refetchConfig, refetchSettings, isCurrentVisit,
 }: Props) {
   const [editedConfig, setEditedConfig] = useState<CommunityConfig | null>(null)
   const [configErrors, setConfigErrors] = useState<Record<string, string>>({})
-  const [configSaving, setConfigSaving] = useState(false)
   const [editedSettings, setEditedSettings] = useState<CommunitySettings | null>(null)
-  const [saving, setSaving] = useState(false)
   const [showAdvancedSettings, setShowAdvancedSettings] = useState(false)
   const [showQuestionnaire, setShowQuestionnaire] = useState(false)
   const [showDiff, setShowDiff] = useState(false)
   const [proposedConfig, setProposedConfig] = useState<Partial<CommunityConfig> | null>(null)
-  const [providerConfig, setProviderConfig] = useState({
-    provider_services_enabled: false,
-    provider_min_personal_trust_score: 0,
-    provider_services_list: [] as string[],
-  })
-  const [savingProviderConfig, setSavingProviderConfig] = useState(false)
+  const [providerConfig, setProviderConfig] = useState<ProviderConfig | null>(null)
+
+  // One lock for every save here, from the write to the end of its reload: the forms share the decay values, and all
+  // but the lifetimes share one row.
+  const { busy: saving, finished, run } = useExclusiveWrite('settings', currentUser?.id ?? '', communityId, isCurrentVisit)
+
+  // Did the page's last read of each succeed? After one that failed, a draft stays on screen but can't be changed or
+  // saved: it was filled from values that may be old by now.
+  const configRead = config !== null
+  const settingsRead = settings?.community_id === communityId
+
+  // What each form was last filled from, or last saved: a field that differs from it is an unsaved edit.
+  const configBase = useRef<CommunityConfig | null>(null)
+  const settingsBase = useRef<CommunitySettings | null>(null)
+  const providerBase = useRef<ProviderConfig | null>(null)
 
   // Sync form state when server data arrives
-  useEffect(() => { if (config) { setEditedConfig(config) } }, [config])
+  useEffect(() => {
+    if (!config) return
+    const base = configBase.current
+    configBase.current = config
+    setEditedConfig((edited) => keepEdits(edited, base, config))
+  }, [config])
   /*
-   * Sprint 125: providerConfig had NO such sync. It initialised to
-   * {enabled: false, floor: 0, list: []} and stayed there, so the provider form always showed
-   * "off" no matter what was saved — and pressing Save wrote those defaults back, silently
-   * switching off a community's provider layer just for opening the tab.
-   *
-   * That was survivable while nothing read the three columns. Now the reach gate enforces them,
-   * so the same click would empty a working provider layer. `?? ` (not `||`) on the floor: 0 is a
-   * meaningful value and must not fall through to a default.
+   * Sprint 125: providerConfig had NO such sync. It started as {enabled: false, floor: 0, list: []} and stayed there,
+   * so the provider form always showed "off" no matter what was saved, and pressing Save wrote those defaults back,
+   * silently switching off a community's provider layer just for opening the tab. Sprint 162: there is no draft at all
+   * until the saved values have arrived to fill it, so there is nothing to change or to save before then.
    */
   useEffect(() => {
     if (!config) return
-    setProviderConfig({
-      provider_services_enabled: config.provider_services_enabled ?? false,
-      provider_min_personal_trust_score: config.provider_min_personal_trust_score ?? 0,
-      provider_services_list: config.provider_services_list ?? [],
-    })
+    const base = providerBase.current
+    const loaded = providerConfigOf(config)
+    providerBase.current = loaded
+    setProviderConfig((edited) => keepEdits(edited, base, loaded))
   }, [config])
-  useEffect(() => { if (settings) { setEditedSettings(settings) } }, [settings])
+  useEffect(() => {
+    if (!settings) return
+    const base = settingsBase.current
+    if (base?.community_id && !settings.community_id) return // a failed reload: the draft outlasts the defaults
+    settingsBase.current = settings
+    setEditedSettings((edited) => keepEdits(edited, base, settings))
+  }, [settings])
 
   const validateConfig = (cfg: CommunityConfig): Record<string, string> => {
     const errors: Record<string, string> = {}
@@ -158,42 +232,113 @@ export default function ProfileTab({
     return errors
   }
 
+  /**
+   * The one way this tab writes (Sprint 162). `loadedFor` is the community the edited values came from: values
+   * loaded for another community, or defaults shown because the real ones could not be read, are never written.
+   * By the time the write answers, this section may be closed or the page may show another community or account: then
+   * a success is silent (the page reads the values again), and a failure is still reported to the same account, by
+   * community name.
+   */
+  const save = async (
+    { loadedFor, write, reload, saved, failed }: {
+      loadedFor: string | undefined
+      write: () => Promise<unknown>
+      reload: () => unknown
+      saved?: string
+      failed: string
+    },
+  ) => {
+    if (loadedFor !== communityId || !isCurrentVisit()) {
+      alert("This community's saved values couldn't be read, or it has none yet, so nothing was saved. Reload the page and try again.")
+      return
+    }
+    await run({
+      write,
+      done: async (onScreen) => {
+        await reload()
+        if (saved && onScreen()) alert(saved)
+      },
+      failed: (err, onScreen) => {
+        const reason = err.response?.data?.message || failed
+        if (onScreen) alert(reason)
+        else if (readStoredUser()?.id === currentUser?.id) alert(`${community.name}: ${reason}`)
+      },
+    })
+  }
+
+  /** Save what changed in one form since it was filled. With nothing changed there is nothing to send. */
+  const saveForm = async <T extends { community_id?: string }>(
+    { edited, base, read, write, ...rest }: {
+      edited: T
+      /** The page's last read of these values succeeded. */
+      read: boolean
+      base: React.RefObject<T | null>
+      write: (changes: Partial<T>) => Promise<unknown>
+      reload: () => unknown
+      saved: string
+      failed: string
+    },
+  ) => {
+    const changes = read && base.current && unsavedFields(edited, base.current)
+    if (changes && edited.community_id === communityId && Object.keys(changes).length === 0) {
+      alert('Nothing has changed since this was last saved.')
+      return
+    }
+    await save({
+      ...rest,
+      loadedFor: changes ? edited.community_id : undefined,
+      write: () => write(changes as Partial<T>),
+      reload: () => {
+        base.current = edited
+        return rest.reload()
+      },
+    })
+  }
+  // Both decay values are in both forms, so either save refreshes both.
+  const reloadBoth = () => Promise.all([refetchConfig?.(), refetchSettings?.()])
+
   const handleSaveConfig = async () => {
     if (!currentUser || !editedConfig) return
     const errors = validateConfig(editedConfig)
     if (Object.keys(errors).length > 0) { setConfigErrors(errors); alert('Please fix validation errors before saving'); return }
-    setConfigSaving(true)
-    try {
-      await communityService.updateConfig(communityId, editedConfig)
-      await Promise.all([refetchConfig?.(), refetchSettings?.()])
-      setConfigErrors({})
-      alert('Configuration saved successfully!')
-    } catch (err: any) {
-      alert(err.response?.data?.message || 'Failed to save configuration')
-    } finally {
-      setConfigSaving(false)
-    }
+    await saveForm({
+      edited: editedConfig,
+      base: configBase,
+      read: configRead,
+      write: (changes) => communityService.updateConfig(communityId, changes),
+      reload: () => { setConfigErrors({}); return reloadBoth() },
+      saved: 'Configuration saved successfully!',
+      failed: 'Failed to save configuration',
+    })
   }
 
   const handleSaveSettings = async () => {
     if (!currentUser || !isAdmin || !editedSettings) return
-    setSaving(true)
-    try {
-      const {
-        request_ttl_days, offer_ttl_days, notification_ttl_days, message_ttl_days,
-        karma_decay_half_life_days, trust_decay_half_life_days,
-      } = editedSettings
-      await communityService.updateSettings(communityId, {
-        request_ttl_days, offer_ttl_days, notification_ttl_days, message_ttl_days,
-        karma_decay_half_life_days, trust_decay_half_life_days,
-      })
-      await Promise.all([refetchConfig?.(), refetchSettings?.()])
-      alert('Settings saved successfully!')
-    } catch (err: any) {
-      alert(err.response?.data?.message || 'Failed to save settings')
-    } finally {
-      setSaving(false)
-    }
+    await saveForm({
+      edited: editedSettings,
+      base: settingsBase,
+      read: settingsRead,
+      write: (changes) => communityService.updateSettings(communityId, changes),
+      reload: reloadBoth,
+      saved: 'Settings saved successfully!',
+      failed: 'Failed to save settings',
+    })
+  }
+
+  // Re-read the config so the member-facing Providers section on Home appears (or disappears) immediately.
+  // Without this the page keeps the config it fetched on mount, and an admin who just enabled provider services
+  // sees no change until a full reload — which reads as "the switch does nothing".
+  const handleSaveProviderConfig = async () => {
+    if (!providerConfig) return
+    await saveForm({
+      edited: providerConfig,
+      base: providerBase,
+      read: configRead,
+      write: (changes) => communityService.updateConfig(communityId, changes),
+      reload: () => refetchConfig?.(),
+      saved: 'Provider settings saved',
+      failed: 'Failed to save',
+    })
   }
 
   // ---- Overview Section ----
@@ -362,12 +507,24 @@ export default function ProfileTab({
     )
   }
 
+  const configNotLoaded = (
+    <NotLoaded role="status" onRetry={() => refetchConfig?.()}>
+      This community&rsquo;s configuration hasn&rsquo;t loaded, or it has none yet, so it can&rsquo;t be changed here.
+    </NotLoaded>
+  )
+  const editProvider = (change: Partial<ProviderConfig>) => setProviderConfig((draft) => draft && { ...draft, ...change })
+
   // ---- Providers Section ----
   if (section === 'providers') {
     return (
       <div className="space-y-6">
         <h3 className="text-xl font-semibold mb-2">Service Provider Settings</h3>
-        <div className="bg-surface rounded-lg p-5 space-y-4 border border-border">
+        {!providerConfig ? (
+          configNotLoaded
+        ) : (
+        <>
+        {!configRead && configNotLoaded}
+        <fieldset disabled={!configRead} className="bg-surface rounded-lg p-5 space-y-4 border border-border">
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm font-medium text-text">Enable provider services</p>
@@ -380,7 +537,7 @@ export default function ProfileTab({
             </div>
             <button
               type="button"
-              onClick={() => setProviderConfig(c => ({ ...c, provider_services_enabled: !c.provider_services_enabled }))}
+              onClick={() => editProvider({ provider_services_enabled: !providerConfig.provider_services_enabled })}
               className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${providerConfig.provider_services_enabled ? 'bg-primary' : 'bg-gray-300'}`}
             >
               <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${providerConfig.provider_services_enabled ? 'translate-x-6' : 'translate-x-1'}`} />
@@ -394,7 +551,7 @@ export default function ProfileTab({
               <input
                 type="range" min={0} max={100}
                 value={providerConfig.provider_min_personal_trust_score}
-                onChange={e => setProviderConfig(c => ({ ...c, provider_min_personal_trust_score: parseInt(e.target.value, 10) }))}
+                onChange={e => editProvider({ provider_min_personal_trust_score: parseInt(e.target.value, 10) })}
                 className="w-full"
               />
               <div className="flex justify-between text-xs text-text-subtle mt-1">
@@ -424,12 +581,11 @@ export default function ProfileTab({
                       key={type}
                       type="button"
                       aria-pressed={selected}
-                      onClick={() => setProviderConfig(c => ({
-                        ...c,
+                      onClick={() => editProvider({
                         provider_services_list: selected
-                          ? c.provider_services_list.filter(t => t !== type)
-                          : [...c.provider_services_list, type],
-                      }))}
+                          ? providerConfig.provider_services_list.filter(t => t !== type)
+                          : [...providerConfig.provider_services_list, type],
+                      })}
                       className={`px-3 py-1.5 rounded-full text-sm border transition-colors ${
                         selected
                           ? 'bg-primary text-white border-primary'
@@ -445,7 +601,7 @@ export default function ProfileTab({
                 <button
                   type="button"
                   className="text-xs text-text-muted underline mt-2"
-                  onClick={() => setProviderConfig(c => ({ ...c, provider_services_list: [] }))}
+                  onClick={() => editProvider({ provider_services_list: [] })}
                 >
                   Clear restriction (allow all types)
                 </button>
@@ -454,28 +610,16 @@ export default function ProfileTab({
           )}
           {isAdmin && (
             <button
-              disabled={savingProviderConfig}
-              onClick={async () => {
-                setSavingProviderConfig(true)
-                try {
-                  await communityService.updateConfig(communityId, providerConfig)
-                  // Re-read the config so the member-facing Providers section on Home appears (or
-                  // disappears) immediately. Without this the page keeps the config it fetched on
-                  // mount, and an admin who just enabled provider services sees no change until a
-                  // full reload — which reads as "the switch does nothing", the exact impression
-                  // this sprint exists to remove.
-                  await refetchConfig?.()
-                  alert('Provider settings saved')
-                } catch (err: any) {
-                  alert(err?.message ?? 'Failed to save')
-                } finally { setSavingProviderConfig(false) }
-              }}
+              disabled={saving}
+              onClick={handleSaveProviderConfig}
               className="bg-primary text-white rounded-lg px-4 py-2 text-sm font-medium hover:bg-primary-dark transition disabled:opacity-50"
             >
-              {savingProviderConfig ? 'Saving...' : 'Save provider settings'}
+              {saving ? 'Saving...' : 'Save provider settings'}
             </button>
           )}
-        </div>
+        </fieldset>
+        </>
+        )}
         <div>
           <h4 className="text-base font-semibold text-text mb-3">Collectives serving this community</h4>
           {communityCollectives.length === 0 ? (
@@ -500,6 +644,7 @@ export default function ProfileTab({
     <div className="space-y-8">
       <div>
         <h2 className="text-xl font-semibold text-text mb-4">Community Settings</h2>
+        {!configRead && configNotLoaded}
         {config && (
           <div className="bg-surface border border-border rounded-lg p-4 mb-4 grid grid-cols-2 gap-4 text-sm">
             <div><span className="font-medium text-text-muted">Karma split (helper):</span>{' '}<span className="text-text">{config.karma_split_helper ?? 'default'}%</span></div>
@@ -592,8 +737,8 @@ export default function ProfileTab({
                 </div>
                 <div className="flex justify-end gap-3 mt-6 pt-6 border-t">
                   <button onClick={() => { setEditedConfig(config); setConfigErrors({}) }} className="px-6 py-2 bg-gray-200 text-text-muted rounded hover:bg-gray-300">Reset</button>
-                  <button onClick={handleSaveConfig} disabled={configSaving} className="px-6 py-2 bg-primary text-white rounded hover:bg-primary-dark disabled:bg-primary-medium">
-                    {configSaving ? 'Saving...' : 'Save Configuration'}
+                  <button onClick={handleSaveConfig} disabled={saving} className="px-6 py-2 bg-primary text-white rounded hover:bg-primary-dark disabled:bg-primary-medium">
+                    {saving ? 'Saving...' : 'Save Configuration'}
                   </button>
                 </div>
               </>
@@ -620,7 +765,7 @@ export default function ProfileTab({
 
       <div>
         <h2 className="text-xl font-semibold text-text mb-2">Trust Configuration</h2>
-        {isAdmin && <TrustEvolutionSection communityId={community.id} />}
+        {isAdmin && <TrustEvolutionSection key={communityId} communityId={communityId} saving={saving} finished={finished} save={(change) => save({ loadedFor: communityId, ...change })} />}
       </div>
 
       <hr className="border-border" />
@@ -635,70 +780,76 @@ export default function ProfileTab({
         </button>
         {showAdvancedSettings && editedSettings && (
           <div className="mt-4 space-y-4">
-            <div className="bg-surface rounded-lg p-6">
-              <h4 className="font-semibold text-lg mb-4">Data Retention (TTL)</h4>
-              <div className="grid md:grid-cols-2 gap-4">
-                {([
-                  ['request_ttl_days', 'Help Requests (days)'],
-                  ['offer_ttl_days', 'Help Offers (days)'],
-                  ['match_ttl_days', 'Completed Matches (days)'],
-                  ['notification_ttl_days', 'Notifications (days)'],
-                  ['message_ttl_days', 'Messages (days)'],
-                  ['session_ttl_days', 'Sessions (days)'],
-                ] as const).map(([field, label]) => (
-                  <div key={field}>
-                    <label className="block text-sm font-medium text-text-muted mb-1">{label}</label>
-                    <input
-                      type="number"
-                      value={(editedSettings as any)[field]}
-                      onChange={(e) => setEditedSettings({ ...editedSettings, [field]: parseInt(e.target.value) || 60 })}
-                      className="w-full px-4 py-2 border border-border rounded"
-                      min="1" max="365"
-                    />
-                  </div>
-                ))}
-              </div>
-            </div>
-            <div className="bg-surface rounded-lg p-6">
-              <h4 className="font-semibold text-lg mb-4">Reputation Decay</h4>
-              <div className="space-y-4">
-                <div className="flex items-center gap-3">
-                  <input
-                    type="checkbox" id="karma_decay"
-                    checked={editedSettings.karma_decay_half_life_days > 0}
-                    onChange={(e) => setEditedSettings({
-                      ...editedSettings, karma_decay_half_life_days: e.target.checked ? DEFAULT_KARMA_DECAY_DAYS : 0,
-                    })}
-                    className="w-5 h-5 rounded"
-                  />
-                  <label htmlFor="karma_decay" className="font-medium">Enable karma decay</label>
+            <fieldset disabled={!settingsRead} className="space-y-4">
+              <div className="bg-surface rounded-lg p-6">
+                <h4 className="font-semibold text-lg mb-4">Data Retention (TTL)</h4>
+                <div className="grid md:grid-cols-2 gap-4">
+                  {([
+                    ['request_ttl_days', 'Help Requests (days)'],
+                    ['offer_ttl_days', 'Help Offers (days)'],
+                    ['notification_ttl_days', 'Notifications (days)'],
+                    ['message_ttl_days', 'Messages (days)'],
+                  ] as const).map(([field, label]) => (
+                    <div key={field}>
+                      <label htmlFor={field} className="block text-sm font-medium text-text-muted mb-1">{label}</label>
+                      <input
+                        id={field}
+                        type="number"
+                        value={editedSettings[field]}
+                        onChange={(e) => setEditedSettings({ ...editedSettings, [field]: parseInt(e.target.value) || 60 })}
+                        className="w-full px-4 py-2 border border-border rounded"
+                        min="1" max="365"
+                      />
+                    </div>
+                  ))}
                 </div>
-                {editedSettings.karma_decay_half_life_days > 0 ? (
-                  <div className="ml-8">
-                    <label htmlFor="karma_decay_days" className="block text-sm font-medium text-text-muted mb-1">Karma half-life (days)</label>
+              </div>
+              <div className="bg-surface rounded-lg p-6">
+                <h4 className="font-semibold text-lg mb-4">Reputation Decay</h4>
+                <div className="space-y-4">
+                  <div className="flex items-center gap-3">
                     <input
-                      id="karma_decay_days"
-                      type="number"
-                      value={editedSettings.karma_decay_half_life_days}
-                      onChange={(e) => setEditedSettings({ ...editedSettings, karma_decay_half_life_days: Number(e.target.value) || 1 })}
+                      type="checkbox" id="karma_decay"
+                      checked={editedSettings.karma_decay_half_life_days > 0}
+                      onChange={(e) => setEditedSettings({
+                        ...editedSettings, karma_decay_half_life_days: e.target.checked ? DEFAULT_KARMA_DECAY_DAYS : 0,
+                      })}
+                      className="w-5 h-5 rounded"
+                    />
+                    <label htmlFor="karma_decay" className="font-medium">Enable karma decay</label>
+                  </div>
+                  {editedSettings.karma_decay_half_life_days > 0 ? (
+                    <div className="ml-8">
+                      <label htmlFor="karma_decay_days" className="block text-sm font-medium text-text-muted mb-1">Karma half-life (days)</label>
+                      <input
+                        id="karma_decay_days"
+                        type="number"
+                        value={editedSettings.karma_decay_half_life_days}
+                        onChange={(e) => setEditedSettings({ ...editedSettings, karma_decay_half_life_days: Number(e.target.value) || 1 })}
+                        className="w-32 px-4 py-2 border border-border rounded"
+                        min="1" max="365"
+                      />
+                    </div>
+                  ) : <p>No decay</p>}
+                  <div>
+                    <label htmlFor="bond_fade_days" className="block text-sm font-medium text-text-muted mb-1">Bond fade time (days)</label>
+                    <input id="bond_fade_days" type="number" min="30" max="365"
                       className="w-32 px-4 py-2 border border-border rounded"
-                      min="1" max="365"
+                      value={editedSettings.trust_decay_half_life_days}
+                      onChange={(e) => setEditedSettings({ ...editedSettings, trust_decay_half_life_days: Number(e.target.value) })}
                     />
                   </div>
-                ) : <p>No decay</p>}
-                <div>
-                  <label htmlFor="bond_fade_days" className="block text-sm font-medium text-text-muted mb-1">Bond fade time (days)</label>
-                  <input id="bond_fade_days" type="number" min="30" max="365"
-                    className="w-32 px-4 py-2 border border-border rounded"
-                    value={editedSettings.trust_decay_half_life_days}
-                    onChange={(e) => setEditedSettings({ ...editedSettings, trust_decay_half_life_days: Number(e.target.value) })}
-                  />
                 </div>
               </div>
-            </div>
+            </fieldset>
+            {!settingsRead && (
+              <NotLoaded role="status" onRetry={() => refetchSettings?.()}>
+                This community&rsquo;s saved values could not be loaded{editedSettings.community_id ? '' : ', so these are the platform defaults'}. They can&rsquo;t be changed until they are.
+              </NotLoaded>
+            )}
             <div className="flex justify-end gap-3">
-              <button onClick={() => setEditedSettings(settings)} className="px-6 py-2 bg-gray-200 text-text-muted rounded hover:bg-gray-300">Reset</button>
-              <button onClick={handleSaveSettings} disabled={saving} className="px-6 py-2 bg-primary text-white rounded hover:bg-primary-dark disabled:bg-primary-medium">
+              <button onClick={() => setEditedSettings(settings)} disabled={!settingsRead} className="px-6 py-2 bg-gray-200 text-text-muted rounded hover:bg-gray-300">Reset</button>
+              <button onClick={handleSaveSettings} disabled={saving || !settingsRead} className="px-6 py-2 bg-primary text-white rounded hover:bg-primary-dark disabled:bg-primary-medium">
                 {saving ? 'Saving...' : 'Save Settings'}
               </button>
             </div>

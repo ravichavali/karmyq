@@ -47,6 +47,7 @@ const mockData = {
   refetchCommunity: jest.fn(), refetchNorms: jest.fn(), refetchConfig: jest.fn(), refetchStats: jest.fn(),
   refetchCommunityTrust: jest.fn(), refetchNetworkMetrics: jest.fn(), refetchCommunityRequests: jest.fn(),
   refetchCommunityCollectives: jest.fn(),
+  scope: 'scope', isCurrentVisit: () => true,
 }
 jest.mock('@/hooks/useCommunityData', () => ({ useCommunityData: () => mockData }))
 
@@ -58,6 +59,7 @@ beforeEach(() => {
   jest.clearAllMocks()
   localStorage.clear()
   mockData.currentUser = { id: 'applicant-1', name: 'Applicant', communities: [] }
+  localStorage.setItem('user', JSON.stringify(mockData.currentUser)) // the page shows the account that is signed in
   mockData.community.members = []
   confirmSpy = jest.spyOn(window, 'confirm').mockReturnValue(true)
   alertSpy = jest.spyOn(window, 'alert').mockImplementation(() => {})

@@ -25,6 +25,32 @@ export function unwrittenViews(id: string, themes: Theme[] | undefined, written:
   return plannedViews(themes).filter(([viewport, theme]) => !written.has(viewKey(id, viewport, theme)));
 }
 
+/** Why the address the browser ended on is not the one planned, or null when every planned value is there. */
+export function wrongAddress(search: string, landsOn: Readonly<Record<string, string>> = {}): string | null {
+  const query = new URLSearchParams(search);
+  const wrong = Object.keys(landsOn).filter((name) => query.get(name) !== landsOn[name]);
+  return wrong.length ? `The link did not end on its ${wrong.join(' and ')}` : null;
+}
+
+/**
+ * Why the split tool's graph is not exactly `people`, each once, or null when it is. `graphs` is what `peopleDrawn`
+ * (people-drawn.ts) read. The reasons carry no id. Before Sprint 162 the split tool drew everyone in the viewer's graph twice
+ * (graph-review finding 8), and a picture of that still showed "a graph with a person in it".
+ */
+export function notDrawnOnce(graphs: ReadonlyArray<ReadonlyArray<string | null>>, people: readonly string[]): string | null {
+  if (new Set(people).size !== SPLIT_MEMBERS) return `The proposal does not have the fixture's ${SPLIT_MEMBERS} members, so the check proves nothing`;
+  if (graphs.length !== 1) return graphs.length ? 'More than one graph is drawn' : 'No graph with a person in it was drawn';
+  const [drawn] = graphs;
+  if (drawn.some((id) => !id)) return 'The graph draws a person without an identity';
+  if (new Set(drawn).size !== drawn.length) return 'The graph draws a person more than once';
+  if (people.some((id) => !drawn.includes(id))) return 'The graph leaves out an expected person';
+  if (drawn.length !== SPLIT_MEMBERS) return 'The graph draws someone who is not in the proposal';
+  return null;
+}
+
+/** Members of the curated dense community (CURATED.dense), all of whom a split proposal assigns. */
+export const SPLIT_MEMBERS = 10;
+
 /**
  * A failure reason that is safe to publish: the first line only, the concrete route replaced by its pattern, and
  * any remaining URL, invitation path or id removed, because an error can quote the URL it was opening.

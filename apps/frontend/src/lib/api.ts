@@ -52,6 +52,7 @@ export function refreshAuthSession(options: { afterPending?: boolean } = {}): Pr
     let user: any
     try { user = stored ? JSON.parse(stored) : null } catch { throw refreshError('AUTH_REFRESH_INVALID') }
     if (user?.id !== identity.userId) throw refreshError('AUTH_REFRESH_INVALID')
+    const replacing = localStorage.getItem('token')
     // Raw axios avoids recursive refresh on a refresh-endpoint 401.
     const response = await axios.post(`${AUTH_API_URL}/auth/refresh`, { refreshToken: storedRefreshToken })
     const data = response.data?.data ?? response.data
@@ -66,8 +67,14 @@ export function refreshAuthSession(options: { afterPending?: boolean } = {}): Pr
       throw refreshError('AUTH_SESSION_CHANGED')
     }
     // Validate everything before any write; keep profile/identity fields from this selected account.
-    persistMembershipToken(data.token)
     localStorage.setItem('refreshToken', data.refreshToken)
+    if (localStorage.getItem('token') !== replacing) {
+      // Sprint 162: a join or leave landed while this was on its way, so this answer may list the communities from
+      // before it. Keep that newer token and ask once more, rather than put the older list back.
+      refreshFlight = undefined
+      return refreshAuthSession()
+    }
+    persistMembershipToken(data.token)
     return { token: data.token, userId: identity.userId, communities: payload.communities }
   })()
   const flight = { identity, promise }
@@ -310,10 +317,8 @@ export const communityService = {
   updateSettings: (communityId: string, data: {
     request_ttl_days?: number;
     offer_ttl_days?: number;
-    match_ttl_days?: number;
     notification_ttl_days?: number;
     message_ttl_days?: number;
-    session_ttl_days?: number;
     karma_decay_half_life_days?: number;
     trust_decay_half_life_days?: number;
   }) =>

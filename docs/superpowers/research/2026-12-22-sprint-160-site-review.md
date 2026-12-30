@@ -79,7 +79,7 @@ Codex rounds 1 and 2 each found claims the earlier checks missed, so this lists 
 | C12 | /principles, /how-it-works | A community sets its own rules, trust model, request types, membership rules | `config-validator.ts`, `config.ts`, `access_type` | Holds |
 | C13 | /principles, /how-it-works | 150 at creation; members vote to split; a merger keeps active members and can pass 150 | `communities.ts`, `config-validator.ts`, `fusionService.ts` | Rows 9, 24, 25 |
 | C14 | /how-it-works | The demo is a read-only example of neighbor help and a provider offer | `apps/frontend/src/pages/demo.tsx` | Row 10 |
-| C15 | /how-it-works | No leaderboards; no stars on help between neighbors | Leaderboard route retired (`reputation.ts`, Sprint 112, ADR-082; the old `RightSidebar` that called it is not rendered anywhere); stars only on `providers/[id].tsx` | Row 26 |
+| C15 | /how-it-works | No leaderboards; no stars on help between neighbors | Leaderboard route retired (`reputation.ts`, Sprint 112, ADR-082; the old `RightSidebar` that called it is not rendered anywhere); stars only on `providers/[id].tsx` | Row 26; Sprint 162: nobody is shown such stars, but the app asks for a private rating with five (BUG-150, the maintainer decides the wording) |
 | C16 | /how-it-works | Karma isn't visible between members; you opt in to see your own | `users.ts` `show_my_karma_to_me` (default false), `profile.tsx`, `reputation.ts` | Holds |
 | C17 | /how-it-works | No one else sees a trust number; you see yours if you choose | `profile.tsx` (score shown behind the same opt-in) | Row 36, row 41 |
 | C18 | /how-it-works | Both people in a completed exchange earn karma | `completedMatchStanding.ts` ("Provided help" / "Received help") | Holds |
@@ -95,6 +95,9 @@ Codex rounds 1 and 2 each found claims the earlier checks missed, so this lists 
 | C28 | /how-it-works | Trust-driven role rotation isn't built | `docs/concepts/governance.md` | Holds (rows 16–19) |
 | C29 | /join | Open source on GitHub; support via OpenCollective | Repo link; OpenCollective is external and not checked here | Holds / not checked |
 | C30 | /join (form) | Demo button opens the read-only demo | `JoinForm.tsx` uses `EXPLORE_LINK` | Row 28 |
+| C31 | /how-it-works | A member's request reaches her community, and a new member with no past help in common can offer | Sprint 161 captures `j04b`, `j06` (`docs/design/sprint-161/captures/`); `requests/[id].tsx`, `viewer_relation: can_offer` | Holds (added in Sprint 162) |
+| C32 | /how-it-works | After acceptance the two people talk in a private conversation | Capture `j07`; `messaging-service/src/routes/messages.ts` refuses everyone else | Holds (added in Sprint 162) |
+| C33 | /how-it-works | The pictures are real app screens with made-up people | `apps/landing/tests/regression/sprint-162-story-assets.test.ts` compares each file with a verified capture; root `tests/regression/sprint-162-landing-rendered.test.ts` checks that the built page draws all three | Holds (added in Sprint 162) |
 
 ### Round 3: distinguish what members see from what stays private
 

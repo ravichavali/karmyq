@@ -7,13 +7,12 @@ import { useRouter } from 'next/router'
  */
 export default function CommunityAdminRedirect() {
   const router = useRouter()
-  const { id, tab } = router.query
+  const { id } = router.query
 
   useEffect(() => {
-    if (id) {
-      router.replace(`/communities/${id}${tab ? `?tab=${tab}` : ''}`)
-    }
-  }, [id, tab, router])
+    // The whole query goes along: the community page resolves `tab` and `section` and drops what it can't use.
+    if (id) router.replace({ pathname: '/communities/[id]', query: router.query })
+  }, [id]) // eslint-disable-line react-hooks/exhaustive-deps -- once: `router` changes as the redirect lands
 
   return null
 }

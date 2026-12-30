@@ -387,13 +387,14 @@ describe('named-suite call sites bind one declared path array to Jest and the ch
     expect(text).not.toMatch(/--testPathPatterns/);
   }
 
-  it('landing step names the exact pair', () => {
+  it('landing step names the exact suites', () => {
     const start = ci.indexOf('- name: Verify landing production CSS and ADR display gate');
     expect(start).toBeGreaterThan(-1);
     const step = ci.slice(start, ci.indexOf('\n  # Integration tests', start));
     expect(declaredSuites(step)).toEqual([
       'regression/landing-production-css.test.ts',
       'regression/sprint-149-adr-plain-display.test.ts',
+      'regression/sprint-162-landing-rendered.test.ts',
     ]);
     expect(step).toMatch(/REQUIRE_LANDING_BUILD: '1'/);
     expect(step).toContain('--verbose');

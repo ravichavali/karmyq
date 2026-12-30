@@ -6,7 +6,7 @@
  */
 
 import { Router, Request, Response } from 'express';
-import { query } from '../database/db';
+import { query, withTransaction } from '../database/db';
 import {
   validateCommunityConfig,
   mergeAndValidateConfig,
@@ -143,111 +143,110 @@ router.put('/:id/config', async (req: Request, res: Response) => {
       });
     }
 
-    // Get existing config
-    const existingConfigResult = await query(
-      `SELECT * FROM communities.community_configs
-       WHERE community_id = $1`,
-      [communityId]
-    );
+    // The row stays locked from this read to the write below, which puts every column back: a save, a copy or a decay
+    // change that crosses this one waits, and then starts from what this one left (Sprint 162).
+    const outcome = await withTransaction(async (q) => {
+      const existingConfigResult = await q(
+        `SELECT * FROM communities.community_configs
+         WHERE community_id = $1
+         FOR UPDATE`,
+        [communityId]
+      );
 
-    if (existingConfigResult.rowCount === 0) {
-      return res.status(404).json({
-        success: false,
-        message: 'Community configuration not found',
-      });
-    }
+      if (existingConfigResult.rowCount === 0) {
+        return { status: 404, body: { message: 'Community configuration not found' } } as const;
+      }
 
-    const existingConfig = existingConfigResult.rows[0];
+      const existingConfig = existingConfigResult.rows[0];
 
-    // Convert decimal fields to floats
-    existingConfig.trust_depth_weight = parseFloat(existingConfig.trust_depth_weight);
-    existingConfig.trust_breadth_weight = parseFloat(existingConfig.trust_breadth_weight);
-    existingConfig.feed_weight_skill_match = parseFloat(existingConfig.feed_weight_skill_match);
-    existingConfig.feed_weight_trust_distance = parseFloat(existingConfig.feed_weight_trust_distance);
-    existingConfig.feed_weight_community_relevance = parseFloat(existingConfig.feed_weight_community_relevance);
-    existingConfig.feed_weight_urgency = parseFloat(existingConfig.feed_weight_urgency);
-    if (existingConfig.feed_weight_requester_trust != null) existingConfig.feed_weight_requester_trust = parseFloat(existingConfig.feed_weight_requester_trust);
-    if (existingConfig.feed_weight_prior_interaction != null) existingConfig.feed_weight_prior_interaction = parseFloat(existingConfig.feed_weight_prior_interaction);
-    if (existingConfig.feed_weight_recency != null) existingConfig.feed_weight_recency = parseFloat(existingConfig.feed_weight_recency);
+      // Convert decimal fields to floats
+      existingConfig.trust_depth_weight = parseFloat(existingConfig.trust_depth_weight);
+      existingConfig.trust_breadth_weight = parseFloat(existingConfig.trust_breadth_weight);
+      existingConfig.feed_weight_skill_match = parseFloat(existingConfig.feed_weight_skill_match);
+      existingConfig.feed_weight_trust_distance = parseFloat(existingConfig.feed_weight_trust_distance);
+      existingConfig.feed_weight_community_relevance = parseFloat(existingConfig.feed_weight_community_relevance);
+      existingConfig.feed_weight_urgency = parseFloat(existingConfig.feed_weight_urgency);
+      if (existingConfig.feed_weight_requester_trust != null) existingConfig.feed_weight_requester_trust = parseFloat(existingConfig.feed_weight_requester_trust);
+      if (existingConfig.feed_weight_prior_interaction != null) existingConfig.feed_weight_prior_interaction = parseFloat(existingConfig.feed_weight_prior_interaction);
+      if (existingConfig.feed_weight_recency != null) existingConfig.feed_weight_recency = parseFloat(existingConfig.feed_weight_recency);
 
-    // Merge and validate
-    const validation = mergeAndValidateConfig(existingConfig, configUpdates);
+      // Merge and validate
+      const validation = mergeAndValidateConfig(existingConfig, configUpdates);
 
-    if (!validation.isValid) {
-      return res.status(400).json({
-        success: false,
-        message: 'Invalid configuration',
-        errors: validation.errors,
-      });
-    }
+      if (!validation.isValid) {
+        return { status: 400, body: { message: 'Invalid configuration', errors: validation.errors } } as const;
+      }
 
-    const mergedConfig = validation.config!;
+      const mergedConfig = validation.config!;
 
-    // Update config in database
-    const updateResult = await query(
-      `UPDATE communities.community_configs
-       SET
-         member_cap = $1,
-         visibility_mode = $2,
-         outsider_response_allowed = $3,
-         enabled_request_types = $4,
-         karma_split_helper = $5,
-         karma_split_requestor = $6,
-         base_karma_pool_per_request = $7,
-         karma_decay_half_life_days = $8,
-         trust_depth_weight = $9,
-         trust_breadth_weight = $10,
-         trust_decay_half_life_days = $11,
-         trust_path_max_hops = $12,
-         min_interactions_for_trust = $13,
-         request_approval_required = $14,
-         new_member_karma_lockout_days = $15,
-         join_approval_required = $16,
-         joining_counts_as_interaction = $17,
-         feed_weight_skill_match = $18,
-         feed_weight_trust_distance = $19,
-         feed_weight_community_relevance = $20,
-         feed_weight_urgency = $21,
-         provider_services_enabled = $22,
-         provider_min_personal_trust_score = $23,
-         provider_services_list = $24,
-         feed_weight_requester_trust = $25,
-         feed_weight_prior_interaction = $26,
-         feed_weight_recency = $27,
-         updated_at = CURRENT_TIMESTAMP
-       WHERE community_id = $28
-       RETURNING *`,
-      [
-        mergedConfig.member_cap,
-        mergedConfig.visibility_mode,
-        mergedConfig.outsider_response_allowed,
-        JSON.stringify(mergedConfig.enabled_request_types),
-        mergedConfig.karma_split_helper,
-        mergedConfig.karma_split_requestor,
-        mergedConfig.base_karma_pool_per_request,
-        mergedConfig.karma_decay_half_life_days,
-        mergedConfig.trust_depth_weight,
-        mergedConfig.trust_breadth_weight,
-        mergedConfig.trust_decay_half_life_days,
-        mergedConfig.trust_path_max_hops,
-        mergedConfig.min_interactions_for_trust,
-        mergedConfig.request_approval_required,
-        mergedConfig.new_member_karma_lockout_days,
-        mergedConfig.join_approval_required,
-        mergedConfig.joining_counts_as_interaction,
-        mergedConfig.feed_weight_skill_match,
-        mergedConfig.feed_weight_trust_distance,
-        mergedConfig.feed_weight_community_relevance,
-        mergedConfig.feed_weight_urgency,
-        configUpdates.provider_services_enabled ?? existingConfig.provider_services_enabled,
-        configUpdates.provider_min_personal_trust_score ?? existingConfig.provider_min_personal_trust_score,
-        configUpdates.provider_services_list ?? existingConfig.provider_services_list,
-        mergedConfig.feed_weight_requester_trust ?? existingConfig.feed_weight_requester_trust,
-        mergedConfig.feed_weight_prior_interaction ?? existingConfig.feed_weight_prior_interaction,
-        mergedConfig.feed_weight_recency ?? existingConfig.feed_weight_recency,
-        communityId,
-      ]
-    );
+      // Update config in database
+      const updateResult = await q(
+        `UPDATE communities.community_configs
+         SET
+           member_cap = $1,
+           visibility_mode = $2,
+           outsider_response_allowed = $3,
+           enabled_request_types = $4,
+           karma_split_helper = $5,
+           karma_split_requestor = $6,
+           base_karma_pool_per_request = $7,
+           karma_decay_half_life_days = $8,
+           trust_depth_weight = $9,
+           trust_breadth_weight = $10,
+           trust_decay_half_life_days = $11,
+           trust_path_max_hops = $12,
+           min_interactions_for_trust = $13,
+           request_approval_required = $14,
+           new_member_karma_lockout_days = $15,
+           join_approval_required = $16,
+           joining_counts_as_interaction = $17,
+           feed_weight_skill_match = $18,
+           feed_weight_trust_distance = $19,
+           feed_weight_community_relevance = $20,
+           feed_weight_urgency = $21,
+           provider_services_enabled = $22,
+           provider_min_personal_trust_score = $23,
+           provider_services_list = $24,
+           feed_weight_requester_trust = $25,
+           feed_weight_prior_interaction = $26,
+           feed_weight_recency = $27,
+           updated_at = CURRENT_TIMESTAMP
+         WHERE community_id = $28
+         RETURNING *`,
+        [
+          mergedConfig.member_cap,
+          mergedConfig.visibility_mode,
+          mergedConfig.outsider_response_allowed,
+          JSON.stringify(mergedConfig.enabled_request_types),
+          mergedConfig.karma_split_helper,
+          mergedConfig.karma_split_requestor,
+          mergedConfig.base_karma_pool_per_request,
+          mergedConfig.karma_decay_half_life_days,
+          mergedConfig.trust_depth_weight,
+          mergedConfig.trust_breadth_weight,
+          mergedConfig.trust_decay_half_life_days,
+          mergedConfig.trust_path_max_hops,
+          mergedConfig.min_interactions_for_trust,
+          mergedConfig.request_approval_required,
+          mergedConfig.new_member_karma_lockout_days,
+          mergedConfig.join_approval_required,
+          mergedConfig.joining_counts_as_interaction,
+          mergedConfig.feed_weight_skill_match,
+          mergedConfig.feed_weight_trust_distance,
+          mergedConfig.feed_weight_community_relevance,
+          mergedConfig.feed_weight_urgency,
+          configUpdates.provider_services_enabled ?? existingConfig.provider_services_enabled,
+          configUpdates.provider_min_personal_trust_score ?? existingConfig.provider_min_personal_trust_score,
+          configUpdates.provider_services_list ?? existingConfig.provider_services_list,
+          mergedConfig.feed_weight_requester_trust ?? existingConfig.feed_weight_requester_trust,
+          mergedConfig.feed_weight_prior_interaction ?? existingConfig.feed_weight_prior_interaction,
+          mergedConfig.feed_weight_recency ?? existingConfig.feed_weight_recency,
+          communityId,
+        ]
+      );
+      return { config: updateResult.rows[0] } as const;
+    });
+    if (!('config' in outcome)) return res.status(outcome.status).json({ success: false, ...outcome.body });
 
     // Publish event
     await publishEvent('community.config.updated', {
@@ -260,7 +259,7 @@ router.put('/:id/config', async (req: Request, res: Response) => {
       success: true,
       data: {
         community_id: communityId,
-        config: updateResult.rows[0],
+        config: outcome.config,
       },
       message: 'Community configuration updated successfully',
     });
@@ -381,10 +380,7 @@ router.post('/:id/config/copy-from/:source_community_id', async (req: Request, r
 
     // Get source community config
     const sourceConfigResult = await query(
-      `SELECT cc.*, c.visibility_mode as community_visibility
-       FROM communities.community_configs cc
-       JOIN communities.communities c ON cc.community_id = c.id
-       WHERE cc.community_id = $1`,
+      'SELECT * FROM communities.community_configs WHERE community_id = $1',
       [sourceId]
     );
 
@@ -397,8 +393,9 @@ router.post('/:id/config/copy-from/:source_community_id', async (req: Request, r
 
     const sourceConfig = sourceConfigResult.rows[0];
 
-    // Check if source community is public OR user is a member
-    if (sourceConfig.community_visibility !== 'public') {
+    // The source is public, or the founder is an active member of it. Visibility lives on the config row (BUG-136).
+    // `hybrid` is listed by GET /configs/public but is not public here: copying it needs membership.
+    if (sourceConfig.visibility_mode !== 'public') {
       const memberCheck = await query(
         `SELECT id FROM communities.members
          WHERE community_id = $1 AND user_id = $2 AND status = 'active'`,
@@ -502,6 +499,14 @@ router.post('/:id/config/copy-from/:source_community_id', async (req: Request, r
             communityId,
           ]
     );
+
+    // A target without a config row stays without one: creating it would change what the community shows.
+    if (updateResult.rowCount === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'Community configuration not found',
+      });
+    }
 
     res.json({
       success: true,

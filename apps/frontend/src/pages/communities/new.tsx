@@ -1,8 +1,9 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useRouter } from 'next/router'
 import Head from 'next/head'
 import Link from 'next/link'
 import { communityService } from '@/lib/api'
+import { changeMembership, SIGN_IN_CHANGED } from '@/lib/session'
 import { DEFAULT_KARMA_DECAY_DAYS, DEFAULT_BOND_FADE_DAYS } from '@/lib/decay-settings'
 import Layout from '@/components/Layout'
 import dynamic from 'next/dynamic'
@@ -33,6 +34,12 @@ type Step = 'basic' | 'questionnaire' | 'config' | 'review'
 export default function NewCommunityPage() {
   const router = useRouter()
   const { template: templateId } = router.query
+
+  const onPage = useRef(false)
+  useEffect(() => {
+    onPage.current = true
+    return () => { onPage.current = false }
+  }, [])
 
   const [step, setStep] = useState<Step>('basic')
   const [formData, setFormData] = useState({
@@ -195,15 +202,11 @@ export default function NewCommunityPage() {
         }
       }
 
-      const response = await communityService.createCommunity(createData)
-
-      // If response includes refreshed token, update localStorage
-      // This prevents 403 errors when accessing the new community
-      if (response.data.token) {
-        localStorage.setItem('token', response.data.token)
-      }
-
-      router.push(`/communities/${response.data.community.id}`)
+      // Keeps the refreshed token, which prevents 403 errors when accessing the new community
+      const change = await changeMembership(user.id, () => communityService.createCommunity(createData))
+      // Another sign-in is not taken to it, and neither is someone who has gone elsewhere meanwhile (Sprint 162).
+      if (!change.current) return setError(SIGN_IN_CHANGED)
+      if (onPage.current) router.push(`/communities/${change.response.data.community.id}`)
     } catch (err: any) {
       setError(err.response?.data?.message || 'Failed to create community')
     } finally {
