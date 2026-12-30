@@ -10,7 +10,7 @@ record and its images stay as they are; this sprint's run gets its own folder.
 | What | Where | Status |
 |---|---|---|
 | This sprint's capture run | `captures/manifest.md`, `captures/images/` | Run 52587829514 at `c9aa2c4e`, committed as `5b17912e`: 74 views, 0 missing. Pages and suite changed after it (review rounds 1 and 2). Run 52615095635 at `ca090137` was checked, 74 views and 0 missing, but never published. Run 52634692673 at `49586e5b`, committed as `a118b675`: 74 views, 0 missing; the suite's check of what a graph shows changed after it (review round 3). **Current: run 52656747955 at `c052e0a3`, committed as `3750f67c`: 74 views, 0 missing** |
-| Pictures on karmyq.org | the table below | Waiting for the maintainer's sign-off, before merge |
+| Pictures on karmyq.org | the table below | Signed off by the maintainer on 2026-12-30, crops and captions included |
 | Deck captions | [deck.md](../sprint-161/deck.md) | Rechecked 2026-12-29, below |
 
 ## What changed in the capture suite
@@ -60,7 +60,7 @@ A change to a captured page or to the suite after this run needs a new run. Clau
 (DejaVu Sans and a Times-like serif). The live app uses its own fonts, so the pictures match its layout and words, not
 its lettering.
 
-## Pictures on karmyq.org: for the maintainer's sign-off
+## Pictures on karmyq.org
 
 They sit on **How it works**, right after the paragraph that says what members do, under the heading "What it looks
 like." and the line "Three screens from the app, with made-up neighbors: Maya needs a hand with a couch, and Sam is new

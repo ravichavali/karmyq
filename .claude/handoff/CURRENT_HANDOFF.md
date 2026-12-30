@@ -5,8 +5,8 @@ One PR. Codex plans → Duet reviews plan → Claude implements → Codex review
 ## Quick Start
 
 1. The sprint is one pull request, [PR #373](https://github.com/ravichavali/karmyq/pull/373), from `feature/sprint-162-community-reliability`. The Validation ledger and Review packet are in its description. Read the [design](../../docs/superpowers/specs/2026-12-28-sprint-162-community-reliability-design.md) and [plan](../../docs/superpowers/plans/2026-12-28-sprint-162-community-reliability.md); both passed review.
-2. **Reviews are done, unless the maintainer asks for more.** Rounds 1, 2 and 3 failed with 11, 10 and 3 P1, the narrow check of the last fixes with 2; all were real and are fixed (below). The capture set is run 52656747955 at `c052e0a3`, committed as `3750f67c` (74 views, 0 missing); nothing it shows or uses changed after it.
-3. **Maintainer, before merge:** sign off the three pictures, their crops and captions in the same README; decide BUG-149 (who may read a configuration), BUG-150 (the site's "no star ratings" sentence), BUG-152 (community rules that nothing applies) and BUG-153 (a vote's closing date that nothing applies). None blocks the merge.
+2. **Reviews are done.** On 2026-12-30 the maintainer chose to push the last fixes and merge without another review. Rounds 1, 2 and 3 failed with 11, 10 and 3 P1, the narrow check of the last fixes with 2; all were real and are fixed (below). The capture set is run 52656747955 at `c052e0a3`, committed as `3750f67c` (74 views, 0 missing); nothing it shows or uses changed after it.
+3. **Maintainer:** the three pictures, their crops and captions are signed off. Still to decide: BUG-149 (who may read a configuration), BUG-150 (the site's "no star ratings" sentence), BUG-152 (community rules that nothing applies) and BUG-153 (a vote's closing date that nothing applies). None blocks the merge.
 4. No merge or deploy without the maintainer's word. A merge to master deploys the demo by itself.
 
 ## What was built
