@@ -24,6 +24,9 @@ interface Call {
 const KARMA_CARRY = /INSERT INTO reputation\.karma_records/i;
 const CONFLICT_SAFE = /ON CONFLICT\s+DO NOTHING/i;
 
+// Real ids: a merge reads the admin's role again under its own locks (Sprint 163), and a malformed id has no role.
+const FUSING = ['20000000-0000-4000-8000-00000000000a', '20000000-0000-4000-8000-00000000000b'];
+
 function karmaCarryCalls(calls: Call[]): Call[] {
   return calls.filter((c) => KARMA_CARRY.test(c.sql));
 }
@@ -32,14 +35,15 @@ function makeFusionPool(calls: Call[]) {
   const client = {
     query: jest.fn(async (sql: string, params: any[] = []) => {
       calls.push({ sql, params });
+      if (/SELECT role FROM communities\.members/i.test(sql)) return { rows: [{ role: 'admin' }] };
       if (/SELECT \* FROM communities\.fusion_proposals/i.test(sql)) {
         return {
           rows: [
             {
               id: 'fusion-1',
               status: 'approved',
-              community_a_id: 'comm-a',
-              community_b_id: 'comm-b',
+              community_a_id: FUSING[0],
+              community_b_id: FUSING[1],
               merged_community_name: 'Merged',
             },
           ],
@@ -205,7 +209,7 @@ describe('Sprint 126 — conflict-safe karma carry', () => {
     // A split carry must not accidentally drop one origin community from either half.
     for (const carry of karmaCarryCalls(calls)) {
       expect(carry.params[0]).toBe('merged-1');
-      expect(carry.params[1]).toEqual(['comm-a', 'comm-b']);
+      expect(carry.params[1]).toEqual(FUSING);
     }
   });
 });

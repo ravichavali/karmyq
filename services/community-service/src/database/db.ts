@@ -45,8 +45,8 @@ export async function query(text: string, params?: any[]) {
 /** The query function a transaction hands its callback (and the pool-level `query` also satisfies). */
 export type TxQuery = (text: string, params?: any[]) => Promise<any>;
 
-export async function withTransaction<T>(fn: (q: TxQuery) => Promise<T>): Promise<T> {
-  const client = await pool.connect();
+export async function withTransaction<T>(fn: (q: TxQuery) => Promise<T>, from: Pool = pool): Promise<T> {
+  const client = await from.connect();
   try {
     await client.query('BEGIN');
     const result = await fn((text, params) => client.query(text, params));

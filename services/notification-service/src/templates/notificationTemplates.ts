@@ -24,7 +24,9 @@ export type NotificationType =
   | 'dibs_declined'
   | 'dibs_expired'
   | 'split_vote_started'
-  | 'fusion_vote_started';
+  | 'split_vote_closed'
+  | 'fusion_vote_started'
+  | 'fusion_vote_closed';
 
 export type NotificationPriority = 'low' | 'medium' | 'high' | 'critical';
 
@@ -42,6 +44,17 @@ export interface NotificationTemplate {
     email: boolean;
   };
 }
+
+/** `7 Jan 2027, 15:04 UTC`: a stored notice is read in any time zone, so it names the instant in one. */
+export function utcTime(instant: string): string {
+  return `${new Date(instant).toLocaleString('en-GB', {
+    timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit',
+  })} UTC`;
+}
+const voteBy = (instant: string) => `Vote by ${utcTime(instant)}; open the proposal for its current result.`;
+/** Opens this proposal even after another has taken its place. */
+const proposalUrl = (communityId: string, section: 'split' | 'fusion', proposalId: string) =>
+  `/communities/${communityId}?tab=stewardship&section=${section}&proposal=${proposalId}`;
 
 // Template definitions
 export const notificationTemplates: Record<NotificationType, NotificationTemplate> = {
@@ -281,26 +294,50 @@ export const notificationTemplates: Record<NotificationType, NotificationTemplat
     channels: { in_app: true, push: false, email: false },
   },
 
+  // A notice is stored once and read at any time, so an opened vote names its closing time and says where the result
+  // is, and never what the result will be (Sprint 163).
   split_vote_started: {
     type: 'split_vote_started',
     priority: 'high',
     title: (data) => `Vote open: should ${data.community_name} split?`,
-    body: (data) => `A vote has started on splitting into "${data.group_a_name}" and "${data.group_b_name}". Your voice counts.`,
+    body: (data) => `A vote has started on splitting into "${data.group_a_name}" and "${data.group_b_name}". ${voteBy(data.voting_ends_at)}`,
     icon: 'users',
-    ctaLabel: 'Cast Your Vote',
-    actionUrl: (data) => `/communities/${data.community_id}?tab=fission`,
+    ctaLabel: 'View Proposal',
+    actionUrl: (data) => proposalUrl(data.community_id, 'split', data.proposal_id),
     channels: { in_app: true, push: true, email: false },
+  },
+
+  split_vote_closed: {
+    type: 'split_vote_closed',
+    priority: 'medium',
+    title: (data) => `The split vote in ${data.community_name} did not pass`,
+    body: (data) => `Voting closed — rejected. The split into "${data.group_a_name}" and "${data.group_b_name}" did not pass by ${utcTime(data.voting_ends_at)}.`,
+    icon: 'users',
+    ctaLabel: 'View Result',
+    actionUrl: (data) => proposalUrl(data.community_id, 'split', data.proposal_id),
+    channels: { in_app: true, push: false, email: false },
   },
 
   fusion_vote_started: {
     type: 'fusion_vote_started',
     priority: 'high',
     title: (_data: any) => 'Fusion vote is open',
-    body: (data: any) => `Your community is voting on merging to form "${data.merged_community_name}". Vote before ${new Date(data.voting_ends_at).toLocaleDateString()}.`,
+    body: (data: any) => `Your community is voting on merging to form "${data.merged_community_name}". ${voteBy(data.voting_ends_at)}`,
     icon: 'users',
-    ctaLabel: 'Cast Your Vote',
-    actionUrl: (data: any) => `/communities/${data.community_a_id}?tab=fusion`,
+    ctaLabel: 'View Proposal',
+    actionUrl: (data: any) => proposalUrl(data.community_id, 'fusion', data.proposal_id),
     channels: { in_app: true, push: true, email: false },
+  },
+
+  fusion_vote_closed: {
+    type: 'fusion_vote_closed',
+    priority: 'medium',
+    title: (_data: any) => 'Fusion vote did not pass',
+    body: (data: any) => `Voting closed — rejected. The merge into "${data.merged_community_name}" did not pass by ${utcTime(data.voting_ends_at)}.`,
+    icon: 'users',
+    ctaLabel: 'View Result',
+    actionUrl: (data: any) => proposalUrl(data.community_id, 'fusion', data.proposal_id),
+    channels: { in_app: true, push: false, email: false },
   },
 
   dibs_expired: {

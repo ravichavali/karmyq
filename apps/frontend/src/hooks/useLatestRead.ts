@@ -10,17 +10,17 @@ import { useCallback, useEffect, useRef, useState } from 'react'
  */
 export function useLatestRead<T>(read: () => Promise<T>, version: string | number) {
   const [answer, setAnswer] = useState<{ value: T; version: string | number } | null>(null)
-  const [failed, setFailed] = useState(false)
+  const [failure, setFailure] = useState<{ error: any } | null>(null)
   const turn = useRef(0)
 
   const reload = useCallback(async () => {
     const mine = ++turn.current
-    setFailed(false)
+    setFailure(null)
     try {
       const value = await read()
       if (mine === turn.current) setAnswer({ value, version })
-    } catch {
-      if (mine === turn.current) setFailed(true)
+    } catch (error) {
+      if (mine === turn.current) setFailure({ error })
     }
   }, [read, version])
 
@@ -35,5 +35,5 @@ export function useLatestRead<T>(read: () => Promise<T>, version: string | numbe
     setAnswer((prev) => prev && { ...prev, value: change(prev.value) })
   }, [])
 
-  return { value: answer?.value ?? null, fresh: answer?.version === version, failed, reload, amend }
+  return { value: answer?.value ?? null, fresh: answer?.version === version, failed: failure !== null, failure: failure?.error, reload, amend }
 }

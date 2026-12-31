@@ -1,0 +1,16 @@
+{
+  "title": "A failed queue job runs again from its start: a handler that tells several people must skip who was already told",
+  "owner": "ravichavali",
+  "created": "2026-12-31",
+  "scope": [
+    "services/notification-service/src/events/subscriber.ts",
+    "services/notification-service/src/services/notificationService.ts",
+    "packages/shared/events/publisher.ts"
+  ],
+  "verify": {
+    "file_matches": {
+      "path": "services/notification-service/src/services/notificationService.ts",
+      "pattern": "const ONCE_PER"
+    }
+  }
+}

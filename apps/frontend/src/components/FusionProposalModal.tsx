@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { communityService } from '@/lib/api'
 
 function cleanMergedCommunityName(name: string): string {
   return name
@@ -9,16 +8,17 @@ function cleanMergedCommunityName(name: string): string {
 }
 
 interface Props {
-  communityId: string
-  onSuccess: () => void
+  /** A step on this community's fusion is being saved, here or in a panel that has closed. */
+  busy: boolean
+  /** Create the proposal. Rejects with the server's reason. */
+  onSubmit: (proposal: { target_community_id: string; merged_community_name: string; rationale?: string }) => Promise<void>
   onCancel: () => void
 }
 
-export default function FusionProposalModal({ communityId, onSuccess, onCancel }: Props) {
+export default function FusionProposalModal({ busy, onSubmit, onCancel }: Props) {
   const [targetCommunityId, setTargetCommunityId] = useState('')
   const [mergedCommunityName, setMergedCommunityName] = useState('')
   const [rationale, setRationale] = useState('')
-  const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
 
   const handleSubmit = async (e: React.SyntheticEvent<HTMLFormElement>) => {
@@ -27,19 +27,15 @@ export default function FusionProposalModal({ communityId, onSuccess, onCancel }
       setError('Target Community ID and merged community name are required')
       return
     }
-    setSubmitting(true)
     setError('')
     try {
-      await communityService.createFusionProposal(communityId, {
+      await onSubmit({
         target_community_id: targetCommunityId.trim(),
         merged_community_name: cleanMergedCommunityName(mergedCommunityName),
         rationale: rationale.trim() || undefined,
       })
-      onSuccess()
     } catch (err: any) {
       setError(err.response?.data?.message || 'Failed to create fusion proposal')
-    } finally {
-      setSubmitting(false)
     }
   }
 
@@ -94,10 +90,10 @@ export default function FusionProposalModal({ communityId, onSuccess, onCancel }
           <div className="flex gap-3 pt-2">
             <button
               type="submit"
-              disabled={submitting}
+              disabled={busy}
               className="flex-1 bg-blue-600 text-white py-2 rounded-lg text-sm font-medium hover:bg-blue-700 disabled:opacity-50"
             >
-              {submitting ? 'Creating…' : 'Create Proposal'}
+              {busy ? 'Creating…' : 'Create Proposal'}
             </button>
             <button
               type="button"

@@ -3,15 +3,23 @@
   "owner": "ravichavali",
   "created": "2026-12-29",
   "scope": [
+    "services/community-service/src/database/voting.ts",
     "services/community-service/src/database/splitsDb.ts",
+    "services/community-service/src/database/fusionsDb.ts",
+    "services/community-service/src/services/fusionService.ts",
     "services/community-service/src/routes/splits.ts",
     "services/community-service/src/routes/config.ts",
-    "services/community-service/src/routes/fusions.ts"
+    "services/community-service/src/routes/fusions.ts",
+    "services/community-service/src/routes/communities.ts",
+    "services/community-service/src/routes/members.ts",
+    "services/community-service/src/routes/settings.ts",
+    "services/reputation-service/src/services/communityEvolutionService.ts",
+    "services/reputation-service/src/database/communityEvolutionDb.ts"
   ],
   "verify": {
     "file_matches": {
-      "path": "services/community-service/src/database/splitsDb.ts",
-      "pattern": "async function inPhase"
+      "path": "services/community-service/src/database/voting.ts",
+      "pattern": "export async function takeStep"
     }
   }
 }

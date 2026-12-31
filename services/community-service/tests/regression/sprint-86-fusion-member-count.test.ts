@@ -12,14 +12,16 @@ import { executeFusion } from '../../src/services/fusionService';
 
 const PROPOSAL_ID = 'fusion-1';
 const ADMIN_ID = 'admin-1';
-const A_ID = 'comm-a';
-const B_ID = 'comm-b';
+// Real ids: the role is read again under the merge's own locks (Sprint 163), and a malformed id has no role.
+const A_ID = '20000000-0000-4000-8000-00000000000a';
+const B_ID = '20000000-0000-4000-8000-00000000000b';
 const MERGED_ID = 'merged-1';
 
 function makeMockPool(calls: Array<{ sql: string; params: any[] }>, proposalStatus = 'approved') {
   const client = {
     query: jest.fn(async (sql: string, params: any[] = []) => {
       calls.push({ sql, params });
+      if (/SELECT role FROM communities\.members/i.test(sql)) return { rows: [{ role: 'admin' }] };
       if (/SELECT \* FROM communities\.fusion_proposals/i.test(sql)) {
         return { rows: [{ id: PROPOSAL_ID, status: proposalStatus, community_a_id: A_ID, community_b_id: B_ID, merged_community_name: 'Merged' }] };
       }

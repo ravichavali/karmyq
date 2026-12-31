@@ -3506,18 +3506,36 @@ Found by the Sprint 156 final review (same mechanism as BUG-140). Three routes. 
 
 After an exchange, the request page asks "Rate this exchange" with five stars (`apps/frontend/src/components/RatingPrompt.tsx`), sent as private feedback that feeds the trust score (`POST /reputation/feedback`). karmyq.org's "How it works" says there are "no star ratings on the help neighbors give each other" (`apps/landing/src/lib/landingContent.ts`). Nobody else sees the stars, so the sentence is right about what is shown and wrong about what is asked. "No public star ratings" would match both. Found while choosing screenshots in Sprint 162, which leaves that screen off the site; the wording is the maintainer's.
 
-## BUG-151 · [2026-12-29] · open · Fusion hides its buttons after a failed step
+## BUG-151 · [2026-12-29] · fixed in Sprint 163 · Fusion hides its buttons after a failed step
 
 In Stewardship → Fusion, a failed load, vote or merge replaces the whole panel with the error (`apps/frontend/src/components/community/tabs/FusionTab.tsx`, `if (error)`), so the member has to leave the section to try again. Split had the same fault; Sprint 162 fixed it there and left Fusion alone, which is outside its scope. Fusion also lets two of its steps run at once and shows whichever load answers last, which Split no longer does (`useExclusiveWrite`, `docs/gotchas/page-state-outlives-the-community-it-was-loaded-for.md`).
+
+**Fixed (Sprint 163):** the Fusion panel follows Split's: a failed load, answer, vote or merge is said beside the buttons, which stay and can be tried again; one step runs at a time and waits for the reread detail; an answer for an earlier proposal, community or account is dropped. Test: `apps/frontend/tests/regression/sprint-163-vote-panels.test.tsx`.
 
 ## BUG-152 · [2026-12-29] · open, needs a decision · Several community rules can be set but nothing applies them
 
 Settings, the configuration editor and the templates offer a member cap, join approval, request approval, a karma lockout for new members and responses from outside. They are saved in `communities.community_configs`, but no service reads them when someone joins, posts or answers: joining goes by `communities.access_type` and the size limit by `communities.max_members` (`services/community-service/src/routes/members.ts:125`), both set when the community is created. Visibility decides only whether the configuration is listed on Thriving Communities and who may copy it. `docs/guides/admin-community-guide.md` describes these rules as if they applied. Found while checking what a configuration copy changes (Sprint 162), whose own wording now says that access stays as it is. The maintainer decides whether to apply each rule or to stop offering it.
 
-## BUG-153 · [2026-12-29] · open, needs a decision · A split or merge vote has a closing date that nothing applies
+## BUG-153 · [2026-12-29] · fixed in Sprint 163 · A split or merge vote has a closing date that nothing applies
 
 Opening a vote sets `voting_ends_at` seven days ahead, and the page and the notification say when voting closes, but no code reads the date: votes are accepted after it, and a vote that never reaches its quorum and majority stays open for good, which also blocks a new proposal for that community (`docs/guides/community-fission.md` says a later version will reject it; `services/community-service/src/routes/splits.ts`, `routes/fusions.ts`). The maintainer decides what happens on the day: close as rejected, extend, or let the organizer close it. Separately, a merge vote (`routes/fusions.ts`, `POST .../vote`) still checks that voting is open before it records the vote, not together with it, so one that crosses the approval is counted late. Sprint 162 fixed that for splits (`inPhase` in `src/database/splitsDb.ts`) and left Fusion alone, as in BUG-151.
 
-## BUG-154 · [2026-12-29] · open · A trust evolution cycle can write over a setting saved while it ran
+**Fixed (Sprint 163):** a proposal that has not passed by its date is rejected, and a new one can be proposed (plan decision D6). `services/community-service/src/database/voting.ts` closes it under the proposal's lock, by the database's clock read after the lock, whenever a read, a vote or a new proposal meets it; a sweep every five minutes closes the rest. A late vote answers 422 `VOTING_CLOSED`. Every fusion step now runs in one transaction (`inFusionPhase`), so a merge vote is counted together with the others. Tests: `tests/integration/sprint-163-votes-that-end.integration.test.ts`, `services/community-service/tests/regression/sprint-163-votes.test.ts`.
+
+## BUG-154 · [2026-12-29] · fixed in Sprint 163 · A trust evolution cycle can write over a setting saved while it ran
 
 The reputation service reads a community's cross-community prior, helper share and path length, works out a nudge and then writes the result (`services/reputation-service/src/services/communityEvolutionService.ts`, `applyCommunityConfigNudge` in `src/database/communityEvolutionDb.ts`). A founder's save between the read and the write is lost for those three values. It needs evolution switched on and a save in the same moment, so it is rare. The fix is the one Sprint 162 gave the configuration save: read the row `FOR UPDATE` in the transaction that writes it (`docs/gotchas/a-check-outside-the-row-lock-lets-writes-cross.md`). Found while sweeping the writers of `communities.community_configs`.
+
+**Fixed (Sprint 163):** the nudge rereads the row `FOR UPDATE`, with the opt-out and the cooldown, in the transaction that writes it and its log. The path length no longer evolves, since no request uses it. Test: `tests/integration/sprint-163-evolution-crossing.integration.test.ts`.
+
+## BUG-155 · [2026-12-30] · open · A split proposal cannot be withdrawn before voting
+
+A split in discussion has no withdrawal action. Its active proposal blocks a replacement even if the proposer made a mistake before voting opened. Sprint 163 records this gap; withdrawal behavior and UI need a later decision and are not part of PR C.
+
+## BUG-156 · [2026-12-31] · open · Merge votes count people in ways the vote rule doesn't describe
+
+Found while fixing BUG-153, and unchanged by it. Someone who belongs to both communities of a merge has one vote, not one in each: `communities.fusion_votes` is unique on proposal and person, so a second vote, cast from the other community, changes the first one's answer and weight and stays under the first community. And a vote stays in the tally after its member leaves, while the member count it is measured against drops, so turnout can pass 100%. A merge is counted when someone votes, not when people leave: if departures alone lift both communities over the thresholds and nobody votes again, the merge is still rejected on its closing date, although the page shows the thresholds as met. (A split measures turnout against the list of members it was proposed with, so departures don't change its total.) The maintainer decides whether a member of both votes twice, and whether a departed member's vote still counts.
+
+## BUG-157 · [2026-12-31] · open · A retried event can notify the same person twice
+
+The event queue runs a failed job again from its start (three attempts, `packages/shared/events/publisher.ts`). Handlers in `services/notification-service/src/events/subscriber.ts` that tell several people stop at the first failure, so the retry repeats the notice for those already told: `request_created` (members and matched providers) and `join_request_created` (admins). Sprint 163 fixed the four vote notices this way, as Sprint 132 did for `match_completed`: a line in `ONCE_PER` (`notificationService.ts`) and a loop that tries everyone. The others need a decision per type on what makes two notices the same one; a second join request after leaving is a new one, for example. See `docs/gotchas/a-failed-queue-job-runs-again-from-its-start.md`.

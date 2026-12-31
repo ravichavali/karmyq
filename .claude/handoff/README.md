@@ -19,8 +19,8 @@ When a conversation ends mid-feature, create a handoff document here so the next
 A single rolling handoff cannot serve two machines — it is the one file that carries all
 cross-session state, and concurrent edits to it from two checkouts corrupt exactly that.
 
-**The rule:** when more than one sprint is in flight, `CURRENT_HANDOFF.md` holds only the
-**Active lanes** table (branch → lane file). That table **reserves nothing** — an ADR number is
+**The rule:** when more than one sprint or two independent PRs in one sprint are in flight,
+`CURRENT_HANDOFF.md` holds the **Active lanes** table (branch → lane file). That table **reserves nothing** — an ADR number is
 maintainer-allocated and is never blocked out here. Each lane gets its own
 `lane-<slug>.md`, created from `TEMPLATE.md`, owned by exactly one machine.
 
@@ -40,7 +40,7 @@ The serialization rules these lanes must honor are in *Parallel development rule
 
 ### Single stream is the default
 
-**When only one sprint is in flight, `CURRENT_HANDOFF.md` is the state, not a router.** Do not
+**When only one branch is in flight, `CURRENT_HANDOFF.md` is the state, not a router.** Do not
 create a lane table for a single stream — an unnecessary router adds a level of indirection that
 can only go stale. Add the table when a second lane actually starts.
 
