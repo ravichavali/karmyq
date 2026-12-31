@@ -913,8 +913,9 @@ Get all members of a community. Live members only: a signed-in non-member gets 4
 **Implementation:** `src/routes/members.ts:8`
 
 ### POST /communities/:communityId/join
-Join or rejoin a community as the verified JWT caller. With `access_type` `public` the answer is an active membership;
-with anything else it is a pending request. A body `user_id` has no authority and is not read.
+Join or rejoin a community as the verified JWT caller.
+
+With `access_type` `public` the answer is an active membership; with anything else it is a pending request. A body `user_id` has no authority and is not read.
 
 The caller's member row is locked first, then the community, and the rule and cap are read under that lock (Sprint 163).
 So a join that crosses a founder's save follows the rule from before it or after it, never a mix. A full community takes
@@ -1505,12 +1506,14 @@ Update question text, subtext, display_order, or active status. Platform admin o
 Deactivate a trust question (sets active=false). Platform admin only.
 
 #### POST /communities/trust-questions/:id/choices
-Add a choice to a question. Platform admin only. A `config_delta` that names a withdrawn setting is 400
-`WITHDRAWN_SETTING` (Sprint 163).
+Add a choice to a question. Platform admin only.
+
+A `config_delta` that names a withdrawn setting is 400 `WITHDRAWN_SETTING` (Sprint 163).
 
 #### PUT /communities/trust-questions/:id/choices/:choiceId
-Update a choice's label, description, config_delta, or display_order. Platform admin only. The same `config_delta` rule
-applies.
+Update a choice's label, description, config_delta, or display_order. Platform admin only.
+
+The same `config_delta` rule applies.
 
 #### DELETE /communities/trust-questions/:id/choices/:choiceId
 Remove a choice permanently. Platform admin only.

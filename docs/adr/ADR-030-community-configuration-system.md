@@ -25,9 +25,9 @@ Communities could start from a template or copy a thriving one's settings.
 
 Why it matters: the record says all communities shared fixed rules, so none could experiment or learn from another.
 
-What it means for you: in this first phase, only a community's founder changes its settings, and only its members read them. When the founder chooses who can join and how many, every way in follows that choice.
+What it means for you: in this first phase, only a community's founder changes its settings, and only its members read them. Every way in follows the founder's choice of who can join and how many.
 
-Does it still hold? Partly. Phase one shipped. [ADR-112](ADR-112-community-decay-settings.md) allows unrestricted request types and stores both decay settings in days. See [IDEAS.md](../IDEAS.md) for unresolved gaps. Sprint 163 made the join rule and the cap work, from 1 to 150, and withdrew six settings that nothing applied.
+Does it still hold? Partly. Phase one shipped. [ADR-112](ADR-112-community-decay-settings.md) allows unrestricted request types and stores both decay settings in days. See [IDEAS.md](../IDEAS.md) for gaps.
 - [ADR-037](ADR-037-multi-signal-trust-score.md), Implemented, uses those weights without requiring them to add up to 1.
 - [ADR-047](ADR-047-community-evolution-engine.md), Implemented: the helper's karma share and, after three consecutive same-direction cycles, the step limit adjust by themselves, following members' own changes, on by default.
 - [ADR-035](ADR-035-karma-allocation-trust-score-strategy.md), Implemented: each finished exchange shares out a fixed pool of 15 karma by default; communities keep their split. [ADR-096](ADR-096-canonical-completed-match-standing-projection.md), Implemented, notes that this record's pool-size setting is ignored.

@@ -364,7 +364,7 @@
       "number": "030",
       "title": "ADR-030: Community Configuration System (Phase 1)",
       "status": "implemented",
-      "description": "The record decided that each community would choose its own settings, such as: - a member cap, from 10 to 150 (default 150); - its own kinds of request; - how karma, points for giving and getting…",
+      "description": "The record decided that each community would choose its own settings, such as: - a member cap (default 150); - its own kinds of request; - how karma, points for giving and getting help, splits…",
       "filename": "ADR-030-community-configuration-system.md",
       "statusDetail": "(Phase 1, 35b0ff63, 2026-02-02)",
       "statusPartial": false,
