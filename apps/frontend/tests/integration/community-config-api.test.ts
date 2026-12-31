@@ -116,7 +116,9 @@ describe.skip('Community Configuration API Integration', () => {
       communityId = response.data.data.id
 
       // Verify default config was created
-      const configResponse = await axios.get(`${API_BASE_URL}/communities/${communityId}/config`)
+      const configResponse = await axios.get(`${API_BASE_URL}/communities/${communityId}/config`, {
+        headers: { Authorization: `Bearer ${authToken}` }
+      })
 
       expect(configResponse.data.success).toBe(true)
       expect(configResponse.data.data.config).toBeDefined()
@@ -124,7 +126,9 @@ describe.skip('Community Configuration API Integration', () => {
     })
 
     it('should fetch community configuration', async () => {
-      const response = await axios.get(`${API_BASE_URL}/communities/${communityId}/config`)
+      const response = await axios.get(`${API_BASE_URL}/communities/${communityId}/config`, {
+        headers: { Authorization: `Bearer ${authToken}` }
+      })
 
       expect(response.status).toBe(200)
       expect(response.data.success).toBe(true)
@@ -231,7 +235,8 @@ describe.skip('Community Configuration API Integration', () => {
 
       // Verify config was actually copied
       const configResponse = await axios.get(
-        `${API_BASE_URL}/communities/${targetCommunityId}/config`
+        `${API_BASE_URL}/communities/${targetCommunityId}/config`,
+        { headers: { Authorization: `Bearer ${authToken}` } }
       )
 
       expect(configResponse.data.data.config.karma_split_helper).toBe(mockConfig.karma_split_helper)
@@ -253,7 +258,8 @@ describe.skip('Community Configuration API Integration', () => {
 
       // Verify request types were not copied (should keep target's original types)
       const configResponse = await axios.get(
-        `${API_BASE_URL}/communities/${targetCommunityId}/config`
+        `${API_BASE_URL}/communities/${targetCommunityId}/config`,
+        { headers: { Authorization: `Bearer ${authToken}` } }
       )
 
       const requestTypes = configResponse.data.data.config.enabled_request_types

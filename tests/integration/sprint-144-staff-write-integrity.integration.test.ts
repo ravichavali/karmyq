@@ -156,24 +156,24 @@ async function staffedCommunity(opts: { others?: number; max?: number; access?: 
   return { c, admin, others };
 }
 
-/** Poll until `expected` backends wait on a lock in a communities.members statement (or give up). */
+/** Poll until `expected` backends wait on a member row or, since Sprint 163, on an admission's community lock (or give up). */
 async function lockWaiters(expected: number, done: () => boolean, timeoutMs = 15000): Promise<number> {
   const deadline = Date.now() + timeoutMs;
   let waiting = 0;
   while (waiting < expected && !done() && Date.now() < deadline) {
     await new Promise((r) => setTimeout(r, 50));
     waiting = (await pool.query(`SELECT count(*)::int AS n FROM pg_stat_activity
-      WHERE datname=current_database() AND wait_event_type='Lock' AND query ILIKE '%communities.members%'`)).rows[0].n;
+      WHERE datname=current_database() AND wait_event_type='Lock' 
+        AND (query ILIKE '%communities.members%' OR query ILIKE '%FROM communities.communities%FOR NO KEY UPDATE%')`)).rows[0].n;
   }
   return waiting;
 }
 
 /**
  * Force the race the post-check exists for: hold the community row lock, start the admissions, wait until
- * `waiters` of them are blocked on a communities.members statement, then release. A join blocks
- * at its member INSERT (the foreign-key check on the locked community row); in the approve race the first
- * PUT blocks in its UPDATE and the second waits on the admin rows in lockTargetAndAdmins. Every admission
- * has passed the pre-write "is it full?" read by then.
+ * `waiters` of them are blocked, then release. A join blocks where it locks the community, before its member
+ * write (Sprint 163); in the approve race the first PUT blocks there too, and the second waits on the admin rows in
+ * lockTargetAndAdmins.
  */
 async function raceOnCommunityRow<T>(c: string, waiters: number, fire: () => Promise<T>, timeoutMs = 15000): Promise<T> {
   const barrier = await pool.connect();

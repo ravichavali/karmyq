@@ -228,7 +228,8 @@ async function holdAndRace<T>(
   return pending!;
 }
 const COMMUNITY_ROW_LOCK = (c: string) => ({ sql: `SELECT 1 FROM communities.communities WHERE id=$1 FOR UPDATE`, params: [c] });
-const MEMBER_INSERT = '%INSERT INTO communities.members%';
+/** Sprint 163: every admission locks the community before its member write, so contenders for one community park here. */
+const ADMISSION_LOCK = '%FROM communities.communities%FOR NO KEY UPDATE%';
 
 /**
  * Under `lock`, park `first` on `firstPark`, run `whileFirstParked` (probes), then park `second` on
@@ -236,8 +237,8 @@ const MEMBER_INSERT = '%INSERT INTO communities.members%';
  *
  * Arrival order decides the winner only when the second contender waits on a lock the first one already
  * holds or queues ahead for: an exclusive row lock (FOR UPDATE) the first waiter holds the tuple lock for, or
- * the first's own share lock. Capacity races do not qualify: an INSERT's foreign-key FOR KEY SHARE waiters
- * on the community row wake together, so those cases keep asserting whichever winner committed.
+ * the first's own share lock. Capacity races fire together, so arrival is not controlled there and those cases
+ * keep asserting whichever winner committed.
  */
 async function raceInOrder<A, B>(
   lock: { sql: string; params: unknown[] },
@@ -642,7 +643,7 @@ describe('Sprint 145 invitation acceptance — single-use and capacity races', (
     const [p] = await users(1);
     const a = await invite(inviter, c);
     const b = await invite(admin, c);
-    const responses = await holdAndRace(COMMUNITY_ROW_LOCK(c), [[MEMBER_INSERT, 2]],
+    const responses = await holdAndRace(COMMUNITY_ROW_LOCK(c), [[ADMISSION_LOCK, 2]],
       () => Promise.all([as(p).accept(a.code), as(p).accept(b.code)]));
     expect(responses.map((r) => r.status)).toEqual([200, 200]);
     const actual = responses.findIndex((r) => r.body.data.already_member === undefined);
@@ -665,9 +666,9 @@ describe('Sprint 145 invitation acceptance — single-use and capacity races', (
     const [n1, n2] = await users(2);
     const i1 = await invite(inviter, c);
     const i2 = await invite(inviter, c);
-    const responses = await holdAndRace(COMMUNITY_ROW_LOCK(c), [[MEMBER_INSERT, 2]],
+    const responses = await holdAndRace(COMMUNITY_ROW_LOCK(c), [[ADMISSION_LOCK, 2]],
       () => Promise.all([as(n1).accept(i1.code), as(n2).accept(i2.code)]),
-      // Both contenders are parked at their member INSERT, past the inviter FOR SHARE: the shared lock is held.
+      // Both contenders are parked at the community lock, past the inviter FOR SHARE: the shared lock is held.
       () => expectRowShareLocked(c, inviter));
     expect(responses.map((r) => r.status).sort()).toEqual([200, 400]);
     const winnerIdx = responses.findIndex((r) => r.status === 200);
@@ -692,7 +693,6 @@ async function duplicateBody(c: string) {
   const { rows } = await pool.query(`SELECT name, location FROM communities.communities WHERE id=$1`, [c]);
   return { name: `  ${rows[0].name.toUpperCase()} `, location: rows[0].location.toLowerCase(), community_type: 'mutual_aid' };
 }
-const UPDATE_MEMBER = '%UPDATE communities.members%';
 const MEMBER_ROW_LOCK = (c: string, u: string) => ({
   sql: `SELECT 1 FROM communities.members WHERE community_id=$1 AND user_id=$2 FOR UPDATE`, params: [c, u],
 });
@@ -785,12 +785,12 @@ describe('Sprint 145 last-slot capacity races across admission paths', () => {
    * Exactly one of two contenders is admitted at the last slot; stored count == active rows == cap. Every
    * supported admission path answers 200 (Sprint 147 retired staff add, the only 201).
    */
-  async function lastSlot(fire: Contenders, waits: Array<[string, number]> = [[MEMBER_INSERT, 2]],
+  async function lastSlot(fire: Contenders,
     setup?: (c: string, a: string, b: string) => Promise<void>) {
     const { c, inviter, admin } = await invitingCommunity({ max: 3 });
     const [a, b] = await users(2);
     if (setup) await setup(c, a, b);
-    const responses = await holdAndRace(COMMUNITY_ROW_LOCK(c), waits, () => fire(c, a, b, inviter, admin));
+    const responses = await holdAndRace(COMMUNITY_ROW_LOCK(c), [[ADMISSION_LOCK, 2]], () => fire(c, a, b, inviter, admin));
     // Both outcomes in one comparison, so a failure prints both responses (BUG-110).
     const outcomes = responses.map((r) => `${r.status} ${r.body?.error ?? ''}`.trim());
     expect(outcomes).toEqual(outcomes[0] === '200' ? ['200', '400 COMMUNITY_FULL'] : ['400 COMMUNITY_FULL', '200']);
@@ -826,7 +826,7 @@ describe('Sprint 145 last-slot capacity races across admission paths', () => {
       const inv = await invite(inv0, c0);
       id = inv.id;
       return Promise.all([as(a0).accept(inv.code), as(admin0).put(c0, b0, { status: 'active' })]);
-    }, [[MEMBER_INSERT, 1], [UPDATE_MEMBER, 1]], async (c0, _a0, b0) => { await addMember(c0, b0, 'pending'); });
+    }, async (c0, _a0, b0) => { await addMember(c0, b0, 'pending'); });
     const invitationWon = responses[0].status === 200;
     if (invitationWon) expect(await memberRow(c, a)).toMatchObject({ status: 'active', role: 'member' });
     else expect(await memberRow(c, a)).toBeUndefined();
@@ -866,7 +866,7 @@ describe('Sprint 145 last-slot capacity races across admission paths', () => {
       id = inv.id;
       const body = await duplicateBody(c0);
       return Promise.all([as(a0).accept(inv.code), as(b0).create(body)]);
-    }, [[UPDATE_MEMBER, 2]], async (c0, a0, b0) => {
+    }, async (c0, a0, b0) => {
       await addMember(c0, a0, 'left', 'admin');
       await addMember(c0, b0, 'left', 'moderator');
     });
@@ -1064,10 +1064,10 @@ describe('Sprint 145 state and authority interleavings — the committed winner 
     const { c, inviter, admin } = await invitingCommunity();
     const [p] = await users(1);
     const inv = await invite(inviter, c);
-    // The acceptance parks at its member INSERT holding FOR SHARE on the inviter row; the removal then parks on
+    // The acceptance parks at the community lock holding FOR SHARE on the inviter row; the removal then parks on
     // lockTargetAndAdmins' FOR UPDATE of that row and runs only after the acceptance commits.
     const [accepted, removed] = await raceInOrder(COMMUNITY_ROW_LOCK(c),
-      () => as(p).accept(inv.code), MEMBER_INSERT,
+      () => as(p).accept(inv.code), ADMISSION_LOCK,
       () => as(admin).del(c, inviter), STAFF_LOCK,
       () => expectRowShareLocked(c, inviter));
     expect(accepted.status).toBe(200);
@@ -1117,7 +1117,7 @@ describe('Sprint 145 state and authority interleavings — the committed winner 
     const res = await holdAndRace({
       ...COMMUNITY_ROW_LOCK(c),
       mutate: (b) => b.query(`UPDATE communities.communities SET status='archived' WHERE id=$1`, [c]),
-    }, [[MEMBER_INSERT, 1]], () => (path === 'acceptance' ? as(p).accept(inv.code) : as(p).create(body)));
+    }, [[ADMISSION_LOCK, 1]], () => (path === 'acceptance' ? as(p).accept(inv.code) : as(p).create(body)));
     expect(res.status).toBe(400);
     expect(res.body.error).toBe(path === 'acceptance' ? 'INVITATION_UNAVAILABLE' : 'COMMUNITY_INACTIVE');
     expect(await memberRow(c, p)).toBeUndefined();
@@ -1132,7 +1132,7 @@ describe('Sprint 145 state and authority interleavings — the committed winner 
     const res = await holdAndRace({
       ...COMMUNITY_ROW_LOCK(c),
       mutate: (b) => b.query(`UPDATE communities.communities SET access_type='private' WHERE id=$1`, [c]),
-    }, [[MEMBER_INSERT, 1]], () => as(p).create(body));
+    }, [[ADMISSION_LOCK, 1]], () => as(p).create(body));
     expect(res.status).toBe(200);
     expect(res.body.data).toMatchObject(PRIVATE_POINTER);
     expect(res.body.data.token).toBeUndefined();
@@ -1141,12 +1141,12 @@ describe('Sprint 145 state and authority interleavings — the committed winner 
     expect(await count(c)).toBe(2);
   });
 
-  // PR #342 review, finding 1: the duplicate create's INSERT waits on a winner's transaction that inserts the
-  // caller's own row and also changes the community. Losing that race must answer from the community's new state.
+  // PR #342 review, finding 1: the duplicate create waits on a winner's transaction that inserts the caller's own
+  // row (whose count trigger holds the community) and also changes the community. It must answer from the new state.
   it.each([
     { change: 'made private', sql: `UPDATE communities.communities SET access_type='private' WHERE id=$1` },
     { change: 'archived', sql: `UPDATE communities.communities SET status='archived' WHERE id=$1` },
-  ])('a duplicate create that loses its INSERT to a transaction that also $change the community answers from the new state', async ({ change, sql }) => {
+  ])('a duplicate create that loses to a transaction that also $change the community answers from the new state', async ({ change, sql }) => {
     const { c } = await invitingCommunity();
     const [p] = await users(1);
     const body = await duplicateBody(c);
@@ -1154,7 +1154,7 @@ describe('Sprint 145 state and authority interleavings — the committed winner 
       sql: `INSERT INTO communities.members(community_id,user_id,role,status,joined_at) VALUES($1,$2,'member','active',$3)`,
       params: [c, p, OLD_JOIN],
       mutate: (b) => b.query(sql, [c]),
-    }, [[MEMBER_INSERT, 1]], () => as(p).create(body));
+    }, [[ADMISSION_LOCK, 1]], () => as(p).create(body));
     if (change === 'made private') {
       expect(res.status).toBe(200);
       expect(res.body.data).toMatchObject(PRIVATE_POINTER);
@@ -1201,7 +1201,7 @@ describe('Sprint 145 state and authority interleavings — the committed winner 
     const inv = await invite(inviter, c);
     // Demand a waiter count that cannot happen: the helper must still unlock and settle the acceptance. The
     // failure must be the barrier's own count (one acceptance parked, two demanded), not any other error.
-    const failure = await holdAndRace(COMMUNITY_ROW_LOCK(c), [[MEMBER_INSERT, 2]], () => as(p).accept(inv.code))
+    const failure = await holdAndRace(COMMUNITY_ROW_LOCK(c), [[ADMISSION_LOCK, 2]], () => as(p).accept(inv.code))
       .then(() => undefined, (error: unknown) => error);
     expect(failure).toBeInstanceOf(BarrierError);
     expect(failure).toMatchObject({ expected: [2], counts: [1] });
