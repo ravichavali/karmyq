@@ -1,14 +1,27 @@
 # Sprint 163 PR A — who can read and join
 
-**State:** planning PASS at `41ba001a` (3 rounds); ready to build. Claude owns this lane only.
-**Base:** `docs/sprint-163-build-start`, the reviewed planning head plus master `891ed622` (v11.133.7) and the lane table; record the exact SHA at branch cut.
+**State:** building (2026-12-31). Database, server, screens and guides are written; tests come next. Claude owns this lane only.
+**Base:** `docs/sprint-163-build-start` at `5d33210a`: the reviewed planning head `41ba001a` plus master `891ed622` (v11.133.7) and the lane table, checked to hold documents only.
 **Branch:** `feature/sprint-163-who-can-read-and-join`.
 
 ## Quick Start
 
 1. Read this lane, [A spec](../../docs/superpowers/specs/2026-12-30-sprint-163-a-who-can-read-and-join-design.md), [A plan](../../docs/superpowers/plans/2026-12-30-sprint-163-a-who-can-read-and-join.md), and the active router. Confirm live master and PR state.
 2. Reuse the branch if present; otherwise cut it from the base above. Invoke `superpowers:subagent-driven-development` or `superpowers:executing-plans`.
-3. First unchecked task: migration design and TDD red cases in A plan Tasks 1–2. Checkpoint this lane after at most three tasks and before a long suite or review.
+3. Done: plan Tasks 1, 3, 4, 5, 6 and 7 in code and guides. Next: Task 2 and 8 tests, then the gates (Task 9). Checkpoint this lane after at most three tasks and before a long suite or review.
+
+## Decisions while building
+
+- Approval is needed whenever `access_type` is not `public`, an old NULL included, everywhere: that is how the join route already read it. The migration's copies follow the same rule.
+- A full community refuses a request to join too, as before: staff could not approve it.
+- Copying a configuration leaves out the six withdrawn settings as well as the join rule and cap.
+- The join question and the size moved to the create page's last step, after the template or the setup answers, so the founder sees and settles the values that count.
+- In Settings the founder has one Save: join rule, cap and configuration go in one request and are stored together or not at all.
+- Two joins can no longer stand side by side past the community lock, so the Sprint 145 and 147 race tests watch the community lock instead of the member insert.
+
+## Checks not run here yet
+
+- Jest, type checks and builds: this checkout has no installed packages; the install waits for the maintainer's OK. The migration was proven with both appliers on throwaway PostgreSQL 15 databases (an old-shape one and a fresh one), and the drift check passed.
 
 ## Ownership and boundaries
 

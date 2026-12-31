@@ -8,20 +8,22 @@ The trust model questionnaire that founders answer when creating a community is 
 
 When a community is created (or a founder revisits the trust model), they answer a series of questions. Each answer maps to one or more configuration fields. The system merges all selected answers in `display_order` ascending order to produce the final `CommunityConfig`.
 
-This merge strategy means later questions (higher `display_order`) can override earlier ones. Question 6 (`request_curation`, display_order 50) intentionally overrides the `request_approval_required` value that Question 2 (`new_member_warmth`) may have set — the founder's explicit curation preference wins.
+This merge strategy means later questions (higher `display_order`) can override earlier ones. The founder sees the result before anything is stored, and their own last choice wins over an answer.
 
 ---
 
-## The Six Questions
+## The Questions
 
 | # | Slug | display_order | What it configures |
 |---|------|---------------|--------------------|
-| 1 | `who_is_this_for` | 10 | Visibility mode, join approval, member cap, outsider response |
-| 2 | `new_member_warmth` | 20 | New member karma lockout days, initial request approval |
+| 1 | `who_is_this_for` | 10 | Join approval, member cap, visibility mode |
+| 2 | `new_member_warmth` | 20 | Completed exchanges needed for a small trust bonus (`min_interactions_for_trust`) |
 | 3 | `relationship_style` | 30 | Trust depth/breadth weights |
 | 4 | `asking_for_help` | 40 | Karma splits (helper vs. requestor) |
 | 5 | `generosity_memory` | 45 | Karma and trust decay half-lives |
-| 6 | `request_curation` | 50 | Request approval required (final override) |
+
+A sixth question, `request_curation`, is no longer asked (Sprint 163). It only set `request_approval_required`, which
+nothing applies.
 
 ---
 
@@ -33,7 +35,10 @@ Each choice stores a `config_delta` — a partial `CommunityConfig` object. When
 - Later questions override earlier ones for any overlapping fields
 - Unanswered questions contribute no delta (safe default)
 
-Example: choosing `admin_review` for Q6 sets `{ request_approval_required: true }`, overriding whatever Q2 set.
+Example: choosing `just_us` for Q1 sets `{ join_approval_required: true, member_cap: 50, visibility_mode: "members_only" }`.
+
+A choice can't set one of the six settings that nothing applies (Sprint 163): the server refuses it with `400` and
+`"error": "WITHDRAWN_SETTING"`.
 
 ---
 

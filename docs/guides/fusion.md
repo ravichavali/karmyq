@@ -50,6 +50,7 @@ A merged pair retains 70% of the sum of its present bond strength from both orig
 | Members | All active members from both communities join the merged community |
 | Trust edges | Copied with 0.70 carry factor (preserving relationship history) |
 | Karma records | Fully copied from both communities |
+| Who can join, and the member limit | Taken from the community that proposed the fusion. A merged community that starts over the limit keeps everyone, and nobody new gets in until there is room |
 | Original communities | Archived with status='merged' — history remains accessible |
 
 ## Trust Carry Factor

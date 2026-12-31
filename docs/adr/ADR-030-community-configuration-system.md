@@ -4,6 +4,7 @@
 
 **Status**: Implemented (Phase 1, `35b0ff63`, 2026-02-02)
 **Amended**: 2026-12-11 (Sprint 152): status reconciled with the code; evidence in the status line and in `docs/superpowers/research/2026-12-11-adr-accuracy-audit.md`
+**Amended**: 2026-12-31 (Sprint 163): the community itself holds the join rule and the member cap; only members read the settings; see the amendment at the end
 **Amended**: 2026-12-16 (Sprint 155): ADR-112 treats an empty request-type list as unrestricted and stores both decay values as non-null days.
 **Date**: 2026-02-02
 **Context**: Community Service
@@ -14,7 +15,7 @@
 ## In plain words
 
 The record decided that each community would choose its own settings, such as:
-- a member cap, from 10 to 150 (default 150);
+- a member cap (default 150);
 - its own kinds of request;
 - how karma, points for giving and getting help, splits between helper and requester (default 60 and 40);
 - how much repeat help and help to many people count toward trust (default 0.6 and 0.4, adding up to 1);
@@ -24,9 +25,9 @@ Communities could start from a template or copy a thriving one's settings.
 
 Why it matters: the record says all communities shared fixed rules, so none could experiment or learn from another.
 
-What it means for you: in this first phase, only a community's founder would change its settings; members could read them.
+What it means for you: in this first phase, only a community's founder changes its settings, and only its members read them. When the founder chooses who can join and how many, every way in follows that choice.
 
-Does it still hold? Partly. Phase one shipped. [ADR-112](ADR-112-community-decay-settings.md) allows unrestricted request types and stores both decay settings in days. See [IDEAS.md](../IDEAS.md) for unresolved gaps.
+Does it still hold? Partly. Phase one shipped. [ADR-112](ADR-112-community-decay-settings.md) allows unrestricted request types and stores both decay settings in days. See [IDEAS.md](../IDEAS.md) for unresolved gaps. Sprint 163 made the join rule and the cap work, from 1 to 150, and withdrew six settings that nothing applied.
 - [ADR-037](ADR-037-multi-signal-trust-score.md), Implemented, uses those weights without requiring them to add up to 1.
 - [ADR-047](ADR-047-community-evolution-engine.md), Implemented: the helper's karma share and, after three consecutive same-direction cycles, the step limit adjust by themselves, following members' own changes, on by default.
 - [ADR-035](ADR-035-karma-allocation-trust-score-strategy.md), Implemented: each finished exchange shares out a fixed pool of 15 karma by default; communities keep their split. [ADR-096](ADR-096-canonical-completed-match-standing-projection.md), Implemented, notes that this record's pool-size setting is ignored.
@@ -422,3 +423,25 @@ Requestor split can be **negative** to discourage asking (helper gets >100% of p
 **Approved By**: Project Lead
 **Implementation PR**: #[TBD]
 **Migration**: 011_community_configuration_system.sql
+
+### Amendment: Sprint 163 (2026-12-31)
+
+This amendment replaces what the sections above say about `member_cap`, `join_approval_required` and who may read a
+configuration. The rest of the record stands.
+
+1. **The community row is the one authority for joining.** `communities.communities.access_type` says how joining works
+   (`public`: right away; anything else: approval) and `max_members` says how many fit. Every admission reads them under
+   the community's row lock ([ADR-106](ADR-106-database-owned-member-count.md)). `join_approval_required` and `member_cap`
+   in `community_configs` are copies for older readers. Every writer derives them, and nothing reads them to decide or to
+   show the rule. Before this, a founder's choice was saved in the copies and no join looked at it (BUG-152).
+2. **The founder's save writes the rule.** `PUT /communities/:id/config` updates the community and its copies in one
+   transaction, with or without a config row. The cap is a whole number from 1 to 150. An older value outside that range
+   stays until the founder changes it. Lowering the cap removes nobody. No other route changes either value, and copying
+   a configuration leaves both alone.
+3. **A new community asks one question about joining.** The values the founder sees last win over a template or a
+   setup answer. Without a choice the community is open and takes 150.
+4. **Only active members read a configuration.** `GET /communities/:id/config` was open to anyone (BUG-149). The listing
+   of public and hybrid communities stays open and shows the true join rule and cap.
+5. **Six settings are withdrawn:** `outsider_response_allowed`, `base_karma_pool_per_request`, `trust_path_max_hops`,
+   `request_approval_required`, `new_member_karma_lockout_days` and `joining_counts_as_interaction`. No service applies
+   them. Templates, setup answers and screens no longer offer them, and saves ignore them. Their columns stay.

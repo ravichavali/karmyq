@@ -10,7 +10,7 @@ Ask yourself:
 
 - **What is this community for?** A neighborhood, a workplace, a faith group, a hobby circle? The clearer the purpose, the easier it is to set the right norms.
 - **Who are the founding members?** A community of strangers is hard to bootstrap. Starting with people who already know and trust each other gives it a foundation.
-- **How will new members join?** Open enrollment works for some communities; invite-only or approval-required works better for others.
+- **How will new members join?** Letting anyone join right away works for some communities; asking people to request it works better for others.
 - **What kinds of help do you expect to flow?** Rides and errands? Childcare swaps? Skill sharing? This shapes which request types to enable.
 
 You don't need answers to all of these before starting — but thinking through them upfront saves configuration headaches later.
@@ -21,10 +21,9 @@ You don't need answers to all of these before starting — but thinking through 
 
 ### Membership & Access
 
-- **Visibility**: Public (listed, open to join), Members Only (invite or approval required), or Hybrid (discoverable but approval-gated)
-- **Max size**: Karmyq communities have size limits by design. In small communities, people recognize names, accountability is natural, and generosity is reciprocated within a group people feel part of. When you hit the limit, the community splits.
-- **New member lockout**: A waiting period before new members can post requests — gives them time to observe norms before asking for help
-- **Join approval**: Whether you review each membership request manually
+- **Who can join**: Open (anyone joins right away) or Approval required (an admin or moderator approves each request)
+- **Visibility**: Public, Members Only or Hybrid. It decides whether your settings are listed for others to learn from, and who can copy them. It doesn't change who can join
+- **Max size**: From 1 to 150. Karmyq communities have size limits by design. In small communities, people recognize names, accountability is natural, and generosity is reciprocated within a group people feel part of. When you hit the limit, nobody new gets in until there is room, and you can propose a split.
 
 ### Request Types
 
@@ -91,5 +90,4 @@ Provider profiles are publicly visible by default (not community-gated), but ena
 
 - **Start small and invite personally.** A community of 15 people who all know each other is healthier than 100 strangers.
 - **Set norms early.** The first few months establish the culture. If requests go unanswered, consider whether the community has the right mix of needs and skills.
-- **Use the lockout period.** Letting new members observe before posting helps them understand the community before asking.
 - **Check the community trust score.** It's a useful signal that something has changed — a drop in completion rate is a conversation worth having with your members.

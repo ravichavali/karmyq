@@ -3498,9 +3498,11 @@ Found by the Sprint 156 final review (same mechanism as BUG-140). Three routes. 
 
 `.claude/handoff/README.md` archives a handoff with a plain `mv` into `archive/`, one directory deeper. Links written for the old location break: `../../docs/...` needs one more `../`, and `archive/<file>` becomes a plain `<file>`. Found by Codex in PR #360 review round 1 (the Sprint 155 record, fixed in that PR). A sweep on 2026-12-16 found 124 broken relative links in 23 older archives, all already on master. Sprint 156 adds the rewrite step to the README's archiving section. Follow-up: a check over archived handoffs and a one-time repair of the 23 files.
 
-## BUG-149 · [2026-12-29] · open, needs a decision · Anyone can read any community's configuration
+## BUG-149 · [2026-12-29] · fixed in Sprint 163 PR A (pending review and deploy) · Anyone can read any community's configuration
 
 `GET /communities/:id/config` (`services/community-service/src/routes/config.ts:25`) answers without a sign-in and for every visibility mode, so the settings of a private community (visibility, member cap, karma and trust numbers, enabled request types) can be read by anyone who has its id. It returns no names or member data. Fixing BUG-136 did not change this: the copy route checks access, the read route does not. The maintainer decides whether a configuration is public by design or should follow the community's visibility. Found while planning Sprint 162; not in its scope.
+
+**Decision and fix (Sprint 163):** only active members read it. The route answers 401 signed out, 403 to anyone who is not an active member now (a pending applicant and a founder who left included) and 404 when there is no config row. The open Thriving Communities listing stays, for public and hybrid communities. The same sweep found that `GET /communities/:id` told non-members about a split or fusion under way; those are now for members too (ADR-111). Tests: `tests/integration/sprint-163-community-admission.integration.test.ts`.
 
 ## BUG-150 · [2026-12-29] · open, needs a decision · The public site says help between neighbors carries no star ratings, but the app asks for one
 
@@ -3510,9 +3512,11 @@ After an exchange, the request page asks "Rate this exchange" with five stars (`
 
 In Stewardship → Fusion, a failed load, vote or merge replaces the whole panel with the error (`apps/frontend/src/components/community/tabs/FusionTab.tsx`, `if (error)`), so the member has to leave the section to try again. Split had the same fault; Sprint 162 fixed it there and left Fusion alone, which is outside its scope. Fusion also lets two of its steps run at once and shows whichever load answers last, which Split no longer does (`useExclusiveWrite`, `docs/gotchas/page-state-outlives-the-community-it-was-loaded-for.md`).
 
-## BUG-152 · [2026-12-29] · open, needs a decision · Several community rules can be set but nothing applies them
+## BUG-152 · [2026-12-29] · partly fixed in Sprint 163 PR A (pending review and deploy) · Several community rules can be set but nothing applies them
 
 Settings, the configuration editor and the templates offer a member cap, join approval, request approval, a karma lockout for new members and responses from outside. They are saved in `communities.community_configs`, but no service reads them when someone joins, posts or answers: joining goes by `communities.access_type` and the size limit by `communities.max_members` (`services/community-service/src/routes/members.ts:125`), both set when the community is created. Visibility decides only whether the configuration is listed on Thriving Communities and who may copy it. `docs/guides/admin-community-guide.md` describes these rules as if they applied. Found while checking what a configuration copy changes (Sprint 162), whose own wording now says that access stays as it is. The maintainer decides whether to apply each rule or to stop offering it.
+
+**Decision and first part (Sprint 163 PR A):** join approval and the member cap work. The community row holds both, the founder changes them in Settings, and every way in reads them under one lock (ADR-030, ADR-106). The settings that nothing applies are withdrawn: request approval, the karma lockout, responses from outside, and also the base karma pool, the longest trust path and joining as an interaction. A stops offering them on the create, Settings and public-configuration screens, in the templates and in the setup questions; the question about reviewing requests is no longer asked. PR B removes the code left behind them, corrects the remaining guides and adds a permanent check on what may be offered. Still open until B merges.
 
 ## BUG-153 · [2026-12-29] · open, needs a decision · A split or merge vote has a closing date that nothing applies
 

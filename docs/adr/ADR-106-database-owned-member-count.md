@@ -4,6 +4,7 @@
 
 **Date**: 2026-11-19
 **Status**: Implemented (Sprint 144, v11.117.0; deployed 2026-11-23); Sprint 147 amendment Implemented (#344 `d00212f8`, v11.120.0, deployed 2026-12-02)
+**Amended**: 2026-12-31 (Sprint 163): every admission holds the community row lock from before its member write, so the cap and the join rule it follows are the ones in force; see the amendment at the end
 **Amended**: 2026-12-11 (Sprint 152): status reconciled with the code; evidence in the status line and in `docs/superpowers/research/2026-12-11-adr-accuracy-audit.md`
 **Sprint**: 144 (BUG-103, with BUG-104 and BUG-105 on the same staff-write surface)
 **Deciders**: Maintainer (trigger ownership, the column guard, the recount write and this ADR number, allocated
@@ -27,7 +28,7 @@ The record also decided that capacity is re-checked after each admission is writ
 
 What it means for you: the count follows the real number of active members, and a full community refuses a new member.
 
-Does it still hold? The record is marked Implemented (Sprint 144, deployed 2026-11-23). It kept one consent exception that it calls decision 10: an admin could add any user directly, with no action from that person. Its Sprint 147 amendment is marked Implemented. It retired that exception, so the admin add answers with an error. People now enter only through their own action. That means a join, an approved join request, an accepted invitation, or creating a public community that already exists, which joins it ([ADR-062](ADR-062-community-identity-idempotent-creation.md)). [ADR-102](ADR-102-live-membership-authorization.md), dated earlier, says access decisions read current membership. This record leaves that unchanged. We found no later record that changes this one.
+Does it still hold? The record is marked Implemented (Sprint 144, deployed 2026-11-23). It kept one consent exception that it calls decision 10: an admin could add any user directly, with no action from that person. Its Sprint 147 amendment is marked Implemented. It retired that exception, so the admin add answers with an error. People now enter only through their own action. That means a join, an approved join request, an accepted invitation, or creating a public community that already exists, which joins it ([ADR-062](ADR-062-community-identity-idempotent-creation.md)). [ADR-102](ADR-102-live-membership-authorization.md), dated earlier, says access decisions read current membership. This record leaves that unchanged. A Sprint 163 amendment also makes each admission hold the community's row while it decides, so a founder who changes the cap or the join rule at the same moment gets one clear answer. [ADR-030](ADR-030-community-configuration-system.md) says where that rule is kept.
 
 ## For builders
 
@@ -200,3 +201,24 @@ invitation acceptance. The trigger, the column guard, the recount function and t
 The test fixtures now enroll people by real invitation acceptance (`tests/fixtures/index.ts`
 `CommunityFactory.addMember`), and the Sprint 145 last-slot races drop the staff-add pair. The original decision text
 above stays as the historical record.
+
+### Amendment: the admission lock (Sprint 163, 2026-12-31)
+
+Decision 5 said that no new lock is needed, because the trigger's `UPDATE` locks the community. That holds the count
+together, but not the rule: a join read `access_type` and `status` before its write, so a founder who closed the
+community or lowered the cap in between could still get an active member. Every admitting path now takes the lock itself:
+
+1. Lock the member rows it changes, then the community `FOR NO KEY UPDATE`, then its config row if it writes one. Read
+   `status`, `access_type` and `max_members` from the locked row, write the member, and run the same post-write check.
+   This covers joins and rejoins, staff approval, the duplicate-create join and social-graph's invitation acceptance.
+2. A new person has no member row to lock, so the join starts at the community. If someone else inserts the row first,
+   it can't be locked behind the community without reversing the order. The transaction rolls back and starts again from
+   the member row, three times at most, then answers 503 `ADMISSION_RETRY`. A deadlock gives the same answer.
+3. The founder's save locks the community, reads the founder's live role with a plain read on the same client, then
+   locks the config row. It never locks a member row there: a departure holds its member row and waits for the community,
+   so that would deadlock.
+4. `FOR NO KEY UPDATE`, not `FOR UPDATE`: it blocks every writer of the row, the count trigger included, and still lets
+   foreign-key checks through. A trust-evolution step holds a config row while its log insert checks the community.
+
+Split children take the parent's cap and join rule, and a merged community takes community A's. Neither checks the cap:
+one that starts over it keeps everyone and admits nobody until there is room.

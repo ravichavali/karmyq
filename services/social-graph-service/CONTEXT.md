@@ -259,13 +259,16 @@ Capacity/restoration/conflict/transient outcomes remain distinct. In order:
    count. The share lock must find the row. If it finds none, the answer is 403, even when a membership commits
    before the live-role read: that row was never locked, so a removal could commit first. **D3:** any active member may admit someone to a private community without staff approval. Shared inviter
    locks let concurrent acceptances through one inviter proceed together, and a staff removal of that inviter waits.
-3. Classify the locked invitee row. Missing → insert an active member (`ON CONFLICT DO NOTHING RETURNING`; a lost
-   race locks and classifies the winner, and an unreadable winner is a retryable 409 `CONFLICT`). `left` or
+3. Classify the locked invitee row. Before an admitting write, lock the community `FOR NO KEY UPDATE` and check that it
+   is active, so that its status and cap hold until commit (Sprint 163). Missing → insert an active member (`ON CONFLICT
+   DO NOTHING RETURNING`; a lost race rolls back and starts again from the invitation row, three tries in all, then 503
+   `ADMISSION_RETRY`). `left` or
    `pending` (**D2**) → a conditional update to an active ordinary member, which resets role, join time and request
    message. `active` → D1. `inactive`, NULL or any other status → 409 `MEMBERSHIP_RESTORE_REQUIRES_STAFF`.
-4. After an admitting write, the ADR-106 trigger has moved and locked the community row. Status and
+4. After an admitting write, the ADR-106 trigger has moved the community's count. Status and
    `current_members > max_members` are re-read on this client (400 `COMMUNITY_INACTIVE` / 400 `COMMUNITY_FULL`).
-   The community is never locked ahead of member rows.
+   Member rows are locked before the community, never after it. An invitation needs no staff approval, whatever the
+   community's join rule, but the cap holds for it.
 5. Consume the invitation. `update_inviter_stats_on_acceptance()` fires in this transaction, and the application
    never writes stats. Then write `users.invited_by` / `invitation_accepted_at`. A repeat admission through the same
    inviter in the same community hits the `(inviter_id, invitee_id, community_id)` unique → 409
@@ -273,7 +276,7 @@ Capacity/restoration/conflict/transient outcomes remain distinct. In order:
    invitation. If the community is public, rejoin from its community page." Everything rolls back and history is
    kept.
 6. COMMIT, release, then log. Deadlock or serialization (40P01/40001) → 503 `ADMISSION_RETRY`, with no automatic
-   retry. If ROLLBACK fails, the client is destroyed. Any other failure → opaque 500 `INTERNAL_ERROR`, logged with
+   retry of those. If ROLLBACK fails, the client is destroyed. Any other failure → opaque 500 `INTERNAL_ERROR`, logged with
    its route.
 
 Every refusal persists nothing. D2's known cost: a member's invitation can admit someone whose join request staff are
