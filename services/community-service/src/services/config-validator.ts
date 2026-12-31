@@ -192,16 +192,6 @@ export function validateCommunityConfig(config: Partial<CommunityConfig>): Valid
     }
   }
 
-  // Base Karma Pool Validation
-  if (config.base_karma_pool_per_request !== undefined) {
-    if (typeof config.base_karma_pool_per_request !== 'number' || config.base_karma_pool_per_request < 10 || config.base_karma_pool_per_request > 1000) {
-      errors.push({
-        field: 'base_karma_pool_per_request',
-        message: 'base_karma_pool_per_request must be between 10 and 1000',
-      });
-    }
-  }
-
   // Karma Decay Half-Life Validation
   if (config.karma_decay_half_life_days !== undefined) {
     if (typeof config.karma_decay_half_life_days !== 'number' || config.karma_decay_half_life_days < 0 || config.karma_decay_half_life_days > 365) {
@@ -254,32 +244,12 @@ export function validateCommunityConfig(config: Partial<CommunityConfig>): Valid
     }
   }
 
-  // Trust Path Max Hops Validation
-  if (config.trust_path_max_hops !== undefined) {
-    if (typeof config.trust_path_max_hops !== 'number' || config.trust_path_max_hops < 1 || config.trust_path_max_hops > 5) {
-      errors.push({
-        field: 'trust_path_max_hops',
-        message: 'trust_path_max_hops must be between 1 and 5',
-      });
-    }
-  }
-
   // Min Interactions for Trust Validation
   if (config.min_interactions_for_trust !== undefined) {
     if (typeof config.min_interactions_for_trust !== 'number' || config.min_interactions_for_trust < 1 || config.min_interactions_for_trust > 10) {
       errors.push({
         field: 'min_interactions_for_trust',
         message: 'min_interactions_for_trust must be between 1 and 10',
-      });
-    }
-  }
-
-  // New Member Karma Lockout Validation
-  if (config.new_member_karma_lockout_days !== undefined) {
-    if (typeof config.new_member_karma_lockout_days !== 'number' || config.new_member_karma_lockout_days < 0 || config.new_member_karma_lockout_days > 30) {
-      errors.push({
-        field: 'new_member_karma_lockout_days',
-        message: 'new_member_karma_lockout_days must be between 0 and 30',
       });
     }
   }

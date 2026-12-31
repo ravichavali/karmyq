@@ -87,7 +87,10 @@ beforeEach(() => {
         created_by: PROPOSER, creator_name: 'Proposer', approval_count: '1', secret_column: 'leak' });
     }
     if (/SELECT created_by FROM communities\.norms/i.test(sql)) return one({ created_by: normCreator });
-    if (/SELECT creator_id FROM communities\.communities/i.test(sql)) return one({ creator_id: CALLER });
+    // Sprint 163: the locked community, with its founder, state, join rule and size.
+    if (/FROM communities\.communities WHERE id = \$1 FOR NO KEY UPDATE/i.test(sql)) {
+      return one({ creator_id: CALLER, status: 'active', access_type: 'public', max_members: 150, current_members: 2 });
+    }
     if (/FROM communities\.members m\s+JOIN communities\.communities c ON m\.community_id = c\.id/i.test(sql)) {
       // The caller's own active communities, with a column no allowlist names.
       return one({ id: A, name: 'Garden', creator_id: PROPOSER, creator_name: 'Proposer', role: 'member',
