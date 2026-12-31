@@ -19,6 +19,8 @@ import governanceRouter from './routes/governance';
 import splitsRouter from './routes/splits';
 import fusionsRouter from './routes/fusions';
 import emergencyRouter from './routes/emergency';
+import { startVoteSweep } from './services/voteSweep';
+import { announcementsSent } from './events/votes';
 import { createLogger, requestLoggingMiddleware } from '@karmyq/shared/utils/logger';
 import {
   authMiddleware,
@@ -229,13 +231,26 @@ async function start() {
     eventTimer();
     logger.info('Event publisher initialized successfully');
 
-    app.listen(PORT, () => {
+    const server = app.listen(PORT, () => {
       logger.info('Service started', {
         port: PORT,
         environment: process.env.NODE_ENV || 'development',
         url: `http://localhost:${PORT}`
       });
     });
+
+    // Split and merge votes close on their date even if nobody opens the page (Sprint 163).
+    const stopVoteSweep = startVoteSweep();
+    const shutDown = async (signal: string) => {
+      logger.info('Shutting down', { signal });
+      setTimeout(() => process.exit(0), 5000).unref(); // never hold a deploy for a request or a query that hangs
+      await Promise.all([stopVoteSweep(), new Promise((resolve) => server.close(resolve))]);
+      await announcementsSent();
+      await pool.end();
+      process.exit(0);
+    };
+    process.once('SIGTERM', () => void shutDown('SIGTERM'));
+    process.once('SIGINT', () => void shutDown('SIGINT'));
   } catch (error) {
     logger.error('Failed to start server', error instanceof Error ? error : new Error(String(error)));
     process.exit(1);

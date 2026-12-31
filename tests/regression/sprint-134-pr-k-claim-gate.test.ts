@@ -274,8 +274,9 @@ describe('Sprint 134 PR K: role gates read live membership, not the JWT claim (A
     // isLiveAdminOfAnyCommunity and isLivePlatformAdmin (Sprint 141, ADR-105). Express calls them
     // (communityAdminAuth / platformAdminAuth = [verifyToken, ...]), so they have no call site to check.
     // getLiveRoles: community-service's batch read for list responses (Sprint 153, ADR-111).
+    // insertFusionProposal: refuses a proposer who is no longer an admin, under its own locks (Sprint 163).
     expect([...liveRoleHelpers(live.map(parse))].sort()).toEqual([
-      'getLiveRole', 'getLiveRoles', 'hasLiveRoleInRequestCommunities', 'isActiveMember', 'isLiveAdmin', 'isLiveAdminOfAnyCommunity',
+      'getLiveRole', 'getLiveRoles', 'hasLiveRoleInRequestCommunities', 'insertFusionProposal', 'isActiveMember', 'isLiveAdmin', 'isLiveAdminOfAnyCommunity',
       'isLivePlatformAdmin', 'requireAnyCommunityAdmin', 'requirePlatformAdmin',
     ]);
   });

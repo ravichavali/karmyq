@@ -1,5 +1,5 @@
 {
-  "description": "SHA-256 of every concepts/adr-*.json that scripts/generate-docs.ts wrote at the Sprint 151 base commit, run on that commit in a clean worktree. Sprint 151 B5 must reproduce every one byte for byte, except ADR-108, which this sprint amends with a pointer to ADR-109. The committed adr-022 output differs from a fresh run only because it was generated from a CRLF checkout; the graph freshness check normalizes line endings. Sprint 152 PR A reconciled ADR statuses and corrected ADR-003; the files listed in amendedBySprint152 carry the hashes of pages generated from the Sprint 152 PR A branch, as the guard in that sprint's handoff records. Sprint 153 amended the records in amendedBySprint153 for ADR-111 (status lines for ADR-006, 016 and 017; who sees the inviter, paths and allowlists elsewhere); those hashes are of pages generated from the Sprint 153 branch. PR #356 (workflow portability) dropped ADR-091's stale \"mirrored in AGENTS.md\" from its Enforced-by line, because AGENTS.md no longer restates the rules; the file in amendedByPR356 carries the hash of the page generated from that branch. Sprint 159 (PR #364) amended ADR-059 with the plist and parse5 exemptions; the file in amendedBySprint159 carries the hash of the page generated from that branch. Sprint 160 (PR A) amended ADR-059 again to record both fixes and the removed exemptions; the file in amendedBySprint160 carries the hash of the page generated from that branch. Sprint 161 (PR A) amended ADR-059 for node-forge 1.5.0; the file in amendedBySprint161 carries the hash of the page generated from that branch. Sprint 162 amended ADR-009 to say the match and session fields left the Settings page; the file in amendedBySprint162 carries the hash of the page generated from that branch. On 2026-12-30 ADR-059 was amended for ws 8.23.4 and 7.5.16 and js-yaml 4.3.3; the file in amendedByWsJsYamlUpdate carries the hash of the page generated from that branch. The planning-push change (v11.133.7) amended ADR-029; the file in amendedByPlanningPush carries the hash of the page generated from that branch.",
+  "description": "SHA-256 of every concepts/adr-*.json that scripts/generate-docs.ts wrote at the Sprint 151 base commit, run on that commit in a clean worktree. Sprint 151 B5 must reproduce every one byte for byte, except ADR-108, which this sprint amends with a pointer to ADR-109. The committed adr-022 output differs from a fresh run only because it was generated from a CRLF checkout; the graph freshness check normalizes line endings. Sprint 152 PR A reconciled ADR statuses and corrected ADR-003; the files listed in amendedBySprint152 carry the hashes of pages generated from the Sprint 152 PR A branch, as the guard in that sprint's handoff records. Sprint 153 amended the records in amendedBySprint153 for ADR-111 (status lines for ADR-006, 016 and 017; who sees the inviter, paths and allowlists elsewhere); those hashes are of pages generated from the Sprint 153 branch. PR #356 (workflow portability) dropped ADR-091's stale \"mirrored in AGENTS.md\" from its Enforced-by line, because AGENTS.md no longer restates the rules; the file in amendedByPR356 carries the hash of the page generated from that branch. Sprint 159 (PR #364) amended ADR-059 with the plist and parse5 exemptions; the file in amendedBySprint159 carries the hash of the page generated from that branch. Sprint 160 (PR A) amended ADR-059 again to record both fixes and the removed exemptions; the file in amendedBySprint160 carries the hash of the page generated from that branch. Sprint 161 (PR A) amended ADR-059 for node-forge 1.5.0; the file in amendedBySprint161 carries the hash of the page generated from that branch. Sprint 162 amended ADR-009 to say the match and session fields left the Settings page; the file in amendedBySprint162 carries the hash of the page generated from that branch. On 2026-12-30 ADR-059 was amended for ws 8.23.4 and 7.5.16 and js-yaml 4.3.3; the file in amendedByWsJsYamlUpdate carries the hash of the page generated from that branch. The planning-push change (v11.133.7) amended ADR-029; the file in amendedByPlanningPush carries the hash of the page generated from that branch. Sprint 163 (PR C) amended ADR-047, ADR-057 and ADR-058 for votes that end on their date and the evolution nudge; the files in amendedBySprint163C carry the hashes of pages generated from that branch.",
   "baseCommit": "ee0840f45d711323b22cb5b6bcf35fb7f4f966fc",
   "files": {
     "adr-001-natural-language-location-parsing.json": "e62873f304251662caf02cc6867c49c3d92aedbf9136e595519f2f58b8431427",
@@ -46,7 +46,7 @@
     "adr-044-community-trust-questionnaire.json": "2d2aeeda0a60412ac1338556906cddfca98fea32304d4664ecda417f0171f76d",
     "adr-045-network-cohesion-score.json": "76c75e719b1599729cf03cfbbb49d1ec537b82b1e3c8813e20aab1526053a639",
     "adr-046-trust-model-evolution.json": "291310a7b8fe21d1a396b2b5ec49f4edb46f06046b8522dcd2111a6d8769702a",
-    "adr-047-community-evolution-engine.json": "34b42e0240fcbf2eff5851b62551ca8d90dea0b6544f998ec03ed1f39f1c4bbc",
+    "adr-047-community-evolution-engine.json": "f6f371a26296b59b7fb082f9bbc11709916ae6a34d3d75e460d9c37fb31d0550",
     "adr-048-feed-ranking-v2.json": "dcec6a18e5f9c9247be541415d80b3084e18fea8d04c94d29027edd14516d534",
     "adr-049-error-visibility.json": "cb36a6ee5dcc5fece8883576e3b1e2c1e94cec694ced97a0071e59e00f154c43",
     "adr-050-group-communities.json": "21a82a02bb4fa4be3e83607b5b8f21b6857c19df5b523d50bd38031a4faca2eb",
@@ -56,8 +56,8 @@
     "adr-054-trust-graph-architecture.json": "b92bb432e6b34fb985a8de0353567b4ad120bb9ac5e6ce28ac74217252edf89d",
     "adr-055-trust-governance-architecture.json": "10b74b4f49472d55d2ed8acce7669b1dd5f15c3d4046b1d99f922bd0cfe8a1f3",
     "adr-056-intrinsic-trust-decay.json": "b0b668baecedbc55705cf67090dcdb08ccf2893f0bc85780d83fc7eb8eca0788",
-    "adr-057-fission-mechanism.json": "76af559a91081c5dbc22dca1fa0a5100489d38b985a2690e808fa26ea7ae125e",
-    "adr-058-fusion-mechanism.json": "ed764de3c90cc50ea2a00aa9697d24e7d19fd77c678b7fc063c3279975ca9b80",
+    "adr-057-fission-mechanism.json": "d7501a5ed36de62bdddfbbcafe3ae7b289425ae296c6e19e52e824a5d6c01d6d",
+    "adr-058-fusion-mechanism.json": "f2a3c01ff6e63facf8560960d3df33e7b3b63bfbc1230ca6d00f0ed33f5efd1f",
     "adr-059-dependency-security-gate.json": "9684a60c84cd1ecb49352631502e1919693aa676e676ff28f44099b2b713ebcc",
     "adr-060-code-scanning-gate.json": "507e94ad141bab7ec64881ddaaab582da8ed197a40080a2da62eddee18f2905b",
     "adr-061-supply-chain-and-secrets-hardening.json": "b9cee132ea40e034b33510578dcf67c7f1e6cd7aec75377a59055f49b98992a7",
@@ -209,5 +209,10 @@
   ],
   "amendedByPlanningPush": [
     "adr-029-tdd-test-framework.json"
+  ],
+  "amendedBySprint163C": [
+    "adr-047-community-evolution-engine.json",
+    "adr-057-fission-mechanism.json",
+    "adr-058-fusion-mechanism.json"
   ]
 }

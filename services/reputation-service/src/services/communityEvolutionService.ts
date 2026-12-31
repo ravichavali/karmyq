@@ -4,11 +4,12 @@ import {
   getInteractionRate,
   getPreviousInteractionRate,
   getDaysSinceLastEvolution,
-  getRecentPriorEvolutionDeltas,
   getCommunityEvolvingParams,
+  lockCommunityEvolvingParams,
   applyCommunityConfigNudge,
   insertCommunityEvolutionLog,
 } from '../database/communityEvolutionDb';
+import { withTransaction } from '../database/db';
 
 const COMMUNITY_COOLDOWN_DAYS = 30;
 const MIN_CONTRIBUTING_MEMBERS = 3;
@@ -37,18 +38,6 @@ export function computeDampingFactor(
   return 1.0;
 }
 
-/** Pure: returns 1 (up), -1 (down), or false (no consensus) for hop evolution.
- *  Requires exactly 3+ recent aggregate_delta values all in the same direction. */
-export function shouldEvolveHops(recentDeltas: number[]): 1 | -1 | false {
-  if (recentDeltas.length < 3) return false;
-  const last3 = recentDeltas.slice(0, 3);
-  const allPositive = last3.every(d => d > 0);
-  const allNegative = last3.every(d => d < 0);
-  if (allPositive) return 1;
-  if (allNegative) return -1;
-  return false;
-}
-
 function round2(n: number): number {
   return parseFloat(n.toFixed(2));
 }
@@ -57,114 +46,71 @@ function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
 
+async function isCoolingDown(communityId: string): Promise<boolean> {
+  const daysSinceLast = await getDaysSinceLastEvolution(communityId);
+  return daysSinceLast !== null && daysSinceLast < COMMUNITY_COOLDOWN_DAYS;
+}
+
 /** Main entry point — called by Bull job handler.
  *  Never throws; errors are caught and logged. */
 export async function applyCommunityEvolution(communityId: string): Promise<void> {
   try {
-    // 1. Load current config and check evolution flag
-    const params = await getCommunityEvolvingParams(communityId);
-    if (!params) return;
-    if (!params.community_evolution_enabled) return;
+    // 1. Is a cycle worth starting? Plain reads; both are checked again under the lock below.
+    if (!(await getCommunityEvolvingParams(communityId))?.community_evolution_enabled) return;
+    if (await isCoolingDown(communityId)) return;
 
-    // 2. Cooldown check
-    const daysSinceLast = await getDaysSinceLastEvolution(communityId);
-    if (daysSinceLast !== null && daysSinceLast < COMMUNITY_COOLDOWN_DAYS) return;
-
-    // 3. Gather member deltas
+    // 2. Gather member deltas
     const memberDeltas = await getMemberPriorDeltas(communityId);
     if (memberDeltas.length < MIN_CONTRIBUTING_MEMBERS) return;
 
-    const rawDeltas = memberDeltas.map(m => m.delta);
-    const aggregateDelta = computeAggregateDeltas(rawDeltas);
+    const aggregateDelta = computeAggregateDeltas(memberDeltas.map(m => m.delta));
     if (aggregateDelta === 0) return;
 
-    // 4. Interaction rate health check
+    // 3. Interaction rate health check
     const [currentRate, previousRate] = await Promise.all([
       getInteractionRate(communityId),
       getPreviousInteractionRate(communityId),
     ]);
     const damping = computeDampingFactor(previousRate, currentRate);
-
-    // 5. Compute nudge for cross_community_prior
     const priorNudge = round2(aggregateDelta * PRIOR_DAMPING * damping);
-    if (priorNudge === 0) {
-      // Damped to zero — log it but don't apply config changes
-      await insertCommunityEvolutionLog({
+
+    // 4. Nudge the settings as they are now, and log exactly what was written, or do neither (Sprint 163, BUG-154).
+    // The trust path limit no longer evolves: no request uses it. Its earlier log rows stay readable.
+    await withTransaction(async () => {
+      const current = await lockCommunityEvolvingParams(communityId);
+      if (!current?.community_evolution_enabled) return;
+      // A cycle that crossed this one has logged itself by now; without this, both would nudge.
+      if (await isCoolingDown(communityId)) return;
+
+      const log = (parameter: string, oldValue: number, newValue: number, delta: number) => insertCommunityEvolutionLog({
         community_id: communityId,
-        parameter: 'cross_community_prior',
-        old_value: params.cross_community_prior,
-        new_value: params.cross_community_prior,
-        aggregate_delta: aggregateDelta,
+        parameter,
+        old_value: oldValue,
+        new_value: newValue,
+        aggregate_delta: delta,
         contributing_member_count: memberDeltas.length,
         interaction_rate_snapshot: currentRate,
         damping_applied: damping,
       });
-      return;
-    }
 
-    const newPrior = round2(clamp(
-      params.cross_community_prior + priorNudge,
-      0.05, 0.95
-    ));
+      // Damped to zero: log the cycle, change nothing.
+      if (priorNudge === 0) {
+        await log('cross_community_prior', current.cross_community_prior, current.cross_community_prior, aggregateDelta);
+        return;
+      }
 
-    // 6. Karma split follows prior direction (±1)
-    const splitDirection = priorNudge > 0 ? 1 : -1;
-    const newKarmaSplit = clamp(params.karma_split_helper + splitDirection, 0, 100);
-
-    // 7. Hop evolution — direction consensus gate
-    const recentDeltas = await getRecentPriorEvolutionDeltas(communityId, 3);
-    const hopDirection = shouldEvolveHops([...recentDeltas, aggregateDelta]);
-    const newHops = hopDirection !== false
-      ? clamp(params.trust_path_max_hops + hopDirection, 1, 5)
-      : params.trust_path_max_hops;
-
-    // 8. Apply config changes
-    const configPatch: Record<string, number> = {
-      cross_community_prior: newPrior,
-      karma_split_helper: newKarmaSplit,
-    };
-    if (newHops !== params.trust_path_max_hops) {
-      configPatch.trust_path_max_hops = newHops;
-    }
-    await applyCommunityConfigNudge(communityId, configPatch);
-
-    // 9. Log each changed parameter
-    await insertCommunityEvolutionLog({
-      community_id: communityId,
-      parameter: 'cross_community_prior',
-      old_value: params.cross_community_prior,
-      new_value: newPrior,
-      aggregate_delta: aggregateDelta,
-      contributing_member_count: memberDeltas.length,
-      interaction_rate_snapshot: currentRate,
-      damping_applied: damping,
+      // Karma split follows the prior's direction, one point at a time.
+      const splitDirection = priorNudge > 0 ? 1 : -1;
+      const next = {
+        cross_community_prior: round2(clamp(current.cross_community_prior + priorNudge, 0.05, 0.95)),
+        karma_split_helper: clamp(current.karma_split_helper + splitDirection, 0, 100),
+      };
+      await applyCommunityConfigNudge(communityId, next);
+      await log('cross_community_prior', current.cross_community_prior, next.cross_community_prior, aggregateDelta);
+      if (next.karma_split_helper !== current.karma_split_helper) {
+        await log('karma_split_helper', current.karma_split_helper, next.karma_split_helper, splitDirection);
+      }
     });
-
-    if (newKarmaSplit !== params.karma_split_helper) {
-      await insertCommunityEvolutionLog({
-        community_id: communityId,
-        parameter: 'karma_split_helper',
-        old_value: params.karma_split_helper,
-        new_value: newKarmaSplit,
-        aggregate_delta: splitDirection,
-        contributing_member_count: memberDeltas.length,
-        interaction_rate_snapshot: currentRate,
-        damping_applied: damping,
-      });
-    }
-
-    if (newHops !== params.trust_path_max_hops) {
-      await insertCommunityEvolutionLog({
-        community_id: communityId,
-        parameter: 'trust_path_max_hops',
-        old_value: params.trust_path_max_hops,
-        new_value: newHops,
-        aggregate_delta: hopDirection as number,
-        contributing_member_count: memberDeltas.length,
-        interaction_rate_snapshot: currentRate,
-        damping_applied: damping,
-      });
-    }
   } catch (err) {
     console.error(`[communityEvolution] Error for community ${communityId}:`, err);
     // Never rethrow — evolution failure must not affect caller

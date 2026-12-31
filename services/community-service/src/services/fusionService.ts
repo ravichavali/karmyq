@@ -1,4 +1,5 @@
 import { Pool } from 'pg';
+import { adminOfEither, inFusionPhase } from '../database/fusionsDb';
 import { readDecaySettings, writeDecaySettings } from './decaySettings';
 
 const TRUST_CARRY_FACTOR = 0.70;
@@ -30,31 +31,23 @@ export const KARMA_CARRY_UNIDENTIFIED_SQL = `INSERT INTO reputation.karma_record
        FROM reputation.karma_records
        WHERE community_id = ANY($2) AND related_entity_id IS NULL`;
 
+/**
+ * Merge the two communities of an approved proposal, on the transaction that holds both communities and the proposal
+ * (`inFusionPhase`, Sprint 163), so a vote, a second merge or a founder's save can't cross it.
+ */
 export async function executeFusion(proposalId: string, adminId: string, pool: Pool) {
-  const client = await pool.connect();
-  try {
-    await client.query('BEGIN');
-
-    // 1. Lock and validate proposal
-    const proposalRes = await client.query(
-      `SELECT * FROM communities.fusion_proposals WHERE id = $1 FOR UPDATE`,
-      [proposalId]
-    );
-    const proposal = proposalRes.rows[0];
-    if (!proposal) throw new Error('Proposal not found');
-    if (proposal.status !== 'approved') throw new Error('Proposal must be in approved status');
-
+  const merged = await inFusionPhase(proposalId, 'approved', adminOfEither(adminId), async (q, proposal) => {
     const { community_a_id: aId, community_b_id: bId } = proposal;
 
     // 2. Get community A attributes for merged community
-    const parentRes = await client.query(
+    const parentRes = await q(
       `SELECT description, location, category, community_type, access_type FROM communities.communities WHERE id = $1`,
       [aId]
     );
     const parent = parentRes.rows[0];
 
     // 3. Create merged community
-    const mergedRes = await client.query(
+    const mergedRes = await q(
       `INSERT INTO communities.communities
          (name, description, location, category, community_type, access_type, creator_id, status)
        VALUES ($1, $2, $3, $4, $5, $6, $7, 'active') RETURNING id`,
@@ -62,7 +55,6 @@ export async function executeFusion(proposalId: string, adminId: string, pool: P
        parent.community_type, parent.access_type, adminId]
     );
     const mergedId = mergedRes.rows[0].id;
-    const q = (sql: string, values?: unknown[]) => client.query(sql, values);
     const firstDecay = await readDecaySettings(aId, q);
     const secondDecay = await readDecaySettings(bId, q);
     if (firstDecay.hasConfig || secondDecay.hasConfig) {
@@ -75,7 +67,7 @@ export async function executeFusion(proposalId: string, adminId: string, pool: P
     }
 
     // 4. Collect all active members from both communities
-    const membersRes = await client.query(
+    const membersRes = await q(
       `SELECT DISTINCT user_id FROM communities.members
        WHERE community_id = ANY($1) AND status = 'active'`,
       [[aId, bId]]
@@ -84,7 +76,7 @@ export async function executeFusion(proposalId: string, adminId: string, pool: P
 
     // 5. Add all members to merged community
     for (const uid of memberIds) {
-      await client.query(
+      await q(
         `INSERT INTO communities.members (community_id, user_id, role, status)
          VALUES ($1, $2, 'member', 'active')
          ON CONFLICT (community_id, user_id) DO NOTHING`,
@@ -96,14 +88,14 @@ export async function executeFusion(proposalId: string, adminId: string, pool: P
     //     current_members to match the actual active membership. Without the recompute the merged
     //     community is created with current_members at the table default (0) — so the header shows
     //     "0 members" while the member list shows everyone (mirror of executeSplit, fissionService).
-    await client.query(
+    await q(
       `INSERT INTO communities.members (community_id, user_id, role, status)
        VALUES ($1, $2, 'admin', 'active')
        ON CONFLICT (community_id, user_id)
        DO UPDATE SET role = 'admin', status = 'active'`,
       [mergedId, adminId]
     );
-    await client.query(
+    await q(
       `UPDATE communities.communities c
        SET current_members = (
          SELECT count(*) FROM communities.members m
@@ -114,7 +106,7 @@ export async function executeFusion(proposalId: string, adminId: string, pool: P
     );
 
     // 6. Carry present strength once per pair and start its fade clock at the merge.
-    const edgesRes = await client.query(
+    const edgesRes = await q(
       `SELECT user_id_a, user_id_b, current_weight, stability
        FROM social_graph.trust_edges_live
        WHERE community_id = ANY($1)`,
@@ -133,7 +125,7 @@ export async function executeFusion(proposalId: string, adminId: string, pool: P
     }
     for (const bond of bonds.values()) {
       const carried = Math.round(bond.strength * TRUST_CARRY_FACTOR * 100) / 100;
-      await client.query(
+      await q(
         `INSERT INTO social_graph.trust_edges
            (user_id_a, user_id_b, community_id, raw_weight, carried_weight, stability, last_interaction_at)
          VALUES ($1, $2, $3, $4, $4, $5, NOW())`,
@@ -143,17 +135,17 @@ export async function executeFusion(proposalId: string, adminId: string, pool: P
 
     // 7. Copy karma records from both communities (see the SQL constants above for why this is
     //    split in two and why the identity-bearing half sums rather than discards).
-    await client.query(KARMA_CARRY_IDENTITY_SQL, [mergedId, [aId, bId]]);
-    await client.query(KARMA_CARRY_UNIDENTIFIED_SQL, [mergedId, [aId, bId]]);
+    await q(KARMA_CARRY_IDENTITY_SQL, [mergedId, [aId, bId]]);
+    await q(KARMA_CARRY_UNIDENTIFIED_SQL, [mergedId, [aId, bId]]);
 
     // 8. Create fusion_origin community_links (merged↔A and merged↔B)
-    await client.query(
+    await q(
       `INSERT INTO communities.community_links
          (community_a_id, community_b_id, link_type, trust_carry_factor, created_by_admin_a, created_by_admin_b, status)
        VALUES ($1, $2, 'fusion_origin', $3, $4, $4, 'active')`,
       [mergedId, aId, TRUST_CARRY_FACTOR, adminId]
     );
-    await client.query(
+    await q(
       `INSERT INTO communities.community_links
          (community_a_id, community_b_id, link_type, trust_carry_factor, created_by_admin_a, created_by_admin_b, status)
        VALUES ($1, $2, 'fusion_origin', $3, $4, $4, 'active')`,
@@ -161,7 +153,7 @@ export async function executeFusion(proposalId: string, adminId: string, pool: P
     );
 
     // 9. Mark proposal executed
-    await client.query(
+    await q(
       `UPDATE communities.fusion_proposals
        SET status = 'executed', executed_at = NOW(), merged_community_id = $1
        WHERE id = $2`,
@@ -169,17 +161,17 @@ export async function executeFusion(proposalId: string, adminId: string, pool: P
     );
 
     // 10. Archive both parent communities
-    await client.query(
+    await q(
       `UPDATE communities.communities SET status = 'merged' WHERE id = ANY($1)`,
       [[aId, bId]]
     );
 
-    await client.query('COMMIT');
     return { mergedId };
-  } catch (err) {
-    await client.query('ROLLBACK');
-    throw err;
-  } finally {
-    client.release();
+  }, pool);
+  if (merged.ok === false) {
+    if (merged.reason === 'missing') throw new Error('Proposal not found');
+    if (merged.reason === 'forbidden') throw new Error('Admin of either community required');
+    throw new Error('Proposal must be in approved status');
   }
+  return merged.value;
 }

@@ -1,6 +1,7 @@
 import Queue from 'bull';
 import { startConsumerQueue, EventHandler } from '@karmyq/shared';
 import { createNotification } from '../services/notificationService';
+import type { NotificationType } from '../templates/notificationTemplates';
 import { query } from '../database/db';
 import { sendPushToUsers } from '../lib/expoPush';
 
@@ -17,6 +18,35 @@ directedQueue.on('error', error => console.error('Directed notification queue er
 // attach to it).
 const handlers: Record<string, EventHandler> = {};
 const register = (name: string, handler: EventHandler) => { handlers[name] = handler; };
+
+/** One notice for each active member of a community. */
+async function notifyMembers(communityId: string, type: NotificationType, data: Record<string, unknown>): Promise<void> {
+  const members = await query(
+    `SELECT user_id FROM communities.members WHERE community_id = $1 AND status = 'active'`,
+    [communityId]
+  );
+  for (const member of members.rows) {
+    await createNotification({ user_id: member.user_id, type, data: { ...data, community_id: communityId } });
+  }
+  console.log(`✅ ${type} notifications sent to ${members.rows.length} members`);
+}
+
+async function notifySplitVoters(type: 'split_vote_started' | 'split_vote_closed', payload: any): Promise<void> {
+  const { community_id, proposal_id, group_a_name, group_b_name, voting_ends_at } = payload;
+  const community = await query(`SELECT name FROM communities.communities WHERE id = $1`, [community_id]);
+  if (!community.rows.length) return;
+  await notifyMembers(community_id, type, {
+    proposal_id, community_name: community.rows[0].name, group_a_name, group_b_name, voting_ends_at,
+  });
+}
+
+/** Both communities vote, and each member's link opens their own community. */
+async function notifyFusionVoters(type: 'fusion_vote_started' | 'fusion_vote_closed', payload: any): Promise<void> {
+  const { proposal_id, community_a_id, community_b_id, merged_community_name, voting_ends_at } = payload;
+  for (const communityId of [community_a_id, community_b_id]) {
+    await notifyMembers(communityId, type, { proposal_id, merged_community_name, voting_ends_at });
+  }
+}
 
 export async function initEventSubscriber() {
   try {
@@ -634,79 +664,11 @@ export async function initEventSubscriber() {
       }
     });
 
-    // Handle split_vote_started event — notify all community members that voting is open
-    register('split_vote_started', async (job) => {
-      console.log('Processing split_vote_started event:', job.data);
-      const { payload } = job.data;
-      const { community_id, proposal_id, group_a_name, group_b_name, voting_ends_at } = payload;
-
-      try {
-        const communityResult = await query(
-          `SELECT name FROM communities.communities WHERE id = $1`,
-          [community_id]
-        );
-        if (!communityResult.rows.length) return;
-        const community_name = communityResult.rows[0].name;
-
-        const membersResult = await query(
-          `SELECT user_id FROM communities.members WHERE community_id = $1 AND status = 'active'`,
-          [community_id]
-        );
-
-        for (const member of membersResult.rows) {
-          await createNotification({
-            user_id: member.user_id,
-            type: 'split_vote_started',
-            data: { community_id, proposal_id, community_name, group_a_name, group_b_name, voting_ends_at },
-          });
-        }
-
-        console.log(`✅ split_vote_started notifications sent to ${membersResult.rows.length} members`);
-      } catch (error) {
-        console.error('❌ Failed to process split_vote_started event:', error);
-        throw error;
-      }
-    });
-
-    // Handle fusion_vote_started — notify members in both communities that voting is open
-    register('fusion_vote_started', async (job) => {
-      console.log('Processing fusion_vote_started event:', job.data);
-      const { payload } = job.data;
-      const { proposal_id, community_a_id, community_b_id, merged_community_name, voting_ends_at } = payload;
-
-      try {
-        // Notify community A members
-        const membersA = await query(
-          `SELECT user_id FROM communities.members WHERE community_id = $1 AND status = 'active'`,
-          [community_a_id]
-        );
-        for (const member of membersA.rows) {
-          await createNotification({
-            user_id: member.user_id,
-            type: 'fusion_vote_started',
-            data: { proposal_id, community_a_id, merged_community_name, voting_ends_at },
-          });
-        }
-
-        // Notify community B members (link points to B's fusion tab)
-        const membersB = await query(
-          `SELECT user_id FROM communities.members WHERE community_id = $1 AND status = 'active'`,
-          [community_b_id]
-        );
-        for (const member of membersB.rows) {
-          await createNotification({
-            user_id: member.user_id,
-            type: 'fusion_vote_started',
-            data: { proposal_id, community_a_id: community_b_id, merged_community_name, voting_ends_at },
-          });
-        }
-
-        console.log(`✅ fusion_vote_started notifications sent to ${membersA.rows.length + membersB.rows.length} members`);
-      } catch (error) {
-        console.error('❌ Failed to process fusion_vote_started event:', error);
-        throw error;
-      }
-    });
+    // A split or merge vote opened, or closed on its date without passing (Sprint 163): tell every active member.
+    register('split_vote_started', (job) => notifySplitVoters('split_vote_started', job.data.payload));
+    register('split_vote_closed', (job) => notifySplitVoters('split_vote_closed', job.data.payload));
+    register('fusion_vote_started', (job) => notifyFusionVoters('fusion_vote_started', job.data.payload));
+    register('fusion_vote_closed', (job) => notifyFusionVoters('fusion_vote_closed', job.data.payload));
 
     startConsumerQueue('notification', handlers, REDIS_URL);
 

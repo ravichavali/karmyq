@@ -21,10 +21,10 @@ describe('event routing table (ADR-101)', () => {
     // Sprint 134 PR L: interaction_feedback_submitted was retired (BUG-068), so reputation consumes only dedicated transports.
     expect([...EVENT_CONSUMERS]).toEqual(['notification']);
     expect(eventsFor('notification')).toEqual([
-      'dibs_accepted', 'dibs_declined', 'dibs_expired', 'dibs_submitted', 'fusion_vote_started',
+      'dibs_accepted', 'dibs_declined', 'dibs_expired', 'dibs_submitted', 'fusion_vote_closed', 'fusion_vote_started',
       'join_request_created', 'match_created', 'match_reminder', 'offer_accepted',
       'offer_declined', 'offer_submitted', 'preferred_provider_selected', 'provider_review_received',
-      'provider_went_on_duty', 'request_created', 'split_vote_started',
+      'provider_went_on_duty', 'request_created', 'split_vote_closed', 'split_vote_started',
     ]);
     expect(Object.keys(DEDICATED_EVENTS).sort()).toEqual(['directed_request_created', 'match_completed', 'skill_endorsement_changed']);
     expect(UNCONSUMED_EVENTS.size).toBe(21);

@@ -394,7 +394,8 @@ describe('one step at a time', () => {
     await act(async () => opening.resolve({ data: {} }))
     // The panel has read the new phase itself, so the moves are gone before the page has reloaded.
     expect(screen.getByText('Community Vote — Proposed Split')).toBeInTheDocument()
-    expect(onRefresh).toHaveBeenCalledTimes(1)
+    // Once for the step. The page here never catches up, so the panel, now ahead of it, asks once more (Sprint 163).
+    expect(onRefresh.mock.calls).toEqual([[], [{ unasked: true }]])
   })
 
   it('keeps the hold when the section is closed and opened again before the answer', async () => {

@@ -13,6 +13,7 @@ export const EVENT_ROUTES: Readonly<Record<string, EventConsumer>> = Object.free
   dibs_declined: 'notification',
   dibs_expired: 'notification',
   dibs_submitted: 'notification',
+  fusion_vote_closed: 'notification',
   fusion_vote_started: 'notification',
   join_request_created: 'notification',
   match_created: 'notification',
@@ -24,6 +25,7 @@ export const EVENT_ROUTES: Readonly<Record<string, EventConsumer>> = Object.free
   provider_review_received: 'notification',
   provider_went_on_duty: 'notification',
   request_created: 'notification',
+  split_vote_closed: 'notification',
   split_vote_started: 'notification',
 });
 

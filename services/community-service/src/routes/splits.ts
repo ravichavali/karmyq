@@ -3,17 +3,17 @@ import pool from '../database/db';
 import { getLiveRole, isLiveAdmin } from '../utils/liveRole';
 import {
   getProposal,
-  getActiveSplitProposal,
   getAssignments,
   getVotes,
   insertProposal,
   updateAssignments,
   openVote,
   castVote,
-  tallyOf,
 } from '../database/splitsDb';
+import { closeBeforeReading, readProposal, tallyForReading } from '../database/voting';
+import { refuse } from '../utils/stepRefusal';
 import { clusterCommunityMembers, executeSplit } from '../services/fissionService';
-import { publishEvent } from '../events/publisher';
+import { announceVoteStarted } from '../events/votes';
 
 const router = Router();
 
@@ -48,6 +48,7 @@ router.post('/:communityId/splits', async (req: any, res: Response) => {
       groupBName: group_b_name,
       assignments,
     });
+    if (!proposal) return res.status(403).json({ success: false, message: 'Admin only' });
 
     res.status(201).json({ success: true, data: { proposal, assignments } });
   } catch (err: any) {
@@ -59,7 +60,8 @@ router.post('/:communityId/splits', async (req: any, res: Response) => {
   }
 });
 
-// GET /communities/:communityId/splits/:splitId — get proposal detail + assignments + vote tally
+// GET /communities/:communityId/splits/:splitId — get proposal detail + assignments + vote tally. A vote past its date is
+// closed first; `voting_seconds_left` is 0 if that failed, and the page then offers no vote.
 router.get('/:communityId/splits/:splitId', async (req: any, res: Response) => {
   const { communityId, splitId } = req.params;
   const userId = req.user?.userId;
@@ -69,36 +71,26 @@ router.get('/:communityId/splits/:splitId', async (req: any, res: Response) => {
   }
 
   try {
-    const [proposal, assignments, votes] = await Promise.all([
-      getProposal(splitId),
+    await closeBeforeReading('split', { id: splitId });
+    const [found, assignments, votes] = await Promise.all([
+      readProposal('split', splitId),
       getAssignments(splitId),
       getVotes(splitId),
     ]);
 
-    if (!proposal || proposal.community_id !== communityId) {
+    if (!found || found.proposal.community_id !== communityId) {
       return res.status(404).json({ success: false, message: 'Split proposal not found' });
     }
-
-    const totalMembers = assignments.length;
-    const tally = tallyOf(votes, totalMembers);
-    const myVote = votes.find((v: any) => v.user_id === userId)?.vote ?? null;
+    const { proposal, secondsLeft } = found;
 
     res.json({
       success: true,
       data: {
         proposal,
         assignments,
-        my_vote: myVote,
-        vote_tally: {
-          total_members: totalMembers,
-          voted_count: tally.votedCount,
-          quorum_pct: proposal.quorum_pct,
-          approval_pct: proposal.approval_pct,
-          weighted_yes: tally.weightedYes,
-          weighted_total: tally.weightedTotal,
-          approval_ratio: Math.round(tally.approvalPct),
-          quorum_ratio: Math.round(tally.quorumPct),
-        },
+        my_vote: votes.find((v: any) => v.user_id === userId)?.vote ?? null,
+        voting_seconds_left: secondsLeft,
+        vote_tally: tallyForReading(votes, assignments.length, proposal),
       },
     });
   } catch {
@@ -125,9 +117,8 @@ router.put('/:communityId/splits/:splitId/assignments', async (req: any, res: Re
     if (!proposal || proposal.community_id !== communityId) {
       return res.status(404).json({ success: false, message: 'Proposal not found' });
     }
-    if (!(await updateAssignments(splitId, changes))) {
-      return res.status(422).json({ success: false, message: 'Members can be moved only before the vote opens' });
-    }
+    const moved = await updateAssignments(splitId, req.user?.userId, changes);
+    if (moved.ok === false) return refuse(res, moved, 'Members can be moved only before the vote opens');
     const updated = await getAssignments(splitId);
     res.json({ success: true, data: updated });
   } catch {
@@ -149,23 +140,13 @@ router.post('/:communityId/splits/:splitId/start-vote', async (req: any, res: Re
       return res.status(404).json({ success: false, message: 'Proposal not found' });
     }
 
-    // Voting window: 7 days
-    const votingEndsAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
-    const updated = await openVote(splitId, votingEndsAt);
-    if (!updated) {
-      return res.status(422).json({ success: false, message: 'Proposal must be in discussion status' });
-    }
+    const opened = await openVote(splitId, req.user?.userId);
+    if (opened.ok === false) return refuse(res, opened, 'Proposal must be in discussion status');
 
     // Notify all community members that the vote has opened
-    publishEvent('split_vote_started', {
-      community_id: communityId,
-      proposal_id: splitId,
-      group_a_name: proposal.group_a_name,
-      group_b_name: proposal.group_b_name,
-      voting_ends_at: votingEndsAt,
-    }).catch((err: any) => console.error('[splits] split_vote_started publish failed:', err));
+    announceVoteStarted('split', opened.value);
 
-    res.json({ success: true, data: updated });
+    res.json({ success: true, data: opened.value });
   } catch {
     res.status(500).json({ success: false, message: 'Failed to start vote' });
   }
@@ -191,20 +172,10 @@ router.post('/:communityId/splits/:splitId/vote', async (req: any, res: Response
       return res.status(404).json({ success: false, message: 'Proposal not found' });
     }
 
-    // Prestige weight = community-scoped trust score
-    const trustRes = await pool.query(
-      `SELECT COALESCE(SUM(raw_weight), 0) AS trust_score
-       FROM social_graph.trust_edges
-       WHERE community_id = $1 AND (user_id_a = $2 OR user_id_b = $2)`,
-      [communityId, userId]
-    );
-    const prestigeWeight = Math.max(1.0, parseFloat(trustRes.rows[0]?.trust_score) || 1.0);
+    const cast = await castVote(splitId, userId, vote);
+    if (cast.ok === false) return refuse(res, cast, 'Voting is not open for this proposal');
 
-    if (!(await castVote(splitId, userId, vote, prestigeWeight))) {
-      return res.status(422).json({ success: false, message: 'Voting is not open for this proposal' });
-    }
-
-    res.json({ success: true, data: { vote, prestige_weight: prestigeWeight } });
+    res.json({ success: true, data: { vote, prestige_weight: cast.value } });
   } catch {
     res.status(500).json({ success: false, message: 'Failed to cast vote' });
   }
@@ -233,10 +204,5 @@ router.post('/:communityId/splits/:splitId/execute', async (req: any, res: Respo
     res.status(500).json({ success: false, message: 'Failed to execute split' });
   }
 });
-
-// Also expose the active proposal for a community (used by GET /communities/:id)
-export async function getActiveSplitProposalForCommunity(communityId: string) {
-  return getActiveSplitProposal(communityId);
-}
 
 export default router;

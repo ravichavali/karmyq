@@ -4,7 +4,9 @@ import { query, withTransaction, type TxQuery } from '../database/db';
 import { classifyExistingMembership } from '../utils/memberLifecycle';
 import { assertWithinCapacity, CommunityFullError, COMMUNITY_FULL_MESSAGE, readMemberCount } from '../database/memberCapacity';
 import { publishEvent } from '../events/publisher';
-import { getActiveFusionProposalForCommunityRoute } from './fusions';
+import { getActiveSplitProposal, getLastClosedSplit } from '../database/splitsDb';
+import { getActiveFusionProposalForCommunity, getLastClosedFusion } from '../database/fusionsDb';
+import { closeBeforeReading } from '../database/voting';
 import {
   sendSuccess,
   sendError,
@@ -488,18 +490,26 @@ router.get('/:id', async (req: Request<RouteParams>, res: Response) => {
     else if (memberCount >= 120) community.size_alert = 'approaching';
     else community.size_alert = null;
 
-    // Active split proposal (if any) — shown to members during voting phase
-    const proposalRes = await query(
-      `SELECT id, status, group_a_name, group_b_name FROM communities.split_proposals
-       WHERE community_id = $1 AND status NOT IN ('executed', 'rejected')
-       LIMIT 1`,
-      [id]
-    );
-    community.active_split_proposal = proposalRes.rows[0] ?? null;
-
-    // D7: who proposed and accepted a fusion goes only to an admin of either party.
-    community.active_fusion_proposal = await shapePartyRow('fusion_proposal',
-      await getActiveFusionProposalForCommunityRoute(id), callerId);
+    // Split and fusion proposals are for active members (Sprint 163). A vote past its date is closed before it is read,
+    // and with no active proposal the last vote that closed on its date is named, so the page can say how it ended.
+    community.active_split_proposal = null;
+    community.active_fusion_proposal = null;
+    if (callerRole !== null) {
+      await Promise.all([
+        closeBeforeReading('split', { communityIds: [id] }),
+        closeBeforeReading('fusion', { communityIds: [id] }),
+      ]);
+      const [split, fusion] = await Promise.all([getActiveSplitProposal(id), getActiveFusionProposalForCommunity(id)]);
+      community.active_split_proposal = split && {
+        id: split.id, status: split.status, group_a_name: split.group_a_name, group_b_name: split.group_b_name,
+      };
+      if (!split) community.recent_split_proposal = await getLastClosedSplit(id);
+      // D7: who proposed and accepted a fusion goes only to an admin of either party.
+      community.active_fusion_proposal = await shapePartyRow('fusion_proposal', fusion, callerId);
+      if (!fusion) {
+        community.recent_fusion_proposal = await shapePartyRow('fusion_proposal', await getLastClosedFusion(id), callerId);
+      }
+    }
 
     sendSuccess(res, community, HTTP_STATUS.OK, { requestId: (req as any).id });
   } catch (error: any) {

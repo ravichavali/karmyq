@@ -102,68 +102,44 @@ export async function getDaysSinceLastEvolution(
   return (Date.now() - new Date(last).getTime()) / (1000 * 60 * 60 * 24);
 }
 
-/** The aggregate_delta values from the last N community evolution log entries for cross_community_prior.
- *  Used for the direction consensus gate on trust_path_max_hops. */
-export async function getRecentPriorEvolutionDeltas(
-  communityId: string,
-  count = 3
-): Promise<number[]> {
-  const result = await query(
-    `SELECT aggregate_delta
-     FROM reputation.community_evolution_log
-     WHERE community_id = $1 AND parameter = 'cross_community_prior'
-     ORDER BY applied_at DESC
-     LIMIT $2`,
-    [communityId, count]
-  );
-  return result.rows.map(r => parseFloat(r.aggregate_delta));
-}
-
-/** Current community config values for the three evolving parameters. */
-export async function getCommunityEvolvingParams(
-  communityId: string
-): Promise<{
+/** The two settings that evolution nudges, and whether the community allows it. */
+export interface EvolvingParams {
   community_evolution_enabled: boolean;
   cross_community_prior: number;
   karma_split_helper: number;
-  trust_path_max_hops: number;
-} | null> {
-  const result = await query(
-    `SELECT
-       community_evolution_enabled,
-       cross_community_prior,
-       karma_split_helper,
-       trust_path_max_hops
-     FROM communities.community_configs
-     WHERE community_id = $1`,
-    [communityId]
-  );
-  if (!result.rows[0]) return null;
-  const r = result.rows[0];
-  return {
-    community_evolution_enabled: r.community_evolution_enabled,
-    cross_community_prior: parseFloat(r.cross_community_prior),
-    karma_split_helper: parseInt(r.karma_split_helper, 10),
-    trust_path_max_hops: parseInt(r.trust_path_max_hops, 10),
-  };
 }
 
-/** Apply the nudge to the three evolving parameters in community_configs. */
+const EVOLVING_PARAMS_SQL = `SELECT community_evolution_enabled, cross_community_prior, karma_split_helper
+     FROM communities.community_configs
+     WHERE community_id = $1`;
+
+const readParams = (row: any): EvolvingParams | null => row ? {
+  community_evolution_enabled: row.community_evolution_enabled,
+  cross_community_prior: parseFloat(row.cross_community_prior),
+  karma_split_helper: parseInt(row.karma_split_helper, 10),
+} : null;
+
+/** Current values, for deciding whether a cycle is worth starting. Never compute a write from these. */
+export async function getCommunityEvolvingParams(communityId: string): Promise<EvolvingParams | null> {
+  return readParams((await query(EVOLVING_PARAMS_SQL, [communityId])).rows[0]);
+}
+
+/**
+ * The same values with the configuration row held until the transaction ends (Sprint 163, BUG-154): a founder's save
+ * waits for the nudge, or the nudge starts from what the founder saved. Call it inside `withTransaction`.
+ */
+export async function lockCommunityEvolvingParams(communityId: string): Promise<EvolvingParams | null> {
+  return readParams((await query(`${EVOLVING_PARAMS_SQL} FOR UPDATE`, [communityId])).rows[0]);
+}
+
+/** Write a nudge computed from `lockCommunityEvolvingParams`, in the same transaction. */
 export async function applyCommunityConfigNudge(
   communityId: string,
-  patch: {
-    cross_community_prior?: number;
-    karma_split_helper?: number;
-    trust_path_max_hops?: number;
-  }
+  next: Pick<EvolvingParams, 'cross_community_prior' | 'karma_split_helper'>
 ): Promise<void> {
-  if (Object.keys(patch).length === 0) return;
-  const columns = Object.keys(patch);
-  const values = Object.values(patch);
-  const setClauses = columns.map((col, i) => `${col} = $${i + 2}`).join(', ');
   await query(
-    `UPDATE communities.community_configs SET ${setClauses} WHERE community_id = $1`,
-    [communityId, ...values]
+    `UPDATE communities.community_configs SET cross_community_prior = $2, karma_split_helper = $3 WHERE community_id = $1`,
+    [communityId, next.cross_community_prior, next.karma_split_helper]
   );
 }
 

@@ -33,9 +33,6 @@ jest.mock('../../src/events/publisher', () => ({
   initEventPublisher: jest.fn().mockResolvedValue(undefined),
   publishEvent: (...args: any[]) => mockPublish(...args),
 }));
-jest.mock('../../src/routes/fusions', () => ({
-  getActiveFusionProposalForCommunityRoute: jest.fn().mockResolvedValue(null),
-}));
 
 import membersRouter from '../../src/routes/members';
 

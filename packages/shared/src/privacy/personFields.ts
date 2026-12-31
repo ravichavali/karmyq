@@ -63,7 +63,7 @@ const SPECS = {
    */
   community: {
     non_member: COMMUNITY_FIELDS,
-    member: ['creator_id', 'creator_name'],
+    member: ['creator_id', 'creator_name', 'recent_split_proposal', 'recent_fusion_proposal'],
   },
   /** A norm: its text is open (D3); who proposed it is members-only (R1). */
   norm: {

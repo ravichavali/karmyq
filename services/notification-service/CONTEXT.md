@@ -5,6 +5,12 @@
 
 ## Purpose
 
+**Sprint 163 (BUG-153).** Two routed events more: `split_vote_closed` and `fusion_vote_closed`, sent once when a vote reaches
+its closing date without passing. They notify the active members of the community, or of both, in the app only. The two
+`*_vote_started` notices now name the closing time in UTC, and all four link to their own proposal
+(`?tab=stewardship&section=split|fusion&proposal=<id>`), in the reader's own community for a fusion. Test:
+`tests/regression/sprint-163-vote-notices.test.ts`.
+
 Sprint 132 PR C (2026-10-04): `directed_request_created` consumes explicit
 `{request_id,requester_id,recipient_user_ids,title,inventory_item_id}` from request-service.
 At delivery it resolves the current request/content and personal target or active owning-community
@@ -21,8 +27,8 @@ request discovery excludes directed asks. Existing notification caller ownership
 arrive only on `karmyq-events-notification`, and `match_completed` only on `karmyq-completion-notification`. The unused
 `export default eventQueue` is removed. Notification is now the only `EVENT_CONSUMERS` entry.
 
-**Sprint 133 PR Q (ADR-101, BUG-060, BUG-066).** Every routed handler (now the 16 events `eventsFor('notification')`
-returns after Sprint 150) is registered on **`karmyq-events-notification`**, a queue no other service attaches to, via
+**Sprint 133 PR Q (ADR-101, BUG-060, BUG-066).** Every routed handler (now the 18 events `eventsFor('notification')`
+returns after Sprint 163) is registered on **`karmyq-events-notification`**, a queue no other service attaches to, via
 `startConsumerQueue`. The service refuses to start if that set differs from the routing table. The same handlers stayed
 on `karmyq-events` for one release to drain jobs published before the deploy; Sprint 134 PR L removed them (above). The
 `offer_submitted`, `offer_accepted`, `offer_declined` and `provider_went_on_duty` push handlers now read
