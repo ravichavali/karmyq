@@ -3,7 +3,7 @@
  *
  * The bug came back each time a page or a route read the config row's copy of those two. So: naming the copies is
  * allowed only in the files listed here, each with its reason; no screen names a setting that nothing applies; and a
- * service that inserts members locks the community first, or says here why it needn't.
+ * service that inserts members locks a community first, or says here why it needn't.
  */
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -52,8 +52,6 @@ const ALLOWED: Record<Rule, Record<string, string>> = {
     [`${FRONTEND}/types/community-config.ts`]: 'Optional, for the rows that still carry them.',
   },
   'an unlocked admission': {
-    [`${COMMUNITY}/services/fissionService.ts`]: 'Moves existing members into a community the same transaction made.',
-    [`${COMMUNITY}/services/fusionService.ts`]: 'Moves existing members into a community the same transaction made.',
     'services/simulation-service/src/fixtures/curatedDemo/baselineWriter.ts': 'Writes the demo\'s own fixture communities.',
   },
 };
