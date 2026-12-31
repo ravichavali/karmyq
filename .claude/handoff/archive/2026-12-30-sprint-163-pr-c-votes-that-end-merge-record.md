@@ -8,7 +8,7 @@
 
 1. Nothing is left to build here. [C spec](../../../docs/superpowers/specs/2026-12-30-sprint-163-c-votes-that-end-design.md), [C plan](../../../docs/superpowers/plans/2026-12-30-sprint-163-c-votes-that-end.md); the Validation ledger and Review packet are in the pull request.
 2. **PR A (#379) merges second:** follow "For the second of A and C to merge" below.
-3. **Screens in Chrome on Windows:** the pull request has five steps. No result is recorded here, and the component tests cover states, not looks.
+3. **Screens:** not checked yet. The maintainer has no local environment (said 2026-12-30), so the pull request's steps, which need a local database, don't apply. The check runs on the demo in two test communities: an open split vote, a declined merge, a failed vote while offline, and the closing itself seven days after the votes open.
 4. **Maintainer, to decide:** BUG-156 (how a merge counts a member of both communities, and votes of members who left). **Follow-ups:** BUG-157 (other notices that a retried event can repeat); the admin role check inside `executeSplit`'s transaction, if PR A did not add it.
 5. This record rides with the next Sprint 163 branch. A docs-only push to master would deploy again.
 

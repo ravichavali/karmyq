@@ -18,5 +18,5 @@ PR C, votes that end, is merged and deployed ([merge record](archive/2026-12-30-
 
 1. **A:** `packages/shared/src/privacy/personFields.ts`: members also receive the `non_member` list. Move the fusion fields to `member`; emptying the list alone would hide the proposal from members.
 2. **A, B, C:** each changed ADR page needs its hash updated in `tests/fixtures/sprint-151/adr-json-baseline.json`. A and C both edit that file.
-3. **B, C:** the maintainer's screen check needs local services and an open, a closed and a declined proposal. The PR lists the setup steps.
+3. **A, B:** the maintainer has no local environment, so the screen check runs on the demo after the deploy. The PR lists steps that work there, with no direct database change.
 4. **C:** recheck the 30-day cooldown inside the nudge's lock, because a reread value would let two crossing jobs nudge twice.
