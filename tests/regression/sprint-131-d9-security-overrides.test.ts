@@ -61,12 +61,14 @@ describe('D9 security override pins', () => {
   // It also raised node-forge to 1.4.4 (GHSA-w73w-hhm4-q25p, low) and glob to 14.0.6 (GHSA-qxr8-q827-836c, moderate;
   // repository GHSA-c6wh-w8c3-cv3g, low). Sprint 161 PR A raised node-forge to 1.5.0: GHSA-9qhm-wq3j-j774 and
   // GHSA-q5xr-2c22-5qfr (high) and five lower advisories, all fixed in 1.5.0 (ADR-059, Sprint 161 amendment).
+  // js-yaml joined on 2026-12-30: GHSA-2xrw-5p2q-h55j (high), 4.x < 4.3.3 (ADR-059, Sprint 163 amendment).
   it.each([
     ['node-forge', '1.5.0'],
     ['ip-address', '10.7.4'],
     ['fast-uri', '4.2.3'],
     ['glob', '14.0.6'],
     ['minimatch', '11.0.10'],
+    ['js-yaml', '4.3.3'],
   ])('%s floor override and every locked copy stay on a patched version', (name, patched) => {
     // A renamed key (say, a "<name>@<x" selector) must fail here, not as a TypeError from semver.
     expect(pkg.overrides).toHaveProperty([name]);
@@ -85,14 +87,14 @@ describe('D9 security override pins', () => {
     expect(Object.keys(lock.packages).filter((path) => path.includes('babel-plugin-module-resolver'))).toEqual([]);
   });
 
-  // engine.io-client and socket.io-adapter declare ws ~8.20.1, below the patched 8.23.0, so each carries an exact scoped
+  // engine.io-client and socket.io-adapter declare ws ~8.20.1, below the patched 8.23.4, so each carries an exact scoped
   // ws pin (engine.io 6.6.13 declares ^8.23.0, and keeps its pin alongside its own version). The pins must be patched
   // and must name the hoisted copy they resolve to.
   it.each(['engine.io', 'engine.io-client', 'socket.io-adapter'])(
-    'pins %s to the patched hoisted ws copy (GHSA-37g9-w4hg-h9qr)',
+    'pins %s to the patched hoisted ws copy (GHSA-8862-65x6-997w)',
     (parent) => {
       const pin = pkg.overrides[parent].ws;
-      expect(semver.gte(pin, '8.23.0')).toBe(true);
+      expect(semver.gte(pin, '8.23.4')).toBe(true);
       expect(lock.packages['node_modules/ws'].version).toBe(pin);
     },
   );
@@ -105,8 +107,10 @@ describe('D9 security override pins', () => {
     // GHSA-ghv9-86vm-4v8m (critical): 7.x < 7.1.0, 6.x < 6.0.7; GHSA-w3gc-668g-rf8f (high, repository advisory):
     // 7.x < 7.1.1, 6.x < 6.0.8, nothing below 6 patched. The lock carries 7.1.2, which also fixes a 7.1.0 regression.
     ['cross-spawn', { 6: '6.0.8', 7: '7.1.1' }],
-    // GHSA-37g9-w4hg-h9qr (high): < 5.2.8, 6.x < 6.2.7, 7.x < 7.5.14, 8.x < 8.23.0.
-    ['ws', { 5: '5.2.8', 6: '6.2.7', 7: '7.5.14', 8: '8.23.0' }],
+    // GHSA-37g9-w4hg-h9qr (high): < 5.2.8, 6.x < 6.2.7, 7.x < 7.5.14, 8.x < 8.23.0. GHSA-rx28-c24h-x234 and
+    // GHSA-w7p6-25gg-jppr: 7.x < 7.5.15, 8.x < 8.23.2. GHSA-8862-65x6-997w and GHSA-25qv-j4h4-x525: 7.x < 7.5.16,
+    // 8.x < 8.23.4. The last four name no 5.x or 6.x release, and the lock holds none.
+    ['ws', { 5: '5.2.8', 6: '6.2.7', 7: '7.5.16', 8: '8.23.4' }],
     // GHSA-6jpm-p5cq-9q44 (moderate): < 4.8.2, 5.x < 5.51.3.
     ['terser', { 4: '4.8.2', 5: '5.51.3' }],
     // Dependabot #195/#196 (moderate): nine 6.x copies nested under ^6.3.1 parents; the hoisted copy is 7.x.
