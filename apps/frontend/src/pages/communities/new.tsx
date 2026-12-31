@@ -12,6 +12,8 @@ const CommunityConfigEditor = dynamic(() => import('@/components/CommunityConfig
   loading: () => <div className="card p-6 text-center text-text-muted animate-pulse">Loading editor...</div>,
   ssr: false,
 })
+import JoinRuleFields from '@/components/community/JoinRuleFields'
+import { CAP_ERROR, DEFAULT_JOIN_RULE, isSupportedCap, type JoinRule } from '@/lib/admission'
 import CommunityTrustQuestionnaire from '@/components/CommunityTrustQuestionnaire'
 import { CommunityConfig, ConfigTemplate } from '@/types/community-config'
 
@@ -31,6 +33,26 @@ const CATEGORIES = [
 
 type Step = 'basic' | 'questionnaire' | 'config' | 'review'
 
+/** What a founder starts from. The join rule and cap are asked for on their own: they belong to the community. */
+type StartingConfig = Omit<CommunityConfig, 'join_approval_required' | 'member_cap'>
+const DEFAULT_CONFIG: StartingConfig = {
+  visibility_mode: 'public',
+  enabled_request_types: [
+    { name: 'generic', description: 'Any help that doesn\'t fit other categories', karma_multiplier: 1.0 },
+    { name: 'ride', description: 'Need a ride to a specific destination', karma_multiplier: 1.2 },
+    { name: 'service', description: 'Professional services, repairs, tutoring', karma_multiplier: 1.0 },
+    { name: 'event', description: 'Volunteers for community events', karma_multiplier: 1.0 },
+    { name: 'borrow', description: 'Temporarily borrow tools or equipment', karma_multiplier: 0.8 },
+  ],
+  karma_split_helper: 60,
+  karma_split_requestor: 40,
+  karma_decay_half_life_days: DEFAULT_KARMA_DECAY_DAYS,
+  trust_depth_weight: 0.6,
+  trust_breadth_weight: 0.4,
+  trust_decay_half_life_days: DEFAULT_BOND_FADE_DAYS,
+  min_interactions_for_trust: 1,
+}
+
 export default function NewCommunityPage() {
   const router = useRouter()
   const { template: templateId } = router.query
@@ -47,87 +69,62 @@ export default function NewCommunityPage() {
     description: '',
     location: '',
     category: '',
-    max_members: 150,
-    access_type: 'public' as 'public' | 'private',
     community_type: 'mutual_aid' as 'mutual_aid' | 'group',
   })
   const [selectedTemplate, setSelectedTemplate] = useState<ConfigTemplate | null>(null)
-  // Initialize with default config to allow customization even without template
-  const [customConfig, setCustomConfig] = useState<CommunityConfig | null>({
-    member_cap: 150,
-    visibility_mode: 'public',
-    outsider_response_allowed: true,
-    enabled_request_types: [
-      { name: 'generic', description: 'Any help that doesn\'t fit other categories', karma_multiplier: 1.0 },
-      { name: 'ride', description: 'Need a ride to a specific destination', karma_multiplier: 1.2 },
-      { name: 'service', description: 'Professional services, repairs, tutoring', karma_multiplier: 1.0 },
-      { name: 'event', description: 'Volunteers for community events', karma_multiplier: 1.0 },
-      { name: 'borrow', description: 'Temporarily borrow tools or equipment', karma_multiplier: 0.8 },
-    ],
-    karma_split_helper: 60,
-    karma_split_requestor: 40,
-    base_karma_pool_per_request: 100,
-    karma_decay_half_life_days: DEFAULT_KARMA_DECAY_DAYS,
-    trust_depth_weight: 0.6,
-    trust_breadth_weight: 0.4,
-    trust_decay_half_life_days: DEFAULT_BOND_FADE_DAYS,
-    trust_path_max_hops: 3,
-    min_interactions_for_trust: 1,
-    request_approval_required: false,
-    new_member_karma_lockout_days: 0,
-    join_approval_required: true,
-    joining_counts_as_interaction: true,
-  })
+  const [customConfig, setCustomConfig] = useState<StartingConfig>(DEFAULT_CONFIG)
+  const [joinRule, setJoinRule] = useState<JoinRule>(DEFAULT_JOIN_RULE)
   const [configErrors, setConfigErrors] = useState<Record<string, string>>({})
   const [loading, setLoading] = useState(false)
   const [templateLoading, setTemplateLoading] = useState(false)
   const [error, setError] = useState('')
 
+  /** A template or the questionnaire suggests settings: they replace the ones on screen, and the founder can still change them. */
+  const suggest = ({ join_approval_required, member_cap, ...settings }: Partial<CommunityConfig>) => {
+    setCustomConfig((config) => ({ ...config, ...settings }))
+    setJoinRule((rule) => ({
+      join_approval_required: join_approval_required ?? rule.join_approval_required,
+      member_cap: member_cap ?? rule.member_cap,
+    }))
+  }
+
+  const startOver = () => {
+    setSelectedTemplate(null)
+    setCustomConfig(DEFAULT_CONFIG)
+    setJoinRule(DEFAULT_JOIN_RULE)
+    setConfigErrors({})
+  }
+
   // Fetch template if specified in URL
   useEffect(() => {
-    if (templateId && typeof templateId === 'string') {
-      fetchTemplate(templateId)
+    if (!templateId || typeof templateId !== 'string') return
+    let current = true // another template, or none, may be asked for before this one arrives
+    const fetchTemplate = async () => {
+      startOver()
+      try {
+        setTemplateLoading(true)
+        const response = await communityService.getConfigTemplates()
+        if (!current) return
+        const template = (response.data?.templates ?? []).find((t: ConfigTemplate) => t.id === templateId)
+        if (!template) return setError('That template could not be found, so these are the usual starting settings.')
+        setSelectedTemplate(template)
+        suggest(template.full_config ?? {})
+      } catch (err) {
+        if (!current) return
+        console.error('Error fetching template', { error: err instanceof Error ? err.message : String(err) })
+        setError('That template could not be loaded, so these are the usual starting settings.')
+      } finally {
+        if (current) setTemplateLoading(false)
+      }
+    }
+    fetchTemplate()
+    return () => {
+      current = false
+      setTemplateLoading(false)
     }
   }, [templateId])
 
-  const fetchTemplate = async (id: string) => {
-    try {
-      setTemplateLoading(true)
-      const response = await communityService.getConfigTemplates()
-      const template = response.data?.find((t: ConfigTemplate) => t.id === id)
-      if (template) {
-        setSelectedTemplate(template)
-        // Initialize custom config from template
-        setCustomConfig({
-          member_cap: template.member_cap,
-          visibility_mode: template.visibility_mode,
-          outsider_response_allowed: template.outsider_response_allowed,
-          enabled_request_types: template.enabled_request_types,
-          karma_split_helper: template.karma_split_helper,
-          karma_split_requestor: template.karma_split_requestor,
-          base_karma_pool_per_request: template.base_karma_pool_per_request,
-          karma_decay_half_life_days: template.karma_decay_half_life_days,
-          trust_depth_weight: template.trust_depth_weight,
-          trust_breadth_weight: template.trust_breadth_weight,
-          trust_decay_half_life_days: template.trust_decay_half_life_days,
-          trust_path_max_hops: template.trust_path_max_hops,
-          min_interactions_for_trust: template.min_interactions_for_trust,
-          request_approval_required: template.request_approval_required,
-          new_member_karma_lockout_days: template.new_member_karma_lockout_days,
-          join_approval_required: template.join_approval_required,
-          joining_counts_as_interaction: template.joining_counts_as_interaction,
-        })
-        // Set max_members from template
-        setFormData(prev => ({ ...prev, max_members: template.member_cap }))
-      }
-    } catch (err) {
-      console.error('Error fetching template', { error: err instanceof Error ? err.message : String(err) })
-    } finally {
-      setTemplateLoading(false)
-    }
-  }
-
-  const validateConfig = (config: CommunityConfig): Record<string, string> => {
+  const validateConfig = (config: StartingConfig): Record<string, string> => {
     const errors: Record<string, string> = {}
 
     // Trust weights must sum to 1.0
@@ -167,14 +164,12 @@ export default function NewCommunityPage() {
       return
     }
 
-    // Validate config if using custom config
-    if (customConfig) {
-      const errors = validateConfig(customConfig)
-      if (Object.keys(errors).length > 0) {
-        setConfigErrors(errors)
-        setError('Please fix configuration errors before creating')
-        return
-      }
+    const errors = validateConfig(customConfig)
+    if (!isSupportedCap(joinRule.member_cap)) errors.member_cap = CAP_ERROR
+    if (Object.keys(errors).length > 0) {
+      setConfigErrors(errors)
+      setError('Please fix configuration errors before creating')
+      return
     }
 
     try {
@@ -185,21 +180,14 @@ export default function NewCommunityPage() {
         location: formData.location,
         category: formData.category,
         creator_id: user.id,
-        max_members: formData.max_members,
-        access_type: formData.access_type,
+        max_members: joinRule.member_cap,
+        access_type: joinRule.join_approval_required ? 'private' : 'public',
         community_type: formData.community_type,
-      }
-
-      // Include config if template selected or custom config exists
-      if (selectedTemplate) {
-        createData.config = {
-          template_id: selectedTemplate.id,
-          custom_config: customConfig, // Include customizations if any
-        }
-      } else if (customConfig) {
-        createData.config = {
-          custom_config: customConfig,
-        }
+        // The configuration's copies of the join rule and cap come from the same two controls.
+        config: {
+          ...(selectedTemplate ? { template_id: selectedTemplate.id } : {}),
+          custom_config: { ...customConfig, ...joinRule },
+        },
       }
 
       // Keeps the refreshed token, which prevents 403 errors when accessing the new community
@@ -269,8 +257,7 @@ export default function NewCommunityPage() {
                   </div>
                   <button
                     onClick={() => {
-                      setSelectedTemplate(null)
-                      setCustomConfig(null)
+                      startOver()
                       router.replace('/communities/new', undefined, { shallow: true })
                     }}
                     className="text-primary hover:text-primary-dark text-sm font-medium"
@@ -417,44 +404,6 @@ export default function NewCommunityPage() {
                     </div>
                   </div>
 
-                  <div className="grid md:grid-cols-2 gap-4">
-                    <div>
-                      <label htmlFor="max_members" className="block text-sm font-medium text-text-muted mb-2">
-                        Maximum Members
-                      </label>
-                      <input
-                        type="number"
-                        id="max_members"
-                        min="1"
-                        max="150"
-                        value={formData.max_members}
-                        onChange={(e) => setFormData({ ...formData, max_members: parseInt(e.target.value) })}
-                        disabled={!!selectedTemplate}
-                        className="w-full px-4 py-2 border border-border rounded focus:ring-2 focus:ring-primary focus:border-transparent disabled:bg-border-light"
-                      />
-                      {selectedTemplate && (
-                        <p className="mt-1 text-xs text-text-subtle">
-                          Set by template (can customize in next step)
-                        </p>
-                      )}
-                    </div>
-
-                    <div>
-                      <label htmlFor="access_type" className="block text-sm font-medium text-text-muted mb-2">
-                        Access Type
-                      </label>
-                      <select
-                        id="access_type"
-                        value={formData.access_type}
-                        onChange={(e) => setFormData({ ...formData, access_type: e.target.value as 'public' | 'private' })}
-                        className="w-full px-4 py-2 border border-border rounded focus:ring-2 focus:ring-primary focus:border-transparent"
-                      >
-                        <option value="public">Public</option>
-                        <option value="private">Private (invite only)</option>
-                      </select>
-                    </div>
-                  </div>
-
                   <div className="flex gap-4">
                     <button
                       type="submit"
@@ -478,7 +427,7 @@ export default function NewCommunityPage() {
                 <CommunityTrustQuestionnaire
                   mode="create"
                   onComplete={(inferred) => {
-                    setCustomConfig(prev => prev ? { ...prev, ...inferred } : null)
+                    suggest(inferred)
                     setStep('config')
                   }}
                   onBack={() => setStep('basic')}
@@ -486,15 +435,24 @@ export default function NewCommunityPage() {
               )}
 
               {/* Step 3: Configuration */}
-              {step === 'config' && customConfig && (
+              {step === 'config' && (
                 <div className="space-y-6">
                   <div>
                     <h2 className="text-xl font-bold text-text mb-2">Review & Customize (Optional)</h2>
                     <p className="text-text-muted mb-4">
-                      Your trust model has been pre-configured from your answers. You can fine-tune below
-                      or skip straight to creating your community.
+                      {selectedTemplate ? 'These settings come from your template.' : 'Your answers have set these.'} You can
+                      change them below or skip straight to creating your community.
                     </p>
                   </div>
+
+                  <JoinRuleFields
+                    value={joinRule}
+                    onChange={(change) => {
+                      setJoinRule((rule) => ({ ...rule, ...change }))
+                      setConfigErrors(({ member_cap, ...others }) => others)
+                    }}
+                    capError={configErrors.member_cap}
+                  />
 
                   <CommunityConfigEditor
                     config={customConfig}

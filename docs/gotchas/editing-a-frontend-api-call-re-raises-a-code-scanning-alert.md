@@ -8,7 +8,8 @@ those lines opens a new alert, and the CodeQL check and the Code Scanning Gate g
 ## What happened
 
 Sprint 162 moved the session refresh request into a loop and renamed the variable in its body. The address did not
-change, but the pull request got "1 new alert including 1 critical". Sprints 118, 133 and 135 met the same thing.
+change, but the pull request got "1 new alert including 1 critical". Sprints 118, 133 and 135 met the same thing. Sprint 163 met it in a test
+file: adding a header to four `axios.get` calls opened four critical alerts, and a default header left the calls as they were.
 
 ## What to do
 

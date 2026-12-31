@@ -122,7 +122,7 @@ export default function ThrivingCommunitiesPage() {
   const getConfigHighlights = (config: CommunityConfig) => [
     {
       label: 'Member Cap',
-      value: config.member_cap?.toString() || 'N/A',
+      value: config.member_cap?.toString() ?? 'None set',
     },
     {
       label: 'Visibility',
@@ -301,12 +301,8 @@ export default function ThrivingCommunitiesPage() {
                           <div>
                             <h4 className="font-semibold text-text mb-2">Identity & Boundaries</h4>
                             <ul className="space-y-1 text-text-muted">
-                              <li>• Member Cap: {community.config.member_cap}</li>
+                              <li>• Member Cap: {community.config.member_cap ?? 'None set'}</li>
                               <li>• Visibility: {community.config.visibility_mode}</li>
-                              <li>
-                                • Outsider Response:{' '}
-                                {community.config.outsider_response_allowed ? 'Allowed' : 'Not Allowed'}
-                              </li>
                             </ul>
                           </div>
                           <div>
@@ -314,7 +310,6 @@ export default function ThrivingCommunitiesPage() {
                             <ul className="space-y-1 text-text-muted">
                               <li>• Helper Split: {community.config.karma_split_helper}%</li>
                               <li>• Requestor Split: {community.config.karma_split_requestor}%</li>
-                              <li>• Base Pool: {community.config.base_karma_pool_per_request}</li>
                               <li>• Karma: {community.config.karma_decay_half_life_days === 0 ? 'No decay' : `${community.config.karma_decay_half_life_days}-day half-life`}</li>
                               <li>• Bond fade time: {community.config.trust_decay_half_life_days} days</li>
                             </ul>
@@ -326,18 +321,12 @@ export default function ThrivingCommunitiesPage() {
                               <li>
                                 • Breadth Weight: {(community.config.trust_breadth_weight * 100).toFixed(0)}%
                               </li>
-                              <li>• Max Hops: {community.config.trust_path_max_hops}</li>
                               <li>• Min Interactions: {community.config.min_interactions_for_trust}</li>
                             </ul>
                           </div>
                           <div>
-                            <h4 className="font-semibold text-text mb-2">Onboarding</h4>
+                            <h4 className="font-semibold text-text mb-2">Joining</h4>
                             <ul className="space-y-1 text-text-muted">
-                              <li>
-                                • Request Approval:{' '}
-                                {community.config.request_approval_required ? 'Required' : 'Not Required'}
-                              </li>
-                              <li>• Karma Lockout: {community.config.new_member_karma_lockout_days} days</li>
                               <li>
                                 • Join Approval:{' '}
                                 {community.config.join_approval_required ? 'Required' : 'Not Required'}
@@ -372,8 +361,8 @@ export default function ThrivingCommunitiesPage() {
               <h3 className="text-2xl font-bold mb-4">Copy Configuration</h3>
               <p className="text-text-muted mb-6">
                 Select which community you want to copy this configuration to. It replaces that community&apos;s karma
-                and trust settings and the rules its configuration lists, such as visibility, member cap and join
-                approval. It does not change who can find or join that community, or how many members it takes.
+                and trust settings and the visibility its configuration lists. It does not change who can find or join
+                that community, or how many members it takes.
               </p>
 
               <div className="space-y-4">

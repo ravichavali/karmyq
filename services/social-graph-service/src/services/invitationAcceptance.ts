@@ -2,14 +2,15 @@
  * Invitation acceptance as one transaction on one checked-out client (Sprint 145, BUG-106; approved D1–D3).
  *
  * A success describes committed membership. An actual admission (new, left or pending invitee) writes the
- * membership, lets the ADR-106 trigger move and lock the community count, checks capacity on the same
- * client, consumes the invitation (the inviter-stats trigger fires inside this transaction) and writes the
+ * membership, lets the ADR-106 trigger move the community count, checks capacity on the same client, consumes the invitation (the inviter-stats trigger fires inside this transaction) and writes the
  * invitee's attribution. A refusal rolls all of it back. An already-active invitee (D1) gets a no-write
  * success and the code stays usable.
  *
  * Lock order: invitation row → the inviter (FOR SHARE) and invitee (FOR UPDATE) member rows in ascending
- * user id → the community row, taken only by the counter trigger. It matches the staff and governance paths
- * (both ascending user id) and never locks a community ahead of a member. Inviter locks are shared, so two
+ * user id → the community row (FOR NO KEY UPDATE, Sprint 163), read and held just before the admitting write so
+ * that its status and cap are the ones that hold when this commits. It matches the staff and governance paths
+ * (both ascending user id) and never locks a member behind a community: when someone else inserts the invitee's
+ * row first, the whole transaction starts again from its member row. Inviter locks are shared, so two
  * acceptances through one inviter do not serialize on the inviter; a staff removal of that inviter waits.
  *
  * The inviter's authority is the live row read inside this transaction (ADR-102, D3: any active member may
@@ -69,10 +70,14 @@ function classify(row: { status?: unknown } | undefined): MembershipState {
   }
 }
 
-/** Read the community on the transaction client; refuse a missing (404) or inactive (400) one. */
-async function requireActiveCommunity(client: PoolClient, communityId: string): Promise<{ current_members: number; max_members: number }> {
+/** Someone else inserted the invitee's member row after the search for it found none. */
+class LostMemberInsert extends Error {}
+const ADMISSION_ATTEMPTS = 3;
+
+/** Read the community on the transaction client, locked to the commit when asked; refuse a missing (404) or inactive (400) one. */
+async function requireActiveCommunity(client: PoolClient, communityId: string, lock: '' | 'FOR NO KEY UPDATE' = ''): Promise<{ current_members: number; max_members: number }> {
   const row = (await client.query(
-    `SELECT status, current_members, max_members FROM communities.communities WHERE id = $1`,
+    `SELECT status, current_members, max_members FROM communities.communities WHERE id = $1 ${lock}`,
     [communityId]
   )).rows[0];
   if (!row) throw refuse(404, 'NOT_FOUND', 'Community not found');
@@ -131,7 +136,15 @@ async function admit(client: PoolClient, userId: string, invitationCode: string)
     throw refuse(403, 'FORBIDDEN', 'The member who invited you is no longer active in this community');
   }
 
-  let state = classify(invitee);
+  const state = classify(invitee);
+  if (state === 'blocked') throw restoreRequired();
+  if (state === 'active') {
+    // D1: re-check the community after the locks, then admit nobody and write nothing.
+    await requireActiveCommunity(client, communityId);
+    return { inviter_id: inviterId, community_id: communityId, accepted_at: null, already_member: true };
+  }
+
+  await requireActiveCommunity(client, communityId, 'FOR NO KEY UPDATE');
   if (state === 'new') {
     const inserted = await client.query(
       `INSERT INTO communities.members (community_id, user_id, role, status, joined_at)
@@ -139,20 +152,9 @@ async function admit(client: PoolClient, userId: string, invitationCode: string)
        ON CONFLICT (community_id, user_id) DO NOTHING RETURNING status`,
       [communityId, userId]
     );
-    if ((inserted.rowCount ?? 0) === 0) {
-      // Lost the INSERT race: lock and classify the winner's row. A no-op is never a join.
-      const winner = await lockInvitee();
-      if (!winner) throw refuse(409, 'CONFLICT', MEMBERSHIP_CHANGED_MESSAGE);
-      state = classify(winner);
-    }
-  }
-  if (state === 'blocked') throw restoreRequired();
-  if (state === 'active') {
-    // D1: re-check the community after the locks, then admit nobody and write nothing.
-    await requireActiveCommunity(client, communityId);
-    return { inviter_id: inviterId, community_id: communityId, accepted_at: null, already_member: true };
-  }
-  if (state === 'pending' || state === 'left') {
+    // Lost the INSERT race. A no-op is never a join, and the winner's row can't be locked behind the community.
+    if ((inserted.rowCount ?? 0) === 0) throw new LostMemberInsert();
+  } else {
     const updated = await client.query(
       `UPDATE communities.members
        SET status = 'active', role = 'member', joined_at = NOW(), join_request_message = NULL
@@ -163,7 +165,7 @@ async function admit(client: PoolClient, userId: string, invitationCode: string)
     if ((updated.rowCount ?? 0) === 0) throw refuse(409, 'CONFLICT', MEMBERSHIP_CHANGED_MESSAGE);
   }
 
-  // The counter trigger has moved and locked the community row; read it back on this client.
+  // The counter trigger has moved the community's count; read it back on this client.
   const after = await requireActiveCommunity(client, communityId);
   if (Number(after.current_members) > Number(after.max_members)) throw refuse(400, 'COMMUNITY_FULL', COMMUNITY_FULL_MESSAGE);
 
@@ -186,7 +188,7 @@ async function admit(client: PoolClient, userId: string, invitationCode: string)
 function toAcceptanceError(error: unknown): unknown {
   if (error instanceof InvitationAcceptanceError) return error;
   const { code, constraint } = (error ?? {}) as { code?: string; constraint?: string };
-  if (code && RETRYABLE_CODES.has(code)) {
+  if (error instanceof LostMemberInsert || (code && RETRYABLE_CODES.has(code))) {
     return refuse(503, 'ADMISSION_RETRY', 'The invitation could not be accepted because of a concurrent change; please try again');
   }
   if (code === '23505' && constraint === TRIPLET_CONSTRAINT) return refuse(409, 'INVITATION_CONFLICT', INVITATION_CONFLICT_MESSAGE);
@@ -200,22 +202,27 @@ function toAcceptanceError(error: unknown): unknown {
  * Accept `invitationCode` for the verified caller `userId`. Resolves only after COMMIT; logs only after the
  * client is released. Throws InvitationAcceptanceError for a refusal (everything rolled back) and rethrows
  * anything else unchanged. A client whose ROLLBACK fails is destroyed rather than returned to the pool.
- * No automatic retry: a retryable failure surfaces as 503 ADMISSION_RETRY for the caller to resend.
+ * Only a lost race for the invitee's first member row starts again by itself, a few times. That race still unwon,
+ * or a deadlock, surfaces as 503 ADMISSION_RETRY for the caller to resend.
  */
 export async function acceptInvitation(input: { userId: string; invitationCode: string }): Promise<InvitationAcceptance> {
   const invitationCode = normalizeInvitationCode(input.invitationCode);
   if (!invitationCode) throw refuse(400, 'INVITATION_INPUT_INVALID', INVITATION_INPUT_MESSAGE);
   const userId = input.userId.toLowerCase();
   const client = await pool.connect();
-  let outcome: InvitationAcceptance;
-  try {
-    await client.query('BEGIN');
-    outcome = await admit(client, userId, invitationCode);
-    await client.query('COMMIT');
-  } catch (error) {
-    const rollbackError = await client.query('ROLLBACK').then(() => undefined, (failure: Error) => failure);
-    client.release(rollbackError);
-    throw toAcceptanceError(error);
+  let outcome: InvitationAcceptance | undefined;
+  for (let attempt = 1; !outcome; attempt++) {
+    try {
+      await client.query('BEGIN');
+      const admitted = await admit(client, userId, invitationCode);
+      await client.query('COMMIT');
+      outcome = admitted;
+    } catch (error) {
+      const rollbackError = await client.query('ROLLBACK').then(() => undefined, (failure: Error) => failure);
+      if (error instanceof LostMemberInsert && !rollbackError && attempt < ADMISSION_ATTEMPTS) continue;
+      client.release(rollbackError);
+      throw toAcceptanceError(error);
+    }
   }
   client.release();
 

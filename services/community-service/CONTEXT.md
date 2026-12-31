@@ -5,6 +5,27 @@
 
 ## Recent Changes
 
+- **2026-12-31 (Sprint 163 PR A; pending review, not deployed):** the community row alone decides who joins and how many
+  fit (`access_type`, `max_members`; ADR-030, ADR-106). `community_configs.join_approval_required` and `member_cap` are
+  copies of it that every writer derives (`src/services/communityConfig.ts` `admissionMirrors`), and no admission or
+  answer reads them. Migration `20261230-community-admission-truth.sql` made the stored copies true.
+  - `src/database/admission.ts` holds the admission rule. Every admitting write locks the member rows it changes, then
+    the community `FOR NO KEY UPDATE`, then its config row, and reads the rule under that lock. A new join has no member
+    row and starts at the community; if someone else inserts the row first, the transaction starts again (three tries,
+    then 503 `ADMISSION_RETRY`). A deadlock is the same 503.
+  - `GET /communities/:id/config` is for active members (BUG-149): 401 signed out, 403 for anyone else, 404 without a
+    config row. `active_split_proposal` and `active_fusion_proposal` in `GET /communities/:id` are null for a non-member.
+  - The founder changes the join rule and the cap through `PUT /communities/:id/config`, with or without a config row.
+    `PUT /communities/:id` refuses `max_members` with 403.
+  - Creating a community is one transaction, and its events go out after it. An edited `custom_config` is laid over the
+    chosen template. Split children take the parent's join rule and cap, and a merged community takes community A's.
+    Both lock the communities that they read.
+  - A split, a merge and `PATCH .../settings` hold the caller's admin row until they commit (`holdAdminRole`, before the
+    community lock) and answer 403 to someone who is no longer an admin. The community lock alone doesn't hold a role.
+    A merge does so through `Step.hold` in `src/database/voting.ts`.
+  - Six settings that nothing applies are withdrawn (`WITHDRAWN_CONFIG_FIELDS`): templates, setup answers and the public
+    listing no longer carry them, saves ignore them, and a trust-question choice that names one is 400
+    `WITHDRAWN_SETTING`. Their columns and stored values stay.
 - **2026-12-31 (Sprint 163, BUG-153):** a split or merge vote ends on its closing date. Still in `voting` at
   `voting_ends_at` means `rejected`; a proposal that passed first keeps its approval.
   - `src/database/voting.ts` holds the one policy for both kinds: `takeStep` locks the proposal (a fusion's two
@@ -308,10 +329,10 @@ CREATE TABLE communities.communities (
     description TEXT,
     location VARCHAR(255),
     category VARCHAR(100),
-    max_members INTEGER DEFAULT 150,           -- Dunbar's number
+    max_members INTEGER DEFAULT 150,           -- the member cap; the one authority (Sprint 163)
     current_members INTEGER DEFAULT 0,         -- ADR-106: trigger-owned count of active members; never write it
     creator_id UUID NOT NULL REFERENCES auth.users(id),
-    access_type VARCHAR(50) DEFAULT 'public',  -- public/private
+    access_type VARCHAR(50) DEFAULT 'public',  -- 'public': join right away; anything else: ask to join (Sprint 163)
     status VARCHAR(50) DEFAULT 'active',       -- active/archived
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -398,9 +419,9 @@ CREATE TABLE communities.community_configs (
     community_id UUID NOT NULL REFERENCES communities.communities(id) ON DELETE CASCADE UNIQUE,
 
     -- Identity & Boundaries
-    member_cap INTEGER DEFAULT 150 CHECK (member_cap BETWEEN 10 AND 150),
+    member_cap INTEGER DEFAULT 150,                -- copy of communities.max_members; never read to admit anyone
     visibility_mode VARCHAR(50) DEFAULT 'public',  -- public/members_only/hybrid
-    outsider_response_allowed BOOLEAN DEFAULT FALSE,
+    outsider_response_allowed BOOLEAN DEFAULT FALSE,  -- withdrawn: nothing applies it (Sprint 163)
 
     -- Request Types (community-defined taxonomy as JSONB)
     enabled_request_types JSONB NOT NULL DEFAULT '[]'::jsonb,
@@ -408,14 +429,14 @@ CREATE TABLE communities.community_configs (
     -- Karma Mechanics
     karma_split_helper INTEGER DEFAULT 60,
     karma_split_requestor INTEGER DEFAULT 40,
-    base_karma_pool_per_request INTEGER DEFAULT 100,
+    base_karma_pool_per_request INTEGER DEFAULT 100,  -- withdrawn
     karma_decay_half_life_days INTEGER NOT NULL DEFAULT 180,  -- 0 = no decay
 
     -- Trust Mechanics
     trust_depth_weight DECIMAL(3,2) DEFAULT 0.60,
     trust_breadth_weight DECIMAL(3,2) DEFAULT 0.40,
     trust_decay_half_life_days INTEGER NOT NULL DEFAULT 30,
-    trust_path_max_hops INTEGER DEFAULT 3,
+    trust_path_max_hops INTEGER DEFAULT 3,         -- withdrawn
     min_interactions_for_trust INTEGER DEFAULT 1,
 
     -- Feed Scoring Weights (7 signals, Sprint 43 v2 — normalized at query time)
@@ -428,10 +449,10 @@ CREATE TABLE communities.community_configs (
     feed_weight_recency DECIMAL(3,2) DEFAULT 0.05,
 
     -- Community Onboarding
-    request_approval_required BOOLEAN DEFAULT FALSE,
-    new_member_karma_lockout_days INTEGER DEFAULT 0,
-    join_approval_required BOOLEAN DEFAULT TRUE,
-    joining_counts_as_interaction BOOLEAN DEFAULT TRUE,
+    request_approval_required BOOLEAN DEFAULT FALSE,  -- withdrawn
+    new_member_karma_lockout_days INTEGER DEFAULT 0,  -- withdrawn
+    join_approval_required BOOLEAN DEFAULT TRUE,      -- copy of access_type <> 'public'; never read to admit anyone
+    joining_counts_as_interaction BOOLEAN DEFAULT TRUE, -- withdrawn
 
     -- Metadata
     template_source VARCHAR(255),
@@ -773,6 +794,8 @@ token, unauthenticated) and root `tests/integration/sprint-140-community-members
 ### GET /communities/:id
 Get a community. Its own fields and member count are open to any caller; creator fields and member rows go to live
 members only (Sprint 153, R1). A non-member sees only their own row (a pending request), if any.
+`active_split_proposal` and `active_fusion_proposal` are null for a non-member (Sprint 163), and who proposed or accepted
+a fusion goes only to an admin of either community.
 
 **Member visibility (Sprint 133, BUG-062):** `user_email` appears only for a live active admin or on the
 caller's own row. Pending rows appear only for live admins/moderators and for the pending caller's own
@@ -805,9 +828,16 @@ row. The caller's role is read live from `communities.members`.
 Create new community — **idempotent on community identity** (ADR-062).
 
 A community's identity is `(LOWER(TRIM(name)), LOWER(TRIM(COALESCE(location,''))))`. Before inserting, the route looks up an **active** community by this identity key:
-- **Match found (public):** one transaction locks the caller's `communities.members` row `FOR UPDATE`, re-reads the community's `status`/`access_type` on that client, and classifies the row (`classifyExistingMembership`; Sprint 145, BUG-108). No row: insert an active member. `left`: rejoin as an ordinary member (role, request message, join time reset). For both, the ADR-106 trigger counts the write, then status and capacity are re-checked on the same client (400 `COMMUNITY_FULL` rolls back). `active`: idempotent no-op that keeps role and join time, with no write and no capacity check, even when full. `pending`: 409 `CONFLICT`. `inactive`, NULL or any other status: 409 `MEMBERSHIP_RESTORE_REQUIRES_STAFF`. A lost insert race locks the winner's row and re-reads the community before classifying it, because the winner's transaction may have changed the community too (unreadable winner → 409 `CONFLICT`). A community no longer active: 400 `COMMUNITY_INACTIVE`. A community now private: any tentative write rolls back and the private pointer below is returned, with the community re-read. 40P01/40001: 503 `ADMISSION_RETRY`. Success returns `existing: true, joined: true`, the stored `current_members`, the caller's actual role and a refreshed token, with HTTP **200**; no duplicate row is created. If the post-commit refreshed list lacks the community (staff removed the caller in between), the answer is 409 `MEMBERSHIP_CHANGED` with no token; no role is invented.
+- **Match found (public):** one transaction locks the caller's `communities.members` row `FOR UPDATE`, then the community, and reads its live `status`/`access_type` under that lock (Sprint 163), and classifies the row (`classifyExistingMembership`; Sprint 145, BUG-108). No row: insert an active member. `left`: rejoin as an ordinary member (role, request message, join time reset). For both, the ADR-106 trigger counts the write, then status and capacity are re-checked on the same client (400 `COMMUNITY_FULL` rolls back). `active`: idempotent no-op that keeps role and join time, with no write and no capacity check, even when full. `pending`: 409 `CONFLICT`. `inactive`, NULL or any other status: 409 `MEMBERSHIP_RESTORE_REQUIRES_STAFF`. A lost insert race starts the transaction again from the winner's member row (three tries, then 503 `ADMISSION_RETRY`). A community no longer active: 400 `COMMUNITY_INACTIVE`. A community now private: any tentative write rolls back and the private pointer below is returned, with the community re-read. 40P01/40001: 503 `ADMISSION_RETRY`. Success returns `existing: true, joined: true`, the stored `current_members`, the caller's actual role and a refreshed token, with HTTP **200**; no duplicate row is created. If the post-commit refreshed list lacks the community (staff removed the caller in between), the answer is 409 `MEMBERSHIP_CHANGED` with no token; no role is invented.
 - **Match found (private):** not auto-joined, whatever the caller's membership; returns `existing: true, joined: false` and an approval-required message, no token.
 - **No match:** the community is created (inserted with `current_members = 0`; the creator's admin row makes it 1) and returned with `existing: false`, the post-trigger count, and HTTP **201**.
+
+**Join rule, cap and configuration (Sprint 163).** `access_type` and `max_members` (a whole number from 1 to 150) win.
+Without them the founder's `config.custom_config` decides, then the template in `config.template_id`, then open and 150.
+`custom_config` is laid over the chosen template, so an edit keeps the template's other values. With neither, the
+"Cohousing Default" template supplies the settings but never the join rule. The stored copies in the config row are
+derived from the two winning values, whatever the client sent. The community, its config row, the founder's membership and
+the template's use count are one transaction, and the events are published after it.
 
 Clients should read the `existing` flag rather than assuming a new row was created. A partial unique index `idx_communities_identity_active` enforces one active community per identity.
 
@@ -854,13 +884,13 @@ Clients should read the `existing` flag rather than assuming a new row was creat
 
 ### PUT /communities/:id
 Update community details (admin only). The caller is the JWT user; a body `user_id` is ignored (BUG-061).
+`max_members` is refused with 403 (Sprint 163): the founder changes the cap through `PUT /communities/:id/config`.
 
 **Request:**
 ```json
 {
   "name": "Updated Name",
-  "description": "Updated description",
-  "max_members": 120
+  "description": "Updated description"
 }
 ```
 
@@ -905,8 +935,14 @@ Get all members of a community. Live members only: a signed-in non-member gets 4
 **Implementation:** `src/routes/members.ts:8`
 
 ### POST /communities/:communityId/join
-Join or rejoin a community as the verified JWT caller. Public communities return active membership immediately;
-private communities return pending approval. A body `user_id` has no authority and is not read.
+Join or rejoin a community as the verified JWT caller.
+
+With `access_type` `public` the answer is an active membership; with anything else it is a pending request. A body `user_id` has no authority and is not read.
+
+The caller's member row is locked first, then the community, and the rule and cap are read under that lock (Sprint 163).
+So a join that crosses a founder's save follows the rule from before it or after it, never a mix. A full community takes
+no request to join either, since staff could not approve it. 503 `ADMISSION_RETRY` means that nothing was written and the
+same request can be sent again.
 
 **Request:**
 ```json
@@ -919,8 +955,8 @@ private communities return pending approval. A body `user_id` has no authority a
 refreshed `joined_at`, regardless of its stored prior role. An `inactive` row (staff removal or rejection) returns 409
 `MEMBERSHIP_RESTORE_REQUIRES_STAFF` ("Ask a community admin to lift the block; then you can rejoin"). Staff never
 reactivate (Sprint 144, decision 8): an admin lifts the block with `PUT … {"status":"left"}`, and the person then
-rejoins here under the normal access rules. Conditional updates and the duplicate-key mapping return one success
-plus one 409 for concurrent attempts instead of a 500.
+rejoins here under the normal access rules. Concurrent attempts end as one success plus one 409: the later insert loses,
+and its transaction starts again from the row it lost to.
 
 **Active response (private pending omits `token` and has `status: 'pending'`):**
 ```json
@@ -937,7 +973,7 @@ plus one 409 for concurrent attempts instead of a 500.
 
 The ADR-106 trigger counts an active row; the route never writes `current_members`. An active admission (including a
 `left` rejoin) runs `assertWithinCapacity` after the write in the same transaction, so a concurrent join into the
-last free slot gets 400 `COMMUNITY_FULL` and rolls back. The pre-write full check is only an early refusal.
+last free slot gets 400 `COMMUNITY_FULL` and rolls back.
 `issueMembershipToken` rebuilds claims from active rows only; private pending rejoin does not issue a token.
 
 **Implementation:** `src/routes/members.ts` — `POST /:communityId/join`, `classifyExistingMembership`,
@@ -1189,7 +1225,17 @@ Archive a norm (admin or creator only).
 **Implementation:** `src/routes/norms.ts:312`
 
 ### GET /communities/:id/config
-Get community configuration.
+Get a community's configuration. Active members only (Sprint 163, BUG-149), decided from the live member row.
+
+| Caller | Answer |
+| --- | --- |
+| Signed out | 401 |
+| Not a member, pending, left or blocked, the founder included | 403 |
+| Active member, moderator or admin | 200 |
+| Active member of a community with no config row | 404 |
+
+`join_approval_required` and `member_cap` are read from the community row. The six withdrawn settings may still appear
+with their stored values; nothing applies them.
 
 **Response:**
 ```json
@@ -1237,11 +1283,20 @@ Get community configuration.
 **Implementation:** `src/routes/config.ts:18`
 
 **Frontend Integration:**
-- `apps/frontend/src/pages/communities/[id].tsx` - Displays config in read-only mode (Configuration tab)
-- `apps/frontend/src/pages/communities/[id]/admin.tsx` - Fetches config for editing (Configuration tab)
+- `apps/frontend/src/hooks/useCommunityData.ts` - loads it for the community page, and again after a join or a leave
+- `apps/frontend/src/components/community/tabs/ProfileTab.tsx` - shows and edits it (Stewardship → Settings)
 
 ### PUT /communities/:id/config
-Update community configuration (founder only for Phase 1).
+Update community configuration (founder only for Phase 1, while still an active member).
+
+- `join_approval_required` (true or false) and `member_cap` are saved on the community as `access_type` and
+  `max_members`, and copied to the config row, in the same transaction as everything else.
+- A changed cap is a whole number from 1 to 150. An older one outside that range is accepted when it is sent unchanged.
+  Lowering the cap removes nobody; nobody new is admitted until there is room. Opening a community leaves pending
+  requests for staff to answer.
+- A community with no config row can have only those two saved. No row is created, and any other setting in the same
+  request makes it a 404 that changes nothing.
+- The six withdrawn settings are ignored, because an older client sends them with the rest.
 
 **Request:**
 ```json
@@ -1266,15 +1321,17 @@ Update community configuration (founder only for Phase 1).
 }
 ```
 
-**Concurrency:** the save writes every column back, so it reads the row `FOR UPDATE` in the same transaction. A field that
-was not sent keeps what is stored at that moment, whoever stored it.
+**Concurrency:** the save locks the community, reads the founder's live role on the same client, then locks the config
+row (Sprint 163). It writes only the fields that were sent. A deadlock answers 503 `ADMISSION_RETRY` with nothing written.
+A founder's own departure needs the community row too: one that commits first makes the save a 403, and one that comes
+later waits for the save.
 
 **Implementation:** `src/routes/config.ts:111`
 
 **Events Published:** `community.config.updated`
 
 **Frontend Integration:**
-- `apps/frontend/src/pages/communities/[id]/admin.tsx` - Founder-only config updates (Configuration tab)
+- `apps/frontend/src/components/community/tabs/ProfileTab.tsx` - founder's save (Stewardship → Settings)
 
 ### GET /communities/config-templates
 Browse available configuration templates.
@@ -1347,14 +1404,12 @@ sources from that listing, so a `members_only` source can be copied by a member 
 **Nothing to copy from or into:** 404 when the target community, the source's config row or the target's config row does
 not exist. A copy updates the target's row; it never creates one.
 
-**Replaced:** member cap, visibility, outsider responses, karma and trust settings, request approval, new-member
-lockout, join approval, and request types only with `include_request_types: true`. Feed weights, provider settings and
-`template_source` are left alone.
+**Replaced:** visibility, karma and trust settings, and request types only with `include_request_types: true`. Feed
+weights, provider settings and `template_source` are left alone.
 
-**Not changed: live access.** Joining goes by `communities.access_type` and the size limit by `communities.max_members`
-(`routes/members.ts`); neither is touched. The copied visibility decides only whether the configuration is listed and
-who may copy it, and nothing enforces the copied member cap, join approval, request approval, lockout or outsider rule
-(BUG-152).
+**Not changed: who can join.** The target keeps its own join rule and cap, and their copies in its config row (Sprint
+163). The six withdrawn settings are not copied either. The copied visibility decides only whether the configuration is
+listed and who may copy it.
 
 **Test:** root `tests/integration/sprint-162-config-copy.integration.test.ts` (real Postgres).
 
@@ -1386,7 +1441,8 @@ Browse configurations from thriving communities.
 
 **Implementation:** `src/routes/config.ts:420`
 
-**Note:** Only returns communities with public or hybrid visibility.
+**Note:** Only returns communities with public or hybrid visibility. Open to anyone. `join_approval_required` and
+`member_cap` come from the community row, and the six withdrawn settings are left out (Sprint 163).
 
 **Frontend Integration:**
 - `apps/frontend/src/pages/communities/configs/public.tsx` - Thriving communities browser page
@@ -1474,8 +1530,12 @@ Deactivate a trust question (sets active=false). Platform admin only.
 #### POST /communities/trust-questions/:id/choices
 Add a choice to a question. Platform admin only.
 
+A `config_delta` that names a withdrawn setting is 400 `WITHDRAWN_SETTING` (Sprint 163).
+
 #### PUT /communities/trust-questions/:id/choices/:choiceId
 Update a choice's label, description, config_delta, or display_order. Platform admin only.
+
+The same `config_delta` rule applies.
 
 #### DELETE /communities/trust-questions/:id/choices/:choiceId
 Remove a choice permanently. Platform admin only.
@@ -1742,12 +1802,15 @@ if (category && !COMMUNITY_CATEGORIES.includes(category)) {
 
 ### Dunbar's Number Enforcement
 - `max_members` caps a community's active members, to keep it small enough that people know each other. Community
-  create validates it to 1–150; `PUT /communities/:id` does not re-validate it (pre-existing).
+  create and the founder's save validate it to a whole number from 1 to 150. Older communities may hold another value,
+  which stays until the founder changes it.
 - There is **no database constraint** on the cap. The application enforces it atomically (Sprint 144, ADR-106):
   every admitting path runs `assertWithinCapacity` after its member write, on the same transaction client, and a
-  `CommunityFullError` rolls the write back with 400 `COMMUNITY_FULL`. The sync trigger's `UPDATE` holds the
-  community row lock until commit, so concurrent admitters serialize and the later one sees the committed count.
-- Fission and fusion do not check capacity (a merged community can exceed `max_members`); that is unchanged.
+  `CommunityFullError` rolls the write back with 400 `COMMUNITY_FULL`. Each admitting path holds the community row
+  lock from before its write until commit (`src/database/admission.ts`), so concurrent admitters serialize and the later
+  one sees the committed count, cap and join rule.
+- Fission and fusion do not check capacity. A split child or merged community can start over the cap it inherits: it
+  keeps everyone and admits nobody until there is room.
 
 ```typescript
 // src/routes/members.ts — inside withTransaction, after the member INSERT/UPDATE
@@ -1826,7 +1889,7 @@ WHERE c.id = '...';
 1. Check community status: `SELECT status FROM communities.communities WHERE id = '...'`
 2. Check if already member: `SELECT status FROM communities.members WHERE community_id = '...' AND user_id = '...'`
 3. Check if community is full
-4. Check access_type (public vs private)
+4. Check access_type: `public` joins right away, anything else leaves a request that staff must approve
 
 ### Permission denied errors
 1. Verify user is member: `SELECT role, status FROM communities.members WHERE community_id = '...' AND user_id = '...'`

@@ -1,4 +1,5 @@
 import { Pool } from 'pg';
+import { holdAdminRole } from '../database/admission';
 import { adminOfEither, inFusionPhase } from '../database/fusionsDb';
 import { readDecaySettings, writeDecaySettings } from './decaySettings';
 
@@ -33,15 +34,17 @@ export const KARMA_CARRY_UNIDENTIFIED_SQL = `INSERT INTO reputation.karma_record
 
 /**
  * Merge the two communities of an approved proposal, on the transaction that holds both communities and the proposal
- * (`inFusionPhase`, Sprint 163), so a vote, a second merge or a founder's save can't cross it.
+ * (`inFusionPhase`, Sprint 163), so a vote, a second merge, a join or a founder's save can't cross it. The caller's admin
+ * row is held too, before the communities: those locks don't hold a role.
  */
 export async function executeFusion(proposalId: string, adminId: string, pool: Pool) {
   const merged = await inFusionPhase(proposalId, 'approved', adminOfEither(adminId), async (q, proposal) => {
     const { community_a_id: aId, community_b_id: bId } = proposal;
 
-    // 2. Get community A attributes for merged community
+    // 2. Get community A attributes for merged community, its join rule and cap included: one that starts over its cap
+    //    keeps everyone and admits nobody until there is room (Sprint 163).
     const parentRes = await q(
-      `SELECT description, location, category, community_type, access_type FROM communities.communities WHERE id = $1`,
+      `SELECT description, location, category, community_type, access_type, max_members FROM communities.communities WHERE id = $1`,
       [aId]
     );
     const parent = parentRes.rows[0];
@@ -49,10 +52,10 @@ export async function executeFusion(proposalId: string, adminId: string, pool: P
     // 3. Create merged community
     const mergedRes = await q(
       `INSERT INTO communities.communities
-         (name, description, location, category, community_type, access_type, creator_id, status)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, 'active') RETURNING id`,
+         (name, description, location, category, community_type, access_type, max_members, creator_id, status)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'active') RETURNING id`,
       [proposal.merged_community_name, parent.description, parent.location, parent.category,
-       parent.community_type, parent.access_type, adminId]
+       parent.community_type, parent.access_type, parent.max_members, adminId]
     );
     const mergedId = mergedRes.rows[0].id;
     const firstDecay = await readDecaySettings(aId, q);
@@ -167,7 +170,7 @@ export async function executeFusion(proposalId: string, adminId: string, pool: P
     );
 
     return { mergedId };
-  }, pool);
+  }, { from: pool, hold: (q, proposal) => holdAdminRole(q, [proposal.community_a_id, proposal.community_b_id], adminId) });
   if (merged.ok === false) {
     if (merged.reason === 'missing') throw new Error('Proposal not found');
     if (merged.reason === 'forbidden') throw new Error('Admin of either community required');

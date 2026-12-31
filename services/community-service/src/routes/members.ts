@@ -9,6 +9,9 @@ import { canonicalUuid } from '../utils/uuid';
 import { planStaffChange, validateStaffBody, Refusal } from '../utils/staffTransitions';
 import { assertWithinCapacity, CommunityFullError, COMMUNITY_FULL_MESSAGE } from '../database/memberCapacity';
 import {
+  ADMISSION_RETRY_MESSAGE, isAdmissionRetry, lockCommunity, LostMemberInsert, requiresJoinApproval, withAdmission,
+} from '../database/admission';
+import {
   sendSuccess,
   sendError,
   sendValidationError,
@@ -113,59 +116,70 @@ async function issueMembershipToken(req: Request, userId: string, communityId: s
   }
 }
 
-// POST /communities/:communityId/join - Join a community (handles public/private)
+type JoinOutcome =
+  | { refused: 'not_found' | 'inactive' | 'full' | 'already_active' | 'already_pending' | 'staff_only' | 'changed' }
+  | { member: Record<string, any>; memberStatus: 'active' | 'pending' };
+
+/**
+ * One join, decided from the caller's locked member row and then the locked community row (Sprint 163): the rule and the
+ * cap it reads are the ones that hold when it commits. A lost first insert starts it again (withAdmission).
+ */
+async function admitJoin(q: TxQuery, communityId: string, userId: string, message: string | null): Promise<JoinOutcome> {
+  const existing = (await q(
+    `SELECT id, status FROM communities.members WHERE community_id = $1 AND user_id = $2 FOR UPDATE`,
+    [communityId, userId]
+  )).rows[0];
+  const community = await lockCommunity(q, communityId);
+  if (!community) return { refused: 'not_found' };
+  if (community.status !== 'active') return { refused: 'inactive' };
+  // A full community takes no request to join either: staff could not approve it.
+  if (community.current_members >= (community.max_members ?? 0)) return { refused: 'full' };
+
+  const classification = classifyExistingMembership(existing ? existing.status : undefined);
+  if (classification !== 'new' && classification !== 'rejoin') return { refused: classification };
+
+  const memberStatus = requiresJoinApproval(community.access_type) ? 'pending' : 'active';
+  const result = classification === 'rejoin'
+    ? await q(`UPDATE communities.members
+        SET role='member',status=$3,join_request_message=$4,joined_at=CURRENT_TIMESTAMP
+        WHERE community_id=$1 AND user_id=$2 AND status='left' RETURNING *`,
+      [communityId, userId, memberStatus, message])
+    : await q(`INSERT INTO communities.members(community_id,user_id,role,status,join_request_message)
+        VALUES($1,$2,'member',$3,$4) ON CONFLICT (community_id, user_id) DO NOTHING RETURNING *`,
+      [communityId, userId, memberStatus, message]);
+  if (result.rowCount === 0) {
+    if (classification === 'new') throw new LostMemberInsert();
+    return { refused: 'changed' };
+  }
+  // ADR-106: the sync trigger counted the active row; re-check capacity after it, on this client.
+  if (memberStatus === 'active') await assertWithinCapacity(q, communityId);
+  return { member: result.rows[0], memberStatus };
+}
+
+// POST /communities/:communityId/join - Join a community, or ask to where joining needs approval
 router.post('/:communityId/join', async (req: any, res: Response) => {
   try {
-    const { communityId } = req.params;
     const { message } = req.body;
     const user_id = req.user?.userId;
     if (!user_id) return sendUnauthorized(res, 'Authentication required');
+    const { communityId } = req.params;
 
-    const communityResult = await query(
-      `SELECT id, name, max_members, current_members, status, access_type
-       FROM communities.communities WHERE id = $1`, [communityId]
-    );
-    if (communityResult.rowCount === 0) return sendNotFound(res, 'Community');
-    const community = communityResult.rows[0];
-    if (community.status !== 'active') return sendError(res, 'COMMUNITY_INACTIVE', 'Community is not active', 400);
-    // Friendly early refusal only; the post-check inside the transaction is authoritative.
-    if (community.current_members >= community.max_members) {
-      return sendError(res, 'COMMUNITY_FULL', COMMUNITY_FULL_MESSAGE, 400);
-    }
-
-    const existingMember = await query(
-      `SELECT id, status FROM communities.members WHERE community_id = $1 AND user_id = $2`,
-      [communityId, user_id]
-    );
-    const classification = classifyExistingMembership(existingMember.rows[0]?.status);
-    if (classification === 'already_active') return sendConflict(res, 'You are already a member of this community');
-    if (classification === 'already_pending') {
-      return sendConflict(res, 'You already have a pending join request for this community');
-    }
-    if (classification === 'staff_only') {
-      // Decision 8: staff never reactivate; an admin lifts the block (inactive → left) and the person
-      // then rejoins through this route. The code stays for clients that key on it.
-      return sendError(res, 'MEMBERSHIP_RESTORE_REQUIRES_STAFF', 'Ask a community admin to lift the block; then you can rejoin', 409);
-    }
-
-    const memberStatus = community.access_type === 'public' ? 'active' : 'pending';
-    const member = await withTransaction(async (q) => {
-      const result = classification === 'rejoin'
-        ? await q(`UPDATE communities.members
-            SET role='member',status=$3,join_request_message=$4,joined_at=CURRENT_TIMESTAMP
-            WHERE community_id=$1 AND user_id=$2 AND status='left' RETURNING *`,
-          [communityId, user_id, memberStatus, message || null])
-        : await q(`INSERT INTO communities.members(community_id,user_id,role,status,join_request_message)
-            VALUES($1,$2,'member',$3,$4) RETURNING *`,
-          [communityId, user_id, memberStatus, message || null]);
-      if (result.rowCount === 0) {
-        return undefined;
+    const outcome = await withAdmission((q) => admitJoin(q, communityId, user_id, message || null));
+    if ('refused' in outcome) {
+      switch (outcome.refused) {
+        case 'not_found': return sendNotFound(res, 'Community');
+        case 'inactive': return sendError(res, 'COMMUNITY_INACTIVE', 'Community is not active', 400);
+        case 'full': return sendError(res, 'COMMUNITY_FULL', COMMUNITY_FULL_MESSAGE, 400);
+        case 'already_active': return sendConflict(res, 'You are already a member of this community');
+        case 'already_pending': return sendConflict(res, 'You already have a pending join request for this community');
+        // Decision 8: staff never reactivate; an admin lifts the block (inactive → left) and the person
+        // then rejoins through this route. The code stays for clients that key on it.
+        case 'staff_only':
+          return sendError(res, 'MEMBERSHIP_RESTORE_REQUIRES_STAFF', 'Ask a community admin to lift the block; then you can rejoin', 409);
+        case 'changed': return sendConflict(res, 'Your membership changed; please refresh and try again');
       }
-      // ADR-106: the sync trigger counted the active row; re-check capacity after it, on this client.
-      if (memberStatus === 'active') await assertWithinCapacity(q, communityId);
-      return result.rows[0];
-    });
-    if (!member) return sendConflict(res, 'Your membership changed; please refresh and try again');
+    }
+    const { member, memberStatus } = outcome;
 
     if (memberStatus === 'active') {
       await publishEvent('user_joined_community', { community_id: communityId, user_id, role: 'member' });
@@ -187,9 +201,7 @@ router.post('/:communityId/join', async (req: any, res: Response) => {
     if (error instanceof CommunityFullError) {
       return sendError(res, 'COMMUNITY_FULL', COMMUNITY_FULL_MESSAGE, 400);
     }
-    if (error.code === '23505' && error.constraint === 'members_community_id_user_id_key') {
-      return sendConflict(res, 'You are already a member of this community');
-    }
+    if (isAdmissionRetry(error)) return sendError(res, 'ADMISSION_RETRY', ADMISSION_RETRY_MESSAGE, 503);
     (req as any).logger?.error('Error joining community', error instanceof Error ? error : new Error(String(error)), { service: 'community-service', endpoint: 'POST /:communityId/join' });
     return sendInternalError(res, 'Failed to join community', error);
   }
@@ -243,6 +255,11 @@ router.put('/:communityId/members/:userId', async (req: Request, res: Response) 
 
       const plan = planStaffChange(callerRole, target, req.body);
       if (plan.kind === 'refuse') return plan;
+      if (plan.admits) {
+        // Sprint 163: member rows first, then the community, whose live state and cap this approval is held to.
+        const community = await lockCommunity(q, communityId);
+        if (community?.status !== 'active') return 'inactive' as const;
+      }
 
       const values: any[] = [communityId, userId];
       const assignments: string[] = [];
@@ -265,6 +282,7 @@ router.put('/:communityId/members/:userId', async (req: Request, res: Response) 
       return { member: updated.rows[0], callerRole };
     });
 
+    if (outcome === 'inactive') return sendError(res, 'COMMUNITY_INACTIVE', 'Community is not active', 400);
     if ('kind' in outcome) return sendRefusal(res, outcome);
 
     // R2/R4 (Sprint 153): the updated row is cut to the caller's live audience, so a moderator who
@@ -279,6 +297,7 @@ router.put('/:communityId/members/:userId', async (req: Request, res: Response) 
     if (error instanceof CommunityFullError) {
       return sendError(res, 'COMMUNITY_FULL', COMMUNITY_FULL_MESSAGE, 400);
     }
+    if (isAdmissionRetry(error)) return sendError(res, 'ADMISSION_RETRY', ADMISSION_RETRY_MESSAGE, 503);
     (req as any).logger?.error('Error updating member', error instanceof Error ? error : new Error(String(error)), { service: 'community-service', endpoint: 'PUT /:communityId/members/:userId' });
     return sendInternalError(res, 'Failed to update member', error);
   }

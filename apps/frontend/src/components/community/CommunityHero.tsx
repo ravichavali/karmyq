@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import type { Community } from '@/hooks/useCommunityData'
 import { usePlatformAdmin } from '@/hooks/usePlatformAdmin'
+import { joinNeedsApproval } from '@/lib/admission'
 
 interface Props {
   community: Community
@@ -16,8 +17,6 @@ interface Props {
   onCancelRequest?: () => void
   onShowFission?: () => void
 }
-
-const DUNBAR_CAP = 150
 
 function initials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean)
@@ -35,10 +34,11 @@ function initials(name: string): string {
  */
 export default function CommunityHero({ community, isMember, isPending, isAdmin, joiningCommunity, outdated = false, onJoin, onLeave, onCancelRequest, onShowFission }: Props) {
   const activeMembers = (community.members ?? []).filter((m) => m.status === 'active')
-  const cap = community.max_members || DUNBAR_CAP
+  const cap = Math.max(community.max_members ?? 0, 0) // no cap admits nobody, as the server reads it
+  const asksToJoin = joinNeedsApproval(community)
   const current = community.current_members
   const roomForMore = Math.max(cap - current, 0)
-  const fillPct = Math.min((current / cap) * 100, 100)
+  const fillPct = cap > 0 ? Math.min((current / cap) * 100, 100) : 100
   const isFull = current >= cap
 
   const faceMembers = activeMembers.slice(0, 3)
@@ -60,7 +60,7 @@ export default function CommunityHero({ community, isMember, isPending, isAdmin,
             className={`flex-none px-6 py-2 rounded disabled:cursor-not-allowed ${
               joiningCommunity || isFull || outdated
                 ? 'bg-gray-400 text-white'
-                : community.access_type === 'private'
+                : asksToJoin
                 ? 'bg-accent text-white hover:bg-accent-dark'
                 : 'bg-primary text-white hover:bg-primary-dark'
             }`}
@@ -69,7 +69,7 @@ export default function CommunityHero({ community, isMember, isPending, isAdmin,
               ? 'Joining...'
               : isFull
               ? 'Community Full'
-              : community.access_type === 'private'
+              : asksToJoin
               ? 'Request to Join'
               : 'Join Community'}
           </button>
@@ -115,7 +115,9 @@ export default function CommunityHero({ community, isMember, isPending, isAdmin,
       <div className="kq-capbar">
         <div className="kq-capbar-fill" style={{ width: `${fillPct}%` }} />
       </div>
-      <p className="kq-quiet-meta mt-2">Capped at {cap}, on purpose — small enough that people still know each other.</p>
+      <p className="kq-quiet-meta mt-2">
+        {cap > 0 ? `Capped at ${cap}, on purpose — small enough that people still know each other.` : 'Not taking new members right now.'}
+      </p>
 
       {platformAdmin && (
         <div className="mt-4">

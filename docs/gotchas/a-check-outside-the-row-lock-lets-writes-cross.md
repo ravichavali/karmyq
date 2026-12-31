@@ -24,6 +24,15 @@ that was already stored.
 - Prove it with a real crossing: `tests/integration/crossingWrite.ts` holds a transaction open, waits until the request is
   blocked on it and then commits. It rolls back when the test fails, so a red test can't block the ones after it.
 
+## A community lock doesn't hold a role
+
+Sprint 163 made a split check its admin again under the community lock, and an admin could still be demoted before the
+commit. Someone's coming or going updates the community row, through the member-count trigger. A change of role alone
+touches only the member row. To act as an admin until the commit, use `holdAdminRole`
+(`services/community-service/src/database/admission.ts`) before `lockCommunity`. A step of a fusion passes it as `hold` to
+`inFusionPhase`, which locks the communities by itself. In a test, let the demotion do what the
+staff route does: one that takes the community lock itself hides the gap.
+
 ## The clock waits for nobody
 
 A deadline checked in the statement that takes the lock is checked too early. In
@@ -41,5 +50,6 @@ then an evolution-log insert whose `community_id` foreign key checks the communi
 conflicts with the log insert's `FOR KEY SHARE`, so both transactions can wait on each other. For a
 `communities.communities` row whose key is not being changed, use `SELECT ... FOR NO KEY UPDATE` for founder saves,
 admission and fusion steps. It still serializes those writers and the member-count trigger, while allowing the
-foreign-key check. Do not change config/proposal/member-row lock modes by analogy. After A and C coexist, test
-founder save against a logging nudge in both commit orders.
+foreign-key check. Do not change config/proposal/member-row lock modes by analogy.
+`tests/integration/sprint-163-community-admission.integration.test.ts` runs the founder's real save against a real nudge in
+both orders.

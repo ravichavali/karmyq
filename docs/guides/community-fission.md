@@ -110,6 +110,9 @@ member by within-child trust degree, with deterministic `joined_at` and user-id 
 ## After the Split
 
 - **Both child communities are immediately active.** Members can post and fulfill requests right away.
+- **Each child joins people the way the parent did.** Whether people join right away or ask first, and the most members
+  it takes, come from the parent as they were at the moment of the split. A child's founder can change them. A child
+  that starts over its limit keeps everyone, and nobody new gets in until there is room.
 - **Each child has its own admin.** The `split_origin` link preserves sibling relationship and trust
   carry-over; it does not create shared admin authority across both children.
 - **The parent community remains.** All historical karma records, help requests, and trust history reference the parent ID. You can visit it to see the full history of the community before the split.

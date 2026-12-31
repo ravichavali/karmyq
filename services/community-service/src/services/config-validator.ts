@@ -5,6 +5,7 @@
  * Used by API endpoints before persisting configs to the database.
  */
 import { DEFAULT_BOND_FADE_DAYS, DEFAULT_KARMA_DECAY_DAYS } from './decaySettings';
+import { CAP_MESSAGE, isSupportedCap } from './communityConfig';
 
 import { PROVIDER_SERVICE_TYPES } from '@karmyq/shared/schemas/providers';
 
@@ -81,11 +82,8 @@ export function validateCommunityConfig(config: Partial<CommunityConfig>): Valid
 
   // Member Cap Validation
   if (config.member_cap !== undefined) {
-    if (typeof config.member_cap !== 'number' || config.member_cap < 10 || config.member_cap > 150) {
-      errors.push({
-        field: 'member_cap',
-        message: 'member_cap must be between 10 and 150',
-      });
+    if (!isSupportedCap(config.member_cap)) {
+      errors.push({ field: 'member_cap', message: CAP_MESSAGE });
     }
   }
 
@@ -194,16 +192,6 @@ export function validateCommunityConfig(config: Partial<CommunityConfig>): Valid
     }
   }
 
-  // Base Karma Pool Validation
-  if (config.base_karma_pool_per_request !== undefined) {
-    if (typeof config.base_karma_pool_per_request !== 'number' || config.base_karma_pool_per_request < 10 || config.base_karma_pool_per_request > 1000) {
-      errors.push({
-        field: 'base_karma_pool_per_request',
-        message: 'base_karma_pool_per_request must be between 10 and 1000',
-      });
-    }
-  }
-
   // Karma Decay Half-Life Validation
   if (config.karma_decay_half_life_days !== undefined) {
     if (typeof config.karma_decay_half_life_days !== 'number' || config.karma_decay_half_life_days < 0 || config.karma_decay_half_life_days > 365) {
@@ -256,32 +244,12 @@ export function validateCommunityConfig(config: Partial<CommunityConfig>): Valid
     }
   }
 
-  // Trust Path Max Hops Validation
-  if (config.trust_path_max_hops !== undefined) {
-    if (typeof config.trust_path_max_hops !== 'number' || config.trust_path_max_hops < 1 || config.trust_path_max_hops > 5) {
-      errors.push({
-        field: 'trust_path_max_hops',
-        message: 'trust_path_max_hops must be between 1 and 5',
-      });
-    }
-  }
-
   // Min Interactions for Trust Validation
   if (config.min_interactions_for_trust !== undefined) {
     if (typeof config.min_interactions_for_trust !== 'number' || config.min_interactions_for_trust < 1 || config.min_interactions_for_trust > 10) {
       errors.push({
         field: 'min_interactions_for_trust',
         message: 'min_interactions_for_trust must be between 1 and 10',
-      });
-    }
-  }
-
-  // New Member Karma Lockout Validation
-  if (config.new_member_karma_lockout_days !== undefined) {
-    if (typeof config.new_member_karma_lockout_days !== 'number' || config.new_member_karma_lockout_days < 0 || config.new_member_karma_lockout_days > 30) {
-      errors.push({
-        field: 'new_member_karma_lockout_days',
-        message: 'new_member_karma_lockout_days must be between 0 and 30',
       });
     }
   }
@@ -321,7 +289,6 @@ export function getDefaultConfig(): CommunityConfig {
   return {
     member_cap: 150,
     visibility_mode: 'public',
-    outsider_response_allowed: true,
     enabled_request_types: [
       { name: 'meal_share', description: 'Share meals or cooking', karma_multiplier: 1.0 },
       { name: 'tool_borrow', description: 'Borrow tools or equipment', karma_multiplier: 0.8 },
@@ -330,22 +297,25 @@ export function getDefaultConfig(): CommunityConfig {
     ],
     karma_split_helper: 60,
     karma_split_requestor: 40,
-    base_karma_pool_per_request: 100,
     karma_decay_half_life_days: DEFAULT_KARMA_DECAY_DAYS,
     trust_depth_weight: 0.6,
     trust_breadth_weight: 0.4,
     trust_decay_half_life_days: DEFAULT_BOND_FADE_DAYS,
-    trust_path_max_hops: 3,
     min_interactions_for_trust: 1,
-    request_approval_required: false,
-    new_member_karma_lockout_days: 0,
-    join_approval_required: true,
-    joining_counts_as_interaction: true,
+    join_approval_required: false,
     feed_weight_skill_match: 0.40,
     feed_weight_trust_distance: 0.25,
     feed_weight_community_relevance: 0.20,
     feed_weight_urgency: 0.15,
   };
+}
+
+/** The two trust weights add up to 1, so a change to one of them is a change to both. */
+export function completeTrustWeights(updates: Partial<CommunityConfig>): Partial<CommunityConfig> {
+  const { trust_depth_weight: depth, trust_breadth_weight: breadth } = updates;
+  if (depth !== undefined && breadth === undefined) return { ...updates, trust_breadth_weight: 1.0 - depth };
+  if (breadth !== undefined && depth === undefined) return { ...updates, trust_depth_weight: 1.0 - breadth };
+  return updates;
 }
 
 /**
@@ -373,14 +343,7 @@ export function mergeAndValidateConfig(
     };
   }
 
-  const merged = { ...existingConfig, ...updates };
-
-  // If trust weights are updated, recalculate the other weight
-  if (updates.trust_depth_weight !== undefined && updates.trust_breadth_weight === undefined) {
-    merged.trust_breadth_weight = 1.0 - updates.trust_depth_weight;
-  } else if (updates.trust_breadth_weight !== undefined && updates.trust_depth_weight === undefined) {
-    merged.trust_depth_weight = 1.0 - updates.trust_breadth_weight;
-  }
+  const merged = { ...existingConfig, ...completeTrustWeights(updates) };
 
   const validation = validateCommunityConfig(merged);
 

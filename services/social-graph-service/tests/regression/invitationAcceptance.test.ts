@@ -157,10 +157,16 @@ describe('Sprint 145 acceptInvitation — statement and lock order', () => {
     expect(db.state().members.find((m) => m.user_id === LOW)).toMatchObject({ status: 'active' });
   });
 
-  it('never locks the community row ahead of the member rows', async () => {
+  // Sprint 163: the community is locked once, after both member rows and before the admitting write, so its state and
+  // cap can't change between that read and the commit.
+  it('locks the community row after the member rows and before the member write', async () => {
     const db = install(state(LOW, HIGH));
     await acceptInvitation({ userId: HIGH, invitationCode: CODE });
-    expect(db.sql().some((s) => /FROM communities\.communities[\s\S]*FOR (UPDATE|SHARE|NO KEY UPDATE)/i.test(s))).toBe(false);
+    const locks = db.sql().flatMap((s, i) => (/FROM communities\.communities[\s\S]*FOR (UPDATE|SHARE|NO KEY UPDATE)/i.test(s) ? [i] : []));
+    expect(locks).toHaveLength(1);
+    expect(db.sql()[locks[0]]).toMatch(/FOR NO KEY UPDATE$/);
+    expect(locks[0]).toBeGreaterThan(Math.max(idx(db, SHARE), idx(db, UPDATE_LOCK)));
+    expect(locks[0]).toBeLessThan(idx(db, /^INSERT INTO communities\.members/));
   });
 
   // PR #342 review: a live-role read cannot stand in for the authority lock. A row committed after the
@@ -205,12 +211,16 @@ describe('Sprint 145 acceptInvitation — statement and lock order', () => {
     expect(db.sql().some((s) => /UPDATE communities\.communities|inviter_stats/i.test(s))).toBe(false);
   });
 
-  it('reads a lost INSERT race winner under FOR UPDATE before classifying it', async () => {
+  it('starts a lost INSERT race again from the invitation, on the same client, so the winner is locked before the community', async () => {
     const db = install(state(LOW, HIGH), { beforeMemberInsert: (s) => { s.members.push(member(HIGH)); } });
     await acceptInvitation({ userId: HIGH, invitationCode: CODE });
     const insert = idx(db, /^INSERT INTO communities\.members/);
     expect(db.sql()[insert]).toMatch(/ON CONFLICT \(community_id, user_id\) DO NOTHING RETURNING/);
-    expect(db.sql()[insert + 1]).toMatch(UPDATE_LOCK);
+    expect(db.sql().slice(insert + 1, insert + 3)).toEqual(['ROLLBACK', 'BEGIN']);
+    const again = db.sql().slice(insert + 2);
+    expect(again.some((s) => UPDATE_LOCK.test(s))).toBe(true);
+    expect(again.some((s) => /^INSERT/.test(s))).toBe(false);
+    expect(db.release).toHaveBeenCalledTimes(1);
   });
 
   it('makes left/pending rejoins conditional on the classified stored state', async () => {

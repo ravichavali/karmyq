@@ -50,7 +50,7 @@ const mockCommunityData = {
   communityRequests: [],
   loadingRequests: false,
   communityCollectives: [],
-  refetchCommunity: jest.fn(),
+  refetchMembership: jest.fn(), refetchCommunity: jest.fn(),
   refetchNorms: jest.fn(),
   refetchStats: jest.fn(),
   refetchCommunityTrust: jest.fn(),
@@ -133,7 +133,7 @@ describe('Sprint 119: community detail page first-join arrival', () => {
 
     await clickJoin()
 
-    await waitFor(() => expect(mockCommunityData.refetchCommunity).toHaveBeenCalled())
+    await waitFor(() => expect(mockCommunityData.refetchMembership).toHaveBeenCalled())
     expect(mockRouter.push).not.toHaveBeenCalledWith('/welcome')
     expect(sessionStorage.getItem(ARRIVAL_KEY)).toBeNull()
   })
@@ -143,7 +143,7 @@ describe('Sprint 119: community detail page first-join arrival', () => {
 
     await clickJoin()
 
-    await waitFor(() => expect(mockCommunityData.refetchCommunity).toHaveBeenCalled())
+    await waitFor(() => expect(mockCommunityData.refetchMembership).toHaveBeenCalled())
     expect(mockRouter.push).not.toHaveBeenCalledWith('/welcome')
     expect(sessionStorage.getItem(ARRIVAL_KEY)).toBeNull()
   })
@@ -157,7 +157,7 @@ describe('Sprint 119: community detail page first-join arrival', () => {
 
     await clickJoin()
 
-    await waitFor(() => expect(mockCommunityData.refetchCommunity).toHaveBeenCalled())
+    await waitFor(() => expect(mockCommunityData.refetchMembership).toHaveBeenCalled())
     expect(mockRouter.push).not.toHaveBeenCalledWith('/welcome')
     expect(sessionStorage.getItem(ARRIVAL_KEY)).toBeNull()
   })
@@ -171,6 +171,6 @@ describe('Sprint 119: community detail page first-join arrival', () => {
 
     expect(mockRouter.push).not.toHaveBeenCalledWith('/welcome')
     expect(sessionStorage.getItem(ARRIVAL_KEY)).toBeNull()
-    expect(mockCommunityData.refetchCommunity).not.toHaveBeenCalled()
+    expect(mockCommunityData.refetchMembership).not.toHaveBeenCalled()
   })
 })

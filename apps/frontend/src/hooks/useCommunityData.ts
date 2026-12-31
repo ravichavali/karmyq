@@ -50,8 +50,9 @@ export interface Community {
   name: string
   description: string
   current_members: number
-  max_members: number
-  access_type: 'public' | 'private'
+  /** Older communities may have a number past 150, or none (lib/admission.ts). */
+  max_members: number | null
+  access_type: 'public' | 'private' | null
   // Sprint 153 (R1): who created the community and who is in it go to active members only, so a
   // non-member's payload has neither.
   creator_id?: string
@@ -214,10 +215,10 @@ export function useCommunityData(communityId: string | undefined) {
   const fetchConfig = () => load('config', () => communityService.getConfig(communityId!), {
     success: (response) => ({ config: response.data.config }),
     failure: (err) => {
-      // BUG-045: the route answers 404 when communities.community_configs holds no row for this
-      // community (routes/config.ts:69). That is an expected empty state, not a failure — the page
-      // renders its defaults — so it must not log. The 404 contract itself is unchanged.
-      if (err?.response?.status !== 404) console.error('Failed to load configuration', { error: messageOf(err) })
+      // BUG-045: the route answers 404 when communities.community_configs holds no row for this community, and
+      // Sprint 163 (BUG-149) made it members-only: 401 signed out, 403 for a visitor or a pending request. These are
+      // expected answers, not failures. The page shows no settings, so it must not log.
+      if (![401, 403, 404].includes(err?.response?.status)) console.error('Failed to load configuration', { error: messageOf(err) })
       // Any other failure also clears it: a copy from before a save must not be offered for editing again.
       return { config: null }
     },
@@ -281,14 +282,18 @@ export function useCommunityData(communityId: string | undefined) {
     // fetches it gated behind canViewCommunityStats({ isAdmin }), so only admins request it.
   }, [visit]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  /** Who may read the configuration follows membership, so a join or a leave reads both again (Sprint 163). */
+  const rereadMembership = (options?: { unasked: boolean }) => Promise.all([fetchCommunity(options), fetchConfig()])
+
   // A join, a save or a step of a split or fusion can outlive the panel, or the visit, that began it. When it was for the community
   // and account on screen now, read again what it changed; the lock on that write opens once this has answered.
   useEffect(() => {
     if (scope === null || !communityId) return
     const isFor = (key: string, kind: Parameters<typeof writeKey>[0]) => key === writeKey(kind, accountId, communityId)
     return onUnseenWrite((key) => {
-      if (isFor(key, 'membership') || isFor(key, 'split') || isFor(key, 'fusion')) return fetchCommunity({ unasked: true })
-      if (isFor(key, 'settings')) return Promise.all([fetchConfig(), fetchSettings()])
+      if (isFor(key, 'membership')) return rereadMembership({ unasked: true })
+      if (isFor(key, 'split') || isFor(key, 'fusion')) return fetchCommunity({ unasked: true })
+      if (isFor(key, 'settings')) return Promise.all([fetchCommunity({ unasked: true }), fetchConfig(), fetchSettings()])
     })
   })
 
@@ -307,6 +312,7 @@ export function useCommunityData(communityId: string | undefined) {
     // People tab's fan-out could only be denied for every other member.
     /** With `unasked`, a failure to reach the server keeps what is on screen and says that it may be out of date. */
     refetchCommunity: (how?: { unasked?: boolean }) => fetchCommunity(how),
+    refetchMembership: async () => { await rereadMembership() },
     refetchNorms: fetchNorms,
     refetchStats: fetchStats,
     refetchCommunityTrust: fetchCommunityTrust,

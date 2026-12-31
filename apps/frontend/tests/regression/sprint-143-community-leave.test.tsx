@@ -28,7 +28,7 @@ const mockData = {
   norms: [], config: null, settings: null, stats: null, loadingStats: false,
   communityTrust: null, loadingTrust: false, networkMetrics: null,
   communityRequests: [], loadingRequests: false, communityCollectives: [],
-  refetchCommunity: jest.fn(), refetchNorms: jest.fn(), refetchConfig: jest.fn(), refetchStats: jest.fn(),
+  refetchMembership: jest.fn(), refetchCommunity: jest.fn(), refetchNorms: jest.fn(), refetchConfig: jest.fn(), refetchStats: jest.fn(),
   refetchCommunityTrust: jest.fn(), refetchNetworkMetrics: jest.fn(), refetchCommunityRequests: jest.fn(),
   refetchCommunityCollectives: jest.fn(),
   scope: 'scope', isCurrentVisit: () => true,
@@ -80,7 +80,7 @@ it('confirms leave, calls the exact self-delete API, persists the refreshed toke
   fireEvent.click(await screen.findByRole('button', { name: 'Leave community' }));
   await act(async () => {});
   await waitFor(() => expect(leave).toHaveBeenCalledWith('community-1', 'member-1'));
-  await waitFor(() => expect(mockData.refetchCommunity).toHaveBeenCalled());
+  await waitFor(() => expect(mockData.refetchMembership).toHaveBeenCalled());
   expect(localStorage.getItem('token')).toBe(token);
   expect(JSON.parse(localStorage.getItem('user')!).communities).toEqual([]);
 });
@@ -90,7 +90,7 @@ it('cancels leave without calling the API', async () => {
   render(<CommunityDetailPage />);
   fireEvent.click(await screen.findByRole('button', { name: 'Leave community' }));
   expect(leave).not.toHaveBeenCalled();
-  expect(mockData.refetchCommunity).not.toHaveBeenCalled();
+  expect(mockData.refetchMembership).not.toHaveBeenCalled();
 });
 
 it('shows the last-admin refusal message', async () => {

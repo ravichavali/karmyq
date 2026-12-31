@@ -55,7 +55,7 @@ That said, Karmyq does allow a portion of your trust to *carry* across communiti
 Every community starts with a founder. The founder shapes the community's identity:
 
 - What's it for? (neighborhood help, skill-sharing, childcare swap)
-- Who can join? (open, invite-only, approval-required)
+- Who can join? (anyone right away, or people who ask and are approved)
 - What kinds of requests are encouraged?
 - How strictly is trust gated?
 

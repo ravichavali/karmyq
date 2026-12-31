@@ -3,6 +3,7 @@
 **Nav order**: 320
 
 **Status**: Implemented (Sprint 153, #355 `d1e9ad6f`, v11.127.0, deployed 2026-12-13, CI/CD 49074191058)
+**Amended**: 2026-12-31 (Sprint 163): a split or fusion under way, and a community's full settings, go to active members only
 **Date**: 2026-12-12
 **Sprint**: 153 (Member privacy)
 **Deciders**: Maintainer (decisions D1–D7 and proposals P2–P7); Codex (planning and adversarial review); Claude (implementation)
@@ -12,7 +13,7 @@
 
 We decided who may see people-level details about a community. A community is like a village with a public square and private homes.
 
-Anyone signed in can read a community's purpose, its norms, its size and its activity. That helps you decide whether to ask to join. Who the members are, who invited whom and how two people are linked are for members only.
+Anyone signed in can read a community's purpose, its norms, its size and its activity. A plan to split it or to merge it with another is for its members, and so are its settings. That helps you decide whether to ask to join. Who the members are, who invited whom and how two people are linked are for members only.
 
 Who invited you is shown only to you, to the person who invited you and to the community's admins. A connection path shows how two people are linked through others. You see one only when you have a reason to meet the other person. That means an offer on a request, a request you can read or a provider's public page.
 
@@ -101,6 +102,15 @@ served to any pair.
 - [ADR-084](ADR-084-context-bound-connection-visibility.md): a path, though not the full relationship view, also shows
   in the C2 and C3 contexts; relationship-context community lists hold only the viewer's active communities; no public
   route takes a target person.
+
+### Amendment: community plans and settings (Sprint 163, 2026-12-31)
+
+1. `active_split_proposal` and `active_fusion_proposal` in `GET /communities/:id` go to that community's active members.
+   The proposals' own pages already required membership, so the community page no longer says more than they do. The
+   `fusion_proposal` allowlist has nothing for a non-member; an active member of either community sees the proposal, and
+   only an admin of either sees who proposed and accepted it.
+2. `GET /communities/:id/config` answers active members only, by their live role ([ADR-030](ADR-030-community-configuration-system.md)).
+   It carries no person fields, so it has no allowlist here.
 
 ### References
 

@@ -20,6 +20,7 @@ import { UNSEEN, useExclusiveWrite } from '@/lib/exclusiveWrites'
 import {
   communityLocationQuery, isCanonicalLocation, resolveCommunityLocation, type CommunityLocation, type CommunityTab,
 } from '@/lib/communityTabs'
+import { joinedAs } from '@/lib/admission'
 import { canViewCommunityStats } from '@/lib/community/statsVisibility'
 
 export default function CommunityDetailPage() {
@@ -31,7 +32,7 @@ export default function CommunityDetailPage() {
     community, loading, error, outdated, currentUser, norms, config, settings,
     stats, loadingStats, communityTrust, loadingTrust, networkMetrics,
     communityRequests, loadingRequests, communityCollectives,
-    refetchCommunity, refetchNorms, refetchConfig, refetchSettings, refetchStats, refetchCommunityTrust, refetchNetworkMetrics,
+    refetchCommunity, refetchMembership, refetchNorms, refetchConfig, refetchSettings, refetchStats, refetchCommunityTrust, refetchNetworkMetrics,
     refetchCommunityRequests, refetchCommunityCollectives,
     scope, isCurrentVisit,
   } = useCommunityData(communityId)
@@ -114,21 +115,27 @@ export default function CommunityDetailPage() {
    */
   const updateMembership = (
     send: () => Promise<any>,
-    { keepToken, done, failed }: { keepToken: boolean; done: (onScreen: () => boolean) => Promise<void>; failed: string },
+    { keepToken, done, failed }: {
+      keepToken: boolean
+      done: (onScreen: () => boolean, answer: { data?: any } | undefined) => Promise<void>
+      failed: string
+    },
   ) => {
     let sameSignIn = () => false
+    let answer: { data?: any } | undefined
     return membership.run({
       write: async () => {
         const change = await changeMembership(currentUser.id, send, { keepToken })
         if (change.current) {
           sameSignIn = change.isCurrent
+          answer = change.response
           return
         }
         if (change.failure) throw change.failure
         return UNSEEN
       },
       // The panel and the visit are not enough: the same person may have signed in again during the reload.
-      done: (onScreen) => done(() => onScreen() && sameSignIn()),
+      done: (onScreen) => done(() => onScreen() && sameSignIn(), answer),
       failed: (err, onScreen) => {
         const reason = err.response?.data?.message || failed
         if (onScreen) alert(reason)
@@ -142,18 +149,18 @@ export default function CommunityDetailPage() {
     // Sprint 119: same first-join arrival as the communities index (S118/ADR-085) — the shared
     // helpers keep the two join surfaces from drifting.
     const isFirstJoin = isFirstEverJoin(currentUser)
-    const isPublic = community.access_type === 'public'
     await updateMembership(() => communityService.joinCommunity(communityId, { user_id: currentUser.id }), {
-      keepToken: isPublic,
+      keepToken: true, // a request to join is answered without one
       failed: 'Failed to join community',
-      done: async (onScreen) => {
-        if (isFirstJoin && isPublic) {
+      done: async (onScreen, answer) => {
+        const joined = joinedAs(answer, community) === 'active'
+        if (isFirstJoin && joined) {
           beginArrival({ path: 'open', userId: currentUser.id, communityId, communityName: community.name })
           router.push('/welcome')
           return
         }
-        await refetchCommunity()
-        if (onScreen()) alert(isPublic ? 'Successfully joined the community!' : 'Join request submitted! Waiting for admin approval.')
+        await refetchMembership()
+        if (onScreen()) alert(joined ? 'Successfully joined the community!' : 'Join request submitted! Waiting for admin approval.')
       },
     })
   }
@@ -165,7 +172,7 @@ export default function CommunityDetailPage() {
       keepToken: true,
       failed: 'Failed to leave community',
       done: async (onScreen) => {
-        await refetchCommunity()
+        await refetchMembership()
         if (onScreen()) alert('Successfully left the community!')
       },
     })
@@ -179,7 +186,7 @@ export default function CommunityDetailPage() {
     await updateMembership(() => communityService.leaveCommunity(communityId, currentUser.id), {
       keepToken: false,
       failed: 'Failed to cancel join request',
-      done: () => refetchCommunity(),
+      done: refetchMembership,
     })
   }
 
@@ -342,6 +349,7 @@ export default function CommunityDetailPage() {
               communityTrust={communityTrust} loadingTrust={loadingTrust} networkMetrics={networkMetrics}
               communityRequests={communityRequests} loadingRequests={loadingRequests}
               refetchCommunity={refetchCommunity}
+              communityOutdated={outdated}
               refetchCommunityRequests={refetchCommunityRequests}
               refetchCommunityCollectives={refetchCommunityCollectives}
               refetchConfig={refetchConfig}

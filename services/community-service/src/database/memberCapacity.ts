@@ -3,8 +3,8 @@
  *
  * The sync trigger on communities.members owns current_members, so an admitting write has already
  * moved the count by the time this runs. Call it AFTER the admitting write, on the same
- * withTransaction client: the trigger's UPDATE holds the community row lock until commit, so a
- * concurrent admitter waits on it and then re-reads the committed count. Throwing (never returning a
+ * transaction client: that client holds the community row lock until commit (admission.ts takes it before
+ * the write), so a concurrent admitter or a founder's cap change waits on it and then reads what it left. Throwing (never returning a
  * sentinel) is what makes withTransaction roll the member write and the trigger's increment back
  * together. A pre-write "is it full?" read alone lets two concurrent admissions both pass.
  */

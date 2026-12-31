@@ -4,6 +4,7 @@
 
 **Status**: Implemented
 **Amended**: 2026-12-11 (Sprint 152): plain words noted the then-open decay bug in `docs/BUGS.md`; the decision is unchanged
+**Amended**: 2026-12-31 (Sprint 163): five questions are asked, and answers set only what the app applies; see the amendment at the end
 **Amended**: 2026-12-16 (Sprint 155): ADR-112 makes both memory settings effective: karma keeps its questionnaire values, and bond fade time becomes 180, 60 or 30 days.
 
 ## In plain words
@@ -14,7 +15,7 @@ Each answer maps to a set of settings. Founders can still edit every setting aft
 
 What it means for you: if you start a community, you choose by culture, not by coefficient. If you are a member, your community's rules for joining, trust and memory of past help may come from these answers.
 
-Does it still hold? Yes, with the Sprint 155 changes in [ADR-112](ADR-112-community-decay-settings.md). ADR-112 makes both memory settings effective: karma keeps its questionnaire values, and bond fade time becomes 180, 60 or 30 days.
+Does it still hold? Mostly. Five questions are asked now: the one on curating requests changed nothing, so Sprint 163 took it out. The other answers set only what the app applies. The Sprint 155 changes are in [ADR-112](ADR-112-community-decay-settings.md). ADR-112 makes both memory settings effective: karma keeps its questionnaire values, and bond fade time becomes 180, 60 or 30 days.
 
 ## For builders
 
@@ -148,3 +149,16 @@ Templates bypass the questionnaire (template already has values set).
 - ADR-030: Community Configuration System (Phase 1)
 - ADR-037: Multi-Signal Trust Score
 - ADR-040: Community Trust Score
+
+---
+
+### Amendment: Sprint 163 (2026-12-31)
+
+The app applied none of `outsider_response_allowed`, `request_approval_required`, `new_member_karma_lockout_days` and
+`joining_counts_as_interaction`, so the answers above no longer set them (BUG-152). Stored values stay where they are.
+
+- Q6 set only `request_approval_required`. It is no longer asked, so the rule that it overrides Q2 has nothing to do.
+- Q2 now sets only `min_interactions_for_trust`: how many completed exchanges in a year earn a small trust bonus.
+- Q1's join approval and member cap are suggestions for the community's own join rule and cap ([ADR-030](ADR-030-community-configuration-system.md)).
+  The founder sees them on the last step and can change them.
+- The server refuses an answer that names a withdrawn setting.

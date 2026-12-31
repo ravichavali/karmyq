@@ -16,8 +16,8 @@ As a community founder, you shape the environment your members live in.
 1. From your dashboard, click **Create Community**
 2. Give it a name and description — be clear about who it's for
 3. If you want a pre-configured starting point, choose a template — otherwise proceed to the trust model questionnaire
-4. **Answer six questions** about how your community thinks about trust and relationships — the system infers config parameters from your answers
-5. Review and customize in the config editor (optional — click "Skip & Create" to go straight through)
+4. **Answer a few questions** about how your community thinks about trust and relationships — the system infers config parameters from your answers
+5. Check the last page: it asks whether people can join right away or ask to join, and how many members you want. It starts from your template or answers (otherwise open, up to 150), and what you choose there counts. You can change the other settings too, or click "Skip & Create"
 6. Publish
 
 See [Setting Your Community's Trust Model](/docs/guides/community-trust-model) for a full explanation of each question and what it controls.
@@ -84,21 +84,21 @@ private community. Rejoining never restores their previous moderator or admin ro
 Staff removal and join-request rejection are different: they block the membership. A removed or rejected person
 cannot use self-service Join to return; Join asks them to have an admin lift the block. Staff cannot make someone a
 member again without that person's own action. An admin can **lift the block**, and the person then rejoins
-themselves: right away in a public community, or with a new request in a private one. Someone who left rejoins
+themselves: right away in an open community, or with a new request where joining needs approval. Someone who left rejoins
 themselves; staff cannot restore them. Lifting a block is an admin action through the API; there is no button for it
 yet.
 
 ### Approving and rejecting join requests
 
-In a private community, join requests appear under **Pending Requests** on the People tab. Moderators and admins can
+Where joining needs approval, join requests appear under **Pending Requests** on the People tab. Moderators and admins can
 **Approve** or **Reject** them. Approving makes the applicant an ordinary member, whatever role their old record
 carried. Approval counts toward the member cap, so it is refused when the community is full. Rejecting blocks the
 request; the applicant can rejoin only after an admin lifts the block.
 
 ### Invitations from members
 
-Any active member can invite people, and an accepted invitation admits the person at once, in a private community
-too. Staff approval is not part of it. The member cap and blocks still apply: an invitation never admits anyone into
+Any active member can invite people, and an accepted invitation admits the person at once, even where
+joining needs approval. Staff approval is not part of it. The member cap and blocks still apply: an invitation never admits anyone into
 a full community, and it never lifts a block. It also only works while the member who sent it is still active in
 your community.
 
@@ -279,7 +279,7 @@ Access the trust model questionnaire and all configuration parameters:
 As your community matures, you can revisit the questionnaire at any time:
 1. Open your community → **Stewardship → Settings**
 2. Click **Revisit trust model**
-3. Answer the six questions reflecting your community as it is now
+3. Answer the questions reflecting your community as it is now
 4. Review the diff: see exactly which fields would change, with current and proposed values
 5. Apply all changes, apply only selected fields, or discard
 
@@ -291,11 +291,10 @@ On the **Thriving Communities** page (`/communities/configs/public`) you can cop
 - **Which community you can copy from:** any on the page whose configuration is public. **Hybrid** ones are listed too,
   but only their active members can copy them. **Members-only** ones are not listed, so you can't choose one here, even
   one you belong to.
-- **What a copy replaces:** your karma and trust settings, and the rules your configuration lists: visibility, member
-  cap, join approval, request approval, responses from outside, and the wait for new members. Request types are copied
-  unless you turn that off. Feed weights and provider settings stay as they are.
-- **What a copy leaves alone:** who can find or join your community, and how many members it takes. Those were set when
-  the community was created, and copying a rule such as join approval doesn't change them.
+- **What a copy replaces:** your karma and trust settings and your visibility setting. Request types are copied unless
+  you turn that off. Feed weights and provider settings stay as they are.
+- **What a copy leaves alone:** who can find or join your community, and how many members it takes. You choose those
+  yourself in Settings.
 
 If a copy is refused, the page says why and nothing in your community changes.
 
@@ -330,18 +329,19 @@ sign-in sessions have no such setting, so there are no fields for them.
 ### Trust Mechanics
 
 - **Depth vs. breadth:** Whether trust comes from repeated interactions with few people or many interactions across the community
-- **Max trust hops:** How many degrees of separation the system considers
 
 ### Membership
 
-- **Member cap:** Maximum size (default 150)
-- **Visibility:** Public, Members Only, or Hybrid
-- **Join approval:** Whether you must approve new members manually
+- **Who can join:** Open, where anyone joins right away, or Approval required, where people ask and an admin or
+  moderator decides. New communities start open.
+- **Maximum members:** From 1 to 150 (150 to start with). When you lower it below your current size, nobody is removed,
+  and nobody new gets in until there is room.
+- **Visibility:** Public, Members Only, or Hybrid. It decides whether your settings are listed on Thriving Communities
+  and who can copy them.
 
-### Onboarding
-
-- **Karma lockout period:** How long before new members can earn karma
-- **Request approval:** Whether new member requests need moderator review before appearing
+Only the founder changes these, under **Stewardship → Settings**, and only while they are still a member. A change
+applies to the next person who joins, whichever way they come in. If you switch from Approval required to Open, requests
+already waiting still need an answer. Your community's settings are visible to its members only.
 
 ---
 

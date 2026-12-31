@@ -9,11 +9,13 @@ jest.mock('../../src/database/db', () => {
     query: jest.fn().mockResolvedValue({ rows: [], rowCount: 0 }),
     connect: jest.fn().mockResolvedValue({ release: jest.fn() }),
   };
+  const query = jest.fn().mockResolvedValue({ rows: [], rowCount: 0 });
   return {
     __esModule: true,
     default: mockPool,
     initDatabase: jest.fn().mockResolvedValue(undefined),
-    query: jest.fn().mockResolvedValue({ rows: [], rowCount: 0 }),
+    query,
+    withTransaction: (fn: any) => fn(query),
   };
 });
 

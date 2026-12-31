@@ -5,8 +5,7 @@
  * ADR-106 counter on admitting writes, snapshots at transaction start and restores on a throw, which mirrors
  * db.ts withTransaction. A success must describe committed membership: pending, blocked, NULL and unknown
  * rows never answer joined, a left row rejoins as an ordinary member, an active row keeps its role and join
- * time, and a community that is now private gets the existing pointer, with any tentative write rolled back
- * first. Real locks and interleavings are proven in
+ * time, and a community that is now private gets the existing pointer. Real locks and interleavings are proven in
  * tests/integration/sprint-145-admission-integrity.integration.test.ts (CI database).
  */
 process.env.JWT_SECRET = 'test-secret';
@@ -25,10 +24,10 @@ interface Fake {
   member?: Member;
   tx: { opened: number; committed: number; rolledBack: number };
   txSql: string[];
-  /** Runs once, right after the member row is locked (a change that committed while we waited). */
+  /** Someone else's commit, once, right after the member row is locked and before the community is. */
   afterLock?: (f: Fake) => void;
-  /** Runs once, right after an admitting write. */
-  afterWrite?: (f: Fake) => void;
+  /** What a rollback goes back to: the start of the transaction, plus what others committed meanwhile. */
+  saved?: Pick<Fake, 'community' | 'member'>;
   /** Plants a concurrent winner before the INSERT applies. */
   beforeInsert?: (f: Fake) => void;
   /** Removes that winner again before it can be read back. */
@@ -39,6 +38,7 @@ interface Fake {
 }
 
 const mockState: { f?: Fake } = {};
+const save = (f: Fake) => { f.saved = { community: { ...f.community }, member: f.member && { ...f.member } }; };
 const rows = (r: unknown[]) => ({ rows: r, rowCount: r.length });
 const OLD_JOIN = '2025-01-02T03:04:05.000Z';
 
@@ -48,28 +48,26 @@ function mockTxQuery(sql: string, params: any[] = []) {
   if (f.txError && f.txError.match.test(sql)) throw f.txError.error;
   if (/FROM communities\.members\s+WHERE community_id = \$1 AND user_id = \$2\s+FOR UPDATE/i.test(sql)) {
     const out = f.member ? [{ ...f.member }] : [];
-    if (f.afterLock) { const hook = f.afterLock; f.afterLock = undefined; hook(f); }
+    if (f.afterLock) { const hook = f.afterLock; f.afterLock = undefined; hook(f); save(f); }
     return rows(out);
   }
-  if (/^\s*SELECT status, access_type FROM communities\.communities WHERE id = \$1/i.test(sql)) {
-    return rows([{ status: f.community.status, access_type: f.community.access_type }]);
+  if (/FROM communities\.communities WHERE id = \$1 FOR NO KEY UPDATE/i.test(sql)) {
+    return rows([{ ...f.community }]);
   }
   if (/^\s*INSERT INTO communities\.members/i.test(sql)) {
-    if (f.beforeInsert) { const hook = f.beforeInsert; f.beforeInsert = undefined; hook(f); }
+    if (f.beforeInsert) { const hook = f.beforeInsert; f.beforeInsert = undefined; hook(f); save(f); }
     if (f.member) {
-      if (f.afterInsertConflict) { const hook = f.afterInsertConflict; f.afterInsertConflict = undefined; hook(f); }
+      if (f.afterInsertConflict) { const hook = f.afterInsertConflict; f.afterInsertConflict = undefined; hook(f); save(f); }
       return rows([]);
     }
     f.member = { status: 'active', role: 'member', joined_at: 'NOW' };
     f.community.current_members += 1;
-    if (f.afterWrite) { const hook = f.afterWrite; f.afterWrite = undefined; hook(f); }
     return rows([{ role: 'member' }]);
   }
   if (/^\s*UPDATE communities\.members/i.test(sql)) {
     if (!f.member || f.member.status !== 'left' || !/status = 'left'/.test(sql)) return rows([]);
     f.member = { status: 'active', role: 'member', joined_at: 'NOW' };
     f.community.current_members += 1;
-    if (f.afterWrite) { const hook = f.afterWrite; f.afterWrite = undefined; hook(f); }
     return rows([{ role: 'member' }]);
   }
   if (/^\s*SELECT current_members, max_members FROM communities\.communities WHERE id = \$1/i.test(sql)) {
@@ -103,15 +101,15 @@ jest.mock('../../src/database/db', () => ({
   withTransaction: async (fn: any) => {
     const f = mockState.f!;
     f.tx.opened++;
-    const saved = { community: { ...f.community }, member: f.member ? { ...f.member } : undefined };
+    save(f);
     try {
       const result = await fn(async (sql: string, params?: any[]) => mockTxQuery(sql, params));
       f.tx.committed++;
       return result;
     } catch (error) {
       f.tx.rolledBack++;
-      f.community = saved.community;
-      f.member = saved.member;
+      f.community = { ...f.saved!.community };
+      f.member = f.saved!.member && { ...f.saved!.member };
       throw error;
     }
   },
@@ -228,11 +226,13 @@ describe('Sprint 145 duplicate-create (public match) — state matrix', () => {
     expect(sql.findIndex((s) => /current_members, max_members/.test(s))).toBeGreaterThan(sql.findIndex((s) => MEMBER_WRITE.test(s)));
   });
 
-  it('locks the caller membership row before reading the community and before deciding', async () => {
+  // Sprint 163: the community's rule can't change after this read, so nothing re-reads it behind the write.
+  it('locks the caller membership row, then the community, and only then writes', async () => {
     const f = install();
     await create();
     expect(f.txSql[0]).toMatch(/^SELECT status, role FROM communities\.members WHERE community_id = \$1 AND user_id = \$2 FOR UPDATE$/);
-    expect(f.txSql[1]).toMatch(/^SELECT status, access_type FROM communities\.communities WHERE id = \$1$/);
+    expect(f.txSql[1]).toMatch(/FROM communities\.communities WHERE id = \$1 FOR NO KEY UPDATE$/);
+    expect(f.txSql[2]).toMatch(MEMBER_WRITE);
   });
 });
 
@@ -259,27 +259,16 @@ describe('Sprint 145 duplicate-create — private pointer, policy and state chan
     expect(f.tx.committed).toBe(0);
   });
 
-  it('rolls a tentative admission back before answering the private pointer with the restored count', async () => {
-    const f = install({ current: 3, afterWrite: (x) => { x.community.access_type = 'private'; } });
+  it('refuses with 400 COMMUNITY_INACTIVE when the community became inactive before the decision', async () => {
+    const f = install({ afterLock: (x) => { x.community.status = 'archived'; } });
     const res = await create();
-    expect(res.status).toBe(200);
-    expect(res.body.data).toMatchObject({ existing: true, joined: false, message: PRIVATE_MESSAGE });
-    expect(res.body.data.token).toBeUndefined();
-    expect(f.tx).toEqual({ opened: 1, committed: 0, rolledBack: 1 });
+    expect(res.status).toBe(400);
+    expect(res.body).toMatchObject({ success: false, error: 'COMMUNITY_INACTIVE' });
+    expect(res.body.data).toBeUndefined();
+    expect(f.tx.committed).toBe(0);
+    expect(memberWrites(f)).toEqual([]);
     expect(f.member).toBeUndefined();
-    expect(res.body.data.community.current_members).toBe(3);
   });
-
-  it.each([['before the decision', 'afterLock'], ['after the admitting write', 'afterWrite']] as const)(
-    'refuses with 400 COMMUNITY_INACTIVE when the community became inactive %s', async (_label, hook) => {
-      const f = install({ [hook]: (x: Fake) => { x.community.status = 'archived'; } } as InstallOptions);
-      const res = await create();
-      expect(res.status).toBe(400);
-      expect(res.body).toMatchObject({ success: false, error: 'COMMUNITY_INACTIVE' });
-      expect(res.body.data).toBeUndefined();
-      expect(f.tx.committed).toBe(0);
-      expect(f.member).toBeUndefined();
-    });
 });
 
 describe('Sprint 145 duplicate-create — lost INSERT race and post-commit token truth', () => {
@@ -328,15 +317,32 @@ describe('Sprint 145 duplicate-create — lost INSERT race and post-commit token
     expect(f.tx.committed).toBe(0);
   });
 
-  it('refuses with retryable 409 CONFLICT when the winner cannot be read back', async () => {
+  // Sprint 163: a lost INSERT rolls back and starts again from the member row, so the lock order never reverses.
+  it('starts again from the member row, and admits the caller when the winner has gone', async () => {
     const f = install({
       beforeInsert: (x) => { x.member = { status: 'active', role: 'member', joined_at: OLD_JOIN }; },
       afterInsertConflict: (x) => { x.member = undefined; },
     });
     const res = await create();
-    expect(res.status).toBe(409);
-    expect(res.body.error).toBe('CONFLICT');
-    expect(f.tx.committed).toBe(0);
+    expect(res.status).toBe(200);
+    expect(res.body.data.community).toMatchObject({ current_members: 4, role: 'member' });
+    expect(f.tx).toEqual({ opened: 2, committed: 1, rolledBack: 1 });
+    const locks = f.txSql.filter((s) => /FOR (NO KEY )?UPDATE$/.test(s)).map((s) => (/FROM communities\.members/.test(s) ? 'member' : 'community'));
+    expect(locks).toEqual(['member', 'community', 'member', 'community']);
+  });
+
+  it('gives up with 503 ADMISSION_RETRY, admitting nobody, after losing the INSERT three times', async () => {
+    const lose = (x: Fake) => {
+      x.member = { status: 'active', role: 'member', joined_at: OLD_JOIN };
+      x.beforeInsert = lose;
+      x.afterInsertConflict = (y) => { y.member = undefined; };
+    };
+    const f = install({ beforeInsert: lose });
+    const res = await create();
+    expect(res.status).toBe(503);
+    expect(res.body).toMatchObject({ success: false, error: 'ADMISSION_RETRY' });
+    expect(f.tx).toEqual({ opened: 3, committed: 0, rolledBack: 3 });
+    expect(f.member).toBeUndefined();
   });
 
   it('returns 409 MEMBERSHIP_CHANGED with no token when the refreshed list lacks the community (no invented role)', async () => {

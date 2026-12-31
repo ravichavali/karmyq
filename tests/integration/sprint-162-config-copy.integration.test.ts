@@ -34,7 +34,9 @@ describe('Sprint 162: copy a community configuration', () => {
   async function community({ creator = other, members = [], config = 'source', visibility = 'public' }: Options = {}) {
     const id = randomUUID();
     communities.push(id);
-    await pool.query('INSERT INTO communities.communities (id,name,creator_id) VALUES ($1,$2,$3)', [id, `S162 ${id}`, creator]);
+    // Sprint 163: the community holds its join rule and cap, and its config row the copies of them.
+    await pool.query('INSERT INTO communities.communities (id,name,creator_id,access_type,max_members) VALUES ($1,$2,$3,$4,$5)',
+      [id, `S162 ${id}`, creator, config === 'source' ? 'private' : 'public', config === 'source' ? 77 : 33]);
     for (const [user, role, status] of members) {
       await pool.query('INSERT INTO communities.members (user_id,community_id,role,status) VALUES ($1,$2,$3,$4)', [user, id, role, status]);
     }
@@ -73,24 +75,29 @@ describe('Sprint 162: copy a community configuration', () => {
   });
 
   const COPIED = {
-    member_cap: 77, outsider_response_allowed: true, karma_split_helper: 70, karma_split_requestor: 30,
-    base_karma_pool_per_request: 120, karma_decay_half_life_days: 45, trust_depth_weight: 0.7, trust_breadth_weight: 0.3,
-    trust_decay_half_life_days: 60, trust_path_max_hops: 2, min_interactions_for_trust: 4, request_approval_required: true,
-    new_member_karma_lockout_days: 9, join_approval_required: true, joining_counts_as_interaction: true,
+    karma_split_helper: 70, karma_split_requestor: 30, karma_decay_half_life_days: 45, trust_depth_weight: 0.7,
+    trust_breadth_weight: 0.3, trust_decay_half_life_days: 60, min_interactions_for_trust: 4,
+  };
+  /** The target's own join rule and cap, and the column defaults of the settings that nothing applies (Sprint 163). */
+  const KEPT = {
+    join_approval_required: false, member_cap: 33, outsider_response_allowed: false, base_karma_pool_per_request: 100,
+    trust_path_max_hops: 3, request_approval_required: false, new_member_karma_lockout_days: 0,
   };
   const numbers = (row: any) => ({
     ...row, trust_depth_weight: Number(row.trust_depth_weight), trust_breadth_weight: Number(row.trust_breadth_weight),
     feed_weight_urgency: Number(row.feed_weight_urgency),
   });
 
-  it('copies a public community the founder does not belong to, visibility and join approval included', async () => {
+  it('copies a public community the founder does not belong to, visibility included, and not who can join', async () => {
     const [target, source] = [await ownTarget(), await community({ visibility: 'public' })];
     const sourceBefore = await configOf(source);
     const res = await copy(target, source);
     expect(res.status).toBe(200);
     expect(res.body.data).toMatchObject({ community_id: target, copied_from: source });
-    expect(numbers(await configOf(target))).toMatchObject({ ...COPIED, visibility_mode: 'public' });
-    expect(numbers(res.body.data.config)).toMatchObject({ ...COPIED, visibility_mode: 'public' });
+    expect(numbers(await configOf(target))).toMatchObject({ ...COPIED, ...KEPT, visibility_mode: 'public' });
+    expect(numbers(res.body.data.config)).toMatchObject({ ...COPIED, ...KEPT, visibility_mode: 'public' });
+    expect((await pool.query('SELECT access_type, max_members FROM communities.communities WHERE id=$1', [target])).rows[0])
+      .toEqual({ access_type: 'public', max_members: 33 });
     expect(await configOf(source)).toEqual(sourceBefore);
   });
 

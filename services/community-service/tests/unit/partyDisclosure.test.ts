@@ -1,6 +1,7 @@
 /**
  * Sprint 153 (ADR-111, D7): shapePartyRows / shapePartyRow. The admin ids on a community link or fusion
- * proposal go only to a live admin of either party community; anyone else gets the row without them.
+ * proposal go only to a live admin of either party community. Anyone else gets a link without them, and a fusion
+ * proposal only as an active member of either party (Sprint 163).
  * Roles come from getLiveRoles (live table read), never from the JWT claim.
  */
 
@@ -51,13 +52,27 @@ describe('shapePartyRows', () => {
 
   it('drops the admin ids for an admin of an unrelated community and for a signed-out caller', async () => {
     mockGetLiveRoles.mockResolvedValue(new Map([[C, 'admin']]));
-    const [row] = await shapePartyRows('fusion_proposal', [fusion], CALLER);
-    expect(row).not.toHaveProperty('proposed_by');
-    expect(row).not.toHaveProperty('accepted_by');
+    const [row] = await shapePartyRows('community_link', [link], CALLER);
+    expect(row).not.toHaveProperty('created_by_admin_a');
+    expect(row).toMatchObject({ id: 'link-1' });
 
     mockGetLiveRoles.mockResolvedValue(new Map());
-    const [anon] = await shapePartyRows('fusion_proposal', [fusion], undefined);
-    expect(anon).not.toHaveProperty('proposed_by');
+    const [anon] = await shapePartyRows('community_link', [link], undefined);
+    expect(anon).not.toHaveProperty('created_by_admin_a');
+  });
+
+  it.each([
+    ['an admin of an unrelated community', new Map([[C, 'admin']]), CALLER],
+    ['a signed-out caller', new Map(), undefined],
+  ])('says nothing of a fusion proposal to %s', async (_who, roles, caller) => {
+    mockGetLiveRoles.mockResolvedValue(roles);
+    expect(await shapePartyRows('fusion_proposal', [fusion], caller)).toEqual([{}]);
+  });
+
+  it.each([['A', A], ['B', B]])('shows a fusion proposal, without who proposed it, to a member of community %s', async (_name, id) => {
+    mockGetLiveRoles.mockResolvedValue(new Map([[id, 'member']]));
+    const [row] = await shapePartyRows('fusion_proposal', [fusion], CALLER);
+    expect(row).toEqual({ id: 'fusion-1', community_a_id: A, community_b_id: B, status: 'pending' });
   });
 
   it('shapes each row by its own parties in one live read', async () => {
@@ -83,7 +98,7 @@ describe('shapePartyRow', () => {
   });
 
   it('shapes a single row like shapePartyRows', async () => {
-    mockGetLiveRoles.mockResolvedValue(new Map());
+    mockGetLiveRoles.mockResolvedValue(new Map([[B, 'moderator']]));
     const row = await shapePartyRow('fusion_proposal', fusion, CALLER);
     expect(row).toMatchObject({ id: 'fusion-1' });
     expect(row).not.toHaveProperty('proposed_by');

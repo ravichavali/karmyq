@@ -1081,6 +1081,12 @@ CREATE TABLE communities.communities (
 );
 
 --
+-- Name: COLUMN communities.max_members; Type: COMMENT; Schema: communities; Owner: -
+--
+
+COMMENT ON COLUMN communities.communities.max_members IS 'The most active members this community takes. The one cap every admission reads (ADR-106, Sprint 163).';
+
+--
 -- Name: COLUMN communities.current_members; Type: COMMENT; Schema: communities; Owner: -
 --
 
@@ -1090,7 +1096,7 @@ COMMENT ON COLUMN communities.communities.current_members IS 'Count of active co
 -- Name: COLUMN communities.access_type; Type: COMMENT; Schema: communities; Owner: -
 --
 
-COMMENT ON COLUMN communities.communities.access_type IS 'public: anyone can join, private: requires approval';
+COMMENT ON COLUMN communities.communities.access_type IS 'public: joining is immediate; anything else: joining asks for approval. The one rule every join reads (ADR-030, Sprint 163).';
 
 --
 -- Name: COLUMN communities.default_request_scope; Type: COMMENT; Schema: communities; Owner: -
@@ -1155,7 +1161,6 @@ CREATE TABLE communities.community_configs (
     CONSTRAINT community_configs_karma_decay_half_life_days_check CHECK (((karma_decay_half_life_days >= 0) AND (karma_decay_half_life_days <= 365))),
     CONSTRAINT community_configs_karma_split_helper_check CHECK (((karma_split_helper >= 0) AND (karma_split_helper <= 100))),
     CONSTRAINT community_configs_karma_split_requestor_check CHECK (((karma_split_requestor >= '-50'::integer) AND (karma_split_requestor <= 100))),
-    CONSTRAINT community_configs_member_cap_check CHECK (((member_cap >= 10) AND (member_cap <= 150))),
     CONSTRAINT community_configs_min_interactions_for_trust_check CHECK (((min_interactions_for_trust >= 1) AND (min_interactions_for_trust <= 10))),
     CONSTRAINT community_configs_new_member_karma_lockout_days_check CHECK (((new_member_karma_lockout_days >= 0) AND (new_member_karma_lockout_days <= 30))),
     CONSTRAINT community_configs_trust_breadth_weight_check CHECK (((trust_breadth_weight >= 0.0) AND (trust_breadth_weight <= 1.0))),
@@ -1173,6 +1178,12 @@ CREATE TABLE communities.community_configs (
 --
 
 COMMENT ON TABLE communities.community_configs IS 'Comprehensive configuration for community trust, karma, and coordination mechanics';
+
+--
+-- Name: COLUMN community_configs.member_cap; Type: COMMENT; Schema: communities; Owner: -
+--
+
+COMMENT ON COLUMN communities.community_configs.member_cap IS 'A copy of communities.max_members, kept for older readers. Never read to decide or show the cap.';
 
 --
 -- Name: COLUMN community_configs.visibility_mode; Type: COMMENT; Schema: communities; Owner: -
@@ -1221,6 +1232,12 @@ COMMENT ON COLUMN communities.community_configs.trust_breadth_weight IS 'Weight 
 --
 
 COMMENT ON COLUMN communities.community_configs.trust_decay_half_life_days IS 'Bond fade time in days (a 1/e time constant).';
+
+--
+-- Name: COLUMN community_configs.join_approval_required; Type: COMMENT; Schema: communities; Owner: -
+--
+
+COMMENT ON COLUMN communities.community_configs.join_approval_required IS 'A copy of communities.access_type, kept for older readers. Never read to decide or show how joining works.';
 
 --
 -- Name: COLUMN community_configs.feed_weight_skill_match; Type: COMMENT; Schema: communities; Owner: -
@@ -7435,9 +7452,9 @@ INSERT INTO auth.skill_vocabulary (slug, label, synonyms) VALUES
 ON CONFLICT (slug) DO NOTHING;
 
 INSERT INTO communities.config_templates (name, description, config_json) VALUES
-('Cohousing Default', 'High-trust, balanced participation, relationship-focused', '{"member_cap": 150, "visibility_mode": "public", "outsider_response_allowed": true, "enabled_request_types": [{"name": "meal_share", "description": "Share meals or cooking", "karma_multiplier": 1.0}, {"name": "tool_borrow", "description": "Borrow tools or equipment", "karma_multiplier": 0.8}, {"name": "ride_share", "description": "Share rides or transportation", "karma_multiplier": 1.2}, {"name": "childcare", "description": "Help with childcare or babysitting", "karma_multiplier": 1.5}], "karma_split_helper": 60, "karma_split_requestor": 40, "base_karma_pool_per_request": 100, "karma_decay_half_life_days": 180, "trust_depth_weight": 0.6, "trust_breadth_weight": 0.4, "trust_decay_half_life_days": 30, "trust_path_max_hops": 3, "min_interactions_for_trust": 1, "request_approval_required": false, "new_member_karma_lockout_days": 0, "join_approval_required": true, "joining_counts_as_interaction": true, "feed_weight_skill_match": 0.40, "feed_weight_trust_distance": 0.25, "feed_weight_community_relevance": 0.20, "feed_weight_urgency": 0.15}'::jsonb),
-('Neighborhood Cautious', 'Boundary-conscious, helper-focused, gradual trust-building', '{"member_cap": 100, "visibility_mode": "members_only", "outsider_response_allowed": false, "enabled_request_types": [{"name": "skill_share", "description": "Share skills or expertise", "karma_multiplier": 1.0}, {"name": "errand_help", "description": "Help with errands or tasks", "karma_multiplier": 0.9}, {"name": "pet_sitting", "description": "Pet sitting or care", "karma_multiplier": 1.1}], "karma_split_helper": 80, "karma_split_requestor": 20, "base_karma_pool_per_request": 100, "karma_decay_half_life_days": 180, "trust_depth_weight": 0.7, "trust_breadth_weight": 0.3, "trust_decay_half_life_days": 30, "trust_path_max_hops": 2, "min_interactions_for_trust": 3, "request_approval_required": true, "new_member_karma_lockout_days": 7, "join_approval_required": true, "joining_counts_as_interaction": false, "feed_weight_skill_match": 0.30, "feed_weight_trust_distance": 0.35, "feed_weight_community_relevance": 0.20, "feed_weight_urgency": 0.15}'::jsonb),
-('Experimental Reciprocal', 'Experimental gift economy with equal karma split', '{"member_cap": 50, "visibility_mode": "hybrid", "outsider_response_allowed": false, "enabled_request_types": [{"name": "general_help", "description": "General help or support", "karma_multiplier": 1.0}], "karma_split_helper": 50, "karma_split_requestor": 50, "base_karma_pool_per_request": 100, "karma_decay_half_life_days": 180, "trust_depth_weight": 0.5, "trust_breadth_weight": 0.5, "trust_decay_half_life_days": 30, "trust_path_max_hops": 3, "min_interactions_for_trust": 1, "request_approval_required": false, "new_member_karma_lockout_days": 0, "join_approval_required": false, "joining_counts_as_interaction": true, "feed_weight_skill_match": 0.35, "feed_weight_trust_distance": 0.20, "feed_weight_community_relevance": 0.30, "feed_weight_urgency": 0.15}'::jsonb)
+('Cohousing Default', 'High-trust, balanced participation, relationship-focused', '{"member_cap": 150, "visibility_mode": "public", "enabled_request_types": [{"name": "meal_share", "description": "Share meals or cooking", "karma_multiplier": 1.0}, {"name": "tool_borrow", "description": "Borrow tools or equipment", "karma_multiplier": 0.8}, {"name": "ride_share", "description": "Share rides or transportation", "karma_multiplier": 1.2}, {"name": "childcare", "description": "Help with childcare or babysitting", "karma_multiplier": 1.5}], "karma_split_helper": 60, "karma_split_requestor": 40, "karma_decay_half_life_days": 180, "trust_depth_weight": 0.6, "trust_breadth_weight": 0.4, "trust_decay_half_life_days": 30, "min_interactions_for_trust": 1, "join_approval_required": true, "feed_weight_skill_match": 0.40, "feed_weight_trust_distance": 0.25, "feed_weight_community_relevance": 0.20, "feed_weight_urgency": 0.15}'::jsonb),
+('Neighborhood Cautious', 'Boundary-conscious, helper-focused, gradual trust-building', '{"member_cap": 100, "visibility_mode": "members_only", "enabled_request_types": [{"name": "skill_share", "description": "Share skills or expertise", "karma_multiplier": 1.0}, {"name": "errand_help", "description": "Help with errands or tasks", "karma_multiplier": 0.9}, {"name": "pet_sitting", "description": "Pet sitting or care", "karma_multiplier": 1.1}], "karma_split_helper": 80, "karma_split_requestor": 20, "karma_decay_half_life_days": 180, "trust_depth_weight": 0.7, "trust_breadth_weight": 0.3, "trust_decay_half_life_days": 30, "min_interactions_for_trust": 3, "join_approval_required": true, "feed_weight_skill_match": 0.30, "feed_weight_trust_distance": 0.35, "feed_weight_community_relevance": 0.20, "feed_weight_urgency": 0.15}'::jsonb),
+('Experimental Reciprocal', 'Experimental gift economy with equal karma split', '{"member_cap": 50, "visibility_mode": "hybrid", "enabled_request_types": [{"name": "general_help", "description": "General help or support", "karma_multiplier": 1.0}], "karma_split_helper": 50, "karma_split_requestor": 50, "karma_decay_half_life_days": 180, "trust_depth_weight": 0.5, "trust_breadth_weight": 0.5, "trust_decay_half_life_days": 30, "min_interactions_for_trust": 1, "join_approval_required": false, "feed_weight_skill_match": 0.35, "feed_weight_trust_distance": 0.20, "feed_weight_community_relevance": 0.30, "feed_weight_urgency": 0.15}'::jsonb)
 ON CONFLICT (name) DO NOTHING;
 
 INSERT INTO social_graph.interaction_weights (community_id, interaction_type, weight) VALUES
@@ -7531,5 +7548,6 @@ INSERT INTO public.schema_migrations (migration_name) VALUES
   ('20261119-community-member-count-trigger.sql'),
   ('20261202-invitation-code-hardening.sql'),
   ('20261216-community-decay-settings.sql'),
-  ('20261219-emergency-radio-policy.sql')
+  ('20261219-emergency-radio-policy.sql'),
+  ('20261230-community-admission-truth.sql')
 ON CONFLICT (migration_name) DO NOTHING;

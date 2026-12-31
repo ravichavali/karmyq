@@ -22,7 +22,10 @@ interface Props {
   networkMetrics: any
   communityRequests: any[]
   loadingRequests: boolean
+  /** With `unasked`, a failed read keeps the community on screen, marked as outdated (Sprint 163). */
   refetchCommunity: (how?: { unasked?: boolean }) => Promise<void>
+  /** The last such read failed, so what is shown may be old. */
+  communityOutdated?: boolean
   refetchCommunityRequests: (status?: string) => Promise<void>
   refetchCommunityCollectives: () => Promise<void>
   /** Sprint 125: lets the provider-services switch refresh the config it just wrote. */
@@ -52,7 +55,7 @@ export default function StewardshipTab({
   config, settings, stats, loadingStats, communityCollectives,
   communityTrust, loadingTrust, networkMetrics,
   communityRequests, loadingRequests,
-  refetchCommunity, refetchCommunityRequests, refetchCommunityCollectives, refetchConfig, refetchSettings,
+  refetchCommunity, communityOutdated, refetchCommunityRequests, refetchCommunityCollectives, refetchConfig, refetchSettings,
   isCurrentVisit, section = 'decisions', onSectionChange, proposalId, onProposalChange,
 }: Props) {
   // Members also see a section to read how its last vote ended, or a proposal that a notice links to.
@@ -124,6 +127,7 @@ export default function StewardshipTab({
         {active === 'settings' && isAdmin && (
           <ProfileTab
             section="settings"
+            refetchCommunity={() => refetchCommunity({ unasked: true })} communityOutdated={communityOutdated}
             community={community} config={config} settings={settings} stats={stats}
             communityCollectives={communityCollectives} currentUser={currentUser}
             isAdmin={isAdmin} communityId={communityId}

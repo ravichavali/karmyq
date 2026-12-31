@@ -5,7 +5,7 @@
  * merge in src/lib/answersToConfig.ts — `(questions, answers)`, each selected choice's `config_delta` merged in
  * question display_order — and the q1..q6 mapping these cases pin is the SEED in
  * infrastructure/postgres/migrations/20260404-trust-questions.sql. The cases below therefore run the real merge
- * over the real seeded questions; every expected value is still written by hand.
+ * over the real seeded questions, as the later migrations leave them; every expected value is still written by hand.
  */
 import fs from 'fs'
 import path from 'path'
@@ -19,6 +19,10 @@ const SEED_SQL = fs.readFileSync(
 )
 const DECAY_SQL = fs.readFileSync(
   path.join(__dirname, '../../../../infrastructure/postgres/migrations/20261216-community-decay-settings.sql'),
+  'utf8',
+)
+const ADMISSION_SQL = fs.readFileSync(
+  path.join(__dirname, '../../../../infrastructure/postgres/migrations/20261230-community-admission-truth.sql'),
   'utf8',
 )
 // A quoted SQL string, '' escapes included. Rows look like:
@@ -52,6 +56,15 @@ for (const choice of bondQuestion.choices) {
   choice.config_delta.trust_decay_half_life_days = days
 }
 
+/** Sprint 163: the settings nothing applies leave every choice, and a question left with nothing to say is not asked. */
+const WITHDRAWN = [...ADMISSION_SQL.match(/withdrawn constant text\[\] := ARRAY\[([^\]]+)\]/)![1].matchAll(/'(\w+)'/g)].map(([, field]) => field)
+for (const { choices } of QUESTIONS) {
+  for (const choice of choices) {
+    choice.config_delta = Object.fromEntries(Object.entries(choice.config_delta).filter(([field]) => !WITHDRAWN.includes(field)))
+  }
+}
+const ASKED = QUESTIONS.filter(({ choices }) => choices.some(({ config_delta }) => Object.keys(config_delta).length > 0))
+
 const SLUG = {
   q1: 'who_is_this_for',
   q2: 'new_member_warmth',
@@ -64,7 +77,7 @@ type QuestionnaireAnswers = Record<keyof typeof SLUG, string>
 
 /** The config a full questionnaire produces from the seeded questions. */
 const cfgFor = (answers: QuestionnaireAnswers): Partial<CommunityConfig> =>
-  answersToConfig(QUESTIONS, Object.fromEntries(Object.entries(answers).map(([q, v]) => [SLUG[q as keyof typeof SLUG], v])))
+  answersToConfig(ASKED, Object.fromEntries(Object.entries(answers).map(([q, v]) => [SLUG[q as keyof typeof SLUG], v])))
 
 const BASE_ANSWERS: QuestionnaireAnswers = {
   q1: 'neighborhood',
@@ -76,24 +89,23 @@ const BASE_ANSWERS: QuestionnaireAnswers = {
 }
 
 describe('the seeded questionnaire (non-vacuous parse)', () => {
-  it('has the six questions with 3/3/3/3/3/2 choices, and request_curation merges last', () => {
+  it('has the six questions with 3/3/3/3/3/2 choices, and no longer asks request_curation', () => {
     expect(QUESTIONS.map((q) => [q.slug, q.choices.length])).toEqual([
       ['who_is_this_for', 3], ['new_member_warmth', 3], ['relationship_style', 3],
       ['asking_for_help', 3], ['generosity_memory', 3], ['request_curation', 2],
     ])
-    const last = [...QUESTIONS].sort((a, b) => a.display_order - b.display_order).at(-1)!
-    expect(last.slug).toBe('request_curation')
+    expect(WITHDRAWN).toHaveLength(6)
+    expect(ASKED.map((q) => q.slug)).toEqual(['who_is_this_for', 'new_member_warmth', 'relationship_style', 'asking_for_help', 'generosity_memory'])
   })
 })
 
 describe('answersToConfig', () => {
   // Q1
-  it('q1=just_us → members_only, join_approval, cap=50, no outsider', () => {
+  it('q1=just_us → members_only, join_approval, cap=50', () => {
     const cfg = cfgFor({ ...BASE_ANSWERS, q1: 'just_us' })
     expect(cfg.visibility_mode).toBe('members_only')
     expect(cfg.join_approval_required).toBe(true)
     expect(cfg.member_cap).toBe(50)
-    expect(cfg.outsider_response_allowed).toBe(false)
   })
 
   it('q1=neighborhood → hybrid, join_approval, cap=100', () => {
@@ -103,35 +115,16 @@ describe('answersToConfig', () => {
     expect(cfg.member_cap).toBe(100)
   })
 
-  it('q1=anyone → public, no join_approval, cap=150, outsider=true', () => {
+  it('q1=anyone → public, no join_approval, cap=150', () => {
     const cfg = cfgFor({ ...BASE_ANSWERS, q1: 'anyone' })
     expect(cfg.visibility_mode).toBe('public')
     expect(cfg.join_approval_required).toBe(false)
     expect(cfg.member_cap).toBe(150)
-    expect(cfg.outsider_response_allowed).toBe(true)
   })
 
   // Q2
-  it('q2=trust_takes_time → lockout=14, request_approval=true, min_interactions=3', () => {
-    const cfg = cfgFor({ ...BASE_ANSWERS, q2: 'trust_takes_time', q6: 'admin_review' })
-    expect(cfg.new_member_karma_lockout_days).toBe(14)
-    expect(cfg.min_interactions_for_trust).toBe(3)
-    expect(cfg.joining_counts_as_interaction).toBe(false)
-    // q6 decides request approval in a full questionnaire, so prove q2's own delta with q2 alone.
-    expect(answersToConfig(QUESTIONS, { new_member_warmth: 'trust_takes_time' }).request_approval_required).toBe(true)
-  })
-
-  it('q2=cautious → lockout=7, min_interactions=2', () => {
-    const cfg = cfgFor({ ...BASE_ANSWERS, q2: 'cautious' })
-    expect(cfg.new_member_karma_lockout_days).toBe(7)
-    expect(cfg.min_interactions_for_trust).toBe(2)
-  })
-
-  it('q2=open_arms → lockout=0, min_interactions=1, joining_counts=true', () => {
-    const cfg = cfgFor({ ...BASE_ANSWERS, q2: 'open_arms' })
-    expect(cfg.new_member_karma_lockout_days).toBe(0)
-    expect(cfg.min_interactions_for_trust).toBe(1)
-    expect(cfg.joining_counts_as_interaction).toBe(true)
+  it.each([['trust_takes_time', 3], ['cautious', 2], ['open_arms', 1]])('q2=%s → min_interactions=%i and nothing else', (q2, min) => {
+    expect(answersToConfig(ASKED, { new_member_warmth: q2 })).toEqual({ min_interactions_for_trust: min })
   })
 
   // Q3
@@ -200,17 +193,12 @@ describe('answersToConfig', () => {
     expect(cfg.trust_decay_half_life_days).toBe(30)
   })
 
-  // Q6
-  it('q6=admin_review → request_approval_required=true (overrides q2)', () => {
-    // q2=open_arms sets request_approval=false; q6 must override to true
-    const cfg = cfgFor({ ...BASE_ANSWERS, q2: 'open_arms', q6: 'admin_review' })
-    expect(cfg.request_approval_required).toBe(true)
-  })
-
-  it('q6=trust_freely → request_approval_required=false (overrides q2)', () => {
-    // q2=trust_takes_time sets request_approval=true; q6 must override to false
-    const cfg = cfgFor({ ...BASE_ANSWERS, q2: 'trust_takes_time', q6: 'trust_freely' })
-    expect(cfg.request_approval_required).toBe(false)
+  it('no answer proposes a setting that nothing applies', () => {
+    for (const { slug, choices } of ASKED) {
+      for (const { value } of choices) {
+        expect(Object.keys(answersToConfig(ASKED, { [slug]: value })).filter((field) => WITHDRAWN.includes(field))).toEqual([])
+      }
+    }
   })
 })
 

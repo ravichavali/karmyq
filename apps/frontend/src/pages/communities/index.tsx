@@ -4,6 +4,7 @@ import Head from 'next/head'
 import Link from 'next/link'
 import { communityService, reputationService } from '@/lib/api'
 import { isFirstEverJoin, beginArrival, changeMembership, SIGN_IN_CHANGED } from '@/lib/session'
+import { joinedAs } from '@/lib/admission'
 import { decodeJwtPayload } from '@/lib/jwt'
 import Layout from '@/components/Layout'
 import EmptyState from '@/components/EmptyState'
@@ -352,19 +353,19 @@ export default function CommunitiesPage() {
       const change = await changeMembership(
         user.id,
         () => communityService.joinCommunity(communityId, { user_id: user.id }),
-        { keepToken: accessType === 'public' },
       )
       // Nothing below is for another sign-in, or for a page the member has left (Sprint 162).
       if (!change.current) return setError(SIGN_IN_CHANGED)
       if (!onPage.current) return
       if (change.updatedUser) setUser(change.updatedUser)
 
+      const status = joinedAs(change.response, { access_type: accessType })
       setMembershipStatus(prev => ({
         ...prev,
-        [communityId]: accessType === 'public' ? 'active' : 'pending'
+        [communityId]: status
       }))
 
-      if (isFirstJoin && accessType === 'public') {
+      if (isFirstJoin && status === 'active') {
         // Sprint 118 (ADR-085): the first join lands on the /welcome arrival moment.
         const joined = communitiesRef.current.find(c => c.id === communityId)
         beginArrival({ path: 'open', userId: user.id, communityId, communityName: joined?.name })

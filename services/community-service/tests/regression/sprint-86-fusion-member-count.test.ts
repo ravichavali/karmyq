@@ -34,6 +34,7 @@ function makeMockPool(calls: Array<{ sql: string; params: any[] }>, proposalStat
       if (/INSERT INTO communities\.communities/i.test(sql)) {
         return { rows: [{ id: MERGED_ID }] };
       }
+      if (/SELECT id FROM communities\.members/i.test(sql)) return { rows: [{ id: 'admin' }] };
       if (/SELECT DISTINCT user_id FROM communities\.members/i.test(sql)) {
         return { rows: [{ user_id: 'u1' }, { user_id: 'u2' }, { user_id: 'u3' }] };
       }

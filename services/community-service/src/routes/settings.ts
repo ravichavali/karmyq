@@ -1,5 +1,6 @@
 import { Router, Request, Response } from 'express';
 import { query, withTransaction } from '../database/db';
+import { ADMISSION_RETRY_MESSAGE, holdAdminRole, isAdmissionRetry, lockCommunity } from '../database/admission';
 import { readDecaySettings, writeDecaySettings } from '../services/decaySettings';
 
 const router = Router();
@@ -187,6 +188,10 @@ router.patch('/:communityId/settings', async (req: Request<Params>, res: Respons
     }
 
     const data = await withTransaction(async q => {
+      // The caller's own row, then the community, then its config row: the order every writer takes (Sprint 163). The
+      // caller stays an admin until the commit.
+      if (!(await holdAdminRole(q, [communityId], userId))) return null;
+      await lockCommunity(q, communityId);
       if (updates.length > 0) {
         await q(
           `INSERT INTO communities.settings (community_id, ${updates.map(u => u.split(' = ')[0]).join(', ')})
@@ -199,12 +204,22 @@ router.patch('/:communityId/settings', async (req: Request<Params>, res: Respons
       return getSettings(communityId, q);
     });
 
+    if (!data) {
+      return res.status(403).json({
+        success: false,
+        message: 'Only community admins can update settings',
+      });
+    }
+
     res.json({
       success: true,
       data,
       message: 'Community settings updated successfully',
     });
   } catch (error: any) {
+    if (isAdmissionRetry(error)) {
+      return res.status(503).json({ success: false, error: 'ADMISSION_RETRY', message: ADMISSION_RETRY_MESSAGE });
+    }
     (req as any).logger?.error('Error updating community settings', error instanceof Error ? error : new Error(String(error)), { service: 'community-service' });
     res.status(500).json({
       success: false,

@@ -57,7 +57,8 @@ function app(userId: string) {
 }
 
 const CAPACITY_READ = /SELECT current_members, max_members FROM communities\.communities WHERE id = \$1/i;
-const COMMUNITY_STATE_READ = /SELECT status, access_type FROM communities\.communities WHERE id = \$1/i;
+/** Sprint 163: an admission locks the community, and reads its rule and count, before its write. */
+const COMMUNITY_LOCK = /FROM communities\.communities WHERE id = \$1 FOR NO KEY UPDATE/i;
 type Rows = { rows: any[]; rowCount: number };
 const rows = (r: any[]): Rows => ({ rows: r, rowCount: r.length });
 
@@ -78,15 +79,14 @@ function installDb(opts: {
   mockQuery.mockImplementation(async (sql: string) => {
     if (/LOWER\s*\(\s*TRIM\s*\(\s*name/i.test(sql)) return opts.identityMatch ? rows([community]) : rows([]);
     if (/SELECT role FROM communities\.members/i.test(sql)) return opts.callerRole ? rows([{ role: opts.callerRole }]) : rows([]);
-    if (/SELECT id, status FROM communities\.members/i.test(sql)) return opts.existingMember ? rows([{ id: 'm1', ...opts.existingMember }]) : rows([]);
     if (/FROM communities\.communities/i.test(sql) && /max_members/i.test(sql)) return rows([community]);
     if (/JOIN communities\.members/i.test(sql)) return rows([{ id: COMMUNITY, name: community.name, role: 'member' }]);
     return rows([]);
   });
   mockTxQuery.mockImplementation(async (sql: string, params: any[] = []) => {
     if (CAPACITY_READ.test(sql)) return rows([opts.capacity]);
-    // Sprint 145 (BUG-108): the duplicate-create join re-reads the community on the transaction client.
-    if (COMMUNITY_STATE_READ.test(sql)) return rows([{ status: 'active', access_type: opts.access ?? 'public' }]);
+    if (COMMUNITY_LOCK.test(sql)) return rows([community]);
+    if (/SELECT id, status FROM communities\.members/i.test(sql)) return opts.existingMember ? rows([{ id: 'm1', ...opts.existingMember }]) : rows([]);
     if (/^\s*INSERT INTO communities\.members/i.test(sql)) {
       return rows([{ community_id: params[0], user_id: params[1], role: 'member', status: params[2] ?? 'active' }]);
     }
@@ -133,7 +133,8 @@ describe('Sprint 144 POST /communities/:communityId/join post-check', () => {
     expect(res.status).toBe(400);
     expect(res.body).toMatchObject({ success: false, error: 'COMMUNITY_FULL' });
     const sql = txSql();
-    expect(indexOf(sql, /INSERT INTO communities\.members/i)).toBeGreaterThanOrEqual(0);
+    expect(indexOf(sql, COMMUNITY_LOCK)).toBeGreaterThanOrEqual(0);
+    expect(indexOf(sql, /INSERT INTO communities\.members/i)).toBeGreaterThan(indexOf(sql, COMMUNITY_LOCK));
     expect(indexOf(sql, CAPACITY_READ)).toBeGreaterThan(indexOf(sql, /INSERT INTO communities\.members/i));
     expect(tx).toEqual({ opened: 1, rolledBack: 1, committed: 0 });
     expect(mockPublish).not.toHaveBeenCalled();
@@ -219,7 +220,7 @@ describe('Sprint 144 POST /communities duplicate-create join and create', () => 
       if (/FROM communities\.members\s+WHERE community_id = \$1 AND user_id = \$2\s+FOR UPDATE/i.test(sql)) {
         return rows([{ status: 'active', role: 'member' }]);
       }
-      if (COMMUNITY_STATE_READ.test(sql)) return rows([{ status: 'active', access_type: 'public' }]);
+      if (COMMUNITY_LOCK.test(sql)) return rows([{ status: 'active', access_type: 'public', max_members: 3, current_members: 5 }]);
       if (/SELECT current_members FROM communities\.communities WHERE id = \$1/i.test(sql)) return rows([{ current_members: 5 }]);
       return rows([]);
     });
@@ -232,19 +233,20 @@ describe('Sprint 144 POST /communities duplicate-create join and create', () => 
 
   it('inserts a new community with a literal 0 and reports the post-trigger count', async () => {
     installDb({ capacity: { current_members: 1, max_members: 150 } });
-    mockQuery.mockImplementation(async (sql: string) => {
-      if (/LOWER\s*\(\s*TRIM\s*\(\s*name/i.test(sql)) return rows([]);
+    // Sprint 163: the community, its configuration and its founder are written in one transaction.
+    mockTxQuery.mockImplementation(async (sql: string) => {
       if (/^\s*INSERT\s+INTO\s+communities\.communities/i.test(sql)) {
         return rows([{ id: COMMUNITY, name: 'Capacity Co', status: 'active', current_members: 0 }]);
       }
       if (/SELECT current_members FROM communities\.communities WHERE id = \$1/i.test(sql)) return rows([{ current_members: 1 }]);
-      if (/JOIN communities\.members/i.test(sql)) return rows([{ id: COMMUNITY, name: 'Capacity Co', role: 'admin' }]);
+      if (/trust_decay_config/i.test(sql)) return rows([{ karma_decay_half_life_days: 180, trust_decay_half_life_days: 30 }]);
       return rows([]);
     });
     const res = await create(ADMIN);
     expect(res.status).toBe(201);
     expect(res.body.data.community.current_members).toBe(1);
-    const insert = mockQuery.mock.calls.map(([sql]) => String(sql)).find((sql) => /INSERT\s+INTO\s+communities\.communities/i.test(sql));
+    expect(tx).toEqual({ opened: 1, rolledBack: 0, committed: 1 });
+    const insert = txSql().find((sql) => /INSERT\s+INTO\s+communities\.communities/i.test(sql));
     expect(insert).toMatch(/VALUES\s*\(\$1, \$2, \$3, \$4, \$5, 0, \$6/);
   });
 });

@@ -401,15 +401,16 @@ describe('Sprint 145 accept — a lost membership INSERT race is classified, nev
     expect(stats(db)).toBe(0);
   });
 
-  it('refuses with retryable 409 CONFLICT when the winner cannot be read back', async () => {
+  it('gives up with a retryable 503 when the INSERT is lost again and again to a winner that then goes', async () => {
     const state = scenario();
     const db = install(state, {
       beforeMemberInsert: (s) => { s.members.push(memberRow(INVITEE)); },
       afterMemberInsertConflict: (s) => { s.members = s.members.filter((m) => m.user_id !== INVITEE); },
     });
     const res = await accept({ invitation_code: CODE });
-    expect(res.status).toBe(409);
-    expect(res.body.error).toBe('CONFLICT');
+    expect(res.status).toBe(503);
+    expect(res.body.error).toBe('ADMISSION_RETRY');
+    expect(db.sql().filter((s) => s === 'BEGIN')).toHaveLength(3);
     expect(invitation(db)).toEqual(state.invitations[0]);
     expect(stats(db)).toBe(0);
   });

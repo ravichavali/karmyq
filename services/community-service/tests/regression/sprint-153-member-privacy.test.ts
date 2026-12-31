@@ -144,7 +144,8 @@ describe('GET /communities/:id/members (R1, R2)', () => {
 });
 
 describe('GET /communities/:id (R1)', () => {
-  it('gives a non-member the community fields and count, with no member rows or creator (red case)', async () => {
+  // Sprint 163: a merger under vote is a member's news, so a visitor is not told of it at all.
+  it('gives a non-member the community fields and count, with no member rows, creator or merger (red case)', async () => {
     mockDb({});
     fusions = { active: { id: 'f1', status: 'voting', community_a_id: COMMUNITY, community_b_id: OTHER_COMMUNITY, proposed_by: CREATOR, accepted_by: OTHER } };
     const res = await request(app()).get(`/communities/${COMMUNITY}`);
@@ -180,6 +181,7 @@ describe('GET /communities/:id (R1)', () => {
     expect(rows[OTHER]).toBeDefined();
     expect(rows[OTHER]).not.toHaveProperty('invited_by');
     expect(rows[OTHER]).not.toHaveProperty('user_email');
+    expect(data.active_fusion_proposal).toMatchObject({ id: 'f1', status: 'voting' });
     expect(data.active_fusion_proposal).not.toHaveProperty('proposed_by');
   });
 

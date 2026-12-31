@@ -43,6 +43,8 @@ describe.skip('Community Configuration API Integration', () => {
     // Setup: Create test user and community
     // This would need to be implemented based on your auth setup
     // For now, skip these tests until backend is ready
+    // Only members read a configuration (Sprint 163), so the reads below that send no header use this one
+    axios.defaults.headers.common.Authorization = `Bearer ${authToken}`
   })
 
   afterAll(async () => {

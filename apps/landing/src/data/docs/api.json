@@ -173,7 +173,7 @@
         {
           "method": "POST",
           "path": "/communities/:communityId/join",
-          "description": "Join or rejoin a community as the verified JWT caller. Public communities return active membership immediately;"
+          "description": "Join or rejoin a community as the verified JWT caller."
         },
         {
           "method": "POST",
@@ -243,12 +243,12 @@
         {
           "method": "GET",
           "path": "/communities/:id/config",
-          "description": "Get community configuration."
+          "description": "Get a community's configuration. Active members only (Sprint 163, BUG-149), decided from the live member row."
         },
         {
           "method": "PUT",
           "path": "/communities/:id/config",
-          "description": "Update community configuration (founder only for Phase 1)."
+          "description": "Update community configuration (founder only for Phase 1, while still an active member)."
         },
         {
           "method": "GET",

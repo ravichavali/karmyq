@@ -63,7 +63,7 @@ export interface FakeDbOptions {
   rollbackError?: Error;
   /** Throw `error` from the first statement whose text matches. */
   failOn?: { match: RegExp; error: Error };
-  /** Runs before a member INSERT is applied: lets a test plant the row a concurrent winner committed. */
+  /** Runs before a member INSERT is applied: lets a test plant the row a concurrent winner committed. It outlives our ROLLBACK. */
   beforeMemberInsert?: (state: FakeState) => void;
   /** Runs after the conflict no-op, before the next statement: lets a test remove the winner again. */
   afterMemberInsertConflict?: (state: FakeState) => void;
@@ -89,6 +89,12 @@ export function createFakeDb(initial: FakeState, options: FakeDbOptions = {}) {
   const calls: Call[] = [];
 
   const member = (c: unknown, u: unknown) => state.members.find((m) => m.community_id === c && m.user_id === u);
+  /** A change that someone else committed: this transaction's ROLLBACK does not undo it. */
+  const committedByOthers = (change?: (s: FakeState) => void) => {
+    if (!change) return;
+    change(state);
+    if (snapshot) change(snapshot);
+  };
   const community = (c: unknown) => state.communities.find((x) => x.id === c);
   const bump = (c: string, delta: number) => {
     const row = community(c);
@@ -99,7 +105,7 @@ export function createFakeDb(initial: FakeState, options: FakeDbOptions = {}) {
     calls.push({ via, sql, params });
     if (pendingConflictHook) {
       pendingConflictHook = false;
-      options.afterMemberInsertConflict?.(state);
+      committedByOthers(options.afterMemberInsertConflict);
     }
     if (options.failOn && options.failOn.match.test(sql)) {
       const { error } = options.failOn;
@@ -181,7 +187,7 @@ export function createFakeDb(initial: FakeState, options: FakeDbOptions = {}) {
       return result;
     }
     if (/^\s*INSERT INTO communities\.members/i.test(sql)) {
-      options.beforeMemberInsert?.(state);
+      committedByOthers(options.beforeMemberInsert);
       const [c, u] = params as string[];
       if (member(c, u)) {
         pendingConflictHook = true;

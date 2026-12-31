@@ -261,7 +261,7 @@ export const communityService = {
   createCommunity: (data: { name: string; description: string; location?: string; category?: string; creator_id: string; max_members?: number; access_type?: 'public' | 'private' }) =>
     communityApi.post('/communities', data),
 
-  updateCommunity: (id: string, data: { name?: string; description?: string; location?: string; category?: string; max_members?: number; user_id: string }) =>
+  updateCommunity: (id: string, data: { name?: string; description?: string; location?: string; category?: string; user_id: string }) =>
     communityApi.put(`/communities/${id}`, data),
 
   archiveCommunity: (id: string, user_id: string) =>

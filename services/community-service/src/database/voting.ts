@@ -32,6 +32,12 @@ export interface Step<T> {
   allowed: (q: TxQuery, proposal: any) => Promise<boolean>;
   /** Must use the `q` it is given, and nothing else, for every statement. */
   run: (q: TxQuery, proposal: any) => Promise<T>;
+  /**
+   * For a fusion's step whose caller must keep a role until the commit: hold the rows that say so and answer whether they
+   * do (`holdAdminRole`). It runs before the communities are locked, because member rows come first in the lock order: a
+   * member who leaves holds their own row while the member count waits for the community's (Sprint 163).
+   */
+  hold?: (q: TxQuery, proposal: any) => Promise<boolean>;
 }
 
 /**
@@ -45,11 +51,12 @@ export async function lockCommunities(q: TxQuery, ids: string[]): Promise<void> 
 
 /**
  * Hold one proposal and either close it, if its date has passed, or hand it to `next`. The lock order is the same
- * everywhere: a fusion's two communities, then its proposal. Closing commits even though the step that found it is
- * refused, so a late vote frees the community for a new proposal.
+ * everywhere: what `first` holds, a fusion's two communities, then its proposal. Closing commits even though the step that
+ * found it is refused, so a late vote frees the community for a new proposal.
  */
 async function withProposal<T>(
   kind: ProposalKind, id: string, next: (q: TxQuery, proposal: any) => Promise<StepResult<T>>, from?: Pool,
+  first?: (q: TxQuery, proposal: any) => Promise<void>,
 ): Promise<{ result: StepResult<T>; closedNow?: any }> {
   const table = TABLES[kind];
   const outcome = await withTransaction<{ result: StepResult<T>; closedNow?: any }>(async (q) => {
@@ -57,6 +64,7 @@ async function withProposal<T>(
       // Its two communities never change, so they can be read before the locks they name.
       const { rows: [seen] } = await q(`SELECT * FROM ${table} WHERE id = $1`, [id]);
       if (!seen) return { result: { ok: false, reason: 'missing' } };
+      await first?.(q, seen);
       await lockCommunities(q, [seen.community_a_id, seen.community_b_id]);
     }
     const { rows: [proposal] } = await q(`SELECT * FROM ${table} WHERE id = $1 FOR UPDATE`, [id]);
@@ -82,13 +90,14 @@ export const closedOnItsDate = (proposal: { status: string; voting_ends_at: unkn
 
 /** Take one step of a proposal, all or nothing, while it is held in the step's phase. */
 export async function takeStep<T>(kind: ProposalKind, id: string, step: Step<T>, from?: Pool): Promise<StepResult<T>> {
+  let held = true;
   const { result } = await withProposal<T>(kind, id, async (q, proposal) => {
     if (proposal.status !== step.phase) {
       return { ok: false, reason: closedOnItsDate(proposal) ? 'closed' : 'phase', proposal };
     }
-    if (!(await step.allowed(q, proposal))) return { ok: false, reason: 'forbidden' };
+    if (!held || !(await step.allowed(q, proposal))) return { ok: false, reason: 'forbidden' };
     return { ok: true, value: await step.run(q, proposal) };
-  }, from);
+  }, from, step.hold && (async (q, seen) => { held = await step.hold!(q, seen); }));
   return result;
 }
 

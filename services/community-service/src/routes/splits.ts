@@ -198,6 +198,7 @@ router.post('/:communityId/splits/:splitId/execute', async (req: any, res: Respo
     const { childAId, childBId } = await executeSplit(splitId, userId, pool);
     res.json({ success: true, data: { child_community_a_id: childAId, child_community_b_id: childBId } });
   } catch (err: any) {
+    if (err.message === 'Admin only') return res.status(403).json({ success: false, message: err.message });
     if (err.message === 'Proposal must be in approved status') {
       return res.status(422).json({ success: false, message: err.message });
     }

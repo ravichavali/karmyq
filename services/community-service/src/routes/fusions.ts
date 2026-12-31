@@ -198,6 +198,7 @@ router.post('/:communityId/fusions/:fusionId/execute', async (req: any, res: Res
     const { mergedId } = await executeFusion(fusionId, userId, pool);
     res.json({ success: true, data: { merged_community_id: mergedId } });
   } catch (err: any) {
+    if (err.message === 'Admin of either community required') return res.status(403).json({ success: false, message: err.message });
     if (err.message === 'Proposal must be in approved status') {
       return res.status(422).json({ success: false, message: err.message });
     }

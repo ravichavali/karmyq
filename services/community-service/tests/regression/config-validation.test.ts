@@ -123,37 +123,22 @@ describe('Community Configuration Validation', () => {
   });
 
   describe('Member Cap Validation', () => {
-    it('should accept member_cap between 10 and 150', () => {
-      const config = {
-        member_cap: 100,
-      };
-
-      const result = validateCommunityConfig(config);
-      expect(result.isValid).toBe(true);
+    // Sprint 163: the cap is the community's own, which always allowed 1 to 150.
+    it.each([1, 9, 100, 150])('should accept a member_cap of %i', (member_cap) => {
+      expect(validateCommunityConfig({ member_cap }).isValid).toBe(true);
     });
 
-    it('should reject member_cap below 10', () => {
-      const config = {
-        member_cap: 5,
-      };
+    it.each([0, -1, 2.5, 151, '50'])('should reject a member_cap of %p', (member_cap) => {
+      const config = { member_cap: member_cap as number };
 
       const result = validateCommunityConfig(config);
       expect(result.isValid).toBe(false);
       expect(result.errors).toContainEqual(
         expect.objectContaining({
           field: 'member_cap',
-          message: expect.stringContaining('10 and 150'),
+          message: expect.stringContaining('1 to 150'),
         })
       );
-    });
-
-    it('should reject member_cap above 150', () => {
-      const config = {
-        member_cap: 200,
-      };
-
-      const result = validateCommunityConfig(config);
-      expect(result.isValid).toBe(false);
     });
   });
 
@@ -268,35 +253,6 @@ describe('Community Configuration Validation', () => {
     });
   });
 
-  describe('Base Karma Pool Validation', () => {
-    it('should accept base_karma_pool_per_request between 10 and 1000', () => {
-      const config = {
-        base_karma_pool_per_request: 100,
-      };
-
-      const result = validateCommunityConfig(config);
-      expect(result.isValid).toBe(true);
-    });
-
-    it('should reject base_karma_pool_per_request below 10', () => {
-      const config = {
-        base_karma_pool_per_request: 5,
-      };
-
-      const result = validateCommunityConfig(config);
-      expect(result.isValid).toBe(false);
-    });
-
-    it('should reject base_karma_pool_per_request above 1000', () => {
-      const config = {
-        base_karma_pool_per_request: 1500,
-      };
-
-      const result = validateCommunityConfig(config);
-      expect(result.isValid).toBe(false);
-    });
-  });
-
   describe('Decay Half-Life Validation', () => {
     it('should accept karma_decay_half_life_days = 0 (no decay)', () => {
       const config = {
@@ -344,52 +300,11 @@ describe('Community Configuration Validation', () => {
     });
   });
 
-  describe('Trust Path Max Hops Validation', () => {
-    it('should accept trust_path_max_hops between 1 and 5', () => {
-      const config = {
-        trust_path_max_hops: 3,
-      };
-
-      const result = validateCommunityConfig(config);
-      expect(result.isValid).toBe(true);
-    });
-
-    it('should reject trust_path_max_hops below 1', () => {
-      const config = {
-        trust_path_max_hops: 0,
-      };
-
-      const result = validateCommunityConfig(config);
-      expect(result.isValid).toBe(false);
-    });
-
-    it('should reject trust_path_max_hops above 5', () => {
-      const config = {
-        trust_path_max_hops: 10,
-      };
-
-      const result = validateCommunityConfig(config);
-      expect(result.isValid).toBe(false);
-    });
-  });
-
-  describe('New Member Lockout Validation', () => {
-    it('should accept new_member_karma_lockout_days between 0 and 30', () => {
-      const config = {
-        new_member_karma_lockout_days: 7,
-      };
-
-      const result = validateCommunityConfig(config);
-      expect(result.isValid).toBe(true);
-    });
-
-    it('should reject new_member_karma_lockout_days above 30', () => {
-      const config = {
-        new_member_karma_lockout_days: 45,
-      };
-
-      const result = validateCommunityConfig(config);
-      expect(result.isValid).toBe(false);
+  describe('Settings that nothing applies (Sprint 163)', () => {
+    it('are not judged: an older client still sends them, and the routes leave them out of what is stored', () => {
+      expect(validateCommunityConfig({
+        base_karma_pool_per_request: 5, trust_path_max_hops: 0, new_member_karma_lockout_days: 45,
+      })).toEqual({ isValid: true, errors: [] });
     });
   });
 
@@ -569,13 +484,12 @@ describe('Community Configuration Validation', () => {
         karma_split_helper: 150, // Too high
         trust_depth_weight: 0.8,
         trust_breadth_weight: 0.8, // Sum > 1.0
-        trust_path_max_hops: 0, // Too low
       };
 
       const result = validateCommunityConfig(config);
       expect(result.isValid).toBe(false);
       expect(result.errors.map(error => error.field).sort()).toEqual([
-        'karma_split_helper', 'member_cap', 'trust_path_max_hops', 'trust_weights', 'visibility_mode',
+        'karma_split_helper', 'member_cap', 'trust_weights', 'visibility_mode',
       ].sort());
     });
   });

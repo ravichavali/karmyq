@@ -23,11 +23,13 @@ const memberOf = (communityId: string, userId: string): Allowed => async (q, pro
 /**
  * Run one step of a fusion while it is held in `phase`, all or nothing (Sprint 163). Both communities' rows are locked
  * in id order, then the proposal's, from the check to the commit. Every write to a proposal goes through here: accept,
- * decline, open the vote, vote and execute. `run` must use the `q` it is given.
+ * decline, open the vote, vote and execute. `run` must use the `q` it is given. `hold` is `Step.hold`: the merge keeps
+ * its admin until the commit.
  */
 export const inFusionPhase = <T>(
-  proposalId: string, phase: string, allowed: Allowed, run: (q: TxQuery, proposal: any) => Promise<T>, from?: Pool,
-): Promise<StepResult<T>> => takeStep('fusion', proposalId, { phase, allowed, run }, from);
+  proposalId: string, phase: string, allowed: Allowed, run: (q: TxQuery, proposal: any) => Promise<T>,
+  { from, hold }: { from?: Pool; hold?: Allowed } = {},
+): Promise<StepResult<T>> => takeStep('fusion', proposalId, { phase, allowed, run, hold }, from);
 
 /**
  * Create a proposal between two communities, if neither is in an active one. Both rows are locked in id order, so two

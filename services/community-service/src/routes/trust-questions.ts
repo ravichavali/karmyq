@@ -1,6 +1,7 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import { query } from '../database/db';
 import { isLivePlatformAdmin } from '../utils/liveRole';
+import { withdrawnFieldsIn } from '../services/communityConfig';
 
 const router = Router();
 
@@ -20,6 +21,18 @@ router.use(async (req: Request, res: Response, next: NextFunction) => {
   if (!(await isLivePlatformAdmin(user.userId))) return res.status(403).json(PLATFORM_ADMIN_REQUIRED);
   next();
 });
+
+/** A choice can't offer a setting that nothing applies (Sprint 163). Answers the 400 and returns true when it does. */
+function refusesWithdrawn(configDelta: unknown, res: Response): boolean {
+  const withdrawn = configDelta && typeof configDelta === 'object' ? withdrawnFieldsIn(configDelta) : [];
+  if (withdrawn.length === 0) return false;
+  res.status(400).json({
+    success: false,
+    message: `Nothing applies ${withdrawn.join(', ')}, so an answer can't set it`,
+    error: 'WITHDRAWN_SETTING',
+  });
+  return true;
+}
 
 /**
  * GET /communities/trust-questions
@@ -136,6 +149,7 @@ router.post('/:id/choices', async (req: Request, res: Response) => {
     if (!value || !label || display_order === undefined) {
       return res.status(400).json({ success: false, message: 'value, label, and display_order are required' });
     }
+    if (refusesWithdrawn(config_delta, res)) return;
 
     const result = await query(
       `INSERT INTO communities.trust_question_choices (question_id, value, label, description, config_delta, display_order)
@@ -157,6 +171,7 @@ router.put('/:id/choices/:choiceId', async (req: Request, res: Response) => {
   try {
     const { choiceId } = req.params;
     const { label, description, config_delta, display_order } = req.body;
+    if (refusesWithdrawn(config_delta, res)) return;
 
     const result = await query(
       `UPDATE communities.trust_question_choices

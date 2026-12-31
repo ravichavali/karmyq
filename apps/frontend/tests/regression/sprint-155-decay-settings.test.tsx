@@ -511,9 +511,10 @@ describe('when the saved values cannot be read again', () => {
     fireEvent.change(screen.getAllByRole('slider').at(-1)!, { target: { value: '0.4' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save Configuration' }))
     await waitFor(() => expect(screen.getAllByRole('status')).toHaveLength(2))
-    expect(screen.queryByRole('button', { name: 'Save Configuration' })).not.toBeInTheDocument()
+    // The configuration's own controls go; who can join stays, because the community holds it (Sprint 163).
+    expect(screen.queryByText('Feed Signal Weights')).not.toBeInTheDocument()
     expect(screen.getByLabelText('Help Requests (days)')).toHaveValue(21)
-    for (const control of [screen.getByLabelText('Help Requests (days)'), screen.getByRole('button', { name: 'Reset' }), screen.getByRole('button', { name: 'Save Settings' })]) {
+    for (const control of [screen.getByLabelText('Help Requests (days)'), screen.getAllByRole('button', { name: 'Reset' }).at(-1)!, screen.getByRole('button', { name: 'Save Settings' })]) {
       expect(control).toBeDisabled()
     }
     expect(screen.queryByText(/platform defaults/)).not.toBeInTheDocument()

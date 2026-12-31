@@ -21,20 +21,14 @@ export type TrustQuestionnaireAnswers = Record<string, string>
 export const FIELD_LABELS: Partial<Record<keyof CommunityConfig, string>> = {
   member_cap: 'Member Cap',
   visibility_mode: 'Visibility',
-  outsider_response_allowed: 'Outsiders Can Respond',
   karma_split_helper: 'Karma for Helpers (%)',
   karma_split_requestor: 'Karma for Requestors (%)',
-  base_karma_pool_per_request: 'Base Karma Pool',
   karma_decay_half_life_days: 'Karma Decay (days)',
   trust_depth_weight: 'Trust Depth Weight',
   trust_breadth_weight: 'Trust Breadth Weight',
   trust_decay_half_life_days: 'Bond fade time (days)',
-  trust_path_max_hops: 'Trust Path Hops',
   min_interactions_for_trust: 'Min Interactions for Trust',
-  request_approval_required: 'Request Approval Required',
-  new_member_karma_lockout_days: 'New Member Karma Lockout (days)',
   join_approval_required: 'Join Approval Required',
-  joining_counts_as_interaction: 'Joining Counts as Interaction',
 }
 
 // ---------------------------------------------------------------------------

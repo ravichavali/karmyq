@@ -1,13 +1,13 @@
 /**
  * Sprint 147 (Codex review of PR #344, finding 1) — withAdmissionOrder must not hang when a gate unlock fails.
  *
- * An in-memory pool stands in for PostgreSQL. Barrier clients hold session advisory locks; each contender parks on
- * its own gate key and finishes once that key is free, whether unlocked or because the holding client was destroyed
+ * An in-memory pool stands in for PostgreSQL. Barrier clients hold session advisory locks; each contender takes the
+ * community lock (Sprint 163), parks on its own gate key and finishes once that key is free, whether unlocked or because the holding client was destroyed
  * (`release(err)`), which ends its session. The helper's real code runs unchanged. Real locks and triggers are proven
  * in tests/integration/sprint-145-admission-integrity.integration.test.ts (CI database).
  */
 import type { Pool } from 'pg';
-import { withAdmissionOrder } from '../helpers/admissionOrder';
+import { AdmissionOrderError, withAdmissionOrder } from '../helpers/admissionOrder';
 
 const C = 'c1470000-0000-4000-8000-0000000000c1';
 const A = 'a1470000-0000-4000-8000-0000000000a1';
@@ -17,6 +17,9 @@ function fakePostgres(opts: { failUnlockFor?: 0 | 1 } = {}) {
   const holders = new Map<number, FakeClient>();
   const waiters: Array<{ key: number; pid: number; resolve: () => void }> = [];
   const gateKeys = new Map<string, number>();
+  /** Contenders waiting for the community lock, and the one that holds it. */
+  const queue: Array<{ pid: number; resolve: () => void }> = [];
+  let admitting: number | undefined;
   const ddl: string[] = [];
   const destroyed: FakeClient[] = [];
   let connections = 0;
@@ -58,6 +61,7 @@ function fakePostgres(opts: { failUnlockFor?: 0 | 1 } = {}) {
     async connect() { return new FakeClient(); },
     async query(sql: string, params: unknown[] = []) {
       if (/FROM pg_locks/.test(sql)) return { rows: waiters.map((w) => ({ key: w.key, pid: w.pid })) };
+      if (/pg_blocking_pids/.test(sql)) return { rows: params[0] === admitting ? queue.map((w) => ({ pid: w.pid })) : [] };
       if (/INSERT INTO s147_gate_\w+\.gate/.test(sql)) {
         gateKeys.set(params[1] as string, params[2] as number);
         gateKeys.set(params[3] as string, params[4] as number);
@@ -67,10 +71,15 @@ function fakePostgres(opts: { failUnlockFor?: 0 | 1 } = {}) {
     },
   };
 
-  /** A contender: parks on its user's gate key while a barrier holds it, then answers 200. */
+  /** A contender: takes the community lock, parks on its user's gate key while a barrier holds it, then answers 200. */
   const contender = (userId: string) => async () => {
+    const pid = ++contenderPid;
+    if (admitting !== undefined) await new Promise<void>((resolve) => queue.push({ pid, resolve }));
+    admitting = pid;
     const key = gateKeys.get(userId)!;
-    if (holders.has(key)) await new Promise<void>((resolve) => waiters.push({ key, pid: ++contenderPid, resolve }));
+    if (holders.has(key)) await new Promise<void>((resolve) => waiters.push({ key, pid, resolve }));
+    admitting = undefined;
+    queue.shift()?.resolve();
     return { status: 200 };
   };
 
@@ -102,6 +111,16 @@ describe('Sprint 147 withAdmissionOrder cleanup (in-memory pool)', () => {
     expect(pg.ddl).toContain('DROP SCHEMA');
     expect(pg.holders.size).toBe(0);
     expect(pg.destroyed).toEqual([]);
+  });
+
+  it('refuses a loser that never waits for the winner, and still cleans up', async () => {
+    const pg = fakePostgres();
+    await expect(withAdmissionOrder(pg.pool, {
+      communityId: C, userIds: [A, B], winner: 0, timeoutMs: 200, fire: [pg.contender(A), async () => ({ status: 200 })],
+    }, () => undefined)).rejects.toBeInstanceOf(AdmissionOrderError);
+    expect(pg.waiters).toEqual([]);
+    expect(pg.holders.size).toBe(0);
+    expect(pg.ddl).toContain('DROP SCHEMA');
   });
 
   it.each([

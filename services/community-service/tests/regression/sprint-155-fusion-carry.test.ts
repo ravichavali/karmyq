@@ -17,6 +17,7 @@ function fusionPool(parents: { community_id: string; karma_decay_half_life_days:
     if (/SELECT description, location/i.test(sql)) {
       return { rows: [{ description: 'fixture', location: '', category: '', community_type: 'mutual_aid', access_type: 'public' }] };
     }
+    if (/SELECT id FROM communities\.members/i.test(sql)) return { rows: [{ id: left }] };
     if (/INSERT INTO communities\.communities/i.test(sql)) return { rows: [{ id: merged }] };
     if (/FROM social_graph\.trust_edges\b/i.test(sql) || /FROM social_graph\.trust_edges_live\b/i.test(sql)) {
       return { rows: [

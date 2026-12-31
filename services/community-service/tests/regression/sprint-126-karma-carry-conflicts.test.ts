@@ -68,6 +68,7 @@ function makeFusionPool(calls: Call[]) {
       if (/INSERT INTO communities\.communities/i.test(sql)) {
         return { rows: [{ id: 'merged-1' }] };
       }
+      if (/SELECT id FROM communities\.members/i.test(sql)) return { rows: [{ id: 'admin' }] };
       if (/SELECT DISTINCT user_id FROM communities\.members/i.test(sql)) {
         return { rows: [{ user_id: 'u1' }, { user_id: 'u2' }] };
       }

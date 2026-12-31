@@ -42,7 +42,7 @@ it('says what a copy replaces and that access stays as it is, and shows the reas
   fireEvent.click(within(card('The hybrid one')).getByRole('button', { name: 'Copy Configuration' }))
   // Codex round 1, finding 10: the copy changes listed rules only. Joining goes by the community's own access type.
   const says = screen.getByText(/replaces that community's karma and trust settings/i)
-  expect(says).toHaveTextContent(/such as visibility, member cap and join approval/)
+  expect(says).toHaveTextContent(/and the visibility its configuration lists/)
   expect(says).toHaveTextContent(/does not change who can find or join that community, or how many members it takes/)
   fireEvent.click(screen.getAllByRole('button', { name: 'Copy Configuration' }).at(-1)!)
   await waitFor(() => expect(mockCopy).toHaveBeenCalledWith('mine', 'hybrid', true))

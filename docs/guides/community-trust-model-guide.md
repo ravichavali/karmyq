@@ -1,32 +1,32 @@
 # Setting Your Community's Trust Model
 
-When you create a community on Karmyq, you don't configure abstract numbers. You answer six questions about how your community thinks about trust, relationships, and mutual aid — and the system infers the right parameters from your answers.
+When you create a community on Karmyq, you don't configure abstract numbers. You answer a few questions about how your community thinks about trust, relationships, and mutual aid — and the system infers the right parameters from your answers.
 
 ---
 
-## The Six Questions
+## The Questions
 
 ### 1. Who is this community for?
 
-This shapes visibility, join requirements, and member cap.
+This suggests whether people can join right away or ask first, how many members to take, and who can see and copy your settings. You can change all three before you create the community.
 
 | Answer | What it means |
 |--------|---------------|
-| **Just us — a curated circle** | Private, invite-only. Max 50 members. |
-| **Our neighborhood or local group** | Semi-open. Anyone nearby can find you, but joining needs approval. Max 100 members. |
-| **Anyone who finds us** | Open doors. Public, easy to join. Max 150 members. Outsiders can respond to requests. |
+| **Just us — a curated circle** | People ask to join, and an admin or moderator approves them. Up to 50 members. |
+| **Our neighborhood or local group** | People ask to join here too. Up to 100 members. |
+| **Anyone who finds us** | Open: anyone joins right away. Up to 150 members. |
 
 ---
 
 ### 2. How do you feel about new members?
 
-This controls how quickly newcomers can earn karma and post requests.
+This sets how many completed exchanges in a year it takes to earn a small trust bonus here (5 points). Every member can post and help from their first day, whichever answer you choose.
 
 | Answer | What it means |
 |--------|---------------|
-| **Trust takes time** | New members observe for two weeks before posting. Karma and requests are gated. |
-| **Cautious but welcoming** | A short waiting period (7 days), then full access. |
-| **Open arms — jump right in** | No waiting period. Joining itself counts as your first act of participation. |
+| **Trust takes time** | The bonus comes after 3 completed exchanges. |
+| **Cautious but welcoming** | The bonus comes after 2 completed exchanges. |
+| **Open arms — jump right in** | The bonus comes with the first completed exchange. |
 
 ---
 
@@ -66,17 +66,6 @@ This controls the karma half-life and bond fade time, in days.
 
 ---
 
-### 6. How do you want to curate what gets asked for?
-
-This controls whether requests are visible immediately or reviewed first.
-
-| Answer | What it means |
-|--------|---------------|
-| **Admins review every request** | Higher curation. Nothing appears until a moderator approves. |
-| **Members post freely** | Requests are visible immediately. The community self-moderates. |
-
----
-
 ## Revisiting Your Trust Model
 
 Communities evolve. The answers that felt right when you started may not match how your community actually behaves a year later.
@@ -84,11 +73,12 @@ Communities evolve. The answers that felt right when you started may not match h
 To revisit your trust model:
 
 1. Open your community page
-2. Go to the **Config** tab (founder only)
-3. Click **Revisit trust model**
-4. Answer the six questions again based on how your community has grown
+2. Go to **Stewardship → Settings** (founder only)
+3. Click **Revisit**
+4. Answer the questions again based on how your community has grown
 5. Review the proposed changes — a diff shows every field that would change, with current and proposed values
 6. Apply all, apply only the changes you want, or discard
+7. Click **Save Configuration**: nothing changes until you do
 
 The diff is **selective** — you can check or uncheck individual fields. If you like the new approach to karma splits but want to keep your existing membership rules, you can apply only the fields that matter.
 

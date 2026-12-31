@@ -169,7 +169,7 @@
           {
             "method": "GET",
             "path": "/communities/:id",
-            "description": "Community detail. Sprint 153 (ADR-111, R1, R2, R4): community fields and member count for any signed-in caller; creator fields and member rows only for live active members (a pending applicant sees only their own row); each member row at the caller's live audience through the shared member allowlist (inviter and email to live admins and the member themself); the active fusion proposal's people fields only to admins of either party."
+            "description": "Community detail. Sprint 153 (ADR-111, R1, R2, R4): community fields and member count for any signed-in caller; creator fields and member rows only for live active members (a pending applicant sees only their own row); each member row at the caller's live audience through the shared member allowlist (inviter and email to live admins and the member themself); the active fusion proposal's people fields only to admins of either party. Sprint 163: active_split_proposal and active_fusion_proposal are null unless the caller is a live active member."
           },
           {
             "method": "GET",
@@ -179,12 +179,12 @@
           {
             "method": "POST",
             "path": "/communities",
-            "description": "Create a community \u2014 idempotent on identity (name+location, case-insensitive, ADR-062). Joins the existing active community if one matches (returns existing:true, HTTP 200); otherwise creates it (existing:false, HTTP 201). Sprint 144 (ADR-106): the duplicate-create join runs in one transaction with a capacity post-check (400 COMMUNITY_FULL) and reports the stored count; a new community is inserted with current_members 0 and the creator row makes it 1. Sprint 145 (BUG-108): the public join locks the caller's member row, re-reads community status/access on the transaction client and classifies it: no row or left -> active ordinary member (capacity post-checked); active -> idempotent no-op keeping role; pending -> 409 CONFLICT; inactive/NULL/unknown -> 409 MEMBERSHIP_RESTORE_REQUIRES_STAFF; now inactive -> 400 COMMUNITY_INACTIVE; now private -> tentative write rolled back, private pointer (joined:false, no token); 503 ADMISSION_RETRY on deadlock/serialization; a post-commit token without the community -> 409 MEMBERSHIP_CHANGED (no invented role)."
+            "description": "Create a community \u2014 idempotent on identity (name+location, case-insensitive, ADR-062). Joins the existing active community if one matches (returns existing:true, HTTP 200); otherwise creates it (existing:false, HTTP 201). Sprint 144 (ADR-106): the duplicate-create join runs in one transaction with a capacity post-check (400 COMMUNITY_FULL) and reports the stored count; a new community is inserted with current_members 0 and the creator row makes it 1. Sprint 145 (BUG-108): the public join locks the caller's member row, re-reads community status/access on the transaction client and classifies it: no row or left -> active ordinary member (capacity post-checked); active -> idempotent no-op keeping role; pending -> 409 CONFLICT; inactive/NULL/unknown -> 409 MEMBERSHIP_RESTORE_REQUIRES_STAFF; now inactive -> 400 COMMUNITY_INACTIVE; now private -> tentative write rolled back, private pointer (joined:false, no token); 503 ADMISSION_RETRY on deadlock/serialization; a post-commit token without the community -> 409 MEMBERSHIP_CHANGED (no invented role). Sprint 163: access_type and max_members (1 to 150) win over custom_config, then the chosen template, then open and 150; community, config, founder and template use are one transaction."
           },
           {
             "method": "POST",
             "path": "/communities/:communityId/join",
-            "description": "JWT caller joins or rejoins: public returns active ordinary member with a refreshed membership token; private returns pending ordinary member without one. Only left rows self-rejoin; inactive removed/rejected rows return 409 MEMBERSHIP_RESTORE_REQUIRES_STAFF (an admin lifts the block, then the person rejoins here). The ADR-106 trigger counts an active row; active admission re-checks capacity after the write in the same transaction (400 COMMUNITY_FULL); duplicate races return 409."
+            "description": "JWT caller joins or rejoins: public returns active ordinary member with a refreshed membership token; private returns pending ordinary member without one. Only left rows self-rejoin; inactive removed/rejected rows return 409 MEMBERSHIP_RESTORE_REQUIRES_STAFF (an admin lifts the block, then the person rejoins here). The ADR-106 trigger counts an active row; active admission re-checks capacity after the write in the same transaction (400 COMMUNITY_FULL); duplicate races return 409. Sprint 163: the rule and the cap are read under the community row lock; a lost first insert or a deadlock ends as 503 ADMISSION_RETRY with nothing written."
           },
           {
             "method": "DELETE",
@@ -229,15 +229,15 @@
           {
             "method": "GET",
             "path": "/communities/:id/config",
-            "description": "Return the config row and non-null decay values if a row exists."
+            "description": "Live active member only (Sprint 163, BUG-149): 401 signed out, 403 otherwise, 404 without a config row. Join approval and cap come from the community row; decay values are non-null."
           },
           {
             "method": "PUT",
             "path": "/communities/:id/config",
-            "description": "Live founder only; empty enabled_request_types means no restriction."
+            "description": "Live founder only; empty enabled_request_types means no restriction. Sprint 163: join_approval_required and member_cap are saved on the community row, with or without a config row; the six withdrawn settings are ignored."
           },
           "/communities/config-templates",
-          {"method": "GET", "path": "/communities/configs/public", "description": "List public configs with non-null decay values."},
+          {"method": "GET", "path": "/communities/configs/public", "description": "List public and hybrid configs with non-null decay values. Sprint 163: join approval and cap from the community row; withdrawn settings left out."},
           "/communities/:id/config/copy-from/:source_id",
           "/memberships",
           "GET /communities/:id/norms",
@@ -287,12 +287,12 @@
           {
             "method": "POST",
             "path": "/communities/trust-questions/:id/choices",
-            "description": "Add a choice to a trust question (platform admin)"
+            "description": "Add a choice to a trust question (platform admin); 400 WITHDRAWN_SETTING for a config_delta that names a withdrawn setting"
           },
           {
             "method": "PUT",
             "path": "/communities/trust-questions/:id/choices/:choiceId",
-            "description": "Update a trust question choice (platform admin)"
+            "description": "Update a trust question choice (platform admin); 400 WITHDRAWN_SETTING for a config_delta that names a withdrawn setting"
           },
           {
             "method": "DELETE",
@@ -1177,7 +1177,7 @@
           {
             "method": "POST",
             "path": "/invitations/accept",
-            "description": "Accept an invitation code for the verified caller (Sprint 145, BUG-106; approved D1-D3; Sprint 148 presentation). Trim outer whitespace only before lookup. Dedicated quotas count all attempts: 30/IP before auth and 10/user after auth per 15 minutes, separate process-local stores, 429 RATE_LIMIT_EXCEEDED with Retry-After; existing global/standard limits remain. One transaction on one client: lock the invitation, share-lock the inviter and update-lock the invitee member rows in ascending user id, re-read live inviter authority (any active member, private communities included; JWT claims never count), classify the invitee, post-check status and capacity after the admitting write, then consume the invitation (stats trigger) and write attribution. Actual admission returns {inviter_id, community_id, accepted_at}; already-active invitee gets no-write 200 with already_member:true and accepted_at:null; pending is promoted. Refusals persist nothing: 401 invalid caller, 400 VALIDATION_ERROR (blank/non-string code), grouped 400 INVITATION_UNAVAILABLE (missing/used/self/other-invitee code, missing/inactive community or inactive inviter), 400 COMMUNITY_FULL, 409 MEMBERSHIP_RESTORE_REQUIRES_STAFF, 409 INVITATION_CONFLICT, 409 CONFLICT, 503 ADMISSION_RETRY, opaque 500 INTERNAL_ERROR. Internal reasons remain precise in diagnostics without explicit bearer values; shared preview request paths still expose codes in service logs."
+            "description": "Accept an invitation code for the verified caller (Sprint 145, BUG-106; approved D1-D3; Sprint 148 presentation). Trim outer whitespace only before lookup. Dedicated quotas count all attempts: 30/IP before auth and 10/user after auth per 15 minutes, separate process-local stores, 429 RATE_LIMIT_EXCEEDED with Retry-After; existing global/standard limits remain. One transaction on one client: lock the invitation, share-lock the inviter and update-lock the invitee member rows in ascending user id, re-read live inviter authority (any active member, private communities included; JWT claims never count), classify the invitee, lock the community before the admitting write (Sprint 163; a lost first insert starts the transaction again), post-check status and capacity after the admitting write, then consume the invitation (stats trigger) and write attribution. Actual admission returns {inviter_id, community_id, accepted_at}; already-active invitee gets no-write 200 with already_member:true and accepted_at:null; pending is promoted. Refusals persist nothing: 401 invalid caller, 400 VALIDATION_ERROR (blank/non-string code), grouped 400 INVITATION_UNAVAILABLE (missing/used/self/other-invitee code, missing/inactive community or inactive inviter), 400 COMMUNITY_FULL, 409 MEMBERSHIP_RESTORE_REQUIRES_STAFF, 409 INVITATION_CONFLICT, 409 CONFLICT, 503 ADMISSION_RETRY, opaque 500 INTERNAL_ERROR. Internal reasons remain precise in diagnostics without explicit bearer values; shared preview request paths still expose codes in service logs."
           },
           {
             "method": "GET",

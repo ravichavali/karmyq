@@ -187,8 +187,9 @@ describe('Member Cap Validation', () => {
     expect(error).toBeNull()
   })
 
-  it('should fail when member cap is below 10', () => {
-    const error = validateMemberCap(5)
+  it('should fail when member cap is below 1 or not a whole number', () => {
+    expect(validateMemberCap(2.5)?.field).toBe('member_cap')
+    const error = validateMemberCap(0)
     expect(error).not.toBeNull()
     expect(error?.field).toBe('member_cap')
   })
@@ -199,8 +200,8 @@ describe('Member Cap Validation', () => {
     expect(error?.message).toContain('150')
   })
 
-  it('should pass at boundaries (10 and 150)', () => {
-    expect(validateMemberCap(10)).toBeNull()
+  it('should pass at boundaries (1 and 150)', () => {
+    expect(validateMemberCap(1)).toBeNull()
     expect(validateMemberCap(150)).toBeNull()
   })
 })
@@ -233,18 +234,6 @@ describe('Numeric Fields Validation', () => {
     expect(errors).toHaveLength(0)
   })
 
-  it('should fail when base karma pool is too low', () => {
-    const config = { ...validConfig, base_karma_pool_per_request: 5 }
-    const errors = validateNumericFields(config)
-    expect(errors.some(e => e.field === 'base_karma_pool_per_request')).toBe(true)
-  })
-
-  it('should fail when base karma pool is too high', () => {
-    const config = { ...validConfig, base_karma_pool_per_request: 1500 }
-    const errors = validateNumericFields(config)
-    expect(errors.some(e => e.field === 'base_karma_pool_per_request')).toBe(true)
-  })
-
   it('should fail when karma decay exceeds 365 days', () => {
     const config = { ...validConfig, karma_decay_half_life_days: 400 }
     const errors = validateNumericFields(config)
@@ -257,28 +246,16 @@ describe('Numeric Fields Validation', () => {
     expect(errors.some(e => e.field === 'trust_decay_half_life_days')).toBe(true)
   })
 
-  it('should fail when trust path max hops is 0', () => {
-    const config = { ...validConfig, trust_path_max_hops: 0 }
-    const errors = validateNumericFields(config)
-    expect(errors.some(e => e.field === 'trust_path_max_hops')).toBe(true)
-  })
-
-  it('should fail when trust path max hops exceeds 5', () => {
-    const config = { ...validConfig, trust_path_max_hops: 6 }
-    const errors = validateNumericFields(config)
-    expect(errors.some(e => e.field === 'trust_path_max_hops')).toBe(true)
-  })
-
   it('should fail when min interactions is 0', () => {
     const config = { ...validConfig, min_interactions_for_trust: 0 }
     const errors = validateNumericFields(config)
     expect(errors.some(e => e.field === 'min_interactions_for_trust')).toBe(true)
   })
 
-  it('should fail when new member lockout exceeds 30 days', () => {
-    const config = { ...validConfig, new_member_karma_lockout_days: 35 }
-    const errors = validateNumericFields(config)
-    expect(errors.some(e => e.field === 'new_member_karma_lockout_days')).toBe(true)
+  // Sprint 163: no page offers these, and nothing applies them.
+  it('should not judge the settings that nothing applies', () => {
+    const config = { ...validConfig, base_karma_pool_per_request: 5, trust_path_max_hops: 0, new_member_karma_lockout_days: 35 }
+    expect(validateNumericFields(config)).toHaveLength(0)
   })
 })
 
@@ -331,7 +308,7 @@ describe('Comprehensive Config Validation', () => {
   it('should identify all error fields', () => {
     const invalidConfig: CommunityConfig = {
       ...validConfig,
-      member_cap: 5,
+      member_cap: 0,
       karma_split_helper: 110,
       enabled_request_types: []
     }

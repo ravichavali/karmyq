@@ -44,7 +44,7 @@ const mockData = {
   norms: [], config: null, settings: null, stats: null, loadingStats: false,
   communityTrust: null, loadingTrust: false, networkMetrics: null,
   communityRequests: [], loadingRequests: false, communityCollectives: [],
-  refetchCommunity: jest.fn(), refetchNorms: jest.fn(), refetchConfig: jest.fn(), refetchStats: jest.fn(),
+  refetchMembership: jest.fn(), refetchCommunity: jest.fn(), refetchNorms: jest.fn(), refetchConfig: jest.fn(), refetchStats: jest.fn(),
   refetchCommunityTrust: jest.fn(), refetchNetworkMetrics: jest.fn(), refetchCommunityRequests: jest.fn(),
   refetchCommunityCollectives: jest.fn(),
   scope: 'scope', isCurrentVisit: () => true,
@@ -163,7 +163,7 @@ describe('Sprint 144 community page cancels a pending join request', () => {
     await act(async () => {})
     expect(confirmSpy).toHaveBeenCalledWith('Cancel your join request?')
     await waitFor(() => expect(api.leaveCommunity).toHaveBeenCalledWith('community-1', 'applicant-1'))
-    await waitFor(() => expect(mockData.refetchCommunity).toHaveBeenCalled())
+    await waitFor(() => expect(mockData.refetchMembership).toHaveBeenCalled())
     expect(localStorage.getItem('token')).toBeNull()
   })
 
@@ -173,7 +173,7 @@ describe('Sprint 144 community page cancels a pending join request', () => {
     render(<CommunityDetailPage />)
     fireEvent.click(await screen.findByRole('button', { name: 'Cancel request' }))
     expect(api.leaveCommunity).not.toHaveBeenCalled()
-    expect(mockData.refetchCommunity).not.toHaveBeenCalled()
+    expect(mockData.refetchMembership).not.toHaveBeenCalled()
   })
 
   it.each([

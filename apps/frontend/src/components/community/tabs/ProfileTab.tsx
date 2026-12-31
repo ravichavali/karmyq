@@ -5,6 +5,7 @@ import dynamic from 'next/dynamic'
 import CommunityLinks from '@/components/community/CommunityLinks'
 import CollectiveCardRich from '@/components/providers/CollectiveCardRich'
 import CollectiveDiscoveryPanel from '@/components/providers/CollectiveDiscoveryPanel'
+import JoinRuleFields from '@/components/community/JoinRuleFields'
 import CommunityTrustQuestionnaire from '@/components/CommunityTrustQuestionnaire'
 import TrustModelDiff from '@/components/TrustModelDiff'
 import { REQUEST_TYPES } from '@/components/requests/RequestTypeSelector'
@@ -14,6 +15,7 @@ import { DEFAULT_KARMA_DECAY_DAYS } from '@/lib/decay-settings'
 import { readStoredUser } from '@/lib/session'
 import { useExclusiveWrite } from '@/lib/exclusiveWrites'
 import { useLatestRead } from '@/hooks/useLatestRead'
+import { CAP_ERROR, isSupportedCap, joinRuleOf, type JoinRule } from '@/lib/admission'
 
 const CommunityConfigEditor = dynamic(() => import('@/components/CommunityConfigEditor'), {
   loading: () => <div className="card p-6 text-center text-text-muted animate-pulse">Loading editor...</div>,
@@ -31,6 +33,10 @@ interface Props {
   isAdmin: boolean
   communityId: string
   refetchCommunityCollectives: () => Promise<void>
+  /** Reads the community again; it stays on screen, marked as outdated, when that fails. */
+  refetchCommunity?: () => Promise<void>
+  /** The last read of the community failed, so its join rule and cap may be old. */
+  communityOutdated?: boolean
   refetchConfig?: () => Promise<void>
   refetchSettings?: () => Promise<void>
   /** False once the page has moved to another community or account (see useCommunityData). */
@@ -167,11 +173,16 @@ const providerConfigOf = (config: CommunityConfig): ProviderConfig => ({
   provider_services_list: config.provider_services_list ?? [],
 })
 
+/** The founder's join rule and cap, which belong to the community: they are here with or without a configuration. */
+type JoinForm = JoinRule & { community_id?: string }
+const joinFormOf = (community: Community): JoinForm => ({ community_id: community.id, ...joinRuleOf(community) })
+
 export default function ProfileTab({
   section, community, config, settings, stats, communityCollectives,
   currentUser, isAdmin, communityId,
-  refetchCommunityCollectives, refetchConfig, refetchSettings, isCurrentVisit,
+  refetchCommunityCollectives, refetchCommunity, communityOutdated = false, refetchConfig, refetchSettings, isCurrentVisit,
 }: Props) {
+  const [joinForm, setJoinForm] = useState<JoinForm>(() => joinFormOf(community))
   const [editedConfig, setEditedConfig] = useState<CommunityConfig | null>(null)
   const [configErrors, setConfigErrors] = useState<Record<string, string>>({})
   const [editedSettings, setEditedSettings] = useState<CommunitySettings | null>(null)
@@ -191,11 +202,18 @@ export default function ProfileTab({
   const settingsRead = settings?.community_id === communityId
 
   // What each form was last filled from, or last saved: a field that differs from it is an unsaved edit.
+  const joinBase = useRef<JoinForm>(joinForm)
   const configBase = useRef<CommunityConfig | null>(null)
   const settingsBase = useRef<CommunitySettings | null>(null)
   const providerBase = useRef<ProviderConfig | null>(null)
 
   // Sync form state when server data arrives
+  useEffect(() => {
+    const base = joinBase.current
+    const loaded = joinFormOf(community)
+    joinBase.current = loaded
+    setJoinForm((edited) => keepEdits(edited, base, loaded))
+  }, [community])
   useEffect(() => {
     if (!config) return
     const base = configBase.current
@@ -268,18 +286,20 @@ export default function ProfileTab({
 
   /** Save what changed in one form since it was filled. With nothing changed there is nothing to send. */
   const saveForm = async <T extends { community_id?: string }>(
-    { edited, base, read, write, ...rest }: {
+    { edited, base, rebase, read, write, ...rest }: {
       edited: T
       /** The page's last read of these values succeeded. */
       read: boolean
-      base: React.RefObject<T | null>
+      /** What the form was last filled from, and how to make what was just saved its new base. */
+      base: T | null
+      rebase: () => void
       write: (changes: Partial<T>) => Promise<unknown>
       reload: () => unknown
       saved: string
       failed: string
     },
   ) => {
-    const changes = read && base.current && unsavedFields(edited, base.current)
+    const changes = read && base && unsavedFields(edited, base)
     if (changes && edited.community_id === communityId && Object.keys(changes).length === 0) {
       alert('Nothing has changed since this was last saved.')
       return
@@ -289,7 +309,7 @@ export default function ProfileTab({
       loadedFor: changes ? edited.community_id : undefined,
       write: () => write(changes as Partial<T>),
       reload: () => {
-        base.current = edited
+        rebase()
         return rest.reload()
       },
     })
@@ -297,16 +317,30 @@ export default function ProfileTab({
   // Both decay values are in both forms, so either save refreshes both.
   const reloadBoth = () => Promise.all([refetchConfig?.(), refetchSettings?.()])
 
+  /**
+   * The founder's one Save, in one request, so that all of it is stored or none (Sprint 163). A community may have no
+   * configuration, and then its join rule and cap are all there is to change.
+   */
   const handleSaveConfig = async () => {
-    if (!currentUser || !editedConfig) return
-    const errors = validateConfig(editedConfig)
+    if (!currentUser) return
+    const draft = configRead ? editedConfig : null
+    const errors = draft ? validateConfig(draft) : {}
+    // A limit from before the 1 to 150 range stays until someone changes it.
+    if (joinForm.member_cap !== joinBase.current.member_cap && !isSupportedCap(joinForm.member_cap)) errors.member_cap = CAP_ERROR
     if (Object.keys(errors).length > 0) { setConfigErrors(errors); alert('Please fix validation errors before saving'); return }
-    await saveForm({
-      edited: editedConfig,
-      base: configBase,
-      read: configRead,
+    // The configuration carries copies of the join rule and cap: the community's own win. Both forms have to be this
+    // community's.
+    const community_id = draft ? draft.community_id : joinForm.community_id
+    await saveForm<{ community_id?: string }>({
+      edited: { ...draft, ...joinForm, community_id },
+      base: { ...(draft && configBase.current), ...joinBase.current, community_id },
+      rebase: () => {
+        joinBase.current = joinForm
+        if (draft) configBase.current = draft
+      },
+      read: !communityOutdated,
       write: (changes) => communityService.updateConfig(communityId, changes),
-      reload: () => { setConfigErrors({}); return reloadBoth() },
+      reload: () => { setConfigErrors({}); return Promise.all([refetchCommunity?.(), reloadBoth()]) },
       saved: 'Configuration saved successfully!',
       failed: 'Failed to save configuration',
     })
@@ -316,7 +350,8 @@ export default function ProfileTab({
     if (!currentUser || !isAdmin || !editedSettings) return
     await saveForm({
       edited: editedSettings,
-      base: settingsBase,
+      base: settingsBase.current,
+      rebase: () => { settingsBase.current = editedSettings },
       read: settingsRead,
       write: (changes) => communityService.updateSettings(communityId, changes),
       reload: reloadBoth,
@@ -332,7 +367,8 @@ export default function ProfileTab({
     if (!providerConfig) return
     await saveForm({
       edited: providerConfig,
-      base: providerBase,
+      base: providerBase.current,
+      rebase: () => { providerBase.current = providerConfig },
       read: configRead,
       write: (changes) => communityService.updateConfig(communityId, changes),
       reload: () => refetchConfig?.(),
@@ -340,6 +376,8 @@ export default function ProfileTab({
       failed: 'Failed to save',
     })
   }
+
+  const joinRule = joinRuleOf(community)
 
   // ---- Overview Section ----
   if (section === 'overview') {
@@ -407,10 +445,6 @@ export default function ProfileTab({
                     <span className="text-text-muted">Karma Split:</span>
                     <span className="font-medium text-text">{config.karma_split_helper}% helper / {config.karma_split_requestor}% requestor</span>
                   </div>
-                  <div className="flex justify-between">
-                    <span className="text-text-muted">Base Pool:</span>
-                    <span className="font-medium text-text">{config.base_karma_pool_per_request} karma</span>
-                  </div>
                   {config.karma_decay_half_life_days > 0 && (
                     <div className="flex justify-between">
                       <span className="text-text-muted">Karma Decay:</span>
@@ -440,10 +474,6 @@ export default function ProfileTab({
                   <div className="flex justify-between">
                     <span className="text-text-muted">Bond fade time:</span>
                     <span className="font-medium text-text">{config.trust_decay_half_life_days} days</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-text-muted">Max Hops:</span>
-                    <span className="font-medium text-text">{config.trust_path_max_hops} connections</span>
                   </div>
                 </div>
               </div>
@@ -480,7 +510,7 @@ export default function ProfileTab({
                 <div className="space-y-2 text-sm">
                   <div className="flex justify-between">
                     <span className="text-text-muted">Size Limit:</span>
-                    <span className="font-medium text-text">{community.current_members} / {config.member_cap} members</span>
+                    <span className="font-medium text-text">{community.current_members} / {community.max_members ?? 'none set'} members</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-text-muted">Visibility:</span>
@@ -488,11 +518,7 @@ export default function ProfileTab({
                       {config.visibility_mode === 'public' ? '👁️ Public' : config.visibility_mode === 'members_only' ? '🔒 Members Only' : '🔓 Hybrid'}
                     </span>
                   </div>
-                  {config.join_approval_required && <div className="text-xs text-text-muted">✓ Join approval required</div>}
-                  {config.request_approval_required && <div className="text-xs text-text-muted">✓ Request approval required</div>}
-                  {config.new_member_karma_lockout_days > 0 && (
-                    <div className="text-xs text-text-muted">⚠️ {config.new_member_karma_lockout_days} day karma lockout for new members</div>
-                  )}
+                  {joinRule.join_approval_required && <div className="text-xs text-text-muted">✓ Join approval required</div>}
                 </div>
               </div>
             </div>
@@ -512,6 +538,19 @@ export default function ProfileTab({
       This community&rsquo;s configuration hasn&rsquo;t loaded, or it has none yet, so it can&rsquo;t be changed here.
     </NotLoaded>
   )
+  const isFounder = !!currentUser && community.creator_id === currentUser.id
+
+  /** Put a proposal into the forms, each setting where it lives. Nothing is stored until the founder saves. */
+  const applyProposal = ({ join_approval_required, member_cap, ...rest }: Partial<CommunityConfig>) => {
+    setJoinForm((form) => ({
+      ...form,
+      join_approval_required: join_approval_required ?? form.join_approval_required,
+      member_cap: member_cap ?? form.member_cap,
+    }))
+    setEditedConfig((prev) => prev && { ...prev, ...rest })
+    setShowDiff(false)
+    setProposedConfig(null)
+  }
   const editProvider = (change: Partial<ProviderConfig>) => setProviderConfig((draft) => draft && { ...draft, ...change })
 
   // ---- Providers Section ----
@@ -644,27 +683,41 @@ export default function ProfileTab({
     <div className="space-y-8">
       <div>
         <h2 className="text-xl font-semibold text-text mb-4">Community Settings</h2>
-        {!configRead && configNotLoaded}
-        {config && (
-          <div className="bg-surface border border-border rounded-lg p-4 mb-4 grid grid-cols-2 gap-4 text-sm">
-            <div><span className="font-medium text-text-muted">Karma split (helper):</span>{' '}<span className="text-text">{config.karma_split_helper ?? 'default'}%</span></div>
-            <div><span className="font-medium text-text-muted">Trust path max hops:</span>{' '}<span className="text-text">{config.trust_path_max_hops ?? 'default'}</span></div>
-            <div><span className="font-medium text-text-muted">Visibility:</span>{' '}<span className="text-text">{config.visibility_mode ?? 'default'}</span></div>
-            <div><span className="font-medium text-text-muted">Join approval:</span>{' '}<span className="text-text">{config.join_approval_required ? 'Required' : 'Open'}</span></div>
+        <div className="bg-surface border border-border rounded-lg p-4 mb-4 grid grid-cols-2 gap-4 text-sm">
+          <div><span className="font-medium text-text-muted">Join approval:</span>{' '}<span className="text-text">{joinRule.join_approval_required ? 'Required' : 'Open'}</span></div>
+          <div><span className="font-medium text-text-muted">Member cap:</span>{' '}<span className="text-text">{joinRule.member_cap ?? 'None set'}</span></div>
+          {config && (
+            <>
+              <div><span className="font-medium text-text-muted">Karma split (helper):</span>{' '}<span className="text-text">{config.karma_split_helper ?? 'default'}%</span></div>
+              <div><span className="font-medium text-text-muted">Visibility:</span>{' '}<span className="text-text">{config.visibility_mode ?? 'default'}</span></div>
+            </>
+          )}
+        </div>
+        {isFounder && (
+          <div className="border border-border rounded-lg p-4 mb-6">
+            <h3 className="text-lg font-semibold text-text mb-4">Who can join</h3>
+            <JoinRuleFields
+              value={joinForm}
+              onChange={(change) => { setJoinForm((form) => ({ ...form, ...change })); setConfigErrors({}) }}
+              disabled={communityOutdated}
+              savedCap={joinRule.member_cap}
+              capError={configErrors.member_cap}
+            />
           </div>
         )}
+        {!configRead && configNotLoaded}
         {config && (
           <div>
             <p className="text-text-muted mb-6">
-              {community.creator_id === currentUser?.id
+              {isFounder
                 ? 'Configure trust, karma, and coordination mechanics for your community.'
                 : 'View the configuration that defines how trust, karma, and coordination work in this community.'}
             </p>
-            {community.creator_id === currentUser?.id && !showQuestionnaire && !showDiff && (
+            {isFounder && !showQuestionnaire && !showDiff && (
               <div className="mb-6 flex items-center justify-between rounded-lg border border-border bg-surface p-4">
                 <div>
                   <p className="font-medium text-text text-sm">Revisit your trust model</p>
-                  <p className="text-xs text-text-muted mt-0.5">Answer 6 questions and see what the system would propose based on how your community has evolved.</p>
+                  <p className="text-xs text-text-muted mt-0.5">Answer a few questions and see what the system would propose based on how your community has evolved.</p>
                 </div>
                 <button
                   onClick={() => { setShowQuestionnaire(true); setShowDiff(false); setProposedConfig(null) }}
@@ -674,7 +727,7 @@ export default function ProfileTab({
                 </button>
               </div>
             )}
-            {community.creator_id === currentUser?.id && showQuestionnaire && (
+            {isFounder && showQuestionnaire && (
               <div className="mb-6 rounded-lg border border-border bg-surface p-6">
                 <CommunityTrustQuestionnaire
                   mode="revisit"
@@ -683,30 +736,22 @@ export default function ProfileTab({
                 />
               </div>
             )}
-            {community.creator_id === currentUser?.id && showDiff && proposedConfig && editedConfig && (
+            {isFounder && showDiff && proposedConfig && editedConfig && (
               <div className="mb-6">
                 <TrustModelDiff
-                  current={editedConfig}
+                  current={{ ...editedConfig, ...joinForm, member_cap: joinForm.member_cap ?? 0 }}
                   proposed={proposedConfig}
-                  onApplyAll={() => { setEditedConfig(prev => prev ? { ...prev, ...proposedConfig } : prev); setShowDiff(false); setProposedConfig(null) }}
-                  onApplySelective={(fields) => {
-                    setEditedConfig(prev => {
-                      if (!prev || !proposedConfig) return prev
-                      const patch: Partial<CommunityConfig> = {}
-                      fields.forEach(f => { (patch as any)[f] = (proposedConfig as any)[f] })
-                      return { ...prev, ...patch }
-                    })
-                    setShowDiff(false); setProposedConfig(null)
-                  }}
+                  onApplyAll={() => applyProposal(proposedConfig)}
+                  onApplySelective={(fields) => applyProposal(Object.fromEntries(fields.map((f) => [f, proposedConfig[f]])))}
                   onDiscard={() => { setShowDiff(false); setProposedConfig(null) }}
                 />
               </div>
             )}
-            {community.creator_id === currentUser?.id && editedConfig ? (
+            {isFounder && editedConfig ? (
               <>
                 <CommunityConfigEditor
                   config={editedConfig}
-                  onChange={(newConfig: CommunityConfig) => { setEditedConfig(newConfig); setConfigErrors({}) }}
+                  onChange={(changed) => { setEditedConfig((form) => form && { ...form, ...changed }); setConfigErrors({}) }}
                   errors={configErrors}
                 />
                 <div className="mt-8 space-y-4">
@@ -735,24 +780,36 @@ export default function ProfileTab({
                     </div>
                   ))}
                 </div>
-                <div className="flex justify-end gap-3 mt-6 pt-6 border-t">
-                  <button onClick={() => { setEditedConfig(config); setConfigErrors({}) }} className="px-6 py-2 bg-gray-200 text-text-muted rounded hover:bg-gray-300">Reset</button>
-                  <button onClick={handleSaveConfig} disabled={saving} className="px-6 py-2 bg-primary text-white rounded hover:bg-primary-dark disabled:bg-primary-medium">
-                    {saving ? 'Saving...' : 'Save Configuration'}
-                  </button>
-                </div>
               </>
             ) : (
               <CommunityConfigEditor config={config} onChange={() => {}} readOnly={true} errors={{}} />
             )}
             {config.template_source && (
-              <div className="mt-6 bg-primary-light border border-primary-medium rounded-lg p-4">
+              <div className="mt-6 mb-6 bg-primary-light border border-primary-medium rounded-lg p-4">
                 <p className="text-sm text-primary-dark"><strong>Template:</strong> This community was created using the &quot;{config.template_source}&quot; template.</p>
               </div>
             )}
           </div>
         )}
       </div>
+
+      {isFounder && (
+        <div className="flex justify-end gap-3 pt-6 border-t">
+          <button
+            onClick={() => { setJoinForm(joinFormOf(community)); setEditedConfig(config); setConfigErrors({}) }}
+            className="px-6 py-2 bg-gray-200 text-text-muted rounded hover:bg-gray-300"
+          >
+            Reset
+          </button>
+          <button
+            onClick={handleSaveConfig}
+            disabled={saving || communityOutdated}
+            className="px-6 py-2 bg-primary text-white rounded hover:bg-primary-dark disabled:bg-primary-medium"
+          >
+            {saving ? 'Saving...' : 'Save Configuration'}
+          </button>
+        </div>
+      )}
 
       <hr className="border-border" />
 

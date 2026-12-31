@@ -17,8 +17,8 @@ As a community founder, you shape the environment your members live in.
 1. From your dashboard, click **Create Community**
 2. Give it a name and description — be clear about who it's for
 3. If you want a pre-configured starting point, choose a template — otherwise proceed to the trust model questionnaire
-4. **Answer six questions** about how your community thinks about trust and relationships — the system infers config parameters from your answers
-5. Review and customize in the config editor (optional — click "Skip & Create" to go straight through)
+4. **Answer a few questions** about how your community thinks about trust and relationships — the system infers config parameters from your answers
+5. Check the last page: it asks whether people can join right away or ask to join, and how many members you want. It starts from your template or answers (otherwise open, up to 150), and what you choose there counts. You can change the other settings too, or click "Skip & Create"
 6. Publish
 
 See [Setting Your Community's Trust Model](/docs/guides/community-trust-model) for a full explanation of each question and what it controls.
@@ -37,7 +37,7 @@ As your community matures, the answers that made sense at the start may no longe
 
 1. Open your community → **Config** tab
 2. Click **Revisit trust model**
-3. Answer the six questions reflecting your community as it is now
+3. Answer the questions reflecting your community as it is now
 4. Review the diff: see exactly which fields would change, with current and proposed values
 5. Apply all changes, apply only selected fields, or discard
 
@@ -65,18 +65,15 @@ a type is published, you enable it here like a built-in one. Community admins do
 ### Trust Mechanics
 
 - **Depth vs. breadth:** Whether trust comes from repeated interactions with few people or many interactions across the community
-- **Max trust hops:** How many degrees of separation the system considers
 
 ### Membership
 
-- **Member cap:** Maximum size (default 150)
+- **Who can join:** Open, where anyone joins right away, or Approval required, where an admin or moderator approves each
+  request
+- **Maximum members:** From 1 to 150 (150 to start with). Lowering it removes nobody.
 - **Visibility:** Public, Members Only, or Hybrid
-- **Join approval:** Whether you must approve new members manually
 
-### Onboarding
-
-- **Karma lockout period:** How long before new members can earn karma
-- **Request approval:** Whether new member requests need moderator review before appearing
+Only the founder changes these.
 
 ---
 

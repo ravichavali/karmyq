@@ -15,8 +15,8 @@
  * the counter, so the old `UPDATE … current_members` mock was dead and is gone. Every assertion is
  * unchanged.
  *
- * Sprint 145 (BUG-108): the join decides from the caller's locked row and re-reads the community's
- * status/access inside the transaction, so the mock answers that read too. Every assertion is unchanged.
+ * Sprint 145 (BUG-108), Sprint 163: the join decides from the caller's locked row and the locked community, so the
+ * mock answers that lock too. Every assertion is unchanged.
  */
 import express from 'express';
 import request from 'supertest';
@@ -77,9 +77,9 @@ describe('Sprint 77 — idempotent POST /communities', () => {
 
     mockQuery.mockImplementation(async (sql: string) => {
       if (isIdentitySelect(sql)) return { rowCount: 1, rows: [existingRow] };
-      // Sprint 145 (BUG-108): the join re-reads the community's state on the transaction client.
-      if (/SELECT status, access_type FROM communities\.communities WHERE id = \$1/i.test(sql)) {
-        return { rowCount: 1, rows: [{ status: 'active', access_type: 'public' }] };
+      // Sprint 163: the join locks the community and reads its rule before it writes.
+      if (/FROM communities\.communities WHERE id = \$1 FOR NO KEY UPDATE/i.test(sql)) {
+        return { rowCount: 1, rows: [{ status: 'active', access_type: 'public', max_members: 150, current_members: 5 }] };
       }
       if (/INSERT\s+INTO\s+communities\.members/i.test(sql)) return { rowCount: 1, rows: [] };
       // Capacity post-check after the insert: the trigger has counted the new row (5 → 6).

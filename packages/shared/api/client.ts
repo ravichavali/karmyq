@@ -124,7 +124,7 @@ class ApiClient {
     return response.data;
   }
 
-  async updateCommunity(communityId: string, data: { name?: string; description?: string; max_members?: number; status?: string; user_id: string }) {
+  async updateCommunity(communityId: string, data: { name?: string; description?: string; status?: string; user_id: string }) {
     const response = await this.client.put(`/communities/${communityId}`, data);
     return response.data;
   }

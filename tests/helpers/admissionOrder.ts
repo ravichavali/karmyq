@@ -5,15 +5,17 @@
  * A last-slot race left to the database proves only the branch that happened to win. This helper makes each
  * contender win on purpose. It installs, in a fresh per-call schema, one BEFORE INSERT OR UPDATE trigger on
  * communities.members that acts only on the two (community, user) pairs in its gate table: such a row write
- * first takes a transaction advisory lock on that contender's own key. Two barrier clients hold the two keys,
- * so both real requests run their real code up to their own member write and park there, before the member
- * row, the ADR-106 counter update or the capacity post-check. The helper observes BOTH backends waiting on
- * their own specific advisory keys, releases only the designated winner, awaits its committed response and
- * checks it with `assertWinner`, and only then releases the loser.
+ * first takes a transaction advisory lock on that contender's own key. Two barrier clients hold the two keys.
  *
- * What it proves: each designated contender can win, with the other fully inside its write path. What it does
- * not prove: simultaneous contention on the community row after the trigger (the staged order serializes
- * the two writes). Keep the community-row-blocked contention tests for that.
+ * Since Sprint 163 an admission locks the community row before its member write and keeps it to the commit, so
+ * two of them can no longer both reach their member write. The helper fires the designated winner, sees it parked
+ * on its own key (inside its admission, holding the community), fires the loser, and requires the loser to be
+ * blocked by the winner's own backend. It then releases the winner, awaits its committed response, checks it with
+ * `assertWinner`, and only then releases the loser. An admission that writes without the lock reaches its own
+ * gate instead of waiting for the winner, and the helper fails.
+ *
+ * What it proves: each designated contender can win while the other is already inside its own transaction. What it
+ * does not prove: simultaneous arrival at the community lock. Keep the community-row-blocked contention tests for that.
  *
  * Every path releases both gates, settles both requests, returns or destroys both barrier clients, and drops
  * the schema (CASCADE removes the function and its trigger), including after a failed install, a timeout or a
@@ -39,7 +41,7 @@ export interface AdmissionOrderInput<T> {
   userIds: [string, string];
   winner: 0 | 1;
   fire: [() => PromiseLike<T>, () => PromiseLike<T>];
-  /** How long both contenders may take to reach their gates (default 15 s). */
+  /** How long each contender may take to reach the place it has to wait (default 15 s). */
   timeoutMs?: number;
 }
 
@@ -53,6 +55,11 @@ async function gateWaiters(pool: Pool, keys: number[]): Promise<GateWaiter[]> {
     [ADMISSION_GATE_NAMESPACE, keys]
   )).rows;
 }
+
+/** Backends that can't go on until `pid` commits or rolls back. */
+const blockedBy = async (pool: Pool, pid: number): Promise<number[]> => (await pool.query(
+  `SELECT pid FROM pg_stat_activity WHERE datname = current_database() AND $1 = ANY(pg_blocking_pids(pid))`, [pid]
+)).rows.map((r) => r.pid);
 
 /** Objects in a schema named by the helper; used by tests to prove nothing is left behind. */
 export async function leftoverGates(pool: Pool): Promise<{ schemas: string[]; triggers: string[]; locks: number }> {
@@ -121,28 +128,35 @@ export async function withAdmissionOrder<T>(
     }
     const barrierPids = await Promise.all(barriers.map(async (b) => (await b!.query('SELECT pg_backend_pid() AS pid')).rows[0].pid));
 
-    for (const i of [0, 1] as const) {
+    const start = (i: 0 | 1) => {
       // Promise.resolve: a supertest request is a thenable without `finally` that is sent only when awaited.
       const p = Promise.resolve().then(fire[i]);
       pending[i] = p;
       p.then(() => { settled[i] = true; }, () => { settled[i] = true; });
-    }
-
-    // Both contenders must be parked, each on its OWN key, by two distinct backends that are not the barriers.
-    const deadline = Date.now() + (input.timeoutMs ?? 15000);
-    let waiters = await gateWaiters(pool, keys);
-    const parked = () => keys.every((k) => waiters.filter((w) => w.key === k).length === 1);
-    while (!parked() && !settled.some(Boolean) && Date.now() < deadline) {
-      await new Promise((r) => setTimeout(r, 50));
-      waiters = await gateWaiters(pool, keys);
-    }
-    const pids = keys.map((k) => waiters.find((w) => w.key === k)?.pid);
-    if (!parked() || pids[0] === pids[1] || pids.some((p) => barrierPids.includes(p))) {
-      throw new AdmissionOrderError(`admission gates expected one waiter on each of keys ${JSON.stringify(keys)}, `
-        + `saw ${JSON.stringify(waiters)} (settled ${JSON.stringify(settled)}, barrier pids ${JSON.stringify(barrierPids)})`);
-    }
+    };
+    const until = async (there: () => Promise<boolean>, what: string) => {
+      const deadline = Date.now() + (input.timeoutMs ?? 15000);
+      let ok = await there();
+      while (!ok && !settled.some(Boolean) && Date.now() < deadline) {
+        await new Promise((r) => setTimeout(r, 50));
+        ok = await there();
+      }
+      if (ok) return;
+      throw new AdmissionOrderError(`admission order expected ${what}; gate waiters ${JSON.stringify(await gateWaiters(pool, keys))} `
+        + `(keys ${JSON.stringify(keys)}, settled ${JSON.stringify(settled)}, barrier pids ${JSON.stringify(barrierPids)})`);
+    };
 
     const loser = (1 - winner) as 0 | 1;
+    let winnerPid = 0;
+    start(winner);
+    await until(async () => {
+      const parked = (await gateWaiters(pool, keys)).filter((w) => w.key === keys[winner] && !barrierPids.includes(w.pid));
+      winnerPid = parked[0]?.pid;
+      return parked.length === 1;
+    }, 'the winner to be parked on its own gate');
+    start(loser);
+    await until(async () => (await blockedBy(pool, winnerPid)).length === 1, 'the loser to be blocked by the winner');
+
     await release(winner);
     const winnerResponse = await pending[winner]!;
     assertWinner(winnerResponse);
