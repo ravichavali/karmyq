@@ -722,3 +722,27 @@ Override: `node-forge` `>=1.4.4` → `>=1.5.0`. The lockfile change is npm 11.21
 `npm audit --audit-level=high` reports no high or critical finding (the two pre-existing moderates, `bull` and
 `cron-parser`, are unchanged) and `scripts/audit-exemptions.js` passes with an empty registry. The d9 test's
 `node-forge` floor moves to 1.5.0.
+
+### Amendment (2026-12-30): ws 8.23.4 and 7.5.16, js-yaml 4.3.3
+
+**Status**: Accepted · **Decision**: maintainer, 2026-12-30 ("Yes" to a separate update PR, ahead of Sprint 163)
+
+Five high advisories reached the global database after PR #373's last green run and failed the gate on every branch,
+with the lockfile unchanged:
+
+| Package | Advisories (all high) | Range → first patched | Lock | Reach |
+|---|---|---|---|---|
+| `ws` | GHSA-rx28-c24h-x234, GHSA-w7p6-25gg-jppr | 8.x `< 8.23.2`, 7.x `< 7.5.15` | hoisted 8.23.0 → **8.23.4**; the four 7.x copies 7.5.14 → **7.5.16** | `engine.io` and `socket.io-adapter` in messaging-service; `engine.io-client` under both apps' `socket.io-client`; `jsdom`; the Expo and React Native dev servers |
+| `ws` | GHSA-8862-65x6-997w, GHSA-25qv-j4h4-x525 | 8.x `< 8.23.4`, 7.x `< 7.5.16` | as above | as above |
+| `js-yaml` | GHSA-2xrw-5p2q-h55j | 4.x `< 4.3.3` | 4.3.2 → **4.3.3** | build and test tooling only: `@eslint/eslintrc`, `@expo/xcpretty`, `@istanbuljs/load-nyc-config` |
+
+The two later `ws` advisories appeared the same evening as the first two, so 8.23.2 and 7.5.15 would have left the
+gate red. Overrides: the scoped `ws` pins under `engine.io`, `engine.io-client` and `socket.io-adapter` go from 8.23.0
+to 8.23.4, and `js-yaml` from 4.3.2 to 4.3.3. The lockfile change is npm 11.21.3's own
+`npm update ws js-yaml --package-lock-only`: six nodes, patch releases only, and nothing else moves. No exemption is
+added. Afterwards `npm audit` reports no high or critical finding and `scripts/audit-exemptions.js` passes with an
+empty registry. The d9 test holds the new floors, and now covers `js-yaml` too.
+
+**Below the gate, not changed here.** New moderate advisories on `glob`, `minimatch` and
+`@isaacs/nonrecursive-glob-match` appeared too. `glob`'s GHSA-ph72-6qx5-m2gq is patched only in the 15.x major, so
+they need their own change. `cron-parser` is unchanged, and `ua-parser-js` has PR #375.
