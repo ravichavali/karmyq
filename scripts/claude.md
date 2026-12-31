@@ -201,7 +201,9 @@ covered by `tests/regression/dependency-guard-hook.test.ts`.
   vestigial** installer that reintroduces husky — don't run it.
   `pre-push` runs unit + regression through `prepush-test-runner.js` (blocking), integration if a
   DB is reachable, and `test:tdd` for reporting only. `SKIP_PREPUSH=1` skips it; `--no-verify`
-  for emergencies only.
+  for emergencies only. A push of planning documents only takes `prepush-planning.js`'s short path (the checks that read
+  them, no builds or service tests); it must prove that from what git says is pushed, or everything runs. A regression
+  suite that starts reading a planning document joins its `SUITES`.
   ⚠️ The hook does NOT run the TDD promoter, whatever older docs say (`npm test`'s `posttest`
   never runs under `.npmrc`'s `ignore-scripts=true`; verified with npm 10.8.2).
   **The `test:tdd` step reports the truth since Sprint 139 (BUG-076).** It used to run nothing

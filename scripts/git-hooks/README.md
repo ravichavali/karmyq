@@ -33,7 +33,14 @@ The installer writes to the directory git actually reads: `git config --get core
 ### pre-push
 **Purpose**: Runs tests before pushing to ensure code quality
 
-**What it does**:
+**Planning documents only**: when everything pushed is a spec, plan, design note, handoff, skill, `AGENTS.md`,
+`docs/BUGS.md` or `docs/IDEAS.md`, the hook runs the knowledge graph check and the regression suites that read those
+files, then stops: no service build, test or TDD report. `scripts/prepush-planning.js` decides from the refs git names,
+and holds both lists. A push to master, a tag, a deleted branch, a removed document, any other file (ADRs, guides and
+concepts, which karmyq.org is built from, and the screenshot manifests under `docs/design/*/captures/`) or any doubt runs
+all the steps below. CI runs the full suite on every pull request.
+
+**What it does otherwise**:
 1. Checks if PostgreSQL database is available
 2. If DB available: Runs integration tests
 3. If DB not available: Skips integration tests with warning
