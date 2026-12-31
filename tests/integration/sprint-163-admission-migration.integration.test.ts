@@ -11,6 +11,7 @@ import path from 'node:path';
 import type { PoolClient } from 'pg';
 import { createPool } from '../fixtures';
 import { executeSplit } from '../../services/community-service/src/services/fissionService';
+import { crossing } from './crossingWrite';
 import { executeFusion } from '../../services/community-service/src/services/fusionService';
 
 const migrations = path.resolve(__dirname, '../../infrastructure/postgres/migrations');
@@ -120,14 +121,23 @@ describe('a split and a merge carry the join rule and cap', () => {
     await pool.query('DELETE FROM auth.users WHERE id = ANY($1)', [[founder, other]]);
   });
 
-  it.each([['private', 1], ['public', 90]])('both halves of a %s community of %i take its rule as it is when it splits', async (access, max) => {
-    const parent = await community('public', 150);
+  const rule = (id: string, access: string, max: number) => (client: Pick<PoolClient, 'query'>) =>
+    client.query('UPDATE communities.communities SET access_type=$2, max_members=$3 WHERE id=$1', [id, access, max]);
+  const approvedSplit = async (parent: string): Promise<string> => {
     const { rows: [proposal] } = await pool.query(`INSERT INTO communities.split_proposals
       (community_id, proposed_by, split_type, group_a_name, group_b_name, status) VALUES ($1,$2,'admin_initiated',$3,$4,'approved') RETURNING id`,
     [parent, founder, `A ${parent}`, `B ${parent}`]);
     await pool.query(`INSERT INTO communities.split_member_assignments (proposal_id,user_id,assigned_to) VALUES ($1,$2,'group_a'),($1,$3,'group_b')`, [proposal.id, founder, other]);
-    await pool.query('UPDATE communities.communities SET access_type=$2, max_members=$3 WHERE id=$1', [parent, access, max]);
-    const { childAId, childBId } = await executeSplit(proposal.id, founder, pool);
+    return proposal.id;
+  };
+  const approvedFusion = async (a: string, b: string): Promise<string> => (await pool.query(`INSERT INTO communities.fusion_proposals
+    (community_a_id,community_b_id,proposed_by,merged_community_name,status) VALUES ($1,$2,$3,$4,'approved') RETURNING id`, [a, b, founder, `Merged ${a}`])).rows[0].id;
+
+  // The founder's save is under way when the split starts, so the split waits for it and takes the rule that it leaves.
+  it.each([['private', 1], ['public', 90]])('both halves of a community that becomes %s, for %i, as it splits take that rule', async (access, max) => {
+    const parent = await community(access === 'private' ? 'public' : 'private', 150);
+    const proposal = await approvedSplit(parent);
+    const { childAId, childBId } = await crossing(pool, rule(parent, access, max), () => executeSplit(proposal, founder, pool));
     made.push(childAId, childBId);
     for (const child of [childAId, childBId]) {
       expect(await stored(child)).toEqual({
@@ -137,10 +147,9 @@ describe('a split and a merge carry the join rule and cap', () => {
   });
 
   it('a merged community takes community A’s, and keeps everyone when that is over the cap', async () => {
-    const [a, b] = [await community('private', 1), await community('public', 150)];
-    const { rows: [proposal] } = await pool.query(`INSERT INTO communities.fusion_proposals
-      (community_a_id,community_b_id,proposed_by,merged_community_name,status) VALUES ($1,$2,$3,$4,'approved') RETURNING id`, [a, b, founder, `Merged ${a}`]);
-    const { mergedId } = await executeFusion(proposal.id, founder, pool);
+    const [a, b] = [await community('public', 150), await community('public', 150)];
+    const proposal = await approvedFusion(a, b);
+    const { mergedId } = await crossing(pool, rule(a, 'private', 1), () => executeFusion(proposal, founder, pool));
     made.push(mergedId);
     expect(await stored(mergedId)).toEqual({ access_type: 'private', max_members: 1, current_members: 2, join_approval_required: true, member_cap: 1 });
   });

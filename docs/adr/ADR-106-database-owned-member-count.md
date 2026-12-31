@@ -220,5 +220,7 @@ community or lowered the cap in between could still get an active member. Every 
 4. `FOR NO KEY UPDATE`, not `FOR UPDATE`: it blocks every writer of the row, the count trigger included, and still lets
    foreign-key checks through. A trust-evolution step holds a config row while its log insert checks the community.
 
-Split children take the parent's cap and join rule, and a merged community takes community A's. Neither checks the cap:
-one that starts over it keeps everyone and admits nobody until there is room.
+Split children take the parent's cap and join rule, and a merged community takes community A's. A split locks the parent
+and a merge locks both communities in id order (after the proposal row, and with no member row locked), so a founder's save
+or a join that crosses one is wholly before it or after it. Neither checks the cap: one that starts over it keeps everyone
+and admits nobody until there is room.

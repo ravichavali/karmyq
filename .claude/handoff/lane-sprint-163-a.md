@@ -1,6 +1,6 @@
 # Sprint 163 PR A — who can read and join
 
-**State:** building (2026-12-31). Database, server, screens and guides are written; tests come next. Claude owns this lane only.
+**State:** built and self-reviewed (2026-12-31); the PR is next, then Codex's review. Claude owns this lane only.
 **Base:** `docs/sprint-163-build-start` at `5d33210a`: the reviewed planning head `41ba001a` plus master `891ed622` (v11.133.7) and the lane table, checked to hold documents only.
 **Branch:** `feature/sprint-163-who-can-read-and-join`.
 
@@ -8,7 +8,7 @@
 
 1. Read this lane, [A spec](../../docs/superpowers/specs/2026-12-30-sprint-163-a-who-can-read-and-join-design.md), [A plan](../../docs/superpowers/plans/2026-12-30-sprint-163-a-who-can-read-and-join.md), and the active router. Confirm live master and PR state.
 2. Reuse the branch if present; otherwise cut it from the base above. Invoke `superpowers:subagent-driven-development` or `superpowers:executing-plans`.
-3. Done: plan Tasks 1, 3, 4, 5, 6 and 7 in code and guides. Next: Task 2 and 8 tests, then the gates (Task 9). Checkpoint this lane after at most three tasks and before a long suite or review.
+3. Done: plan Tasks 1 to 8, and Task 9 up to the push. Next: open the PR, ask for both Codex reviews at its head, handle what they find, then ask the maintainer about the merge.
 
 ## Decisions while building
 
@@ -18,10 +18,14 @@
 - The join question and the size moved to the create page's last step, after the template or the setup answers, so the founder sees and settles the values that count.
 - In Settings the founder has one Save: join rule, cap and configuration go in one request and are stored together or not at all.
 - Two joins can no longer stand side by side past the community lock, so the Sprint 145 and 147 race tests watch the community lock instead of the member insert.
+- A split locks the parent community and a merge locks both, in id order. The self-review found that they read the rule without a lock, so a founder's save could land in between.
 
-## Checks not run here yet
+## Checks
 
-- Jest, type checks and builds: this checkout has no installed packages; the install waits for the maintainer's OK. The migration was proven with both appliers on throwaway PostgreSQL 15 databases (an old-shape one and a fresh one), and the drift check passed.
+Run on a Linux cloud copy with Node 24, the lockfile's packages installed without install scripts, throwaway PostgreSQL 15 databases, Redis and the services started from source. Exact commands, counts and the SHA are in the PR's Validation ledger.
+
+- Not run here: the browser (e2e) suite; the `sprint-133-pr-q` test that needs the real notification container, which CI runs; native mobile builds (no mobile code changes); `/simplify`, `/code-review`, `/security-review` and the process reviewer as separate agents. Those four were done by hand, as the maintainer chose for an earlier sprint.
+- `services/social-graph-service/tests/integration/invitations.test.ts` and `paths.test.ts` can't compile, on master too: their import paths are wrong, and no script runs them.
 
 ## Ownership and boundaries
 
@@ -29,4 +33,4 @@ Claude edits PR A files only. Codex reviews. A owns the one migration, canonical
 
 ## Review packet and verification
 
-Pending. At PR A's first pushed head, request GitHub `@codex review` and one local Codex paste review at the same SHA/time. Record what each found that the other missed; verify, sweep, fix, wait for CI and answer every thread. Record exact commands, exits, jobs and limits in the PR Validation ledger. A P1 in round 3 goes to Ravi.
+At PR A's first pushed head, request GitHub `@codex review` and one local Codex paste review at the same SHA/time. Record what each found that the other missed; verify, sweep, fix, wait for CI and answer every thread. Record exact commands, exits, jobs and limits in the PR Validation ledger. A P1 in round 3 goes to Ravi.

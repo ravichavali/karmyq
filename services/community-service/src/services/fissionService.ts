@@ -185,10 +185,12 @@ export async function executeSplit(
     );
     if (!memberCheck.rows.length) throw new Error('Admin is not an active member of this community');
 
-    // 2. Get parent community info. Each child takes the parent's join rule and cap as they are now (Sprint 163): one
-    //    that starts over its cap keeps everyone and admits nobody until there is room.
+    // 2. Lock the parent and get its info. Each child takes the parent's join rule and cap (Sprint 163), and the lock
+    //    keeps a founder's save or a join that crosses this split wholly before it or after it. A child that starts over
+    //    its cap keeps everyone and admits nobody until there is room.
     const parentRes = await client.query(
-      `SELECT name, description, location, category, community_type, access_type, max_members FROM communities.communities WHERE id = $1`,
+      `SELECT name, description, location, category, community_type, access_type, max_members FROM communities.communities WHERE id = $1
+       FOR NO KEY UPDATE`,
       [communityId]
     );
     const parent = parentRes.rows[0];

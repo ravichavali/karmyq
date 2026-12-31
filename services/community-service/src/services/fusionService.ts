@@ -46,8 +46,13 @@ export async function executeFusion(proposalId: string, adminId: string, pool: P
 
     const { community_a_id: aId, community_b_id: bId } = proposal;
 
-    // 2. Get community A attributes for merged community, its join rule and cap included (Sprint 163): a merged community
+    // 2. Lock both communities, in id order, so a founder's save or a join that crosses this merge is wholly before it or
+    //    after it (Sprint 163). Then get community A attributes for merged community, its join rule and cap included: one
     //    that starts over its cap keeps everyone and admits nobody until there is room.
+    await client.query(
+      `SELECT id FROM communities.communities WHERE id = ANY($1) ORDER BY id FOR NO KEY UPDATE`,
+      [[aId, bId]]
+    );
     const parentRes = await client.query(
       `SELECT description, location, category, community_type, access_type, max_members FROM communities.communities WHERE id = $1`,
       [aId]
