@@ -1,46 +1,23 @@
-# Sprint 163 — Community rules that hold
+# Active lanes — Sprint 163, community rules that hold
 
-**Date:** 2026-12-30
-**Outcome:** Step 5c round 2 FAIL (1 P1, 7 P2, 6 P3); findings revised for round 3. Dependency repair `d3ce6495` was merged into this planning branch as `984e169c`; verify the refreshed gate before calling it green.
-**Branch:** `docs/sprint-163-community-rules`, from `origin/docs/sprint-162-post-merge` at `5ce3810088bb443d53680227c8be57176df6a1e5`. Fetched and merged master `d3ce6495` (v11.133.6) after the original planning base. The previous handoff is archived at [Sprint 162 merge record](archive/2026-12-30-sprint-162-community-reliability-merge-record.md).
-**Goal:** A founder's join choice works, members alone read full settings, and split/fusion votes stop at their stated time.
+**Goal:** A founder's join choice works, members alone read full settings, and split and fusion votes stop at their stated time.
+
+| Branch | Lane file | State |
+| --- | --- | --- |
+| `feature/sprint-163-who-can-read-and-join` (PR A) | [lane-sprint-163-a.md](lane-sprint-163-a.md) | In the lane file |
+| `feature/sprint-163-votes-that-end` (PR C) | [lane-sprint-163-c.md](lane-sprint-163-c.md) | In the lane file |
+
+PR B, only real controls, gets its row and lane file when its branch is cut, after A merges and deploys.
 
 ## Quick Start
 
-1. Review this pushed planning branch at its exact head SHA. Read [A spec](../../docs/superpowers/specs/2026-12-30-sprint-163-a-who-can-read-and-join-design.md), [B spec](../../docs/superpowers/specs/2026-12-30-sprint-163-b-only-real-controls-design.md), [C spec](../../docs/superpowers/specs/2026-12-30-sprint-163-c-votes-that-end-design.md) and their matching files under `docs/superpowers/plans/`.
-2. **Next: Claude performs Step 5c planning review, round 3, P1-only and read-only, against the new pushed SHA.** Return PASS unless a P1 remains; carry P2/P3 as build notes. No build starts until that review passes. The maintainer's D1–D7 decisions in the specs are settled.
-3. After planning PASS, cut A and C independently from this exact planning head (not stale local master). The queued A and C lane files are already tracked in this branch. Before either builder starts, make `CURRENT_HANDOFF.md` a router with A and C rows pointing to their own lane files, as [the framework](README.md#parallel-lanes-two-checkouts-on-two-machines) requires. Keep the same router on both branches; each builder edits only its own lane file. B starts only after A merges.
-4. Each builder opens its PR plan and invokes `superpowers:subagent-driven-development` (or `superpowers:executing-plans`). There is no `/execute-plan`. Checkpoint after at most three tasks and before a long suite or review; commit the lane's task state and evidence.
-5. Use GitHub Step 5d reviews for A, B and C; PR A's round 1 also gets the local paste review at the same SHA. No review approves or merges. Every merge waits for Ravi's explicit word, deploy and health before the next.
+1. Match your branch to a row and work from that lane file. Edit only your own lane file, never this table ([the rules](README.md#parallel-lanes-two-checkouts-on-two-machines)).
+2. Planning review: 3 rounds, PASS at `41ba001a`. The settled design, critical notes and shared files are in the [planning record](archive/2026-12-30-sprint-163-community-rules-planning.md). Read its "Settled design and critical notes" before you build.
+3. Versions come from live master at merge time. One merge at a time, each on the maintainer's explicit word, after the last deploy is healthy.
 
-## Ownership and scope
+## Notes carried from planning round 3
 
-| PR | Base and owner | Goal | Shared resource |
-| --- | --- | --- | --- |
-| A, who can read and join | Claude builds on `feature/sprint-163-who-can-read-and-join` from reviewed planning head; Codex reviews | D1, D2, D4, split-proposal sibling; one migration (including B's template/question rows) | `fusionService.ts` and `routes/communities.ts` also needed by C |
-| C, vote ends on date | Claude builds on `feature/sprint-163-votes-that-end` from same head; Codex reviews in parallel | D6, BUG-151, BUG-154 and stop hop-limit nudges | `fusionService.ts` and `routes/communities.ts` also needed by A |
-| B, only real controls | Claude starts after A merges, on `feature/sprint-163-only-real-controls`; Codex reviews | D3, D5, visibility wording, guides, concept and ADRs | Same creation/Settings screens as A; no migration |
-
-A and C intentionally share `services/community-service/src/routes/communities.ts`, `services/community-service/src/services/fusionService.ts`, `services/community-service/CONTEXT.md`, `services/registry.json`, `docs/BUGS.md` and the root version fields in `package.json`/`package-lock.json`; A edits inheritance and C threads the proposal lock through execution. C edits `routes/communities.ts` for expired/recent proposal projection; whichever PR merges second reconciles A's role gate; `fissionService.ts` stays with A. The second merger takes live master with a merge commit, resolves that overlap, reruns tests and CI and derives its version from live master. Dependency repair `d3ce6495` has been merged into this planning branch; rerun the gate on the new head. Every sprint PR derives its version from then-live master. The maintainer controls the merge slot and live version. A's migration lands before B and C has no migration.
-
-## Settled design and critical notes
-
-**A:** The community row owns admission. Mirror config values within the same transaction; never authorize from a JWT claim or a config mirror. Preserve existing admission and capacity exactly during migration, including missing configs and legacy out-of-range caps. Do not clamp. Admission locks existing member rows, then community `FOR NO KEY UPDATE`, then config; a new join starts at community. Hold the community lock through the count capacity check. A row-less founder can save join/cap-only without creating a config row; mixed fields get atomic 404. `PATCH /settings` locks community before `writeDecaySettings` derives mirrors from it. A lost member INSERT restarts member-first. Public/hybrid discovery stays public; full configuration and split/fusion proposal details need the caller's live role. Copy changes no join rule or cap. A suppresses the six withdrawn controls on its interim screens and public-config page, deactivates the no-op question and fixes misleading choice text; B removes dormant code and stale docs. Opening a community leaves pending requests pending; lowering a cap removes nobody. Recheck account, community and panel before applying async results; reload config after membership changes in the current visit.
-
-**B:** PR A owns admission and the only migration. Do not remove stored columns or history. Keep `min_interactions_for_trust`. A setting offered on a screen must name a live service reader and fail the gate if that link breaks. Visibility means configuration discovery and copying; the public site says “no public star ratings.”
-
-**C:** Compare the deadline with DB time inside the proposal lock; a late vote writes nothing. Expiry rejects only a still-voting proposal; approval is immediate and final. Fusion locks sorted community rows `FOR NO KEY UPDATE`, then proposal, with a plain role read; both tallies and approval are in one transaction. Only a rejected proposal with a voting deadline is shown as a recently closed vote; changing section/tab clears the notice ID. Proposal-ID notices keep historical results reachable; tabs show local date/time and notices say UTC. Community-service owns a bounded five-minute sweep. A nudge rereads under its config-row lock; stop new hop-limit nudges while retaining history. Fusion errors retain Retry and controls; async completions stay scoped.
-
-## Evidence and blockers
-
-- `git fetch origin master` verified `d3ce6495`; merge commit `984e169c` imported the dependency repair without touching the pre-existing landing edits. `npm run kg -- impact` ran on the selected service, UI and migration paths (5 targets; graph reports 49 nodes and known graph gaps). `node scripts/gotcha-check.js --for ...` found the row-lock, migration-applier, page-scope and config-row gotchas.
-- A pre-existing modified `apps/landing/src/data/docs/architecture.json` and `build.json` came with the checkout. Leave them untouched and unstaged. No feature code was authored during planning; the master merge imported package/lockfile fixes.
-- On the previous `18996192` head, the normal pre-push hook failed in two audit-dependent root regression suites on high `ws`/`js-yaml` advisories. Ravi authorized three **specific** docs-only `SKIP_PREPUSH=1` pushes, last reaching that head; none is blanket authorization for a later push. The dependency repair is now merged from master. A direct audit on this merged branch returned exit 1 because audit evidence was unavailable, so the refreshed gate is **unverified**, not green. The focused doc-context gate passed 41/41 on this revision; landing link gate passed 32/32 on the earlier head.
-- Round 1 revision checks: `git diff --cached --check` passed for the nine planning/handoff files; `npm run feedback:check` exited 0 with no context updates; focused `doc-context-drift-gate.test.ts` passed 41/41. `bash scripts/pre-commit-check.sh` was attempted once but Bash returned `E_ACCESSDENIED` before the script ran. The two pre-existing unstaged generated landing JSON changes would also fail that script's clean-tree requirement. The normal push of `254685a8` ran the full hook and failed: root regression 78 suites passed, 2 audit-dependent suites failed on the unchanged `ws`/`js-yaml` high advisories; DB integration was skipped because no database was available. The push did not move origin. This handoff-only evidence correction was amended locally after that run, so the hook's result predates the amended SHA; neither full-suite nor pre-push evidence is green for the revision.
-- Round 2 revision checks after merging `d3ce6495`: focused `doc-context-drift-gate.test.ts` passed 41/41; gotcha discovery found the updated FK-lock gotcha; gotcha JSON parses and `node scripts/gotcha-check.js --staged` validated all 48 entries; `git diff --check` passed. `npm run feedback:check` exited 0 with an ADR-097 advisory; ADR-097 still holds because the amended entry keeps its tracked scope and validator contract. A direct `node scripts/audit-exemptions.js` returned exit 1 because audit evidence was unavailable. The merged lockfile has the dependency repair, but this local audit run does not verify the gate; no full hook or DB integration was run for this revision.
-- Step 5b self-audit with one fresh reviewer pass: eleven planning findings verified against source and addressed in spec/plan/handoff before first review push; the three spec planning-review tables record the class sweep. Planning review: round 1 FAIL (5 P1, 8 P2, 5 P3), round 2 FAIL (1 P1, 7 P2, 6 P3); round 3 pending. Any finding gets Step 5e rule/sweep/check/gotcha record in the specs before the next round.
-- No product implementation, PR merge, deployment or demo data operation is authorized in this planning chat. The merged master dependency repair is the only code/lockfile change on this planning branch.
-
-## Carry-forward outside this sprint
-
-Sprint 164 owns the graph redesign from `docs/IDEAS.md`'s three 2026-12-03 UX entries and `docs/design/sprint-161/graph-review.md` finding 6 (Split draws only the viewer's ties), in the maintainer's agreed order. Also out of scope: request moderation, karma lockout, outside responses, request visibility, BUG-137/116, Dependabot #375/minimatch, Sprint 158 radio work and demo rotation. BUG-155 records missing pre-vote split withdrawal without building it. The archived Sprint 162 record retains earlier waiting items and deployment evidence.
+1. **A:** `packages/shared/src/privacy/personFields.ts`: members also receive the `non_member` list. Move the fusion fields to `member`; emptying the list alone would hide the proposal from members.
+2. **A, B, C:** each changed ADR page needs its hash updated in `tests/fixtures/sprint-151/adr-json-baseline.json`. A and C both edit that file.
+3. **B, C:** the maintainer's screen check needs local services and an open, a closed and a declined proposal. The PR lists the setup steps.
+4. **C:** recheck the 30-day cooldown inside the nudge's lock, because a reread value would let two crossing jobs nudge twice.

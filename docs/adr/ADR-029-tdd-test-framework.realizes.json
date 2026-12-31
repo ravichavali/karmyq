@@ -2,7 +2,8 @@
   "paths": [
     "scripts/promote-tdd-tests.js",
     "scripts/add-tdd-scripts.js",
-    "scripts/git-hooks/pre-push"
+    "scripts/git-hooks/pre-push",
+    "scripts/prepush-planning.js"
   ],
   "owner": "ravichavali",
   "checked": "2026-12-11",

@@ -1,13 +1,13 @@
 # Sprint 163 PR A — who can read and join
 
-**State:** queued until Step 5c planning PASS; then Claude owns this lane only.
-**Base:** reviewed `docs/sprint-163-community-rules` head; record the exact SHA at branch cut.
+**State:** planning PASS at `41ba001a` (3 rounds); ready to build. Claude owns this lane only.
+**Base:** `docs/sprint-163-build-start`, the reviewed planning head plus master `891ed622` (v11.133.7) and the lane table; record the exact SHA at branch cut.
 **Branch:** `feature/sprint-163-who-can-read-and-join`.
 
 ## Quick Start
 
 1. Read this lane, [A spec](../../docs/superpowers/specs/2026-12-30-sprint-163-a-who-can-read-and-join-design.md), [A plan](../../docs/superpowers/plans/2026-12-30-sprint-163-a-who-can-read-and-join.md), and the active router. Confirm live master and PR state.
-2. Reuse the branch if present; otherwise cut it from the reviewed planning SHA. Invoke `superpowers:subagent-driven-development` or `superpowers:executing-plans`.
+2. Reuse the branch if present; otherwise cut it from the base above. Invoke `superpowers:subagent-driven-development` or `superpowers:executing-plans`.
 3. First unchecked task: migration design and TDD red cases in A plan Tasks 1–2. Checkpoint this lane after at most three tasks and before a long suite or review.
 
 ## Ownership and boundaries

@@ -3,6 +3,7 @@
 **Nav order**: 150
 
 **Status**: Implemented
+**Amended**: 2026-12-30: a push of planning documents only runs the checks that read them, not the whole suite.
 **Date**: 2026-01-31
 **Deciders**: Development Team
 
@@ -88,7 +89,7 @@ The pre-push hook (`scripts/git-hooks/pre-push`) enforces:
    - **Blocks push if fails** (database issues indicate real problems)
    - Skips if no DATABASE_URL (local development)
 
-2. **Unit + Regression Tests** (ALWAYS):
+2. **Unit + Regression Tests** (every push except one of planning documents only; see the 2026-12-30 entry below):
    - Runs: `npm test` (which runs unit + regression)
    - **BLOCKS push if fails** ❌ (core tenant of framework)
    - Exit code 1 prevents push
@@ -319,6 +320,15 @@ The framework has been validated by successful pushes with all unit + regression
 **Core Tenant Reminder**: Going forward, we should NEVER skip the unit + regression suite. That is a core tenant of our TDD framework.
 
 ### Implementation History
+
+**2026-12-30 (planning documents)**: the hook ran every workspace's build, tests and TDD tier whatever a push changed,
+so each planning round of Markdown files waited for all of them. A push that changes only planning documents now runs
+the knowledge graph check and the regression suites that read those files. They block. `scripts/prepush-planning.js`
+holds both lists and decides from the refs git names. ADRs, guides, concepts and `CONTEXT.md` are not planning
+documents, because karmyq.org is built from them, and neither are the capture manifests its screenshots are checked
+against. A push to master, a tag, a deleted branch, a removed document, a base this clone does not hold,
+or any error runs everything. The tiers are unchanged, and CI runs the full suite on every pull request. Gate:
+`tests/regression/prepush-planning.test.ts` (real hook, real pushes into a temp bare repo).
 
 **2026-12-16 (Sprint 156, BUG-140)**: two kinds of tests that need a database (the reset suite and 14 DB-WIP suites, 15 in all) no longer live in the routine WIP tier.
 This supersedes two Sprint 140 choices: the exact-path rule that kept `tests/tdd/sprint-117-demo-reset.integration.test.ts`
