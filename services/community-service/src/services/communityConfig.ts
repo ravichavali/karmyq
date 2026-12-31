@@ -48,9 +48,9 @@ export const FOUNDER_CONFIG_FIELDS = [
 ] as const;
 
 /** The copies of the community's join rule and cap that a config row carries. Every writer derives them from here. */
-export const admissionMirrors = (rule: Pick<AdmissionRule, 'access_type' | 'max_members'>) => ({
+export const admissionMirrors = <R extends Pick<AdmissionRule, 'access_type' | 'max_members'>>(rule: R) => ({
   join_approval_required: requiresJoinApproval(rule.access_type),
-  member_cap: rule.max_members,
+  member_cap: rule.max_members as R['max_members'],
 });
 
 const NUMERIC_FIELDS = [

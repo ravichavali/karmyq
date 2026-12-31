@@ -751,7 +751,7 @@ export default function ProfileTab({
               <>
                 <CommunityConfigEditor
                   config={editedConfig}
-                  onChange={(newConfig: CommunityConfig) => { setEditedConfig(newConfig); setConfigErrors({}) }}
+                  onChange={(changed) => { setEditedConfig((form) => form && { ...form, ...changed }); setConfigErrors({}) }}
                   errors={configErrors}
                 />
                 <div className="mt-8 space-y-4">

@@ -102,6 +102,8 @@ describe('a split and a merge carry the join rule and cap', () => {
     const id = randomUUID();
     made.push(id);
     await pool.query('INSERT INTO communities.communities (id,name,creator_id,access_type,max_members) VALUES ($1,$2,$3,$4,$5)', [id, `S163 ${id}`, founder, access, max]);
+    // A copy that disagrees, as before the migration: what the new communities get must come from the community.
+    await pool.query('INSERT INTO communities.community_configs (community_id, join_approval_required, member_cap) VALUES ($1,$2,50)', [id, access === 'public']);
     for (const [who, role] of [[founder, 'admin'], [other, 'member']]) {
       await pool.query(`INSERT INTO communities.members (community_id,user_id,role,status) VALUES ($1,$2,$3,'active')`, [id, who, role]);
     }
@@ -112,6 +114,8 @@ describe('a split and a merge carry the join rule and cap', () => {
 
   beforeAll(async () => { await pool.query(people, [[founder, other]]); });
   afterAll(async () => {
+    await pool.query('DELETE FROM communities.split_proposals WHERE community_id = ANY($1)', [made]);
+    await pool.query('DELETE FROM communities.fusion_proposals WHERE community_a_id = ANY($1)', [made]);
     await pool.query('DELETE FROM communities.communities WHERE id = ANY($1)', [made]);
     await pool.query('DELETE FROM auth.users WHERE id = ANY($1)', [[founder, other]]);
   });

@@ -107,6 +107,8 @@ beforeAll(async () => {
   expect((await pool.query('SELECT current_database() AS db')).rows[0].db).toMatch(/test/); // never a real database
 });
 afterAll(async () => {
+  await pool.query('DELETE FROM communities.split_proposals WHERE proposed_by = ANY($1)', [users]);
+  await pool.query('DELETE FROM communities.fusion_proposals WHERE proposed_by = ANY($1)', [users]);
   await pool.query('DELETE FROM auth.user_invitations WHERE inviter_id = ANY($1) OR invitee_id = ANY($1)', [users]);
   await pool.query('DELETE FROM communities.communities WHERE id = ANY($1) OR creator_id = ANY($2)', [communities, users]);
   await pool.query('DELETE FROM communities.config_templates WHERE id = ANY($1)', [templates]);
@@ -561,8 +563,9 @@ describe('creating a community', () => {
 
   it('is all or nothing: a failure part-way leaves no community, and nothing is announced', async () => {
     (publishEvent as jest.Mock).mockClear();
-    const connect = servicePool.connect.bind(servicePool) as () => Promise<PoolClient>;
-    const spy = jest.spyOn(servicePool, 'connect').mockImplementation((async () => {
+    const connect = servicePool.connect.bind(servicePool) as (done?: unknown) => Promise<PoolClient>;
+    const spy = jest.spyOn(servicePool, 'connect').mockImplementation((async (done?: unknown) => {
+      if (done) return connect(done); // pool.query's own way in
       const client = await connect();
       const real = client.query.bind(client);
       (client as any).query = (text: any, params?: any) => (/INSERT INTO communities\.members/.test(String(text))

@@ -91,7 +91,7 @@ export default function CommunityConfigEditor<T extends EditableConfig>({
     setExpandedSection(expandedSection === section ? null : section)
   }
 
-  const handleFieldChange = (field: keyof CommunityConfig, value: any) => {
+  const handleFieldChange = (field: keyof EditableConfig, value: any) => {
     const updated = { ...config, [field]: value }
 
     // Auto-adjust trust weights to sum to 1.0
@@ -157,7 +157,7 @@ export default function CommunityConfigEditor<T extends EditableConfig>({
     helpText,
   }: {
     label: string
-    field: keyof CommunityConfig
+    field: keyof EditableConfig
     type?: string
     min?: number
     max?: number
@@ -190,7 +190,7 @@ export default function CommunityConfigEditor<T extends EditableConfig>({
     helpText,
   }: {
     label: string
-    field: keyof CommunityConfig
+    field: keyof EditableConfig
     options: { value: string; label: string }[]
     helpText?: string
   }) => (
@@ -221,7 +221,7 @@ export default function CommunityConfigEditor<T extends EditableConfig>({
     helpText,
   }: {
     label: string
-    field: keyof CommunityConfig
+    field: keyof EditableConfig
     min: number
     max: number
     step: number

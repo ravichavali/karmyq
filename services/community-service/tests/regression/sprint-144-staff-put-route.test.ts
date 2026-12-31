@@ -51,7 +51,7 @@ function installDb(rows: Row[]) {
   const handler = async (sql: string, params: any[] = []) => {
     const s = String(sql);
     const id = (value: any) => String(value).toLowerCase();
-    if (/FROM communities\.members/i.test(s) && /FOR UPDATE/i.test(s)) {
+    if (/FROM communities\.members/i.test(s) && /ORDER BY user_id FOR UPDATE/i.test(s)) {
       const target = id(params[1]);
       const locked = Object.values(members)
         .filter((row) => row.user_id === target || (row.role === 'admin' && row.status === 'active'))

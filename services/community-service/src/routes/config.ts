@@ -142,7 +142,7 @@ function configChanges(updates: Record<string, unknown>): Partial<CommunityConfi
  */
 router.put('/:id/config', async (req: Request, res: Response) => {
   try {
-    const { id: communityId } = req.params;
+    const communityId = String(req.params.id);
     const userId = (req as any).user?.userId;
     const configUpdates = req.body?.config_updates || req.body;
 
@@ -327,7 +327,8 @@ const COPIED_CONFIG_FIELDS = [
  */
 router.post('/:id/config/copy-from/:source_community_id', async (req: Request, res: Response) => {
   try {
-    const { id: communityId, source_community_id: sourceId } = req.params;
+    const communityId = String(req.params.id);
+    const sourceId = String(req.params.source_community_id);
     const userId = (req as any).user?.userId;
     const { include_request_types = false } = req.body;
 
