@@ -1,21 +1,90 @@
-# Active lanes — Sprint 163, community rules that hold
+# Sprint 164: basics and safety (planning), with Sprint 163 PR B still to build
 
-**Goal:** A founder's join choice works, members alone read full settings, and split and fusion votes stop at their stated time.
+**Goal of Sprint 164:** A member can get back into their account, leave Karmyq completely, and keep away from someone who doesn't feel safe.
 
-| Branch | Lane file | State |
+**Roles for this sprint (maintainer, 2026-12-31):** Claude plans and builds; Codex reviews both.
+
+| Branch | State | Read |
 | --- | --- | --- |
+| `docs/sprint-164-basics-and-safety` | Planning. Self-audit done, Codex round 1 next. No build has started. | The specs and plans below |
+| Sprint 163 PR B, only real controls | Not started. It gets its row and lane file when its branch is cut. | Sprint 163 section below |
 
-No lane is open. Merged and deployed: PR C, votes that end ([merge record](archive/2026-12-30-sprint-163-pr-c-votes-that-end-merge-record.md)), then PR A, who can read and join ([merge record](archive/2026-12-30-sprint-163-pr-a-who-can-read-and-join-merge-record.md)). **Next is PR B**, only real controls: it gets its row and lane file when its branch is cut.
+## Sprint 164
 
-## Quick Start
+| PR | Spec | Plan | Starts |
+| --- | --- | --- | --- |
+| A: email that gets you back in | [design](../../docs/superpowers/specs/2026-12-31-sprint-164-a-account-email-design.md) | [plan](../../docs/superpowers/plans/2026-12-31-sprint-164-a-account-email.md) | After the planning PASS and the maintainer's word |
+| B: leaving Karmyq | [design](../../docs/superpowers/specs/2026-12-31-sprint-164-b-leaving-karmyq-design.md) | [plan](../../docs/superpowers/plans/2026-12-31-sprint-164-b-leaving-karmyq.md) | After A has deployed |
+| C: blocking and the private note | [design](../../docs/superpowers/specs/2026-12-31-sprint-164-c-blocking-and-private-notes-design.md) | [plan](../../docs/superpowers/plans/2026-12-31-sprint-164-c-blocking-and-private-notes.md) | After A has deployed; may run beside B |
 
-1. Match your branch to a row and work from that lane file. Edit only your own lane file, never this table ([the rules](README.md#parallel-lanes-two-checkouts-on-two-machines)).
-2. Planning review: 3 rounds, PASS at `41ba001a`. The settled design, critical notes and shared files are in the [planning record](archive/2026-12-30-sprint-163-community-rules-planning.md). Read its "Settled design and critical notes" before you build.
-3. Versions come from live master at merge time. One merge at a time, each on the maintainer's explicit word, after the last deploy is healthy.
+**Arc:** Sprint 163 made community rules hold. Sprint 164 covers what a first real community needs. The network graph redesign was approved for 164 and is parked for a later sprint.
 
-## Notes carried from planning round 3
+### Quick Start
 
-1. **A:** `packages/shared/src/privacy/personFields.ts`: members also receive the `non_member` list. Move the fusion fields to `member`; emptying the list alone would hide the proposal from members.
-2. **A, B, C:** each changed ADR page needs its hash updated in `tests/fixtures/sprint-151/adr-json-baseline.json`. A and C both edit that file.
-3. **A, B:** the maintainer has no local environment, so the screen check runs on the demo after the deploy. The PR lists steps that work there, with no direct database change.
-4. **C:** recheck the 30-day cooldown inside the nudge's lock, because a reread value would let two crossing jobs nudge twice.
+1. Read this handoff. Before implementing, confirm the checkout (sprint-planning Step 5f rule 1).
+2. Do not build until Codex has passed the plan and the maintainer has said to start.
+3. Reuse the PR's task branch if one exists; otherwise `git fetch origin`, then `git switch -c feature/sprint-164-<slug>` from this planning branch's reviewed head with live `origin/master` merged in. Never branch from a stale local master.
+4. Open that PR's plan and invoke `superpowers:subagent-driven-development` (or `superpowers:executing-plans`).
+5. After every group of at most 3 tasks, and before any long suite or review, commit and update the PR's lane file (task, state, SHA, evidence, what you are waiting for).
+6. Versions come from live master at merge time. One merge at a time, each on the maintainer's explicit word, after the last deploy is healthy.
+
+### Waiting for the maintainer
+
+- Three ADR numbers, one per PR, before each PR's guides task.
+- Who holds the dependency lane, before PR A's sender task (one new package, `nodemailer`).
+- An email sending service and its domain records, before email is switched on. Merging doesn't wait for it.
+- Any planning default they want changed: A1 to A5, B1 to B5 and C1 to C6 in the specs.
+
+### Critical notes, copied from the specs
+
+**PR A**
+
+1. Nothing raw is stored: no token, address or link in the outbox, Redis, a log or an event payload.
+2. Opening a link never changes anything. Tokens travel in the URL fragment and are used by a button press.
+3. The reset request answers the same for every address, and the row it may write is one `INSERT … SELECT`, so the work is the same too.
+4. Without an installed live check, production refuses authenticated requests. A database error is a 500, not a 401.
+5. `FOR SHARE` on the user row comes first in every path that issues a token; reset takes `FOR UPDATE` on it.
+6. Only sign-in and refresh start a new `iat`. A token built from another copies its `iat` and `exp`.
+7. The never-write-to list lives in the sender. A new producer cannot bypass it.
+8. A cancelled exchange always reads the same, whoever or whatever cancelled it. B and C depend on that.
+9. The `FALSE` email default lives in the table, in `updateGlobalPreferences` and in `shouldSendNotification`; all three change together.
+10. Email off is a supported state, not an error. The PR must deploy cleanly with none of the new settings present.
+11. New tables must be classified in `tablePolicy.ts`, or the demo reset fails.
+
+**PR B**
+
+1. The user row is never deleted. A `DELETE` would cascade into other people's records.
+2. Step 1 alone must make the promise true for name, address and access. Nothing in it may wait for a queue.
+3. Every step is safe to run twice, and all of them do run twice.
+4. The inventory is the behavior: a new table that points at a person fails the gate until someone decides.
+5. Erase karma never. `reputation.karma_records` is off limits (ADR-069).
+6. Lock order: user row, then member rows by community id, then community rows. Match and request locks follow the order of the route that handles that status today.
+7. Cancelling here publishes the same `match_cancelled` event with the same words as any other cancel. It never says that an account was deleted.
+8. Whichever of B and C merges second must classify the other's tables; the gate fails until it does.
+9. Never write the member's address or name to a log while erasing them. Log the user id.
+
+**PR C**
+
+1. `requests.blocked_pair` is the only definition of a block. No service writes its own version.
+2. The pair lock comes before every other lock, in the block and in every writer it races.
+3. A refusal never says why. The admin's view of a refused suggestion counts as a disclosure too.
+4. A cancellation caused by a block is word for word an ordinary one.
+5. Who may read a note is worked out live at each read. Only the choice of platform admins is stored.
+6. The person a note is about is excluded by id in every audience, platform admin included.
+7. Notices, emails, logs and event payloads about a note carry ids only, and never the subject's.
+8. A block or a note never touches karma, trust, standing or feed ranking for anyone else.
+9. Whichever of B and C merges second classifies the other's tables. On deletion, blocks in both directions go; a note keeps its words until C6 and loses the writer's or subject's name through the shared "A former member" row.
+10. Retention (C6) is a new branch in `memoryRetentionJob.ts`, with the same `[forgotten]` word and the same safe-to-run-twice rule.
+
+### Planning review
+
+- Self-audit: see the first row of each spec's planning-review table.
+- Codex rounds: none yet.
+
+## Sprint 163, what is left
+
+Merged and deployed: PR C, votes that end ([merge record](archive/2026-12-30-sprint-163-pr-c-votes-that-end-merge-record.md)), then PR A, who can read and join ([merge record](archive/2026-12-30-sprint-163-pr-a-who-can-read-and-join-merge-record.md)). **PR B**, only real controls, is not started.
+
+1. Its settled design and critical notes are in the [planning record](archive/2026-12-30-sprint-163-community-rules-planning.md); planning passed at `41ba001a` after 3 rounds. Read "Settled design and critical notes" before you build.
+2. Each changed ADR page needs its hash updated in `tests/fixtures/sprint-151/adr-json-baseline.json`.
+3. The maintainer has no local environment, so the screen check runs on the demo after the deploy. The PR lists steps that work there, with no direct database change.
