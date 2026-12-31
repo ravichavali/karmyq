@@ -1,5 +1,6 @@
 /**
- * CommunityConfigEditor - Comprehensive configuration editor for community settings
+ * CommunityConfigEditor - Editor for what a community's configuration decides. Who can join and how many is the
+ * community's own (JoinRuleFields), and settings that nothing applies are not offered (Sprint 163).
  *
  * @component
  * @param {Object} props
@@ -24,19 +25,22 @@ import { REQUEST_TYPES } from './requests/RequestTypeSelector'
 import { requestService } from '../lib/api'
 import { usePlatformAdmin } from '../hooks/usePlatformAdmin'
 
-interface CommunityConfigEditorProps {
-  config: CommunityConfig
-  onChange: (config: CommunityConfig) => void
+/** What the editor needs. It hands back what it was given, changed, so a caller keeps any other field. */
+type EditableConfig = Omit<CommunityConfig, 'member_cap' | 'join_approval_required'>
+
+interface CommunityConfigEditorProps<T extends EditableConfig> {
+  config: T
+  onChange: (config: T) => void
   readOnly?: boolean
   errors?: Record<string, string>
 }
 
-export default function CommunityConfigEditor({
+export default function CommunityConfigEditor<T extends EditableConfig>({
   config,
   onChange,
   readOnly = false,
   errors = {},
-}: CommunityConfigEditorProps) {
+}: CommunityConfigEditorProps<T>) {
   const [expandedSection, setExpandedSection] = useState<string | null>('identity')
   const [allRequestTypes, setAllRequestTypes] = useState(REQUEST_TYPES)
   // The Schema Manager edits the global request-type catalog: a platform admin hint only (Sprint 141, ADR-105).
@@ -208,30 +212,6 @@ export default function CommunityConfigEditor({
     </div>
   )
 
-  const CheckboxField = ({
-    label,
-    field,
-    helpText,
-  }: {
-    label: string
-    field: keyof CommunityConfig
-    helpText?: string
-  }) => (
-    <div className="mb-4 flex items-start">
-      <input
-        type="checkbox"
-        checked={config[field] as any}
-        onChange={(e) => handleFieldChange(field, e.target.checked)}
-        disabled={readOnly}
-        className="mt-1 h-4 w-4 text-primary focus:ring-primary border-border rounded disabled:cursor-not-allowed"
-      />
-      <div className="ml-3">
-        <label className="text-sm font-medium text-text-muted">{label}</label>
-        {helpText && <p className="text-xs text-text-subtle mt-1">{helpText}</p>}
-      </div>
-    </div>
-  )
-
   const SliderField = ({
     label,
     field,
@@ -276,18 +256,11 @@ export default function CommunityConfigEditor({
 
   return (
     <div className="space-y-4">
-      {/* Section 1: Identity & Boundaries */}
+      {/* Section 1: Visibility */}
       <div className="border border-border rounded-lg">
-        <SectionHeader title="Identity & Boundaries" section="identity" />
+        <SectionHeader title="Visibility" section="identity" />
         {expandedSection === 'identity' && (
           <div className="p-4 space-y-4">
-            <InputField
-              label="Member Cap"
-              field="member_cap"
-              min={10}
-              max={150}
-              helpText="Maximum community size (10-150). Based on Dunbar's number."
-            />
             <SelectField
               label="Visibility Mode"
               field="visibility_mode"
@@ -297,11 +270,6 @@ export default function CommunityConfigEditor({
                 { value: 'hybrid', label: 'Hybrid - Public listings, member details' },
               ]}
               helpText="Controls who can see community activity"
-            />
-            <CheckboxField
-              label="Allow Outsider Responses"
-              field="outsider_response_allowed"
-              helpText="Allow non-members to respond to public requests"
             />
           </div>
         )}
@@ -479,14 +447,6 @@ export default function CommunityConfigEditor({
               </p>
             </div>
             <InputField
-              label="Base Karma Pool Per Request"
-              field="base_karma_pool_per_request"
-              min={10}
-              max={1000}
-              step={10}
-              helpText="Base karma available per request (before type multiplier)"
-            />
-            <InputField
               label="Karma Decay Half-Life (Days)"
               field="karma_decay_half_life_days"
               min={0}
@@ -543,49 +503,11 @@ export default function CommunityConfigEditor({
               helpText="A one-interaction bond falls to about 37% after this many days. Each new interaction slows the fade."
             />
             <InputField
-              label="Trust Path Max Hops"
-              field="trust_path_max_hops"
-              min={1}
-              max={5}
-              helpText="Maximum degrees of separation for trust paths (1-5)"
-            />
-            <InputField
               label="Min Interactions for Trust"
               field="min_interactions_for_trust"
               min={1}
               max={10}
               helpText="Minimum completed interactions to establish trust (1-10)"
-            />
-          </div>
-        )}
-      </div>
-
-      {/* Section 5: Community Onboarding */}
-      <div className="border border-border rounded-lg">
-        <SectionHeader title="Community Onboarding" section="onboarding" />
-        {expandedSection === 'onboarding' && (
-          <div className="p-4 space-y-4">
-            <CheckboxField
-              label="Request Approval Required"
-              field="request_approval_required"
-              helpText="New requests must be approved before visible"
-            />
-            <InputField
-              label="New Member Karma Lockout (Days)"
-              field="new_member_karma_lockout_days"
-              min={0}
-              max={30}
-              helpText="Days new members wait before earning karma (0-30)"
-            />
-            <CheckboxField
-              label="Join Approval Required"
-              field="join_approval_required"
-              helpText="Founder must approve new member join requests"
-            />
-            <CheckboxField
-              label="Joining Counts as Interaction"
-              field="joining_counts_as_interaction"
-              helpText="Count joining as first interaction for trust building"
             />
           </div>
         )}

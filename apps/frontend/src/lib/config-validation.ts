@@ -106,10 +106,10 @@ export function validateKarmaSplits(
  * Validates member cap is within Dunbar's number range
  */
 export function validateMemberCap(memberCap: number): ValidationError | null {
-  if (memberCap < 10 || memberCap > 150) {
+  if (!Number.isInteger(memberCap) || memberCap < 1 || memberCap > 150) {
     return {
       field: 'member_cap',
-      message: `Member cap must be between 10 and 150 (got ${memberCap})`
+      message: `Member cap must be a whole number from 1 to 150 (got ${memberCap})`
     }
   }
   return null
@@ -120,14 +120,6 @@ export function validateMemberCap(memberCap: number): ValidationError | null {
  */
 export function validateNumericFields(config: CommunityConfig): ValidationError[] {
   const errors: ValidationError[] = []
-
-  // Base karma pool
-  if (config.base_karma_pool_per_request < 10 || config.base_karma_pool_per_request > 1000) {
-    errors.push({
-      field: 'base_karma_pool_per_request',
-      message: `Base karma pool must be between 10 and 1000 (got ${config.base_karma_pool_per_request})`
-    })
-  }
 
   // Karma decay
   if (config.karma_decay_half_life_days < 0 || config.karma_decay_half_life_days > 365) {
@@ -145,27 +137,11 @@ export function validateNumericFields(config: CommunityConfig): ValidationError[
     })
   }
 
-  // Trust path max hops
-  if (config.trust_path_max_hops < 1 || config.trust_path_max_hops > 5) {
-    errors.push({
-      field: 'trust_path_max_hops',
-      message: `Trust path max hops must be between 1 and 5 (got ${config.trust_path_max_hops})`
-    })
-  }
-
   // Min interactions for trust
   if (config.min_interactions_for_trust < 1 || config.min_interactions_for_trust > 10) {
     errors.push({
       field: 'min_interactions_for_trust',
       message: `Min interactions must be between 1 and 10 (got ${config.min_interactions_for_trust})`
-    })
-  }
-
-  // New member karma lockout
-  if (config.new_member_karma_lockout_days < 0 || config.new_member_karma_lockout_days > 30) {
-    errors.push({
-      field: 'new_member_karma_lockout_days',
-      message: `Karma lockout must be between 0 and 30 days (got ${config.new_member_karma_lockout_days})`
     })
   }
 

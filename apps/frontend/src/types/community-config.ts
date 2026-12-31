@@ -16,17 +16,21 @@ export interface RequestType {
   karma_multiplier: number;
 }
 
+/**
+ * The optional settings below marked "nothing applies it" are withdrawn (Sprint 163): stored values stay readable, but no
+ * screen offers them and the server ignores them in a save.
+ */
 export interface CommunityConfig {
   /** The community a loaded config belongs to; templates and proposals have none. */
   community_id?: string;
 
   // Identity & Boundaries
-  /** Maximum number of members allowed (10-150) */
+  /** Copy of the community's max_members. Screens read the community (lib/admission.ts). */
   member_cap: number;
   /** Community visibility mode */
   visibility_mode: 'public' | 'members_only' | 'hybrid';
-  /** Whether non-members can respond to requests */
-  outsider_response_allowed: boolean;
+  /** Whether non-members can respond to requests; nothing applies it */
+  outsider_response_allowed?: boolean;
 
   // Request Types
   /** Community-defined request types with karma multipliers */
@@ -37,8 +41,8 @@ export interface CommunityConfig {
   karma_split_helper: number;
   /** Percentage of karma pool awarded to requestor (-50 to 100) */
   karma_split_requestor: number;
-  /** Base karma pool per request (10-1000) */
-  base_karma_pool_per_request: number;
+  /** Base karma pool per request (10-1000); nothing applies it */
+  base_karma_pool_per_request?: number;
   /** Karma decay half-life in days (0-365, 0 = no decay) */
   karma_decay_half_life_days: number;
 
@@ -49,20 +53,20 @@ export interface CommunityConfig {
   trust_breadth_weight: number;
   /** Bond fade time in days (30–365; a 1/e time constant). */
   trust_decay_half_life_days: number;
-  /** Maximum hops for trust path calculation (1-5) */
-  trust_path_max_hops: number;
+  /** Maximum hops for trust path calculation (1-5); nothing applies it */
+  trust_path_max_hops?: number;
   /** Minimum interactions required to establish trust (1-10) */
   min_interactions_for_trust: number;
 
   // Community Onboarding
-  /** Whether new requests require approval */
-  request_approval_required: boolean;
-  /** Days new members must wait before earning karma (0-30) */
-  new_member_karma_lockout_days: number;
-  /** Whether joining requires founder/admin approval */
+  /** Whether new requests require approval; nothing applies it */
+  request_approval_required?: boolean;
+  /** Days new members must wait before earning karma (0-30); nothing applies it */
+  new_member_karma_lockout_days?: number;
+  /** Copy of the community's access_type, as member_cap is of its size. */
   join_approval_required: boolean;
-  /** Whether joining the community counts as an interaction for trust */
-  joining_counts_as_interaction: boolean;
+  /** Whether joining the community counts as an interaction for trust; nothing applies it */
+  joining_counts_as_interaction?: boolean;
 
   // Feed Scoring Weights (7 signals, Sprint 43 v2 — normalized at query time)
   feed_weight_skill_match?: number;
@@ -103,6 +107,8 @@ export interface ConfigTemplate extends CommunityConfig {
   description: string;
   /** Number of communities using this template */
   usage_count: number;
+  /** The template's settings, as the server sends them. */
+  full_config?: Partial<CommunityConfig>;
 }
 
 /**

@@ -23,6 +23,10 @@ interface Props {
   communityRequests: any[]
   loadingRequests: boolean
   refetchCommunity: () => Promise<void>
+  /** Reads the community again after a save, and keeps it on screen if that fails (Sprint 163). */
+  refreshCommunity?: () => Promise<void>
+  /** The last such read failed, so what is shown may be old. */
+  communityOutdated?: boolean
   refetchCommunityRequests: (status?: string) => Promise<void>
   refetchCommunityCollectives: () => Promise<void>
   /** Sprint 125: lets the provider-services switch refresh the config it just wrote. */
@@ -48,7 +52,7 @@ export default function StewardshipTab({
   config, settings, stats, loadingStats, communityCollectives,
   communityTrust, loadingTrust, networkMetrics,
   communityRequests, loadingRequests,
-  refetchCommunity, refetchCommunityRequests, refetchCommunityCollectives, refetchConfig, refetchSettings,
+  refetchCommunity, refreshCommunity, communityOutdated, refetchCommunityRequests, refetchCommunityCollectives, refetchConfig, refetchSettings,
   isCurrentVisit, section = 'decisions', onSectionChange,
 }: Props) {
   const showSplit = isAdmin || community.active_split_proposal != null
@@ -111,6 +115,7 @@ export default function StewardshipTab({
         {active === 'settings' && isAdmin && (
           <ProfileTab
             section="settings"
+            refetchCommunity={refreshCommunity} communityOutdated={communityOutdated}
             community={community} config={config} settings={settings} stats={stats}
             communityCollectives={communityCollectives} currentUser={currentUser}
             isAdmin={isAdmin} communityId={communityId}

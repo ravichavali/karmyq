@@ -557,7 +557,7 @@ async function planNewCommunity(body: any): Promise<
 // SECURITY: creator_id comes from verified JWT token, not from request body
 router.post('/', async (req: Request, res: Response) => {
   try {
-    const { name, description, location, category, config, community_type = 'mutual_aid' } = req.body;
+    const { name, description, location, category, community_type = 'mutual_aid' } = req.body;
     // SECURITY: Always use verified userId from JWT, never trust client-provided creator_id
     const creator_id = (req as any).user?.userId;
 
