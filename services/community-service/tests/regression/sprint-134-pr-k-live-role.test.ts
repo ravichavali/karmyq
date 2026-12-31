@@ -157,6 +157,14 @@ describe('community-admin gates', () => {
     expect(writes()).toEqual([]);
     expect(executeSplit).not.toHaveBeenCalled();
   });
+  it('answers 403 when the role is gone by the time the split or merge holds the community (Sprint 163)', async () => {
+    fusionStatus = 'approved';
+    mocked.isLiveAdmin.mockResolvedValue(true);
+    (executeSplit as jest.Mock).mockRejectedValue(new Error('Admin only'));
+    (executeFusion as jest.Mock).mockRejectedValue(new Error('Admin of either community required'));
+    expect((await send('post', `/communities/${C}/splits/${PROPOSAL}/execute`, undefined, [])).status).toBe(403);
+    expect((await send('post', `/communities/${C}/fusions/${PROPOSAL}/execute`, undefined, [])).status).toBe(403);
+  });
   it('start-vote and execute admit a live admin of the TARGET community alone', async () => {
     fusionStatus = 'voting';
     mocked.isLiveAdmin.mockImplementation(async (c) => c === C2);

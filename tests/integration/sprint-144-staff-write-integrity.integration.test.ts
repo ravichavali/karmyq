@@ -163,7 +163,7 @@ async function lockWaiters(expected: number, done: () => boolean, timeoutMs = 15
   while (waiting < expected && !done() && Date.now() < deadline) {
     await new Promise((r) => setTimeout(r, 50));
     waiting = (await pool.query(`SELECT count(*)::int AS n FROM pg_stat_activity
-      WHERE datname=current_database() AND wait_event_type='Lock' 
+      WHERE datname=current_database() AND wait_event_type='Lock'
         AND (query ILIKE '%communities.members%' OR query ILIKE '%FROM communities.communities%FOR NO KEY UPDATE%')`)).rows[0].n;
   }
   return waiting;

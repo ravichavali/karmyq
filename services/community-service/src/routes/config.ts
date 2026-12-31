@@ -58,7 +58,6 @@ router.get('/:id/config', async (req: Request, res: Response) => {
       `SELECT
         cc.id,
         cc.community_id,
-        cc.member_cap,
         cc.visibility_mode,
         cc.outsider_response_allowed,
         cc.enabled_request_types,
@@ -73,7 +72,6 @@ router.get('/:id/config', async (req: Request, res: Response) => {
         cc.min_interactions_for_trust,
         cc.request_approval_required,
         cc.new_member_karma_lockout_days,
-        cc.join_approval_required,
         cc.joining_counts_as_interaction,
         cc.feed_weight_skill_match,
         cc.feed_weight_trust_distance,
@@ -103,6 +101,7 @@ router.get('/:id/config', async (req: Request, res: Response) => {
       });
     }
 
+    // The join rule and cap come from the community, not from the row's copies of them.
     const { access_type, max_members, ...row } = configResult.rows[0];
     const config = readableConfig(row, { access_type, max_members });
 

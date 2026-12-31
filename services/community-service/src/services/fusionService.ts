@@ -53,6 +53,12 @@ export async function executeFusion(proposalId: string, adminId: string, pool: P
       `SELECT id FROM communities.communities WHERE id = ANY($1) ORDER BY id FOR NO KEY UPDATE`,
       [[aId, bId]]
     );
+    // The route's check came before the locks: the caller must still be an admin of either community.
+    const adminCheck = await client.query(
+      `SELECT id FROM communities.members WHERE community_id = ANY($1) AND user_id = $2 AND role = 'admin' AND status = 'active'`,
+      [[aId, bId], adminId]
+    );
+    if (!adminCheck.rows.length) throw new Error('Admin of either community required');
     const parentRes = await client.query(
       `SELECT description, location, category, community_type, access_type, max_members FROM communities.communities WHERE id = $1`,
       [aId]

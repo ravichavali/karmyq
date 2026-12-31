@@ -162,6 +162,26 @@ describe('a split and a merge carry the join rule and cap', () => {
     }
   });
 
+  // An admin who loses the role after the route's check, and before the split or merge holds the community.
+  const leaves = (id: string) => (client: Pick<PoolClient, 'query'>) =>
+    client.query(`UPDATE communities.members SET status='left' WHERE community_id=$1 AND user_id=$2`, [id, founder]);
+  const demoted = (id: string) => async (client: Pick<PoolClient, 'query'>) => {
+    await client.query('SELECT 1 FROM communities.communities WHERE id=$1 FOR NO KEY UPDATE', [id]);
+    await client.query(`UPDATE communities.members SET role='member' WHERE community_id=$1 AND user_id=$2`, [id, founder]);
+  };
+  it.each([['leaves', leaves], ['is demoted', demoted]])('an admin who %s first splits and merges nothing', async (_, loses) => {
+    const [parent, a, b] = [await community('public', 150), await community('public', 150), await community('public', 150)];
+    const split = await approvedSplit(parent);
+    await expect(crossing(pool, loses(parent), () => executeSplit(split, founder, pool))).rejects.toThrow('Admin only');
+    const fusion = await approvedFusion(a, b);
+    await pool.query(`UPDATE communities.members SET role='member' WHERE community_id=$1 AND user_id=$2`, [b, founder]);
+    await expect(crossing(pool, loses(a), () => executeFusion(fusion, founder, pool))).rejects.toThrow('Admin of either community required');
+    const { rows } = await pool.query(`SELECT (SELECT status FROM communities.split_proposals WHERE id=$1) AS split,
+      (SELECT status FROM communities.fusion_proposals WHERE id=$2) AS fusion,
+      (SELECT count(*)::int FROM communities.communities WHERE name = ANY($3)) AS made`, [split, fusion, [`A ${parent}`, `B ${parent}`, `Merged ${a}`]]);
+    expect(rows[0]).toEqual({ split: 'approved', fusion: 'approved', made: 0 });
+  });
+
   it('a merged community takes community A’s, and keeps everyone when that is over the cap', async () => {
     const [a, b] = [await community('public', 150), await community('public', 150)];
     const proposal = await approvedFusion(a, b);
