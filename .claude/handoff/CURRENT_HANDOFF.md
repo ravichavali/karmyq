@@ -5,9 +5,8 @@
 | Branch | Lane file | State |
 | --- | --- | --- |
 | `feature/sprint-163-who-can-read-and-join` (PR A) | [lane-sprint-163-a.md](lane-sprint-163-a.md) | In the lane file |
-| `feature/sprint-163-votes-that-end` (PR C) | [lane-sprint-163-c.md](lane-sprint-163-c.md) | In the lane file |
 
-PR B, only real controls, gets its row and lane file when its branch is cut, after A merges and deploys.
+PR C, votes that end, is merged and deployed ([merge record](archive/2026-12-30-sprint-163-pr-c-votes-that-end-merge-record.md)). PR B, only real controls, gets its row and lane file when its branch is cut, after A merges and deploys.
 
 ## Quick Start
 
