@@ -28,7 +28,8 @@ the staff route does not.
 - Split, merge and `PATCH /communities/:id/settings` need an admin. All three now use `holdAdminRole`. The settings route
   had the same gap, and the sweep found it.
 - The founder's save and the copy route need the founder, whom nobody can change, as an active member. The community lock
-  holds that.
+  holds that. The copy also reads the source, as its member at that moment if the source isn't public. That is a read, so
+  nothing has to hold afterwards.
 - Staff approval and removal lock the target and every active admin, as before. A demotion locks the same admin rows.
 - An invitation holds the inviter's member row `FOR SHARE`, as before.
 - The earlier steps of a split or merge (propose, open the vote) check once, before they write. They move nobody, they are
