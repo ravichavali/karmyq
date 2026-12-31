@@ -3498,7 +3498,7 @@ Found by the Sprint 156 final review (same mechanism as BUG-140). Three routes. 
 
 `.claude/handoff/README.md` archives a handoff with a plain `mv` into `archive/`, one directory deeper. Links written for the old location break: `../../docs/...` needs one more `../`, and `archive/<file>` becomes a plain `<file>`. Found by Codex in PR #360 review round 1 (the Sprint 155 record, fixed in that PR). A sweep on 2026-12-16 found 124 broken relative links in 23 older archives, all already on master. Sprint 156 adds the rewrite step to the README's archiving section. Follow-up: a check over archived handoffs and a one-time repair of the 23 files.
 
-## BUG-149 · [2026-12-29] · fixed in Sprint 163 PR A (pending review and deploy) · Anyone can read any community's configuration
+## BUG-149 · [2026-12-29] · fixed in Sprint 163, deployed 2026-12-30 (#379, v11.133.9) · Anyone can read any community's configuration
 
 `GET /communities/:id/config` (`services/community-service/src/routes/config.ts:25`) answers without a sign-in and for every visibility mode, so the settings of a private community (visibility, member cap, karma and trust numbers, enabled request types) can be read by anyone who has its id. It returns no names or member data. Fixing BUG-136 did not change this: the copy route checks access, the read route does not. The maintainer decides whether a configuration is public by design or should follow the community's visibility. Found while planning Sprint 162; not in its scope.
 
@@ -3514,7 +3514,7 @@ In Stewardship → Fusion, a failed load, vote or merge replaces the whole panel
 
 **Fixed (Sprint 163):** the Fusion panel follows Split's: a failed load, answer, vote or merge is said beside the buttons, which stay and can be tried again; one step runs at a time and waits for the reread detail; an answer for an earlier proposal, community or account is dropped. Test: `apps/frontend/tests/regression/sprint-163-vote-panels.test.tsx`.
 
-## BUG-152 · [2026-12-29] · partly fixed in Sprint 163 PR A (pending review and deploy) · Several community rules can be set but nothing applies them
+## BUG-152 · [2026-12-29] · partly fixed in Sprint 163, deployed 2026-12-30 (#379, v11.133.9); PR B finishes it · Several community rules can be set but nothing applies them
 
 Settings, the configuration editor and the templates offer a member cap, join approval, request approval, a karma lockout for new members and responses from outside. They are saved in `communities.community_configs`, but no service reads them when someone joins, posts or answers: joining goes by `communities.access_type` and the size limit by `communities.max_members` (`services/community-service/src/routes/members.ts:125`), both set when the community is created. Visibility decides only whether the configuration is listed on Thriving Communities and who may copy it. `docs/guides/admin-community-guide.md` describes these rules as if they applied. Found while checking what a configuration copy changes (Sprint 162), whose own wording now says that access stays as it is. The maintainer decides whether to apply each rule or to stop offering it.
 

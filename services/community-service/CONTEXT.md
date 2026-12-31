@@ -5,7 +5,7 @@
 
 ## Recent Changes
 
-- **2026-12-31 (Sprint 163 PR A; pending review, not deployed):** the community row alone decides who joins and how many
+- **2026-12-31 (Sprint 163 PR A; #379, v11.133.9):** the community row alone decides who joins and how many
   fit (`access_type`, `max_members`; ADR-030, ADR-106). `community_configs.join_approval_required` and `member_cap` are
   copies of it that every writer derives (`src/services/communityConfig.ts` `admissionMirrors`), and no admission or
   answer reads them. Migration `20261230-community-admission-truth.sql` made the stored copies true.
