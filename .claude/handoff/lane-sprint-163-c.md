@@ -12,7 +12,7 @@
 
 ## Ownership and boundaries
 
-Claude edits PR C files only. Codex reviews. C owns split/fusion deadline and locked steps, BUG-151/154, notification wording, ADR-057/058 and fission/fusion guides. C edits `fusionService.ts` to thread execution through the proposal lock; A edits it for inherited rule. C also edits `routes/communities.ts` to close expired proposals and show recent member-only outcomes, reconciling A's role gate at merge; `fissionService.ts` stays with A. A and C may be open together; the second merger merges live master and re-verifies both shared files. No merge or deploy without the maintainer's word; no dependency update or demo data operation.
+Claude edits PR C files only. Codex reviews. C owns split/fusion deadline and locked steps, BUG-151/154, notification wording, ADR-057/058 and fission/fusion guides. C edits `fusionService.ts` to thread execution through the proposal lock; A edits it for inherited rule. C also edits `routes/communities.ts` to close expired proposals and show recent member-only outcomes, with whichever PR merges second reconciling A's role gate; `fissionService.ts` stays with A. A and C may be open together; the second merger merges live master and re-verifies both shared files. No merge or deploy without the maintainer's word; no dependency update or demo data operation.
 
 ## Review packet and verification
 

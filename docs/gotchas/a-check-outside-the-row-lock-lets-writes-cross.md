@@ -22,3 +22,13 @@ that was already stored.
 - Publish events after the commit.
 - Prove it with a real crossing: `tests/integration/crossingWrite.ts` holds a transaction open, waits until the request is
   blocked on it and then commits. It rolls back when the test fails, so a red test can't block the ones after it.
+
+## Foreign keys join the lock order
+
+Sprint 163 planning found a cycle between a founder save (community, then config) and an evolution nudge (config,
+then an evolution-log insert whose `community_id` foreign key checks the community). A community `FOR UPDATE` lock
+conflicts with the log insert's `FOR KEY SHARE`, so both transactions can wait on each other. For a
+`communities.communities` row whose key is not being changed, use `SELECT ... FOR NO KEY UPDATE` for founder saves,
+admission and fusion steps. It still serializes those writers and the member-count trigger, while allowing the
+foreign-key check. Do not change config/proposal/member-row lock modes by analogy. After A and C coexist, test
+founder save against a logging nudge in both commit orders.
