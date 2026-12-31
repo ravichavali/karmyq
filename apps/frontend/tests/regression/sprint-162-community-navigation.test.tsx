@@ -42,12 +42,21 @@ jest.mock('@/components/skills/FindASkillPanel', () => ({ __esModule: true, defa
 jest.mock('@/components/community/tabs/TrustGraphTab', () => ({ __esModule: true, default: () => null }))
 jest.mock('@/components/community/tabs/InventoryTab', () => ({ __esModule: true, default: () => null }))
 jest.mock('@/components/GovernanceTab', () => ({ __esModule: true, default: () => <div data-testid="decisions-panel" /> }))
-const mockSplitProps: { onRefresh?: () => Promise<void> } = {}
+const mockSplitProps: { onRefresh?: (how?: { unasked: true }) => Promise<void> } = {}
 jest.mock('@/components/community/tabs/FissionTab', () => ({
   __esModule: true,
-  default: ({ onRefresh }: any) => (mockSplitProps.onRefresh = onRefresh) && <div data-testid="split-panel"><button onClick={onRefresh}>Refetch</button></div>,
+  default: ({ onRefresh, proposalId, onProposalChange }: any) => (mockSplitProps.onRefresh = onRefresh) && (
+    <div data-testid="split-panel" data-proposal={proposalId}>
+      <button onClick={onRefresh}>Refetch</button>
+      <button onClick={() => onProposalChange()}>Current proposal</button>
+    </div>
+  ),
 }))
-jest.mock('@/components/community/tabs/FusionTab', () => ({ __esModule: true, default: () => <div data-testid="fusion-panel" /> }))
+const mockFusionProps: typeof mockSplitProps = {}
+jest.mock('@/components/community/tabs/FusionTab', () => ({
+  __esModule: true,
+  default: ({ onRefresh, proposalId }: any) => (mockFusionProps.onRefresh = onRefresh) && <div data-testid="fusion-panel" data-proposal={proposalId} />,
+}))
 jest.mock('@/components/community/tabs/ProfileTab', () => ({
   __esModule: true,
   default: ({ section, settings }: any) => (
@@ -232,6 +241,82 @@ describe('navigation', () => {
     expect(replace).toHaveBeenCalledWith({
       pathname: '/communities/[id]', query: { id: 'A', tab: 'stewardship', section: 'split', from: 'mail' },
     })
+  })
+})
+
+/** Sprint 163: a notice names its proposal, so an old one opens its own vote and not the community's next one. */
+describe('a notice link to one proposal', () => {
+  const PROPOSAL = '30000000-0000-4000-8000-000000000001'
+  const asMember = () => mockApi.getCommunity.mockImplementation(async (id: string) => ({ data: community(id, [row('member')]) }))
+
+  it.each(['split', 'fusion'])('opens that %s for a member, though the community names none now, and keeps the URL', async (name) => {
+    asMember()
+    await open({ id: 'A', tab: 'stewardship', section: name, proposal: PROPOSAL, from: 'notice' })
+    expect(screen.getByTestId(`${name}-panel`)).toHaveAttribute('data-proposal', PROPOSAL)
+    expect(replace).not.toHaveBeenCalled()
+  })
+
+  it('keeps the proposal when a legacy tab names its section', async () => {
+    await open({ id: 'A', tab: 'fission', proposal: PROPOSAL })
+    expect(screen.getByTestId('split-panel')).toHaveAttribute('data-proposal', PROPOSAL)
+    expect(history.current()).toEqual({ id: 'A', tab: 'stewardship', section: 'split', proposal: PROPOSAL })
+  })
+
+  it.each([
+    [{ tab: 'stewardship', section: 'split', proposal: '../../admin' }, { tab: 'stewardship', section: 'split' }],
+    [{ tab: 'stewardship', section: 'split', proposal: '' }, { tab: 'stewardship', section: 'split' }],
+    [{ tab: 'stewardship', section: 'settings', proposal: PROPOSAL }, { tab: 'stewardship', section: 'settings' }],
+    [{ tab: 'stewardship', proposal: PROPOSAL }, { tab: 'stewardship' }],
+    [{ tab: 'people', proposal: PROPOSAL }, { tab: 'people' }],
+    [{ proposal: PROPOSAL }, { tab: 'home' }],
+  ])('drops a proposal that is no id, or is outside Split and Fusion: %j', async (query, canonical) => {
+    await open({ id: 'A', from: 'notice', ...query } as Record<string, string>)
+    expect(history.current()).toEqual({ id: 'A', from: 'notice', ...canonical })
+    expect(replace).toHaveBeenCalledTimes(1)
+  })
+
+  it('leaves the proposal behind with its section or tab, and Back returns to it', async () => {
+    await open({ id: 'A', tab: 'stewardship', section: 'split', proposal: PROPOSAL, from: 'notice' })
+    fireEvent.click(section('Fusion'))
+    expect(history.current()).toEqual({ id: 'A', tab: 'stewardship', section: 'fusion', from: 'notice' })
+    expect(screen.getByTestId('fusion-panel')).not.toHaveAttribute('data-proposal')
+    act(() => history.back())
+    expect(screen.getByTestId('split-panel')).toHaveAttribute('data-proposal', PROPOSAL)
+    fireEvent.click(screen.getByRole('button', { name: 'People' }))
+    expect(history.current()).toEqual({ id: 'A', tab: 'people', from: 'notice' })
+  })
+
+  it('goes from the linked proposal to the community\'s own', async () => {
+    await open({ id: 'A', tab: 'stewardship', section: 'split', proposal: PROPOSAL })
+    fireEvent.click(screen.getByRole('button', { name: 'Current proposal' }))
+    expect(history.current()).toEqual({ id: 'A', tab: 'stewardship', section: 'split' })
+    expect(screen.getByTestId('split-panel')).not.toHaveAttribute('data-proposal')
+    expect(history.length()).toBe(2)
+  })
+
+  it.each([['split', mockSplitProps], ['fusion', mockFusionProps]])(
+    'keeps the %s panel when the read it asked for by itself can\'t reach the server',
+    async (name, props) => {
+      await open({ id: 'A', tab: 'stewardship', section: name })
+      const panel = screen.getByTestId(`${name}-panel`)
+      mockApi.getCommunity.mockRejectedValueOnce(new Error('Network Error'))
+      await act(async () => { await props.onRefresh!({ unasked: true }) })
+      expect(screen.getByTestId(`${name}-panel`)).toBe(panel)
+      expect(screen.getByText(/out of date/)).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+      await settle()
+      expect(screen.queryByText(/out of date/)).not.toBeInTheDocument()
+    },
+  )
+
+  it('shows a member the section again to read how the last vote ended', async () => {
+    mockApi.getCommunity.mockImplementation(async (id: string) => ({
+      data: { ...community(id, [row('member')]), recent_split_proposal: { id: PROPOSAL, status: 'rejected' } },
+    }))
+    await open({ id: 'A', tab: 'stewardship' })
+    fireEvent.click(section('Split'))
+    expect(screen.getByTestId('split-panel')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Fusion/ })).not.toBeInTheDocument()
   })
 })
 

@@ -3,6 +3,7 @@
 **Nav order**: 100
 
 **Status**: Implemented
+**Amended**: 2026-12-31 (Sprint 163): the longest trust path no longer evolves, and a nudge starts from the settings as they are when it is written.
 **Date**: 2026-03-20
 **Sprint**: 31
 
@@ -12,9 +13,9 @@ We decided that a community's trust settings can drift on their own, guided by h
 
 Why it matters: without this, members' adjustments had no destination. The community's settings stayed fixed.
 
-What it means for you: the record says users and communities can each opt out, and both default to opted in. If you are a community steward, the record says you need a screen to see the history and switch it off. It also says the engine slows down when interaction is falling, so it does not drift toward settings that go with people disengaging. One high-impact setting is the most steps a trust path, a chain of people, may take. It moves only after three adjustment cycles in a row agree on direction.
+What it means for you: the record says users and communities can each opt out, and both default to opted in. If you are a community steward, the record says you need a screen to see the history and switch it off. It also says the engine slows down when interaction is falling, so it does not drift toward settings that go with people disengaging. Two settings move: how open the community is to outsiders, and how karma is shared between helper and asker. If the community's founder saves settings at the same moment, both changes count and neither overwrites the other.
 
-Does it still hold? The record is marked Implemented, and nothing here says a later record changed it.
+Does it still hold? Yes, with one change. At first a third setting could move: the most steps a trust path, a chain of people, may take. Sprint 163 stopped that. Earlier moves stay in the community's history.
 
 ## For builders
 
@@ -40,19 +41,26 @@ Key design decisions:
 3. **Interaction rate as a health validator**: Before applying evolution, we check whether
    interaction rate is declining. Declining interaction dampens the nudge, preventing the
    system from drifting toward configurations that correlate with disengagement.
-4. **Direction consensus for hop count**: `trust_path_max_hops` only changes after 3
-   consecutive evolution cycles agree on direction, preventing oscillation on a high-impact
+4. **Direction consensus for hop count** (until Sprint 163): `trust_path_max_hops` only changed after 3
+   consecutive evolution cycles agreed on direction, preventing oscillation on a high-impact
    parameter.
 5. **Pluggable by design**: `communityEvolutionService.ts` checks the evolution flag at
    every entry point and is removable without touching core karma/trust logic.
 6. **Default opt-out**: Both user and community evolution default to TRUE. Consent is given
    at account/community creation.
 
-### Three Parameters That Evolve
+### Parameters That Evolve
 
 - `cross_community_prior` (0.05–0.95): Direct delta aggregation × 0.30 damping
 - `karma_split_helper` (0–100): Follows prior direction, ±1 per cycle
-- `trust_path_max_hops` (1–5): Follows prior direction, ±1 only after 3 consecutive same-direction cycles
+- `trust_path_max_hops` (1–5): no longer evolves (Sprint 163). Its earlier rows in `community_evolution_log` stay readable.
+
+### Amendment, Sprint 163 (BUG-154)
+
+- A nudge rereads the community's configuration row `FOR UPDATE`, and checks the opt-out and the cooldown again, in the
+  transaction that writes the values and their log rows. A save that crosses it waits for it or is what it starts from,
+  and the log names only values that were stored.
+- `trust_path_max_hops` is not nudged: no request uses it as a limit, so its drift changed a number and nothing else.
 
 ### Consequences
 

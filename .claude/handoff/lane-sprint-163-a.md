@@ -1,6 +1,6 @@
 # Sprint 163 PR A — who can read and join
 
-**State:** [PR 379](https://github.com/ravichavali/karmyq/pull/379) is open and in review (2026-12-31). Rounds 1 (`6d2368ef`, 7 P1) and 2 (`109f3db1`, 3 P1) are handled. Two rules failed twice, so the round 2 fixes follow a [design review](../../docs/design/sprint-163/pr-a-design-review.md). Round 3, on GitHub, reads only the changes since `109f3db1`. The PR's Review packet names the current head. Claude owns this lane only.
+**State:** [PR 379](https://github.com/ravichavali/karmyq/pull/379) is open and its reviews are done (2026-12-31). Round 3, on GitHub, passed at `3929ff71`. PR C merged first (PR 380, `8801743e`), so this branch then took master in, as v11.133.9. "After round 3" below says what that changed; no Codex round has read it. The PR's Review packet names the current head. Claude owns this lane only.
 **Base:** `docs/sprint-163-build-start` at `5d33210a`: the reviewed planning head `41ba001a` plus master `891ed622` (v11.133.7) and the lane table, checked to hold documents only.
 **Branch:** `feature/sprint-163-who-can-read-and-join`.
 
@@ -8,7 +8,7 @@
 
 1. Read this lane, [A spec](../../docs/superpowers/specs/2026-12-30-sprint-163-a-who-can-read-and-join-design.md), [A plan](../../docs/superpowers/plans/2026-12-30-sprint-163-a-who-can-read-and-join.md), and the active router. Confirm live master and PR state.
 2. Continue on `feature/sprint-163-who-can-read-and-join`; don't cut another branch or open another PR.
-3. Read PR 379's Review packet, open threads and CI at its head. If round 3 passes, ask the maintainer about the merge. A P1 in round 3 goes to the maintainer; don't start round 4.
+3. Read PR 379's Review packet, open threads and CI at its head, then ask the maintainer about the merge. Say what changed after round 3. Don't start round 4 without their word.
 4. Before the merge, the maintainer dismisses the seven code-scanning alerts named below, or the gate stays red.
 
 ## Decisions while building
@@ -55,5 +55,14 @@ Round 2 at `109f3db1` (GitHub, 3 P1), after the design review:
 - *Who may act is settled until the act commits.* A change of role alone never touches the community row, so the community lock doesn't hold a role. A split, a merge and, found by the sweep, a settings change now lock the caller's admin row first (`holdAdminRole`). Tests use the staff route's own demotion. Gotcha extended: `a-check-outside-the-row-lock-lets-writes-cross`.
 - *A gate can't be passed by the fault that it names* (2 P1). The gate no longer judges code. It lists every line that names a copy and every write of a member row, and fails on anything new, moved or repeated. The database tests prove what the listed code does.
 - Found while doing this: the public-listing test's fixtures raised a stored count that a trigger resets. They now get real members.
+
+Round 3 at `3929ff71` (GitHub): PASS, no P1. It read only the changes since `109f3db1`.
+
+## After round 3: PR C on master
+
+- `executeFusion` runs inside `inFusionPhase`, with A's inherited rule on the same client. That path locks the communities and reads the role without holding it, so a step can now hold rows first (`Step.hold`), and the merge holds its admin there. See section 4 of the [design review](../../docs/design/sprint-163/pr-a-design-review.md).
+- `GET /communities/:id` keeps C's block: proposals, open or closed on their date, go to active members only.
+- The page has one way to read the community again without losing the screen: C's `refetchCommunity({ unasked: true })`. A's `refreshCommunity` did the same and is gone.
+- New: a founder's real save against a real evolution step, in both commit orders.
 
 At PR A's first pushed head, request GitHub `@codex review` and one local Codex paste review at the same SHA/time. Record what each found that the other missed; verify, sweep, fix, wait for CI and answer every thread. Record exact commands, exits, jobs and limits in the PR Validation ledger. A P1 in round 3 goes to Ravi.

@@ -76,7 +76,14 @@ Vote weight is **prestige-weighted** — members with deeper trust relationships
 - At least **60% of members vote** (quorum)
 - At least **60% of weighted votes are Yes** (approval)
 
-If both thresholds are met, the proposal automatically moves to **Approved**.
+If both thresholds are met, the proposal automatically moves to **Approved**, even before the closing date.
+
+**Closing date:** a vote stays open for seven days. The page shows the closing date and time on your own clock, and how
+long is left. The notice that voting has opened gives the same moment in Coordinated Universal Time (UTC). If the proposal has not passed by then:
+
+- it is **rejected**, and no later vote counts
+- members get a notice, and **Stewardship → Split** shows that voting closed
+- an admin can create a new proposal at once
 
 ---
 
@@ -110,17 +117,20 @@ member by within-child trust degree, with deterministic `joined_at` and user-id 
   carry-over; it does not create shared admin authority across both children.
 - **The parent community remains.** All historical karma records, help requests, and trust history reference the parent ID. You can visit it to see the full history of the community before the split.
 - **Cross-group trust persists at 40%.** Members who ended up in different communities still have trust connections — just slightly weaker. These may strengthen again through inter-community collaboration.
-- **A second split is currently a one-per-community feature.** After execution, the constraint prevents a second formal split proposal. This is a demo-scope limitation.
+- **The parent community does not split again.** Its members have moved. Either child can propose a split of its own later.
 
 ---
 
 ## FAQ
 
 **Can I change my vote?**
-Yes — casting a new vote overwrites your previous one.
+No. Once you have voted, the page shows your vote and offers no other.
 
 **What if voting expires without reaching quorum?**
-The proposal remains in `voting` status. A future version will auto-reject after the deadline.
+The proposal is rejected on its closing date. An admin can create a new one right away, and voting starts from zero.
+
+**A notice links to an old vote. What do I see?**
+That vote and how it ended, even if the community has a newer proposal. **See the current proposal** opens the newer one.
 
 **Can a member refuse to be assigned?**
 Not in the current version. Assignment is determined by the admin (informed by the algorithm). Members can make their preferences known to the admin before the vote.

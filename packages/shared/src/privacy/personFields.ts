@@ -63,8 +63,11 @@ const SPECS = {
    */
   community: {
     non_member: COMMUNITY_FIELDS,
-    // A split or fusion under way is the members' business (Sprint 163).
-    member: ['creator_id', 'creator_name', 'active_split_proposal', 'active_fusion_proposal'],
+    // A split or fusion, under way or closed on its date, is the members' business (Sprint 163).
+    member: [
+      'creator_id', 'creator_name',
+      'active_split_proposal', 'active_fusion_proposal', 'recent_split_proposal', 'recent_fusion_proposal',
+    ],
   },
   /** A norm: its text is open (D3); who proposed it is members-only (R1). */
   norm: {

@@ -22,9 +22,28 @@
     Both lock the communities that they read.
   - A split, a merge and `PATCH .../settings` hold the caller's admin row until they commit (`holdAdminRole`, before the
     community lock) and answer 403 to someone who is no longer an admin. The community lock alone doesn't hold a role.
+    A merge does so through `Step.hold` in `src/database/voting.ts`.
   - Six settings that nothing applies are withdrawn (`WITHDRAWN_CONFIG_FIELDS`): templates, setup answers and the public
     listing no longer carry them, saves ignore them, and a trust-question choice that names one is 400
     `WITHDRAWN_SETTING`. Their columns and stored values stay.
+- **2026-12-31 (Sprint 163, BUG-153):** a split or merge vote ends on its closing date. Still in `voting` at
+  `voting_ends_at` means `rejected`; a proposal that passed first keeps its approval.
+  - `src/database/voting.ts` holds the one policy for both kinds: `takeStep` locks the proposal (a fusion's two
+    communities first, in id order, `FOR NO KEY UPDATE`), reads the database's clock after the lock, closes an overdue vote
+    and commits that even though the step is refused. `inPhase` (splits) and `inFusionPhase` (fusions) are built on it. Every
+    step of a fusion goes through it, the merge itself included; a split's execution keeps its own transaction
+    (`fissionService.ts`). The role is read again there.
+  - A late vote answers 422 with `error: 'VOTING_CLOSED'` and stores nothing.
+  - `GET .../splits/:splitId` and `GET .../fusions/:fusionId` close an overdue vote before they answer, and add
+    `voting_seconds_left` (null when no vote is open; 0 if closing failed, so the page offers no vote).
+  - `GET /communities/:id` closes overdue votes first and gives proposals to active members only (null for anyone else).
+    With no active proposal it adds `recent_split_proposal` / `recent_fusion_proposal`: the last vote that closed on its
+    date.
+  - `src/services/voteSweep.ts` closes overdue votes at start and every five minutes, at most 50 of each kind a pass. It
+    stops on SIGTERM and SIGINT. Nothing depends on it.
+  - Publishes `split_vote_closed` and `fusion_vote_closed` once each, after the commit that closed the vote.
+  - Tests: `tests/regression/sprint-163-votes.test.ts`, root
+    `tests/integration/sprint-163-votes-that-end.integration.test.ts`.
 - **2026-12-29 (Sprint 162):** BUG-136: `POST /communities/:id/config/copy-from/:source_community_id` works again. The
   source lookup selected `communities.communities.visibility_mode`, a column that does not exist, so every copy failed
   with a 500; visibility is now read from the source's config row. Who may copy is unchanged. A target with no config

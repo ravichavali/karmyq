@@ -1,18 +1,28 @@
 import { useState, useCallback, useMemo } from 'react'
 import { communityService, socialGraphService } from '@/lib/api'
 import type { Community } from '@/hooks/useCommunityData'
+import {
+  CurrentProposalLink, LoadFailure, ProposalUnavailable, StepFailure, VoteClosed, VoteDeadline, isUnavailable,
+} from '@/components/community/ProposalNotices'
 import BelongingGraph from '@/components/BelongingGraph'
 import FissionProposalModal from '@/components/FissionProposalModal'
 import FissionAssignmentView from '@/components/FissionAssignmentView'
 import { buildSplitGraph } from '@/components/graphs/normalizeGraphData'
 import { useLatestRead } from '@/hooks/useLatestRead'
+import { useProposalPhase } from '@/hooks/useProposalPhase'
+import { useVoteClock, votingTimeOf, type VotingTime } from '@/hooks/useVoteClock'
 import { useExclusiveWrite } from '@/lib/exclusiveWrites'
 
 interface Props {
   community: Community
   currentUserId: string
   isAdmin: boolean
-  onRefresh: () => void
+  /** Read the community again. `unasked` keeps what is shown when the server can't be reached. */
+  onRefresh: (how?: { unasked?: boolean }) => void
+  /** The proposal a notice links to. Without it, the one the community has now, or the last that voting closed on. */
+  proposalId?: string
+  /** Show another proposal: with no id, the community's own. */
+  onProposalChange?: (proposalId?: string) => void
 }
 
 interface ProposalDetail {
@@ -34,6 +44,8 @@ interface ProposalDetail {
     admin_overridden: boolean
   }>
   my_vote: string | null
+  /** Read from the server's clock when the detail arrived; null when no vote is open. */
+  voting: VotingTime | null
   vote_tally: {
     total_members: number
     voted_count: number
@@ -59,26 +71,14 @@ const groupsOf = (assignments: ProposalDetail['assignments']): Record<string, 'g
  * still on its way to the old one has nowhere to land.
  */
 export default function FissionTab(props: Props) {
-  const { community, currentUserId } = props
-  return <SplitPanel key={JSON.stringify([community.id, currentUserId, community.active_split_proposal?.id])} {...props} />
+  const { community, currentUserId, proposalId } = props
+  return <SplitPanel key={JSON.stringify([community.id, currentUserId, proposalId ?? ownProposal(community)?.id])} {...props} />
 }
 
-/** A proposal only moves forward, so of two answers about it the further one is the newer. */
-const PHASES = ['discussion', 'voting', 'approved', 'rejected', 'executed']
-const furthest = (a: string | undefined, b: string | undefined) => (
-  PHASES.indexOf(a ?? '') >= PHASES.indexOf(b ?? '') ? a : b
-)
+/** The community's active split, or the last one that voting closed on. */
+const ownProposal = (community: Community) => community.active_split_proposal ?? community.recent_split_proposal ?? undefined
 
-function LoadFailure({ message, onRetry }: { message: string; onRetry: () => void }) {
-  return (
-    <div className="py-3 px-4 bg-red-50 border border-red-200 text-red-700 rounded text-sm flex items-center justify-between gap-4">
-      <span>{message}</span>
-      <button onClick={onRetry} className="font-medium underline shrink-0">Try again</button>
-    </div>
-  )
-}
-
-function SplitPanel({ community, currentUserId, isAdmin, onRefresh }: Props) {
+function SplitPanel({ community, currentUserId, isAdmin, onRefresh, proposalId: linkedId, onProposalChange }: Props) {
   const [showModal, setShowModal] = useState(false)
   // A move on the graph, a vote or a split that failed: said on the page, whose buttons stay, so it can be tried again.
   const [actionError, setActionError] = useState('')
@@ -87,25 +87,35 @@ function SplitPanel({ community, currentUserId, isAdmin, onRefresh }: Props) {
   // One lock for the proposal: a move from the table or the graph, opening the vote, voting and the split itself.
   const { busy, finished, run } = useExclusiveWrite('split', currentUserId, community.id)
 
-  const proposal = community.active_split_proposal
-  const proposalId = proposal?.id
+  const active = community.active_split_proposal
+  const own = ownProposal(community)
+  // A notice can name an older proposal than the community's own, whose summary then says nothing about it.
+  const proposalId = linkedId ?? own?.id
+  const proposal = own?.id === proposalId ? own : undefined
   const status = proposal?.status
 
   // Read again after every step on this split, whichever panel took it and whether or not it worked: a refused one
   // means that the proposal has moved on. Until that answer is in, every step waits: it would be taken on groups, a
   // vote or a phase from before the last one.
   const {
-    value: proposalDetail, fresh, failed: loadFailed, reload: fetchDetail, amend: amendDetail,
+    value: proposalDetail, fresh, failed: loadFailed, failure, reload: fetchDetail, amend: amendDetail,
   } = useLatestRead<ProposalDetail | null>(
     useCallback(
-      async () => (proposalId ? (await communityService.getSplitProposal(community.id, proposalId)).data : null),
+      async () => {
+        if (!proposalId) return null
+        const { data } = await communityService.getSplitProposal(community.id, proposalId)
+        return { ...data, voting: votingTimeOf(data.voting_seconds_left) }
+      },
       [community.id, proposalId],
     ),
     `${status} ${finished}`,
   )
-  const waiting = busy || !fresh
+  const secondsLeft = useVoteClock(proposalDetail?.voting ?? null, fetchDetail) // at the closing time, read how it ended
+  const waiting = busy || !fresh || secondsLeft === 0
+  // What this panel has read itself can be ahead of the community the page loaded.
+  const phase = useProposalPhase(status, proposalDetail?.proposal.status, onRefresh)
 
-  const drawsGraph = Boolean(status && ['discussion', 'voting', 'approved'].includes(status))
+  const drawsGraph = Boolean(phase && ['discussion', 'voting', 'approved'].includes(phase))
   const { value: graph, failed: graphFailed, reload: fetchGraph } = useLatestRead<Parameters<typeof buildSplitGraph>[0] | null>(
     useCallback(
       async () => (drawsGraph ? ((await socialGraphService.getTrustGraph(community.id)) as any).data : null),
@@ -137,7 +147,7 @@ function SplitPanel({ community, currentUserId, isAdmin, onRefresh }: Props) {
 
   const openVoting = async () => {
     if (!proposalId) return
-    await run({ write: () => communityService.startSplitVote(community.id, proposalId), done: onRefresh })
+    await run({ write: () => communityService.startSplitVote(community.id, proposalId), done: () => onRefresh() })
   }
 
   const handleVote = async (vote: 'yes' | 'no' | 'abstain') => {
@@ -166,13 +176,10 @@ function SplitPanel({ community, currentUserId, isAdmin, onRefresh }: Props) {
     })
   }
 
-  // What this panel has read itself can be ahead of the community the page loaded.
-  const phase = furthest(status, proposalDetail?.proposal.status)
-
   // Executed state — show completion view. The page reloads after a split and the server then names no proposal, so
   // the community's own status keeps this on screen; without it an admin would be offered a second split.
-  if (executed || community.status === 'split' || phase === 'executed') {
-    const names = proposalDetail?.proposal ?? proposal
+  if (executed || phase === 'executed' || (community.status === 'split' && !linkedId)) {
+    const names = executed || phase === 'executed' ? proposalDetail?.proposal ?? proposal : undefined
     return (
       <div className="space-y-4">
         <div className="bg-green-50 border border-green-200 rounded-xl p-6 text-center">
@@ -188,45 +195,51 @@ function SplitPanel({ community, currentUserId, isAdmin, onRefresh }: Props) {
     )
   }
 
-  // No proposal yet — admin can create one
-  if (!proposal) {
-    if (!isAdmin) {
-      return (
-        <div className="text-center py-12 text-gray-500 text-sm">
-          No split proposal is currently active for this community.
-        </div>
-      )
-    }
-    return (
-      <>
-        <div className="text-center py-8">
-          <h3 className="text-lg font-semibold mb-2">Propose a Community Split</h3>
-          <p className="text-sm text-gray-500 mb-6 max-w-md mx-auto">
-            When a community grows beyond its optimal size, splitting into two smaller communities can help maintain trust and cohesion.
-            The trust graph will automatically suggest initial groupings.
-          </p>
-          <button
-            onClick={() => setShowModal(true)}
-            className="px-6 py-2.5 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700"
-          >
-            Create Split Proposal
-          </button>
-        </div>
-        {showModal && (
-          <FissionProposalModal
-            busy={busy}
-            onSubmit={(names) => run({
-              write: () => communityService.createSplitProposal(community.id, names),
-              done: () => {
-                setShowModal(false)
-                return onRefresh()
-              },
-            })}
-            onCancel={() => setShowModal(false)}
-          />
-        )}
-      </>
+  // A new split can be proposed once no other is active, whatever ended the last one.
+  const activeElsewhere = Boolean(active && active.id !== proposalId)
+  const offerNew = isAdmin && !activeElsewhere && community.status !== 'split' && (
+    <>
+      <div className="text-center py-8">
+        <h3 className="text-lg font-semibold mb-2">Propose a Community Split</h3>
+        <p className="text-sm text-gray-500 mb-6 max-w-md mx-auto">
+          When a community grows beyond its optimal size, splitting into two smaller communities can help maintain trust and cohesion.
+          The trust graph will automatically suggest initial groupings.
+        </p>
+        <button
+          onClick={() => setShowModal(true)}
+          className="px-6 py-2.5 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700"
+        >
+          Create Split Proposal
+        </button>
+      </div>
+      {showModal && (
+        <FissionProposalModal
+          busy={busy}
+          onSubmit={(names) => run({
+            write: () => communityService.createSplitProposal(community.id, names),
+            done: () => {
+              setShowModal(false)
+              onProposalChange?.()
+              return onRefresh()
+            },
+          })}
+          onCancel={() => setShowModal(false)}
+        />
+      )}
+    </>
+  )
+  const showCurrent = activeElsewhere && <CurrentProposalLink onOpen={() => onProposalChange?.()} />
+
+  if (!proposalId) {
+    return offerNew || (
+      <div className="text-center py-12 text-gray-500 text-sm">
+        No split proposal is currently active for this community.
+      </div>
     )
+  }
+
+  if (loadFailed && isUnavailable(failure)) {
+    return <div className="space-y-4"><ProposalUnavailable />{showCurrent}</div>
   }
 
   // The first load only: a refresh keeps what is on screen, so a move doesn't close the table or blank the graph.
@@ -238,9 +251,7 @@ function SplitPanel({ community, currentUserId, isAdmin, onRefresh }: Props) {
   const failures = (
     <>
       {loadFailed && <LoadFailure message="This page could not be refreshed, so it may be out of date." onRetry={fetchDetail} />}
-      {actionError && (
-        <div role="alert" className="py-3 px-4 bg-red-50 border border-red-200 text-red-700 rounded text-sm">{actionError}</div>
-      )}
+      <StepFailure message={actionError} />
     </>
   )
   const graphPending = graphFailed
@@ -375,11 +386,7 @@ function SplitPanel({ community, currentUserId, isAdmin, onRefresh }: Props) {
           </div>
         )}
 
-        {detail.voting_ends_at && (
-          <p className="text-xs text-gray-400 text-center">
-            Voting closes {new Date(detail.voting_ends_at).toLocaleDateString()}
-          </p>
-        )}
+        <VoteDeadline endsAt={detail.voting_ends_at} secondsLeft={secondsLeft} onRetry={fetchDetail} />
       </div>
     )
   }
@@ -413,11 +420,16 @@ function SplitPanel({ community, currentUserId, isAdmin, onRefresh }: Props) {
     )
   }
 
-  // Rejected
   if (phase === 'rejected') {
+    const { voting_ends_at: endsAt, group_a_name: groupA, group_b_name: groupB } = proposalDetail.proposal
     return (
-      <div className="bg-red-50 border border-red-200 rounded-lg p-4 text-sm text-red-700">
-        The split proposal was rejected by the community vote.
+      <div className="space-y-4">
+        {failures}
+        {endsAt
+          ? <VoteClosed what={`The split into ${groupA} and ${groupB}`} endsAt={endsAt} />
+          : <div className="bg-red-50 border border-red-200 rounded-lg p-4 text-sm text-red-700">The split proposal was rejected.</div>}
+        {showCurrent}
+        {offerNew}
       </div>
     )
   }

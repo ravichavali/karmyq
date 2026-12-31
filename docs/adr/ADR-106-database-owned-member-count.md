@@ -224,6 +224,6 @@ community or lowered the cap in between could still get an active member. Every 
    foreign-key checks through. A trust-evolution step holds a config row while its log insert checks the community.
 
 Split children take the parent's cap and join rule, and a merged community takes community A's. A split locks the parent
-and a merge locks both communities in id order (after the proposal row and the caller's member row), so a founder's save
-or a join that crosses one is wholly before it or after it. Neither checks the cap: one that starts over it keeps everyone
+and a merge locks both communities in id order, each after the caller's member row, so a founder's save or a join that
+crosses one is wholly before it or after it. A split takes its proposal row before these; a merge takes it after them. Neither checks the cap: one that starts over it keeps everyone
 and admits nobody until there is room.

@@ -28,7 +28,7 @@ const mockData = {
   norms: [], config: null, settings: null, stats: null, loadingStats: false,
   communityTrust: null, loadingTrust: false, networkMetrics: null,
   communityRequests: [], loadingRequests: false, communityCollectives: [],
-  refetchMembership: jest.fn(), refetchCommunity: jest.fn(), refreshCommunity: jest.fn(), refetchNorms: jest.fn(), refetchConfig: jest.fn(), refetchStats: jest.fn(),
+  refetchMembership: jest.fn(), refetchCommunity: jest.fn(), refetchNorms: jest.fn(), refetchConfig: jest.fn(), refetchStats: jest.fn(),
   refetchCommunityTrust: jest.fn(), refetchNetworkMetrics: jest.fn(), refetchCommunityRequests: jest.fn(),
   refetchCommunityCollectives: jest.fn(),
   scope: 'scope', isCurrentVisit: () => true,

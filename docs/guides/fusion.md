@@ -4,20 +4,20 @@ Fusion lets two Karmyq communities voluntarily merge into one. It is the mirror 
 
 ## Who Can Propose
 
-Any admin of either community can initiate a fusion proposal. The proposal names the new merged community and optionally provides a rationale.
+Any admin of either community can initiate a fusion proposal, as long as neither community is in another active one. The proposal names the new merged community and optionally provides a rationale.
 
 ## The Fusion Flow
 
 ### Step 1: Proposal
 
-Admin A navigates to their community → **Fusion** tab → **Propose Fusion**. They enter:
+Admin A opens **Stewardship → Fusion** on their community's page and clicks **Propose Fusion**. They enter:
 - The target community ID
 - The name for the merged community
 - An optional rationale
 
 ### Step 2: Acceptance
 
-Admin B sees the proposal on their community's Fusion tab. They can **Accept** (moving to discussion) or **Reject** it. Rejection closes the proposal.
+Admin B sees the proposal in **Stewardship → Fusion** on their community's page. They can **Accept** (moving to discussion) or **Reject** it. Rejection closes the proposal.
 
 ### Step 3: Discussion
 
@@ -29,7 +29,11 @@ Each community votes independently. Both communities must reach:
 - **60% quorum** — at least 60% of active members must vote
 - **60% approval** — at least 60% of weighted votes must be "yes"
 
-Votes are weighted by each member's trust score in their own community. When both tallies pass, the proposal automatically advances to "approved."
+Votes are weighted by each member's trust score in their own community. When both tallies pass, the proposal automatically advances to "approved," even before the closing date.
+
+The vote stays open for seven days in both communities. The page shows the closing date and time on your own clock, and how
+long is left. If both communities have not passed by then, the proposal is **rejected** and no later vote counts. Members
+of both communities get a notice, and either admin can propose again.
 
 ### Step 5: Execution
 
@@ -37,7 +41,9 @@ Either admin can execute the approved fusion. A new merged community is created 
 
 ## What Members See
 
-- The Fusion tab badge (●) appears whenever there is an active proposal
+- The badge (●) on **Fusion** appears whenever there is an active proposal
+- When a vote closed without passing, **Stewardship → Fusion** says when, until a new proposal starts
+- If a step fails, the page says so and keeps its buttons, so you can try again
 - During voting, members see both their community's tally and the partner community's tally (read-only)
 - After execution, a link to the merged community is shown
 
@@ -59,4 +65,6 @@ Fusion carries trust at 0.70 — significantly higher than fission's 0.40 — be
 
 ## Notifications
 
-When voting opens, all members in both communities receive an in-app notification with a direct link to their community's Fusion tab.
+When voting opens, all members in both communities get an in-app notification with the closing time in Coordinated
+Universal Time (UTC). When a vote closes without passing, they get another. Each links to that proposal in their own
+community, and still opens it after a newer one starts.

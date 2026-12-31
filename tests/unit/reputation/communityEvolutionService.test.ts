@@ -1,5 +1,5 @@
 // tests/unit/reputation/communityEvolutionService.test.ts
-import { computeAggregateDeltas, computeDampingFactor, shouldEvolveHops } from '../../../services/reputation-service/src/services/communityEvolutionService';
+import { computeAggregateDeltas, computeDampingFactor } from '../../../services/reputation-service/src/services/communityEvolutionService';
 
 describe('computeAggregateDeltas', () => {
   it('returns median of member deltas', () => {
@@ -42,27 +42,5 @@ describe('computeDampingFactor', () => {
 
   it('returns 1.0 when rate is improving', () => {
     expect(computeDampingFactor(2.0, 2.8)).toBe(1.0);
-  });
-});
-
-describe('shouldEvolveHops', () => {
-  it('returns false if fewer than 3 prior cycles', () => {
-    const recentDeltas = [+0.03, +0.02]; // only 2
-    expect(shouldEvolveHops(recentDeltas)).toBe(false);
-  });
-
-  it('returns true (positive) if last 3 cycles all positive', () => {
-    const recentDeltas = [+0.03, +0.02, +0.04];
-    expect(shouldEvolveHops(recentDeltas)).toBe(1);
-  });
-
-  it('returns true (negative) if last 3 cycles all negative', () => {
-    const recentDeltas = [-0.03, -0.02, -0.04];
-    expect(shouldEvolveHops(recentDeltas)).toBe(-1);
-  });
-
-  it('returns false if direction is mixed', () => {
-    const recentDeltas = [+0.03, -0.02, +0.04];
-    expect(shouldEvolveHops(recentDeltas)).toBe(false);
   });
 });

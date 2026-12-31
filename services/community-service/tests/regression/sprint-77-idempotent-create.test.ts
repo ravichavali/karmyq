@@ -31,10 +31,6 @@ jest.mock('../../src/database/db', () => ({
 jest.mock('../../src/events/publisher', () => ({
   publishEvent: jest.fn().mockResolvedValue(undefined),
 }));
-// Fusion helper hits the DB on GET; stub to a no-op for safety (unused on POST).
-jest.mock('../../src/routes/fusions', () => ({
-  getActiveFusionProposalForCommunityRoute: jest.fn().mockResolvedValue(null),
-}));
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 import communitiesRouter from '../../src/routes/communities';

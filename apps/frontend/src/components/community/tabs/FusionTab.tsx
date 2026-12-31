@@ -1,13 +1,25 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useCallback } from 'react'
 import { communityService } from '@/lib/api'
 import type { Community } from '@/hooks/useCommunityData'
+import {
+  CurrentProposalLink, LoadFailure, ProposalUnavailable, StepFailure, VoteClosed, VoteDeadline, isUnavailable,
+} from '@/components/community/ProposalNotices'
 import FusionProposalModal from '@/components/FusionProposalModal'
+import { useLatestRead } from '@/hooks/useLatestRead'
+import { useProposalPhase } from '@/hooks/useProposalPhase'
+import { useVoteClock, votingTimeOf, type VotingTime } from '@/hooks/useVoteClock'
+import { useExclusiveWrite } from '@/lib/exclusiveWrites'
 
 interface Props {
   community: Community
   currentUserId: string
   isAdmin: boolean
-  onRefresh: () => void
+  /** Read the community again. `unasked` keeps what is shown when the server can't be reached. */
+  onRefresh: (how?: { unasked?: boolean }) => void
+  /** The proposal a notice links to. Without it, the one the community has now, or the last that voting closed on. */
+  proposalId?: string
+  /** Show another proposal: with no id, the community's own. */
+  onProposalChange?: (proposalId?: string) => void
 }
 
 interface VoteTally {
@@ -37,6 +49,8 @@ interface ProposalDetail {
   vote_tally_a: VoteTally
   vote_tally_b: VoteTally
   my_vote: string | null
+  /** Read from the server's clock when the detail arrived; null when no vote is open. */
+  voting: VotingTime | null
   my_community: 'a' | 'b'
 }
 
@@ -68,174 +82,91 @@ function TallyBar({ tally, label }: { tally: VoteTally; label: string }) {
   )
 }
 
-export default function FusionTab({ community, currentUserId: _currentUserId, isAdmin, onRefresh }: Props) {
+/**
+ * Like FissionTab: everything below belongs to one proposal of one community, seen by one account, and the key starts it
+ * afresh when any of them changes, so an answer still on its way to the old one has nowhere to land.
+ */
+export default function FusionTab(props: Props) {
+  const { community, currentUserId, proposalId } = props
+  return <FusionPanel key={JSON.stringify([community.id, currentUserId, proposalId ?? ownProposal(community)?.id])} {...props} />
+}
+
+/** The community's active fusion, or the last one that voting closed on. */
+const ownProposal = (community: Community) => community.active_fusion_proposal ?? community.recent_fusion_proposal ?? undefined
+
+function FusionPanel({ community, currentUserId, isAdmin, onRefresh, proposalId: linkedId, onProposalChange }: Props) {
   const [showModal, setShowModal] = useState(false)
-  const [proposalDetail, setProposalDetail] = useState<ProposalDetail | null>(null)
-  const [loading, setLoading] = useState(false)
-  const [voting, setVoting] = useState(false)
-  const [executing, setExecuting] = useState(false)
-  const [accepting, setAccepting] = useState(false)
-  const [rejecting, setRejecting] = useState(false)
-  const [startingVote, setStartingVote] = useState(false)
-  const [error, setError] = useState('')
-  const [myVote, setMyVote] = useState<string | null>(null)
+  // A step that failed: said beside the buttons, which stay, so it can be tried again.
+  const [actionError, setActionError] = useState('')
+  // One lock for the community's fusion: a proposal, an answer to it, opening the vote, voting and the merge itself.
+  const { busy, finished, run } = useExclusiveWrite('fusion', currentUserId, community.id)
 
-  const proposal = community.active_fusion_proposal
+  const active = community.active_fusion_proposal
+  const own = ownProposal(community)
+  // A notice can name an older proposal than the community's own, whose summary then says nothing about it.
+  const proposalId = linkedId ?? own?.id
+  const status = own?.id === proposalId ? own?.status : undefined
 
-  const fetchDetail = useCallback(async () => {
-    if (!proposal) return
-    setLoading(true)
-    try {
-      const res = await communityService.getFusionProposal(community.id, proposal.id)
-      setProposalDetail(res.data)
-      if (res.data.my_vote) setMyVote(res.data.my_vote)
-    } catch {
-      setError('Failed to load proposal details')
-    } finally {
-      setLoading(false)
-    }
-  }, [community.id, proposal])
+  // Read again after every step, whichever panel took it and whether or not it worked: a refused one means that the
+  // proposal has moved on. Until that answer is in, every step waits.
+  const {
+    value: proposalDetail, fresh, failed: loadFailed, failure, reload: fetchDetail, amend: amendDetail,
+  } = useLatestRead<ProposalDetail | null>(
+    useCallback(
+      async () => {
+        if (!proposalId) return null
+        const { data } = await communityService.getFusionProposal(community.id, proposalId)
+        return { ...data, voting: votingTimeOf(data.voting_seconds_left) }
+      },
+      [community.id, proposalId],
+    ),
+    `${status} ${finished}`,
+  )
+  const secondsLeft = useVoteClock(proposalDetail?.voting ?? null, fetchDetail) // at the closing time, read how it ended
+  const waiting = busy || !fresh || secondsLeft === 0
 
-  useEffect(() => {
-    fetchDetail()
-  }, [fetchDetail])
-
-  const handleProposalCreated = () => {
-    setShowModal(false)
-    onRefresh()
+  /** Send one step of this proposal. What follows a success is for this panel only; a failure keeps its buttons. */
+  const step = async (write: () => Promise<unknown>, failed: string, done: () => unknown = () => onRefresh()) => {
+    setActionError('')
+    await run({ write, done, failed: (err) => setActionError(err.response?.data?.message || failed) })
   }
+  const handleAccept = () => step(() => communityService.acceptFusionProposal(community.id, proposalId!), 'Failed to accept proposal')
+  const handleReject = () => step(() => communityService.rejectFusionProposal(community.id, proposalId!), 'Failed to reject proposal')
+  const handleStartVote = () => step(() => communityService.startFusionVote(community.id, proposalId!), 'Failed to start vote')
+  const handleVote = (vote: 'yes' | 'no' | 'abstain') => step(
+    () => communityService.castFusionVote(community.id, proposalId!, vote), 'Failed to cast vote',
+    () => {
+      amendDetail((detail) => detail && { ...detail, my_vote: vote })
+      return onRefresh()
+    },
+  )
+  // The community names no proposal once it has merged, so the URL keeps this one, with its link to the new community.
+  const handleExecute = () => step(
+    () => communityService.executeFusion(community.id, proposalId!), 'Failed to execute fusion',
+    () => {
+      onProposalChange?.(proposalId)
+      return onRefresh()
+    },
+  )
 
-  const handleAccept = async () => {
-    if (!proposal) return
-    setAccepting(true)
-    setError('')
-    try {
-      await communityService.acceptFusionProposal(community.id, proposal.id)
-      onRefresh()
-    } catch (err: any) {
-      setError(err.response?.data?.message || 'Failed to accept proposal')
-    } finally {
-      setAccepting(false)
-    }
-  }
+  // What this panel has read itself can be ahead of the community the page loaded.
+  const phase = useProposalPhase(status, proposalDetail?.proposal.status, onRefresh)
+  const merged = phase === 'executed' ? proposalDetail?.proposal : undefined
 
-  const handleReject = async () => {
-    if (!proposal) return
-    setRejecting(true)
-    setError('')
-    try {
-      await communityService.rejectFusionProposal(community.id, proposal.id)
-      onRefresh()
-    } catch (err: any) {
-      setError(err.response?.data?.message || 'Failed to reject proposal')
-    } finally {
-      setRejecting(false)
-    }
-  }
-
-  const handleStartVote = async () => {
-    if (!proposal) return
-    setStartingVote(true)
-    setError('')
-    try {
-      await communityService.startFusionVote(community.id, proposal.id)
-      onRefresh()
-    } catch (err: any) {
-      setError(err.response?.data?.message || 'Failed to start vote')
-    } finally {
-      setStartingVote(false)
-    }
-  }
-
-  const handleVote = async (vote: 'yes' | 'no' | 'abstain') => {
-    if (!proposal) return
-    setVoting(true)
-    setError('')
-    try {
-      await communityService.castFusionVote(community.id, proposal.id, vote)
-      setMyVote(vote)
-      await fetchDetail()
-      onRefresh()
-    } catch (err: any) {
-      setError(err.response?.data?.message || 'Failed to cast vote')
-    } finally {
-      setVoting(false)
-    }
-  }
-
-  const handleExecute = async () => {
-    if (!proposal) return
-    setExecuting(true)
-    setError('')
-    try {
-      await communityService.executeFusion(community.id, proposal.id)
-      onRefresh()
-    } catch (err: any) {
-      setError(err.response?.data?.message || 'Failed to execute fusion')
-    } finally {
-      setExecuting(false)
-    }
-  }
-
-  if (error) {
-    return <div className="py-4 px-4 bg-red-50 border border-red-200 text-red-700 rounded text-sm">{error}</div>
-  }
-
-  // No active proposal
-  if (!proposal) {
-    if (!isAdmin) {
-      return (
-        <div className="text-center py-12 text-gray-500 text-sm">
-          No fusion proposal is currently active for this community.
-        </div>
-      )
-    }
-    return (
-      <>
-        <div className="text-center py-8">
-          <h3 className="text-lg font-semibold mb-2">Propose a Community Fusion</h3>
-          <p className="text-sm text-gray-500 mb-6 max-w-md mx-auto">
-            When two communities share values and trust, merging into one can strengthen mutual aid capacity. Both communities vote independently — both must approve.
-          </p>
-          <button
-            onClick={() => setShowModal(true)}
-            className="px-6 py-2.5 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700"
-          >
-            Propose Fusion
-          </button>
-        </div>
-        {showModal && (
-          <FusionProposalModal
-            communityId={community.id}
-            onSuccess={handleProposalCreated}
-            onCancel={() => setShowModal(false)}
-          />
-        )}
-      </>
-    )
-  }
-
-  if (loading) {
-    return <div className="py-8 text-center text-gray-400 text-sm">Loading proposal…</div>
-  }
-
-  const detail = proposalDetail?.proposal ?? proposal
-  const myCommunity = proposalDetail?.my_community
-  const isPartyB = community.id === detail.community_b_id
-
-  // Executed state
-  if (proposal.status === 'executed') {
+  if (merged || (community.status === 'merged' && !linkedId)) {
     return (
       <div className="space-y-4">
         <div className="bg-green-50 border border-green-200 rounded-xl p-6 text-center">
           <div className="text-4xl mb-3">✓</div>
           <h3 className="text-xl font-semibold text-green-800 mb-1">Fusion Complete</h3>
           <p className="text-green-700 text-sm mb-4">
-            The communities have merged into <strong>{detail.merged_community_name}</strong>.
+            {merged
+              ? <>The communities have merged into <strong>{merged.merged_community_name}</strong>.</>
+              : 'This community has merged into a new one. Its history remains here.'}
           </p>
-          {detail.merged_community_id && (
+          {merged?.merged_community_id && (
             <a
-              href={`/communities/${detail.merged_community_id}`}
+              href={`/communities/${merged.merged_community_id}`}
               className="inline-block px-4 py-2 bg-green-600 text-white rounded-lg text-sm font-medium hover:bg-green-700"
             >
               View Merged Community →
@@ -246,8 +177,69 @@ export default function FusionTab({ community, currentUserId: _currentUserId, is
     )
   }
 
+  // A new fusion can be proposed once no other is active, whatever ended the last one.
+  const activeElsewhere = Boolean(active && active.id !== proposalId)
+  const offerNew = isAdmin && !activeElsewhere && community.status !== 'merged' && (
+    <>
+      <div className="text-center py-8">
+        <h3 className="text-lg font-semibold mb-2">Propose a Community Fusion</h3>
+        <p className="text-sm text-gray-500 mb-6 max-w-md mx-auto">
+          When two communities share values and trust, merging into one can strengthen mutual aid capacity. Both communities vote independently — both must approve.
+        </p>
+        <button
+          onClick={() => setShowModal(true)}
+          className="px-6 py-2.5 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700"
+        >
+          Propose Fusion
+        </button>
+      </div>
+      {showModal && (
+        <FusionProposalModal
+          busy={busy}
+          onSubmit={(proposal) => run({
+            write: () => communityService.createFusionProposal(community.id, proposal),
+            done: () => {
+              setShowModal(false)
+              onProposalChange?.()
+              return onRefresh()
+            },
+          })}
+          onCancel={() => setShowModal(false)}
+        />
+      )}
+    </>
+  )
+  const showCurrent = activeElsewhere && <CurrentProposalLink onOpen={() => onProposalChange?.()} />
+
+  if (!proposalId) {
+    return offerNew || (
+      <div className="text-center py-12 text-gray-500 text-sm">
+        No fusion proposal is currently active for this community.
+      </div>
+    )
+  }
+
+  if (loadFailed && isUnavailable(failure)) {
+    return <div className="space-y-4"><ProposalUnavailable />{showCurrent}</div>
+  }
+
+  // The first load only: a refresh keeps what is on screen.
+  if (!proposalDetail) {
+    if (loadFailed) return <LoadFailure message="Failed to load proposal details." onRetry={fetchDetail} />
+    return <div className="py-8 text-center text-gray-400 text-sm">Loading proposal…</div>
+  }
+
+  const { proposal: detail, my_community: myCommunity, my_vote: myVote } = proposalDetail
+  const isPartyB = community.id === detail.community_b_id
+  const failures = (
+    <>
+      {loadFailed && <LoadFailure message="This page could not be refreshed, so it may be out of date." onRetry={fetchDetail} />}
+      <StepFailure message={actionError} />
+    </>
+  )
+
   // Pending acceptance — waiting for Admin B
-  if (proposal.status === 'pending_acceptance') {
+  if (phase === 'pending_acceptance') {
     // Admin B sees accept/reject
     if (isPartyB && isAdmin) {
       return (
@@ -261,20 +253,21 @@ export default function FusionTab({ community, currentUserId: _currentUserId, is
               <p className="text-sm text-amber-600 italic mt-2">"{detail.rationale}"</p>
             )}
           </div>
+          {failures}
           <div className="flex gap-3">
             <button
               onClick={handleAccept}
-              disabled={accepting || rejecting}
+              disabled={waiting}
               className="flex-1 py-2 bg-green-600 text-white rounded-lg text-sm font-medium hover:bg-green-700 disabled:opacity-50"
             >
-              {accepting ? 'Accepting…' : 'Accept Proposal'}
+              {busy ? '…' : 'Accept Proposal'}
             </button>
             <button
               onClick={handleReject}
-              disabled={accepting || rejecting}
+              disabled={waiting}
               className="flex-1 py-2 bg-red-500 text-white rounded-lg text-sm font-medium hover:bg-red-600 disabled:opacity-50"
             >
-              {rejecting ? 'Rejecting…' : 'Reject Proposal'}
+              {busy ? '…' : 'Reject Proposal'}
             </button>
           </div>
         </div>
@@ -282,15 +275,18 @@ export default function FusionTab({ community, currentUserId: _currentUserId, is
     }
     // Admin A (or member) sees waiting state
     return (
-      <div className="bg-gray-50 border border-gray-200 rounded-lg p-4 text-sm text-gray-600 text-center">
-        <p>Fusion proposal sent. Waiting for the target community's admin to accept or reject.</p>
-        <p className="mt-1 text-gray-400">Proposed merger name: <strong className="text-gray-600">{detail.merged_community_name}</strong></p>
+      <div className="space-y-4">
+        {failures}
+        <div className="bg-gray-50 border border-gray-200 rounded-lg p-4 text-sm text-gray-600 text-center">
+          <p>Fusion proposal sent. Waiting for the target community's admin to accept or reject.</p>
+          <p className="mt-1 text-gray-400">Proposed merger name: <strong className="text-gray-600">{detail.merged_community_name}</strong></p>
+        </div>
       </div>
     )
   }
 
   // Discussion phase
-  if (proposal.status === 'discussion') {
+  if (phase === 'discussion') {
     return (
       <div className="space-y-4">
         <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
@@ -302,14 +298,15 @@ export default function FusionTab({ community, currentUserId: _currentUserId, is
             <p className="text-sm text-blue-600 italic mt-2">"{detail.rationale}"</p>
           )}
         </div>
+        {failures}
         {isAdmin && (
           <div className="flex justify-end">
             <button
               onClick={handleStartVote}
-              disabled={startingVote}
+              disabled={waiting}
               className="px-6 py-2.5 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-blue-700 disabled:opacity-50"
             >
-              {startingVote ? 'Opening Vote…' : 'Start Community Vote'}
+              {busy ? 'Opening Vote…' : 'Start Community Vote'}
             </button>
           </div>
         )}
@@ -318,7 +315,7 @@ export default function FusionTab({ community, currentUserId: _currentUserId, is
   }
 
   // Voting phase
-  if (proposal.status === 'voting' && proposalDetail) {
+  if (phase === 'voting') {
     const myTally = myCommunity === 'a' ? proposalDetail.vote_tally_a : proposalDetail.vote_tally_b
     const otherTally = myCommunity === 'a' ? proposalDetail.vote_tally_b : proposalDetail.vote_tally_a
 
@@ -334,19 +331,21 @@ export default function FusionTab({ community, currentUserId: _currentUserId, is
         <TallyBar tally={myTally} label="Your Community" />
         <TallyBar tally={otherTally} label="Partner Community" />
 
+        {failures}
+
         {!myVote ? (
           <div className="flex gap-3">
-            <button onClick={() => handleVote('yes')} disabled={voting}
+            <button onClick={() => handleVote('yes')} disabled={waiting}
               className="flex-1 py-2 bg-green-600 text-white rounded-lg text-sm font-medium hover:bg-green-700 disabled:opacity-50">
-              {voting ? '…' : 'Yes — Merge'}
+              {busy ? '…' : 'Yes — Merge'}
             </button>
-            <button onClick={() => handleVote('no')} disabled={voting}
+            <button onClick={() => handleVote('no')} disabled={waiting}
               className="flex-1 py-2 bg-red-500 text-white rounded-lg text-sm font-medium hover:bg-red-600 disabled:opacity-50">
-              {voting ? '…' : 'No — Stay Separate'}
+              {busy ? '…' : 'No — Stay Separate'}
             </button>
-            <button onClick={() => handleVote('abstain')} disabled={voting}
+            <button onClick={() => handleVote('abstain')} disabled={waiting}
               className="flex-1 py-2 border border-gray-300 text-gray-600 rounded-lg text-sm font-medium hover:bg-gray-50 disabled:opacity-50">
-              {voting ? '…' : 'Abstain'}
+              {busy ? '…' : 'Abstain'}
             </button>
           </div>
         ) : (
@@ -355,17 +354,13 @@ export default function FusionTab({ community, currentUserId: _currentUserId, is
           </div>
         )}
 
-        {detail.voting_ends_at && (
-          <p className="text-xs text-gray-400 text-center">
-            Voting closes {new Date(detail.voting_ends_at).toLocaleDateString()}
-          </p>
-        )}
+        <VoteDeadline endsAt={detail.voting_ends_at} secondsLeft={secondsLeft} onRetry={fetchDetail} />
       </div>
     )
   }
 
   // Approved — admin can execute
-  if (proposal.status === 'approved') {
+  if (phase === 'approved') {
     return (
       <div className="space-y-4">
         <div className="bg-green-50 border border-green-200 rounded-lg p-4">
@@ -375,14 +370,15 @@ export default function FusionTab({ community, currentUserId: _currentUserId, is
             {isAdmin && ' Execute the merger when you are ready.'}
           </p>
         </div>
+        {failures}
         {isAdmin && (
           <div className="flex justify-end">
             <button
               onClick={handleExecute}
-              disabled={executing}
+              disabled={waiting}
               className="px-6 py-2.5 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-blue-700 disabled:opacity-50"
             >
-              {executing ? 'Executing Fusion…' : 'Execute Fusion'}
+              {busy ? 'Executing Fusion…' : 'Execute Fusion'}
             </button>
           </div>
         )}
@@ -391,10 +387,15 @@ export default function FusionTab({ community, currentUserId: _currentUserId, is
   }
 
   // Rejected
-  if (proposal.status === 'rejected') {
+  if (phase === 'rejected') {
     return (
-      <div className="bg-red-50 border border-red-200 rounded-lg p-4 text-sm text-red-700">
-        The fusion proposal was rejected.
+      <div className="space-y-4">
+        {failures}
+        {detail.voting_ends_at
+          ? <VoteClosed what={`The merge into ${detail.merged_community_name}`} endsAt={detail.voting_ends_at} />
+          : <div className="bg-red-50 border border-red-200 rounded-lg p-4 text-sm text-red-700">The fusion proposal was rejected.</div>}
+        {showCurrent}
+        {offerNew}
       </div>
     )
   }

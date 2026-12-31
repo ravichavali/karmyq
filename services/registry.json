@@ -443,10 +443,12 @@
           "community.config.updated",
           "community_archived",
           "community_created",
+          "fusion_vote_closed",
           "fusion_vote_started",
           "join_request_created",
           "norm_established",
           "norm_proposed",
+          "split_vote_closed",
           "split_vote_started",
           "user_joined_community",
           "user_left_community"
@@ -983,6 +985,7 @@
           "dibs_expired",
           "dibs_submitted",
           "directed_request_created",
+          "fusion_vote_closed",
           "fusion_vote_started",
           "join_request_created",
           "match_completed",
@@ -995,6 +998,7 @@
           "provider_review_received",
           "provider_went_on_duty",
           "request_created",
+          "split_vote_closed",
           "split_vote_started"
         ]
       },

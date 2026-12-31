@@ -32,15 +32,15 @@ export default function CommunityDetailPage() {
     community, loading, error, outdated, currentUser, norms, config, settings,
     stats, loadingStats, communityTrust, loadingTrust, networkMetrics,
     communityRequests, loadingRequests, communityCollectives,
-    refetchCommunity, refetchMembership, refreshCommunity, refetchNorms, refetchConfig, refetchSettings, refetchStats, refetchCommunityTrust, refetchNetworkMetrics,
+    refetchCommunity, refetchMembership, refetchNorms, refetchConfig, refetchSettings, refetchStats, refetchCommunityTrust, refetchNetworkMetrics,
     refetchCommunityRequests, refetchCommunityCollectives,
     scope, isCurrentVisit,
   } = useCommunityData(communityId)
 
   // Sprint 162: the URL owns the tab and the Stewardship section. There is no copy in state, so a rewrite, a
   // refetch that remounts the page, Back or a switch of community can't leave the two disagreeing.
-  const { tab: rawTab, section: rawSection } = router.query
-  const location = resolveCommunityLocation(rawTab, rawSection)
+  const { tab: rawTab, section: rawSection, proposal: rawProposal } = router.query
+  const location = resolveCommunityLocation(rawTab, rawSection, rawProposal)
   const activeTab = location.tab
 
   // Per community and account, so a join of one community neither disables another's button nor frees its own.
@@ -70,18 +70,18 @@ export default function CommunityDetailPage() {
   // its canonical form (`?tab=stewardship&section=split`), so old deep links never dead-end (ADR-068) and a
   // reload opens the same section. What is shown never waits for the rewrite: it reads the same location.
   useEffect(() => {
-    if (rawTab === undefined && rawSection === undefined) return
-    if (isCanonicalLocation(rawTab, rawSection, location)) return
+    if (rawTab === undefined && rawSection === undefined && rawProposal === undefined) return
+    if (isCanonicalLocation(rawTab, rawSection, location, rawProposal)) return
     router.replace(
       { pathname: router.pathname, query: communityLocationQuery(router.query, location) },
       undefined,
       { shallow: true, scroll: false }
     )
-  }, [communityId, rawTab, rawSection]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [communityId, rawTab, rawSection, rawProposal]) // eslint-disable-line react-hooks/exhaustive-deps
 
   /** Open a tab or section as a new history entry, unless it is already the one on screen. */
   const openLocation = (target: CommunityLocation) => {
-    if (isCanonicalLocation(rawTab, rawSection, target)) return
+    if (isCanonicalLocation(rawTab, rawSection, target, rawProposal)) return
     router.push(
       { pathname: router.pathname, query: communityLocationQuery(router.query, target) },
       undefined,
@@ -349,7 +349,6 @@ export default function CommunityDetailPage() {
               communityTrust={communityTrust} loadingTrust={loadingTrust} networkMetrics={networkMetrics}
               communityRequests={communityRequests} loadingRequests={loadingRequests}
               refetchCommunity={refetchCommunity}
-              refreshCommunity={refreshCommunity}
               communityOutdated={outdated}
               refetchCommunityRequests={refetchCommunityRequests}
               refetchCommunityCollectives={refetchCommunityCollectives}
@@ -358,6 +357,8 @@ export default function CommunityDetailPage() {
               isCurrentVisit={isCurrentVisit}
               section={location.section}
               onSectionChange={(section) => openLocation({ tab: 'stewardship', section })}
+              proposalId={location.proposal}
+              onProposalChange={(proposal) => openLocation({ tab: 'stewardship', section: location.section, proposal })}
             />
           )}
           {activeTab === 'activities' && (

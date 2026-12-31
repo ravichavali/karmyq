@@ -91,33 +91,45 @@ export interface CommunityLocation {
   tab: CommunityTab
   /** Absent on `?tab=stewardship` alone, which opens Decisions. */
   section?: StewardshipSection
+  /**
+   * The split or fusion that a notice links to (Sprint 163), in its own section only. Without it the section shows the
+   * proposal the community has now.
+   */
+  proposal?: string
 }
 
 type QueryValue = string | string[] | undefined
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
 const first = (value: QueryValue): string | undefined => (Array.isArray(value) ? value[0] : value)
 
 /**
  * Sprint 162: read the location from `?tab=` and `?section=`. A valid `section` wins; otherwise the section that a
- * legacy tab alias used to open applies. An unknown section is dropped, as is any section outside Stewardship.
+ * legacy tab alias used to open applies. An unknown section is dropped, as is any section outside Stewardship. So is a
+ * `proposal` outside Split and Fusion, or one that isn't an id.
  */
-export function resolveCommunityLocation(rawTab: QueryValue, rawSection: QueryValue): CommunityLocation {
+export function resolveCommunityLocation(rawTab: QueryValue, rawSection: QueryValue, rawProposal?: QueryValue): CommunityLocation {
   const tab = resolveCommunityTab(first(rawTab))
   if (tab !== 'stewardship') return { tab }
   const named = first(rawSection)
   const section = STEWARDSHIP_SECTIONS.find((known) => known === named)
     ?? resolveStewardshipSection(named)
     ?? resolveStewardshipSection(first(rawTab))
-  return section ? { tab, section } : { tab }
+  if (!section) return { tab }
+  const proposal = first(rawProposal)
+  return (section === 'split' || section === 'fusion') && proposal && UUID.test(proposal) ? { tab, section, proposal } : { tab, section }
 }
 
 /** The page's query at `location`, with every other value (the community id, a campaign tag) kept. */
 export function communityLocationQuery(query: Record<string, QueryValue>, location: CommunityLocation) {
-  const next: Record<string, QueryValue> = { ...query, tab: location.tab, section: location.section }
+  const next: Record<string, QueryValue> = { ...query, tab: location.tab, section: location.section, proposal: location.proposal }
   if (!location.section) delete next.section
+  if (!location.proposal) delete next.proposal
   return next
 }
 
 /** Is the URL already in its canonical form? No `?tab=` at all is canonical for Home. */
-export function isCanonicalLocation(rawTab: QueryValue, rawSection: QueryValue, location: CommunityLocation): boolean {
-  return rawSection === location.section && (rawTab === location.tab || (rawTab === undefined && location.tab === 'home'))
+export function isCanonicalLocation(
+  rawTab: QueryValue, rawSection: QueryValue, location: CommunityLocation, rawProposal?: QueryValue,
+): boolean {
+  return rawSection === location.section && rawProposal === location.proposal && (rawTab === location.tab || (rawTab === undefined && location.tab === 'home'))
 }

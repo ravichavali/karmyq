@@ -33,9 +33,11 @@ the staff route does not.
 - Staff approval and removal lock the target and every active admin, as before. A demotion locks the same admin rows.
 - An invitation holds the inviter's member row `FOR SHARE`, as before.
 - The earlier steps of a split or merge (propose, open the vote) check once, before they write. They move nobody, they are
-  the same on master, and PR C works on them.
+  the same on master, and PR C works on them. *After PR C:* they check under their own locks, without holding the role.
 
-The order stays: proposal, member rows, communities, config row. No path takes them the other way round.
+The order stays: member rows, communities, config row. No path takes them the other way round. A split takes its proposal
+first. *After PR C:* a merge takes its proposal last, because every step of a merge locks the two communities before it
+(`inFusionPhase`). A split and a merge have different proposal tables, so the two orders can't meet.
 
 **Proof.** For a split, a merge and a settings change, in both orders: a demotion or departure that came first is waited
 for and then refuses the act; the staff route's own demotion, sent while the act is under way, waits until the act is
@@ -67,3 +69,12 @@ pieces. The first is what the wrong copies in the tests are for. Nothing in the 
 The public-listing test, itself a round 1 fix, raised its fixtures' stored member count to stay inside the listing's
 limit. A trigger ignores such a write (ADR-106), so the step did nothing. The fixtures now get real members, and the test
 checks the stored count.
+
+## 4. With PR C on master
+
+PR C put every step of a merge on one path (`takeStep` in `src/database/voting.ts`), which locks the communities itself and
+then reads the caller's role without holding it. Left alone, that would have undone section 1 for a merge. A step can now
+name what it holds first (`Step.hold`), and the merge holds its admin there, before the communities. Three faults put back
+by hand each fail a test: not holding, holding after the communities, and a `FOR UPDATE` lock on the community, which
+deadlocks a founder's real save with a real evolution step
+(`tests/integration/sprint-163-evolution-crossing.integration.test.ts`).

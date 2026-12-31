@@ -36,6 +36,15 @@ export interface SplitProposalSummary {
   group_b_name: string
 }
 
+export interface FusionProposalSummary {
+  id: string
+  status: string
+  community_a_id: string
+  community_b_id: string
+  merged_community_name: string
+  rationale?: string
+}
+
 export interface Community {
   id: string
   name: string
@@ -52,8 +61,12 @@ export interface Community {
   members?: Member[]
   community_type?: string
   size_alert?: 'approaching' | 'recommend_split' | 'urgent_split' | null
+  // Sprint 163: proposals go to active members only. With none active, `recent_*` is the last one whose vote closed on
+  // its date without passing.
   active_split_proposal?: SplitProposalSummary | null
-  active_fusion_proposal?: any | null
+  active_fusion_proposal?: FusionProposalSummary | null
+  recent_split_proposal?: SplitProposalSummary | null
+  recent_fusion_proposal?: FusionProposalSummary | null
 }
 
 /** Everything the page loads for one community as one account. */
@@ -272,14 +285,14 @@ export function useCommunityData(communityId: string | undefined) {
   /** Who may read the configuration follows membership, so a join or a leave reads both again (Sprint 163). */
   const rereadMembership = (options?: { unasked: boolean }) => Promise.all([fetchCommunity(options), fetchConfig()])
 
-  // A join, a save or a split step can outlive the panel, or the visit, that began it. When it was for the community
+  // A join, a save or a step of a split or fusion can outlive the panel, or the visit, that began it. When it was for the community
   // and account on screen now, read again what it changed; the lock on that write opens once this has answered.
   useEffect(() => {
     if (scope === null || !communityId) return
     const isFor = (key: string, kind: Parameters<typeof writeKey>[0]) => key === writeKey(kind, accountId, communityId)
     return onUnseenWrite((key) => {
       if (isFor(key, 'membership')) return rereadMembership({ unasked: true })
-      if (isFor(key, 'split')) return fetchCommunity({ unasked: true })
+      if (isFor(key, 'split') || isFor(key, 'fusion')) return fetchCommunity({ unasked: true })
       if (isFor(key, 'settings')) return Promise.all([fetchCommunity({ unasked: true }), fetchConfig(), fetchSettings()])
     })
   })
@@ -297,10 +310,9 @@ export function useCommunityData(communityId: string | undefined) {
     refetchSettings: fetchSettings,
     // Sprint 130 (BUG-042): no per-member trust scores. They are self-only under ADR-082, so the
     // People tab's fan-out could only be denied for every other member.
-    refetchCommunity: () => fetchCommunity(),
+    /** With `unasked`, a failure to reach the server keeps what is on screen and says that it may be out of date. */
+    refetchCommunity: (how?: { unasked?: boolean }) => fetchCommunity(how),
     refetchMembership: async () => { await rereadMembership() },
-    /** After a save on this page: the community stays on screen, marked as outdated, if it can't be read again. */
-    refreshCommunity: () => fetchCommunity({ unasked: true }),
     refetchNorms: fetchNorms,
     refetchStats: fetchStats,
     refetchCommunityTrust: fetchCommunityTrust,

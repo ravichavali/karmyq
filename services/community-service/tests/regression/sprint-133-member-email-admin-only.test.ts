@@ -8,14 +8,11 @@ import request from 'supertest';
 const mockQuery = jest.fn();
 jest.mock('../../src/database/db', () => ({
   __esModule: true,
-  default: { query: jest.fn(), connect: jest.fn() },
+  default: { query: (...args: unknown[]) => mockQuery(...args), connect: jest.fn() },
   query: (...args: unknown[]) => mockQuery(...args),
   withTransaction: (fn: any) => fn((...args: unknown[]) => mockQuery(...args)),
 }));
 jest.mock('../../src/events/publisher', () => ({ publishEvent: jest.fn() }));
-jest.mock('../../src/routes/fusions', () => ({
-  getActiveFusionProposalForCommunityRoute: jest.fn().mockResolvedValue(null),
-}));
 
 import communitiesRouter from '../../src/routes/communities';
 import membersRouter from '../../src/routes/members';

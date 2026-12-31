@@ -22,9 +22,8 @@ interface Props {
   networkMetrics: any
   communityRequests: any[]
   loadingRequests: boolean
-  refetchCommunity: () => Promise<void>
-  /** Reads the community again after a save, and keeps it on screen if that fails (Sprint 163). */
-  refreshCommunity?: () => Promise<void>
+  /** With `unasked`, a failed read keeps the community on screen, marked as outdated (Sprint 163). */
+  refetchCommunity: (how?: { unasked?: boolean }) => Promise<void>
   /** The last such read failed, so what is shown may be old. */
   communityOutdated?: boolean
   refetchCommunityRequests: (status?: string) => Promise<void>
@@ -37,6 +36,10 @@ interface Props {
   /** The section in the URL (Sprint 162), if it names one. The page owns it; this tab only asks for a change. */
   section?: StewardshipSection
   onSectionChange: (section: StewardshipSection) => void
+  /** The split or fusion that the URL names, from a notice (Sprint 163). The page drops it with the section. */
+  proposalId?: string
+  /** Show this proposal, or without one the proposal the community has now. */
+  onProposalChange?: (proposalId?: string) => void
 }
 
 type Section = StewardshipSection
@@ -52,11 +55,14 @@ export default function StewardshipTab({
   config, settings, stats, loadingStats, communityCollectives,
   communityTrust, loadingTrust, networkMetrics,
   communityRequests, loadingRequests,
-  refetchCommunity, refreshCommunity, communityOutdated, refetchCommunityRequests, refetchCommunityCollectives, refetchConfig, refetchSettings,
-  isCurrentVisit, section = 'decisions', onSectionChange,
+  refetchCommunity, communityOutdated, refetchCommunityRequests, refetchCommunityCollectives, refetchConfig, refetchSettings,
+  isCurrentVisit, section = 'decisions', onSectionChange, proposalId, onProposalChange,
 }: Props) {
-  const showSplit = isAdmin || community.active_split_proposal != null
-  const showFusion = isAdmin || community.active_fusion_proposal != null
+  // Members also see a section to read how its last vote ended, or a proposal that a notice links to.
+  const showSplit = isAdmin || community.active_split_proposal != null || community.recent_split_proposal != null
+    || (section === 'split' && proposalId !== undefined)
+  const showFusion = isAdmin || community.active_fusion_proposal != null || community.recent_fusion_proposal != null
+    || (section === 'fusion' && proposalId !== undefined)
 
   // Sub-sections available to this viewer, in display order. Everyone sees Decisions first.
   const sections: { key: Section; label: string; dot?: boolean }[] = [
@@ -97,10 +103,16 @@ export default function StewardshipTab({
           <GovernanceTab communityId={communityId} currentUserId={currentUser?.id ?? ''} />
         )}
         {active === 'split' && (
-          <FissionTab community={community} currentUserId={currentUser?.id ?? ''} isAdmin={isAdmin} onRefresh={refetchCommunity} />
+          <FissionTab
+            community={community} currentUserId={currentUser?.id ?? ''} isAdmin={isAdmin} onRefresh={refetchCommunity}
+            proposalId={proposalId} onProposalChange={onProposalChange}
+          />
         )}
         {active === 'fusion' && (
-          <FusionTab key={community.active_fusion_proposal?.id} community={community} currentUserId={currentUser?.id ?? ''} isAdmin={isAdmin} onRefresh={refetchCommunity} />
+          <FusionTab
+            community={community} currentUserId={currentUser?.id ?? ''} isAdmin={isAdmin} onRefresh={refetchCommunity}
+            proposalId={proposalId} onProposalChange={onProposalChange}
+          />
         )}
         {active === 'requests' && isAdminOrMod && (
           <StewardRequestsAdmin
@@ -115,7 +127,7 @@ export default function StewardshipTab({
         {active === 'settings' && isAdmin && (
           <ProfileTab
             section="settings"
-            refetchCommunity={refreshCommunity} communityOutdated={communityOutdated}
+            refetchCommunity={() => refetchCommunity({ unasked: true })} communityOutdated={communityOutdated}
             community={community} config={config} settings={settings} stats={stats}
             communityCollectives={communityCollectives} currentUser={currentUser}
             isAdmin={isAdmin} communityId={communityId}

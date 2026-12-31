@@ -4,6 +4,7 @@
 
 **Status**: Implemented
 **Amended**: 2026-12-16 (Sprint 155): ADR-112 adds decay inheritance and makes each new child’s promoted admin its founder. Existing children keep their founders.
+**Amended**: 2026-12-31 (Sprint 163): a vote closes seven days after it opens. A proposal that has not passed by then is rejected.
 **Date**: 2026-05-27
 **Sprint**: 69
 
@@ -13,11 +14,11 @@
 
 We decided how a community splits in two. The record calls this fission. It is a governed process with four stages, so no admin can split a community alone.
 
-First, size alerts appear at 120, 130 and 140 members, as a community nears about 150. Second, an admin writes a split proposal. The system suggests two groups by finding members who trust each other, and the admin can change them. Third, members vote. Each vote is weighted by the voter's trust in that community. By default, at least 60% of members must vote, and at least 60% of the weighted votes must be yes. Fourth, if the vote passes, the split runs in one step. Two new communities are created and members move into them. The old community is kept, marked as split, with its history. Trust between the two groups carries over at 40% of its weight.
+First, size alerts appear at 120, 130 and 140 members, as a community nears about 150. Second, an admin writes a split proposal. The system suggests two groups by finding members who trust each other, and the admin can change them. Third, members vote. Each vote is weighted by the voter's trust in that community. By default, at least 60% of members must vote, and at least 60% of the weighted votes must be yes. The vote stays open for seven days. If the proposal has not passed by then, it is rejected, and an admin can make a new one. Fourth, if the vote passes, the split runs in one step. Two new communities are created and members move into them. The old community is kept, marked as split, with its history. Trust between the two groups carries over at 40% of its weight.
 
 What it means for you: as a member you get a vote, and you may be placed in one of the new communities. As an admin you can propose a split but not decide it. [ADR-082](ADR-082-reputation-disclosure-boundary.md) keeps exact trust numbers private to their owner. The record does not say vote weights are shown.
 
-Does it still hold? Yes. [ADR-018](ADR-018-community-splitting-mechanics.md) confirms this split shipped. [ADR-102](ADR-102-live-membership-authorization.md) checks live membership without changing vote rules. [ADR-055](ADR-055-trust-governance-architecture.md) later made governance votes equal but did not address split votes. ADR-112 changes decay inheritance and child founder ownership for new splits. The record lists limits. A second proposal for the same community is blocked after one has run. The vote deadline is stored but not enforced.
+Does it still hold? Yes. [ADR-018](ADR-018-community-splitting-mechanics.md) confirms this split shipped. [ADR-102](ADR-102-live-membership-authorization.md) checks live membership without changing vote rules. [ADR-055](ADR-055-trust-governance-architecture.md) later made governance votes equal but did not address split votes. Sprint 163 made the closing date count. Before that, a vote could stay open for good and block a new proposal.
 
 ADR-112 adds decay inheritance and makes each new child’s promoted admin its founder. Existing children keep their founders.
 
@@ -87,9 +88,19 @@ The execute step runs inside a single PostgreSQL transaction:
 - Trust carry-over (0.40 factor) means sibling communities retain weak cross-group connections, which may evolve into inter-community collaboration.
 
 #### Limitations
-- **`UNIQUE (community_id, status)` constraint**: This constraint prevents two active proposals simultaneously, but also prevents a second proposal after execution (two `executed` rows for the same community would violate uniqueness). Demo-scope acceptable; production would need a partial unique index on `status IN ('discussion', 'voting', 'approved')` only.
+- **One active proposal per community**: the partial unique index `uq_split_proposals_active_per_community` allows any number of `rejected` and `executed` proposals and one in any other status. (It replaced a `UNIQUE (community_id, status)` constraint in `20260615-split-proposal-active-unique.sql`.)
 - **Clustering is one-shot**: The algorithm runs only at proposal creation. It does not re-run if admin adjusts assignments. Intentional — the admin's judgment is the override.
-- **No vote deadline enforcement**: The `voting_ends_at` field is stored but not enforced by a job. Votes past the deadline are still accepted. Production would need a cron job to auto-reject expired proposals.
+- **No withdrawal**: a proposal still in discussion can't be taken back (BUG-155).
+
+### Amendment, Sprint 163 (BUG-153): the vote ends on its date
+
+- `voting_ends_at` is the database's clock plus seven days when the vote opens. From that instant the proposal, if it is
+  still `voting`, is `rejected`. A proposal that passed before it keeps its approval.
+- Whatever touches a proposal (a read, a vote, a new proposal) closes it first when its date has passed, holding its row
+  and reading the clock after the lock. A vote that arrives late answers 422 `VOTING_CLOSED` and is not stored. A sweep
+  every five minutes closes the ones that nobody opens; nothing depends on it having run.
+- The step that closes a vote publishes `split_vote_closed` once, after its commit. The notice names the proposal and the
+  closing time in UTC; the page shows the same instant in the reader's own time.
 
 ---
 

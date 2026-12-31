@@ -100,7 +100,7 @@ beforeEach(() => {
       return one({ id: 'na1', approved_by: OTHER, approved_at: 'x', approver_name: 'Approver', secret_column: 'leak' });
     }
     if (/FROM communities\.community_links cl/i.test(sql)) return one({ ...link, secret_column: 'leak' });
-    if (/SELECT \* FROM communities\.fusion_proposals WHERE id/i.test(sql)) return one(fusion);
+    if (/SELECT \*[^;]* FROM communities\.fusion_proposals WHERE id/i.test(sql)) return one(fusion);
     if (/FROM communities\.fusion_votes/i.test(sql)) return { rows: [], rowCount: 0 };
     if (/COUNT\(\*\)/i.test(sql)) return one({ count: '3' });
     // Staff PUT: lock rows, update, capacity.
@@ -263,5 +263,5 @@ describe('R4 response (Codex PR round 2)', () => {
   it('R4 response: GET /communities/:id/fusions/:fusionId', () =>
     // The vote tallies are counts; the caller's own vote and side carry no person field.
     check(`/communities/${A}/fusions/${FUSION}`, '/communities/:id/fusions/:fusionId', (d) => [d.proposal],
-      ['proposal', 'my_vote', 'my_community'], ['vote_tally_a', 'vote_tally_b']));
+      ['proposal', 'my_vote', 'my_community', 'voting_seconds_left'], ['vote_tally_a', 'vote_tally_b']));
 });

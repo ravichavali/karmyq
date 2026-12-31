@@ -7,15 +7,13 @@ import request from 'supertest';
 const mockQuery = jest.fn();
 jest.mock('../../src/database/db', () => ({
   __esModule: true,
-  default: { query: jest.fn(), connect: jest.fn() },
+  default: { query: (...args: unknown[]) => mockQuery(...args), connect: jest.fn() },
   query: (...args: unknown[]) => mockQuery(...args),
   withTransaction: (fn: any) => fn((...args: unknown[]) => mockQuery(...args)),
 }));
 jest.mock('../../src/events/publisher', () => ({ publishEvent: jest.fn() }));
-const mockFusion = jest.fn();
-jest.mock('../../src/routes/fusions', () => ({
-  getActiveFusionProposalForCommunityRoute: (...args: unknown[]) => mockFusion(...args),
-}));
+/** The community's active fusion, and the last one whose vote ended on its date (Sprint 163). */
+let fusions: { active?: object; recent?: object } = {};
 
 import communitiesRouter from '../../src/routes/communities';
 import membersRouter from '../../src/routes/members';
@@ -76,6 +74,10 @@ function mockDb(roles: Record<string, LiveRole>, callerStatus = 'active') {
       const rows = [communityRow(COMMUNITY), communityRow(OTHER_COMMUNITY)];
       return { rows, rowCount: rows.length };
     }
+    if (/FROM communities\.fusion_proposals/.test(sql)) {
+      const row = /status NOT IN/.test(sql) ? fusions.active : /status = 'rejected'/.test(sql) ? fusions.recent : undefined;
+      return { rows: row ? [row] : [], rowCount: row ? 1 : 0 };
+    }
     if (/split_proposals/.test(sql)) return { rows: [], rowCount: 0 };
     if (/FROM communities\.members m/i.test(sql)) {
       // The caller has a row only if they are a member or an applicant.
@@ -92,8 +94,7 @@ const memberSqlRan = () => mockQuery.mock.calls.some(([sql]) => /FROM communitie
 
 beforeEach(() => {
   mockQuery.mockReset();
-  mockFusion.mockReset();
-  mockFusion.mockResolvedValue(null);
+  fusions = {};
 });
 
 describe('GET /communities/:id/members (R1, R2)', () => {
@@ -146,7 +147,7 @@ describe('GET /communities/:id (R1)', () => {
   // Sprint 163: a merger under vote is a member's news, so a visitor is not told of it at all.
   it('gives a non-member the community fields and count, with no member rows, creator or merger (red case)', async () => {
     mockDb({});
-    mockFusion.mockResolvedValue({ id: 'f1', status: 'voting', community_a_id: COMMUNITY, community_b_id: OTHER_COMMUNITY, proposed_by: CREATOR, accepted_by: OTHER });
+    fusions = { active: { id: 'f1', status: 'voting', community_a_id: COMMUNITY, community_b_id: OTHER_COMMUNITY, proposed_by: CREATOR, accepted_by: OTHER } };
     const res = await request(app()).get(`/communities/${COMMUNITY}`);
     expect(res.status).toBe(200);
     const data = res.body.data;
@@ -155,9 +156,12 @@ describe('GET /communities/:id (R1)', () => {
     expect(data).not.toHaveProperty('creator_name');
     expect(data).not.toHaveProperty('secret_column');
     expect(data.members ?? []).toEqual([]);
+    // Sprint 163: a proposal, open or closed, is for active members.
     expect(data.active_fusion_proposal).toBeNull();
     expect(data.active_split_proposal).toBeNull();
-    expect(mockFusion).not.toHaveBeenCalled();
+    expect(data).not.toHaveProperty('recent_fusion_proposal');
+    expect(data).not.toHaveProperty('recent_split_proposal');
+    expect(mockQuery.mock.calls.some(([sql]) => /_proposals/.test(String(sql)))).toBe(false);
   });
 
   it('still shows a pending applicant their own row', async () => {
@@ -169,7 +173,7 @@ describe('GET /communities/:id (R1)', () => {
 
   it('gives a member the creator and member rows, inviter only on their own row', async () => {
     mockDb({ [COMMUNITY]: 'member' });
-    mockFusion.mockResolvedValue({ id: 'f1', status: 'voting', community_a_id: COMMUNITY, community_b_id: OTHER_COMMUNITY, proposed_by: CREATOR });
+    fusions = { active: { id: 'f1', status: 'voting', community_a_id: COMMUNITY, community_b_id: OTHER_COMMUNITY, proposed_by: CREATOR } };
     const res = await request(app()).get(`/communities/${COMMUNITY}`);
     const data = res.body.data;
     expect(data).toMatchObject({ creator_id: CREATOR, creator_name: 'Creator' });
@@ -181,9 +185,18 @@ describe('GET /communities/:id (R1)', () => {
     expect(data.active_fusion_proposal).not.toHaveProperty('proposed_by');
   });
 
+  it('names the last fusion vote that closed to a member, without its proposer, when none is active', async () => {
+    mockDb({ [COMMUNITY]: 'member' });
+    fusions = { recent: { id: 'f0', status: 'rejected', community_a_id: COMMUNITY, community_b_id: OTHER_COMMUNITY, proposed_by: CREATOR } };
+    const res = await request(app()).get(`/communities/${COMMUNITY}`);
+    expect(res.body.data.active_fusion_proposal).toBeNull();
+    expect(res.body.data.recent_fusion_proposal).toMatchObject({ id: 'f0', status: 'rejected' });
+    expect(res.body.data.recent_fusion_proposal).not.toHaveProperty('proposed_by');
+  });
+
   it('shows a live admin the fusion proposal\'s proposer', async () => {
     mockDb({ [COMMUNITY]: 'admin' });
-    mockFusion.mockResolvedValue({ id: 'f1', status: 'voting', community_a_id: COMMUNITY, community_b_id: OTHER_COMMUNITY, proposed_by: CREATOR, accepted_by: OTHER });
+    fusions = { active: { id: 'f1', status: 'voting', community_a_id: COMMUNITY, community_b_id: OTHER_COMMUNITY, proposed_by: CREATOR, accepted_by: OTHER } };
     const res = await request(app()).get(`/communities/${COMMUNITY}`);
     expect(res.body.data.active_fusion_proposal).toMatchObject({ proposed_by: CREATOR, accepted_by: OTHER });
   });
@@ -230,7 +243,7 @@ describe('R4 response (Codex PR round 2)', () => {
 
   it('R4 response: GET /communities/:id', async () => {
     mockDb({ [COMMUNITY]: 'admin' });
-    mockFusion.mockResolvedValue(fusion);
+    fusions = { active: fusion };
     const res = await request(app()).get(`/communities/${COMMUNITY}`);
     expect(res.status).toBe(200);
     expect(res.body.data.members.length).toBeGreaterThan(0);

@@ -1,14 +1,16 @@
 import type { Pool } from 'pg';
 import { executeFusion } from '../../src/services/fusionService';
 
-const a = 'original-a';
-const b = 'original-b';
+// Real ids: the role is read again under the merge's own locks (Sprint 163), and a malformed id has no role.
+const a = '20000000-0000-4000-8000-00000000000a';
+const b = '20000000-0000-4000-8000-00000000000b';
 const merged = 'merged';
 const left = 'person-a';
 const right = 'person-b';
 
 function fusionPool(parents: { community_id: string; karma_decay_half_life_days: number; trust_decay_half_life_days: number }[]) {
   const query = jest.fn(async (sql: string, params: unknown[] = []) => {
+    if (/SELECT role FROM communities\.members/i.test(sql)) return { rows: [{ role: 'admin' }] };
     if (/FROM communities\.fusion_proposals/i.test(sql)) {
       return { rows: [{ status: 'approved', community_a_id: a, community_b_id: b, merged_community_name: merged }] };
     }

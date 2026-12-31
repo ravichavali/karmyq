@@ -11,7 +11,7 @@ import { useEffect, useRef, useSyncExternalStore } from 'react'
  * caller has to remember to: if it is gone, the page reads again what the write changed, and only then does the lock
  * open.
  */
-export type WriteKind = 'membership' | 'settings' | 'split'
+export type WriteKind = 'membership' | 'settings' | 'split' | 'fusion'
 
 /** The write is done, but the sign-in that asked for it is over, so what follows it is not for this one. */
 export const UNSEEN = 'unseen'

@@ -5,6 +5,12 @@
 
 ## Recent Changes
 
+- **2026-12-31 (Sprint 163, BUG-154):** a community evolution nudge can no longer write over a save that crossed it.
+  `applyCommunityEvolution` rereads the settings with `lockCommunityEvolvingParams` (`FOR UPDATE`), checks the opt-out and the
+  30-day cooldown again, then writes the values and their log rows, in one transaction. `trust_path_max_hops` no longer
+  evolves (nothing uses it as a limit): `shouldEvolveHops` and `getRecentPriorEvolutionDeltas` are deleted, the column and its
+  earlier log rows stay. No endpoint or payload change. Test: root
+  `tests/integration/sprint-163-evolution-crossing.integration.test.ts`.
 - **2026-11-12 (Sprint 141, BUG-073 fixed on branch, ADR-105)**: `POST /reputation/provider-trust/recalculate`
   (the whole-platform provider-trust backfill) admits a live **platform admin** only.
   - `isLivePlatformAdmin` (`src/utils/liveRole.ts`) runs `SELECT 1 FROM auth.platform_admins WHERE user_id = $1 LIMIT 1`.
