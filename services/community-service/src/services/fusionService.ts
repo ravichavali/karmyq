@@ -1,4 +1,5 @@
 import { Pool } from 'pg';
+import { holdAdminRole } from '../database/admission';
 import { readDecaySettings, writeDecaySettings } from './decaySettings';
 
 const TRUST_CARRY_FACTOR = 0.70;
@@ -46,6 +47,11 @@ export async function executeFusion(proposalId: string, adminId: string, pool: P
 
     const { community_a_id: aId, community_b_id: bId } = proposal;
 
+    // The route's check came before this transaction. From here to the commit the caller stays an admin of either community.
+    if (!(await holdAdminRole((sql, values) => client.query(sql, values), [aId, bId], adminId))) {
+      throw new Error('Admin of either community required');
+    }
+
     // 2. Lock both communities, in id order, so a founder's save or a join that crosses this merge is wholly before it or
     //    after it (Sprint 163). Then get community A attributes for merged community, its join rule and cap included: one
     //    that starts over its cap keeps everyone and admits nobody until there is room.
@@ -53,12 +59,6 @@ export async function executeFusion(proposalId: string, adminId: string, pool: P
       `SELECT id FROM communities.communities WHERE id = ANY($1) ORDER BY id FOR NO KEY UPDATE`,
       [[aId, bId]]
     );
-    // The route's check came before the locks: the caller must still be an admin of either community.
-    const adminCheck = await client.query(
-      `SELECT id FROM communities.members WHERE community_id = ANY($1) AND user_id = $2 AND role = 'admin' AND status = 'active'`,
-      [[aId, bId], adminId]
-    );
-    if (!adminCheck.rows.length) throw new Error('Admin of either community required');
     const parentRes = await client.query(
       `SELECT description, location, category, community_type, access_type, max_members FROM communities.communities WHERE id = $1`,
       [aId]

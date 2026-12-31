@@ -217,10 +217,13 @@ community or lowered the cap in between could still get an active member. Every 
 3. The founder's save locks the community, reads the founder's live role with a plain read on the same client, then
    locks the config row. It never locks a member row there: a departure holds its member row and waits for the community,
    so that would deadlock.
-4. `FOR NO KEY UPDATE`, not `FOR UPDATE`: it blocks every writer of the row, the count trigger included, and still lets
+4. A split, a merge and a change of settings need an admin. They lock that admin's member row `FOR SHARE` before the
+   community (`holdAdminRole`), so a demotion or a departure waits for them. The community lock doesn't hold a role: a
+   change of role alone never touches the community row.
+5. `FOR NO KEY UPDATE`, not `FOR UPDATE`: it blocks every writer of the row, the count trigger included, and still lets
    foreign-key checks through. A trust-evolution step holds a config row while its log insert checks the community.
 
 Split children take the parent's cap and join rule, and a merged community takes community A's. A split locks the parent
-and a merge locks both communities in id order (after the proposal row, and with no member row locked), so a founder's save
+and a merge locks both communities in id order (after the proposal row and the caller's member row), so a founder's save
 or a join that crosses one is wholly before it or after it. Neither checks the cap: one that starts over it keeps everyone
 and admits nobody until there is room.

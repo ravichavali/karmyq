@@ -18,8 +18,10 @@
   - The founder changes the join rule and the cap through `PUT /communities/:id/config`, with or without a config row.
     `PUT /communities/:id` refuses `max_members` with 403.
   - Creating a community is one transaction, and its events go out after it. An edited `custom_config` is laid over the
-    chosen template. Split children take the parent's join rule and cap, and a merged community takes community A's; both lock the communities they read, then check again that
-    the caller is an admin (of either, for a merge) and answer 403 if not.
+    chosen template. Split children take the parent's join rule and cap, and a merged community takes community A's.
+    Both lock the communities that they read.
+  - A split, a merge and `PATCH .../settings` hold the caller's admin row until they commit (`holdAdminRole`, before the
+    community lock) and answer 403 to someone who is no longer an admin. The community lock alone doesn't hold a role.
   - Six settings that nothing applies are withdrawn (`WITHDRAWN_CONFIG_FIELDS`): templates, setup answers and the public
     listing no longer carry them, saves ignore them, and a trust-question choice that names one is 400
     `WITHDRAWN_SETTING`. Their columns and stored values stay.

@@ -10,6 +10,8 @@
     "services/community-service/src/routes/communities.ts",
     "services/community-service/src/routes/members.ts",
     "services/community-service/src/routes/settings.ts",
+    "services/community-service/src/services/fissionService.ts",
+    "services/community-service/src/services/fusionService.ts",
     "services/reputation-service/src/services/communityEvolutionService.ts",
     "services/reputation-service/src/database/communityEvolutionDb.ts"
   ],

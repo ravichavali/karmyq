@@ -105,7 +105,7 @@
     "adr-103-authenticated-listings-and-simulation-containment.json": "400e84343bc77d66b61a39c4ac7ae4f8d31dc87532f47f18331d0a4c175085d7",
     "adr-104-agent-process-economy.json": "1af98411004e6b6a9cae525effcec3f1f5fe19edc14aa451c3f714fea7ec0cc7",
     "adr-105-platform-admin-role.json": "f655ec9e797e859ed1134bc5fe208b8eec1e50de307c78d00a4d6a1dc3c87867",
-    "adr-106-database-owned-member-count.json": "94d5d8d17f866dcab6d9247e0055d155f6ae9a894a989044faec15ef0d938cce",
+    "adr-106-database-owned-member-count.json": "962d9d6debfeb390e686380d72350be7fd7883184ffcb71098c3eab56fe54e8b",
     "adr-107-plain-language-decision-records.json": "2b03de708fcec9d3406d7167ca8bd649bd64dafc3d2fb77a5cac44169a85febc",
     "adr-108-repository-knowledge-graph.json": "97afb0c6e3c77a7ef3e7f6eede613c32a31656b0cf373fcd71dd0890790a1214"
   },

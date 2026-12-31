@@ -19,6 +19,8 @@ import membersRouter from '../../services/community-service/src/routes/members';
 import settingsRouter from '../../services/community-service/src/routes/settings';
 import { publishEvent } from '../../services/community-service/src/events/publisher';
 import { pool as socialGraphPool } from '../../services/social-graph-service/src/config/database';
+import { executeSplit } from '../../services/community-service/src/services/fissionService';
+import { executeFusion } from '../../services/community-service/src/services/fusionService';
 import invitationsRouter from '../../services/social-graph-service/src/routes/invitations';
 import { authMiddleware, optionalAuthMiddleware } from '../../packages/shared/middleware/auth';
 import { crossing } from './crossingWrite';
@@ -55,6 +57,7 @@ const as = (id: string | null) => {
     create: (body: object) => call('post', '/communities', body),
     join: (c: string) => call('post', `/communities/${c}/join`, {}),
     leave: (c: string) => call('delete', `/communities/${c}/members/${id}`, {}),
+    setRole: (c: string, who: string, role: string) => call('put', `/communities/${c}/members/${who}`, { role }),
     approve: (c: string, who: string) => call('put', `/communities/${c}/members/${who}`, { status: 'active' }),
     accept: (code: string) => call('post', '/invitations/accept', { invitation_code: code }),
   };
@@ -173,8 +176,16 @@ describe('who can read a community’s settings (BUG-149)', () => {
     const modes = { public: await community(), hybrid: await community({ access: 'private', max: 12 }), members_only: await community() };
     for (const [mode, { c }] of Object.entries(modes)) {
       await pool.query('UPDATE communities.community_configs SET visibility_mode=$2 WHERE community_id=$1', [c, mode]);
-      // The listing takes the 20 largest, so a stored count above every other keeps these three in reach of it.
-      await pool.query('UPDATE communities.communities SET current_members = 1000000 WHERE id=$1', [c]);
+    }
+    // The listing takes the 20 largest, so these three get as many members as any other community has. Only member rows
+    // change a stored count.
+    const { rows: [{ most }] } = await pool.query('SELECT max(current_members)::int AS most FROM communities.communities');
+    const crowd = Array.from({ length: most }, () => randomUUID());
+    users.push(...crowd);
+    await pool.query(`INSERT INTO auth.users (id,name,email,password_hash) SELECT id, 'S163 person', id || '@s163.invalid', 'fixture-only' FROM unnest($1::uuid[]) id`, [crowd]);
+    for (const { c } of Object.values(modes)) {
+      await pool.query(`INSERT INTO communities.members (community_id,user_id,role,status) SELECT $1, id, 'member', 'active' FROM unnest($2::uuid[]) id`, [c, crowd]);
+      expect((await row(c)).current_members).toBe(most + 2);
     }
     const { body } = await request(app).get('/communities/configs/public');
     const listed = (mode: keyof typeof modes) => body.data.communities.find((entry: any) => entry.community_id === modes[mode].c)?.config;
@@ -341,10 +352,13 @@ describe('changes that cross', () => {
     expect(await row(c)).toMatchObject({ access_type: 'private', current_members: 3 });
   });
 
-  it.each(['join', 'invitation', 'approval', 'duplicate create'])('a cap lowered first refuses the %s that waited for it', async (way) => {
+  it.each([
+    ['join', undefined], ['invitation', undefined], ['approval', 'pending'], ['duplicate create', undefined],
+    ['join', 'left'], ['invitation', 'left'], ['duplicate create', 'left'],
+  ] as const)('a cap lowered first refuses the %s that waited for it (their row before: %s)', async (way, before) => {
     const { c, founder, member } = await community();
     const u = await user();
-    if (way === 'approval') await addMember(c, u, 'pending');
+    if (before) await addMember(c, u, before);
     const code = await invite(member, c);
     const body = await duplicateOf(c);
     const res = await crossing(pool, ruleChange(c, 'max_members=2'), () => ({
@@ -352,7 +366,7 @@ describe('changes that cross', () => {
       'duplicate create': () => as(u).create(body),
     })[way]!());
     expect(answer(res)).toBe('400 COMMUNITY_FULL');
-    expect(await statusOf(c, u)).toBe(way === 'approval' ? 'pending' : undefined);
+    expect(await statusOf(c, u)).toBe(before);
     expect((await row(c)).current_members).toBe(2);
   });
 
@@ -448,6 +462,64 @@ describe('changes that cross', () => {
       expect(answer(await crossing(pool, accept, () => as(member).leave(c)))).toBe('200');
       expect([await statusOf(c, u), await statusOf(c, member)]).toEqual(['active', 'left']);
       await expectCounted(c);
+    });
+  });
+
+  // Splitting, merging and changing settings need an admin, and a change of role alone never touches the community row.
+  describe('an admin who is being demoted', () => {
+    const start = async (what: string) => {
+      const [here, there] = [await community(), await community()];
+      const { c, founder: admin, member: other } = here;
+      await pool.query(`UPDATE communities.members SET role='admin' WHERE community_id=$1 AND user_id=$2`, [c, other]);
+      const split = (await pool.query(`INSERT INTO communities.split_proposals (community_id, proposed_by, split_type, group_a_name, group_b_name, status)
+        VALUES ($1,$2,'admin_initiated',$3,$4,'approved') RETURNING id`, [c, admin, `A ${c}`, `B ${c}`])).rows[0].id;
+      await pool.query(`INSERT INTO communities.split_member_assignments (proposal_id,user_id,assigned_to) VALUES ($1,$2,'group_a'),($1,$3,'group_b')`, [split, admin, other]);
+      const fusion = (await pool.query(`INSERT INTO communities.fusion_proposals (community_a_id, community_b_id, proposed_by, merged_community_name, status)
+        VALUES ($1,$2,$3,$4,'approved') RETURNING id`, [c, there.c, admin, `Merged ${c}`])).rows[0].id;
+      const made = async () => (await pool.query('SELECT 1 FROM communities.communities WHERE name = ANY($1)', [[`A ${c}`, `B ${c}`, `Merged ${c}`]])).rows.length;
+      const ended = (sent: Promise<unknown>) => sent.then(() => 'done', (error: Error) => error.message);
+      const acts: Record<string, () => Promise<string>> = {
+        split: () => ended(executeSplit(split, admin, servicePool)),
+        merge: () => ended(executeFusion(fusion, admin, servicePool)),
+        'settings change': async () => {
+          const { status } = await as(admin).settings(c, { karma_decay_half_life_days: 90 });
+          return status === 200 ? 'done' : String(status);
+        },
+      };
+      const roleOf = async () => (await pool.query('SELECT role FROM communities.members WHERE community_id=$1 AND user_id=$2', [c, admin])).rows[0].role;
+      return { c, admin, other, act: acts[what]!, made, roleOf };
+    };
+    const refusal: Record<string, string> = { split: 'Admin only', merge: 'Admin of either community required', 'settings change': '403' };
+
+    it.each(Object.keys(refusal).flatMap((way) => [[way, `role='member'`], [way, `status='left'`]]))('gets no %s once their change (%s) came first', async (way, loss) => {
+      const { c, admin, act, made } = await start(way);
+      const outcome = await crossing(pool, (client) => client.query(`UPDATE communities.members SET ${loss} WHERE community_id=$1 AND user_id=$2`, [c, admin]), act);
+      expect(outcome).toBe(refusal[way]);
+      expect(await made()).toBe(0);
+      expect((await configRow(c)).karma_decay_half_life_days).not.toBe(90);
+    });
+
+    it.each(Object.keys(refusal))('keeps the role until a %s under way is done: the staff route’s demotion waits', async (way) => {
+      const { c, admin, other, act, roleOf } = await start(way);
+      let demotion: Promise<request.Response> | undefined;
+      const outcome = await crossing(pool, ruleChange(c, 'max_members=140'), act, {
+        // The act holds the admin's row and waits for the community, so the demotion has to queue behind the act.
+        meanwhile: async () => {
+          demotion = Promise.resolve(as(other).setRole(c, admin, 'member'));
+          demotion.catch(() => undefined);
+          for (const until = Date.now() + 5000; ;) {
+            const { rows } = await pool.query(`SELECT 1 FROM pg_stat_activity waiting JOIN pg_stat_activity act ON act.pid = ANY(pg_blocking_pids(waiting.pid))
+              WHERE cardinality(pg_blocking_pids(act.pid)) > 0`);
+            if (rows.length) break;
+            if (Date.now() > until) throw new Error('The demotion did not wait for the act');
+            await new Promise((resolve) => setTimeout(resolve, 25));
+          }
+          expect(await roleOf()).toBe('admin');
+        },
+      });
+      expect(outcome).toBe('done');
+      expect(answer(await demotion!)).toBe('200');
+      expect(await roleOf()).toBe('member');
     });
   });
 

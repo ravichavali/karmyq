@@ -1,4 +1,5 @@
 import { Pool } from 'pg';
+import { holdAdminRole } from '../database/admission';
 import { readDecaySettings, writeDecaySettings } from './decaySettings';
 
 export interface TrustEdge {
@@ -178,6 +179,9 @@ export async function executeSplit(
 
     const communityId = proposal.community_id;
 
+    // The route's check came before this transaction. From here to the commit the caller stays an admin (Sprint 163).
+    if (!(await holdAdminRole((sql, values) => client.query(sql, values), [communityId], adminId))) throw new Error('Admin only');
+
     // 2. Lock the parent and get its info. Each child takes the parent's join rule and cap (Sprint 163), and the lock
     //    keeps a founder's save or a join that crosses this split wholly before it or after it. A child that starts over
     //    its cap keeps everyone and admits nobody until there is room.
@@ -188,12 +192,6 @@ export async function executeSplit(
     );
     const parent = parentRes.rows[0];
 
-    // The route's check came before the lock: an admin who left or was demoted meanwhile splits nothing (Sprint 163).
-    const adminCheck = await client.query(
-      `SELECT id FROM communities.members WHERE community_id = $1 AND user_id = $2 AND role = 'admin' AND status = 'active'`,
-      [communityId, adminId]
-    );
-    if (!adminCheck.rows.length) throw new Error('Admin only');
 
     // 3. Auto-assign unassigned members to the smaller group
     const assignRes = await client.query(

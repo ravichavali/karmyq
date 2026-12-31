@@ -1,8 +1,7 @@
 import { Router, Request, Response } from 'express';
 import { query, withTransaction } from '../database/db';
-import { ADMISSION_RETRY_MESSAGE, isAdmissionRetry, lockCommunity } from '../database/admission';
+import { ADMISSION_RETRY_MESSAGE, holdAdminRole, isAdmissionRetry, lockCommunity } from '../database/admission';
 import { readDecaySettings, writeDecaySettings } from '../services/decaySettings';
-import { getLiveRole } from '../utils/liveRole';
 
 const router = Router();
 type Params = { communityId: string };
@@ -189,10 +188,10 @@ router.patch('/:communityId/settings', async (req: Request<Params>, res: Respons
     }
 
     const data = await withTransaction(async q => {
-      // The community before its config row, the order every writer of either takes (Sprint 163). The caller must still
-      // be an admin once it is held.
+      // The caller's own row, then the community, then its config row: the order every writer takes (Sprint 163). The
+      // caller stays an admin until the commit.
+      if (!(await holdAdminRole(q, [communityId], userId))) return null;
       await lockCommunity(q, communityId);
-      if ((await getLiveRole(communityId, userId, q)) !== 'admin') return null;
       if (updates.length > 0) {
         await q(
           `INSERT INTO communities.settings (community_id, ${updates.map(u => u.split(' = ')[0]).join(', ')})

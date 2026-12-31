@@ -1,0 +1,139 @@
+{
+  "apps/frontend/src/components/CommunityConfigEditor.tsx": {
+    "why": "Leaves both out of the configuration that it edits.",
+    "lines": [
+      "type EditableConfig = Omit<CommunityConfig, 'member_cap' | 'join_approval_required'>"
+    ]
+  },
+  "apps/frontend/src/components/community/JoinRuleFields.tsx": {
+    "why": "The two controls themselves.",
+    "lines": [
+      "checked={value.join_approval_required === approval}",
+      "const error = capError ?? (isSupportedCap(value.member_cap) || value.member_cap === savedCap ? undefined : CAP_ERROR)",
+      "onChange={() => onChange({ join_approval_required: approval })}",
+      "onChange={(e) => onChange({ member_cap: e.target.value === '' ? null : Number(e.target.value) })}",
+      "value.join_approval_required === approval ? 'border-primary bg-primary-light' : 'border-border hover:border-primary'}`}",
+      "value={value.member_cap ?? ''}",
+      "{error ?? (isSupportedCap(value.member_cap)"
+    ]
+  },
+  "apps/frontend/src/components/community/tabs/ProfileTab.tsx": {
+    "why": "The join form is filled by joinRuleOf(community). A proposal is what the setup answers suggest.",
+    "lines": [
+      "<div><span className=\"font-medium text-text-muted\">Join approval:</span>{' '}<span className=\"text-text\">{joinRule.join_approval_required ? 'Required' : 'Open'}</span></div>",
+      "<div><span className=\"font-medium text-text-muted\">Member cap:</span>{' '}<span className=\"text-text\">{joinRule.member_cap ?? 'None set'}</span></div>",
+      "capError={configErrors.member_cap}",
+      "const applyProposal = ({ join_approval_required, member_cap, ...rest }: Partial<CommunityConfig>) => {",
+      "current={{ ...editedConfig, ...joinForm, member_cap: joinForm.member_cap ?? 0 }}",
+      "if (joinForm.member_cap !== joinBase.current.member_cap && !isSupportedCap(joinForm.member_cap)) errors.member_cap = CAP_ERROR",
+      "join_approval_required: join_approval_required ?? form.join_approval_required,",
+      "member_cap: member_cap ?? form.member_cap,",
+      "savedCap={joinRule.member_cap}",
+      "{joinRule.join_approval_required && <div className=\"text-xs text-text-muted\">✓ Join approval required</div>}"
+    ]
+  },
+  "apps/frontend/src/lib/admission.ts": {
+    "why": "joinRuleOf, which derives the rule from the community.",
+    "lines": [
+      "export const DEFAULT_JOIN_RULE: JoinRule = { join_approval_required: false, member_cap: MAX_MEMBER_CAP }",
+      "join_approval_required: boolean",
+      "join_approval_required: joinNeedsApproval(community),",
+      "member_cap: community.max_members ?? null,",
+      "member_cap: number | null"
+    ]
+  },
+  "apps/frontend/src/lib/config-validation.ts": {
+    "why": "Checks the cap that a founder types.",
+    "lines": [
+      "const memberCapError = validateMemberCap(config.member_cap)",
+      "field: 'member_cap',"
+    ]
+  },
+  "apps/frontend/src/lib/trust-model.ts": {
+    "why": "Labels for the answers that suggest them.",
+    "lines": [
+      "join_approval_required: 'Join Approval Required',",
+      "member_cap: 'Member Cap',"
+    ]
+  },
+  "apps/frontend/src/pages/communities/config-templates.tsx": {
+    "why": "A template suggests a cap; no community is involved.",
+    "lines": [
+      "value: `Up to ${config.member_cap}`,"
+    ]
+  },
+  "apps/frontend/src/pages/communities/configs/public.tsx": {
+    "why": "The listing's values, which the server takes from the community.",
+    "lines": [
+      "<li>• Member Cap: {community.config.member_cap ?? 'None set'}</li>",
+      "value: config.member_cap?.toString() ?? 'None set',",
+      "{community.config.join_approval_required ? 'Required' : 'Not Required'}"
+    ]
+  },
+  "apps/frontend/src/pages/communities/new.tsx": {
+    "why": "The founder's own choice, or what a template or the setup answers suggest.",
+    "lines": [
+      "access_type: joinRule.join_approval_required ? 'private' : 'public',",
+      "capError={configErrors.member_cap}",
+      "const suggest = ({ join_approval_required, member_cap, ...settings }: Partial<CommunityConfig>) => {",
+      "if (!isSupportedCap(joinRule.member_cap)) errors.member_cap = CAP_ERROR",
+      "join_approval_required: join_approval_required ?? rule.join_approval_required,",
+      "max_members: joinRule.member_cap,",
+      "member_cap: member_cap ?? rule.member_cap,",
+      "setConfigErrors(({ member_cap, ...others }) => others)",
+      "type StartingConfig = Omit<CommunityConfig, 'join_approval_required' | 'member_cap'>"
+    ]
+  },
+  "apps/frontend/src/types/community-config.ts": {
+    "why": "Types.",
+    "lines": [
+      "/** Copy of the community's access_type, as member_cap is of its size. */",
+      "join_approval_required: boolean;",
+      "member_cap: number;"
+    ]
+  },
+  "services/community-service/src/routes/communities.ts": {
+    "why": "Creation: what the founder or a template chose, and the columns that it writes.",
+    "lines": [
+      "'member_cap', 'join_approval_required', 'visibility_mode', 'enabled_request_types', 'karma_split_helper',",
+      "access_type: body.access_type ?? (chosen.join_approval_required ? 'private' : 'public'),",
+      "if (body.access_type === undefined && !['boolean', 'undefined'].includes(typeof chosen.join_approval_required)) {",
+      "max_members: body.max_members ?? chosen.member_cap ?? 150,",
+      "return { refusal: { message: 'join_approval_required must be true or false' } };"
+    ]
+  },
+  "services/community-service/src/routes/config.ts": {
+    "why": "What the founder sent, and a template's preview.",
+    "lines": [
+      "const { join_approval_required: approval, member_cap: cap } = configUpdates;",
+      "errors.push({ field: 'join_approval_required', message: 'join_approval_required must be true or false' });",
+      "errors.push({ field: 'member_cap', message: CAP_MESSAGE });",
+      "member_cap: config.member_cap,"
+    ]
+  },
+  "services/community-service/src/services/communityConfig.ts": {
+    "why": "admissionMirrors, the one place that derives the copies.",
+    "lines": [
+      "join_approval_required: requiresJoinApproval(rule.access_type),",
+      "member_cap: rule.max_members as R['max_members'],"
+    ]
+  },
+  "services/community-service/src/services/config-validator.ts": {
+    "why": "Checks a cap before it is stored, and the types and defaults of a new configuration.",
+    "lines": [
+      "errors.push({ field: 'member_cap', message: CAP_MESSAGE });",
+      "if (!isSupportedCap(config.member_cap)) {",
+      "if (config.member_cap !== undefined) {",
+      "join_approval_required: false,",
+      "join_approval_required?: boolean;",
+      "member_cap: 150,",
+      "member_cap?: number;"
+    ]
+  },
+  "services/community-service/src/services/decaySettings.ts": {
+    "why": "Derives both in SQL from the community row when it makes a config row.",
+    "lines": [
+      "join_approval_required, member_cap)"
+    ]
+  }
+}

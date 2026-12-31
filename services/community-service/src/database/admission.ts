@@ -30,6 +30,21 @@ export async function lockCommunity(q: TxQuery, communityId: string): Promise<Ad
   return rows[0];
 }
 
+/**
+ * Is this person an active admin of any of these communities? If so, they stay one until commit: their member rows are
+ * locked, so a demotion or a departure waits. Take this before the community lock (member rows come first), and don't
+ * rely on that lock for a role: a change of role alone never touches the community row.
+ */
+export async function holdAdminRole(q: TxQuery, communityIds: string[], userId: string): Promise<boolean> {
+  const { rows } = await q(
+    `SELECT id FROM communities.members
+     WHERE community_id = ANY($1) AND user_id = $2 AND role = 'admin' AND status = 'active'
+     ORDER BY id FOR SHARE`,
+    [communityIds, userId]
+  );
+  return rows.length > 0;
+}
+
 /** Anything but 'public' asks first, as the join route has always read it (a NULL from old data included). */
 export const requiresJoinApproval = (accessType: unknown): boolean => accessType !== 'public';
 

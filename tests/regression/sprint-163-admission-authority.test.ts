@@ -1,12 +1,15 @@
 /**
  * Sprint 163 PR A (BUG-152): one place says how a community is joined and how many it takes.
  *
- * The bug came back each time a page or a route read the config row's copy of those two. So three things are pinned
- * here, read from the syntax tree and not from whole files (a file that may read the rule in one place could otherwise
- * read the copy in another):
- *  - every expression that reads a value named like a copy, with where that value comes from;
- *  - every setting that nothing applies, which no screen names;
- *  - every statement that can make someone an active member, whose own function must lock the community first.
+ * The bug came back each time a page or a route read the config row's copy of those two. This gate does not try to judge
+ * a line of code: two versions that did were each passed by a fault they were written for (PR 379, rounds 1 and 2; the
+ * same lesson as the gotcha a-list-of-ways-to-hide-something-is-never-complete). It keeps two complete lists instead:
+ *  - every line that names a copy (tests/fixtures/sprint-163/copy-mentions.json), a repeated line as often as it stands;
+ *  - every statement that inserts or updates a member row, by the function it stands in, below.
+ * Anything new, moved to another function or repeated fails here, until someone writes down why it is right.
+ *
+ * What the listed code does is proven where it runs. The real-database tests give every community wrong copies on
+ * purpose, and cross every way in with a founder's change; the screen tests give the pages a config that disagrees.
  */
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -18,154 +21,123 @@ import { WITHDRAWN_CONFIG_FIELDS } from '../../services/community-service/src/se
 jest.mock('../../services/community-service/src/database/db', () => ({ withTransaction: jest.fn() }));
 
 const root = path.resolve(__dirname, '../..');
-const COPIES = ['member_cap', 'join_approval_required'];
-const COPY = new RegExp(`(?:\\w+\\.)?\\b(?:${COPIES.join('|')})\\b`, 'g');
+const read = (file: string) => readFileSync(path.join(root, file), 'utf8').replace(/\r\n/g, '\n');
+const COPY = /\b(?:member_cap|join_approval_required)\b/;
+const MEMBER_WRITE = /\b(INSERT\s+INTO|UPDATE)\s+communities\.members\b/gi;
 
-const parse = (file: string, body: string) =>
-  ts.createSourceFile(file, body, ts.ScriptTarget.Latest, true, file.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
-function walk(node: ts.Node, visit: (node: ts.Node) => void): void {
-  visit(node);
-  ts.forEachChild(node, (child) => walk(child, visit));
-}
-const text = (node: ts.Node) => node.getText().replace(/\?\./g, '.').replace(/\s+/g, ' ');
-const isText = (node: ts.Node): node is ts.LiteralLikeNode => ts.isStringLiteralLike(node)
-  || node.kind === ts.SyntaxKind.TemplateHead || node.kind === ts.SyntaxKind.TemplateMiddle || node.kind === ts.SyntaxKind.TemplateTail;
+/** Every line that names a copy, trimmed and sorted. A line that stands twice is listed twice. */
+const copyMentions = (body: string): string[] => body.split('\n').filter((line) => COPY.test(line)).map((line) => line.trim()).sort();
 
-/** Each distinct read of a copy: `x.member_cap`, a destructured one with its source, or one named in SQL or a list. */
-function copyReads(file: string, body: string): string[] {
-  const reads = new Set<string>();
-  walk(parse(file, body), (node) => {
-    if (ts.isPropertyAccessExpression(node) && COPIES.includes(node.name.text)) reads.add(text(node));
-    if (ts.isBindingElement(node) && COPIES.includes((node.propertyName ?? node.name).getText())) {
-      const holder = node.parent.parent;
-      const source = (ts.isVariableDeclaration(holder) || ts.isParameter(holder)) && (holder.initializer ?? holder.type);
-      reads.add(`{ ${(node.propertyName ?? node.name).getText()} } of ${source ? text(source) : 'its caller'}`);
+/** The named function, or the route, that a position stands in. */
+function scopeAt(source: ts.SourceFile, position: number): string {
+  let scope = 'the module';
+  const visit = (node: ts.Node): void => {
+    if (position < node.pos || position >= node.end) return;
+    if ((ts.isFunctionDeclaration(node) || ts.isMethodDeclaration(node)) && node.name) scope = node.name.getText();
+    if (ts.isArrowFunction(node) || ts.isFunctionExpression(node)) {
+      if (ts.isVariableDeclaration(node.parent)) scope = node.parent.name.getText();
+      const [route] = ts.isCallExpression(node.parent) ? node.parent.arguments : [];
+      if (route && ts.isStringLiteralLike(route)) scope = `${(node.parent as ts.CallExpression).expression.getText()} ${route.text}`;
     }
-    // A key that is being written ({ 'member_cap': … }) or a type's own name is not a read.
-    if (isText(node) && !ts.isPropertyAssignment(node.parent) && !ts.isLiteralTypeNode(node.parent)) {
-      for (const [name] of node.text.matchAll(COPY)) reads.add(`"${name}"`);
-    }
-  });
-  return [...reads].sort();
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return scope;
 }
 
-const ADMITS = /INSERT INTO communities\.members|UPDATE communities\.members\s+SET(?!\s+role\s*=\s*\$\d+\s+WHERE)/i;
-const isLock = (node: ts.Node) =>
-  (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === 'lockCommunity')
-  || (isText(node) && (/^FOR NO KEY UPDATE$/.test(node.text) || /FROM communities\.communities\b[^;]*FOR NO KEY UPDATE/.test(node.text)));
-
-const scopeName = (fn: ts.Node): string | undefined => {
-  if (ts.isFunctionDeclaration(fn) || ts.isMethodDeclaration(fn)) return fn.name?.getText();
-  if (!ts.isArrowFunction(fn) && !ts.isFunctionExpression(fn)) return undefined;
-  if (ts.isVariableDeclaration(fn.parent)) return fn.parent.name.getText();
-  const [route] = ts.isCallExpression(fn.parent) ? fn.parent.arguments : [];
-  return route && ts.isStringLiteralLike(route) ? `${(fn.parent as ts.CallExpression).expression.getText()} ${route.text}` : undefined;
-};
-
-/** The named functions (or routes) that can admit someone before, or without, locking the community themselves. */
-function unlockedAdmissions(file: string, body: string): string[] {
-  const found = new Set<string>();
-  const source = parse(file, body);
-  // A helper of the same file whose own body takes the lock, such as lockActiveOpen, counts as the lock where it is called.
-  const lockers = new Set<string>();
-  for (const fn of source.statements) {
-    if (ts.isFunctionDeclaration(fn) && fn.name && !ADMITS.test(fn.getText())) walk(fn, (node) => { if (isLock(node)) lockers.add(fn.name!.text); });
-  }
-  const locks = (node: ts.Node) => isLock(node) || (ts.isCallExpression(node) && lockers.has(node.expression.getText()));
-  walk(source, (node) => {
-    if (!isText(node) || !ADMITS.test(node.text)) return;
-    let fn: ts.Node = node;
-    while (!ts.isSourceFile(fn) && !scopeName(fn)) fn = fn.parent;
-    let locked = false;
-    walk(fn, (other) => { if (locks(other) && other.end <= node.pos) locked = true; });
-    if (!locked) found.add(scopeName(fn) ?? 'the module');
-  });
-  return [...found].sort();
+/** Every write of a member row in the text, comments and all, as "function: INSERT" or "function: UPDATE". */
+function memberWrites(file: string, body: string): string[] {
+  const source = ts.createSourceFile(file, body, ts.ScriptTarget.Latest, true);
+  return [...body.matchAll(MEMBER_WRITE)].map((match) => `${scopeAt(source, match.index!)}: ${match[1].slice(0, 6).toUpperCase()}`).sort();
 }
 
-const FRONTEND = 'apps/frontend/src';
 const COMMUNITY = 'services/community-service/src';
-/** Where each file's values come from, and every read it may make. A read that is not here fails, wherever it stands. */
-const READS: Record<string, [reason: string, ...reads: string[]]> = {
-  [`${FRONTEND}/components/community/tabs/ProfileTab.tsx`]: ['The join form is filled by joinRuleOf(community), and a proposal is only what the setup answers suggest.',
-    'configErrors.member_cap', 'errors.member_cap', 'form.join_approval_required', 'form.member_cap', 'joinBase.current.member_cap',
-    'joinForm.member_cap', 'joinRule.join_approval_required', 'joinRule.member_cap',
-    '{ join_approval_required } of Partial<CommunityConfig>', '{ member_cap } of Partial<CommunityConfig>'],
-  [`${FRONTEND}/components/community/JoinRuleFields.tsx`]: ['The two controls themselves.', 'value.join_approval_required', 'value.member_cap'],
-  [`${FRONTEND}/lib/config-validation.ts`]: ['Checks the cap a founder types.', 'config.member_cap'],
-  [`${FRONTEND}/pages/communities/new.tsx`]: ['The founder\'s own choice, or what a template or the setup answers suggest.',
-    'configErrors.member_cap', 'errors.member_cap', 'joinRule.join_approval_required', 'joinRule.member_cap', 'rule.join_approval_required',
-    'rule.member_cap', '{ join_approval_required } of Partial<CommunityConfig>', '{ member_cap } of Partial<CommunityConfig>', '{ member_cap } of its caller'],
-  [`${FRONTEND}/pages/communities/config-templates.tsx`]: ['A template suggests a cap; no community is involved.', 'config.member_cap'],
-  [`${FRONTEND}/pages/communities/configs/public.tsx`]: ['The listing\'s values, which the server takes from the community.',
-    'community.config.join_approval_required', 'community.config.member_cap', 'config.member_cap'],
-  [`${COMMUNITY}/routes/communities.ts`]: ['Creation: what the founder or a template chose, and the names of the columns it writes.',
-    '"join_approval_required"', '"member_cap"', 'chosen.join_approval_required', 'chosen.member_cap'],
-  [`${COMMUNITY}/routes/config.ts`]: ['What the founder sent, and a template\'s preview.',
-    'config.member_cap', '{ join_approval_required } of configUpdates', '{ member_cap } of configUpdates'],
-  [`${COMMUNITY}/services/config-validator.ts`]: ['Checks a cap before it is stored.', 'config.member_cap'],
-  [`${COMMUNITY}/services/decaySettings.ts`]: ['Derives both in SQL from the community row when it makes a config row.', '"join_approval_required"', '"member_cap"'],
+const ADMISSION_TESTS = 'tests/integration/sprint-163-community-admission.integration.test.ts';
+const CAP = 'a cap lowered first refuses the %s that waited for it (their row before: %s)';
+/** Each write, how often it stands in that function, and the crossing test that proves its lock, or why it needs none. */
+const MEMBER_WRITES: Record<string, Array<[write: string, times: number, why: { provedBy: string } | { needsNone: string }]>> = {
+  [`${COMMUNITY}/routes/members.ts`]: [
+    ['admitJoin: INSERT', 1, { provedBy: CAP }],
+    ['admitJoin: UPDATE', 1, { provedBy: CAP }],
+    ['router.put /:communityId/members/:userId: UPDATE', 1, { provedBy: CAP }],
+    ['router.delete /:communityId/members/:userId: UPDATE', 1, { needsNone: 'A departure takes someone out.' }],
+  ],
+  [`${COMMUNITY}/routes/communities.ts`]: [
+    ['joinExistingPublic: INSERT', 1, { provedBy: CAP }],
+    ['joinExistingPublic: UPDATE', 1, { provedBy: CAP }],
+    ['router.post /: INSERT', 1, { needsNone: 'The founder of a community that the same transaction made.' }],
+  ],
+  [`${COMMUNITY}/services/fissionService.ts`]: [
+    ['executeSplit: INSERT', 2, { needsNone: 'Moves members into communities that the same transaction made.' }],
+  ],
+  [`${COMMUNITY}/services/fusionService.ts`]: [
+    ['executeFusion: INSERT', 2, { needsNone: 'Moves members into a community that the same transaction made.' }],
+  ],
+  [`${COMMUNITY}/database/governanceDb.ts`]: [
+    ['addRatification: UPDATE', 1, { needsNone: 'Changes the role of someone who is active already.' }],
+  ],
+  'services/social-graph-service/src/services/invitationAcceptance.ts': [
+    ['admit: INSERT', 1, { provedBy: CAP }],
+    ['admit: UPDATE', 1, { provedBy: CAP }],
+  ],
+  'services/simulation-service/src/fixtures/curatedDemo/baselineWriter.ts': [
+    ['writeBaseline: INSERT', 1, { needsNone: 'The demo\'s own fixture communities.' }],
+  ],
 };
-/** Admissions that need no lock on a community that others can already join, or that admit nobody. */
-const UNLOCKED: Record<string, Record<string, string>> = {
-  [`${COMMUNITY}/routes/communities.ts`]: { 'router.post /': 'The founder of a community that the same transaction made.' },
-  [`${COMMUNITY}/routes/members.ts`]: { 'router.delete /:communityId/members/:userId': 'A departure: it only takes members out.' },
-  'services/simulation-service/src/fixtures/curatedDemo/baselineWriter.ts': { writeBaseline: 'The demo\'s own fixture communities.' },
-};
-const WITHDRAWN_IN = `${FRONTEND}/types/community-config.ts`; // optional there, for the rows that still carry them
+const COPY_MENTIONS: Record<string, { why: string; lines: string[] }> = JSON.parse(read('tests/fixtures/sprint-163/copy-mentions.json'));
+const WITHDRAWN_IN = 'apps/frontend/src/types/community-config.ts'; // optional there, for the rows that still carry them
 
-const tracked = execFileSync('git', ['ls-files', '-z'], { cwd: root, encoding: 'utf8' }).split('\0')
-  .filter((file) => /^(?:services\/[^/]+\/src|apps\/frontend\/src|apps\/mobile|packages\/[^/]+)\/.*\.tsx?$/.test(file) && !/\/(?:tests|__tests__)\//.test(file));
-const files = tracked.map((file) => ({ file, body: readFileSync(path.join(root, file), 'utf8') }));
-const namesWithdrawn = (body: string) => WITHDRAWN_CONFIG_FIELDS.some((field) => body.includes(field));
+const files = execFileSync('git', ['ls-files', '-z'], { cwd: root, encoding: 'utf8' }).split('\0')
+  .filter((file) => /^(?:services\/[^/]+\/src|apps\/frontend\/src|apps\/mobile|packages\/[^/]+)\/.*\.[jt]sx?$/.test(file) && !/\/(?:tests|__tests__|dist)\//.test(file))
+  .map((file) => ({ file, body: read(file) }));
+const inventory = (of: (file: string, body: string) => string[], within = '') => Object.fromEntries(files
+  .filter(({ file }) => file.startsWith(within)).map(({ file, body }) => [file, of(file, body)] as const).filter(([, found]) => found.length > 0));
+const listedWrites = (file: string) => MEMBER_WRITES[file].flatMap(([write, times]) => Array.from({ length: times }, () => write)).sort();
 
-it('no code reads the join rule or the cap from anywhere but the sources written down here', () => {
-  const found = files.map(({ file, body }) => [file, copyReads(file, body)] as const).filter(([, reads]) => reads.length > 0);
-  expect(Object.fromEntries(found)).toEqual(Object.fromEntries(Object.entries(READS).map(([file, [, ...reads]]) => [file, [...reads].sort()])));
+it('names a copy of the join rule or the cap only on the lines written down in the fixture', () => {
+  expect(inventory((_, body) => copyMentions(body))).toEqual(Object.fromEntries(Object.entries(COPY_MENTIONS).map(([file, { lines }]) => [file, lines])));
+  expect(Object.values(COPY_MENTIONS).every(({ why }) => why.trim().length > 0)).toBe(true);
 });
 
-it('no screen names a setting that nothing applies', () => {
-  expect(files.filter(({ file, body }) => file.startsWith('apps/') && namesWithdrawn(body)).map(({ file }) => file)).toEqual([WITHDRAWN_IN]);
+it('writes a member row only in the functions written down here', () => {
+  expect(inventory(memberWrites, 'services/')).toEqual(Object.fromEntries(Object.keys(MEMBER_WRITES).map((file) => [file, listedWrites(file)])));
 });
 
-it('every statement that can admit someone comes after the community lock in its own function, or says why it needn\'t', () => {
-  const found = files.filter(({ file }) => file.startsWith('services/'))
-    .map(({ file, body }) => [file, unlockedAdmissions(file, body)] as const).filter(([, scopes]) => scopes.length > 0);
-  expect(Object.fromEntries(found)).toEqual(Object.fromEntries(Object.entries(UNLOCKED).map(([file, scopes]) => [file, Object.keys(scopes).sort()])));
+it('has the crossing test that each admission is proven by', () => {
+  const tests = read(ADMISSION_TESTS);
+  for (const [, , why] of Object.values(MEMBER_WRITES).flat()) if ('provedBy' in why) expect(tests).toContain(`('${why.provedBy}'`);
 });
 
-describe('each rule can fail', () => {
-  const source = (file: string) => files.find((entry) => entry.file === file)!.body;
-  const profile = `${FRONTEND}/components/community/tabs/ProfileTab.tsx`, config = `${COMMUNITY}/routes/config.ts`, members = `${COMMUNITY}/routes/members.ts`;
+it('names a setting that nothing applies on no screen', () => {
+  expect(files.filter(({ file, body }) => file.startsWith('apps/') && WITHDRAWN_CONFIG_FIELDS.some((field) => body.includes(field))).map(({ file }) => file)).toEqual([WITHDRAWN_IN]);
+});
 
-  it.each<[string, string, string]>([
-    ['a new page', `${FRONTEND}/components/Badge.tsx`, 'const b = <i>{config?.join_approval_required && "Ask"}</i>;'],
-    ['a list of columns', 'services/feed-service/src/db.ts', 'const sql = `SELECT cc.member_cap FROM communities.community_configs cc`;'],
-    ['a key in brackets', 'services/feed-service/src/db.ts', "const cap = row['member_cap'];"],
-  ])('a copy read in %s', (_, file, body) => expect(copyReads(file, body)).toHaveLength(1));
+describe('each list can fail', () => {
+  const bodyOf = (file: string) => files.find((entry) => entry.file === file)!.body;
+  const config = `${COMMUNITY}/routes/config.ts`, members = `${COMMUNITY}/routes/members.ts`;
+  const profile = 'apps/frontend/src/components/community/tabs/ProfileTab.tsx';
 
   it.each([
-    [profile, 'const asks = config?.join_approval_required;', 'config.join_approval_required'],
-    [profile, 'const { member_cap: size } = editedConfig;', '{ member_cap } of editedConfig'],
-    [config, 'const cap = stored.member_cap;', 'stored.member_cap'],
-    [config, 'const sql = `SELECT cc.member_cap FROM communities.community_configs cc`;', '"cc.member_cap"'],
-  ])('a copy read added to %s, which may read other things: %s', (file, added, read) => {
-    const [, ...allowed] = READS[file];
-    expect(copyReads(file, `${source(file)}\n${added}`).filter((found) => !allowed.includes(found))).toEqual([read]);
+    [profile, 'const asks = config?.join_approval_required;'],
+    [config, 'async function stale(id) { const config = await readRow(id); return config.member_cap; }'],
+    [config, 'const cap = row["member_cap"];'],
+    [config, 'const { member_cap: cap } = row;'],
+    [config, 'const sql = `SELECT cc.member_cap FROM communities.community_configs cc`;'],
+  ])('on a new line in %s, which has others: %s', (file, line) => {
+    expect(copyMentions(`${bodyOf(file)}\n${line}`)).not.toEqual(COPY_MENTIONS[file].lines);
+  });
+  it('on a listed line that stands once more, whatever its values are by then', () => {
+    for (const line of COPY_MENTIONS[config].lines) expect(copyMentions(`${bodyOf(config)}\n${line}`)).not.toEqual(COPY_MENTIONS[config].lines);
   });
 
   const insert = 'await q(`INSERT INTO communities.members (community_id) VALUES ($1)`, [id]);';
-  it('an insert with no lock, beside a function that locks, and before its own lock', () => {
-    expect(unlockedAdmissions('services/x/src/a.ts', `async function join(q, id) { ${insert} }`)).toEqual(['join']);
-    expect(unlockedAdmissions(members, `${source(members)}\nasync function sneak(q, id) { ${insert} }`))
-      .toEqual([...Object.keys(UNLOCKED[members]), 'sneak'].sort());
-    expect(unlockedAdmissions('services/x/src/a.ts', `async function late(q, id) { ${insert} await lockCommunity(q, id); }`)).toEqual(['late']);
-    expect(unlockedAdmissions('services/x/src/a.ts', `async function wrong(q, id) { await q(\`SELECT 1 FROM communities.members FOR NO KEY UPDATE\`); ${insert} }`)).toEqual(['wrong']);
-  });
-  it('and a rejoin or an approval with no lock', () => {
-    expect(unlockedAdmissions('services/x/src/a.ts', "router.put('/x', async () => { await q(`UPDATE communities.members SET status = 'active'`); });")).toEqual(['router.put /x']);
-  });
-  it('but not one that locks first', () => {
-    expect(unlockedAdmissions('services/x/src/a.ts', `async function join(q, id) { await lockCommunity(q, id); ${insert} }`)).toEqual([]);
+  it.each([
+    ['a function of its own', `async function sneak(q, id) { ${insert} }`],
+    ['a function that locks only inside another one it never calls', `async function sneak(q, id) { async function unused() { await lockCommunity(q, id); } ${insert} }`],
+    ['a function with a listed name', `async function admitJoin(q, id) { await lockCommunity(q, id); ${insert} }`],
+    ['no function', insert],
+    ['an update over two lines', 'async function sneak(q) { await q(`UPDATE\n  communities.members SET status = \'active\'`); }'],
+  ])('on a new member write in %s', (_, added) => {
+    expect(memberWrites(members, `${bodyOf(members)}\n${added}`)).not.toEqual(listedWrites(members));
   });
 });
