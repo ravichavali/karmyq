@@ -33,7 +33,7 @@
 - Three ADR numbers, one per PR, before each PR's guides task.
 - Who holds the dependency lane, before PR A's sender task (one new package, `nodemailer`).
 - An email sending service and its domain records, before email is switched on. Merging doesn't wait for it.
-- Any planning default they want changed: A1 to A5, B1 to B5 and C1 to C6 in the specs.
+- Any planning default they want changed: A1 to A5, B1 to B6 and C1 to C8 in the specs.
 
 ### Critical notes, copied from the specs
 
@@ -50,6 +50,8 @@
 9. The `FALSE` email default lives in the table, in `updateGlobalPreferences` and in `shouldSendNotification`; all three change together.
 10. Email off is a supported state, not an error. The PR must deploy cleanly with none of the new settings present.
 11. New tables must be classified in `tablePolicy.ts`, or the demo reset fails.
+12. The new routes never share the limiter of sign-in and refresh.
+13. Simulated accounts can sign in with a public password, so they can't change their address, reset, leave or block.
 
 **PR B**
 
@@ -62,6 +64,8 @@
 7. Cancelling here publishes the same `match_cancelled` event with the same words as any other cancel. It never says that an account was deleted.
 8. Whichever of B and C merges second must classify the other's tables; the gate fails until it does.
 9. Never write the member's address or name to a log while erasing them. Log the user id.
+10. Only `request-service` closes or clears asks, offers, exchanges and items. `auth-service` asks it to, over the internal route.
+11. Every `UPDATE auth.users` in the repository carries `deleted_at IS NULL`, or a waiting save brings the name back.
 
 **PR C**
 
@@ -69,16 +73,17 @@
 2. The pair lock comes before every other lock, in the block and in every writer it races.
 3. A refusal never says why. The admin's view of a refused suggestion counts as a disclosure too.
 4. A cancellation caused by a block is word for word an ordinary one.
-5. Who may read a note is worked out live at each read. Only the choice of platform admins is stored.
+5. A note's readers are fixed when it is sent and checked live at every read: both must hold. Nobody is added later.
 6. The person a note is about is excluded by id in every audience, platform admin included.
 7. Notices, emails, logs and event payloads about a note carry ids only, and never the subject's.
 8. A block or a note never touches karma, trust, standing or feed ranking for anyone else.
-9. Whichever of B and C merges second classifies the other's tables. On deletion, blocks in both directions go; a note keeps its words until C6 and loses the writer's or subject's name through the shared "A former member" row.
-10. Retention (C6) is a new branch in `memoryRetentionJob.ts`, with the same `[forgotten]` word and the same safe-to-run-twice rule.
+9. Whichever of B and C merges second classifies the other's tables. On deletion, blocks in both directions go; a note keeps its words until C8 and loses the writer's or subject's name through the shared "A former member" row.
+10. Retention (C8) is a new branch in `memoryRetentionJob.ts`, with the same `[forgotten]` word and the same safe-to-run-twice rule.
 
 ### Planning review
 
-- Self-audit: see the first row of each spec's planning-review table.
+- Self-audit at `06c7d205`, with one fresh-context reviewer: 25 findings (7 P1), all fixed before the first push. Dispositions are in the first row of each spec's planning-review table.
+- Checks not run in the planning session: the planning-document suites (`node scripts/prepush-planning.js check`) and the git hooks, because dependencies aren't installed there. The PR's CI or a machine with the hooks runs them.
 - Codex rounds: none yet.
 
 ## Sprint 163, what is left

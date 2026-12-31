@@ -20,7 +20,8 @@
 | --- | --- |
 | `infrastructure/postgres/migrations/<build date>-member-blocks-and-private-notes.sql` | Schema and `requests.blocked_pair` |
 | `services/request-service/src/{routes/blocks.ts,db/blocksDb.ts}` | Blocking and closing what is open |
-| `packages/shared/src/safety/pairLock.ts` | The per-pair lock key and the predicate text, used by three services |
+| `services/request-service/src/db/closeOpen.ts` | Closing what is open between two people. Shared with B: whichever is built first creates it, to the contract in B's spec |
+| `packages/shared/src/safety/pairLock.ts` | The per-pair lock key and the predicate text, used by every service that writes between two people |
 | `services/community-service/src/{routes/privateNotes.ts,database/privateNotesDb.ts}` | Notes and who may read them |
 | `apps/frontend/src/components/safety/`, `apps/frontend/src/pages/admin/private-notes.tsx` | Screens |
 | `docs/guides/feeling-safe-guide.md` | The guide |
@@ -28,7 +29,7 @@
 
 ### Existing files to modify
 
-`services/request-service/src/`: `index.ts`, `db/{eligibility,directedAudience,inventoryDb,offersDb,providerOffersDb,dibsDb}.ts`, `routes/{requests,matches,offers,dibs,providers,providerOffers,requesterOffers,adminActions,collectives}.ts`, `services/providerReachService.ts`; `services/messaging-service/src/{services/messageService.ts,socket/messageHandler.ts}`; `services/notification-service/src/{events/subscriber.ts,services/notificationService.ts,email/}`; `services/social-graph-service/src/routes/trustGraph.ts`; `services/community-service/src/index.ts`; `services/cleanup-service/src/jobs/memoryRetentionJob.ts`; `packages/shared/src/privacy/personFields.ts`; `tablePolicy.ts`; frontend and mobile files in the spec; docs named in the spec.
+`services/request-service/src/`: `index.ts`, `db/{eligibility,directedAudience,inventoryDb,offersDb,providerOffersDb,dibsDb}.ts`, `routes/{requests,matches,offers,dibs,providers,providerOffers,requesterOffers,adminActions,collectives}.ts`, `services/providerReachService.ts`; `services/messaging-service/src/{services/messageService.ts,socket/messageHandler.ts}`; `services/notification-service/src/{events/subscriber.ts,services/notificationService.ts,email/}`; `services/social-graph-service/src/routes/trustGraph.ts`; `services/reputation-service/src/routes/providerReviews.ts`; `services/auth-service/src/routes/skills.ts`; `services/community-service/src/index.ts`; `services/cleanup-service/src/jobs/memoryRetentionJob.ts`; `packages/shared/src/privacy/personFields.ts`; `packages/shared/package.json` (`exports` and `typesVersions` together); `tablePolicy.ts`; the allowlist in `services/request-service/tests/regression/sprint-132-directed-audience-gate.test.ts`, which pins a hash of each unguarded statement that names `help_requests`; frontend and mobile files in the spec; docs named in the spec.
 
 ---
 
@@ -38,12 +39,12 @@
 2. The pair lock comes before every other lock, in the block and in every writer it races.
 3. A refusal never says why. The admin's view of a refused suggestion counts as a disclosure too.
 4. A cancellation caused by a block is word for word an ordinary one.
-5. Who may read a note is worked out live at each read. Only the choice of platform admins is stored.
+5. A note's readers are fixed when it is sent and checked live at every read: both must hold. Nobody is added later.
 6. The person a note is about is excluded by id in every audience, platform admin included.
 7. Notices, emails, logs and event payloads about a note carry ids only, and never the subject's.
 8. A block or a note never touches karma, trust, standing or feed ranking for anyone else.
-9. Whichever of B and C merges second classifies the other's tables. On deletion, blocks in both directions go; a note keeps its words until C6 and loses the writer's or subject's name through the shared "A former member" row.
-10. Retention (C6) is a new branch in `memoryRetentionJob.ts`, with the same `[forgotten]` word and the same safe-to-run-twice rule.
+9. Whichever of B and C merges second classifies the other's tables. On deletion, blocks in both directions go; a note keeps its words until C8 and loses the writer's or subject's name through the shared "A former member" row.
+10. Retention (C8) is a new branch in `memoryRetentionJob.ts`, with the same `[forgotten]` word and the same safe-to-run-twice rule.
 
 ---
 
@@ -57,9 +58,9 @@ Same test placement rules as PR A.
 | 2 Coverage gate and tests first | The gate and the two integration files | The gate lists every query in the spec's table and fails on today's code. **Red:** its known-bad query passes. |
 | 3 Blocking | `blocks.ts`, `blocksDb.ts`, `pairLock.ts` | One transaction closes everything open between two people; repeating is harmless; only the blocker can lift it. **Red:** a block commits and an exchange in progress survives. |
 | 4 Asks, offers, items | Request-service files | The shared rule, the three queries outside it, pulse, directed asks, borrowing, dibs, providers and admin suggestions. **Red:** an ask hidden in one list appears in another, or the pulse number differs from the list. |
-| 5 Messages, notices, hints | Messaging, notification and social-graph files | Nothing new passes between two blocked people by any route; old records stay readable. **Red:** a socket already in the room still delivers. |
+| 5 Messages, notices, hints, reviews, vouches | Messaging, notification, social-graph, reputation and auth files | Nothing new passes between two blocked people by any route; old records stay readable. **Red:** a socket already in the room still delivers. |
 | 6 Races | Every writer in the spec's table | Both orders for each. **Red:** remove the pair lock from one writer and its crossing test fails. |
-| 7 Private notes | `privateNotes.ts`, `privateNotesDb.ts`, `personFields.ts`, retention | One matrix: writer, subject, eligible admin, moderator, member, outsider, former admin, platform admin, subject as platform admin; before and after promotions and departures. **Red:** the subject can read, count or infer a note in any role. |
+| 7 Private notes | `privateNotes.ts`, `privateNotesDb.ts`, `personFields.ts`, retention | One matrix: writer, subject, eligible admin, moderator, member, outsider, former admin, platform admin, subject as platform admin; before and after promotions and departures; an admin appointed after sending sees nothing. **Red:** the subject can read, count or infer a note in any role. |
 | 8 Web and phone screens | Safety components, account page, stewardship tab, platform page, chat | Readers are named before writing; words survive a failed send and never outlive the account. **Red:** a refusal shown to anyone but the blocker says "blocked". |
 | 9 Guides and ADR | As listed in the spec, landing pages regenerated | ADR-020 and the new ADR agree; the guide says plainly what a block can't hide. **Red:** a guide promises that the other person can't find out. |
 | 10 Contracts | Four `CONTEXT.md` files, `registry.json`, disclosure inventory, ADR page hashes, promoted tests | Routes, tables and audiences match. **Red:** a note field leaves through a route the disclosure gate doesn't know. |

@@ -28,7 +28,19 @@
 
 ### Existing files to modify
 
-`services/auth-service/src/routes/auth.ts`, `src/utils/refreshToken.ts`, `src/index.ts`; `services/community-service/src/routes/{members,communities}.ts` (tokens copied, not renewed); `packages/shared/middleware/auth.ts`, `packages/shared/events/routes.ts`; every service's `src/index.ts` (install the check); the five token readers named in the spec; `services/request-service/src/routes/{matches,providerOffers,requesterOffers}.ts`; `services/notification-service/src/{index.ts,events/subscriber.ts,services/notificationService.ts,templates/notificationTemplates.ts}`; `tablePolicy.ts`; the `.env*.example` files and two compose files; `apps/frontend/src/{pages/login.tsx,pages/profile.tsx,components/Layout.tsx,lib/api.ts}`; `apps/mobile/app/(auth)/login.tsx`; docs named in the spec.
+`services/auth-service/src/routes/auth.ts`, `src/utils/refreshToken.ts`, `src/index.ts`; `services/community-service/src/routes/{members,communities}.ts` (tokens copied, not renewed); `packages/shared/{package.json,events/publisher.ts}` (a new subpath needs `exports` and `typesVersions`, held equal by `exportsTypesVersionsParity.test.ts`); `packages/shared/middleware/auth.ts`, `packages/shared/events/routes.ts`; every service's `src/index.ts` (install the check); the five token readers named in the spec; `services/request-service/src/routes/{matches,providerOffers,requesterOffers}.ts`; `services/notification-service/src/{index.ts,events/subscriber.ts,services/notificationService.ts,templates/notificationTemplates.ts}`; `tablePolicy.ts`; the `.env*.example` files and two compose files; `apps/frontend/src/{pages/login.tsx,pages/profile.tsx,components/Layout.tsx,lib/api.ts}`; `apps/mobile/app/(auth)/login.tsx`; docs named in the spec.
+
+### Blocking tests whose expectation changes
+
+| Test | New expectation |
+| --- | --- |
+| `services/auth-service/tests/unit/authMiddleware.test.ts`, `services/notification-service/tests/regression/sprint-81-sse-auth.test.ts` | The middleware is awaited |
+| `services/request-service/tests/regression/sprint-134-bug-074-match-status-guards.test.ts:81` | `match_cancelled` also carries the two people and who cancelled |
+| `tests/regression/sprint-150-kg-graph.test.ts:381` | `match_accepted` is no longer a dropped event |
+| `services/notification-service/tests/regression/notificationTemplates.test.ts:262,624` | `community_invite` no longer claims email |
+| `tests/regression/sprint-133-pr-q-event-routes.test.ts` | Two events move to the routed list |
+
+Search for further ones before Task 3; each changed expectation is listed in the PR with its reason.
 
 ---
 
@@ -45,6 +57,8 @@
 9. The `FALSE` email default lives in the table, in `updateGlobalPreferences` and in `shouldSendNotification`; all three change together.
 10. Email off is a supported state, not an error. The PR must deploy cleanly with none of the new settings present.
 11. New tables must be classified in `tablePolicy.ts`, or the demo reset fails.
+12. The new routes never share the limiter of sign-in and refresh.
+13. Simulated accounts can sign in with a public password, so they can't change their address, reset, leave or block.
 
 ---
 
@@ -56,9 +70,9 @@ New tests start in the changed workspace's `tests/tdd/` and are promoted after t
 | --- | --- | --- |
 | 1 Branch and migration | Branch from the reviewed planning head after merging live master; migration, generated `init.sql`, `tablePolicy.ts` | Both appliers and a fresh install agree; running it twice changes nothing; two addresses that differ only by case survive. **Red:** an unclassified table, or the migration fails on case-duplicate addresses. |
 | 2 Tests first | `tests/tdd/` in auth, notification and shared; the root integration file | Reset, confirmation, crossing, outbox and live-check cases fail on today's code for the reason they name. **Red:** a case that already passes proves nothing and is rewritten. |
-| 3 Live account check | `liveAccount.ts`, `auth.ts` middleware, every service index, the five token readers, socket and stream | A token older than the valid-from time is refused by every service at once; a database error is a 500. The enumeration test covers every token reader. **Red:** remove one service's installation and production mode refuses its requests; add an unlisted `jwt.verify` and the test fails. |
-| 4 Issuing and revoking | `refreshToken.ts`, `auth.ts`, community-service `members.ts` and `communities.ts` | Locks, single-use rotation, copied membership tokens and case-insensitive sign-up and sign-in as specified; every `jwt.sign` and every reader that trusts an address is swept. **Red:** a refresh or a join crossing a reset leaves a working token. |
-| 5 Reset and confirmation | `accountEmail.ts`, `accountTokens.ts` | Every row of the endpoint table, one-time links, the address binding. **Red:** the request route's answer differs for a known and an unknown address; an old link confirms a corrected one. |
+| 3 Live account check | `liveAccount.ts`, `auth.ts` middleware, every service index, the five token readers, socket and stream | A token older than the valid-from time is refused by every service at once; a database error is a 500. One read per request, counted. An idle socket and stream close within a minute. The enumeration test covers every token reader. **Red:** remove one service's installation and production mode refuses its requests; add an unlisted `jwt.verify` and the test fails. |
+| 4 Issuing and revoking | `refreshToken.ts`, `auth.ts`, community-service `members.ts` and `communities.ts` | Locks, single-use rotation, copied membership tokens and case-insensitive sign-up and sign-in as specified; every `jwt.sign` is swept. **Red:** a refresh or a join crossing a reset leaves a working token. |
+| 5 Reset and confirmation | `accountEmail.ts`, `accountTokens.ts` | Every row of the endpoint table, one-time links, the address binding, limiters of their own, simulated accounts refused. **Red:** eleven page loads leave a refresh refused; the request route's answer differs for a known and an unknown address; an old link confirms a corrected one. |
 | 6 Sender | `src/email/`, `package.json`, spliced lockfile, settings, compose files, health | With no settings: starts, reports `off`, queues nothing. With a local test mail server: sends, retries, reclaims, drops, respects limits. **Red:** a `@test.karmyq.com` address is contacted; a raw link appears in the database or a log. |
 | 7 Exchange notices | `events/routes.ts`, publishers, `subscriber.ts`, templates, `notificationService.ts` | The right person is told once, ordinary and admin-proposed; cancelled wording is identical for every cause; `actor_id` gate. **Red:** the accepter is told instead of the other person; a retried job tells someone twice. |
 | 8 Web and phone screens | Pages and components in the spec | Keyboard and screen-reader labels, phone width, email-off state, links wait for a press. **Red:** loading the page uses the link; a late answer shows the previous account's address. |

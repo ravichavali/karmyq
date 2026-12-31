@@ -74,14 +74,22 @@ Both new tables are classified `reset` in `services/simulation-service/src/fixtu
 | `POST /auth/email/confirm` | none | `token` | 200, or 400 `LINK_INVALID` |
 | `POST /auth/email/resend` | member | | 202, also when already confirmed |
 | `GET /auth/email` | member | | `{ email, confirmed }`, the caller's own |
-| `PUT /auth/email` | member | `email`, `password` | 200; 409 `ADDRESS_CONFIRMED` when already confirmed; 409 when the address is taken |
-| `POST /notifications/email-off` | none | `key` | Always 200. Sets `email_enabled = FALSE` for the key's owner. Mounted before `authMiddleware`, like the push router. |
+| `PUT /auth/email` | member | `email`, `password` | 200; 403 `WRONG_PASSWORD`; 403 `SIMULATED_ACCOUNT`; 409 `ADDRESS_CONFIRMED` when already confirmed; 409 `ADDRESS_TAKEN` |
+| `POST /notifications/email-off?key=` | none | | Always 200. Sets `email_enabled = FALSE` for the key's owner. Mounted before `authMiddleware`, like the push router. |
 
 All new routes sit under paths the live web server already proxies (`/api/auth/`, `/api/notifications/`), so the merge needs no nginx change. A demo session is refused on every one that writes.
 
-Sign-up and sign-in treat addresses the same whatever their case: sign-up trims, checks `lower(email)` and answers 409 for a taken one; two sign-ups for one address at the same moment are serialized by an advisory lock on the lowered address. Sign-in tries the exact address first, then a case-insensitive match only when exactly one account has it. Any rule that trusts an address, rather than a user id, requires `email_confirmed_at` read live; the build sweeps `req.user.email` and every `.email` reader in `services/*/src` for one.
+Sign-up and sign-in treat addresses the same whatever their case: sign-up trims, checks `lower(email)` and answers 409 for a taken one; two sign-ups for one address at the same moment are serialized by an advisory lock on the lowered address. Sign-in tries the exact address first, then a case-insensitive match only when exactly one account has it.
 
-`auth.ts` stops writing member addresses to the logs (`user_created` event payload and logger call).
+When two old accounts differ only by case, a reset request queues one message for each, sent to the address stored on that account; each link says which spelling it is for.
+
+**When a confirmation email is queued:** at sign-up, after an address is corrected, and when the member presses resend. Existing members get none until they ask for one.
+
+**Limits.** Today `app.use('/auth', rateLimiters.auth, authRoutes)` (`services/auth-service/src/index.ts:60`) gives sign-in, sign-up and refresh together 10 requests per 15 minutes per address on the network. The new routes must not spend that budget, or ten page views would sign a household out. They are mounted before that line, each group with a limiter instance of its own: reads (`capabilities`, `GET /auth/email`) `standard`, after sign-in where there is one; `password-reset/*` and `email/confirm` 10 per 15 minutes; `resend` and `PUT /auth/email` 5 per hour per member, mounted after `authMiddleware`; `email-off` `standard`. **Red case:** eleven page loads, then a refresh still works.
+
+**Simulated people.** `docs/guides/demo-data.md` publishes the shared password of every `@test.karmyq.com` account, `/demo`'s persona included, so an ordinary sign-in as one of them is open to anyone. One shared helper, `isSimulatedAddress`, serves the sender's never-write-to list and these routes: `PUT /auth/email` answers 403 `SIMULATED_ACCOUNT`, and a reset request for one gives the usual answer and queues nothing.
+
+**Logs and jobs.** `auth.ts` stops writing member addresses (`user_created` payload and logger call); the unhandled-error handler in `services/auth-service/src/index.ts` stops logging `req.body`, where a password or token could land; `providerOffers.ts:82` and `requesterOffers.ts:60` stop publishing the member's address as a name. Event payloads carry ids, and the handler looks the name up. `packages/shared/events/publisher.ts` logs the event name and job id, not the payload, and failed jobs are removed after 30 days instead of never.
 
 ---
 
@@ -94,9 +102,9 @@ Sign-up and sign-in treat addresses the same whatever their case: sign-up trims,
 3. **Claim:** `FOR UPDATE SKIP LOCKED`, mark `sending`, commit, send, mark `sent`. A claim older than ten minutes goes back to `queued`. A message may be sent twice after a crash, never lost silently; the `Message-ID` is the row id.
 4. **Checked again at send time:** the address is confirmed (activity kinds), email is on, the account is not deleted, the offer or match is still in the state the message describes. Otherwise `dropped`.
 5. **Retries:** temporary failures back off, up to 30 minutes for account email and 24 hours for activity email. A permanent refusal is `failed` at once.
-6. **Limits:** at most 3 reset and 3 confirmation messages per member per hour, silently; `MAIL_DAILY_LIMIT` (default 200) across all kinds, of which activity email may use 80 percent, so a busy day never blocks a reset.
+6. **Limits:** at most 3 reset and 3 confirmation messages per member per hour, silently; `MAIL_DAILY_LIMIT` (default 200) across all kinds. Activity and confirmation email together may use 80 percent of it, so nothing but resets can block a reset.
 7. **Addresses never written to:** `@test.karmyq.com` (every demo and simulated person, `services/simulation-service/src/db-user-loader.ts:99`), reserved domains (`.invalid`, `.test`, `.example`, `example.com`, `.localhost`) and PR B's `@deleted.invalid`. The check is in the sender, so no producer can forget it.
-8. **Content:** plain text plus a simple HTML version of the same words. Activity email names the other person and the ask's title, with a link to the ask, and nothing else: no address, phone, note, time or place. A directed (private) ask is called "your private ask", with no item. Every activity message carries the off link and `List-Unsubscribe` with one-click POST.
+8. **Content:** plain text plus a simple HTML version of the same words. Activity email names the other person and the ask's title, with a link to the ask, and nothing else: no address, phone, note, time or place. A directed (private) ask is called "your private ask", with no item. Every activity message carries the off link and `List-Unsubscribe` with one-click POST (RFC 8058). A mail provider posts to the header's own address with a fixed body, so the key has to be in that address and will reach the web server's log. That is accepted: the key can only switch one member's email off. The link in the message itself opens the page and waits for a press.
 9. **Library:** `nodemailer`, declared in `services/notification-service/package.json` only, exact version chosen at build time after an audit, lockfile spliced surgically by the maintainer-designated dependency-lane holder. SMTP with TLS required, so any provider works. No lifecycle script is needed (`ignore-scripts=true`).
 10. **Settings:** `MAIL_ENABLED`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM`, `MAIL_DAILY_LIMIT`, added empty to `.env.example`, `.env.demo.example` and `.env.qa.example` and passed through `infrastructure/docker/docker-compose.prod.yml` and `docker-compose.qa.yml`. `auth-service` receives only `MAIL_ENABLED`. Enabled with a missing value: the service starts, logs which name is missing, and treats email as off for sending. `GET /health` on notification-service reports `mail: off | ok | failing`.
 
@@ -115,14 +123,15 @@ Sign-up and sign-in treat addresses the same whatever their case: sign-up trims,
 
 ## Signing out everywhere
 
-An access token is checked by signature alone today. One from sign-in lasts an hour, but the one `community-service` hands out after a join, a leave or a new community lasts **seven days** (`routes/members.ts` `issueMembershipToken`, `routes/communities.ts` `buildRefreshedToken`), so someone who got in once can stay in for a week. `packages/shared/middleware` gains a live account check: a token is accepted only if its account exists and its `iat` is not before `sessions_valid_from`. Reset sets the value to the start of the next whole second, because `iat` has whole seconds.
+An access token is checked by signature alone today. One from sign-in lasts an hour, but the one `community-service` hands out after a join, a leave or a new community lasts **seven days** (`routes/members.ts` `issueMembershipToken`, `routes/communities.ts` `buildRefreshedToken`), so someone who got in once can stay in for a week. `packages/shared/middleware` gains a live account check: a token is accepted only if its account exists and its `iat` is not before `sessions_valid_from`. Reset sets the value to the start of the next whole second, because `iat` has whole seconds; a sign-in in that same second gets the later of the two as its `iat`.
 
+- `authMiddleware` becomes asynchronous. Tests that expect `next` on the following line change with it (named in the plan).
 - Each service installs the check with its own database client at start-up. `authMiddleware`, `optionalAuthMiddleware` and `verifyTokenWithRotation`'s callers use it. **Without an installed check in production, authenticated requests are refused**, never allowed.
 - Five places verify tokens on their own and must use the same check: `services/auth-service/src/routes/auth.ts` (`GET /verify`), `services/cleanup-service/src/index.ts`, `services/messaging-service/src/index.ts` (socket), `services/notification-service/src/middleware/sseAuth.ts`, `services/request-service/src/middleware/adminAuth.ts`. A regression test enumerates every `jwt.verify` and `verifyTokenWithRotation` in `services/` and `packages/` and fails on one that is neither the shared path nor listed with its reason.
 - A database failure in the check is a 500, never a 401, so a phone does not take an outage for being signed out (Sprint 158 rule, `auth.ts` `GET /verify`).
-- Long-lived connections outlast a check at the door: the socket re-checks on every `send_message`, `join_conversation` and typing event and disconnects a refused one; the notification stream re-checks every minute and closes.
+- Long-lived connections outlast a check at the door, and one that only listens never sends anything to check. The chat socket and the notification stream are both checked again every minute and closed when refused; the socket is also checked on every `send_message` and `join_conversation`.
 - **A token made from a token never outlives it.** The two `community-service` issuers copy `iat` and `exp` from the caller's own token instead of starting a new seven days. Without this, a request in flight during a reset would mint a token newer than the valid-from time. A regression test enumerates every `jwt.sign`: sign-in, refresh and the demo session may start a new time, everything else copies. (`services/simulation-service/src/db-user-loader.ts` signs its own tokens for simulated people and is listed with that reason.)
-- The check costs one primary-key read per request. It is not cached: a cache would bring back the delay it removes.
+- The check costs one primary-key read per request, and only one: `community-service` mounts `authMiddleware` router by router, so a single request can pass it eleven times (`services/community-service/src/index.ts:86-196`), and each pool holds five connections. The answer is kept on the request object for that request. A test counts the reads. It is not cached beyond the request: a cache would bring back the delay it removes.
 
 ---
 
@@ -183,6 +192,8 @@ An access token is checked by signature alone today. One from sign-in lasts an h
 9. The `FALSE` email default lives in the table, in `updateGlobalPreferences` and in `shouldSendNotification`; all three change together.
 10. Email off is a supported state, not an error. The PR must deploy cleanly with none of the new settings present.
 11. New tables must be classified in `tablePolicy.ts`, or the demo reset fails.
+12. The new routes never share the limiter of sign-in and refresh.
+13. Simulated accounts can sign in with a public password, so they can't change their address, reset, leave or block.
 
 ## Out of scope, recorded as follow-ups
 
@@ -192,3 +203,4 @@ Changing a confirmed address; changing a password while signed in; the weekly su
 
 | Round | Result | Rule, sweep and disposition |
 | --- | --- | --- |
+| Self-audit, with one fresh-context reviewer at `06c7d205` | 25 findings over the three PRs (7 P1), all confirmed in the code and fixed before the first push | For A: own limiters for the new routes; a minute re-check for a socket that only listens; simulated accounts refused; one live read per request; off link that works for one-click; ids only in jobs and logs; when a confirmation is queued; reserved share for resets; five blocking tests named in the plan. Swept: every `jwt.sign`, `jwt.verify`, limiter mount, event payload and 401 in the three plans. |

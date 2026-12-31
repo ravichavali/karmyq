@@ -34,7 +34,8 @@ Planning defaults, open to the maintainer's change:
 | B2 | The only admin of a community with other active members must hand over first. A community whose only active member is leaving is archived. | A community must never be left without an admin (`staffTransitions.ts`, `LAST_ADMIN`), and a person alone must not be trapped by that rule. |
 | B3 | Exchanges in progress are cancelled, and the other person is told that the exchange was cancelled. | Refusing to let someone leave until every exchange is finished could trap a person who needs to go. |
 | B4 | The last platform admin cannot delete their account. | PR C sends some private notes to platform admins. Grants are operator SQL only (ADR-105). |
-| B5 | A private note already sent to a community's admins stays until its own end date, without the writer's name (PR C). | A concern about someone else's safety shouldn't vanish because the person who raised it left. |
+| B5 | An account at `@test.karmyq.com` can't be deleted. | Their shared password is public, and `/demo` depends on them. |
+| B6 | A private note already sent to a community's admins stays until its own end date, without the writer's name (PR C). | A concern about someone else's safety shouldn't vanish because the person who raised it left. |
 
 ---
 
@@ -58,8 +59,8 @@ The build turns this table into one typed inventory in `auth-service` that the e
 | Sessions, refresh tokens, account tokens, push tokens, email outbox, notification settings, feed settings and dismissals, interests, skills listed, privacy settings, request preferences, their trust settings and their history, social-distance cache, inviter statistics, platform-admin grant, federation mapping | Deleted |
 | Founding-circle notes sent from the same address | Deleted, matched on `lower(email)`, **only if the address was confirmed**; otherwise the page explains how to ask |
 | Memberships | `left`, role `member`, the join message cleared; the row stays for counts and history |
-| Asks never matched | Deleted, as retention does |
-| Asks with a completed exchange | Title, description and details become `[forgotten]`, exactly as `memoryRetentionJob.ts` writes them |
+| Asks no match row points at | Deleted, as retention does |
+| Every other ask of theirs, whatever became of its matches (completed, cancelled, rejected or proposed) | Title, description and details become `[forgotten]`, exactly as `memoryRetentionJob.ts` writes them |
 | Exchanges proposed or in progress | Closed or cancelled through the same rules as today's routes |
 | Standing offers, provider offers, pending dibs | Withdrawn or expired; free text cleared |
 | Provider profile, rate cards, ride details, collective membership | Profile inactive with its name and text cleared; the rest deleted. Reviews **of** the profile keep their stars and lose their text |
@@ -72,10 +73,11 @@ The build turns this table into one typed inventory in `auth-service` that the e
 | Shared items | Deleted when nobody ever asked to borrow them; otherwise unavailable, with name and description cleared. The borrow outbox payload is cleared |
 | Open nominations, unvoted proposals | Nominations of or by them are withdrawn. A split or merge proposal stays with its community |
 | Invitations | Unused codes stop working and are deleted; the inviter's note is cleared on used ones |
-| Other people's notices that name them | Deleted by `data.actor_id`. Older notices without it are matched by the exchanges and asks they were part of |
+| Other people's notices that name them | Deleted by `data.actor_id`. Older notices without it are found by the exchange or ask they are about, `join_request` (which stores name, address and message) by `data.user_id`, and `provider_review_received` by the reviews this member wrote |
+| Jobs in Redis and service logs | From PR A on they hold ids. Failed jobs older than 30 days are gone; the guide says that logs age out on their own schedule |
 | Emergency radio enrollment | Already revoked by the `members_emergency_revoke` trigger when a membership ends |
 
-**The gate that keeps this true:** an integration test reads the catalog for every foreign key to `auth.users` and a named list of person columns without one (for example `founding_circle_submissions.email`, `notifications.data`, `federated_users.local_id`), and fails on any the inventory doesn't classify as delete, clear or keep with a reason. A second test creates a member with a row in every classified table, deletes the account, and searches every text and JSON column of every managed schema for the member's name, address and the unique words planted in each. The positive half finds them all before the deletion, so an empty search cannot pass.
+**The gate that keeps this true:** an integration test reads the catalog for every foreign key to `auth.users` and a named list of person columns without one (for example `founding_circle_submissions.email`, `notifications.data`, `federated_users.local_id`), and fails on any the inventory doesn't classify as delete, clear or keep with a reason. A second test creates a member with a row in every classified table **and in every status each table allows**, deletes the account, and searches every text and JSON column of every managed schema for the member's name, address and the unique words planted in each. The positive half finds them all before the deletion, so an empty search cannot pass.
 
 ---
 
@@ -84,19 +86,23 @@ The build turns this table into one typed inventory in `auth-service` that the e
 | Method and path | Auth | Body | Answer |
 | --- | --- | --- | --- |
 | `GET /auth/account/leaving` | member | | What leaving will do for this member now: communities to hand over, communities that will be archived, exchanges to be cancelled, open asks and offers to be closed |
-| `DELETE /auth/account` | member | `password` | 200 when the account is closed; 401 `WRONG_PASSWORD`; 409 `HAND_OVER_FIRST` with the communities; 409 `LAST_PLATFORM_ADMIN` |
+| `DELETE /auth/account` | member | `password` | 200 when the account is closed; 403 `WRONG_PASSWORD`; 403 `SIMULATED_ACCOUNT`; 409 `HAND_OVER_FIRST` with the communities; 409 `LAST_PLATFORM_ADMIN` |
 
-`GET /users/:userId` answers 404 for a deleted account. Demo sessions are refused. `DELETE` uses the `strict` rate limit.
+`GET /users/:userId` answers 404 for a deleted account. Demo sessions are refused. A wrong password is 403, because the web client answers any 401 by refreshing the sign-in and sending the request again (`apps/frontend/src/lib/api.ts:182`). Both routes are mounted before `/auth`'s shared limiter and after `authMiddleware`: the read with `standard`, `DELETE` with its own instance of `strict` (5 an hour), so both count per member.
 
 ## How the erasure runs
 
-**Step 1, one transaction, before the answer:** lock the user row `FOR UPDATE`; check the password and the last platform admin; then for each community in id order lock the member and admin rows as `lockTargetAndAdmins` does; refuse or archive under B2; set memberships to `left`; rewrite the user row; delete tokens, sessions and address-bearing rows; write the `account_deletions` row. When this commits, the person's name and address are gone, no device works, and nobody can reach them.
+**Step 1, one transaction, before the answer:** lock the user row `FOR UPDATE`; check the password; lock every `auth.platform_admins` row in id order and refuse the last one; then for each community in id order lock the member and admin rows as `lockTargetAndAdmins` does; refuse or archive under B2; set memberships to `left`; rewrite the user row; delete tokens, sessions and address-bearing rows, `join_request` notices included; write the `account_deletions` row. When this commits, the person's name and address are gone, no device works, and nobody can reach them.
 
-**Step 2, at once after the answer:** each remaining group in the table runs in its own transaction, is safe to run twice, and is recorded in `steps_done`. Matches and asks use the lock order the existing routes use, one ask at a time in id order.
+**Step 2, at once after the answer:** each remaining group in the table runs in its own transaction, is safe to run twice, and is recorded in `steps_done`.
 
-**Step 3, ten minutes later:** every step runs once more. A request already past the sign-in check when step 1 committed can still write a row; this pass catches it. Then `finished_at` is set.
+**Who writes what.** `services/request-service/src/db/requestStatus.ts` is the only module allowed to write a request's status, and two gates enforce that for requests and standing offers. So everything in the `requests`, `provider` and `inventory` schemas is closed and cleared by `request-service`, through one module, `src/db/closeOpen.ts`, reached at `POST /internal/people/:userId/close`. The route needs the internal secret (as `social-graph-service`'s internal routes do), fails closed without it, and sits under no path the web server proxies. The module takes a person and optionally a second person: PR C uses it with both to close what is open between two people. Whichever of B and C is built first creates it to this contract. `auth-service` writes the other groups itself. Its membership write in step 1 has to share the user row's transaction, so it is added, with its reason, to the list in `tests/regression/sprint-163-admission-authority.test.ts`.
 
-`auth-service` owns all three, with a five-minute sweep built like `voteSweep.ts` that picks up unfinished deletions after a crash or restart. An unfinished deletion older than an hour is logged as an error and reported by the demo health check.
+**Lock order in `closeOpen.ts`:** one ask at a time in id order; for each, its pending dibs first, then follow the order the route for that status uses (`requestStatus.ts`: request first for proposals, match first for exchanges in progress, never a request and then a dibs).
+
+**Step 3, one hour later:** every step runs once more, the user row and memberships of step 1 included. A request already past the sign-in check when step 1 committed can still write a row, and a queued completion or endorsement job can retry for about 34 minutes (10 attempts, doubling from 2 seconds); this pass catches both. Then `finished_at` is set.
+
+`auth-service` owns all three, with a five-minute sweep built like `voteSweep.ts` that picks up unfinished deletions after a crash or restart. A deletion not finished two hours after it began is logged as an error and reported by the demo health check.
 
 The three-step shape is deliberate. One transaction over every table would hold locks in every service's tables; and a failure late in it would leave a person who asked to be erased still there.
 
@@ -122,7 +128,9 @@ The three-step shape is deliberate. One transaction over every table would hold 
 | Another admin demoted while this one leaves | Same | Same locks as every demotion (ADR-102) | Crossing test |
 | A join approval, invitation or rejoin in flight | A membership becomes active after step 1 | Step 1 waits on the member row; a brand-new row is caught by step 3 | Crossing test, then step 3 leaves no active membership |
 | An offer accepted while the account closes | An exchange in progress with someone who is gone | Step 2 takes the same request and match locks as accept; step 3 repeats | Both orders end with the exchange cancelled and one notice |
-| A completion event still queued | Karma or a trust tie is written for a former member | Karma is right to keep. The tie projection skips a deleted account; step 3 removes one that slipped in | Queue a completion, delete, process it |
+| A completion or endorsement event still queued | Karma or a trust tie is written for a former member | Karma is right to keep. Both writers of ties in `social-graph-service` (completion and `reconcileEndorsementPair`) skip a deleted account; step 3 removes one that slipped in | Queue each, delete, process it |
+| A profile save already waiting on the user row | The real name comes back after step 1 | Every `UPDATE auth.users` gains `deleted_at IS NULL`; step 3 rewrites the row again | Crossing test: `PUT /users/:id` against deletion |
+| Two platform admins leaving at the same time | Each sees the other | All grant rows locked in one order | Crossing test: one leaves, the other gets 409 |
 | A stored refresh token on another device | Silent sign-in | Deleted under the user row lock that PR A's refresh takes | Refresh after deletion: 401 |
 | The page open in a second tab | A form saves for a deleted account | Live account check | 401, then the signed-out page |
 | Deadlock with an admission already holding a member row | Postgres cancels one | One bounded retry of step 1, then 503 with nothing changed | Forced deadlock |
@@ -157,6 +165,8 @@ The page and the guide say this plainly: emails already delivered; words other p
 7. Cancelling here publishes the same `match_cancelled` event with the same words as any other cancel. It never says that an account was deleted.
 8. Whichever of B and C merges second must classify the other's tables; the gate fails until it does.
 9. Never write the member's address or name to a log while erasing them. Log the user id.
+10. Only `request-service` closes or clears asks, offers, exchanges and items. `auth-service` asks it to, over the internal route.
+11. Every `UPDATE auth.users` in the repository carries `deleted_at IS NULL`, or a waiting save brings the name back.
 
 ## Out of scope, recorded as follow-ups
 
@@ -166,3 +176,4 @@ Downloading your own data; an operator deleting someone else's account; erasing 
 
 | Round | Result | Rule, sweep and disposition |
 | --- | --- | --- |
+| Self-audit, with one fresh-context reviewer at `06c7d205` | See A's row for the whole pass | For B: `request-service` owns every status write; asks with any match row are cleared; simulated accounts refused; 403 for a wrong password; older notices found by person; profile-save and platform-admin crossings; final pass after the longest retry; ids only in jobs. |

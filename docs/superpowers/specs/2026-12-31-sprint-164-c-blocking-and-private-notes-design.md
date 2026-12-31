@@ -37,7 +37,9 @@ Planning defaults, open to the maintainer's change:
 | C3 | Both keep reading their own past exchanges and old messages with each other; nothing new can be sent. | It is their own record, and the person who blocked may need it for a note. |
 | C4 | Both stay in the community. Member lists, votes, group activities and an admin's duties don't change. | A block is personal. Removing someone is the community's step. |
 | C5 | A note carries the writer's name. | The people reading it have to be able to talk to the writer. The form says so before anything is written. |
-| C6 | A note's words are forgotten 180 days after it is closed, never while it is open. | The same window as finished exchanges (ADR-069). |
+| C6 | The people who can read a note are those the form showed. An admin appointed later can't. | Otherwise the person it is about, if they are an admin, could appoint a friend to read it. |
+| C7 | A vouch or a new provider review between two blocked people is refused; a private rating of an exchange they finished is still possible, but Home stops asking for it. | A vouch and a review are public words about the other person. A private rating reaches nobody. |
+| C8 | A note's words are forgotten 180 days after it is closed, never while it is open. | The same window as finished exchanges (ADR-069). |
 
 ---
 
@@ -49,8 +51,8 @@ One migration, `20261231-member-blocks-and-private-notes.sql` (renamed to the bu
 | --- | --- |
 | `requests.member_blocks` | `blocker_id`, `blocked_id` (FKs to `auth.users`, cascade), `created_at`; primary key on the pair, `CHECK (blocker_id <> blocked_id)`, index on `blocked_id`. No reason column, on purpose. |
 | `requests.blocked_pair(a uuid, b uuid)` | `STABLE` SQL function: true when either has blocked the other; false when either is NULL. **The one definition of "blocked"** for every service. |
-| `governance.private_notes` | `id`, `community_id`, `author_id`, `subject_id` (NULL when the note names nobody), `body` (10 to 4000 characters), `related_match_id` (NULL unless the writer was a party to it), `audience` (`community_admins` or `platform_admins`), `state` (`open`, `closed`), `reply`, `closed_by`, `created_at`, `closed_at`, `words_forgotten_at`. |
-| `governance.private_note_reads` | `note_id`, `reader_id`, `read_at`. |
+| `governance.private_notes` | `id`, `client_id` (unique per writer, so a repeated send is harmless), `community_id`, `author_id`, `subject_id` (NULL when the note names nobody), `body` (10 to 4000 characters), `related_match_id` (NULL unless the writer was a party to it), `audience` (`community_admins` or `platform_admins`), `state` (`open`, `closed`), `reply`, `closed_by`, `created_at`, `closed_at`, `words_forgotten_at`. |
+| `governance.private_note_readers` | `note_id`, `reader_id`, `read_at` (NULL until opened). One row for each admin the note was sent to. |
 
 All tables are classified `reset` in `tablePolicy.ts`. The unused `governance.conflict_cases` and `conflict_mediators` stay untouched: their "accuser" and "accused" shape is the opposite of ADR-020's tone. Removing them is a follow-up.
 
@@ -62,16 +64,17 @@ All tables are classified `reset` in `tablePolicy.ts`. The unused `governance.co
 
 | Place | Change |
 | --- | --- |
-| **Asks, shared rule** (`src/db/eligibility.ts`) | `requestReachableSql`, `requestReadableSql` and `getRequestReachability` leave out an ask whose requester is blocked. In `requestReadableSql`, the arm for someone who already helped on the ask stays only when that match is `completed` (C3). This covers browse, ask detail, the basic feed, path context, relationship context and the check before any offer. |
-| **Asks, own queries** (`src/routes/requests.ts`) | The curated feed, the sister-community feed and `/community/:id/open-asks` don't use the shared rule today and need the predicate themselves. The community pulse counts and names people without knowing the viewer: it takes the viewer, so its open-asks number equals the list and it names nobody blocked. The first-exchange stories do the same. |
-| **Directed asks and borrowing** (`directedAudience.ts`, `inventoryDb.ts`) | Neither sees or can borrow the other's own items; an open borrow ask between them is closed. For an item the community owns, a blocked admin isn't a recipient; with no other admin the answer is the existing `NO_RECIPIENT`. |
+| **Asks, shared rule** (`src/db/eligibility.ts`) | `requestReachableSql`, `requestReadableSql` and `getRequestReachability` leave out an ask whose requester is blocked. In `requestReadableSql`, the arm for someone who already had a match on the ask stays as it is, whatever that match's status: it is their own record (C3), and after an ordinary cancel the page opens too, so closing it here would give the block away. This covers browse, ask detail, the basic feed, path context, relationship context and the check before any offer. |
+| **Asks, own queries** (`src/routes/requests.ts`) | The curated feed, the sister-community feed and `/community/:id/open-asks` don't use the shared rule today and need the predicate themselves. The community pulse counts and names people without knowing the viewer: it takes the viewer, so its open-asks number equals the list, and a blocked helper leaves both the names and the count, because the headline may never outrun the names (`requests.ts`, `fetchCommunityPulse`). The first-exchange stories do the same. |
+| **Directed asks and borrowing** (`directedAudience.ts`, `inventoryDb.ts`) | Neither sees or can borrow the other's own items; an open borrow ask between them is closed. For an item the community owns, a blocked admin isn't a recipient; with no other admin the answer keeps the code `NO_RECIPIENT`, and its words change **for every cause** to "Nobody can take this ask right now", because today's "No other active admin" would be visibly untrue. |
 | **Offers of help** (`matches.ts`, `offers.ts`, `providerOffersDb.ts`, `offersDb.ts`, `dibs.ts`, `dibsDb.ts`) | No creating, accepting or nominating between them; standing offers, provider listings and rate cards of one are not shown to the other. |
-| **Admin suggestions** (`adminActions.ts`) | A match between them can't be proposed. The admin gets the wording a non-member gets today, so a block is not disclosed to an admin. |
-| **Messages** (`messageService.ts`) | `sendMessage`, joining a room, typing and creating a conversation are refused. Reading old ones stays (C3). |
+| **Admin suggestions** (`adminActions.ts`) | A match between them can't be proposed. Today's refusal, "Proposed user is not a member of this request's community", would be visibly untrue, so its words change **for every cause** to "This person can't be suggested for this ask". |
+| **Reviews and vouches** (`reputation-service/src/routes/providerReviews.ts`, `auth-service/src/routes/skills.ts`) | C7. Refused with the words each route already uses for someone who isn't eligible, reworded where they would be untrue. Reading public reviews doesn't change. |
+| **Messages** (`messageService.ts`) | `sendMessage`, joining a room and creating a conversation are refused. Reading old ones stays (C3). |
 | **Notices** (`createNotification`) | A notice whose `actor_id` is blocked with the recipient is not created, in the app or by email. The one exception is `match_cancelled`, which names nobody. `new_request`, provider matching and the on-duty count filter their audience before they create anything. |
 | **Hints** (`trustGraph.ts`) | `/relationships/fading` stops suggesting "reconnect" with a blocked person. The graph and `/me/memory` don't change. |
 
-**What a refusal looks like:** an ask that can't be seen answers exactly like one that doesn't exist (404), a refused offer like one outside its audience (`REQUEST_NOT_REACHABLE`), and a closed conversation shows both people "This conversation is closed" with no box to type in. No answer, code, count or log line shown to a member or an admin contains the word "block" unless the caller made that block.
+**What a refusal looks like:** an ask that can't be seen answers exactly like one that doesn't exist (404), a refused offer like one outside its audience (`REQUEST_NOT_REACHABLE`), and a closed conversation shows both people "This conversation is closed" with no box to type in. Nothing else closes a conversation today, so someone who knows Karmyq well can tell; the maintainer chose that neither can message, and the guide is honest about it. No answer, code, count or log line shown to a member or an admin contains the word "block" unless the caller made that block.
 
 **The gate that keeps this true:** a regression test enumerates every query in the services that returns or acts on another person's ask, offer, item, provider profile or message. Each must contain the predicate, go through a shared builder that does, or be listed with a reason (own records, community counts, exports, admin duties, scheduled jobs). It includes a known-bad query, so an empty list cannot pass.
 
@@ -82,9 +85,9 @@ All tables are classified `reset` in `tablePolicy.ts`. The unused `governance.co
 1. **Where:** "Something felt off" on a member's row, on an exchange page beside "Cancel", and in the community page's menu. It offers the block and the note together; either can be used alone.
 2. **Before writing**, the form says who will read it by name, that they will see the writer's name, that the person it is about won't be shown it, and that for danger right now the writer should call the local emergency number first.
 3. **Who can read it**, decided by the server at every read, never from a stored list:
-   - `community_admins`: active admins of that community now, except the person it is about.
-   - `platform_admins`: chosen when, at the moment of writing, no active admin remains after leaving out the person it is about and the writer. Once chosen it stays, so a person who is their community's only admin cannot appoint a friend to read it.
-   - If a community note later has no eligible admin at all, live platform admins can read it.
+   - `community_admins`: the admins the note was sent to who are still active admins of that community, never the person it is about.
+   - `platform_admins`: chosen when, at the moment of writing, no active admin remains after leaving out the person it is about and the writer. Platform admins are read live, and the choice stays.
+   - If none of the admins a note was sent to is an active admin any more, live platform admins can read it.
    - The person it is about can never read it, whatever role they gain, **including platform admin**.
    - Moderators don't read notes.
    - If nobody at all is eligible, the form says so before the writer starts and the server answers 409 `NO_READER`. Nothing is stored.
@@ -100,10 +103,10 @@ All tables are classified `reset` in `tablePolicy.ts`. The unused `governance.co
 | Method and path | Auth | Body | Answer |
 | --- | --- | --- | --- |
 | `GET /requests/blocks` | member | | The caller's own blocks: id, name, since when. Never who blocked the caller. |
-| `PUT /requests/blocks/:userId` | member | | 200, also when already blocked. 404 for an unknown or deleted person. Refuses oneself. |
+| `PUT /requests/blocks/:userId` | member | | 200, also when already blocked. 404 for an unknown or deleted person. Refuses oneself. 403 for a simulated account: their password is public, and a block between two of them would break the demo's stories. |
 | `DELETE /requests/blocks/:userId` | member | | 200, also when there was none |
-| `GET /communities/:id/private-notes/readers` | active member | `?subject=` | Names of who would read a note now, or `platform` |
-| `POST /communities/:id/private-notes` | active member | `subject_id?`, `body`, `related_match_id?`, `expected_audience` | 201; 409 `READERS_CHANGED` when the audience is no longer the one the form showed; 409 `NO_READER` |
+| `GET /communities/:id/private-notes/readers` | active member | `?subject=` | Ids and names of who would read a note now, or `platform` |
+| `POST /communities/:id/private-notes` | active member | `subject_id?`, `body`, `related_match_id?`, `client_id`, `reader_ids` (what the form showed; empty for platform) | 201, also for a repeated `client_id`; 409 `READERS_CHANGED` when the readers are no longer those; 409 `NO_READER` |
 | `GET /communities/:id/private-notes` | active admin | | Notes this admin may read |
 | `GET /communities/private-notes/platform` | live platform admin | | Notes the platform admins may read |
 | `GET /communities/private-notes/mine` | member | | The caller's own notes and their state |
@@ -136,9 +139,9 @@ Every people field goes through `packages/shared/src/privacy/personFields.ts`: n
 | Work | What can go stale | Where it is checked again | Failure-path test |
 | --- | --- | --- | --- |
 | An offer, acceptance, borrow ask, dibs, provider offer or message crosses a block | The other writer checked before the block committed and writes after it | One advisory transaction lock per unordered pair, taken **first**, before any request, match or item row. The block takes it; every writer above takes it and then reads `blocked_pair` inside the same transaction | Crossing tests in both orders for each writer: never a live exchange, offer or new message between two blocked people |
-| The block closes several open things at once | Deadlock with accept or cancel | After the pair lock: asks in id order; proposals in accept's lock order, exchanges in progress in cancel's. Bounded retry, then 503 with nothing changed. The block and its closings are one transaction | Block against accept, cancel and complete at the same moment |
+| The block closes several open things at once | Deadlock with accept or cancel | After the pair lock, `closeOpen.ts` with both people, in the lock order PR B's spec gives (dibs, then by status; provider offers and borrow asks with their ask). Bounded retry, then 503 with nothing changed. The block and its closings are one transaction | Block against accept, cancel and complete at the same moment |
 | A completion commits just before the block | The exchange would be cancelled after it was finished | The guarded update finds nothing `matched`, and the completed exchange stays | Crossing test |
-| A socket already in the room | Messages keep flowing | `sendMessage` checks in its transaction for the socket and REST alike; typing checks too | An open socket pair, block, send: refused both ways |
+| A socket already in the room | Messages keep flowing | `sendMessage` checks in its transaction for the socket and REST alike. The block also removes both people's sockets from their shared rooms at PR A's next minute check | An open socket pair, block, send: refused both ways |
 | A queued notice about someone just blocked | The notice arrives after the block | `createNotification` checks when it runs; PR A's email sender checks again before sending | Queue, block, process: nothing |
 | Admins change while a note is being written | The form showed two readers, and now the subject is one of the admins, or the only one | The POST carries what the form showed; the server recomputes under a lock on the community's admin rows and answers `READERS_CHANGED`; the words are kept and the form shows the new readers | Subject promoted while the form is open; the only other admin leaves |
 | Someone loses the admin role with a note open on screen | They close or read on | Live role in the transaction (ADR-102) | 404 after the demotion |
@@ -167,12 +170,12 @@ Every people field goes through `packages/shared/src/privacy/personFields.ts`: n
 2. The pair lock comes before every other lock, in the block and in every writer it races.
 3. A refusal never says why. The admin's view of a refused suggestion counts as a disclosure too.
 4. A cancellation caused by a block is word for word an ordinary one.
-5. Who may read a note is worked out live at each read. Only the choice of platform admins is stored.
+5. A note's readers are fixed when it is sent and checked live at every read: both must hold. Nobody is added later.
 6. The person a note is about is excluded by id in every audience, platform admin included.
 7. Notices, emails, logs and event payloads about a note carry ids only, and never the subject's.
 8. A block or a note never touches karma, trust, standing or feed ranking for anyone else.
-9. Whichever of B and C merges second classifies the other's tables. On deletion, blocks in both directions go; a note keeps its words until C6 and loses the writer's or subject's name through the shared "A former member" row.
-10. Retention (C6) is a new branch in `memoryRetentionJob.ts`, with the same `[forgotten]` word and the same safe-to-run-twice rule.
+9. Whichever of B and C merges second classifies the other's tables. On deletion, blocks in both directions go; a note keeps its words until C8 and loses the writer's or subject's name through the shared "A former member" row.
+10. Retention (C8) is a new branch in `memoryRetentionJob.ts`, with the same `[forgotten]` word and the same safe-to-run-twice rule.
 
 ## Out of scope, recorded as follow-ups
 
@@ -182,3 +185,4 @@ Anonymous reports, mediation and community circles (later phases of ADR-020); bl
 
 | Round | Result | Rule, sweep and disposition |
 | --- | --- | --- |
+| Self-audit, with one fresh-context reviewer at `06c7d205` | See A's row for the whole pass | For C: two borrowed refusals would have been visibly untrue, so their words change for every cause; an ordinary cancel and a block leave the same page open; reviews, vouches and rating prompts decided (C7); readers fixed at sending (C6); `client_id` and reader ids in the POST; dibs in the lock order; pulse count and names together. |
