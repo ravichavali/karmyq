@@ -77,4 +77,4 @@ then reads the caller's role without holding it. Left alone, that would have und
 name what it holds first (`Step.hold`), and the merge holds its admin there, before the communities. Three faults put back
 by hand each fail a test: not holding, holding after the communities, and a `FOR UPDATE` lock on the community, which
 deadlocks a founder's real save with a real evolution step
-(`tests/integration/sprint-163-evolution-crossing.integration.test.ts`).
+(`tests/integration/sprint-163-community-admission.integration.test.ts`).

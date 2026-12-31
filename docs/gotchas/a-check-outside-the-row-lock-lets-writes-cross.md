@@ -51,5 +51,5 @@ conflicts with the log insert's `FOR KEY SHARE`, so both transactions can wait o
 `communities.communities` row whose key is not being changed, use `SELECT ... FOR NO KEY UPDATE` for founder saves,
 admission and fusion steps. It still serializes those writers and the member-count trigger, while allowing the
 foreign-key check. Do not change config/proposal/member-row lock modes by analogy.
-`tests/integration/sprint-163-evolution-crossing.integration.test.ts` runs the founder's real save against a real nudge in
+`tests/integration/sprint-163-community-admission.integration.test.ts` runs the founder's real save against a real nudge in
 both orders.

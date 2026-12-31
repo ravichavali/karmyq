@@ -21,6 +21,8 @@ import { publishEvent } from '../../services/community-service/src/events/publis
 import { pool as socialGraphPool } from '../../services/social-graph-service/src/config/database';
 import { executeSplit } from '../../services/community-service/src/services/fissionService';
 import { executeFusion } from '../../services/community-service/src/services/fusionService';
+import { applyCommunityEvolution } from '../../services/reputation-service/src/services/communityEvolutionService';
+import reputationPool from '../../services/reputation-service/src/database/db';
 import invitationsRouter from '../../services/social-graph-service/src/routes/invitations';
 import { authMiddleware, optionalAuthMiddleware } from '../../packages/shared/middleware/auth';
 import { crossing } from './crossingWrite';
@@ -116,7 +118,7 @@ afterAll(async () => {
   await pool.query('DELETE FROM communities.communities WHERE id = ANY($1) OR creator_id = ANY($2)', [communities, users]);
   await pool.query('DELETE FROM communities.config_templates WHERE id = ANY($1)', [templates]);
   await pool.query('DELETE FROM auth.users WHERE id = ANY($1)', [users]);
-  await Promise.all([servicePool.end(), socialGraphPool.end(), pool.end()]);
+  await Promise.all([servicePool.end(), socialGraphPool.end(), reputationPool.end(), pool.end()]);
 });
 
 describe('who can read a community’s settings (BUG-149)', () => {
@@ -581,6 +583,81 @@ describe('changes that cross', () => {
       });
       expect(answer(res)).toBe('200');
       expect(await configRow(c)).toMatchObject({ member_cap: 20, karma_split_requestor: 33 });
+    });
+  });
+
+  // The save holds the community and then its configuration. An evolution step holds the configuration and then writes its
+  // log, whose foreign key looks at the community. Both run here as they do in the services.
+  describe('the founder’s save and a trust evolution step', () => {
+    let c: string, founder: string;
+    const evolved = async () => (await pool.query(
+      `SELECT cross_community_prior::float8 AS prior, karma_split_helper AS helper FROM communities.community_configs WHERE community_id=$1`, [c])).rows[0];
+    const logged = async () => (await pool.query(
+      `SELECT parameter, old_value::float8 AS was, new_value::float8 AS now FROM reputation.community_evolution_log
+       WHERE community_id=$1 ORDER BY parameter`, [c])).rows;
+    const save = async () => as(founder).save(c, { join_approval_required: true, member_cap: 25, karma_split_helper: 20 });
+    const waitsAt = async (sql: string) => {
+      for (const until = Date.now() + 5000; Date.now() < until;) {
+        const { rows } = await pool.query(
+          `SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND cardinality(pg_blocking_pids(pid)) > 0 AND query LIKE $1`, [sql]);
+        if (rows.length) return;
+        await new Promise((resolve) => setTimeout(resolve, 25));
+      }
+      throw new Error(`Nothing came to wait at ${sql}`);
+    };
+
+    beforeEach(async () => {
+      const made = await community();
+      ({ c, founder } = made);
+      const third = await user();
+      await addMember(c, third);
+      await pool.query('UPDATE communities.community_configs SET cross_community_prior=0.30, community_evolution_enabled=TRUE WHERE community_id=$1', [c]);
+      // Each member has moved 0.2 from where they began, so a step nudges the community by 0.2 x 0.30 = 0.06.
+      for (const id of [founder, made.member, third]) {
+        await pool.query(`INSERT INTO reputation.user_trust_evolution_log (user_id,community_id,parameter,old_value,new_value,trigger_signal)
+          VALUES ($1,$2,'cross_community_prior',0.5,0.7,'test')`, [id, c]);
+        await pool.query(`INSERT INTO reputation.user_trust_configs (user_id,community_id,cross_community_prior,evolution_enabled) VALUES ($1,$2,0.7,TRUE)`, [id, c]);
+      }
+    });
+    afterEach(async () => {
+      for (const table of ['community_evolution_log', 'user_trust_evolution_log', 'user_trust_configs']) {
+        await pool.query(`DELETE FROM reputation.${table} WHERE community_id=$1`, [c]);
+      }
+    });
+
+    it('a step under way writes its log while the save waits for it, and the save lands on top', async () => {
+      let saved: Promise<request.Response> | undefined;
+      // Nobody can add to the log, so the step stops there with the configuration in its hands.
+      await crossing(pool, (gate) => gate.query('LOCK TABLE reputation.community_evolution_log IN SHARE MODE'), () => applyCommunityEvolution(c), {
+        meanwhile: async () => {
+          await waitsAt('INSERT INTO reputation.community_evolution_log%');
+          saved = save();
+          await waitsAt('%communities.community_configs%');
+        },
+      });
+      expect(answer(await saved!)).toBe('200');
+      expect(await logged()).toEqual([
+        { parameter: 'cross_community_prior', was: 0.3, now: 0.36 }, { parameter: 'karma_split_helper', was: 60, now: 61 },
+      ]);
+      expect(await evolved()).toEqual({ prior: 0.36, helper: 20 });
+      expect(await row(c)).toMatchObject({ access_type: 'private', max_members: 25 });
+    });
+
+    it('a save under way holds off the step, which starts from what it stored', async () => {
+      let stepped: Promise<void> | undefined;
+      const saved = await crossing(pool, (gate) => gate.query('SELECT 1 FROM communities.community_configs WHERE community_id=$1 FOR UPDATE', [c]), save, {
+        meanwhile: async () => {
+          stepped = applyCommunityEvolution(c);
+          await waitsAt('SELECT community_evolution_enabled%FOR UPDATE');
+        },
+      });
+      await stepped;
+      expect(answer(saved)).toBe('200');
+      expect(await logged()).toEqual([
+        { parameter: 'cross_community_prior', was: 0.3, now: 0.36 }, { parameter: 'karma_split_helper', was: 20, now: 21 },
+      ]);
+      expect(await evolved()).toEqual({ prior: 0.36, helper: 21 });
+      expect(await row(c)).toMatchObject({ access_type: 'private', max_members: 25 });
     });
   });
 });
