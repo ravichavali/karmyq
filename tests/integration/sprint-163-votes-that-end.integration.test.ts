@@ -109,8 +109,9 @@ describe('Sprint 163: votes that end on their date', () => {
       const hourAndMinute = ends.toISOString().slice(11, 16);
       for (const notice of sent) {
         expect(notice.body).toContain(`${hourAndMinute} UTC; open the proposal for its current result`);
-        expect(notice.action_url).toMatch(new RegExp(`^/communities/[0-9a-f-]+\\?tab=stewardship&section=${kind}&proposal=${id}$`));
       }
+      expect([...new Set(sent.map((notice) => notice.action_url))].sort()).toEqual((kind === 'split' ? [a] : [a, b])
+        .map((of) => `/communities/${of}?tab=stewardship&section=${kind}&proposal=${id}`));
     });
 
     it('refuses a vote on or after the date, records nothing and is rejected from then on', async () => {
