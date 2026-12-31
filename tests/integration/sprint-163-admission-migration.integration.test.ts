@@ -69,21 +69,37 @@ describe('20261230-community-admission-truth.sql on older rows', () => {
     }
   });
 
-  it('takes the withdrawn settings out of templates and answers, asks no question without an effect, and keeps an admin’s wording', async () => {
+  it('takes the withdrawn settings out of templates and answers, stops asking what set only those, and keeps an admin’s wording', async () => {
     await client.query('DELETE FROM communities.trust_questions');
     await client.query(sql('20260404-trust-questions.sql').replace(/^(BEGIN|COMMIT);$/gm, ''));
     await client.query(`UPDATE communities.trust_question_choices SET description = 'Our own words' WHERE value = 'cautious'`);
+    // Questions an admin added: what each answer sets decides whether it is still asked.
+    const added: Array<[slug: string, asked: boolean, answers: object[]]> = [
+      ['s163_feed', true, [{ feed_weight_urgency: 0.9 }, { feed_weight_recency: 0.5 }]],
+      ['s163_providers', true, [{ provider_services_enabled: true, trust_path_max_hops: 2 }, { request_approval_required: true }]],
+      ['s163_says_nothing', true, [{}, {}]],
+      ['s163_withdrawn', false, [{ trust_path_max_hops: 2 }, {}]],
+    ];
+    for (const [slug, , answers] of added) {
+      const { rows: [question] } = await client.query(`INSERT INTO communities.trust_questions (slug, question_text, display_order) VALUES ($1,'S163?',90) RETURNING id`, [slug]);
+      for (const [i, delta] of answers.entries()) {
+        await client.query(`INSERT INTO communities.trust_question_choices (question_id, value, label, config_delta, display_order) VALUES ($1,$2,'S163',$3,$4)`,
+          [question.id, `${slug}_${i}`, JSON.stringify(delta), i]);
+      }
+    }
     const config = Object.fromEntries([...WITHDRAWN.map((field) => [field, 1]), ['karma_split_helper', 64]]);
     await client.query(`INSERT INTO communities.config_templates (name, description, config_json) VALUES ('S163 older', 'fixture', $1)`, [JSON.stringify(config)]);
     await migrate();
 
     const { rows: templates } = await client.query('SELECT name, config_json FROM communities.config_templates');
-    const { rows: answers } = await client.query(`SELECT q.slug, q.active, c.value, c.description, c.config_delta
+    const { rows: all } = await client.query(`SELECT q.slug, q.active, c.value, c.description, c.config_delta
       FROM communities.trust_questions q JOIN communities.trust_question_choices c ON c.question_id = q.id`);
-    for (const stored of [...templates.map((t) => t.config_json), ...answers.map((a) => a.config_delta)]) {
+    for (const stored of [...templates.map((t) => t.config_json), ...all.map((a) => a.config_delta)]) {
       expect(WITHDRAWN.filter((field) => field in stored)).toEqual([]);
     }
     expect(templates.find((t) => t.name === 'S163 older')!.config_json).toEqual({ karma_split_helper: 64 });
+    for (const [slug, asked] of added) expect([slug, all.find((a) => a.slug === slug)!.active]).toEqual([slug, asked]);
+    const answers = all.filter((a) => !a.slug.startsWith('s163_'));
     const active = answers.filter((a) => a.active);
     expect(new Set(active.map((a) => a.slug)).size).toBe(5);
     expect(answers.filter((a) => !a.active).map((a) => a.slug)).toEqual(['request_curation', 'request_curation']);

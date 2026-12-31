@@ -170,12 +170,17 @@ describe('who can read a community’s settings (BUG-149)', () => {
   });
 
   it('lists public and hybrid communities openly, with the true rule and cap and no withdrawn setting', async () => {
-    const made = await community({ access: 'private', max: 12 });
-    await pool.query(`UPDATE communities.community_configs SET visibility_mode='hybrid' WHERE community_id=$1`, [made.c]);
+    const modes = { public: await community(), hybrid: await community({ access: 'private', max: 12 }), members_only: await community() };
+    for (const [mode, { c }] of Object.entries(modes)) {
+      await pool.query('UPDATE communities.community_configs SET visibility_mode=$2 WHERE community_id=$1', [c, mode]);
+      // The listing takes the 20 largest, so a stored count above every other keeps these three in reach of it.
+      await pool.query('UPDATE communities.communities SET current_members = 1000000 WHERE id=$1', [c]);
+    }
     const { body } = await request(app).get('/communities/configs/public');
-    const listed = body.data.communities.find((entry: any) => entry.community_id === made.c) ?? body.data.communities[0];
-    const stored = await row(listed.community_id);
-    expect(listed.config).toMatchObject({ join_approval_required: stored.access_type !== 'public', member_cap: stored.max_members });
+    const listed = (mode: keyof typeof modes) => body.data.communities.find((entry: any) => entry.community_id === modes[mode].c)?.config;
+    expect(listed('public')).toMatchObject({ visibility_mode: 'public', join_approval_required: false, member_cap: 150 });
+    expect(listed('hybrid')).toMatchObject({ visibility_mode: 'hybrid', join_approval_required: true, member_cap: 12 });
+    expect(listed('members_only')).toBeUndefined();
     expect(JSON.stringify(body)).not.toMatch(/outsider_response|base_karma_pool|max_hops|request_approval|lockout|joining_counts/);
   });
 });

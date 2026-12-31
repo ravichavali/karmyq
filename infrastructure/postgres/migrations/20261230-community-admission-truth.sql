@@ -18,11 +18,6 @@ DECLARE
   withdrawn constant text[] := ARRAY[
     'outsider_response_allowed', 'base_karma_pool_per_request', 'trust_path_max_hops',
     'request_approval_required', 'new_member_karma_lockout_days', 'joining_counts_as_interaction'];
-  -- The settings a setup answer can still change to some effect.
-  applied constant text[] := ARRAY[
-    'member_cap', 'join_approval_required', 'visibility_mode', 'enabled_request_types',
-    'karma_split_helper', 'karma_split_requestor', 'karma_decay_half_life_days',
-    'trust_depth_weight', 'trust_breadth_weight', 'trust_decay_half_life_days', 'min_interactions_for_trust'];
 BEGIN
   -- Fail fast rather than queue behind live traffic; a failed migration rolls the deploy back.
   PERFORM set_config('lock_timeout', '10s', true);
@@ -43,6 +38,16 @@ BEGIN
   UPDATE communities.config_templates
   SET config_json = config_json - withdrawn, updated_at = NOW()
   WHERE config_json ?| withdrawn;
+
+  -- A question whose answers set withdrawn settings and nothing else is no longer asked (request_curation, as shipped).
+  -- Any other question stays as it is, so one that an admin wrote about any other setting is still asked.
+  UPDATE communities.trust_questions AS q
+  SET active = false, updated_at = NOW()
+  WHERE q.active
+    AND EXISTS (SELECT 1 FROM communities.trust_question_choices AS choice
+      WHERE choice.question_id = q.id AND choice.config_delta ?| withdrawn)
+    AND NOT EXISTS (SELECT 1 FROM communities.trust_question_choices AS choice
+      WHERE choice.question_id = q.id AND choice.config_delta - withdrawn <> '{}'::jsonb);
 
   UPDATE communities.trust_question_choices
   SET config_delta = config_delta - withdrawn
@@ -75,13 +80,6 @@ BEGIN
   ) AS shipped (slug, value, old_text, new_text)
   WHERE choice.question_id = q.id AND q.slug = shipped.slug AND choice.value = shipped.value
     AND choice.description = shipped.old_text;
-
-  -- A question none of whose answers changes anything is not asked (request_curation, as shipped).
-  UPDATE communities.trust_questions AS q
-  SET active = false, updated_at = NOW()
-  WHERE q.active AND NOT EXISTS (
-    SELECT 1 FROM communities.trust_question_choices AS choice
-    WHERE choice.question_id = q.id AND choice.config_delta ?| applied);
 
   COMMENT ON COLUMN communities.communities.access_type IS
     'public: joining is immediate; anything else: joining asks for approval. The one rule every join reads (ADR-030, Sprint 163).';

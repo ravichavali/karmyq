@@ -57,14 +57,13 @@ for (const choice of bondQuestion.choices) {
 }
 
 /** Sprint 163: the settings nothing applies leave every choice, and a question left with nothing to say is not asked. */
-const listIn = (name: string) => [...ADMISSION_SQL.match(new RegExp(`${name} constant text\\[\\] := ARRAY\\[([^\\]]+)\\]`))![1].matchAll(/'(\w+)'/g)].map(([, field]) => field)
-const WITHDRAWN = listIn('withdrawn')
+const WITHDRAWN = [...ADMISSION_SQL.match(/withdrawn constant text\[\] := ARRAY\[([^\]]+)\]/)![1].matchAll(/'(\w+)'/g)].map(([, field]) => field)
 for (const { choices } of QUESTIONS) {
   for (const choice of choices) {
     choice.config_delta = Object.fromEntries(Object.entries(choice.config_delta).filter(([field]) => !WITHDRAWN.includes(field)))
   }
 }
-const ASKED = QUESTIONS.filter(({ choices }) => choices.some(({ config_delta }) => Object.keys(config_delta).some((field) => listIn('applied').includes(field))))
+const ASKED = QUESTIONS.filter(({ choices }) => choices.some(({ config_delta }) => Object.keys(config_delta).length > 0))
 
 const SLUG = {
   q1: 'who_is_this_for',
