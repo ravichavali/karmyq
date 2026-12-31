@@ -42,7 +42,7 @@ const COMMUNITY_FIELDS = [
   'access_type', 'status', 'created_at', 'updated_at', 'community_type', 'tags',
   'default_request_scope', 'latitude', 'longitude', 'federation_mode', 'accepts_federated_members',
   'governance_settings', 'inner_circle_count', 'active_community_count', 'extended_network_count',
-  'distance_km', 'size_alert', 'active_split_proposal', 'active_fusion_proposal',
+  'distance_km', 'size_alert',
   // A member's own listing (`GET /communities/my/communities`) adds the caller's role and join date.
   'role', 'joined_at',
 ] as const;
@@ -63,7 +63,8 @@ const SPECS = {
    */
   community: {
     non_member: COMMUNITY_FIELDS,
-    member: ['creator_id', 'creator_name'],
+    // A split or fusion under way is the members' business (Sprint 163).
+    member: ['creator_id', 'creator_name', 'active_split_proposal', 'active_fusion_proposal'],
   },
   /** A norm: its text is open (D3); who proposed it is members-only (R1). */
   norm: {
@@ -85,13 +86,16 @@ const SPECS = {
     member: [],
     admin: ['created_by_admin_a', 'created_by_admin_b'],
   },
-  /** A fusion proposal between two communities: who proposed and accepted only to admins of either party (D7). */
+  /**
+   * A fusion proposal between two communities: only live members of either party (Sprint 163), and who proposed and
+   * accepted it only admins of either party (D7).
+   */
   fusion_proposal: {
-    non_member: [
+    non_member: [],
+    member: [
       'id', 'community_a_id', 'community_b_id', 'merged_community_name', 'rationale', 'status', 'quorum_pct',
       'approval_pct', 'voting_ends_at', 'executed_at', 'merged_community_id', 'created_at',
     ],
-    member: [],
     admin: ['proposed_by', 'accepted_by'],
   },
   /** Belonging-graph node (ADR-081/082): members of the community only. */

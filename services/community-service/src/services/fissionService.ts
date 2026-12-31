@@ -185,9 +185,10 @@ export async function executeSplit(
     );
     if (!memberCheck.rows.length) throw new Error('Admin is not an active member of this community');
 
-    // 2. Get parent community info
+    // 2. Get parent community info. Each child takes the parent's join rule and cap as they are now (Sprint 163): one
+    //    that starts over its cap keeps everyone and admits nobody until there is room.
     const parentRes = await client.query(
-      `SELECT name, description, location, category, community_type, access_type FROM communities.communities WHERE id = $1`,
+      `SELECT name, description, location, category, community_type, access_type, max_members FROM communities.communities WHERE id = $1`,
       [communityId]
     );
     const parent = parentRes.rows[0];
@@ -209,17 +210,17 @@ export async function executeSplit(
 
     // 4. Create child community A
     const childARes = await client.query(
-      `INSERT INTO communities.communities (name, description, location, category, community_type, access_type, creator_id, status)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, 'active') RETURNING id`,
-      [proposal.group_a_name, parent.description, parent.location, parent.category, parent.community_type, parent.access_type, adminId]
+      `INSERT INTO communities.communities (name, description, location, category, community_type, access_type, max_members, creator_id, status)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'active') RETURNING id`,
+      [proposal.group_a_name, parent.description, parent.location, parent.category, parent.community_type, parent.access_type, parent.max_members, adminId]
     );
     const childAId = childARes.rows[0].id;
 
     // 5. Create child community B
     const childBRes = await client.query(
-      `INSERT INTO communities.communities (name, description, location, category, community_type, access_type, creator_id, status)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, 'active') RETURNING id`,
-      [proposal.group_b_name, parent.description, parent.location, parent.category, parent.community_type, parent.access_type, adminId]
+      `INSERT INTO communities.communities (name, description, location, category, community_type, access_type, max_members, creator_id, status)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'active') RETURNING id`,
+      [proposal.group_b_name, parent.description, parent.location, parent.category, parent.community_type, parent.access_type, parent.max_members, adminId]
     );
     const childBId = childBRes.rows[0].id;
 

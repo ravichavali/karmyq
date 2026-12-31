@@ -46,9 +46,10 @@ export async function executeFusion(proposalId: string, adminId: string, pool: P
 
     const { community_a_id: aId, community_b_id: bId } = proposal;
 
-    // 2. Get community A attributes for merged community
+    // 2. Get community A attributes for merged community, its join rule and cap included (Sprint 163): a merged community
+    //    that starts over its cap keeps everyone and admits nobody until there is room.
     const parentRes = await client.query(
-      `SELECT description, location, category, community_type, access_type FROM communities.communities WHERE id = $1`,
+      `SELECT description, location, category, community_type, access_type, max_members FROM communities.communities WHERE id = $1`,
       [aId]
     );
     const parent = parentRes.rows[0];
@@ -56,10 +57,10 @@ export async function executeFusion(proposalId: string, adminId: string, pool: P
     // 3. Create merged community
     const mergedRes = await client.query(
       `INSERT INTO communities.communities
-         (name, description, location, category, community_type, access_type, creator_id, status)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, 'active') RETURNING id`,
+         (name, description, location, category, community_type, access_type, max_members, creator_id, status)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'active') RETURNING id`,
       [proposal.merged_community_name, parent.description, parent.location, parent.category,
-       parent.community_type, parent.access_type, adminId]
+       parent.community_type, parent.access_type, parent.max_members, adminId]
     );
     const mergedId = mergedRes.rows[0].id;
     const q = (sql: string, values?: unknown[]) => client.query(sql, values);

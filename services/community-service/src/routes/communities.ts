@@ -1,6 +1,9 @@
 import { Router, Request, Response } from 'express';
 import jwt from 'jsonwebtoken';
 import { query, withTransaction, type TxQuery } from '../database/db';
+import {
+  ADMISSION_RETRY_MESSAGE, isAdmissionRetry, lockCommunity, LostMemberInsert, requiresJoinApproval, withAdmission,
+} from '../database/admission';
 import { classifyExistingMembership } from '../utils/memberLifecycle';
 import { assertWithinCapacity, CommunityFullError, COMMUNITY_FULL_MESSAGE, readMemberCount } from '../database/memberCapacity';
 import { publishEvent } from '../events/publisher';
@@ -22,6 +25,8 @@ import { getLiveRole, getLiveRoles, isLiveAdmin, type LiveRole } from '../utils/
 import { shapePartyRow } from '../utils/partyDisclosure';
 import { RouteParams } from '@karmyq/shared/middleware/auth';
 import { readDecaySettings } from '../services/decaySettings';
+import { admissionMirrors, CAP_MESSAGE, isSupportedCap, withoutWithdrawn } from '../services/communityConfig';
+import { completeTrustWeights, getDefaultConfig, validateCommunityConfig, type CommunityConfig } from '../services/config-validator';
 
 const router = Router();
 
@@ -55,11 +60,9 @@ async function buildRefreshedToken(
 const PRIVATE_MATCH_MESSAGE = 'A private community with this name and location already exists. Request approval to join.';
 const MEMBERSHIP_RESTORE_MESSAGE = 'Ask a community admin to lift the block; then you can rejoin';
 const MEMBERSHIP_CHANGED_MESSAGE = 'Your membership changed; please refresh and try again';
-const RETRYABLE_TX_CODES = new Set(['40P01', '40001']);
 
-/** ADR-062's existing-private-community answer: a pointer, never a join, request or token. */
 /**
- * The private community a create matched, cut to the caller's live standing in it (R1, Sprint 153): a
+ * ADR-062's existing-private-community answer: a pointer, never a join, request or token. The private community a create matched, cut to the caller's live standing in it (R1, Sprint 153): a
  * non-member gets the community's public fields, never its creator.
  */
 async function sendPrivatePointer(res: Response, community: any, requestId: unknown, callerId: string | undefined) {
@@ -84,75 +87,59 @@ class CommunityNowPrivate extends Error {
   }
 }
 
-/** Refuse unless the community is still active and public, read on the transaction client. */
-async function requireActivePublic(q: TxQuery, communityId: string): Promise<void> {
-  const row = (await q(`SELECT status, access_type FROM communities.communities WHERE id = $1`, [communityId])).rows[0];
-  if (!row || row.status !== 'active') throw new DuplicateJoinRefusal(400, 'COMMUNITY_INACTIVE', 'Community is not active');
-  if (row.access_type === 'private') throw new CommunityNowPrivate();
+/** Lock the community until commit; refuse unless it is still active and open to join at once. */
+async function lockActiveOpen(q: TxQuery, communityId: string): Promise<void> {
+  const community = await lockCommunity(q, communityId);
+  if (community?.status !== 'active') throw new DuplicateJoinRefusal(400, 'COMMUNITY_INACTIVE', 'Community is not active');
+  if (requiresJoinApproval(community.access_type)) throw new CommunityNowPrivate();
 }
 
 /**
- * Sprint 145 (BUG-108): the duplicate-create join of an existing public community, inside withTransaction.
- * Decides from the caller's row locked FOR UPDATE (member before community: the ADR-106 lock order) and the
- * community's current state, per the approved table: no row → insert an active member; left → rejoin as an
- * ordinary member; active → idempotent no-op that keeps role and join time (ADR-062); pending → 409
- * CONFLICT; inactive, NULL or any other stored status → 409 MEMBERSHIP_RESTORE_REQUIRES_STAFF. A lost INSERT
- * race locks and classifies the winner. Returns the stored member count.
+ * Sprint 145 (BUG-108): the duplicate-create join of an existing public community, inside withAdmission.
+ * Decides from the caller's row locked FOR UPDATE and then the community row (member before community: the
+ * ADR-106 lock order, held to the commit since Sprint 163), per the approved table: no row → insert an active
+ * member; left → rejoin as an ordinary member; active → idempotent no-op that keeps role and join time (ADR-062);
+ * pending → 409 CONFLICT; inactive, NULL or any other stored status → 409 MEMBERSHIP_RESTORE_REQUIRES_STAFF. A lost
+ * INSERT race starts again from the winner's row. Returns the stored member count.
  */
 async function joinExistingPublic(q: TxQuery, communityId: string, userId: string): Promise<number> {
-  const lockCaller = async () => (await q(
+  const locked = (await q(
     `SELECT status, role FROM communities.members
      WHERE community_id = $1 AND user_id = $2
      FOR UPDATE`,
     [communityId, userId]
   )).rows[0];
+  await lockActiveOpen(q, communityId);
 
-  const locked = await lockCaller();
-  await requireActivePublic(q, communityId);
-  let classification = classifyExistingMembership(locked ? locked.status : undefined);
-  let admitted = false;
-
-  if (classification === 'new') {
-    const inserted = await q(
-      `INSERT INTO communities.members (community_id, user_id, role, status)
-       VALUES ($1, $2, 'member', 'active')
-       ON CONFLICT (community_id, user_id) DO NOTHING
-       RETURNING role`,
-      [communityId, userId]
-    );
-    if ((inserted.rowCount ?? 0) > 0) {
-      admitted = true;
-    } else {
-      // Lost the INSERT race: classify the winner's committed row; a no-op is never a join. The INSERT
-      // waited on the winner's transaction, which may also have changed the community, so re-read it
-      // first, as the first path does after its lock (PR #342 review).
-      const winner = await lockCaller();
-      if (!winner) throw new DuplicateJoinRefusal(409, 'CONFLICT', MEMBERSHIP_CHANGED_MESSAGE);
-      await requireActivePublic(q, communityId);
-      classification = classifyExistingMembership(winner.status);
+  switch (classifyExistingMembership(locked ? locked.status : undefined)) {
+    case 'already_active':
+      return readMemberCount(q, communityId);
+    case 'already_pending':
+      throw new DuplicateJoinRefusal(409, 'CONFLICT', 'You already have a pending join request for this community');
+    case 'staff_only':
+      throw new DuplicateJoinRefusal(409, 'MEMBERSHIP_RESTORE_REQUIRES_STAFF', MEMBERSHIP_RESTORE_MESSAGE);
+    case 'new': {
+      const inserted = await q(
+        `INSERT INTO communities.members (community_id, user_id, role, status)
+         VALUES ($1, $2, 'member', 'active')
+         ON CONFLICT (community_id, user_id) DO NOTHING
+         RETURNING role`,
+        [communityId, userId]
+      );
+      if ((inserted.rowCount ?? 0) === 0) throw new LostMemberInsert();
+      break;
+    }
+    case 'rejoin': {
+      const rejoined = await q(
+        `UPDATE communities.members
+         SET role = 'member', status = 'active', join_request_message = NULL, joined_at = CURRENT_TIMESTAMP
+         WHERE community_id = $1 AND user_id = $2 AND status = 'left'
+         RETURNING role`,
+        [communityId, userId]
+      );
+      if ((rejoined.rowCount ?? 0) === 0) throw new DuplicateJoinRefusal(409, 'CONFLICT', MEMBERSHIP_CHANGED_MESSAGE);
     }
   }
-  if (classification === 'already_pending') {
-    throw new DuplicateJoinRefusal(409, 'CONFLICT', 'You already have a pending join request for this community');
-  }
-  if (classification === 'staff_only') {
-    throw new DuplicateJoinRefusal(409, 'MEMBERSHIP_RESTORE_REQUIRES_STAFF', MEMBERSHIP_RESTORE_MESSAGE);
-  }
-  if (classification === 'rejoin') {
-    const rejoined = await q(
-      `UPDATE communities.members
-       SET role = 'member', status = 'active', join_request_message = NULL, joined_at = CURRENT_TIMESTAMP
-       WHERE community_id = $1 AND user_id = $2 AND status = 'left'
-       RETURNING role`,
-      [communityId, userId]
-    );
-    if ((rejoined.rowCount ?? 0) === 0) throw new DuplicateJoinRefusal(409, 'CONFLICT', MEMBERSHIP_CHANGED_MESSAGE);
-    admitted = true;
-  }
-
-  if (!admitted) return readMemberCount(q, communityId);
-  // The trigger has moved and locked the community row: re-read its state, then capacity, on this client.
-  await requireActivePublic(q, communityId);
   return (await assertWithinCapacity(q, communityId)).current_members;
 }
 
@@ -488,18 +475,22 @@ router.get('/:id', async (req: Request<RouteParams>, res: Response) => {
     else if (memberCount >= 120) community.size_alert = 'approaching';
     else community.size_alert = null;
 
-    // Active split proposal (if any) — shown to members during voting phase
-    const proposalRes = await query(
-      `SELECT id, status, group_a_name, group_b_name FROM communities.split_proposals
-       WHERE community_id = $1 AND status NOT IN ('executed', 'rejected')
-       LIMIT 1`,
-      [id]
-    );
-    community.active_split_proposal = proposalRes.rows[0] ?? null;
+    // Sprint 163: a split or fusion under way is for this community's active members, like the proposals' own pages.
+    community.active_split_proposal = null;
+    community.active_fusion_proposal = null;
+    if (callerRole) {
+      const proposalRes = await query(
+        `SELECT id, status, group_a_name, group_b_name FROM communities.split_proposals
+         WHERE community_id = $1 AND status NOT IN ('executed', 'rejected')
+         LIMIT 1`,
+        [id]
+      );
+      community.active_split_proposal = proposalRes.rows[0] ?? null;
 
-    // D7: who proposed and accepted a fusion goes only to an admin of either party.
-    community.active_fusion_proposal = await shapePartyRow('fusion_proposal',
-      await getActiveFusionProposalForCommunityRoute(id), callerId);
+      // D7: who proposed and accepted a fusion goes only to an admin of either party.
+      community.active_fusion_proposal = await shapePartyRow('fusion_proposal',
+        await getActiveFusionProposalForCommunityRoute(id), callerId);
+    }
 
     sendSuccess(res, community, HTTP_STATUS.OK, { requestId: (req as any).id });
   } catch (error: any) {
@@ -508,11 +499,65 @@ router.get('/:id', async (req: Request<RouteParams>, res: Response) => {
   }
 });
 
+/** What creating a community stores from its configuration, besides where it came from. */
+const CREATED_CONFIG_FIELDS = [
+  'member_cap', 'join_approval_required', 'visibility_mode', 'enabled_request_types', 'karma_split_helper',
+  'karma_split_requestor', 'karma_decay_half_life_days', 'trust_depth_weight', 'trust_breadth_weight',
+  'trust_decay_half_life_days', 'min_interactions_for_trust',
+] as const satisfies readonly (keyof CommunityConfig)[];
+
+/**
+ * The join rule, the cap and the configuration of a community about to be created (Sprint 163).
+ *
+ * `access_type` and `max_members` win. Without them, the founder's own configuration decides, then the template they
+ * chose, then open and 150: the default template is a source of settings nobody chose, so its join rule never applies.
+ * An edited configuration is laid over the chosen template, so neither is lost.
+ */
+async function planNewCommunity(body: any): Promise<
+  | { refusal: { message: string; errors?: unknown } }
+  | { config: CommunityConfig; templateSource: string | null; usedTemplateId: string | null; rule: { access_type: string; max_members: number } }
+> {
+  const readTemplate = async (where: string, params: unknown[]) =>
+    (await query(`SELECT config_json, name FROM communities.config_templates WHERE ${where}`, params)).rows[0];
+
+  const edits: CommunityConfig = completeTrustWeights(withoutWithdrawn(body.config?.custom_config ?? {}));
+  let chosen = edits;
+  let templateSource: string | null = null;
+  const usedTemplateId: string | null = body.config?.template_id ?? null;
+  if (usedTemplateId) {
+    const template = await readTemplate('id = $1', [usedTemplateId]);
+    if (!template) return { refusal: { message: 'Template not found' } };
+    templateSource = template.name;
+    chosen = { ...withoutWithdrawn(template.config_json as CommunityConfig), ...edits };
+  }
+
+  if (body.access_type === undefined && !['boolean', 'undefined'].includes(typeof chosen.join_approval_required)) {
+    return { refusal: { message: 'join_approval_required must be true or false' } };
+  }
+  const rule = {
+    access_type: body.access_type ?? (chosen.join_approval_required ? 'private' : 'public'),
+    max_members: body.max_members ?? chosen.member_cap ?? 150,
+  };
+  if (!isSupportedCap(rule.max_members)) return { refusal: { message: CAP_MESSAGE } };
+
+  // Validated with the rule that will be stored, not with a copy that disagrees with it.
+  const validation = validateCommunityConfig({ ...chosen, ...admissionMirrors(rule) });
+  if (!validation.isValid) return { refusal: { message: 'Invalid configuration', errors: validation.errors } };
+
+  let config = chosen;
+  if (!usedTemplateId && !body.config?.custom_config) {
+    const template = await readTemplate(`name = 'Cohousing Default'`, []);
+    templateSource = template?.name ?? null;
+    config = withoutWithdrawn((template?.config_json as CommunityConfig) ?? getDefaultConfig());
+  }
+  return { config, templateSource, usedTemplateId, rule };
+}
+
 // POST /communities - Create new community
 // SECURITY: creator_id comes from verified JWT token, not from request body
 router.post('/', async (req: Request, res: Response) => {
   try {
-    const { name, description, location, category, max_members = 150, access_type = 'public', config, community_type = 'mutual_aid' } = req.body;
+    const { name, description, location, category, config, community_type = 'mutual_aid' } = req.body;
     // SECURITY: Always use verified userId from JWT, never trust client-provided creator_id
     const creator_id = (req as any).user?.userId;
 
@@ -529,12 +574,12 @@ router.post('/', async (req: Request, res: Response) => {
       return sendValidationError(res, 'Community name must be between 3 and 255 characters', { requestId: (req as any).id });
     }
 
-    if (max_members < 1 || max_members > 150) {
+    if (req.body.max_members !== undefined && !isSupportedCap(req.body.max_members)) {
       return sendValidationError(res, 'Max members must be between 1 and 150 (Dunbar\'s number)', { requestId: (req as any).id });
     }
 
     // Validate access_type
-    if (access_type && !['public', 'private'].includes(access_type)) {
+    if (req.body.access_type !== undefined && !['public', 'private'].includes(req.body.access_type)) {
       return sendValidationError(res, 'Access type must be either "public" or "private"', { requestId: (req as any).id });
     }
 
@@ -561,7 +606,7 @@ router.post('/', async (req: Request, res: Response) => {
       const existing = identityMatch.rows[0];
 
       // Private communities require approval — don't auto-join, just point the caller at it.
-      if (existing.access_type === 'private') {
+      if (requiresJoinApproval(existing.access_type)) {
         return sendPrivatePointer(res, existing, (req as any).id, creator_id);
       }
 
@@ -570,7 +615,7 @@ router.post('/', async (req: Request, res: Response) => {
       // is re-checked after it on the same client; the response reports the count the database holds.
       let memberCount: number;
       try {
-        memberCount = await withTransaction((q) => joinExistingPublic(q, existing.id, creator_id));
+        memberCount = await withAdmission((q) => joinExistingPublic(q, existing.id, creator_id));
       } catch (error: any) {
         const requestId = (req as any).id;
         if (error instanceof CommunityFullError) {
@@ -585,9 +630,8 @@ router.post('/', async (req: Request, res: Response) => {
           const fresh = await query(`SELECT * FROM communities.communities WHERE id = $1`, [existing.id]);
           return sendPrivatePointer(res, fresh.rows[0] ?? existing, requestId, creator_id);
         }
-        if (RETRYABLE_TX_CODES.has(error?.code)) {
-          return sendError(res, 'ADMISSION_RETRY', 'The join could not complete because of a concurrent change; please try again',
-            503, undefined, { requestId });
+        if (isAdmissionRetry(error)) {
+          return sendError(res, 'ADMISSION_RETRY', ADMISSION_RETRY_MESSAGE, 503, undefined, { requestId });
         }
         throw error;
       }
@@ -613,140 +657,52 @@ router.post('/', async (req: Request, res: Response) => {
       }, HTTP_STATUS.OK, { requestId: (req as any).id });
     }
 
-    // Determine configuration to use
-    let communityConfig: any = null;
-    let templateSource: string | null = null;
-
-    if (config) {
-      if (config.template_id) {
-        // Use template
-        const templateResult = await query(
-          `SELECT config_json, name FROM communities.config_templates WHERE id = $1`,
-          [config.template_id]
-        );
-
-        if (templateResult.rowCount === 0) {
-          return sendValidationError(res, 'Template not found', { requestId: (req as any).id });
-        }
-
-        communityConfig = templateResult.rows[0].config_json;
-        templateSource = templateResult.rows[0].name;
-
-        // Increment template usage count
-        await query(
-          `UPDATE communities.config_templates SET usage_count = usage_count + 1 WHERE id = $1`,
-          [config.template_id]
-        );
-      } else if (config.custom_config) {
-        // Use custom config - validate it first
-        const { validateCommunityConfig } = require('../services/config-validator');
-        const validation = validateCommunityConfig(config.custom_config);
-
-        if (!validation.isValid) {
-          return res.status(400).json({
-            success: false,
-            message: 'Invalid configuration',
-            errors: validation.errors,
-          });
-        }
-
-        communityConfig = config.custom_config;
-      }
+    const planned = await planNewCommunity(req.body);
+    if ('refusal' in planned) {
+      return res.status(400).json({ success: false, ...planned.refusal });
     }
+    const { templateSource, usedTemplateId, rule } = planned;
 
-    // If no config provided, use "Cohousing Default" template
-    if (!communityConfig) {
-      const defaultTemplate = await query(
-        `SELECT config_json, name FROM communities.config_templates WHERE name = 'Cohousing Default'`,
-        []
+    // Sprint 163: the community, its configuration, its founder and the template's use count are stored together or not
+    // at all, and nothing is announced before they are. ADR-106: a new community has no member rows, so its count is
+    // 0 (the column guard forces it anyway); the creator's member INSERT below makes it 1.
+    const { community, createdCount, communityConfig } = await withTransaction(async (q) => {
+      const result = await q(
+        `INSERT INTO communities.communities
+          (name, description, location, category, max_members, current_members, access_type, creator_id, community_type, status)
+        VALUES ($1, $2, $3, $4, $5, 0, $6, $7, $8, 'active')
+        RETURNING *`,
+        [name, description, location, category, rule.max_members, rule.access_type, creator_id, community_type]
+      );
+      const created = result.rows[0];
+
+      const config: CommunityConfig = { ...planned.config, ...admissionMirrors(rule) };
+      if (config.karma_decay_half_life_days == null || config.trust_decay_half_life_days == null) {
+        const defaults = await readDecaySettings(created.id, q);
+        config.karma_decay_half_life_days ??= defaults.karma_decay_half_life_days;
+        config.trust_decay_half_life_days ??= defaults.trust_decay_half_life_days;
+      }
+      // Only what the founder's configuration names: anything else keeps its column default.
+      const stored = CREATED_CONFIG_FIELDS.filter((field) => config[field] !== undefined);
+      await q(
+        `INSERT INTO communities.community_configs (community_id, template_source, ${stored.join(', ')})
+         VALUES ($1, $2, ${stored.map((_, i) => `$${i + 3}`).join(', ')})`,
+        [created.id, templateSource,
+          ...stored.map((field) => (field === 'enabled_request_types' ? JSON.stringify(config[field]) : config[field]))]
       );
 
-      if ((defaultTemplate.rowCount ?? 0) > 0) {
-        communityConfig = defaultTemplate.rows[0].config_json;
-        templateSource = defaultTemplate.rows[0].name;
-      } else {
-        // Fallback to hardcoded default if template not found
-        const { getDefaultConfig } = require('../services/config-validator');
-        communityConfig = getDefaultConfig();
+      // Add creator as first member with admin role
+      await q(
+        `INSERT INTO communities.members
+          (community_id, user_id, role, status)
+        VALUES ($1, $2, 'admin', 'active')`,
+        [created.id, creator_id]
+      );
+      if (usedTemplateId) {
+        await q(`UPDATE communities.config_templates SET usage_count = usage_count + 1 WHERE id = $1`, [usedTemplateId]);
       }
-    }
-
-    // Create community. ADR-106: a new community has no member rows, so its count is 0 (the column
-    // guard forces it anyway); the creator's member INSERT below makes it 1.
-    const result = await query(
-      `INSERT INTO communities.communities
-        (name, description, location, category, max_members, current_members, access_type, creator_id, community_type, status)
-      VALUES ($1, $2, $3, $4, $5, 0, $6, $7, $8, 'active')
-      RETURNING *`,
-      [name, description, location, category, max_members, access_type, creator_id, community_type]
-    );
-
-    const community = result.rows[0];
-    if (communityConfig.karma_decay_half_life_days == null || communityConfig.trust_decay_half_life_days == null) {
-      const defaults = await readDecaySettings(community.id);
-      communityConfig = {
-        ...communityConfig,
-        karma_decay_half_life_days: communityConfig.karma_decay_half_life_days ?? defaults.karma_decay_half_life_days,
-        trust_decay_half_life_days: communityConfig.trust_decay_half_life_days ?? defaults.trust_decay_half_life_days,
-      };
-    }
-
-    // Create community configuration
-    await query(
-      `INSERT INTO communities.community_configs
-        (
-          community_id,
-          member_cap,
-          visibility_mode,
-          outsider_response_allowed,
-          enabled_request_types,
-          karma_split_helper,
-          karma_split_requestor,
-          base_karma_pool_per_request,
-          karma_decay_half_life_days,
-          trust_depth_weight,
-          trust_breadth_weight,
-          trust_decay_half_life_days,
-          trust_path_max_hops,
-          min_interactions_for_trust,
-          request_approval_required,
-          new_member_karma_lockout_days,
-          join_approval_required,
-          joining_counts_as_interaction,
-          template_source
-        )
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)`,
-      [
-        community.id,
-        communityConfig.member_cap,
-        communityConfig.visibility_mode,
-        communityConfig.outsider_response_allowed,
-        JSON.stringify(communityConfig.enabled_request_types),
-        communityConfig.karma_split_helper,
-        communityConfig.karma_split_requestor,
-        communityConfig.base_karma_pool_per_request,
-        communityConfig.karma_decay_half_life_days,
-        communityConfig.trust_depth_weight,
-        communityConfig.trust_breadth_weight,
-        communityConfig.trust_decay_half_life_days,
-        communityConfig.trust_path_max_hops,
-        communityConfig.min_interactions_for_trust,
-        communityConfig.request_approval_required,
-        communityConfig.new_member_karma_lockout_days,
-        communityConfig.join_approval_required,
-        communityConfig.joining_counts_as_interaction,
-        templateSource,
-      ]
-    );
-
-    // Add creator as first member with admin role
-    await query(
-      `INSERT INTO communities.members
-        (community_id, user_id, role, status)
-      VALUES ($1, $2, 'admin', 'active')`,
-      [community.id, creator_id]
-    );
-    const createdCount = await readMemberCount(query, community.id);
+      return { community: created, createdCount: await readMemberCount(q, created.id), communityConfig: config };
+    });
 
     // Refresh JWT token with updated community list
     // This prevents 403 errors when creator tries to access the new community immediately
@@ -877,7 +833,7 @@ router.put('/:id/location', async (req: Request, res: Response) => {
 router.put('/:id', async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
-    const { name, description, location, category, max_members, status } = req.body;
+    const { name, description, location, category, status } = req.body;
     // SECURITY (BUG-061, ADR-064): the caller comes from the verified JWT, never the body.
     const user_id = (req as any).user?.userId;
     if (!user_id) {
@@ -893,6 +849,12 @@ router.put('/:id', async (req: Request, res: Response) => {
 
     if (memberCheck.rowCount === 0 || memberCheck.rows[0].role !== 'admin') {
       return sendForbidden(res, 'Only community admins can update community details', { requestId: (req as any).id });
+    }
+
+    // Sprint 163: the cap is the founder's, saved with join approval through PUT /:id/config. Refused rather than
+    // ignored, so an older client learns that its change was not made.
+    if (req.body.max_members !== undefined) {
+      return sendForbidden(res, 'Only the community founder can change the member cap, in the community settings', { requestId: (req as any).id });
     }
 
     // Build update query dynamically
@@ -915,10 +877,6 @@ router.put('/:id', async (req: Request, res: Response) => {
     if (category !== undefined) {
       updates.push(`category = $${paramCount++}`);
       values.push(category);
-    }
-    if (max_members !== undefined) {
-      updates.push(`max_members = $${paramCount++}`);
-      values.push(max_members);
     }
     if (status !== undefined) {
       updates.push(`status = $${paramCount++}`);
