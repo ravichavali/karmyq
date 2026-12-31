@@ -20,7 +20,7 @@ const members: Record<string, string[]> = { A: ['ada', 'ben'], B: ['ben', 'cy'] 
 
 beforeAll(async () => { await initEventSubscriber(); });
 beforeEach(() => {
-  mockCreate.mockReset();
+  mockCreate.mockReset().mockResolvedValue(null);
   mockQuery.mockReset().mockImplementation(async (sql: string, [id]: [string]) => (
     /SELECT name/.test(sql) ? { rows: [{ name: `Community ${id}` }] } : { rows: (members[id] ?? []).map((user_id) => ({ user_id })) }
   ));
@@ -67,7 +67,7 @@ it.each([
 
 it('an opened vote never says how it will end', async () => {
   for (const [type, payload] of [['split_vote_started', splitVote], ['fusion_vote_started', fusionVote]] as const) {
-    mockCreate.mockReset();
+    mockCreate.mockClear();
     for (const notice of await deliver(type, payload)) expect(`${notice.title} ${notice.body}`).not.toMatch(/reject|closed|passed/i);
   }
 });

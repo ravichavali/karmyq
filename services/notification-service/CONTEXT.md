@@ -8,8 +8,10 @@
 **Sprint 163 (BUG-153).** Two routed events more: `split_vote_closed` and `fusion_vote_closed`, sent once when a vote reaches
 its closing date without passing. They notify the active members of the community, or of both, in the app only. The two
 `*_vote_started` notices now name the closing time in UTC, and all four link to their own proposal
-(`?tab=stewardship&section=split|fusion&proposal=<id>`), in the reader's own community for a fusion. Test:
-`tests/regression/sprint-163-vote-notices.test.ts`.
+(`?tab=stewardship&section=split|fusion&proposal=<id>`), in the reader's own community for a fusion. A person gets each of these once per proposal and community, however often the
+job runs: `createNotification` checks and inserts under one advisory lock for the types in `ONCE_PER` (`match_completed` is
+one of them), and one member's failure doesn't keep the notice from the others. Tests:
+`tests/regression/sprint-163-vote-notices.test.ts`, `sprint-163-vote-notice-retry.test.ts`.
 
 Sprint 132 PR C (2026-10-04): `directed_request_created` consumes explicit
 `{request_id,requester_id,recipient_user_ids,title,inventory_item_id}` from request-service.

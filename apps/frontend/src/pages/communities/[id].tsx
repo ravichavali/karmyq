@@ -179,7 +179,7 @@ export default function CommunityDetailPage() {
     await updateMembership(() => communityService.leaveCommunity(communityId, currentUser.id), {
       keepToken: false,
       failed: 'Failed to cancel join request',
-      done: refetchCommunity,
+      done: () => refetchCommunity(),
     })
   }
 

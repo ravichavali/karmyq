@@ -42,7 +42,7 @@ jest.mock('@/components/skills/FindASkillPanel', () => ({ __esModule: true, defa
 jest.mock('@/components/community/tabs/TrustGraphTab', () => ({ __esModule: true, default: () => null }))
 jest.mock('@/components/community/tabs/InventoryTab', () => ({ __esModule: true, default: () => null }))
 jest.mock('@/components/GovernanceTab', () => ({ __esModule: true, default: () => <div data-testid="decisions-panel" /> }))
-const mockSplitProps: { onRefresh?: () => Promise<void> } = {}
+const mockSplitProps: { onRefresh?: (how?: { unasked: true }) => Promise<void> } = {}
 jest.mock('@/components/community/tabs/FissionTab', () => ({
   __esModule: true,
   default: ({ onRefresh, proposalId, onProposalChange }: any) => (mockSplitProps.onRefresh = onRefresh) && (
@@ -52,8 +52,10 @@ jest.mock('@/components/community/tabs/FissionTab', () => ({
     </div>
   ),
 }))
+const mockFusionProps: typeof mockSplitProps = {}
 jest.mock('@/components/community/tabs/FusionTab', () => ({
-  __esModule: true, default: ({ proposalId }: any) => <div data-testid="fusion-panel" data-proposal={proposalId} />,
+  __esModule: true,
+  default: ({ onRefresh, proposalId }: any) => (mockFusionProps.onRefresh = onRefresh) && <div data-testid="fusion-panel" data-proposal={proposalId} />,
 }))
 jest.mock('@/components/community/tabs/ProfileTab', () => ({
   __esModule: true,
@@ -291,6 +293,21 @@ describe('a notice link to one proposal', () => {
     expect(screen.getByTestId('split-panel')).not.toHaveAttribute('data-proposal')
     expect(history.length()).toBe(2)
   })
+
+  it.each([['split', mockSplitProps], ['fusion', mockFusionProps]])(
+    'keeps the %s panel when the read it asked for by itself can\'t reach the server',
+    async (name, props) => {
+      await open({ id: 'A', tab: 'stewardship', section: name })
+      const panel = screen.getByTestId(`${name}-panel`)
+      mockApi.getCommunity.mockRejectedValueOnce(new Error('Network Error'))
+      await act(async () => { await props.onRefresh!({ unasked: true }) })
+      expect(screen.getByTestId(`${name}-panel`)).toBe(panel)
+      expect(screen.getByText(/out of date/)).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+      await settle()
+      expect(screen.queryByText(/out of date/)).not.toBeInTheDocument()
+    },
+  )
 
   it('shows a member the section again to read how the last vote ended', async () => {
     mockApi.getCommunity.mockImplementation(async (id: string) => ({

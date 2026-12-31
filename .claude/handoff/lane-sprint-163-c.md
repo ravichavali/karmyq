@@ -30,8 +30,15 @@ Take live master with a merge commit, combine A's role gate with C's proposal bl
 
 `/code-review` (high) over the whole branch found 7 points. Fixed here: a publish cut off by a shutdown; a detail whose phase and time left came from two statements; tabs and menus that kept the old phase after a vote ran out on an open page; refusals without an error code. Recorded: a merge is counted when someone votes, never at closing (ADR-057 and BUG-156). Left out: BUG-156 itself, and `executeSplit`, which checks membership but not the admin role inside its transaction (`fissionService.ts` stays with A). `/simplify` and `/security-review` were done by hand: neither can start here, because the session doesn't begin inside the checkout.
 
+## Codex round 1 (at `1186002a`): 2 P1, both confirmed and fixed
+
+1. The page's `refetchCommunity` dropped the option of a refresh nobody asked for, so an automatic one that failed offline replaced the page with an error.
+2. A vote's notice was sent again to members already told when its queue job was retried. New gotcha; siblings on master are BUG-157.
+
+The rule, sweep and check for each are in the PR's Review packet. Round 2 reads only the changes since `1186002a`.
+
 ## Review packet and verification
 
-- New database tests: 36, of which 28 fail on the base `5d33210a` and all pass on this branch (services run from source against Postgres 16 and Redis).
+- New database tests before round 1: 36, of which 28 fail on the base `5d33210a` and all pass on this branch (services run from source against Postgres 16 and Redis).
 - Not run in the builder's container: one Sprint 133 queue test that asks Docker for container addresses (CI runs it), and the Windows Chrome screens (the maintainer's step before merge; steps in the PR).
 - Full suite, type checks and gates, with their exact SHA: the PR's Validation ledger.

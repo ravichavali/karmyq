@@ -17,6 +17,39 @@ interface UserPreferences {
   email_enabled: boolean;
 }
 
+/**
+ * Types that a person gets once for the thing they are about, whatever is delivered twice: the event queue runs a failed
+ * job again from its start. The fields are what makes two notices the same one. A vote's notice names the community,
+ * because a member of both sides of a merge gets one in each.
+ */
+const ONCE_PER: Partial<Record<NotificationType, readonly string[]>> = {
+  match_completed: ['match_id'],
+  split_vote_started: ['proposal_id', 'community_id'],
+  split_vote_closed: ['proposal_id', 'community_id'],
+  fusion_vote_started: ['proposal_id', 'community_id'],
+  fusion_vote_closed: ['proposal_id', 'community_id'],
+};
+
+/** Store a notice unless this person has it already. The check and the insert share one connection and one lock. */
+async function insertOnce(user_id: string, type: NotificationType, identity: Record<string, string>, sql: string, values: unknown[]) {
+  const client = await getClient();
+  try {
+    await client.query('BEGIN');
+    await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))',
+      [['notification', type, user_id, ...Object.values(identity)].join(':')]);
+    const existing = await client.query(
+      'SELECT id FROM notifications.notifications WHERE user_id=$1 AND type=$2 AND data @> $3::jsonb LIMIT 1',
+      [user_id, type, JSON.stringify(identity)]
+    );
+    const result = existing.rows.length ? { rows: [] } : await client.query(sql, values);
+    await client.query('COMMIT');
+    return result;
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally { client.release(); }
+}
+
 // Create a notification
 export async function createNotification(params: CreateNotificationParams) {
   const { user_id, type, data } = params;
@@ -55,27 +88,10 @@ export async function createNotification(params: CreateNotificationParams) {
       JSON.stringify(notification.data),
       notification.action_url,
     ];
-  let result;
-  if (type === 'match_completed' && typeof data.match_id === 'string') {
-    // Legacy and dedicated jobs can overlap. Serialize the identity check and insert on
-    // one connection so a partial two-recipient retry cannot notify the first party again.
-    const client = await getClient();
-    try {
-      await client.query('BEGIN');
-      await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`completion-notification:${user_id}:${data.match_id}`]);
-      const existing = await client.query(
-        "SELECT id FROM notifications.notifications WHERE user_id=$1 AND type='match_completed' AND data->>'match_id'=$2 LIMIT 1",
-        [user_id, data.match_id]
-      );
-      result = existing.rows.length ? { rows: [] } : await client.query(sql, values);
-      await client.query('COMMIT');
-    } catch (error) {
-      await client.query('ROLLBACK');
-      throw error;
-    } finally { client.release(); }
-  } else {
-    result = await query(sql, values);
-  }
+  const fields = ONCE_PER[type];
+  const result = fields?.every((field) => typeof data[field] === 'string')
+    ? await insertOnce(user_id, type, Object.fromEntries(fields.map((field) => [field, data[field]])), sql, values)
+    : await query(sql, values);
 
   const createdNotification = result.rows[0];
   if (!createdNotification) return null;

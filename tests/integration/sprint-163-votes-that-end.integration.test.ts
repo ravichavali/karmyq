@@ -7,10 +7,12 @@
  * proposals could claim one community.
  */
 import { randomUUID } from 'node:crypto';
+import Queue from 'bull';
 import jwt from 'jsonwebtoken';
 import request from 'supertest';
 import { createPool, ServiceUrls } from '../fixtures';
 import { crossing } from './crossingWrite';
+import { settle } from './queueHelpers';
 
 describe('Sprint 163: votes that end on their date', () => {
   const pool = createPool();
@@ -112,6 +114,23 @@ describe('Sprint 163: votes that end on their date', () => {
       }
       expect([...new Set(sent.map((notice) => notice.action_url))].sort()).toEqual((kind === 'split' ? [a] : [a, b])
         .map((of) => `/communities/${of}?tab=stewardship&section=${kind}&proposal=${id}`));
+    });
+
+    it('tells each member once when the same notice is delivered several times at once', async () => {
+      const id = await seed(kind, 'rejected', PASSED);
+      const type = `${kind}_vote_closed`;
+      const payload = {
+        proposal_id: id, community_id: a, community_a_id: a, community_b_id: b, group_a_name: 'North', group_b_name: 'South',
+        merged_community_name: 'Both', voting_ends_at: new Date().toISOString(),
+      };
+      const queue = new Queue('karmyq-events-notification', process.env.REDIS_URL!);
+      try {
+        const jobs = await Promise.all(Array.from({ length: 4 }, () => queue.add(type, { eventType: type, payload })));
+        expect((await settle(jobs, 10000)).map(({ state }) => state)).toEqual(Array(4).fill('completed'));
+      } finally {
+        await queue.close();
+      }
+      expect(await notices(type, id, 0)).toHaveLength(kind === 'split' ? 2 : 4);
     });
 
     it('refuses a vote on or after the date, records nothing and is rejected from then on', async () => {

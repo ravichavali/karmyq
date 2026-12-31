@@ -19,15 +19,22 @@ directedQueue.on('error', error => console.error('Directed notification queue er
 const handlers: Record<string, EventHandler> = {};
 const register = (name: string, handler: EventHandler) => { handlers[name] = handler; };
 
-/** One notice for each active member of a community. */
+/** Try every one, so a failure for one person costs nobody else, then throw the first failure so the queue tries again. */
+async function tryEach<T>(items: T[], attempt: (item: T) => Promise<unknown>): Promise<void> {
+  const failures: unknown[] = [];
+  for (const item of items) await attempt(item).catch((error) => failures.push(error));
+  if (failures.length) throw failures[0];
+}
+
+/** One notice for each active member of a community. On a second run, `createNotification` leaves out who has it. */
 async function notifyMembers(communityId: string, type: NotificationType, data: Record<string, unknown>): Promise<void> {
   const members = await query(
     `SELECT user_id FROM communities.members WHERE community_id = $1 AND status = 'active'`,
     [communityId]
   );
-  for (const member of members.rows) {
-    await createNotification({ user_id: member.user_id, type, data: { ...data, community_id: communityId } });
-  }
+  await tryEach(members.rows, (member) => (
+    createNotification({ user_id: member.user_id, type, data: { ...data, community_id: communityId } })
+  ));
   console.log(`✅ ${type} notifications sent to ${members.rows.length} members`);
 }
 
@@ -43,9 +50,9 @@ async function notifySplitVoters(type: 'split_vote_started' | 'split_vote_closed
 /** Both communities vote, and each member's link opens their own community. */
 async function notifyFusionVoters(type: 'fusion_vote_started' | 'fusion_vote_closed', payload: any): Promise<void> {
   const { proposal_id, community_a_id, community_b_id, merged_community_name, voting_ends_at } = payload;
-  for (const communityId of [community_a_id, community_b_id]) {
-    await notifyMembers(communityId, type, { proposal_id, merged_community_name, voting_ends_at });
-  }
+  await tryEach([community_a_id, community_b_id], (communityId) => (
+    notifyMembers(communityId, type, { proposal_id, merged_community_name, voting_ends_at })
+  ));
 }
 
 export async function initEventSubscriber() {

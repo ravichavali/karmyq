@@ -305,7 +305,8 @@ export function useCommunityData(communityId: string | undefined) {
     refetchSettings: fetchSettings,
     // Sprint 130 (BUG-042): no per-member trust scores. They are self-only under ADR-082, so the
     // People tab's fan-out could only be denied for every other member.
-    refetchCommunity: () => fetchCommunity(),
+    /** With `unasked`, a failure to reach the server keeps what is on screen and says that it may be out of date. */
+    refetchCommunity: (how?: { unasked?: boolean }) => fetchCommunity(how),
     refetchNorms: fetchNorms,
     refetchStats: fetchStats,
     refetchCommunityTrust: fetchCommunityTrust,
