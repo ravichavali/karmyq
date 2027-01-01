@@ -1,7 +1,7 @@
 # Sprint 164 PR C: Blocking and the private note — Design Spec
 
 **Date:** 2026-12-31
-**Status:** Draft for planning review round 3
+**Status:** Draft for planning review round 4
 **Version:** derived from live master at merge time
 **Planning branch:** `docs/sprint-164-basics-and-safety` → **Sprint branch:** `feature/sprint-164-blocking-and-notes`
 **Base:** live master after PR A has merged and deployed
@@ -97,7 +97,7 @@ All tables are classified `reset` in `tablePolicy.ts`. The unused `governance.co
    - One thing this can show: if the person is the only admin of your community **and** the only platform admin, "nobody can read this" says so. That is limited to people in your own community, and it is accepted.
    - If nobody at all is eligible, the form says so before the writer starts and the server answers 409 `NO_READER`. Nothing is stored.
    - **When nobody is left.** If every reader has lost the role while the note is open, no one is added. The daily pass tells the writer once, in the app and by email ("Nobody who got your note is an admin any more"), and their own notes page shows who could read it now and asks "Send it to them too?". Only the writer's yes adds readers.
-4. **What a reader can do:** read it, mark it closed, and write one reply that the writer sees. Removing a member stays the separate step it is today.
+4. **What a reader can do:** read it, mark it closed, and write one reply that the writer sees. That also holds for a note about someone who has since left Karmyq. If the **writer** has left, the same readers still find it in their list and can open it, closed and empty: "The person who wrote this has left Karmyq, and their words are gone." It no longer says who it was about, and can't be answered. Removing a member stays the separate step it is today.
 5. **What the writer sees:** their own notes, "Sent", "Read" once anyone eligible has opened it, "Closed", and the reply. Not who read it.
 6. **No trace for the subject:** admins see only notes they may read, with no count or gap that shows others exist. An admin who is the subject sees nothing. Notes are not in the community export (`routes/export.ts`), activity, statistics, trust, the event payloads or the logs.
 7. **Notice to readers:** in the app and by email, "A member sent the admins of {community} a private note", or "A member sent Karmyq's platform admins a private note". No name, no words, no hint of the subject. The writer isn't named either, because the notice may be read over a shoulder.
@@ -117,8 +117,8 @@ All tables are classified `reset` in `tablePolicy.ts`. The unused `governance.co
 | `GET /communities/:id/private-notes` | active admin | | Notes this admin may read |
 | `GET /communities/private-notes/platform` | live platform admin | | Notes sent to this platform admin |
 | `GET /communities/private-notes/mine` | member | | The caller's own notes and their state, with "nobody left to read it" where that is so |
-| `GET /communities/private-notes/:noteId` | eligible reader or the writer | | One note; anyone else gets 404. A reader's first open records a read. |
-| `POST /communities/private-notes/:noteId/close` | eligible reader | `reply?` | 200; 409 when already closed |
+| `GET /communities/private-notes/:noteId` | eligible reader or the writer | | One note, or the empty one its writer left behind (B6), to the same readers; anyone else gets 404. A reader's first open records a read. |
+| `POST /communities/private-notes/:noteId/close` | eligible reader | `reply?` | 200; 409 when already closed, a note whose writer has left included |
 
 **Platform admins must exist.** ADR-105 starts every environment with none, and a demo reset clears them. So before PR C is merged, the maintainer names a real account of theirs (not a simulated one) and approves one SQL grant on the demo, done the way ADR-105 describes and checked with `GET /users/me/platform-role`. PR C adds to the demo health check that at least one live platform admin exists who is neither simulated nor, once PR B is in, deleted; the public report says only yes or no. The demo reset's steps (`docs/guides/demo-data.md`) gain the grant as the last one, and the reset isn't finished until that check passes. If there is none all the same, `NO_READER` is the honest answer, and the form offers the block and the emergency advice without promising a reader.
 
@@ -188,7 +188,7 @@ Every people field goes through `packages/shared/src/privacy/personFields.ts`: n
 6. The person a note is about is excluded by id in every audience, platform admin included.
 7. Notices, emails, logs and event payloads about a note carry ids only, and never the subject's.
 8. A block or a note never touches karma, trust, standing or feed ranking for anyone else.
-9. Whichever of B and C merges second classifies the other's tables. On deletion, blocks in both directions go, and so do the words of notes and replies the person wrote, before the answer. A note **about** them keeps its words until C8 and shows "A former member". `private_notes` gets B's trigger on its writer and its subject.
+9. Whichever of B and C merges second classifies the other's tables. On deletion, blocks in both directions go, and so do the words of notes and replies the person wrote, before the answer. A note **about** them keeps its words until C8 and shows "A former member". The note's reader rows stay, so its readers can open the empty note; rows in which the leaver was the reader go. In B's trigger the writer's part is "owner", and the subject's and the closer's part is "kept": no new note about someone who has left, but an admin can still answer one.
 10. Retention (C8) is a new branch in `memoryRetentionJob.ts`, with the same `[forgotten]` word and the same safe-to-run-twice rule.
 11. After a block, the helper never reads the live ask again by any route. The past view comes from the match row and its `past_title`.
 12. Blocking never teaches a name: C9 decides who can be blocked and when a name is listed, and every refusal is the same 404. Every route that takes a person's id, previews included, checks the id before it works anything out.
@@ -211,3 +211,4 @@ Anonymous reports, mediation and community circles (later phases of ADR-020); bl
 | Codex round 2 at `888b399a` | See A's row for the whole round. C's half of 4 and 6, and the P2 here; all confirmed. | **4. A push, email or live notice could follow the block.** Fix: the pair lock joins PR A's delivery gate. Swept: the four ways out, and the chat socket, which round 1's fix had left out. |
 | | | **6. A leaver's note was kept.** Fix: C8, critical note 9 and the merge rule with B. |
 | | | **7 (P2). The readers preview didn't check its subject.** Rule: every route that takes a person's id checks it first. Swept: every route here. Found besides: the number of platform admins, and a `readers_key` that could be compared between two subjects, each gave away who is one. Fix: one shared check, no number, a keyed hash. |
+| Codex round 3 at `595bc5e0` | See B's row for the whole round. C's half of 2 and 3. | The readers' access to an emptied note, what it shows, and the reply to a note about someone who has left are now stated in the reader rules, the endpoints and critical note 9. |

@@ -6,7 +6,7 @@
 
 | Branch | State | Read |
 | --- | --- | --- |
-| `docs/sprint-164-basics-and-safety` | Planning. Codex rounds 1 (11 P1) and 2 (6 P1) failed and are fixed; round 3 next. No build has started. | The specs and plans below |
+| `docs/sprint-164-basics-and-safety` | Planning. Codex rounds 1 (11 P1), 2 (6 P1) and 3 (4 P1) failed and are fixed; round 4, the last, is next. No build has started. | The specs and plans below |
 | Sprint 163 PR B, only real controls | Not started. It gets its row and lane file when its branch is cut. | Sprint 163 section below |
 
 ## Sprint 164
@@ -34,7 +34,7 @@
 - Who holds the dependency lane, before PR A's sender task (one new package, `nodemailer`).
 - Before PR C merges: which real account of theirs becomes the demo's platform admin, and their word on that one SQL grant (ADR-105). It is needed again after every demo reset.
 - An email sending service and its domain records, before email is switched on. Merging doesn't wait for it.
-- Any planning default they want changed: A1 to A5, B1 to B7 and C1 to C9 in the specs.
+- Any planning default they want changed: A1 to A5, B1 to B8 and C1 to C9 in the specs.
 
 ### Critical notes, copied from the specs
 
@@ -68,7 +68,7 @@
 9. Never write the member's address or name to a log while erasing them. Log the user id.
 10. Only `request-service` closes or clears asks, offers, exchanges and items. `auth-service` asks it to, over the internal route.
 11. Every `UPDATE auth.users` in the repository carries `deleted_at IS NULL`, or a waiting save brings the name back.
-12. Every table written by or about a person has the `auth.require_live_account()` trigger, and it checks both. A change to the erased value always passes; there is no switch to turn it off.
+12. Every person column has one part (owner, about, kept, derived, kept fact), and the `auth.require_live_account()` trigger follows it on inserts and updates. A closed row of a deleted person never opens again. There is no switch to turn it off.
 13. An ask and its conversations are forgotten in one statement (ADR-069's Exchange Unit), in `request-service`, never in two steps.
 
 **PR C**
@@ -81,7 +81,7 @@
 6. The person a note is about is excluded by id in every audience, platform admin included.
 7. Notices, emails, logs and event payloads about a note carry ids only, and never the subject's.
 8. A block or a note never touches karma, trust, standing or feed ranking for anyone else.
-9. Whichever of B and C merges second classifies the other's tables. On deletion, blocks in both directions go, and so do the words of notes and replies the person wrote, before the answer. A note **about** them keeps its words until C8 and shows "A former member". `private_notes` gets B's trigger on its writer and its subject.
+9. Whichever of B and C merges second classifies the other's tables. On deletion, blocks in both directions go, and so do the words of notes and replies the person wrote, before the answer. A note **about** them keeps its words until C8 and shows "A former member". The note's reader rows stay, so its readers can open the empty note; rows in which the leaver was the reader go. In B's trigger the writer's part is "owner", and the subject's and the closer's part is "kept": no new note about someone who has left, but an admin can still answer one.
 10. Retention (C8) is a new branch in `memoryRetentionJob.ts`, with the same `[forgotten]` word and the same safe-to-run-twice rule.
 11. After a block, the helper never reads the live ask again by any route. The past view comes from the match row and its `past_title`.
 12. Blocking never teaches a name: C9 decides who can be blocked and when a name is listed, and every refusal is the same 404. Every route that takes a person's id, previews included, checks the id before it works anything out.
@@ -93,7 +93,8 @@
 - Checks not run in the planning session: the planning-document suites (`node scripts/prepush-planning.js check`) and the git hooks, because dependencies aren't installed there. The PR's CI or a machine with the hooks runs them.
 - Codex round 1 at `6b418636`: FAIL, 11 P1 and 1 P2, all confirmed and fixed. Each finding's rule, sweep and fix is in the planning-review table of the spec it belongs to.
 - Codex round 2 at `888b399a`: FAIL, 6 P1 and 1 P2, all confirmed and fixed, recorded in the same tables.
-- Codex round 3: not run yet. From round 3 the reviewer passes unless it finds a P1 (Step 5c).
+- Codex round 3 at `595bc5e0`: FAIL, 4 P1, all confirmed and fixed, recorded in the same tables.
+- Codex round 4: not run yet. It is the hard cap: a P1 there goes to the maintainer with a recommendation, not to a round 5 (Step 5c).
 
 ## Sprint 163, what is left
 

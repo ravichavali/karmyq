@@ -1,7 +1,7 @@
 # Sprint 164 PR A: Email that gets you back in — Design Spec
 
 **Date:** 2026-12-31
-**Status:** Draft for planning review round 3
+**Status:** Draft for planning review round 4
 **Version:** derived from live master at merge time
 **Planning branch:** `docs/sprint-164-basics-and-safety` → **Sprint branch:** `feature/sprint-164-account-email`
 **Base:** master `432bfd06` (v11.133.9) plus the docs-only Sprint 163 merge records
@@ -255,7 +255,7 @@ Two invariants failed in both rounds, so the fixes above are one design for each
 
 | Way across | Enforced by | Gate |
 | --- | --- | --- |
-| A write, by or about the person | B's trigger on the account lock; C's pair lock with `blocked_pair` | Inventory and catalog gate (B); coverage gate and crossing tests (C) |
+| A write, by or about the person: a new row, changed words, or a closed row opened again | B's trigger on the account lock, on inserts **and** updates; C's pair lock with `blocked_pair` | Inventory and catalog gate (B); coverage gate and crossing tests (C) |
 | A membership | The account row first, in every admission (B) | The admission-authority list |
 | A delivery: live notice, push, email, chat | `deliver()`, holding its locks through the hand-over (A) | Every `res.write`, `emit`, push and `sendMail` |
 | A queued job | Ids only, looked up again when it runs (A); then a write or a delivery, as above | `payloads.ts` |
