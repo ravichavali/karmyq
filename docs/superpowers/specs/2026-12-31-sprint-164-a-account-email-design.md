@@ -1,7 +1,7 @@
 # Sprint 164 PR A: Email that gets you back in — Design Spec
 
 **Date:** 2026-12-31
-**Status:** Draft for planning review round 2
+**Status:** Draft for planning review round 3
 **Version:** derived from live master at merge time
 **Planning branch:** `docs/sprint-164-basics-and-safety` → **Sprint branch:** `feature/sprint-164-account-email`
 **Base:** master `432bfd06` (v11.133.9) plus the docs-only Sprint 163 merge records
@@ -60,8 +60,8 @@ One migration, `20261231-account-email.sql`, idempotent, no top-level `BEGIN`/`C
 | `notifications.email_outbox` | `id`, `user_id` (FK, cascade), `kind`, `subject_id uuid` (the match or offer it is about, NULL for account email), `state` (`queued`, `sending`, `sent`, `failed`, `dropped`), `attempts`, `next_attempt_at`, `claimed_at`, `created_at`, `sent_at`, `last_error` (a code, never a server's free text). Unique on `(user_id, kind, subject_id)` where `subject_id` is not NULL. |
 | `notifications.global_preferences` | `email_enabled` default becomes TRUE and existing rows become TRUE (A2); add `email_off_key uuid NOT NULL DEFAULT gen_random_uuid()`. |
 | `notifications.preferences` | `email_enabled` default and existing rows become TRUE too. Every `FALSE` there is the old column default, stored when a member changed another switch; no screen has ever offered an email choice. |
-| `notifications.mail_state` | One row: `ready boolean`, `reason` (a code), `checked_at`, `last_ok_at`. Written only by notification-service. |
-| `notifications.mail_ready()` | `STABLE` SQL function, **the one definition of "email works"**: true only when the row says `ready` and was written in the last three minutes. No row, an old row or a stopped sender all mean no. |
+| `notifications.mail_state` | One row: `ready boolean`, `reason` (a code), `holder_pid`, `checked_at`. Written only by notification-service. |
+| `notifications.mail_ready()` | `STABLE` SQL function, **the one definition of "email works"**: true only when the row says `ready` **and** the database connection named in `holder_pid` holds the sender's advisory lock at this moment (`pg_locks`). No time window is involved: when the sender's process stops, its connection closes and the answer is no at once. |
 
 The three new tables are classified `reset` in `services/simulation-service/src/fixtures/curatedDemo/tablePolicy.ts`, which hard-fails on an unclassified table. Because the default flips, `updateGlobalPreferences` (whose INSERT writes `FALSE` for an omitted email value) and `shouldSendNotification` (which returns `email_enabled: false` for a member with no row) both change to the new default, `TRUE`.
 
@@ -92,7 +92,20 @@ When two old accounts differ only by case, a reset request queues one message fo
 
 **Simulated people.** `docs/guides/demo-data.md` publishes the shared password of every `@test.karmyq.com` account, `/demo`'s persona included, so an ordinary sign-in as one of them is open to anyone. One shared helper, `isSimulatedAddress`, serves the sender's never-write-to list and these routes: `PUT /auth/email` answers 403 `SIMULATED_ACCOUNT`, and a reset request for one gives the usual answer and queues nothing.
 
-**Logs and jobs.** `auth.ts` stops writing member addresses (`user_created` payload and logger call); the unhandled-error handler in `services/auth-service/src/index.ts` stops logging `req.body`, where a password or token could land; `providerOffers.ts:82` and `requesterOffers.ts:60` stop publishing the member's address as a name. Event payloads carry ids, and the handler looks the name up. `packages/shared/events/publisher.ts` logs the event name and job id, not the payload, and failed jobs are removed after 30 days instead of never.
+**Logs and jobs: ids only.** What is put on a queue is stored in Redis, where neither retention nor PR B can reach it. So no job and no log line carries a person's words, name or address. `packages/shared/events/payloads.ts` lists, for every routed **and** dedicated event, the fields it may carry, typed as an id, a number, a time or one of a fixed set of words. The publisher and the two dedicated queues take only that type, and they refuse an unlisted field or a wrong kind of value: an error in tests, in production the field is left out and its name is logged. Consumers look words and names up live. Eleven producers change:
+
+| Producer | Leaves the payload |
+| --- | --- |
+| `auth.ts` `user_created` | name, address |
+| `providerOffers.ts:78` `offer_submitted`, `requesterOffers.ts:57` `offer_accepted` | the address sent as a name |
+| `community-service/src/routes/members.ts:187` `join_request_created` | the message; the handler reads it from the member row |
+| `requests.ts:1948` `request_created`, `requests.ts:1968` `preferred_provider_selected` | title, name |
+| `providerReviews.ts:48` `provider_review_received` | name, excerpt; gains `review_id` |
+| `matchReminderJob.ts:41` `match_reminder` | title, the ask's details |
+| `inventoryDb.ts:283` `directed_request_created`, and its stored copy in `inventory.borrow_notification_outbox` | title |
+| `votes.ts` split and merge votes | the proposed community names |
+
+`norm_proposed`, `community_created` and `milestone_achieved` carry words today but are never queued (`UNCONSUMED_EVENTS`); they lose them too, so that routing one later can't bring them back. **Jobs already in Redis:** at start-up each consumer deletes finished and failed jobs that hold a field outside the list, and failed jobs are removed after 30 days from then on. Waiting jobs are processed from their ids. `packages/shared/events/publisher.ts` and every subscriber log the event name and job id, never the payload. In `auth-service`, the sign-up logger call stops writing the address, and the unhandled-error handler in `src/index.ts` stops logging `req.body`, where a password or token could land.
 
 ---
 
@@ -102,28 +115,40 @@ When two old accounts differ only by case, a reset request queues one message fo
 
 1. **Kinds:** `confirm_email`, `reset_password`, `offer_received`, `offer_accepted`. PR C adds `private_note`. A kind outside the list cannot be queued. The dead `email: true` on the `community_invite` template becomes `false`, and the template flag no longer decides email.
 2. **Tokens are minted by the sender**, just before sending: raw token in memory and in the email, hash in `auth.account_tokens`. Nothing raw is ever in the database, Redis or a log. Minting does not cancel an earlier unexpired token, because a retry after a lost reply would otherwise kill the link that did arrive. Using one deletes every token of that purpose for the member. Completing a reset also confirms the address, because the link reached it, when it is still the member's current one.
-3. **Claim:** `FOR UPDATE SKIP LOCKED`, mark `sending`, commit, send, mark `sent`. A claim older than ten minutes goes back to `queued`. A message may be sent twice after a crash, never lost silently; the `Message-ID` is the row id.
+3. **Claim:** `FOR UPDATE SKIP LOCKED`, mark `sending`, commit, hand over through the delivery gate below, mark `sent`. A claim older than ten minutes goes back to `queued`. A message may be sent twice after a crash, never lost silently; the `Message-ID` is the row id.
 4. **Who may be written to** is one function, used when an activity email is queued and again just before it is sent. The member's own switch is a veto: if `global_preferences.email_enabled` is `FALSE`, nothing in `notifications.preferences` can turn email back on. If it is `TRUE`, or the member has no row, an event row for that kind with `email_enabled = FALSE` still turns that kind off; `NULL`, which `updateEventPreferences` stores for a switch that wasn't sent, follows the global one. Today `shouldSendNotification` returns the event row **instead of** the global one; for email that changes. It covers every activity kind, PR C's `private_note` included. Confirmation and reset messages are asked for by the member and ignore the switch.
 
-   **Also checked just before sending:** the address is confirmed (activity kinds), the account is not deleted, the offer or match is still in the state the message describes. Otherwise `dropped`.
+   **Also checked inside the delivery gate:** the address is confirmed (activity kinds), the account is not deleted, the offer or match is still in the state the message describes. Otherwise `dropped`.
 5. **Retries:** temporary failures back off, up to 30 minutes for account email and 24 hours for activity email. A permanent refusal is `failed` at once.
 6. **Limits:** at most 3 reset and 3 confirmation messages per member per hour, silently; `MAIL_DAILY_LIMIT` (default 200) across all kinds. Activity and confirmation email together may use 80 percent of it, so nothing but resets can block a reset.
 7. **Addresses never written to:** `@test.karmyq.com` (every demo and simulated person, `services/simulation-service/src/db-user-loader.ts:99`), reserved domains (`.invalid`, `.test`, `.example`, `example.com`, `.localhost`) and PR B's `@deleted.invalid`. The check is in the sender, so no producer can forget it.
 8. **Content:** plain text plus a simple HTML version of the same words. Activity email names the other person and the ask's title, with a link to the ask, and nothing else: no address, phone, note, time or place. A directed (private) ask is called "your private ask", with no item. Every activity message carries the off link and `List-Unsubscribe` with one-click POST (RFC 8058). A mail provider posts to the header's own address with a fixed body, so the key has to be in that address and will reach the web server's log. That is accepted: the key can only switch one member's email off. The link in the message itself opens the page and waits for a press.
 9. **Library:** `nodemailer`, declared in `services/notification-service/package.json` only, exact version chosen at build time after an audit, lockfile spliced surgically by the maintainer-designated dependency-lane holder. SMTP with TLS required, so any provider works. No lifecycle script is needed (`ignore-scripts=true`).
 10. **Settings:** `MAIL_ENABLED`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM`, `MAIL_DAILY_LIMIT`, added empty to `.env.example`, `.env.demo.example` and `.env.qa.example` and passed through `infrastructure/docker/docker-compose.prod.yml` and `docker-compose.qa.yml`. Only notification-service receives them; `auth-service` gets no mail setting at all, so the two cannot disagree.
-11. **Does email work?** notification-service decides and writes `mail_state` at start-up and every minute. `ready` needs all of: enabled, every setting present and well formed, and a successful connection and sign-in to the mail server in the last ten minutes. A missing value or a refused password therefore means "not ready", with its reason as a code in the row, the log and `GET /health` (`mail: off | incomplete | failing | ok`). Every reader uses `mail_ready()`: `capabilities`, `EMAIL_UNAVAILABLE`, and every insert into the outbox, account and activity kinds alike. While it is false, no outbox row is written by anyone. Rows queued before an outage follow the retry limits above.
+11. **Does email work?** One sender at a time holds a **lease**: an advisory lock on a database connection of its own, outside the pool. It takes the lease only when email is enabled, every setting is present and well formed, and it has an open, signed-in connection to the mail server, and it keeps that connection open and tests it every 30 seconds. It gives the lease up **at once** when a setting, a sign-in or a message is refused for a reason that isn't about one recipient. When the mail server merely closes an idle connection, it may reconnect once, within ten seconds, before it gives the lease up. If the process stops for any reason, its database connection ends and the lease with it.
+
+   Every reader uses `mail_ready()`: `capabilities`, `EMAIL_UNAVAILABLE`, and every insert into the outbox, account and activity kinds alike, in the insert's own statement. While it is false, no outbox row is written by anyone. The reason is a code in the row, the log and `GET /health` (`mail: off | incomplete | failing | ok`). **What no check can know:** a mail server may start refusing between two messages. The first refusal ends the lease, and a row queued before it follows the retry limits above.
+
+### The delivery gate
+
+Writing a row and telling someone about it are two moments, and a deletion or a block can commit between them. So everything that leaves the platform towards a person goes through one function, `deliver(recipient, actor, kind, handOver)` in `packages/shared/src/delivery/`: a live notice (SSE), a phone push, an email and a chat message on a socket. It opens a transaction, takes its locks, checks, reads the names and titles the message needs, calls `handOver` **while it still holds them**, and commits. A deletion or block therefore either waits for a hand-over that has begun, or commits first and the hand-over never starts.
+
+- PR A builds it with the account check (the account exists), the email rules in point 4 and the state of the offer or match. PR B adds "neither account is deleted", reading both rows `FOR KEY SHARE` in id order. PR C adds the pair lock, taken first, and `blocked_pair`. A kind that names nobody (the cancelled notice) skips the checks on the actor, never those on the recipient.
+- A hand-over over the network (email, push) has ten seconds. After that our connection is destroyed before the locks are released, so nothing of ours can still be sending. At most one email and one push are handed over at a time, which leaves three of the service's five database connections free. A live notice or socket message is a write to an open connection and takes no time; with nobody connected the gate isn't entered.
+- Chat can reach a second server process through Redis. The message published there carries ids only, and the receiving process runs the gate itself before it writes to its own sockets.
+- "Handed over" is the limit of the promise: what the mail or push provider has accepted is on its way.
+- A regression test enumerates every `res.write` of a notice, every socket `emit` of a message, every push and every `sendMail`, and fails on one outside the gate.
 
 ## Exchange notices
 
 `match_accepted` and `match_cancelled` move from `UNCONSUMED_EVENTS` to `EVENT_ROUTES`. This changes ADR-101's recorded choice to leave them unconsumed; the reason is now a member need the maintainer approved, and the ADR is amended.
 
 - **Accepted:** the person who did **not** press accept is told. For an ordinary offer that is the helper; for an admin-proposed match the helper accepts, so it is the requester. Email kind `offer_accepted`, in-app `match_accepted` with wording for each side.
-- **Cancelled:** the other person of an exchange in progress is told, in the app only: `The exchange for "X" was cancelled`. No reason and no name, whoever caused it. PR B and PR C cancel exchanges too and must look exactly like this.
+- **Cancelled:** the other person of an exchange in progress is told, in the app only: "One of your exchanges was cancelled", with a link to it. No reason, no name and no title, whoever caused it. A title would be the other person's words, kept in a notice after they have left (PR B), and leaving it out only then would give the cause away. PR B and PR C cancel exchanges too and must look exactly like this.
 - **Offered:** `match_created` gains email kind `offer_received`. Provider offers (`offer_submitted`, `offer_accepted`) send only a phone push today; their payloads gain `offer_id` and `request_id`, and they gain the same two emails.
 - `match_cancelled`'s payload gains `requester_id`, `responder_id` and `cancelled_by`. `match_created`, `match_accepted` and `match_cancelled` join `ONCE_PER` by `match_id`, so a retried job tells nobody twice (gotcha `a-failed-queue-job-runs-again-from-its-start`; the part of BUG-157 this PR touches).
-- **`actor_id`:** every notice that names a person stores that person's id in `data.actor_id`, through one typed helper. PR B erases by it and PR C filters by it. A regression test enumerates the templates: each either sets `actor_id` or is listed as naming nobody.
-- An outbox row is written in the same transaction as its in-app notice. `createNotification` does its preference read, once-only check, insert and outbox insert on **one** client and in one transaction, and tells the live stream after the commit; PR B and PR C add their own checks inside it. In-app and email preferences are independent: switching off in-app notices does not switch off email.
+- **`actor_id`:** every notice that names a person stores that person's id in `data.actor_id`, through one typed helper. PR B erases by it and PR C filters by it. A notice that quotes an ask's title, a message or a review also stores the id of what it quotes, for the same reason. A regression test enumerates the templates: each sets what it names and quotes, or is listed as naming and quoting nobody.
+- An outbox row is written in the same transaction as its in-app notice. `createNotification` does its preference read, once-only check, insert and outbox insert on **one** client and in one transaction; the live stream, the push and the email follow through the delivery gate. PR B and PR C add their own checks inside it. In-app and email preferences are independent: switching off in-app notices does not switch off email.
 
 ---
 
@@ -162,11 +187,12 @@ An access token is checked by signature alone today. One from sign-in lasts an h
 | Reset while a refresh is in flight | The `auth.users` row | The refresh stores a new refresh token after reset revoked them all, and the intruder stays in | Reset locks the user row `FOR UPDATE`. Refresh and sign-in issue tokens inside a transaction that takes the user row `FOR SHARE` first, then reread the refresh token's state, or the password hash that was compared | Crossing test in both orders with `tests/integration/crossingWrite.ts`: after both finish, no refresh token works |
 | A join or leave in flight during a reset | The caller's token | `community-service` returns a fresh token after the reset | The copied `iat` keeps it older than the valid-from time | Reset between the join's commit and its answer: the returned token is refused |
 | A reset, or an address correction, right after sign-up | The new user row | A token is stored for an account someone else has just reset | Registration commits the row and its tokens together, so the other transaction sees both or neither, and a reset deletes what it sees | Registration held open, reset requested for that address: nothing is queued; after the commit a reset revokes the sign-up's tokens |
-| Email stops working after the page was loaded | `mail_state` | The page offers a reset that can't be sent | Every request reads `mail_ready()` again before it queues | Settings incomplete, password refused, sender stopped for three minutes: each gives `EMAIL_UNAVAILABLE` and no outbox row |
+| Email stops working after the page was loaded | `mail_state` | The page offers a reset that can't be sent | Every request reads `mail_ready()` again before it queues | Settings incomplete, password refused, sender killed without warning: each gives `EMAIL_UNAVAILABLE` and no outbox row on the **very next** request |
 | Two refreshes with one token | The refresh-token row | Both read "unused" | The rotation claims the token in one `UPDATE … WHERE used_at IS NULL` | Two at once: one succeeds, the other follows the existing replay rule |
 | Two presses of one reset link | The token row | Both read "unused" | The token is consumed by `DELETE … RETURNING` in the transaction that writes the password | One 200, one 400 |
 | Confirming an address that has since been corrected | `account_tokens.email` | The old link confirms the new address | Confirmation requires the stored address to equal the current one, under the user row lock | Old link after a correction: 400, still unconfirmed |
-| Email queued, then the member switches email off, or the offer is withdrawn | Outbox row | A message about something that no longer holds | The send-time checks above | Each case ends `dropped`, with nothing sent |
+| Email queued, then the member switches email off, or the offer is withdrawn | Outbox row | A message about something that no longer holds | The checks inside the delivery gate | Each case ends `dropped`, with nothing sent |
+| A stored notice, push, email or chat message on its way out | The delivery | It goes out after something committed that forbids it | The delivery gate holds its locks through the hand-over | For each of the four: hold the hand-over open and start the other change, which must wait; commit the other change first, and nothing leaves. A hand-over that hangs is cut off at ten seconds |
 | A page open in two tabs with different accounts | `lib/session.ts` generation | Account settings saved for the previous account | The page uses `getAuthSessionGeneration` before it shows or stores an answer, as Sprint 162 pages do | Late answer after a switch changes nothing on screen |
 | Reset finished while signed in as someone else in this browser | Browser session | The page must not sign the visitor in or out as another person | Reset never creates a session; it ends at the sign-in page | Existing session untouched |
 | Sender stops mid-pass | Outbox claim | A row stuck in `sending` | The ten-minute reclaim; shutdown waits for the pass in progress, like `voteSweep.ts` | Kill between send and mark: sent again once, never lost |
@@ -189,7 +215,7 @@ An access token is checked by signature alone today. One from sign-in lasts an h
 
 ## Critical Implementation Notes
 
-1. Nothing raw is stored: no token, address or link in the outbox, Redis, a log or an event payload.
+1. Nothing raw is stored: no token, address or link in the outbox, Redis, a log or an event payload. Jobs and logs carry ids only, and `payloads.ts` enforces it for every event, dedicated queues included.
 2. Opening a link never changes anything. Tokens travel in the URL fragment and are used by a button press.
 3. The reset request answers the same for every address, and the row it may write is one `INSERT … SELECT`, so the work is the same too.
 4. Without an installed live check, production refuses authenticated requests. A database error is a 500, not a 401.
@@ -198,10 +224,11 @@ An access token is checked by signature alone today. One from sign-in lasts an h
 7. The never-write-to list lives in the sender. A new producer cannot bypass it.
 8. A cancelled exchange always reads the same, whoever or whatever cancelled it. B and C depend on that.
 9. The email default becomes `TRUE` in `global_preferences`, in `preferences`, in `updateGlobalPreferences` and in `shouldSendNotification`, all together. A member's global off then beats every event row, when queueing and when sending.
-10. Email off is a supported state, not an error. The PR must deploy cleanly with none of the new settings present. `notifications.mail_ready()` is the only test of whether email works; no service reads a mail setting to decide it.
+10. Email off is a supported state, not an error. The PR must deploy cleanly with none of the new settings present. `notifications.mail_ready()` is the only test of whether email works; it rests on a live lease, never on how recent a row is, and no service reads a mail setting to decide it.
 11. New tables must be classified in `tablePolicy.ts`, or the demo reset fails.
 12. The new routes never share the limiter of sign-in and refresh.
 13. Simulated accounts can sign in with a public password, so they can't change their address, reset, leave or block.
+14. Nothing reaches a person except through `deliver()`, which holds its locks until the hand-over is done.
 
 ## Out of scope, recorded as follow-ups
 
@@ -216,3 +243,23 @@ Changing a confirmed address; changing a password while signed in; the weekly su
 | | | **2. auth-service judged email by one setting, the sender by all.** Rule: one fact has one owner and one definition. Swept: every reader of "is email on" and every outbox insert in the three PRs. Fix: `mail_state`, `mail_ready()`, no mail setting in auth-service, and partial settings as a red case. |
 | | | **3. An event row could override the member's off switch.** Rule: a member's off is a veto. Swept: the global reader and writers, the event table's own `FALSE` default (which would have silently switched email off for anyone who ever changed another switch), PR C's email kind. Fix: one function, used at queue and at send. |
 | | | **4. Critical note 9 named the old default.** Rule: a note states the target, not the starting point. Swept: every copied note in the three specs, plans and the handoff. Fix: reworded in all three places. |
+| Codex round 2 at `888b399a` | FAIL: 6 P1 and 1 P2 over the three PRs, all confirmed in the code. Three P1 here. | **1. A stopped sender looked ready for three minutes.** Rule: "is it alive" is answered by something that dies with it, not by how recent a note is. Swept: every readiness or health answer in the three plans. Fix: the lease, and a refusal ends it at once. |
+| | | **2. The sweep for personal text in jobs named three producers of eleven.** Rule: an inventory comes from the code, and a type keeps it true. Swept: every `publishEvent` and `queue.add` in every service, the stored borrow job, every subscriber's log line, and jobs already in Redis. Found besides Codex's six: the vote events and three unconsumed events. Fix: `payloads.ts`, enforced by the publisher. |
+| | | **4. Delivery happened after the locks were released.** Rule: check and act under one lock, and the act is the hand-over, not the row. Swept: all four ways out (live notice, push, email, chat socket), and the second process behind Redis. Fix: the delivery gate, built here, extended by B and C. Found while sweeping: the cancelled notice quoted the other person's title, so it no longer does, for any cause. |
+
+### Design review after round 2 (Step 5f rule 3)
+
+Two invariants failed in both rounds, so the fixes above are one design for each and not another patch.
+
+**1. Once a deletion or a block has committed, nothing of or to that person crosses it.** The patches missed because each named the writers it knew. Everything that can cross now falls into one of six ways, each enforced in one place with a gate that finds a new member of its class:
+
+| Way across | Enforced by | Gate |
+| --- | --- | --- |
+| A write, by or about the person | B's trigger on the account lock; C's pair lock with `blocked_pair` | Inventory and catalog gate (B); coverage gate and crossing tests (C) |
+| A membership | The account row first, in every admission (B) | The admission-authority list |
+| A delivery: live notice, push, email, chat | `deliver()`, holding its locks through the hand-over (A) | Every `res.write`, `emit`, push and `sendMail` |
+| A queued job | Ids only, looked up again when it runs (A); then a write or a delivery, as above | `payloads.ts` |
+| A stored copy of their words: notices, snapshots, outboxes | The inventory, run and checked before the answer (B); the past view and stored notices in the block's transaction (C) | The full search for planted words |
+| A sign-in made earlier | The valid-from time (A) | Every `jwt.sign`, `jwt.verify` and `generateJWT` |
+
+**2. Email is offered only when it can be sent.** The patches missed because they judged by settings, then by the age of a row. The lease is held by the working connection itself, so the answer ends when the sender does.

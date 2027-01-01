@@ -6,7 +6,7 @@
 > Plan is `no-deploy`: PR only. Every merge and deploy waits for the maintainer's explicit word.
 
 **Goal:** A member can delete their account at once, and nobody else loses karma or history.
-**Architecture:** `auth-service` rewrites the user row to "A former member" and ends every membership and sign-in in one transaction, then runs a typed inventory of erasure steps and checks the result **before** it answers. Admissions take the account row first, and one trigger refuses anything else a deleted person still had in flight. A repeat an hour later is only a safety net.
+**Architecture:** `auth-service` rewrites the user row to "A former member" and ends every membership and sign-in in one transaction, then runs a typed inventory of erasure steps and checks the result **before** it answers. Admissions take the account row first, and one trigger refuses anything else still in flight by or about a deleted person. An ask and its conversations are forgotten in one statement. A repeat an hour later is only a safety net.
 **Tech Stack:** the canonical stack in `claude.md` → *System Architecture*.
 **Spec:** [PR B design](../specs/2026-12-31-sprint-164-b-leaving-karmyq-design.md)
 
@@ -20,7 +20,7 @@
 | --- | --- |
 | `infrastructure/postgres/migrations/<build date>-account-deletion.sql` | Schema in the spec |
 | `services/auth-service/src/services/accountErasure/` (inventory, steps, check, sweep) | What happens to each kind of record, running it, and proving it before the answer |
-| `packages/shared/src/accounts/holdLiveAccount.ts` | The account lock every admission and tie writer takes first |
+| `packages/shared/src/accounts/holdLiveAccount.ts` | The account lock every admission and tie writer, and PR A's delivery gate, takes |
 | `services/auth-service/src/routes/accountDeletion.ts` | The three endpoints |
 | `services/request-service/src/db/closeOpen.ts`, `src/routes/internalClose.ts`, `src/middleware/internalAuth.ts` | Closing and clearing asks, offers, exchanges and items for a person, or between two people. Shared with C: whichever is built first creates `closeOpen.ts` |
 | `apps/frontend/src/components/account/LeaveKarmyq.tsx` | The screen |
@@ -29,7 +29,7 @@
 
 ### Existing files to modify
 
-`services/auth-service/src/{index.ts,routes/users.ts}`; `services/request-service/src/index.ts`; the admitting writers: `services/community-service/src/{database/admission.ts,routes/members.ts,routes/communities.ts,services/fissionService.ts,services/fusionService.ts,database/voting.ts}` and `services/social-graph-service/src/services/invitationAcceptance.ts`; `services/notification-service/src/services/notificationService.ts`; `packages/shared/package.json` (`exports` and `typesVersions` together); both tie writers in `services/social-graph-service` (completion and `reconcileEndorsementPair`) skip a deleted account; compose files (internal secret and address for the two services); `tablePolicy.ts`; `scripts/check-demo-health.js` and the probe that feeds it, `scripts/demo/probe-story-rows.js`; `apps/frontend/src/pages/{settings/account.tsx,about/memory.tsx}` and the components that link a person's name; `apps/mobile/app/(tabs)/profile.tsx`; docs named in the spec.
+`services/auth-service/src/{index.ts,routes/users.ts}`; `services/request-service/src/index.ts`; the admitting writers: `services/community-service/src/{database/admission.ts,routes/members.ts,routes/communities.ts,services/fissionService.ts,services/fusionService.ts,database/voting.ts}` and `services/social-graph-service/src/services/invitationAcceptance.ts`; `services/notification-service/src/services/notificationService.ts`; `packages/shared/src/delivery/deliver.ts`; `services/reputation-service/src/routes/providerReviews.ts` (check and insert in one transaction); `services/messaging-service/src/services/messageService.ts`; `packages/shared/package.json` (`exports` and `typesVersions` together); both tie writers in `services/social-graph-service` (completion and `reconcileEndorsementPair`) skip a deleted account; compose files (internal secret and address for the two services); `tablePolicy.ts`; `scripts/check-demo-health.js` and the probe that feeds it, `scripts/demo/probe-story-rows.js`; `apps/frontend/src/pages/{settings/account.tsx,about/memory.tsx}` and the components that link a person's name; `apps/mobile/app/(tabs)/profile.tsx`; docs named in the spec.
 
 ### Gates that must learn about this change
 
@@ -55,7 +55,8 @@
 9. Never write the member's address or name to a log while erasing them. Log the user id.
 10. Only `request-service` closes or clears asks, offers, exchanges and items. `auth-service` asks it to, over the internal route.
 11. Every `UPDATE auth.users` in the repository carries `deleted_at IS NULL`, or a waiting save brings the name back.
-12. Every table the inventory marks as written by the person has the `auth.require_live_account()` trigger. Only the erasure may set `karmyq.erasing`.
+12. Every table written by or about a person has the `auth.require_live_account()` trigger, and it checks both. A change to the erased value always passes; there is no switch to turn it off.
+13. An ask and its conversations are forgotten in one statement (ADR-069's Exchange Unit), in `request-service`, never in two steps.
 
 ---
 
@@ -65,11 +66,11 @@ Same test placement rules as PR A.
 
 | Task | Files | Acceptance and red case |
 | --- | --- | --- |
-| 1 Branch and migration | Branch from live master after A has deployed; migration, `init.sql`, `tablePolicy.ts` | Both appliers and a fresh install agree; the trigger is on every table marked as written by the person. **Red:** an unclassified table, a marked table without the trigger, or an admin who can't edit a norm written by a former member. |
+| 1 Branch and migration | Branch from live master after A has deployed; migration, `init.sql`, `tablePolicy.ts` | Both appliers and a fresh install agree; the trigger is on every table written by or about a person, for both. **Red:** an unclassified table, a table where the trigger leaves one person out, retention refused on a former member's row, or an admin who can't edit a norm written by a former member. |
 | 2 Inventory and its gate | `accountErasure/inventory.ts`, the catalog test | Every foreign key to a person, every named person column and every word column of those tables is delete, clear or keep with a reason. **Red:** drop the line for `request_admin_notes.note` and the gate names it; add a table that points at `auth.users` and the gate names it. |
 | 3 Tests first | The two integration files | Planted words are found everywhere before deletion and nowhere after; every crossing in the spec fails on a naive version. **Red:** the search passes on an empty database. |
 | 4 Closing the account | Step 1; `holdLiveAccount.ts`; the seven admission files | Password, hand-over, archive and last-platform-admin rules; name, address and access gone when it commits; each admitting write crossed in both orders leaves no active or waiting membership. **Red:** remove the account lock from one writer and its crossing fails; two leaving admins leave a community with none. |
-| 5 Erasing the rest, then answering | `closeOpen.ts` and its internal route, step 2, the check, the endpoints, `finish`, sweep, final pass, health check | The full search finds nothing **at the moment of the 200**, without the final pass. Every step twice gives the same result; a stop after any step is finished by `finish` or the sweep. **Red:** `request-service` is down and the answer is 200; a message held open past the sign-in check is stored after it; kill between two steps and the full search still finds a word; the internal route answers without the secret; an ask with a cancelled exchange keeps its text. |
+| 5 Erasing the rest, then answering | `closeOpen.ts` and its internal route, step 2, the check, the endpoints, `finish`, sweep, final pass, health check | The full search finds nothing **at the moment of the 200**, without the final pass. Every step twice gives the same result; a stop after any step is finished by `finish` or the sweep. **Red:** `request-service` is down and the answer is 200; a message held open past the sign-in check is stored after it; a review of the leaver is; a reader sees an ask forgotten and its messages not; a push leaves after the 200; kill between two steps and the full search still finds a word; the internal route answers without the secret; an ask with a cancelled exchange keeps its text. |
 | 6 Other people's records | Notices by `actor_id`, reviews, comments, ties, completion projection | Karma totals and other members' histories are identical before and after, by a stored comparison. **Red:** one karma row or match changes. |
 | 7 Web and phone screens | Leave section, former-member display, `/about/memory` | What the page promises comes from the endpoint; "deleted" appears only after a 200. No link, vouch or message is offered for a former member. **Red:** an old browser tab still shows the member's name after deletion. |
 | 8 Guides and ADR | As listed in the spec, landing pages regenerated | The guide, the page and the behavior say the same, including what can't be reached. **Red:** the guide promises more than the inventory does. |
@@ -81,4 +82,4 @@ Same test placement rules as PR A.
 
 ## Ordering and merge
 
-Starts after A is merged and deployed. Shares `tablePolicy.ts`, `pages/settings/account.tsx`, `docs/concepts/designed-to-forget.md`, `registry.json`, `docs/BUGS.md` and the version with C. The second to merge takes live master, adds the other's tables to the inventory (blocks: delete in both directions; notes and readers: keep under C8) and reruns everything. The migration is harmless to old binaries.
+Starts after A is merged and deployed. Shares `tablePolicy.ts`, `pages/settings/account.tsx`, `docs/concepts/designed-to-forget.md`, `registry.json`, `docs/BUGS.md` and the version with C. The second to merge takes live master, adds the other's tables to the inventory (blocks: delete in both directions; notes: the words of those the leaver wrote are erased and their reader rows deleted, notes about them keep C8's date) and reruns everything. The migration is harmless to old binaries.

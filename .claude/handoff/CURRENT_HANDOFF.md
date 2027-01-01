@@ -6,7 +6,7 @@
 
 | Branch | State | Read |
 | --- | --- | --- |
-| `docs/sprint-164-basics-and-safety` | Planning. Codex round 1 failed (11 P1) and is fixed; round 2 next. No build has started. | The specs and plans below |
+| `docs/sprint-164-basics-and-safety` | Planning. Codex rounds 1 (11 P1) and 2 (6 P1) failed and are fixed; round 3 next. No build has started. | The specs and plans below |
 | Sprint 163 PR B, only real controls | Not started. It gets its row and lane file when its branch is cut. | Sprint 163 section below |
 
 ## Sprint 164
@@ -40,7 +40,7 @@
 
 **PR A**
 
-1. Nothing raw is stored: no token, address or link in the outbox, Redis, a log or an event payload.
+1. Nothing raw is stored: no token, address or link in the outbox, Redis, a log or an event payload. Jobs and logs carry ids only, and `payloads.ts` enforces it for every event, dedicated queues included.
 2. Opening a link never changes anything. Tokens travel in the URL fragment and are used by a button press.
 3. The reset request answers the same for every address, and the row it may write is one `INSERT … SELECT`, so the work is the same too.
 4. Without an installed live check, production refuses authenticated requests. A database error is a 500, not a 401.
@@ -49,10 +49,11 @@
 7. The never-write-to list lives in the sender. A new producer cannot bypass it.
 8. A cancelled exchange always reads the same, whoever or whatever cancelled it. B and C depend on that.
 9. The email default becomes `TRUE` in `global_preferences`, in `preferences`, in `updateGlobalPreferences` and in `shouldSendNotification`, all together. A member's global off then beats every event row, when queueing and when sending.
-10. Email off is a supported state, not an error. The PR must deploy cleanly with none of the new settings present. `notifications.mail_ready()` is the only test of whether email works; no service reads a mail setting to decide it.
+10. Email off is a supported state, not an error. The PR must deploy cleanly with none of the new settings present. `notifications.mail_ready()` is the only test of whether email works; it rests on a live lease, never on how recent a row is, and no service reads a mail setting to decide it.
 11. New tables must be classified in `tablePolicy.ts`, or the demo reset fails.
 12. The new routes never share the limiter of sign-in and refresh.
 13. Simulated accounts can sign in with a public password, so they can't change their address, reset, leave or block.
+14. Nothing reaches a person except through `deliver()`, which holds its locks until the hand-over is done.
 
 **PR B**
 
@@ -67,22 +68,23 @@
 9. Never write the member's address or name to a log while erasing them. Log the user id.
 10. Only `request-service` closes or clears asks, offers, exchanges and items. `auth-service` asks it to, over the internal route.
 11. Every `UPDATE auth.users` in the repository carries `deleted_at IS NULL`, or a waiting save brings the name back.
-12. Every table the inventory marks as written by the person has the `auth.require_live_account()` trigger. Only the erasure may set `karmyq.erasing`.
+12. Every table written by or about a person has the `auth.require_live_account()` trigger, and it checks both. A change to the erased value always passes; there is no switch to turn it off.
+13. An ask and its conversations are forgotten in one statement (ADR-069's Exchange Unit), in `request-service`, never in two steps.
 
 **PR C**
 
 1. `requests.blocked_pair` is the only definition of a block. No service writes its own version.
-2. The pair lock comes before every other lock, in the block and in every writer it races, `createNotification` and the email sender's claim included. The check and the write are one transaction.
+2. The pair lock comes before every other lock, in the block and in every writer it races, `createNotification` and the delivery gate included. The check and the write are one transaction, and the gate holds the lock until the hand-over is done.
 3. A refusal never says why. The admin's view of a refused suggestion counts as a disclosure too.
 4. A cancellation caused by a block is word for word an ordinary one.
 5. A note's readers, platform admins included, are stored when it is sent and checked live at every read: both must hold. Only the writer can add anyone later, after seeing who.
 6. The person a note is about is excluded by id in every audience, platform admin included.
 7. Notices, emails, logs and event payloads about a note carry ids only, and never the subject's.
 8. A block or a note never touches karma, trust, standing or feed ranking for anyone else.
-9. Whichever of B and C merges second classifies the other's tables. On deletion, blocks in both directions go; a note keeps its words until C8 and loses the writer's or subject's name through the shared "A former member" row.
+9. Whichever of B and C merges second classifies the other's tables. On deletion, blocks in both directions go, and so do the words of notes and replies the person wrote, before the answer. A note **about** them keeps its words until C8 and shows "A former member". `private_notes` gets B's trigger on its writer and its subject.
 10. Retention (C8) is a new branch in `memoryRetentionJob.ts`, with the same `[forgotten]` word and the same safe-to-run-twice rule.
 11. After a block, the helper never reads the live ask again by any route. The past view comes from the match row and its `past_title`.
-12. Blocking never teaches a name: C9 decides who can be blocked and when a name is listed, and every refusal is the same 404.
+12. Blocking never teaches a name: C9 decides who can be blocked and when a name is listed, and every refusal is the same 404. Every route that takes a person's id, previews included, checks the id before it works anything out.
 13. Don't merge before a real platform admin exists on the demo and the health check can see one.
 
 ### Planning review
@@ -90,7 +92,8 @@
 - Self-audit at `06c7d205`, with one fresh-context reviewer: 25 findings (7 P1), all fixed before the first push. Dispositions are in the first row of each spec's planning-review table.
 - Checks not run in the planning session: the planning-document suites (`node scripts/prepush-planning.js check`) and the git hooks, because dependencies aren't installed there. The PR's CI or a machine with the hooks runs them.
 - Codex round 1 at `6b418636`: FAIL, 11 P1 and 1 P2, all confirmed and fixed. Each finding's rule, sweep and fix is in the planning-review table of the spec it belongs to.
-- Codex round 2: not run yet.
+- Codex round 2 at `888b399a`: FAIL, 6 P1 and 1 P2, all confirmed and fixed, recorded in the same tables.
+- Codex round 3: not run yet. From round 3 the reviewer passes unless it finds a P1 (Step 5c).
 
 ## Sprint 163, what is left
 
